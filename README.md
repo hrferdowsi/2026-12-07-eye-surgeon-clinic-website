@@ -15,7 +15,7 @@ tests use Playwright's Chromium; install it once with `npm exec -w web -- playwr
 |---|---|
 | `npm ci` | Installs everything from the lockfile |
 | `npm run dev` | Builds everything, then serves the site on `http://127.0.0.1:3000/` (`PORT`, `HOST` change it) |
-| `npm test` | Lint, format check, type check, repository scans, unit and integration tests, build, a smoke test of the served site, browser tests |
+| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, browser tests |
 
 ## Other commands
 
