@@ -22,6 +22,7 @@ import { registerStaffDay } from './staff-day.js'
 import { registerStaffEdit } from './staff-edit.js'
 import { staffKit } from './staff-kit.js'
 import { registerStaffRequests } from './staff-requests.js'
+import { registerStaffWeek } from './staff-week.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -146,6 +147,7 @@ export function registerStaff(app: FastifyInstance, deps: RouteDeps): void {
   registerStaffEdit(app, deps, kit)
   registerStaffRequests(app, deps, kit)
   registerStaffClosures(app, deps, kit)
+  registerStaffWeek(app, deps, kit)
 
   getRedirect(app, paths.staff.signOut(), paths.staff.home())
   app.post(paths.staff.signOut(), { preHandler: csrf }, async (request, reply) => {

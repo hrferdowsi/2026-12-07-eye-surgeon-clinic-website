@@ -1,0 +1,185 @@
+// The office page, S5 (design-spec "What is on each screen" and F3; mockups/office.fa.html; R14).
+// The English page has the same sections in the same order ("Screens that reuse a template").
+// The office's own steps from the station render only when configured (M5); the photograph slots
+// follow their configured state.
+import { paths } from '@clinic/shared'
+import type { ReactElement } from 'react'
+import type { PageContext } from '../components/context.js'
+import { mapApps, Phone } from '../components/footer.js'
+import { Icon } from '../components/icons.js'
+import { Layout } from '../components/layout.js'
+import { coordinatesText, OfficeMap } from '../components/map.js'
+import { PhotoSlot } from '../components/photo-slot.js'
+import { PageHead } from '../components/reading.js'
+import { clock, officeDays } from '../format.js'
+import { dict, otherLang } from '../i18n/index.js'
+import { places } from '../i18n/places.js'
+
+function Facts({ ctx }: { ctx: PageContext }): ReactElement {
+  const { config, lang } = ctx
+  const t = dict(lang)
+  const o = places(lang).office
+  const span = o.span(clock(config.hours.opens, lang), clock(config.hours.closes, lang))
+  return (
+    <div className="stack-l">
+      <dl className="facts">
+        <div>
+          <dt>
+            <Icon name="pin" />
+            {o.address}
+          </dt>
+          <dd>{config.office.address[lang]}</dd>
+        </div>
+        <div>
+          <dt>
+            <Icon name="phone" />
+            {o.phones}
+          </dt>
+          <dd>
+            <Phone ctx={ctx} which="phone" />
+          </dd>
+          <dd>
+            <Phone ctx={ctx} which="phone_2" />
+          </dd>
+        </div>
+      </dl>
+      <div className="stack-s">
+        <h2 className="h-list" id="h-hours">
+          {o.hours}
+        </h2>
+        <table className="hours" aria-labelledby="h-hours">
+          <tbody>
+            {officeDays(config).map((d) => (
+              <tr key={d}>
+                <th scope="row">{t.weekdays[d]}</th>
+                <td>{span}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="small soft">{o.otherDays}</p>
+      </div>
+      <div className="btn-row">
+        <a className="btn" href={paths.booking(lang)}>
+          <Icon name="calendar" />
+          {t.book}
+        </a>
+      </div>
+    </div>
+  )
+}
+
+function Map({ ctx }: { ctx: PageContext }): ReactElement {
+  const { config, lang } = ctx
+  const o = places(lang).office
+  const apps = mapApps(ctx)
+  return (
+    <div className="stack">
+      <OfficeMap config={config} lang={lang} />
+      <div className="stack-s">
+        {apps.length === 0 ? null : (
+          <>
+            <p className="label" id="maps-label">
+              {o.mapsIn}
+            </p>
+            <div className="maps" role="group" aria-labelledby="maps-label">
+              {apps.map((app) => (
+                <a key={app.key} className="chip" href={app.href} rel="noopener">
+                  <Icon name="pin" />
+                  {app.label}
+                </a>
+              ))}
+            </div>
+          </>
+        )}
+        <p className="small soft">
+          {`${o.coordinates} `}
+          <bdi>{coordinatesText(config, lang)}</bdi>
+        </p>
+      </div>
+    </div>
+  )
+}
+
+function Ways({ ctx }: { ctx: PageContext }): ReactElement {
+  const { config, lang } = ctx
+  const o = places(lang).office
+  const steps = config.office.directions
+  return (
+    <section className="sec sec--tint" aria-labelledby="h-metro">
+      <div className="wrap split split--top">
+        <div className="stack">
+          <h2 id="h-metro">
+            <Icon name="metro" />
+            {o.metro}
+          </h2>
+          <p>{o.nearStation(config.office.station[lang])}</p>
+          {steps === null ? null : (
+            <div className="prose">
+              <ol>
+                {steps.map((s) => (
+                  <li key={s[lang]}>{s[lang]}</li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+        <div className="stack">
+          <h2 id="h-car">
+            <Icon name="car" />
+            {o.car}
+          </h2>
+          <p>{o.carLine(config.office.office_line[lang])}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Look({ ctx }: { ctx: PageContext }): ReactElement | null {
+  const { config, lang } = ctx
+  const { slot_3, slot_4 } = config.photos.slots
+  if (slot_3 === 'hidden' && slot_4 === 'hidden') return null
+  return (
+    <section className="sec" aria-labelledby="h-look">
+      <div className="wrap stack">
+        <h2 className="sec__h" id="h-look">
+          {places(lang).office.look}
+        </h2>
+        <div className="split">
+          <PhotoSlot slot="slot_3" state={slot_3} lang={lang} image={ctx.images.get('slot_3')} />
+          <PhotoSlot slot="slot_4" state={slot_4} lang={lang} image={ctx.images.get('slot_4')} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+export function OfficePage({ ctx }: { ctx: PageContext }): ReactElement {
+  const { config, lang } = ctx
+  const t = dict(lang)
+  return (
+    <Layout
+      ctx={ctx}
+      pageType="office"
+      home={false}
+      current="office"
+      alternate={paths.office(otherLang(lang))}
+      first={
+        <PageHead
+          ctx={ctx}
+          crumbs={[{ label: t.nav.office }]}
+          heading={t.nav.office}
+          secondLine={config.office.office_line[lang]}
+        />
+      }
+    >
+      <div className="wrap split split--top pad">
+        <Facts ctx={ctx} />
+        <Map ctx={ctx} />
+      </div>
+      <Ways ctx={ctx} />
+      <Look ctx={ctx} />
+    </Layout>
+  )
+}

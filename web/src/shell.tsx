@@ -6,6 +6,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PreloadImage } from './components/picture.js'
 import { dict } from './i18n/index.js'
+import type { Seo } from './build/seo.js'
 import type { ImageSet } from './images/pipeline.js'
 
 export interface ShellProps {
@@ -30,7 +31,44 @@ export interface ShellProps {
   /** The page's counterpart in the other language. */
   alternate?: { lang: Lang; href: string }
   bodyClass?: string
+  /** Built public pages only (W8): canonical, the hreflang pair and x-default, sharing tags,
+   *  structured data, the verification tag. Its description replaces `description`. */
+  seo?: Seo
   children: ReactNode
+}
+
+function SeoTags({ seo, title, lang }: { seo: Seo; title: string; lang: Lang }): ReactElement {
+  return (
+    <>
+      <link rel="canonical" href={seo.canonical} />
+      <link rel="alternate" hrefLang="fa" href={seo.alternates.fa} />
+      <link rel="alternate" hrefLang="en" href={seo.alternates.en} />
+      <link rel="alternate" hrefLang="x-default" href={seo.alternates.fa} />
+      <meta property="og:type" content="website" />
+      <meta property="og:site_name" content={seo.siteName} />
+      <meta property="og:locale" content={seo.locale} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={seo.description} />
+      <meta property="og:url" content={seo.canonical} />
+      {seo.image === null ? null : (
+        <>
+          <meta property="og:image" content={seo.image} />
+          <meta property="og:image:width" content="1200" />
+          <meta property="og:image:height" content="630" />
+          <meta property="og:image:alt" content={seo.imageAlt} />
+          <meta name="twitter:card" content="summary_large_image" />
+        </>
+      )}
+      {seo.verification === null ? null : (
+        <meta name="google-site-verification" content={seo.verification} />
+      )}
+      {seo.jsonLd === null ? null : (
+        <script type="application/ld+json" data-lang={lang}>
+          {seo.jsonLd}
+        </script>
+      )}
+    </>
+  )
 }
 
 function Document(p: ShellProps): ReactElement {
@@ -40,7 +78,12 @@ function Document(p: ShellProps): ReactElement {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{p.title}</title>
-        {p.description === undefined ? null : <meta name="description" content={p.description} />}
+        {p.seo !== undefined ? (
+          <meta name="description" content={p.seo.description} />
+        ) : p.description === undefined ? null : (
+          <meta name="description" content={p.description} />
+        )}
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <meta name="theme-color" content="#0F2A20" />
         {p.seen === undefined ? null : <script>{p.seen}</script>}
         <link rel="preload" as="font" type="font/woff2" href={p.font} crossOrigin="anonymous" />
@@ -49,7 +92,9 @@ function Document(p: ShellProps): ReactElement {
         {p.noindex === true ? <meta name="robots" content="noindex" /> : null}
         {p.siteScript === undefined ? null : <script src={p.siteScript} defer />}
         {p.formsScript === undefined ? null : <script src={p.formsScript} defer />}
-        {p.alternate === undefined ? null : (
+        {p.seo !== undefined ? (
+          <SeoTags seo={p.seo} title={p.title} lang={p.lang} />
+        ) : p.alternate === undefined || p.noindex === true ? null : (
           <link rel="alternate" hrefLang={p.alternate.lang} href={p.alternate.href} />
         )}
       </head>

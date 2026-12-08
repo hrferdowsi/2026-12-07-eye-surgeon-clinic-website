@@ -1,4 +1,5 @@
 // B9: the staff guard on the decoded path, the day list, find, and a booking's actions.
+import { readFileSync } from 'node:fs'
 import type { StaffDayVM } from '@clinic/shared'
 import { BODIES, FIXED_NOW, NAMES, PHONES, SLOT, testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it, vi } from 'vitest'
@@ -451,5 +452,110 @@ describe('staff edit and delete (R32a, R37)', () => {
     expect(res.headers.location).toBe('/staff/requests/')
     expect(count(s.db, 'request')).toBe(0)
     expect((await s.get(`/staff/requests/${String(id)}/edit/`)).statusCode).toBe(404)
+  })
+})
+
+describe('B15: the notice after a correction or deletion, and closing from the day list', () => {
+  const doneOf = (s: Awaited<ReturnType<typeof staffTest>>, name: 'staff.day' | 'staff.requests') =>
+    staffVm(s.calls, name).chrome.done
+
+  it('B15 criterion 1: after an edit the next staff page has done=corrected and the one after it null; never in an address, a cookie or the log', async () => {
+    const s = await staffTest()
+    const id = insertBooking(s.db, bookingRow(SLOT_START))
+    await s.get(`/staff/day/${MONDAY}/`)
+    expect(doneOf(s, 'staff.day')).toBeNull()
+    const res = await s.post(`/staff/bookings/${String(id)}/edit/`, {
+      name: NAMES.fa2,
+      tel: PHONES.mobile,
+      child: 'no',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe(`/staff/day/${MONDAY}/`)
+    expect(res.headers['set-cookie']).toBeUndefined()
+    // A HEAD does not take it: it has no page to show it on.
+    expect(
+      (await s.app.inject({ method: 'HEAD', url: `/staff/day/${MONDAY}/`, headers: s.headers }))
+        .statusCode,
+    ).toBe(200)
+    await s.get(`/staff/day/${MONDAY}/`)
+    expect(doneOf(s, 'staff.day')).toBe('corrected')
+    await s.get(`/staff/day/${MONDAY}/`)
+    expect(doneOf(s, 'staff.day')).toBeNull()
+
+    const request = addRequest(s.db, { email: 'a@example.com' })
+    await s.post(`/staff/requests/${String(request)}/edit/`, {
+      name: NAMES.fa,
+      tel: PHONES.mobile2,
+    })
+    await s.get('/staff/requests/')
+    expect(doneOf(s, 'staff.requests')).toBe('corrected')
+    await s.get('/staff/requests/')
+    expect(doneOf(s, 'staff.requests')).toBeNull()
+    expect(logText(s.logs)).not.toMatch(/corrected|deleted/)
+  })
+
+  it('B15 criterion 1: after a delete, deleted; a failed edit or another session sets nothing', async () => {
+    const s = await staffTest()
+    const id = insertBooking(s.db, bookingRow(SLOT_START))
+    expect(
+      (await s.post(`/staff/bookings/${String(id)}/edit/`, { name: 'x', tel: '1', child: 'no' }))
+        .statusCode,
+    ).toBe(422)
+    expect(staffVm(s.calls, 'staff.edit').chrome.done).toBeNull()
+    await s.get(`/staff/day/${MONDAY}/`)
+    expect(doneOf(s, 'staff.day')).toBeNull()
+
+    const res = await s.post(`/staff/bookings/${String(id)}/delete/`)
+    expect(res.headers.location).toBe(`/staff/day/${MONDAY}/`)
+    // A second session of the same account does not see it.
+    const other = await staffTest()
+    await other.get(`/staff/day/${MONDAY}/`)
+    expect(doneOf(other, 'staff.day')).toBeNull()
+    await s.get(`/staff/day/${MONDAY}/`)
+    expect(doneOf(s, 'staff.day')).toBe('deleted')
+    await s.get(`/staff/day/${MONDAY}/`)
+    expect(doneOf(s, 'staff.day')).toBeNull()
+
+    const request = addRequest(s.db)
+    await s.post(`/staff/requests/${String(request)}/delete/`)
+    await s.get('/staff/requests/')
+    expect(doneOf(s, 'staff.requests')).toBe('deleted')
+    expect((await s.post(`/staff/requests/${String(request)}/delete/`)).statusCode).toBe(404)
+    await s.get('/staff/requests/')
+    expect(doneOf(s, 'staff.requests')).toBeNull()
+  })
+
+  it('B15 criterion 2: POST /staff/closures/ with back=day and a valid hours span answers 303 to that day; any other back is ignored', async () => {
+    const s = await staffTest()
+    const hours = { date: MONDAY, span: 'hours', from: '16:00', to: '17:00' }
+    const res = await s.post('/staff/closures/', { ...hours, back: 'day' })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe(`/staff/day/${MONDAY}/`)
+    for (const back of ['week', '/evil/', 'https://example.com/', 'DAY', '']) {
+      const other = await s.post('/staff/closures/', { ...hours, back })
+      expect(other.statusCode, back).toBe(303)
+      expect(other.headers.location, back).toBe('/staff/closures/')
+    }
+    // An invalid span with back=day is still 422 on the closures page.
+    const bad = await s.post('/staff/closures/', { ...hours, to: '15:00', back: 'day' })
+    expect(bad.statusCode).toBe(422)
+    expect(s.db.prepare('SELECT count(*) AS n FROM closure').get()).toEqual({ n: 6 })
+  })
+
+  it('B15 criterion 3: a closure posted with Persian digits is stored with no backend wrapper', async () => {
+    const source = readFileSync(new URL('../src/http/staff-closures.ts', import.meta.url), 'utf8')
+    expect(source).not.toMatch(/normaliseDigits|withLatinDigits/)
+    const s = await staffTest()
+    const res = await s.post('/staff/closures/', {
+      date: '۲۰۲۶-۱۲-۱۴',
+      span: 'hours',
+      from: '۱۶:۰۰',
+      to: '١٧:٠٠',
+      back: 'day',
+    })
+    expect(res.headers.location).toBe(`/staff/day/${MONDAY}/`)
+    expect(s.db.prepare('SELECT starts_at, ends_at FROM closure').all()).toEqual([
+      { starts_at: at('16:00'), ends_at: at('17:00') },
+    ])
   })
 })

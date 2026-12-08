@@ -76,7 +76,9 @@ export function createRenderer(outDir: string): Renderer {
       siteScript: asset('site.js'),
       ...(opts.forms === true ? { formsScript: asset('forms.js') } : {}),
       alternate: { lang: otherLang(lang), href: opts.alternate },
-      ...(opts.noindex === true ? { noindex: true } : {}),
+      // W8: every page the server renders (forms, outcomes, errors) is dynamic: never indexed,
+      // no canonical, not in the sitemap.
+      noindex: true,
       children: createElement(TaskLayout, {
         ctx,
         pageType: opts.pageType,

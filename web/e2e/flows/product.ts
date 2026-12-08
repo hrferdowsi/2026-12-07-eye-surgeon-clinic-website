@@ -1,5 +1,5 @@
-// W10: the product's own server for one test. A scratch database seeded with one of B13's
-// scenarios (`npm run seed -w backend -- empty|busy|full`) at FAKE_NOW, then backend/dist/main.js
+// W10, W11: the product's own server for one test. A scratch database seeded with one of B13's
+// scenarios (`npm run seed -w backend -- empty|busy|full|staff`) at FAKE_NOW, then backend/dist/main.js
 // (wired to createRenderer) on the sample build the global setup made from the real content.
 // Nothing is stubbed: every page and every answer below comes from the real routes.
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
@@ -12,7 +12,7 @@ import { test as base, expect, type Page } from '@playwright/test'
 import { FIXED_NOW } from '@clinic/shared/fixtures'
 import { outDir } from '../support/env.js'
 
-export type Scenario = 'empty' | 'busy' | 'full'
+export type Scenario = 'empty' | 'busy' | 'full' | 'staff'
 const productRoot = fileURLToPath(new URL('../../../', import.meta.url))
 
 const freePort = () =>
@@ -30,6 +30,8 @@ const freePort = () =>
 
 export interface Product {
   url: string
+  /** The `staff` scenario's account password, as the seed printed it once (W11); else null. */
+  password: string | null
   stop: () => Promise<void>
 }
 
@@ -54,6 +56,7 @@ export async function startProduct(scenario: Scenario): Promise<Product> {
     encoding: 'utf8',
   })
   if (seed.status !== 0) throw new Error(`seed ${scenario} failed: ${seed.stderr}`)
+  const password = /staff account \S+, password (\S+)/.exec(seed.stdout)?.[1] ?? null
   const server: ChildProcess = spawn(process.execPath, ['backend/dist/main.js'], {
     cwd: productRoot,
     env,
@@ -72,6 +75,7 @@ export async function startProduct(scenario: Scenario): Promise<Product> {
   }
   return {
     url,
+    password,
     stop: () =>
       new Promise<void>((resolve) => {
         server.on('exit', () => {

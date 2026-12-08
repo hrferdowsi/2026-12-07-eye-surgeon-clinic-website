@@ -15,6 +15,28 @@ export interface Crumb {
   href?: string
 }
 
+/** The breadcrumbs from the home page; the last crumb is the page itself and is not a link. */
+export function Crumbs({
+  ctx,
+  crumbs,
+}: {
+  ctx: PageContext
+  crumbs: readonly Crumb[]
+}): ReactElement {
+  const t = dict(ctx.lang).reading
+  const all: Crumb[] = [{ label: t.home, href: paths.home(ctx.lang) }, ...crumbs]
+  return (
+    <nav className="crumbs" aria-label={t.crumbs}>
+      {all.map((c, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <Icon name="chev" /> : null}
+          {c.href === undefined ? <span>{c.label}</span> : <a href={c.href}>{c.label}</a>}
+        </Fragment>
+      ))}
+    </nav>
+  )
+}
+
 /** The page head; the last crumb is the page itself and is not a link. */
 export function PageHead({
   ctx,
@@ -29,19 +51,10 @@ export function PageHead({
   secondLine?: string | null
   drawing?: Drawing | null
 }): ReactElement {
-  const t = dict(ctx.lang).reading
-  const all: Crumb[] = [{ label: t.home, href: paths.home(ctx.lang) }, ...crumbs]
   return (
     <div className="phead on-dark">
       <div className="wrap phead__in">
-        <nav className="crumbs" aria-label={t.crumbs}>
-          {all.map((c, i) => (
-            <Fragment key={i}>
-              {i > 0 ? <Icon name="chev" /> : null}
-              {c.href === undefined ? <span>{c.label}</span> : <a href={c.href}>{c.label}</a>}
-            </Fragment>
-          ))}
-        </nav>
+        <Crumbs ctx={ctx} crumbs={crumbs} />
         <h1>
           {heading}
           {secondLine === null || secondLine === undefined ? null : (

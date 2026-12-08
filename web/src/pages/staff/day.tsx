@@ -66,7 +66,13 @@ function Row({
               csrf={csrf}
               label={t.day.closeTime}
               className="btn btn--quiet btn--s"
-              hidden={{ date: vm.date, span: 'hours', from: hhmm(row.startsAt), to: end }}
+              hidden={{
+                date: vm.date,
+                span: 'hours',
+                from: hhmm(row.startsAt),
+                to: end,
+                back: 'day',
+              }}
             />
           </div>
         ) : null}

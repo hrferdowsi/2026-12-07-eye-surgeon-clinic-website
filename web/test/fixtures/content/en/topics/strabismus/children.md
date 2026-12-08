@@ -38,7 +38,7 @@ Treatment is not always an operation. Glasses and treatment for a lazy eye, depe
 
 In an operation the muscles on the outside of the eye are moved or shortened so that the two eyes line up. The inside of the eye is not opened.
 
->> The inside of the eye is not opened.
+> > The inside of the eye is not opened.
 
 ## Anaesthesia {#anaesthesia}
 

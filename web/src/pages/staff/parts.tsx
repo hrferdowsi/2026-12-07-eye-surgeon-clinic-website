@@ -193,6 +193,17 @@ export function StaffFrame({
       <main id="main" className="wrap staff-main" tabIndex={-1} data-staff-main="">
         {chrome.bookingsPaused ? <Notice icon="info">{<p>{t.bookingsPaused}</p>}</Notice> : null}
         {chrome.requestsPaused ? <Notice icon="info">{<p>{t.requestsPaused}</p>}</Notice> : null}
+        {chrome.done === null ? null : (
+          <Notice icon="check" role="status">
+            <p>
+              {chrome.done === 'corrected'
+                ? t.done.corrected
+                : tab === 'requests'
+                  ? t.done.requestDeleted
+                  : t.done.deleted}
+            </p>
+          </Notice>
+        )}
         {children}
       </main>
       <template data-notice="staff-failed">

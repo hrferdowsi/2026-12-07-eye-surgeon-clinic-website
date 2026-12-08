@@ -55,7 +55,7 @@ const CONTRACT: [RegExp, string[]][] = [
   [/^\/staff\/(bookings|requests)\/\d+\/edit\/$/, ['age', 'child', 'csrf', 'name', 'note', 'tel']],
   [/^\/staff\/(bookings|requests)\/\d+\/delete\/$/, ['csrf']],
   [/^\/staff\/requests\/\d+\/(called|closed)\/$/, ['csrf']],
-  [/^\/staff\/closures\/$/, ['csrf', 'date', 'from', 'note', 'span', 'to']],
+  [/^\/staff\/closures\/$/, ['back', 'csrf', 'date', 'from', 'note', 'span', 'to']],
   [/^\/staff\/closures\/\d+\/reopen\/$/, ['csrf']],
 ]
 
@@ -151,6 +151,27 @@ describe('staff pages', () => {
     expect(page('signin-wrong')).toContain('نام کاربری یا گذرواژه درست نیست.')
     expect(page('signin-ended')).toContain('برای ادامه دوباره وارد شوید.')
     expect(page('closures')).toContain('در این بازه ۱ نوبت هست.')
+  })
+
+  it('W13: the notice after a correction or deletion is a status above the list; none when done is null', () => {
+    const notice = (html: string) =>
+      /<div class="notice" role="status">[\s\S]*?<\/div><\/div>/.exec(body(html))?.[0] ?? ''
+    expect(notice(page('day-corrected'))).toContain('اصلاح ثبت شد.')
+    expect(notice(page('day-deleted'))).toContain('نوبت و مشخصات بیمار پاک شد.')
+    expect(notice(page('requests-deleted'))).toContain('درخواست و مشخصات بیمار پاک شد.')
+    const after = body(page('day-deleted'))
+    expect(after.indexOf('پاک شد.')).toBeLessThan(after.indexOf('class="rows'))
+    for (const id of ['day', 'requests'])
+      expect(body(page(id))).not.toMatch(/اصلاح ثبت شد|مشخصات بیمار پاک شد/)
+  })
+
+  it('W13: «بستن این ساعت» sends back=day with its one time', () => {
+    const close = forms(body(page('day'))).filter((f) => action(f) === '/staff/closures/')
+    expect(close.length).toBeGreaterThan(0)
+    for (const f of close) {
+      expect(f).toContain('<input type="hidden" name="back" value="day"/>')
+      expect(f).toContain('name="span" value="hours"')
+    }
   })
 
   it('no Arabic yeh or kaf in the staff words', () => {

@@ -1,6 +1,7 @@
 // The static build (architecture section 3.2): validates the configuration, writes the pages,
 // fingerprinted assets with Brotli and gzip copies, manifest.json and the budget report.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import {
   paths,
@@ -16,7 +17,9 @@ import type { PageContext } from '../components/context.js'
 import { dict } from '../i18n/index.js'
 import { imageEntries, type ImageEntry } from '../images/manifest.js'
 import { processImages } from '../images/pipeline.js'
+import { AboutPage } from '../pages/about.js'
 import { HomePage } from '../pages/home.js'
+import { OfficePage } from '../pages/office.js'
 import { TestPage } from '../pages/test-page.js'
 import { renderDocument, type ShellProps } from '../shell.js'
 import { FONTS, fontFor } from '../styles/fonts.js'
@@ -35,6 +38,20 @@ import { readingPages } from './reading-pages.js'
 import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
 import { minifyScript, readScript } from './scripts.js'
+import { glyphPath } from './glyph.js'
+import { favicon, PAGE_TEXT, robots, seoFor, sitemap } from './seo.js'
+
+/** The committed sharing images (D9; `npm run share-images -w web` writes them). */
+export const SHARE_DIR = new URL('../../assets/', import.meta.url)
+export const shareFile = (lang: Lang) => new URL(`share-${lang}.png`, SHARE_DIR)
+
+/** The tab icon's letter (design-spec standing decision 7). */
+const ICON_LETTER = 'ف'
+function iconGlyph(): ReturnType<typeof glyphPath> {
+  const require = createRequire(import.meta.url)
+  const ttf = require.resolve('vazirmatn/fonts/ttf/Vazirmatn-ExtraBold.ttf')
+  return glyphPath(readFileSync(ttf), ICON_LETTER)
+}
 
 export interface BuildOptions {
   productRoot: string
@@ -102,6 +119,16 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     images: Object.fromEntries([...images].filter(([name]) => name.startsWith('licence'))),
   })
 
+  const share = {} as Record<Lang, string | null>
+  for (const lang of LANGS) {
+    const file = shareFile(lang)
+    share[lang] = existsSync(file) ? out.emit(`share-${lang}.png`, readFileSync(file)) : null
+  }
+  out.write(
+    '/favicon.svg',
+    favicon(config.identity.tab_icon, config.identity.tab_icon === 'letter' ? iconGlyph() : null),
+  )
+
   const pages: Page[] = []
   const shell = {} as Record<Lang, number>
   for (const lang of LANGS) {
@@ -123,6 +150,15 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     }
     const fontBytes = readFileSync(font.source).length
     const counterpart = paths.home(lang === 'fa' ? 'en' : 'fa')
+    const text = PAGE_TEXT[lang]
+    const describe = (sentence: string) =>
+      `${sentence} ${t.officeLabel} ${config.office.office_line[lang]}.`
+    const seo = (path: string, other: string, sentence: string, jsonLd = false) =>
+      seoFor(config, lang, path, other, {
+        description: describe(sentence),
+        image: share[lang],
+        jsonLd,
+      })
 
     const hero = images.get('portrait')
     const heroBytes = hero?.files.find((f) => f.format === 'avif' && f.width === 720)?.bytes ?? 0
@@ -135,6 +171,16 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       html: renderDocument({
         ...base,
         title: t.title(name, config.doctor.role[lang]),
+        seo: seo(
+          paths.home(lang),
+          counterpart,
+          text.homeDescription(
+            name,
+            config.doctor.role[lang],
+            ctx.areas.map((a) => a.name).join(t.listSep),
+          ),
+          true,
+        ),
         seen,
         ...(hero === undefined ? {} : { hero }),
         alternate: { lang: lang === 'fa' ? 'en' : 'fa', href: counterpart },
@@ -144,6 +190,34 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       scripts: siteJsSize + seenSize,
       extra: fontBytes + heroBytes + theatreBytes,
     })
+
+    for (const [type, page, path] of [
+      ['about', AboutPage, paths.about],
+      ['office', OfficePage, paths.office],
+    ] as const) {
+      const other = path(lang === 'fa' ? 'en' : 'fa')
+      pages.push({
+        path: path(lang),
+        lang,
+        type,
+        counterpart: other,
+        html: renderDocument({
+          ...base,
+          title: type === 'about' ? text.about(name, config.doctor.role[lang]) : text.office(name),
+          seo: seo(
+            path(lang),
+            other,
+            type === 'about' ? text.aboutDescription(name) : text.officeDescription(name),
+            true,
+          ),
+          alternate: { lang: lang === 'fa' ? 'en' : 'fa', href: other },
+          bodyClass: 'has-bar',
+          children: el(page, { ctx }),
+        }),
+        scripts: siteJsSize,
+        extra: null,
+      })
+    }
 
     const testHtml = renderDocument({
       ...base,
@@ -163,7 +237,12 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         extra: null,
       })
     }
-    for (const built of readingPages({ ...ctx, content: content[lang] }, base, formsJs))
+    for (const built of readingPages(
+      { ...ctx, content: content[lang] },
+      base,
+      formsJs,
+      (path, other, d) => seo(path, other, d ?? text.articlesDescription(name)),
+    ))
       pages.push({
         ...built,
         scripts: siteJsSize + (built.html.includes(formsJs) ? formsJsSize : 0),
@@ -183,6 +262,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       firstLoad: page.extra === null ? null : html + page.scripts + page.extra,
     })
   }
+
+  const listed = pages.filter((p) => p.type !== 'test')
+  out.write(paths.sitemap(), sitemap(config, listed))
+  out.write(paths.robots(), robots(config))
 
   const manifest: BuildManifest = {
     version: 1,

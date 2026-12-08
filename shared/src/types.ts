@@ -116,6 +116,9 @@ export interface StaffChromeVM {
   /** Today's daily ceilings reached (R26a; architecture section 7). */
   bookingsPaused: boolean
   requestsPaused: boolean
+  /** Set on the first page after a correction or a deletion only (one-shot, held in the session,
+   *  never in an address); web shows the design's notice with role="status". */
+  done: 'corrected' | 'deleted' | null
 }
 export interface StaffSignInVM { problem: 'wrong' | 'locked' | 'ended' | null; user: string }
 

@@ -124,6 +124,7 @@ export function registerStaffEdit(app: FastifyInstance, deps: RouteDeps, kit: St
           })
         }
       })
+      kit.done(request, 'corrected')
       return seeOther(reply, backTo(found))
     })
     kit.onlyMethods(editPath, true)
@@ -141,7 +142,9 @@ export function registerStaffEdit(app: FastifyInstance, deps: RouteDeps, kit: St
           ? deleteBooking(deps.db, found.row.id)
           : deleteRequest(deps.db, found.row.id),
       )
-      return gone ? seeOther(reply, backTo(found)) : kit.notFound(reply)
+      if (!gone) return kit.notFound(reply)
+      kit.done(request, 'deleted')
+      return seeOther(reply, backTo(found))
     })
     kit.onlyMethods(deletePath, true)
   }

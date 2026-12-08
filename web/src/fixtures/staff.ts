@@ -36,6 +36,7 @@ const chrome = (extra: Partial<StaffChromeVM> = {}): StaffChromeVM => ({
   newRequests: 2,
   bookingsPaused: false,
   requestsPaused: false,
+  done: null,
   ...extra,
 })
 
@@ -303,6 +304,28 @@ export function staffStates(config: SiteConfig): StaffState[] {
         r.staff.day(
           dayVM(config, mixed, { chrome: chrome({ bookingsPaused: true, requestsPaused: true }) }),
         ),
+    },
+    {
+      id: 'day-corrected',
+      label: 'W13: after a correction',
+      render: (r) => r.staff.day(dayVM(config, mixed, { chrome: chrome({ done: 'corrected' }) })),
+    },
+    {
+      id: 'day-deleted',
+      label: 'W13: after a booking was deleted',
+      render: (r) => r.staff.day(dayVM(config, mixed, { chrome: chrome({ done: 'deleted' }) })),
+    },
+    {
+      id: 'requests-deleted',
+      label: 'W13: after a request was deleted',
+      render: (r) =>
+        r.staff.requests({
+          chrome: chrome({ done: 'deleted' }),
+          page: 1,
+          pages: 2,
+          total: 55,
+          items: requests,
+        }),
     },
     {
       id: 'requests',

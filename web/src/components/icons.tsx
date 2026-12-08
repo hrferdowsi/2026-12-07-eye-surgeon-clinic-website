@@ -17,6 +17,7 @@ const PATHS = {
   metro: ['M5.5 11h13M9 20.5l1.5-4M15 20.5l-1.5-4', 'M9 14v.1M15 14v.1'],
   lock: ['M8 10.5V8a4 4 0 0 1 8 0v2.5'],
   plus: ['M12 5v14M5 12h14'],
+  car: ['M4 16v-3l2-5.5h12l2 5.5v3M4 16h16M4 16v2.5M20 16v2.5', 'M7.5 13v.1M16.5 13v.1'],
   print: ['M7 8V4h10v4M7 17H4.5V9.5h15V17H17M7 14h10v6H7z'],
 } as const
 

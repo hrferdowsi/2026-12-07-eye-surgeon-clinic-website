@@ -14,7 +14,10 @@ export interface StaffKit {
   csrf: (request: FastifyRequest, reply: FastifyReply) => Promise<unknown>
   /** The session the guard set; every staff route runs behind the guard. */
   session(request: FastifyRequest): StaffSession
+  /** The chrome of a staff page. On a GET it takes the session's one-shot notice (`done`). */
   chrome(request: FastifyRequest): StaffChromeVM
+  /** Holds `done` for the session's next staff page, after a successful edit or delete. */
+  done(request: FastifyRequest, value: Done): void
   /** A staff document: no-store (app default) and noindex (rule 9). */
   page(reply: FastifyReply, status: number, html: string): Promise<FastifyReply>
   notFound(reply: FastifyReply): Promise<FastifyReply>
@@ -23,6 +26,8 @@ export interface StaffKit {
   onlyMethods(url: string, post: boolean): void
 }
 
+type Done = NonNullable<StaffChromeVM['done']>
+
 const OTHER_METHODS: readonly HTTPMethods[] = ['DELETE', 'OPTIONS', 'PATCH', 'POST', 'PUT']
 
 export function staffKit(app: FastifyInstance, deps: RouteDeps, csrf: StaffKit['csrf']): StaffKit {
@@ -30,9 +35,23 @@ export function staffKit(app: FastifyInstance, deps: RouteDeps, csrf: StaffKit['
     if (request.staff === null) throw new Error('staff route reached without a session')
     return request.staff
   }
+  // The one-shot notice, held server side and never in a cookie or an address. Keyed by the
+  // session's CSRF value, 256 random bits made per session, so a reused row id never inherits it.
+  // An entry lives until the session's next staff GET: a handful at most (2 or 3 staff users).
+  const notices = new Map<string, Done>()
+  const takeNotice = (request: FastifyRequest, s: StaffSession): Done | null => {
+    // A HEAD has no body to show it in, and a POST's own page is not the page after the 303.
+    if (request.method !== 'GET') return null
+    const value = notices.get(s.csrf) ?? null
+    notices.delete(s.csrf)
+    return value
+  }
   return {
     csrf,
     session,
+    done: (request, value) => {
+      notices.set(session(request).csrf, value)
+    },
     chrome: (request) => {
       const s = session(request)
       const now = nowSeconds(deps.clock)
@@ -42,6 +61,7 @@ export function staffKit(app: FastifyInstance, deps: RouteDeps, csrf: StaffKit['
         newRequests: newRequestCount(deps.db),
         bookingsPaused: ceilingReached(deps.db, deps.config, now),
         requestsPaused: requestCeilingReached(deps.db, deps.config, now),
+        done: takeNotice(request, s),
       }
     },
     page: (reply, status, html) => sendHtml(reply, status, html, true),

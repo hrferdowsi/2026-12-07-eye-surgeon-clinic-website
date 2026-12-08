@@ -51,7 +51,7 @@ export function joinList(items: readonly string[], lang: Lang): string {
   return `${items.slice(0, -1).join(t.listSep)}${t.and}${items.at(-1) ?? ''}`
 }
 
-function clock(hhmm: string, lang: Lang): string {
+export function clock(hhmm: string, lang: Lang): string {
   if (lang === 'en') return hhmm
   return digits(hhmm.endsWith(':00') ? String(Number(hhmm.slice(0, 2))) : hhmm, 'fa')
 }

@@ -14,7 +14,8 @@
     "build": "tsc -b tsconfig.build.json && node dist/build/cli.js",
     "test": "vitest run",
     "e2e": "playwright test",
-    "gallery": "node dist/build/gallery-cli.js"
+    "gallery": "node dist/build/gallery-cli.js",
+    "share-images": "tsc -b tsconfig.build.json && node dist/build/share-images.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

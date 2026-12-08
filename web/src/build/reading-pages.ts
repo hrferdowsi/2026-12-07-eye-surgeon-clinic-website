@@ -9,6 +9,7 @@ import { AreaPage, ArticlesIndex, TextPage } from '../pages/area.js'
 import type { ReadingContext } from '../pages/reading-context.js'
 import { ArticlePage, TopicPage } from '../pages/topic.js'
 import { renderDocument, type ShellProps } from '../shell.js'
+import type { Seo } from './seo.js'
 
 export interface BuiltPage {
   path: string
@@ -21,12 +22,18 @@ export interface BuiltPage {
 type Base = Omit<ShellProps, 'children' | 'title'>
 
 /** `formsScript`: the served forms.js, for the abroad page when its form is on. */
-export function readingPages(ctx: ReadingContext, base: Base, formsScript: string): BuiltPage[] {
+/** `seo`: the head data of a page from its path, counterpart and the file's sentence (null: the
+ *  page has none of its own, the articles index). */
+export function readingPages(
+  ctx: ReadingContext,
+  base: Base,
+  formsScript: string,
+  seo: (path: string, counterpart: string, description: string | null) => Seo,
+): BuiltPage[] {
   const { lang, content, config } = ctx
   const t = dict(lang)
   const other = otherLang(lang)
   const name = config.doctor.name[lang]
-  const describe = (d: string) => `${d} ${t.officeLabel} ${config.office.office_line[lang]}.`
   const out: BuiltPage[] = []
   const page = (
     type: string,
@@ -44,7 +51,7 @@ export function readingPages(ctx: ReadingContext, base: Base, formsScript: strin
       html: renderDocument({
         ...base,
         title: `${title} | ${name}`,
-        ...(description === null ? {} : { description: describe(description) }),
+        seo: seo(path, counterpart, description),
         alternate: { lang: other, href: counterpart },
         bodyClass: 'has-bar',
         ...(type === 'abroad' && config.abroad.form_on ? { formsScript } : {}),

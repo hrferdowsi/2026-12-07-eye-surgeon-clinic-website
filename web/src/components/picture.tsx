@@ -8,23 +8,33 @@ export interface PictureProps {
   image: ImageSet
   alt: string
   hero?: boolean
+  /** Replaces the set's `sizes` where the same set is laid out smaller (the about page head). */
+  sizes?: string
+  /** In the first screen but not the hero: neither lazy nor high priority. */
+  eager?: boolean
 }
 
-export function Picture({ image, alt, hero = false }: PictureProps): ReactElement {
+export function Picture({
+  image,
+  alt,
+  hero = false,
+  sizes = image.sizes,
+  eager = false,
+}: PictureProps): ReactElement {
   return (
     <picture>
       {image.sources.map((s) => (
-        <source key={s.type} type={s.type} srcSet={s.srcset} sizes={image.sizes} />
+        <source key={s.type} type={s.type} srcSet={s.srcset} sizes={sizes} />
       ))}
       <img
         src={image.src}
         srcSet={image.srcset}
-        sizes={image.sizes}
+        sizes={sizes}
         width={image.width}
         height={image.height}
         alt={alt}
         decoding="async"
-        {...(hero ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })}
+        {...(hero ? { fetchPriority: 'high' as const } : eager ? {} : { loading: 'lazy' as const })}
       />
     </picture>
   )

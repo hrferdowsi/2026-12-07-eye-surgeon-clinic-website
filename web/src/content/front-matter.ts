@@ -53,7 +53,7 @@ export function splitFile(
   try {
     raw = match?.[1] === undefined ? null : parse(match[1])
   } catch (e) {
-    problems.push(`front matter: ${e instanceof Error ? e.message.split('\n')[0] ?? '' : ''}`)
+    problems.push(`front matter: ${e instanceof Error ? (e.message.split('\n')[0] ?? '') : ''}`)
   }
   const rec: Record<string, unknown> =
     typeof raw === 'object' && raw !== null && !Array.isArray(raw)

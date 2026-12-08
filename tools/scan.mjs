@@ -55,7 +55,12 @@ const report = (file, what) => findings.push(`${file}: ${what}`)
 
 // Allowed origins: every URL in the configuration, the site's own, schema.org, SVG namespaces.
 function allowedOrigins() {
-  const origins = new Set(['https://schema.org', 'http://www.w3.org', 'https://www.w3.org'])
+  const origins = new Set([
+    'https://schema.org',
+    'http://www.w3.org',
+    'https://www.w3.org',
+    'http://www.sitemaps.org',
+  ])
   const configPath = join(root, 'config', 'site.yaml')
   if (!existsSync(configPath)) return origins
   const walkValues = (node) => {

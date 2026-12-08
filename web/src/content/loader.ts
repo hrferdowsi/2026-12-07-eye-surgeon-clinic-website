@@ -90,9 +90,10 @@ const byOrder = (x: Doc, y: Doc) =>
 export function loadContent(contentDir: string, config: SiteConfig): Record<Lang, Content> {
   const problems: string[] = []
   const areaIds = config.areas.list.map((a) => a.id)
-  const files = Object.fromEntries(
-    LANGS.map((l) => [l, listFiles(join(contentDir, l))]),
-  ) as Record<Lang, string[]>
+  const files = Object.fromEntries(LANGS.map((l) => [l, listFiles(join(contentDir, l))])) as Record<
+    Lang,
+    string[]
+  >
 
   // Criterion 1: every file exists at the same path in both languages.
   for (const lang of LANGS) {
@@ -123,7 +124,9 @@ export function loadContent(contentDir: string, config: SiteConfig): Record<Lang
         const lines = source.split('\n')
         lines.forEach((l, n) => {
           if (ARABIC_LETTERS.test(l))
-            problems.push(`${name}: line ${String(n + 1)}: Arabic yeh or kaf (U+064A, U+0643); write U+06CC and U+06A9 (R2)`)
+            problems.push(
+              `${name}: line ${String(n + 1)}: Arabic yeh or kaf (U+064A, U+0643); write U+06CC and U+06A9 (R2)`,
+            )
         })
       }
       const { fm, body, problems: fmProblems } = splitFile(source, where.kind)
@@ -168,7 +171,9 @@ export function loadContent(contentDir: string, config: SiteConfig): Record<Lang
   }
   for (const lang of LANGS) checkLinks(result[lang], problems)
   if (problems.length > 0)
-    throw new ContentError(`content: ${String(problems.length)} problem(s)\n  ${problems.join('\n  ')}`)
+    throw new ContentError(
+      `content: ${String(problems.length)} problem(s)\n  ${problems.join('\n  ')}`,
+    )
   return result
 }
 

@@ -18,6 +18,9 @@ export interface StaffDict {
   /** W9: R26a, architecture section 7: the ceilings reached today. */
   bookingsPaused: string
   requestsPaused: string
+  /** The notice on the first page after a correction or a deletion (W13; the design's
+   *  «States»). The request deletion sentence is "W13". */
+  done: { corrected: string; deleted: string; requestDeleted: string }
   failed: string
   failedRest: string
   offline: string
@@ -238,6 +241,11 @@ export const staffFa: StaffDict = {
   newCount: (n) => `${n} تازه`,
   bookingsPaused:
     'سقف نوبت‌های اینترنتی امروز پر شده است؛ تا پایان امروز در سایت نوبتی گرفته نمی‌شود.',
+  done: {
+    corrected: 'اصلاح ثبت شد.',
+    deleted: 'نوبت و مشخصات بیمار پاک شد.',
+    requestDeleted: 'درخواست و مشخصات بیمار پاک شد.',
+  },
   requestsPaused: 'سقف درخواست‌های تماس امروز پر شده است؛ تا پایان امروز درخواستی از سایت نمی‌رسد.',
   failed: 'ثبت نشد.',
   failedRest: 'دوباره تلاش کنید. اگر باز هم نشد، صفحه را دوباره باز کنید.',

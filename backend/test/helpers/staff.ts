@@ -8,6 +8,7 @@ import type {
   StaffEditVM,
   StaffFindVM,
   StaffRequestsVM,
+  StaffWeekVM,
 } from '@clinic/shared'
 import { FIXED_NOW } from '@clinic/shared/fixtures'
 import type { LightMyRequestResponse } from 'fastify'
@@ -75,6 +76,7 @@ interface StaffVmOf {
   'staff.confirm': StaffConfirmVM
   'staff.edit': StaffEditVM
   'staff.closures': StaffClosuresVM
+  'staff.week': StaffWeekVM
 }
 
 /** The model of the last staff render named `name`. */

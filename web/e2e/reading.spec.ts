@@ -29,6 +29,8 @@ const TYPES = [
   { type: 'articles', path: 'articles/' },
   { type: 'questions', path: 'questions/' },
   { type: 'privacy', path: 'privacy/' },
+  { type: 'about', path: 'about/' },
+  { type: 'office', path: 'office/' },
 ] as const
 const LANGS = [
   { lang: 'fa', prefix: '/', book: 'گرفتن نوبت' },
