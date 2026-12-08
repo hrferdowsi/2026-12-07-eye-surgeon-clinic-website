@@ -5,6 +5,7 @@ import { BODIES, NAMES } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { closeDatabase } from '../src/db/index.js'
 import { readManifest } from '../src/http/manifest.js'
+import { logText } from './helpers/logs.js'
 import { testApp } from './helpers/app.js'
 import { FIXTURE_OUT } from './helpers/fixture-out.js'
 
@@ -271,7 +272,7 @@ describe('http: logging (R37a)', () => {
       route: '/en/booking/done/:viewKey/',
       status: 404,
     })
-    const all = logs.join('')
+    const all = logText(logs)
     for (const secret of [
       '203.0.113.77',
       '?ref',

@@ -1,11 +1,12 @@
 // `npm run gallery -w web` (standards section 8, S4): renders every fixture state with the real
 // renderer into OUT_DIR/public/_gallery/<state>/ and /en/_gallery/<state>/, beside a build that
-// already exists, plus the fixture ticket's calendar file. Never part of a production build: the
+// already exists, plus the fixture ticket's calendar file and the staff views (W9). Never part of a production build: the
 // static build empties public/ and does not run this. It reports the booking page's compressed
 // size with every week of times (standards section 10) and fails over that budget.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { readBuiltConfig, type Lang } from '@clinic/shared'
+import { staffStates } from '../fixtures/staff.js'
 import { fixtureTicket, galleryStates } from '../fixtures/states.js'
 import { createRenderer } from '../renderer.js'
 import { brotliSize } from './assets.js'
@@ -39,6 +40,12 @@ export function writeGallery(outDir: string): GalleryResult {
       if (state.id === 'booking') result.bookingBytes[lang] = brotliSize(html)
     }
     write(`${base}visit.ics`, renderer.visitIcs(fixtureTicket(config), lang))
+  }
+  // The staff pages are Persian only (R38 withdrawn): under /_gallery/ alone.
+  for (const state of staffStates(config)) {
+    const path = `/${GALLERY}/${state.id}/`
+    write(`${path}index.html`, state.render(renderer))
+    result.pages.push({ id: state.id, lang: 'fa', path, label: state.label })
   }
   writeFileSync(join(outDir, 'gallery.json'), `${JSON.stringify(result, null, 2)}\n`)
   return result

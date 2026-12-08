@@ -15,6 +15,9 @@ const PATHS = {
   info: ['M12 11v5.5M12 7.6v.1'],
   alert: ['M12 7.5v5.5M12 16.4v.1'],
   metro: ['M5.5 11h13M9 20.5l1.5-4M15 20.5l-1.5-4', 'M9 14v.1M15 14v.1'],
+  lock: ['M8 10.5V8a4 4 0 0 1 8 0v2.5'],
+  plus: ['M12 5v14M5 12h14'],
+  print: ['M7 8V4h10v4M7 17H4.5V9.5h15V17H17M7 14h10v6H7z'],
 } as const
 
 export type IconName = keyof typeof PATHS
@@ -31,6 +34,8 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
       return <circle cx="12" cy="12" r="8.5" />
     case 'metro':
       return <rect x="5.5" y="3.5" width="13" height="13" rx="3" />
+    case 'lock':
+      return <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
     default:
       return null
   }

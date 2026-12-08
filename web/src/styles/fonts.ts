@@ -18,7 +18,10 @@ export interface FontFile {
   name: string
   family: string
   lang: Lang
-  source: string
+  /** Path of the font file in its package. A getter, resolved only when the build reads it, so
+   * the renderer (which needs the name only) loads without the font packages, which are
+   * devDependencies. */
+  readonly source: string
   weight: string
   /** The web font's own ascent and descent, as a fraction of the em (measured). */
   ascent: number
@@ -36,7 +39,9 @@ export const FONTS: readonly FontFile[] = [
     name: 'vazirmatn-nl.woff2',
     family: 'Vazirmatn',
     lang: 'fa',
-    source: require.resolve('vazirmatn/misc/Non-Latin/fonts/webfonts/Vazirmatn-NL[wght].woff2'),
+    get source() {
+      return require.resolve('vazirmatn/misc/Non-Latin/fonts/webfonts/Vazirmatn-NL[wght].woff2')
+    },
     weight: '100 900',
     ascent: 1.03,
     descent: 0.54,
@@ -57,8 +62,9 @@ export const FONTS: readonly FontFile[] = [
     name: 'atkinson-hyperlegible-next.woff2',
     family: 'Atkinson Hyperlegible Next',
     lang: 'en',
-    source:
-      require.resolve('@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2'),
+    get source() {
+      return require.resolve('@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2')
+    },
     weight: '200 800',
     ascent: 0.98,
     descent: 0.32,

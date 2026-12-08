@@ -107,6 +107,12 @@ describe('form rules', () => {
       { field: 'date', code: 'invalid' },
       { field: 'to', code: 'invalid' },
     ])
+    expect(
+      closureForm({ date: '۲۰۲۶-۱۲-۱۴', span: 'hours', from: '۱۶:۰۰', to: '۱۷:۰۰' }, '2026-12-12'),
+    ).toMatchObject({
+      ok: true,
+      data: { date: '2026-12-14', hours: { from: '16:00', to: '17:00' } },
+    })
     expect(findForm({ q: '۰۹۱۲ ۰۰۰ ۰۰۱۱' })).toMatchObject({ ok: true, data: { kind: 'phone' } })
   })
 })

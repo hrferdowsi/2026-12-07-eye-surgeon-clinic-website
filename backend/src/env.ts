@@ -52,6 +52,31 @@ export function databasePathOf(env: NodeJS.ProcessEnv): string {
   return resolve(value(env, 'DATABASE_PATH') ?? 'data/clinic.db')
 }
 
+export interface CommandEnv {
+  outDir: string
+  databasePath: string
+  backupDir: string
+  fakeNow: number | null
+}
+
+/** What the backup and clean-up commands read: paths and, outside production, FAKE_NOW. */
+export function readCommandEnv(env: NodeJS.ProcessEnv): CommandEnv {
+  const fakeText = value(env, 'FAKE_NOW')
+  if (fakeText !== null && value(env, 'NODE_ENV') === 'production') {
+    throw new EnvError('FAKE_NOW', 'refused in production')
+  }
+  const fakeNow = fakeText === null ? null : parseFakeNow(fakeText)
+  if (fakeText !== null && fakeNow === null) {
+    throw new EnvError('FAKE_NOW', 'must be an ISO 8601 instant with its offset')
+  }
+  return {
+    outDir: resolve(value(env, 'OUT_DIR') ?? 'out'),
+    databasePath: databasePathOf(env),
+    backupDir: resolve(value(env, 'BACKUP_DIR') ?? 'data/backups'),
+    fakeNow,
+  }
+}
+
 /** Reads and checks every variable the server uses. Throws EnvError on the first fault. */
 export function readEnv(env: NodeJS.ProcessEnv): Env {
   const nodeEnv = value(env, 'NODE_ENV') ?? 'development'

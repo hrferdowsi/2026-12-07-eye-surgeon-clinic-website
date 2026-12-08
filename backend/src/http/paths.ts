@@ -10,6 +10,16 @@ export function pathOf(url: string): string {
   return q === -1 ? url : url.slice(0, q)
 }
 
+/** The path as the router matches it: without the query, percent-decoded. Null when the
+ *  encoding is malformed, so a caller deciding access can refuse rather than pass. */
+export function decodedPathOf(url: string): string | null {
+  try {
+    return decodeURIComponent(pathOf(url))
+  } catch {
+    return null
+  }
+}
+
 /** English under /en/, Persian everywhere else (R19). */
 export function langOf(path: string): Lang {
   return path === '/en' || path.startsWith('/en/') ? 'en' : 'fa'

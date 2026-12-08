@@ -15,7 +15,13 @@ import {
 import { clientAddress } from '../limits/index.js'
 import { sendError } from './errors.js'
 import { bodyOf, getRedirect, seeOther, sendHtml, type RouteDeps } from './forms.js'
-import { pathOf } from './paths.js'
+import { decodedPathOf } from './paths.js'
+import { registerStaffBookings } from './staff-bookings.js'
+import { registerStaffClosures } from './staff-closures.js'
+import { registerStaffDay } from './staff-day.js'
+import { registerStaffEdit } from './staff-edit.js'
+import { staffKit } from './staff-kit.js'
+import { registerStaffRequests } from './staff-requests.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -58,15 +64,20 @@ export function registerStaff(app: FastifyInstance, deps: RouteDeps): void {
 
   app.decorateRequest('staff', null)
 
-  // Rule 9: every staff answer, redirects and error pages included.
+  // Rule 9: every staff answer, redirects and error pages included. Decided on the decoded path,
+  // as the router matches it; a path that cannot be decoded is marked too.
   app.addHook('onSend', async (request, reply) => {
-    if (isStaffPath(pathOf(request.url))) reply.header('x-robots-tag', 'noindex')
+    const path = decodedPathOf(request.url)
+    if (path === null || isStaffPath(path)) reply.header('x-robots-tag', 'noindex')
   })
 
-  // Rule 16, staff POST steps 1 and 2 (before the body is read): session, then Origin.
+  // Rule 16, staff POST steps 1 and 2 (before the body is read): session, then Origin. The router
+  // matches the percent-decoded path (`/%73taff/day/` reaches `/staff/day/`), so the guard decides
+  // on that; a path that cannot be decoded never passes (criterion 7).
   app.addHook('onRequest', async (request, reply) => {
     if (reply.sent) return
-    const path = pathOf(request.url)
+    const path = decodedPathOf(request.url)
+    if (path === null) return sendError(reply, deps.renderer, 'fa', 400)
     if (!path.startsWith('/staff/') || path === signInPath) return
     const found = sessionOf(deps.db, deps.clock, request.cookies[cookieName])
     if (found.kind !== 'ok') return seeOther(reply, signInPath)
@@ -128,6 +139,13 @@ export function registerStaff(app: FastifyInstance, deps: RouteDeps): void {
       return seeOther(reply, paths.staff.today())
     },
   )
+
+  const kit = staffKit(app, deps, csrf)
+  registerStaffDay(app, deps, kit)
+  registerStaffBookings(app, deps, kit)
+  registerStaffEdit(app, deps, kit)
+  registerStaffRequests(app, deps, kit)
+  registerStaffClosures(app, deps, kit)
 
   getRedirect(app, paths.staff.signOut(), paths.staff.home())
   app.post(paths.staff.signOut(), { preHandler: csrf }, async (request, reply) => {

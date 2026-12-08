@@ -18,19 +18,19 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
     "@playwright/test": "1.65.2",
     "@types/markdown-it": "14.2.0",
     "@types/react": "19.3.3",
-    "@types/react-dom": "19.3.0"
-  },
-  "dependencies": {
-    "@clinic/shared": "*",
-    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "@types/react-dom": "19.3.0",
     "markdown-it": "15.0.3",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
     "sharp": "0.35.6",
     "vazirmatn": "33.0.3",
     "yaml": "2.9.1"
+  },
+  "dependencies": {
+    "@clinic/shared": "*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

@@ -1,0 +1,128 @@
+// B10: closing a day or hours, the list with the bookings inside, reopening (R33, criterion 7).
+import { BODIES, NAMES, PHONES, SLOT } from '@clinic/shared/fixtures'
+import { describe, expect, it } from 'vitest'
+import { insertBooking } from '../src/db/index.js'
+import { count, lastVm, post } from './helpers/forms.js'
+import { bookingRow } from './helpers/rows.js'
+import { staffTest, staffVm } from './helpers/staff.js'
+import { tehran } from './helpers/staff-data.js'
+
+const MONDAY = '2026-12-14'
+const SLOT_START = tehran(SLOT)
+const staffBooking = {
+  slot: SLOT,
+  name: NAMES.fa2,
+  tel: PHONES.landlineLocal,
+  child: 'no',
+  reason: 'orbit',
+}
+
+describe('closures (R33, criterion 7)', () => {
+  it('R33, criterion 7: a closed time cannot be booked by a patient or by staff; reopening frees it', async () => {
+    const s = await staffTest()
+    const res = await s.post('/staff/closures/', { date: MONDAY, span: 'day', note: 'away' })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/staff/closures/')
+    expect(s.db.prepare('SELECT starts_at, ends_at, note, created_by FROM closure').get()).toEqual({
+      starts_at: tehran(`${MONDAY}T00:00`),
+      ends_at: tehran(`${MONDAY}T00:00`) + 86_400,
+      note: 'away',
+      created_by: s.accountId,
+    })
+    await s.app.inject({ url: '/booking/' })
+    const day = lastVm(s.calls, 'booking')
+      .weeks.flatMap((w) => w.days)
+      .find((d) => d.date === MONDAY)
+    expect(day?.state).toBe('closed')
+    expect((await post(s.app, '/booking/', BODIES.booking)).statusCode).toBe(409)
+    expect((await s.post('/staff/bookings/', staffBooking)).statusCode).toBe(409)
+    expect((await s.get(`/staff/bookings/new/${MONDAY}/1615/`)).statusCode).toBe(200)
+    expect(staffVm(s.calls, 'staff.bookingForm')).toMatchObject({
+      fixedSlot: null,
+      choices: [],
+      form: { problem: 'taken' },
+    })
+    expect(count(s.db, 'booking')).toBe(0)
+
+    await s.get('/staff/closures/')
+    const id = staffVm(s.calls, 'staff.closures').items[0]?.id ?? 0
+    const reopened = await s.post(`/staff/closures/${String(id)}/reopen/`)
+    expect(reopened.statusCode).toBe(303)
+    expect(reopened.headers.location).toBe('/staff/closures/')
+    expect((await post(s.app, '/booking/', BODIES.booking)).statusCode).toBe(303)
+    expect((await s.post(`/staff/closures/${String(id)}/reopen/`)).statusCode).toBe(404)
+    expect((await s.get(`/staff/closures/${String(id)}/reopen/`)).headers.location).toBe(
+      '/staff/closures/',
+    )
+  })
+
+  it('R33: closing a span that holds bookings cancels none, and the closure lists them', async () => {
+    const s = await staffTest()
+    const inside = insertBooking(s.db, bookingRow(SLOT_START))
+    insertBooking(s.db, bookingRow(tehran(`${MONDAY}T18:00`)))
+    const res = await s.post('/staff/closures/', {
+      date: '۲۰۲۶-۱۲-۱۴',
+      span: 'hours',
+      from: '۱۶:۰۰',
+      to: '17:00',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(s.db.prepare("SELECT count(*) AS n FROM booking WHERE status = 'booked'").get()).toEqual(
+      {
+        n: 2,
+      },
+    )
+    await s.post('/staff/closures/', { date: '2026-12-16', span: 'day' })
+    await s.get('/staff/closures/')
+    const vm = staffVm(s.calls, 'staff.closures')
+    expect(vm.items.map((c) => [c.wholeDay, c.bookings.map((b) => b.id)])).toEqual([
+      [false, [inside]],
+      [true, []],
+    ])
+    expect(vm.items[0]).toMatchObject({
+      startsAt: '2026-12-14T12:30:00Z',
+      endsAt: '2026-12-14T13:30:00Z',
+    })
+    expect(vm.officeDays[0]).toBe('2026-12-12')
+    expect(vm.officeDays).toContain(MONDAY)
+    expect(vm.officeDays).not.toContain('2026-12-15')
+    // The day list shows the booking in its place and closed rows for the rest of the span.
+    await s.get(`/staff/day/${MONDAY}/`)
+    expect(
+      staffVm(s.calls, 'staff.day')
+        .rows.slice(0, 5)
+        .map((r) => r.kind),
+    ).toEqual(['closed', 'booking', 'closed', 'closed', 'free'])
+  })
+
+  it('R33: a past day, `to` not after `from`, a missing time or an over-long note answer 422', async () => {
+    const s = await staffTest()
+    const cases: [Record<string, string>, { field: string; code: string }[]][] = [
+      [{ date: '2026-12-11', span: 'day' }, [{ field: 'date', code: 'invalid' }]],
+      [
+        { date: MONDAY, span: 'hours', from: '17:00', to: '16:00' },
+        [{ field: 'to', code: 'invalid' }],
+      ],
+      [{ date: MONDAY, span: 'hours', to: '16:00' }, [{ field: 'from', code: 'required' }]],
+      [
+        { date: MONDAY, span: 'hours', from: '24:00', to: '25:00' },
+        [
+          { field: 'from', code: 'invalid' },
+          { field: 'to', code: 'invalid' },
+        ],
+      ],
+      [{ date: MONDAY, span: 'week' }, [{ field: 'span', code: 'invalid' }]],
+      [{ date: MONDAY, span: 'day', note: 'x'.repeat(121) }, [{ field: 'note', code: 'too_long' }]],
+    ]
+    for (const [body, errors] of cases) {
+      const res = await s.post('/staff/closures/', body)
+      expect(res.statusCode, JSON.stringify(body)).toBe(422)
+      expect(staffVm(s.calls, 'staff.closures').form.errors).toEqual(errors)
+    }
+    expect(s.db.prepare('SELECT count(*) AS n FROM closure').get()).toEqual({ n: 0 })
+    // Today is allowed.
+    expect((await s.post('/staff/closures/', { date: '2026-12-12', span: 'day' })).statusCode).toBe(
+      303,
+    )
+  })
+})

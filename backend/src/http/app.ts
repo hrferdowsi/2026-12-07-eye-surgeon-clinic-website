@@ -44,7 +44,22 @@ const IMMUTABLE = 'public, max-age=31536000, immutable'
 const FORM_TYPE = /^application\/x-www-form-urlencoded\s*(;|$)/i
 
 export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
+  const policy = contentSecurityPolicy(deps.manifest)
+  const common = (reply: FastifyReply) => {
+    reply.header('content-security-policy', policy)
+    reply.header('referrer-policy', 'same-origin')
+    reply.header('x-content-type-options', 'nosniff')
+    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store')
+  }
   const app = Fastify({
+    // A path whose percent-encoding is malformed is refused by the router before any hook runs;
+    // it gets the error page and the headers of every response here (rules 8, 15). Its path is
+    // unreadable, so it may be a staff path: noindex.
+    frameworkErrors: (_error, request, reply) => {
+      common(reply)
+      reply.header('x-robots-tag', 'noindex')
+      void sendError(reply, deps.renderer, langOf(pathOf(request.url)), 400)
+    },
     logger: {
       level: deps.logLevel,
       ...(deps.logStream ? { stream: deps.logStream } : {}),
@@ -54,14 +69,9 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
     bodyLimit: LIMITS.bodyBytes,
     trustProxy: false,
   })
-  const policy = contentSecurityPolicy(deps.manifest)
-
   // Rule 8 on every response; rule 9: anything that has not chosen its caching is dynamic.
   app.addHook('onSend', async (_request, reply) => {
-    reply.header('content-security-policy', policy)
-    reply.header('referrer-policy', 'same-origin')
-    reply.header('x-content-type-options', 'nosniff')
-    if (!reply.hasHeader('cache-control')) reply.header('cache-control', 'no-store')
+    common(reply)
   })
 
   // R37a: one line per request; the route pattern, never the raw path, query or address.

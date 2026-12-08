@@ -1,6 +1,7 @@
 // Writes a small build output (OUT_DIR) for the server's tests and for `npm run dev` until web/
 // builds pages: manifest.json (BuildManifest), site.config.json from the sample configuration, and
-// public/ pages with .br and .gz copies. The policy hashes are computed from the inlined bytes.
+// public/ pages with .br and .gz copies, and a minimal web-render.json so the compiled server can
+// construct the real renderer (process tests). The policy hashes are computed from the inlined bytes.
 // Usage: node test/fixtures/make-out.mjs [outDir]
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -65,6 +66,14 @@ export function makeFixtureOut(outDir = FIXTURE_OUT) {
     ],
   }
   write(join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2), false)
+  // The shape web/src/build/render-data.ts reads; no area, image or real stylesheet is needed here.
+  const renderData = {
+    version: 1,
+    css: { public: STYLE, staff: STYLE },
+    areas: { fa: [], en: [] },
+    images: {},
+  }
+  write(join(outDir, 'web-render.json'), JSON.stringify(renderData), false)
   const configDir = mkdtempSync(join(tmpdir(), 'clinic-config-'))
   try {
     writeBuiltConfig(writeConfig(configDir, 'sample'), outDir)

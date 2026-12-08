@@ -1,16 +1,31 @@
 // W4: the reading pages in a browser: page checks on every type in both languages, with the
 // minimum age unset (`sample`) and set (`filled`); T2's first screen; the sticky visit panel; R9a.
+import { readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { testConfig } from '@clinic/shared/fixtures'
 import { formatPhone } from '../dist/format.js'
 import { baseUrl, type Variant } from './support/env.js'
 import { shortAtEnd } from './support/motion.js'
+import { REAL_CONTENT } from '../test/support/content-fixture.js'
 import { checkPage, settle } from './support/page-check.js'
+
+// Every topic and article of the real content set (T6), by its path under a language.
+const md = (dir: string): string[] =>
+  readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => relative(dir, join(dir, f)).replace(/\.md$/, '/'))
+    .sort()
+const REAL_PAGES = [
+  ...md(join(REAL_CONTENT, 'en', 'topics')),
+  ...md(join(REAL_CONTENT, 'en', 'articles')).map((p) => `articles/${p}`),
+]
+const FIRST_ARTICLE = REAL_PAGES.find((p) => p.startsWith('articles/')) ?? 'articles/'
 
 const TYPES = [
   { type: 'area', path: 'strabismus/' },
   { type: 'topic', path: 'strabismus/children/' },
-  { type: 'article', path: 'articles/sample/' },
+  { type: 'article', path: FIRST_ARTICLE },
   { type: 'articles', path: 'articles/' },
   { type: 'questions', path: 'questions/' },
   { type: 'privacy', path: 'privacy/' },
@@ -29,6 +44,14 @@ for (const variant of VARIANTS)
       }) => {
         expect(await checkPage(browser, `${baseUrl(variant)}${prefix}${path}`)).toEqual([])
       })
+
+for (const { prefix } of LANGS)
+  for (const path of REAL_PAGES)
+    test(`T6 criterion 9: the page checks pass on the real page ${prefix}${path}`, async ({
+      browser,
+    }) => {
+      expect(await checkPage(browser, `${baseUrl('filled')}${prefix}${path}`)).toEqual([])
+    })
 
 for (const { lang, prefix, book } of LANGS) {
   const url = `${baseUrl('sample')}${prefix}strabismus/children/`

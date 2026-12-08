@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { BudgetError } from '../src/build/budget.js'
 import { buildSite, type BuildResult } from '../src/build/build.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { fixtureContent, REAL_CONTENT } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-build-'))
 // Only the small print goes through the pipeline here: the shell, not the photographs, is under test.
@@ -22,6 +23,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    contentDir: fixtureContent(join(tmp(), 'content')),
     testPages: true,
     images,
   })
@@ -107,10 +109,23 @@ describe('static build', () => {
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(tmp(), 'sample'),
       outDir: tmp(),
+      contentDir: fixtureContent(join(tmp(), 'content')),
       images,
       budgets: { html: 5_000, scripts: 5_000, homeTotal: 200_000 },
     })
     await expect(run).rejects.toThrow(BudgetError)
     await expect(run).rejects.toThrow(/\/: HTML with CSS \d+ B over 5000 B/)
   })
+
+  // T6: the real content set, as it is in product/content, with the real photographs.
+  it('T6: the real content set in product/content loads, builds and keeps every page in budget', async () => {
+    const real = await buildSite({
+      productRoot: PRODUCT_ROOT,
+      configPath: writeConfig(tmp(), 'sample'),
+      outDir: tmp(),
+      contentDir: REAL_CONTENT,
+    })
+    expect(real.manifest.pages.length).toBeGreaterThan(result.manifest.pages.length)
+    for (const w of real.weights) expect(w.html).toBeLessThanOrEqual(25_000)
+  }, 120_000)
 })

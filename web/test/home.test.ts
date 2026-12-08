@@ -1,15 +1,15 @@
 // W3: the shared layout and the home page, rendered from the fixtures' configurations.
-import { join } from 'node:path'
 import type { Lang } from '@clinic/shared'
-import { PRODUCT_ROOT, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
+import { testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { readAreas, readArticles } from '../src/build/content.js'
 import type { PageContext } from '../src/components/context.js'
 import { HomePage } from '../src/pages/home.js'
+import { FIXTURE_CONTENT } from './support/content-fixture.js'
 
-const content = join(PRODUCT_ROOT, 'content')
+const content = FIXTURE_CONTENT
 
 function render(variant: ConfigVariant, lang: Lang): string {
   const config = testConfig(variant)

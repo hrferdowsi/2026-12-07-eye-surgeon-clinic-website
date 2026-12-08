@@ -171,10 +171,9 @@
     })
   }
 
-  // Each region once: steps, conditional fields, counters, the empty token, the reason (R29).
-  const setup = (region) => {
-    const form = region.tagName === 'FORM' ? region : null
-    if (form && region.dataset.formRegion === 'booking') booking(form)
+  // Fields shown only for one answer: the age for a child, the other country, the hours of a
+  // closure. At start a field already on screen stays until the reader answers (late script).
+  const toggles = (region) => {
     const toggle = (name, box, show) => {
       const field = $(box, region)
       if (!field) return
@@ -183,13 +182,20 @@
         const visible = show(v ? v.value : '')
         if (field.hidden === visible) keep(document.activeElement, () => (field.hidden = !visible))
       }
-      // At start a field already on screen stays until the reader answers (late script).
       const rect = field.getBoundingClientRect()
       if (rect.bottom < 0 || rect.top > innerHeight || field.closest('[hidden]')) sync()
       region.addEventListener('change', (e) => e.target.name === name && sync())
     }
     toggle('child', '[data-age]', (v) => v === 'yes')
     toggle('country', '[data-country-other]', (v) => v === 'other')
+    toggle('span', '[data-hours]', (v) => v === 'hours')
+  }
+
+  // Each region once: steps, conditional fields, counters, the empty token, the reason (R29).
+  const setup = (region) => {
+    const form = region.tagName === 'FORM' ? region : null
+    if (form && region.dataset.formRegion === 'booking') booking(form)
+    toggles(region)
     $$('textarea[data-counter]', region).forEach((t) => {
       const out = document.getElementById(t.dataset.counter)
       const count = () => {
@@ -223,5 +229,130 @@
     })
   }
 
-  $$('[data-form-region]').forEach(setup)
+  // Staff pages (W9; R32; D10). An action form is sent with fetch: the redirect is the answer
+  // and is followed; no answer in 15 s, or any other answer, shows the not-saved notice above
+  // the list and leaves the row as it was. The cancel and delete questions, ordinary pages
+  // without script, open in a native modal dialog: the browser keeps focus inside it and Escape
+  // closes it; focus then returns to the link that opened it.
+  const staff = (main) => {
+    const clear = () => $$('[data-js-notice]').forEach((n) => n.remove())
+    const show = (name) => {
+      clear()
+      const t = $(`template[data-notice="${name}"]`)
+      if (!t) return
+      const el = t.content.firstElementChild.cloneNode(true)
+      el.setAttribute('data-js-notice', '')
+      main.prepend(el)
+      if (name === 'staff-failed') focus(el)
+    }
+    const controls = () => $$('[data-staff-action] button, a[data-dialog-link]')
+    const lock = (on) =>
+      controls().forEach((b) =>
+        on ? b.setAttribute('aria-disabled', 'true') : b.removeAttribute('aria-disabled'),
+      )
+    const offline = () => {
+      show('staff-offline')
+      lock(true)
+    }
+    addEventListener('offline', offline)
+    addEventListener('online', () => {
+      clear()
+      lock(false)
+    })
+    if (!navigator.onLine) offline()
+
+    const dialog = document.createElement('dialog')
+    dialog.className = 'dialog'
+    let opener = null
+    dialog.addEventListener('close', () => {
+      dialog.replaceChildren()
+      dialog.remove()
+      if (opener && opener.isConnected) opener.focus()
+      opener = null
+    })
+
+    const get = async (url, init) => {
+      const stop = new AbortController()
+      const timer = setTimeout(() => stop.abort(), WAIT)
+      try {
+        return await fetch(url, { ...init, signal: stop.signal, credentials: 'same-origin' })
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+
+    const act = async (form) => {
+      if (form.dataset.busy || !navigator.onLine) return
+      const button = $('button[type=submit]', form)
+      const label = button && button.textContent
+      form.dataset.busy = '1'
+      if (button) {
+        if (button.dataset.sending) button.textContent = button.dataset.sending
+        button.setAttribute('aria-disabled', 'true')
+      }
+      try {
+        const res = await get(form.action, {
+          method: 'POST',
+          body: new URLSearchParams(new FormData(form)),
+        })
+        if (res.ok && res.redirected) return void location.assign(res.url)
+      } catch {
+        // No answer in time, or no connection: the same notice.
+      }
+      delete form.dataset.busy
+      if (button) {
+        button.textContent = label
+        button.removeAttribute('aria-disabled')
+      }
+      if (dialog.open) dialog.close()
+      show(navigator.onLine ? 'staff-failed' : 'staff-offline')
+    }
+
+    const open = async (a) => {
+      try {
+        const res = await get(a.href)
+        const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
+        const part = res.ok && $('[data-dialog]', doc)
+        if (!part) throw new Error('no question')
+        $$('script, style', part).forEach((n) => n.remove())
+        dialog.replaceChildren(...document.importNode(part, true).childNodes)
+        dialog.setAttribute('role', 'alertdialog')
+        dialog.setAttribute('aria-labelledby', part.getAttribute('aria-labelledby') || '')
+        opener = a
+        document.body.append(dialog)
+        dialog.showModal()
+        const safe = $('[data-dialog-close]', dialog)
+        if (safe && !$('input:not([type=hidden])', dialog)) safe.focus()
+      } catch {
+        location.assign(a.href)
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const close = e.target.closest('dialog [data-dialog-close]')
+      if (close) {
+        e.preventDefault()
+        return void dialog.close()
+      }
+      const a = e.target.closest('a[data-dialog-link]')
+      if (!a) return
+      e.preventDefault()
+      if (!a.hasAttribute('aria-disabled')) open(a)
+    })
+    document.addEventListener('submit', (e) => {
+      const form = e.target.closest('form[data-staff-action]')
+      if (!form) return
+      e.preventDefault()
+      act(form)
+    })
+    $$('[data-print]').forEach((b) => {
+      b.hidden = false
+      b.addEventListener('click', () => print())
+    })
+    $$('form', main).forEach(toggles)
+  }
+
+  const main = $('[data-staff-main]')
+  if (main) staff(main)
+  else $$('[data-form-region]').forEach(setup)
 })()

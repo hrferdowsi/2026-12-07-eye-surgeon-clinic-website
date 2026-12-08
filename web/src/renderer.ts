@@ -25,6 +25,13 @@ import { CheckPage } from './pages/check.js'
 import { ErrorPage, errorHeading } from './pages/error.js'
 import { FormNotices, RequestDonePage, RequestFormPage } from './pages/request.js'
 import { TicketPage, ticketTitle } from './pages/ticket.js'
+import { StaffConfirmPage } from './pages/staff/confirm.js'
+import { StaffDayPage } from './pages/staff/day.js'
+import { StaffBookingFormPage, StaffClosuresPage, StaffEditPage } from './pages/staff/forms.js'
+import { StaffFindPage, StaffRequestsPage, StaffSignInPage } from './pages/staff/lists.js'
+import type { StaffCtx } from './pages/staff/parts.js'
+import { StaffWeekPage } from './pages/staff/week.js'
+import { staffFa } from './i18n/staff.js'
 import { renderDocument } from './shell.js'
 import { fontFor } from './styles/fonts.js'
 
@@ -86,7 +93,21 @@ export function createRenderer(outDir: string): Renderer {
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
 
-  const staffPending = (): string => error({ status: 503 }, 'fa')
+  // Staff pages (W9): Persian only, the staff stylesheet, never indexed, forms.js for the
+  // dialogs and the 15 s rule; no site.js (no menu or scroll motion on the staff side).
+  const staffCtx: StaffCtx = { config, areas: data.areas.fa }
+  const staffPage = (title: string, body: ReactElement): string =>
+    renderDocument({
+      lang: 'fa',
+      title: `${title} | ${staffFa.title}`,
+      css: data.css.staff,
+      font: asset(fontFor('fa').name),
+      formsScript: asset('forms.js'),
+      noindex: true,
+      bodyClass: 'staff',
+      children: body,
+    })
+  const t = staffFa
 
   return {
     booking: (vm, lang) =>
@@ -160,17 +181,30 @@ export function createRenderer(outDir: string): Renderer {
         (ctx) => createElement(CheckPage, { ctx, vm }),
       ),
     error,
-    // The staff pages are a later task; until then each answers with the fault page.
     staff: {
-      signIn: staffPending,
-      day: staffPending,
-      find: staffPending,
-      requests: staffPending,
-      bookingForm: staffPending,
-      confirm: staffPending,
-      edit: staffPending,
-      closures: staffPending,
-      week: staffPending,
+      signIn: (vm) => staffPage(t.signIn.heading, createElement(StaffSignInPage, { config, vm })),
+      day: (vm) => staffPage(t.tabs.day, createElement(StaffDayPage, { ctx: staffCtx, vm })),
+      find: (vm) => staffPage(t.find.heading, createElement(StaffFindPage, { ctx: staffCtx, vm })),
+      requests: (vm) =>
+        staffPage(t.requests.heading, createElement(StaffRequestsPage, { ctx: staffCtx, vm })),
+      bookingForm: (vm) =>
+        staffPage(
+          vm.requestId === null ? t.bookingForm.heading : t.bookingForm.headingRequest,
+          createElement(StaffBookingFormPage, { ctx: staffCtx, vm }),
+        ),
+      confirm: (vm) =>
+        staffPage(
+          vm.action === 'cancel' ? t.confirm.cancelYes : t.edit.deleteHeading,
+          createElement(StaffConfirmPage, { ctx: staffCtx, vm }),
+        ),
+      edit: (vm) =>
+        staffPage(
+          vm.target.kind === 'booking' ? t.edit.booking : t.edit.request,
+          createElement(StaffEditPage, { ctx: staffCtx, vm }),
+        ),
+      closures: (vm) =>
+        staffPage(t.closures.heading, createElement(StaffClosuresPage, { ctx: staffCtx, vm })),
+      week: (vm) => staffPage(t.tabs.week, createElement(StaffWeekPage, { ctx: staffCtx, vm })),
     },
   }
 }

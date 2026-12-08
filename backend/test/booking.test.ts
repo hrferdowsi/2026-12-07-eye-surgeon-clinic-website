@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { insertBooking, insertClosure } from '../src/db/index.js'
 import { seconds } from '../src/diary/index.js'
 import type { BookingEvent, Notify } from '../src/notify/index.js'
+import { logText } from './helpers/logs.js'
 import { testApp } from './helpers/app.js'
 import { count, lastVm, post } from './helpers/forms.js'
 import { bookingRow } from './helpers/rows.js'
@@ -321,7 +322,7 @@ describe('booking: notify (R39) and the log (R37a)', () => {
   it('R37a: a posted booking leaves none of its values in the log', async () => {
     const t = await testApp()
     await post(t.app, '/booking/', body({ note: 'a private note' }))
-    const all = t.logs.join('')
+    const all = logText(t.logs)
     for (const v of [
       NAMES.fa,
       '0912',

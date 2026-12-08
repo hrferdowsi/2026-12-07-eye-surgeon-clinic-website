@@ -75,6 +75,13 @@ export class Fields {
     return v
   }
 
+  /** A text field whose Persian or Arabic-Indic digits become Latin, kept for refilling (rule 7). */
+  digits(field: FieldName): string {
+    const v = normaliseDigits(this.text(field))
+    this.values[field] = v
+    return v
+  }
+
   sized(
     field: FieldName,
     min: number,

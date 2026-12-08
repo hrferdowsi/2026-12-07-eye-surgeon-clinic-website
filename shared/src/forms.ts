@@ -198,7 +198,7 @@ export interface ClosureData {
 /** POST /staff/closures/ (ClosureForm). `today` is the Tehran day now, from the caller's clock. */
 export function closureForm(body: FormBody, today: TehranDate): FormResult<ClosureData> {
   const f = new Fields(body)
-  const dateRaw = f.text('date')
+  const dateRaw = f.digits('date')
   const date =
     dateRaw === ''
       ? f.fail('date', 'required')
@@ -208,8 +208,8 @@ export function closureForm(body: FormBody, today: TehranDate): FormResult<Closu
   const span = f.choice('span', ['day', 'hours'] as const)
   let hours: ClosureData['hours'] = null
   if (span === 'hours') {
-    const from = f.text('from')
-    const to = f.text('to')
+    const from = f.digits('from')
+    const to = f.digits('to')
     const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/
     if (from === '') f.fail('from', 'required')
     else if (!hhmm.test(from)) f.fail('from', 'invalid')

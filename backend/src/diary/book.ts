@@ -17,6 +17,7 @@ import {
   insertBooking,
   upcomingForPhone,
   type Db,
+  type NewBooking,
 } from '../db/index.js'
 import { ceilingReached, daysOf, nearestFree } from './calendar.js'
 import { gridOf, instantAt, overlaps, seconds, slotSeconds, windowAt } from './grid.js'
@@ -31,11 +32,18 @@ export type BookResult =
   | { kind: 'phone_limit' }
   | { kind: 'taken'; nearest: SlotVM[] }
 
-/** True when the time starting at `start` can be booked from the web at `now`. */
-export function isBookable(db: Db, config: SiteConfig, now: number, start: number): boolean {
+/** True when the time starting at `start` is a free grid time inside the days-ahead limit and not
+ *  before `earliest`: the web's earliest is now plus the hours-before limit, the staff's is now. */
+export function isBookable(
+  db: Db,
+  config: SiteConfig,
+  now: number,
+  start: number,
+  earliest = windowAt(config, now).earliest,
+): boolean {
   const w = windowAt(config, now)
   const date = tehranDate(instantAt(start))
-  if (start < w.earliest || date > w.lastDate) return false
+  if (start < earliest || date > w.lastDate) return false
   if (!gridOf(config, date).includes(start)) return false
   const end = start + slotSeconds(config)
   return (
@@ -46,6 +54,28 @@ export function isBookable(db: Db, config: SiteConfig, now: number, start: numbe
 
 function isStartTaken(err: unknown): boolean {
   return err instanceof Error && err.message.includes('UNIQUE constraint failed: booking.starts_at')
+}
+
+/** The one way a time is taken, by a patient or by staff (R34; criterion 6). Call inside an
+ *  immediate transaction, after `isBookable`. Null when the unique index refused the time. */
+export function takeTime(
+  db: Db,
+  config: SiteConfig,
+  start: number,
+  row: Omit<NewBooking, 'reference' | 'starts_at' | 'ends_at'>,
+): number | null {
+  try {
+    return insertBooking(db, {
+      ...row,
+      reference: newReference(db),
+      starts_at: start,
+      ends_at: start + slotSeconds(config),
+    })
+  } catch (err) {
+    // The unique index is the second guard of criterion 6; isBookable is the first.
+    if (isStartTaken(err)) return null
+    throw err
+  }
 }
 
 export function book(
@@ -88,30 +118,21 @@ export function book(
     if (start === null || !isBookable(db, config, now, start)) return taken()
 
     const viewKey = newViewKey()
-    let id: number
-    try {
-      id = insertBooking(db, {
-        reference: newReference(db),
-        view_key: viewKey,
-        form_token: data.token,
-        starts_at: start,
-        ends_at: start + slotSeconds(config),
-        name: data.name,
-        phone: data.phone.e164,
-        is_child: data.child ? 1 : 0,
-        age: data.child ? data.age : null,
-        reason: data.reason,
-        note: data.note,
-        heard_from: data.heardFrom,
-        lang,
-        source: 'web',
-        created_at: now,
-      })
-    } catch (err) {
-      // The unique index is the second guard of criterion 6; the check above is the first.
-      if (isStartTaken(err)) return taken()
-      throw err
-    }
+    const id = takeTime(db, config, start, {
+      view_key: viewKey,
+      form_token: data.token,
+      name: data.name,
+      phone: data.phone.e164,
+      is_child: data.child ? 1 : 0,
+      age: data.child ? data.age : null,
+      reason: data.reason,
+      note: data.note,
+      heard_from: data.heardFrom,
+      lang,
+      source: 'web',
+      created_at: now,
+    })
+    if (id === null) return taken()
     return { kind: 'booked', id, viewKey, repeat: false }
   })
 }

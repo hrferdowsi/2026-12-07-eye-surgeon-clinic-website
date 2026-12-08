@@ -15,8 +15,9 @@ import {
   type NewRequest,
 } from '../db/index.js'
 import { gridOf, slotSeconds, windowAt, windowDates } from '../diary/index.js'
+import { writeStaffDiary } from './staff-scenario.js'
 
-export const SCENARIOS = ['empty', 'busy', 'full'] as const
+export const SCENARIOS = ['empty', 'busy', 'full', 'staff'] as const
 export type Scenario = (typeof SCENARIOS)[number]
 
 export const isScenario = (value: string): value is Scenario =>
@@ -63,6 +64,7 @@ export function writeScenario(
   return immediate(db, (): Written => {
     clearDiary(db)
     if (scenario === 'empty') return { bookings: 0, requests: 0, closures: 0 }
+    if (scenario === 'staff') return writeStaffDiary(db, config, clock)
 
     // busy: every third time taken, one office day closed, three requests; full: every time taken.
     const closedDay = scenario === 'busy' ? officeDays[2] : undefined

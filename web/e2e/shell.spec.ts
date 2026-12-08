@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { buildStylesheet } from '../dist/styles/stylesheet.js'
 import { baseUrl, outDir, readManifest } from './support/env.js'
-import { checkPage } from './support/page-check.js'
+import { axe, checkPage, type Problems } from './support/page-check.js'
 
 const PAGES = [
   { lang: 'fa', path: '/_test/', font: 'vazirmatn-nl' },
@@ -119,4 +119,25 @@ test('criterion 4: the page check fails on a seeded request to another origin', 
       }),
   })
   expect(problems.some((p) => p.startsWith('origin:'))).toBe(true)
+})
+
+test('page checks: a link too small to tap is still reported with the call bar hidden (companion to the target-size rule)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.goto(`${baseUrl('sample')}/en/_test/`)
+  await page.evaluate(() => {
+    const main = document.querySelector('main') ?? document.body
+    for (const name of ['a', 'b']) {
+      const a = document.createElement('a')
+      a.href = `#${name}`
+      a.textContent = name
+      a.style.fontSize = '6px'
+      a.style.lineHeight = '6px'
+      main.prepend(a)
+    }
+  })
+  const problems: Problems = []
+  await axe(page, 'companion', problems)
+  expect(problems.some((p) => p.includes('target-size'))).toBe(true)
 })

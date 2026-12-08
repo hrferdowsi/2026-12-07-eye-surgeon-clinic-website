@@ -17,7 +17,7 @@ export interface CheckOptions {
   hiddenByDesign?: string
 }
 
-type Problems = string[]
+export type Problems = string[]
 
 /** Records console errors, uncaught errors, policy violations and requests to other origins. */
 async function open(
@@ -84,14 +84,49 @@ export async function scrollToEnd(page: Page): Promise<void> {
   await page.waitForTimeout(100)
 }
 
-async function axe(page: Page, label: string, problems: Problems): Promise<void> {
+// The call-and-book bar is fixed to the bottom of a narrow screen, so wherever the page happens
+// to be scrolled it lies over some link, and axe's target-size rule counts that link as obscured.
+// The reader scrolls the link clear (base.css scroll-padding keeps focus clear of the bar,
+// WCAG 2.4.11), so target-size is judged a second time with the bar hidden; the bar's own
+// targets are judged in the first run.
+const BAR = 'nav.bar'
+
+export async function axe(page: Page, label: string, problems: Problems): Promise<void> {
   const result = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()
+  const report = (id: string, help: string, targets: string[]) => {
+    const where = targets.slice(0, 3).join(', ')
+    problems.push(`axe (${label}): ${id}: ${help} at ${where}`)
+  }
   for (const v of result.violations) {
-    const where = v.nodes
-      .slice(0, 3)
-      .map((n) => n.target.join(' '))
-      .join(', ')
-    problems.push(`axe (${label}): ${v.id}: ${v.help} at ${where}`)
+    if (v.id !== 'target-size') {
+      report(
+        v.id,
+        v.help,
+        v.nodes.map((n) => n.target.join(' ')),
+      )
+      continue
+    }
+    const inBar: string[] = []
+    for (const n of v.nodes) {
+      const selector = n.target.join(' ')
+      const barred = await page.evaluate(
+        ([sel, bar]) => document.querySelector(sel)?.closest(bar) != null,
+        [selector, BAR] as const,
+      )
+      if (barred) inBar.push(selector)
+    }
+    await page.evaluate((bar) => {
+      for (const el of document.querySelectorAll<HTMLElement>(bar)) el.style.visibility = 'hidden'
+    }, BAR)
+    const again = await new AxeBuilder({ page }).withRules(['target-size']).analyze()
+    await page.evaluate((bar) => {
+      for (const el of document.querySelectorAll<HTMLElement>(bar)) el.style.visibility = ''
+    }, BAR)
+    const left = [
+      ...inBar,
+      ...again.violations.flatMap((w) => w.nodes.map((n) => n.target.join(' '))),
+    ]
+    if (left.length > 0) report(v.id, v.help, left)
   }
 }
 

@@ -2,5 +2,8 @@
   "extends": "../tsconfig.base.json",
   "compilerOptions": { "rootDir": "src", "outDir": "dist", "tsBuildInfoFile": "dist/.tsbuildinfo" },
   "include": ["src"],
-  "references": [{ "path": "../shared/tsconfig.build.json" }]
+  "references": [
+    { "path": "../shared/tsconfig.build.json" },
+    { "path": "../web/tsconfig.build.json" }
+  ]
 }
