@@ -1,0 +1,8 @@
+node_modules
+out
+dist
+data
+package-lock.json
+content
+*.md
+shared/src/types.ts

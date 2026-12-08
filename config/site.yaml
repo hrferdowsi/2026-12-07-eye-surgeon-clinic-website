@@ -1,0 +1,302 @@
+# The one configuration file (R5). Format: contracts/content-and-config.md section 2.
+# Every fact is an entry: value, class (1 never unset; 2 sourced, shown, awaiting confirmation;
+# 3 optional, null until supplied), confirmed (by the doctor), sample (a stand-in the release
+# check refuses), source. Text shown to visitors is { fa, en }. Persian uses ی and ک (R2).
+
+site:
+  url:
+    value: 'https://dr-ferdowsi.example'
+    class: 1
+    confirmed: false
+    sample: true
+    source: 'stand-in until the user has a domain (R18)'
+  search_verification:
+    value: null
+    class: 3
+    source: 'R18a'
+
+doctor:
+  name:
+    value: { fa: 'دکتر احمدعلی فردوسی', en: 'Dr Ahmadali Ferdowsi' }
+    class: 1
+    source: '00-brief.md; business-plan.md section 9 item 1'
+  role:
+    value: { fa: 'جراح و متخصص چشم', en: 'Eye surgeon' }
+    class: 2
+    source: 'research/doctor-profile.md, Answer; business-plan.md section 9 item 2'
+  other_spellings:
+    value: ['Ahmad Ali Ferdowsi', 'Ahmad Ali Ferdosi']
+    class: 2
+    source: 'research/doctor-profile-second-pass.md; business-plan.md section 9 item 1'
+  posts:
+    value:
+      - {
+          fa: 'عضو هیئت علمی دانشگاه علوم پزشکی شهید بهشتی',
+          en: 'Faculty member, Shahid Beheshti University of Medical Sciences',
+        }
+      - { fa: 'جراح بیمارستان چشم‌پزشکی نگاه', en: 'Surgeon at Negah Eye Hospital' }
+    class: 2
+    source: 'marketing-plan.md section 3 message 2; business-plan.md section 9 items 4 and 5'
+  training:
+    value:
+      - { fa: 'متولد ۱۳۳۸ در بادرود، استان اصفهان', en: 'Born in 1959 in Badrud, Isfahan Province' }
+      - { fa: 'دبیرستان در کاشان', en: 'School in Kashan' }
+      - {
+          fa: 'دکترای پزشکی، دانشگاه علوم پزشکی اصفهان',
+          en: 'Medical degree, Isfahan University of Medical Sciences',
+        }
+      - {
+          fa: 'فلوشیپ، دانشگاه علوم پزشکی شهید بهشتی',
+          en: 'Fellowship, Shahid Beheshti University of Medical Sciences',
+        }
+    class: 2
+    source: '01-scope.md change 5'
+  fellowship_line:
+    value: null
+    class: 3
+    source: 'business-plan.md section 9 item 2'
+  council_number:
+    value: null
+    class: 3
+    source: 'business-plan.md section 9 item 3'
+  publications:
+    value: null
+    class: 3
+    source: 'business-plan.md section 9 item 4'
+  experience_line:
+    value: null
+    class: 3
+    source: 'business-plan.md section 9 item 13'
+  personal_note:
+    value:
+      fa: 'به موسیقی سنتی ایرانی، طبیعت، باغبانی و مستندهای تاریخی ایران علاقه دارد و بیشتر وقت آزادش را با خانواده‌اش می‌گذراند.'
+      en: 'He enjoys traditional Iranian music, nature, gardening and historical documentaries about Iran, and spends most of his free time with his family.'
+    class: 2
+    source: '01-scope.md change 4'
+
+office:
+  address:
+    value:
+      fa: 'ایران، تهران، خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب)، پلاک ۵۸، ساختمان پزشکان مینا، طبقهٔ دوم، واحد ۴'
+      en: 'Unit 4, 2nd floor, Mina Medical Building, No. 58, Ziba St (Koodakan-e Minab), off Shariati St between Zafar and Mirdamad, Tehran, Iran'
+    class: 1
+    source: '01-scope.md change 3'
+  office_line:
+    value: { fa: 'تهران، خیابان شریعتی، بین ظفر و میرداماد', en: 'Shariati St, Tehran, Iran' }
+    class: 1
+    source: 'marketing-plan.md section 3 message 3'
+  phone:
+    value: '+982122845812'
+    class: 1
+    source: '01-scope.md change 3'
+  phone_2:
+    value: '+989012405399'
+    class: 1
+    source: '01-scope.md change 3'
+  coordinates:
+    value: { lat: 35.76342180918459, lng: 51.444962346314256 }
+    class: 1
+    source: '01-scope.md change 3'
+  map_links:
+    value:
+      google: 'https://maps.app.goo.gl/ctnFoHr6AJNbm7JB8'
+      neshan: 'https://neshan.org/maps/@{lat},{lng},17.0z'
+      balad: 'https://balad.ir/location?latitude={lat}&longitude={lng}&zoom=17'
+    class: 2
+    source: '01-scope.md change 3 (google); research/clinic-location-and-map-links.md (neshan, balad: undocumented formats)'
+  map_links_on:
+    value: true
+    class: 2
+    source: 'R6; business-plan.md section 9 item 14'
+  station:
+    value: { fa: 'ایستگاه مترو دکتر شریعتی (خط ۱)', en: 'Dr Shariati metro station (Line 1)' }
+    class: 2
+    source: 'business-plan.md section 9 item 7; R14'
+  directions:
+    value: null
+    class: 3
+    source: 'R14: exit, walking time, parking; business-plan.md section 9 item 7'
+  own_site_line:
+    value:
+      fa: 'این سایتِ مطب دکتر احمدعلی فردوسی است. نشانی، تلفن و ساعت‌ها را خودِ مطب نوشته است.'
+      en: "This is the doctor's own site. The address, phone number and hours come from his office."
+    class: 2
+    source: 'marketing-plan.md section 3 message 10; R4'
+  visit_fee:
+    value: null
+    class: 3
+    source: 'business-plan.md section 9 item 12'
+  insurers:
+    value: null
+    class: 3
+    source: 'business-plan.md section 9 item 12'
+  maintainer:
+    value: null
+    class: 3
+    source: 'business-plan.md section 9 item 18; R17'
+
+hours:
+  days:
+    value: [sat, mon, wed]
+    class: 1
+    source: '00-brief.md; business-plan.md section 9 item 7'
+  opens:
+    value: '16:00'
+    class: 1
+    source: '00-brief.md'
+  closes:
+    value: '19:00'
+    class: 1
+    source: '00-brief.md'
+
+booking:
+  slot_minutes:
+    value: 15
+    class: 1
+    source: 'business-plan.md section 4 C'
+  days_ahead:
+    value: 45
+    class: 1
+    source: 'business-plan.md section 4 C'
+  hours_before:
+    value: 2
+    class: 1
+    source: 'business-plan.md section 4 C'
+  per_number:
+    value: 2
+    class: 1
+    source: 'R26'
+  daily_booking_ceiling:
+    value: 24
+    class: 1
+    source: 'R26a'
+  daily_request_ceiling:
+    value: 40
+    class: 1
+    source: 'manager decision for the build, 2026-12-08 (architecture section 7)'
+  per_client_hour:
+    value: 30
+    class: 1
+    source: 'R26; openapi.yaml rule 14'
+  minimum_age:
+    value: null
+    class: 3
+    source: 'R13; business-plan.md section 9 item 8'
+  age_line:
+    value: null
+    class: 3
+    source: 'R13: { rule: {fa, en}, younger: {fa, en} }'
+  retention_months:
+    value: 6
+    class: 1
+    source: 'R37; a request never closed is deleted this many months after arrival (manager decision, 2026-12-08)'
+  request_promise:
+    value:
+      fa: 'مطب در یکی از دو روز کاری بعدی با شما تماس می‌گیرد.'
+      en: 'The office will phone you on one of its next two working days.'
+    class: 1
+    source: 'R23; business-plan.md section 9 item 11'
+  abroad_answer:
+    value:
+      fa: 'مطب در روزهای کاری خود پاسخ می‌دهد.'
+      en: 'The office answers on its working days.'
+    class: 1
+    source: 'R15; business-plan.md section 9 item 11'
+  abroad_ticket_line:
+    value:
+      fa: 'پیش از سفر، «پیگیری نوبت» را نگاه کنید: نشان می‌دهد که این نوبت هنوز برقرار است یا نه.'
+      en: "Before you travel, look at 'Check a booking': it shows whether this time still stands."
+    class: 1
+    source: 'R22; marketing-plan.md section 3, two lines for people abroad'
+  abroad_pointer:
+    value:
+      fa: 'خارج از ایران زندگی می‌کنید؟ مشخصات خود را در صفحهٔ بیماران خارج از ایران بفرستید.'
+      en: 'Living outside Iran? Send your details on the page for patients abroad.'
+    class: 1
+    source: 'R23; marketing-plan.md section 3, two lines for people abroad'
+  paused_line:
+    value:
+      fa: 'نوبت‌گیری اینترنتی برای امروز متوقف شده است. شماره‌تان را بگذارید یا با مطب تماس بگیرید.'
+      en: 'Online booking is paused for today. Leave your number or phone the office.'
+    class: 1
+    source: 'R26a; wording to be replaced by content/messages.md (marketing)'
+
+abroad:
+  form_on:
+    value: true
+    class: 1
+    source: 'R15a'
+  ways:
+    value: [call]
+    class: 1
+    source: 'R15; business-plan.md section 9 item 11'
+  removed_countries:
+    value: []
+    class: 2
+    source: 'R15; business-plan.md section 9 item 20'
+  reply_language:
+    value: null
+    class: 3
+    source: 'R15; business-plan.md section 9 item 11'
+  contact_line:
+    value: null
+    class: 3
+    source: 'R15'
+  airport_line:
+    value: null
+    class: 3
+    source: 'R15'
+
+areas:
+  list:
+    value:
+      - { id: strabismus, drawing: squint }
+      - { id: eyelids, drawing: eyelid }
+      - { id: tear-ducts, drawing: tear }
+      - { id: orbit, drawing: orbit }
+    class: 2
+    source: '01-scope.md change 3; business-plan.md section 9 item 9'
+
+identity:
+  eye_mark:
+    value: true
+    class: 2
+    source: 'R6; business-plan.md section 9 item 14'
+  sprig:
+    value: true
+    class: 2
+    source: 'R6; business-plan.md section 9 item 14'
+  strings:
+    value: true
+    class: 2
+    source: 'R6; business-plan.md section 9 item 14'
+  tab_icon:
+    value: letter
+    class: 2
+    source: 'R6; business-plan.md section 9 item 14 (letter or square)'
+
+links:
+  whatsapp:
+    value: null
+    class: 3
+    source: 'R6; business-plan.md section 9 item 6'
+  instagram:
+    value: null
+    class: 3
+    source: 'R6'
+  hospital:
+    value: null
+    class: 3
+    source: 'R6; off until the doctor decides'
+
+licence:
+  box:
+    value: null
+    class: 3
+    source: 'R7; { text: {fa, en}, qr: file, side: file, position: above_footer | after_first_screen, page_types: [...] }'
+
+photos:
+  slots:
+    value: { slot_3: placeholder, slot_4: placeholder, slot_5: placeholder }
+    class: 2
+    source: 'R8; design-spec.md Photographs'

@@ -1,0 +1,179 @@
+#!/usr/bin/env node
+// Repository scans (standards section 12). Usage: node tools/scan.mjs [root]
+// Exits 1 and prints one line per finding. Part of `npm test`; the tech lead runs it in every review.
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { extname, join, relative, sep } from 'node:path'
+import { parse } from 'yaml'
+
+const root = process.argv[2] ?? process.cwd()
+const SKIP_DIRS = new Set([
+  'node_modules',
+  '.git',
+  'dist',
+  'data',
+  'test-results',
+  'playwright-report',
+])
+const TEXT = new Set([
+  '.ts',
+  '.tsx',
+  '.js',
+  '.mjs',
+  '.cjs',
+  '.json',
+  '.md',
+  '.yaml',
+  '.yml',
+  '.css',
+  '.html',
+  '.txt',
+  '.xml',
+  '.sql',
+  '.svg',
+  '.ics',
+  '',
+])
+const findings = []
+
+function walk(dir) {
+  const files = []
+  for (const name of readdirSync(dir)) {
+    if (SKIP_DIRS.has(name)) continue
+    const path = join(dir, name)
+    if (statSync(path).isDirectory()) files.push(...walk(path))
+    else if (TEXT.has(extname(name)) && name !== 'package-lock.json') files.push(path)
+  }
+  return files
+}
+
+const rel = (path) => relative(root, path).split(sep).join('/')
+const isTest = (p) => /(^|\/)(test|e2e)\//.test(p) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(p)
+const isCode = (p) => /\.(ts|tsx|js|mjs|cjs)$/.test(p)
+const isSelf = (p) => p === 'tools/scan.mjs'
+const report = (file, what) => findings.push(`${file}: ${what}`)
+
+// Allowed origins: every URL in the configuration, the site's own, schema.org, SVG namespaces.
+function allowedOrigins() {
+  const origins = new Set(['https://schema.org', 'http://www.w3.org', 'https://www.w3.org'])
+  const configPath = join(root, 'config', 'site.yaml')
+  if (!existsSync(configPath)) return origins
+  const walkValues = (node) => {
+    if (typeof node === 'string' && /^https?:\/\//.test(node)) {
+      try {
+        origins.add(new URL(node).origin)
+      } catch {
+        /* not a URL after all */
+      }
+    } else if (node && typeof node === 'object') Object.values(node).forEach(walkValues)
+  }
+  walkValues(parse(readFileSync(configPath, 'utf8')))
+  return origins
+}
+
+// Mobile numbers allowed: the fixture sets and the configuration's own numbers (standards section 8).
+function configPhones() {
+  const configPath = join(root, 'config', 'site.yaml')
+  if (!existsSync(configPath)) return new Set()
+  const text = readFileSync(configPath, 'utf8')
+  return new Set([...text.matchAll(/\+98\d{10}/g)].map((m) => m[0]))
+}
+
+const digits = (s) =>
+  s.replace(/[\u06F0-\u06F9\u0660-\u0669]/g, (c) => {
+    const code = c.charCodeAt(0)
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660)
+  })
+
+const FOCUSED =
+  /\b(?:it|test|describe|suite)\.(?:only|skip|todo)\b|\bx(?:it|describe)\(|\btest\.fixme\b/
+const ARABIC_LETTERS = /[\u064A\u0643]/
+const INLINE_ATTR = /<[a-zA-Z][^>]*?\s(?:style|on[a-z]+)\s*=/
+const JSX_INLINE = /\sstyle=\{|\son[A-Z][a-zA-Z]*=\{/
+const DANGEROUS = /dangerouslySetInnerHTML/
+const CONSOLE_LOG = /\bconsole\.log\(/
+const CLOCK = /\bDate\.now\(\)|\bnew Date\(\s*\)/
+const URLS = /\bhttps?:\/\/[^\s"'`<>)\]}]+/g
+const SECRETS = [
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bgh[pousr]_[A-Za-z0-9]{36,}\b/,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}\b/,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/,
+  /\bsk_live_[A-Za-z0-9]{10,}\b/,
+  /\bAIza[0-9A-Za-z_-]{35}\b/,
+  /^\s*(?:CLIENT_HASH_KEY|[A-Z_]*SECRET|[A-Z_]*PASSWORD|[A-Z_]*API_KEY)\s*=\s*\S{8,}/m,
+]
+const MOBILE = /(?:\+98|0098|\b0)[\s-]?9(?:[\s-]?\d){9}(?!\d)/g
+const FIXTURE_MOBILE = /^\+98912000\d{4}$/
+
+const origins = allowedOrigins()
+const phones = configPhones()
+const files = walk(root).map((path) => ({ path, file: rel(path) }))
+
+for (const { path, file } of files) {
+  if (isSelf(file)) continue
+  const text = readFileSync(path, 'utf8')
+  const inWebSrc = file.startsWith('web/src/')
+  const inBuilt = file.startsWith('out/')
+  const inSrc = /^(web|backend|shared)\/src\//.test(file)
+
+  if (isCode(file) && FOCUSED.test(text)) report(file, 'focused, skipped or todo test')
+  if (ARABIC_LETTERS.test(text))
+    report(file, 'Arabic \u064A or \u06A9 (U+064A, U+0643) instead of the Persian letter (R2)')
+  if (inBuilt && file.endsWith('.html') && INLINE_ATTR.test(text))
+    report(file, 'inline style or event attribute')
+  if (inWebSrc && /\.(tsx|html)$/.test(file) && (JSX_INLINE.test(text) || INLINE_ATTR.test(text)))
+    report(file, 'inline style or event attribute')
+  if (isCode(file) && DANGEROUS.test(text)) report(file, 'dangerouslySetInnerHTML')
+  if (
+    inSrc &&
+    isCode(file) &&
+    !isTest(file) &&
+    !file.startsWith('backend/src/commands/') &&
+    CONSOLE_LOG.test(text)
+  )
+    report(file, 'console.log outside commands and tests')
+  if (inSrc && isCode(file) && !isTest(file) && !file.endsWith('/clock.ts') && CLOCK.test(text))
+    report(file, 'reads the clock outside the clock module')
+  if (inWebSrc || inBuilt) {
+    for (const [url] of text.matchAll(URLS)) {
+      let origin = url
+      try {
+        origin = new URL(url).origin
+      } catch {
+        /* report the raw text */
+      }
+      if (!origins.has(origin)) report(file, `URL of another origin: ${origin}`)
+    }
+  }
+  if (SECRETS.some((re) => re.test(text)))
+    report(file, 'something shaped like a secret or private key')
+  for (const [raw] of digits(text).matchAll(MOBILE)) {
+    const n = raw.replace(/[\s-]/g, '').replace(/^(?:0098|0)/, '+98')
+    if (!FIXTURE_MOBILE.test(n) && !phones.has(n))
+      report(file, `mobile number not in the fixtures or the configuration: ${raw.trim()}`)
+  }
+}
+
+// The git index must not hold a database, a .env, node_modules or the uncropped photograph (D11).
+if (existsSync(join(root, '.git'))) {
+  const indexed = execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    .filter(Boolean)
+  for (const file of indexed) {
+    if (/(^|\/)node_modules\//.test(file)) report(file, 'node_modules in the index')
+    if (/(^|\/)\.env(\.|$)/.test(file) && !file.endsWith('.env.example'))
+      report(file, '.env file in the index')
+    if (/\.(db|db-wal|db-shm|sqlite|sqlite3)$/.test(file))
+      report(file, 'database file in the index')
+    if (/doctor-operating-theatre/.test(file))
+      report(file, 'uncropped theatre photograph in the index (D11)')
+  }
+}
+
+if (findings.length > 0) {
+  process.stderr.write(`${findings.join('\n')}\n${findings.length} finding(s)\n`)
+  process.exit(1)
+}
+process.stdout.write(`scan: ${files.length} files, no findings\n`)

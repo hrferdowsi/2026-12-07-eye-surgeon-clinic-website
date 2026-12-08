@@ -1,0 +1,66 @@
+// The scan must fail on each seeded violation. Violations are assembled at run time so that this
+// file itself passes the scan.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+
+const scan = fileURLToPath(new URL('../scan.mjs', import.meta.url))
+
+function scanWith(files) {
+  const root = mkdtempSync(join(tmpdir(), 'clinic-scan-'))
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
+    writeFileSync(join(root, name), text)
+  }
+  return spawnSync(process.execPath, [scan, root], { encoding: 'utf8' })
+}
+
+const clean = {
+  'config/site.yaml': 'office:\n  phone:\n    value: "+982122845812"\n',
+  'web/src/page.tsx': 'export const page = <a href="https://schema.org/Physician">x</a>\n',
+  'web/test/page.test.ts': "it('R1: works', () => {})\n",
+}
+
+test('a clean tree passes', () => {
+  const result = scanWith(clean)
+  assert.equal(result.status, 0, result.stderr)
+})
+
+const seeded = {
+  'a focused test': { 'web/test/a.test.ts': `it.${'on'}${'ly'}('x', () => {})\n` },
+  'an Arabic yeh in a Persian string': {
+    'content/fa/a.md': `---\ntitle: ${String.fromCharCode(0x0639, 0x0644, 0x064a)}\n---\n`,
+  },
+  'an inline style attribute': {
+    'web/src/b.tsx': `export const b = <p ${'sty'}le={{ color: 'red' }}>x</p>\n`,
+  },
+  'an inline attribute in a built page': {
+    'out/public/index.html': `<p ${'sty'}le="color:red">x</p>`,
+  },
+  'a foreign URL': {
+    'web/src/c.tsx': `export const c = '${'https'}://fonts.example.com/a.woff2'\n`,
+  },
+  'a non-fixture mobile number': { 'backend/test/d.test.ts': `const tel = '09${'35'}1234567'\n` },
+  'a private key': { 'backend/src/e.ts': `const k = '-----BEGIN ${'PRIVATE'} KEY-----'\n` },
+  'a clock read': { 'backend/src/f.ts': `export const now = Date.${'now'}()\n` },
+}
+
+for (const [what, files] of Object.entries(seeded)) {
+  test(`fails on ${what}`, () => {
+    const result = scanWith({ ...clean, ...files })
+    assert.equal(result.status, 1, `expected a finding for ${what}`)
+    assert.match(result.stderr, /finding/)
+  })
+}
+
+test('the fixture numbers and the configured numbers pass', () => {
+  const result = scanWith({
+    ...clean,
+    'web/test/g.test.ts': "const a = '0912 000 0011'\nconst b = '+982122845812'\n",
+  })
+  assert.equal(result.status, 0, result.stderr)
+})

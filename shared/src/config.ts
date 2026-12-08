@@ -1,0 +1,226 @@
+// The schema of config/site.yaml (contracts/content-and-config.md section 2; R5).
+// Each fact is an entry { value, class, confirmed, sample, source }. Parsing resolves every
+// entry to its plain value, so `SiteConfig` holds values only and an unset class 3 value is null.
+// File paths inside the configuration (licence images, slot photographs) are relative to the
+// product root, the working directory of the build.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parse } from 'yaml'
+import { z } from 'zod'
+
+const text = z.strictObject({ fa: z.string().min(1), en: z.string().min(1) })
+const weekday = z.enum(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'])
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:mm')
+const e164 = z.string().regex(/^\+[1-9]\d{7,14}$/, 'expected an E.164 number')
+const httpsUrl = z.url({ protocol: /^https$/ })
+const areaId = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a lowercase slug')
+
+/** Paths the build owns; an area may not take one (openapi.yaml, built paths). */
+export const RESERVED_PATHS = [
+  'en',
+  'about',
+  'office',
+  'abroad',
+  'privacy',
+  'articles',
+  'questions',
+  'booking',
+  'request',
+  'check',
+  'staff',
+  'assets',
+  'healthz',
+] as const
+
+export const PAGE_TYPES = [
+  'home',
+  'about',
+  'office',
+  'area',
+  'topic',
+  'article',
+  'articles',
+  'questions',
+  'abroad',
+  'privacy',
+  'booking',
+  'request',
+  'check',
+] as const
+
+const meta = {
+  confirmed: z.boolean().default(false),
+  sample: z.boolean().default(false),
+  source: z.string().min(1),
+}
+
+/** The entry wrapper; its value is then checked by the value's own schema. */
+function wrapper(cls: 1 | 2 | 3) {
+  return z
+    .strictObject({ value: z.unknown(), class: z.literal(cls), ...meta })
+    .transform((e) => e.value)
+}
+/** A class 1 or class 2 entry: never unset. */
+function entry<T extends z.ZodType>(cls: 1 | 2, value: T) {
+  return wrapper(cls).pipe(value)
+}
+/** A class 3 entry: null until supplied, and then it renders nothing (M5). */
+function optional<T extends z.ZodType>(value: T) {
+  return wrapper(3).pipe(value.nullable())
+}
+
+const photoSlot = z.union([
+  z.literal('placeholder'),
+  z.literal('hidden'),
+  z.strictObject({ photo: z.string().min(1) }),
+])
+
+const schema = z.strictObject({
+  site: z.strictObject({
+    url: entry(1, httpsUrl),
+    search_verification: optional(z.string().min(1)),
+  }),
+  doctor: z.strictObject({
+    name: entry(1, text),
+    role: entry(2, text),
+    other_spellings: entry(2, z.array(z.string().min(1))),
+    posts: entry(2, z.array(text)),
+    training: entry(2, z.array(text)),
+    fellowship_line: optional(text),
+    council_number: optional(z.string().regex(/^\d{3,8}$/)),
+    publications: optional(z.array(text).min(1)),
+    experience_line: optional(text),
+    personal_note: entry(2, text),
+  }),
+  office: z.strictObject({
+    address: entry(1, text),
+    office_line: entry(1, text),
+    phone: entry(1, e164),
+    phone_2: entry(1, e164),
+    coordinates: entry(
+      1,
+      z.strictObject({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
+    ),
+    map_links: entry(2, z.strictObject({ google: httpsUrl, neshan: httpsUrl, balad: httpsUrl })),
+    map_links_on: entry(2, z.boolean()),
+    station: entry(2, text),
+    directions: optional(z.array(text).min(1)),
+    own_site_line: entry(2, text),
+    visit_fee: optional(text),
+    insurers: optional(z.array(text).min(1)),
+    maintainer: optional(text),
+  }),
+  hours: z
+    .strictObject({
+      days: entry(1, z.array(weekday).min(1)),
+      opens: entry(1, hhmm),
+      closes: entry(1, hhmm),
+    })
+    .refine((h) => h.opens < h.closes, {
+      error: 'opens must be before closes',
+      path: ['closes'],
+    }),
+  booking: z.strictObject({
+    slot_minutes: entry(1, z.int().min(5).max(120)),
+    days_ahead: entry(1, z.int().min(1).max(365)),
+    hours_before: entry(1, z.int().min(0).max(72)),
+    per_number: entry(1, z.int().min(1)),
+    daily_booking_ceiling: entry(1, z.int().min(1)),
+    daily_request_ceiling: entry(1, z.int().min(1)),
+    per_client_hour: entry(1, z.int().min(1)),
+    minimum_age: optional(z.int().min(1).max(17)),
+    age_line: optional(z.strictObject({ rule: text, younger: text })),
+    retention_months: entry(1, z.int().min(1).max(120)),
+    request_promise: entry(1, text),
+    abroad_answer: entry(1, text),
+    abroad_ticket_line: entry(1, text),
+    abroad_pointer: entry(1, text),
+    paused_line: entry(1, text),
+  }),
+  abroad: z.strictObject({
+    form_on: entry(1, z.boolean()),
+    ways: entry(1, z.array(z.enum(['call', 'whatsapp', 'email'])).min(1)),
+    removed_countries: entry(2, z.array(z.string().regex(/^[A-Z]{2}$/))),
+    reply_language: optional(text),
+    contact_line: optional(text),
+    airport_line: optional(text),
+  }),
+  areas: z.strictObject({
+    list: entry(
+      2,
+      z
+        .array(
+          z.strictObject({
+            id: areaId.refine((id) => !(RESERVED_PATHS as readonly string[]).includes(id), {
+              error: 'an area may not be named like a fixed path',
+            }),
+            drawing: z.enum(['squint', 'eyelid', 'tear', 'orbit', 'cataract']).nullable(),
+          }),
+        )
+        .min(1)
+        .max(5),
+    ),
+  }),
+  identity: z.strictObject({
+    eye_mark: entry(2, z.boolean()),
+    sprig: entry(2, z.boolean()),
+    strings: entry(2, z.boolean()),
+    tab_icon: entry(2, z.enum(['letter', 'square'])),
+  }),
+  links: z.strictObject({
+    whatsapp: optional(httpsUrl),
+    instagram: optional(httpsUrl),
+    hospital: optional(httpsUrl),
+  }),
+  licence: z.strictObject({
+    box: optional(
+      z.strictObject({
+        text,
+        qr: z.string().min(1),
+        side: z.string().min(1),
+        position: z.enum(['above_footer', 'after_first_screen']),
+        page_types: z.array(z.enum(PAGE_TYPES)).min(1),
+      }),
+    ),
+  }),
+  photos: z.strictObject({
+    slots: entry(2, z.strictObject({ slot_3: photoSlot, slot_4: photoSlot, slot_5: photoSlot })),
+  }),
+})
+
+export type SiteConfig = z.output<typeof schema>
+export type LocalText = z.output<typeof text>
+
+/** Validates a parsed configuration tree (entries, not values). Throws one error naming every
+ *  failing key, e.g. "config/site.yaml: doctor.name.value: Invalid input". */
+export function parseConfig(raw: unknown, label: string): SiteConfig {
+  const result = schema.safeParse(raw)
+  if (result.success) return result.data
+  const lines = result.error.issues.map((i) => `${label}: ${i.path.join('.')}: ${i.message}`)
+  throw new Error(lines.join('\n'))
+}
+
+function readTree(path: string): unknown {
+  return parse(readFileSync(path, 'utf8'))
+}
+
+/** Reads and validates the YAML file at `path` (the build; `SITE_CONFIG`). */
+export function loadConfig(path: string): SiteConfig {
+  return parseConfig(readTree(path), path)
+}
+
+/** The validated copy the build wrote to `OUT_DIR/site.config.json` (the server, the renderer). */
+export const BUILT_CONFIG_FILE = 'site.config.json'
+/** The build: validates the YAML at `path` and writes its tree to `OUT_DIR/site.config.json`. */
+export function writeBuiltConfig(path: string, outDir: string): SiteConfig {
+  const tree = readTree(path)
+  const config = parseConfig(tree, path)
+  mkdirSync(outDir, { recursive: true })
+  writeFileSync(join(outDir, BUILT_CONFIG_FILE), JSON.stringify(tree))
+  return config
+}
+
+export function readBuiltConfig(outDir: string): SiteConfig {
+  const path = join(outDir, BUILT_CONFIG_FILE)
+  return parseConfig(JSON.parse(readFileSync(path, 'utf8')), path)
+}

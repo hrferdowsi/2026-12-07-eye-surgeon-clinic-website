@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "tsBuildInfoFile": "dist/.tsbuildinfo",
+    "jsx": "react-jsx",
+    "lib": ["es2024", "dom"]
+  },
+  "include": ["src"],
+  "references": [{ "path": "../shared/tsconfig.build.json" }]
+}
