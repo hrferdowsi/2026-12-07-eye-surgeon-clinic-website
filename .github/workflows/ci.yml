@@ -48,3 +48,14 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Builds the production image only; nothing is pushed anywhere.
+      - run: docker build -f deploy/Dockerfile -t clinic:ci .
+      - run: docker run --rm --entrypoint sh clinic:ci -c 'test "$(id -un)" = node && ! test -e node_modules/sharp'

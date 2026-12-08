@@ -1,0 +1,55 @@
+# One replica of the server behind Caddy (architecture section 9). Run from product/deploy/:
+#   docker compose up -d --build
+# Needs deploy/.env (never committed) with SITE_ADDRESS and CLIENT_HASH_KEY; see RUNNING.md.
+name: clinic
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: clinic:local
+    restart: unless-stopped
+    # Exactly one replica: SQLite and the in-process limits assume one writer (section 4).
+    deploy:
+      replicas: 1
+    environment:
+      CLIENT_HASH_KEY: ${CLIENT_HASH_KEY:?set CLIENT_HASH_KEY in deploy/.env}
+      # The proxy's fixed address below; without it every visitor would share one limit.
+      TRUSTED_PROXY: 172.30.0.2
+    volumes:
+      - clinic-data:/data
+    networks:
+      inner:
+        ipv4_address: 172.30.0.3
+    # Not published: only the proxy reaches it.
+    expose: ['3000']
+
+  proxy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env}
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      inner:
+        ipv4_address: 172.30.0.2
+
+volumes:
+  clinic-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  inner:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

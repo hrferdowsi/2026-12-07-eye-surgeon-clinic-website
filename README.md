@@ -43,8 +43,14 @@ The facts shown on the site are in `config/site.yaml`; the texts in `content/`.
 gitleaks. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
 
+## Production
+
+`deploy/` holds the container image, the compose file and the Caddy proxy file. `deploy/RUNNING.md`
+explains how to start the site, release a version, add staff accounts, and schedule the daily
+backup and clean-up. Nothing has been deployed.
+
 ## Layout
 
 `shared/` the types, form rules and configuration loader both sides use; `web/` the renderer,
 static build and browser scripts; `backend/` the server; `config/` and `content/` the facts and
-the texts; `tools/` the repository checks; `.github/` the pipeline.
+the texts; `tools/` the repository checks; `deploy/` the production files; `.github/` the pipeline.

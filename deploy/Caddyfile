@@ -1,0 +1,20 @@
+# Reverse proxy for the clinic site (architecture sections 7 and 9; standards section 11 item 6).
+# TLS certificates are obtained automatically for SITE_ADDRESS; HTTP is redirected to HTTPS.
+# HTTP/2 (and HTTP/3) are Caddy's defaults.
+{
+	# No admin endpoint is needed in the container.
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	# Access log off: there is deliberately no `log` directive. A default access log would hold
+	# the full path (a view key) and the client address.
+
+	# No `encode` directive: the Node process compresses (architecture section 8).
+
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	# Caddy passes Host unchanged and sets X-Forwarded-For to the client address by default.
+	# Host is never rewritten here (standards section 11 item 6).
+	reverse_proxy app:3000
+}

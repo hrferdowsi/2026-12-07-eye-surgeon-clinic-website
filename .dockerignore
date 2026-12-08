@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+**/node_modules
+out
+**/dist
+data
+.env
+*.db
+*.db-*
+*.tsbuildinfo
+test-results
+playwright-report
+deploy
