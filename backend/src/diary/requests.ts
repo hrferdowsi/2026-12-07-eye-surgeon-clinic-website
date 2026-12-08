@@ -1,18 +1,15 @@
 // A request to be called (R23, R25b, R28) or from abroad (R15), and the daily request ceiling
-// (D12; architecture section 7): openapi.yaml rule 16 steps 5 to 7 and the insert, in one
+// (D12; architecture section 7): openapi.yaml rule 16 steps 5 and 6 and the insert, in one
 // immediate transaction. A refusal is a value; only faults throw.
 import type { AbroadData, Lang, RequestData, SiteConfig } from '@clinic/shared'
 import { nowSeconds, type Clock } from '../clock.js'
 import {
   immediate,
   insertRequest,
-  newRequestByEmail,
-  newRequestByPhone,
   requestByToken,
   requestsCreated,
   type Db,
   type NewRequest,
-  type RequestKey,
 } from '../db/index.js'
 import { calendar } from './calendar.js'
 import { windowAt } from './grid.js'
@@ -29,14 +26,6 @@ export type RequestResult =
 export function requestCeilingReached(db: Db, config: SiteConfig, now: number): boolean {
   const { from } = windowAt(config, now)
   return requestsCreated(db, from, from + 86_400) >= config.booking.daily_request_ceiling
-}
-
-/** Step 6: the same phone (or, with no phone, the same email) has a request still `new`. */
-function earlierOpen(db: Db, input: RequestInput): RequestKey | undefined {
-  if (input.kind === 'call') return newRequestByPhone(db, input.data.phone.e164, 'call')
-  const { phone, email } = input.data
-  if (phone !== null) return newRequestByPhone(db, phone.e164, 'abroad')
-  return email === null ? undefined : newRequestByEmail(db, email, 'abroad')
 }
 
 function rowOf(
@@ -87,10 +76,8 @@ export function submitRequest(
     const token = input.data.token
     const byToken = token === null ? undefined : requestByToken(db, token)
     if (byToken) return { kind: 'stored', viewKey: byToken.view_key, repeat: true }
-    // (6) Repeat by phone or email.
-    const open = earlierOpen(db, input)
-    if (open) return { kind: 'stored', viewKey: open.view_key, repeat: true }
-    // (7) D12.
+    // (6) D12. A repeat is recognised by token only, never by phone or email: an answer that
+    // depends on another visitor's phone would hand out their request (security-1).
     if (requestCeilingReached(db, config, now)) return { kind: 'ceiling' }
 
     const viewKey = newViewKey()

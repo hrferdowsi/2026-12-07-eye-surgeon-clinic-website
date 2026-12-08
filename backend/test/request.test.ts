@@ -70,19 +70,18 @@ describe('request: to be called', () => {
     expect((await done(t, res.headers.location)).promise).toBe('abroad_answer')
   })
 
-  it('R25b: a repeat by token, or by the same phone while the first is new, returns the first and stores nothing', async () => {
+  it('R25b: a repeat by token returns the first and stores nothing; the same phone with a new token is a new request (security-1)', async () => {
     const t = await testApp()
     const first = await post(t.app, '/request/', call())
     const byToken = await post(t.app, '/request/', call({ name: NAMES.fa }))
-    const byPhone = await post(t.app, '/request/', call({ form_token: 'z'.repeat(20) }))
+    expect(byToken.statusCode).toBe(303)
     expect(byToken.headers.location).toBe(first.headers.location)
-    expect(byPhone.headers.location).toBe(first.headers.location)
     expect(count(t.db, 'request')).toBe(1)
 
-    t.db.prepare("UPDATE request SET status = 'called'").run()
-    const later = await post(t.app, '/request/', call({ form_token: 'y'.repeat(20) }))
-    expect(later.statusCode).toBe(303)
-    expect(later.headers.location).not.toBe(first.headers.location)
+    // A stranger who knows the phone must not be given the first request's page.
+    const samePhone = await post(t.app, '/request/', call({ form_token: 'z'.repeat(20) }))
+    expect(samePhone.statusCode).toBe(303)
+    expect(samePhone.headers.location).not.toBe(first.headers.location)
     expect(count(t.db, 'request')).toBe(2)
   })
 
@@ -137,8 +136,10 @@ describe('request: to be called', () => {
     )
     expect(third.statusCode).toBe(429)
     expect(lastVm(t.calls, 'requestForm').form.problem).toBe('failed')
-    // A repeat is not refused: it stores nothing (rule 16 step 6 before 7).
-    expect((await post(t.app, '/request/', call())).statusCode).toBe(303)
+    // A repeat is not refused: it stores nothing (rule 16, token repeat before ceiling).
+    expect(
+      (await post(t.app, '/request/', call({ form_token: BODIES.request.form_token }))).statusCode,
+    ).toBe(303)
     t.setNow(Date.parse(FIXED_NOW) + 86_400_000)
     expect(
       (await post(t.app, '/request/', call({ form_token: 's'.repeat(20), tel: PHONES.mobile3 })))
@@ -197,14 +198,28 @@ describe('request: from abroad', () => {
     })
     expect(res.statusCode).toBe(303)
     expect(rows(t)[0]).toMatchObject({ phone: null, email: 'a@example.org', reach_by: 'email' })
-    // R25b by email when there is no phone.
+    // security-1: the same email with a new token is a new request, never the first one's page.
     const again = await post(t.app, '/abroad/request/', {
       ...noPhone,
       form_token: 'w'.repeat(20),
       via: 'email',
       email: 'a@example.org',
     })
-    expect(again.headers.location).toBe(res.headers.location)
+    expect(again.statusCode).toBe(303)
+    expect(again.headers.location).not.toBe(res.headers.location)
+    expect(count(t.db, 'request')).toBe(2)
+  })
+
+  it('R25b: an abroad repeat by token returns the first; the same phone with a new token is a new request (security-1)', async () => {
+    const t = await testApp()
+    const first = await post(t.app, '/abroad/request/', abroad())
+    const byToken = await post(t.app, '/abroad/request/', abroad({ name: NAMES.fa }))
+    expect(byToken.headers.location).toBe(first.headers.location)
+    expect(count(t.db, 'request')).toBe(1)
+    const samePhone = await post(t.app, '/abroad/request/', abroad({ form_token: 'v'.repeat(20) }))
+    expect(samePhone.statusCode).toBe(303)
+    expect(samePhone.headers.location).not.toBe(first.headers.location)
+    expect(count(t.db, 'request')).toBe(2)
   })
 
   it('R15: country=other needs country_other', async () => {

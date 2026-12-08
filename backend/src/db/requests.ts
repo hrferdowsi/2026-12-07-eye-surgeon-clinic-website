@@ -45,14 +45,6 @@ const queries = perConnection((db: Db) => ({
   byToken: db.prepare<[string], RequestKey>(
     'SELECT id, view_key FROM request WHERE form_token = ?',
   ),
-  newByPhone: db.prepare<{ phone: string; kind: RequestKind }, RequestKey>(
-    `SELECT id, view_key FROM request
-     WHERE phone = @phone AND kind = @kind AND status = 'new' ORDER BY id LIMIT 1`,
-  ),
-  newByEmail: db.prepare<{ email: string; kind: RequestKind }, RequestKey>(
-    `SELECT id, view_key FROM request
-     WHERE email = @email AND kind = @kind AND status = 'new' ORDER BY id LIMIT 1`,
-  ),
   createdBetween: db.prepare<{ from: number; to: number }, { n: number }>(
     'SELECT count(*) AS n FROM request WHERE created_at >= @from AND created_at < @to',
   ),
@@ -67,24 +59,6 @@ export function insertRequest(db: Db, row: NewRequest): number {
 
 export function requestByToken(db: Db, token: string): RequestKey | undefined {
   return queries(db).byToken.get(token)
-}
-
-/** R25b: the oldest request of `kind` from `phone` still `new`. */
-export function newRequestByPhone(
-  db: Db,
-  phone: string,
-  kind: RequestKind,
-): RequestKey | undefined {
-  return queries(db).newByPhone.get({ phone, kind })
-}
-
-/** As newRequestByPhone, for an abroad request sent with an email and no phone. */
-export function newRequestByEmail(
-  db: Db,
-  email: string,
-  kind: RequestKind,
-): RequestKey | undefined {
-  return queries(db).newByEmail.get({ email, kind })
 }
 
 /** Requests that arrived in [from, to). Every request comes from the web (D12). */
