@@ -276,6 +276,7 @@ describe('diary: book()', () => {
     if (first.kind !== 'booked') throw new Error('not booked')
     expect(book(db, config, AT_NOON, bookingData(config), 'fa')).toEqual({
       kind: 'booked',
+      id: first.id,
       viewKey: first.viewKey,
       repeat: true,
     })

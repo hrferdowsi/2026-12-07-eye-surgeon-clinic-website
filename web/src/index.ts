@@ -1,2 +1,2 @@
-// Entry point of @clinic/web: exports createRenderer (contracts/shared-types.ts). Task W1 onwards.
-export {}
+// Entry point of @clinic/web: the renderer factory the server injects (contracts/shared-types.ts).
+export { createRenderer } from './renderer.js'

@@ -1,0 +1,678 @@
+/* Ported from design/src/site.css (forms, confirmation, office, licence). Edit here; the design file is the reference, not the source. */
+/* =====================================================================================
+   ROLL-OUT: the parts the other screens need (forms, confirmation, office, staff, boards)
+   ===================================================================================== */
+:root {
+  --danger: #8e1a22;
+  --danger-wash: #f9e3de;
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+}
+h1 {
+  font-size: var(--t-h1);
+}
+.stack-s > * + * {
+  margin-block-start: 8px;
+}
+.latin {
+  font-family: 'Atkinson Hyperlegible Next', 'Atkinson Hyperlegible', system-ui, sans-serif;
+}
+.btn--wide {
+  width: 100%;
+}
+.btn--quiet {
+  background: none;
+  color: var(--crimson-deep);
+  border-color: transparent;
+  padding-inline: 12px;
+  text-decoration: underline;
+}
+.btn--danger {
+  background: var(--danger);
+}
+.btn[aria-disabled='true'],
+.btn:disabled {
+  background: var(--cream-2);
+  border-color: var(--edge);
+  color: var(--ink-2);
+  cursor: not-allowed;
+  transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn--quiet:hover {
+    background: var(--cream-2);
+  }
+  .btn--danger:hover {
+    background: #6f141a;
+  }
+  .btn[aria-disabled='true']:hover,
+  .btn:disabled:hover {
+    background: var(--cream-2);
+  }
+}
+.panel {
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-1);
+}
+.sheet > .wrap.pad {
+  padding-block: 32px 64px;
+}
+.split--top {
+  align-items: start;
+}
+.sec h2 .icon {
+  color: var(--leaf-700);
+  width: 1.5em;
+  height: 1.5em;
+  margin-block-end: 8px;
+}
+.byline {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.prose ol {
+  list-style: decimal;
+  padding-inline-start: 1.5rem;
+  display: grid;
+  gap: 8px;
+  margin-block: 12px 16px;
+}
+.prose ol li {
+  padding-inline-start: 4px;
+}
+.prose ol li::before {
+  content: none;
+}
+.prose > :first-child {
+  margin-block-start: 0;
+}
+.linklist--desc a > span {
+  display: block;
+}
+.linklist--desc a > span > span {
+  display: block;
+  font-weight: 400;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.areas--col .area .sketch {
+  padding: 10px;
+}
+@media (min-width: 60rem) {
+  .areas--col {
+    grid-template-columns: 1fr;
+  }
+  .areas--col .area {
+    grid-template-columns: 150px 1fr auto;
+    min-height: 104px;
+    gap: 20px;
+  }
+  .areas--col .area .sketch {
+    padding: 12px 16px;
+    border-radius: 14px;
+  }
+}
+/* about: the garden portrait beside the name */
+.phead__photo {
+  width: 6.5rem;
+  align-self: end;
+}
+.phead__photo img {
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  object-position: 50% 42%;
+  border-radius: 18px;
+  border: 3px solid var(--leaf-700);
+}
+.phead__in--photo {
+  grid-template-columns: 1fr auto;
+  align-items: end;
+}
+.phead__in--photo .crumbs {
+  grid-column: 1/-1;
+}
+@media (min-width: 60rem) {
+  .phead__in--photo {
+    grid-template-columns: 1fr 15rem;
+  }
+  .phead__photo {
+    width: 15rem;
+  }
+  .phead__photo img {
+    border-width: 6px;
+    border-color: var(--sheet);
+    border-radius: 24px;
+    box-shadow: var(--shadow-2);
+  }
+}
+.aside .snap {
+  margin-block: 8px 0;
+}
+/* office: hours, the map the site serves itself */
+.hours {
+  width: 100%;
+  border-collapse: collapse;
+}
+.hours th,
+.hours td {
+  text-align: start;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--rule);
+  font-weight: 400;
+}
+.hours th {
+  font-weight: 700;
+}
+.hours td {
+  text-align: end;
+}
+.map {
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--sheet);
+  overflow: hidden;
+  box-shadow: var(--shadow-1);
+}
+.map svg {
+  width: 100%;
+  height: auto;
+}
+.map text {
+  font-size: 16px;
+  fill: var(--ink);
+}
+.map .t-soft {
+  fill: var(--ink-2);
+}
+.map .t-b {
+  font-weight: 700;
+}
+.map .st {
+  fill: none;
+  stroke: var(--cream-2);
+  stroke-width: 14;
+  stroke-linecap: round;
+}
+.map .st--main {
+  stroke: var(--rule);
+  stroke-width: 22;
+}
+.map .ar {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map .pin {
+  fill: var(--crimson);
+  stroke: var(--sheet);
+  stroke-width: 2;
+}
+.map .pin-dot {
+  fill: var(--sheet);
+}
+.map .bldg {
+  fill: var(--rose-wash);
+  stroke: var(--crimson-deep);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+.map .metro {
+  fill: var(--leaf-700);
+}
+.map .metro-m {
+  fill: var(--on-dark);
+  font-weight: 800;
+  font-family: system-ui, sans-serif;
+}
+.map__credit {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  padding: 6px 14px;
+  border-block-start: 1px solid var(--rule);
+  line-height: 1.6;
+}
+/* licence box (R7) */
+.licence {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: center;
+}
+.licence .slot-photo {
+  aspect-ratio: 1;
+  width: 5.5rem;
+  padding: 4px;
+  border-radius: 12px;
+}
+.licence-band {
+  padding-block: 16px;
+  border-block: 1px solid var(--rule);
+}
+/* the configured images (R7): the code beside the text, the licence image at the end; the slot keeps the sheet rhythm */
+.licence-slot {
+  padding-block: 24px;
+}
+.licence--side {
+  grid-template-columns: auto 1fr auto;
+}
+.licence img {
+  width: 5.5rem;
+  height: auto;
+  border-radius: 12px;
+}
+/* forms */
+.form {
+  display: grid;
+  gap: 24px;
+  max-width: 36rem;
+}
+.field {
+  display: grid;
+  gap: 8px;
+}
+.label,
+legend.label {
+  font-weight: 600;
+  line-height: 1.6;
+  padding: 0;
+}
+.optional {
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.hint {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+html[lang='en'] .hint {
+  line-height: 1.5;
+}
+.input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  min-height: 48px;
+  padding: 8px 12px;
+  width: 100%;
+  line-height: 1.6;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+textarea.input {
+  min-height: 6.5rem;
+  resize: vertical;
+}
+.input--short {
+  max-width: 8rem;
+}
+.input--tel {
+  direction: ltr;
+  text-align: start;
+}
+[dir='rtl'] .input--tel {
+  text-align: end;
+}
+.input:hover {
+  border-color: var(--ink);
+}
+.input[aria-invalid='true'] {
+  border-color: var(--danger);
+  border-width: 2px;
+  background: var(--danger-wash);
+}
+select.input {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--ink) 50%),
+    linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  background-position:
+    calc(100% - 20px) 55%,
+    calc(100% - 14px) 55%;
+  padding-inline-end: 2.5rem;
+}
+[dir='rtl'] select.input {
+  background-position:
+    14px 55%,
+    20px 55%;
+}
+.error {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  color: var(--danger);
+  font-size: var(--t-small);
+  font-weight: 700;
+  line-height: 1.7;
+}
+.error .icon {
+  margin-block-start: 0.2em;
+}
+.choices {
+  display: grid;
+  gap: 8px;
+}
+.choices--row {
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+}
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  cursor: pointer;
+  line-height: 1.5;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+.choice:active {
+  transform: scale(0.985);
+}
+.choice input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  background: var(--sheet);
+  display: grid;
+  place-content: center;
+}
+.choice input[type='checkbox'] {
+  border-radius: 6px;
+}
+.choice input::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--crimson);
+  transform: scale(0);
+  transition: transform 180ms var(--ease-out);
+}
+.choice input[type='checkbox']::after {
+  width: 6px;
+  height: 12px;
+  border-radius: 0;
+  background: none;
+  border: solid #fff;
+  border-width: 0 2.5px 2.5px 0;
+  transform: rotate(45deg) scale(0);
+  margin-top: -2px;
+}
+.choice input:checked {
+  border-color: var(--crimson);
+  border-width: 2px;
+}
+.choice input:checked::after {
+  transform: scale(1);
+}
+.choice input[type='checkbox']:checked {
+  background: var(--crimson);
+}
+.choice input[type='checkbox']:checked::after {
+  transform: rotate(45deg) scale(1);
+}
+.choice:has(input:checked) {
+  border-color: var(--crimson);
+  box-shadow: inset 0 0 0 0.5px var(--crimson);
+  background: var(--rose-wash);
+  font-weight: 700;
+}
+.choice:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+.choice input:focus-visible {
+  outline: none;
+}
+.choice .sketch {
+  width: 60px;
+  margin-inline-start: auto;
+  flex: none;
+}
+.choice--plain,
+.choice--plain:has(input:checked) {
+  border: 0;
+  box-shadow: none;
+  background: none;
+  padding-inline: 0;
+  align-items: flex-start;
+  font-weight: 400;
+  min-height: 44px;
+}
+.choice--plain input {
+  margin-block-start: 0.25em;
+}
+@media (hover: hover) and (pointer: fine) {
+  .choice:not(.choice--plain):hover {
+    border-color: var(--crimson);
+  }
+}
+.errsum {
+  border: 2px solid var(--danger);
+  border-radius: 14px;
+  padding: 16px;
+  background: var(--danger-wash);
+}
+.errsum h2 {
+  font-size: var(--t-body);
+  margin-block-end: 8px;
+}
+.errsum a {
+  color: var(--danger);
+  font-weight: 700;
+  display: inline-block;
+  padding-block: 2px;
+}
+.notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.notice--danger .icon {
+  color: var(--danger);
+}
+.notice a,
+.privacy-note a,
+.chosen a,
+.form > p > a {
+  display: inline-block;
+  padding-block: 3px;
+}
+.privacy-note {
+  font-size: var(--t-small);
+  line-height: 1.8;
+  padding: 16px;
+  background: var(--cream-2);
+  border-radius: 14px;
+}
+html[lang='en'] .privacy-note {
+  line-height: 1.55;
+}
+.counter {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  text-align: end;
+}
+/* booking: steps 2 and 3 */
+.steps .is-done {
+  border-color: var(--leaf-700);
+  color: var(--ink);
+}
+.chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--ochre);
+  color: var(--ink);
+  line-height: 1.6;
+}
+.chosen b {
+  font-weight: 800;
+}
+.chosen a {
+  font-weight: 600;
+}
+.done-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block-end: 16px;
+}
+.done-head h1,
+.done-head h2 {
+  font-size: 1.5rem;
+}
+.done-head .icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 6px;
+  border-radius: 50%;
+  background: var(--leaf-700);
+  color: var(--on-dark);
+  stroke-width: 2.4;
+}
+.ticket {
+  max-width: 30rem;
+  border-radius: 24px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-1);
+  overflow: hidden;
+}
+.ticket__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  background: var(--leaf-800);
+  color: var(--on-dark);
+}
+.ticket__top span {
+  font-size: var(--t-small);
+  font-weight: 600;
+}
+.ref {
+  font-size: 1.875rem;
+  font-weight: 800;
+  word-spacing: 0.12em;
+  line-height: 1.2;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+  color: var(--ochre);
+}
+.ticket__body {
+  padding: 16px 20px 20px;
+  display: grid;
+  gap: 12px;
+}
+.ticket__when b {
+  display: block;
+  font-size: 1.375rem;
+  font-weight: 800;
+  line-height: 1.45;
+}
+.ticket__when span {
+  display: block;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.ticket dl {
+  display: grid;
+  gap: 8px;
+  font-size: 1rem;
+  line-height: 1.65;
+  border-block-start: 1px solid var(--rule);
+  padding-block-start: 12px;
+}
+.ticket dl > div {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr;
+  gap: 8px;
+}
+.ticket dl .icon {
+  margin-block-start: 0.2em;
+  color: var(--leaf-700);
+}
+.ticket dd a {
+  display: inline-block;
+  padding-block: 3px;
+}
+.ticket dt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.skel span,
+.skel s {
+  background: var(--cream-2);
+  border-color: var(--rule);
+  border-style: solid;
+  color: transparent;
+  text-decoration: none;
+}
+.dialog {
+  display: grid;
+  gap: 16px;
+  max-width: 30rem;
+  width: 100%;
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-2);
+}
+.dialog h2 {
+  font-size: 1.25rem;
+}
+.dialog-back {
+  display: grid;
+  place-items: center;
+  padding: 48px var(--gut);
+  background: rgb(15 42 32 / 0.6);
+}
+/* R7: a licence box placed "after the first screen" must never enter it, so the first screen then fills the viewport */
+.licence-first > .hero {
+  min-height: calc(100vh + var(--r-l));
+  min-height: calc(100svh + var(--r-l));
+}

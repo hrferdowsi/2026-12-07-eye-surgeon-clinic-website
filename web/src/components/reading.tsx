@@ -1,0 +1,218 @@
+// Parts of the reading pages (design-spec S3, S4, S21): the dark page head with breadcrumbs, the
+// notices at the top of the text, the contents chips, link lists and the one visit panel.
+import { paths } from '@clinic/shared'
+import { Fragment, type ReactElement, type ReactNode } from 'react'
+import type { Inline } from '../content/markdown.js'
+import { formatDay, formatPhone, hoursLine, telHref } from '../format.js'
+import { dict } from '../i18n/index.js'
+import type { PageContext } from './context.js'
+import { Branch, Sketch, type Drawing } from './drawings.js'
+import { Icon } from './icons.js'
+import { InlineText } from './prose.js'
+
+export interface Crumb {
+  label: string
+  href?: string
+}
+
+/** The page head; the last crumb is the page itself and is not a link. */
+export function PageHead({
+  ctx,
+  crumbs,
+  heading,
+  secondLine,
+  drawing,
+}: {
+  ctx: PageContext
+  crumbs: readonly Crumb[]
+  heading: string
+  secondLine?: string | null
+  drawing?: Drawing | null
+}): ReactElement {
+  const t = dict(ctx.lang).reading
+  const all: Crumb[] = [{ label: t.home, href: paths.home(ctx.lang) }, ...crumbs]
+  return (
+    <div className="phead on-dark">
+      <div className="wrap phead__in">
+        <nav className="crumbs" aria-label={t.crumbs}>
+          {all.map((c, i) => (
+            <Fragment key={i}>
+              {i > 0 ? <Icon name="chev" /> : null}
+              {c.href === undefined ? <span>{c.label}</span> : <a href={c.href}>{c.label}</a>}
+            </Fragment>
+          ))}
+        </nav>
+        <h1>
+          {heading}
+          {secondLine === null || secondLine === undefined ? null : (
+            <>
+              {' '}
+              <small>{secondLine}</small>
+            </>
+          )}
+        </h1>
+        {drawing === null || drawing === undefined ? null : <Sketch drawing={drawing} id="ph" />}
+      </div>
+    </div>
+  )
+}
+
+export function Notice({ children }: { children: ReactNode }): ReactElement {
+  return (
+    <p className="notice">
+      <Icon name="info" />
+      <span>{children}</span>
+    </p>
+  )
+}
+
+/** R13: the configured two-part age line, on children's pages; nothing when unset (M5). */
+export function AgeLine({ ctx }: { ctx: PageContext }): ReactElement | null {
+  const line = ctx.config.booking.age_line
+  if (line === null || ctx.config.booking.minimum_age === null) return null
+  return (
+    <p className="notice notice--key">
+      <Icon name="info" />
+      <span>
+        <b>{dict(ctx.lang).reading.ageLabel}</b> {line.rule[ctx.lang]} {line.younger[ctx.lang]}
+      </span>
+    </p>
+  )
+}
+
+/** The general-information sentence (the body's first paragraph) with the date, then the
+ *  author or reviewer line when the content file names one (R12; never filled by default). */
+export function InfoNotices({
+  ctx,
+  intro,
+  date,
+  author,
+  reviewer,
+}: {
+  ctx: PageContext
+  intro: readonly Inline[]
+  date: string | null
+  author: string | null
+  reviewer: string | null
+}): ReactElement {
+  const t = dict(ctx.lang).reading
+  const p = { config: ctx.config, lang: ctx.lang }
+  return (
+    <>
+      <Notice>
+        <InlineText c={intro} p={p} /> {date === null ? null : t.updated(formatDay(date, ctx.lang))}
+      </Notice>
+      {author === null ? null : <p className="small">{t.author(author)}</p>}
+      {reviewer === null ? null : <p className="small">{t.reviewer(reviewer)}</p>}
+    </>
+  )
+}
+
+export function Toc({
+  ctx,
+  items,
+}: {
+  ctx: PageContext
+  items: readonly { id: string; label: string }[]
+}): ReactElement | null {
+  if (items.length < 2) return null
+  return (
+    <nav aria-label={dict(ctx.lang).reading.toc}>
+      <ul className="toc">
+        {items.map((i) => (
+          <li key={i.id}>
+            <a className="chip" href={`#${i.id}`}>
+              {i.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+export interface LinkItem {
+  href: string
+  label: string
+  line?: string
+  current?: boolean
+}
+
+export function LinkList({ items }: { items: readonly LinkItem[] }): ReactElement {
+  const desc = items.some((i) => i.line !== undefined)
+  return (
+    <ul className={desc ? 'linklist linklist--desc' : 'linklist'}>
+      {items.map((i) => (
+        <li key={i.href}>
+          <a href={i.href} aria-current={i.current === true ? 'page' : undefined}>
+            {i.line === undefined ? (
+              i.label
+            ) : (
+              <span>
+                {i.label}
+                <span>{i.line}</span>
+              </span>
+            )}
+            <Icon name="chev" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A titled list of links, or nothing when the list is empty (F2, "Empty"). */
+export function LinkSection({
+  id,
+  heading,
+  items,
+  small = false,
+}: {
+  id: string
+  heading: string
+  items: readonly LinkItem[]
+  /** The aside's list: its heading is set at the h3 size (topic mockup). */
+  small?: boolean
+}): ReactElement | null {
+  if (items.length === 0) return null
+  return (
+    <nav aria-labelledby={id} className="stack">
+      <h2 id={id} className={small ? 'h-list' : undefined}>
+        {heading}
+      </h2>
+      <LinkList items={items} />
+    </nav>
+  )
+}
+
+/** The one visit panel of a reading page. `reason` hands the area to the booking form as the
+ *  address fragment (R29), never as something typed. */
+export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string }): ReactElement {
+  const { config, lang } = ctx
+  const t = dict(lang)
+  const booking = paths.booking(lang)
+  return (
+    <div className="visit on-dark stack">
+      {config.identity.sprig ? <Branch /> : null}
+      <h2>{t.reading.visitHeading}</h2>
+      <p>{t.reading.visitLead}</p>
+      <div className="btn-row">
+        <a className="btn" href={reason === undefined ? booking : `${booking}#${reason}`}>
+          <Icon name="calendar" />
+          {t.book}
+        </a>
+        <a className="btn btn--line" href={`${booking}#request`}>
+          {t.reading.request}
+        </a>
+      </div>
+      <p className="visit__office">
+        <b>{t.officeLabel}</b> {`${config.office.office_line[lang]}. ${hoursLine(config, lang)}.`}
+        <br />
+        {`${t.reading.phone} `}
+        <a href={telHref(config.office.phone)}>
+          <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+        </a>
+      </p>
+    </div>
+  )
+}

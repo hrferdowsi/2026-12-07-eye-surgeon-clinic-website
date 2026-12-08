@@ -1,0 +1,70 @@
+// The built page for patients abroad (design-spec S6, F7; R15, R15a): the text of
+// pages/abroad.md, then the form of choices when the configuration switches it on, beside a panel
+// with the office in short. Phone numbers are in international form in both languages (R15).
+import { paths } from '@clinic/shared'
+import type { ReactElement } from 'react'
+import { Icon } from '../components/icons.js'
+import { Layout } from '../components/layout.js'
+import { Prose } from '../components/prose.js'
+import { PageHead } from '../components/reading.js'
+import { formatPhoneIntl, hoursLine, telHref } from '../format.js'
+import { dict, otherLang } from '../i18n/index.js'
+import { AbroadForm } from './abroad-form.js'
+import type { ReadingContext } from './reading-context.js'
+import { FormNotices } from './request.js'
+
+export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | null {
+  const { lang, config } = ctx
+  const t = dict(lang)
+  const page = ctx.content.pages.abroad
+  if (page === undefined) return null
+  const phone = (e164: string) => (
+    <a href={telHref(e164)}>
+      <bdi>{formatPhoneIntl(e164, lang)}</bdi>
+    </a>
+  )
+  return (
+    <Layout
+      ctx={ctx}
+      pageType="abroad"
+      home={false}
+      current="abroad"
+      alternate={paths.abroad(otherLang(lang))}
+      first={<PageHead ctx={ctx} crumbs={[{ label: page.heading }]} heading={page.heading} />}
+    >
+      <div className="wrap article-grid">
+        <div className="stack-l">
+          <Prose blocks={page.blocks} p={{ config, lang, international: true }} />
+          {config.abroad.form_on ? (
+            <AbroadForm ctx={ctx} form={{ token: '', values: {}, errors: [], problem: null }} />
+          ) : null}
+        </div>
+        <aside className="aside stack" aria-label={t.reading.abroadAside}>
+          <div className="panel stack">
+            <h2 className="h-list">{t.reading.abroadOffice}</h2>
+            <ul className="facts">
+              <li>
+                <Icon name="pin" />
+                <span>{config.office.office_line[lang]}</span>
+              </li>
+              <li>
+                <Icon name="clock" />
+                <span>{`${hoursLine(config, lang)} ${t.reading.utcOffset}`}</span>
+              </li>
+              <li>
+                <Icon name="phone" />
+                <span>
+                  {phone(config.office.phone)}
+                  <br />
+                  {phone(config.office.phone_2)}
+                </span>
+              </li>
+            </ul>
+            <p className="small soft">{config.office.own_site_line[lang]}</p>
+          </div>
+        </aside>
+      </div>
+      {config.abroad.form_on ? <FormNotices ctx={ctx} /> : null}
+    </Layout>
+  )
+}

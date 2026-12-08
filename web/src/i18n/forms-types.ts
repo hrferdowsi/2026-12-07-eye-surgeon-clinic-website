@@ -1,0 +1,163 @@
+// The dictionary of the dynamic pages: booking, ticket, request, check, abroad form and errors.
+// Wording from design/mockups/booking.*.html, booking-states.fa.html, abroad.en.html and the
+// design spec's "Booking" and "Booking states" tables. Sentences that carry a configured value
+// take it as a parameter; the value itself comes from SiteConfig.
+import type { FieldErrorCode, FieldName, HeardFrom } from '@clinic/shared'
+
+export type FormName = 'booking' | 'request' | 'abroad' | 'check'
+
+export interface FormsDict {
+  booking: {
+    title: string
+    heading: string
+    steps: string
+    stepLabels: readonly [string, string, string]
+    nextFree: string
+    chooseThis: string
+    orAnother: string
+    week: (range: string) => string
+    earlier: string
+    later: string
+    freeCount: (n: string) => string
+    noneFree: string
+    closed: string
+    closedLine: string
+    taken: string
+    legendFree: string
+    legendTaken: string
+    legendYours: string
+    legendLength: (minutes: string) => string
+    chosenPrompt: string
+    yourChoice: string
+    continue: string
+    detailsHeading: string
+    yourTime: string
+    changeTime: string
+    name: string
+    mobile: string
+    mobileHint: string
+    child: string
+    yes: string
+    no: string
+    age: string
+    ageHint: string
+    reason: string
+    reasonOther: string
+    note: string
+    optional: string
+    noteMax: string
+    /** The live counter forms.js fills; `{n}` is the count in the page's digits. */
+    counter: string
+    chooseFirst: string
+    source: string
+    sourceNone: string
+    sources: Record<HeardFrom, string>
+    send: string
+    sending: string
+    or: string
+    callLine: string
+    noneFreeFirst: string
+    takenLead: string
+    takenRest: string
+    nearest: string
+    allTimes: string
+    phoneLimit: string
+    tokenReused: string
+    tokenReusedLink: string
+  }
+  privacy: {
+    booking: (months: string) => string
+    request: (months: string) => string
+    full: string
+    consent: string
+  }
+  request: {
+    heading: string
+    lead: string
+    phone: string
+    phoneHint: string
+    days: string
+    send: string
+    sending: string
+    back: string
+  }
+  done: {
+    heading: string
+    cancelledHeading: string
+    reference: string
+    persianCalendar: (date: string) => string
+    address: string
+    officePhone: string
+    nothingMore: string
+    phoneOnlyIfChanged: string
+    toCancel: string
+    noSms: string
+    calendarFile: string
+    directions: string
+    checkLink: string
+    status: string
+    booked: string
+    cancelled: string
+  }
+  requestDone: {
+    heading: string
+    headingAbroad: string
+    workingDays: (hours: string) => string
+    tehran: string
+    home: string
+  }
+  check: {
+    title: string
+    heading: string
+    ref: string
+    refHint: string
+    tel: string
+    show: string
+    notFound: string
+    limited: string
+    cancelInfo: string
+    cancelButton: string
+    tooLate: string
+    confirm: (when: string) => string
+    confirmLead: string
+    confirmYes: string
+    confirmNo: string
+    cancelledDone: string
+    bookAgain: string
+  }
+  abroad: {
+    heading: string
+    country: string
+    otherCountry: string
+    whichCountry: string
+    ifNotListed: string
+    phone: string
+    phoneHint: string
+    phoneHintCall: string
+    via: string
+    ways: { call: string; whatsapp: string; email: string }
+    email: string
+    emailOptional: string
+    noteHint: string
+    send: string
+  }
+  notice: {
+    summary: (n: string) => string
+    failed: string
+    failedRequest: string
+    uncertain: string
+    uncertainRequest: string
+    sendAgain: string
+    offline: string
+  }
+  errors: Record<FormName, Partial<Record<FieldName, Partial<Record<FieldErrorCode, string>>>>>
+  /** Fallback sentence for a field and code the table above does not name. */
+  fieldFallback: string
+  errorPage: {
+    notFound: string
+    notFoundLead: string
+    fault: string
+    faultLead: string
+    home: string
+  }
+}

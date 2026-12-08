@@ -1,0 +1,45 @@
+// `npm run gallery -w web` (standards section 8, S4): renders every fixture state with the real
+// renderer into OUT_DIR/public/_gallery/<state>/ and /en/_gallery/<state>/, beside a build that
+// already exists, plus the fixture ticket's calendar file. Never part of a production build: the
+// static build empties public/ and does not run this. It reports the booking page's compressed
+// size with every week of times (standards section 10) and fails over that budget.
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { readBuiltConfig, type Lang } from '@clinic/shared'
+import { fixtureTicket, galleryStates } from '../fixtures/states.js'
+import { createRenderer } from '../renderer.js'
+import { brotliSize } from './assets.js'
+
+export const GALLERY = '_gallery'
+/** Standards section 10, the booking page with 45 days of times. */
+export const BOOKING_BUDGET = 40_000
+const LANGS: readonly Lang[] = ['fa', 'en']
+
+export interface GalleryResult {
+  pages: { id: string; lang: Lang; path: string; label: string }[]
+  bookingBytes: Record<Lang, number>
+}
+
+export function writeGallery(outDir: string): GalleryResult {
+  const renderer = createRenderer(outDir)
+  const config = readBuiltConfig(outDir)
+  const states = galleryStates(config)
+  const result: GalleryResult = { pages: [], bookingBytes: { fa: 0, en: 0 } }
+  const write = (path: string, text: string) => {
+    const file = join(outDir, 'public', path)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, text)
+  }
+  for (const lang of LANGS) {
+    const base = `${lang === 'en' ? '/en' : ''}/${GALLERY}/`
+    for (const state of states) {
+      const html = state.render(renderer, lang)
+      write(`${base}${state.id}/index.html`, html)
+      result.pages.push({ id: state.id, lang, path: `${base}${state.id}/`, label: state.label })
+      if (state.id === 'booking') result.bookingBytes[lang] = brotliSize(html)
+    }
+    write(`${base}visit.ics`, renderer.visitIcs(fixtureTicket(config), lang))
+  }
+  writeFileSync(join(outDir, 'gallery.json'), `${JSON.stringify(result, null, 2)}\n`)
+  return result
+}

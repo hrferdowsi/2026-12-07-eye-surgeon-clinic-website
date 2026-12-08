@@ -1,0 +1,337 @@
+import { Socket } from 'node:net'
+import type { BookingPageVM } from '@clinic/shared'
+import { BODIES, FIXED_NOW, INVALID, NAMES, PHONES, SLOT, TOKEN } from '@clinic/shared/fixtures'
+import { describe, expect, it, vi } from 'vitest'
+import { insertBooking, insertClosure } from '../src/db/index.js'
+import { seconds } from '../src/diary/index.js'
+import type { BookingEvent, Notify } from '../src/notify/index.js'
+import { testApp } from './helpers/app.js'
+import { count, lastVm, post } from './helpers/forms.js'
+import { bookingRow } from './helpers/rows.js'
+
+const NOW = seconds(FIXED_NOW)
+const SLOT_START = seconds('2026-12-14T12:45:00Z') // SLOT, 16:15 Tehran
+const TICKET = /^\/booking\/done\/([A-Za-z0-9_-]{22})\/$/
+const body = (over: Record<string, string> = {}) => ({ ...BODIES.booking, ...over })
+
+function slotState(vm: BookingPageVM, value: string): string | undefined {
+  return vm.weeks
+    .flatMap((w) => w.days)
+    .flatMap((d) => d.slots)
+    .find((s) => s.value === value)?.state
+}
+
+function viewKeyOf(location: unknown): string {
+  const m = TICKET.exec(String(location))
+  if (!m?.[1]) throw new Error(`not a ticket address: ${String(location)}`)
+  return m[1]
+}
+
+describe('booking: the page', () => {
+  it('R20, D4: GET answers the page with every time and a fresh token on each form', async () => {
+    const t = await testApp()
+    for (const url of ['/booking/', '/en/booking/']) {
+      const res = await t.app.inject({ url })
+      expect(res.statusCode).toBe(200)
+      expect(res.headers['cache-control']).toBe('no-store')
+      expect(res.headers['content-type']).toBe('text/html; charset=utf-8')
+    }
+    expect(t.calls.map((c) => c.lang)).toEqual(['fa', 'en'])
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.mode).toBe('times')
+    expect(slotState(vm, SLOT)).toBe('free')
+    expect(vm.booking.token).toMatch(/^[A-Za-z0-9_-]{22}$/)
+    expect(vm.request.token).toMatch(/^[A-Za-z0-9_-]{22}$/)
+    expect(vm.booking.token).not.toBe(vm.request.token)
+  })
+
+  it('rule 3: another method answers 405 naming GET, HEAD and POST', async () => {
+    const t = await testApp()
+    const res = await t.app.inject({ method: 'PUT', url: '/booking/' })
+    expect(res.statusCode).toBe(405)
+    expect(res.headers.allow).toBe('GET, HEAD, POST')
+  })
+})
+
+describe('booking: POST', () => {
+  it('criterion 6: a valid POST answers 303 to the ticket and the time is then taken', async () => {
+    const t = await testApp()
+    const res = await post(t.app, '/booking/', body())
+    expect(res.statusCode).toBe(303)
+    viewKeyOf(res.headers.location)
+    await t.app.inject({ url: '/booking/' })
+    expect(slotState(lastVm(t.calls, 'booking'), SLOT)).toBe('taken')
+
+    const en = await post(
+      t.app,
+      '/en/booking/',
+      body({ form_token: 'x'.repeat(20), slot: '2026-12-14T16:30', tel: PHONES.mobile2 }),
+    )
+    expect(String(en.headers.location)).toMatch(/^\/en\/booking\/done\/[A-Za-z0-9_-]{22}\/$/)
+  })
+
+  it('criterion 6: two simultaneous POSTs for one time give one 303 and one 409 with three nearest times', async () => {
+    const t = await testApp()
+    const [a, b] = await Promise.all([
+      post(t.app, '/booking/', body({ form_token: 'a'.repeat(20) })),
+      post(t.app, '/booking/', body({ form_token: 'b'.repeat(20), tel: PHONES.mobile2 })),
+    ])
+    expect([a.statusCode, b.statusCode].sort()).toEqual([303, 409])
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.booking.problem).toBe('taken')
+    expect(vm.booking.nearest).toHaveLength(3)
+    expect(vm.booking.nearest.map((s) => s.value)).not.toContain(SLOT)
+    expect(count(t.db, 'booking')).toBe(1)
+  })
+
+  it('criterion 6: a time outside hours, past or closed answers 409 taken', async () => {
+    const t = await testApp()
+    insertClosure(t.db, {
+      starts_at: SLOT_START,
+      ends_at: SLOT_START + 900,
+      note: '',
+      created_by: null,
+      created_at: NOW,
+    })
+    for (const slot of ['2026-12-14T20:00', '2026-12-05T16:00', SLOT, '2026-12-12T13:00']) {
+      const res = await post(t.app, '/booking/', body({ slot }))
+      expect(res.statusCode, slot).toBe(409)
+      const vm = lastVm(t.calls, 'booking')
+      expect(vm.booking.problem).toBe('taken')
+      expect(vm.booking.values.slot).toBe(slot)
+    }
+    expect(count(t.db, 'booking')).toBe(0)
+  })
+})
+
+describe('booking: refusals answer the page with what was sent, never the trap', () => {
+  const sent = (vm: BookingPageVM) => {
+    expect(vm.booking.values.name).toBe(NAMES.fa)
+    expect(vm.booking.values).not.toHaveProperty('company_site')
+    expect(vm.booking.token).not.toBe(TOKEN)
+  }
+
+  it('R20: invalid fields answer 422 with the field errors', async () => {
+    const t = await testApp()
+    for (const c of INVALID.filter((i) => i.form === 'booking')) {
+      const res = await post(t.app, '/booking/', c.body)
+      expect(res.statusCode).toBe(422)
+      expect(lastVm(t.calls, 'booking').booking.errors).toEqual(c.errors)
+    }
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.booking.values.name).toBe(NAMES.fa)
+    expect(count(t.db, 'booking')).toBe(0)
+  })
+
+  it('R13: under the configured age answers 422 under_age', async () => {
+    const t = await testApp(undefined, { variant: 'minimumAge7' })
+    const res = await post(t.app, '/booking/', body({ age: '5' }))
+    expect(res.statusCode).toBe(422)
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.booking.problem).toBe('under_age')
+    sent(vm)
+  })
+
+  it('R26: a third upcoming booking for one number answers 422 phone_limit', async () => {
+    const t = await testApp()
+    insertBooking(t.db, bookingRow(SLOT_START + 3600))
+    insertBooking(t.db, bookingRow(SLOT_START + 4500))
+    const res = await post(t.app, '/booking/', body())
+    expect(res.statusCode).toBe(422)
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.booking.problem).toBe('phone_limit')
+    sent(vm)
+  })
+
+  it('R26, rule 13: the trap answers 422 failed and stores nothing', async () => {
+    const t = await testApp()
+    const res = await post(t.app, '/booking/', body({ company_site: 'http://spam.example' }))
+    expect(res.statusCode).toBe(422)
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.booking.problem).toBe('failed')
+    sent(vm)
+    expect(count(t.db, 'booking')).toBe(0)
+  })
+
+  it('R25b, D5: a token reused for another time answers 409 with the earlier ticket', async () => {
+    const t = await testApp()
+    const first = await post(t.app, '/booking/', body())
+    const again = await post(t.app, '/booking/', body())
+    expect(again.statusCode).toBe(303)
+    expect(again.headers.location).toBe(first.headers.location)
+    const other = await post(t.app, '/booking/', body({ slot: '2026-12-14T17:00' }))
+    expect(other.statusCode).toBe(409)
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.booking.problem).toBe('token_reused')
+    expect(vm.booking.earlierViewKey).toBe(viewKeyOf(first.headers.location))
+    sent(vm)
+    expect(count(t.db, 'booking')).toBe(1)
+  })
+
+  it('R26: over the per-client limit answers 429 failed', async () => {
+    const t = await testApp()
+    for (let i = 0; i < 30; i += 1) await post(t.app, '/booking/', {})
+    const res = await post(t.app, '/booking/', body())
+    expect(res.statusCode).toBe(429)
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.booking.problem).toBe('failed')
+    sent(vm)
+    const elsewhere = await post(t.app, '/booking/', body(), { remoteAddress: '198.51.100.9' })
+    expect(elsewhere.statusCode).toBe(303)
+  })
+
+  it('R26a: past the daily ceiling answers 429 with the page in request_first mode, cause paused', async () => {
+    const t = await testApp(undefined, { variant: 'ceiling2' })
+    await post(t.app, '/booking/', body({ form_token: 'a'.repeat(20) }))
+    await post(
+      t.app,
+      '/booking/',
+      body({ form_token: 'b'.repeat(20), slot: '2026-12-14T17:00', tel: PHONES.mobile2 }),
+    )
+    const res = await post(
+      t.app,
+      '/booking/',
+      body({ form_token: 'c'.repeat(20), slot: '2026-12-14T17:15', tel: PHONES.mobile3 }),
+    )
+    expect(res.statusCode).toBe(429)
+    const vm = lastVm(t.calls, 'booking')
+    expect(vm.mode).toBe('request_first')
+    expect(vm.requestFirstCause).toBe('paused')
+    expect(vm.booking.values.slot).toBe('2026-12-14T17:15')
+    expect(count(t.db, 'booking')).toBe(2)
+  })
+})
+
+describe('booking: the ticket and the calendar file', () => {
+  it('R22, criterion 5: the addresses hold only the view key and the ticket no patient detail', async () => {
+    const t = await testApp()
+    const res = await post(t.app, '/booking/', body({ note: 'note text' }))
+    const key = viewKeyOf(res.headers.location)
+    const ticket = await t.app.inject({ url: `/booking/done/${key}/` })
+    expect(ticket.statusCode).toBe(200)
+    expect(ticket.headers['cache-control']).toBe('no-store')
+    expect(ticket.headers['x-robots-tag']).toBe('noindex')
+    const vm = lastVm(t.calls, 'ticket')
+    expect(Object.keys(vm).sort()).toEqual(
+      ['abroad', 'createdAt', 'endsAt', 'reference', 'startsAt', 'status', 'viewKey'].sort(),
+    )
+    expect(vm).toMatchObject({
+      viewKey: key,
+      startsAt: '2026-12-14T12:45:00Z',
+      endsAt: '2026-12-14T13:00:00Z',
+      status: 'booked',
+      createdAt: FIXED_NOW,
+      abroad: false,
+    })
+    expect(vm.reference).toMatch(/^[1-9]\d{7}$/)
+    const text = JSON.stringify(vm)
+    for (const detail of [NAMES.fa, PHONES.mobile, 'strabismus', 'note text']) {
+      expect(text).not.toContain(detail)
+    }
+
+    const head = await t.app.inject({ method: 'HEAD', url: `/en/booking/done/${key}/` })
+    expect(head.statusCode).toBe(200)
+  })
+
+  it('R22: a number starting +968 gives abroad: true', async () => {
+    const t = await testApp()
+    const res = await post(t.app, '/booking/', body({ tel: '+968 9000 0011' }))
+    await t.app.inject({ url: `/en/booking/done/${viewKeyOf(res.headers.location)}/` })
+    const call = t.calls.at(-1)
+    expect(call?.lang).toBe('en')
+    expect(lastVm(t.calls, 'ticket').abroad).toBe(true)
+  })
+
+  it('R22a: the calendar file is an attachment, no-store and noindex; cancelled answers 404', async () => {
+    const t = await testApp()
+    const res = await post(t.app, '/booking/', body())
+    const key = viewKeyOf(res.headers.location)
+    const ics = await t.app.inject({ url: `/booking/done/${key}/visit.ics` })
+    expect(ics.statusCode).toBe(200)
+    expect(ics.headers['content-type']).toBe('text/calendar; charset=utf-8')
+    expect(ics.headers['content-disposition']).toBe('attachment; filename="visit.ics"')
+    expect(ics.headers['cache-control']).toBe('no-store')
+    expect(ics.headers['x-robots-tag']).toBe('noindex')
+    expect(lastVm(t.calls, 'visitIcs').viewKey).toBe(key)
+
+    t.db.prepare("UPDATE booking SET status = 'cancelled'").run()
+    const ticket = await t.app.inject({ url: `/booking/done/${key}/` })
+    expect(ticket.statusCode).toBe(200)
+    expect(lastVm(t.calls, 'ticket').status).toBe('cancelled')
+    expect((await t.app.inject({ url: `/booking/done/${key}/visit.ics` })).statusCode).toBe(404)
+  })
+
+  it('rule 4: an unknown or malformed view key answers 404', async () => {
+    const t = await testApp()
+    for (const url of [
+      '/booking/done/AAAAAAAAAAAAAAAAAAAAAA/',
+      '/booking/done/short/',
+      '/en/booking/done/AAAAAAAAAAAAAAAAAAAAA!/visit.ics',
+    ]) {
+      const res = await t.app.inject({ url })
+      expect(res.statusCode, url).toBe(404)
+      expect(res.headers['x-robots-tag']).toBe('noindex')
+    }
+  })
+})
+
+describe('booking: notify (R39) and the log (R37a)', () => {
+  it('R39: creating and cancelling a booking calls notify once each and opens no socket', async () => {
+    const connect = vi.spyOn(Socket.prototype, 'connect').mockImplementation(() => {
+      throw new Error('network access denied in this test')
+    })
+    const created: BookingEvent[] = []
+    const cancelled: BookingEvent[] = []
+    const notify: Notify = {
+      bookingCreated: (e) => created.push(e),
+      bookingCancelled: (e) => cancelled.push(e),
+    }
+    try {
+      const t = await testApp(undefined, { notify })
+      await post(t.app, '/booking/', body())
+      await post(t.app, '/booking/', body()) // a repeat creates nothing
+      expect(created).toHaveLength(1)
+      expect(created[0]?.startsAt).toBe('2026-12-14T12:45:00Z')
+      const reference = created[0]?.reference ?? ''
+      const cancel = { ref: reference, tel: PHONES.mobile, confirm: 'yes' }
+      expect((await post(t.app, '/check/cancel/', cancel)).statusCode).toBe(200)
+      expect((await post(t.app, '/check/cancel/', cancel)).statusCode).toBe(200)
+      expect(cancelled).toHaveLength(1)
+      expect(cancelled[0]).toMatchObject({ reference, by: 'patient' })
+      expect(connect).not.toHaveBeenCalled()
+    } finally {
+      connect.mockRestore()
+    }
+  })
+
+  it('R39: the default notifier does nothing and a failing one never undoes the booking', async () => {
+    const failing: Notify = {
+      bookingCreated: () => {
+        throw new Error('message service down')
+      },
+      bookingCancelled: () => undefined,
+    }
+    const t = await testApp(undefined, { notify: failing })
+    const res = await post(t.app, '/booking/', body())
+    expect(res.statusCode).toBe(303)
+    expect(count(t.db, 'booking')).toBe(1)
+    expect(t.logs.join('')).toContain('notify failed')
+  })
+
+  it('R37a: a posted booking leaves none of its values in the log', async () => {
+    const t = await testApp()
+    await post(t.app, '/booking/', body({ note: 'a private note' }))
+    const all = t.logs.join('')
+    for (const v of [
+      NAMES.fa,
+      '0912',
+      PHONES.mobile,
+      'strabismus',
+      'a private note',
+      TOKEN,
+      SLOT,
+    ]) {
+      expect(all, v).not.toContain(v)
+    }
+  })
+})

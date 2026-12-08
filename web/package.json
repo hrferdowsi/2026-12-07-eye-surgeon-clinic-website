@@ -11,8 +11,10 @@
   "scripts": {
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
-    "build": "tsc -b tsconfig.build.json",
-    "test": "vitest run"
+    "build": "tsc -b tsconfig.build.json && node dist/build/cli.js",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "gallery": "node dist/build/gallery-cli.js"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -28,6 +30,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6",
-    "vazirmatn": "33.0.3"
+    "vazirmatn": "33.0.3",
+    "yaml": "2.9.1"
   }
 }

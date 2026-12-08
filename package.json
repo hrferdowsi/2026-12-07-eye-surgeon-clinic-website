@@ -18,11 +18,12 @@
     "scan": "node tools/scan.mjs",
     "build": "npm run build --workspaces",
     "test:unit": "npm run test --workspaces --if-present && node --test tools/test/",
-    "test": "npm run lint && npm run format:check && npm run typecheck && npm run scan && npm run test:unit && npm run build && npm run e2e -w web --if-present",
-    "dev": "npm run build && npm run dev -w backend --if-present",
+    "test": "npm run lint && npm run format:check && npm run typecheck && npm run scan && npm run test:unit && npm run build && npm run smoke && npm run e2e -w web --if-present",
+    "dev": "npm run build && OUT_DIR=${OUT_DIR:-out} npm run dev -w backend",
     "photo-check": "node tools/photo-check.mjs content/photos",
     "release-check": "npm run build -w shared && node tools/release-check.mjs",
-    "to-confirm": "npm run build -w shared && node tools/release-check.mjs --write-list"
+    "to-confirm": "npm run build -w shared && node tools/release-check.mjs --write-list",
+    "smoke": "node tools/smoke.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.5",

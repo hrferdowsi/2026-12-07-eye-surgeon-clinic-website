@@ -13,7 +13,10 @@
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
     "build": "tsc -b tsconfig.build.json",
     "test": "tsc -b tsconfig.build.json && vitest run",
-    "dev": "node test/fixtures/make-out.mjs && cd .. && OUT_DIR=${OUT_DIR:-backend/test/fixtures/out} node backend/dist/main.js"
+    "dev": "node test/fixtures/make-out.mjs && cd .. && OUT_DIR=${OUT_DIR:-backend/test/fixtures/out} node backend/dist/main.js",
+    "seed": "cd .. && node backend/dist/commands/seed.js",
+    "staff:add": "cd .. && node backend/dist/commands/staff.js add",
+    "staff:password": "cd .. && node backend/dist/commands/staff.js password"
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0"

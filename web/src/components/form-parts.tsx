@@ -1,0 +1,317 @@
+// Parts every patient form shares (design-spec "Components", state 06; openapi.yaml rules 11 to
+// 13): the hidden one-time token, the trap field, labelled fields with hints and errors tied by
+// aria-describedby, the error summary, the privacy line with the agreement tick.
+import { paths, type FieldError, type FieldName, type FormValues, type Lang } from '@clinic/shared'
+import type { ReactElement, ReactNode } from 'react'
+import { digits } from '../format.js'
+import { dict } from '../i18n/index.js'
+import type { FormName } from '../i18n/forms-types.js'
+import { Icon } from './icons.js'
+
+export interface FormCtx {
+  lang: Lang
+  form: FormName
+  /** Id prefix, unique per form on a page ("b", "r", "a", "c"). */
+  prefix: string
+  values: FormValues
+  errors: readonly FieldError[]
+}
+
+export const fieldId = (f: FormCtx, field: FieldName) => `${f.prefix}-${field}`
+
+export function value(f: FormCtx, field: FieldName): string {
+  const v = f.values[field]
+  return typeof v === 'string' ? v : ''
+}
+
+export function values(f: FormCtx, field: FieldName): string[] {
+  const v = f.values[field]
+  return Array.isArray(v) ? v : typeof v === 'string' ? [v] : []
+}
+
+/** The sentence for a field's error: (form, field, code) in the dictionary (shared-types.ts). */
+export function errorText(f: FormCtx, error: FieldError): string {
+  const t = dict(f.lang).forms
+  return t.errors[f.form][error.field]?.[error.code] ?? t.fieldFallback
+}
+
+export function errorOf(f: FormCtx, field: FieldName): FieldError | undefined {
+  return f.errors.find((e) => e.field === field)
+}
+
+/** Hidden one-time value (rule 12); the abroad form in the built page carries an empty one. */
+export function Token({ token }: { token: string }): ReactElement {
+  return <input type="hidden" name="form_token" value={token} />
+}
+
+/** Rule 13: the trap. Off screen, out of the tab order, hidden from assistive technology, and a
+ *  name browsers do not autofill. */
+export function Trap(): ReactElement {
+  return (
+    <div className="trap" aria-hidden="true">
+      <input type="text" name="company_site" tabIndex={-1} autoComplete="off" defaultValue="" />
+    </div>
+  )
+}
+
+/** State 06: the summary first, each item a link to its field. Focus moves here after a send. */
+export function ErrorSummary({ f }: { f: FormCtx }): ReactElement | null {
+  if (f.errors.length === 0) return null
+  const t = dict(f.lang).forms
+  return (
+    <div className="errsum enter" role="alert" tabIndex={-1} data-focus="summary">
+      <h2>{t.notice.summary(digits(String(f.errors.length), f.lang))}</h2>
+      <ul>
+        {f.errors.map((e) => (
+          <li key={e.field}>
+            <a href={`#${fieldId(f, e.field)}`}>{errorText(f, e)}</a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export function ErrorLine({ id, children }: { id: string; children: ReactNode }): ReactElement {
+  return (
+    <p className="error" id={id}>
+      <Icon name="alert" />
+      {children}
+    </p>
+  )
+}
+
+/** aria-describedby for a control: its hint, then its error. */
+export function describedBy(f: FormCtx, field: FieldName, hint: boolean): string | undefined {
+  const ids = [
+    hint ? `${fieldId(f, field)}-h` : '',
+    errorOf(f, field) ? `${fieldId(f, field)}-e` : '',
+  ]
+  const joined = ids.filter((s) => s !== '').join(' ')
+  return joined === '' ? undefined : joined
+}
+
+export function FieldError({ f, field }: { f: FormCtx; field: FieldName }): ReactElement | null {
+  const e = errorOf(f, field)
+  return e === undefined ? null : (
+    <ErrorLine id={`${fieldId(f, field)}-e`}>{errorText(f, e)}</ErrorLine>
+  )
+}
+
+interface TextFieldProps {
+  f: FormCtx
+  field: FieldName
+  label: string
+  hint?: string
+  optional?: boolean
+  kind?: 'text' | 'tel' | 'email' | 'numeric'
+  autoComplete?: string
+  className?: string
+  maxLength?: number
+  /** Not required, without the "(optional)" mark (the label says when it is needed). */
+  notRequired?: boolean
+  /** data-* attributes for the field's wrapper, read by forms.js. */
+  data?: Record<`data-${string}`, string>
+}
+
+export function TextField(p: TextFieldProps): ReactElement {
+  const { f, field } = p
+  const id = fieldId(f, field)
+  const t = dict(f.lang).forms.booking
+  const invalid = errorOf(f, field) !== undefined
+  const kind = p.kind ?? 'text'
+  return (
+    <div className="field" {...p.data}>
+      <label className="label" htmlFor={id}>
+        {p.label}
+        {p.optional === true ? (
+          <>
+            {' '}
+            <span className="optional">{t.optional}</span>
+          </>
+        ) : null}
+      </label>
+      {p.hint === undefined ? null : (
+        <p className="hint" id={`${id}-h`}>
+          {p.hint}
+        </p>
+      )}
+      <input
+        className={p.className ?? 'input'}
+        id={id}
+        name={field}
+        type={kind === 'numeric' ? 'text' : kind}
+        inputMode={kind === 'text' ? undefined : kind === 'numeric' ? 'numeric' : kind}
+        autoComplete={p.autoComplete}
+        maxLength={p.maxLength}
+        required={p.optional !== true && p.notRequired !== true}
+        defaultValue={value(f, field)}
+        aria-invalid={invalid ? true : undefined}
+        aria-describedby={describedBy(f, field, p.hint !== undefined)}
+      />
+      <FieldError f={f} field={field} />
+    </div>
+  )
+}
+
+/** The optional note: 300 code points, the counter a fixed line until the script runs. */
+export function NoteField({ f, hint }: { f: FormCtx; hint?: string }): ReactElement {
+  const t = dict(f.lang).forms.booking
+  const id = fieldId(f, 'note')
+  const describe = [
+    hint === undefined ? '' : `${id}-h`,
+    `${id}-c`,
+    errorOf(f, 'note') ? `${id}-e` : '',
+  ]
+    .filter((s) => s !== '')
+    .join(' ')
+  return (
+    <div className="field">
+      <label className="label" htmlFor={id}>
+        {t.note} <span className="optional">{t.optional}</span>
+      </label>
+      {hint === undefined ? null : (
+        <p className="hint" id={`${id}-h`}>
+          {hint}
+        </p>
+      )}
+      <textarea
+        className="input"
+        id={id}
+        name="note"
+        maxLength={300}
+        defaultValue={value(f, 'note')}
+        aria-invalid={errorOf(f, 'note') ? true : undefined}
+        aria-describedby={describe}
+        data-counter={`${id}-c`}
+      />
+      <p className="counter" id={`${id}-c`} data-count={t.counter}>
+        {t.noteMax}
+      </p>
+      <FieldError f={f} field="note" />
+    </div>
+  )
+}
+
+export interface Choice {
+  value: string
+  label: string
+  /** An icon or drawing after the label (the reason choices carry a chevron in the mockups). */
+  after?: ReactNode
+}
+
+export function ChoiceGroup({
+  f,
+  field,
+  legend,
+  choices,
+  multiple = false,
+  row = false,
+  optional = false,
+}: {
+  f: FormCtx
+  field: FieldName
+  legend: string
+  choices: readonly Choice[]
+  multiple?: boolean
+  row?: boolean
+  optional?: boolean
+}): ReactElement {
+  const chosen = values(f, field)
+  const id = fieldId(f, field)
+  const invalid = errorOf(f, field) !== undefined
+  return (
+    <fieldset
+      className="field"
+      id={id}
+      aria-describedby={invalid ? `${id}-e` : undefined}
+      tabIndex={invalid ? -1 : undefined}
+    >
+      <legend className="label">
+        {legend}
+        {optional ? (
+          <>
+            {' '}
+            <span className="optional">{dict(f.lang).forms.booking.optional}</span>
+          </>
+        ) : null}
+      </legend>
+      <div className={row ? 'choices choices--row' : 'choices'}>
+        {choices.map((c) => (
+          <label className="choice" key={c.value}>
+            <input
+              type={multiple ? 'checkbox' : 'radio'}
+              name={field}
+              value={c.value}
+              defaultChecked={chosen.includes(c.value)}
+              required={!multiple && !optional ? true : undefined}
+              aria-invalid={invalid ? true : undefined}
+            />
+            {c.label}
+            {c.after}
+          </label>
+        ))}
+      </div>
+      <FieldError f={f} field={field} />
+    </fieldset>
+  )
+}
+
+/** Message 8 with the retention period from the configuration (R17, R37), then the tick. */
+export function Consent({
+  f,
+  months,
+  kind,
+}: {
+  f: FormCtx
+  months: number
+  kind: 'booking' | 'request'
+}): ReactElement {
+  const t = dict(f.lang).forms.privacy
+  const id = fieldId(f, 'consent')
+  const invalid = errorOf(f, 'consent') !== undefined
+  return (
+    <div className="stack-s">
+      <p className="privacy-note">
+        {t[kind](digits(String(months), f.lang))} <a href={paths.privacy(f.lang)}>{t.full}</a>
+      </p>
+      <label className="choice choice--plain">
+        <input
+          type="checkbox"
+          name="consent"
+          id={id}
+          value="on"
+          required
+          defaultChecked={value(f, 'consent') === 'on'}
+          aria-invalid={invalid ? true : undefined}
+          aria-describedby={invalid ? `${id}-e` : undefined}
+        />
+        <span>{t.consent}</span>
+      </label>
+      <FieldError f={f} field="consent" />
+    </div>
+  )
+}
+
+/** A dark notice with the alert icon (states 04, 05, 07, 08). */
+export function DangerNotice({
+  children,
+  role = 'alert',
+  focus,
+}: {
+  children: ReactNode
+  role?: 'alert' | 'status'
+  focus?: string
+}): ReactElement {
+  return (
+    <div
+      className="notice notice--danger enter"
+      role={role}
+      tabIndex={focus === undefined ? undefined : -1}
+      data-focus={focus}
+    >
+      <Icon name="alert" />
+      <div className="stack-s">{children}</div>
+    </div>
+  )
+}

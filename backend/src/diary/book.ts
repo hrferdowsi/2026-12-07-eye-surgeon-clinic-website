@@ -1,6 +1,5 @@
 // A web booking (R20, R25b, R26, R26a, R13; D4, D5, D7): steps 5 to 9 of openapi.yaml rule 16 and
 // the insert, in one immediate transaction. A refusal is a value; only faults throw.
-import { randomBytes, randomInt } from 'node:crypto'
 import {
   fromSlotValue,
   tehranDate,
@@ -16,16 +15,16 @@ import {
   closuresOverlapping,
   immediate,
   insertBooking,
-  referenceUsed,
   upcomingForPhone,
   type Db,
 } from '../db/index.js'
 import { ceilingReached, daysOf, nearestFree } from './calendar.js'
 import { gridOf, instantAt, overlaps, seconds, slotSeconds, windowAt } from './grid.js'
+import { newReference, newViewKey } from './keys.js'
 
 export type BookResult =
   /** `repeat`: the same token and time came again; this is the booking it made (R25b). */
-  | { kind: 'booked'; viewKey: string; repeat: boolean }
+  | { kind: 'booked'; id: number; viewKey: string; repeat: boolean }
   | { kind: 'token_reused'; earlierViewKey: string }
   | { kind: 'under_age' }
   | { kind: 'paused' }
@@ -44,17 +43,6 @@ export function isBookable(db: Db, config: SiteConfig, now: number, start: numbe
     !overlaps(start, end, closuresOverlapping(db, start, end))
   )
 }
-
-/** D7: 8 digits, never starting with 0, unused by any booking or request. */
-function newReference(db: Db): string {
-  for (;;) {
-    const reference = String(randomInt(10_000_000, 100_000_000))
-    if (!referenceUsed(db, reference)) return reference
-  }
-}
-
-/** 128 random bits, base64url, 22 characters (openapi.yaml `view_key`). */
-export const newViewKey = (): string => randomBytes(16).toString('base64url')
 
 function isStartTaken(err: unknown): boolean {
   return err instanceof Error && err.message.includes('UNIQUE constraint failed: booking.starts_at')
@@ -81,7 +69,7 @@ export function book(
       const earlier = bookingByToken(db, data.token)
       if (earlier) {
         return earlier.starts_at === start
-          ? { kind: 'booked', viewKey: earlier.view_key, repeat: true }
+          ? { kind: 'booked', id: earlier.id, viewKey: earlier.view_key, repeat: true }
           : { kind: 'token_reused', earlierViewKey: earlier.view_key }
       }
     }
@@ -100,8 +88,9 @@ export function book(
     if (start === null || !isBookable(db, config, now, start)) return taken()
 
     const viewKey = newViewKey()
+    let id: number
     try {
-      insertBooking(db, {
+      id = insertBooking(db, {
         reference: newReference(db),
         view_key: viewKey,
         form_token: data.token,
@@ -123,6 +112,6 @@ export function book(
       if (isStartTaken(err)) return taken()
       throw err
     }
-    return { kind: 'booked', viewKey, repeat: false }
+    return { kind: 'booked', id, viewKey, repeat: false }
   })
 }

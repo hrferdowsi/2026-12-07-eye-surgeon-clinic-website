@@ -47,6 +47,11 @@ function clientHashKey(raw: string | null, production: boolean): Buffer {
   return key
 }
 
+/** DATABASE_PATH alone, for the commands that need only the database (standards section 4). */
+export function databasePathOf(env: NodeJS.ProcessEnv): string {
+  return resolve(value(env, 'DATABASE_PATH') ?? 'data/clinic.db')
+}
+
 /** Reads and checks every variable the server uses. Throws EnvError on the first fault. */
 export function readEnv(env: NodeJS.ProcessEnv): Env {
   const nodeEnv = value(env, 'NODE_ENV') ?? 'development'
@@ -85,7 +90,7 @@ export function readEnv(env: NodeJS.ProcessEnv): Env {
     host: value(env, 'HOST') ?? '127.0.0.1',
     port,
     outDir: resolve(value(env, 'OUT_DIR') ?? 'out'),
-    databasePath: resolve(value(env, 'DATABASE_PATH') ?? 'data/clinic.db'),
+    databasePath: databasePathOf(env),
     backupDir: resolve(value(env, 'BACKUP_DIR') ?? 'data/backups'),
     clientHashKey: clientHashKey(value(env, 'CLIENT_HASH_KEY'), production),
     trustedProxy: proxy,

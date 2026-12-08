@@ -1,12 +1,13 @@
 // An app over the fixture OUT_DIR with a stub renderer that records each view model (standards 8).
 import { Writable } from 'node:stream'
 import type { Lang, Renderer } from '@clinic/shared'
-import { FIXED_NOW, testConfig } from '@clinic/shared/fixtures'
+import { FIXED_NOW, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import type { FastifyInstance } from 'fastify'
-import { fixedClock } from '../../src/clock.js'
+import type { Clock } from '../../src/clock.js'
 import { closeDatabase, openDatabase, type Db } from '../../src/db/index.js'
 import { createApp } from '../../src/http/app.js'
 import { readManifest } from '../../src/http/manifest.js'
+import { silentNotify, type Notify } from '../../src/notify/index.js'
 import { onTestFinished } from 'vitest'
 import { FIXTURE_OUT } from './fixture-out.js'
 import { tempDbPath } from './tmp.js'
@@ -51,10 +52,34 @@ export interface TestApp {
   db: Db
   calls: Rendered[]
   logs: string[]
+  /** Moves the app's clock; it starts at FIXED_NOW. */
+  setNow(ms: number): void
 }
+
+export interface TestAppOptions {
+  variant?: ConfigVariant
+  notify?: Notify
+  production?: boolean
+  /** Shares a database file with another app (a second process, a restart). */
+  db?: Db
+}
+
+/** A movable clock (standards section 6: nothing reads the system time). */
+function testClock(start: number): Clock & { set: (ms: number) => void } {
+  let now = start
+  return {
+    now: () => now,
+    set: (ms) => {
+      now = ms
+    },
+  }
+}
+
+export const HASH_KEY = Buffer.alloc(32, 7)
 
 export async function testApp(
   extend: (app: FastifyInstance) => void = () => undefined,
+  options: TestAppOptions = {},
 ): Promise<TestApp> {
   const calls: Rendered[] = []
   const logs: string[] = []
@@ -64,15 +89,20 @@ export async function testApp(
       done()
     },
   })
-  const db = openDatabase(tempDbPath())
+  const db = options.db ?? openDatabase(tempDbPath())
+  const clock = testClock(Date.parse(FIXED_NOW))
   const app = await createApp({
-    config: testConfig('sample'),
-    clock: fixedClock(Date.parse(FIXED_NOW)),
+    config: testConfig(options.variant ?? 'sample'),
+    clock,
     db,
     renderer: stubRenderer(calls),
     manifest: readManifest(FIXTURE_OUT),
     logLevel: 'info',
     logStream,
+    clientHashKey: HASH_KEY,
+    trustedProxy: null,
+    production: options.production ?? false,
+    notify: options.notify ?? silentNotify,
   })
   extend(app)
   await app.ready()
@@ -80,5 +110,5 @@ export async function testApp(
     await app.close()
     closeDatabase(db)
   })
-  return { app, db, calls, logs }
+  return { app, db, calls, logs, setNow: clock.set }
 }

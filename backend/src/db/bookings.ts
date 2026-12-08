@@ -26,6 +26,18 @@ export interface TokenBooking {
   starts_at: number
 }
 
+/** What the ticket, the calendar file and check or cancel read (never the patient's details). */
+export interface BookingRecord {
+  id: number
+  reference: string
+  view_key: string
+  starts_at: number
+  ends_at: number
+  status: 'booked' | 'cancelled'
+  phone: string
+  created_at: number
+}
+
 export interface Span {
   starts_at: number
   ends_at: number
@@ -37,6 +49,14 @@ const queries = perConnection((db: Db) => ({
        is_child, age, reason, note, heard_from, lang, source, created_at)
      VALUES (@reference, @view_key, @form_token, @starts_at, @ends_at, @name, @phone,
        @is_child, @age, @reason, @note, @heard_from, @lang, @source, @created_at)`,
+  ),
+  byViewKey: db.prepare<[string], BookingRecord>(
+    `SELECT id, reference, view_key, starts_at, ends_at, status, phone, created_at
+     FROM booking WHERE view_key = ?`,
+  ),
+  byReference: db.prepare<[string], BookingRecord>(
+    `SELECT id, reference, view_key, starts_at, ends_at, status, phone, created_at
+     FROM booking WHERE reference = ?`,
   ),
   byToken: db.prepare<[string], TokenBooking>(
     'SELECT id, view_key, starts_at FROM booking WHERE form_token = ?',
@@ -66,6 +86,14 @@ const queries = perConnection((db: Db) => ({
 
 export function insertBooking(db: Db, row: NewBooking): number {
   return Number(queries(db).insert.run(row).lastInsertRowid)
+}
+
+export function bookingByViewKey(db: Db, viewKey: string): BookingRecord | undefined {
+  return queries(db).byViewKey.get(viewKey)
+}
+
+export function bookingByReference(db: Db, reference: string): BookingRecord | undefined {
+  return queries(db).byReference.get(reference)
 }
 
 export function bookingByToken(db: Db, token: string): TokenBooking | undefined {

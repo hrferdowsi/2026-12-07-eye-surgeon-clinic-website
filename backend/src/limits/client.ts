@@ -95,3 +95,13 @@ export function clientSubject(key: Buffer, address: string): string {
 export function phoneSubject(key: Buffer, e164: string): string {
   return keyedHash(key, `phone|${e164}`)
 }
+
+/** R30, per account from one client. The user name as typed, so an unknown name is limited alike. */
+export function signInSubject(key: Buffer, user: string, address: string): string {
+  return keyedHash(key, `sign-in|${clientKeyOf(address) ?? 'unknown'}|${user}`)
+}
+
+/** R30, per account from all clients. */
+export function accountSubject(key: Buffer, user: string): string {
+  return keyedHash(key, `account|${user}`)
+}

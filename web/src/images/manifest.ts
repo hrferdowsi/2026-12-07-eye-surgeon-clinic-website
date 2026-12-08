@@ -1,0 +1,123 @@
+// The image manifest (architecture section 3.6; R8): every photograph the build serves, with its
+// framing rectangle, output widths, encoder settings and byte limit. Paths are relative to the
+// product root. The settings were fixed in W2 by measurement (cycle 1 report): the portrait at
+// 720 px AVIF must stay at or under 45 000 bytes, and AVIF quality 50 gave 45 608.
+import type { SiteConfig } from '@clinic/shared'
+
+export type ImageFormat = 'avif' | 'webp' | 'jpeg'
+export const FORMATS: readonly ImageFormat[] = ['avif', 'webp', 'jpeg']
+export const MIME: Record<ImageFormat, string> = {
+  avif: 'image/avif',
+  webp: 'image/webp',
+  jpeg: 'image/jpeg',
+}
+
+export interface Rect {
+  left: number
+  top: number
+  width: number
+  height: number
+}
+
+export interface EncoderSetting {
+  quality: number
+  /** AVIF and WebP effort; JPEG uses mozjpeg. */
+  effort: number
+}
+
+export interface ImageEntry {
+  name: string
+  source: string
+  /** The part of the source to use. Null: the whole file. Never upscaled beyond it. */
+  rect: Rect | null
+  /** Output aspect, width over height; the rectangle is centred on it when the two differ. */
+  aspect: number | null
+  widths: readonly number[]
+  /** The width whose file is the `img` fallback and gives `width` and `height`. */
+  fallbackWidth: number
+  sizes: string
+  encoders: Record<ImageFormat, EncoderSetting>
+  /** R8: the build fails when this output is larger. */
+  limit: { format: ImageFormat; width: number; bytes: number }
+}
+
+const PHOTO: Record<ImageFormat, EncoderSetting> = {
+  avif: { quality: 48, effort: 6 },
+  webp: { quality: 72, effort: 6 },
+  jpeg: { quality: 72, effort: 0 },
+}
+
+/** Portrait at 720 px AVIF (R8, design "Performance"). */
+export const PORTRAIT_LIMIT = 45_000
+/** Any other photograph at 800 px (or its largest width when smaller). */
+export const PHOTO_LIMIT = 60_000
+
+export const HERO_SIZES = '(min-width: 60rem) 34rem, 60vw'
+
+export const PORTRAIT: ImageEntry = {
+  name: 'portrait',
+  source: 'content/photos/portrait-garden.jpg',
+  rect: null,
+  aspect: null,
+  widths: [480, 720, 1080],
+  fallbackWidth: 720,
+  sizes: HERO_SIZES,
+  encoders: PHOTO,
+  limit: { format: 'avif', width: 720, bytes: PORTRAIT_LIMIT },
+}
+
+/** Already cropped outside the repository (D11); the rectangle is framing only. */
+export const THEATRE: ImageEntry = {
+  name: 'theatre',
+  source: 'content/photos/theatre.png',
+  rect: { left: 0, top: 0, width: 296, height: 280 },
+  aspect: null,
+  widths: [296],
+  fallbackWidth: 296,
+  sizes: '296px',
+  encoders: PHOTO,
+  limit: { format: 'avif', width: 296, bytes: PHOTO_LIMIT },
+}
+
+/** Slot photographs (3:2) and the licence box images, when the configuration supplies them. */
+function slotEntry(name: string, source: string): ImageEntry {
+  return {
+    name,
+    source,
+    rect: null,
+    aspect: 3 / 2,
+    widths: [480, 800, 1200],
+    fallbackWidth: 800,
+    sizes: '(min-width: 60rem) 34rem, calc(100vw - 2rem)',
+    encoders: PHOTO,
+    limit: { format: 'avif', width: 800, bytes: PHOTO_LIMIT },
+  }
+}
+
+function smallEntry(name: string, source: string, width: number): ImageEntry {
+  return {
+    name,
+    source,
+    rect: null,
+    aspect: null,
+    widths: [width],
+    fallbackWidth: width,
+    sizes: `${String(width / 2)}px`,
+    encoders: PHOTO,
+    limit: { format: 'avif', width, bytes: PHOTO_LIMIT },
+  }
+}
+
+/** Every image a build of this configuration serves. */
+export function imageEntries(config: SiteConfig): ImageEntry[] {
+  const entries = [PORTRAIT, THEATRE]
+  for (const [slot, state] of Object.entries(config.photos.slots)) {
+    if (typeof state === 'object') entries.push(slotEntry(slot, state.photo))
+  }
+  const box = config.licence.box
+  if (box !== null) {
+    entries.push(smallEntry('licence-qr', box.qr, 176))
+    entries.push(smallEntry('licence-side', box.side, 176))
+  }
+  return entries
+}

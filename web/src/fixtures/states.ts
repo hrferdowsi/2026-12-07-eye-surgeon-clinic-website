@@ -1,0 +1,258 @@
+// The gallery's states (standards section 8; design-spec "Booking states"): one typed view model
+// per state the design draws that can occur. States 01, 02 and 09 are not built (D4); 05 and 08
+// are shown by forms.js from the page's templates and are tested with the script (W6).
+import type {
+  BookingPageVM,
+  CheckVM,
+  ErrorVM,
+  FieldName,
+  FormValues,
+  FormState,
+  Lang,
+  Renderer,
+  RequestDoneVM,
+  RequestFormVM,
+  SiteConfig,
+  TicketVM,
+} from '@clinic/shared'
+import { toInstant } from '@clinic/shared'
+import { BODIES, FIXED_NOW, NAMES, PHONES, TOKEN, TOKEN_2 } from '@clinic/shared/fixtures'
+import { fixtureWeeks, freeSlots } from './weeks.js'
+
+export const VIEW_KEY = 'AAAAAAAAAAAAAAAAAAAAAA'
+export const REFERENCE = '48291735'
+
+/** What was sent, as a refused form gets it back: never the token or the trap (shared-types.ts). */
+function sent(body: Readonly<Record<string, string | readonly string[]>>): FormValues {
+  const out: FormValues = {}
+  for (const [k, v] of Object.entries(body))
+    if (k !== 'form_token' && k !== 'company_site')
+      out[k as FieldName] = typeof v === 'string' ? v : [...v]
+  return out
+}
+
+function form<P extends string>(token: string, extra: Partial<FormState<P>> = {}): FormState<P> {
+  return { token, values: {}, errors: [], problem: null, ...extra }
+}
+
+export interface GalleryState {
+  /** The gallery address segment, also the test's name for the state. */
+  id: string
+  /** The design's state number or screen, for the reader of the gallery. */
+  label: string
+  render: (r: Renderer, lang: Lang) => string
+}
+
+/** The ticket of the fixture booking: the fourth free time of the fixture weeks. */
+export function fixtureTicket(config: SiteConfig): TicketVM {
+  const chosen = freeSlots(fixtureWeeks(config, { closed: [16], full: [9] }))[3]
+  const startsAt = chosen?.startsAt ?? FIXED_NOW
+  return {
+    viewKey: VIEW_KEY,
+    reference: REFERENCE,
+    startsAt,
+    endsAt: toInstant(new Date(Date.parse(startsAt) + config.booking.slot_minutes * 60_000)),
+    status: 'booked',
+    createdAt: FIXED_NOW,
+    abroad: false,
+  }
+}
+
+export function galleryStates(config: SiteConfig): GalleryState[] {
+  const weeks = fixtureWeeks(config, { closed: [16], full: [9] })
+  const free = freeSlots(weeks)
+  const first = free[0] ?? null
+  const chosen = free[3]
+  const filled = { ...sent(BODIES.booking), slot: chosen?.value ?? '', name: NAMES.fa }
+  const booking = (
+    extra: Partial<BookingPageVM['booking']> = {},
+    top: Partial<BookingPageVM> = {},
+  ): BookingPageVM => ({
+    mode: 'times',
+    requestFirstCause: null,
+    nextFree: first,
+    weeks,
+    booking: { ...form(TOKEN), nearest: [], earlierViewKey: null, ...extra },
+    request: form(TOKEN_2),
+    ...top,
+  })
+  const ticket = fixtureTicket(config)
+  const pair = { ref: REFERENCE, tel: PHONES.mobile }
+  const check = (vm: CheckVM) => (r: Renderer, lang: Lang) => r.check(vm, lang)
+  const req = (vm: RequestFormVM) => (r: Renderer, lang: Lang) => r.requestForm(vm, lang)
+  const done = (vm: RequestDoneVM) => (r: Renderer, lang: Lang) => r.requestDone(vm, lang)
+  const err = (vm: ErrorVM) => (r: Renderer, lang: Lang) => r.error(vm, lang)
+  const book = (vm: BookingPageVM) => (r: Renderer, lang: Lang) => r.booking(vm, lang)
+
+  return [
+    { id: 'booking', label: 'S8, S9, S11: times, details, request', render: book(booking()) },
+    {
+      id: 'booking-chosen',
+      label: 'S9: a time chosen, sent back with entries kept',
+      render: book(booking({ values: filled })),
+    },
+    {
+      id: 'no-free-time',
+      label: '03 (R25d): nothing free in 45 days, the request form first',
+      render: book(
+        booking(
+          {},
+          { mode: 'request_first', requestFirstCause: 'none_free', nextFree: null, weeks: [] },
+        ),
+      ),
+    },
+    {
+      id: 'paused',
+      label: '03 (R26a): booking paused for today, the request form first',
+      render: book(booking({}, { mode: 'request_first', requestFirstCause: 'paused' })),
+    },
+    {
+      id: 'taken',
+      label: '04 (R25c): the time was taken; the three nearest free times',
+      render: book(
+        booking({ values: filled, problem: 'taken', nearest: free.slice(4, 7), token: TOKEN_2 }),
+      ),
+    },
+    {
+      id: 'invalid',
+      label: '06 (R24): summary first, a message beside each field',
+      render: book(
+        booking({
+          values: { ...filled, tel: '0912 000', age: '', consent: '' },
+          errors: [
+            { field: 'tel', code: 'invalid' },
+            { field: 'age', code: 'required' },
+            { field: 'consent', code: 'required' },
+          ],
+        }),
+      ),
+    },
+    {
+      id: 'phone-limit',
+      label: '07 (R26): a third upcoming booking for one number',
+      render: book(booking({ values: filled, problem: 'phone_limit' })),
+    },
+    {
+      id: 'under-age',
+      label: '10 (R13): under the minimum age, beside the age field',
+      render: book(booking({ values: { ...filled, age: '4' }, problem: 'under_age' })),
+    },
+    {
+      id: 'token-reused',
+      label: 'D5: the form already booked another time',
+      render: book(booking({ values: filled, problem: 'token_reused', earlierViewKey: VIEW_KEY })),
+    },
+    {
+      id: 'ticket',
+      label: 'S10, 15 (R22): the ticket',
+      render: (r, lang) => r.ticket(ticket, lang),
+    },
+    {
+      id: 'ticket-abroad',
+      label: 'R22: a booking with a number that is not Iranian',
+      render: (r, lang) => r.ticket({ ...ticket, abroad: true }, lang),
+    },
+    {
+      id: 'ticket-cancelled',
+      label: 'R27: the ticket of a cancelled booking',
+      render: (r, lang) => r.ticket({ ...ticket, status: 'cancelled' }, lang),
+    },
+    {
+      id: 'request-invalid',
+      label: '06 on the request form (a page holding only the form)',
+      render: req({
+        kind: 'call',
+        form: form(TOKEN_2, {
+          values: { ...sent(BODIES.request), tel: '021' },
+          errors: [{ field: 'tel', code: 'invalid' }],
+        }),
+      }),
+    },
+    {
+      id: 'request-failed',
+      label: 'Request refused by a limit: could not send, phone the office',
+      render: req({
+        kind: 'call',
+        form: form(TOKEN_2, { values: sent(BODIES.request), problem: 'failed' }),
+      }),
+    },
+    {
+      id: 'request-done',
+      label: 'S12: request received',
+      render: done({ reference: '30654127', kind: 'call', promise: 'two_working_days' }),
+    },
+    {
+      id: 'request-done-abroad',
+      label: '14 (R23, R15): a number that is not Iranian',
+      render: done({ reference: '71523846', kind: 'call', promise: 'abroad_answer' }),
+    },
+    {
+      id: 'abroad-invalid',
+      label: '06 on the abroad form',
+      render: req({
+        kind: 'abroad',
+        form: form(TOKEN, {
+          values: { ...sent(BODIES.abroad), country: 'other', country_other: '' },
+          errors: [{ field: 'country_other', code: 'required' }],
+        }),
+      }),
+    },
+    {
+      id: 'abroad-done',
+      label: 'S23: abroad request received',
+      render: done({ reference: '71523846', kind: 'abroad', promise: 'abroad_answer' }),
+    },
+    { id: 'check', label: '11 (R27): the form', render: check({ step: 'form', form: form('') }) },
+    {
+      id: 'check-invalid',
+      label: '11: a field missing',
+      render: check({
+        step: 'form',
+        form: form('', {
+          values: { ref: '123' },
+          errors: [
+            { field: 'ref', code: 'invalid' },
+            { field: 'tel', code: 'required' },
+          ],
+        }),
+      }),
+    },
+    {
+      id: 'check-not-found',
+      label: '11: a wrong pair, one neutral message',
+      render: check({ step: 'form', form: form('', { values: pair, problem: 'not_found' }) }),
+    },
+    {
+      id: 'check-limited',
+      label: '11: too many wrong tries',
+      render: check({ step: 'form', form: form('', { values: pair, problem: 'limited' }) }),
+    },
+    {
+      id: 'check-result',
+      label: '11: the booking, with cancel',
+      render: check({ step: 'result', ticket, canCancel: true, form: form('', { values: pair }) }),
+    },
+    {
+      id: 'check-too-late',
+      label: '11: inside two hours, phone the office',
+      render: check({ step: 'result', ticket, canCancel: false, form: form('', { values: pair }) }),
+    },
+    {
+      id: 'check-confirm',
+      label: '11: asked once more',
+      render: check({ step: 'confirm', ticket, canCancel: true, form: form('', { values: pair }) }),
+    },
+    {
+      id: 'check-cancelled',
+      label: '11: cancelled',
+      render: check({
+        step: 'cancelled',
+        ticket: { ...ticket, status: 'cancelled' },
+        canCancel: false,
+        form: form('', { values: pair }),
+      }),
+    },
+    { id: 'not-found', label: '13 (R19): not found', render: err({ status: 404 }) },
+    { id: 'fault', label: '13: a fault', render: err({ status: 500 }) },
+  ]
+}

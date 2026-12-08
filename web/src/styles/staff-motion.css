@@ -1,0 +1,30 @@
+/* Staff pages move only by Motion 19, 21 and 22 (design-spec "Motion", "Staff pages"). 21 and 22 are
+   the transitions in base.css; this is 19 and the reduced-motion switch. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .enter,
+  .errsum,
+  .notice[role='alert'] {
+    animation: enter 220ms var(--ease-out) both;
+  }
+}

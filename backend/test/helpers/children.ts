@@ -49,3 +49,35 @@ export function child(script: string, args: string[], env: NodeJS.ProcessEnv = {
     stderr: () => err,
   }
 }
+
+export interface Ran {
+  code: number | null
+  out: string
+  err: string
+}
+
+/** Runs a compiled command to its end, with `input` piped to its standard input. */
+export function runCommand(
+  script: string,
+  args: string[],
+  env: NodeJS.ProcessEnv,
+  input = '',
+): Promise<Ran> {
+  const proc = spawn(process.execPath, [helper(script), ...args], {
+    env: { ...process.env, ...env },
+  })
+  let out = ''
+  let err = ''
+  proc.stdout.on('data', (d: Buffer) => {
+    out += d.toString()
+  })
+  proc.stderr.on('data', (d: Buffer) => {
+    err += d.toString()
+  })
+  proc.stdin.end(input)
+  return new Promise((resolve) => {
+    proc.on('close', (code) => {
+      resolve({ code, out, err })
+    })
+  })
+}

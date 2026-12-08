@@ -1,0 +1,503 @@
+/* Ported from design/src/site.css (motion). Edit here; the design file is the reference, not the source. */
+/* =====================================================================================
+   MOTION. Everything above is the finished, still page. Motion is added only when the
+   visitor has not asked for less of it. Scroll-linked motion is added only where the
+   browser supports it; elsewhere the page is simply still at its finished state.
+   ===================================================================================== */
+@view-transition {
+  navigation: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0s !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* 1. Entrance: the lid opens on the garden (home), the drawing draws itself (topic) */
+  @keyframes lid {
+    from {
+      clip-path: ellipse(64% 3% at 50% 52%);
+    }
+    55% {
+      clip-path: ellipse(72% 46% at 50% 52%);
+    }
+    to {
+      clip-path: ellipse(110% 110% at 50% 52%);
+    }
+  }
+  @keyframes settle {
+    from {
+      transform: scale(1.14);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes rise-clip {
+    from {
+      clip-path: inset(0 0 100% 0);
+      transform: translateY(38%);
+    }
+    to {
+      clip-path: inset(-10% 0 -10% 0);
+      transform: none;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .hero__photo {
+    animation: lid 1100ms var(--ease-expo) both;
+  }
+  .hero__photo img {
+    animation: settle 1600ms var(--ease-expo) both;
+  }
+  .hero__name {
+    animation: rise-clip 760ms var(--ease-expo) 260ms both;
+  }
+  .hero__role {
+    animation: rise 520ms var(--ease-out) 430ms both;
+  }
+  .hero__areas {
+    animation: rise 520ms var(--ease-out) 470ms both;
+  }
+  .hero__office {
+    animation: rise 520ms var(--ease-out) 510ms both;
+  }
+  .hero__actions {
+    animation: rise 520ms var(--ease-out) 580ms both;
+  }
+  .top--over {
+    animation: fade 600ms ease 300ms both;
+  }
+  .phead h1 {
+    animation: rise-clip 700ms var(--ease-expo) 80ms both;
+  }
+  .phead .sketch .l {
+    animation: draw 900ms var(--ease-in-out) 150ms both;
+  }
+  .phead .sketch .l:nth-of-type(2) {
+    animation-delay: 300ms;
+  }
+  .phead .sketch .mv {
+    animation: iris-in 800ms var(--ease-in-out) 750ms both;
+  }
+  .next-free {
+    animation: rise 520ms var(--ease-out) 80ms both;
+  }
+  .menu[open] .menu__panel {
+    animation: pop 180ms var(--ease-out);
+  }
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.96) translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  /* 2. The setar strings: plucked once when they come into view (class set by site.js) */
+  @keyframes pluck {
+    0% {
+      transform: scaleY(1);
+    }
+    12% {
+      transform: scaleY(-0.82);
+    }
+    26% {
+      transform: scaleY(0.62);
+    }
+    42% {
+      transform: scaleY(-0.4);
+    }
+    58% {
+      transform: scaleY(0.24);
+    }
+    74% {
+      transform: scaleY(-0.12);
+    }
+    88% {
+      transform: scaleY(0.06);
+    }
+    100% {
+      transform: scaleY(0.02);
+    }
+  }
+  .strings.in path {
+    animation: pluck 1400ms linear both;
+  }
+  .strings.in path:nth-child(2) {
+    animation-delay: 70ms;
+    animation-duration: 1250ms;
+  }
+  .strings.in path:nth-child(3) {
+    animation-delay: 150ms;
+    animation-duration: 1100ms;
+  }
+  .strings.in path:nth-child(4) {
+    animation-delay: 210ms;
+    animation-duration: 950ms;
+  }
+
+  /* 3. Choosing a time: the summary bar comes up from below, and its text is swapped by site.js */
+  @supports selector(:has(*)) {
+    .sticky-next {
+      transition:
+        transform 260ms var(--ease-out),
+        opacity 200ms ease,
+        visibility 0s 260ms;
+      transform: translateY(calc(100% + 24px));
+      opacity: 0;
+      visibility: hidden;
+    }
+    form:has(.slot input:checked) .sticky-next {
+      transform: none;
+      opacity: 1;
+      visibility: visible;
+      transition-delay: 0s;
+    }
+  }
+  @keyframes swap {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .sticky-next b.swap {
+    animation: swap 200ms var(--ease-out);
+  }
+  @keyframes tick {
+    from {
+      transform: scale(0.9);
+    }
+    to {
+      transform: none;
+    }
+  }
+  .slot input:checked + span {
+    animation: tick 220ms var(--ease-out);
+  }
+
+  /* 4. Scroll-linked: tied to the reader's own scrolling, so it stops when they stop */
+  @supports (animation-timeline: view()) {
+    /* the hero sinks and dims while the cream sheet slides over it */
+    @keyframes sink {
+      to {
+        transform: translateY(22%) scale(0.97);
+        opacity: 0.35;
+      }
+    }
+    @keyframes sink-text {
+      to {
+        transform: translateY(22%);
+      }
+    }
+    .hero__body {
+      animation: sink-text linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 90svh;
+    }
+    .hero__name {
+      animation: rise-clip 760ms var(--ease-expo) 260ms both;
+    }
+    .hero__photo {
+      animation:
+        lid 1100ms var(--ease-expo) both,
+        sink linear both;
+      animation-timeline: auto, scroll(root);
+      animation-range:
+        normal,
+        0 90svh;
+    }
+    /* each drawing draws itself and takes up its condition as its row crosses the screen */
+    .area .sketch .l {
+      animation: draw linear both;
+      animation-timeline: --row;
+      animation-range: entry 30% cover 38%;
+    }
+    @keyframes iris-in {
+      from {
+        transform: translateX(var(--from, 0));
+      }
+      to {
+        transform: none;
+      }
+    }
+    @keyframes lid-down {
+      from {
+        transform: scaleY(0);
+      }
+      to {
+        transform: none;
+      }
+    }
+    @keyframes tear {
+      from {
+        opacity: 0;
+        transform: translateY(-9px) scale(0.5);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+    @keyframes widen {
+      from {
+        transform: scaleY(0.72);
+      }
+      to {
+        transform: none;
+      }
+    }
+    .area .sketch .mv {
+      animation: iris-in linear both;
+      animation-timeline: --row;
+      animation-range: cover 30% cover 50%;
+    }
+    .area .sketch .droop {
+      animation: lid-down linear both;
+      animation-timeline: --row;
+      animation-range: cover 30% cover 50%;
+    }
+    .area .sketch .drop {
+      animation: tear linear both;
+      animation-timeline: --row;
+      animation-range: cover 30% cover 50%;
+    }
+    .area .sketch .wide {
+      animation: widen linear both;
+      animation-timeline: --row;
+      animation-range: cover 28% cover 50%;
+    }
+    /* section headings rise out of their own baseline */
+    .sec__h {
+      animation: rise-clip linear both;
+      animation-timeline: view();
+      animation-range: entry 10% entry 90%;
+    }
+    .sheet > .sec:first-child .sec__h {
+      animation: none;
+    }
+    /* office days come forward in order */
+    @keyframes day-on {
+      from {
+        transform: scale(0.55);
+      }
+      to {
+        transform: none;
+      }
+    }
+    .week .on {
+      animation: day-on linear both;
+      animation-timeline: --week;
+      animation-range: entry 60% cover 26%;
+    }
+    .week .on:nth-child(3) {
+      animation-range: entry 100% cover 34%;
+    }
+    .week .on:nth-child(5) {
+      animation-range: cover 22% cover 42%;
+    }
+    /* the creeper: leaves unfold along the stem, and the stem grows */
+    @keyframes unfold {
+      from {
+        transform: scale(0) rotate(-40deg);
+      }
+      to {
+        transform: none;
+      }
+    }
+    .branch .stem {
+      stroke-dasharray: 1;
+      animation: draw linear both;
+      animation-timeline: --branch;
+      animation-range: entry 20% cover 45%;
+    }
+    .branch .leaf {
+      animation: unfold linear both;
+      animation-timeline: --branch;
+      animation-range: entry calc(30% + var(--i) * 14%) cover calc(22% + var(--i) * 5%);
+    }
+    /* The booking page's sprig, at 80rem and wider (architecture section 0, suggestion 1): the last
+       leaf's start, entry 128%, lies past the entry phase, so it never unfolded. It now starts at
+       entry 0% and keeps its end, so it is open at load and at the furthest scroll, like the rest. */
+    @media (min-width: 80rem) {
+      .next-free .branch .leaf.i7 {
+        animation-range: entry 0% cover 57%;
+      }
+    }
+    /* the operating-theatre print straightens as it arrives */
+    @keyframes straighten {
+      from {
+        transform: rotate(-11deg) translateY(36px);
+      }
+      to {
+        transform: rotate(-3deg);
+      }
+    }
+    .snap {
+      animation: straighten linear both;
+      animation-timeline: --snap;
+      animation-range: entry 0% cover 40%;
+    }
+    /* the phone action bar waits below the screen until the hero's own buttons have left */
+    @keyframes bar-in {
+      from {
+        transform: translateY(110%);
+        visibility: hidden;
+      }
+      to {
+        transform: none;
+        visibility: visible;
+      }
+    }
+    .bar--late {
+      animation: bar-in linear both;
+      animation-timeline: scroll(root);
+      animation-range: 55svh 75svh;
+    }
+    /* reading progress on a topic page */
+    @keyframes grow {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: none;
+      }
+    }
+    .progress {
+      display: block;
+      position: fixed;
+      z-index: 40;
+      inset: 0 0 auto;
+      height: 4px;
+      background: var(--crimson);
+      transform-origin: 100% 50%;
+      animation: grow linear both;
+      animation-timeline: scroll(root);
+    }
+    [dir='ltr'] .progress {
+      transform-origin: 0 50%;
+    }
+  }
+  /* 5. Roll-out: forms and confirmation. A notice or summary that appears after an action rises 6 px; the confirmation
+     ticket rises and its tick draws itself. */
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  .enter,
+  .errsum,
+  .notice[role='alert'] {
+    animation: enter 220ms var(--ease-out) both;
+  }
+  @keyframes tickmark {
+    from {
+      stroke-dashoffset: 22;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+  .done-head .icon path {
+    stroke-dasharray: 22;
+    animation: tickmark 420ms var(--ease-in-out) 180ms both;
+  }
+  .ticket {
+    animation: rise 520ms var(--ease-out) 80ms both;
+  }
+  .staff .ticket,
+  .staff .errsum,
+  .staff .notice[role='alert'] {
+    animation: none;
+  }
+  /* the hero entrance plays once per visit: seen.js sets .seen on a return to the home page */
+  .seen
+    :is(
+      .hero__photo,
+      .hero__photo img,
+      .hero__name,
+      .hero__role,
+      .hero__areas,
+      .hero__office,
+      .hero__actions,
+      .top--over
+    ) {
+    animation: none;
+  }
+  @supports (animation-timeline: view()) {
+    .seen .hero__photo {
+      animation: sink linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 90svh;
+    }
+    .seen .hero__body {
+      animation: sink-text linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 90svh;
+    }
+  }
+}
+@keyframes iris-in {
+  from {
+    transform: translateX(var(--from, 0));
+  }
+  to {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero__fellow {
+    animation: rise 520ms var(--ease-out) 490ms both;
+  }
+  .seen .hero__fellow {
+    animation: none;
+  }
+}

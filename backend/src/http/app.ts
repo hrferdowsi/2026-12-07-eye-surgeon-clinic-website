@@ -1,9 +1,10 @@
 // The Fastify application (architecture section 3.3): built files, the rules of openapi.yaml that
 // hold on every path (1 to 10 and 15), /healthz, request logging and the fault handler.
-// Routes of later tasks are added to the instance this returns.
+// Then the routes: booking, requests, check or cancel, staff.
 import { relative, sep } from 'node:path'
 import { constants as zlib } from 'node:zlib'
 import fastifyCompress from '@fastify/compress'
+import fastifyCookie from '@fastify/cookie'
 import fastifyFormbody from '@fastify/formbody'
 import fastifyStatic from '@fastify/static'
 import { LIMITS, type Renderer, type SiteConfig } from '@clinic/shared'
@@ -11,9 +12,15 @@ import Fastify, { LogController, type FastifyInstance, type FastifyReply } from 
 import type { Clock } from '../clock.js'
 import { readable, type Db } from '../db/index.js'
 import type { LogLevel } from '../env.js'
+import type { TrustedProxy } from '../limits/index.js'
+import { silentNotify, type Notify } from '../notify/index.js'
+import { registerBooking } from './booking.js'
+import { registerCheck } from './check.js'
 import { sendError, statusOfFault } from './errors.js'
 import { contentSecurityPolicy, type ServedManifest } from './manifest.js'
 import { builtFileExists, langOf, pathOf, slashTarget } from './paths.js'
+import { registerRequests } from './request.js'
+import { registerStaff } from './staff.js'
 
 export interface AppDeps {
   config: SiteConfig
@@ -24,6 +31,13 @@ export interface AppDeps {
   logLevel: LogLevel
   /** Where the JSON log lines go; standard output when absent. */
   logStream?: NodeJS.WritableStream
+  /** CLIENT_HASH_KEY (standards section 4). */
+  clientHashKey: Buffer
+  trustedProxy: TrustedProxy | null
+  /** Production: the `__Host-` cookie name and `Secure` (standards section 11 item 5). */
+  production: boolean
+  /** R39; does nothing when absent. */
+  notify?: Notify
 }
 
 const IMMUTABLE = 'public, max-age=31536000, immutable'
@@ -102,6 +116,8 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
     },
   })
 
+  await app.register(fastifyCookie)
+
   app.get('/healthz', async (_request, reply: FastifyReply) => {
     const ok = readable(deps.db)
     return reply
@@ -118,7 +134,8 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
     const gettable =
       app.hasRoute({ method: 'GET', url: path }) || builtFileExists(deps.manifest.publicRoot, path)
     if (!readOnly && gettable) {
-      reply.header('allow', 'GET, HEAD')
+      const postable = app.hasRoute({ method: 'POST', url: path })
+      reply.header('allow', postable ? 'GET, HEAD, POST' : 'GET, HEAD')
       return sendError(reply, deps.renderer, lang, 405)
     }
     return sendError(reply, deps.renderer, lang, 404)
@@ -131,6 +148,12 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
     else request.log.info({ status }, 'refused')
     return sendError(reply, deps.renderer, langOf(pathOf(request.url)), status)
   })
+
+  const routeDeps = { ...deps, notify: deps.notify ?? silentNotify }
+  registerBooking(app, routeDeps)
+  registerRequests(app, routeDeps)
+  registerCheck(app, routeDeps)
+  registerStaff(app, routeDeps)
 
   return app
 }

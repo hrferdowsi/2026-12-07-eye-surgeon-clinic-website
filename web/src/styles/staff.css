@@ -1,0 +1,259 @@
+/* Ported from design/src/site.css (staff pages). Edit here; the design file is the reference, not the source. */
+/* staff page (Operate): the same tokens and parts, dense and still. No hero, no scroll motion. */
+.staff-top {
+  background: var(--leaf-900);
+}
+.staff-top .wrap {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+}
+.staff-top b {
+  font-weight: 800;
+}
+.staff-top a,
+.staff-top button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  color: inherit;
+  font: inherit;
+  font-size: var(--t-small);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding-inline: var(--gut);
+  border-block-end: 1px solid var(--rule);
+  background: var(--sheet);
+  scrollbar-width: thin;
+}
+.tabs a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-inline: 12px;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 1rem;
+  border-block-end: 3px solid transparent;
+}
+.tabs a[aria-current] {
+  color: var(--ink);
+  border-color: var(--crimson);
+}
+.count {
+  display: inline-grid;
+  place-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  padding-inline: 6px;
+  border-radius: 999px;
+  background: var(--ochre);
+  color: var(--ink);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.daybar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 16px;
+}
+.daybar h1 {
+  font-size: 1.375rem;
+}
+.staff .btn--line {
+  border-width: 1.5px;
+  border-color: var(--edge);
+}
+.rows {
+  border-block-start: 2px solid var(--leaf-700);
+}
+.row {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  gap: 8px 12px;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--rule);
+  align-items: start;
+}
+.row__time {
+  font-weight: 800;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.row__main {
+  display: grid;
+  gap: 4px;
+  line-height: 1.6;
+}
+.row__name {
+  font-weight: 700;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.row__meta {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+.row__meta a {
+  color: var(--crimson-deep);
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+}
+.row__note {
+  font-size: var(--t-small);
+  background: var(--cream-2);
+  padding: 8px 12px;
+  border-radius: 10px;
+  line-height: 1.7;
+}
+.row__act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block-start: 8px;
+  grid-column: 2;
+}
+.row--free .row__time,
+.row--free .row__main {
+  color: var(--ink-2);
+}
+.row--cancelled .row__name > span:first-child {
+  text-decoration: line-through;
+}
+.row--now {
+  background: linear-gradient(to left, var(--leaf-wash), transparent 60%);
+}
+[dir='ltr'] .row--now {
+  background: linear-gradient(to right, var(--leaf-wash), transparent 60%);
+}
+@media (min-width: 64rem) {
+  .row {
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .row__act {
+    margin: 0;
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .row__main {
+    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 16px;
+  }
+  .row__note {
+    grid-column: 1/-1;
+  }
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 10px;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.7;
+  border: 1.5px solid var(--edge);
+  background: var(--sheet);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.tag .icon {
+  width: 0.875rem;
+  height: 0.875rem;
+  stroke-width: 2.5;
+}
+.tag--new {
+  background: var(--ochre);
+  border-color: var(--ink);
+}
+.tag--held {
+  background: var(--leaf-wash);
+  border-color: var(--leaf-700);
+}
+.tag--off {
+  border-style: dashed;
+  color: var(--ink-2);
+}
+.tag--bad {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.signin {
+  max-width: 24rem;
+  padding-block: 64px;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 16px;
+}
+.stats div {
+  border-block-start: 2px solid var(--leaf-700);
+  padding-block-start: 8px;
+}
+.stats dt {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  line-height: 1.6;
+}
+.stats dd {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.staff .split {
+  align-items: start;
+}
+@media print {
+  .bar,
+  .top,
+  .progress,
+  .foot,
+  .tabs,
+  .row__act,
+  .staff-top a {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    font-size: 11pt;
+  }
+  .row {
+    padding-block: 4pt;
+    break-inside: avoid;
+  }
+}
+@media print {
+  .top__call {
+    display: none !important;
+  }
+}

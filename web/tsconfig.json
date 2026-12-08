@@ -7,6 +7,6 @@
     "jsx": "react-jsx",
     "lib": ["es2024", "dom"]
   },
-  "include": ["src", "test", "*.config.ts"],
+  "include": ["src", "test", "e2e", "*.config.ts"],
   "references": [{ "path": "../shared/tsconfig.build.json" }]
 }

@@ -1,0 +1,63 @@
+// Files under OUT_DIR/public: fingerprinted assets (immutable, architecture section 8) and pages,
+// each text file with Brotli and gzip copies beside it (architecture section 3.2).
+import { createHash } from 'node:crypto'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, extname, join } from 'node:path'
+import { brotliCompressSync, constants, gzipSync } from 'node:zlib'
+
+const TEXT = new Set(['.html', '.js', '.css', '.txt', '.xml', '.json', '.svg'])
+
+export function sha256Base64(text: string | Buffer): string {
+  return createHash('sha256').update(text).digest('base64')
+}
+
+export function brotliSize(data: string | Buffer): number {
+  return brotli(Buffer.from(data)).length
+}
+
+function brotli(data: Buffer): Buffer {
+  return brotliCompressSync(data, {
+    params: {
+      [constants.BROTLI_PARAM_QUALITY]: 11,
+      [constants.BROTLI_PARAM_SIZE_HINT]: data.length,
+    },
+  })
+}
+
+export class PublicDir {
+  /** Logical name to served path, for the manifest. */
+  readonly assets: Record<string, string> = {}
+  readonly sizes = new Map<string, number>()
+
+  constructor(private readonly root: string) {}
+
+  /** Writes a file at a served path ("/en/index.html"), with compressed copies if it is text. */
+  write(servedPath: string, data: string | Buffer): void {
+    const bytes = Buffer.from(data)
+    const file = join(this.root, servedPath)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, bytes)
+    this.sizes.set(servedPath, bytes.length)
+    if (TEXT.has(extname(servedPath))) {
+      writeFileSync(`${file}.br`, brotli(bytes))
+      writeFileSync(`${file}.gz`, gzipSync(bytes, { level: 9 }))
+    }
+  }
+
+  /** Writes a fingerprinted asset ("forms.js" -> "/assets/forms.3f9a1c2e.js") and returns its path. */
+  emit = (logicalName: string, data: string | Buffer): string => {
+    const ext = extname(logicalName)
+    const base = logicalName.slice(0, logicalName.length - ext.length)
+    const hash = createHash('sha256').update(data).digest('hex').slice(0, 10)
+    const served = `/assets/${base}.${hash}${ext}`
+    this.write(served, data)
+    this.assets[logicalName] = served
+    return served
+  }
+
+  served(logicalName: string): string {
+    const path = this.assets[logicalName]
+    if (path === undefined) throw new Error(`asset not emitted: ${logicalName}`)
+    return path
+  }
+}

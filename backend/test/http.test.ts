@@ -265,14 +265,18 @@ describe('http: logging (R37a)', () => {
     expect(first && typeof first === 'object' && 'reqId' in first ? typeof first.reqId : null).toBe(
       'string',
     )
-    expect(requests[1]).toMatchObject({ method: 'GET', route: 'not-found', status: 404 })
+    // An unknown view key: the route pattern is logged, never the key.
+    expect(requests[1]).toMatchObject({
+      method: 'GET',
+      route: '/en/booking/done/:viewKey/',
+      status: 404,
+    })
     const all = logs.join('')
     for (const secret of [
       '203.0.113.77',
       '?ref',
       '12345678',
       'AAAAAAAAAAAAAAAAAAAAAA',
-      '/en/booking',
       NAMES.fa,
       '0912',
       '09120000011',

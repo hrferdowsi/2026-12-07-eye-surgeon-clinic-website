@@ -250,8 +250,9 @@ export interface Renderer {
     week(vm: StaffWeekVM): string
   }
 }
-/** web/ exports `createRenderer(outDir: string): Renderer`. It reads `manifest.json` and
- *  `site.config.json` from the build output once. Only backend/src/main.ts calls it. */
+/** web/ exports `createRenderer(outDir: string): Renderer`. It reads `manifest.json`,
+ *  `site.config.json` and `web-render.json` (written and read by web/ only) from the build
+ *  output once. Only backend/src/main.ts calls it. */
 
 /** `OUT_DIR/manifest.json`, written by the static build, read by the server. */
 export interface BuildManifest {

@@ -1,0 +1,136 @@
+/* Ported from design/src/site.css (header fixes, print). Edit here; the design file is the reference, not the source. */
+@media print {
+  .bar,
+  .top,
+  .progress,
+  .foot,
+  .tabs,
+  .row__act,
+  .staff-top a {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    font-size: 11pt;
+  }
+  .row {
+    padding-block: 4pt;
+    break-inside: avoid;
+  }
+}
+.nav a,
+.top__book,
+.lang {
+  white-space: nowrap;
+}
+html[lang='en'] .nav a {
+  padding-inline: 8px;
+  font-size: 0.9375rem;
+}
+html[lang='en'] .nav {
+  display: none;
+}
+html[lang='en'] .menu {
+  display: block;
+}
+/* text enlarged without zooming the page: the header wraps instead of running off the screen */
+.top__in {
+  flex-wrap: wrap;
+}
+.nav ul {
+  flex-wrap: wrap;
+}
+.brand {
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.brand b {
+  white-space: normal;
+}
+.hero__actions .btn--line {
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.week li {
+  min-width: 0;
+}
+.top__in {
+  position: relative;
+}
+.menu {
+  position: static;
+}
+.bar {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+}
+.area > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[lang='en'] .bar__num {
+  font-size: 0.9375rem;
+}
+@media (max-width: 22.49rem) {
+  html[lang='en'] .bar__num {
+    font-size: 0.8125rem;
+  }
+  html[lang='en'] .bar .btn .icon {
+    display: none;
+  }
+}
+
+/* B1 (R4, M3): from 48rem the header carries call (number as digits) and book on every public page; the home page leaves them to the hero until 70rem */
+.top__call {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  color: var(--on-dark);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.top__call .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ochre);
+}
+@media (hover: hover) {
+  .top__call:hover {
+    background: rgb(250 244 234 / 0.14);
+  }
+}
+@media (min-width: 48rem) {
+  .top:not(.top--over) :is(.top__book, .top__call) {
+    display: inline-flex;
+  }
+}
+@media (min-width: 70rem) {
+  .top__book,
+  .top__call {
+    display: inline-flex;
+  }
+}
+@media print {
+  .top__call {
+    display: none !important;
+  }
+}
+.top__in {
+  width: min(100% - 2 * var(--gut), 88rem);
+}
+@media (min-width: 70rem) and (max-width: 79.99rem) {
+  html[lang='fa'] .nav {
+    display: none;
+  }
+  html[lang='fa'] .menu {
+    display: block;
+  }
+}
+@media (min-width: 70rem) {
+  html[lang='fa'] .nav a {
+    padding-inline: 7px;
+  }
+}
