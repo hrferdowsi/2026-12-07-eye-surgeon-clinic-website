@@ -40,9 +40,13 @@ html[lang='en'] .menu {
 .nav ul {
   flex-wrap: wrap;
 }
+/* The other-language word is in the visitor's system font, whose width we do not know. The
+   name gives way first (down to its longest word, on two lines) and takes its full width back
+   when there is room; the row breaks only when even that does not fit. */
 .brand {
-  min-width: 0;
-  flex: 0 1 auto;
+  flex: 1 1 0;
+  min-width: min-content;
+  max-width: max-content;
 }
 .brand b {
   white-space: normal;

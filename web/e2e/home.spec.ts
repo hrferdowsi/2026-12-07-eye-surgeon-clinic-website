@@ -293,6 +293,10 @@ test('architecture section 0, font-delay companion: the shift measure sees a pro
   await observeShift(page)
   await page.goto(`${baseUrl('sample')}/`)
   await page.evaluate(() => document.fonts.ready)
+  // A shift is counted against the frame before it: let the page be drawn before moving it.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
   await page.evaluate(() => {
     const block = document.createElement('p')
     block.textContent = 'shift'
