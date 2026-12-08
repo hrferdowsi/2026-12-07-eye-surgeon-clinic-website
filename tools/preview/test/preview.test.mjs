@@ -1,0 +1,162 @@
+// The preview folder, built here by the real command (`npm run build:preview`) and then read.
+// Each check on the real folder has a companion on a seeded folder that shows it can fail.
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, isAbsolute, join } from 'node:path'
+import { before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { NOTE } from '../rules.mjs'
+import { brokenReferences, ruleBreaks } from '../check.mjs'
+
+const root = fileURLToPath(new URL('../../../', import.meta.url))
+const fromRoot = (value) => (isAbsolute(value) ? value : join(root, value))
+const previewDir = fromRoot(process.env.PREVIEW_DIR || 'out/preview')
+const outDir = fromRoot(process.env.OUT_DIR || 'out')
+const page = (path) => readFileSync(join(previewDir, path, 'index.html'), 'utf8')
+
+/** One hash over the production build's files (names and bytes), the preview left out. */
+function productionHash() {
+  if (!existsSync(outDir)) return 'absent'
+  const hash = createHash('sha256')
+  const names = readdirSync(outDir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .filter((path) => !path.startsWith(previewDir))
+    .sort()
+  for (const name of names) hash.update(name).update(readFileSync(name))
+  return `${String(names.length)} files ${hash.digest('hex')}`
+}
+
+let productionBefore = ''
+
+before(() => {
+  productionBefore = productionHash()
+  const built = spawnSync('npm', ['run', 'build:preview'], { cwd: root, encoding: 'utf8' })
+  assert.equal(built.status, 0, built.stderr)
+})
+
+/** A copy of the real folder a test may spoil. */
+function seeded(change) {
+  const dir = mkdtempSync(join(tmpdir(), 'clinic-preview-test-'))
+  cpSync(previewDir, dir, { recursive: true })
+  change((path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }, dir)
+  return dir
+}
+
+test('the preview build leaves the production build as it was', () => {
+  assert.notEqual(previewDir, outDir)
+  assert.equal(productionHash(), productionBefore)
+})
+
+test('the pages only the server answers are files at their real addresses, in both languages', () => {
+  const key = 'AAAAAAAAAAAAAAAAAAAAAA'
+  for (const pre of ['', '/en'])
+    for (const path of [
+      '/booking/',
+      `/booking/done/${key}/`,
+      '/request/',
+      '/abroad/request/',
+      '/request/done/BBBBBBBBBBBBBBBBBBBBBB/',
+      '/request/done/CCCCCCCCCCCCCCCCCCCCCC/',
+      '/check/',
+      '/check/cancel/',
+    ])
+      assert.ok(existsSync(join(previewDir, pre, path, 'index.html')), `${pre}${path}`)
+  for (const path of [
+    '/staff/',
+    '/staff/sign-in/',
+    '/staff/day/',
+    '/staff/week/',
+    '/staff/requests/',
+    '/staff/closures/',
+    '/staff/bookings/3/cancel/',
+    '/staff/bookings/3/edit/',
+    '/staff/requests/18/book/',
+    '/staff/requests/18/edit/',
+  ])
+    assert.ok(existsSync(join(previewDir, path, 'index.html')), path)
+  assert.match(page('/booking/'), /data-form-region="booking"/)
+  assert.match(page(`/en/booking/done/${key}/`), /<html lang="en"/)
+  assert.ok(existsSync(join(previewDir, `/booking/done/${key}/visit.ics`)))
+  // The remaining states: all of them under the preview-only path, listed in its index.
+  const states = readdirSync(join(previewDir, 'preview'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+  assert.ok(states.length >= 57, `${String(states.length)} states`)
+  for (const id of states) assert.ok(page('/preview/').includes(`href="/preview/${id}/"`), id)
+})
+
+test('every internal link, asset and form target on every page is a file of the preview', () => {
+  assert.deepEqual(brokenReferences(previewDir), [])
+})
+
+test('the reference check fails on a missing page, a missing asset and an outside resource', () => {
+  const dir = seeded((write) => {
+    write(
+      'seeded/index.html',
+      '<html lang="en"><a href="/nowhere/">x</a><img src="/assets/none.avif"/>' +
+        '<script src="https://cdn.example/x.js"></script>' +
+        '<form method="dialog" data-preview-next="/gone/"></form></html>',
+    )
+  })
+  const found = brokenReferences(dir).filter((line) => line.startsWith('/seeded/'))
+  assert.equal(found.length, 4, found.join('\n'))
+  assert.match(found.join('\n'), /another origin: https:\/\/cdn\.example/)
+})
+
+test('robots.txt refuses everything, no sitemap is there, every page has noindex and the note, no form can send, no real address', () => {
+  const config = readFileSync(fromRoot(process.env.SITE_CONFIG || 'config/site.yaml'), 'utf8')
+  const emails = [...config.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)].map(([email]) => email)
+  assert.deepEqual(ruleBreaks(previewDir, emails), [])
+  assert.equal(readFileSync(join(previewDir, 'robots.txt'), 'utf8'), 'User-agent: *\nDisallow: /\n')
+  assert.ok(page('/').includes(NOTE.fa.text) && page('/en/').includes(NOTE.en.text))
+  assert.ok(page('/staff/day/').includes(NOTE.fa.text))
+})
+
+test('the rule check fails on each seeded fault', () => {
+  const dir = seeded((write, at) => {
+    write('robots.txt', 'User-agent: *\nAllow: /\n')
+    write('sitemap.xml', '<urlset/>')
+    write('about/index.html.br', 'x')
+    write(
+      'en/about/index.html',
+      readFileSync(join(at, 'en/about/index.html'), 'utf8').replace(NOTE.en.text, ''),
+    )
+    write(
+      'seeded/index.html',
+      `<html lang="fa"><p>${NOTE.fa.text}</p><form action="/booking/" method="post"></form>` +
+        `<p>${['someone', 'mail.test'].join('@')}</p></html>`,
+    )
+  })
+  const found = ruleBreaks(dir).join('\n')
+  for (const fault of [
+    /robots\.txt: does not refuse/,
+    /sitemap\.xml: a sitemap/,
+    /index\.html\.br: a compressed copy/,
+    /\/en\/about\/index\.html: no preview note/,
+    /\/seeded\/index\.html: no noindex/,
+    /\/seeded\/index\.html: a form that could send/,
+    /\/seeded\/index\.html: a control that could send/,
+    /not an example: someone@mail\.test/,
+  ])
+    assert.match(found, fault)
+})
+
+test('the repository scan passes with the preview in place: no inline style, other origin or real number', () => {
+  const scan = spawnSync(process.execPath, ['tools/scan.mjs'], { cwd: root, encoding: 'utf8' })
+  assert.equal(scan.status, 0, scan.stderr)
+})

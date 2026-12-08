@@ -43,7 +43,7 @@ export default tseslint.config(
     extends: [jsxA11y.flatConfigs.strict],
   },
   {
-    files: ['web/src/scripts/**/*.js'],
+    files: ['web/src/scripts/**/*.js', 'tools/preview/client.js'],
     languageOptions: { globals: { ...globals.browser } },
   },
   {

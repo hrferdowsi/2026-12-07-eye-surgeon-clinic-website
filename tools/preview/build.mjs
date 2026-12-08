@@ -1,0 +1,238 @@
+#!/usr/bin/env node
+// `npm run build:preview`: every page of the site as static files, for showing the client on a
+// static host. Nothing is sent from it: there is no server behind it.
+//
+// It runs the real static build and the fixture gallery into a scratch directory, never into
+// OUT_DIR, and assembles PREVIEW_DIR (default out/preview) from them:
+//   - the built pages as they are, and every fixture state under /preview/<state>/;
+//   - the addresses only the server answers, each holding one fixture state (rules.mjs);
+//   - every form made unable to send (method="dialog") and given the page its answer would
+//     lead to (rules.mjs); client.js moves there by plain navigation;
+//   - on every page `noindex` and a note in the page's language; robots.txt refuses everything;
+//     no sitemap, no compressed copies.
+// It fails on any form or internal link it has no rule for, so the preview cannot drift from
+// the pages without someone noticing.
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { buildSite } from '../../web/dist/build/build.js'
+import { GALLERY, writeGallery } from '../../web/dist/build/gallery.js'
+import { minifyScript } from '../../web/dist/build/scripts.js'
+import { INDEX, NEXT, NOTE, REDIRECTS, ROUTES, SCRIPT, STATES } from './rules.mjs'
+
+const NOINDEX = '<meta name="robots" content="noindex"/>'
+const CHARSET = '<meta charSet="utf-8"/>'
+const here = (name) => readFileSync(new URL(name, import.meta.url), 'utf8')
+const oneLine = (css) =>
+  css
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .join('')
+
+const prefixOf = (path) => (path.startsWith('/en/') ? '/en' : '')
+const fileOf = (path) => (path.endsWith('/') ? `${path}index.html` : path)
+const isPage = (file) => file.endsWith('.html')
+
+/** One built or rendered page, made into a preview page. Throws on a form with no rule. */
+function previewPage(html, where, css) {
+  const lang = /<html lang="(fa|en)"/.exec(html)?.[1]
+  if (lang === undefined) throw new Error(`preview: no language on ${where}`)
+  if (!html.includes(CHARSET) || !html.includes('</head>'))
+    throw new Error(`preview: no head to add to on ${where}`)
+
+  let out = html.replace(/<form\b[^>]*>[\s\S]*?<\/form>/g, (form) => {
+    const open = form.slice(0, form.indexOf('>') + 1)
+    const action = /\saction="([^"]*)"/.exec(open)?.[1] ?? ''
+    const pre = prefixOf(action)
+    const rule = NEXT.find(([pattern]) => pattern.test(action.slice(pre.length)))
+    if (rule === undefined || !open.includes(' method="post"'))
+      throw new Error(`preview: no rule for the form "${action}" on ${where}`)
+    const next = `${pre}${rule[1](form)}`
+    return (
+      open.replace(' method="post"', ` method="dialog" data-preview-next="${next}"`) +
+      form.slice(open.length)
+    )
+  })
+
+  for (const [from, to] of REDIRECTS)
+    for (const pre of ['', '/en'])
+      out = out.replaceAll(`href="${pre}${from}"`, `href="${pre}${to}"`)
+
+  // The script goes first, so it is in place before the site's own deferred scripts run.
+  // (Function replacers: the inserted text is taken as it is, whatever characters it holds.)
+  out = out.replace(CHARSET, () => `${CHARSET}<script src="${SCRIPT}" defer=""></script>`)
+  const noindex = out.includes(NOINDEX) ? '' : NOINDEX
+  out = out.replace('</head>', () => `${noindex}<style>${css}</style></head>`)
+
+  // Inside the page's own header: it stays clear of the layout on every page type, the home
+  // page's overlaid header included, and the skip link stays the first stop.
+  const header = /<header\b[^>]*>/.exec(out)
+  if (header === null) throw new Error(`preview: no header to hold the note on ${where}`)
+  const at = header.index + header[0].length
+  const note = `<p class="preview-note">${NOTE[lang].text} <a href="${INDEX}">${NOTE[lang].link}</a></p>`
+  return out.slice(0, at) + note + out.slice(at)
+}
+
+/** Makes sure `target` is a file of the preview, from ROUTES or REDIRECTS. Returns the file, or
+ *  null when nothing can stand there. */
+function ensure(files, target, placed) {
+  const path = target.replace(/[?#].*$/, '')
+  const file = fileOf(path)
+  if (files.has(file)) return file
+  const pre = prefixOf(path)
+  const rest = path.slice(pre.length)
+  const redirect = REDIRECTS.find(([from]) => from === rest)
+  const route = ROUTES.find(([pattern]) => pattern.test(rest))
+  const source =
+    redirect !== undefined
+      ? ensure(files, `${pre}${redirect[1]}`, placed)
+      : route !== undefined
+        ? fileOf(`${pre}${route[1]}`)
+        : null
+  const data = source === null ? undefined : files.get(source)
+  if (data === undefined) return null
+  files.set(file, data)
+  placed.push({ path, source: source.replace(/index\.html$/, '') })
+  return file
+}
+
+const esc = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+
+/** The plain list of everything in the preview. */
+function indexPage(gallery, placed, files) {
+  const link = (href, text = href) => `<a href="${href}">${esc(text)}</a>`
+  const states = new Map()
+  for (const page of gallery.pages) {
+    const entry = states.get(page.id) ?? { label: page.label, links: [] }
+    entry.links.push(link(page.path.replace(`/${GALLERY}/`, `/${STATES}/`), page.lang))
+    states.set(page.id, entry)
+  }
+  const errors = ['/404.html', '/500.html', '/en/404.html', '/en/500.html'].filter((f) =>
+    files.has(f),
+  )
+  const built = [...files.keys()]
+    .filter((f) => f.endsWith('/index.html') && !f.includes(`/${STATES}/`))
+    .map((f) => f.slice(0, -'index.html'.length))
+    .filter((path) => !placed.some((p) => p.path === path))
+    .sort()
+  const list = (items) => `<ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>`
+  return [
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"/>',
+    '<meta name="viewport" content="width=device-width, initial-scale=1"/>',
+    `${NOINDEX}<title>Preview: all pages and states</title>`,
+    `<style>${oneLine(here('index.css'))}</style></head><body><main>`,
+    '<h1>Preview: all pages and states</h1>',
+    `<p>${NOTE.en.text}</p><p lang="fa" dir="rtl">${NOTE.fa.text}</p>`,
+    '<h2>Pages of the site</h2>',
+    list(built.map((path) => link(path))),
+    '<h2>Pages the server answers, each with one sample state</h2>',
+    list(
+      placed
+        .toSorted((a, b) => a.path.localeCompare(b.path))
+        .map((p) => `${link(p.path)} shows ${esc(p.source)}`),
+    ),
+    '<h2>Every state</h2>',
+    list([...states].map(([id, s]) => `${esc(id)}: ${esc(s.label)} (${s.links.join(', ')})`)),
+    '<h2>Error pages</h2>',
+    list(errors.map((path) => link(path))),
+    '</main></body></html>\n',
+  ].join('\n')
+}
+
+function readTree(root) {
+  const out = []
+  for (const entry of readdirSync(root, { recursive: true, withFileTypes: true }))
+    if (entry.isFile()) out.push(relative(root, join(entry.parentPath, entry.name)))
+  return out
+}
+
+/** Builds the preview into `previewDir` and returns what it holds. */
+export async function buildPreview({ productRoot, configPath, previewDir }) {
+  // PREVIEW_DIR is emptied first: refuse a directory that holds anything but an earlier preview.
+  if (
+    existsSync(previewDir) &&
+    readdirSync(previewDir).length > 0 &&
+    !existsSync(join(previewDir, fileOf(INDEX)))
+  )
+    throw new Error(`preview: ${previewDir} is not empty and is not an earlier preview`)
+
+  const work = mkdtempSync(join(tmpdir(), 'clinic-preview-'))
+  try {
+    await buildSite({ productRoot, configPath, outDir: work })
+    const gallery = writeGallery(work)
+    const css = oneLine(here('note.css'))
+    const publicDir = join(work, 'public')
+
+    const files = new Map()
+    for (const rel of readTree(publicDir)) {
+      if (/\.(br|gz)$/.test(rel) || rel === 'sitemap.xml' || rel === 'robots.txt') continue
+      const served = `/${rel.split(sep).join('/')}`.replace(`/${GALLERY}/`, `/${STATES}/`)
+      const data = readFileSync(join(publicDir, rel))
+      files.set(served, isPage(served) ? previewPage(data.toString('utf8'), served, css) : data)
+    }
+
+    // Every address a page links to, or a form leads to, must be a file of the preview. The
+    // index is written last, from what this finds.
+    files.set(fileOf(INDEX), '')
+    const placed = []
+    for (const [file, data] of [...files]) {
+      if (!isPage(file)) continue
+      for (const [, target] of data.matchAll(/\s(?:href|data-preview-next)="(\/[^"]*)"/g))
+        if (ensure(files, target, placed) === null)
+          throw new Error(`preview: ${file} leads to ${target}, which no rule covers`)
+    }
+    // The POST-only addresses nothing links to: there for someone who types them.
+    for (const [from] of REDIRECTS) for (const pre of ['', '/en']) ensure(files, pre + from, placed)
+
+    files.set(SCRIPT, minifyScript(here('client.js')))
+    files.set('/robots.txt', 'User-agent: *\nDisallow: /\n')
+    files.set(fileOf(INDEX), indexPage(gallery, placed, files))
+
+    rmSync(previewDir, { recursive: true, force: true })
+    for (const [file, data] of files) {
+      const target = join(previewDir, file)
+      mkdirSync(dirname(target), { recursive: true })
+      writeFileSync(target, data)
+    }
+    return {
+      previewDir,
+      files: files.size,
+      pages: [...files.keys()].filter(isPage).length,
+      placed,
+    }
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const productRoot = fileURLToPath(new URL('../../', import.meta.url))
+  const fromRoot = (value) => (isAbsolute(value) ? value : join(productRoot, value))
+  const env = (name, fallback) => process.env[name] || fallback
+  try {
+    const result = await buildPreview({
+      productRoot,
+      configPath: fromRoot(env('SITE_CONFIG', 'config/site.yaml')),
+      previewDir: fromRoot(env('PREVIEW_DIR', 'out/preview')),
+    })
+    process.stdout.write(
+      `preview: ${String(result.pages)} pages (${String(result.files)} files) in ${result.previewDir}; ` +
+        `${String(result.placed.length)} server addresses hold a sample state; the list is at ${INDEX}\n`,
+    )
+  } catch (error) {
+    process.stderr.write(
+      `preview failed: ${error instanceof Error ? error.message : String(error)}\n`,
+    )
+    process.exitCode = 1
+  }
+}

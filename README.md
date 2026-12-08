@@ -15,7 +15,7 @@ tests use Playwright's Chromium; install it once with `npm exec -w web -- playwr
 |---|---|
 | `npm ci` | Installs everything from the lockfile |
 | `npm run dev` | Builds everything, then serves the site on `http://127.0.0.1:3000/` (`PORT`, `HOST` change it) |
-| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, browser tests |
+| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, the preview build and its checks, browser tests |
 
 ## Other commands
 
@@ -28,6 +28,7 @@ tests use Playwright's Chromium; install it once with `npm exec -w web -- playwr
 | `npm run release-check` | Refuses to pass while any fact in `config/site.yaml` is a sample or unconfirmed by the doctor, or the office map was drawn for other coordinates (R5, R14). Not part of `npm test`: it fails until the doctor has confirmed everything |
 | `npm run to-confirm` | Regenerates `config/TO-CONFIRM.md`, the list of facts awaiting the doctor (a test fails when it is stale) |
 | `npm run photo-check` | Checks that the committed photographs carry no metadata |
+| `npm run build:preview` | Writes the static preview into `out/preview` (see "Preview") |
 
 ## Configuration
 
@@ -43,6 +44,35 @@ The facts shown on the site are in `config/site.yaml`; the texts in `content/`.
 gitleaks. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
 
+## Preview
+
+`npm run build:preview` writes every page of the site as plain files into `out/preview`
+(`PREVIEW_DIR` changes it), to show the client on a static host. It is not the product: there is
+no server behind it, and `npm run build`, `out/public` and the container image are not touched.
+
+- **What works.** Every built page, in both languages. The pages only the server answers
+  (booking, the confirmation and its calendar file, the request confirmations, check a booking,
+  staff sign-in and the staff pages) stand at their real addresses, each showing one sample
+  state. A form's button moves to the page its answer would lead to, so each flow can be walked:
+  book a time, send a request, check and cancel a booking, sign in as staff and use the staff
+  actions. Every other state is listed at `/preview/`, which the note on each page links to.
+- **What is sample data.** Every name, number, reference, booking and request on those pages is
+  invented (the test fixtures), and whatever is typed into a form is dropped: forms cannot send
+  (`method="dialog"`), the preview's script takes `fetch` away, and a browser test fails on any
+  request that is not a GET for one of the preview's own files. The office's facts are those of
+  `config/site.yaml`, confirmed or not.
+- **It is marked.** `robots.txt` refuses every path, every page carries `noindex` and a note in
+  its language, and there is no sitemap.
+
+`.github/workflows/preview.yml` builds the folder and publishes it to GitHub Pages. It starts
+only by hand and nobody on the team runs it. The steps that are the repository owner's:
+
+1. Settings, Pages, "Build and deployment": set the source to **GitHub Actions**.
+2. Actions, "preview", **Run workflow** (branch `main`).
+3. Settings, Pages, "Custom domain": enter the domain and add the DNS record GitHub names. The
+   preview must be served at the root of its domain, because every link starts with `/`; under
+   `<user>.github.io/<repository>/` the pages load without their styles and links.
+
 ## Production
 
 `deploy/` holds the container image, the compose file and the Caddy proxy file. `deploy/RUNNING.md`
@@ -53,4 +83,5 @@ backup and clean-up. Nothing has been deployed.
 
 `shared/` the types, form rules and configuration loader both sides use; `web/` the renderer,
 static build and browser scripts; `backend/` the server; `config/` and `content/` the facts and
-the texts; `tools/` the repository checks; `deploy/` the production files; `.github/` the pipeline.
+the texts; `tools/` the repository checks and the preview build (`tools/preview/`); `deploy/` the
+production files; `.github/` the pipeline and the preview workflow.

@@ -1,4 +1,5 @@
-// Browser tests (standards section 8): Chromium only, no retries. `npm run build` comes first.
+// Browser tests (standards section 8): Chromium only, no retries. `npm run build` comes first,
+// and `npm run build:preview` for preview.spec.ts; `npm test` runs both.
 import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
