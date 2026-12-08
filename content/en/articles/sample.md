@@ -7,6 +7,8 @@ related:
   - /strabismus/children/
 ---
 
+This is general information and does not replace an examination.
+
 This is sample text, used only to test the page template. The office writes the real text of this page.
 
 ## Sample section {#sample}

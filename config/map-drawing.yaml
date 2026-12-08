@@ -1,0 +1,4 @@
+# The coordinates the office page's schematic map (task W7) was drawn for (R14). When the
+# configured office.coordinates change, the drawing is redrawn and this file updated with it;
+# `npm run release-check` fails while the two differ.
+drawn_for: { lat: 35.76342180918459, lng: 51.444962346314256 }

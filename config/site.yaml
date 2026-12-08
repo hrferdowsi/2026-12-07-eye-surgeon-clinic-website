@@ -153,15 +153,15 @@ booking:
   slot_minutes:
     value: 15
     class: 1
-    source: 'business-plan.md section 4 C'
+    source: 'business-plan.md section 4 C; business-plan.md section 9 item 10'
   days_ahead:
     value: 45
     class: 1
-    source: 'business-plan.md section 4 C'
+    source: 'business-plan.md section 4 C; business-plan.md section 9 item 10'
   hours_before:
     value: 2
     class: 1
-    source: 'business-plan.md section 4 C'
+    source: 'business-plan.md section 4 C; business-plan.md section 9 item 10'
   per_number:
     value: 2
     class: 1
@@ -225,7 +225,7 @@ abroad:
   form_on:
     value: true
     class: 1
-    source: 'R15a'
+    source: 'R15a; business-plan.md section 9 item 11'
   ways:
     value: [call]
     class: 1
@@ -293,10 +293,10 @@ licence:
   box:
     value: null
     class: 3
-    source: 'R7; { text: {fa, en}, qr: file, side: file, position: above_footer | after_first_screen, page_types: [...] }'
+    source: 'R7; business-plan.md section 9 item 14; { text: {fa, en}, qr: file, side: file, position: above_footer | after_first_screen, page_types: [...] }'
 
 photos:
   slots:
     value: { slot_3: placeholder, slot_4: placeholder, slot_5: placeholder }
     class: 2
-    source: 'R8; design-spec.md Photographs'
+    source: 'R8; design-spec.md Photographs; business-plan.md section 9 item 16'

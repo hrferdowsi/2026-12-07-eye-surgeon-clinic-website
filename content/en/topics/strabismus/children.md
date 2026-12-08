@@ -11,6 +11,8 @@ related:
   - /articles/sample/
 ---
 
+This is general information and does not replace an examination.
+
 ## What it is {#what}
 
 In a squint the two eyes do not look at the same point at the same time: one looks straight and the other turns in, out, up or down. It can be there all the time or only when the child is tired or looks into the distance.

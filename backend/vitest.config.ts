@@ -11,5 +11,10 @@ export default defineConfig({
       { find: /^@clinic\/shared\/fixtures$/, replacement: shared('fixtures/index.ts') },
     ],
   },
-  test: { include: ['test/**/*.test.ts'], passWithNoTests: true },
+  test: {
+    include: ['test/**/*.test.ts'],
+    globalSetup: ['test/global-setup.ts'],
+    // Process tests start servers and child processes; give them room on a busy machine.
+    testTimeout: 20_000,
+  },
 })

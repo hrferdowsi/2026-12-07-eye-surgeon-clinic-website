@@ -12,7 +12,8 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
     "build": "tsc -b tsconfig.build.json",
-    "test": "vitest run"
+    "test": "tsc -b tsconfig.build.json && vitest run",
+    "dev": "node test/fixtures/make-out.mjs && cd .. && OUT_DIR=${OUT_DIR:-backend/test/fixtures/out} node backend/dist/main.js"
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0"

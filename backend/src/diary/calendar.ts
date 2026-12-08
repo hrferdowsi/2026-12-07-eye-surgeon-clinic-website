@@ -1,0 +1,107 @@
+// Free times for the booking page (BookingPageVM weeks, nextFree, mode; R25d, R26a) and the
+// nearest free times for state 04. Two range queries, whatever the number of days.
+import {
+  toSlotValue,
+  weekdayOf,
+  type BookingPageVM,
+  type DayVM,
+  type SiteConfig,
+  type SlotVM,
+  type TehranDate,
+  type WeekVM,
+} from '@clinic/shared'
+import { nowSeconds, type Clock } from '../clock.js'
+import { bookedOverlapping, closuresOverlapping, webBookingsCreated, type Db } from '../db/index.js'
+import {
+  addDays,
+  gridOf,
+  instantAt,
+  overlaps,
+  seconds,
+  slotSeconds,
+  windowAt,
+  windowDates,
+  type Window,
+} from './grid.js'
+
+export type Calendar = Pick<BookingPageVM, 'mode' | 'requestFirstCause' | 'nextFree' | 'weeks'>
+
+function slotVM(start: number, free: boolean): SlotVM {
+  const startsAt = instantAt(start)
+  return { value: toSlotValue(startsAt), startsAt, state: free ? 'free' : 'taken' }
+}
+
+/** The days of the window as DayVM, office days with a time still ahead only. */
+export function daysOf(db: Db, config: SiteConfig, w: Window): DayVM[] {
+  const booked = bookedOverlapping(db, w.from, w.to)
+  const closed = closuresOverlapping(db, w.from, w.to)
+  const length = slotSeconds(config)
+  const days: DayVM[] = []
+  for (const date of windowDates(w)) {
+    const grid = gridOf(config, date)
+    const ahead = grid.filter((t) => t >= w.earliest)
+    if (ahead.length === 0) continue
+    if (grid.every((t) => overlaps(t, t + length, closed))) {
+      days.push({ date, state: 'closed', slots: [] })
+      continue
+    }
+    const slots = ahead.map((t) =>
+      slotVM(t, !overlaps(t, t + length, booked) && !overlaps(t, t + length, closed)),
+    )
+    days.push({ date, state: slots.some((s) => s.state === 'free') ? 'open' : 'none_free', slots })
+  }
+  return days
+}
+
+/** Saturday of the week holding `date`. */
+function weekStart(date: TehranDate): TehranDate {
+  const order = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']
+  return addDays(date, -order.indexOf(weekdayOf(date)))
+}
+
+export function weeksOf(days: DayVM[]): WeekVM[] {
+  const weeks: WeekVM[] = []
+  let current: TehranDate | null = null
+  for (const day of days) {
+    const start = weekStart(day.date)
+    if (start !== current || weeks.length === 0) {
+      weeks.push({ days: [] })
+      current = start
+    }
+    weeks[weeks.length - 1]?.days.push(day)
+  }
+  return weeks
+}
+
+export const freeSlots = (days: DayVM[]): SlotVM[] =>
+  days.flatMap((d) => d.slots.filter((s) => s.state === 'free'))
+
+/** R26a: web bookings made today (Tehran) have reached the configured ceiling. */
+export function ceilingReached(db: Db, config: SiteConfig, now: number): boolean {
+  const { from } = windowAt(config, now)
+  // A Tehran day is always 24 hours (no daylight saving).
+  return webBookingsCreated(db, from, from + 86_400) >= config.booking.daily_booking_ceiling
+}
+
+export function calendar(db: Db, config: SiteConfig, clock: Clock): Calendar {
+  const now = nowSeconds(clock)
+  const days = daysOf(db, config, windowAt(config, now))
+  const nextFree = freeSlots(days)[0] ?? null
+  const paused = ceilingReached(db, config, now)
+  const cause = paused ? 'paused' : nextFree === null ? 'none_free' : null
+  return {
+    mode: cause === null ? 'times' : 'request_first',
+    requestFirstCause: cause,
+    nextFree,
+    weeks: weeksOf(days),
+  }
+}
+
+/** State 04: up to `count` free times nearest to `start`, by distance, the earlier on a tie. */
+export function nearestFree(days: DayVM[], start: number, count = 3): SlotVM[] {
+  return freeSlots(days)
+    .map((slot) => ({ slot, distance: Math.abs(seconds(slot.startsAt) - start) }))
+    .sort((a, b) => a.distance - b.distance || seconds(a.slot.startsAt) - seconds(b.slot.startsAt))
+    .slice(0, count)
+    .map((n) => n.slot)
+}
