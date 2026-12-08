@@ -131,10 +131,34 @@ export async function axe(page: Page, label: string, problems: Problems): Promis
 }
 
 /** Visible parts of elements that reach past the viewport's sides (the body clips them, so
- *  scrollWidth alone cannot see them). */
+ *  scrollWidth alone cannot see them). Measured twice: as the page loads, and with every
+ *  closed `details` opened. What a closed `details` holds is not rendered, and the browser
+ *  places it against another box than when it is open (the closed slot is a containing block),
+ *  so its place while closed says nothing; its place when open is what a visitor gets. */
 async function sideways(page: Page, width: number, problems: Problems): Promise<void> {
   await page.setViewportSize({ width, height: 800 })
-  const found = await page.evaluate(() => {
+  for (const f of await reachingPast(page)) problems.push(`scroll (${String(width)} px): ${f}`)
+  const opened = await page.evaluate(() => {
+    const closed = [...document.querySelectorAll('details:not([open])')]
+    closed.forEach((d, i) => {
+      d.setAttribute('open', '')
+      d.setAttribute('data-check-opened', String(i))
+    })
+    return closed.length
+  })
+  if (opened === 0) return
+  for (const f of await reachingPast(page))
+    problems.push(`scroll, details open (${String(width)} px): ${f}`)
+  await page.evaluate(() => {
+    for (const d of document.querySelectorAll('details[data-check-opened]')) {
+      d.removeAttribute('open')
+      d.removeAttribute('data-check-opened')
+    }
+  })
+}
+
+function reachingPast(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
     const vw = document.documentElement.clientWidth
     const out: string[] = []
     if (document.documentElement.scrollWidth > vw + 1)
@@ -145,6 +169,8 @@ async function sideways(page: Page, width: number, problems: Problems): Promise<
     }
     for (const el of document.body.querySelectorAll('*')) {
       if (el.closest('.vh, .skip, [aria-hidden="true"]')) continue
+      // Not rendered at all: `display: none`, or inside a closed `details`.
+      if (!el.checkVisibility()) continue
       const r = el.getBoundingClientRect()
       if (r.width === 0 || r.height === 0) continue
       let left = r.left
@@ -164,7 +190,6 @@ async function sideways(page: Page, width: number, problems: Problems): Promise<
     }
     return out.slice(0, 5)
   })
-  for (const f of found) problems.push(`scroll (${String(width)} px): ${f}`)
 }
 
 /** R9a: no text with opacity below 1, hidden, or clipped, once motion is over. */
