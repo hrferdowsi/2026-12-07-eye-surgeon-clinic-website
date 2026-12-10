@@ -126,7 +126,7 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
           <div className="band__side stack">
             <p>{t.home.requestLine}</p>
             <div className="btn-row">
-              <a className="btn btn--line" href={paths.request(lang)}>
+              <a className="btn btn--line" href={`${paths.booking(lang)}#request`}>
                 {t.home.requestButton}
               </a>
             </div>

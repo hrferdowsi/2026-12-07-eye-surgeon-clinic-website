@@ -220,6 +220,8 @@ export interface SitemapPage {
   path: string
   lang: Lang
   counterpart: string
+  /** seo-5: only a content file's date (YYYY-MM-DD), never the build time. */
+  lastmod?: string | null
 }
 
 const xml = (s: string) =>
@@ -241,7 +243,8 @@ export function sitemap(config: SiteConfig, pages: readonly SitemapPage[]): stri
       pair.fa === undefined
         ? ''
         : `<xhtml:link rel="alternate" hreflang="x-default" href="${xml(absolute(config, pair.fa))}"/>`
-    return `<url><loc>${xml(absolute(config, p.path))}</loc>${links.join('')}${fallback}</url>`
+    const lastmod = p.lastmod == null ? '' : `<lastmod>${xml(p.lastmod)}</lastmod>`
+    return `<url><loc>${xml(absolute(config, p.path))}</loc>${lastmod}${links.join('')}${fallback}</url>`
   })
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

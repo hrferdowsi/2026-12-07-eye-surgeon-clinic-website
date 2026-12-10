@@ -44,6 +44,9 @@ import { favicon, PAGE_TEXT, robots, seoFor, sitemap, type PageNode } from './se
 /** The committed sharing images (D9; `npm run share-images -w web` writes them). */
 export const SHARE_DIR = new URL('../../assets/', import.meta.url)
 export const shareFile = (lang: Lang) => new URL(`share-${lang}.png`, SHARE_DIR)
+/** The letter icon as files for the browsers and apps that ask for them at the root (seo-8;
+ *  standing decision 7): copies of design/icons/, served when the tab icon is the letter. */
+export const ROOT_ICONS = ['favicon.ico', 'apple-touch-icon.png'] as const
 
 /** The tab icon's letter (design-spec standing decision 7). */
 const ICON_LETTER = 'ف'
@@ -84,6 +87,8 @@ interface Page {
   type: string
   counterpart: string
   html: string
+  /** seo-5: the front-matter date of a topic or article page; nothing else has one. */
+  lastmod?: string | null
   scripts: number
   /** Bytes a first load fetches beside the HTML (home): font, hero image, theatre print. */
   extra: number | null
@@ -128,6 +133,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     '/favicon.svg',
     favicon(config.identity.tab_icon, config.identity.tab_icon === 'letter' ? iconGlyph() : null),
   )
+  // The plain-square fallback has no raster copy: with it, only the SVG is served and linked.
+  const rootIcons = config.identity.tab_icon === 'letter'
+  if (rootIcons)
+    for (const name of ROOT_ICONS) out.write(`/${name}`, readFileSync(new URL(name, SHARE_DIR)))
 
   const pages: Page[] = []
   const shell = {} as Record<Lang, number>
@@ -144,6 +153,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const font = fontFor(lang)
     const base: Omit<ShellProps, 'children' | 'title'> = {
       lang,
+      rootIcons,
       css: css.public,
       font: out.served(font.name),
       siteScript: siteJs,

@@ -1,7 +1,7 @@
 // W8: found on the web (criterion 8; R18, R18a, R11, R14). The whole built site with the
 // fixture content, `sample` and `filled`; the renderer's pages from the gallery states; the two
 // committed sharing images against their template.
-import { mkdtempSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { loadConfig, paths, type Lang, type SiteConfig } from '@clinic/shared'
@@ -300,6 +300,84 @@ describe('found on the web', () => {
     expect(head(b.html('/about/'))).toContain('<meta property="og:type" content="website"/>')
   })
 
+  it('seo-5: every topic and article in the sitemap has lastmod equal to its file date; no other entry has one', () => {
+    for (const variant of ['sample', 'filled'] as const) {
+      const b = built[variant]
+      const site = b.config.site.url.replace(/\/$/, '')
+      const content = loadContent(contentDir[variant], b.config)
+      const dates = new Map<string, string | null>()
+      for (const lang of ['fa', 'en'] as const) {
+        for (const d of content[lang].topics) dates.set(paths.topic(lang, d.area, d.slug), d.date)
+        for (const d of content[lang].articles) dates.set(paths.article(lang, d.slug), d.date)
+      }
+      const xml = readFileSync(join(b.outDir, 'public', 'sitemap.xml'), 'utf8')
+      expect(xml).toMatch(
+        /^<\?xml version="1.0" encoding="UTF-8"\?>\n<urlset [^>]+>\n(<url>.*<\/url>\n)+<\/urlset>\n$/s,
+      )
+      const urls = [...xml.matchAll(/<url><loc>([^<]+)<\/loc>(?:<lastmod>([^<]+)<\/lastmod>)?/g)]
+      expect(urls.length).toBe(pagesOf(b).length)
+      for (const [, loc = '', lastmod] of urls) {
+        const path = loc.slice(site.length)
+        expect(lastmod ?? null, path).toBe(dates.get(path) ?? null)
+      }
+      expect([...dates.values()].filter((d) => d !== null).length).toBeGreaterThan(0)
+      expect(xml.match(/<lastmod>/g)?.length).toBe(
+        [...dates.values()].filter((d) => d !== null).length,
+      )
+    }
+  })
+
+  it('seo-7: no internal link on any public page goes to /request/ or /en/request/; home links to the booking page request form', () => {
+    for (const variant of ['sample', 'filled'] as const) {
+      const b = built[variant]
+      for (const p of pagesOf(b))
+        expect(b.html(p.path), p.path).not.toMatch(
+          /href="(https?:\/\/[^"/]+)?\/(en\/)?request\/?(#[^"]*)?"/,
+        )
+      expect(b.html('/')).toContain(`href="${paths.booking('fa')}#request"`)
+      expect(b.html('/en/')).toContain(`href="${paths.booking('en')}#request"`)
+    }
+  })
+
+  it('seo-8: /favicon.ico (16, 32, 48 px) and /apple-touch-icon.png (180 px) are built and linked, in the order of standing decision 7', async () => {
+    const b = built.sample
+    const ico = readFileSync(join(b.outDir, 'public', 'favicon.ico'))
+    expect([ico.readUInt16LE(0), ico.readUInt16LE(2)]).toEqual([0, 1])
+    const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, i) => ico[6 + i * 16] ?? -1)
+    expect(sizes.sort((x, y) => x - y)).toEqual([16, 32, 48])
+    const png = readFileSync(join(b.outDir, 'public', 'apple-touch-icon.png'))
+    const meta = await sharp(png).metadata()
+    expect([meta.format, meta.width, meta.height, meta.hasAlpha]).toEqual(['png', 180, 180, false])
+    for (const p of pagesOf(b)) {
+      const h = head(b.html(p.path))
+      const links = [...h.matchAll(/<link rel="(icon|apple-touch-icon)"[^>]*>/g)].map((m) => m[0])
+      expect(links, p.path).toEqual([
+        '<link rel="icon" href="/favicon.ico" sizes="48x48"/>',
+        '<link rel="icon" href="/favicon.svg" type="image/svg+xml"/>',
+        '<link rel="apple-touch-icon" href="/apple-touch-icon.png"/>',
+      ])
+    }
+  })
+
+  it('seo-8: with the plain-square tab icon only the SVG is served and linked', async () => {
+    const outDir = tmp()
+    const configPath = writeConfig(tmp(), 'sample')
+    const yaml = readFileSync(configPath, 'utf8')
+    expect(yaml).toMatch(/tab_icon:\n\s+value: letter/)
+    writeFileSync(configPath, yaml.replace(/(tab_icon:\n\s+value:) letter/, '$1 square'))
+    await buildSite({
+      productRoot: PRODUCT_ROOT,
+      configPath,
+      outDir,
+      contentDir: contentDir.sample,
+      images: () => [THEATRE],
+    })
+    expect(existsSync(join(outDir, 'public', 'favicon.ico'))).toBe(false)
+    expect(existsSync(join(outDir, 'public', 'apple-touch-icon.png'))).toBe(false)
+    const h = head(readFileSync(join(outDir, 'public', 'index.html'), 'utf8'))
+    expect(h).not.toMatch(/favicon\.ico|apple-touch-icon/)
+  }, 60_000)
+
   it('R18: text holding "</script>" cannot close the structured data', () => {
     expect(jsonLdText({ name: '</script><script>x()</script>' })).not.toContain('<')
     expect(JSON.parse(jsonLdText({ name: '</script>' }))).toEqual({ name: '</script>' })
@@ -340,7 +418,7 @@ describe('sharing images (D9)', () => {
   const dir = join(PRODUCT_ROOT, 'web', 'assets')
 
   it('R18: two PNG files, 1200 by 630 px, under 60 kB', async () => {
-    const files = readdirSync(dir).filter((f) => f.endsWith('.png'))
+    const files = readdirSync(dir).filter((f) => f.startsWith('share-') && f.endsWith('.png'))
     expect(files.sort()).toEqual(['share-en.png', 'share-fa.png'])
     for (const f of files) {
       const bytes = readFileSync(join(dir, f))

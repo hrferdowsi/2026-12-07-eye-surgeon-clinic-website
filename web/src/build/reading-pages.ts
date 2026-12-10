@@ -17,6 +17,8 @@ export interface BuiltPage {
   type: string
   counterpart: string
   html: string
+  /** seo-5: the front-matter date, on topic and article pages only. */
+  lastmod?: string | null
 }
 
 type Base = Omit<ShellProps, 'children' | 'title'>
@@ -62,6 +64,7 @@ export function readingPages(
       lang,
       type,
       counterpart,
+      ...(date === undefined ? {} : { lastmod: date }),
       html: renderDocument({
         ...base,
         title: `${title} | ${name}`,

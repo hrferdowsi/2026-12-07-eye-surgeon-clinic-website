@@ -141,3 +141,17 @@ test('page checks: a link too small to tap is still reported with the call bar h
   await axe(page, 'companion', problems)
   expect(problems.some((p) => p.includes('target-size'))).toBe(true)
 })
+
+test('seo-8: /favicon.ico and /apple-touch-icon.png answer 200 with their content types', async ({
+  request,
+}) => {
+  for (const [path, type] of [
+    ['/favicon.ico', 'image/x-icon'],
+    ['/apple-touch-icon.png', 'image/png'],
+    ['/favicon.svg', 'image/svg+xml'],
+  ] as const) {
+    const res = await request.get(`${baseUrl('sample')}${path}`)
+    expect(res.status(), path).toBe(200)
+    expect(res.headers()['content-type'], path).toBe(type)
+  }
+})
