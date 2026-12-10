@@ -9,6 +9,7 @@ date: "2026-12-08"
 order: 2
 related:
   - /orbit/thyroid-eye-disease/
+  - /orbit/orbital-fracture/
 ---
 
 این نوشته اطلاعات عمومی است و جای معاینهٔ پزشک را نمی‌گیرد.

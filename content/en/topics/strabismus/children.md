@@ -1,6 +1,6 @@
 ---
 title: "Squint (strabismus) in children: treatment and surgery"
-description: "What a squint in a child is, when a turning eye in a baby is normal, how it is treated, and what anaesthesia and recovery involve."
+description: "What a squint in a child is, when a turning eye in a baby is normal, how it is treated, and about anaesthesia and recovery."
 heading: "Squint in children"
 second_line: "Strabismus"
 for_whom: "For parents who see their child's eye turn in or out."

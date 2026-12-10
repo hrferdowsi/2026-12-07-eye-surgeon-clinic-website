@@ -38,7 +38,7 @@ const FILLED: Record<string, unknown> = {
   ],
   'doctor.experience_line': t('سال‌ها تجربه (نمونه)', 'Years of experience (sample)'),
   'office.directions': [
-    t('خروجی نمونهٔ ایستگاه، پنج دقیقه پیاده', 'Sample station exit, five minutes on foot'),
+    t('ورودی نمونه از خیابان زیبا، طبقهٔ دوم', 'Sample entrance from Ziba St, second floor'),
     t('پارکینگ نمونه در خیابان زیبا', 'Sample parking on Ziba St'),
   ],
   'office.visit_fee': t('هزینهٔ ویزیت نمونه', 'Sample visit fee'),

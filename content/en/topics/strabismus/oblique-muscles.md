@@ -1,5 +1,5 @@
 ---
-title: "Head tilt and the oblique eye muscles (superior oblique palsy, inferior oblique overaction)"
+title: "Head tilt and the oblique eye muscles (superior oblique palsy)"
 description: "Why a problem with the oblique eye muscles can cause a head tilt or an eye that rides up, and how it is treated."
 heading: "Head tilt and the oblique eye muscles"
 second_line: "Superior oblique palsy, inferior oblique overaction"

@@ -75,7 +75,7 @@ const photoSlot = z.union([
   z.strictObject({ photo: z.string().min(1) }),
 ])
 
-const schema = z.strictObject({
+const fields = z.strictObject({
   site: z.strictObject({
     url: entry(1, httpsUrl),
     search_verification: optional(z.string().min(1)),
@@ -91,19 +91,30 @@ const schema = z.strictObject({
     publications: optional(z.array(text).min(1)),
     experience_line: optional(text),
     personal_note: entry(2, text),
+    approach_line: entry(2, text),
   }),
   office: z.strictObject({
     address: entry(1, text),
     office_line: entry(1, text),
     phone: entry(1, e164),
-    phone_2: entry(1, e164),
     coordinates: entry(
       1,
       z.strictObject({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }),
     ),
     map_links: entry(2, z.strictObject({ google: httpsUrl, neshan: httpsUrl, balad: httpsUrl })),
     map_links_on: entry(2, z.boolean()),
-    station: entry(2, text),
+    location_line: entry(2, text),
+    postal: entry(
+      1,
+      z.strictObject({ street: text, locality: text, country: z.string().regex(/^[A-Z]{2}$/) }),
+    ),
+    services: entry(
+      2,
+      z
+        .array(z.strictObject({ id: areaId, name: text }))
+        .min(1)
+        .max(6),
+    ),
     directions: optional(z.array(text).min(1)),
     own_site_line: entry(2, text),
     visit_fee: optional(text),
@@ -170,6 +181,7 @@ const schema = z.strictObject({
   links: z.strictObject({
     whatsapp: optional(httpsUrl),
     instagram: optional(httpsUrl),
+    linkedin: optional(httpsUrl),
     hospital: optional(httpsUrl),
   }),
   licence: z.strictObject({
@@ -188,14 +200,42 @@ const schema = z.strictObject({
   }),
 })
 
-export type SiteConfig = z.output<typeof schema>
+/** A placeholder the release check refuses and the structured data never carries (D15). */
+export const PLACEHOLDER = 'REPLACE-ME'
+
+/** The profile links that may go into structured data `sameAs`: set, confirmed, not sample and
+ *  not a placeholder (contracts/content-and-config.md, Change request cr-1; architecture D15). */
+function sameAsOf(raw: unknown): string[] {
+  const links = (raw as { links?: Record<string, unknown> } | null)?.links ?? {}
+  return ['instagram', 'linkedin'].flatMap((k) => {
+    const e = links[k] as { value?: unknown; confirmed?: unknown; sample?: unknown } | undefined
+    const v = e?.value
+    return typeof v === 'string' &&
+      e?.confirmed === true &&
+      e.sample !== true &&
+      !v.includes(PLACEHOLDER)
+      ? [v]
+      : []
+  })
+}
+
+const schema = fields.refine(
+  (c) => {
+    const areas = new Set(c.areas.list.map((a) => a.id))
+    const ids = c.office.services.map((s) => s.id)
+    return new Set(ids).size === ids.length && !ids.some((id) => areas.has(id))
+  },
+  { error: 'service ids must be unique and never an area id', path: ['office', 'services'] },
+)
+
+export type SiteConfig = z.output<typeof schema> & { sameAs: string[] }
 export type LocalText = z.output<typeof text>
 
 /** Validates a parsed configuration tree (entries, not values). Throws one error naming every
  *  failing key, e.g. "config/site.yaml: doctor.name.value: Invalid input". */
 export function parseConfig(raw: unknown, label: string): SiteConfig {
   const result = schema.safeParse(raw)
-  if (result.success) return result.data
+  if (result.success) return { ...result.data, sameAs: sameAsOf(raw) }
   const lines = result.error.issues.map((i) => `${label}: ${i.path.join('.')}: ${i.message}`)
   throw new Error(lines.join('\n'))
 }

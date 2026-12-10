@@ -1,6 +1,6 @@
 ---
 title: "Practical questions: booking, cancelling, visits and your details"
-description: "Answers to practical questions about booking and cancelling a visit, asking to be called, the day of the visit and how your details are kept."
+description: "Practical answers on booking and cancelling a visit, asking to be called, the day of the visit and how your details are kept."
 heading: "Practical questions"
 ---
 
