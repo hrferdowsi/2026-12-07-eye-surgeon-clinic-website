@@ -8,12 +8,14 @@ import { insertAccount, insertBooking, insertClosure } from '../src/db/index.js'
 import { isBookable, seconds } from '../src/diary/index.js'
 import type { Notify } from '../src/notify/index.js'
 import { testApp } from './helpers/app.js'
+import { addMinutes, dayTimes } from './helpers/hours.js'
 import { count, lastVm, post } from './helpers/forms.js'
 import { logText } from './helpers/logs.js'
 import { bookingRow } from './helpers/rows.js'
 import { HOST, SAME, staffTest, staffVm } from './helpers/staff.js'
 import { addRequest, tehran } from './helpers/staff-data.js'
 
+const config = testConfig('sample')
 const MONDAY = '2026-12-14'
 const SLOT_START = tehran(SLOT)
 const at = (time: string) => tehran(`${MONDAY}T${time}`)
@@ -113,15 +115,20 @@ describe('staff guard on the decoded path (criterion 7, standards 11 item 5)', (
 describe('staff day (R31)', () => {
   it('R31: every grid time in order as booking, free or closed, bookings off the grid in place, cancelled after their time', async () => {
     const s = await staffTest()
-    insertBooking(s.db, bookingRow(at('16:15'), { lang: 'en', source: 'web' }))
-    insertBooking(s.db, bookingRow(at('16:30')))
-    s.db.prepare("UPDATE booking SET status = 'cancelled' WHERE starts_at = ?").run(at('16:30'))
-    insertBooking(s.db, bookingRow(at('16:30')))
-    insertBooking(s.db, bookingRow(at('17:15')))
-    insertBooking(s.db, bookingRow(at('19:00')))
+    const T = dayTimes(config)
+    const t = (i: number): string => T[i] ?? ''
+    // Times of the grid used below: 1 and 2 booked (2 twice, one cancelled), 5 booked inside a
+    // closure over times 4 to 7, and a booking at the closing time, which is off the grid.
+    const closes = config.hours.closes
+    insertBooking(s.db, bookingRow(at(t(1)), { lang: 'en', source: 'web' }))
+    insertBooking(s.db, bookingRow(at(t(2))))
+    s.db.prepare("UPDATE booking SET status = 'cancelled' WHERE starts_at = ?").run(at(t(2)))
+    insertBooking(s.db, bookingRow(at(t(2))))
+    insertBooking(s.db, bookingRow(at(t(5))))
+    insertBooking(s.db, bookingRow(at(closes)))
     const closure = insertClosure(s.db, {
-      starts_at: at('17:00'),
-      ends_at: at('18:00'),
+      starts_at: at(t(4)),
+      ends_at: at(addMinutes(t(7), config.booking.slot_minutes)),
       note: 'x',
       created_by: null,
       created_at: seconds(FIXED_NOW),
@@ -129,27 +136,23 @@ describe('staff day (R31)', () => {
     expect((await s.get(`/staff/day/${MONDAY}/`)).statusCode).toBe(200)
     const vm = staffVm(s.calls, 'staff.day')
     const iso = (time: string) => new Date(at(time) * 1000).toISOString().replace('.000', '')
-    expect(rowsOf(vm)).toEqual([
-      `free:${iso('16:00')}`,
-      `booked:${iso('16:15')}`,
-      `booked:${iso('16:30')}`,
-      `cancelled:${iso('16:30')}`,
-      `free:${iso('16:45')}`,
-      `closed:${iso('17:00')}`,
-      `booked:${iso('17:15')}`,
-      `closed:${iso('17:30')}`,
-      `closed:${iso('17:45')}`,
-      `free:${iso('18:00')}`,
-      `free:${iso('18:15')}`,
-      `free:${iso('18:30')}`,
-      `free:${iso('18:45')}`,
-      `booked:${iso('19:00')}`,
-    ])
+    const expected: string[] = []
+    T.forEach((time, i) => {
+      if (i === 2) {
+        expected.push(`booked:${iso(time)}`, `cancelled:${iso(time)}`)
+      } else if (i === 1 || i === 5) {
+        expected.push(`booked:${iso(time)}`)
+      } else {
+        expected.push(`${i >= 4 && i <= 7 ? 'closed' : 'free'}:${iso(time)}`)
+      }
+    })
+    expected.push(`booked:${iso(closes)}`)
+    expect(rowsOf(vm)).toEqual(expected)
     const closed = vm.rows.find((r) => r.kind === 'closed')
-    expect(closed).toMatchObject({ closureId: closure, note: 'x', endsAt: iso('17:15') })
-    const en = vm.rows.find((r) => r.kind === 'booking' && r.booking.startsAt === iso('16:15'))
+    expect(closed).toMatchObject({ closureId: closure, note: 'x', endsAt: iso(t(5)) })
+    const en = vm.rows.find((r) => r.kind === 'booking' && r.booking.startsAt === iso(t(1)))
     expect(en?.kind === 'booking' ? en.booking.lang : null).toBe('en')
-    expect(vm.counts).toEqual({ booked: 4, free: 6, unconfirmed: 4 })
+    expect(vm.counts).toEqual({ booked: 4, free: T.length - 6, unconfirmed: 4 })
     expect(vm).toMatchObject({
       date: MONDAY,
       today: '2026-12-12',
@@ -226,7 +229,7 @@ describe('staff day (R31)', () => {
 
     await s.get('/staff/day/2026-12-07/')
     const past = staffVm(s.calls, 'staff.day')
-    expect(past.rows.length).toBe(12)
+    expect(past.rows.length).toBe(dayTimes(config).length)
     expect(past.rows.some((r) => r.kind === 'free' && r.bookable)).toBe(false)
 
     for (const bad of ['2026-02-30', '2026-1-01', 'today', '2026-12-14x']) {

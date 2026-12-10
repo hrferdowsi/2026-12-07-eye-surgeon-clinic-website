@@ -3,11 +3,12 @@ import { FIXED_NOW, NAMES, PHONES, testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { fixedClock } from '../src/clock.js'
 import { closeDatabase, openDatabase, type Db } from '../src/db/index.js'
-import { calendar, seconds } from '../src/diary/index.js'
+import { calendar, freeSlots, seconds } from '../src/diary/index.js'
 import { writeScenario } from '../src/commands/scenarios.js'
 import { testApp } from './helpers/app.js'
 import { runCommand } from './helpers/children.js'
 import { FIXTURE_OUT } from './helpers/fixture-out.js'
+import { dayTimes } from './helpers/hours.js'
 import { logText } from './helpers/logs.js'
 import { tempDbPath } from './helpers/tmp.js'
 
@@ -61,7 +62,12 @@ describe('seed: scenarios (B13)', () => {
       requests: 0,
       closures: 0,
     })
-    expect(calendar(db, config, CLOCK).mode).toBe('times')
+    const empty = calendar(db, config, CLOCK)
+    expect(empty.mode).toBe('times')
+    // Every time of every office day in the window is free: days times the grid of one day.
+    const openDays = empty.weeks.flatMap((w) => w.days)
+    const everyTime = openDays.length * dayTimes(config).length
+    expect(freeSlots(openDays)).toHaveLength(everyTime)
 
     const busy = writeScenario(db, config, CLOCK, 'busy')
     expect(busy).toMatchObject({ requests: 2, closures: 1 })
@@ -73,7 +79,7 @@ describe('seed: scenarios (B13)', () => {
     expect(cal.weeks.flatMap((w) => w.days).filter((d) => d.state === 'closed')).toHaveLength(1)
 
     const full = writeScenario(db, config, CLOCK, 'full')
-    expect(full.bookings).toBe(240)
+    expect(full.bookings).toBe(everyTime)
     expect(calendar(db, config, CLOCK)).toMatchObject({
       mode: 'request_first',
       requestFirstCause: 'none_free',

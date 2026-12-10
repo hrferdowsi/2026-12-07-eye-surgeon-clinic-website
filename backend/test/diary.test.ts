@@ -13,6 +13,7 @@ import {
 import { book, calendar, freeSlots, type BookResult } from '../src/diary/index.js'
 import { bookingData } from './helpers/booking.js'
 import { child } from './helpers/children.js'
+import { addMinutes, configClosingAt, dayTimes } from './helpers/hours.js'
 import { bookingRow } from './helpers/rows.js'
 import { tempDbPath } from './helpers/tmp.js'
 
@@ -69,30 +70,26 @@ describe('diary: free times (business-plan section 4 C)', () => {
       '2026-12-16',
     ])
 
+    // AT_1500 is 15:00, so the first time that can be booked today is hours_before later.
+    const earliest = addMinutes('15:00', config.booking.hours_before * 60)
+    const times = dayTimes(config)
     const today = days[0]
-    expect(today?.slots.map((x) => x.value)).toEqual([
-      '2026-12-12T17:00',
-      '2026-12-12T17:15',
-      '2026-12-12T17:30',
-      '2026-12-12T17:45',
-      '2026-12-12T18:00',
-      '2026-12-12T18:15',
-      '2026-12-12T18:30',
-      '2026-12-12T18:45',
-    ])
+    expect(today?.slots.map((x) => x.value)).toEqual(
+      times.filter((t) => t >= earliest).map((t) => `2026-12-12T${t}`),
+    )
     expect(today?.slots.find((x) => x.value === '2026-12-12T17:30')?.state).toBe('taken')
     expect(days[1]).toEqual({ date: '2026-12-14', state: 'closed', slots: [] })
     const partly = days.find((d) => d.date === '2026-12-21')
     expect(partly?.state).toBe('open')
-    expect(partly?.slots.filter((x) => x.state === 'taken').map((x) => x.value)).toEqual([
-      '2026-12-21T17:00',
-      '2026-12-21T17:15',
-      '2026-12-21T17:30',
-      '2026-12-21T17:45',
-    ])
+    const spanned = times.filter((t) => t >= '17:00' && t < '18:00').map((t) => `2026-12-21T${t}`)
+    expect(spanned.length).toBeGreaterThan(0)
+    expect(partly?.slots.filter((x) => x.state === 'taken').map((x) => x.value)).toEqual(spanned)
     expect(days.find((d) => d.date === '2026-12-19')?.slots[0]?.state).toBe('free')
-    // 240 grid times, minus 4 inside 2 hours, 1 booked, 12 on the closed day, 4 in the closed span.
-    expect(freeSlots(days)).toHaveLength(219)
+    // Every grid time of the 20 days, minus those inside 2 hours, 1 booked, the closed day and the closed span.
+    const insideLimit = times.filter((t) => t < earliest).length
+    expect(freeSlots(days)).toHaveLength(
+      20 * times.length - insideLimit - 1 - times.length - spanned.length,
+    )
     closeDatabase(db)
   })
 
@@ -117,6 +114,38 @@ describe('diary: free times (business-plan section 4 C)', () => {
       'fa',
     )
     expect(result.kind).toBe('taken')
+    closeDatabase(db)
+  })
+
+  it('R20a: with closing at 19:30 an open day offers 14 times, the last at 19:15', () => {
+    const config = configClosingAt('19:30')
+    const db = freshDb()
+    const day = calendar(db, config, AT_NOON)
+      .weeks.flatMap((w) => w.days)
+      .find((d) => d.date === '2026-12-12')
+    expect(day?.slots).toHaveLength(14)
+    expect(day?.slots[0]?.value).toBe(`2026-12-12T${config.hours.opens}`)
+    expect(day?.slots.at(-1)?.value).toBe('2026-12-12T19:15')
+    expect(dayTimes(config)).toHaveLength(14)
+    closeDatabase(db)
+  })
+
+  it('R20a: with closing at 19:30 a booking for 19:15 is accepted and one for 19:30 is refused as outside hours', () => {
+    const config = configClosingAt('19:30')
+    const db = freshDb()
+    // 2026-12-19 is a Saturday, 7 days after FIXED_NOW: outside the 2-hour rule.
+    const last = book(db, config, AT_NOON, bookingData(config, { slot: '2026-12-19T19:15' }), 'en')
+    expect(last.kind).toBe('booked')
+    const atClosing = book(
+      db,
+      config,
+      AT_NOON,
+      bookingData(config, { slot: '2026-12-19T19:30', form_token: '', tel: PHONES.mobile2 }),
+      'en',
+    )
+    expect(atClosing.kind).toBe('taken')
+    const count = db.prepare<[], { n: number }>('SELECT count(*) AS n FROM booking').get()
+    expect(count?.n).toBe(1)
     closeDatabase(db)
   })
 
@@ -189,8 +218,8 @@ describe('diary: book()', () => {
     })
     close(db, '2026-12-16T16:00', '2026-12-16T17:00')
     for (const slot of [
-      '2026-12-14T15:45', // before opening
-      '2026-12-14T19:00', // at closing
+      `2026-12-14T${addMinutes(config.hours.opens, -config.booking.slot_minutes)}`, // before opening
+      `2026-12-14T${config.hours.closes}`, // at closing
       '2026-12-14T16:05', // off the grid
       '2026-12-13T16:00', // not an office day
       '2026-12-09T16:00', // past
@@ -221,7 +250,11 @@ describe('diary: book()', () => {
         db,
         config,
         AT_1500,
-        bookingData(config, { slot: '2027-01-25T18:45', form_token: '', tel: PHONES.mobile3 }),
+        bookingData(config, {
+          slot: `2027-01-25T${dayTimes(config).at(-1) ?? ''}`,
+          form_token: '',
+          tel: PHONES.mobile3,
+        }),
         'fa',
       ).kind,
     ).toBe('booked')

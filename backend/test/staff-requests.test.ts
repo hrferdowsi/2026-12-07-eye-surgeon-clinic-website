@@ -1,13 +1,15 @@
 // B10: the request list, the promise day, marks, and bookings taken by phone (R31, R32, R34).
-import { BODIES, FIXED_NOW, NAMES, PHONES, SLOT } from '@clinic/shared/fixtures'
+import { BODIES, FIXED_NOW, NAMES, PHONES, SLOT, testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { insertBooking, insertClosure, type Db } from '../src/db/index.js'
 import { seconds } from '../src/diary/index.js'
 import { count, post } from './helpers/forms.js'
+import { dayTimes } from './helpers/hours.js'
 import { bookingRow } from './helpers/rows.js'
 import { staffTest, staffVm } from './helpers/staff.js'
 import { addRequest, tehran } from './helpers/staff-data.js'
 
+const config = testConfig('sample')
 const SLOT_START = tehran(SLOT)
 const staffBody = (over: Record<string, string> = {}) => ({
   slot: SLOT,
@@ -171,7 +173,7 @@ describe('staff bookings taken by phone (R34, criterion 7)', () => {
     const taken = staffVm(s.calls, 'staff.bookingForm')
     expect(taken).toMatchObject({ fixedSlot: null, form: { problem: 'taken' } })
     expect(taken.choices.map((d) => d.date)).toEqual(['2026-12-14'])
-    expect(taken.choices[0]?.slots).toHaveLength(11)
+    expect(taken.choices[0]?.slots).toHaveLength(dayTimes(config).length - 1)
     expect(taken.choices[0]?.slots.map((x) => x.value)).not.toContain(SLOT)
     for (const bad of [
       '2026-12-14/1610', // not a grid time
