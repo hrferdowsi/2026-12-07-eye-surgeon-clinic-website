@@ -6,7 +6,9 @@ import { FIXED_NOW, testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { fixedClock } from '../src/clock.js'
 import { writeScenario } from '../src/commands/scenarios.js'
+import { staffWeek } from '../src/diary/index.js'
 import { addDays, gridOf, instantAt, slotSeconds } from '../src/diary/index.js'
+import { configClosingAt } from './helpers/hours.js'
 import { staffTest, staffVm, type StaffTest } from './helpers/staff.js'
 
 const config = testConfig('sample')
@@ -194,5 +196,17 @@ describe('weekly counts (B11, R35)', () => {
     const res = await s.app.inject({ url: '/staff/week/' })
     expect(res.statusCode).toBe(303)
     expect(res.headers.location).toBe('/staff/sign-in/')
+  })
+})
+
+describe('weekly counts and the closing time (R20a, R35)', () => {
+  it('R20a: with closing at 19:30 a full week with nothing closed counts 42 open times', async () => {
+    const s = await staffTest()
+    const late = configClosingAt('19:30')
+    const week = staffWeek(s.db, late, fixedClock(Date.parse(FIXED_NOW)), TODAY)
+    // Three office days (hours.days) of 14 times each.
+    expect(late.hours.days).toHaveLength(3)
+    expect(week?.openTimes).toBe(42)
+    expect(week?.bookedTimes).toBe(0)
   })
 })
