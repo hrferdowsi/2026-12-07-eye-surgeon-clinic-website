@@ -95,10 +95,21 @@ for (const variant of ['sample', 'filled'] as const) {
     }) => {
       await page.setViewportSize({ width, height: 640 })
       await page.goto(`${baseUrl(variant)}/en/abroad/`)
-      const height = await page.evaluate(
-        () => document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
-      )
-      expect(height).toBe(60)
+      // Measured at the word's width here and at 1.6 times it, as the one-row tests above do,
+      // so a macOS run sees what the pipeline's wider Linux font gives.
+      for (const widen of [1, WIDER]) {
+        const row = await header(page, widen)
+        const seen = await page.evaluate(() => {
+          const role = document.querySelector('.top .brand span span')
+          return {
+            height: document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
+            role: role === null ? 0 : parseFloat(getComputedStyle(role).fontSize),
+          }
+        })
+        expect(row.past, `×${String(widen)}`).toEqual([])
+        expect(seen.height, `×${String(widen)}`).toBe(60)
+        expect(seen.role, `×${String(widen)}`).toBeGreaterThanOrEqual(12)
+      }
     })
 
   test(`R12a: the Persian row of eight items, one row 60 px tall, starts at 1472 px; at 1471 px the menu button stays (${variant})`, async ({

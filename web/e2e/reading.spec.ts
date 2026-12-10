@@ -116,6 +116,10 @@ for (const { lang, prefix, book } of LANGS) {
   test(`keyboard: a contents chip shows its focus ring and takes the reader to its section (${lang})`, async ({
     page,
   }) => {
+    // html { scroll-behavior: smooth } makes the jump take time, and the pipeline once measured
+    // the section before it arrived. With reduced motion (motion.css: scroll-behavior: auto) the
+    // jump is immediate, so the test checks the keyboard path, not the animation's timing.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.goto(url)
     const chip = page.locator('.toc a').last()
     await page.locator('.toc a').nth(-2).focus()
