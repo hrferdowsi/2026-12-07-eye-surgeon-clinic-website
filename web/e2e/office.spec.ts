@@ -30,7 +30,8 @@ for (const prefix of ['/', '/en/'])
         }
       })
     })
-    expect(labels.length).toBeGreaterThan(8)
+    // cr-1: seven labels since the station and its two lines went (Decisions cr-1 11)
+    expect(labels.length).toBe(7)
     for (const l of labels) {
       expect(l.size, l.text).toBeGreaterThanOrEqual(12)
       expect(l.inside, l.text).toBe(true)

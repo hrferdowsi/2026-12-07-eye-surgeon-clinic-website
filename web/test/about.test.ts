@@ -24,6 +24,21 @@ function render(variant: ConfigVariant, lang: Lang): string {
 const headings = (html: string) => [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1])
 
 describe('about page', () => {
+  it('R11, cr-1-3: the fellowship is named once in Training, whether or not a training entry carries it', () => {
+    for (const variant of ['sample', 'filled'] as const)
+      for (const lang of ['fa', 'en'] as const) {
+        const line = testConfig(variant).doctor.fellowship_line?.[lang].replace(/&/g, '&amp;')
+        if (line === undefined) continue
+        const items = [...render(variant, lang).matchAll(/<li>([^<]*)<\/li>/g)].map(
+          (m) => m[1] ?? '',
+        )
+        expect(
+          items.filter((x) => x.startsWith(line)),
+          `${variant} ${lang}`,
+        ).toHaveLength(1)
+      }
+  })
+
   it('R11, M5, cr-1-3: sample shows both universities, the configured role and fellowship line, and no council number or publications', () => {
     const { doctor } = testConfig('sample')
     const esc = (s: string) => s.replace(/&/g, '&amp;')

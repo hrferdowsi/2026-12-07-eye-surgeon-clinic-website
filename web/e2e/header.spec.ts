@@ -86,3 +86,49 @@ test('header: the companion: under the rule this replaced, the wider word puts t
   const row = await header(page, WIDER, true)
   expect(row.rows).toBe(2)
 })
+
+// cr-1 (Decisions cr-1 2, 4): the English role is 47 letters and there are five areas.
+for (const variant of ['sample', 'filled'] as const) {
+  for (const width of WIDTHS)
+    test(`R12a, cr-1-3: the header is 60 px tall at ${String(width)} px in English with the longer role (${variant})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 640 })
+      await page.goto(`${baseUrl(variant)}/en/abroad/`)
+      const height = await page.evaluate(
+        () => document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
+      )
+      expect(height).toBe(60)
+    })
+
+  test(`R12a: the Persian row of eight items, one row 60 px tall, starts at 1472 px; at 1471 px the menu button stays (${variant})`, async ({
+    page,
+  }) => {
+    for (const [width, row] of [
+      [1399, false],
+      [1400, false],
+      [1471, false],
+      [1472, true],
+      [1920, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(`${baseUrl(variant)}/abroad/`)
+      const seen = await page.evaluate(() => {
+        const shown = (s: string) => {
+          const el = document.querySelector<HTMLElement>(s)
+          return el !== null && getComputedStyle(el).display !== 'none'
+        }
+        return {
+          nav: shown('.top .nav'),
+          menu: shown('.top .menu'),
+          items: document.querySelectorAll('.top .nav li').length,
+          height: document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
+        }
+      })
+      expect(seen.nav, String(width)).toBe(row)
+      expect(seen.menu, String(width)).toBe(!row)
+      expect(seen.height, String(width)).toBe(60)
+      if (row) expect(seen.items).toBe(8)
+    }
+  })
+}

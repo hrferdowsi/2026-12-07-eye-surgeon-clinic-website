@@ -59,6 +59,11 @@ function grid(config: SiteConfig, date: string): string[] {
 }
 
 let nextId = 1
+// Requests count on their own from 18, where they began when a day had twelve times, so the
+// gallery's request addresses (the preview's /staff/requests/18/…) do not move when the
+// configured hours add or remove times (cr-1-10).
+const FIRST_REQUEST = 18
+let nextRequestId = FIRST_REQUEST
 function booking(config: SiteConfig, startsAt: string, extra: Partial<BookingRowVM>): BookingRowVM {
   const id = nextId++
   return {
@@ -84,7 +89,7 @@ function booking(config: SiteConfig, startsAt: string, extra: Partial<BookingRow
 }
 
 function request(extra: Partial<RequestRowVM>): RequestRowVM {
-  const id = nextId++
+  const id = nextRequestId++
   return {
     id,
     reference: String(30_654_100 + id),
@@ -131,6 +136,7 @@ function dayVM(config: SiteConfig, rows: DayRowVM[], extra: Partial<StaffDayVM> 
 
 export function staffStates(config: SiteConfig): StaffState[] {
   nextId = 1
+  nextRequestId = FIRST_REQUEST
   const times = grid(config, DAY)
   const t = (i: number) => times[i] ?? times[0] ?? FIXED_NOW
   const free = (i: number, bookable = true): DayRowVM => ({

@@ -23,7 +23,8 @@ export function shareHtml(
   const t = dict(lang)
   const family = lang === 'fa' ? 'Vazirmatn' : 'Atkinson Hyperlegible Next'
   // The short office line of the design ("تهران، خیابان شریعتی", "Shariati St, Tehran"): the
-  // configured line's first two parts, so the foot keeps to one line.
+  // configured line's first two parts. (cr-1, Decisions cr-1 3) The band is two rows: the office
+  // line, then the five area names.
   const sep = lang === 'fa' ? '، ' : ', '
   const office = config.office.office_line[lang].split(sep).slice(0, 2).join(sep)
   const role = lang === 'fa' ? config.doctor.role.fa : `${config.doctor.role.en}, Tehran, Iran`
@@ -34,7 +35,7 @@ html,body{margin:0}
 p{margin:0}
 .name{font-size:${lang === 'fa' ? '104' : '100'}px;font-weight:800;line-height:${lang === 'fa' ? '1.3' : '1.1'};letter-spacing:${lang === 'fa' ? '0' : '-0.02em'}}
 .role{font-size:44px;font-weight:500;color:#e6b04a;line-height:1.5;margin-block-start:12px}
-.foot{font-size:32px;line-height:1.5;background:#faf4ea;color:#1b2233;margin-inline:-96px;padding:29px 96px;display:flex;justify-content:space-between;gap:36px;border-block-start:6px solid #b4232c}
+.foot{font-size:32px;line-height:1.5;background:#faf4ea;color:#1b2233;margin-inline:-96px;padding:29px 96px;display:flex;flex-direction:column;gap:5px;border-block-start:6px solid #b4232c}
 .foot span{white-space:nowrap}
 </style></head><body><div class="share"><div><p class="name">${esc(config.doctor.name[lang])}</p><p class="role">${esc(role)}</p></div><p class="foot"><span><b>${esc(t.officeLabel)}</b> ${esc(office)}</span><span>${esc(areaNames.join(' · '))}</span></p></div></body></html>`
 }

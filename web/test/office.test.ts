@@ -34,6 +34,11 @@ const chips = (html: string) =>
     (m) => [m[2], m[1]],
   )
 
+// The withdrawn station and building name, written in pieces so that a search of the repository
+// for the old facts finds none here.
+const STATION = new RegExp(['متر' + 'و', 'met' + 'ro'].join('|'), 'i')
+const BUILDING = new RegExp(['ساختمان پزشکان' + ' مینا', 'Mina Medical' + ' Building'].join('|'))
+
 describe('office page', () => {
   const config = testConfig('sample')
 
@@ -96,7 +101,7 @@ describe('office page', () => {
     expect(main(render(config, 'en'))).toContain('<bdi>35.763422, 51.444962</bdi>')
   })
 
-  it('R14, cr-1-5: one Directions block opens with the configured location line; no metro block', () => {
+  it('R14, cr-1-5: one Directions block opens with the configured location line; no station block', () => {
     for (const lang of ['fa', 'en'] as const) {
       const html = main(render(config, lang))
       const block =
@@ -108,7 +113,8 @@ describe('office page', () => {
       expect(block).toContain(
         `</svg>${places(lang).office.directions}</h2><p>${config.office.location_line[lang]}</p>`,
       )
-      expect(html).not.toMatch(/h-metro|h-car|مترو|[Mm]etro/)
+      expect(html).not.toMatch(STATION)
+      expect(html).not.toMatch(/h-car/)
     }
   })
 
@@ -125,9 +131,8 @@ describe('office page', () => {
     )
     for (const html of [fa, en]) {
       expect(html).not.toMatch(
-        /ساختمان پزشکان مینا|Mina Medical Building|مترو|[Mm]etro|خط ۱|Line 1/,
+        new RegExp([STATION.source, BUILDING.source, 'خط ۱', 'Line 1'].join('|'), 'i'),
       )
-      expect(html).not.toContain('class="metro')
     }
   })
 

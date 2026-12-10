@@ -5,7 +5,8 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test'
 
 export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
-export const SCROLL_WIDTHS = [320, 360, 768, 1024, 1280, 1920]
+// cr-1: 1399 and 1400 (the old and the designed Persian header row) and 1471 and 1472 (where it starts)
+export const SCROLL_WIDTHS = [320, 360, 768, 1024, 1280, 1399, 1400, 1471, 1472, 1920]
 
 export interface CheckOptions {
   /** Called on each new page before it loads (routes, init scripts): used to seed faults. */

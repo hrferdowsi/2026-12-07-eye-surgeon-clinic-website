@@ -54,20 +54,28 @@ for (const variant of VARIANTS) {
   for (const { lang, path, book } of LANGS) {
     const url = () => `${baseUrl(variant)}${path}`
 
-    test(`M1, R4: the first screen at 360 by 640 holds name, role, areas, office, book and call (${lang}, ${variant})`, async ({
+    // cr-1 (Decisions cr-1 1): under 60rem the buttons come before the office lines, which are
+    // what may give way below the first screen.
+    test(`M1, R4: the first screen at 360 by 640 holds name, role, areas, fellowship, book and call (${lang}, ${variant})`, async ({
       page,
     }) => {
       await page.setViewportSize({ width: 360, height: 640 })
       await load(page, url())
+      const fellow = testConfig(variant).doctor.fellowship_line === null ? [] : ['.hero__fellow']
       for (const sel of [
         '.hero__name',
         '.hero__role',
         '.hero__areas',
-        '.hero__office li:first-child',
+        ...fellow,
         '.hero__actions a[href$="/booking/"]',
         '.hero__actions a[href^="tel:"]',
       ])
         expect(await inView(page, sel), sel).toBe(true)
+      const order = await page.evaluate(() => {
+        const top = (s: string) => document.querySelector(s)?.getBoundingClientRect().top ?? 0
+        return top('.hero__actions') < top('.hero__office')
+      })
+      expect(order, 'buttons drawn before the office lines').toBe(true)
       await expect(page.locator('.hero__actions a[href^="tel:"] bdi')).toHaveText(number(lang))
       await expect(page.locator('.hero__actions a[href$="/booking/"]')).toHaveText(book)
     })
@@ -156,13 +164,19 @@ test('R7, M5: with the filled configuration the licence box is first on the shee
   }
 })
 
-test('M5: with the sample configuration nothing unset is rendered', async ({ page }) => {
+test('M5: with the sample configuration nothing unset is rendered, and what is set appears', async ({
+  page,
+}) => {
   for (const { path } of LANGS) {
     await load(page, `${baseUrl('sample')}${path}`)
     await expect(page.locator('.licence-slot')).toHaveCount(0)
-    await expect(page.locator('.hero__fellow')).toHaveCount(0)
-    await load(page, `${baseUrl('filled')}${path}`)
-    await expect(page.locator('.hero__fellow')).toHaveCount(1)
+    // cr-1-3: the fellowship line is set in the sample now; it shows exactly when configured
+    for (const variant of VARIANTS) {
+      await load(page, `${baseUrl(variant)}${path}`)
+      await expect(page.locator('.hero__fellow')).toHaveCount(
+        testConfig(variant).doctor.fellowship_line === null ? 0 : 1,
+      )
+    }
   }
 })
 

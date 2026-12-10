@@ -9,6 +9,12 @@ import { baseUrl } from './support/env.js'
 import { checkPage } from './support/page-check.js'
 
 const STATES = staffStates(testConfig('sample')).map((s) => s.id)
+/** The times in one office day, from the configured hours (standards 13a). */
+const TIMES_A_DAY = (() => {
+  const { hours, booking } = testConfig('sample')
+  const min = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))
+  return (min(hours.closes) - min(hours.opens)) / booking.slot_minutes
+})()
 const base = () => baseUrl('sample')
 const gallery = (id: string) => `${base()}/_gallery/${id}/`
 
@@ -158,11 +164,11 @@ test('R32: offline, a notice says the list may be old and the actions are disabl
   await expect(confirm).not.toHaveAttribute('aria-disabled', 'true')
 })
 
-test('R36: a full day of 12 bookings with 80-character notes prints on one A4 page without header, tabs or buttons', async ({
+test('R36: a full day, a booking at every configured time, with 80-character notes prints on one A4 page without header, tabs or buttons', async ({
   page,
 }) => {
   await page.goto(gallery('staff-day-full'))
-  await expect(page.locator('li.row')).toHaveCount(12)
+  await expect(page.locator('li.row')).toHaveCount(TIMES_A_DAY)
   await page.emulateMedia({ media: 'print' })
   for (const sel of ['.staff-top', '.tabs', '.find', '.row__act', '.daybar__nav'])
     await expect(page.locator(sel).first(), sel).toBeHidden()

@@ -125,7 +125,12 @@ html[lang='en'] .bar__num {
 .top__in {
   width: min(100% - 2 * var(--gut), 88rem);
 }
-@media (min-width: 70rem) and (max-width: 79.99rem) {
+/* (cr-1, Decisions cr-1 2) the row has eight items since the fifth area. The design measured
+   1373 px with a system font standing in for Vazirmatn; with the web font the eight items, the
+   brand, the number and "گرفتن نوبت" take 1394 px of row, which only the 88rem row (from 92rem,
+   1472 px) holds with room to spare. Below that the menu button stays
+   (build/cr-1/change-requests/cycle-1-frontend-developer-persian-header-row.md). */
+@media (min-width: 70rem) and (max-width: 91.99rem) {
   html[lang='fa'] .nav {
     display: none;
   }
@@ -136,5 +141,35 @@ html[lang='en'] .bar__num {
 @media (min-width: 70rem) {
   html[lang='fa'] .nav a {
     padding-inline: 7px;
+  }
+}
+
+/* ---------- change request cr-1 (design/src/site.css) ---------- */
+/* (Decisions cr-1 1) under 60rem the hero's buttons come before the office lines, so the lines are
+   what gives way in the first screen. The document order is unchanged (office lines, then
+   buttons); the lines hold no control, so the Tab order is too. */
+@media (max-width: 59.99rem) {
+  .hero__body {
+    display: flex;
+    flex-direction: column;
+  }
+  .hero__actions {
+    order: 1;
+    margin-block-start: 16px;
+  }
+  .hero__office {
+    order: 2;
+    margin-block: 16px 0;
+  }
+}
+/* (Decisions cr-1 4) the English role is 47 letters. The design lets the brand shrink to 10rem
+   so the role wraps beside the language word and the menu button; the brand rule above
+   (flex: 1 1 0, down to its longest word) already does that, and a 10rem basis would push the
+   two to a second row at 320 px with a wider system font (header.spec.ts), so it is not added. */
+/* (Decisions cr-1 4) and under 30rem the English header drops the eye mark beside the name, which
+   keeps the name on one line and the header 60 px tall at 360 px */
+@media (max-width: 29.99rem) {
+  html[lang='en'] .top:not(.top--over) .mark {
+    display: none;
   }
 }
