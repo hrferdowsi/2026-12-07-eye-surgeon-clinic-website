@@ -50,8 +50,6 @@ export interface Dict {
     address: string
     officePhone: string
     daysAndHours: string
-    metro: string
-    nearStation: (station: string) => string
     mapsIn: string
     directionsLink: string
     readHeading: string

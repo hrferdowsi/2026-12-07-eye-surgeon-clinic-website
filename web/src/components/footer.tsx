@@ -1,4 +1,4 @@
-// Footer of every public page (design-spec, Footer), the map-app links and the phone pair.
+// Footer of every public page (design-spec, Footer), the map-app links and the office number.
 import { paths } from '@clinic/shared'
 import { Fragment, type ReactElement } from 'react'
 import { formatPhone, hoursLine, mapLink, telHref } from '../format.js'
@@ -17,14 +17,9 @@ export function mapApps(ctx: PageContext): { key: string; label: string; href: s
   }))
 }
 
-export function Phone({
-  ctx,
-  which,
-}: {
-  ctx: PageContext
-  which: 'phone' | 'phone_2'
-}): ReactElement {
-  const number = ctx.config.office[which]
+/** The office's one number (cr-1-8), as a call link. */
+export function Phone({ ctx }: { ctx: PageContext }): ReactElement {
+  const number = ctx.config.office.phone
   return (
     <a href={telHref(number)}>
       <bdi>{formatPhone(number, ctx.lang)}</bdi>
@@ -54,9 +49,7 @@ export function Footer({ ctx }: { ctx: PageContext }): ReactElement {
             </p>
             <p>{hoursLine(config, lang)}</p>
             <p>
-              <Phone ctx={ctx} which="phone" />
-              {t.listSep}
-              <Phone ctx={ctx} which="phone_2" />
+              <Phone ctx={ctx} />
             </p>
             {apps.length === 0 ? null : (
               <p className="small soft">

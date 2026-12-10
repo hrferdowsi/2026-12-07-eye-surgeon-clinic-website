@@ -52,8 +52,6 @@ export const fa: Dict = {
     address: 'نشانی',
     officePhone: 'تلفن مطب',
     daysAndHours: 'روزها و ساعت‌ها',
-    metro: 'مترو',
-    nearStation: (station) => `نزدیک ${station}`,
     mapsIn: 'باز کردن نشانی در',
     directionsLink: 'مسیر و نقشه',
     readHeading: 'پیش از مراجعه بخوانید',
@@ -63,7 +61,7 @@ export const fa: Dict = {
     abroadLeadNoForm: 'معاینه و جراحی در تهران انجام می‌شود.',
     abroadButton: 'راهنمای بیماران خارج از ایران',
   },
-  maps: { google: 'گوگل مپس', neshan: 'نشان', balad: 'بلد', order: ['neshan', 'balad', 'google'] },
+  maps: { google: 'گوگل', neshan: 'نشان', balad: 'بلد', order: ['neshan', 'balad', 'google'] },
   footer: {
     treatments: 'درمان‌ها',
     site: 'سایت',

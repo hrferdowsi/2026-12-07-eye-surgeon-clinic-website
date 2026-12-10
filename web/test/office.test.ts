@@ -1,5 +1,6 @@
 // W7: the office page (S5; R14): the inline map with the pin at the configured point, the
-// map-app links in the design's order per language, the address and hours as text.
+// map-app links in the design's order per language, the address and hours as text. cr-1 (cr-1-4,
+// cr-1-5, cr-1-8, cr-1-9): one number, one Directions block, the map without the station.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Lang, SiteConfig } from '@clinic/shared'
@@ -10,15 +11,19 @@ import { parse } from 'yaml'
 import { describe, expect, it } from 'vitest'
 import { readAreas, readArticles } from '../src/build/content.js'
 import { DRAWN_FOR, pinAt } from '../src/components/map.js'
+import { clock, formatPhone, telHref } from '../src/format.js'
+import { places } from '../src/i18n/places.js'
 import { OfficePage } from '../src/pages/office.js'
-import { FIXTURE_CONTENT } from './support/content-fixture.js'
+import { sampleFixtureContent } from './support/content-fixture.js'
+
+const CONTENT = sampleFixtureContent()
 
 function render(config: SiteConfig, lang: Lang): string {
   const ctx = {
     config,
     lang,
-    areas: readAreas(FIXTURE_CONTENT, config, lang),
-    articles: readArticles(FIXTURE_CONTENT, config, lang),
+    areas: readAreas(CONTENT, config, lang),
+    articles: readArticles(CONTENT, config, lang),
     images: new Map(),
   }
   return renderToStaticMarkup(createElement(OfficePage, { ctx }))
@@ -34,7 +39,7 @@ describe('office page', () => {
 
   it('R14: the map is one inline SVG with a name, the credit as text, and no other origin', () => {
     const html = main(render(config, 'fa'))
-    expect(html.match(/<svg viewBox="0 0 360 300" role="img" aria-label="[^"]+"/g)).toHaveLength(1)
+    expect(html.match(/<svg viewBox="0 0 360 250" role="img" aria-label="[^"]+"/g)).toHaveLength(1)
     expect(html).toContain('<figcaption class="map__credit">')
     expect(html).toContain('OpenStreetMap')
     expect(html).not.toMatch(/<(img|iframe|image)\b[^>]*(src|href)="https?:/)
@@ -64,7 +69,7 @@ describe('office page', () => {
 
   it('R14: Neshan and Balad carry the configured coordinates, Google the given link, in each language’s order', () => {
     const fa = chips(render(config, 'fa'))
-    expect(fa.map((c) => c[0])).toEqual(['نشان', 'بلد', 'گوگل مپس'])
+    expect(fa.map((c) => c[0])).toEqual(['نشان', 'بلد', 'گوگل'])
     expect(fa[0]?.[1]).toBe('https://neshan.org/maps/@35.763422,51.444962,17.0z')
     expect(fa[1]?.[1]).toBe(
       'https://balad.ir/location?latitude=35.763422&amp;longitude=51.444962&amp;zoom=17',
@@ -73,21 +78,60 @@ describe('office page', () => {
     expect(chips(render(config, 'en')).map((c) => c[0])).toEqual(['Google Maps', 'Neshan', 'Balad'])
   })
 
-  it('R14: the address, both phones, the hours table and the coordinates are text', () => {
-    const fa = main(render(config, 'fa'))
-    expect(fa).toContain(config.office.address.fa)
-    expect(fa).toContain('href="tel:+982122845812"')
-    expect(fa).toContain('href="tel:+989012405399"')
-    expect(fa.match(/<th scope="row">/g)).toHaveLength(config.hours.days.length)
-    expect(fa).toContain('<td>۱۶ تا ۱۹</td>')
-    expect(fa).toContain('<bdi>۳۵٫۷۶۳۴۲۲، ۵۱٫۴۴۴۹۶۲</bdi>')
-    const en = main(render(config, 'en'))
-    expect(en).toContain(config.office.address.en)
-    expect(en).toContain('<td>16:00 to 19:00</td>')
-    expect(en).toContain('<bdi>35.763422, 51.444962</bdi>')
+  it('R14, cr-1-8: the address, the one office number, the hours table and the coordinates are text', () => {
+    const { opens, closes } = config.hours
+    const { phone } = config.office
+    for (const lang of ['fa', 'en'] as const) {
+      const html = main(render(config, lang))
+      expect(html).toContain(config.office.address[lang])
+      expect(html).toContain(`href="${telHref(phone)}"`)
+      expect(html).toContain(`<bdi>${formatPhone(phone, lang)}</bdi>`)
+      expect([...html.matchAll(/href="tel:/g)]).toHaveLength(1)
+      expect(html.match(/<th scope="row">/g)).toHaveLength(config.hours.days.length)
+      expect(html).toContain(
+        `<td>${places(lang).office.span(clock(opens, lang), clock(closes, lang))}</td>`,
+      )
+    }
+    expect(main(render(config, 'fa'))).toContain('<bdi>۳۵٫۷۶۳۴۲۲، ۵۱٫۴۴۴۹۶۲</bdi>')
+    expect(main(render(config, 'en'))).toContain('<bdi>35.763422, 51.444962</bdi>')
   })
 
-  it('M5: the office’s own steps from the station appear only when configured', () => {
+  it('R14, cr-1-5: one Directions block opens with the configured location line; no metro block', () => {
+    for (const lang of ['fa', 'en'] as const) {
+      const html = main(render(config, lang))
+      const block =
+        /<section class="sec sec--tint" aria-labelledby="h-way">([\s\S]*?)<\/section>/.exec(
+          html,
+        )?.[1]
+      expect(block, lang).toBeDefined()
+      expect(block).toContain('<h2 id="h-way"><svg')
+      expect(block).toContain(
+        `</svg>${places(lang).office.directions}</h2><p>${config.office.location_line[lang]}</p>`,
+      )
+      expect(html).not.toMatch(/h-metro|h-car|مترو|[Mm]etro/)
+    }
+  })
+
+  it('R14, cr-1-4, cr-1-5: the map labels the office by its number and has no station or building name', () => {
+    const fa = main(render(config, 'fa'))
+    expect(fa).toContain('>مطب، پلاک ۵۸</text>')
+    expect(fa).toContain(
+      'aria-label="نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد."',
+    )
+    const en = main(render(config, 'en'))
+    expect(en).toContain('>Office, No. 58</text>')
+    expect(en).toContain(
+      'aria-label="A simple map: the office at No. 58, Ziba St (Koodakan-e Minab), a short way in from Shariati St, between Zafar and Mirdamad."',
+    )
+    for (const html of [fa, en]) {
+      expect(html).not.toMatch(
+        /ساختمان پزشکان مینا|Mina Medical Building|مترو|[Mm]etro|خط ۱|Line 1/,
+      )
+      expect(html).not.toContain('class="metro')
+    }
+  })
+
+  it('M5: the office’s own steps to the door appear only when configured', () => {
     expect(main(render(config, 'fa'))).not.toContain('<ol>')
     const filled = testConfig('filled')
     expect(main(render(filled, 'en'))).toContain(

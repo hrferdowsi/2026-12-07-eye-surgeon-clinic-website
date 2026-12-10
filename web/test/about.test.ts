@@ -6,15 +6,17 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { readAreas, readArticles } from '../src/build/content.js'
 import { AboutPage } from '../src/pages/about.js'
-import { FIXTURE_CONTENT } from './support/content-fixture.js'
+import { sampleFixtureContent } from './support/content-fixture.js'
+
+const CONTENT = sampleFixtureContent()
 
 function render(variant: ConfigVariant, lang: Lang): string {
   const config = testConfig(variant)
   const ctx = {
     config,
     lang,
-    areas: readAreas(FIXTURE_CONTENT, config, lang),
-    articles: readArticles(FIXTURE_CONTENT, config, lang),
+    areas: readAreas(CONTENT, config, lang),
+    articles: readArticles(CONTENT, config, lang),
     images: new Map(),
   }
   return renderToStaticMarkup(createElement(AboutPage, { ctx }))
@@ -22,7 +24,14 @@ function render(variant: ConfigVariant, lang: Lang): string {
 const headings = (html: string) => [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1])
 
 describe('about page', () => {
-  it('R11, M5: sample shows both universities and no fellowship title, council number or publications', () => {
+  it('R11, M5, cr-1-3: sample shows both universities, the configured role and fellowship line, and no council number or publications', () => {
+    const { doctor } = testConfig('sample')
+    const esc = (s: string) => s.replace(/&/g, '&amp;')
+    for (const lang of ['fa', 'en'] as const) {
+      const html = render('sample', lang)
+      expect(html).toContain(esc(doctor.role[lang]))
+      if (doctor.fellowship_line !== null) expect(html).toContain(esc(doctor.fellowship_line[lang]))
+    }
     const fa = render('sample', 'fa')
     expect(fa).toContain('دانشگاه علوم پزشکی اصفهان')
     expect(fa).toContain('دانشگاه علوم پزشکی شهید بهشتی')

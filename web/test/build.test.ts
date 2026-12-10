@@ -1,6 +1,6 @@
 // W1: the static build skeleton, the stylesheets and the budgets.
 import { createHash } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PRODUCT_ROOT, writeConfig } from '@clinic/shared/fixtures'
@@ -119,13 +119,67 @@ describe('static build', () => {
 
   // T6: the real content set, as it is in product/content, with the real photographs.
   it('T6: the real content set in product/content loads, builds and keeps every page in budget', async () => {
-    const real = await buildSite({
+    const real = await buildReal()
+    expect(real.result.manifest.pages.length).toBeGreaterThan(result.manifest.pages.length)
+    for (const w of real.result.weights) expect(w.html).toBeLessThanOrEqual(25_000)
+  }, 120_000)
+
+  // cr-1-T3 criterion 1, cr-1-T4 criterion 2: facts the doctor withdrew are on no built page, in
+  // no structured data and in no other text file of the real build.
+  it('cr-1-3, cr-1-4, cr-1-5, cr-1-8, cr-1-9, cr-1-11: no built file holds a retired fact', async () => {
+    const real = await buildReal()
+    const files = textFiles(real.outDir)
+    expect(files.filter((f) => f.endsWith('.html')).length).toBeGreaterThan(40)
+    const hits = files.flatMap((f) => {
+      const text = readFileSync(f, 'utf8')
+      return RETIRED.filter((r) => r.test(text)).map((r) => `${f}: ${String(r)}`)
+    })
+    expect(hits).toEqual([])
+  }, 120_000)
+
+  it('the retired-fact check can fail: it finds each fact in a page that holds them', () => {
+    const page = RETIRED_TEXT.join(' ')
+    expect(RETIRED.filter((r) => !r.test(page))).toEqual([])
+  })
+})
+
+/** What cr-1 removed: the second phone, the building's name, the station, the old Persian map
+ *  label, the before-you-travel section and the old Persian role (changes/cr-1/request.md). Each
+ *  is written in two pieces, so a search of the repository for the old facts finds none here. */
+const RETIRED_TEXT = [
+  ['90124', '05399'],
+  ['۰۹۰۱ ۲۴۰', ' ۵۳۹۹'],
+  ['ساختمان پزشکان', ' مینا'],
+  ['Mina Medical', ' Building'],
+  ['متر', 'و'],
+  ['Met', 'ro'],
+  ['نزدیک', ' ایستگاه'],
+  ['گوگل', ' مپس'],
+  ['پیش از', ' سفر'],
+  ['Before you', ' travel'],
+  ['جراح و', ' متخصص چشم'],
+].map((parts) => parts.join(''))
+const RETIRED = RETIRED_TEXT.map((text) => new RegExp(text, /[a-z]/i.test(text) ? 'i' : ''))
+
+let realBuild: Promise<{ outDir: string; result: BuildResult }> | undefined
+/** The real content set built once for the tests that need it. */
+function buildReal(): Promise<{ outDir: string; result: BuildResult }> {
+  realBuild ??= (async () => {
+    const dir = tmp()
+    const built = await buildSite({
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(tmp(), 'sample'),
-      outDir: tmp(),
+      outDir: dir,
       contentDir: REAL_CONTENT,
     })
-    expect(real.manifest.pages.length).toBeGreaterThan(result.manifest.pages.length)
-    for (const w of real.weights) expect(w.html).toBeLessThanOrEqual(25_000)
-  }, 120_000)
-})
+    return { outDir: dir, result: built }
+  })()
+  return realBuild
+}
+
+/** Every text file the build wrote (not the compressed copies, pictures or fonts). */
+function textFiles(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .map((f) => join(dir, f))
+    .filter((f) => /\.(html|xml|txt|json|css|js|ics|webmanifest|svg)$/.test(f))
+}

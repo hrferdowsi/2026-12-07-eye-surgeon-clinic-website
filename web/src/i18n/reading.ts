@@ -25,6 +25,8 @@ export interface ReadingDict {
   questionsLink: string
   abroadAside: string
   abroadOffice: string
+  /** cr-1-5: the abroad page's section on reaching the office (mockups/abroad.en.html, #reach). */
+  abroadReach: string
   utcOffset: string
 }
 
@@ -58,6 +60,7 @@ export const readingFa: ReadingDict = {
   questionsLink: 'پرسش‌های کاربردی',
   abroadAside: 'مطب به‌طور خلاصه',
   abroadOffice: 'مطب',
+  abroadReach: 'رسیدن به مطب',
   utcOffset: 'به وقت تهران (UTC+۳:۳۰)',
 }
 
@@ -91,5 +94,6 @@ export const readingEn: ReadingDict = {
   questionsLink: 'Practical questions',
   abroadAside: 'The office in short',
   abroadOffice: 'The office',
+  abroadReach: 'Reaching the office',
   utcOffset: '(UTC+3:30)',
 }

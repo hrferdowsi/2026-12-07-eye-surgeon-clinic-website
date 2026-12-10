@@ -230,14 +230,6 @@ h1 {
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
 }
-.map .metro {
-  fill: var(--leaf-700);
-}
-.map .metro-m {
-  fill: var(--on-dark);
-  font-weight: 800;
-  font-family: system-ui, sans-serif;
-}
 .map__credit {
   font-size: 0.8125rem;
   color: var(--ink-2);
