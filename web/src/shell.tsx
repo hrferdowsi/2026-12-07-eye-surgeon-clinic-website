@@ -44,7 +44,7 @@ function SeoTags({ seo, title, lang }: { seo: Seo; title: string; lang: Lang }):
       <link rel="alternate" hrefLang="fa" href={seo.alternates.fa} />
       <link rel="alternate" hrefLang="en" href={seo.alternates.en} />
       <link rel="alternate" hrefLang="x-default" href={seo.alternates.fa} />
-      <meta property="og:type" content="website" />
+      <meta property="og:type" content={seo.ogType} />
       <meta property="og:site_name" content={seo.siteName} />
       <meta property="og:locale" content={seo.locale} />
       <meta property="og:title" content={title} />

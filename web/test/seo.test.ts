@@ -4,13 +4,14 @@
 import { mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadConfig, type Lang, type SiteConfig } from '@clinic/shared'
+import { loadConfig, paths, type Lang, type SiteConfig } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, type BuildResult } from '../src/build/build.js'
-import { jsonLdText } from '../src/build/seo.js'
+import { jsonLdText, structuredData } from '../src/build/seo.js'
 import { SHARE_LIMIT, shareHtml, templateHash } from '../src/build/share.js'
+import { formatDay } from '../src/format.js'
 import { loadContent } from '../src/content/loader.js'
 import { galleryStates } from '../src/fixtures/states.js'
 import { THEATRE } from '../src/images/manifest.js'
@@ -26,15 +27,17 @@ interface Built {
   html: (path: string) => string
 }
 const built = {} as Record<'sample' | 'filled', Built>
+const contentDir = {} as Record<'sample' | 'filled', string>
 
 beforeAll(async () => {
   for (const variant of ['sample', 'filled'] as const) {
     const outDir = tmp()
+    contentDir[variant] = fixtureContent(join(tmp(), 'content'))
     const result = await buildSite({
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(tmp(), variant),
       outDir,
-      contentDir: fixtureContent(join(tmp(), 'content')),
+      contentDir: contentDir[variant],
       images: () => [THEATRE],
     })
     built[variant] = {
@@ -154,7 +157,7 @@ describe('found on the web', () => {
           longitude: o.coordinates.lng,
         })
         const address = g?.address as { streetAddress: string }
-        expect(Object.values(o.address)).toContain(address.streetAddress)
+        expect(Object.values(o.postal.street)).toContain(address.streetAddress)
         expect(g?.openingHoursSpecification).toEqual([
           expect.objectContaining({
             dayOfWeek: ['Saturday', 'Monday', 'Wednesday'],
@@ -166,9 +169,135 @@ describe('found on the web', () => {
     }
     for (const p of pagesOf(b)) {
       const html = b.html(p.path)
-      if (!['home', 'about', 'office'].includes(p.type)) expect(jsonLd(html), p.path).toEqual([])
+      if (!['home', 'about', 'office'].includes(p.type))
+        expect(html, p.path).not.toMatch(/"Physician"|"MedicalClinic"/)
       expect(html).not.toMatch(/AggregateRating|"Review"/)
     }
+  })
+
+  it('seo-2: the address in its parts, hasMap the Google link, sameAs as configured, one @id per entity in both languages, inLanguage on each page', () => {
+    for (const variant of ['sample', 'filled'] as const) {
+      const b = built[variant]
+      const o = b.config.office
+      const site = b.config.site.url.replace(/\/$/, '')
+      for (const path of ['/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
+        const lang = path.startsWith('/en/') ? 'en' : 'fa'
+        const [data] = jsonLd(b.html(path)) as [{ '@graph': Record<string, unknown>[] }]
+        const graph = data['@graph']
+        const byType = (t: string) => graph.find((g) => g['@type'] === t)
+        const doctor = byType('Physician')
+        const clinic = byType('MedicalClinic')
+        expect(doctor?.['@id'], path).toBe(`${site}/#doctor`)
+        expect(clinic?.['@id'], path).toBe(`${site}/#office`)
+        for (const g of [doctor, clinic])
+          expect(g?.address, path).toEqual({
+            '@type': 'PostalAddress',
+            streetAddress: o.postal.street[lang],
+            addressLocality: o.postal.locality[lang],
+            addressCountry: o.postal.country,
+          })
+        expect(o.postal.country).toBe('IR')
+        expect(clinic?.hasMap).toBe(o.map_links.google)
+        expect(doctor?.sameAs ?? []).toEqual(b.config.sameAs)
+        expect(JSON.stringify(data)).not.toContain('REPLACE-ME')
+        expect(
+          (doctor?.openingHoursSpecification as { closes: string }[] | undefined)?.[0]?.closes,
+        ).toBe(b.config.hours.closes)
+        const page = byType('WebPage')
+        expect(page?.inLanguage, path).toBe(lang)
+        expect(page?.url, path).toBe(`${site}${path}`)
+      }
+    }
+    // the sample's Instagram address is confirmed, its LinkedIn the placeholder
+    expect(built.sample.config.sameAs).toEqual(['https://www.instagram.com/ahmadaliferdosi/'])
+  })
+
+  it('seo-2: the doctor carries the served portrait as image, and no sameAs when none is configured', () => {
+    const config = { ...testConfig('sample'), sameAs: [] }
+    const [doctor] = structuredData(config, 'fa', '/assets/portrait.jpg')
+    expect(doctor?.image).toBe(`${config.site.url.replace(/\/$/, '')}/assets/portrait.jpg`)
+    expect(doctor).not.toHaveProperty('sameAs')
+  })
+
+  it('seo-3: every page with a visible trail carries a BreadcrumbList whose names and addresses equal it', () => {
+    for (const variant of ['sample', 'filled'] as const) {
+      const b = built[variant]
+      const site = b.config.site.url.replace(/\/$/, '')
+      let seen = 0
+      for (const p of pagesOf(b)) {
+        const html = b.html(p.path)
+        const nav = /<nav class="crumbs"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1]
+        const lists = jsonLd(html).filter(
+          (d) => (d as { '@type'?: string })['@type'] === 'BreadcrumbList',
+        ) as { itemListElement: { position: number; name: string; item?: string }[] }[]
+        if (nav === undefined) {
+          expect(lists, p.path).toEqual([])
+          continue
+        }
+        seen++
+        const unescape = (s: string) =>
+          s
+            .replace(/&quot;/g, '"')
+            .replace(/&#x27;/g, "'")
+            .replace(/&lt;/g, '<')
+            .replace(/&gt;/g, '>')
+            .replace(/&amp;/g, '&')
+        const trail = [
+          ...nav.matchAll(/<a href="([^"]+)">([^<]*)<\/a>|<span>([^<]*)<\/span>/g),
+        ].map((m) =>
+          m[1] === undefined
+            ? { name: unescape(m[3] ?? '') }
+            : { name: unescape(m[2] ?? ''), item: `${site}${m[1]}` },
+        )
+        expect(lists, p.path).toHaveLength(1)
+        expect(
+          lists[0]?.itemListElement.map(({ name, item }) =>
+            item === undefined ? { name } : { name, item },
+          ),
+          p.path,
+        ).toEqual(trail)
+        expect(lists[0]?.itemListElement.map((x) => x.position)).toEqual(trail.map((_, i) => i + 1))
+      }
+      expect(seen).toBeGreaterThan(20)
+    }
+  })
+
+  it('seo-3: every topic and article page is a MedicalWebPage dated as it shows; articles are og:type article', () => {
+    const b = built.sample
+    const content = loadContent(contentDir.sample, b.config)
+    let topics = 0
+    for (const lang of ['fa', 'en'] as const) {
+      const docs = [
+        ...content[lang].topics.map((d) => ({
+          d,
+          path: paths.topic(lang, d.area, d.slug),
+          article: false,
+        })),
+        ...content[lang].articles.map((d) => ({
+          d,
+          path: paths.article(lang, d.slug),
+          article: true,
+        })),
+      ]
+      for (const { d, path, article } of docs) {
+        const html = b.html(path)
+        const graph = (jsonLd(head(html))[0] as { '@graph': Record<string, unknown>[] })['@graph']
+        const page = graph.find((g) => g['@type'] === 'MedicalWebPage')
+        expect(page?.inLanguage, path).toBe(lang)
+        expect(page?.name, path).toBe(d.title)
+        if (d.date === null) expect(page, path).not.toHaveProperty('dateModified')
+        else {
+          expect(page?.dateModified, path).toBe(d.date)
+          expect(html, path).toContain(formatDay(d.date, lang))
+        }
+        expect(head(html), path).toContain(
+          `<meta property="og:type" content="${article ? 'article' : 'website'}"/>`,
+        )
+        topics++
+      }
+    }
+    expect(topics).toBeGreaterThan(3)
+    expect(head(b.html('/about/'))).toContain('<meta property="og:type" content="website"/>')
   })
 
   it('R18: text holding "</script>" cannot close the structured data', () => {

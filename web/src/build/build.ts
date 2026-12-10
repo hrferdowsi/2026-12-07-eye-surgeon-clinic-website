@@ -39,7 +39,7 @@ import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
 import { minifyScript, readScript } from './scripts.js'
 import { glyphPath } from './glyph.js'
-import { favicon, PAGE_TEXT, robots, seoFor, sitemap } from './seo.js'
+import { favicon, PAGE_TEXT, robots, seoFor, sitemap, type PageNode } from './seo.js'
 
 /** The committed sharing images (D9; `npm run share-images -w web` writes them). */
 export const SHARE_DIR = new URL('../../assets/', import.meta.url)
@@ -153,16 +153,25 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const text = PAGE_TEXT[lang]
     const describe = (sentence: string) =>
       `${sentence} ${t.officeLabel} ${config.office.office_line[lang]}.`
-    const seo = (path: string, other: string, sentence: string, jsonLd = false) =>
+    const hero = images.get('portrait')
+    const seo = (
+      path: string,
+      other: string,
+      sentence: string,
+      jsonLd = false,
+      extra: { page?: PageNode; ogType?: 'website' | 'article' } = {},
+    ) =>
       seoFor(config, lang, path, other, {
         description: describe(sentence),
         image: share[lang],
         jsonLd,
+        portrait: hero?.src ?? null,
+        ...extra,
       })
 
-    const hero = images.get('portrait')
     const heroBytes = hero?.files.find((f) => f.format === 'avif' && f.width === 720)?.bytes ?? 0
     const theatreBytes = images.get('theatre')?.files.find((f) => f.format === 'avif')?.bytes ?? 0
+    const homeTitle = t.title(name, config.doctor.role[lang])
     pages.push({
       path: paths.home(lang),
       lang,
@@ -170,7 +179,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       counterpart,
       html: renderDocument({
         ...base,
-        title: t.title(name, config.doctor.role[lang]),
+        title: homeTitle,
         seo: seo(
           paths.home(lang),
           counterpart,
@@ -180,6 +189,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
             ctx.areas.map((a) => a.name).join(t.listSep),
           ),
           true,
+          { page: { type: 'WebPage', name: homeTitle } },
         ),
         seen,
         ...(hero === undefined ? {} : { hero }),
@@ -196,6 +206,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       ['office', OfficePage, paths.office],
     ] as const) {
       const other = path(lang === 'fa' ? 'en' : 'fa')
+      const title =
+        type === 'about' ? text.about(name, config.doctor.role[lang]) : text.office(name)
       pages.push({
         path: path(lang),
         lang,
@@ -203,12 +215,13 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         counterpart: other,
         html: renderDocument({
           ...base,
-          title: type === 'about' ? text.about(name, config.doctor.role[lang]) : text.office(name),
+          title,
           seo: seo(
             path(lang),
             other,
             type === 'about' ? text.aboutDescription(name) : text.officeDescription(name),
             true,
+            { page: { type: 'WebPage', name: title } },
           ),
           alternate: { lang: lang === 'fa' ? 'en' : 'fa', href: other },
           bodyClass: 'has-bar',
@@ -241,7 +254,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       { ...ctx, content: content[lang] },
       base,
       formsJs,
-      (path, other, d) => seo(path, other, d ?? text.articlesDescription(name)),
+      (path, other, d, extra) =>
+        seo(path, other, d ?? text.articlesDescription(name), false, extra),
     ))
       pages.push({
         ...built,
