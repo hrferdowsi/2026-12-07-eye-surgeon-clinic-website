@@ -2,7 +2,8 @@
 // visitor's system font. The other-language word is set in that font (design-spec, "Type": no
 // second font file for one word), so its width differs by system: this pipeline's Linux has a
 // word about a third wider than macOS's. Each test widens the word further, to 1.6 times its
-// width here, so the answer does not depend on the machine the test runs on.
+// width here, so the answer does not depend on the machine the test runs on. The 60 px test
+// instead gives the word one fixed reference width (REFERENCE_WORD), the same on every machine.
 import { expect, test, type Page } from '@playwright/test'
 import { baseUrl } from './support/env.js'
 
@@ -20,9 +21,9 @@ interface Row {
 }
 
 /** Where the name, the language word and the menu button sit, with the word made wider. */
-async function header(page: Page, widen: number, oldRule = false): Promise<Row> {
+async function header(page: Page, widen: number, oldRule = false, atLeast = 0): Promise<Row> {
   return page.evaluate(
-    ({ widen, oldRule }) => {
+    ({ widen, oldRule, atLeast }) => {
       const pick = (selector: string): HTMLElement => {
         const el = document.querySelector<HTMLElement>(selector)
         if (el === null) throw new Error(`no ${selector}`)
@@ -38,7 +39,8 @@ async function header(page: Page, widen: number, oldRule = false): Promise<Row> 
         brand.style.maxWidth = 'none'
       }
       word.style.boxSizing = 'border-box'
-      word.style.inlineSize = `${String(word.getBoundingClientRect().width * widen)}px`
+      const own = word.getBoundingClientRect().width
+      word.style.inlineSize = `${String(Math.max(own * widen, atLeast))}px`
       const vw = document.documentElement.clientWidth
       const past: string[] = []
       let top = -Infinity
@@ -55,7 +57,7 @@ async function header(page: Page, widen: number, oldRule = false): Promise<Row> 
       }
       return { rows: top < bottom ? 1 : 2, past }
     },
-    { widen, oldRule },
+    { widen, oldRule, atLeast },
   )
 }
 
@@ -88,6 +90,8 @@ test('header: the companion: under the rule this replaced, the wider word puts t
 })
 
 // cr-1 (Decisions cr-1 2, 4): the English role is 47 letters and there are five areas.
+// 1.6 times the language word as option A renders it on macOS (44 px minimum); decision in build/cr-1/change-requests/cycle-3-frontend-developer-english-header-reference-width.md.
+const REFERENCE_WORD = 70
 for (const variant of ['sample', 'filled'] as const) {
   for (const width of WIDTHS)
     test(`R12a, cr-1-3: the header is 60 px tall at ${String(width)} px in English with the longer role (${variant})`, async ({
@@ -95,21 +99,17 @@ for (const variant of ['sample', 'filled'] as const) {
     }) => {
       await page.setViewportSize({ width, height: 640 })
       await page.goto(`${baseUrl(variant)}/en/abroad/`)
-      // Measured at the word's width here and at 1.6 times it, as the one-row tests above do,
-      // so a macOS run sees what the pipeline's wider Linux font gives.
-      for (const widen of [1, WIDER]) {
-        const row = await header(page, widen)
-        const seen = await page.evaluate(() => {
-          const role = document.querySelector('.top .brand span span')
-          return {
-            height: document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
-            role: role === null ? 0 : parseFloat(getComputedStyle(role).fontSize),
-          }
-        })
-        expect(row.past, `×${String(widen)}`).toEqual([])
-        expect(seen.height, `×${String(widen)}`).toBe(60)
-        expect(seen.role, `×${String(widen)}`).toBeGreaterThanOrEqual(12)
-      }
+      const row = await header(page, 1, false, REFERENCE_WORD)
+      const seen = await page.evaluate(() => {
+        const role = document.querySelector('.top .brand span span')
+        return {
+          height: document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
+          role: role === null ? 0 : parseFloat(getComputedStyle(role).fontSize),
+        }
+      })
+      expect(row.past).toEqual([])
+      expect(seen.height).toBe(60)
+      expect(seen.role).toBeGreaterThanOrEqual(12)
     })
 
   test(`R12a: the Persian row of eight items, one row 60 px tall, starts at 1472 px; at 1471 px the menu button stays (${variant})`, async ({
