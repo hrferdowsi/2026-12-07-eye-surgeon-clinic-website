@@ -146,7 +146,7 @@ test('seo-8: /favicon.ico and /apple-touch-icon.png answer 200 with their conten
   request,
 }) => {
   for (const [path, type] of [
-    ['/favicon.ico', 'image/x-icon'],
+    ['/favicon.ico', 'image/vnd.microsoft.icon'],
     ['/apple-touch-icon.png', 'image/png'],
     ['/favicon.svg', 'image/svg+xml'],
   ] as const) {

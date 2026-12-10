@@ -20,7 +20,7 @@ export const TYPES: Record<string, string> = {
   '.jpg': 'image/jpeg',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
+  '.ico': 'image/vnd.microsoft.icon',
 }
 
 export function policy(manifest: ManifestView): string {
