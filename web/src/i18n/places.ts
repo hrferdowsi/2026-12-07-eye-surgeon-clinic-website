@@ -35,6 +35,8 @@ export interface PlacesDict {
     /** cr-1-5: the one block that opens with the configured location line (Decisions cr-1 5). */
     directions: string
     openInApp: string
+    /** cr-1-13 (R14a): the heading of the services list in the band's second column. */
+    services: string
     look: string
     /** The credit around the source's name, which is set in Latin letters. */
     mapCredit: readonly [string, string]
@@ -67,6 +69,7 @@ const fa: PlacesDict = {
     coordinates: 'مختصات:',
     directions: 'مسیر',
     openInApp: 'نشانی را در برنامهٔ نقشهٔ خود باز کنید.',
+    services: 'در مطب',
     look: 'ساختمان و مطب',
     mapCredit: ['نقشهٔ ساده، نه به مقیاس. دادهٔ نقشه: © مشارکت‌کنندگان ', ''],
   },
@@ -98,6 +101,7 @@ const en: PlacesDict = {
     coordinates: 'Coordinates:',
     directions: 'Directions',
     openInApp: 'Open the address in your map app.',
+    services: 'At the office',
     look: 'The building and the office',
     mapCredit: ['A simple map, not to scale. Map data: © ', ' contributors'],
   },

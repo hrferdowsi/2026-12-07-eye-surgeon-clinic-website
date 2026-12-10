@@ -3,8 +3,10 @@
 // publications, experience line) renders nothing, heading included (M5).
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
+import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
 import { Sketch, Strings } from '../components/drawings.js'
+import { ProfileLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
@@ -101,6 +103,7 @@ export function AboutPage({ ctx }: { ctx: PageContext }): ReactElement {
             <>
               <div className="prose">
                 <h2>{a.operates}</h2>
+                <Approach ctx={ctx} />
               </div>
               <ul className="areas areas--col">
                 {ctx.areas.map((area) => (
@@ -126,6 +129,7 @@ export function AboutPage({ ctx }: { ctx: PageContext }): ReactElement {
             <p>
               <a href={paths.office(lang)}>{a.officeLink}</a>
             </p>
+            <ProfileLine ctx={ctx} className="social" />
             {d.council_number === null ? null : (
               <>
                 <h2>{a.registration}</h2>

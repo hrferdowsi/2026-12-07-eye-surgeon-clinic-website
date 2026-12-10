@@ -66,7 +66,17 @@ export interface Dict {
     balad: string
     order: readonly ('google' | 'neshan' | 'balad')[]
   }
-  footer: { treatments: string; site: string; general: string }
+  footer: {
+    treatments: string
+    site: string
+    general: string
+    /** cr-1-14: the profile line's lead-in, link texts and accessible names (messages.md). */
+    profiles: {
+      lead: string
+      instagram: { text: string; name: string }
+      linkedin: { text: string; name: string }
+    }
+  }
   photoSlot: {
     placeholder: string
     what: Record<PhotoSlotName, string>

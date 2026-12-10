@@ -66,6 +66,11 @@ export const fa: Dict = {
     treatments: 'درمان‌ها',
     site: 'سایت',
     general: 'نوشته‌های این سایت اطلاعات عمومی است و جای معاینهٔ پزشک را نمی‌گیرد.',
+    profiles: {
+      lead: 'دکتر فردوسی در:',
+      instagram: { text: 'اینستاگرام', name: 'دکتر فردوسی در اینستاگرام' },
+      linkedin: { text: 'لینکدین', name: 'دکتر فردوسی در لینکدین' },
+    },
   },
   photoSlot: {
     placeholder: 'جای عکس',

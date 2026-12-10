@@ -27,6 +27,44 @@ export function Phone({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
+/** The configured profile links (cr-1-14, R6): each only when its address is set. */
+export function profileLinks(
+  ctx: PageContext,
+): { key: 'instagram' | 'linkedin'; href: string; text: string; name: string }[] {
+  const t = dict(ctx.lang).footer.profiles
+  return (['instagram', 'linkedin'] as const).flatMap((key) => {
+    const href = ctx.config.links[key]
+    return href === null ? [] : [{ key, href, ...t[key] }]
+  })
+}
+
+/** "Dr Ferdowsi on: Instagram, LinkedIn" (design-spec "Profile line"): plain same-tab links to
+ *  the configured addresses, nothing loaded from either site; no line when neither is set. */
+export function ProfileLine({
+  ctx,
+  className,
+}: {
+  ctx: PageContext
+  className: string
+}): ReactElement | null {
+  const links = profileLinks(ctx)
+  if (links.length === 0) return null
+  const t = dict(ctx.lang)
+  return (
+    <p className={className}>
+      {`${t.footer.profiles.lead} `}
+      {links.map((link, i) => (
+        <Fragment key={link.key}>
+          {i > 0 ? t.listSep : null}
+          <a href={link.href} rel="noopener noreferrer" aria-label={link.name}>
+            {link.text}
+          </a>
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
 export function Footer({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
@@ -64,6 +102,7 @@ export function Footer({ ctx }: { ctx: PageContext }): ReactElement {
                 ))}
               </p>
             )}
+            <ProfileLine ctx={ctx} className="social small soft" />
           </div>
           <nav aria-label={t.footer.treatments}>
             <h2>{t.footer.treatments}</h2>

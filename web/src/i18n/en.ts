@@ -73,6 +73,11 @@ export const en: Dict = {
     treatments: 'Treatments',
     site: 'Site',
     general: 'The text on this site is general information and does not replace an examination.',
+    profiles: {
+      lead: 'Dr Ferdowsi on:',
+      instagram: { text: 'Instagram', name: 'Dr Ferdowsi on Instagram' },
+      linkedin: { text: 'LinkedIn', name: 'Dr Ferdowsi on LinkedIn' },
+    },
   },
   photoSlot: {
     placeholder: 'Photograph needed',
