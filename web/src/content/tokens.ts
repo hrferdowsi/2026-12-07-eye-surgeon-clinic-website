@@ -8,7 +8,6 @@ import { dict } from '../i18n/index.js'
 export const TOKEN_NAMES = [
   'retention_months',
   'office_phone',
-  'office_phone_2',
   'office_hours',
   'request_promise',
   'abroad_answer',
@@ -35,8 +34,6 @@ export function tokenValue(name: TokenName, config: SiteConfig, lang: Lang): Tok
         : text(digits(String(config.booking.minimum_age), lang))
     case 'office_phone':
       return { kind: 'phone', e164: config.office.phone }
-    case 'office_phone_2':
-      return { kind: 'phone', e164: config.office.phone_2 }
     case 'office_hours':
       return text(hoursLine(config, lang))
     case 'request_promise':

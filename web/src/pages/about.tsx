@@ -66,10 +66,14 @@ export function AboutPage({ ctx }: { ctx: PageContext }): ReactElement {
   const a = places(lang).about
   const d = config.doctor
   const theatre = ctx.images.get('theatre')
-  const training = [
-    ...d.training.map((x) => x[lang]),
-    ...(d.fellowship_line === null ? [] : [d.fellowship_line[lang]]),
-  ]
+  // The fellowship line closes the list unless a training entry already names it (cr-1-3: the
+  // training holds "Orbit & Plastic Fellowship, Shahid Beheshti …", so it is said once).
+  const studied = d.training.map((x) => x[lang])
+  const fellowship = d.fellowship_line?.[lang]
+  const training =
+    fellowship === undefined || studied.some((x) => x.startsWith(fellowship))
+      ? studied
+      : [...studied, fellowship]
   return (
     <Layout
       ctx={ctx}

@@ -93,6 +93,25 @@ describe('the page for patients abroad', () => {
     expect(formatPhoneIntl(phone, 'fa').startsWith('+۹۸')).toBe(true)
   })
 
+  it('R15, cr-1-8: the page names one office number, the configured one', () => {
+    const phone = testConfig('sample').office.phone
+    for (const path of ['/abroad/', '/en/abroad/'])
+      expect(
+        new Set([...page('sample', path).matchAll(/href="tel:([^"]+)"/g)].map((m) => m[1])),
+      ).toEqual(new Set([phone]))
+  })
+
+  it('cr-1-5: Reaching the office opens with the configured location line and links to the office page', () => {
+    const office = testConfig('sample').office
+    for (const [path, lang, heading, link] of [
+      ['/abroad/', 'fa', 'رسیدن به مطب', '/office/'],
+      ['/en/abroad/', 'en', 'Reaching the office', '/en/office/'],
+    ] as const)
+      expect(page('sample', path)).toContain(
+        `<h2 id="reach">${heading}</h2><p>${office.location_line[lang]}</p><p><a href="${link}">`,
+      )
+  })
+
   it('openapi AbroadForm: every country option is in countryCodes(config), every code is offered, other last', () => {
     for (const variant of ['sample', 'emailWay'] as const) {
       const codes = countryCodes(testConfig(variant))

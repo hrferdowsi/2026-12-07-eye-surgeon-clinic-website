@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { loadConfig, readBuiltConfig, writeBuiltConfig } from '../src/config.js'
+import { loadConfig, parseConfig, readBuiltConfig, writeBuiltConfig } from '../src/config.js'
+import { readYaml } from '../src/release.js'
 import { SAMPLE_CONFIG_PATH, writeConfig } from '../src/fixtures/index.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'clinic-config-'))
@@ -16,7 +17,6 @@ describe('loadConfig', () => {
     expect(c.booking.daily_request_ceiling).toBe(40)
     for (const unset of [
       c.site.search_verification,
-      c.doctor.fellowship_line,
       c.doctor.council_number,
       c.doctor.publications,
       c.doctor.experience_line,
@@ -30,12 +30,50 @@ describe('loadConfig', () => {
       c.abroad.contact_line,
       c.abroad.airport_line,
       c.links.whatsapp,
-      c.links.instagram,
       c.links.hospital,
       c.licence.box,
     ]) {
       expect(unset).toBeNull()
     }
+  })
+
+  it('cr-1: sameAs holds the confirmed Instagram address and never the LinkedIn placeholder', () => {
+    const c = loadConfig(SAMPLE_CONFIG_PATH)
+    expect(c.links.instagram).not.toBeNull()
+    expect(c.sameAs).toEqual([c.links.instagram])
+    expect(c.links.linkedin).toContain('REPLACE-ME')
+    expect(c.sameAs.join(' ')).not.toContain('REPLACE-ME')
+  })
+
+  it('cr-1: sameAs leaves out a link that is unconfirmed or sample', () => {
+    const tree = readYaml(SAMPLE_CONFIG_PATH) as { links: Record<string, Record<string, unknown>> }
+    const ig = tree.links.instagram
+    if (ig) ig.confirmed = false
+    expect(parseConfig(tree, 'x').sameAs).toEqual([])
+    const li = tree.links.linkedin
+    if (li)
+      Object.assign(li, {
+        value: 'https://www.linkedin.com/in/someone',
+        sample: false,
+        confirmed: true,
+      })
+    expect(parseConfig(tree, 'x').sameAs).toEqual(['https://www.linkedin.com/in/someone'])
+  })
+
+  it('cr-1: the street of the structured address is part of the shown address, in both languages', () => {
+    const c = loadConfig(SAMPLE_CONFIG_PATH)
+    for (const lang of ['fa', 'en'] as const) {
+      expect(c.office.address[lang]).toContain(c.office.postal.street[lang])
+    }
+  })
+
+  it('R14a: rejects an office service named like an area', () => {
+    const tree = readYaml(SAMPLE_CONFIG_PATH) as {
+      office: { services: { value: { id: string }[] } }
+    }
+    const first = tree.office.services.value[0]
+    if (first) first.id = 'orbit'
+    expect(() => parseConfig(tree, 'x')).toThrow(/office\.services/)
   })
 
   it('M7: accepts the filled configuration with every class 3 value set', () => {

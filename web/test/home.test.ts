@@ -1,18 +1,19 @@
 // W3: the shared layout and the home page, rendered from the fixtures' configurations.
-import type { Lang } from '@clinic/shared'
+import type { Lang, SiteConfig } from '@clinic/shared'
 import { testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import { readAreas, readArticles } from '../src/build/content.js'
 import type { PageContext } from '../src/components/context.js'
+import { formatPhone, telHref } from '../src/format.js'
 import { HomePage } from '../src/pages/home.js'
-import { FIXTURE_CONTENT } from './support/content-fixture.js'
+import { sampleFixtureContent } from './support/content-fixture.js'
 
-const content = FIXTURE_CONTENT
+const content = sampleFixtureContent()
 
-function render(variant: ConfigVariant, lang: Lang): string {
-  const config = testConfig(variant)
+function render(variant: ConfigVariant | SiteConfig, lang: Lang): string {
+  const config = typeof variant === 'string' ? testConfig(variant) : variant
   const ctx: PageContext = {
     config,
     lang,
@@ -27,20 +28,27 @@ const sections = (html: string) =>
   [...html.matchAll(/aria-labelledby="(h-[a-z]+)"/g)].map((m) => m[1])
 
 describe('home page and layout', () => {
-  it('M1: the hero names the areas from the content files, in the configured order', () => {
-    expect(render('sample', 'fa')).toContain(
-      '<p class="hero__areas">انحراف چشم · پلک · مجرای اشکی · حدقهٔ چشم</p>',
-    )
-    expect(render('sample', 'en')).toContain(
-      '<p class="hero__areas">Squint · Eyelids · Tear ducts · Eye socket</p>',
-    )
+  it('M1, R12a: the hero names every configured area from the content files, in the configured order', () => {
+    const config = testConfig('sample')
+    for (const lang of ['fa', 'en'] as const) {
+      const areas = readAreas(content, config, lang)
+      expect(areas.map((a) => a.id)).toEqual(config.areas.list.map((a) => a.id))
+      expect(render('sample', lang)).toContain(
+        `<p class="hero__areas">${areas.map((a) => a.name).join(' · ')}</p>`,
+      )
+    }
   })
 
-  it('R4: call controls carry the office number as digits, Persian digits on the Persian page', () => {
-    const fa = render('sample', 'fa')
-    expect(fa).toContain('href="tel:+982122845812"')
-    expect(fa).toContain('<bdi>۰۲۱ ۲۲۸۴ ۵۸۱۲</bdi>')
-    expect(render('sample', 'en')).toContain('<bdi>+98 21 2284 5812</bdi>')
+  it('R4, cr-1-8: call controls carry the one office number as digits, Persian digits on the Persian page', () => {
+    const { phone } = testConfig('sample').office
+    for (const lang of ['fa', 'en'] as const) {
+      const html = render('sample', lang)
+      expect(html).toContain(`href="${telHref(phone)}"`)
+      expect(html).toContain(`<bdi>${formatPhone(phone, lang)}</bdi>`)
+      expect(new Set([...html.matchAll(/href="tel:([^"]+)"/g)].map((m) => m[1]))).toEqual(
+        new Set([phone]),
+      )
+    }
   })
 
   it('R10: on the English page the abroad box follows the areas; on the Persian page it is last', () => {
@@ -63,13 +71,17 @@ describe('home page and layout', () => {
   })
 
   it('M5: an unset value renders nothing; set, it appears', () => {
-    const sample = render('sample', 'en')
-    expect(sample).not.toContain('hero__fellow')
-    expect(sample).not.toContain('licence')
-    const filled = render('filled', 'en')
-    expect(filled).toContain(
-      '<p class="hero__fellow">Fellowship in oculoplastic and strabismus surgery (sample)</p>',
-    )
+    const config = testConfig('sample')
+    const unset = render({ ...config, doctor: { ...config.doctor, fellowship_line: null } }, 'en')
+    expect(unset).not.toContain('hero__fellow')
+    expect(render('sample', 'en')).not.toContain('licence')
+    for (const variant of ['sample', 'filled'] as const) {
+      const line = testConfig(variant).doctor.fellowship_line
+      if (line !== null)
+        expect(render(variant, 'en')).toContain(
+          `<p class="hero__fellow">${line.en.replace(/&/g, '&amp;')}</p>`,
+        )
+    }
   })
 
   it('R7: the filled licence box is the first thing on the sheet, as a band', () => {
@@ -107,10 +119,10 @@ describe('home page and layout', () => {
     expect(html).not.toContain('h-read')
   })
 
-  it('design "Header": the menu is a native details element with the seven items and two more', () => {
+  it('design "Header": the menu is a native details element with the areas, three pages and two more', () => {
     const html = render('sample', 'fa')
     const panel = /<nav class="menu__panel"[^>]*><ul>([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? ''
-    expect(panel.match(/<li/g)).toHaveLength(9)
+    expect(panel.match(/<li/g)).toHaveLength(testConfig('sample').areas.list.length + 5)
     expect(html).toContain('<details class="menu"><summary>')
     expect(html).toContain('<a class="lang sys" href="/en/" lang="en" hrefLang="en">English</a>')
   })

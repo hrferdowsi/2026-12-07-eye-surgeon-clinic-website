@@ -1,6 +1,6 @@
 ---
 title: "Thyroid eye disease and bulging eyes: treatment and orbital decompression"
-description: "What thyroid eye disease is, why the eyes bulge, how it is treated during and after the active phase, and what orbital decompression does."
+description: "What thyroid eye disease is, why the eyes bulge, how it is treated in and after the active phase, and what surgery does."
 heading: "Thyroid eye disease and bulging eyes"
 second_line: "Orbital decompression"
 for_whom: "For people with thyroid disease whose eyes bulge, are red, or see double."
@@ -9,6 +9,7 @@ date: "2026-12-08"
 order: 1
 related:
   - /orbit/tumours/
+  - /orbit/orbital-fracture/
   - /strabismus/adults/
   - /eyelids/ptosis/
 ---

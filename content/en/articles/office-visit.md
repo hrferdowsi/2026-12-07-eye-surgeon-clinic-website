@@ -1,6 +1,6 @@
 ---
 title: "Your visit to the office: what to bring and what happens"
-description: "What to prepare before a visit to an eye doctor's office, what usually happens at the examination, and what to ask afterwards."
+description: "What to prepare before a visit to an eye doctor's office, what happens at the examination, and what to ask afterwards."
 heading: "Your visit to the office"
 children: false
 date: "2026-12-08"
@@ -32,7 +32,7 @@ The doctor explains what the problem is and what treatment options there are. If
 
 ## If you travel from another city or from abroad {#travel}
 
-Visits and operations are in Tehran. If you are travelling from far away, make sure your booking stands before you travel, and bring your medical records. If surgery is needed, ask the doctor how long to stay in Tehran afterwards. If you live outside Iran, see the page for [patients abroad](/abroad/).
+Visits and operations are in Tehran. If you are travelling from far away, bring your medical records. If surgery is needed, ask the doctor how long to stay in Tehran afterwards. If you live outside Iran, see the page for [patients abroad](/abroad/).
 
 ## What to ask {#questions}
 

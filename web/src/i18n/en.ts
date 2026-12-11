@@ -52,8 +52,6 @@ export const en: Dict = {
     address: 'Address',
     officePhone: 'Office phone',
     daysAndHours: 'Days and hours',
-    metro: 'Metro',
-    nearStation: (station) => `Near ${station}`,
     mapsIn: 'Open the address in',
     directionsLink: 'Directions and map',
     readHeading: 'Read before you come',

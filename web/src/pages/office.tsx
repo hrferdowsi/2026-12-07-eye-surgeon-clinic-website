@@ -1,7 +1,8 @@
 // The office page, S5 (design-spec "What is on each screen" and F3; mockups/office.fa.html; R14).
 // The English page has the same sections in the same order ("Screens that reuse a template").
-// The office's own steps from the station render only when configured (M5); the photograph slots
-// follow their configured state.
+// One "Directions" block opens with the configured location line (cr-1-5, Decisions cr-1 5); the
+// office's own steps to the door render only when configured (M5); the photograph slots follow their
+// configured state.
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import type { PageContext } from '../components/context.js'
@@ -36,10 +37,7 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
             {o.phones}
           </dt>
           <dd>
-            <Phone ctx={ctx} which="phone" />
-          </dd>
-          <dd>
-            <Phone ctx={ctx} which="phone_2" />
+            <Phone ctx={ctx} />
           </dd>
         </div>
       </dl>
@@ -106,14 +104,15 @@ function Ways({ ctx }: { ctx: PageContext }): ReactElement {
   const o = places(lang).office
   const steps = config.office.directions
   return (
-    <section className="sec sec--tint" aria-labelledby="h-metro">
+    <section className="sec sec--tint" aria-labelledby="h-way">
       <div className="wrap split split--top">
         <div className="stack">
-          <h2 id="h-metro">
-            <Icon name="metro" />
-            {o.metro}
+          <h2 id="h-way">
+            <Icon name="pin" />
+            {o.directions}
           </h2>
-          <p>{o.nearStation(config.office.station[lang])}</p>
+          <p>{config.office.location_line[lang]}</p>
+          <p>{o.openInApp}</p>
           {steps === null ? null : (
             <div className="prose">
               <ol>
@@ -123,13 +122,6 @@ function Ways({ ctx }: { ctx: PageContext }): ReactElement {
               </ol>
             </div>
           )}
-        </div>
-        <div className="stack">
-          <h2 id="h-car">
-            <Icon name="car" />
-            {o.car}
-          </h2>
-          <p>{o.carLine(config.office.office_line[lang])}</p>
         </div>
       </div>
     </section>

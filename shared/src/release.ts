@@ -2,7 +2,7 @@
 // entries (value, class, confirmed, sample, source), not as the resolved SiteConfig.
 import { readFileSync } from 'node:fs'
 import { parse } from 'yaml'
-import { parseConfig } from './config.js'
+import { parseConfig, PLACEHOLDER } from './config.js'
 
 export interface ConfigEntry {
   /** Dotted key, e.g. "office.phone". */
@@ -51,6 +51,8 @@ export function releaseProblems(tree: unknown, drawing: MapDrawing | null): stri
   const problems: string[] = []
   for (const e of entriesOf(tree)) {
     if (e.sample) problems.push(`${e.key}: marked sample`)
+    if (JSON.stringify(e.value).includes(PLACEHOLDER))
+      problems.push(`${e.key}: contains the placeholder ${PLACEHOLDER}`)
     if (e.class !== 3 && !e.confirmed)
       problems.push(`${e.key}: class ${String(e.class)} value not confirmed`)
   }

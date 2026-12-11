@@ -206,10 +206,7 @@ function Office({ ctx }: { ctx: PageContext }): ReactElement {
                 {t.officePhone}
               </dt>
               <dd>
-                <Phone ctx={ctx} which="phone" />
-              </dd>
-              <dd>
-                <Phone ctx={ctx} which="phone_2" />
+                <Phone ctx={ctx} />
               </dd>
             </div>
             <div>
@@ -218,13 +215,6 @@ function Office({ ctx }: { ctx: PageContext }): ReactElement {
                 {t.daysAndHours}
               </dt>
               <dd>{hoursLine(config, lang)}</dd>
-            </div>
-            <div>
-              <dt>
-                <Icon name="metro" />
-                {t.metro}
-              </dt>
-              <dd>{t.nearStation(config.office.station[lang])}</dd>
             </div>
           </dl>
           {apps.length === 0 ? null : (

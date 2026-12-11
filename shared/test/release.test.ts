@@ -27,6 +27,8 @@ function confirmed(): Record<string, unknown> {
   }
   const site = copy.site?.url
   if (site) site.value = 'https://dr-ferdowsi.ir'
+  const linkedin = copy.links?.linkedin
+  if (linkedin) linkedin.value = 'https://www.linkedin.com/in/dr-ferdowsi'
   return copy
 }
 
@@ -38,7 +40,12 @@ describe('release check (R5, R14)', () => {
     )
     expect(problems).toContain('site.url: marked sample')
     expect(problems).toContain('doctor.name: class 1 value not confirmed')
-    expect(problems).toContain('doctor.role: class 2 value not confirmed')
+    expect(problems).toContain('doctor.posts: class 2 value not confirmed')
+    expect(problems).toContain('links.linkedin: marked sample')
+    expect(problems).toContain('links.linkedin: contains the placeholder REPLACE-ME')
+    for (const done of ['doctor.role', 'office.address', 'office.phone', 'hours.closes']) {
+      expect(problems.some((p) => p.startsWith(`${done}:`))).toBe(false)
+    }
     expect(problems.some((p) => p.startsWith('doctor.council_number'))).toBe(false)
   })
 
@@ -56,6 +63,14 @@ describe('release check (R5, R14)', () => {
     const t = confirmed() as { office: { phone: { confirmed: boolean } } }
     t.office.phone.confirmed = false
     expect(releaseProblems(t, drawn)).toEqual(['office.phone: class 1 value not confirmed'])
+  })
+
+  it('cr-1: fails for a placeholder value alone, wherever it is', () => {
+    const t = confirmed() as { doctor: { approach_line: { value: { en: string } } } }
+    t.doctor.approach_line.value.en = 'REPLACE-ME'
+    expect(releaseProblems(t, drawn)).toEqual([
+      'doctor.approach_line: contains the placeholder REPLACE-ME',
+    ])
   })
 
   it('R18: fails for the sample site address alone', () => {
@@ -85,7 +100,7 @@ describe('config/TO-CONFIRM.md (R5, M5)', () => {
         expect(list).toContain(`| \`${e.key}\` |`)
       }
     }
-    expect(list).toContain('research/doctor-profile.md, Answer')
+    expect(list).toContain('changes/cr-1/request.md item cr-1-14: placeholder')
   })
 
   it('M5: covers every item of business-plan.md section 9', () => {

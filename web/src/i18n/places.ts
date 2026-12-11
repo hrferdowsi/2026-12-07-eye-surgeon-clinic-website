@@ -32,11 +32,9 @@ export interface PlacesDict {
     otherDays: string
     mapsIn: string
     coordinates: string
-    metro: string
-    nearStation: (station: string) => string
-    car: string
-    /** W7: the car line from the configured office line. */
-    carLine: (officeLine: string) => string
+    /** cr-1-5: the one block that opens with the configured location line (Decisions cr-1 5). */
+    directions: string
+    openInApp: string
     look: string
     /** The credit around the source's name, which is set in Latin letters. */
     mapCredit: readonly [string, string]
@@ -67,10 +65,8 @@ const fa: PlacesDict = {
     otherDays: 'روزهای دیگر مطب بسته است. پیش از آمدن نوبت بگیرید.',
     mapsIn: 'باز کردن نشانی در برنامهٔ نقشه',
     coordinates: 'مختصات:',
-    metro: 'با مترو',
-    nearStation: (station) => `${station}. مطب نزدیک ایستگاه است.`,
-    car: 'با خودرو',
-    carLine: (line) => `مطب در ${line} است. نشانی را در برنامهٔ نقشهٔ خود باز کنید.`,
+    directions: 'مسیر',
+    openInApp: 'نشانی را در برنامهٔ نقشهٔ خود باز کنید.',
     look: 'ساختمان و مطب',
     mapCredit: ['نقشهٔ ساده، نه به مقیاس. دادهٔ نقشه: © مشارکت‌کنندگان ', ''],
   },
@@ -100,10 +96,8 @@ const en: PlacesDict = {
     otherDays: 'The office is closed on other days. Book before you come. Times are Tehran time.',
     mapsIn: 'Open the address in a map app',
     coordinates: 'Coordinates:',
-    metro: 'By metro',
-    nearStation: (station) => `${station}. The office is near the station.`,
-    car: 'By car',
-    carLine: (line) => `The office is at ${line}. Open the address in your map app.`,
+    directions: 'Directions',
+    openInApp: 'Open the address in your map app.',
     look: 'The building and the office',
     mapCredit: ['A simple map, not to scale. Map data: © ', ' contributors'],
   },

@@ -127,7 +127,7 @@ describe('found on the web', () => {
     expect(robots).not.toMatch(/booking|request|check|staff/)
   })
 
-  it('R18, R11, R14: the JSON-LD on home, about and office parses and holds address, hours, both phones, the configured coordinates and the other spellings', () => {
+  it('R18, R11, R14, seo-1: the JSON-LD on home, about and office parses and holds address, hours, the one office number, Ophthalmology, the configured coordinates and the other spellings', () => {
     const b = built.sample
     const o = b.config.office
     for (const path of ['/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
@@ -138,7 +138,15 @@ describe('found on the web', () => {
       expect(doctor, path).toBeDefined()
       expect(clinic, path).toBeDefined()
       expect(doctor?.alternateName).toEqual(expect.arrayContaining(b.config.doctor.other_spellings))
-      expect(clinic?.telephone).toEqual([o.phone, o.phone_2])
+      expect(doctor?.medicalSpecialty).toBe('https://schema.org/Ophthalmology')
+      expect(doctor?.description).toBe(b.config.doctor.role[path.startsWith('/en/') ? 'en' : 'fa'])
+      // cr-1-8: one telephone, the office's, wherever the graph names one
+      const phones = new Set(
+        JSON.stringify(data)
+          .match(/"telephone":(\[[^\]]*\]|"[^"]*")/g)
+          ?.map((m) => JSON.parse(m.slice('"telephone":'.length)) as unknown),
+      )
+      expect([...phones]).toEqual([o.phone])
       for (const g of [doctor, clinic]) {
         expect(g?.geo).toEqual({
           '@type': 'GeoCoordinates',

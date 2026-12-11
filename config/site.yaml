@@ -21,9 +21,10 @@ doctor:
     class: 1
     source: '00-brief.md; business-plan.md section 9 item 1'
   role:
-    value: { fa: 'جراح و متخصص چشم', en: 'Eye surgeon' }
+    value: { fa: 'جراح و فوق‌تخصص چشم', en: 'Ophthalmic surgeon and oculoplastic specialist' }
     class: 2
-    source: 'research/doctor-profile.md, Answer; business-plan.md section 9 item 2'
+    confirmed: true
+    source: 'changes/cr-1/request.md item cr-1-3; business-plan.md section 9 item 2'
   other_spellings:
     value: ['Ahmad Ali Ferdowsi', 'Ahmad Ali Ferdosi']
     class: 2
@@ -46,15 +47,16 @@ doctor:
           en: 'Medical degree, Isfahan University of Medical Sciences',
         }
       - {
-          fa: 'فلوشیپ، دانشگاه علوم پزشکی شهید بهشتی',
-          en: 'Fellowship, Shahid Beheshti University of Medical Sciences',
+          fa: 'فلوشیپ اربیت و پلاستیک، دانشگاه علوم پزشکی شهید بهشتی',
+          en: 'Orbit & Plastic Fellowship, Shahid Beheshti University of Medical Sciences',
         }
     class: 2
-    source: '01-scope.md change 5'
+    source: '01-scope.md change 5; changes/cr-1/request.md item cr-1-3 (fellowship entry)'
   fellowship_line:
-    value: null
+    value: { fa: 'فلوشیپ اربیت و پلاستیک', en: 'Orbit & Plastic Fellowship' }
     class: 3
-    source: 'business-plan.md section 9 item 2'
+    confirmed: true
+    source: 'changes/cr-1/request.md item cr-1-3; business-plan.md section 9 item 2'
   council_number:
     value: null
     class: 3
@@ -73,14 +75,31 @@ doctor:
       en: 'He enjoys traditional Iranian music, nature, gardening and historical documentaries about Iran, and spends most of his free time with his family.'
     class: 2
     source: '01-scope.md change 4'
+  approach_line:
+    value:
+      fa: 'جراحی‌های دکتر فردوسی هم به کارِ چشم و پلک توجه دارد و هم به ظاهرِ آن.'
+      en: 'His operations care for both how the eyes and eyelids work and how they appear.'
+    class: 2
+    source: 'changes/cr-1/request.md item cr-1-2; content/messages.md (Change request cr-1)'
 
 office:
   address:
     value:
-      fa: 'ایران، تهران، خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب)، پلاک ۵۸، ساختمان پزشکان مینا، طبقهٔ دوم، واحد ۴'
-      en: 'Unit 4, 2nd floor, Mina Medical Building, No. 58, Ziba St (Koodakan-e Minab), off Shariati St between Zafar and Mirdamad, Tehran, Iran'
+      fa: 'ایران، تهران، خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب)، پلاک ۵۸، طبقهٔ دوم، واحد ۴'
+      en: 'Unit 4, 2nd floor, No. 58, Ziba St (Koodakan-e Minab), off Shariati St between Zafar and Mirdamad, Tehran, Iran'
     class: 1
-    source: '01-scope.md change 3'
+    confirmed: true
+    source: '01-scope.md change 3; changes/cr-1/request.md item cr-1-4'
+  postal:
+    value:
+      street:
+        fa: 'خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب)، پلاک ۵۸، طبقهٔ دوم، واحد ۴'
+        en: 'Unit 4, 2nd floor, No. 58, Ziba St (Koodakan-e Minab), off Shariati St between Zafar and Mirdamad'
+      locality: { fa: 'تهران', en: 'Tehran' }
+      country: 'IR'
+    class: 1
+    confirmed: true
+    source: 'changes/cr-1/request.md item cr-1-4; content/messages.md (Change request cr-1, seo-2)'
   office_line:
     value: { fa: 'تهران، خیابان شریعتی، بین ظفر و میرداماد', en: 'Shariati St, Tehran, Iran' }
     class: 1
@@ -88,11 +107,8 @@ office:
   phone:
     value: '+982122845812'
     class: 1
-    source: '01-scope.md change 3'
-  phone_2:
-    value: '+989012405399'
-    class: 1
-    source: '01-scope.md change 3'
+    confirmed: true
+    source: '01-scope.md change 3; changes/cr-1/request.md item cr-1-8 (the one office number)'
   coordinates:
     value: { lat: 35.76342180918459, lng: 51.444962346314256 }
     class: 1
@@ -108,10 +124,22 @@ office:
     value: true
     class: 2
     source: 'R6; business-plan.md section 9 item 14'
-  station:
-    value: { fa: 'ایستگاه مترو دکتر شریعتی (خط ۱)', en: 'Dr Shariati metro station (Line 1)' }
+  location_line:
+    value:
+      fa: 'مطب در خیابان زیبا (کودکان میناب) است، در ضلع شرقی خیابان شریعتی، بین ظفر و میرداماد.'
+      en: 'The office is in Ziba St (Koodakan-e Minab), on the east side of Shariati St, between Zafar and Mirdamad.'
     class: 2
-    source: 'business-plan.md section 9 item 7; R14'
+    source: 'changes/cr-1/request.md item cr-1-5; content/messages.md (Change request cr-1); R14'
+  services:
+    value:
+      - { id: glasses, name: { fa: 'تجویز عینک', en: 'Prescriptions for glasses' } }
+      - {
+          id: contact-lenses,
+          name: { fa: 'تجویز لنز تماسی', en: 'Prescriptions for contact lenses' },
+        }
+      - { id: botox, name: { fa: 'تزریق بوتاکس', en: 'Botox (botulinum toxin) injection' } }
+    class: 2
+    source: 'changes/cr-1/request.md item cr-1-13; R14a; content/messages.md (Change request cr-1)'
   directions:
     value: null
     class: 3
@@ -143,11 +171,13 @@ hours:
   opens:
     value: '16:00'
     class: 1
-    source: '00-brief.md'
+    confirmed: true
+    source: '00-brief.md; changes/cr-1/request.md item cr-1-10'
   closes:
-    value: '19:00'
+    value: '19:30'
     class: 1
-    source: '00-brief.md'
+    confirmed: true
+    source: 'changes/cr-1/request.md item cr-1-10; R20a'
 
 booking:
   slot_minutes:
@@ -204,10 +234,10 @@ booking:
     source: 'R15; business-plan.md section 9 item 11'
   abroad_ticket_line:
     value:
-      fa: 'پیش از سفر، «پیگیری نوبت» را نگاه کنید: نشان می‌دهد که این نوبت هنوز برقرار است یا نه.'
-      en: "Before you travel, look at 'Check a booking': it shows whether this time still stands."
+      fa: 'برای دیدن این‌که این نوبت هنوز برقرار است، «پیگیری نوبت» را نگاه کنید.'
+      en: "To see whether this time still stands, look at 'Check a booking'."
     class: 1
-    source: 'R22; marketing-plan.md section 3, two lines for people abroad'
+    source: 'R22; changes/cr-1/request.md item cr-1-11; content/messages.md (Change request cr-1)'
   abroad_pointer:
     value:
       fa: 'خارج از ایران زندگی می‌کنید؟ مشخصات خود را در صفحهٔ بیماران خارج از ایران بفرستید.'
@@ -254,8 +284,9 @@ areas:
       - { id: eyelids, drawing: eyelid }
       - { id: tear-ducts, drawing: tear }
       - { id: orbit, drawing: orbit }
+      - { id: cataract-lasik-glaucoma, drawing: cataract }
     class: 2
-    source: '01-scope.md change 3; business-plan.md section 9 item 9'
+    source: '01-scope.md change 3; changes/cr-1/request.md item cr-1-12 (R12a); business-plan.md section 9 item 9'
 
 identity:
   eye_mark:
@@ -281,9 +312,15 @@ links:
     class: 3
     source: 'R6; business-plan.md section 9 item 6'
   instagram:
-    value: null
+    value: 'https://www.instagram.com/ahmadaliferdosi/'
     class: 3
-    source: 'R6'
+    confirmed: true
+    source: 'changes/cr-1/request.md item cr-1-14; R6'
+  linkedin:
+    value: 'https://www.linkedin.com/in/REPLACE-ME'
+    class: 3
+    sample: true
+    source: 'changes/cr-1/request.md item cr-1-14: placeholder until the doctor gives the address'
   hospital:
     value: null
     class: 3

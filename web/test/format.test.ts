@@ -1,6 +1,6 @@
 import { testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
-import { digits, formatPhone, hoursLine, mapLink } from '../src/format.js'
+import { clock, digits, formatPhone, hoursLine, mapLink } from '../src/format.js'
 
 const config = testConfig('sample')
 
@@ -18,10 +18,19 @@ describe('display formatting', () => {
     expect(formatPhone('+96890000011', 'en')).toBe('+96890000011')
   })
 
+  it('R4: a time on the hour drops its minutes in Persian; a half hour keeps them', () => {
+    expect(clock('16:00', 'fa')).toBe('۱۶')
+    expect(clock('19:30', 'fa')).toBe('۱۹:۳۰')
+    expect(clock('19:30', 'en')).toBe('19:30')
+  })
+
   it('R4: the hours line names the office days and hours from the configuration', () => {
-    expect(hoursLine(config, 'fa')).toBe('شنبه، دوشنبه و چهارشنبه، ۱۶ تا ۱۹')
+    const { opens, closes } = config.hours
+    expect(hoursLine(config, 'fa')).toBe(
+      `شنبه، دوشنبه و چهارشنبه، ${clock(opens, 'fa')} تا ${clock(closes, 'fa')}`,
+    )
     expect(hoursLine(config, 'en')).toBe(
-      'Saturday, Monday and Wednesday, 16:00 to 19:00, Tehran time',
+      `Saturday, Monday and Wednesday, ${opens} to ${closes}, Tehran time`,
     )
   })
 

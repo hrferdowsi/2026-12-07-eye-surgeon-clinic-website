@@ -9,6 +9,7 @@ import { Prose } from '../components/prose.js'
 import { PageHead } from '../components/reading.js'
 import { formatPhoneIntl, hoursLine, telHref } from '../format.js'
 import { dict, otherLang } from '../i18n/index.js'
+import { places } from '../i18n/places.js'
 import { AbroadForm } from './abroad-form.js'
 import type { ReadingContext } from './reading-context.js'
 import { FormNotices } from './request.js'
@@ -35,6 +36,13 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
       <div className="wrap article-grid">
         <div className="stack-l">
           <Prose blocks={page.blocks} p={{ config, lang, international: true }} />
+          <section className="prose" aria-labelledby="reach">
+            <h2 id="reach">{t.reading.abroadReach}</h2>
+            <p>{config.office.location_line[lang]}</p>
+            <p>
+              <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
+            </p>
+          </section>
           {config.abroad.form_on ? (
             <AbroadForm ctx={ctx} form={{ token: '', values: {}, errors: [], problem: null }} />
           ) : null}
@@ -53,11 +61,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
               </li>
               <li>
                 <Icon name="phone" />
-                <span>
-                  {phone(config.office.phone)}
-                  <br />
-                  {phone(config.office.phone_2)}
-                </span>
+                <span>{phone(config.office.phone)}</span>
               </li>
             </ul>
             <p className="small soft">{config.office.own_site_line[lang]}</p>
