@@ -2,6 +2,7 @@
 // Every fact comes from SiteConfig or the content; an unset value renders nothing (M5).
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
+import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
 import { Branch, Sketch, Strings } from '../components/drawings.js'
 import { mapApps, Phone } from '../components/footer.js'
@@ -125,7 +126,7 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
           <div className="band__side stack">
             <p>{t.home.requestLine}</p>
             <div className="btn-row">
-              <a className="btn btn--line" href={paths.request(lang)}>
+              <a className="btn btn--line" href={`${paths.booking(lang)}#request`}>
                 {t.home.requestButton}
               </a>
             </div>
@@ -163,6 +164,7 @@ function About({ ctx }: { ctx: PageContext }): ReactElement {
               </li>
             ))}
           </ul>
+          <Approach ctx={ctx} />
           {also === '' || config.doctor.other_spellings.length === 0 ? null : (
             <p className="small soft">{also}</p>
           )}

@@ -2,7 +2,8 @@
 // The English page has the same sections in the same order ("Screens that reuse a template").
 // One "Directions" block opens with the configured location line (cr-1-5, Decisions cr-1 5); the
 // office's own steps to the door render only when configured (M5); the photograph slots follow their
-// configured state.
+// configured state. The band's second column lists the services at the office, each with its
+// configured id as an anchor (cr-1-13, R14a; Decisions cr-1 5, 6): never areas, never a reason.
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import type { PageContext } from '../components/context.js'
@@ -122,6 +123,21 @@ function Ways({ ctx }: { ctx: PageContext }): ReactElement {
               </ol>
             </div>
           )}
+        </div>
+        <div className="stack">
+          <h2 id="h-services">
+            <Icon name="check" />
+            {o.services}
+          </h2>
+          <div className="prose">
+            <ul className="services">
+              {config.office.services.map((s) => (
+                <li key={s.id} id={s.id}>
+                  {s.name[lang]}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </section>

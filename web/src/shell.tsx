@@ -31,6 +31,8 @@ export interface ShellProps {
   /** The page's counterpart in the other language. */
   alternate?: { lang: Lang; href: string }
   bodyClass?: string
+  /** seo-8: /favicon.ico and /apple-touch-icon.png are served (the letter icon). */
+  rootIcons?: boolean
   /** Built public pages only (W8): canonical, the hreflang pair and x-default, sharing tags,
    *  structured data, the verification tag. Its description replaces `description`. */
   seo?: Seo
@@ -44,7 +46,7 @@ function SeoTags({ seo, title, lang }: { seo: Seo; title: string; lang: Lang }):
       <link rel="alternate" hrefLang="fa" href={seo.alternates.fa} />
       <link rel="alternate" hrefLang="en" href={seo.alternates.en} />
       <link rel="alternate" hrefLang="x-default" href={seo.alternates.fa} />
-      <meta property="og:type" content="website" />
+      <meta property="og:type" content={seo.ogType} />
       <meta property="og:site_name" content={seo.siteName} />
       <meta property="og:locale" content={seo.locale} />
       <meta property="og:title" content={title} />
@@ -83,7 +85,9 @@ function Document(p: ShellProps): ReactElement {
         ) : p.description === undefined ? null : (
           <meta name="description" content={p.description} />
         )}
+        {p.rootIcons === true ? <link rel="icon" href="/favicon.ico" sizes="48x48" /> : null}
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+        {p.rootIcons === true ? <link rel="apple-touch-icon" href="/apple-touch-icon.png" /> : null}
         <meta name="theme-color" content="#0F2A20" />
         {p.seen === undefined ? null : <script>{p.seen}</script>}
         <link rel="preload" as="font" type="font/woff2" href={p.font} crossOrigin="anonymous" />

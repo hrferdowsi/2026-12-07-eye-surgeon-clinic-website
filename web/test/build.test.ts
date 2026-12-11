@@ -137,6 +137,34 @@ describe('static build', () => {
     expect(hits).toEqual([])
   }, 120_000)
 
+  // cr-1-T6 criterion 3 (standards section 13a): no claim, reviewer, offer or price markup.
+  it('seo-3: no JSON-LD on any built page holds author, reviewedBy, FAQPage, AggregateRating, Review, Offer, Product or price', async () => {
+    const real = await buildReal()
+    const pages = textFiles(real.outDir).filter((f) => f.endsWith('.html'))
+    let blocks = 0
+    const hits = pages.flatMap((f) =>
+      jsonLdBlocks(readFileSync(f, 'utf8')).flatMap((block) => {
+        blocks++
+        return forbiddenIn(block).map((k) => `${f}: ${k}`)
+      }),
+    )
+    expect(blocks).toBeGreaterThan(40)
+    expect(hits).toEqual([])
+  }, 120_000)
+
+  it('the forbidden-markup check can fail: it finds each key and type in a block that holds them', () => {
+    const block = JSON.stringify({
+      '@graph': [
+        { '@type': 'FAQPage', author: 'x', reviewedBy: 'x' },
+        { '@type': ['AggregateRating'] },
+        { '@type': 'Review' },
+        { offers: { '@type': 'Offer', price: '1' } },
+        { '@type': 'Product' },
+      ],
+    })
+    expect(forbiddenIn(block).sort()).toEqual([...FORBIDDEN].sort())
+  })
+
   it('the retired-fact check can fail: it finds each fact in a page that holds them', () => {
     const page = RETIRED_TEXT.join(' ')
     expect(RETIRED.filter((r) => !r.test(page))).toEqual([])
@@ -160,6 +188,42 @@ const RETIRED_TEXT = [
   ['جراح و', ' متخصص چشم'],
 ].map((parts) => parts.join(''))
 const RETIRED = RETIRED_TEXT.map((text) => new RegExp(text, /[a-z]/i.test(text) ? 'i' : ''))
+
+const FORBIDDEN = [
+  'author',
+  'reviewedBy',
+  'FAQPage',
+  'AggregateRating',
+  'Review',
+  'Offer',
+  'Product',
+  'price',
+] as const
+
+/** The JSON-LD blocks of a page, parsed. */
+function jsonLdBlocks(html: string): unknown[] {
+  return [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(
+    (m) => JSON.parse(m[1] ?? '') as unknown,
+  )
+}
+
+/** The forbidden keys (any depth) and `@type`s in one parsed block. */
+function forbiddenIn(block: unknown): string[] {
+  const found = new Set<string>()
+  const visit = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(visit)
+    else if (typeof v === 'object' && v !== null)
+      for (const [k, x] of Object.entries(v)) {
+        if ((FORBIDDEN as readonly string[]).includes(k)) found.add(k)
+        if (k === '@type')
+          for (const t of [x].flat())
+            if (typeof t === 'string' && (FORBIDDEN as readonly string[]).includes(t)) found.add(t)
+        visit(x)
+      }
+  }
+  visit(typeof block === 'string' ? (JSON.parse(block) as unknown) : block)
+  return [...found]
+}
 
 let realBuild: Promise<{ outDir: string; result: BuildResult }> | undefined
 /** The real content set built once for the tests that need it. */

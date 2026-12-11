@@ -2,6 +2,7 @@
 // notices at the top of the text, the contents chips, link lists and the one visit panel.
 import { paths } from '@clinic/shared'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
+import { absolute, jsonLdText } from '../build/seo.js'
 import type { Inline } from '../content/markdown.js'
 import { formatDay, formatPhone, hoursLine, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
@@ -13,6 +14,21 @@ import { InlineText } from './prose.js'
 export interface Crumb {
   label: string
   href?: string
+}
+
+/** The visible trail as a `BreadcrumbList` (seo-3), from the same list, so names and addresses
+ *  cannot differ; the last item, the page itself, is not a link and carries no `item`. */
+function trailData(ctx: PageContext, all: readonly Crumb[]): string {
+  return jsonLdText({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: all.map((c, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: c.label,
+      ...(c.href === undefined ? {} : { item: absolute(ctx.config, c.href) }),
+    })),
+  })
 }
 
 /** The breadcrumbs from the home page; the last crumb is the page itself and is not a link. */
@@ -33,6 +49,7 @@ export function Crumbs({
           {c.href === undefined ? <span>{c.label}</span> : <a href={c.href}>{c.label}</a>}
         </Fragment>
       ))}
+      <script type="application/ld+json">{trailData(ctx, all)}</script>
     </nav>
   )
 }

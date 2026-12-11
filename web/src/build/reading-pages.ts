@@ -9,7 +9,7 @@ import { AreaPage, ArticlesIndex, TextPage } from '../pages/area.js'
 import type { ReadingContext } from '../pages/reading-context.js'
 import { ArticlePage, TopicPage } from '../pages/topic.js'
 import { renderDocument, type ShellProps } from '../shell.js'
-import type { Seo } from './seo.js'
+import type { PageNode, Seo } from './seo.js'
 
 export interface BuiltPage {
   path: string
@@ -17,6 +17,8 @@ export interface BuiltPage {
   type: string
   counterpart: string
   html: string
+  /** seo-5: the front-matter date, on topic and article pages only. */
+  lastmod?: string | null
 }
 
 type Base = Omit<ShellProps, 'children' | 'title'>
@@ -28,7 +30,12 @@ export function readingPages(
   ctx: ReadingContext,
   base: Base,
   formsScript: string,
-  seo: (path: string, counterpart: string, description: string | null) => Seo,
+  seo: (
+    path: string,
+    counterpart: string,
+    description: string | null,
+    extra?: { page?: PageNode; ogType?: 'website' | 'article' },
+  ) => Seo,
 ): BuiltPage[] {
   const { lang, content, config } = ctx
   const t = dict(lang)
@@ -42,16 +49,26 @@ export function readingPages(
     title: string,
     description: string | null,
     body: ReactElement,
+    date?: string | null,
   ) => {
+    // seo-3: topics and articles are MedicalWebPage with the date they show; articles are og:type article
+    const extra =
+      date === undefined
+        ? {}
+        : {
+            page: { type: 'MedicalWebPage' as const, name: title, dateModified: date },
+            ...(type === 'article' ? { ogType: 'article' as const } : {}),
+          }
     out.push({
       path,
       lang,
       type,
       counterpart,
+      ...(date === undefined ? {} : { lastmod: date }),
       html: renderDocument({
         ...base,
         title: `${title} | ${name}`,
-        seo: seo(path, counterpart, description),
+        seo: seo(path, counterpart, description, extra),
         alternate: { lang: other, href: counterpart },
         bodyClass: 'has-bar',
         ...(type === 'abroad' && config.abroad.form_on ? { formsScript } : {}),
@@ -77,6 +94,7 @@ export function readingPages(
       topic.title,
       topic.description,
       createElement(TopicPage, { ctx, topic }),
+      topic.date,
     )
   for (const article of content.articles)
     page(
@@ -86,6 +104,7 @@ export function readingPages(
       article.title,
       article.description,
       createElement(ArticlePage, { ctx, article }),
+      article.date,
     )
   page(
     'articles',

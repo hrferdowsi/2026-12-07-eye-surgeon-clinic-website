@@ -173,6 +173,10 @@ html[lang='en'] .bar__num {
     display: none;
   }
 }
+/* (cr-1, R14a) services at the office: each item is a link target and must not land under the header */
+.services li {
+  scroll-margin-block-start: 96px;
+}
 /* (Decisions cr-1 4, option A in build/cr-1/change-requests/cycle-2-frontend-developer-english-header-320.md)
    up to 360 px the English name, role, language word and menu button share 288 to 328 px of row.
    The name a step smaller and the spacing tighter keep the name on one line and the header 60 px

@@ -16,6 +16,8 @@ export interface Seo {
   imageAlt: string
   locale: string
   siteName: string
+  /** `og:type`: `article` on article pages (seo-3), `website` elsewhere. */
+  ogType: 'website' | 'article'
   /** The JSON-LD text, already safe inside a script element. */
   jsonLd: string | null
   verification: string | null
@@ -26,15 +28,37 @@ export function absolute(config: SiteConfig, path: string): string {
   return `${config.site.url.replace(/\/+$/, '')}${path}`
 }
 
-/** The head data of a built page at `path` whose counterpart is at `counterpart`. */
+/** The page itself in the structured data (seo-2, seo-3): `WebPage` on home, about and office,
+ *  `MedicalWebPage` with the date the page shows on topic and article pages. */
+export interface PageNode {
+  type: 'WebPage' | 'MedicalWebPage'
+  name: string
+  /** The front-matter `date` the page shows (YYYY-MM-DD); never the build time. */
+  dateModified?: string | null
+}
+
+/** The head data of a built page at `path` whose counterpart is at `counterpart`. `jsonLd`:
+ *  the doctor and the office (home, about, office); `portrait`: the served portrait for their
+ *  `image`. */
 export function seoFor(
   config: SiteConfig,
   lang: Lang,
   path: string,
   counterpart: string,
-  opts: { description: string; image: string | null; jsonLd?: boolean },
+  opts: {
+    description: string
+    image: string | null
+    jsonLd?: boolean
+    portrait?: string | null
+    page?: PageNode
+    ogType?: 'website' | 'article'
+  },
 ): Seo {
   const other = otherLang(lang)
+  const graph: Record<string, unknown>[] = [
+    ...(opts.jsonLd === true ? structuredData(config, lang, opts.portrait ?? null) : []),
+    ...(opts.page === undefined ? [] : [pageNode(config, lang, path, opts.page)]),
+  ]
   return {
     canonical: absolute(config, path),
     alternates: {
@@ -46,7 +70,9 @@ export function seoFor(
     imageAlt: `${config.doctor.name[lang]}, ${config.doctor.role[lang]}`,
     locale: lang === 'fa' ? 'fa_IR' : 'en_GB',
     siteName: config.doctor.name[lang],
-    jsonLd: opts.jsonLd === true ? jsonLdText(structuredData(config, lang)) : null,
+    ogType: opts.ogType ?? 'website',
+    jsonLd:
+      graph.length === 0 ? null : jsonLdText({ '@context': 'https://schema.org', '@graph': graph }),
     verification: config.site.search_verification,
   }
 }
@@ -97,15 +123,47 @@ const DAYS: Record<Weekday, string> = {
   fri: 'Friday',
 }
 
-/** `Physician` and `MedicalClinic` (R18): address, hours, both phones, the configured
- *  coordinates, the other spellings. No rating or review markup. */
-export function structuredData(config: SiteConfig, lang: Lang): Record<string, unknown> {
+/** One `@id` per entity for both languages: the Persian home's (seo-2). */
+export function entityIds(config: SiteConfig): { doctor: string; office: string } {
+  const home = absolute(config, paths.home('fa'))
+  return { doctor: `${home}#doctor`, office: `${home}#office` }
+}
+
+/** The page node: its address, name and language, about the doctor; `dateModified` only from
+ *  the shown date. Never `author` or `reviewedBy` (standards section 13a). */
+function pageNode(
+  config: SiteConfig,
+  lang: Lang,
+  path: string,
+  page: PageNode,
+): Record<string, unknown> {
+  const url = absolute(config, path)
+  return {
+    '@type': page.type,
+    '@id': url,
+    url,
+    name: page.name,
+    inLanguage: lang,
+    about: { '@id': entityIds(config).doctor },
+    ...(page.dateModified == null ? {} : { dateModified: page.dateModified }),
+  }
+}
+
+/** `Physician` and `MedicalClinic` (R18, seo-1, seo-2): the address in its parts, hours, the one
+ *  office number, the configured coordinates and Google map link, the other spellings, the
+ *  portrait, and `sameAs` exactly as configured. No rating, review, offer or price markup. */
+export function structuredData(
+  config: SiteConfig,
+  lang: Lang,
+  portrait: string | null = null,
+): Record<string, unknown>[] {
   const o = config.office
   const d = config.doctor
   const address = {
     '@type': 'PostalAddress',
-    streetAddress: o.address[lang],
-    addressCountry: 'IR',
+    streetAddress: o.postal.street[lang],
+    addressLocality: o.postal.locality[lang],
+    addressCountry: o.postal.country,
   }
   const geo = {
     '@type': 'GeoCoordinates',
@@ -121,37 +179,36 @@ export function structuredData(config: SiteConfig, lang: Lang): Record<string, u
     },
   ]
   const home = absolute(config, paths.home(lang))
-  const clinicId = `${home}#office`
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'Physician',
-        '@id': `${home}#doctor`,
-        name: d.name[lang],
-        alternateName: [d.name[otherLang(lang)], ...d.other_spellings],
-        description: d.role[lang],
-        medicalSpecialty: 'https://schema.org/Ophthalmology',
-        url: home,
-        telephone: o.phone,
-        address,
-        geo,
-        openingHoursSpecification: hours,
-        location: { '@id': clinicId },
-      },
-      {
-        '@type': 'MedicalClinic',
-        '@id': clinicId,
-        name: PAGE_TEXT[lang].clinicName(d.name[lang]),
-        url: absolute(config, paths.office(lang)),
-        telephone: o.phone,
-        address,
-        geo,
-        openingHoursSpecification: hours,
-        hasMap: absolute(config, paths.office(lang)),
-      },
-    ],
-  }
+  const ids = entityIds(config)
+  return [
+    {
+      '@type': 'Physician',
+      '@id': ids.doctor,
+      name: d.name[lang],
+      alternateName: [d.name[otherLang(lang)], ...d.other_spellings],
+      description: d.role[lang],
+      medicalSpecialty: 'https://schema.org/Ophthalmology',
+      url: home,
+      telephone: o.phone,
+      address,
+      geo,
+      openingHoursSpecification: hours,
+      location: { '@id': ids.office },
+      ...(portrait === null ? {} : { image: absolute(config, portrait) }),
+      ...(config.sameAs.length === 0 ? {} : { sameAs: config.sameAs }),
+    },
+    {
+      '@type': 'MedicalClinic',
+      '@id': ids.office,
+      name: PAGE_TEXT[lang].clinicName(d.name[lang]),
+      url: absolute(config, paths.office(lang)),
+      telephone: o.phone,
+      address,
+      geo,
+      openingHoursSpecification: hours,
+      hasMap: o.map_links.google,
+    },
+  ]
 }
 
 /** JSON inside <script>: `<` written as an escape, so no text can close the element. */
@@ -163,6 +220,8 @@ export interface SitemapPage {
   path: string
   lang: Lang
   counterpart: string
+  /** seo-5: only a content file's date (YYYY-MM-DD), never the build time. */
+  lastmod?: string | null
 }
 
 const xml = (s: string) =>
@@ -184,7 +243,8 @@ export function sitemap(config: SiteConfig, pages: readonly SitemapPage[]): stri
       pair.fa === undefined
         ? ''
         : `<xhtml:link rel="alternate" hreflang="x-default" href="${xml(absolute(config, pair.fa))}"/>`
-    return `<url><loc>${xml(absolute(config, p.path))}</loc>${links.join('')}${fallback}</url>`
+    const lastmod = p.lastmod == null ? '' : `<lastmod>${xml(p.lastmod)}</lastmod>`
+    return `<url><loc>${xml(absolute(config, p.path))}</loc>${lastmod}${links.join('')}${fallback}</url>`
   })
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
