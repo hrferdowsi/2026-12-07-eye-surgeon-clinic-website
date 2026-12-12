@@ -63,7 +63,7 @@ describe('db: opening and migrations', () => {
     expect(db.pragma('journal_mode', { simple: true })).toBe('wal')
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1)
     expect(db.pragma('busy_timeout', { simple: true })).toBe(BUSY_TIMEOUT_MS)
-    expect(db.pragma('user_version', { simple: true })).toBe(1)
+    expect(db.pragma('user_version', { simple: true })).toBe(2)
     expect(readable(db)).toBe(true)
     closeDatabase(db)
     expect(readable(db)).toBe(false)

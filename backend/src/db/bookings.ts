@@ -1,4 +1,5 @@
 // Queries on `booking` (architecture section 4). Times are UTC seconds.
+import type { AllLang } from '@clinic/shared'
 import type { Db } from './open.js'
 import { perConnection } from './statements.js'
 
@@ -15,7 +16,7 @@ export interface NewBooking {
   reason: string
   note: string
   heard_from: string | null
-  lang: 'fa' | 'en'
+  lang: AllLang
   source: 'web' | 'staff'
   created_at: number
 }
