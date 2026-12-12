@@ -126,12 +126,12 @@ office:
         fa: 'خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب)، پلاک ۵۸، طبقهٔ دوم، واحد ۴'
         en: 'Unit 4, 2nd floor, No. 58, Ziba St (Koodakan-e Minab), off Shariati St between Zafar and Mirdamad'
         ar: 'شارع شريعتي، بين ظفر وميرداماد، شارع زيبا (كودكان ميناب)، رقم 58، الطابق الثاني، الوحدة 4'
-        tg: 'хиёбони Шариатӣ, байни Зафар ва Мирдомод, кӯчаи Зибо (Кӯдакони Минаб), бинои 58, ошёнаи 3, воҳиди 4'
+        tg: 'хиёбони Шариатӣ, байни Зафар ва Мирдомод, кӯчаи Зибо (Кӯдакони Минаб), бинои 58, ошёнаи 3 (дар Эрон «ошёнаи 2» мегӯянд), воҳиди 4'
       locality: { fa: 'تهران', en: 'Tehran', ar: 'طهران', tg: 'Теҳрон' }
       country: 'IR'
     class: 1
     confirmed: true
-    source: 'changes/cr-1/request.md item cr-1-4; content/messages.md (Change request cr-1, seo-2)'
+    source: 'changes/cr-1/request.md item cr-1-4; content/messages.md (Change request cr-1, seo-2; cr-2, office.postal, bug cr-2-seo-p1-3)'
   office_line:
     value:
       fa: 'تهران، خیابان شریعتی، بین ظفر و میرداماد'

@@ -115,6 +115,10 @@ export function registerRequests(app: FastifyInstance, deps: RouteDeps): void {
         const key = request.params.viewKey
         const r = isViewKey(key) ? requestByViewKey(deps.db, key) : undefined
         if (r === undefined) return sendError(reply, deps.renderer, lang, 404)
+        // R43: the call request does not exist in Arabic or Tajik; its page is an unknown page there.
+        if (r.kind === 'call' && !CORE_LANGS.some((l) => l === lang)) {
+          return sendError(reply, deps.renderer, lang, 404)
+        }
         // R23: a number that is not Iranian is a request from abroad.
         const abroad = r.kind === 'abroad' || (r.phone !== null && !r.phone.startsWith('+98'))
         const vm: RequestDoneVM = {

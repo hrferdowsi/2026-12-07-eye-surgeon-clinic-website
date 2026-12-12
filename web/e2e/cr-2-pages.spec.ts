@@ -1,12 +1,13 @@
 // cr-2-T7 in the browser, on the sample build of the real content: the Arabic and Tajik static
 // pages as designed (DS-9, DS-17 to DS-21; BA-2, BA-9, BA-14, BA-15; MK-12, MK-13, MK-15).
 import { paths, type Lang } from '@clinic/shared'
-import { testConfig } from '@clinic/shared/fixtures'
+import { testConfig, TOKEN } from '@clinic/shared/fixtures'
 import { expect, test, type Page } from '@playwright/test'
 import { cityLine, formatPhone } from '../dist/format.js'
 import { dict } from '../dist/i18n/index.js'
 import { places } from '../dist/i18n/places.js'
-import { baseUrl } from './support/env.js'
+import { createRenderer } from '../dist/renderer.js'
+import { baseUrl, outDir } from './support/env.js'
 
 const config = testConfig('sample')
 const KEY_LANGS = ['ar', 'tg'] as const
@@ -212,3 +213,55 @@ test('DS-9: Persian and English pages show no languages line', async ({ page }) 
     await expect(page.locator('.langs-line'), path).toHaveCount(0)
   }
 })
+
+// Bug cr-2-sit2-mobile-1 (DS-21): the divider shares no value with the prompt, so an empty form
+// opens on the prompt, and a refused form keeps the country that was sent.
+const countrySelect = (page: Page) =>
+  page.locator('select[name="country"]').evaluate((s) => {
+    const select = s as HTMLSelectElement
+    return {
+      value: select.value,
+      index: select.selectedIndex,
+      marked: select.querySelectorAll('option[selected]').length,
+      dividers: select.querySelectorAll('option[disabled]').length,
+      prompt: select.options[0]?.value,
+    }
+  })
+
+for (const lang of ['ar', 'tg', 'fa', 'en'] as const)
+  test(`DS-21, cr-2-sit2-mobile-1: the empty ${lang} contact form opens on its prompt, with one option marked selected`, async ({
+    page,
+  }) => {
+    await open(page, paths.abroad(lang))
+    expect(await countrySelect(page)).toEqual({
+      value: '',
+      index: 0,
+      marked: 1,
+      dividers: lang === 'ar' || lang === 'tg' ? 1 : 0,
+      prompt: '',
+    })
+  })
+
+for (const lang of KEY_LANGS)
+  test(`DS-21, cr-2-sit2-mobile-1: a refused ${lang} contact form keeps the country that was sent selected`, async ({
+    page,
+  }) => {
+    const renderer = createRenderer(outDir('sample'))
+    const first = config.abroad.countries_first[lang][0] ?? ''
+    const rest = lang === 'ar' ? 'TJ' : 'IQ'
+    for (const country of [first, rest]) {
+      const html = renderer.requestForm(
+        {
+          kind: 'abroad',
+          form: { token: TOKEN, values: { country }, errors: [], problem: 'failed' },
+        },
+        lang,
+      )
+      await page.setContent(html)
+      const seen = await countrySelect(page)
+      expect({ value: seen.value, marked: seen.marked }, country).toEqual({
+        value: country,
+        marked: 1,
+      })
+    }
+  })

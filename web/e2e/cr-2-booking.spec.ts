@@ -45,6 +45,31 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
     await expect(line).toBeHidden()
   })
 
+// Bug cr-2-sit2-mobile-2: the check page has the same line, so its first screen holds the number.
+for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
+  test(`BA-4, cr-2-sit2-mobile-2: at 360 by 640 the check page shows a visible call link with the office number as digits in the first screen (${lang})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await settled(page, state(lang, 'check'))
+    const number = formatPhone(config.office.phone, lang)
+    const found = await page.locator('a[href^="tel:"]').evaluateAll(
+      (links, n) =>
+        links.some((a) => {
+          const r = a.getBoundingClientRect()
+          return (
+            a.checkVisibility() &&
+            r.width > 0 &&
+            r.top >= 0 &&
+            r.bottom <= innerHeight &&
+            a.textContent.includes(n)
+          )
+        }),
+      number,
+    )
+    expect(found).toBe(true)
+  })
+
 for (const lang of ['ar', 'tg'] as const) {
   test(`DS-23, MK-16, R43: the ${lang} booking page has no request form; under the week the abroad sentence and one button to the contact page; the legend says Tehran time; the call line ends with the office's language`, async ({
     page,

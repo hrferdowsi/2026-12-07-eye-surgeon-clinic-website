@@ -4,6 +4,7 @@
 import { paths, type CheckVM, type FormState, type TicketVM } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { DangerNotice, ErrorSummary, TextField, type FormCtx } from '../components/form-parts.js'
+import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { slotLabel } from '../format-time.js'
 import { dict } from '../i18n/index.js'
@@ -118,6 +119,12 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
       <h1 id="check-h" tabIndex={-1}>
         {t.heading}
       </h1>
+      {/* BA-4, R4 (bug cr-2-sit2-mobile-2): the booking page's line, so that under 48rem, where
+          the header hides its call link, the number is in the first screen. */}
+      <p className="booking-phone">
+        <span>{dict(lang).home.officePhone}</span> <Phone ctx={ctx} />
+        <LanguagesLine ctx={ctx} />
+      </p>
       <div className="stack-l check" data-form-region="check">
         {vm.step === 'form' ? <CheckForm ctx={ctx} form={vm.form} /> : null}
         {vm.step === 'result' ? (
