@@ -100,3 +100,16 @@ for (const [what, files] of Object.entries({
     assert.equal(result.status, 0, result.stderr)
   })
 }
+
+// R2 reads sources only (cr-2): built output carries Arabic on purpose (the language switch).
+test('R2: a built file under out/ with the Arabic yeh is not a finding', () => {
+  const built = `<html lang="fa"><a lang="ar" hreflang="ar">${arabic}</a></html>\n`
+  const result = scanWith({ ...clean, 'out/public/index.html': built })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('R2: the same text in a source file under content/fa/ is still a finding', () => {
+  const result = scanWith({ ...clean, 'content/fa/pages/a.md': `---\ntitle: ${arabic}\n---\n` })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /R2/)
+})
