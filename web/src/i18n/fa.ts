@@ -10,11 +10,12 @@ export const fa: Dict = {
   skip: 'رفتن به متن صفحه',
   siteSections: 'بخش‌های سایت',
   menu: 'فهرست',
-  otherLanguage: 'English',
   call: 'تماس با مطب',
   book: 'گرفتن نوبت',
   callAndBook: 'تماس و نوبت',
   officeLabel: 'مطب:',
+  tehranTime: 'به وقت تهران',
+  rangeTo: 'تا',
   nav: {
     about: 'دربارهٔ دکتر',
     office: 'مطب و مسیر',

@@ -3,6 +3,8 @@
 // ("Screens that reuse a template"), so its words and any other sentence the design does not give
 // are marked "W7" and listed in the cycle report for the designer. Facts come from SiteConfig.
 import type { Lang } from '@clinic/shared'
+import { placesAr } from './ar.js'
+import { placesTg } from './tg.js'
 
 export interface PlacesDict {
   about: {
@@ -108,6 +110,8 @@ const en: PlacesDict = {
   },
 }
 
+const PLACES: Record<Lang, PlacesDict> = { fa, en, ar: placesAr, tg: placesTg }
+
 export function places(lang: Lang): PlacesDict {
-  return lang === 'fa' ? fa : en
+  return PLACES[lang]
 }

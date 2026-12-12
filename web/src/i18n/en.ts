@@ -10,11 +10,12 @@ export const en: Dict = {
   skip: 'Skip to the page content',
   siteSections: 'Site sections',
   menu: 'Menu',
-  otherLanguage: 'فارسی',
   call: 'Call the office',
   book: 'Book a visit',
   callAndBook: 'Call and book',
   officeLabel: 'Office:',
+  tehranTime: 'Tehran time',
+  rangeTo: 'to',
   nav: {
     about: 'About the doctor',
     office: 'Office and directions',
