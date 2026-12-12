@@ -203,6 +203,16 @@ describe('booking: refusals answer the page with what was sent, never the trap',
   })
 })
 
+describe('booking: the shared phone rule', () => {
+  it('cr-2-T1: a number starting 00 is stored as +, here +968 from "00968 9123 4567"', async () => {
+    const t = await testApp()
+    const res = await post(t.app, '/booking/', body({ tel: '00968 9123 4567' }))
+    expect(res.statusCode).toBe(303)
+    const row = t.db.prepare<[], { phone: string }>('SELECT phone FROM booking').get()
+    expect(row?.phone).toBe('+96891234567')
+  })
+})
+
 describe('booking: the ticket and the calendar file', () => {
   it('R22, criterion 5: the addresses hold only the view key and the ticket no patient detail', async () => {
     const t = await testApp()

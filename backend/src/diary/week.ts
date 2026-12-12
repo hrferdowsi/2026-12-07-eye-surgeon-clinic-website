@@ -7,8 +7,10 @@
 // - openTimes: grid times starting in the week that are not closed, or that hold a booking (the
 //   day list shows such a time as the booking, R33), so bookedTimes never exceeds openTimes.
 import {
+  ALL_LANGS,
   instantOf,
   weekdayOf,
+  type AllLang,
   type SiteConfig,
   type StaffWeekVM,
   type TehranDate,
@@ -54,7 +56,7 @@ export function staffWeek(
 
   const bookings = bookingsMadeBetween(db, from, to)
   const requests = requestsMadeBetween(db, from, to)
-  const byLang: StaffWeekVM['byLang'] = { fa: 0, en: 0 }
+  const byLang = Object.fromEntries(ALL_LANGS.map((l) => [l, 0])) as Record<AllLang, number>
   const byReason: StaffWeekVM['byReason'] = {}
   const byHeardFrom: StaffWeekVM['byHeardFrom'] = {}
   let children = 0
