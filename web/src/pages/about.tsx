@@ -125,7 +125,7 @@ export function AboutPage({ ctx }: { ctx: PageContext }): ReactElement {
           )}
           <div className="prose">
             <h2>{a.sees}</h2>
-            <p>{a.seesLine(config.office.office_line[lang], hoursLine(config, lang))}</p>
+            <p>{a.seesLine(config.office.postal.locality[lang], hoursLine(config, lang))}</p>
             <p>
               <a href={paths.office(lang)}>{a.officeLink}</a>
             </p>

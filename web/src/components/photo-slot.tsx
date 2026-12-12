@@ -1,36 +1,27 @@
-// A photograph slot (design-spec "Photographs", R8): three configured states. A photograph is
-// shown through the pipeline; a placeholder is one labelled picture saying what will be there;
-// hidden renders nothing.
+// A building photograph on the office page (cr-2-2, cr-2-4c; design-spec S5 and "Photographs",
+// DS-15): set and shown with its caption, or not set and absent. It never draws a placeholder.
 import type { Lang } from '@clinic/shared'
 import type { ReactElement } from 'react'
-import { dict, type PhotoSlotName } from '../i18n/index.js'
+import { dict, type BuildingSlot } from '../i18n/index.js'
 import type { ImageSet } from '../images/pipeline.js'
 import { Picture } from './picture.js'
 
-export type SlotState = 'placeholder' | 'hidden' | { photo: string }
-
-export interface PhotoSlotProps {
-  slot: PhotoSlotName
-  state: SlotState
+export interface BuildingShotProps {
+  slot: BuildingSlot
   lang: Lang
-  /** The pipeline's output for the slot, present when the state is a photograph. */
+  /** The doctor's name in the page's language, for the panel's alternative text. */
+  name: string
+  /** The pipeline's output for the slot; undefined when the slot holds no photograph. */
   image: ImageSet | undefined
 }
 
-export function PhotoSlot({ slot, state, lang, image }: PhotoSlotProps): ReactElement | null {
-  const t = dict(lang).photoSlot
-  if (state === 'hidden') return null
-  if (state === 'placeholder' || image === undefined) {
-    return (
-      <div className="slot-photo" role="img" aria-label={`${t.placeholder}: ${t.what[slot]}`}>
-        <b>{t.placeholder}</b>
-        <span>{`${t.what[slot]}${lang === 'fa' ? '، ' : ', '}${t.ratio}`}</span>
-      </div>
-    )
-  }
+export function BuildingShot({ slot, lang, name, image }: BuildingShotProps): ReactElement | null {
+  if (image === undefined) return null
+  const t = dict(lang).building[slot]
   return (
-    <div className="slot-photo slot-photo--set">
-      <Picture image={image} alt={t.what[slot]} />
-    </div>
+    <figure className={`shot shot--${slot === 'slot_3' ? 'front' : 'panel'}`}>
+      <Picture image={image} alt={t.alt(name)} />
+      <figcaption>{t.caption}</figcaption>
+    </figure>
   )
 }

@@ -65,3 +65,30 @@ export async function referenceOn(page: Page): Promise<string> {
   const shown = (await page.locator('.ref').first().innerText()).replace(/\s/g, '')
   return shown.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
 }
+
+/** DS-2, DS-22 (cr-2-4a): on a page showing a ticket the address is given once, in the ticket
+ *  between the date and the phone, and the footer has the office link and no address. */
+export async function addressOnceInTicket(page: Page, lang: Lang): Promise<string[]> {
+  return page.evaluate(
+    ({ link }) => {
+      const problems: string[] = []
+      const address = document.querySelector('.ticket dd')?.textContent ?? ''
+      if (address === '') return ['no address in the ticket']
+      const seen = document.body.innerText.split(address).length - 1
+      if (seen !== 1) problems.push(`the address is shown ${String(seen)} times`)
+      const foot = document.querySelector('footer.foot')
+      if (foot?.textContent.includes(address) !== false)
+        problems.push('the footer gives the address')
+      if (foot?.querySelector(`a[href="${link}"]`) == null)
+        problems.push('no office link in the footer')
+      const when = document.querySelector('.ticket__when')
+      const dl = document.querySelector('.ticket dl')
+      const first = dl?.querySelector('div')
+      if (when === null || dl === null || when.nextElementSibling !== dl)
+        problems.push('the address does not follow the date')
+      if (first?.querySelector('a[href^="tel:"]') != null) problems.push('the phone comes first')
+      return problems
+    },
+    { link: paths.office(lang) },
+  )
+}

@@ -5,13 +5,20 @@ import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
 import { Branch, Sketch, Strings } from '../components/drawings.js'
-import { mapApps, Phone } from '../components/footer.js'
+import { Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
-import { PhotoSlot } from '../components/photo-slot.js'
 import { Picture } from '../components/picture.js'
-import { formatPhone, hoursLine, officeDays, telHref, weekFromSaturday } from '../format.js'
+import {
+  cityLine,
+  formatPhone,
+  hoursLine,
+  officeDays,
+  telHref,
+  weekFromSaturday,
+} from '../format.js'
 import { dict } from '../i18n/index.js'
+import { places } from '../i18n/places.js'
 
 function Hero({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
@@ -35,16 +42,22 @@ function Hero({ ctx }: { ctx: PageContext }): ReactElement {
           {config.doctor.fellowship_line === null ? null : (
             <p className="hero__fellow">{config.doctor.fellowship_line[lang]}</p>
           )}
+          {/* DS-10: no street. Persian: the city, then the hours; English: one hours line. */}
           <ul className="hero__office">
-            <li>
-              <Icon name="pin" />
-              <span>
-                <b>{t.officeLabel}</b> {config.office.office_line[lang]}
-              </span>
-            </li>
+            {lang === 'fa' ? (
+              <li>
+                <Icon name="pin" />
+                <span>
+                  <b>{t.officeLabel}</b> {cityLine(config, lang)}
+                </span>
+              </li>
+            ) : null}
             <li>
               <Icon name="clock" />
-              <span>{hoursLine(config, lang)}</span>
+              <span>
+                {lang === 'fa' ? null : <b>{`${t.officeLabel} `}</b>}
+                {hoursLine(config, lang)}
+              </span>
             </li>
           </ul>
           <div className="hero__actions">
@@ -181,59 +194,39 @@ function About({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
+/** The office strip (DS-11, cr-2-4a, cr-2-2): days and hours, the number and one way to the
+ *  office page; no address, no map chip, no photograph. */
 function Office({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang).home
-  const apps = mapApps(ctx)
-  const slot = config.photos.slots.slot_3
   return (
     <section className="sec sec--tint" aria-labelledby="h-office">
-      <div className="wrap split">
-        <div className="stack">
-          <h2 className="sec__h" id="h-office">
-            {t.officeHeading}
-          </h2>
-          <p>{config.office.own_site_line[lang]}</p>
-          <dl className="facts">
-            <div>
-              <dt>
-                <Icon name="pin" />
-                {t.address}
-              </dt>
-              <dd>{config.office.address[lang]}</dd>
-            </div>
-            <div>
-              <dt>
-                <Icon name="phone" />
-                {t.officePhone}
-              </dt>
-              <dd>
-                <Phone ctx={ctx} />
-              </dd>
-            </div>
-            <div>
-              <dt>
-                <Icon name="clock" />
-                {t.daysAndHours}
-              </dt>
-              <dd>{hoursLine(config, lang)}</dd>
-            </div>
-          </dl>
-          {apps.length === 0 ? null : (
-            <div className="maps" role="group" aria-label={t.mapsIn}>
-              {apps.map((app) => (
-                <a key={app.key} className="chip" href={app.href} rel="noopener">
-                  <Icon name="pin" />
-                  {app.label}
-                </a>
-              ))}
-            </div>
-          )}
-          <p>
-            <a href={paths.office(lang)}>{t.directionsLink}</a>
-          </p>
-        </div>
-        <PhotoSlot slot="slot_3" state={slot} lang={lang} image={ctx.images.get('slot_3')} />
+      <div className="wrap office-strip">
+        <h2 className="sec__h" id="h-office">
+          {t.officeHeading}
+        </h2>
+        <dl className="facts">
+          <div>
+            <dt>
+              <Icon name="clock" />
+              {t.daysAndHours}
+            </dt>
+            <dd>{hoursLine(config, lang)}</dd>
+          </div>
+          <div>
+            <dt>
+              <Icon name="phone" />
+              {t.officePhone}
+            </dt>
+            <dd>
+              <Phone ctx={ctx} />
+            </dd>
+          </div>
+        </dl>
+        <a className="btn btn--line" href={paths.office(lang)}>
+          <Icon name="pin" />
+          {places(lang).about.officeLink}
+        </a>
       </div>
     </section>
   )

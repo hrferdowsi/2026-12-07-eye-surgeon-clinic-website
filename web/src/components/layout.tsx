@@ -4,7 +4,7 @@ import type { ReactElement, ReactNode } from 'react'
 import type { PAGE_TYPES } from '@clinic/shared'
 import { dict } from '../i18n/index.js'
 import type { PageContext } from './context.js'
-import { Footer } from './footer.js'
+import { Footer, type FooterPlace } from './footer.js'
 import { ActionBar, Header } from './header.js'
 import { Picture } from './picture.js'
 
@@ -77,7 +77,8 @@ export function Layout(p: LayoutProps): ReactElement {
           <LicenceBox ctx={p.ctx} pageType={p.pageType} position="above_footer" />
         </div>
       </main>
-      <Footer ctx={p.ctx} />
+      {/* DS-2: the office page is the address, so its footer gives neither address nor link. */}
+      <Footer ctx={p.ctx} place={p.pageType === 'office' ? 'none' : 'address'} />
     </>
   )
 }
@@ -90,6 +91,8 @@ export function TaskLayout(p: {
   ctx: PageContext
   pageType: PageType | null
   alternate: string
+  /** DS-2, DS-22: 'link' where the page shows a ticket, which carries the address. */
+  footer?: FooterPlace
   children: ReactNode
 }): ReactElement {
   const box = p.ctx.config.licence.box
@@ -102,7 +105,7 @@ export function TaskLayout(p: {
           <LicenceBox ctx={p.ctx} pageType={p.pageType} position={box.position} />
         )}
       </main>
-      <Footer ctx={p.ctx} />
+      <Footer ctx={p.ctx} place={p.footer ?? 'address'} />
     </>
   )
 }

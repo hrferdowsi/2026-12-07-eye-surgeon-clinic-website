@@ -7,14 +7,17 @@
 // configured coordinates differ from the drawing's, so a moved office is redrawn, not just re-pinned.
 // cr-1 (cr-1-4, cr-1-5; Decisions cr-1 11): no station and no building name; the office is
 // labelled by its number, and the drawing is 50 units shorter. No coordinate above y = 200 moved.
+// cr-2-4b (S5, DS-14): the building is on the south side of Ziba St, so the pin (four fifths of its
+// old size) and the dashed box are below the street line, the street's name above it, the office's
+// labels beside the pin; the drawing is 12 units taller. The drawn-for coordinates are unchanged.
 import type { Lang, SiteConfig } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { digits } from '../format.js'
 import { places } from '../i18n/places.js'
 
 export const DRAWN_FOR = { lat: 35.76342180918459, lng: 51.444962346314256 } as const
-export const VIEW = { width: 360, height: 250 } as const
-const PIN = { x: 193, y: 146 } as const
+export const VIEW = { width: 360, height: 262 } as const
+export const PIN = { x: 193, y: 204 } as const
 const METRES_PER_DEGREE = 111_320
 
 /** The pin's tip in drawing units for the configured coordinates. */
@@ -37,14 +40,12 @@ interface Labels {
   office: string
   unit: string
   north: string
-  /** The centre of the office's two lines, clear of the north arrow. */
-  officeX: number
 }
 
-// The drawing's own labels. English: W7 (no English office mockup).
+// The drawing's own labels (design src/build.mjs MAPT).
 const LABELS: Record<Lang, Labels> = {
   fa: {
-    name: 'نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد.',
+    name: 'نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، در ضلع جنوبی خیابان، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد.',
     shariati: 'خیابان شریعتی',
     ziba: 'خیابان زیبا (کودکان میناب)',
     zafar: 'به سوی ظفر',
@@ -52,18 +53,16 @@ const LABELS: Record<Lang, Labels> = {
     office: 'مطب، پلاک ۵۸',
     unit: 'طبقهٔ دوم، واحد ۴',
     north: 'شمال',
-    officeX: 240,
   },
   en: {
-    name: 'A simple map: the office at No. 58, Ziba St (Koodakan-e Minab), a short way in from Shariati St, between Zafar and Mirdamad.',
+    name: 'Simple map: the office is at No. 58 Ziba St (Koodakan-e Minab), on the south side of the street, a short way in from Shariati St, between Zafar and Mirdamad.',
     shariati: 'Shariati St',
     ziba: 'Ziba St (Koodakan-e Minab)',
     zafar: 'to Zafar',
     mirdamad: 'to Mirdamad',
     office: 'Office, No. 58',
-    unit: '2nd floor, Unit 4',
+    unit: '2nd floor, unit 4',
     north: 'North',
-    officeX: 224,
   },
 }
 
@@ -79,36 +78,36 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
         aria-label={l.name}
       >
         <path className="st" d="M131,161 H352" />
-        <path className="st st--main" d="M120,10 V240" />
+        <path className="st st--main" d="M120,10 V252" />
         <text x="120" y="70" textAnchor="middle" transform="rotate(-90 120 70)" dy="5">
           {l.shariati}
         </text>
-        <text x="255" y="190" textAnchor="middle" className="t-soft">
+        <text x="248" y="141" textAnchor="middle" className="t-soft">
           {l.ziba}
         </text>
         <path className="ar" d="M98,36 V18 m-5,6 5,-6 5,6" />
         <text x="52" y="32" textAnchor="middle" className="t-soft">
           {l.zafar}
         </text>
-        <path className="ar" d="M144,214 V232 m-5,-6 5,6 5,-6" />
-        <text x="206" y="230" textAnchor="middle" className="t-soft">
+        <path className="ar" d="M144,226 V244 m-5,-6 5,6 5,-6" />
+        <text x="206" y="242" textAnchor="middle" className="t-soft">
           {l.mirdamad}
         </text>
-        <rect className="bldg" x={x - 17} y={y - 22} width="34" height="26" rx="3" />
+        <rect className="bldg" x={x - 17} y={y - 24} width="34" height="26" rx="3" />
         <path
           className="pin"
           data-pin={`${String(x)},${String(y)}`}
-          d={`M${String(x)},${String(y)} c-10,-12 -15,-18 -15,-26 a15,15 0 0 1 30,0 c0,8 -5,14 -15,26Z`}
+          d={`M${String(x)},${String(y)} c-8,-9.6 -12,-14.4 -12,-20.8 a12,12 0 0 1 24,0 c0,6.4 -4,11.2 -12,20.8Z`}
         />
-        <circle className="pin-dot" cx={x} cy={y - 26} r="5" />
-        <text x={l.officeX} y="60" textAnchor="middle" className="t-b">
+        <circle className="pin-dot" cx={x} cy={Math.round((y - 20.8) * 10) / 10} r="4" />
+        <text x="282" y="192" textAnchor="middle" className="t-b">
           {l.office}
         </text>
-        <text x={l.officeX} y="80" textAnchor="middle" className="t-soft">
+        <text x="282" y="212" textAnchor="middle" className="t-soft">
           {l.unit}
         </text>
-        <path className="ar" d="M338,30 V12 m-5,6 5,-6 5,6" />
-        <text x="338" y="47" textAnchor="middle" className="t-soft">
+        <path className="ar" d="M326,30 V12 m-5,6 5,-6 5,6" />
+        <text x="326" y="47" textAnchor="middle" className="t-soft">
           {l.north}
         </text>
       </svg>

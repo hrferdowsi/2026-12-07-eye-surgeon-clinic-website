@@ -1,5 +1,6 @@
-// W2: the image pipeline, the Picture component and the photograph slot.
-import { mkdtempSync, readFileSync } from 'node:fs'
+// W2: the image pipeline, the Picture component and the photograph slot. cr-2-4c (DS-15, DS-16):
+// the building's two photographs, their sizes, byte budgets and the absence of metadata.
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PRODUCT_ROOT } from '@clinic/shared/fixtures'
@@ -9,22 +10,46 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { PublicDir } from '../src/build/assets.js'
-import { PhotoSlot } from '../src/components/photo-slot.js'
+import { BuildingShot } from '../src/components/photo-slot.js'
 import { Picture, PreloadImage } from '../src/components/picture.js'
-import { imageEntries, PORTRAIT, THEATRE, type ImageEntry } from '../src/images/manifest.js'
+import {
+  FRONT_LIMIT,
+  imageEntries,
+  PANEL_LIMIT,
+  PORTRAIT,
+  THEATRE,
+  type ImageEntry,
+} from '../src/images/manifest.js'
 import { ImageLimitError, processImage, type ImageSet } from '../src/images/pipeline.js'
 
 const outDir = () => mkdtempSync(join(tmpdir(), 'web-images-'))
 let dir: string
 let portrait: ImageSet
 let theatre: ImageSet
+let front: ImageSet
+let panel: ImageSet
+
+const entry = (name: string) => {
+  const found = imageEntries(testConfig('sample')).find((e) => e.name === name)
+  if (found === undefined) throw new Error(`${name}: not in the manifest`)
+  return found
+}
 
 beforeAll(async () => {
   dir = outDir()
   const out = new PublicDir(dir)
   portrait = await processImage(PORTRAIT, PRODUCT_ROOT, out.emit)
   theatre = await processImage(THEATRE, PRODUCT_ROOT, out.emit)
+  front = await processImage(entry('slot_3'), PRODUCT_ROOT, out.emit)
+  panel = await processImage(entry('slot_4'), PRODUCT_ROOT, out.emit)
 }, 60_000)
+
+/** The metadata a served file carries, read back with sharp; GPS lives inside EXIF. */
+async function metadataOf(bytes: Buffer) {
+  const meta = await sharp(bytes).metadata()
+  return { exif: meta.exif, icc: meta.icc, xmp: meta.xmp, iptc: meta.iptc }
+}
+const NONE = { exif: undefined, icc: undefined, xmp: undefined, iptc: undefined }
 
 const file = (path: string) => readFileSync(join(dir, path))
 
@@ -45,16 +70,54 @@ describe('image pipeline', () => {
     }
   })
 
-  it('R8: no output carries metadata (EXIF, ICC, XMP, IPTC)', async () => {
-    for (const f of [...portrait.files, ...theatre.files]) {
-      const meta = await sharp(file(f.path)).metadata()
-      expect({ exif: meta.exif, icc: meta.icc, xmp: meta.xmp, iptc: meta.iptc }).toEqual({
-        exif: undefined,
-        icc: undefined,
-        xmp: undefined,
-        iptc: undefined,
+  it('R8, DS-16: no output carries metadata (EXIF and its GPS, ICC, XMP, IPTC), the building photographs included', async () => {
+    const all = [...portrait.files, ...theatre.files, ...front.files, ...panel.files]
+    expect(front.files).toHaveLength(6)
+    expect(panel.files).toHaveLength(3)
+    for (const f of all) expect(await metadataOf(file(f.path)), f.path).toEqual(NONE)
+  })
+
+  it('DS-16 companion: a source carrying EXIF with GPS, an ICC profile and XMP comes out of the pipeline without them', async () => {
+    const src = mkdtempSync(join(tmpdir(), 'web-meta-'))
+    const tagged = await sharp(file(panel.src))
+      .withExif({
+        IFD0: { Make: 'PhoneMaker', Model: 'Phone' },
+        IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '35/1 45/1 48/1' },
       })
-    }
+      .withIccProfile('p3')
+      .withXmp(
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"/></x:xmpmeta>',
+      )
+      .jpeg()
+      .toBuffer()
+    writeFileSync(join(src, 'tagged.jpg'), tagged)
+    const seeded = await metadataOf(tagged)
+    expect(seeded.exif).toBeDefined()
+    expect(seeded.icc).toBeDefined()
+    expect(seeded.xmp).toBeDefined()
+    const set = await processImage(
+      { ...entry('slot_4'), name: 'tagged', source: 'tagged.jpg' },
+      src,
+      new PublicDir(dir).emit,
+    )
+    for (const f of set.files) expect(await metadataOf(file(f.path)), f.path).toEqual(NONE)
+  })
+
+  it('DS-15, DS-16: the front at 600 and 900 px (15:11), the 900 px AVIF at most 35 kB; the panel at 492 px, at most 12 kB', () => {
+    const sizes = (set: ImageSet) => [
+      ...new Set(set.files.map((f) => `${String(f.width)}x${String(f.height)}`)),
+    ]
+    expect(sizes(front)).toEqual(['600x440', '900x660'])
+    expect(sizes(panel)).toEqual(['492x382'])
+    expect([front.width, front.height]).toEqual([600, 440])
+    expect(FRONT_LIMIT).toBe(35_000)
+    expect(PANEL_LIMIT).toBe(12_000)
+    const avif = (set: ImageSet, width: number) =>
+      set.files.find((f) => f.format === 'avif' && f.width === width)?.bytes
+    expect(avif(front, 900)).toBeLessThanOrEqual(35_000)
+    expect(avif(panel, 492)).toBeLessThanOrEqual(12_000)
+    for (const f of [...front.files, ...panel.files])
+      expect(file(f.path).length, f.path).toBe(f.bytes)
   })
 
   it('R8: nothing is upscaled; a width above the source is left out', async () => {
@@ -84,10 +147,17 @@ describe('image pipeline', () => {
   })
 
   it('R7, R8: configured slot photographs and the licence images join the manifest', () => {
-    expect(imageEntries(testConfig('sample')).map((e) => e.name)).toEqual(['portrait', 'theatre'])
+    expect(imageEntries(testConfig('sample')).map((e) => e.name)).toEqual([
+      'portrait',
+      'theatre',
+      'slot_3',
+      'slot_4',
+    ])
     expect(imageEntries(testConfig('filled')).map((e) => e.name)).toEqual([
       'portrait',
       'theatre',
+      'slot_3',
+      'slot_4',
       'licence-qr',
       'licence-side',
     ])
@@ -96,7 +166,7 @@ describe('image pipeline', () => {
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
 
-describe('Picture and the photograph slot', () => {
+describe('Picture and the building photographs', () => {
   it('M7: Picture takes width, height, srcset and sizes from the pipeline only', () => {
     const out = html(createElement(Picture, { image: portrait, alt: 'portrait' }))
     expect(out).toContain(`width="${String(portrait.width)}" height="${String(portrait.height)}"`)
@@ -121,34 +191,24 @@ describe('Picture and the photograph slot', () => {
     expect(link).toContain('fetchPriority="high"')
   })
 
-  it('R8: a placeholder slot is one labelled picture; a hidden slot renders nothing', () => {
-    const placeholder = html(
-      createElement(PhotoSlot, {
-        slot: 'slot_3',
-        state: 'placeholder',
-        lang: 'fa',
-        image: undefined,
-      }),
-    )
-    expect(placeholder).toBe(
-      '<div class="slot-photo" role="img" aria-label="جای عکس: نمای ساختمان از خیابان"><b>جای عکس</b><span>نمای ساختمان از خیابان، ۳ در ۲</span></div>',
-    )
-    const hidden = html(
-      createElement(PhotoSlot, { slot: 'slot_3', state: 'hidden', lang: 'en', image: undefined }),
-    )
-    expect(hidden).toBe('')
-  })
-
-  it('R8: a slot with a photograph shows the pipeline picture', () => {
+  it('DS-15: a building photograph is a figure with its alternative text and caption; unset, nothing', () => {
     const out = html(
-      createElement(PhotoSlot, {
+      createElement(BuildingShot, {
         slot: 'slot_4',
-        state: { photo: 'content/photos/theatre.png' },
         lang: 'en',
-        image: theatre,
+        name: 'Dr Ahmadali Ferdowsi',
+        image: panel,
       }),
     )
-    expect(out).toContain('alt="The entrance and the signboard"')
-    expect(out).toContain(theatre.src)
+    expect(out).toMatch(/^<figure class="shot shot--panel"><picture>/)
+    expect(out).toContain(
+      'alt="Dr Ahmadali Ferdowsi&#x27;s panel above the building&#x27;s entrance"',
+    )
+    expect(out).toContain('<figcaption>Look for this panel above the entrance</figcaption>')
+    expect(out).toContain(panel.src)
+    const unset = html(
+      createElement(BuildingShot, { slot: 'slot_3', lang: 'fa', name: 'x', image: undefined }),
+    )
+    expect(unset).toBe('')
   })
 })

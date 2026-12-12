@@ -162,12 +162,12 @@ office:
     source: 'R6; business-plan.md section 9 item 14'
   location_line:
     value:
-      fa: 'مطب در خیابان زیبا (کودکان میناب) است، در ضلع شرقی خیابان شریعتی، بین ظفر و میرداماد.'
-      en: 'The office is in Ziba St (Koodakan-e Minab), on the east side of Shariati St, between Zafar and Mirdamad.'
+      fa: 'از خیابان شریعتی وارد خیابان زیبا (کودکان میناب) شوید. ساختمان پلاک ۵۸ در ضلع جنوبی آن است، دست راست وقتی از شریعتی می‌آیید، و نام دکتر فردوسی روی تابلوی بالای ورودی است.'
+      en: "From Shariati St, turn into Ziba St (Koodakan-e Minab). No. 58 is on its south side, on your right as you come from Shariati St, with Dr Ferdowsi's name on the panel above the entrance."
       ar: 'من شارع شريعتي ادخل شارع زيبا (كودكان ميناب). المبنى رقم 58 على جانبه الجنوبي، على يمينك وأنت قادم من شارع شريعتي، واسم الدكتور فردوسي على اللوحة فوق المدخل.'
       tg: 'Аз хиёбони Шариатӣ ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои рақами 58 дар тарафи ҷанубии он аст, дар тарафи рости шумо, вақте ки аз хиёбони Шариатӣ меоед, ва номи духтур Фирдавсӣ дар лавҳаи болои даромадгоҳ навишта шудааст.'
     class: 2
-    source: 'changes/cr-1/request.md item cr-1-5; content/messages.md (Change request cr-1); R14; ar and tg: content/messages.md (Change request cr-2)'
+    source: 'changes/cr-2/request.md item cr-2-4a; content/messages.md (Change request cr-2); R14'
   services:
     value:
       - id: glasses
@@ -404,6 +404,9 @@ licence:
 
 photos:
   slots:
-    value: { slot_3: placeholder, slot_4: placeholder, slot_5: placeholder }
+    value:
+      slot_3: { photo: content/photos/building-front.jpg }
+      slot_4: { photo: content/photos/doctor-panel.jpg }
+      slot_5: placeholder
     class: 2
-    source: 'R8; design-spec.md Photographs; business-plan.md section 9 item 16'
+    source: "R8; changes/cr-2/request.md items cr-2-2 and cr-2-4c (the designer's crops); design-spec.md Photographs, DS-15; business-plan.md section 9 item 16"

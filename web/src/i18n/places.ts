@@ -14,8 +14,9 @@ export interface PlacesDict {
     note: string
     operates: string
     sees: string
-    /** W7: the "where he sees patients" paragraph, built from the configured office facts. */
-    seesLine: (officeLine: string, hours: string) => string
+    /** The "where he sees patients" paragraph: the configured city and hours, no street
+     *  (cr-2-4a, DS-12; content/messages.md cr-2). */
+    seesLine: (city: string, hours: string) => string
     officeLink: string
     /** Rendered only when the council number is set. */
     registration: string
@@ -52,8 +53,8 @@ const fa: PlacesDict = {
     note: 'چند خط دربارهٔ دکتر',
     operates: 'چه چیزهایی را جراحی می‌کند',
     sees: 'کجا بیمار می‌بیند',
-    seesLine: (line, hours) =>
-      `مطب دکتر در ${line} است و ${hours} باز است. جراحی‌ها در بیمارستان انجام می‌شود.`,
+    seesLine: (city, hours) =>
+      `مطب دکتر در ${city} است و ${hours} باز است. جراحی‌ها در بیمارستان انجام می‌شود.`,
     officeLink: 'نشانی، نقشه و مسیر',
     registration: 'نظام پزشکی',
     councilNumber: (n) => `شمارهٔ نظام پزشکی: ${n}`,
@@ -70,7 +71,7 @@ const fa: PlacesDict = {
     directions: 'مسیر',
     openInApp: 'نشانی را در برنامهٔ نقشهٔ خود باز کنید.',
     services: 'در مطب',
-    look: 'ساختمان و مطب',
+    look: 'ساختمان',
     mapCredit: ['نقشهٔ ساده، نه به مقیاس. دادهٔ نقشه: © مشارکت‌کنندگان ', ''],
   },
 }
@@ -84,8 +85,8 @@ const en: PlacesDict = {
     note: 'A few lines about him',
     operates: 'What he operates on',
     sees: 'Where he sees patients',
-    seesLine: (line, hours) =>
-      `His own office is at ${line}. It is open on ${hours}. Operations are done at hospital.`,
+    seesLine: (city, hours) =>
+      `His own office is in ${city}. It is open on ${hours}. Operations are done at hospital.`,
     officeLink: 'Address, map and directions',
     registration: 'Registration',
     councilNumber: (n) => `Medical Council number: ${n}`,
@@ -102,7 +103,7 @@ const en: PlacesDict = {
     directions: 'Directions',
     openInApp: 'Open the address in your map app.',
     services: 'At the office',
-    look: 'The building and the office',
+    look: 'The building',
     mapCredit: ['A simple map, not to scale. Map data: © ', ' contributors'],
   },
 }
