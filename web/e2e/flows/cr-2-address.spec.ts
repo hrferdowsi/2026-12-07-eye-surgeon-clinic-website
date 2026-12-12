@@ -21,6 +21,8 @@ const RETIRED = [
   'The building from the street',
   'جای عکس',
   'Photograph needed',
+  // cr-2-3: the Tehran time-zone paragraph (cr-2-T6 adds it to this search).
+  'سه ساعت و نیم جلوتر',
 ]
 
 /** The sample build's public directory. */

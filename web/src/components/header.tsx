@@ -1,10 +1,20 @@
 // Header of every public page (design-spec "What is on each screen", Header): skip link, mark
-// (with the name and role off the home page), the menu row, the language word, call and book,
+// (with the name and role off the home page), the menu row, the language control, call and book,
 // and the menu in a native `details`, which works without script.
-import { paths } from '@clinic/shared'
+// (cr-2, DS-3, DS-4) The language control: on a page in four languages a `details` disclosure
+// with the globe and the four names; on a page in Persian and English the single word.
+import { paths, type CoreLang, type Lang } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { formatPhone, telHref } from '../format.js'
-import { dict, otherLang } from '../i18n/index.js'
+import { dict } from '../i18n/index.js'
+import {
+  coreLang,
+  LANG_INFO,
+  langsOf,
+  OTHER_CORE,
+  SWITCH_ORDER,
+  type Alternates,
+} from '../i18n/langs.js'
 import { navigation, type NavItem, type PageContext } from './context.js'
 import { Mark } from './drawings.js'
 import { Icon } from './icons.js'
@@ -14,8 +24,8 @@ export interface HeaderProps {
   home: boolean
   /** Key of the current page's item, marked `aria-current`. */
   current?: string
-  /** The same page in the other language. */
-  alternate: string
+  /** The same page in each language it exists in. */
+  languages: Alternates
 }
 
 function Item({ item, current, sep = false }: { item: NavItem; current?: string; sep?: boolean }) {
@@ -28,10 +38,60 @@ function Item({ item, current, sep = false }: { item: NavItem; current?: string;
   )
 }
 
-export function Header({ ctx, home, current, alternate }: HeaderProps): ReactElement {
+/** The single word of a two-language page (F9, DS-4): the other language's name. English is set
+ *  in the system font on a Persian page, so the page never loads the Latin font for one word. */
+const WORD_CLASS: Record<CoreLang, string> = { fa: 'lang', en: 'lang sys' }
+
+function LangWord({ lang, languages }: { lang: Lang; languages: Alternates }): ReactElement {
+  const other = OTHER_CORE[coreLang(lang)]
+  return (
+    <a className={WORD_CLASS[other]} href={languages[other]} lang={other} hrefLang={other}>
+      {LANG_INFO[other].name}
+    </a>
+  )
+}
+
+/** DS-3: the four-language switch, a native disclosure (works without script). Each name is in
+ *  its own language (`lang`, `dir`, `hreflang`); a name other than the page's own is set in the
+ *  system font (`sys`), so opening the panel never downloads another language's font file. */
+export function LangSwitch({
+  lang,
+  languages,
+}: {
+  lang: Lang
+  languages: Alternates
+}): ReactElement {
+  const self = LANG_INFO[lang]
+  return (
+    <details className="langs">
+      <summary>
+        <Icon name="globe" />
+        <span className="vh">{`${self.languageWord}: `}</span>
+        <span className="langs__name">{self.name}</span>
+      </summary>
+      <ul className="langs__panel">
+        {SWITCH_ORDER.map((l) => (
+          <li key={l}>
+            <a
+              href={languages[l]}
+              lang={l}
+              dir={LANG_INFO[l].dir}
+              hrefLang={l}
+              className={l === lang ? undefined : 'sys'}
+              aria-current={l === lang ? 'true' : undefined}
+            >
+              {LANG_INFO[l].name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+export function Header({ ctx, home, current, languages }: HeaderProps): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
-  const other = otherLang(lang)
   const nav = navigation(ctx)
   const mark = config.identity.eye_mark ? <Mark /> : null
   return (
@@ -59,14 +119,11 @@ export function Header({ ctx, home, current, alternate }: HeaderProps): ReactEle
               ))}
             </ul>
           </nav>
-          <a
-            className={other === 'en' ? 'lang sys' : 'lang'}
-            href={alternate}
-            lang={other}
-            hrefLang={other}
-          >
-            {t.otherLanguage}
-          </a>
+          {langsOf(languages).length === SWITCH_ORDER.length ? (
+            <LangSwitch lang={lang} languages={languages} />
+          ) : (
+            <LangWord lang={lang} languages={languages} />
+          )}
           <a className="top__call" href={telHref(config.office.phone)}>
             <Icon name="phone" />
             <span className="vh">{`${t.call} `}</span>

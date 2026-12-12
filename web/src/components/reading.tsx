@@ -5,7 +5,8 @@ import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { absolute, jsonLdText } from '../build/seo.js'
 import type { Inline } from '../content/markdown.js'
 import { cityLine, formatDay, formatPhone, hoursLine, telHref } from '../format.js'
-import { dict } from '../i18n/index.js'
+import { coreDict, dict } from '../i18n/index.js'
+import { coreLang, isCoreLang } from '../i18n/langs.js'
 import type { PageContext } from './context.js'
 import { Branch, Sketch, type Drawing } from './drawings.js'
 import { Icon } from './icons.js'
@@ -104,7 +105,8 @@ export function AgeLine({ ctx }: { ctx: PageContext }): ReactElement | null {
     <p className="notice notice--key">
       <Icon name="info" />
       <span>
-        <b>{dict(ctx.lang).reading.ageLabel}</b> {line.rule[ctx.lang]} {line.younger[ctx.lang]}
+        <b>{coreDict(coreLang(ctx.lang)).reading.ageLabel}</b> {line.rule[ctx.lang]}{' '}
+        {line.younger[ctx.lang]}
       </span>
     </p>
   )
@@ -125,7 +127,8 @@ export function InfoNotices({
   author: string | null
   reviewer: string | null
 }): ReactElement {
-  const t = dict(ctx.lang).reading
+  // Topics and articles: Persian and English pages only.
+  const t = coreDict(coreLang(ctx.lang)).reading
   const p = { config: ctx.config, lang: ctx.lang }
   return (
     <>
@@ -231,9 +234,12 @@ export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string 
           <Icon name="calendar" />
           {t.book}
         </a>
-        <a className="btn btn--line" href={`${booking}#request`}>
-          {t.reading.request}
-        </a>
+        {/* R43, manager decision 5: no call request on Arabic and Tajik pages. */}
+        {isCoreLang(lang) ? (
+          <a className="btn btn--line" href={`${booking}#request`}>
+            {coreDict(lang).reading.request}
+          </a>
+        ) : null}
       </div>
       <p className="visit__office">
         <b>{t.officeLabel}</b> {`${cityLine(config, lang)}. ${hoursLine(config, lang)}.`}

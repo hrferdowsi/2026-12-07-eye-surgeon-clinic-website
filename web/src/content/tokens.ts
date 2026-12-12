@@ -4,6 +4,7 @@
 import type { Lang, SiteConfig } from '@clinic/shared'
 import { digits, hoursLine } from '../format.js'
 import { dict } from '../i18n/index.js'
+import { coreLang } from '../i18n/langs.js'
 
 export const TOKEN_NAMES = [
   'retention_months',
@@ -37,7 +38,8 @@ export function tokenValue(name: TokenName, config: SiteConfig, lang: Lang): Tok
     case 'office_hours':
       return text(hoursLine(config, lang))
     case 'request_promise':
-      return text(config.booking.request_promise[lang])
+      // Persian and English only (contract cr-2: the call request is not offered in ar or tg).
+      return text(config.booking.request_promise[coreLang(lang)])
     case 'abroad_answer':
       return text(config.booking.abroad_answer[lang])
     case 'visit_fee':

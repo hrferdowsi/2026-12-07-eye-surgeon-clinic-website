@@ -32,7 +32,8 @@ import { Icon } from '../components/icons.js'
 import { AgeLine } from '../components/reading.js'
 import { digits, formatPhone, telHref } from '../format.js'
 import { dayLabel, slotLabel, timeLabel, weekRange } from '../format-time.js'
-import { dict } from '../i18n/index.js'
+import { coreDict, dict } from '../i18n/index.js'
+import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { CallLine, FormNotices, reasonChoices, RequestSection } from './request.js'
 
@@ -140,6 +141,10 @@ function Week({
   )
 }
 
+/** The next free time carries the "Tehran time" label on pages whose dates are Gregorian (R3);
+ *  the Persian page's legend says it once. */
+const NEXT_FREE_LABEL: Record<Lang, boolean> = { fa: false, en: true, ar: true, tg: true }
+
 function NextFree({ ctx, slot }: { ctx: DynamicContext; slot: SlotVM }): ReactElement {
   const t = dict(ctx.lang).forms.booking
   const when = slotLabel(slot.startsAt, ctx.lang)
@@ -148,7 +153,7 @@ function NextFree({ ctx, slot }: { ctx: DynamicContext; slot: SlotVM }): ReactEl
       {ctx.config.identity.sprig ? <Branch /> : null}
       <p>
         {t.nextFree}
-        <b>{ctx.lang === 'en' ? `${when} Tehran time` : when}</b>
+        <b>{NEXT_FREE_LABEL[ctx.lang] ? `${when} ${dict(ctx.lang).tehranTime}` : when}</b>
       </p>
       <a className="btn" href={`#${slotId(slot.value)}`} data-choose={slot.value}>
         {t.chooseThis}
@@ -279,9 +284,11 @@ function AgeField({
         <>
           <ErrorLine id={`${id}-e`}>{`${line.rule[lang]} ${line.younger[lang]}`}</ErrorLine>
           <div className="btn-row">
-            <a className="btn btn--line" href="#request">
-              {dict(lang).reading.request}
-            </a>
+            {isCoreLang(lang) ? (
+              <a className="btn btn--line" href="#request">
+                {coreDict(lang).reading.request}
+              </a>
+            ) : null}
             <a className="btn btn--line" href={telHref(config.office.phone)}>
               <Icon name="phone" />
               <bdi>{formatPhone(config.office.phone, lang)}</bdi>
@@ -429,25 +436,29 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
                 config.booking.paused_line[lang]
               ) : (
                 <>
-                  <b>{t.noneFreeFirst}</b> {config.booking.request_promise[lang]}
+                  <b>{t.noneFreeFirst}</b>{' '}
+                  {isCoreLang(lang) ? config.booking.request_promise[lang] : null}
                 </>
               )}
             </p>
           </div>
-          <RequestSection ctx={ctx} form={vm.request} />
+          {/* R43: Arabic and Tajik pages show the abroad route instead (cr-2-T8). */}
+          {isCoreLang(lang) ? <RequestSection ctx={ctx} form={vm.request} /> : null}
         </>
       ) : (
         <>
           {vm.nextFree === null ? null : <NextFree ctx={ctx} slot={vm.nextFree} />}
           <BookingForm ctx={ctx} vm={vm} />
-          <div className="or">
-            <p>{t.or}</p>
-            <a className="btn btn--line" href="#request">
-              {dict(lang).reading.request}
-            </a>
-          </div>
+          {isCoreLang(lang) ? (
+            <div className="or">
+              <p>{coreDict(lang).forms.booking.or}</p>
+              <a className="btn btn--line" href="#request">
+                {coreDict(lang).reading.request}
+              </a>
+            </div>
+          ) : null}
           <CallLine ctx={ctx} />
-          <RequestSection ctx={ctx} form={vm.request} />
+          {isCoreLang(lang) ? <RequestSection ctx={ctx} form={vm.request} /> : null}
         </>
       )}
       <FormNotices ctx={ctx} />

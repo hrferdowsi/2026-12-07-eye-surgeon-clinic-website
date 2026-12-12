@@ -3,6 +3,7 @@
 import type { ReactElement, ReactNode } from 'react'
 import type { PAGE_TYPES } from '@clinic/shared'
 import { dict } from '../i18n/index.js'
+import type { Alternates } from '../i18n/langs.js'
 import type { PageContext } from './context.js'
 import { Footer, type FooterPlace } from './footer.js'
 import { ActionBar, Header } from './header.js'
@@ -48,7 +49,8 @@ export interface LayoutProps {
   ctx: PageContext
   pageType: PageType
   home: boolean
-  alternate: string
+  /** The same page in each language it exists in (DS-3, DS-4). */
+  languages: Alternates
   current?: string
   first: ReactNode
   children: ReactNode
@@ -64,7 +66,7 @@ export function Layout(p: LayoutProps): ReactElement {
       <Header
         ctx={p.ctx}
         home={p.home}
-        alternate={p.alternate}
+        languages={p.languages}
         {...(p.current === undefined ? {} : { current: p.current })}
       />
       <ActionBar ctx={p.ctx} late={p.home} />
@@ -90,7 +92,7 @@ export function Layout(p: LayoutProps): ReactElement {
 export function TaskLayout(p: {
   ctx: PageContext
   pageType: PageType | null
-  alternate: string
+  languages: Alternates
   /** DS-2, DS-22: 'link' where the page shows a ticket, which carries the address. */
   footer?: FooterPlace
   children: ReactNode
@@ -98,7 +100,7 @@ export function TaskLayout(p: {
   const box = p.ctx.config.licence.box
   return (
     <>
-      <Header ctx={p.ctx} home={false} alternate={p.alternate} />
+      <Header ctx={p.ctx} home={false} languages={p.languages} />
       <main id="main" className="wrap task">
         {p.children}
         {box === null || p.pageType === null ? null : (

@@ -124,6 +124,30 @@ describe('home page and layout', () => {
     const panel = /<nav class="menu__panel"[^>]*><ul>([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? ''
     expect(panel.match(/<li/g)).toHaveLength(testConfig('sample').areas.list.length + 5)
     expect(html).toContain('<details class="menu"><summary>')
-    expect(html).toContain('<a class="lang sys" href="/en/" lang="en" hrefLang="en">English</a>')
+    expect(html).not.toMatch(/class="lang( sys)?"/)
+  })
+
+  it('DS-3: a four-language page has the switch: a disclosure with the globe, the name, and four links in fixed order', () => {
+    for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
+      const html = render('sample', lang)
+      const sw = /<details class="langs">([\s\S]*?)<\/details>/.exec(html)?.[1] ?? ''
+      expect(sw, lang).toContain('<svg class="icon"')
+      const links = [...sw.matchAll(/<a href="([^"]*)" lang="(\w+)" dir="(\w+)" hrefLang="(\w+)"/g)]
+      expect(
+        links.map((m) => m[2]),
+        lang,
+      ).toEqual(['fa', 'en', 'ar', 'tg'])
+      expect(links.map((m) => m[1])).toEqual(['/', '/en/', '/ar/', '/tg/'])
+      for (const m of links) expect(m[4]).toBe(m[2])
+      expect(links.map((m) => m[3])).toEqual(['rtl', 'ltr', 'rtl', 'ltr'])
+      expect(sw.match(/aria-current="true"/g)).toHaveLength(1)
+      expect(sw).toMatch(new RegExp(`lang="${lang}"[^>]*aria-current="true"`))
+    }
+    expect(render('sample', 'ar')).toContain(
+      '<span class="vh">اللغة: </span><span class="langs__name">العربية</span>',
+    )
+    expect(render('sample', 'tg')).toContain(
+      '<span class="vh">Забон: </span><span class="langs__name">Тоҷикӣ</span>',
+    )
   })
 })

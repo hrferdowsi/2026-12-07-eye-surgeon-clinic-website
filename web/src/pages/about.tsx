@@ -12,7 +12,8 @@ import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
 import { Crumbs, VisitPanel } from '../components/reading.js'
 import { digits, hoursLine } from '../format.js'
-import { dict, otherLang } from '../i18n/index.js'
+import { dict } from '../i18n/index.js'
+import { keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 
 const PORTRAIT_SIZES = '(min-width: 60rem) 15rem, 6.5rem'
@@ -82,7 +83,7 @@ export function AboutPage({ ctx }: { ctx: PageContext }): ReactElement {
       pageType="about"
       home={false}
       current="about"
-      alternate={paths.about(otherLang(lang))}
+      languages={keyAlternates(paths.about)}
       first={<Head ctx={ctx} />}
     >
       <div className="wrap article-grid">

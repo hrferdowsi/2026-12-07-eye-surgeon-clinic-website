@@ -15,7 +15,8 @@ import { coordinatesText, OfficeMap } from '../components/map.js'
 import { BuildingShot } from '../components/photo-slot.js'
 import { PageHead } from '../components/reading.js'
 import { clock, officeDays } from '../format.js'
-import { dict, otherLang } from '../i18n/index.js'
+import { dict } from '../i18n/index.js'
+import { keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 
 function Facts({ ctx }: { ctx: PageContext }): ReactElement {
@@ -178,7 +179,7 @@ export function OfficePage({ ctx }: { ctx: PageContext }): ReactElement {
       pageType="office"
       home={false}
       current="office"
-      alternate={paths.office(otherLang(lang))}
+      languages={keyAlternates(paths.office)}
       first={<PageHead ctx={ctx} crumbs={[{ label: t.nav.office }]} heading={t.nav.office} />}
     >
       <div className="wrap split split--top pad">
