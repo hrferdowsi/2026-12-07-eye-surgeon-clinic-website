@@ -1,0 +1,39 @@
+// Arabic expected strings for the cr-2 Arabic and Tajik specs. Arabic is written with U+064A and U+0643;
+// tools/scan.mjs (R2) exempts this file, so the specs import the text from here.
+
+export const OFFICE_LANGUAGES_LINE_AR = /لغة العيادة هي الفارسية/
+export const TEHRAN_TIME_AR = 'بتوقيت طهران'
+export const IN_ENGLISH_AR = /بالإنجليزية/
+export const SWITCH_NAME_AR = 'العربية'
+
+export const ARABIC_MONTHS = [
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
+]
+export const DECEMBER_AR = 'ديسمبر'
+
+export const AREA_NAMES_AR = ['الحَوَل', 'الجفون', 'القناة الدمعية', 'محجر العين', 'الماء الأبيض']
+export const DOCTOR_NAME_AR = 'فردوسي'
+export const IRAN_AR = /إيران/
+
+export const WHEN_AR = /الاثنين 14 ديسمبر 2026،? 16:00 بتوقيت طهران/
+export const JALALI_AR = /بالتقويم الإيراني: الاثنين 23 آذر 1405/
+
+export const STREET_NAME_AR = 'شارع شريعتي'
+export const STREET_AR = /شارع شريعتي/g
+export const STREET_OR_ZIBA_AR = /شارع شريعتي|شارع زيبا/g
+export const SOUTH_AR = /الجنوبي|جنوب/u
+export const REPLY_IN_ARABIC_AR = /(?:يتحدث|نتحدث|تتحدث)[^.]*العربية/u
+
+/** Israel in Arabic spellings; the product carries none (01-scope.md constraint). */
+export const ISRAEL_AR = 'اسرائيل|إسرائيل'
