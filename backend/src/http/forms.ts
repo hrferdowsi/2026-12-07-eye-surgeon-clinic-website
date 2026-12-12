@@ -1,7 +1,7 @@
 // What every dynamic route shares: its dependencies, the parsed body, the client subject, fresh
 // form tokens and the answer helpers (openapi.yaml rules 3, 9, 11 and 12).
 import { randomBytes } from 'node:crypto'
-import type { FormBody, FormState, Lang, Renderer, SiteConfig } from '@clinic/shared'
+import type { FormBody, FormState, Renderer, SiteConfig } from '@clinic/shared'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { Clock } from '../clock.js'
 import type { Db } from '../db/index.js'
@@ -18,8 +18,6 @@ export interface RouteDeps {
   trustedProxy: TrustedProxy | null
   production: boolean
 }
-
-export const LANGS: readonly Lang[] = ['fa', 'en']
 
 /** The parsed form body; an empty body is no fields (rule 5). */
 export function bodyOf(request: FastifyRequest): FormBody {

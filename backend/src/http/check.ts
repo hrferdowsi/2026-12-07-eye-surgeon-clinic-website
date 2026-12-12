@@ -1,6 +1,7 @@
 // /check/ and /check/cancel/ (openapi.yaml check paths; rule 16; R27). Every answer is this
 // POST's own page: never a redirect, never the reference or phone in an address, always noindex.
 import {
+  ALL_LANGS,
   checkForm,
   paths,
   type CheckData,
@@ -14,7 +15,7 @@ import { nowSeconds } from '../clock.js'
 import { bookingByReference, immediate, type BookingRecord } from '../db/index.js'
 import { bookingOfPair, canCancel, cancelByPatient, ticketOf } from '../diary/index.js'
 import { isLimited, limitWindows, phoneSubject, recordAttempt } from '../limits/index.js'
-import { LANGS, bodyOf, clientOf, getRedirect, sendHtml, tell, type RouteDeps } from './forms.js'
+import { bodyOf, clientOf, getRedirect, sendHtml, tell, type RouteDeps } from './forms.js'
 
 /** The check form carries no `form_token` (CheckForm), so its token is empty. */
 function formStep(
@@ -62,7 +63,7 @@ export function registerCheck(app: FastifyInstance, deps: RouteDeps): void {
     })
   }
 
-  for (const lang of LANGS) {
+  for (const lang of ALL_LANGS) {
     app.get(paths.check(lang), async (_request, reply) =>
       send(reply, lang, 200, formStep({}, [], null)),
     )

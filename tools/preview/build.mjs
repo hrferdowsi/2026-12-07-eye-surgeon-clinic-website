@@ -81,7 +81,10 @@ function previewPage(html, where, css) {
   const header = /<header\b[^>]*>/.exec(out)
   if (header === null) throw new Error(`preview: no header to hold the note on ${where}`)
   const at = header.index + header[0].length
-  const note = `<p class="preview-note">${NOTE[lang].text} <a href="${INDEX}">${NOTE[lang].link}</a></p>`
+  // The English note on an Arabic or Tajik page is marked English, so a screen reader does not
+  // read it in the page's language (WCAG 3.1.2).
+  const noteLang = lang === 'ar' || lang === 'tg' ? ' lang="en" dir="ltr"' : ''
+  const note = `<p class="preview-note"${noteLang}>${NOTE[lang].text} <a href="${INDEX}">${NOTE[lang].link}</a></p>`
   return out.slice(0, at) + note + out.slice(at)
 }
 
