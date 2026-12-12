@@ -1207,6 +1207,7 @@ ul.facts > li {
 }
 .pager {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 .pager .btn {

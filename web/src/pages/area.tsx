@@ -4,13 +4,42 @@ import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { Layout } from '../components/layout.js'
 import { InlineText, Prose } from '../components/prose.js'
-import { LinkSection, Notice, PageHead, VisitPanel } from '../components/reading.js'
+import { LinkSection, Notice, PageHead, VisitPanel, type LinkItem } from '../components/reading.js'
+import { resolveLink } from '../content/links.js'
 import type { Area, PageKind } from '../content/loader.js'
+import type { Block, Inline } from '../content/markdown.js'
 import { prune } from '../content/prune.js'
 import { formatDay } from '../format.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreAlternates, coreLang, isCoreLang, keyAlternates } from '../i18n/langs.js'
 import type { ReadingContext } from './reading-context.js'
+
+/** The plain text of a content inline run. */
+const plain = (c: readonly Inline[]): string =>
+  c.map((n) => (n.t === 'text' ? n.v : 'c' in n ? plain(n.c) : '')).join('')
+
+/** (cr-2, S32, DS-20) On Arabic and Tajik area pages the content file ends with its list of topic
+ *  links; it is shown as the topics list under the heading that names the language. A list
+ *  whose every item is one link is taken; otherwise nothing is (the body renders as written). */
+function topicLinks(
+  blocks: readonly Block[],
+  ctx: ReadingContext,
+): { body: readonly Block[]; items: LinkItem[] } {
+  const last = blocks[blocks.length - 1]
+  if (last?.t !== 'ul') return { body: blocks, items: [] }
+  const items: LinkItem[] = []
+  for (const item of last.items) {
+    const only = item.length === 1 ? item[0] : undefined
+    if (only?.t !== 'link') return { body: blocks, items: [] }
+    const to = resolveLink(only.href, ctx.lang, ctx.config)
+    items.push({
+      href: to.href,
+      label: plain(only.c),
+      hrefLang: to.lang === ctx.lang ? undefined : to.lang,
+    })
+  }
+  return { body: blocks.slice(0, -1), items }
+}
 
 export function AreaPage({ ctx, area }: { ctx: ReadingContext; area: Area }): ReactElement {
   const { lang, content } = ctx
@@ -22,7 +51,9 @@ export function AreaPage({ ctx, area }: { ctx: ReadingContext; area: Area }): Re
   const articles = content.articles.filter(
     (a) => a.related.some(inArea) || topicRelated.has(`/articles/${a.slug}/`),
   )
-  const [lead, ...rest] = prune(area.blocks, ctx.config, lang)
+  const pruned = prune(area.blocks, ctx.config, lang)
+  const listed = isCoreLang(lang) ? { body: pruned, items: [] } : topicLinks(pruned, ctx)
+  const [lead, ...rest] = listed.body
   return (
     <Layout
       ctx={ctx}
@@ -48,7 +79,7 @@ export function AreaPage({ ctx, area }: { ctx: ReadingContext; area: Area }): Re
             </p>
           ) : null}
           {rest.length > 0 || (lead !== undefined && lead.t !== 'p') ? (
-            <Prose blocks={lead?.t === 'p' ? rest : area.blocks} p={p} />
+            <Prose blocks={lead?.t === 'p' ? rest : listed.body} p={p} />
           ) : null}
           {/* cr-2 (D18, contract "Content files"): on Arabic and Tajik area pages the body lists
               the topics; the generated topic index and the related-articles list are not added. */}
@@ -72,7 +103,13 @@ export function AreaPage({ ctx, area }: { ctx: ReadingContext; area: Area }): Re
                 }))}
               />
             </>
-          ) : null}
+          ) : (
+            <LinkSection
+              id="h-topics"
+              heading={t.reading.areaTopics(area.name)}
+              items={listed.items}
+            />
+          )}
           <Notice>{t.footer.general}</Notice>
         </div>
         <aside className="aside stack-l" aria-label={t.reading.asideArea}>

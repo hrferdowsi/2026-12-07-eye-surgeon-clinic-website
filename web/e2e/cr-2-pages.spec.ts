@@ -186,6 +186,26 @@ for (const lang of KEY_LANGS) {
   })
 }
 
+for (const lang of KEY_LANGS)
+  test(`DS-20, BA-10: the ${lang} area pages list their topics under a heading naming the language, each link marked English with hreflang, no related articles, one book button`, async ({
+    page,
+  }) => {
+    const inEnglish = { ar: '(بالإنجليزية)', tg: '(бо забони англисӣ)' }[lang]
+    for (const area of AREAS) {
+      await open(page, paths.area(lang, area))
+      await expect(page.locator('#h-topics'), area).toHaveText(dict(lang).reading.areaTopics(''))
+      const links = page.locator('nav[aria-labelledby="h-topics"] a')
+      expect(await links.count(), area).toBeGreaterThan(0)
+      for (const link of await links.all()) {
+        expect((await link.textContent())?.trim().endsWith(inEnglish), area).toBe(true)
+        await expect(link).toHaveAttribute('hreflang', 'en')
+        expect(await link.getAttribute('href')).toMatch(/^\/en\//)
+      }
+      await expect(page.locator('#h-more'), area).toHaveCount(0)
+      await expect(page.locator('.visit .btn'), area).toHaveCount(1)
+    }
+  })
+
 test('DS-9: Persian and English pages show no languages line', async ({ page }) => {
   for (const path of [paths.home('fa'), paths.office('en'), paths.abroad('en')]) {
     await open(page, path)

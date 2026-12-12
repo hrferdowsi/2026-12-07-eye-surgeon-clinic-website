@@ -175,6 +175,8 @@ export interface LinkItem {
   label: string
   line?: string
   current?: boolean
+  /** (cr-2, D18) The language of the page the link leads to, when not the page's own. */
+  hrefLang?: string | undefined
 }
 
 export function LinkList({ items }: { items: readonly LinkItem[] }): ReactElement {
@@ -183,7 +185,11 @@ export function LinkList({ items }: { items: readonly LinkItem[] }): ReactElemen
     <ul className={desc ? 'linklist linklist--desc' : 'linklist'}>
       {items.map((i) => (
         <li key={i.href}>
-          <a href={i.href} aria-current={i.current === true ? 'page' : undefined}>
+          <a
+            href={i.href}
+            hrefLang={i.hrefLang}
+            aria-current={i.current === true ? 'page' : undefined}
+          >
             {i.line === undefined ? (
               i.label
             ) : (

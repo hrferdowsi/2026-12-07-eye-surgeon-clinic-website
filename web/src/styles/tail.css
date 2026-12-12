@@ -377,3 +377,14 @@ html[lang='tg'] .addr-fa__text {
     display: none;
   }
 }
+/* (cr-2-T8) Tajik words are long («интихобкардаатон»): at 320 px the chosen-time bar's prompt
+   gives way (hyphenated, or broken inside the word as a last resort) rather than push the
+   continue button past the screen's edge. */
+.sticky-next p {
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+.sticky-next .btn {
+  flex: none;
+}
