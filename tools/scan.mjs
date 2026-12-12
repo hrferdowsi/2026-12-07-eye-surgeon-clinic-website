@@ -139,7 +139,10 @@ for (const { path, file } of files) {
   const inSrc = /^(web|backend|shared)\/src\//.test(file)
 
   if (isCode(file) && FOCUSED.test(text)) report(file, 'focused, skipped or todo test')
-  if (persianLetterFault(file, text))
+  // R2 reads the sources only (cr-2): built pages now carry Arabic on purpose (the language
+  // switch, alternate names in the structured data), and every Persian string in them comes from
+  // a source this scan has already read.
+  if (!inBuilt && persianLetterFault(file, text))
     report(file, 'Arabic \u064A or \u06A9 (U+064A, U+0643) instead of the Persian letter (R2)')
   if (inBuilt && file.endsWith('.html') && INLINE_ATTR.test(text))
     report(file, 'inline style or event attribute')
