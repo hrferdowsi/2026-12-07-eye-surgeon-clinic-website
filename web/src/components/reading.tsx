@@ -4,6 +4,7 @@ import { paths } from '@clinic/shared'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { absolute, jsonLdText } from '../build/seo.js'
 import type { Inline } from '../content/markdown.js'
+import { LanguagesLine } from './footer.js'
 import { cityLine, formatDay, formatPhone, hoursLine, telHref } from '../format.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreLang, isCoreLang } from '../i18n/langs.js'
@@ -248,6 +249,7 @@ export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string 
         <a href={telHref(config.office.phone)}>
           <bdi>{formatPhone(config.office.phone, lang)}</bdi>
         </a>
+        <LanguagesLine ctx={ctx} />
       </p>
     </div>
   )

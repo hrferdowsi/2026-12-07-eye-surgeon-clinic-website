@@ -43,6 +43,10 @@ export interface PlacesDict {
     look: string
     /** The credit around the source's name, which is set in Latin letters. */
     mapCredit: readonly [string, string]
+    /** (cr-2, MK-12, DS-19) The label over the Persian address shown for a driver on the Arabic
+     *  and Tajik office pages; null where the page's own address is the Persian one or none is
+     *  shown (Persian, English). */
+    persianAddress: string | null
   }
 }
 
@@ -63,6 +67,7 @@ const fa: PlacesDict = {
     publications: 'مقاله‌ها',
   },
   office: {
+    persianAddress: null,
     address: 'نشانی',
     phones: 'تلفن مطب',
     hours: 'روزها و ساعت‌های مطب',
@@ -95,6 +100,7 @@ const en: PlacesDict = {
     publications: 'Publications',
   },
   office: {
+    persianAddress: null,
     address: 'Address',
     phones: 'Office phone',
     hours: 'Office days and hours',

@@ -320,3 +320,41 @@ html[lang='ar'] .bar__num {
     padding-inline: 6px;
   }
 }
+/* ---------- cr-2-T7: Arabic and Tajik page parts (design/mockups/site.css, cr-2) ---------- */
+/* DS-19, MK-12: the Persian address for a driver, under the address on the ar and tg office pages.
+   Arabic pages draw it in their own Persian face; Tajik pages in the Persian face's local fallbacks
+   and the system's Arabic-script font, so the Tajik page downloads no Persian file for one
+   address (DS-8's budget; F9's rule). */
+.facts .addr-fa {
+  margin-block-start: 12px;
+  margin-inline-start: calc(1.25em + 12px);
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--cream-2);
+  border: 1px solid var(--rule);
+}
+.addr-fa__label {
+  display: block;
+  font-size: var(--t-small);
+  line-height: 1.6;
+  color: var(--ink-2);
+  margin-block-end: 4px;
+}
+.addr-fa__text {
+  display: block;
+  direction: rtl;
+  text-align: start;
+  unicode-bidi: isolate;
+  font-size: 1.125rem;
+  line-height: 1.9;
+  font-weight: 500;
+}
+html[lang='tg'] .addr-fa__text {
+  font-family:
+    'Vazirmatn fallback 1', 'Vazirmatn fallback 2', 'Geeza Pro', 'Noto Sans Arabic', Tahoma,
+    system-ui, sans-serif;
+}
+/* DS-9: the line saying which language the office speaks, under the number. */
+.facts dd.langs-line {
+  margin-block-start: 2px;
+}

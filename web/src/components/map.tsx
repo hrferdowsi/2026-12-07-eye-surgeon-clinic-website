@@ -72,6 +72,30 @@ const LABELS: Record<Lang, MapLabels> = {
   tg: mapTg,
 }
 
+/** (DS-14) Street names too long for the 221 units of Ziba street are set on two lines, broken
+ *  before the bracket: the Tajik one is 232 units in Noto Sans and ran past the drawing's edge. */
+const ZIBA_TWO_LINES: Record<Lang, boolean> = { fa: false, en: false, ar: false, tg: true }
+
+/** (DS-14) Where Shariati street's name is centred along the street: the Tajik name is the
+ *  longest (120 units in Noto Sans, 141 in a system font before the font arrives), so it is
+ *  centred 10 units lower, which keeps it inside the drawing's top edge. */
+const SHARIATI_MID: Record<Lang, number> = { fa: 70, en: 70, ar: 70, tg: 80 }
+
+function ZibaName({ name, lang }: { name: string; lang: Lang }): ReactElement | string {
+  const cut = name.indexOf(' (')
+  if (!ZIBA_TWO_LINES[lang] || cut < 0) return name
+  return (
+    <>
+      <tspan x="248" dy="-18">
+        {name.slice(0, cut)}
+      </tspan>
+      <tspan x="248" dy="18">
+        {name.slice(cut + 1)}
+      </tspan>
+    </>
+  )
+}
+
 export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }): ReactElement {
   const l = LABELS[lang]
   const [before, after] = places(lang).office.mapCredit
@@ -85,11 +109,17 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
       >
         <path className="st" d="M131,161 H352" />
         <path className="st st--main" d="M120,10 V252" />
-        <text x="120" y="70" textAnchor="middle" transform="rotate(-90 120 70)" dy="5">
+        <text
+          x="120"
+          y={SHARIATI_MID[lang]}
+          textAnchor="middle"
+          transform={`rotate(-90 120 ${String(SHARIATI_MID[lang])})`}
+          dy="5"
+        >
           {l.shariati}
         </text>
         <text x="248" y="141" textAnchor="middle" className="t-soft">
-          {l.ziba}
+          <ZibaName name={l.ziba} lang={lang} />
         </text>
         <path className="ar" d="M98,36 V18 m-5,6 5,-6 5,6" />
         <text x="52" y="32" textAnchor="middle" className="t-soft">

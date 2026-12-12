@@ -138,6 +138,7 @@ export const placesTg: PlacesDict = {
   },
   office: {
     address: 'Суроға',
+    persianAddress: 'Суроға бо забони форсӣ, барои нишон додан ба ронандаи такси:',
     phones: 'Телефони кабинет',
     hours: 'Рӯзҳо ва соатҳои кабинет',
     span: (opens, closes) => `аз ${opens} то ${closes}`,

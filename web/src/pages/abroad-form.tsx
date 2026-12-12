@@ -34,6 +34,23 @@ export function countryOptions(config: SiteConfig, lang: Lang): { code: string; 
     .sort((a, b) => collator.compare(a.name, b.name))
 }
 
+/** (cr-2, R45, BA-14, DS-21) The countries the page's language serves first, in the configured
+ *  order (`abroad.countries_first`; Arabic and Tajik only), then the rest by name. A configured
+ *  code the list does not hold (removed by the office) is left out. */
+export function countryGroups(
+  config: SiteConfig,
+  lang: Lang,
+): { first: { code: string; name: string }[]; rest: { code: string; name: string }[] } {
+  const all = countryOptions(config, lang)
+  const order: readonly string[] = isCoreLang(lang) ? [] : config.abroad.countries_first[lang]
+  const first = order.flatMap((code) => all.filter((c) => c.code === code))
+  return { first, rest: all.filter((c) => !order.includes(c.code)) }
+}
+
+/** The divider between the first countries and the rest: a disabled option (DS-21). Em dashes,
+ *  which every page's font draws (the build's font check refused the mockup's box-drawing line). */
+const DIVIDER = '\u2014'.repeat(8)
+
 export function AbroadForm({
   ctx,
   form,
@@ -46,6 +63,7 @@ export function AbroadForm({
   const f: FormCtx = { lang, form: 'abroad', prefix: 'a', values: form.values, errors: form.errors }
   const ways = config.abroad.ways
   const country = fieldId(f, 'country')
+  const groups = countryGroups(config, lang)
   return (
     <form
       className="form"
@@ -83,7 +101,17 @@ export function AbroadForm({
           aria-describedby={describedBy(f, 'country', false)}
         >
           <option value="">{t.booking.sourceNone}</option>
-          {countryOptions(config, lang).map((c) => (
+          {groups.first.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name}
+            </option>
+          ))}
+          {groups.first.length === 0 ? null : (
+            <option disabled value="">
+              {DIVIDER}
+            </option>
+          )}
+          {groups.rest.map((c) => (
             <option key={c.code} value={c.code}>
               {c.name}
             </option>

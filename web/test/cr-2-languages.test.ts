@@ -224,8 +224,10 @@ describe('BA-12, DS-8: fonts', () => {
   // Not met: the stock latin, cyrillic and cyrillic-ext files total 126.6 kB, over DS-8's 90 kB
   // (build/cr-2/change-requests/tajik-font-budget.md). This test holds the measurement, so the
   // number in the report cannot drift unseen; it does not claim the budget is met.
-  it('DS-8 budget (open change request): the font files a Tajik page may load are measured', () => {
+  it('DS-8, standards 13b: the font files a Tajik page may load total at most 130 kB (change request tajik-font-budget, approved)', () => {
     const bytes = fontsOf('tg').reduce((n, f) => n + readFileSync(f.source).length, 0)
+    expect(bytes).toBeLessThanOrEqual(130_000)
+    // Measured when the budget was set; a new font package version changes it and is reviewed.
     expect(bytes).toBe(126_580)
   })
 })
