@@ -1,8 +1,9 @@
 // The office page, S5 (design-spec "What is on each screen" and F3; mockups/office.fa.html; R14).
 // The English page has the same sections in the same order ("Screens that reuse a template").
 // One "Directions" block opens with the configured location line (cr-1-5, Decisions cr-1 5); the
-// office's own steps to the door render only when configured (M5); the photograph slots follow their
-// configured state. The band's second column lists the services at the office, each with its
+// office's own steps to the door render only when configured (M5). cr-2 (DS-13, DS-15): the heading
+// has no second line, the address is given once (beside the map), and the page ends with the
+// building's two photographs. The band's second column lists the services at the office, each with its
 // configured id as an anchor (cr-1-13, R14a; Decisions cr-1 5, 6): never areas, never a reason.
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
@@ -11,7 +12,7 @@ import { mapApps, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { coordinatesText, OfficeMap } from '../components/map.js'
-import { PhotoSlot } from '../components/photo-slot.js'
+import { BuildingShot } from '../components/photo-slot.js'
 import { PageHead } from '../components/reading.js'
 import { clock, officeDays } from '../format.js'
 import { dict, otherLang } from '../i18n/index.js'
@@ -144,27 +145,32 @@ function Ways({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
+/** The last section, "The building" (DS-15): the front, then the doctor's panel. A figure whose
+ *  photograph is not set is absent; with neither, so is the section. */
 function Look({ ctx }: { ctx: PageContext }): ReactElement | null {
   const { config, lang } = ctx
-  const { slot_3, slot_4 } = config.photos.slots
-  if (slot_3 === 'hidden' && slot_4 === 'hidden') return null
+  const name = config.doctor.name[lang]
+  const shots = (['slot_3', 'slot_4'] as const).flatMap((slot) => {
+    const image = ctx.images.get(slot)
+    return image === undefined
+      ? []
+      : [<BuildingShot key={slot} slot={slot} lang={lang} name={name} image={image} />]
+  })
+  if (shots.length === 0) return null
   return (
     <section className="sec" aria-labelledby="h-look">
       <div className="wrap stack">
         <h2 className="sec__h" id="h-look">
           {places(lang).office.look}
         </h2>
-        <div className="split">
-          <PhotoSlot slot="slot_3" state={slot_3} lang={lang} image={ctx.images.get('slot_3')} />
-          <PhotoSlot slot="slot_4" state={slot_4} lang={lang} image={ctx.images.get('slot_4')} />
-        </div>
+        <div className="shots">{shots}</div>
       </div>
     </section>
   )
 }
 
 export function OfficePage({ ctx }: { ctx: PageContext }): ReactElement {
-  const { config, lang } = ctx
+  const { lang } = ctx
   const t = dict(lang)
   return (
     <Layout
@@ -178,7 +184,6 @@ export function OfficePage({ ctx }: { ctx: PageContext }): ReactElement {
           ctx={ctx}
           crumbs={[{ label: t.nav.office }]}
           heading={t.nav.office}
-          secondLine={config.office.office_line[lang]}
         />
       }
     >
