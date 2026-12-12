@@ -244,12 +244,6 @@ h1 {
   gap: 16px;
   align-items: center;
 }
-.licence .slot-photo {
-  aspect-ratio: 1;
-  width: 5.5rem;
-  padding: 4px;
-  border-radius: 12px;
-}
 .licence-band {
   padding-block: 16px;
   border-block: 1px solid var(--rule);
@@ -291,7 +285,7 @@ legend.label {
   color: var(--ink-2);
   line-height: 1.7;
 }
-html[lang='en'] .hint {
+html:is([lang='en'], [lang='tg']) .hint {
   line-height: 1.5;
 }
 .input {
@@ -508,7 +502,7 @@ select.input {
   background: var(--cream-2);
   border-radius: 14px;
 }
-html[lang='en'] .privacy-note {
+html:is([lang='en'], [lang='tg']) .privacy-note {
   line-height: 1.55;
 }
 .counter {
