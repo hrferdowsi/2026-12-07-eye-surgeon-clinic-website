@@ -118,6 +118,36 @@ describe('cr-2-T9: paths and methods on /ar and /tg', () => {
     expect((await t.app.inject({ url: '/request/' })).statusCode).toBe(303)
   })
 
+  it("cr-2-sit2-pen-01: a call request's done page is 404 under /ar and /tg, 200 under / and /en; abroad is 200 in all four", async () => {
+    const t = await testApp()
+    const call = await post(t.app, '/request/', BODIES.request)
+    expect(call.statusCode).toBe(303)
+    const callKey = String(call.headers.location).split('/').at(-2) ?? ''
+    const abroad = await post(t.app, '/abroad/request/', BODIES.abroad)
+    expect(abroad.statusCode).toBe(303)
+    const abroadKey = String(abroad.headers.location).split('/').at(-2) ?? ''
+
+    for (const pre of ['', '/en']) {
+      expect((await t.app.inject({ url: `${pre}/request/done/${callKey}/` })).statusCode, pre).toBe(
+        200,
+      )
+    }
+    for (const [pre] of NEW) {
+      for (const method of ['GET', 'HEAD'] as const) {
+        const res = await t.app.inject({ method, url: `${pre}/request/done/${callKey}/` })
+        expect(res.statusCode, `${method} ${pre}`).toBe(404)
+      }
+      expect(t.calls.at(-1)).toEqual({ name: 'error', vm: { status: 404 }, lang: 'en' })
+    }
+    for (const pre of ['', '/en', '/ar', '/tg']) {
+      expect(
+        (await t.app.inject({ url: `${pre}/request/done/${abroadKey}/` })).statusCode,
+        pre,
+      ).toBe(200)
+    }
+    expect(t.logs.some((l) => l.includes('"level":50'))).toBe(false)
+  })
+
   it('BA-5, rule 4: an unknown path under /ar/ or /tg/ answers 404 rendered in English', async () => {
     const t = await testApp()
     for (const [pre] of NEW) {
