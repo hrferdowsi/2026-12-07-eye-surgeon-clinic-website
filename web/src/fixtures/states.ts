@@ -41,6 +41,8 @@ export interface GalleryState {
   /** The design's state number or screen, for the reader of the gallery. */
   label: string
   render: (r: Renderer, lang: Lang) => string
+  /** (cr-2) A state of the call request, which only Persian and English pages offer (R43). */
+  coreOnly?: true
 }
 
 /** The ticket of the fixture booking: the fourth free time of the fixture weeks. */
@@ -159,6 +161,7 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     },
     {
       id: 'request-invalid',
+      coreOnly: true,
       label: '06 on the request form (a page holding only the form)',
       render: req({
         kind: 'call',
@@ -170,6 +173,7 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     },
     {
       id: 'request-failed',
+      coreOnly: true,
       label: 'Request refused by a limit: could not send, phone the office',
       render: req({
         kind: 'call',
@@ -178,11 +182,13 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     },
     {
       id: 'request-done',
+      coreOnly: true,
       label: 'S12: request received',
       render: done({ reference: '30654127', kind: 'call', promise: 'two_working_days' }),
     },
     {
       id: 'request-done-abroad',
+      coreOnly: true,
       label: '14 (R23, R15): a number that is not Iranian',
       render: done({ reference: '71523846', kind: 'call', promise: 'abroad_answer' }),
     },

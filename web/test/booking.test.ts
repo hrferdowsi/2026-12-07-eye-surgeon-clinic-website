@@ -211,8 +211,8 @@ describe('the renderer', () => {
   it('standards section 10: the booking page with every week of times stays within its budget', () => {
     const result = writeGallery(outDir)
     expect(result.bookingBytes.fa).toBeGreaterThan(5_000)
-    expect(Math.max(result.bookingBytes.fa, result.bookingBytes.en)).toBeLessThanOrEqual(
-      BOOKING_BUDGET,
-    )
+    // cr-2-T8: the Arabic and Tajik booking pages too.
+    expect(result.bookingBytes.tg).toBeGreaterThan(5_000)
+    expect(Math.max(...Object.values(result.bookingBytes))).toBeLessThanOrEqual(BOOKING_BUDGET)
   })
 })

@@ -16,6 +16,7 @@ import {
   type Choice,
   type FormCtx,
 } from '../components/form-parts.js'
+import { languagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { formatPhone, hoursLine, officeDays, telHref } from '../format.js'
 import { referenceLabel } from '../format-time.js'
@@ -47,11 +48,14 @@ export function OfficePhone({ ctx }: { ctx: DynamicContext }): ReactElement {
 
 export function CallLine({ ctx }: { ctx: DynamicContext }): ReactElement {
   const t = dict(ctx.lang)
+  // DS-9, DS-23: on Arabic and Tajik pages the line ends with the office's language.
+  const spoken = languagesLine(ctx)
   return (
     <p className="small soft call-line">
       {`${t.forms.booking.callLine} `}
       <OfficePhone ctx={ctx} />
       {`${t.listSep}${hoursLine(ctx.config, ctx.lang)}`}
+      {spoken === null ? null : `. ${spoken}`}
     </p>
   )
 }

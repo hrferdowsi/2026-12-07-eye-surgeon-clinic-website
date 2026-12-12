@@ -168,10 +168,8 @@ test('BA-4, MK-1, MK-7, DS-11: no built page holds the retired words; home has n
 })
 
 // BA-4: the first viewport of each key page still holds a book control and the office number.
-// Gap, not made by cr-2: the booking page at 360 px shows no number in its first screen, in the
-// product as in mockups/booking.*.html (the number is under the form). Raised as
-// build/cr-2/change-requests/booking-number-first-screen.md; until it is decided, that one case
-// checks the book control only.
+// The booking page at 360 px included (cr-2-T8, bug cr-2-sit1-functional-1: the number under its
+// heading below 48rem).
 const KEY = (lang: Lang) => [
   paths.home(lang),
   paths.about(lang),
@@ -221,7 +219,6 @@ for (const [width, height] of [
           },
           { number: formatPhone(config.office.phone, lang), booking: paths.booking(lang) },
         )
-        const gap = width === 360 && path === paths.booking(lang)
-        expect(found, `${path} at ${String(width)}`).toEqual({ book: true, digits: !gap })
+        expect(found, `${path} at ${String(width)}`).toEqual({ book: true, digits: true })
       }
   })

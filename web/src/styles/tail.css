@@ -358,3 +358,22 @@ html[lang='tg'] .addr-fa__text {
 .facts dd.langs-line {
   margin-block-start: 2px;
 }
+/* ---------- cr-2-T8: the booking page ---------- */
+/* BA-4, R4 (change request booking-number-first-screen; bug cr-2-sit1-functional-1): under the
+   heading, the office number, only where the header hides its call link (below 48rem). */
+.booking-phone {
+  margin-block: 4px 12px;
+  font-size: var(--t-small);
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+.booking-phone a {
+  display: inline-block;
+  padding-block: 3px;
+  font-weight: 700;
+}
+@media (min-width: 48rem) {
+  .booking-phone {
+    display: none;
+  }
+}

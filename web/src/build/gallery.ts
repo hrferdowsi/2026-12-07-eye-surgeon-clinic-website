@@ -5,28 +5,30 @@
 // size with every week of times (standards section 10) and fails over that budget.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { CORE_LANGS, paths, readBuiltConfig, type CoreLang, type Lang } from '@clinic/shared'
+import { ALL_LANGS, paths, readBuiltConfig, type Lang } from '@clinic/shared'
 import { staffStates } from '../fixtures/staff.js'
 import { fixtureTicket, galleryStates } from '../fixtures/states.js'
+import { isCoreLang } from '../i18n/langs.js'
 import { createRenderer } from '../renderer.js'
 import { brotliSize } from './assets.js'
 
 export const GALLERY = '_gallery'
 /** Standards section 10, the booking page with 45 days of times. */
 export const BOOKING_BUDGET = 40_000
-/** The fixture gallery's languages; the Arabic and Tajik states join with their pages (cr-2-T8). */
-const LANGS: readonly CoreLang[] = CORE_LANGS
+/** The fixture gallery's languages (cr-2-T8: Arabic and Tajik too, without the call request's
+ *  states, which their pages do not offer, R43). */
+const LANGS: readonly Lang[] = ALL_LANGS
 
 export interface GalleryResult {
   pages: { id: string; lang: Lang; path: string; label: string }[]
-  bookingBytes: Record<CoreLang, number>
+  bookingBytes: Record<Lang, number>
 }
 
 export function writeGallery(outDir: string): GalleryResult {
   const renderer = createRenderer(outDir)
   const config = readBuiltConfig(outDir)
   const states = galleryStates(config)
-  const result: GalleryResult = { pages: [], bookingBytes: { fa: 0, en: 0 } }
+  const result: GalleryResult = { pages: [], bookingBytes: { fa: 0, en: 0, ar: 0, tg: 0 } }
   const write = (path: string, text: string) => {
     const file = join(outDir, 'public', path)
     mkdirSync(dirname(file), { recursive: true })
@@ -35,6 +37,7 @@ export function writeGallery(outDir: string): GalleryResult {
   for (const lang of LANGS) {
     const base = `${paths.home(lang)}${GALLERY}/`
     for (const state of states) {
+      if (state.coreOnly === true && !isCoreLang(lang)) continue
       const html = state.render(renderer, lang)
       write(`${base}${state.id}/index.html`, html)
       result.pages.push({ id: state.id, lang, path: `${base}${state.id}/`, label: state.label })

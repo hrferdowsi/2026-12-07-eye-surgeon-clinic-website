@@ -3,6 +3,7 @@
 // is the result of "check a booking" (state 11).
 import { paths, type Lang, type TicketVM } from '@clinic/shared'
 import type { ReactElement, ReactNode } from 'react'
+import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { LinkList } from '../components/reading.js'
 import { persianDate, whenLabel } from '../format-time.js'
@@ -55,6 +56,7 @@ export function Ticket({
             <dt>{t.officePhone}</dt>
             <dd>
               <OfficePhone ctx={ctx} />
+              <LanguagesLine ctx={ctx} />
             </dd>
           </div>
         </dl>

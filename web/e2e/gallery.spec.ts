@@ -7,7 +7,11 @@ import { baseUrl } from './support/env.js'
 import { shortAtEnd } from './support/motion.js'
 import { checkPage, settle } from './support/page-check.js'
 
-const STATES = galleryStates(testConfig('sample')).map((s) => s.id)
+const ALL = galleryStates(testConfig('sample'))
+const STATES = ALL.map((s) => s.id)
+/** (cr-2-T8) Arabic and Tajik have every state but the call request's (R43). */
+const KEY_STATES = ALL.filter((s) => s.coreOnly !== true).map((s) => s.id)
+const prefixOf = (lang: string) => (lang === 'fa' ? '' : `/${lang}`)
 
 // The gallery is the same set of states in both builds; the filled build adds the minimum age,
 // the licence box and every optional value, so the states that show them run there too.
@@ -34,12 +38,24 @@ test.describe('page checks', () => {
           expect(await checkPage(browser, url, options)).toEqual([])
         })
       }
+  // cr-2-T8: every Arabic and Tajik state at 360 and 1280 px (axe, scrolling, motion, no script).
+  for (const lang of ['ar', 'tg'] as const)
+    for (const id of KEY_STATES)
+      test(`cr-2-T8: the page checks pass on gallery state ${id} (${lang})`, async ({
+        browser,
+      }) => {
+        const url = `${baseUrl('sample')}${prefixOf(lang)}/_gallery/${id}/`
+        const options = id === 'booking' ? { hiddenByDesign: '.sticky-next' } : {}
+        expect(await checkPage(browser, url, options)).toEqual([])
+      })
 })
 
-for (const lang of ['fa', 'en'] as const) {
-  const prefix = lang === 'en' ? '/en' : ''
-
-  test(`R22: the ticket fits 360 by 640 px without scrolling (${lang})`, async ({ page }) => {
+// cr-2-T8 (DS-24): the Arabic and Tajik tickets too; the Tajik address is the longest.
+for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
+  test(`R22, DS-24: the ticket fits 360 by 640 px without scrolling (${lang})`, async ({
+    page,
+  }) => {
+    const prefix = prefixOf(lang)
     await page.setViewportSize({ width: 360, height: 640 })
     await page.goto(`${baseUrl('sample')}${prefix}/_gallery/ticket/`)
     await settle(page)
@@ -55,6 +71,9 @@ for (const lang of ['fa', 'en'] as const) {
       expect((box?.y ?? 999) + (box?.height ?? 0), selector).toBeLessThanOrEqual(640)
     }
   })
+
+for (const lang of ['fa', 'en'] as const) {
+  const prefix = lang === 'en' ? '/en' : ''
 
   test(`criterion 9: with JavaScript off a time can be chosen and the booking form sent (${lang})`, async ({
     browser,

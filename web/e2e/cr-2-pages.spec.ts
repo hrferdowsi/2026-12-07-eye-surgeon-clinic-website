@@ -78,7 +78,9 @@ for (const lang of KEY_LANGS) {
   }) => {
     await open(page, paths.office(lang))
     const box = page.locator('.facts .addr-fa')
-    await expect(box.locator('.addr-fa__label')).toHaveText(places(lang).office.persianAddress)
+    await expect(box.locator('.addr-fa__label')).toHaveText(
+      places(lang).office.persianAddress ?? '',
+    )
     const text = box.locator('.addr-fa__text')
     await expect(text).toHaveAttribute('lang', 'fa')
     await expect(text).toHaveAttribute('dir', 'rtl')

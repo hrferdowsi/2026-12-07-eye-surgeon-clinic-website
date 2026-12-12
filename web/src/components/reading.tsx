@@ -98,16 +98,21 @@ export function Notice({ children }: { children: ReactNode }): ReactElement {
   )
 }
 
-/** R13: the configured two-part age line, on children's pages; nothing when unset (M5). */
+/** R13: the configured two-part age line, on children's pages; nothing when unset (M5).
+ *  (cr-2-T8) The Arabic and Tajik booking pages show it without the bold label: the content
+ *  gives no Arabic or Tajik word for it (raised in the cycle report), and the configured line
+ *  reads whole without it. */
 export function AgeLine({ ctx }: { ctx: PageContext }): ReactElement | null {
   const line = ctx.config.booking.age_line
   if (line === null || ctx.config.booking.minimum_age === null) return null
+  const label = isCoreLang(ctx.lang) ? coreDict(ctx.lang).reading.ageLabel : null
   return (
     <p className="notice notice--key">
       <Icon name="info" />
       <span>
-        <b>{coreDict(coreLang(ctx.lang)).reading.ageLabel}</b> {line.rule[ctx.lang]}{' '}
-        {line.younger[ctx.lang]}
+        {label === null ? null : <b>{label}</b>}
+        {label === null ? null : ' '}
+        {line.rule[ctx.lang]} {line.younger[ctx.lang]}
       </span>
     </p>
   )

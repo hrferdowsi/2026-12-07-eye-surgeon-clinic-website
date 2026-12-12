@@ -7,7 +7,9 @@
 import type { DayVM, Instant, Lang, Reference } from '@clinic/shared'
 import { instantOf } from '@clinic/shared'
 import { DATE_LOCALE, digits } from './format.js'
+import { JALALI_MONTHS_AR } from './i18n/ar.js'
 import { dict } from './i18n/index.js'
+import { JALALI_MONTHS_TG } from './i18n/tg.js'
 
 type Part = 'weekday' | 'day' | 'month' | 'year' | 'hour' | 'minute'
 
@@ -89,11 +91,45 @@ export function whenLabel(instant: Instant, lang: Lang): string {
   return WHEN[lang](parts(instant, LOCALE[lang]))
 }
 
+/** (cr-2-T8, DS-24) The Jalali month names the Arabic and Tajik tickets take from their
+ *  dictionaries (under the review gate), not from ICU; null where ICU's own names serve. */
+const JALALI_MONTHS: Record<Lang, readonly string[] | null> = {
+  fa: null,
+  en: null,
+  ar: JALALI_MONTHS_AR,
+  tg: JALALI_MONTHS_TG,
+}
+/** Each language's order of the Jalali date; Tajik writes the weekday in small letters after the
+ *  label's colon, as the mockup does (booking.tg.html#done). */
+const JALALI: Record<Lang, (p: Pick<Parts, 'weekday' | 'day' | 'month' | 'year'>) => string> = {
+  fa: (p) => `${p.weekday} ${p.day} ${p.month} ${p.year}`,
+  en: (p) => `${p.weekday} ${p.day} ${p.month} ${p.year}`,
+  ar: (p) => `${p.weekday} ${p.day} ${p.month} ${p.year}`,
+  tg: (p) => `${p.weekday.toLocaleLowerCase('tg')}, ${p.day} ${p.month} ${p.year}`,
+}
+/** The Jalali day, month number and year with Latin digits, for the dictionaries' month names. */
+const JALALI_NUMBERS = 'fa-IR-u-ca-persian-nu-latn'
+const jalaliNumbers = new Intl.DateTimeFormat(JALALI_NUMBERS, {
+  timeZone: 'Asia/Tehran',
+  day: 'numeric',
+  month: 'numeric',
+  year: 'numeric',
+})
+
 /** R21a, DS-24: the Persian-calendar (Jalali) date in the page's words, "Saturday 21 Azar 1405",
- *  «السبت 21 آذر 1405»; the ticket shows it under the Gregorian date on non-Persian pages. */
+ *  «السبت 21 آذر 1405», «шанбе, 21 Озар 1405»; the ticket shows it under the Gregorian date on
+ *  non-Persian pages. */
 export function persianDate(instant: Instant, lang: Lang): string {
-  const p = parts(instant, JALALI_LOCALE[lang])
-  return `${p.weekday} ${p.day} ${p.month} ${p.year}`
+  const names = JALALI_MONTHS[lang]
+  if (names === null) return JALALI[lang](parts(instant, JALALI_LOCALE[lang]))
+  const n: Record<string, string> = {}
+  for (const p of jalaliNumbers.formatToParts(new Date(instant))) n[p.type] = p.value
+  return JALALI[lang]({
+    weekday: parts(instant, LOCALE[lang]).weekday,
+    day: n.day ?? '',
+    month: names[Number(n.month) - 1] ?? '',
+    year: n.year ?? '',
+  })
 }
 
 /** R21a: the Persian-calendar date in English words, "Saturday 21 Azar 1405". */
