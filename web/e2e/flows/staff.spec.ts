@@ -4,7 +4,14 @@
 import { paths } from '@clinic/shared'
 import { PEOPLE, bookingUrl, chooseTime, fillBooking, sendBooking } from './steps.js'
 import { expect, test } from './product.js'
-import { SEEDED_NAMES, expectSignInOnly, freeRow, signIn, slotParts } from './staff-steps.js'
+import {
+  SEEDED_NAMES,
+  expectSignInOnly,
+  freeRow,
+  signIn,
+  slotParts,
+  submitAndLand,
+} from './staff-steps.js'
 
 test.use({ scenario: 'staff' })
 
@@ -182,8 +189,9 @@ test('criterion 7: staff close a time a patient has open on the booking page; th
 
   await signIn(page, product)
   await page.goto(`${product.url}${paths.staff.day(date)}`)
-  await freeRow(page, time).getByRole('button', { name: 'بستن این ساعت' }).click()
-  await page.goto(`${product.url}${paths.staff.day(date)}`)
+  // Closing posts, then lands back on the same day; the check reads the page it lands on.
+  await submitAndLand(page, freeRow(page, time).getByRole('button', { name: 'بستن این ساعت' }))
+  await expect(page).toHaveURL(`${product.url}${paths.staff.day(date)}`)
   await expect(freeRow(page, time)).toHaveCount(0)
 
   await sendBooking(p)

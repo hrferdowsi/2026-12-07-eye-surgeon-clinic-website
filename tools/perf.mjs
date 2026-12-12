@@ -3,9 +3,11 @@
 // `filled` configuration: build into a scratch directory, start the real server on a scratch
 // database, run Lighthouse with mobile settings three times on home, a topic and booking, and
 // print the median performance score, largest contentful paint and layout shift. Also measures
-// the first load of the home pages (all bytes, fonts included). Fails only below criterion 3, over
-// 350 kB on a home page, or (cr-2-T11) when a request from an Arabic or Tajik page goes to another
-// origin or a Tajik page loads more than 130 kB of font (standards 13b). Needs nothing beyond localhost: Chromium is Playwright's.
+// the first load of the home pages and the Arabic and Tajik booking pages (all bytes, fonts
+// included). All seven pages are measured in both configurations; any page that does not answer 200
+// fails the run. Fails below criterion 3, over 350 kB on a home page, or (cr-2-T11) when a request
+// from an Arabic or Tajik page goes to another origin or a Tajik page loads more than 130 kB of
+// font (standards 13b). Needs nothing beyond localhost: Chromium is Playwright's.
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -26,11 +28,6 @@ const pages = [
 ]
 const homes = ['/', '/en/', '/ar/', '/tg/']
 const firstLoad = [...homes, '/ar/booking/', '/tg/booking/']
-// Pages the server does not answer yet. The Arabic and Tajik booking pages come with cr-2-T8; until
-// then develop answers 404 there, which is reported as "not served" and not measured (a 404 page
-// says nothing about the booking page). Once one answers 200 it is measured like the rest, and
-// this list is to be emptied. Any other page that does not answer 200 fails the run.
-const notServedYet = new Set(['/ar/booking/', '/tg/booking/'])
 const isArTg = (path) => /^\/(ar|tg)\//.test(path)
 const runs = 3
 const limits = { score: 90, lcpMs: 2500, cls: 0.1, homeBytes: 350_000, tajikFontBytes: 130_000 }
@@ -106,17 +103,11 @@ try {
     })
     try {
       await waitFor(base)
-      const missing = new Set()
       for (const path of new Set([...firstLoad, ...pages])) {
         const status = (await fetch(base + path)).status
-        if (status === 200) continue
-        if (status === 404 && notServedYet.has(path)) {
-          missing.add(path)
-          console.log(`${variant} ${path} NOT SERVED yet (404, pending cr-2-T8): not measured`)
-        } else failures.push(`${variant} ${path}: answers ${String(status)}`)
+        if (status !== 200) failures.push(`${variant} ${path}: answers ${String(status)}`)
       }
       for (const path of firstLoad) {
-        if (missing.has(path)) continue
         const { bytes, fontBytes, outside } = await firstLoadOf(base, path)
         console.log(
           `${variant} ${path} first load ${(bytes / 1000).toFixed(1)} kB, fonts ${(fontBytes / 1000).toFixed(1)} kB`,
@@ -129,7 +120,6 @@ try {
           failures.push(`${variant} ${path}: requests to another origin: ${outside.join(', ')}`)
       }
       for (const path of pages) {
-        if (missing.has(path)) continue
         const score = []
         const lcp = []
         const cls = []
