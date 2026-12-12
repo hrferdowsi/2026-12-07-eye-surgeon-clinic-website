@@ -106,7 +106,8 @@ export const PAGE_TEXT: Record<Lang, PageText> = {
   fa: {
     about: (name, role) => `دربارهٔ ${name} | ${role}، تهران`,
     office: (name) => `مطب ${name} | نشانی، ساعت کار و مسیر، تهران`,
-    homeDescription: (name, role) => `${name}، ${role}: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید.`,
+    homeDescription: (name, role) =>
+      `${name}، ${role}: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید.`,
     aboutDescription: (name) => `آموزش، سمت‌ها و بیمارستان‌های ${name}.`,
     officeDescription: (name) => `نشانی، تلفن، روزها و ساعت‌ها، نقشه و مسیر مطب ${name}.`,
     clinicName: (name) => `مطب ${name}`,
