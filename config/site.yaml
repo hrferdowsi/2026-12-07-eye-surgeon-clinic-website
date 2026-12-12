@@ -194,12 +194,6 @@ office:
     value: null
     class: 3
     source: 'R14: exit, walking time, parking; business-plan.md section 9 item 7'
-  own_site_line:
-    value:
-      fa: 'این سایتِ مطب دکتر احمدعلی فردوسی است. نشانی، تلفن و ساعت‌ها را خودِ مطب نوشته است.'
-      en: "This is the doctor's own site. The address, phone number and hours come from his office."
-    class: 2
-    source: 'marketing-plan.md section 3 message 10; R4; removed by cr-2-T2 (cr-2-1)'
   languages_line:
     value:
       ar: 'لغة العيادة هي الفارسية.'

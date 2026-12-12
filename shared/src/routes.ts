@@ -1,8 +1,10 @@
 // One builder per route of openapi.yaml. No path is written by hand anywhere else.
-// Public paths take the language: Persian has no prefix, English is under /en.
+// Public paths take the language: Persian has no prefix; English, Arabic and Tajik are under
+// /en, /ar and /tg (cr-2-T2).
 import type { Lang, TehranDate } from './types.js'
 
-const pre = (lang: Lang): string => (lang === 'en' ? '/en' : '')
+const PREFIX: Record<Lang, string> = { fa: '', en: '/en', ar: '/ar', tg: '/tg' }
+const pre = (lang: Lang): string => PREFIX[lang]
 
 export const paths = {
   home: (lang: Lang) => `${pre(lang)}/`,
@@ -21,6 +23,7 @@ export const paths = {
   booking: (lang: Lang) => `${pre(lang)}/booking/`,
   bookingDone: (lang: Lang, viewKey: string) => `${pre(lang)}/booking/done/${viewKey}/`,
   visitIcs: (lang: Lang, viewKey: string) => `${pre(lang)}/booking/done/${viewKey}/visit.ics`,
+  /** (cr-2) The call request is served for fa and en only; the routes decide that (cr-2-T9). */
   request: (lang: Lang) => `${pre(lang)}/request/`,
   abroadRequest: (lang: Lang) => `${pre(lang)}/abroad/request/`,
   requestDone: (lang: Lang, viewKey: string) => `${pre(lang)}/request/done/${viewKey}/`,

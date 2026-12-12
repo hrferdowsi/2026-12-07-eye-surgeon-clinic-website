@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { paths } from '../src/routes.js'
+import { ALL_LANGS } from '../src/types.js'
 import {
   fromSlotValue,
   instantOf,
@@ -34,5 +35,33 @@ describe('routes', () => {
     expect(paths.staff.newBooking('2026-12-14', '16:15')).toBe(
       '/staff/bookings/new/2026-12-14/1615/',
     )
+  })
+
+  it('cr-2-T2 (BA-5): every language path builder takes the four prefixes', () => {
+    const prefix = { fa: '', en: '/en', ar: '/ar', tg: '/tg' } as const
+    expect(paths.home('ar')).toBe('/ar/')
+    expect(paths.booking('tg')).toBe('/tg/booking/')
+    for (const lang of ALL_LANGS) {
+      const p = prefix[lang]
+      expect(paths.home(lang)).toBe(`${p}/`)
+      expect(paths.about(lang)).toBe(`${p}/about/`)
+      expect(paths.office(lang)).toBe(`${p}/office/`)
+      expect(paths.abroad(lang)).toBe(`${p}/abroad/`)
+      expect(paths.privacy(lang)).toBe(`${p}/privacy/`)
+      expect(paths.questions(lang)).toBe(`${p}/questions/`)
+      expect(paths.articles(lang)).toBe(`${p}/articles/`)
+      expect(paths.article(lang, 'a')).toBe(`${p}/articles/a/`)
+      expect(paths.area(lang, 'orbit')).toBe(`${p}/orbit/`)
+      expect(paths.topic(lang, 'orbit', 't')).toBe(`${p}/orbit/t/`)
+      expect(paths.site(lang, '/x/')).toBe(`${p}/x/`)
+      expect(paths.booking(lang)).toBe(`${p}/booking/`)
+      expect(paths.bookingDone(lang, 'k')).toBe(`${p}/booking/done/k/`)
+      expect(paths.visitIcs(lang, 'k')).toBe(`${p}/booking/done/k/visit.ics`)
+      expect(paths.abroadRequest(lang)).toBe(`${p}/abroad/request/`)
+      expect(paths.requestDone(lang, 'k')).toBe(`${p}/request/done/k/`)
+      expect(paths.check(lang)).toBe(`${p}/check/`)
+      expect(paths.checkCancel(lang)).toBe(`${p}/check/cancel/`)
+      expect(paths.request(lang)).toBe(`${p}/request/`)
+    }
   })
 })
