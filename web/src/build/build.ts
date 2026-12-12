@@ -141,6 +141,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     images: Object.fromEntries([...images].filter(([name]) => name.startsWith('licence'))),
   })
 
+  // A language with no sharing image of its own (Arabic, Tajik) shares the English one, with its
+  // English alt text (design-spec "Later"; cr-2-seo-p1-2).
   const share = {} as Record<Lang, string | null>
   for (const lang of LANGS) {
     const file = shareFile(lang)
@@ -191,7 +193,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     ) =>
       seoFor(config, lang, path, alternates, {
         description: describe(sentence),
-        image: share[lang],
+        image: share[lang] ?? share.en,
+        imageLang: share[lang] === null ? 'en' : lang,
         jsonLd,
         portrait: hero?.src ?? null,
         ...extra,
@@ -211,11 +214,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         seo: seo(
           paths.home(lang),
           homes,
-          text.homeDescription(
-            name,
-            config.doctor.role[lang],
-            ctx.areas.map((a) => a.name).join(t.listSep),
-          ),
+          text.homeDescription(name, config.doctor.role[lang]),
           true,
           { page: { type: 'WebPage', name: homeTitle } },
         ),

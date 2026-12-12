@@ -15,7 +15,7 @@ const esc = (s: string) =>
 
 /** The page Playwright screenshots. `font` is the address of the language's web font. */
 /** Each sharing image's face and name metrics (Persian and English; the Arabic and Tajik pages
- *  have no sharing image yet and carry no og:image). */
+ *  have no sharing image of their own yet and carry the English one, cr-2-seo-p1-2). */
 const STYLE: Record<CoreLang, { family: string; size: string; line: string; spacing: string }> = {
   fa: { family: 'Vazirmatn', size: '104', line: '1.3', spacing: '0' },
   en: { family: 'Atkinson Hyperlegible Next', size: '100', line: '1.1', spacing: '-0.02em' },

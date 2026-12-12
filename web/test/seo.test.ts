@@ -175,6 +175,51 @@ describe('found on the web', () => {
     }
   })
 
+  it('cr-2-seo-p1-1: the four home descriptions are marketing’s sentences and the office line, 160 characters or less', () => {
+    // marketing-plan section 3, "Length"; content/messages.md, cr-2, "descriptions: home".
+    const expected: Record<Lang, string> = {
+      fa: 'دکتر احمدعلی فردوسی، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.',
+      en: 'Dr Ahmadali Ferdowsi, ophthalmic surgeon and oculoplastic specialist: eye, eyelid and eye socket surgery. Book a visit here. Office: Shariati St, Tehran, Iran.',
+      ar: 'الدكتور أحمد علي فردوسي، جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين. احجز موعدًا هنا. العيادة: طهران، شارع شريعتي، إيران.',
+      tg: 'Духтур Аҳмадалӣ Фирдавсӣ, ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед. Кабинет: Теҳрон, хиёбони Шариатӣ, Эрон.',
+    }
+    for (const b of Object.values(built))
+      for (const lang of ALL_LANGS) {
+        const html = b.html(paths.home(lang))
+        const description = descriptionOf(html) ?? ''
+        expect(description, lang).toBe(expected[lang])
+        expect([...description].length, lang).toBeLessThanOrEqual(160)
+        expect(attr(html, /<meta property="og:description" content="([^"]*)"/), lang).toBe(
+          description,
+        )
+      }
+  })
+
+  it('cr-2-seo-p1-2: every Arabic and Tajik sitemap page shares the English image, 1200 by 630, with its English alt and the large card, as /en/ does', () => {
+    const b = built.sample
+    const site = b.config.site.url.replace(/\/$/, '')
+    const tags = (html: string) => ({
+      image: attr(html, /<meta property="og:image" content="([^"]*)"/),
+      width: attr(html, /<meta property="og:image:width" content="([^"]*)"/),
+      height: attr(html, /<meta property="og:image:height" content="([^"]*)"/),
+      alt: attr(html, /<meta property="og:image:alt" content="([^"]*)"/),
+      card: attr(html, /<meta name="twitter:card" content="([^"]*)"/),
+    })
+    const en = tags(b.html('/en/'))
+    expect(en).toEqual({
+      image: `${site}${b.result.manifest.assets['share-en.png'] ?? 'none'}`,
+      width: '1200',
+      height: '630',
+      alt: `${b.config.doctor.name.en}, ${b.config.doctor.role.en}`,
+      card: 'summary_large_image',
+    })
+    const pages = pagesOf(b).filter((p) => p.lang === 'ar' || p.lang === 'tg')
+    expect(pages).toHaveLength(20)
+    for (const p of pages) expect(tags(b.html(p.path)), p.path).toEqual(en)
+    // The English file is served from the build output.
+    expect(existsSync(join(b.outDir, 'public', en.image?.slice(site.length) ?? 'none'))).toBe(true)
+  })
+
   it('criterion 8: the sitemap lists every public page in both languages and no outcome, gallery or staff path', () => {
     const b = built.sample
     const site = b.config.site.url.replace(/\/$/, '')
