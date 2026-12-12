@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { readAreas, readArticles } from '../src/build/content.js'
 import type { PageContext } from '../src/components/context.js'
 import { formatPhone, telHref } from '../src/format.js'
+import { LANG_INFO } from '../src/i18n/langs.js'
 import { HomePage } from '../src/pages/home.js'
 import { sampleFixtureContent } from './support/content-fixture.js'
 
@@ -143,9 +144,10 @@ describe('home page and layout', () => {
       expect(sw.match(/aria-current="true"/g)).toHaveLength(1)
       expect(sw).toMatch(new RegExp(`lang="${lang}"[^>]*aria-current="true"`))
     }
-    expect(render('sample', 'ar')).toContain(
-      '<span class="vh">اللغة: </span><span class="langs__name">العربية</span>',
-    )
+    for (const lang of ['ar', 'tg'] as const)
+      expect(render('sample', lang)).toContain(
+        `<span class="vh">${LANG_INFO[lang].languageWord}: </span><span class="langs__name">${LANG_INFO[lang].name}</span>`,
+      )
     expect(render('sample', 'tg')).toContain(
       '<span class="vh">Забон: </span><span class="langs__name">Тоҷикӣ</span>',
     )

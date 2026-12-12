@@ -11,6 +11,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ALL_LANGS, type Lang } from '@clinic/shared'
 import { testConfig } from '@clinic/shared/fixtures'
+import { AREA_AR } from './ar/words.js'
 
 const web = fileURLToPath(new URL('../../', import.meta.url))
 export const FIXTURE_CONTENT = join(web, 'test', 'fixtures', 'content')
@@ -34,11 +35,7 @@ const AREA: Record<
     line: 'The second line of a test area',
     description: (n) => `(Test fixture) An area the configuration lists, ${n}.`,
   },
-  ar: {
-    name: (n) => `مجال الاختبار ${String(n)}`,
-    line: 'السطر الثاني لمجال الاختبار',
-    description: (n) => `(نموذج اختبار) مجال في الإعدادات، ${n}.`,
-  },
+  ar: AREA_AR,
   tg: {
     name: (n) => `Соҳаи санҷишӣ ${String(n)}`,
     line: 'Сатри дуюми соҳаи санҷишӣ',

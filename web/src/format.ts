@@ -94,7 +94,7 @@ export function hoursLine(config: SiteConfig, lang: Lang): string {
 
 /** cr-2-4a (R4, DS-10, DS-12): where the office is, without a street. The configured city;
  *  on English, Arabic and Tajik pages followed by the country's name in the page's language
- *  ("Tehran, Iran", «طهران، إيران», «Теҳрон, Эрон»). */
+ *  ("Tehran, Iran", «Теҳрон, Эрон»). */
 const CITY_LINE: Record<Lang, (city: string, country: string) => string> = {
   fa: (city) => city,
   en: (city, country) => `${city}, ${countryName(country, 'en')}`,

@@ -353,7 +353,7 @@ export class FontCheckError extends Error {}
 /** BA-12, DS-8 (standards 13b, "Fonts"): every character an Arabic or Tajik page draws is in a
  *  font file its stylesheet assigns to that language; otherwise the build fails, naming the page
  *  and the characters. Persian and English pages are as before cr-2 and are not checked here. */
-function checkFonts(pages: readonly Page[]): void {
+export function checkFonts(pages: readonly Pick<Page, 'path' | 'lang' | 'html'>[]): void {
   const problems: string[] = []
   const cmaps = new Map<Lang, Set<number>[]>()
   for (const page of pages) {
