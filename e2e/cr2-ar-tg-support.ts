@@ -1,6 +1,13 @@
 // Shared helpers for the Arabic and Tajik specs (cr-2-T6 to cr-2-T9): the page list, the strings the
 // specs read, and the booking flow in a chosen language.
 import { expect, type APIRequestContext, type Locator, type Page } from '@playwright/test'
+import {
+  ARABIC_MONTHS,
+  IN_ENGLISH_AR,
+  OFFICE_LANGUAGES_LINE_AR,
+  SWITCH_NAME_AR,
+  TEHRAN_TIME_AR,
+} from './ar.js'
 import { must } from './cr2-support.js'
 
 export type XLang = 'ar' | 'tg'
@@ -29,38 +36,25 @@ export const OFFICE_TEL = 'tel:+982122845812'
 
 /** The language line (R44): the office speaks Persian. Default configuration, per language. */
 export const OFFICE_LANGUAGES_LINE: Record<XLang, RegExp> = {
-  ar: /لغة العيادة هي الفارسية/,
+  ar: OFFICE_LANGUAGES_LINE_AR,
   tg: /Дар кабинет бо забони форсӣ гап мезананд/,
 }
 /** "Tehran time" in the page's language (R3, R42). */
-export const TEHRAN_TIME: Record<XLang, string> = { ar: 'بتوقيت طهران', tg: 'бо вақти Теҳрон' }
+export const TEHRAN_TIME: Record<XLang, string> = { ar: TEHRAN_TIME_AR, tg: 'бо вақти Теҳрон' }
 
 /** The word a link to an English page must carry (R46, BA-10). */
-export const IN_ENGLISH: Record<XLang, RegExp> = { ar: /بالإنجليزية/, tg: /англисӣ/ }
+export const IN_ENGLISH: Record<XLang, RegExp> = { ar: IN_ENGLISH_AR, tg: /англисӣ/ }
 
 /** The four names of the language switch (BA-6). */
-export const SWITCH_NAMES = ['فارسی', 'English', 'العربية', 'Тоҷикӣ']
+export const SWITCH_NAMES = ['فارسی', 'English', SWITCH_NAME_AR, 'Тоҷикӣ']
 
-export const ARABIC_MONTHS = [
-  'يناير',
-  'فبراير',
-  'مارس',
-  'أبريل',
-  'مايو',
-  'يونيو',
-  'يوليو',
-  'أغسطس',
-  'سبتمبر',
-  'أكتوبر',
-  'نوفمبر',
-  'ديسمبر',
-]
+export { ARABIC_MONTHS }
 export const TAJIK_DECEMBER = 'Декабр'
 
 /** Persian digits U+06F0 to U+06F9, Arabic-Indic digits U+0660 to U+0669. */
 export const PERSIAN_DIGITS = /[۰-۹]/u
 export const ARABIC_INDIC_DIGITS = /[٠-٩]/u
-/** Persian yeh U+06CC and keheh U+06A9 (R41: Arabic text uses ي and ك instead). */
+/** Persian yeh U+06CC and keheh U+06A9 (R41: Arabic text uses the Arabic letters instead). */
 export const PERSIAN_LETTERS = /[یک]/u
 
 /** What the page shows to a reader, minus what is written in another language on purpose: the

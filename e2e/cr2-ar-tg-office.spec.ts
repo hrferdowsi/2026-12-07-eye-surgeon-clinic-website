@@ -2,13 +2,14 @@
 // in the page's language, the Persian address a driver can read, the number with the office's language,
 // the hours with their Tehran-time label, the map and its three map-app buttons, the building photographs.
 import { expect, test, type Page } from '@playwright/test'
+import { SOUTH_AR, STREET_AR } from './ar.js'
 import { must, s } from './cr2-support.js'
 import { OFFICE_LANGUAGES_LINE, TEHRAN_TIME, XLANGS, url, type XLang } from './cr2-ar-tg-support.js'
 
-const STREET: Record<XLang, RegExp> = { ar: /شارع شريعتي/g, tg: /Шариатӣ/g }
+const STREET: Record<XLang, RegExp> = { ar: STREET_AR, tg: /Шариатӣ/g }
 const BUILDING: Record<XLang, string> = { ar: 'المبنى', tg: 'Бино' }
 const SCRIPT: Record<XLang, RegExp> = { ar: /[؀-ۿ]/u, tg: /[Ѐ-ӿ]/u }
-const SOUTH: Record<XLang, RegExp> = { ar: /الجنوبي|جنوب/u, tg: /ҷанубӣ|ҷануб/u }
+const SOUTH: Record<XLang, RegExp> = { ar: SOUTH_AR, tg: /ҷанубӣ|ҷануб/u }
 
 async function mapGeometry(page: Page) {
   return page.locator('figure.map svg').evaluate((svg) => {

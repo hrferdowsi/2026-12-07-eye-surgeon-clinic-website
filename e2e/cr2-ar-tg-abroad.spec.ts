@@ -38,16 +38,18 @@ for (const lang of XLANGS) {
     page,
   }) => {
     await page.goto(url(lang, 'abroad/'))
-    const values = await page
-      .locator('#a-country option')
-      .evaluateAll((os) =>
-        os.map((o) => ({ value: (o as HTMLOptionElement).value, text: o.textContent })),
-      )
+    const values = await page.locator('#a-country option').evaluateAll((os) =>
+      os.map((o) => ({
+        value: (o as HTMLOptionElement).value,
+        disabled: (o as HTMLOptionElement).disabled,
+        text: o.textContent,
+      })),
+    )
     // A prompt, then the first countries, then a separator, then the rest.
     expect(values[0]?.value).toBe('')
     const first = FIRST_COUNTRIES[lang]
     expect(values.slice(1, 1 + first.length).map((v) => v.value)).toEqual(first)
-    expect(values[1 + first.length]?.value, 'a separator').toBe('')
+    expect(values[1 + first.length]?.disabled, 'a separator (disabled option)').toBe(true)
     const rest = values.slice(2 + first.length)
     expect(rest.length).toBeGreaterThan(150)
     // Names are in the page's language, not English codes.
@@ -104,7 +106,7 @@ for (const lang of XLANGS) {
     const forms = [
       lang === 'ar' ? '00964 770 123 4567' : '00992 93 123 4567',
       lang === 'ar' ? '٠٠٩٦٤٧٧٠١٢٣٤٥٦٧' : '+۹۹۲۹۳۱۲۳۴۵۶۷',
-      '+98 912 345 6789',
+      '+98 912 000 6789',
     ]
     for (const tel of forms) {
       await page.goto(url(lang, 'abroad/'))

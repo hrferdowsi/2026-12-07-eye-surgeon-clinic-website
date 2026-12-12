@@ -2,6 +2,7 @@
 // itself (language, direction, title, hreflang), the writing rules (R41), links to other languages (R46),
 // the office's language line (R44), and what must not be on any page (the retired wording, Israel).
 import { expect, test } from '@playwright/test'
+import { ISRAEL_AR, REPLY_IN_ARABIC_AR, STREET_OR_ZIBA_AR } from './ar.js'
 import { RETIRED_CR2, must, sitemapPaths } from './cr2-support.js'
 import {
   ALL_PAGES,
@@ -195,7 +196,7 @@ for (const lang of XLANGS) {
       // It says Persian only: no reply promised in Arabic or Tajik.
       expect(text, url(lang, p)).not.toMatch(
         lang === 'ar'
-          ? /(?:يتحدث|نتحدث|تتحدث)[^.]*العربية/u
+          ? REPLY_IN_ARABIC_AR
           : /(?:бо забони тоҷикӣ|бо забони арабӣ)\s+(?:гап|ҷавоб)/u,
       )
     }
@@ -285,7 +286,7 @@ for (const lang of XLANGS) {
       await page.goto(url(lang, p))
       const main = await page.getByRole('main').innerText()
       const footer = await page.getByRole('contentinfo').innerText()
-      const street = lang === 'ar' ? /شارع شريعتي|شارع زيبا/g : /Шариатӣ|Зибо/g
+      const street = lang === 'ar' ? STREET_OR_ZIBA_AR : /Шариатӣ|Зибо/g
       const inMain = (main.match(street) ?? []).length
       const inFooter = (footer.match(street) ?? []).length
       expect(inMain + inFooter, `${url(lang, p)} street names`).toBeGreaterThan(0)
@@ -342,8 +343,10 @@ test('cr-2 constraint (01-scope.md), cr-2-sit1-pen-01, cr-2-sit1-functional-3: I
   page,
   request,
 }) => {
-  const names =
-    /Israel|Waze|اسرائیل|اسرائيل|إسرائيل|Исроил|\u05d0-\u05ea|\.co\.il|\.gov\.il|waze\.com/iu
+  const names = new RegExp(
+    `Israel|Waze|اسرائیل|${ISRAEL_AR}|Исроил|\\u05d0-\\u05ea|\\.co\\.il|\\.gov\\.il|waze\\.com`,
+    'iu',
+  )
   const paths = [
     ...KEY_PAGES.map((p) => `/${p}`),
     ...KEY_PAGES.map((p) => `/en/${p}`),

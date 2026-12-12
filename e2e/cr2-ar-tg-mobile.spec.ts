@@ -3,11 +3,12 @@
 // scrolling (01-scope.md success criterion 2). Also the retests of cr-2-sit1-mobile-1 and cr-2-sit1-functional-1
 // on the new pages.
 import { expect, test } from '@playwright/test'
+import { AREA_NAMES_AR, DOCTOR_NAME_AR, IRAN_AR } from './ar.js'
 import { must } from './cr2-support.js'
 import { ALL_PAGES, SWITCH_NAMES, XLANGS, url, type XLang } from './cr2-ar-tg-support.js'
 
 const AREA_NAMES: Record<XLang, string[]> = {
-  ar: ['الحَوَل', 'الجفون', 'القناة الدمعية', 'محجر العين', 'الماء الأبيض'],
+  ar: AREA_NAMES_AR,
   tg: ['Ғилайии чашм', 'Пилкҳо', 'Мачрои ашк', 'Косаи чашм', 'Катаракта'],
 }
 
@@ -69,7 +70,7 @@ for (const lang of XLANGS) {
     }
     await inside(page.getByRole('heading', { level: 1 }), 'his name')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      lang === 'ar' ? 'فردوسي' : 'Фирдавсӣ',
+      lang === 'ar' ? DOCTOR_NAME_AR : 'Фирдавсӣ',
     )
     const main = page.getByRole('main')
     for (const area of AREA_NAMES[lang]) await inside(main.getByText(area).first(), `area ${area}`)
@@ -83,7 +84,7 @@ for (const lang of XLANGS) {
       return out.join(' ')
     })
     expect(first, 'role line').toMatch(lang === 'ar' ? /طهران/ : /Теҳрон/)
-    expect(first, 'role line').toMatch(lang === 'ar' ? /إيران/ : /Эрон/)
+    expect(first, 'role line').toMatch(lang === 'ar' ? IRAN_AR : /Эрон/)
     expect(first, 'the number as digits').toMatch(/\+98 21 2284 5812/)
     const call = page.locator('a[href="tel:+982122845812"]:visible')
     await inside(call, 'a call control')
@@ -156,7 +157,6 @@ for (const prefix of ['', '/en', '/ar', '/tg']) {
   test(`cr-2-5 BA-4 R4 (cr-2-sit2-regression-1): at 360 px the first screen of ${prefix}/check/ holds the number as digits`, async ({
     page,
   }) => {
-    test.fail(true, 'cr-2-sit2-regression-1')
     await page.setViewportSize({ width: 360, height: 640 })
     await page.goto(`${prefix}/check/`)
     const seen = await page.evaluate(() =>

@@ -15,16 +15,17 @@ import {
   submitAndSettle,
   uniqueDigits,
 } from './cr2-ar-tg-support.js'
+import { DECEMBER_AR, JALALI_AR, STREET_NAME_AR, WHEN_AR } from './ar.js'
 import { must } from './cr2-support.js'
 
 // Monday 14 December, Arabic; Wednesday 16 December, Tajik.
 const DAY = { ar: '2026-12-14', tg: '2026-12-16' }
 const WHEN = {
-  ar: /الاثنين 14 ديسمبر 2026،? 16:00 بتوقيت طهران/,
+  ar: WHEN_AR,
   tg: /Чоршанбе, 16 Декабр 2026,? 16:00 бо вақти Теҳрон/,
 }
 const JALALI = {
-  ar: /بالتقويم الإيراني: الاثنين 23 آذر 1405/,
+  ar: JALALI_AR,
   tg: /Бо тақвими эронӣ: чоршанбе, 25 Озар 1405/,
 }
 const PHONE = { ar: '+964', tg: '+992' }
@@ -48,13 +49,13 @@ for (const lang of ['ar', 'tg'] as const) {
     expect(text).toMatch(OFFICE_LANGUAGES_LINE[lang])
     expect(text).not.toMatch(PERSIAN_DIGITS)
     expect(text).not.toMatch(ARABIC_INDIC_DIGITS)
-    if (lang === 'ar') expect(ARABIC_MONTHS).toContain('ديسمبر')
+    if (lang === 'ar') expect(ARABIC_MONTHS).toContain(DECEMBER_AR)
     else expect(text).toContain(TAJIK_DECEMBER)
     // The address once, in the body; the footer carries only the link (cr-2-4a, R22).
     await expect(page.getByRole('contentinfo')).not.toContainText(
-      lang === 'ar' ? 'شارع شريعتي' : 'Шариатӣ',
+      lang === 'ar' ? STREET_NAME_AR : 'Шариатӣ',
     )
-    await expect(main).toContainText(lang === 'ar' ? 'شارع شريعتي' : 'Шариатӣ')
+    await expect(main).toContainText(lang === 'ar' ? STREET_NAME_AR : 'Шариатӣ')
     // The reference is eight Latin digits.
     expect(reference).toMatch(/^\d{8}$/)
     // BA-11: the reference and the phone number read left to right, whatever the page's direction.
