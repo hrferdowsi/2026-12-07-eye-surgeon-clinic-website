@@ -26,9 +26,11 @@ export async function sendError(
   lang: Lang,
   status: ErrorStatus,
 ): Promise<FastifyReply> {
+  // Arabic and Tajik error pages are Later: those prefixes answer with the English page.
+  const pageLang: Lang = lang === 'ar' || lang === 'tg' ? 'en' : lang
   return reply
     .code(status)
     .header('cache-control', 'no-store')
     .type('text/html; charset=utf-8')
-    .send(renderer.error({ status }, lang))
+    .send(renderer.error({ status }, pageLang))
 }
