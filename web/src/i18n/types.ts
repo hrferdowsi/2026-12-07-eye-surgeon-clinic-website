@@ -100,7 +100,7 @@ export type KeyDict = Omit<Dict, 'testPage' | 'nav' | 'home' | 'reading' | 'form
 export interface PageText {
   about: (name: string, role: string) => string
   office: (name: string) => string
-  homeDescription: (name: string, role: string, areas: string) => string
+  homeDescription: (name: string, role: string) => string
   aboutDescription: (name: string) => string
   officeDescription: (name: string) => string
   clinicName: (name: string) => string

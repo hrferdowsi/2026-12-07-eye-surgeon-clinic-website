@@ -182,8 +182,7 @@ export const mapAr: MapLabels = {
 export const pageTextAr: PageText = {
   about: (name, role) => `عن ${name} | ${role}، طهران، إيران`,
   office: (name) => `عيادة ${name} | العنوان والمواعيد والطريق، طهران، إيران`,
-  homeDescription: (name, role) =>
-    `${name}، ${role}: جراحة العين والجفن ومحجر العين. احجز موعدًا هنا.`,
+  homeDescription: (name, role) => `${name}، ${role}. احجز موعدًا هنا.`,
   aboutDescription: (name) => `الدراسة والمناصب والمستشفيات لـ${name}.`,
   officeDescription: (name) =>
     `العنوان والهاتف والأيام والساعات والخريطة والطريق إلى عيادة ${name}.`,

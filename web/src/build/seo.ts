@@ -59,6 +59,9 @@ export function seoFor(
   opts: {
     description: string
     image: string | null
+    /** The language the sharing image is in: the page's own, or English where the page's
+     *  language has no image of its own (cr-2-seo-p1-2). Its alt text follows the image. */
+    imageLang?: Lang
     jsonLd?: boolean
     portrait?: string | null
     page?: PageNode
@@ -79,7 +82,7 @@ export function seoFor(
     ),
     description: opts.description,
     image: opts.image === null ? null : absolute(config, opts.image),
-    imageAlt: `${config.doctor.name[lang]}, ${config.doctor.role[lang]}`,
+    imageAlt: shareAlt(config, opts.imageLang ?? lang),
     locale: LANG_INFO[lang].ogLocale,
     siteName: config.doctor.name[lang],
     ogType: opts.ogType ?? 'website',
@@ -89,14 +92,22 @@ export function seoFor(
   }
 }
 
+/** The sharing image's alt text in the image's own language. */
+export function shareAlt(config: SiteConfig, lang: Lang): string {
+  return `${config.doctor.name[lang]}, ${config.doctor.role[lang]}`
+}
+
 /** Titles and descriptions the content files do not give ("W8" where marketing gives none).
+ *  The home descriptions are marketing's sentences (marketing-plan section 3, "Length";
+ *  cr-2-seo-p1-1): no area list, and with the office line the build appends, 160 characters or
+ *  less.
  *  Arabic and Tajik: in their dictionaries, under the review gate (content/messages.md, cr-2). */
 export const PAGE_TEXT: Record<Lang, PageText> = {
   fa: {
     about: (name, role) => `دربارهٔ ${name} | ${role}، تهران`,
     office: (name) => `مطب ${name} | نشانی، ساعت کار و مسیر، تهران`,
-    homeDescription: (name, role, areas) =>
-      `${name}، ${role}: ${areas}. نوبت مطب را همین‌جا بگیرید.`,
+    homeDescription: (name, role) =>
+      `${name}، ${role}: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید.`,
     aboutDescription: (name) => `آموزش، سمت‌ها و بیمارستان‌های ${name}.`,
     officeDescription: (name) => `نشانی، تلفن، روزها و ساعت‌ها، نقشه و مسیر مطب ${name}.`,
     clinicName: (name) => `مطب ${name}`,
@@ -104,8 +115,8 @@ export const PAGE_TEXT: Record<Lang, PageText> = {
   en: {
     about: (name, role) => `About ${name} | ${role} in Tehran, Iran`,
     office: (name) => `Office address, hours and directions | ${name}, Tehran, Iran`,
-    homeDescription: (name, role, areas) =>
-      `${name}, ${role.toLowerCase()}: ${areas}. Book a time at the office here.`,
+    homeDescription: (name, role) =>
+      `${name}, ${role.toLowerCase()}: eye, eyelid and eye socket surgery. Book a visit here.`,
     aboutDescription: (name) => `Training, posts and hospitals of ${name}.`,
     officeDescription: (name) =>
       `Address, phone numbers, days and hours, map and directions for the office of ${name}.`,
