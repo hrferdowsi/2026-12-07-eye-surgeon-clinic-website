@@ -10,6 +10,8 @@
 // cr-2-4b (S5, DS-14): the building is on the south side of Ziba St, so the pin (four fifths of its
 // old size) and the dashed box are below the street line, the street's name above it, the office's
 // labels beside the pin; the drawing is 12 units taller. The drawn-for coordinates are unchanged.
+// cr-2 test pass 1 (DS-25): labels moved, not reworded, so none leaves the frame or meets another
+// label, an arrow or the box under the 1.4.12 text spacing.
 import type { Lang, SiteConfig } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { digits } from '../format.js'
@@ -73,13 +75,26 @@ const LABELS: Record<Lang, MapLabels> = {
 }
 
 /** (DS-14) Street names too long for the 221 units of Ziba street are set on two lines, broken
- *  before the bracket: the Tajik one is 232 units in Noto Sans and ran past the drawing's edge. */
-const ZIBA_TWO_LINES: Record<Lang, boolean> = { fa: false, en: false, ar: false, tg: true }
+ *  before the bracket: the Tajik one is 232 units in Noto Sans and ran past the drawing's edge;
+ *  (DS-25) the English one ran past it under the 1.4.12 text spacing. */
+const ZIBA_TWO_LINES: Record<Lang, boolean> = { fa: false, en: true, ar: false, tg: true }
 
-/** (DS-14) Where Shariati street's name is centred along the street: the Tajik name is the
- *  longest (120 units in Noto Sans, 141 in a system font before the font arrives), so it is
- *  centred 10 units lower, which keeps it inside the drawing's top edge. */
-const SHARIATI_MID: Record<Lang, number> = { fa: 70, en: 70, ar: 70, tg: 80 }
+/** (DS-14, DS-25) Where Shariati street's name is centred along the street: the Tajik name is
+ *  the longest (120 units in Noto Sans, 141 in a system font before the font arrives, more under
+ *  the 1.4.12 text spacing), so it is centred 25 units lower, inside the drawing's top edge. */
+const SHARIATI_MID: Record<Lang, number> = { fa: 70, en: 70, ar: 70, tg: 95 }
+
+/** (DS-25; design src/build.mjs MAPP) Label positions with room for the 1.4.12 text spacing:
+ *  the x of "to Zafar" and of "to Mirdamad", and the x and y of the office's second line.
+ *  Arabic's second line takes the English place (280, 220), not the design's (284, 212): in the
+ *  product under the 1.4.12 spacing that line is 154 units wide, so at 284 it ran a unit past the
+ *  right edge and its em box met the dashed box (e2e/office.spec.ts; noted for the designer). */
+const PLACE: Record<Lang, { zafarX: number; mirdamadX: number; unitX: number; unitY: number }> = {
+  fa: { zafarX: 52, mirdamadX: 206, unitX: 282, unitY: 212 },
+  en: { zafarX: 52, mirdamadX: 212, unitX: 280, unitY: 220 },
+  ar: { zafarX: 52, mirdamadX: 206, unitX: 280, unitY: 220 },
+  tg: { zafarX: 49, mirdamadX: 218, unitX: 282, unitY: 212 },
+}
 
 function ZibaName({ name, lang }: { name: string; lang: Lang }): ReactElement | string {
   const cut = name.indexOf(' (')
@@ -98,6 +113,7 @@ function ZibaName({ name, lang }: { name: string; lang: Lang }): ReactElement | 
 
 export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }): ReactElement {
   const l = LABELS[lang]
+  const at = PLACE[lang]
   const [before, after] = places(lang).office.mapCredit
   const { x, y } = pinAt(config.office.coordinates)
   return (
@@ -121,12 +137,12 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
         <text x="248" y="141" textAnchor="middle" className="t-soft">
           <ZibaName name={l.ziba} lang={lang} />
         </text>
-        <path className="ar" d="M98,36 V18 m-5,6 5,-6 5,6" />
-        <text x="52" y="32" textAnchor="middle" className="t-soft">
+        <path className="ar" d="M102,36 V18 m-5,6 5,-6 5,6" />
+        <text x={at.zafarX} y="32" textAnchor="middle" className="t-soft">
           {l.zafar}
         </text>
-        <path className="ar" d="M144,226 V244 m-5,-6 5,6 5,-6" />
-        <text x="206" y="242" textAnchor="middle" className="t-soft">
+        <path className="ar" d="M144,230 V248 m-5,-6 5,6 5,-6" />
+        <text x={at.mirdamadX} y="246" textAnchor="middle" className="t-soft">
           {l.mirdamad}
         </text>
         <rect className="bldg" x={x - 17} y={y - 24} width="34" height="26" rx="3" />
@@ -139,7 +155,7 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
         <text x="282" y="192" textAnchor="middle" className="t-b">
           {l.office}
         </text>
-        <text x="282" y="212" textAnchor="middle" className="t-soft">
+        <text x={at.unitX} y={at.unitY} textAnchor="middle" className="t-soft">
           {l.unit}
         </text>
         <path className="ar" d="M326,30 V12 m-5,6 5,-6 5,6" />

@@ -158,7 +158,7 @@ async function sideways(page: Page, width: number, problems: Problems): Promise<
   })
 }
 
-function reachingPast(page: Page): Promise<string[]> {
+export function reachingPast(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const vw = document.documentElement.clientWidth
     const out: string[] = []

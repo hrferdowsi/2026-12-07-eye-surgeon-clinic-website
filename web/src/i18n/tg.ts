@@ -189,8 +189,9 @@ export const mapTg: MapLabels = {
 export const pageTextTg: PageText = {
   about: (name, role) => `Дар бораи ${name} | ${role}, Теҳрон, Эрон`,
   office: (name) => `Кабинети ${name} | суроға, вақт ва роҳ, Теҳрон, Эрон`,
+  // The role starts in lower case after the comma (cr-2-seo-p1-1).
   homeDescription: (name, role) =>
-    `${name}, ${role}: ҷарроҳии чашм, пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед.`,
+    `${name}, ${role.charAt(0).toLowerCase()}${role.slice(1)}. Ба қабул дар ин ҷо сабт шавед.`,
   aboutDescription: (name) => `Таҳсил, вазифаҳо ва беморхонаҳои ${name}.`,
   officeDescription: (name) => `Суроға, телефон, рӯзу соатҳо, харита ва роҳ ба кабинети ${name}.`,
   clinicName: (name) => `Кабинети ${name}`,
