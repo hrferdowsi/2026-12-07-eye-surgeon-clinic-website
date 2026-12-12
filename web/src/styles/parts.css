@@ -358,8 +358,15 @@ select.input {
   display: grid;
   gap: 8px;
 }
+/* A row of short choices (days, yes/no). Each choice is as wide as its words at least, and the row
+   wraps rather than push a choice past its box (bug cr-2-sit1-mobile-1: a grid track of 7rem was
+   narrower than "Wednesday" with its box, and the row widened the page at 390 px). */
 .choices--row {
-  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+}
+.choices--row > .choice {
+  flex: 1 1 7rem;
 }
 .choice {
   position: relative;

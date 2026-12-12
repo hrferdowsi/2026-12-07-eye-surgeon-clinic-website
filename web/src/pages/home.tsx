@@ -5,7 +5,7 @@ import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
 import { Branch, Sketch, Strings } from '../components/drawings.js'
-import { Phone } from '../components/footer.js'
+import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
@@ -30,6 +30,10 @@ const HERO_OFFICE: Record<Lang, 'city' | 'hours'> = {
   tg: 'hours',
 }
 
+/** (DS-17, S28, S29) The Arabic and Tajik role line ends with the city and country, in the
+ *  page's list separator ("…, Теҳрон, Эрон"; the Arabic comma on Arabic pages). */
+const ROLE_CITY: Record<Lang, boolean> = { fa: false, en: false, ar: true, tg: true }
+
 function Hero({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
@@ -47,7 +51,11 @@ function Hero({ ctx }: { ctx: PageContext }): ReactElement {
           <h1 className="hero__name" id="name">
             {name}
           </h1>
-          <p className="hero__role">{config.doctor.role[lang]}</p>
+          <p className="hero__role">
+            {ROLE_CITY[lang]
+              ? `${config.doctor.role[lang]}${t.listSep}${cityLine(config, lang)}`
+              : config.doctor.role[lang]}
+          </p>
           <p className="hero__areas">{ctx.areas.map((a) => a.name).join(' · ')}</p>
           {config.doctor.fellowship_line === null ? null : (
             <p className="hero__fellow">{config.doctor.fellowship_line[lang]}</p>
@@ -146,12 +154,16 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
                 <Icon name="chev" />
               </a>
             </div>
+            {/* DS-18: Arabic and Tajik pages offer no call request (R43, manager decision 5), so
+                their band is one column with the privacy line under the button. */}
+            {isCoreLang(lang) ? null : <p className="small soft">{t.home.privacyLine}</p>}
           </div>
-          <div className="band__side stack">
-            {/* R43, manager decision 5: Arabic and Tajik pages offer no call request. */}
-            {isCoreLang(lang) ? <RequestRoute lang={lang} /> : null}
-            <p className="small soft">{t.home.privacyLine}</p>
-          </div>
+          {isCoreLang(lang) ? (
+            <div className="band__side stack">
+              <RequestRoute lang={lang} />
+              <p className="small soft">{t.home.privacyLine}</p>
+            </div>
+          ) : null}
         </div>
       </div>
     </section>
@@ -242,6 +254,7 @@ function Office({ ctx }: { ctx: PageContext }): ReactElement {
             <dd>
               <Phone ctx={ctx} />
             </dd>
+            <LanguagesLine ctx={ctx} as="dd" />
           </div>
         </dl>
         <a className="btn btn--line" href={paths.office(lang)}>
@@ -290,6 +303,7 @@ function Abroad({ ctx }: { ctx: PageContext }): ReactElement {
           <div className="stack">
             <h2 id="h-abroad">{t.abroadHeading}</h2>
             <p className="lead">{ctx.config.abroad.form_on ? t.abroadLead : t.abroadLeadNoForm}</p>
+            <LanguagesLine ctx={ctx} as="p" />
           </div>
           <a className="btn" href={paths.abroad(lang)}>
             {t.abroadButton}

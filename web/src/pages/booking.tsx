@@ -28,6 +28,7 @@ import {
   value,
   type FormCtx,
 } from '../components/form-parts.js'
+import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { AgeLine } from '../components/reading.js'
 import { digits, formatPhone, telHref } from '../format.js'
@@ -412,6 +413,20 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
   )
 }
 
+/** R43, DS-23: on Arabic and Tajik pages, where "ask to be called" is not offered, the
+ *  configured sentence for patients abroad and one outlined button to the contact page. */
+function AbroadRoute({ ctx }: { ctx: DynamicContext }): ReactElement {
+  const { config, lang } = ctx
+  return (
+    <div className="or">
+      <p>{config.booking.abroad_pointer[lang]}</p>
+      <a className="btn btn--line" href={paths.abroad(lang)}>
+        {dict(lang).home.abroadButton}
+      </a>
+    </div>
+  )
+}
+
 export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): ReactElement {
   const { lang, config } = ctx
   const t = dict(lang).forms.booking
@@ -419,6 +434,12 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
   return (
     <>
       <h1 id="booking-h">{t.heading}</h1>
+      {/* BA-4, R4 (change request booking-number-first-screen; bug cr-2-sit1-functional-1): under
+          48rem, where the header hides its call link, the number is in the first screen. */}
+      <p className="booking-phone">
+        <span>{dict(lang).home.officePhone}</span> <Phone ctx={ctx} />
+        <LanguagesLine ctx={ctx} />
+      </p>
       <ol className="steps" aria-label={t.steps}>
         {t.stepLabels.map((label, i) => (
           <li key={label} aria-current={i === 0 ? 'step' : undefined} data-step-label={i + 1}>
@@ -442,8 +463,15 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
               )}
             </p>
           </div>
-          {/* R43: Arabic and Tajik pages show the abroad route instead (cr-2-T8). */}
-          {isCoreLang(lang) ? <RequestSection ctx={ctx} form={vm.request} /> : null}
+          {/* R43, DS-23: Arabic and Tajik pages show the way to the contact page instead. */}
+          {isCoreLang(lang) ? (
+            <RequestSection ctx={ctx} form={vm.request} />
+          ) : (
+            <>
+              <AbroadRoute ctx={ctx} />
+              <CallLine ctx={ctx} />
+            </>
+          )}
         </>
       ) : (
         <>
@@ -456,7 +484,9 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
                 {coreDict(lang).reading.request}
               </a>
             </div>
-          ) : null}
+          ) : (
+            <AbroadRoute ctx={ctx} />
+          )}
           <CallLine ctx={ctx} />
           {isCoreLang(lang) ? <RequestSection ctx={ctx} form={vm.request} /> : null}
         </>

@@ -13,6 +13,23 @@ import type { KeyDict, PageText } from './types.js'
  *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
 export const IN_ENGLISH_AR = '(بالإنجليزية)'
 
+/** (cr-2-T8, DS-24) The twelve months of the Iranian (Jalali) calendar for the Arabic ticket, in
+ *  order from Farvardin; not ICU's names (change request four-language-gaps, decision 4). */
+export const JALALI_MONTHS_AR: readonly string[] = [
+  'فروردين',
+  'أرديبهشت',
+  'خرداد',
+  'تير',
+  'مرداد',
+  'شهريور',
+  'مهر',
+  'آبان',
+  'آذر',
+  'دي',
+  'بهمن',
+  'اسفند',
+]
+
 export const readingAr: KeyReadingDict = {
   crumbs: 'أين أنت',
   home: 'الرئيسية',
@@ -133,6 +150,7 @@ export const placesAr: PlacesDict = {
   },
   office: {
     address: 'العنوان',
+    persianAddress: 'العنوان بالفارسية، لإظهاره لسائق سيارة الأجرة:',
     phones: 'هاتف العيادة',
     hours: 'أيام العيادة وساعاتها',
     span: (opens, closes) => `من ${opens} إلى ${closes}`,

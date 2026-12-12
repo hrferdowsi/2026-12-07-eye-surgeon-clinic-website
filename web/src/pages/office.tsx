@@ -8,7 +8,7 @@
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import type { PageContext } from '../components/context.js'
-import { mapApps, Phone } from '../components/footer.js'
+import { LanguagesLine, mapApps, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { coordinatesText, OfficeMap } from '../components/map.js'
@@ -33,6 +33,16 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
             {o.address}
           </dt>
           <dd>{config.office.address[lang]}</dd>
+          {/* DS-19, MK-12: on Arabic and Tajik pages the same address in Persian, for a driver;
+              the one exception to "the address once" (BA-2). */}
+          {o.persianAddress === null ? null : (
+            <dd className="addr-fa">
+              <span className="addr-fa__label">{o.persianAddress}</span>
+              <span className="addr-fa__text" lang="fa" dir="rtl">
+                {config.office.address.fa}
+              </span>
+            </dd>
+          )}
         </div>
         <div>
           <dt>
@@ -42,6 +52,7 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
           <dd>
             <Phone ctx={ctx} />
           </dd>
+          <LanguagesLine ctx={ctx} as="dd" />
         </div>
       </dl>
       <div className="stack-s">

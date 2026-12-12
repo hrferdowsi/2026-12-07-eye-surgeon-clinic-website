@@ -140,9 +140,6 @@ for (const width of [360, 768, 1024, 1280]) {
     test(`cr-2-4a BA-4 R4: at ${s(width)} px the first viewport of ${path} holds the office number as digits and a book control`, async ({
       page,
     }) => {
-      // Bug cr-2-sit1-functional-1: the booking page has no number in the first viewport at 360 px.
-      // Expected to fail until it is fixed; the annotation flips to a failure when it is.
-      test.fail(width === 360 && path === '/booking/', 'cr-2-sit1-functional-1')
       const height = width < 768 ? 640 : 800
       await page.setViewportSize({ width, height })
       for (const lang of LANGS) {
@@ -184,9 +181,6 @@ for (const width of [320, 360, 390, 393, 412]) {
   test(`cr-2 scope criterion 2: no sideways scrolling at ${String(width)} px on the home, booking and office pages`, async ({
     page,
   }) => {
-    // At 390 and 393 px /en/booking/ scrolls 1 to 3 px sideways: bug cr-2-sit1-mobile-1 (found with
-    // device emulation; checked here in plain Chromium). Expected to fail while it stands.
-    test.fail(width === 393 || width === 390, 'cr-2-sit1-mobile-1')
     await page.setViewportSize({ width, height: 800 })
     for (const lang of LANGS) {
       for (const path of ['/booking/', '/office/', '/']) {

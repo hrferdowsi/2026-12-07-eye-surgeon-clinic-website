@@ -13,11 +13,11 @@ import { drawnText } from '../src/build/font-check.js'
 import { ContentError, loadContent } from '../src/content/loader.js'
 import { cityLine, clock, digits, formatDay, formatPhone, hoursLine } from '../src/format.js'
 import { persianDate, whenLabel } from '../src/format-time.js'
-import { IN_ENGLISH_AR } from '../src/i18n/ar.js'
+import { IN_ENGLISH_AR, JALALI_MONTHS_AR } from '../src/i18n/ar.js'
 import { dict } from '../src/i18n/index.js'
 import { LANG_INFO } from '../src/i18n/langs.js'
 import { staffFa } from '../src/i18n/staff.js'
-import { IN_ENGLISH_TG } from '../src/i18n/tg.js'
+import { IN_ENGLISH_TG, JALALI_MONTHS_TG } from '../src/i18n/tg.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { fontsOf, PAGE_FONTS } from '../src/styles/fonts.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -74,6 +74,23 @@ describe('standards 13b, BA-11, MK-11: digits and dates', () => {
       expect(jalali).not.toMatch(/[۰-۹٠-٩]/u)
     }
     expect(persianDate(instantOf('2026-12-12'), 'en')).toMatch(/Azar 1405$/)
+  })
+
+  it('DS-24, four-language-gaps decision 4: the ar and tg Jalali month comes from the dictionary, not ICU', () => {
+    expect(JALALI_MONTHS_AR).toHaveLength(12)
+    expect(JALALI_MONTHS_TG).toHaveLength(12)
+    // 12 December 2026 is 21 Azar 1405; 21 March 2027 is 1 Farvardin 1406; 20 March 2027 is
+    // 29 Esfand 1405 (the year's turn).
+    const azar: Record<'ar' | 'tg', string> = {
+      ar: 'السبت 21 آذر 1405',
+      tg: 'шанбе, 21 Озар 1405',
+    }
+    for (const lang of ['ar', 'tg'] as const) {
+      expect(persianDate(instantOf('2026-12-12'), lang)).toBe(azar[lang])
+      const months = lang === 'ar' ? JALALI_MONTHS_AR : JALALI_MONTHS_TG
+      expect(persianDate(instantOf('2027-03-21'), lang)).toContain(`1 ${months[0] ?? ''} 1406`)
+      expect(persianDate(instantOf('2027-03-20'), lang)).toContain(`29 ${months[11] ?? ''} 1405`)
+    }
   })
 
   it('cityLine: ar and tg give the city and country in their own language, not the English words', () => {
@@ -224,8 +241,10 @@ describe('BA-12, DS-8: fonts', () => {
   // Not met: the stock latin, cyrillic and cyrillic-ext files total 126.6 kB, over DS-8's 90 kB
   // (build/cr-2/change-requests/tajik-font-budget.md). This test holds the measurement, so the
   // number in the report cannot drift unseen; it does not claim the budget is met.
-  it('DS-8 budget (open change request): the font files a Tajik page may load are measured', () => {
+  it('DS-8, standards 13b: the font files a Tajik page may load total at most 130 kB (change request tajik-font-budget, approved)', () => {
     const bytes = fontsOf('tg').reduce((n, f) => n + readFileSync(f.source).length, 0)
+    expect(bytes).toBeLessThanOrEqual(130_000)
+    // Measured when the budget was set; a new font package version changes it and is reviewed.
     expect(bytes).toBe(126_580)
   })
 })

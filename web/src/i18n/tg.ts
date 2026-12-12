@@ -13,6 +13,23 @@ import type { KeyDict, PageText } from './types.js'
  *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
 export const IN_ENGLISH_TG = '(бо забони англисӣ)'
 
+/** (cr-2-T8, DS-24) The twelve months of the Iranian (Jalali) calendar for the Tajik ticket, in
+ *  order from Farvardin; not ICU's names (change request four-language-gaps, decision 4). */
+export const JALALI_MONTHS_TG: readonly string[] = [
+  'Фарвардин',
+  'Урдибиҳишт',
+  'Хурдод',
+  'Тир',
+  'Мурдод',
+  'Шаҳривар',
+  'Меҳр',
+  'Обон',
+  'Озар',
+  'Дай',
+  'Баҳман',
+  'Исфанд',
+]
+
 export const readingTg: KeyReadingDict = {
   crumbs: 'Шумо дар куҷоед',
   home: 'Саҳифаи асосӣ',
@@ -138,6 +155,7 @@ export const placesTg: PlacesDict = {
   },
   office: {
     address: 'Суроға',
+    persianAddress: 'Суроға бо забони форсӣ, барои нишон додан ба ронандаи такси:',
     phones: 'Телефони кабинет',
     hours: 'Рӯзҳо ва соатҳои кабинет',
     span: (opens, closes) => `аз ${opens} то ${closes}`,
