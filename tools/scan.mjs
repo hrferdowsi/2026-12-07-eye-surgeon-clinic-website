@@ -93,6 +93,13 @@ const digits = (s) =>
 const FOCUSED =
   /\b(?:it|test|describe|suite)\.(?:only|skip|todo)\b|\bx(?:it|describe)\(|\btest\.fixme\b/
 const ARABIC_LETTERS = /[\u064A\u0643]/
+// cr-2: Arabic text is written with ي and ك. R2 is about Persian text, so the check skips Arabic
+// files (an `ar` directory, the `ar` dictionaries) and lines that hold an Arabic value (an `ar` key).
+const ARABIC_FILE = /(^|\/)ar\/|(^|\/)(forms-)?ar\.ts$/
+const ARABIC_LINE = /(^|[\s{,"'])ar["']?\s*:/
+const persianLetterFault = (file, text) =>
+  !ARABIC_FILE.test(file) &&
+  text.split('\n').some((line) => !ARABIC_LINE.test(line) && ARABIC_LETTERS.test(line))
 const INLINE_ATTR = /<[a-zA-Z][^>]*?\s(?:style|on[a-z]+)\s*=/
 const JSX_INLINE = /\sstyle=\{|\son[A-Z][a-zA-Z]*=\{/
 const DANGEROUS = /dangerouslySetInnerHTML/
@@ -124,7 +131,7 @@ for (const { path, file } of files) {
   const inSrc = /^(web|backend|shared)\/src\//.test(file)
 
   if (isCode(file) && FOCUSED.test(text)) report(file, 'focused, skipped or todo test')
-  if (ARABIC_LETTERS.test(text))
+  if (persianLetterFault(file, text))
     report(file, 'Arabic \u064A or \u06A9 (U+064A, U+0643) instead of the Persian letter (R2)')
   if (inBuilt && file.endsWith('.html') && INLINE_ATTR.test(text))
     report(file, 'inline style or event attribute')

@@ -1,7 +1,10 @@
 # The one configuration file (R5). Format: contracts/content-and-config.md section 2.
 # Every fact is an entry: value, class (1 never unset; 2 sourced, shown, awaiting confirmation;
 # 3 optional, null until supplied), confirmed (by the doctor), sample (a stand-in the release
-# check refuses), source. Text shown to visitors is { fa, en }. Persian uses ی and ک (R2).
+# check refuses), source. Text shown to visitors is { fa, en, ar, tg } (cr-2); the call request's
+# promise is { fa, en }. Persian uses ی and ک (R2). The Arabic and Tajik values are machine-written
+# and under the review gate (config/translations-reviewed.yaml, R48): the release check refuses
+# until each is reviewed.
 
 site:
   url:
@@ -17,11 +20,19 @@ site:
 
 doctor:
   name:
-    value: { fa: 'دکتر احمدعلی فردوسی', en: 'Dr Ahmadali Ferdowsi' }
+    value:
+      fa: 'دکتر احمدعلی فردوسی'
+      en: 'Dr Ahmadali Ferdowsi'
+      ar: 'الدكتور أحمد علي فردوسي'
+      tg: 'Духтур Аҳмадалӣ Фирдавсӣ'
     class: 1
     source: '00-brief.md; business-plan.md section 9 item 1'
   role:
-    value: { fa: 'جراح و فوق‌تخصص چشم', en: 'Ophthalmic surgeon and oculoplastic specialist' }
+    value:
+      fa: 'جراح و فوق‌تخصص چشم'
+      en: 'Ophthalmic surgeon and oculoplastic specialist'
+      ar: 'جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين'
+      tg: 'Ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм'
     class: 2
     confirmed: true
     source: 'changes/cr-1/request.md item cr-1-3; business-plan.md section 9 item 2'
@@ -31,29 +42,42 @@ doctor:
     source: 'research/doctor-profile-second-pass.md; business-plan.md section 9 item 1'
   posts:
     value:
-      - {
-          fa: 'عضو هیئت علمی دانشگاه علوم پزشکی شهید بهشتی',
-          en: 'Faculty member, Shahid Beheshti University of Medical Sciences',
-        }
-      - { fa: 'جراح بیمارستان چشم‌پزشکی نگاه', en: 'Surgeon at Negah Eye Hospital' }
+      - fa: 'عضو هیئت علمی دانشگاه علوم پزشکی شهید بهشتی'
+        en: 'Faculty member, Shahid Beheshti University of Medical Sciences'
+        ar: 'عضو الهيئة التدريسية في جامعة الشهيد بهشتي للعلوم الطبية'
+        tg: 'Узви ҳайати илмии Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ'
+      - fa: 'جراح بیمارستان چشم‌پزشکی نگاه'
+        en: 'Surgeon at Negah Eye Hospital'
+        ar: 'جرّاح في مستشفى نگاه للعيون'
+        tg: 'Ҷарроҳи беморхонаи чашми «Нигоҳ»'
     class: 2
     source: 'marketing-plan.md section 3 message 2; business-plan.md section 9 items 4 and 5'
   training:
     value:
-      - { fa: 'متولد ۱۳۳۸ در بادرود، استان اصفهان', en: 'Born in 1959 in Badrud, Isfahan Province' }
-      - { fa: 'دبیرستان در کاشان', en: 'School in Kashan' }
-      - {
-          fa: 'دکترای پزشکی، دانشگاه علوم پزشکی اصفهان',
-          en: 'Medical degree, Isfahan University of Medical Sciences',
-        }
-      - {
-          fa: 'فلوشیپ اربیت و پلاستیک، دانشگاه علوم پزشکی شهید بهشتی',
-          en: 'Orbit & Plastic Fellowship, Shahid Beheshti University of Medical Sciences',
-        }
+      - fa: 'متولد ۱۳۳۸ در بادرود، استان اصفهان'
+        en: 'Born in 1959 in Badrud, Isfahan Province'
+        ar: 'وُلد عام 1959 في بادرود، محافظة أصفهان'
+        tg: 'Соли 1959 дар Бодруд, вилояти Исфаҳон таваллуд шудааст'
+      - fa: 'دبیرستان در کاشان'
+        en: 'School in Kashan'
+        ar: 'الدراسة الثانوية في كاشان'
+        tg: 'Мактаби миёна дар Кошон'
+      - fa: 'دکترای پزشکی، دانشگاه علوم پزشکی اصفهان'
+        en: 'Medical degree, Isfahan University of Medical Sciences'
+        ar: 'شهادة الطب، جامعة أصفهان للعلوم الطبية'
+        tg: 'Дипломи духтурӣ, Донишгоҳи улуми тиббии Исфаҳон'
+      - fa: 'فلوشیپ اربیت و پلاستیک، دانشگاه علوم پزشکی شهید بهشتی'
+        en: 'Orbit & Plastic Fellowship, Shahid Beheshti University of Medical Sciences'
+        ar: 'زمالة في جراحة محجر العين والجراحة الترميمية للعين، جامعة الشهيد بهشتي للعلوم الطبية'
+        tg: 'Феллоушип дар ҷарроҳии орбита ва ҷарроҳии пластикии чашм, Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ'
     class: 2
     source: '01-scope.md change 5; changes/cr-1/request.md item cr-1-3 (fellowship entry)'
   fellowship_line:
-    value: { fa: 'فلوشیپ اربیت و پلاستیک', en: 'Orbit & Plastic Fellowship' }
+    value:
+      fa: 'فلوشیپ اربیت و پلاستیک'
+      en: 'Orbit & Plastic Fellowship'
+      ar: 'زمالة في جراحة محجر العين والجراحة الترميمية للعين'
+      tg: 'Феллоушип дар ҷарроҳии орбита ва ҷарроҳии пластикии чашм'
     class: 3
     confirmed: true
     source: 'changes/cr-1/request.md item cr-1-3; business-plan.md section 9 item 2'
@@ -73,12 +97,16 @@ doctor:
     value:
       fa: 'به موسیقی سنتی ایرانی، طبیعت، باغبانی و مستندهای تاریخی ایران علاقه دارد و بیشتر وقت آزادش را با خانواده‌اش می‌گذراند.'
       en: 'He enjoys traditional Iranian music, nature, gardening and historical documentaries about Iran, and spends most of his free time with his family.'
+      ar: 'يحب الموسيقى الإيرانية التقليدية والطبيعة والبستنة والأفلام الوثائقية عن تاريخ إيران، ويقضي معظم وقت فراغه مع عائلته.'
+      tg: 'Ӯ мусиқии анъанавии эронӣ, табиат, боғдорӣ ва филмҳои мустанади таърихи Эронро дӯст медорад ва бештари вақти холии худро бо оилааш мегузаронад.'
     class: 2
     source: '01-scope.md change 4'
   approach_line:
     value:
       fa: 'جراحی‌های دکتر فردوسی هم به کارِ چشم و پلک توجه دارد و هم به ظاهرِ آن.'
       en: 'His operations care for both how the eyes and eyelids work and how they appear.'
+      ar: 'تهتم عمليات الدكتور فردوسي بعمل العينين والجفون وبمظهرها معًا.'
+      tg: 'Ҷарроҳиҳои духтур Фирдавсӣ ҳам ба кори чашм ва пилк ва ҳам ба намуди онҳо таваҷҷуҳ доранд.'
     class: 2
     source: 'changes/cr-1/request.md item cr-1-2; content/messages.md (Change request cr-1)'
 
@@ -87,6 +115,8 @@ office:
     value:
       fa: 'ایران، تهران، خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب)، پلاک ۵۸، طبقهٔ دوم، واحد ۴'
       en: 'Unit 4, 2nd floor, No. 58, Ziba St (Koodakan-e Minab), off Shariati St between Zafar and Mirdamad, Tehran, Iran'
+      ar: 'إيران، طهران، شارع شريعتي، بين ظفر وميرداماد، شارع زيبا (كودكان ميناب)، رقم 58، الطابق الثاني، الوحدة 4'
+      tg: 'Эрон, Теҳрон, хиёбони Шариатӣ, байни Зафар ва Мирдомод, кӯчаи Зибо (Кӯдакони Минаб), бинои 58, ошёнаи 3 (дар Эрон «ошёнаи 2» мегӯянд), воҳиди 4'
     class: 1
     confirmed: true
     source: '01-scope.md change 3; changes/cr-1/request.md item cr-1-4'
@@ -95,13 +125,19 @@ office:
       street:
         fa: 'خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب)، پلاک ۵۸، طبقهٔ دوم، واحد ۴'
         en: 'Unit 4, 2nd floor, No. 58, Ziba St (Koodakan-e Minab), off Shariati St between Zafar and Mirdamad'
-      locality: { fa: 'تهران', en: 'Tehran' }
+        ar: 'شارع شريعتي، بين ظفر وميرداماد، شارع زيبا (كودكان ميناب)، رقم 58، الطابق الثاني، الوحدة 4'
+        tg: 'хиёбони Шариатӣ, байни Зафар ва Мирдомод, кӯчаи Зибо (Кӯдакони Минаб), бинои 58, ошёнаи 3, воҳиди 4'
+      locality: { fa: 'تهران', en: 'Tehran', ar: 'طهران', tg: 'Теҳрон' }
       country: 'IR'
     class: 1
     confirmed: true
     source: 'changes/cr-1/request.md item cr-1-4; content/messages.md (Change request cr-1, seo-2)'
   office_line:
-    value: { fa: 'تهران، خیابان شریعتی، بین ظفر و میرداماد', en: 'Shariati St, Tehran, Iran' }
+    value:
+      fa: 'تهران، خیابان شریعتی، بین ظفر و میرداماد'
+      en: 'Shariati St, Tehran, Iran'
+      ar: 'طهران، شارع شريعتي، إيران'
+      tg: 'Теҳрон, хиёбони Шариатӣ, Эрон'
     class: 1
     source: 'marketing-plan.md section 3 message 3'
   phone:
@@ -128,16 +164,30 @@ office:
     value:
       fa: 'مطب در خیابان زیبا (کودکان میناب) است، در ضلع شرقی خیابان شریعتی، بین ظفر و میرداماد.'
       en: 'The office is in Ziba St (Koodakan-e Minab), on the east side of Shariati St, between Zafar and Mirdamad.'
+      ar: 'من شارع شريعتي ادخل شارع زيبا (كودكان ميناب). المبنى رقم 58 على جانبه الجنوبي، على يمينك وأنت قادم من شارع شريعتي، واسم الدكتور فردوسي على اللوحة فوق المدخل.'
+      tg: 'Аз хиёбони Шариатӣ ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои рақами 58 дар тарафи ҷанубии он аст, дар тарафи рости шумо, вақте ки аз хиёбони Шариатӣ меоед, ва номи духтур Фирдавсӣ дар лавҳаи болои даромадгоҳ навишта шудааст.'
     class: 2
-    source: 'changes/cr-1/request.md item cr-1-5; content/messages.md (Change request cr-1); R14'
+    source: 'changes/cr-1/request.md item cr-1-5; content/messages.md (Change request cr-1); R14; ar and tg: content/messages.md (Change request cr-2)'
   services:
     value:
-      - { id: glasses, name: { fa: 'تجویز عینک', en: 'Prescriptions for glasses' } }
-      - {
-          id: contact-lenses,
-          name: { fa: 'تجویز لنز تماسی', en: 'Prescriptions for contact lenses' },
-        }
-      - { id: botox, name: { fa: 'تزریق بوتاکس', en: 'Botox (botulinum toxin) injection' } }
+      - id: glasses
+        name:
+          fa: 'تجویز عینک'
+          en: 'Prescriptions for glasses'
+          ar: 'وصف النظارات'
+          tg: 'Таъйини айнак'
+      - id: contact-lenses
+        name:
+          fa: 'تجویز لنز تماسی'
+          en: 'Prescriptions for contact lenses'
+          ar: 'وصف العدسات اللاصقة'
+          tg: 'Таъйини линзаҳои контактӣ'
+      - id: botox
+        name:
+          fa: 'تزریق بوتاکس'
+          en: 'Botox (botulinum toxin) injection'
+          ar: 'حقن البوتوكس (توكسين البوتولينوم)'
+          tg: 'Сӯзандоруи ботокс (токсини ботулинум)'
     class: 2
     source: 'changes/cr-1/request.md item cr-1-13; R14a; content/messages.md (Change request cr-1)'
   directions:
@@ -149,7 +199,13 @@ office:
       fa: 'این سایتِ مطب دکتر احمدعلی فردوسی است. نشانی، تلفن و ساعت‌ها را خودِ مطب نوشته است.'
       en: "This is the doctor's own site. The address, phone number and hours come from his office."
     class: 2
-    source: 'marketing-plan.md section 3 message 10; R4'
+    source: 'marketing-plan.md section 3 message 10; R4; removed by cr-2-T2 (cr-2-1)'
+  languages_line:
+    value:
+      ar: 'لغة العيادة هي الفارسية.'
+      tg: 'Дар кабинет бо забони форсӣ гап мезананд.'
+    class: 1
+    source: 'changes/cr-2/request.md item cr-2-5; R44; business-plan.md section 9 item 11'
   visit_fee:
     value: null
     class: 3
@@ -225,31 +281,39 @@ booking:
       fa: 'مطب در یکی از دو روز کاری بعدی با شما تماس می‌گیرد.'
       en: 'The office will phone you on one of its next two working days.'
     class: 1
-    source: 'R23; business-plan.md section 9 item 11'
+    source: 'R23; business-plan.md section 9 item 11; Persian and English only (cr-2, manager decision 5)'
   abroad_answer:
     value:
       fa: 'مطب در روزهای کاری خود پاسخ می‌دهد.'
       en: 'The office answers on its working days.'
+      ar: 'ترد العيادة في أيام عملها.'
+      tg: 'Кабинет дар рӯзҳои кории худ ҷавоб медиҳад.'
     class: 1
     source: 'R15; business-plan.md section 9 item 11'
   abroad_ticket_line:
     value:
       fa: 'برای دیدن این‌که این نوبت هنوز برقرار است، «پیگیری نوبت» را نگاه کنید.'
       en: "To see whether this time still stands, look at 'Check a booking'."
+      ar: 'لمعرفة ما إذا كان هذا الموعد لا يزال قائمًا، افتح «متابعة الحجز».'
+      tg: 'Барои донистани он ки ин вақт ҳанӯз боқист, «Санҷиши сабт»-ро нигаред.'
     class: 1
     source: 'R22; changes/cr-1/request.md item cr-1-11; content/messages.md (Change request cr-1)'
   abroad_pointer:
     value:
       fa: 'خارج از ایران زندگی می‌کنید؟ مشخصات خود را در صفحهٔ بیماران خارج از ایران بفرستید.'
       en: 'Living outside Iran? Send your details on the page for patients abroad.'
+      ar: 'تعيش خارج إيران؟ أرسل بياناتك في صفحة المرضى من خارج إيران.'
+      tg: 'Берун аз Эрон зиндагӣ мекунед? Маълумоти худро дар саҳифаи беморони берун аз Эрон фиристед.'
     class: 1
     source: 'R23; marketing-plan.md section 3, two lines for people abroad'
   paused_line:
     value:
       fa: 'نوبت‌گیری اینترنتی برای امروز متوقف شده است. شماره‌تان را بگذارید یا با مطب تماس بگیرید.'
       en: 'Online booking is paused for today. Leave your number or phone the office.'
+      ar: 'الحجز عبر الإنترنت متوقف لهذا اليوم. اتصل بالعيادة.'
+      tg: 'Сабти онлайн барои имрӯз қатъ шудааст. Ба кабинет занг занед.'
     class: 1
-    source: 'R26a; wording to be replaced by content/messages.md (marketing)'
+    source: 'R26a; content/messages.md (Change request cr-2: ar and tg shortened, no request form)'
 
 abroad:
   form_on:
@@ -264,6 +328,12 @@ abroad:
     value: []
     class: 2
     source: 'R15; business-plan.md section 9 item 20'
+  countries_first:
+    value:
+      ar: [IQ, SA, KW, AE, QA, BH, OM]
+      tg: [TJ]
+    class: 2
+    source: 'changes/cr-2/request.md item cr-2-5; R45'
   reply_language:
     value: null
     class: 3

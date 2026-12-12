@@ -93,6 +93,43 @@ describe('loadConfig', () => {
     expect(() => loadConfig(path)).toThrow(/office\.phone/)
   })
 
+  it('cr-2 (R5, BA-17): every visitor text holds four languages; a missing ar or tg fails', () => {
+    const config = loadConfig(SAMPLE_CONFIG_PATH)
+    expect(config.doctor.name.tg).toBe('Духтур Аҳмадалӣ Фирдавсӣ')
+    expect(config.office.address.tg).toContain('Теҳрон')
+    expect(config.office.languages_line).toEqual({
+      ar: 'لغة العيادة هي الفارسية.',
+      tg: 'Дар кабинет бо забони форсӣ гап мезананд.',
+    })
+    expect(config.abroad.countries_first).toEqual({
+      ar: ['IQ', 'SA', 'KW', 'AE', 'QA', 'BH', 'OM'],
+      tg: ['TJ'],
+    })
+    expect(Object.keys(config.booking.request_promise).sort()).toEqual(['en', 'fa'])
+    const base = readFileSync(SAMPLE_CONFIG_PATH, 'utf8')
+    for (const [line, key] of [
+      ["      ar: 'الدكتور أحمد علي فردوسي'\n", /doctor\.name/],
+      ["      tg: 'Кабинет дар рӯзҳои кории худ ҷавоб медиҳад.'\n", /booking\.abroad_answer/],
+    ] as const) {
+      expect(base).toContain(line)
+      const path = join(dir, 'missing-lang.yaml')
+      writeFileSync(path, base.replace(line, ''))
+      expect(() => loadConfig(path)).toThrow(key)
+    }
+  })
+
+  it('cr-2 (R45): a first country must be one the abroad form offers', () => {
+    const path = join(dir, 'first.yaml')
+    const base = readFileSync(SAMPLE_CONFIG_PATH, 'utf8')
+    writeFileSync(path, base.replace('tg: [TJ]', 'tg: [XX]'))
+    expect(() => loadConfig(path)).toThrow(/abroad\.countries_first/)
+    writeFileSync(
+      path,
+      base.replace('removed_countries:\n    value: []', 'removed_countries:\n    value: [TJ]'),
+    )
+    expect(() => loadConfig(path)).toThrow(/abroad\.countries_first/)
+  })
+
   it('rejects an area named like a fixed path and an unknown key', () => {
     const base = readFileSync(SAMPLE_CONFIG_PATH, 'utf8')
     const area = join(dir, 'area.yaml')

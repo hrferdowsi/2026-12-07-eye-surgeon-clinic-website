@@ -4,6 +4,10 @@
 // A view model carries data and codes, never a sentence: all wording is web's dictionary or
 // the configuration. Routes and statuses are in openapi.yaml.
 
+/** (cr-2) Every language a page, booking or request can have. `ALL_LANGS` lands in cr-2-T1. */
+export const ALL_LANGS = ['fa', 'en', 'ar', 'tg'] as const
+export type AllLang = (typeof ALL_LANGS)[number]
+/** Until cr-2-T2 merges, pages are Persian and English only; cr-2-T2 makes this `AllLang`. */
 export type Lang = 'fa' | 'en'
 /** ISO 8601 instant in UTC with seconds, e.g. "2026-12-14T15:15:00Z". Only web/ formats it. */
 export type Instant = string

@@ -16,8 +16,6 @@ From outside Iran you can phone the office on this number: {{office_phone}}
 
 Office hours: {{office_hours}}
 
-Tehran time is UTC+3:30 all year. Before you phone, compare it with the time where you live.
-
 ## What to prepare {#prepare}
 
 Have the results of earlier examinations, reports of earlier operations and scans such as CT or MRI ready, and bring them to the visit. Bring a list of the medicines you take, and your glasses. For a squint or a drooping lid, a few old photographs sometimes help the doctor.

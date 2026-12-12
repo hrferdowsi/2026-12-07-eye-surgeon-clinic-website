@@ -19,6 +19,26 @@ describe('phones and digits', () => {
     expect(parsePhone('+968 9000 0011')?.kind).toBe('foreign')
   })
 
+  it('R24 (cr-2): a leading 00 is +, for every country, in any digits (BA-17)', () => {
+    const e164 = '+9647701234567'
+    for (const form of [
+      '00964 770 123 4567',
+      '+9647701234567',
+      '٠٠٩٦٤٧٧٠١٢٣٤٥٦٧',
+      '۰۰۹۶۴۷۷۰۱۲۳۴۵۶۷',
+    ]) {
+      expect(parsePhone(form)).toEqual({ e164, iranian: false, kind: 'foreign' })
+    }
+    expect(parsePhone('00968 9123 4567')?.e164).toBe('+96891234567')
+    expect(parsePhone('00992 93 123 4567')?.e164).toBe('+992931234567')
+    expect(parsePhone('0098 21 2284 5812')).toEqual({
+      e164: '+982122845812',
+      iranian: true,
+      kind: 'landline',
+    })
+    for (const bad of ['00', '000964770', '0012345']) expect(parsePhone(bad)).toBeNull()
+  })
+
   it('R24: a Tehran landline is a landline; malformed numbers are refused', () => {
     expect(parsePhone(PHONES.landlineLocal)).toEqual({
       e164: PHONES.landline,
