@@ -15,7 +15,7 @@ tests use Playwright's Chromium; install it once with `npm exec -w web -- playwr
 |---|---|
 | `npm ci` | Installs everything from the lockfile |
 | `npm run dev` | Builds everything, then serves the site on `http://127.0.0.1:3000/` (`PORT`, `HOST` change it) |
-| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, the preview build and its checks, browser tests |
+| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, the preview build and its checks, the browser tests of `web/`, then the regression suite in `e2e/` (`npm run test:e2e` alone; it builds and serves the product on its own scratch port and database, `E2E_PORT`, default 4120) |
 
 ## Other commands
 

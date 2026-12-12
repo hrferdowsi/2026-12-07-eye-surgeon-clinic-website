@@ -93,13 +93,21 @@ const digits = (s) =>
 const FOCUSED =
   /\b(?:it|test|describe|suite)\.(?:only|skip|todo)\b|\bx(?:it|describe)\(|\btest\.fixme\b/
 const ARABIC_LETTERS = /[\u064A\u0643]/
-// cr-2: Arabic text is written with ي and ك. R2 is about Persian text, so the check skips Arabic
-// files (an `ar` directory, the `ar` dictionaries) and lines that hold an Arabic value (an `ar` key).
+// cr-2: Arabic text is written with \u064A and \u0643. R2 is about Persian text, so the check skips
+// Arabic files (an `ar` directory, the `ar` dictionaries) and the Arabic values on other lines:
+// a quoted value of an `ar` key anywhere on the line is removed before the letters are checked,
+// and a line that starts with an `ar` key (YAML, unquoted or block values) is skipped. A Persian
+// value beside an `ar` value on the same line (one-line JSON) is still checked.
 const ARABIC_FILE = /(^|\/)ar\/|(^|\/)(forms-)?ar\.ts$/
-const ARABIC_LINE = /(^|[\s{,"'])ar["']?\s*:/
+const ARABIC_KEY_LINE = /^\s*(?:-\s+)?["']?ar["']?\s*:/
+const ARABIC_VALUE = /(?<![\w-])["']?ar["']?\s*:\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g
 const persianLetterFault = (file, text) =>
   !ARABIC_FILE.test(file) &&
-  text.split('\n').some((line) => !ARABIC_LINE.test(line) && ARABIC_LETTERS.test(line))
+  text
+    .split('\n')
+    .some(
+      (line) => !ARABIC_KEY_LINE.test(line) && ARABIC_LETTERS.test(line.replace(ARABIC_VALUE, '')),
+    )
 const INLINE_ATTR = /<[a-zA-Z][^>]*?\s(?:style|on[a-z]+)\s*=/
 const JSX_INLINE = /\sstyle=\{|\son[A-Z][a-zA-Z]*=\{/
 const DANGEROUS = /dangerouslySetInnerHTML/
