@@ -66,6 +66,15 @@ export function hoursLine(config: SiteConfig, lang: Lang): string {
   return t.hoursLine(days, clock(config.hours.opens, lang), clock(config.hours.closes, lang))
 }
 
+/** cr-2-4a (R4, DS-10, DS-12): where the office is, without a street. The configured city;
+ *  on English pages followed by the country's name ("Tehran, Iran"). */
+export function cityLine(config: SiteConfig, lang: Lang): string {
+  const { locality, country } = config.office.postal
+  if (lang === 'fa') return locality.fa
+  const name = new Intl.DisplayNames('en', { type: 'region' }).of(country) ?? country
+  return `${locality.en}, ${name}`
+}
+
 /** A configured map-link template with the office's coordinates filled in. */
 export function mapLink(template: string, config: SiteConfig): string {
   const { lat, lng } = config.office.coordinates

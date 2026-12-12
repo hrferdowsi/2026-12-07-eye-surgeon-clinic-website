@@ -7,7 +7,7 @@ import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Prose } from '../components/prose.js'
 import { PageHead } from '../components/reading.js'
-import { formatPhoneIntl, hoursLine, telHref } from '../format.js'
+import { cityLine, formatPhoneIntl, hoursLine, telHref } from '../format.js'
 import { dict, otherLang } from '../i18n/index.js'
 import { places } from '../i18n/places.js'
 import { AbroadForm } from './abroad-form.js'
@@ -38,7 +38,6 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
           <Prose blocks={page.blocks} p={{ config, lang, international: true }} />
           <section className="prose" aria-labelledby="reach">
             <h2 id="reach">{t.reading.abroadReach}</h2>
-            <p>{config.office.location_line[lang]}</p>
             <p>
               <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
             </p>
@@ -53,7 +52,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
             <ul className="facts">
               <li>
                 <Icon name="pin" />
-                <span>{config.office.office_line[lang]}</span>
+                <span>{cityLine(config, lang)}</span>
               </li>
               <li>
                 <Icon name="clock" />
@@ -64,7 +63,6 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
                 <span>{phone(config.office.phone)}</span>
               </li>
             </ul>
-            <p className="small soft">{config.office.own_site_line[lang]}</p>
           </div>
         </aside>
       </div>
