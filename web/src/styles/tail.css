@@ -378,10 +378,9 @@ html[lang='tg'] .addr-fa__text {
   }
 }
 /* (cr-2-T8) Tajik words are long («интихобкардаатон»): at 320 px the chosen-time bar's prompt
-   gives way (hyphenated, or broken inside the word as a last resort) rather than push the
-   continue button past the screen's edge. */
+   gives way (hyphenated) rather than push the continue button past the screen's edge. (DS-26)
+   Its minimum width is public.css's min-content, so the bar wraps and the button drops under. */
 .sticky-next p {
-  min-width: 0;
   overflow-wrap: break-word;
   hyphens: auto;
 }

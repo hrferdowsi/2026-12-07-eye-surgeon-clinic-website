@@ -356,6 +356,8 @@ html:is([lang='en'], [lang='tg']) .hero__name {
   }
 }
 .foot p a,
+.social a,
+.article-grid--abroad .prose a[href$='/privacy/'],
 .facts a,
 .task > p a,
 .visit__office a,
@@ -664,8 +666,15 @@ p > a:only-child {
 }
 ul.facts > li {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: flex-start;
+}
+/* (DS-26) At 200% text the office number cannot sit beside its icon at 360 px: it drops to a line
+   of its own and stays whole. */
+ul.facts > li > span {
+  flex: 1 1 0;
+  min-width: min-content;
 }
 .facts .icon {
   margin-block-start: 0.3em;
@@ -1008,6 +1017,10 @@ ul.facts > li {
   gap: 48px;
   padding-block: 32px 64px;
 }
+/* (DS-26) The one column may be narrower than its widest child at 200% text. */
+.article-grid > * {
+  min-width: 0;
+}
 @media (min-width: 70rem) {
   .article-grid {
     grid-template-columns: minmax(0, 38rem) minmax(0, 22rem);
@@ -1346,6 +1359,7 @@ ul.facts > li {
   bottom: 12px;
   z-index: 10;
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   justify-content: space-between;
   align-items: center;
@@ -1361,6 +1375,8 @@ ul.facts > li {
   padding: 12px 20px 12px 12px;
 }
 .sticky-next p {
+  flex: 1 1 0;
+  min-width: min-content;
   line-height: 1.5;
   font-size: 1rem;
 }

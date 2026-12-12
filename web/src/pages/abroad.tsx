@@ -35,7 +35,8 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
       languages={keyAlternates(paths.abroad)}
       first={<PageHead ctx={ctx} crumbs={[{ label: page.heading }]} heading={page.heading} />}
     >
-      <div className="wrap article-grid">
+      {/* --abroad: the privacy link's 24 px target (DS-27) */}
+      <div className="wrap article-grid article-grid--abroad">
         <div className="stack-l">
           <Prose blocks={page.blocks} p={{ config, lang, international: true }} />
           <section className="prose" aria-labelledby="reach">
