@@ -62,7 +62,7 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
             r.width > 0 &&
             r.top >= 0 &&
             r.bottom <= innerHeight &&
-            (a.textContent ?? '').includes(n)
+            a.textContent.includes(n)
           )
         }),
       number,
