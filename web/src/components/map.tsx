@@ -13,7 +13,10 @@
 import type { Lang, SiteConfig } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { digits } from '../format.js'
+import { dict } from '../i18n/index.js'
+import { mapAr } from '../i18n/ar.js'
 import { places } from '../i18n/places.js'
+import { mapTg } from '../i18n/tg.js'
 
 export const DRAWN_FOR = { lat: 35.76342180918459, lng: 51.444962346314256 } as const
 export const VIEW = { width: 360, height: 262 } as const
@@ -31,7 +34,7 @@ export function pinAt(coordinates: { lat: number; lng: number }): { x: number; y
   return { x: round(PIN.x + east), y: round(PIN.y - north) }
 }
 
-interface Labels {
+export interface MapLabels {
   name: string
   shariati: string
   ziba: string
@@ -43,7 +46,7 @@ interface Labels {
 }
 
 // The drawing's own labels (design src/build.mjs MAPT).
-const LABELS: Record<Lang, Labels> = {
+const LABELS: Record<Lang, MapLabels> = {
   fa: {
     name: 'نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، در ضلع جنوبی خیابان، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد.',
     shariati: 'خیابان شریعتی',
@@ -64,6 +67,9 @@ const LABELS: Record<Lang, Labels> = {
     unit: '2nd floor, unit 4',
     north: 'North',
   },
+  // (cr-2) In the Arabic and Tajik dictionaries, under their review gate.
+  ar: mapAr,
+  tg: mapTg,
 }
 
 export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }): ReactElement {
@@ -113,7 +119,7 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
       </svg>
       <figcaption className="map__credit">
         {before}
-        <span lang="en" className="sys">
+        <span lang="en" dir="ltr" className="sys">
           OpenStreetMap
         </span>
         {after}
@@ -122,11 +128,12 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
   )
 }
 
-/** The coordinates as text, six decimals, in the page's digits. */
+/** The decimal separator of the page's digits: Persian «٫» with Persian digits, "." with Latin. */
+const DECIMAL: Record<Lang, string> = { fa: '٫', en: '.', ar: '.', tg: '.' }
+
+/** The coordinates as text, six decimals, in the page's digits and list separator. */
 export function coordinatesText(config: SiteConfig, lang: Lang): string {
   const { lat, lng } = config.office.coordinates
-  const sep = lang === 'fa' ? '، ' : ', '
-  const n = (v: number) =>
-    lang === 'fa' ? digits(v.toFixed(6), 'fa').replace('.', '٫') : v.toFixed(6)
-  return `${n(lat)}${sep}${n(lng)}`
+  const n = (v: number) => digits(v.toFixed(6), lang).replace('.', DECIMAL[lang])
+  return `${n(lat)}${dict(lang).listSep}${n(lng)}`
 }

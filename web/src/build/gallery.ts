@@ -5,7 +5,7 @@
 // size with every week of times (standards section 10) and fails over that budget.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { readBuiltConfig, type Lang } from '@clinic/shared'
+import { CORE_LANGS, paths, readBuiltConfig, type CoreLang, type Lang } from '@clinic/shared'
 import { staffStates } from '../fixtures/staff.js'
 import { fixtureTicket, galleryStates } from '../fixtures/states.js'
 import { createRenderer } from '../renderer.js'
@@ -14,11 +14,12 @@ import { brotliSize } from './assets.js'
 export const GALLERY = '_gallery'
 /** Standards section 10, the booking page with 45 days of times. */
 export const BOOKING_BUDGET = 40_000
-const LANGS: readonly Lang[] = ['fa', 'en']
+/** The fixture gallery's languages; the Arabic and Tajik states join with their pages (cr-2-T8). */
+const LANGS: readonly CoreLang[] = CORE_LANGS
 
 export interface GalleryResult {
   pages: { id: string; lang: Lang; path: string; label: string }[]
-  bookingBytes: Record<Lang, number>
+  bookingBytes: Record<CoreLang, number>
 }
 
 export function writeGallery(outDir: string): GalleryResult {
@@ -32,7 +33,7 @@ export function writeGallery(outDir: string): GalleryResult {
     writeFileSync(file, text)
   }
   for (const lang of LANGS) {
-    const base = `${lang === 'en' ? '/en' : ''}/${GALLERY}/`
+    const base = `${paths.home(lang)}${GALLERY}/`
     for (const state of states) {
       const html = state.render(renderer, lang)
       write(`${base}${state.id}/index.html`, html)

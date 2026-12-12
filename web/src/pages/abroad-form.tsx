@@ -20,7 +20,8 @@ import {
   value,
   type FormCtx,
 } from '../components/form-parts.js'
-import { dict } from '../i18n/index.js'
+import { coreDict, dict } from '../i18n/index.js'
+import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { OfficePhone, reasonChoices } from './request.js'
 
@@ -141,7 +142,13 @@ export function AbroadForm({
       <Consent f={f} months={config.booking.retention_months} kind="request" />
       <Trap />
       <div className="btn-row">
-        <button className="btn btn--wide" type="submit" data-sending={t.request.sending}>
+        {/* "Sending…" exists for Persian and English only (the call request's word, which
+            content/ui-ar-tg.md marks "Not used"): in Arabic and Tajik the button keeps its label. */}
+        <button
+          className="btn btn--wide"
+          type="submit"
+          data-sending={isCoreLang(lang) ? coreDict(lang).forms.request.sending : undefined}
+        >
           {t.abroad.send}
         </button>
       </div>

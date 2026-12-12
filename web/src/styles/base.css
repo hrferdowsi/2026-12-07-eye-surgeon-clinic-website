@@ -66,11 +66,21 @@ body {
     sans-serif;
   overflow-x: clip;
 }
-html[lang='en'] body {
+html:is([lang='en'], [lang='tg']) body {
   font-family:
     'Atkinson Hyperlegible Next', 'Atkinson fallback 1', 'Atkinson fallback 2',
     'Atkinson Hyperlegible', system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.6;
+}
+/* (cr-2, D19, DS-8) Arabic: the Persian file draws the letters, the English one the Latin digits
+   (second in the stack); Tajik: one family, Noto Sans, for every letter and digit. */
+html[lang='ar'] body {
+  font-family:
+    'Vazirmatn', 'Atkinson Hyperlegible Next', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2',
+    system-ui, 'Geeza Pro', 'Noto Sans Arabic', Tahoma, sans-serif;
+}
+html[lang='tg'] body {
+  font-family: 'Noto Sans', system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
 }
 ::selection {
   background: var(--crimson);
@@ -104,7 +114,7 @@ h3 {
   font-weight: 800;
   text-wrap: balance;
 }
-html[lang='en'] :is(h1, h2, h3) {
+html:is([lang='en'], [lang='tg']) :is(h1, h2, h3) {
   line-height: 1.2;
 }
 h2 {
@@ -127,7 +137,7 @@ a {
   text-underline-offset: 0.4em;
   text-decoration-thickness: 1px;
 }
-html[lang='en'] a {
+html:is([lang='en'], [lang='tg']) a {
   text-underline-offset: 0.2em;
 }
 bdi,

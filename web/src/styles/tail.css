@@ -23,14 +23,14 @@
 .lang {
   white-space: nowrap;
 }
-html[lang='en'] .nav a {
+html:is([lang='en'], [lang='tg']) .nav a {
   padding-inline: 8px;
   font-size: 0.9375rem;
 }
-html[lang='en'] .nav {
+html:is([lang='en'], [lang='tg']) .nav {
   display: none;
 }
-html[lang='en'] .menu {
+html:is([lang='en'], [lang='tg']) .menu {
   display: block;
 }
 /* text enlarged without zooming the page: the header wraps instead of running off the screen */
@@ -71,14 +71,14 @@ html[lang='en'] .menu {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-html[lang='en'] .bar__num {
+html:is([lang='en'], [lang='tg']) .bar__num {
   font-size: 0.9375rem;
 }
 @media (max-width: 22.49rem) {
-  html[lang='en'] .bar__num {
+  html:is([lang='en'], [lang='tg']) .bar__num {
     font-size: 0.8125rem;
   }
-  html[lang='en'] .bar .btn .icon {
+  html:is([lang='en'], [lang='tg']) .bar .btn .icon {
     display: none;
   }
 }
@@ -131,15 +131,15 @@ html[lang='en'] .bar__num {
    1472 px) holds with room to spare. Below that the menu button stays
    (build/cr-1/change-requests/cycle-1-frontend-developer-persian-header-row.md). */
 @media (min-width: 70rem) and (max-width: 91.99rem) {
-  html[lang='fa'] .nav {
+  html:is([lang='fa'], [lang='ar']) .nav {
     display: none;
   }
-  html[lang='fa'] .menu {
+  html:is([lang='fa'], [lang='ar']) .menu {
     display: block;
   }
 }
 @media (min-width: 70rem) {
-  html[lang='fa'] .nav a {
+  html:is([lang='fa'], [lang='ar']) .nav a {
     padding-inline: 7px;
   }
 }
@@ -169,7 +169,7 @@ html[lang='en'] .bar__num {
 /* (Decisions cr-1 4) and under 30rem the English header drops the eye mark beside the name, which
    keeps the name on one line and the header 60 px tall at 360 px */
 @media (max-width: 29.99rem) {
-  html[lang='en'] .top:not(.top--over) .mark {
+  html:is([lang='en'], [lang='tg']) .top:not(.top--over) .mark {
     display: none;
   }
 }
@@ -182,15 +182,141 @@ html[lang='en'] .bar__num {
    The name a step smaller and the spacing tighter keep the name on one line and the header 60 px
    tall with a wider system font; the role keeps 13 px and every control keeps a 44 px target. */
 @media (max-width: 22.5rem) {
-  html[lang='en'] .top__in {
+  html:is([lang='en'], [lang='tg']) .top__in {
     gap: 4px;
   }
-  html[lang='en'] .top .brand b {
+  html:is([lang='en'], [lang='tg']) .top .brand b {
     font-size: 0.9375rem;
   }
-  html[lang='en'] .top .lang {
+  html:is([lang='en'], [lang='tg']) .top :is(.lang, .langs summary) {
     padding-inline: 4px;
     min-width: 44px;
     justify-content: center;
+  }
+}
+
+/* ---------- (cr-2) Arabic and Tajik; the four-language switch (DS-3 to DS-6) ---------- */
+/* The switch of a page in four languages: a native disclosure in the header, at every width. */
+.langs {
+  position: relative;
+}
+.langs summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+.langs summary::-webkit-details-marker {
+  display: none;
+}
+.langs summary .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--ochre);
+}
+.langs__panel {
+  position: absolute;
+  z-index: 5;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  min-width: 11rem;
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  background: var(--sheet);
+  color: var(--ink);
+  --focus: var(--ink);
+  border-radius: 16px;
+  box-shadow: var(--shadow-2);
+  transform-origin: top left;
+}
+[dir='ltr'] .langs__panel {
+  transform-origin: top right;
+}
+.langs__panel a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+.langs__panel a[aria-current] {
+  background: var(--rose-wash);
+  font-weight: 700;
+}
+@media (hover: hover) {
+  .langs summary:hover {
+    background: rgb(250 244 234 / 0.14);
+  }
+  .langs__panel a:hover {
+    background: var(--cream-2);
+  }
+}
+/* Under 30rem, beside the doctor's name, the globe alone (its accessible name stays). */
+@media (max-width: 29.99rem) {
+  .top:not(.top--over) .langs__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .top:not(.top--over) .langs summary {
+    padding-inline: 12px;
+  }
+}
+@media print {
+  .langs {
+    display: none !important;
+  }
+}
+/* DS-6: Arabic and Tajik role lines are long; under 48rem the header's brand is the mark and the
+   name only (the role is on the home page and in the title), so the header stays one row. The
+   mockup's 10rem basis for the Arabic brand is not added, for the reason given above for English
+   (Decisions cr-1 4): it puts the switch and the menu on a second row at 320 px (header.spec.ts). */
+@media (max-width: 47.99rem) {
+  html:is([lang='ar'], [lang='tg']) .brand span span {
+    display: none;
+  }
+}
+/* M1, BA-9: their names and role lines run longer, so under 60rem the fellowship line follows
+   the buttons and the office line (order only; it holds no control, so Tab order is unchanged). */
+@media (max-width: 59.99rem) {
+  html:is([lang='ar'], [lang='tg']) .hero__fellow {
+    order: 3;
+    margin-block-start: 10px;
+  }
+}
+/* The bar: Tajik words are longer, Arabic shows the international number as English does. */
+html[lang='tg'] .bar__lbl {
+  font-size: 0.75rem;
+}
+html[lang='ar'] .bar__num {
+  font-size: 0.9375rem;
+}
+@media (max-width: 22.49rem) {
+  html[lang='ar'] .bar__num {
+    font-size: 0.8125rem;
+  }
+  html[lang='ar'] .bar .btn .icon {
+    display: none;
+  }
+}
+@media (max-width: 25.99rem) {
+  html[lang='tg'] .bar .btn .icon {
+    display: none;
+  }
+  html[lang='tg'] .bar .btn {
+    padding-inline: 6px;
   }
 }

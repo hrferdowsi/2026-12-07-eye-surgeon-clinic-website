@@ -16,11 +16,12 @@ import {
 import { FIXED_PARTS, type Article, type FixedPart, type Topic } from '../content/loader.js'
 import { plainText } from '../content/markdown.js'
 import { prune } from '../content/prune.js'
-import { dict } from '../i18n/index.js'
+import { coreDict } from '../i18n/index.js'
+import { coreAlternates, coreLang } from '../i18n/langs.js'
 import { relatedLinks, type ReadingContext } from './reading-context.js'
 
 function contents(ctx: ReadingContext, doc: Topic | Article): { id: string; label: string }[] {
-  const parts = dict(ctx.lang).reading.parts
+  const parts = coreDict(coreLang(ctx.lang)).reading.parts
   const isPart = (id: string): id is FixedPart => (FIXED_PARTS as readonly string[]).includes(id)
   return prune(doc.blocks, ctx.config, ctx.lang).flatMap((b) =>
     b.t === 'h2' ? [{ id: b.id, label: isPart(b.id) ? parts[b.id] : plainText(b.c).trim() }] : [],
@@ -36,7 +37,7 @@ function Reading({
   doc: Topic | Article
   aside: ReactElement
 }): ReactElement {
-  const t = dict(ctx.lang).reading
+  const t = coreDict(coreLang(ctx.lang)).reading
   return (
     <div className="wrap article-grid">
       <article className="stack-l">
@@ -64,8 +65,8 @@ function Reading({
 }
 
 export function TopicPage({ ctx, topic }: { ctx: ReadingContext; topic: Topic }): ReactElement {
-  const { lang } = ctx
-  const t = dict(lang).reading
+  const lang = coreLang(ctx.lang)
+  const t = coreDict(lang).reading
   const area = ctx.content.areas.find((a) => a.id === topic.area)
   const siblings = ctx.content.topics.filter((x) => x.area === topic.area)
   return (
@@ -74,7 +75,7 @@ export function TopicPage({ ctx, topic }: { ctx: ReadingContext; topic: Topic })
       pageType="topic"
       home={false}
       current={topic.area}
-      alternate={paths.topic(lang === 'fa' ? 'en' : 'fa', topic.area, topic.slug)}
+      languages={coreAlternates((l) => paths.topic(l, topic.area, topic.slug))}
       progress
       first={
         <PageHead
@@ -119,15 +120,15 @@ export function ArticlePage({
   ctx: ReadingContext
   article: Article
 }): ReactElement {
-  const { lang } = ctx
-  const t = dict(lang)
+  const lang = coreLang(ctx.lang)
+  const t = coreDict(lang)
   return (
     <Layout
       ctx={ctx}
       pageType="article"
       home={false}
       current="articles"
-      alternate={paths.article(lang === 'fa' ? 'en' : 'fa', article.slug)}
+      languages={coreAlternates((l) => paths.article(l, article.slug))}
       progress
       first={
         <PageHead

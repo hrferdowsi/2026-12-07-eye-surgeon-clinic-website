@@ -10,6 +10,9 @@ import { baseUrl } from './support/env.js'
 const PAGES = [
   { lang: 'fa', path: '/abroad/' },
   { lang: 'en', path: '/en/abroad/' },
+  { lang: 'ar', path: '/ar/abroad/' },
+  { lang: 'tg', path: '/tg/abroad/' },
+  { lang: 'fa', path: '/strabismus/children/' },
 ] as const
 const WIDTHS = [320, 360] as const
 const WIDER = 1.6
@@ -30,7 +33,8 @@ async function header(page: Page, widen: number, oldRule = false, atLeast = 0): 
         return el
       }
       const brand = pick('.top .brand')
-      const word = pick('.top .lang')
+      // cr-2 (DS-3, DS-4): the single word on two-language pages, the switch's summary on key pages.
+      const word = pick('.top .lang, .top .langs summary')
       const menu = pick('.top .menu summary')
       // The rule this replaced: the name kept its full width and the row broke instead.
       if (oldRule) {
@@ -61,10 +65,10 @@ async function header(page: Page, widen: number, oldRule = false, atLeast = 0): 
   )
 }
 
-for (const { lang, path } of PAGES)
+for (const { path } of PAGES)
   for (const variant of ['sample', 'filled'] as const)
     for (const width of WIDTHS) {
-      test(`header: one row at ${String(width)} px with a wider system font (${lang}, ${variant})`, async ({
+      test(`header: one row at ${String(width)} px with a wider system font (${path}, ${variant})`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 640 })

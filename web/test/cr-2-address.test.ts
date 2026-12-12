@@ -2,8 +2,11 @@
 // footer, with a link to the office page under it; the hero, the home office strip, the about
 // sentence and the visit panel name the city only; the "own site" sentence is gone. Expected
 // values come from the configuration the page renders with (standards section 13a).
-import type { Lang, SiteConfig } from '@clinic/shared'
-import { testConfig } from '@clinic/shared/fixtures'
+import { readdirSync, readFileSync, mkdtempSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ALL_LANGS, paths, type Lang, type SiteConfig } from '@clinic/shared'
+import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { createElement, type FunctionComponent } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -12,11 +15,14 @@ import type { PageContext } from '../src/components/context.js'
 import { TaskLayout } from '../src/components/layout.js'
 import { VisitPanel } from '../src/components/reading.js'
 import { hoursLine } from '../src/format.js'
+import { buildSite } from '../src/build/build.js'
 import { dict } from '../src/i18n/index.js'
+import { keyAlternates } from '../src/i18n/langs.js'
+import { THEATRE } from '../src/images/manifest.js'
 import { places } from '../src/i18n/places.js'
 import { AboutPage } from '../src/pages/about.js'
 import { HomePage } from '../src/pages/home.js'
-import { sampleFixtureContent } from './support/content-fixture.js'
+import { REAL_CONTENT, sampleFixtureContent } from './support/content-fixture.js'
 
 const CONTENT = sampleFixtureContent()
 const LANGS = ['fa', 'en'] as const
@@ -63,12 +69,9 @@ describe('DS-1: the footer is the one place a page gives the address', () => {
       }
   })
 
-  it('has no "own site" sentence and no map-app line (cr-2-1)', () => {
-    for (const lang of LANGS) {
-      const html = render(HomePage, lang)
-      expect(html).not.toContain(esc(config.office.own_site_line[lang]))
-      expect(footer(html)).not.toMatch(/neshan|balad|google/i)
-    }
+  it('has no map-app line (cr-2-1); the "own site" sentence: see "Retired words" below', () => {
+    for (const lang of LANGS)
+      expect(footer(render(HomePage, lang))).not.toMatch(/neshan|balad|google/i)
   })
 
   it('DS-2: a page that shows a ticket has the link and no address in its footer', () => {
@@ -77,7 +80,7 @@ describe('DS-1: the footer is the one place a page gives the address', () => {
         createElement(TaskLayout, {
           ctx: ctxOf(config, lang),
           pageType: 'booking',
-          alternate: '/',
+          languages: keyAlternates(paths.home),
           footer: 'link',
           children: null,
         }),
@@ -145,6 +148,52 @@ describe('DS-10 to DS-12: everything else names the city at most', () => {
     )
     expect(places('en').about.seesLine('Tehran', 'X')).toBe(
       'His own office is in Tehran. It is open on X. Operations are done at hospital.',
+    )
+  })
+})
+
+/** Words cr-2 retired (cr-2-1 the "own site" sentence, cr-2-2 and cr-2-4c the photograph
+ *  placeholder, cr-2-3 the Tehran time-zone paragraph): standards 13b, "Retired words". */
+const RETIRED_WORDS = [
+  'این سایتِ مطب',
+  "doctor's own site",
+  'جای عکس',
+  'Photograph needed',
+  'نمای ساختمان از خیابان',
+  'The building from the street',
+  'سه ساعت و نیم جلوتر',
+]
+const retiredIn = (html: string) =>
+  RETIRED_WORDS.filter((w) => html.replace(/&#x27;/g, "'").includes(w))
+
+function htmlFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name)
+    if (statSync(full).isDirectory()) return htmlFiles(full)
+    return name.endsWith('.html') ? [full] : []
+  })
+}
+
+describe('Retired words (cr-2-1, cr-2-2, cr-2-3; BA-4, MK-1, MK-7): searched in the built output', () => {
+  it('no built page of any of the four languages holds a retired sentence', async () => {
+    const outDir = mkdtempSync(join(tmpdir(), 'web-retired-'))
+    const result = await buildSite({
+      productRoot: PRODUCT_ROOT,
+      configPath: writeConfig(mkdtempSync(join(tmpdir(), 'web-retired-config-')), 'sample'),
+      outDir,
+      contentDir: REAL_CONTENT,
+      images: () => [THEATRE],
+    })
+    for (const lang of ALL_LANGS)
+      expect(result.manifest.pages.filter((p) => p.lang === lang).length, lang).toBeGreaterThan(5)
+    const files = htmlFiles(join(outDir, 'public'))
+    const hits = files.flatMap((f) => retiredIn(readFileSync(f, 'utf8')).map((w) => `${f}: ${w}`))
+    expect(hits).toEqual([])
+  }, 120_000)
+
+  it('the search can fail: it finds each retired sentence in a page that holds them', () => {
+    expect(retiredIn(`<p>${RETIRED_WORDS.join(' ').replace("'", '&#x27;')}</p>`)).toEqual(
+      RETIRED_WORDS,
     )
   })
 })

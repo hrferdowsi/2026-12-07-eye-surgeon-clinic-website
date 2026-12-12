@@ -4,17 +4,21 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import {
+  ALL_LANGS,
+  CORE_LANGS,
   paths,
   toInstant,
   writeBuiltConfig,
   type BuildManifest,
+  type CoreLang,
   type Lang,
   type SiteConfig,
 } from '@clinic/shared'
 import { createElement, type ReactElement } from 'react'
 import { now } from '../clock.js'
 import type { PageContext } from '../components/context.js'
-import { dict } from '../i18n/index.js'
+import { coreDict, dict } from '../i18n/index.js'
+import { coreLang, isCoreLang, keyAlternates, type Alternates } from '../i18n/langs.js'
 import { imageEntries, type ImageEntry } from '../images/manifest.js'
 import { processImages } from '../images/pipeline.js'
 import { AboutPage } from '../pages/about.js'
@@ -22,7 +26,7 @@ import { HomePage } from '../pages/home.js'
 import { OfficePage } from '../pages/office.js'
 import { TestPage } from '../pages/test-page.js'
 import { renderDocument, type ShellProps } from '../shell.js'
-import { FONTS, fontFor } from '../styles/fonts.js'
+import { FONTS, fontFor, fontsOf } from '../styles/fonts.js'
 import { buildStylesheet } from '../styles/stylesheet.js'
 import { PublicDir, brotliSize, sha256Base64 } from './assets.js'
 import {
@@ -39,11 +43,23 @@ import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
 import { minifyScript, readScript } from './scripts.js'
 import { glyphPath } from './glyph.js'
-import { favicon, PAGE_TEXT, robots, seoFor, sitemap, type PageNode } from './seo.js'
+import { drawnText, missingGlyphs, woff2Cmap } from './font-check.js'
+import {
+  ARTICLES_DESCRIPTION,
+  favicon,
+  PAGE_TEXT,
+  robots,
+  seoFor,
+  sitemap,
+  type PageNode,
+} from './seo.js'
 
 /** The committed sharing images (D9; `npm run share-images -w web` writes them). */
 export const SHARE_DIR = new URL('../../assets/', import.meta.url)
 export const shareFile = (lang: Lang) => new URL(`share-${lang}.png`, SHARE_DIR)
+/** (cr-2) The language a page's manifest `counterpart` names: the other core language, and for
+ *  Arabic and Tajik the English page (D18's fall-back language). */
+const COUNTERPART: Record<Lang, Lang> = { fa: 'en', en: 'fa', ar: 'en', tg: 'en' }
 /** The letter icon as files for the browsers and apps that ask for them at the root (seo-8;
  *  standing decision 7): copies of design/icons/, served when the tab icon is the letter. */
 export const ROOT_ICONS = ['favicon.ico', 'apple-touch-icon.png'] as const
@@ -72,20 +88,21 @@ export interface BuildOptions {
 export interface BuildResult {
   manifest: BuildManifest
   weights: PageWeight[]
-  /** Brotli size of the shell page (the test page) per language. */
-  shell: Record<Lang, number>
+  /** Brotli size of the shell page (the test page) per language (Persian and English). */
+  shell: Record<CoreLang, number>
   css: { public: string; staff: string }
   report: string
 }
 
-const LANGS: readonly Lang[] = ['fa', 'en']
+const LANGS: readonly Lang[] = ALL_LANGS
 const PUBLIC = 'public'
 
 interface Page {
   path: string
   lang: Lang
   type: string
-  counterpart: string
+  /** The page in each language it is built in (hreflang, sitemap; BA-7, MK-8). */
+  alternates: Alternates
   html: string
   /** seo-5: the front-matter date of a topic or article page; nothing else has one. */
   lastmod?: string | null
@@ -120,7 +137,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   writeRenderData(outDir, {
     version: 1,
     css,
-    areas: { fa: summary('fa'), en: summary('en') },
+    areas: { fa: summary('fa'), en: summary('en'), ar: summary('ar'), tg: summary('tg') },
     images: Object.fromEntries([...images].filter(([name]) => name.startsWith('licence'))),
   })
 
@@ -139,7 +156,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     for (const name of ROOT_ICONS) out.write(`/${name}`, readFileSync(new URL(name, SHARE_DIR)))
 
   const pages: Page[] = []
-  const shell = {} as Record<Lang, number>
+  const shell = {} as Record<CoreLang, number>
   for (const lang of LANGS) {
     const ctx: PageContext = {
       config,
@@ -158,20 +175,21 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       font: out.served(font.name),
       siteScript: siteJs,
     }
-    const fontBytes = readFileSync(font.source).length
-    const counterpart = paths.home(lang === 'fa' ? 'en' : 'fa')
+    // The first load's font bytes: every file the page's language may draw with (BA-8, DS-8).
+    const fontBytes = fontsOf(lang).reduce((n, f) => n + readFileSync(f.source).length, 0)
+    const homes = keyAlternates(paths.home)
     const text = PAGE_TEXT[lang]
     const describe = (sentence: string) =>
       `${sentence} ${t.officeLabel} ${config.office.office_line[lang]}.`
     const hero = images.get('portrait')
     const seo = (
       path: string,
-      other: string,
+      alternates: Alternates,
       sentence: string,
       jsonLd = false,
       extra: { page?: PageNode; ogType?: 'website' | 'article' } = {},
     ) =>
-      seoFor(config, lang, path, other, {
+      seoFor(config, lang, path, alternates, {
         description: describe(sentence),
         image: share[lang],
         jsonLd,
@@ -186,13 +204,13 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       path: paths.home(lang),
       lang,
       type: 'home',
-      counterpart,
+      alternates: homes,
       html: renderDocument({
         ...base,
         title: homeTitle,
         seo: seo(
           paths.home(lang),
-          counterpart,
+          homes,
           text.homeDescription(
             name,
             config.doctor.role[lang],
@@ -203,7 +221,6 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         ),
         seen,
         ...(hero === undefined ? {} : { hero }),
-        alternate: { lang: lang === 'fa' ? 'en' : 'fa', href: counterpart },
         bodyClass: 'has-bar',
         children: el(HomePage, { ctx }),
       }),
@@ -215,25 +232,24 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       ['about', AboutPage, paths.about],
       ['office', OfficePage, paths.office],
     ] as const) {
-      const other = path(lang === 'fa' ? 'en' : 'fa')
+      const alternates = keyAlternates(path)
       const title =
         type === 'about' ? text.about(name, config.doctor.role[lang]) : text.office(name)
       pages.push({
         path: path(lang),
         lang,
         type,
-        counterpart: other,
+        alternates,
         html: renderDocument({
           ...base,
           title,
           seo: seo(
             path(lang),
-            other,
+            alternates,
             type === 'about' ? text.aboutDescription(name) : text.officeDescription(name),
             true,
             { page: { type: 'WebPage', name: title } },
           ),
-          alternate: { lang: lang === 'fa' ? 'en' : 'fa', href: other },
           bodyClass: 'has-bar',
           children: el(page, { ctx }),
         }),
@@ -242,30 +258,31 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       })
     }
 
-    const testHtml = renderDocument({
-      ...base,
-      title: t.testPage.heading,
-      children: el(TestPage, { lang }),
-    })
-    shell[lang] = brotliSize(testHtml)
-    if (opts.testPages === true) {
-      const path = `${paths.home(lang)}_test/`
-      pages.push({
-        path,
-        lang,
-        type: 'test',
-        counterpart: `${paths.home(lang === 'fa' ? 'en' : 'fa')}_test/`,
-        html: testHtml,
-        scripts: siteJsSize,
-        extra: null,
+    // The shell's test page: Persian and English only.
+    if (isCoreLang(lang)) {
+      const testHtml = renderDocument({
+        ...base,
+        title: coreDict(lang).testPage.heading,
+        children: el(TestPage, { lang }),
       })
+      shell[lang] = brotliSize(testHtml)
+      if (opts.testPages === true)
+        pages.push({
+          path: `${paths.home(lang)}_test/`,
+          lang,
+          type: 'test',
+          alternates: Object.fromEntries(CORE_LANGS.map((l) => [l, `${paths.home(l)}_test/`])),
+          html: testHtml,
+          scripts: siteJsSize,
+          extra: null,
+        })
     }
     for (const built of readingPages(
       { ...ctx, content: content[lang] },
       base,
       formsJs,
-      (path, other, d, extra) =>
-        seo(path, other, d ?? text.articlesDescription(name), false, extra),
+      (path, alternates, d, extra) =>
+        seo(path, alternates, d ?? ARTICLES_DESCRIPTION[coreLang(lang)](name), false, extra),
     ))
       pages.push({
         ...built,
@@ -287,6 +304,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     })
   }
 
+  checkFonts(pages)
+
   const listed = pages.filter((p) => p.type !== 'test')
   out.write(paths.sitemap(), sitemap(config, listed))
   out.write(paths.robots(), robots(config))
@@ -295,16 +314,26 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     version: 1,
     builtAt: toInstant(now()),
     publicDir: PUBLIC,
-    errorPages: {
-      fa: { notFound: `${PUBLIC}/404.html`, fault: `${PUBLIC}/500.html` },
-      en: { notFound: `${PUBLIC}/en/404.html`, fault: `${PUBLIC}/en/500.html` },
-    },
+    errorPages: Object.fromEntries(
+      LANGS.map((l) => [
+        l,
+        {
+          notFound: `${PUBLIC}${paths.home(l)}404.html`,
+          fault: `${PUBLIC}${paths.home(l)}500.html`,
+        },
+      ]),
+    ) as BuildManifest['errorPages'],
     assets: out.assets,
     csp: {
       styleHashes: [css.public, css.staff].map((c) => sha256Base64(c)),
       scriptHashes: [sha256Base64(seen)],
     },
-    pages: pages.map(({ path, lang, type, counterpart }) => ({ path, lang, type, counterpart })),
+    pages: pages.map(({ path, lang, type, alternates }) => ({
+      path,
+      lang,
+      type,
+      counterpart: alternates[COUNTERPART[lang]] ?? '',
+    })),
   }
   writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
   weights.push(...writeErrorPages(outDir, out, manifest, siteJsSize))
@@ -318,6 +347,31 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   if (over.length > 0) throw new BudgetError(`over budget:\n${over.join('\n')}\n${text}`)
   return { manifest, weights, shell, css, report: text }
 }
+
+export class FontCheckError extends Error {}
+
+/** BA-12, DS-8 (standards 13b, "Fonts"): every character an Arabic or Tajik page draws is in a
+ *  font file its stylesheet assigns to that language; otherwise the build fails, naming the page
+ *  and the characters. Persian and English pages are as before cr-2 and are not checked here. */
+export function checkFonts(pages: readonly Pick<Page, 'path' | 'lang' | 'html'>[]): void {
+  const problems: string[] = []
+  const cmaps = new Map<Lang, Set<number>[]>()
+  for (const page of pages) {
+    if (isCoreLang(page.lang)) continue
+    let fonts = cmaps.get(page.lang)
+    if (fonts === undefined) {
+      fonts = fontsOf(page.lang).map((f) => woff2Cmap(readFileSync(f.source)))
+      cmaps.set(page.lang, fonts)
+    }
+    const missing = missingGlyphs(drawnText(page.html, page.lang), fonts)
+    if (missing.length > 0)
+      problems.push(`${page.path}: ${missing.map((c) => `${c} (U+${hex(c)})`).join(', ')}`)
+  }
+  if (problems.length > 0)
+    throw new FontCheckError(`characters no assigned font draws:\n  ${problems.join('\n  ')}`)
+}
+
+const hex = (c: string) => (c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, '0')
 
 function el<P extends object>(component: (props: P) => ReactElement, props: P): ReactElement {
   return createElement(component, props)

@@ -8,7 +8,8 @@ import { Layout } from '../components/layout.js'
 import { Prose } from '../components/prose.js'
 import { PageHead } from '../components/reading.js'
 import { cityLine, formatPhoneIntl, hoursLine, telHref } from '../format.js'
-import { dict, otherLang } from '../i18n/index.js'
+import { dict } from '../i18n/index.js'
+import { keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 import { AbroadForm } from './abroad-form.js'
 import type { ReadingContext } from './reading-context.js'
@@ -30,7 +31,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
       pageType="abroad"
       home={false}
       current="abroad"
-      alternate={paths.abroad(otherLang(lang))}
+      languages={keyAlternates(paths.abroad)}
       first={<PageHead ctx={ctx} crumbs={[{ label: page.heading }]} heading={page.heading} />}
     >
       <div className="wrap article-grid">

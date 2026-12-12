@@ -1,7 +1,7 @@
 // The staff pages' words (W9; design-spec F8 and "Staff"; mockups/staff.fa.html). Persian only
 // (R38 withdrawn). Strings from the mockup and the design are kept as written; the ones the
 // design does not give are marked "W9" and listed in the cycle report for the designer.
-import type { FieldErrorCode, HeardFrom, Weekday } from '@clinic/shared'
+import type { Lang, FieldErrorCode, HeardFrom, Weekday } from '@clinic/shared'
 
 type Errors = Partial<Record<FieldErrorCode, string>>
 
@@ -69,8 +69,9 @@ export interface StaffDict {
     listLabel: (day: string) => string
   }
   row: {
-    english: string
-    persian: string
+    /** (cr-2, BA-5) The language a booking or request was made in, as the office reads it; a
+     *  language other than Persian is shown in bold. */
+    langs: Record<Lang, string>
     abroad: string
     adult: string
     child: (age: string) => string
@@ -211,7 +212,7 @@ export interface StaffDict {
     reason: string
     heard: string
     notSaid: string
-    langLine: (fa: string, en: string, child: string, adult: string) => string
+    langLine: (byLang: Record<Lang, string>, child: string, adult: string) => string
     abroadLine: string
     abroadItem: (country: string, total: string, answered: string) => string
     /** W9. */
@@ -290,8 +291,7 @@ export const staffFa: StaffDict = {
     listLabel: (day) => `ساعت‌های ${day}`,
   },
   row: {
-    english: 'انگلیسی',
-    persian: 'فارسی',
+    langs: { fa: 'فارسی', en: 'انگلیسی', ar: 'عربی', tg: 'تاجیکی' },
     abroad: 'از خارج از ایران',
     adult: 'بزرگسال',
     child: (age) => `کودک، ${age} ساله`,
@@ -457,8 +457,8 @@ export const staffFa: StaffDict = {
     reason: 'علت مراجعه',
     heard: 'چطور آشنا شدند',
     notSaid: 'نگفته‌اند',
-    langLine: (fa, en, child, adult) =>
-      `زبان: فارسی ${fa}، انگلیسی ${en}. کودک ${child}، بزرگسال ${adult}.`,
+    langLine: (l, child, adult) =>
+      `زبان: فارسی ${l.fa}، انگلیسی ${l.en}، عربی ${l.ar}، تاجیکی ${l.tg}. کودک ${child}، بزرگسال ${adult}.`,
     abroadLine: 'درخواست از خارج از ایران:',
     abroadItem: (country, total, answered) => `${country} ${total} (پاسخ داده شده ${answered})`,
     abroadNone: 'درخواستی از خارج از ایران نبود.',

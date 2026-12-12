@@ -114,7 +114,6 @@ describe('the page for patients abroad', () => {
   })
 
   it('DS-12, cr-2-1: the side panel names the city and no street, and has no "own site" sentence', () => {
-    const office = testConfig('sample').office
     for (const [path, lang, city] of [
       ['/abroad/', 'fa', 'تهران'],
       ['/en/abroad/', 'en', 'Tehran, Iran'],
@@ -123,7 +122,7 @@ describe('the page for patients abroad', () => {
       const aside = html.slice(html.indexOf('<aside class="aside'), html.indexOf('</aside>'))
       expect(aside).toContain(`</svg><span>${city}</span></li>`)
       expect(aside).not.toMatch(/شریعتی|زیبا|Shariati|Ziba/)
-      expect(html).not.toContain(office.own_site_line[lang].slice(0, 20))
+      expect(html.replace(/&#x27;/g, "'"), lang).not.toMatch(/این سایتِ مطب|doctor's own site/)
     }
   })
 

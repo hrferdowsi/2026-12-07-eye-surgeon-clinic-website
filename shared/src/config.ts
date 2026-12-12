@@ -12,8 +12,8 @@ import { COUNTRY_CODES } from './countries.js'
 const line = z.string().min(1)
 /** Visitor text: every language (cr-2). A missing Arabic or Tajik value fails the check. */
 const text = z.strictObject({ fa: line, en: line, ar: line, tg: line })
-/** Text shown only on Persian and English pages (`booking.request_promise`, the call request),
- *  and `office.own_site_line` until cr-2-T2 removes it. */
+/** Text shown only on Persian and English pages (`booking.request_promise`, the call request).
+ *  (cr-2-T2) The "own site" sentence key is removed; a file that still has it fails the check. */
 const coreText = z.strictObject({ fa: line, en: line })
 const weekday = z.enum(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'])
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:mm')
@@ -125,7 +125,6 @@ const fields = z.strictObject({
         .max(6),
     ),
     directions: optional(z.array(text).min(1)),
-    own_site_line: entry(2, coreText),
     languages_line: entry(1, z.strictObject({ ar: line, tg: line })),
     visit_fee: optional(text),
     insurers: optional(z.array(text).min(1)),
