@@ -2,10 +2,11 @@
 // A key missing in one language fails the type check. Facts (names, numbers, addresses) are not
 // here: they come from SiteConfig and are passed in where a sentence holds one.
 import type { Weekday } from '@clinic/shared'
-import type { FormsDict } from './forms-types.js'
-import type { ReadingDict } from './reading.js'
+import type { FormsDict, KeyFormsDict } from './forms-types.js'
+import type { KeyReadingDict, ReadingDict } from './reading.js'
 
-export type PhotoSlotName = 'slot_3' | 'slot_4' | 'slot_5'
+/** The office page's two building photographs (cr-2-4c, DS-15), by their configured slot. */
+export type BuildingSlot = 'slot_3' | 'slot_4'
 
 export interface Dict {
   dir: 'rtl' | 'ltr'
@@ -14,12 +15,14 @@ export interface Dict {
   skip: string
   siteSections: string
   menu: string
-  /** The word for the other language, written in that language. */
-  otherLanguage: string
   call: string
   book: string
   callAndBook: string
   officeLabel: string
+  /** (cr-2) The label after a date and time (R3): "Tehran time". */
+  tehranTime: string
+  /** (cr-2) The word between the two days of a week's range: "12 to 16 December". */
+  rangeTo: string
   nav: {
     about: string
     office: string
@@ -47,11 +50,8 @@ export interface Dict {
     alsoWritten: (spellings: string) => string
     aboutLink: string
     officeHeading: string
-    address: string
     officePhone: string
     daysAndHours: string
-    mapsIn: string
-    directionsLink: string
     readHeading: string
     allArticles: string
     abroadHeading: string
@@ -77,13 +77,31 @@ export interface Dict {
       linkedin: { text: string; name: string }
     }
   }
-  photoSlot: {
-    placeholder: string
-    what: Record<PhotoSlotName, string>
-    ratio: string
-  }
+  /** Alternative text (from the doctor's name where it names him) and caption of each building
+   *  photograph (content/messages.md, cr-2). */
+  building: Record<BuildingSlot, { alt: (name: string) => string; caption: string }>
   licence: { label: string; qrAlt: string; sideAlt: string }
   testPage: { heading: string; text: string }
   reading: ReadingDict
   forms: FormsDict
+}
+
+/** (cr-2-T6) The dictionary of a key page, in all four languages: everything above except what
+ *  only Persian and English pages show (articles, "read before you come", the call request, the
+ *  test page; R43, manager decision 5). `dict(lang)` gives this; `coreDict(lang)` the whole. */
+export type KeyDict = Omit<Dict, 'testPage' | 'nav' | 'home' | 'reading' | 'forms'> & {
+  nav: Omit<Dict['nav'], 'articles'>
+  home: Omit<Dict['home'], 'requestLine' | 'requestButton' | 'readHeading' | 'allArticles'>
+  reading: KeyReadingDict
+  forms: KeyFormsDict
+}
+
+/** Titles and descriptions the content files do not give (home, about, office). */
+export interface PageText {
+  about: (name: string, role: string) => string
+  office: (name: string) => string
+  homeDescription: (name: string, role: string) => string
+  aboutDescription: (name: string) => string
+  officeDescription: (name: string) => string
+  clinicName: (name: string) => string
 }

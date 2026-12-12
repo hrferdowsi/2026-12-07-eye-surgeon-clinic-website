@@ -5,6 +5,7 @@ import { dict } from '../../dist/i18n/index.js'
 import { expect, expectNoTypedValue, test } from './product.js'
 import {
   PEOPLE,
+  addressOnceInTicket,
   bookingUrl,
   chooseTime,
   fillBooking,
@@ -26,6 +27,7 @@ test('R27: a booking is found with its reference and number, cancelled, and its 
   await fillBooking(page, PEOPLE.fa)
   await sendBooking(page)
   await page.waitForURL(TICKET)
+  expect(await addressOnceInTicket(page, 'fa')).toEqual([])
   const ref = await referenceOn(page)
 
   await page.goto(`${product.url}${paths.check('fa')}`)
@@ -34,6 +36,8 @@ test('R27: a booking is found with its reference and number, cancelled, and its 
   await page.locator('[data-form-region="check"] button[type="submit"]').click()
   await expect(page.locator('.ticket__status')).toHaveText(dict('fa').forms.done.booked)
   expect(await referenceOn(page)).toBe(ref)
+  // the result came in by script: the footer followed it (DS-2, DS-22)
+  expect(await addressOnceInTicket(page, 'fa')).toEqual([])
   await page.locator('[data-form-region="check"] form button[type="submit"]').first().click()
   await expect(page.locator('[data-focus="confirm"]')).toBeVisible()
   await page.locator('[data-focus="confirm"] .btn--danger').click()

@@ -10,11 +10,12 @@ export const en: Dict = {
   skip: 'Skip to the page content',
   siteSections: 'Site sections',
   menu: 'Menu',
-  otherLanguage: 'فارسی',
   call: 'Call the office',
   book: 'Book a visit',
   callAndBook: 'Call and book',
   officeLabel: 'Office:',
+  tehranTime: 'Tehran time',
+  rangeTo: 'to',
   nav: {
     about: 'About the doctor',
     office: 'Office and directions',
@@ -49,11 +50,8 @@ export const en: Dict = {
     alsoWritten: (spellings) => `Also written: ${spellings}`,
     aboutLink: 'Training, posts and hospitals',
     officeHeading: 'The office',
-    address: 'Address',
     officePhone: 'Office phone',
     daysAndHours: 'Days and hours',
-    mapsIn: 'Open the address in',
-    directionsLink: 'Directions and map',
     readHeading: 'Read before you come',
     allArticles: 'All articles and questions',
     abroadHeading: 'Living outside Iran?',
@@ -79,14 +77,16 @@ export const en: Dict = {
       linkedin: { text: 'LinkedIn', name: 'Dr Ferdowsi on LinkedIn' },
     },
   },
-  photoSlot: {
-    placeholder: 'Photograph needed',
-    what: {
-      slot_3: 'The building from the street',
-      slot_4: 'The entrance and the signboard',
-      slot_5: 'The examination room or the waiting room',
+  building: {
+    slot_3: {
+      alt: () =>
+        "The office building seen from across the street, with a pharmacy sign and the doctors' panels above the entrance",
+      caption: 'No. 58 from across the street',
     },
-    ratio: '3 by 2',
+    slot_4: {
+      alt: (name) => `${name}'s panel above the building's entrance`,
+      caption: 'Look for this panel above the entrance',
+    },
   },
   licence: {
     label: 'Advertising licence',

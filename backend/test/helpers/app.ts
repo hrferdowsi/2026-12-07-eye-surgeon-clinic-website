@@ -1,6 +1,6 @@
 // An app over the fixture OUT_DIR with a stub renderer that records each view model (standards 8).
 import { Writable } from 'node:stream'
-import type { Lang, Renderer } from '@clinic/shared'
+import type { Lang, Renderer, RequestDoneVM } from '@clinic/shared'
 import { FIXED_NOW, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import type { FastifyInstance } from 'fastify'
 import type { Clock } from '../../src/clock.js'
@@ -30,7 +30,13 @@ export function stubRenderer(calls: Rendered[]): Renderer {
     ticket: record('ticket'),
     visitIcs: record('visitIcs'),
     requestForm: record('requestForm'),
-    requestDone: record('requestDone'),
+    // Like the real renderer: the call request's page exists in Persian and English only (R43).
+    requestDone: (vm: RequestDoneVM, lang: Lang): string => {
+      if (vm.kind === 'call' && lang !== 'fa' && lang !== 'en') {
+        throw new Error(`${lang}: this page exists in Persian and English only`)
+      }
+      return record('requestDone')(vm, lang)
+    },
     check: record('check'),
     error: record('error'),
     staff: {

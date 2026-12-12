@@ -1,17 +1,38 @@
 // Home page, S1 and S2 (design-spec "What is on each screen"; mockups home.fa.html, home.en.html).
 // Every fact comes from SiteConfig or the content; an unset value renders nothing (M5).
-import { paths } from '@clinic/shared'
+import { paths, type CoreLang, type Lang } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
 import { Branch, Sketch, Strings } from '../components/drawings.js'
-import { mapApps, Phone } from '../components/footer.js'
+import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
-import { PhotoSlot } from '../components/photo-slot.js'
 import { Picture } from '../components/picture.js'
-import { formatPhone, hoursLine, officeDays, telHref, weekFromSaturday } from '../format.js'
-import { dict } from '../i18n/index.js'
+import {
+  cityLine,
+  formatPhone,
+  hoursLine,
+  officeDays,
+  telHref,
+  weekFromSaturday,
+} from '../format.js'
+import { coreDict, dict } from '../i18n/index.js'
+import { isCoreLang, keyAlternates } from '../i18n/langs.js'
+import { places } from '../i18n/places.js'
+
+/** The hero's office lines (S1, S2, S28, S29; cr-2): the Persian page names the city on a line
+ *  of its own; the others, whose role line already ends with Tehran, Iran, give the hours only. */
+const HERO_OFFICE: Record<Lang, 'city' | 'hours'> = {
+  fa: 'city',
+  en: 'hours',
+  ar: 'hours',
+  tg: 'hours',
+}
+
+/** (DS-17, S28, S29) The Arabic and Tajik role line ends with the city and country, in the
+ *  page's list separator ("…, Теҳрон, Эрон"; the Arabic comma on Arabic pages). */
+const ROLE_CITY: Record<Lang, boolean> = { fa: false, en: false, ar: true, tg: true }
 
 function Hero({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
@@ -30,21 +51,32 @@ function Hero({ ctx }: { ctx: PageContext }): ReactElement {
           <h1 className="hero__name" id="name">
             {name}
           </h1>
-          <p className="hero__role">{config.doctor.role[lang]}</p>
+          <p className="hero__role">
+            {ROLE_CITY[lang]
+              ? `${config.doctor.role[lang]}${t.listSep}${cityLine(config, lang)}`
+              : config.doctor.role[lang]}
+          </p>
           <p className="hero__areas">{ctx.areas.map((a) => a.name).join(' · ')}</p>
           {config.doctor.fellowship_line === null ? null : (
             <p className="hero__fellow">{config.doctor.fellowship_line[lang]}</p>
           )}
+          {/* DS-10: no street. Persian: the city, then the hours; English, Arabic and Tajik,
+              whose role line already says Tehran, Iran: one hours line (HERO_OFFICE). */}
           <ul className="hero__office">
-            <li>
-              <Icon name="pin" />
-              <span>
-                <b>{t.officeLabel}</b> {config.office.office_line[lang]}
-              </span>
-            </li>
+            {HERO_OFFICE[lang] === 'city' ? (
+              <li>
+                <Icon name="pin" />
+                <span>
+                  <b>{t.officeLabel}</b> {cityLine(config, lang)}
+                </span>
+              </li>
+            ) : null}
             <li>
               <Icon name="clock" />
-              <span>{hoursLine(config, lang)}</span>
+              <span>
+                {HERO_OFFICE[lang] === 'city' ? null : <b>{`${t.officeLabel} `}</b>}
+                {hoursLine(config, lang)}
+              </span>
             </li>
           </ul>
           <div className="hero__actions">
@@ -122,19 +154,33 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
                 <Icon name="chev" />
               </a>
             </div>
+            {/* DS-18: Arabic and Tajik pages offer no call request (R43, manager decision 5), so
+                their band is one column with the privacy line under the button. */}
+            {isCoreLang(lang) ? null : <p className="small soft">{t.home.privacyLine}</p>}
           </div>
-          <div className="band__side stack">
-            <p>{t.home.requestLine}</p>
-            <div className="btn-row">
-              <a className="btn btn--line" href={`${paths.booking(lang)}#request`}>
-                {t.home.requestButton}
-              </a>
+          {isCoreLang(lang) ? (
+            <div className="band__side stack">
+              <RequestRoute lang={lang} />
+              <p className="small soft">{t.home.privacyLine}</p>
             </div>
-            <p className="small soft">{t.home.privacyLine}</p>
-          </div>
+          ) : null}
         </div>
       </div>
     </section>
+  )
+}
+
+function RequestRoute({ lang }: { lang: CoreLang }): ReactElement {
+  const t = coreDict(lang).home
+  return (
+    <>
+      <p>{t.requestLine}</p>
+      <div className="btn-row">
+        <a className="btn btn--line" href={`${paths.booking(lang)}#request`}>
+          {t.requestButton}
+        </a>
+      </div>
+    </>
   )
 }
 
@@ -181,67 +227,47 @@ function About({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
+/** The office strip (DS-11, cr-2-4a, cr-2-2): days and hours, the number and one way to the
+ *  office page; no address, no map chip, no photograph. */
 function Office({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang).home
-  const apps = mapApps(ctx)
-  const slot = config.photos.slots.slot_3
   return (
     <section className="sec sec--tint" aria-labelledby="h-office">
-      <div className="wrap split">
-        <div className="stack">
-          <h2 className="sec__h" id="h-office">
-            {t.officeHeading}
-          </h2>
-          <p>{config.office.own_site_line[lang]}</p>
-          <dl className="facts">
-            <div>
-              <dt>
-                <Icon name="pin" />
-                {t.address}
-              </dt>
-              <dd>{config.office.address[lang]}</dd>
-            </div>
-            <div>
-              <dt>
-                <Icon name="phone" />
-                {t.officePhone}
-              </dt>
-              <dd>
-                <Phone ctx={ctx} />
-              </dd>
-            </div>
-            <div>
-              <dt>
-                <Icon name="clock" />
-                {t.daysAndHours}
-              </dt>
-              <dd>{hoursLine(config, lang)}</dd>
-            </div>
-          </dl>
-          {apps.length === 0 ? null : (
-            <div className="maps" role="group" aria-label={t.mapsIn}>
-              {apps.map((app) => (
-                <a key={app.key} className="chip" href={app.href} rel="noopener">
-                  <Icon name="pin" />
-                  {app.label}
-                </a>
-              ))}
-            </div>
-          )}
-          <p>
-            <a href={paths.office(lang)}>{t.directionsLink}</a>
-          </p>
-        </div>
-        <PhotoSlot slot="slot_3" state={slot} lang={lang} image={ctx.images.get('slot_3')} />
+      <div className="wrap office-strip">
+        <h2 className="sec__h" id="h-office">
+          {t.officeHeading}
+        </h2>
+        <dl className="facts">
+          <div>
+            <dt>
+              <Icon name="clock" />
+              {t.daysAndHours}
+            </dt>
+            <dd>{hoursLine(config, lang)}</dd>
+          </div>
+          <div>
+            <dt>
+              <Icon name="phone" />
+              {t.officePhone}
+            </dt>
+            <dd>
+              <Phone ctx={ctx} />
+            </dd>
+            <LanguagesLine ctx={ctx} as="dd" />
+          </div>
+        </dl>
+        <a className="btn btn--line" href={paths.office(lang)}>
+          <Icon name="pin" />
+          {places(lang).about.officeLink}
+        </a>
       </div>
     </section>
   )
 }
 
-function Reading({ ctx }: { ctx: PageContext }): ReactElement | null {
-  const { lang } = ctx
-  const t = dict(lang).home
+function Reading({ ctx, lang }: { ctx: PageContext; lang: CoreLang }): ReactElement | null {
+  const t = coreDict(lang).home
   if (ctx.articles.length === 0) return null
   return (
     <section className="sec" aria-labelledby="h-read">
@@ -277,6 +303,7 @@ function Abroad({ ctx }: { ctx: PageContext }): ReactElement {
           <div className="stack">
             <h2 id="h-abroad">{t.abroadHeading}</h2>
             <p className="lead">{ctx.config.abroad.form_on ? t.abroadLead : t.abroadLeadNoForm}</p>
+            <LanguagesLine ctx={ctx} as="p" />
           </div>
           <a className="btn" href={paths.abroad(lang)}>
             {t.abroadButton}
@@ -288,19 +315,54 @@ function Abroad({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
-/** The page body; the shell wraps it. On the English page the abroad box follows the areas (R10). */
+type Section = 'areas' | 'abroad' | 'booking' | 'about' | 'office' | 'reading'
+
+/** The sheet's sections in each language's order (S1, S2, S28, S29; R10, DS-18): on the English
+ *  page the abroad box follows the areas; on the Arabic and Tajik pages, whose readers almost all
+ *  live abroad, it comes first, and there is no "read before you come" (no articles, R40). */
+const SECTIONS: Record<Lang, readonly Section[]> = {
+  fa: ['areas', 'booking', 'about', 'office', 'reading', 'abroad'],
+  en: ['areas', 'abroad', 'booking', 'about', 'office', 'reading'],
+  ar: ['abroad', 'areas', 'booking', 'about', 'office'],
+  tg: ['abroad', 'areas', 'booking', 'about', 'office'],
+}
+
+function HomeSection({
+  ctx,
+  section,
+}: {
+  ctx: PageContext
+  section: Section
+}): ReactElement | null {
+  switch (section) {
+    case 'areas':
+      return <Areas ctx={ctx} />
+    case 'abroad':
+      return <Abroad ctx={ctx} />
+    case 'booking':
+      return <Booking ctx={ctx} />
+    case 'about':
+      return <About ctx={ctx} />
+    case 'office':
+      return <Office ctx={ctx} />
+    case 'reading':
+      return isCoreLang(ctx.lang) ? <Reading ctx={ctx} lang={ctx.lang} /> : null
+  }
+}
+
+/** The page body; the shell wraps it. */
 export function HomePage({ ctx }: { ctx: PageContext }): ReactElement {
-  const { lang } = ctx
-  const alternate = paths.home(lang === 'fa' ? 'en' : 'fa')
   return (
-    <Layout ctx={ctx} pageType="home" home alternate={alternate} first={<Hero ctx={ctx} />}>
-      <Areas ctx={ctx} />
-      {lang === 'en' ? <Abroad ctx={ctx} /> : null}
-      <Booking ctx={ctx} />
-      <About ctx={ctx} />
-      <Office ctx={ctx} />
-      <Reading ctx={ctx} />
-      {lang === 'fa' ? <Abroad ctx={ctx} /> : null}
+    <Layout
+      ctx={ctx}
+      pageType="home"
+      home
+      languages={keyAlternates(paths.home)}
+      first={<Hero ctx={ctx} />}
+    >
+      {SECTIONS[ctx.lang].map((section) => (
+        <HomeSection key={section} ctx={ctx} section={section} />
+      ))}
     </Layout>
   )
 }

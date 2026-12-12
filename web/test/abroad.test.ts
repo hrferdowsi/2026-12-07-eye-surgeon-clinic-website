@@ -101,15 +101,29 @@ describe('the page for patients abroad', () => {
       ).toEqual(new Set([phone]))
   })
 
-  it('cr-1-5: Reaching the office opens with the configured location line and links to the office page', () => {
+  it('cr-1-5, DS-12: Reaching the office links to the office page and no longer holds the location line', () => {
     const office = testConfig('sample').office
     for (const [path, lang, heading, link] of [
       ['/abroad/', 'fa', 'رسیدن به مطب', '/office/'],
       ['/en/abroad/', 'en', 'Reaching the office', '/en/office/'],
-    ] as const)
-      expect(page('sample', path)).toContain(
-        `<h2 id="reach">${heading}</h2><p>${office.location_line[lang]}</p><p><a href="${link}">`,
-      )
+    ] as const) {
+      const html = page('sample', path)
+      expect(html).toContain(`<h2 id="reach">${heading}</h2><p><a href="${link}">`)
+      expect(html).not.toContain(office.location_line[lang].slice(0, 20))
+    }
+  })
+
+  it('DS-12, cr-2-1: the side panel names the city and no street, and has no "own site" sentence', () => {
+    for (const [path, lang, city] of [
+      ['/abroad/', 'fa', 'تهران'],
+      ['/en/abroad/', 'en', 'Tehran, Iran'],
+    ] as const) {
+      const html = page('sample', path)
+      const aside = html.slice(html.indexOf('<aside class="aside'), html.indexOf('</aside>'))
+      expect(aside).toContain(`</svg><span>${city}</span></li>`)
+      expect(aside).not.toMatch(/شریعتی|زیبا|Shariati|Ziba/)
+      expect(html.replace(/&#x27;/g, "'"), lang).not.toMatch(/این سایتِ مطب|doctor's own site/)
+    }
   })
 
   it('openapi AbroadForm: every country option is in countryCodes(config), every code is offered, other last', () => {

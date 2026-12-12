@@ -16,7 +16,7 @@ import {
   type StaffChromeVM,
   type TehranDate,
 } from '@clinic/shared'
-import { instantOf } from '@clinic/shared'
+import { instantOf, type Lang } from '@clinic/shared'
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
@@ -262,7 +262,9 @@ export function BookingMain({
         <span>
           {b.child ? (b.age === null ? t.row.childNoAge : t.row.child(n(b.age))) : t.row.adult}
         </span>
-        <span>{b.lang === 'en' ? <b>{t.row.english}</b> : t.row.persian}</span>
+        <span>
+          <LangName lang={b.lang} />
+        </span>
         {b.source === 'staff' ? <span>{t.row.byOffice}</span> : null}
         <span>
           {t.row.reference('')}
@@ -356,7 +358,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
         )}
         <span>{reasonName(ctx, r.reason)}</span>
         <span>
-          {r.lang === 'en' ? <b>{t.row.english}</b> : t.row.persian}
+          <LangName lang={r.lang} />
           {country === null ? null : <>، {country}</>}
         </span>
         {r.abroad ? (
@@ -593,4 +595,13 @@ export function NoteInput({ f, fallback }: { f: StaffForm; fallback?: string }):
       <FieldErr f={f} field="note" />
     </div>
   )
+}
+
+/** BA-5: the language of a booking or request; any language other than Persian in bold, so the
+ *  office sees at a glance that the patient may not speak Persian. */
+const BOLD: Record<Lang, boolean> = { fa: false, en: true, ar: true, tg: true }
+
+function LangName({ lang }: { lang: Lang }): ReactElement {
+  const name = t.row.langs[lang]
+  return BOLD[lang] ? <b>{name}</b> : <>{name}</>
 }

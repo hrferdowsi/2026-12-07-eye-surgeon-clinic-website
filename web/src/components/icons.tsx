@@ -17,6 +17,10 @@ const PATHS = {
   lock: ['M8 10.5V8a4 4 0 0 1 8 0v2.5'],
   plus: ['M12 5v14M5 12h14'],
   print: ['M7 8V4h10v4M7 17H4.5V9.5h15V17H17M7 14h10v6H7z'],
+  /** (cr-2, DS-3) The language switch. */
+  globe: [
+    'M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5s1.3-6.1 3.9-8.5Z',
+  ],
 } as const
 
 export type IconName = keyof typeof PATHS
@@ -28,6 +32,7 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
     case 'pin':
       return <circle cx="12" cy="10" r="2.3" />
     case 'clock':
+    case 'globe':
     case 'info':
     case 'alert':
       return <circle cx="12" cy="12" r="8.5" />

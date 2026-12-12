@@ -1,8 +1,14 @@
 // Footer of every public page (design-spec, Footer), the map-app links and the office number.
+// cr-2-4a (DS-1, DS-2; manager decision cr-2 1): the footer is the one place a page gives the
+// address, with a link to the office page under it; no "own site" sentence and no map-app line.
+// The office page's footer has neither; a ticket's footer (booking confirmation, check result)
+// has the link only, because the ticket carries the address.
 import { paths } from '@clinic/shared'
 import { Fragment, type ReactElement } from 'react'
 import { formatPhone, hoursLine, mapLink, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
+import { isCoreLang } from '../i18n/langs.js'
+import { places } from '../i18n/places.js'
 import { navigation, type PageContext } from './context.js'
 
 /** The three map apps in the page language's order; none when the configuration switches them off. */
@@ -25,6 +31,35 @@ export function Phone({ ctx }: { ctx: PageContext }): ReactElement {
       <bdi>{formatPhone(number, ctx.lang)}</bdi>
     </a>
   )
+}
+
+/** (cr-2, R44, BA-15, DS-9) The configured line saying which language the office speaks
+ *  (`office.languages_line`): on Arabic and Tajik pages only, null on Persian and English ones. */
+export function languagesLine(ctx: Pick<PageContext, 'config' | 'lang'>): string | null {
+  return isCoreLang(ctx.lang) ? null : ctx.config.office.languages_line[ctx.lang]
+}
+
+/** DS-9: the languages line in small soft text, shown directly after the office number wherever
+ *  the number is text (not in the header, the hero's call button or the bottom bar). `as` is the
+ *  element the place needs: a `dd` after the number's `dd`, else a `span` after a line break. */
+export function LanguagesLine({
+  ctx,
+  as = 'span',
+}: {
+  ctx: Pick<PageContext, 'config' | 'lang'>
+  as?: 'span' | 'dd' | 'p'
+}): ReactElement | null {
+  const line = languagesLine(ctx)
+  if (line === null) return null
+  if (as === 'span')
+    return (
+      <>
+        <br />
+        <span className="small soft langs-line">{line}</span>
+      </>
+    )
+  const Tag = as
+  return <Tag className="small soft langs-line">{line}</Tag>
 }
 
 /** The configured profile links (cr-1-14, R6): each only when its address is set. */
@@ -65,7 +100,16 @@ export function ProfileLine({
   )
 }
 
-export function Footer({ ctx }: { ctx: PageContext }): ReactElement {
+/** What the footer says about where the office is (DS-1, DS-2). */
+export type FooterPlace = 'address' | 'link' | 'none'
+
+export function Footer({
+  ctx,
+  place = 'address',
+}: {
+  ctx: PageContext
+  place?: FooterPlace
+}): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
   const nav = navigation(ctx)
@@ -74,34 +118,27 @@ export function Footer({ ctx }: { ctx: PageContext }): ReactElement {
     ...nav.more,
     { key: 'privacy', label: t.nav.privacy, href: paths.privacy(lang) },
   ]
-  const apps = mapApps(ctx)
   return (
     <footer className="foot on-dark">
       <div className="wrap">
         <div className="foot__grid">
           <div className="stack">
             <p className="foot__name">{config.doctor.name[lang]}</p>
-            <p className="small soft">{config.office.own_site_line[lang]}</p>
-            <p>
-              <b>{t.officeLabel}</b> {config.office.address[lang]}
-            </p>
+            {place === 'address' ? (
+              <p className="foot__addr">
+                <b>{t.officeLabel}</b> {config.office.address[lang]}
+              </p>
+            ) : null}
+            {place === 'none' ? null : (
+              <p>
+                <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
+              </p>
+            )}
             <p>{hoursLine(config, lang)}</p>
             <p>
               <Phone ctx={ctx} />
+              <LanguagesLine ctx={ctx} />
             </p>
-            {apps.length === 0 ? null : (
-              <p className="small soft">
-                {`${t.home.mapsIn}: `}
-                {apps.map((app, i) => (
-                  <Fragment key={app.key}>
-                    {i > 0 ? t.listSep : null}
-                    <a href={app.href} rel="noopener">
-                      {app.label}
-                    </a>
-                  </Fragment>
-                ))}
-              </p>
-            )}
             <ProfileLine ctx={ctx} className="social small soft" />
           </div>
           <nav aria-label={t.footer.treatments}>

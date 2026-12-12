@@ -99,7 +99,16 @@ export function StaffWeekPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffWeekVM }): 
           </h2>
           {heard.length === 0 ? null : <Table rows={heard} />}
           <p className="small soft">
-            {t.week.langLine(n(vm.byLang.fa), n(vm.byLang.en), n(vm.children), n(vm.adults))}
+            {t.week.langLine(
+              {
+                fa: n(vm.byLang.fa),
+                en: n(vm.byLang.en),
+                ar: n(vm.byLang.ar),
+                tg: n(vm.byLang.tg),
+              },
+              n(vm.children),
+              n(vm.adults),
+            )}
           </p>
           {vm.requestsAbroad.length === 0 ? (
             <p className="small soft">{t.week.abroadNone}</p>

@@ -3,12 +3,14 @@
 // with the office in short. Phone numbers are in international form in both languages (R15).
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
+import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Prose } from '../components/prose.js'
 import { PageHead } from '../components/reading.js'
-import { formatPhoneIntl, hoursLine, telHref } from '../format.js'
-import { dict, otherLang } from '../i18n/index.js'
+import { cityLine, formatPhoneIntl, hoursLine, telHref } from '../format.js'
+import { dict } from '../i18n/index.js'
+import { isCoreLang, keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 import { AbroadForm } from './abroad-form.js'
 import type { ReadingContext } from './reading-context.js'
@@ -30,15 +32,15 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
       pageType="abroad"
       home={false}
       current="abroad"
-      alternate={paths.abroad(otherLang(lang))}
+      languages={keyAlternates(paths.abroad)}
       first={<PageHead ctx={ctx} crumbs={[{ label: page.heading }]} heading={page.heading} />}
     >
-      <div className="wrap article-grid">
+      {/* --abroad: the privacy link's 24 px target (DS-27) */}
+      <div className="wrap article-grid article-grid--abroad">
         <div className="stack-l">
           <Prose blocks={page.blocks} p={{ config, lang, international: true }} />
           <section className="prose" aria-labelledby="reach">
             <h2 id="reach">{t.reading.abroadReach}</h2>
-            <p>{config.office.location_line[lang]}</p>
             <p>
               <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
             </p>
@@ -53,7 +55,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
             <ul className="facts">
               <li>
                 <Icon name="pin" />
-                <span>{config.office.office_line[lang]}</span>
+                <span>{cityLine(config, lang)}</span>
               </li>
               <li>
                 <Icon name="clock" />
@@ -61,10 +63,19 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
               </li>
               <li>
                 <Icon name="phone" />
-                <span>{phone(config.office.phone)}</span>
+                <span>
+                  {phone(config.office.phone)}
+                  <LanguagesLine ctx={ctx} />
+                </span>
               </li>
             </ul>
-            <p className="small soft">{config.office.own_site_line[lang]}</p>
+            {/* DS-21: on the Arabic and Tajik contact page the panel ends with the way to the
+                office page (S33). */}
+            {isCoreLang(lang) ? null : (
+              <p>
+                <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
+              </p>
+            )}
           </div>
         </aside>
       </div>

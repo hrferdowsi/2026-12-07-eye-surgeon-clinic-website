@@ -3,7 +3,8 @@
 // (W12). A content page that does not exist (no pages/questions.md, say) is not built.
 import { paths, type Lang } from '@clinic/shared'
 import { createElement, type ReactElement } from 'react'
-import { dict, otherLang } from '../i18n/index.js'
+import { coreDict } from '../i18n/index.js'
+import { coreAlternates, isCoreLang, keyAlternates, type Alternates } from '../i18n/langs.js'
 import { AbroadPage } from '../pages/abroad.js'
 import { AreaPage, ArticlesIndex, TextPage } from '../pages/area.js'
 import type { ReadingContext } from '../pages/reading-context.js'
@@ -15,7 +16,8 @@ export interface BuiltPage {
   path: string
   lang: Lang
   type: string
-  counterpart: string
+  /** The page in each language it is built in. */
+  alternates: Alternates
   html: string
   /** seo-5: the front-matter date, on topic and article pages only. */
   lastmod?: string | null
@@ -32,20 +34,18 @@ export function readingPages(
   formsScript: string,
   seo: (
     path: string,
-    counterpart: string,
+    alternates: Alternates,
     description: string | null,
     extra?: { page?: PageNode; ogType?: 'website' | 'article' },
   ) => Seo,
 ): BuiltPage[] {
   const { lang, content, config } = ctx
-  const t = dict(lang)
-  const other = otherLang(lang)
   const name = config.doctor.name[lang]
   const out: BuiltPage[] = []
   const page = (
     type: string,
     path: string,
-    counterpart: string,
+    alternates: Alternates,
     title: string,
     description: string | null,
     body: ReactElement,
@@ -63,13 +63,12 @@ export function readingPages(
       path,
       lang,
       type,
-      counterpart,
+      alternates,
       ...(date === undefined ? {} : { lastmod: date }),
       html: renderDocument({
         ...base,
         title: `${title} | ${name}`,
-        seo: seo(path, counterpart, description, extra),
-        alternate: { lang: other, href: counterpart },
+        seo: seo(path, alternates, description, extra),
         bodyClass: 'has-bar',
         ...(type === 'abroad' && config.abroad.form_on ? { formsScript } : {}),
         children: body,
@@ -81,7 +80,7 @@ export function readingPages(
     page(
       'area',
       paths.area(lang, area.id),
-      paths.area(other, area.id),
+      keyAlternates((l) => paths.area(l, area.id)),
       area.title,
       area.description,
       createElement(AreaPage, { ctx, area }),
@@ -90,7 +89,7 @@ export function readingPages(
     page(
       'topic',
       paths.topic(lang, topic.area, topic.slug),
-      paths.topic(other, topic.area, topic.slug),
+      coreAlternates((l) => paths.topic(l, topic.area, topic.slug)),
       topic.title,
       topic.description,
       createElement(TopicPage, { ctx, topic }),
@@ -100,20 +99,22 @@ export function readingPages(
     page(
       'article',
       paths.article(lang, article.slug),
-      paths.article(other, article.slug),
+      coreAlternates((l) => paths.article(l, article.slug)),
       article.title,
       article.description,
       createElement(ArticlePage, { ctx, article }),
       article.date,
     )
-  page(
-    'articles',
-    paths.articles(lang),
-    paths.articles(other),
-    t.nav.articles,
-    null,
-    createElement(ArticlesIndex, { ctx }),
-  )
+  // The articles index and the questions: Persian and English only (R40).
+  if (isCoreLang(lang))
+    page(
+      'articles',
+      paths.articles(lang),
+      coreAlternates(paths.articles),
+      coreDict(lang).nav.articles,
+      null,
+      createElement(ArticlesIndex, { ctx }),
+    )
   for (const kind of ['questions', 'privacy'] as const) {
     const doc = content.pages[kind]
     if (doc === undefined) continue
@@ -121,7 +122,7 @@ export function readingPages(
     page(
       kind,
       href(lang),
-      href(other),
+      kind === 'privacy' ? keyAlternates(paths.privacy) : coreAlternates(paths.questions),
       doc.title,
       doc.description,
       createElement(TextPage, { ctx, kind }),
@@ -132,7 +133,7 @@ export function readingPages(
     page(
       'abroad',
       paths.abroad(lang),
-      paths.abroad(other),
+      keyAlternates(paths.abroad),
       abroad.title,
       abroad.description,
       createElement(AbroadPage, { ctx }),

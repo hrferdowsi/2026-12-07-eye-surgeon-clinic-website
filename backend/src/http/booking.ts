@@ -1,6 +1,7 @@
 // /booking/, the ticket and the calendar file (openapi.yaml booking paths; rule 16; R20, R22,
 // R22a, R25, R26, R26a, R13; D4, D5). Each refusal answers the page again with what was sent.
 import {
+  ALL_LANGS,
   bookingForm,
   paths,
   trapFilled,
@@ -17,7 +18,6 @@ import { book, calendar, isViewKey, ticketOf } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits/index.js'
 import { sendError } from './errors.js'
 import {
-  LANGS,
   bodyOf,
   clientOf,
   emptyForm,
@@ -64,7 +64,7 @@ export function registerBooking(app: FastifyInstance, deps: RouteDeps): void {
     return isViewKey(key) ? (bookingByViewKey(deps.db, key) ?? null) : null
   }
 
-  for (const lang of LANGS) {
+  for (const lang of ALL_LANGS) {
     app.get(paths.booking(lang), async (_request, reply) => page(reply, lang, 200))
 
     app.post(paths.booking(lang), async (request, reply) => {

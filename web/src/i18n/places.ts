@@ -3,6 +3,8 @@
 // ("Screens that reuse a template"), so its words and any other sentence the design does not give
 // are marked "W7" and listed in the cycle report for the designer. Facts come from SiteConfig.
 import type { Lang } from '@clinic/shared'
+import { placesAr } from './ar.js'
+import { placesTg } from './tg.js'
 
 export interface PlacesDict {
   about: {
@@ -14,8 +16,9 @@ export interface PlacesDict {
     note: string
     operates: string
     sees: string
-    /** W7: the "where he sees patients" paragraph, built from the configured office facts. */
-    seesLine: (officeLine: string, hours: string) => string
+    /** The "where he sees patients" paragraph: the configured city and hours, no street
+     *  (cr-2-4a, DS-12; content/messages.md cr-2). */
+    seesLine: (city: string, hours: string) => string
     officeLink: string
     /** Rendered only when the council number is set. */
     registration: string
@@ -40,6 +43,10 @@ export interface PlacesDict {
     look: string
     /** The credit around the source's name, which is set in Latin letters. */
     mapCredit: readonly [string, string]
+    /** (cr-2, MK-12, DS-19) The label over the Persian address shown for a driver on the Arabic
+     *  and Tajik office pages; null where the page's own address is the Persian one or none is
+     *  shown (Persian, English). */
+    persianAddress: string | null
   }
 }
 
@@ -52,14 +59,15 @@ const fa: PlacesDict = {
     note: 'چند خط دربارهٔ دکتر',
     operates: 'چه چیزهایی را جراحی می‌کند',
     sees: 'کجا بیمار می‌بیند',
-    seesLine: (line, hours) =>
-      `مطب دکتر در ${line} است و ${hours} باز است. جراحی‌ها در بیمارستان انجام می‌شود.`,
+    seesLine: (city, hours) =>
+      `مطب دکتر در ${city} است و ${hours} باز است. جراحی‌ها در بیمارستان انجام می‌شود.`,
     officeLink: 'نشانی، نقشه و مسیر',
     registration: 'نظام پزشکی',
     councilNumber: (n) => `شمارهٔ نظام پزشکی: ${n}`,
     publications: 'مقاله‌ها',
   },
   office: {
+    persianAddress: null,
     address: 'نشانی',
     phones: 'تلفن مطب',
     hours: 'روزها و ساعت‌های مطب',
@@ -70,7 +78,7 @@ const fa: PlacesDict = {
     directions: 'مسیر',
     openInApp: 'نشانی را در برنامهٔ نقشهٔ خود باز کنید.',
     services: 'در مطب',
-    look: 'ساختمان و مطب',
+    look: 'ساختمان',
     mapCredit: ['نقشهٔ ساده، نه به مقیاس. دادهٔ نقشه: © مشارکت‌کنندگان ', ''],
   },
 }
@@ -84,14 +92,15 @@ const en: PlacesDict = {
     note: 'A few lines about him',
     operates: 'What he operates on',
     sees: 'Where he sees patients',
-    seesLine: (line, hours) =>
-      `His own office is at ${line}. It is open on ${hours}. Operations are done at hospital.`,
+    seesLine: (city, hours) =>
+      `His own office is in ${city}. It is open on ${hours}. Operations are done at hospital.`,
     officeLink: 'Address, map and directions',
     registration: 'Registration',
     councilNumber: (n) => `Medical Council number: ${n}`,
     publications: 'Publications',
   },
   office: {
+    persianAddress: null,
     address: 'Address',
     phones: 'Office phone',
     hours: 'Office days and hours',
@@ -102,11 +111,13 @@ const en: PlacesDict = {
     directions: 'Directions',
     openInApp: 'Open the address in your map app.',
     services: 'At the office',
-    look: 'The building and the office',
+    look: 'The building',
     mapCredit: ['A simple map, not to scale. Map data: © ', ' contributors'],
   },
 }
 
+const PLACES: Record<Lang, PlacesDict> = { fa, en, ar: placesAr, tg: placesTg }
+
 export function places(lang: Lang): PlacesDict {
-  return lang === 'fa' ? fa : en
+  return PLACES[lang]
 }

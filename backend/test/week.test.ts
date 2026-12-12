@@ -1,7 +1,7 @@
 // B11: the weekly counts (R35; openapi.yaml /staff/week/ and /staff/week/{date}/), checked against
 // counts made by hand here from the rows of the `staff` seed scenario. The test places each record
 // in its week by Tehran date strings, not by the seconds range the code uses.
-import { tehranDate, type StaffWeekVM, type TehranDate } from '@clinic/shared'
+import { tehranDate, type AllLang, type StaffWeekVM, type TehranDate } from '@clinic/shared'
 import { FIXED_NOW, testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { fixedClock } from '../src/clock.js'
@@ -23,7 +23,7 @@ interface Booking {
   is_child: number
   reason: string
   heard_from: string | null
-  lang: 'fa' | 'en'
+  lang: AllLang
   source: string
   phone: string
   created_at: number
@@ -33,7 +33,7 @@ interface Request {
   cause: string
   status: string
   reason: string
-  lang: 'fa' | 'en'
+  lang: AllLang
   country: string | null
   country_other: string | null
   created_at: number
@@ -73,6 +73,13 @@ function byHand(
     }
   }
   const abroad = requests.filter((r) => r.kind === 'abroad')
+  // Four stored languages; the shared view model type takes the other two in cr-2-T2.
+  const byLang: Record<AllLang, number> = {
+    fa: [...bookings, ...requests].filter((x) => x.lang === 'fa').length,
+    en: [...bookings, ...requests].filter((x) => x.lang === 'en').length,
+    ar: [...bookings, ...requests].filter((x) => x.lang === 'ar').length,
+    tg: [...bookings, ...requests].filter((x) => x.lang === 'tg').length,
+  }
   const countries = [
     ...new Set(abroad.map((r) => (r.country === 'other' ? r.country_other : r.country))),
   ]
@@ -81,10 +88,7 @@ function byHand(
     bookings: bookings.length,
     requests: requests.length,
     cancellations: allBookings.filter((b) => inWeek(start, b.cancelled_at)).length,
-    byLang: {
-      fa: [...bookings, ...requests].filter((x) => x.lang === 'fa').length,
-      en: [...bookings, ...requests].filter((x) => x.lang === 'en').length,
-    },
+    byLang,
     byReason: tally([...bookings, ...requests].map((x) => x.reason)),
     children: bookings.filter((b) => b.is_child === 1).length,
     adults: bookings.filter((b) => b.is_child === 0).length,

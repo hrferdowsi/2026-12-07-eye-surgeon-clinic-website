@@ -9,7 +9,9 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } fro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ALL_LANGS, type Lang } from '@clinic/shared'
 import { testConfig } from '@clinic/shared/fixtures'
+import { AREA_AR } from './ar/words.js'
 
 const web = fileURLToPath(new URL('../../', import.meta.url))
 export const FIXTURE_CONTENT = join(web, 'test', 'fixtures', 'content')
@@ -18,13 +20,33 @@ export const REAL_CONTENT = join(web, '..', 'content')
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
 const faDigits = (n: number) => String(n).replace(/\d/g, (d) => FA_DIGITS[Number(d)] ?? d)
 
-function areaFile(lang: 'fa' | 'en', order: number): string {
-  const name = lang === 'fa' ? `حوزهٔ آزمون ${faDigits(order)}` : `Test area ${String(order)}`
-  const line = lang === 'fa' ? 'سطر دوم حوزهٔ آزمون' : 'The second line of a test area'
-  const description =
-    lang === 'fa'
-      ? '(نمونهٔ آزمون) حوزه‌ای که پیکربندی دارد.'
-      : '(Test fixture) An area the configuration lists.'
+/** (cr-2) Test-fixture words of a generated area file in each language. */
+const AREA: Record<
+  Lang,
+  { name: (n: number) => string; line: string; description: (n: string) => string }
+> = {
+  fa: {
+    name: (n) => `حوزهٔ آزمون ${faDigits(n)}`,
+    line: 'سطر دوم حوزهٔ آزمون',
+    description: (n) => `(نمونهٔ آزمون) حوزه‌ای که پیکربندی دارد، ${n}.`,
+  },
+  en: {
+    name: (n) => `Test area ${String(n)}`,
+    line: 'The second line of a test area',
+    description: (n) => `(Test fixture) An area the configuration lists, ${n}.`,
+  },
+  ar: AREA_AR,
+  tg: {
+    name: (n) => `Соҳаи санҷишӣ ${String(n)}`,
+    line: 'Сатри дуюми соҳаи санҷишӣ',
+    description: (n) => `(Намунаи санҷишӣ) Соҳае, ки дар танзимот ҳаст, ${n}.`,
+  },
+}
+
+function areaFile(lang: Lang, order: number): string {
+  const name = AREA[lang].name(order)
+  const { line } = AREA[lang]
+  const description = AREA[lang].description(lang === 'fa' ? faDigits(order) : String(order))
   return [
     '---',
     `title: ${name}`,
@@ -50,8 +72,9 @@ export function fixtureContent(
   mkdirSync(dir, { recursive: true })
   cpSync(FIXTURE_CONTENT, dir, { recursive: true })
   areas.forEach((id, i) => {
-    for (const lang of ['fa', 'en'] as const) {
+    for (const lang of ALL_LANGS) {
       const file = join(dir, lang, 'areas', `${id}.md`)
+      mkdirSync(join(dir, lang, 'areas'), { recursive: true })
       if (!existsSync(file)) writeFileSync(file, areaFile(lang, i + 1))
     }
   })

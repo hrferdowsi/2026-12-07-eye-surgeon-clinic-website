@@ -3,8 +3,11 @@
 // `filled` configuration: build into a scratch directory, start the real server on a scratch
 // database, run Lighthouse with mobile settings three times on home, a topic and booking, and
 // print the median performance score, largest contentful paint and layout shift. Also measures
-// the first load of both home pages (all bytes, fonts included). Fails only below criterion 3 or
-// over 350 kB. Needs nothing beyond localhost: Chromium is Playwright's.
+// the first load of the home pages and the Arabic and Tajik booking pages (all bytes, fonts
+// included). All seven pages are measured in both configurations; any page that does not answer 200
+// fails the run. Fails below criterion 3, over 350 kB on a home page, or (cr-2-T11) when a request
+// from an Arabic or Tajik page goes to another origin or a Tajik page loads more than 130 kB of
+// font (standards 13b). Needs nothing beyond localhost: Chromium is Playwright's.
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -14,9 +17,20 @@ import lighthouse from 'lighthouse'
 import { chromium } from 'playwright'
 import { writeConfig } from '@clinic/shared/fixtures'
 
-const pages = ['/', '/strabismus/children/', '/booking/']
+const pages = [
+  '/',
+  '/strabismus/children/',
+  '/booking/',
+  '/ar/',
+  '/tg/',
+  '/ar/booking/',
+  '/tg/booking/',
+]
+const homes = ['/', '/en/', '/ar/', '/tg/']
+const firstLoad = [...homes, '/ar/booking/', '/tg/booking/']
+const isArTg = (path) => /^\/(ar|tg)\//.test(path)
 const runs = 3
-const limits = { score: 90, lcpMs: 2500, cls: 0.1, homeBytes: 350_000 }
+const limits = { score: 90, lcpMs: 2500, cls: 0.1, homeBytes: 350_000, tajikFontBytes: 130_000 }
 const failures = []
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
@@ -32,16 +46,31 @@ async function waitFor(base) {
   throw new Error('perf: the server did not answer /healthz')
 }
 
-async function homeBytes(base, path) {
+/** The first load of one page at 360 px: all bytes, the font bytes, and the origins asked. */
+async function firstLoadOf(base, path) {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 360, height: 640 } })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Network.enable')
   let bytes = 0
-  cdp.on('Network.loadingFinished', (e) => (bytes += e.encodedDataLength))
+  let fontBytes = 0
+  const fonts = new Set()
+  const outside = new Set()
+  cdp.on('Network.requestWillBeSent', (e) => {
+    const url = new URL(e.request.url)
+    if (!['data:', 'blob:', 'about:'].includes(url.protocol) && url.origin !== base)
+      outside.add(url.origin)
+  })
+  cdp.on('Network.responseReceived', (e) => {
+    if (e.type === 'Font') fonts.add(e.requestId)
+  })
+  cdp.on('Network.loadingFinished', (e) => {
+    bytes += e.encodedDataLength
+    if (fonts.has(e.requestId)) fontBytes += e.encodedDataLength
+  })
   await page.goto(base + path, { waitUntil: 'networkidle' })
   await browser.close()
-  return bytes
+  return { bytes, fontBytes, outside: [...outside] }
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'clinic-perf-'))
@@ -74,10 +103,21 @@ try {
     })
     try {
       await waitFor(base)
-      for (const path of ['/', '/en/']) {
-        const bytes = await homeBytes(base, path)
-        console.log(`${variant} ${path} first load ${(bytes / 1000).toFixed(1)} kB`)
-        if (bytes >= limits.homeBytes) failures.push(`${variant} ${path}: ${bytes} bytes`)
+      for (const path of new Set([...firstLoad, ...pages])) {
+        const status = (await fetch(base + path)).status
+        if (status !== 200) failures.push(`${variant} ${path}: answers ${String(status)}`)
+      }
+      for (const path of firstLoad) {
+        const { bytes, fontBytes, outside } = await firstLoadOf(base, path)
+        console.log(
+          `${variant} ${path} first load ${(bytes / 1000).toFixed(1)} kB, fonts ${(fontBytes / 1000).toFixed(1)} kB`,
+        )
+        if (homes.includes(path) && bytes >= limits.homeBytes)
+          failures.push(`${variant} ${path}: ${bytes} bytes`)
+        if (path.startsWith('/tg/') && fontBytes > limits.tajikFontBytes)
+          failures.push(`${variant} ${path}: ${fontBytes} bytes of font (limit 130 kB)`)
+        if (isArTg(path) && outside.length > 0)
+          failures.push(`${variant} ${path}: requests to another origin: ${outside.join(', ')}`)
       }
       for (const path of pages) {
         const score = []

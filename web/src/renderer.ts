@@ -16,9 +16,11 @@ import {
 import { createElement, type ReactElement } from 'react'
 import { readRenderData } from './build/render-data.js'
 import type { PageContext } from './components/context.js'
+import type { FooterPlace } from './components/footer.js'
 import { TaskLayout, type PageType } from './components/layout.js'
 import { visitIcs } from './ics.js'
-import { dict, otherLang } from './i18n/index.js'
+import { coreDict, dict } from './i18n/index.js'
+import { coreAlternates, coreLang, keyAlternates, type Alternates } from './i18n/langs.js'
 import { AbroadForm } from './pages/abroad-form.js'
 import { BookingPage } from './pages/booking.js'
 import { CheckPage } from './pages/check.js'
@@ -61,9 +63,11 @@ export function createRenderer(outDir: string): Renderer {
     opts: {
       title: string
       pageType: PageType | null
-      alternate: string
+      /** The same page in each language it exists in (the header's language control). */
+      languages: Alternates
       forms?: boolean
       noindex?: boolean
+      footer?: FooterPlace
     },
     body: (ctx: PageContext) => ReactElement,
   ): string {
@@ -75,14 +79,14 @@ export function createRenderer(outDir: string): Renderer {
       font: asset(fontFor(lang).name),
       siteScript: asset('site.js'),
       ...(opts.forms === true ? { formsScript: asset('forms.js') } : {}),
-      alternate: { lang: otherLang(lang), href: opts.alternate },
       // W8: every page the server renders (forms, outcomes, errors) is dynamic: never indexed,
       // no canonical, not in the sitemap.
       noindex: true,
       children: createElement(TaskLayout, {
         ctx,
         pageType: opts.pageType,
-        alternate: opts.alternate,
+        languages: opts.languages,
+        ...(opts.footer === undefined ? {} : { footer: opts.footer }),
         children: body(ctx),
       }),
     })
@@ -91,7 +95,7 @@ export function createRenderer(outDir: string): Renderer {
   const error = (vm: ErrorVM, lang: Lang): string =>
     page(
       lang,
-      { title: errorHeading(vm, lang), pageType: null, alternate: paths.home(otherLang(lang)) },
+      { title: errorHeading(vm, lang), pageType: null, languages: keyAlternates(paths.home) },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
 
@@ -118,7 +122,7 @@ export function createRenderer(outDir: string): Renderer {
         {
           title: dict(lang).forms.booking.title,
           pageType: 'booking',
-          alternate: paths.booking(otherLang(lang)),
+          languages: keyAlternates(paths.booking),
           forms: true,
         },
         (ctx) => createElement(BookingPage, { ctx, vm }),
@@ -129,8 +133,9 @@ export function createRenderer(outDir: string): Renderer {
         {
           title: ticketTitle(vm, lang),
           pageType: 'booking',
-          alternate: paths.bookingDone(otherLang(lang), vm.viewKey),
+          languages: keyAlternates((l) => paths.bookingDone(l, vm.viewKey)),
           noindex: true,
+          footer: 'link',
         },
         (ctx) => createElement(TicketPage, { ctx, vm }),
       ),
@@ -139,11 +144,14 @@ export function createRenderer(outDir: string): Renderer {
       page(
         lang,
         {
+          // The call request exists in Persian and English only (R43; routes, cr-2-T9).
           title:
-            vm.kind === 'call' ? dict(lang).forms.request.heading : dict(lang).forms.abroad.heading,
+            vm.kind === 'call'
+              ? coreDict(coreLang(lang)).forms.request.heading
+              : dict(lang).forms.abroad.heading,
           pageType: vm.kind === 'call' ? 'request' : 'abroad',
-          alternate:
-            vm.kind === 'call' ? paths.booking(otherLang(lang)) : paths.abroad(otherLang(lang)),
+          languages:
+            vm.kind === 'call' ? coreAlternates(paths.booking) : keyAlternates(paths.abroad),
           forms: true,
         },
         (ctx) =>
@@ -162,10 +170,10 @@ export function createRenderer(outDir: string): Renderer {
         {
           title:
             vm.kind === 'call'
-              ? dict(lang).forms.requestDone.heading
+              ? coreDict(coreLang(lang)).forms.requestDone.heading
               : dict(lang).forms.requestDone.headingAbroad,
           pageType: 'request',
-          alternate: paths.home(otherLang(lang)),
+          languages: vm.kind === 'call' ? coreAlternates(paths.home) : keyAlternates(paths.home),
           noindex: true,
         },
         (ctx) => createElement(RequestDonePage, { ctx, vm }),
@@ -176,9 +184,11 @@ export function createRenderer(outDir: string): Renderer {
         {
           title: dict(lang).forms.check.title,
           pageType: 'check',
-          alternate: paths.check(otherLang(lang)),
+          languages: keyAlternates(paths.check),
           forms: true,
           noindex: true,
+          // DS-2, DS-22: a result shows the ticket, which carries the address.
+          footer: vm.step === 'form' ? 'address' : 'link',
         },
         (ctx) => createElement(CheckPage, { ctx, vm }),
       ),

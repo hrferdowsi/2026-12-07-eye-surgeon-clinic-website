@@ -1,6 +1,8 @@
 // /request/, /abroad/request/ and the request outcome (openapi.yaml request paths; rule 16; R15,
 // R15a, R17, R23, R25b, R28; D12).
 import {
+  ALL_LANGS,
+  CORE_LANGS,
   abroadForm,
   paths,
   requestForm,
@@ -18,7 +20,6 @@ import { isViewKey, submitRequest, type RequestInput } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits/index.js'
 import { sendError } from './errors.js'
 import {
-  LANGS,
   bodyOf,
   clientOf,
   freshToken,
@@ -87,10 +88,14 @@ export function registerRequests(app: FastifyInstance, deps: RouteDeps): void {
     return seeOther(reply, paths.requestDone(lang, result.viewKey))
   }
 
-  for (const lang of LANGS) {
+  // R43: the call request exists for Persian and English only; /ar/request/ and /tg/request/
+  // are unregistered, so every method answers the unknown-path 404.
+  for (const lang of CORE_LANGS) {
     getRedirect(app, paths.request(lang), `${paths.booking(lang)}#request`)
     app.post(paths.request(lang), async (request, reply) => post(request, reply, lang, 'call'))
+  }
 
+  for (const lang of ALL_LANGS) {
     // R15a: switched off, the address answers 404 to GET and POST alike.
     app.get(paths.abroadRequest(lang), async (_request, reply) =>
       deps.config.abroad.form_on
@@ -110,6 +115,10 @@ export function registerRequests(app: FastifyInstance, deps: RouteDeps): void {
         const key = request.params.viewKey
         const r = isViewKey(key) ? requestByViewKey(deps.db, key) : undefined
         if (r === undefined) return sendError(reply, deps.renderer, lang, 404)
+        // R43: the call request does not exist in Arabic or Tajik; its page is an unknown page there.
+        if (r.kind === 'call' && !CORE_LANGS.some((l) => l === lang)) {
+          return sendError(reply, deps.renderer, lang, 404)
+        }
         // R23: a number that is not Iranian is a request from abroad.
         const abroad = r.kind === 'abroad' || (r.phone !== null && !r.phone.startsWith('+98'))
         const vm: RequestDoneVM = {

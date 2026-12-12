@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// T2 and D11: content/photos holds exactly the two committed photographs, neither with metadata.
+// T2, D11 and cr-2-T1: content/photos holds exactly the four committed photographs, none with metadata.
 // Usage: node tools/photo-check.mjs content/photos
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import sharp from 'sharp'
 
 const dir = process.argv[2] ?? 'content/photos'
-const expected = ['portrait-garden.jpg', 'theatre.png']
+const expected = ['building-front.jpg', 'doctor-panel.jpg', 'portrait-garden.jpg', 'theatre.png']
 const problems = []
 const names = readdirSync(dir)
   .filter((n) => !n.startsWith('.'))

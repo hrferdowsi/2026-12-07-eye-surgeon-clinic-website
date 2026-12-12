@@ -1,0 +1,190 @@
+// Arabic interface strings (cr-2-T6). Words: content/ui-ar-tg.md and content/messages.md, cr-2
+// (marketing). Machine-written by the team: not for release until a native speaker has reviewed
+// this file and forms-ar.ts (review gate, contracts/content-and-config.md cr-2; MK-9). Modern
+// Standard Arabic with Arabic ي and ك, Latin digits; the office is «العيادة». Rows marked
+// "Not used" in ui-ar-tg.md (the call request, R43) are not here.
+import type { MapLabels } from '../components/map.js'
+import { formsAr } from './forms-ar.js'
+import type { PlacesDict } from './places.js'
+import type { KeyReadingDict } from './reading.js'
+import type { KeyDict, PageText } from './types.js'
+
+/** (cr-2, D18) What the visible text of a link to a page that exists only in English ends with
+ *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
+export const IN_ENGLISH_AR = '(بالإنجليزية)'
+
+/** (cr-2-T8, DS-24) The twelve months of the Iranian (Jalali) calendar for the Arabic ticket, in
+ *  order from Farvardin; not ICU's names (change request four-language-gaps, decision 4). */
+export const JALALI_MONTHS_AR: readonly string[] = [
+  'فروردين',
+  'أرديبهشت',
+  'خرداد',
+  'تير',
+  'مرداد',
+  'شهريور',
+  'مهر',
+  'آبان',
+  'آذر',
+  'دي',
+  'بهمن',
+  'اسفند',
+]
+
+export const readingAr: KeyReadingDict = {
+  crumbs: 'أين أنت',
+  home: 'الرئيسية',
+  toc: 'في هذه الصفحة',
+  visitHeading: 'احجز موعدًا للفحص',
+  visitLead: 'يُحجز الوقت لك. لا تتصل العيادة إلا إذا اضطرت إلى تغييره.',
+  phone: 'الهاتف:',
+  asideArea: 'الحجز',
+  areaTopics: () => 'صفحات عن هذا الموضوع (بالإنجليزية)',
+  abroadAside: 'العيادة باختصار',
+  abroadOffice: 'العيادة',
+  abroadReach: 'الوصول إلى العيادة',
+  utcOffset: '(UTC+3:30)',
+}
+
+export const ar: KeyDict = {
+  dir: 'rtl',
+  listSep: '، ',
+  and: ' و',
+  skip: 'الانتقال إلى محتوى الصفحة',
+  siteSections: 'أقسام الموقع',
+  menu: 'القائمة',
+  call: 'اتصل بالعيادة',
+  book: 'حجز موعد',
+  callAndBook: 'اتصال وحجز',
+  officeLabel: 'العيادة:',
+  tehranTime: 'بتوقيت طهران',
+  rangeTo: 'إلى',
+  nav: {
+    about: 'عن الطبيب',
+    office: 'العيادة والطريق إليها',
+    abroad: 'المرضى من خارج إيران',
+    check: 'متابعة الحجز',
+    privacy: 'الخصوصية',
+  },
+  weekdays: {
+    sat: 'السبت',
+    sun: 'الأحد',
+    mon: 'الاثنين',
+    tue: 'الثلاثاء',
+    wed: 'الأربعاء',
+    thu: 'الخميس',
+    fri: 'الجمعة',
+  },
+  weekdayLetters: { sat: 'سب', sun: 'أح', mon: 'اث', tue: 'ث', wed: 'أر', thu: 'خ', fri: 'ج' },
+  hoursLine: (days, opens, closes) => `${days}، من ${opens} إلى ${closes} بتوقيت طهران`,
+  title: (name, role) => `${name} | ${role}، طهران، إيران`,
+  home: {
+    portraitAlt: (name) => `${name} في حديقة، بجانب أوراق خريفية حمراء`,
+    areasHeading: 'ما يعالجه الطبيب',
+    bookHeading: 'احجز موعدًا في العيادة من هنا',
+    bookLead: 'يُحجز الوقت لك. لا تتصل العيادة إلا إذا اضطرت إلى تغييره.',
+    privacyLine: 'ما تكتبه تستخدمه العيادة لموعدك فقط ولا يُعطى لأحد.',
+    aboutHeading: 'عن الطبيب',
+    theatreAlt: (name) => `${name} بثوب الجراحة والكمامة، أثناء عملية`,
+    theatreCaption: 'في غرفة العمليات',
+    alsoWritten: (spellings) => `يُكتب الاسم أيضًا: ${spellings}`,
+    aboutLink: 'الدراسة والمناصب والمستشفيات',
+    officeHeading: 'العيادة',
+    officePhone: 'هاتف العيادة',
+    daysAndHours: 'الأيام والساعات',
+    abroadHeading: 'تعيش خارج إيران؟',
+    abroadLead:
+      'أرسل بياناتك إلى العيادة. يُجرى الفحص والجراحة في طهران. التواريخ في هذه الصفحات ميلادية، والأوقات بتوقيت طهران.',
+    abroadLeadNoForm:
+      'يُجرى الفحص والجراحة في طهران. التواريخ في هذه الصفحات ميلادية، والأوقات بتوقيت طهران.',
+    abroadButton: 'المرضى من خارج إيران',
+  },
+  maps: {
+    google: 'خرائط Google',
+    neshan: 'Neshan',
+    balad: 'Balad',
+    order: ['google', 'neshan', 'balad'],
+  },
+  footer: {
+    treatments: 'العلاجات',
+    site: 'الموقع',
+    general: 'النصوص في هذا الموقع معلومات عامة ولا تغني عن الفحص.',
+    profiles: {
+      lead: 'الدكتور فردوسي على:',
+      instagram: { text: 'إنستغرام', name: 'الدكتور فردوسي على إنستغرام' },
+      linkedin: { text: 'لينكدإن', name: 'الدكتور فردوسي على لينكدإن' },
+    },
+  },
+  building: {
+    slot_3: {
+      alt: () => 'مبنى العيادة من الجهة المقابلة للشارع، مع لافتة صيدلية ولوحات الأطباء فوق المدخل',
+      caption: 'المبنى رقم 58 من الجهة المقابلة',
+    },
+    slot_4: {
+      alt: (name) => `لوحة ${name} فوق مدخل المبنى`,
+      caption: 'ابحث عن هذه اللوحة فوق المدخل',
+    },
+  },
+  licence: {
+    label: 'ترخيص الإعلان',
+    qrAlt: 'رمز ترخيص الإعلان',
+    sideAlt: 'صورة ترخيص الإعلان',
+  },
+  reading: readingAr,
+  forms: formsAr,
+}
+
+export const placesAr: PlacesDict = {
+  about: {
+    roleLine: (role) => `${role}، طهران، إيران.`,
+    alsoWritten: 'يُكتب الاسم أيضًا:',
+    posts: 'المناصب',
+    training: 'الدراسة',
+    note: 'بضعة أسطر عنه',
+    operates: 'ما يجريه من عمليات',
+    sees: 'أين يستقبل المرضى',
+    seesLine: (_city, hours) => `عيادة الطبيب في طهران، وتفتح ${hours}. تُجرى العمليات في المستشفى.`,
+    officeLink: 'العنوان والخريطة والطريق',
+    registration: 'رقم النظام الطبي',
+    councilNumber: (n) => `رقم النظام الطبي في إيران: ${n}`,
+    publications: 'المنشورات',
+  },
+  office: {
+    address: 'العنوان',
+    persianAddress: 'العنوان بالفارسية، لإظهاره لسائق سيارة الأجرة:',
+    phones: 'هاتف العيادة',
+    hours: 'أيام العيادة وساعاتها',
+    span: (opens, closes) => `من ${opens} إلى ${closes}`,
+    otherDays: 'العيادة مغلقة في الأيام الأخرى. احجز قبل أن تأتي. الأوقات بتوقيت طهران.',
+    mapsIn: 'افتح العنوان في تطبيق خرائط',
+    coordinates: 'الإحداثيات:',
+    directions: 'الطريق',
+    openInApp: 'افتح العنوان في تطبيق الخرائط لديك.',
+    services: 'في العيادة',
+    look: 'المبنى',
+    mapCredit: ['خريطة مبسّطة، ليست بمقياس رسم. بيانات الخريطة: © المساهمون في ', ''],
+  },
+}
+
+/** The office map's labels (design/src/build.mjs, MAPT, ar). */
+export const mapAr: MapLabels = {
+  name: 'خريطة مبسّطة: العيادة في شارع زيبا (كودكان ميناب)، رقم 58، على الجانب الجنوبي من الشارع، بعد مدخله من شارع شريعتي بقليل، بين ظفر وميرداماد.',
+  shariati: 'شارع شريعتي',
+  ziba: 'شارع زيبا (كودكان ميناب)',
+  zafar: 'إلى ظفر',
+  mirdamad: 'إلى ميرداماد',
+  office: 'العيادة، رقم 58',
+  unit: 'الطابق الثاني، الوحدة 4',
+  north: 'الشمال',
+}
+
+/** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
+ *  are not given there: built from the same words (listed in the cycle report). */
+export const pageTextAr: PageText = {
+  about: (name, role) => `عن ${name} | ${role}، طهران، إيران`,
+  office: (name) => `عيادة ${name} | العنوان والمواعيد والطريق، طهران، إيران`,
+  homeDescription: (name, role) => `${name}، ${role}. احجز موعدًا هنا.`,
+  aboutDescription: (name) => `الدراسة والمناصب والمستشفيات لـ${name}.`,
+  officeDescription: (name) =>
+    `العنوان والهاتف والأيام والساعات والخريطة والطريق إلى عيادة ${name}.`,
+  clinicName: (name) => `عيادة ${name}`,
+}

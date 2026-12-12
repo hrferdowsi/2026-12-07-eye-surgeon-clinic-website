@@ -1,16 +1,31 @@
 #!/usr/bin/env node
-// R5, R14: refuses to pass while the configuration is not ready to publish. Not part of `npm test`.
+// R5, R14, R48: refuses to pass while the configuration is not ready to publish or an Arabic or
+// Tajik unit is not reviewed. Not part of `npm test`.
 // Usage: node tools/release-check.mjs [--write-list]   (--write-list regenerates config/TO-CONFIRM.md)
 import { writeFileSync } from 'node:fs'
-import { readMapDrawing, readYaml, releaseProblems, toConfirmMarkdown } from '@clinic/shared'
+import {
+  readMapDrawing,
+  readReviews,
+  readYaml,
+  releaseProblems,
+  toConfirmMarkdown,
+  translationProblems,
+  translationUnits,
+  unreviewed,
+} from '@clinic/shared'
 
 const tree = readYaml('config/site.yaml')
+const units = translationUnits('.', tree)
+const reviews = readReviews('config/translations-reviewed.yaml')
 if (process.argv.includes('--write-list')) {
-  writeFileSync('config/TO-CONFIRM.md', toConfirmMarkdown(tree))
+  writeFileSync('config/TO-CONFIRM.md', toConfirmMarkdown(tree, unreviewed(units, reviews)))
   console.log('wrote config/TO-CONFIRM.md')
   process.exit(0)
 }
-const problems = releaseProblems(tree, readMapDrawing('config/map-drawing.yaml'))
+const problems = [
+  ...releaseProblems(tree, readMapDrawing('config/map-drawing.yaml')),
+  ...translationProblems(units, reviews),
+]
 for (const p of problems) console.error(p)
 console.error(
   problems.length ? `release-check: ${String(problems.length)} problems` : 'release-check: ready',

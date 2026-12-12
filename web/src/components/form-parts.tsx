@@ -98,6 +98,22 @@ export function FieldError({ f, field }: { f: FormCtx; field: FieldName }): Reac
   )
 }
 
+/** (cr-2, MK-14, BA-11, DS-21) An international number written in a hint ("+964 770 000 1234")
+ *  reads left to right inside right-to-left text: each is set in its own `bdi dir="ltr"`. */
+export function ltrNumbers(text: string): ReactNode {
+  const parts = text.split(/(\u200e?\+\d[\d ]*\d)/u)
+  if (parts.length === 1) return text
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <bdi key={i} dir="ltr">
+        {part}
+      </bdi>
+    ) : (
+      part
+    ),
+  )
+}
+
 interface TextFieldProps {
   f: FormCtx
   field: FieldName
@@ -133,7 +149,7 @@ export function TextField(p: TextFieldProps): ReactElement {
       </label>
       {p.hint === undefined ? null : (
         <p className="hint" id={`${id}-h`}>
-          {p.hint}
+          {ltrNumbers(p.hint)}
         </p>
       )}
       <input

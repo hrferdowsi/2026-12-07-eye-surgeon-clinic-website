@@ -64,3 +64,52 @@ test('the fixture numbers and the configured numbers pass', () => {
   })
   assert.equal(result.status, 0, result.stderr)
 })
+
+// R2 is about Persian text. Arabic text is written with the Arabic letters and must pass.
+const yeh = String.fromCharCode(0x064a)
+const kaf = String.fromCharCode(0x0643)
+const arabic = `${yeh}${kaf}`
+const persianWithYeh = `${String.fromCharCode(0x0639, 0x0644)}${yeh}`
+
+test('R2: a Persian line with an Arabic letter still fails', () => {
+  const result = scanWith({ ...clean, 'config/site.yaml': `fa: '${persianWithYeh}'\n` })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /R2/)
+})
+
+test('R2: Persian beside an ar value on one line still fails', () => {
+  const line = `{"fa":"${persianWithYeh}","ar":"${arabic}"}\n`
+  const result = scanWith({ ...clean, 'config/TO-CONFIRM.md': line })
+  assert.equal(result.status, 1)
+})
+
+for (const [what, files] of Object.entries({
+  'an ar YAML line': { 'config/site.yaml': `name:\n  fa: x\n  ar: '${arabic}'\n` },
+  'an ar JSON line': { 'config/data.json': `{\n  "ar": "${arabic}"\n}\n` },
+  'an ar value on a one-line JSON object': {
+    'config/TO-CONFIRM.md': `{"fa":"x","ar":"${arabic}"}\n`,
+  },
+  'a file under content/ar/': { 'content/ar/pages/a.md': `---\ntitle: ${arabic}\n---\n` },
+  'web/src/i18n/ar.ts': { 'web/src/i18n/ar.ts': `export const ar = { a: '${arabic}' }\n` },
+  'web/src/i18n/forms-ar.ts': {
+    'web/src/i18n/forms-ar.ts': `export const f = { a: '${arabic}' }\n`,
+  },
+})) {
+  test(`R2: ${what} passes`, () => {
+    const result = scanWith({ ...clean, ...files })
+    assert.equal(result.status, 0, result.stderr)
+  })
+}
+
+// R2 reads sources only (cr-2): built output carries Arabic on purpose (the language switch).
+test('R2: a built file under out/ with the Arabic yeh is not a finding', () => {
+  const built = `<html lang="fa"><a lang="ar" hreflang="ar">${arabic}</a></html>\n`
+  const result = scanWith({ ...clean, 'out/public/index.html': built })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('R2: the same text in a source file under content/fa/ is still a finding', () => {
+  const result = scanWith({ ...clean, 'content/fa/pages/a.md': `---\ntitle: ${arabic}\n---\n` })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /R2/)
+})

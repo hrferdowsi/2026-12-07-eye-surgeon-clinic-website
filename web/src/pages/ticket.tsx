@@ -3,12 +3,17 @@
 // is the result of "check a booking" (state 11).
 import { paths, type Lang, type TicketVM } from '@clinic/shared'
 import type { ReactElement, ReactNode } from 'react'
+import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { LinkList } from '../components/reading.js'
-import { persianDateEn, whenLabel } from '../format-time.js'
+import { persianDate, whenLabel } from '../format-time.js'
 import { dict } from '../i18n/index.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { DoneHead, OfficePhone, TicketTop } from './request.js'
+
+/** R21a, DS-24: under the Gregorian date, the Persian-calendar date; the Persian page's own date
+ *  already is one. */
+const JALALI_LINE: Record<Lang, boolean> = { fa: false, en: true, ar: true, tg: true }
 
 export function Ticket({
   ctx,
@@ -30,7 +35,9 @@ export function Ticket({
       <div className="ticket__body">
         <p className="ticket__when">
           <b>{whenLabel(vm.startsAt, lang)}</b>
-          {lang === 'en' ? <span>{t.persianCalendar(persianDateEn(vm.startsAt))}</span> : null}
+          {JALALI_LINE[lang] ? (
+            <span>{t.persianCalendar(persianDate(vm.startsAt, lang))}</span>
+          ) : null}
           {status ? (
             <span>
               {t.status}{' '}
@@ -49,6 +56,7 @@ export function Ticket({
             <dt>{t.officePhone}</dt>
             <dd>
               <OfficePhone ctx={ctx} />
+              <LanguagesLine ctx={ctx} />
             </dd>
           </div>
         </dl>

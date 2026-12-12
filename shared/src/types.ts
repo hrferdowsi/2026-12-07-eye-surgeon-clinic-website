@@ -4,7 +4,14 @@
 // A view model carries data and codes, never a sentence: all wording is web's dictionary or
 // the configuration. Routes and statuses are in openapi.yaml.
 
-export type Lang = 'fa' | 'en'
+/** (cr-2) Every language a page, booking or request can have. `ALL_LANGS` lands in cr-2-T1. */
+export const ALL_LANGS = ['fa', 'en', 'ar', 'tg'] as const
+export type AllLang = (typeof ALL_LANGS)[number]
+/** (cr-2-T2) Key pages, booking, outcomes, check, the abroad form: four values. */
+export type Lang = AllLang
+/** (cr-2-T2) Topics, articles, questions, the call request and the staff pages. */
+export const CORE_LANGS = ['fa', 'en'] as const
+export type CoreLang = (typeof CORE_LANGS)[number]
 /** ISO 8601 instant in UTC with seconds, e.g. "2026-12-14T15:15:00Z". Only web/ formats it. */
 export type Instant = string
 /** A Tehran calendar day, Gregorian, "YYYY-MM-DD". */
@@ -237,6 +244,8 @@ export interface Renderer {
   ticket(vm: TicketVM, lang: Lang): string
   /** iCalendar text, CRLF line ends. */
   visitIcs(vm: TicketVM, lang: Lang): string
+  /** (cr-2-T2) Four languages: the abroad request's refusal is re-rendered here in every language.
+   *  The call request (`kind: 'call'`) is served only for `CoreLang` (routes, cr-2-T9). */
   requestForm(vm: RequestFormVM, lang: Lang): string
   requestDone(vm: RequestDoneVM, lang: Lang): string
   check(vm: CheckVM, lang: Lang): string

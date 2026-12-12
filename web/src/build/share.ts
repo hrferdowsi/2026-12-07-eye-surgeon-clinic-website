@@ -3,7 +3,7 @@
 // committed PNG files; `templateHash` is written beside them, and a test fails when the template
 // (words, configuration facts or style) changed and the images were not made again.
 import { createHash } from 'node:crypto'
-import type { Lang, SiteConfig } from '@clinic/shared'
+import type { CoreLang, SiteConfig } from '@clinic/shared'
 import { dict } from '../i18n/index.js'
 
 /** R18: each image under 60 kB. */
@@ -14,26 +14,37 @@ const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** The page Playwright screenshots. `font` is the address of the language's web font. */
+/** Each sharing image's face and name metrics (Persian and English; the Arabic and Tajik pages
+ *  have no sharing image of their own yet and carry the English one, cr-2-seo-p1-2). */
+const STYLE: Record<CoreLang, { family: string; size: string; line: string; spacing: string }> = {
+  fa: { family: 'Vazirmatn', size: '104', line: '1.3', spacing: '0' },
+  en: { family: 'Atkinson Hyperlegible Next', size: '100', line: '1.1', spacing: '-0.02em' },
+}
+const ROLE: Record<CoreLang, (config: SiteConfig) => string> = {
+  fa: (config) => config.doctor.role.fa,
+  en: (config) => `${config.doctor.role.en}, Tehran, Iran`,
+}
+
 export function shareHtml(
   config: SiteConfig,
-  lang: Lang,
+  lang: CoreLang,
   areaNames: readonly string[],
   font: string,
 ): string {
   const t = dict(lang)
-  const family = lang === 'fa' ? 'Vazirmatn' : 'Atkinson Hyperlegible Next'
+  const { family } = STYLE[lang]
   // The short office line of the design ("تهران، خیابان شریعتی", "Shariati St, Tehran"): the
   // configured line's first two parts. (cr-1, Decisions cr-1 3) The band is two rows: the office
   // line, then the five area names.
-  const sep = lang === 'fa' ? '، ' : ', '
+  const sep = t.listSep
   const office = config.office.office_line[lang].split(sep).slice(0, 2).join(sep)
-  const role = lang === 'fa' ? config.doctor.role.fa : `${config.doctor.role.en}, Tehran, Iran`
+  const role = ROLE[lang](config)
   return `<!doctype html><html lang="${lang}" dir="${t.dir}"><head><meta charset="utf-8"><style>
 @font-face{font-family:"${family}";src:url("${font}") format("woff2");font-weight:100 900}
 html,body{margin:0}
 .share{box-sizing:border-box;width:1200px;height:630px;background:#0f2a20;color:#faf4ea;font-family:"${family}";padding:78px 96px 0;display:flex;flex-direction:column;justify-content:space-between;-webkit-font-smoothing:antialiased}
 p{margin:0}
-.name{font-size:${lang === 'fa' ? '104' : '100'}px;font-weight:800;line-height:${lang === 'fa' ? '1.3' : '1.1'};letter-spacing:${lang === 'fa' ? '0' : '-0.02em'}}
+.name{font-size:${STYLE[lang].size}px;font-weight:800;line-height:${STYLE[lang].line};letter-spacing:${STYLE[lang].spacing}}
 .role{font-size:44px;font-weight:500;color:#e6b04a;line-height:1.5;margin-block-start:12px}
 .foot{font-size:32px;line-height:1.5;background:#faf4ea;color:#1b2233;margin-inline:-96px;padding:29px 96px;display:flex;flex-direction:column;gap:5px;border-block-start:6px solid #b4232c}
 .foot span{white-space:nowrap}
@@ -41,7 +52,10 @@ p{margin:0}
 }
 
 /** The hash of both templates, with the font addresses left out (they change per run). */
-export function templateHash(config: SiteConfig, areas: Record<Lang, readonly string[]>): string {
+export function templateHash(
+  config: SiteConfig,
+  areas: Record<CoreLang, readonly string[]>,
+): string {
   const h = createHash('sha256')
   for (const lang of ['fa', 'en'] as const) h.update(shareHtml(config, lang, areas[lang], 'font'))
   return h.digest('hex')
