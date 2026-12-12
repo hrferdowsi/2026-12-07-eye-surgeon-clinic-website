@@ -107,7 +107,9 @@ export function AbroadForm({
             </option>
           ))}
           {groups.first.length === 0 ? null : (
-            <option disabled value="">
+            // Its own value (bug cr-2-sit2-mobile-1): sharing the prompt's empty value, React
+            // marked it selected too. Disabled, so it is never sent.
+            <option disabled value="divider">
               {DIVIDER}
             </option>
           )}
