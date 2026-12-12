@@ -139,9 +139,16 @@ describe('loadConfig', () => {
     expect(() => loadConfig(path)).toThrow(/abroad\.countries_first/)
     writeFileSync(
       path,
-      base.replace('removed_countries:\n    value: []', 'removed_countries:\n    value: [TJ]'),
+      base.replace(
+        'removed_countries:\n    value: [IL]',
+        'removed_countries:\n    value: [IL, TJ]',
+      ),
     )
     expect(() => loadConfig(path)).toThrow(/abroad\.countries_first/)
+  })
+
+  it('cr-2 scope constraint: the configuration takes Israel off the abroad form', () => {
+    expect(loadConfig(SAMPLE_CONFIG_PATH).abroad.removed_countries).toContain('IL')
   })
 
   it('rejects an area named like a fixed path and an unknown key', () => {

@@ -85,3 +85,7 @@ export const NOTE = {
     link: 'All pages and states',
   },
 }
+// The preview is for the client, who reads Persian and English: Arabic and Tajik pages carry
+// the English note (cr-2).
+NOTE.ar = NOTE.en
+NOTE.tg = NOTE.en

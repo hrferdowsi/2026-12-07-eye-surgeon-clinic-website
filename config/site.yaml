@@ -319,9 +319,9 @@ abroad:
     class: 1
     source: 'R15; business-plan.md section 9 item 11'
   removed_countries:
-    value: []
+    value: [IL]
     class: 2
-    source: 'R15; business-plan.md section 9 item 20'
+    source: 'R15; business-plan.md section 9 item 20; 01-scope.md constraint of 2026-12-13 (nothing related to Israel), bug cr-2-sit1-pen-01'
   countries_first:
     value:
       ar: [IQ, SA, KW, AE, QA, BH, OM]
