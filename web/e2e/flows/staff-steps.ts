@@ -1,7 +1,7 @@
 // What a staff member does on the real staff pages (W11), and the seeded rows the tests act on.
 import { paths } from '@clinic/shared'
 import { NAMES } from '@clinic/shared/fixtures'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, type Product } from './product.js'
 
 export const STAFF_USER = 'office'
@@ -21,7 +21,23 @@ export async function signIn(
   await page.goto(`${product.url}${paths.staff.signIn()}`)
   await page.locator('#s-user').fill(STAFF_USER)
   await page.locator('#s-pass').fill(pass)
-  await page.locator('main form button[type="submit"]').click()
+  await submitAndLand(page, page.locator('main form button[type="submit"]'))
+}
+
+/**
+ * Clicks a control whose form navigates the page, and returns once the page it lands on has
+ * loaded. A plain form navigates on submit; a staff action posts with fetch and then calls
+ * `location.assign`, so the navigation starts some time after the click returns. A `goto` sent in
+ * that gap is aborted by it (net::ERR_ABORTED). Waits for the main frame to commit a new document
+ * rather than for a URL, because an action may land on the address it was sent from.
+ */
+export async function submitAndLand(page: Page, control: Locator): Promise<void> {
+  const landed = page.waitForEvent('framenavigated', {
+    predicate: (frame) => frame === page.mainFrame(),
+  })
+  await control.click()
+  await landed
+  await page.waitForLoadState('load')
 }
 
 /** "YYYY-MM-DDTHH:mm" of a slot value to the staff day path and its "HH:mm". */
