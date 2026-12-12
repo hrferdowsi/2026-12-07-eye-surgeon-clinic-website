@@ -81,12 +81,16 @@ describe('standards 13b, BA-11, MK-11: digits and dates', () => {
     expect(JALALI_MONTHS_TG).toHaveLength(12)
     // 12 December 2026 is 21 Azar 1405; 21 March 2027 is 1 Farvardin 1406; 20 March 2027 is
     // 29 Esfand 1405 (the year's turn).
-    expect(persianDate(instantOf('2026-12-12'), 'ar')).toBe('السبت 21 آذر 1405')
-    expect(persianDate(instantOf('2026-12-12'), 'tg')).toBe('шанбе, 21 Озар 1405')
-    expect(persianDate(instantOf('2027-03-21'), 'ar')).toContain('1 فروردين 1406')
-    expect(persianDate(instantOf('2027-03-20'), 'tg')).toContain('29 Исфанд 1405')
-    for (const lang of ['ar', 'tg'] as const)
-      expect(persianDate(instantOf('2026-12-12'), lang)).not.toMatch(/فرفردن|تار /u)
+    const azar: Record<'ar' | 'tg', string> = {
+      ar: 'السبت 21 آذر 1405',
+      tg: 'шанбе, 21 Озар 1405',
+    }
+    for (const lang of ['ar', 'tg'] as const) {
+      expect(persianDate(instantOf('2026-12-12'), lang)).toBe(azar[lang])
+      const months = lang === 'ar' ? JALALI_MONTHS_AR : JALALI_MONTHS_TG
+      expect(persianDate(instantOf('2027-03-21'), lang)).toContain(`1 ${months[0] ?? ''} 1406`)
+      expect(persianDate(instantOf('2027-03-20'), lang)).toContain(`29 ${months[11] ?? ''} 1405`)
+    }
   })
 
   it('cityLine: ar and tg give the city and country in their own language, not the English words', () => {
