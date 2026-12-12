@@ -100,6 +100,22 @@ test('the pages only the server answers are files at their real addresses, in bo
   for (const id of states) assert.ok(page('/preview/').includes(`href="/preview/${id}/"`), id)
 })
 
+test('the pages only the server answers are also files under /ar and /tg, each with the preview note', () => {
+  const key = 'AAAAAAAAAAAAAAAAAAAAAA'
+  for (const pre of ['/ar', '/tg'])
+    for (const path of ['/booking/', '/check/', `/booking/done/${key}/`]) {
+      assert.ok(existsSync(join(previewDir, pre, path, 'index.html')), `${pre}${path}`)
+      const html = page(`${pre}${path}`)
+      assert.ok(html.includes(NOTE.en.text), `${pre}${path}: no preview note`)
+    }
+  // Until cr-2-T8 these three show the English state; a real ar or tg page marks its note English.
+  for (const pre of ['/ar', '/tg'])
+    assert.match(page(`${pre}/`), /<p class="preview-note" lang="en" dir="ltr">/, pre)
+  const index = page('/preview/')
+  for (const file of ['/ar/404.html', '/tg/404.html', '/ar/500.html', '/tg/500.html'])
+    assert.ok(index.includes(`href="${file}"`), `${file} is not in the index's error pages`)
+})
+
 test('every internal link, asset and form target on every page is a file of the preview', () => {
   assert.deepEqual(brokenReferences(previewDir), [])
 })
