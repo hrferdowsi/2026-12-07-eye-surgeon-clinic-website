@@ -13,7 +13,10 @@
 import type { Lang, SiteConfig } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { digits } from '../format.js'
+import { dict } from '../i18n/index.js'
+import { mapAr } from '../i18n/ar.js'
 import { places } from '../i18n/places.js'
+import { mapTg } from '../i18n/tg.js'
 
 export const DRAWN_FOR = { lat: 35.76342180918459, lng: 51.444962346314256 } as const
 export const VIEW = { width: 360, height: 262 } as const
@@ -31,7 +34,7 @@ export function pinAt(coordinates: { lat: number; lng: number }): { x: number; y
   return { x: round(PIN.x + east), y: round(PIN.y - north) }
 }
 
-interface Labels {
+export interface MapLabels {
   name: string
   shariati: string
   ziba: string
@@ -43,7 +46,7 @@ interface Labels {
 }
 
 // The drawing's own labels (design src/build.mjs MAPT).
-const LABELS: Record<Lang, Labels> = {
+const LABELS: Record<Lang, MapLabels> = {
   fa: {
     name: 'نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، در ضلع جنوبی خیابان، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد.',
     shariati: 'خیابان شریعتی',
@@ -64,6 +67,33 @@ const LABELS: Record<Lang, Labels> = {
     unit: '2nd floor, unit 4',
     north: 'North',
   },
+  // (cr-2) In the Arabic and Tajik dictionaries, under their review gate.
+  ar: mapAr,
+  tg: mapTg,
+}
+
+/** (DS-14) Street names too long for the 221 units of Ziba street are set on two lines, broken
+ *  before the bracket: the Tajik one is 232 units in Noto Sans and ran past the drawing's edge. */
+const ZIBA_TWO_LINES: Record<Lang, boolean> = { fa: false, en: false, ar: false, tg: true }
+
+/** (DS-14) Where Shariati street's name is centred along the street: the Tajik name is the
+ *  longest (120 units in Noto Sans, 141 in a system font before the font arrives), so it is
+ *  centred 10 units lower, which keeps it inside the drawing's top edge. */
+const SHARIATI_MID: Record<Lang, number> = { fa: 70, en: 70, ar: 70, tg: 80 }
+
+function ZibaName({ name, lang }: { name: string; lang: Lang }): ReactElement | string {
+  const cut = name.indexOf(' (')
+  if (!ZIBA_TWO_LINES[lang] || cut < 0) return name
+  return (
+    <>
+      <tspan x="248" dy="-18">
+        {name.slice(0, cut)}
+      </tspan>
+      <tspan x="248" dy="18">
+        {name.slice(cut + 1)}
+      </tspan>
+    </>
+  )
 }
 
 export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }): ReactElement {
@@ -79,11 +109,17 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
       >
         <path className="st" d="M131,161 H352" />
         <path className="st st--main" d="M120,10 V252" />
-        <text x="120" y="70" textAnchor="middle" transform="rotate(-90 120 70)" dy="5">
+        <text
+          x="120"
+          y={SHARIATI_MID[lang]}
+          textAnchor="middle"
+          transform={`rotate(-90 120 ${String(SHARIATI_MID[lang])})`}
+          dy="5"
+        >
           {l.shariati}
         </text>
         <text x="248" y="141" textAnchor="middle" className="t-soft">
-          {l.ziba}
+          <ZibaName name={l.ziba} lang={lang} />
         </text>
         <path className="ar" d="M98,36 V18 m-5,6 5,-6 5,6" />
         <text x="52" y="32" textAnchor="middle" className="t-soft">
@@ -113,7 +149,7 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
       </svg>
       <figcaption className="map__credit">
         {before}
-        <span lang="en" className="sys">
+        <span lang="en" dir="ltr" className="sys">
           OpenStreetMap
         </span>
         {after}
@@ -122,11 +158,12 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
   )
 }
 
-/** The coordinates as text, six decimals, in the page's digits. */
+/** The decimal separator of the page's digits: Persian «٫» with Persian digits, "." with Latin. */
+const DECIMAL: Record<Lang, string> = { fa: '٫', en: '.', ar: '.', tg: '.' }
+
+/** The coordinates as text, six decimals, in the page's digits and list separator. */
 export function coordinatesText(config: SiteConfig, lang: Lang): string {
   const { lat, lng } = config.office.coordinates
-  const sep = lang === 'fa' ? '، ' : ', '
-  const n = (v: number) =>
-    lang === 'fa' ? digits(v.toFixed(6), 'fa').replace('.', '٫') : v.toFixed(6)
-  return `${n(lat)}${sep}${n(lng)}`
+  const n = (v: number) => digits(v.toFixed(6), lang).replace('.', DECIMAL[lang])
+  return `${n(lat)}${dict(lang).listSep}${n(lng)}`
 }

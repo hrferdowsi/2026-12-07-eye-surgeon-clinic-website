@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { loadConfig, type Lang } from '@clinic/shared'
+import { CORE_LANGS, loadConfig } from '@clinic/shared'
 import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 import { loadContent } from '../content/loader.js'
@@ -25,7 +25,7 @@ async function main(): Promise<void> {
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage({ viewport: SHARE_SIZE, deviceScaleFactor: 1 })
-    for (const lang of ['fa', 'en'] as const satisfies readonly Lang[]) {
+    for (const lang of CORE_LANGS) {
       const font = `data:font/woff2;base64,${readFileSync(fontFor(lang).source).toString('base64')}`
       await page.setContent(shareHtml(config, lang, areas[lang], font))
       await page.evaluate(() => document.fonts.ready)

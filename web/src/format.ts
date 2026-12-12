@@ -9,15 +9,34 @@ import {
 import { dict } from './i18n/index.js'
 
 const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
+const persian = (text: string) => text.replace(/\d/g, (d) => faDigits.format(Number(d)))
+const latin = (text: string) => text
 
-/** Latin digits in `text` written in the page's digits (R2): Persian on Persian pages. */
+/** (R2, R41; standards 13b) The page's digits, one constant per language: Persian on Persian
+ *  pages, Latin on English, Arabic and Tajik pages (manager decision 2). */
+const DIGITS: Record<Lang, (text: string) => string> = {
+  fa: persian,
+  en: latin,
+  ar: latin,
+  tg: latin,
+}
+
+/** Latin digits in `text` written in the page's digits. */
 export function digits(text: string, lang: Lang): string {
-  if (lang === 'en') return text
-  return text.replace(/\d/g, (d) => faDigits.format(Number(d)))
+  return DIGITS[lang](text)
+}
+
+/** How a page writes the office number: Persian pages the national form, the others the
+ *  international one (design-spec, Arabic and Tajik: "as English does"). */
+const PHONE_FORM: Record<Lang, 'national' | 'international'> = {
+  fa: 'national',
+  en: 'international',
+  ar: 'international',
+  tg: 'international',
 }
 
 /** An E.164 number as people write it: Persian pages the national form ("021 2284 5812"),
- *  English pages the international one ("+98 21 2284 5812"). */
+ *  English, Arabic and Tajik pages the international one ("+98 21 2284 5812"). */
 export function formatPhone(e164: string, lang: Lang): string {
   const iran = /^\+98(\d+)$/.exec(e164)
   if (iran?.[1] === undefined) return e164
@@ -25,8 +44,8 @@ export function formatPhone(e164: string, lang: Lang): string {
   const groups = n.startsWith('9')
     ? [n.slice(0, 3), n.slice(3, 6), n.slice(6)]
     : [n.slice(0, 2), n.slice(2, 6), n.slice(6)]
-  if (lang === 'en') return `+98 ${groups.join(' ')}`
-  return digits(`0${groups.join(' ')}`, 'fa')
+  if (PHONE_FORM[lang] === 'international') return `+98 ${groups.join(' ')}`
+  return digits(`0${groups.join(' ')}`, lang)
 }
 
 export function telHref(e164: string): string {
@@ -51,9 +70,16 @@ export function joinList(items: readonly string[], lang: Lang): string {
   return `${items.slice(0, -1).join(t.listSep)}${t.and}${items.at(-1) ?? ''}`
 }
 
+/** An office time as the page writes it: Persian "۱۶" for 16:00, the others "16:00". */
+const CLOCK: Record<Lang, (hhmm: string) => string> = {
+  fa: (hhmm) => persian(hhmm.endsWith(':00') ? String(Number(hhmm.slice(0, 2))) : hhmm),
+  en: latin,
+  ar: latin,
+  tg: latin,
+}
+
 export function clock(hhmm: string, lang: Lang): string {
-  if (lang === 'en') return hhmm
-  return digits(hhmm.endsWith(':00') ? String(Number(hhmm.slice(0, 2))) : hhmm, 'fa')
+  return CLOCK[lang](hhmm)
 }
 
 /** "Saturday, Monday and Wednesday, 16:00 to 19:00, Tehran time" (R4). */
@@ -67,12 +93,22 @@ export function hoursLine(config: SiteConfig, lang: Lang): string {
 }
 
 /** cr-2-4a (R4, DS-10, DS-12): where the office is, without a street. The configured city;
- *  on English pages followed by the country's name ("Tehran, Iran"). */
+ *  on English, Arabic and Tajik pages followed by the country's name in the page's language
+ *  ("Tehran, Iran", «Теҳрон, Эрон»). */
+const CITY_LINE: Record<Lang, (city: string, country: string) => string> = {
+  fa: (city) => city,
+  en: (city, country) => `${city}, ${countryName(country, 'en')}`,
+  ar: (city, country) => `${city}، ${countryName(country, 'ar')}`,
+  tg: (city, country) => `${city}, ${countryName(country, 'tg')}`,
+}
+
+function countryName(code: string, lang: Lang): string {
+  return new Intl.DisplayNames(lang, { type: 'region' }).of(code) ?? code
+}
+
 export function cityLine(config: SiteConfig, lang: Lang): string {
   const { locality, country } = config.office.postal
-  if (lang === 'fa') return locality.fa
-  const name = new Intl.DisplayNames('en', { type: 'region' }).of(country) ?? country
-  return `${locality.en}, ${name}`
+  return CITY_LINE[lang](locality[lang], country)
 }
 
 /** A configured map-link template with the office's coordinates filled in. */
@@ -81,19 +117,27 @@ export function mapLink(template: string, config: SiteConfig): string {
   return template.replace('{lat}', lat.toFixed(6)).replace('{lng}', lng.toFixed(6))
 }
 
+/** (standards 13b) The `Intl` locale of each page's dates: the Persian calendar on Persian
+ *  pages; Gregorian with Latin digits on English, Arabic and Tajik pages. Always Tehran time. */
+export const DATE_LOCALE: Record<Lang, string> = {
+  fa: 'fa-IR-u-ca-persian',
+  en: 'en-GB',
+  ar: 'ar-u-ca-gregory-nu-latn',
+  tg: 'tg-u-ca-gregory-nu-latn',
+}
+
+const dayFormat = (locale: string) =>
+  new Intl.DateTimeFormat(locale, {
+    timeZone: 'Asia/Tehran',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
 const DATE_FORMATS: Record<Lang, Intl.DateTimeFormat> = {
-  fa: new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    timeZone: 'Asia/Tehran',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }),
-  en: new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Tehran',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }),
+  fa: dayFormat(DATE_LOCALE.fa),
+  en: dayFormat(DATE_LOCALE.en),
+  ar: dayFormat(DATE_LOCALE.ar),
+  tg: dayFormat(DATE_LOCALE.tg),
 }
 
 /** A Tehran day in the page's calendar: "۱۶ آذر ۱۴۰۵", "7 December 2026" (R21). */

@@ -161,3 +161,10 @@ export interface FormsDict {
     home: string
   }
 }
+
+/** (cr-2-T6) The forms dictionary of Arabic and Tajik: no call request (R43, manager decision 5;
+ *  the rows marked "Not used" in content/ui-ar-tg.md). */
+export type KeyFormsDict = Omit<FormsDict, 'request' | 'booking' | 'requestDone'> & {
+  booking: Omit<FormsDict['booking'], 'or'>
+  requestDone: Omit<FormsDict['requestDone'], 'heading'>
+}

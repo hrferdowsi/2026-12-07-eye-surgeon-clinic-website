@@ -21,6 +21,8 @@ const RETIRED = [
   'The building from the street',
   'جای عکس',
   'Photograph needed',
+  // cr-2-3: the Tehran time-zone paragraph (cr-2-T6 adds it to this search).
+  'سه ساعت و نیم جلوتر',
 ]
 
 /** The sample build's public directory. */
@@ -46,7 +48,9 @@ function builtPages(): string[] {
   walk(root)
   return found.filter((p) => !p.includes('/_')).sort()
 }
-const langOf = (path: string): Lang => (path.startsWith('/en/') ? 'en' : 'fa')
+/** (cr-2-T6) The page's language from its prefix: /en/, /ar/, /tg/, or none for Persian. */
+const langOf = (path: string): Lang =>
+  (/^\/(en|ar|tg)\//.exec(path)?.[1] as Lang | undefined) ?? 'fa'
 const isOffice = (path: string) => path === paths.office(langOf(path))
 
 /** The rendered text of the whole page and of its footer, and the footer's office links. */
@@ -71,7 +75,9 @@ test('BA-1, MK-3, MK-4, DS-1: outside the office page each street name appears a
 }) => {
   const pages = builtPages().filter((p) => !isOffice(p))
   expect(pages.filter((p) => p.startsWith('/en/')).length).toBeGreaterThan(10)
-  expect(pages.filter((p) => !p.startsWith('/en/')).length).toBeGreaterThan(10)
+  expect(pages.filter((p) => langOf(p) === 'fa').length).toBeGreaterThan(10)
+  for (const lang of ['ar', 'tg'] as const)
+    expect(pages.filter((p) => langOf(p) === lang).length, lang).toBeGreaterThan(5)
   for (const path of pages) {
     const lang = langOf(path)
     await page.goto(`${product.url}${path}`)
@@ -162,10 +168,8 @@ test('BA-4, MK-1, MK-7, DS-11: no built page holds the retired words; home has n
 })
 
 // BA-4: the first viewport of each key page still holds a book control and the office number.
-// Gap, not made by cr-2: the booking page at 360 px shows no number in its first screen, in the
-// product as in mockups/booking.*.html (the number is under the form). Raised as
-// build/cr-2/change-requests/booking-number-first-screen.md; until it is decided, that one case
-// checks the book control only.
+// The booking page at 360 px included (cr-2-T8, bug cr-2-sit1-functional-1: the number under its
+// heading below 48rem).
 const KEY = (lang: Lang) => [
   paths.home(lang),
   paths.about(lang),
@@ -215,7 +219,6 @@ for (const [width, height] of [
           },
           { number: formatPhone(config.office.phone, lang), booking: paths.booking(lang) },
         )
-        const gap = width === 360 && path === paths.booking(lang)
-        expect(found, `${path} at ${String(width)}`).toEqual({ book: true, digits: !gap })
+        expect(found, `${path} at ${String(width)}`).toEqual({ book: true, digits: true })
       }
   })

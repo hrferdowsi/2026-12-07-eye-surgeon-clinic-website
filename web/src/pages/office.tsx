@@ -8,14 +8,15 @@
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import type { PageContext } from '../components/context.js'
-import { mapApps, Phone } from '../components/footer.js'
+import { LanguagesLine, mapApps, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { coordinatesText, OfficeMap } from '../components/map.js'
 import { BuildingShot } from '../components/photo-slot.js'
 import { PageHead } from '../components/reading.js'
 import { clock, officeDays } from '../format.js'
-import { dict, otherLang } from '../i18n/index.js'
+import { dict } from '../i18n/index.js'
+import { keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 
 function Facts({ ctx }: { ctx: PageContext }): ReactElement {
@@ -32,6 +33,16 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
             {o.address}
           </dt>
           <dd>{config.office.address[lang]}</dd>
+          {/* DS-19, MK-12: on Arabic and Tajik pages the same address in Persian, for a driver;
+              the one exception to "the address once" (BA-2). */}
+          {o.persianAddress === null ? null : (
+            <dd className="addr-fa">
+              <span className="addr-fa__label">{o.persianAddress}</span>
+              <span className="addr-fa__text" lang="fa" dir="rtl">
+                {config.office.address.fa}
+              </span>
+            </dd>
+          )}
         </div>
         <div>
           <dt>
@@ -41,6 +52,7 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
           <dd>
             <Phone ctx={ctx} />
           </dd>
+          <LanguagesLine ctx={ctx} as="dd" />
         </div>
       </dl>
       <div className="stack-s">
@@ -178,7 +190,7 @@ export function OfficePage({ ctx }: { ctx: PageContext }): ReactElement {
       pageType="office"
       home={false}
       current="office"
-      alternate={paths.office(otherLang(lang))}
+      languages={keyAlternates(paths.office)}
       first={<PageHead ctx={ctx} crumbs={[{ label: t.nav.office }]} heading={t.nav.office} />}
     >
       <div className="wrap split split--top pad">

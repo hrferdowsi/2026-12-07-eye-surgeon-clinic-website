@@ -20,9 +20,13 @@ export function decodedPathOf(url: string): string | null {
   }
 }
 
-/** English under /en/, Persian everywhere else (R19). */
+/** The language of an error page for a path: English under /en/, and under /ar/ and /tg/ too
+ *  (Arabic and Tajik error pages are Later), Persian everywhere else (R19, rule 4). */
 export function langOf(path: string): Lang {
-  return path === '/en' || path.startsWith('/en/') ? 'en' : 'fa'
+  for (const prefix of ['/en', '/ar', '/tg']) {
+    if (path === prefix || path.startsWith(`${prefix}/`)) return 'en'
+  }
+  return 'fa'
 }
 
 /** Exact paths without a trailing slash that are not files with an extension. */

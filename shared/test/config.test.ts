@@ -118,6 +118,20 @@ describe('loadConfig', () => {
     }
   })
 
+  it('cr-2-T2 (cr-2-1): the own-site sentence is gone, and a file that still has it fails', () => {
+    const base = readFileSync(SAMPLE_CONFIG_PATH, 'utf8')
+    expect(base).not.toContain('own_site_line')
+    const path = join(dir, 'own-site.yaml')
+    writeFileSync(
+      path,
+      base.replace(
+        '  languages_line:\n',
+        "  own_site_line:\n    value: { fa: 'x', en: 'x' }\n    class: 2\n    source: x\n  languages_line:\n",
+      ),
+    )
+    expect(() => loadConfig(path)).toThrow(/own_site_line/)
+  })
+
   it('cr-2 (R45): a first country must be one the abroad form offers', () => {
     const path = join(dir, 'first.yaml')
     const base = readFileSync(SAMPLE_CONFIG_PATH, 'utf8')
@@ -125,9 +139,16 @@ describe('loadConfig', () => {
     expect(() => loadConfig(path)).toThrow(/abroad\.countries_first/)
     writeFileSync(
       path,
-      base.replace('removed_countries:\n    value: []', 'removed_countries:\n    value: [TJ]'),
+      base.replace(
+        'removed_countries:\n    value: [IL]',
+        'removed_countries:\n    value: [IL, TJ]',
+      ),
     )
     expect(() => loadConfig(path)).toThrow(/abroad\.countries_first/)
+  })
+
+  it('cr-2 scope constraint: the configuration takes Israel off the abroad form', () => {
+    expect(loadConfig(SAMPLE_CONFIG_PATH).abroad.removed_countries).toContain('IL')
   })
 
   it('rejects an area named like a fixed path and an unknown key', () => {

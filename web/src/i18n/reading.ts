@@ -30,6 +30,23 @@ export interface ReadingDict {
   utcOffset: string
 }
 
+/** (cr-2-T6) What Arabic and Tajik pages read: no topic, article or related-pages strings and no
+ *  call request (those pages exist in Persian and English only). */
+export type KeyReadingDict = Omit<
+  ReadingDict,
+  | 'updated'
+  | 'author'
+  | 'reviewer'
+  | 'ageLabel'
+  | 'parts'
+  | 'request'
+  | 'asideTopic'
+  | 'relatedArticles'
+  | 'relatedPages'
+  | 'articlesHeading'
+  | 'questionsLink'
+>
+
 export const readingFa: ReadingDict = {
   crumbs: 'مسیر صفحه',
   home: 'خانه',

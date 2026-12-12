@@ -1,8 +1,9 @@
 // Renders a checked content body (src/content/markdown.ts) as elements. Text is React text, so
 // it is escaped; links get the page's language prefix; tokens show the configured value (R17).
-import { paths, type Lang, type SiteConfig } from '@clinic/shared'
+import type { Lang, SiteConfig } from '@clinic/shared'
 import type { ReactElement, ReactNode } from 'react'
 import type { Block, Inline } from '../content/markdown.js'
+import { resolveLink } from '../content/links.js'
 import { prune } from '../content/prune.js'
 import { tokenValue } from '../content/tokens.js'
 import { formatPhone, formatPhoneIntl, telHref } from '../format.js'
@@ -14,8 +15,23 @@ export interface ProseContext {
   international?: boolean
 }
 
-export function siteHref(href: string, lang: Lang): string {
-  return href.startsWith('tel:') ? href : paths.site(lang, href)
+/** A content link as an anchor (D18): on an Arabic or Tajik page a path with no page in that
+ *  language leads to the English page and carries `hreflang="en"`. */
+function ContentLink({
+  href,
+  p,
+  children,
+}: {
+  href: string
+  p: ProseContext
+  children: ReactNode
+}) {
+  const to = resolveLink(href, p.lang, p.config)
+  return (
+    <a href={to.href} hrefLang={to.lang === p.lang ? undefined : to.lang}>
+      {children}
+    </a>
+  )
 }
 
 export function InlineText({ c, p }: { c: readonly Inline[]; p: ProseContext }): ReactNode {
@@ -39,16 +55,17 @@ export function InlineText({ c, p }: { c: readonly Inline[]; p: ProseContext }):
         )
       case 'link':
         return (
-          <a key={i} href={siteHref(n.href, p.lang)}>
+          <ContentLink key={i} href={n.href} p={p}>
             <InlineText c={n.c} p={p} />
-          </a>
+          </ContentLink>
         )
       case 'token': {
         const value = tokenValue(n.name, p.config, p.lang)
         if (value === null) return null
         if (value.kind === 'text') return value.text
+        // formatPhone already gives the international form on English, Arabic and Tajik pages.
         const shown =
-          p.international === true || p.lang === 'en'
+          p.international === true
             ? formatPhoneIntl(value.e164, p.lang)
             : formatPhone(value.e164, p.lang)
         return (

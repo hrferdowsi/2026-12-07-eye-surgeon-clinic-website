@@ -3,11 +3,32 @@
 // error that lists every problem, each naming its file and field. Nothing is guessed.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import type { Lang, SiteConfig } from '@clinic/shared'
+import { ALL_LANGS, CORE_LANGS, type Lang, type SiteConfig } from '@clinic/shared'
+import { IN_ENGLISH_AR } from '../i18n/ar.js'
+import { isCoreLang } from '../i18n/langs.js'
+import { IN_ENGLISH_TG } from '../i18n/tg.js'
 import { splitFile, type FrontMatter, type Kind } from './front-matter.js'
+import { resolveLink } from './links.js'
 import { linksOf, parseBody, plainText, type Block, type Inline } from './markdown.js'
 
-export const LANGS: readonly Lang[] = ['fa', 'en']
+export const LANGS: readonly Lang[] = ALL_LANGS
+
+/** (cr-2) The visible words an Arabic or Tajik link to an English page ends with (D18, MK-10). */
+const IN_ENGLISH: Record<Lang, string | null> = {
+  fa: null,
+  en: null,
+  ar: IN_ENGLISH_AR,
+  tg: IN_ENGLISH_TG,
+}
+
+/** (cr-2) The files an Arabic or Tajik directory holds, exactly: the key pages' content. */
+function keyFiles(config: SiteConfig): string[] {
+  return [
+    ...config.areas.list.map((a) => `areas/${a.id}.md`),
+    'pages/abroad.md',
+    'pages/privacy.md',
+  ].sort()
+}
 /** The seven fixed parts of a topic, in R12's order (the writer may order them freely). */
 export const FIXED_PARTS = [
   'what',
@@ -54,6 +75,22 @@ export class ContentError extends Error {}
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 // U+064A (Arabic yeh) and U+0643 (Arabic kaf): Persian text uses U+06CC and U+06A9 (R2).
 const ARABIC_LETTERS = /[\u064A\u0643]/
+// (cr-2, BA-11) The other way round: Arabic text uses U+064A and U+0643, never Persian U+06CC, U+06A9.
+const PERSIAN_LETTERS = /[\u06CC\u06A9]/
+/** The yeh and kaf rule of each language's files (R2, BA-11); none for Latin and Cyrillic. */
+const LETTER_RULE: Record<Lang, { wrong: RegExp; message: string } | null> = {
+  fa: {
+    wrong: ARABIC_LETTERS,
+    message: 'Arabic yeh or kaf (U+064A, U+0643); write U+06CC and U+06A9 (R2)',
+  },
+  en: null,
+  ar: {
+    wrong: PERSIAN_LETTERS,
+    message:
+      'Persian yeh or keheh (U+06CC, U+06A9); Arabic text writes U+064A and U+0643 (BA-11)',
+  },
+  tg: null,
+}
 
 /** Content paths, relative to the language directory, of every .md file under it. */
 function listFiles(dir: string): string[] {
@@ -95,17 +132,32 @@ export function loadContent(contentDir: string, config: SiteConfig): Record<Lang
     string[]
   >
 
-  // Criterion 1: every file exists at the same path in both languages.
-  for (const lang of LANGS) {
-    const other = lang === 'fa' ? 'en' : 'fa'
-    for (const rel of files[lang])
-      if (!files[other].includes(rel))
-        problems.push(`${other}/${rel}: missing; its counterpart ${lang}/${rel} exists`)
-  }
+  // Criterion 1: every file exists at the same path in Persian and English.
+  const [fa, en] = CORE_LANGS
+  for (const [a, b] of [
+    [fa, en],
+    [en, fa],
+  ] as const)
+    for (const rel of files[a])
+      if (!files[b].includes(rel))
+        problems.push(`${b}/${rel}: missing; its counterpart ${a}/${rel} exists`)
   for (const id of areaIds)
-    for (const lang of LANGS)
+    for (const lang of CORE_LANGS)
       if (!files[lang].includes(`areas/${id}.md`))
         problems.push(`${lang}/areas/${id}.md: missing; area "${id}" is in the configuration`)
+  // cr-2: ar/ and tg/ hold exactly the key pages' files, each with its Persian counterpart; a
+  // topic, article or questions file there fails the build (contract, "Content files (cr-2)").
+  const key = keyFiles(config)
+  for (const lang of LANGS.filter((l) => !isCoreLang(l))) {
+    for (const rel of files[lang]) {
+      if (!key.includes(rel))
+        problems.push(`${lang}/${rel}: not a key page; ${lang}/ holds only ${key.join(', ')}`)
+      else if (!files.fa.includes(rel))
+        problems.push(`${lang}/${rel}: its Persian counterpart fa/${rel} is missing`)
+    }
+    for (const rel of key)
+      if (!files[lang].includes(rel)) problems.push(`${lang}/${rel}: missing (key page)`)
+  }
 
   const result = {} as Record<Lang, Content>
   for (const lang of LANGS) {
@@ -120,15 +172,11 @@ export function loadContent(contentDir: string, config: SiteConfig): Record<Lang
       if (!SLUG.test(where.slug))
         problems.push(`${name}: file name: lowercase Latin letters, digits and hyphens only`)
       const source = readFileSync(join(contentDir, lang, rel), 'utf8')
-      if (lang === 'fa') {
-        const lines = source.split('\n')
-        lines.forEach((l, n) => {
-          if (ARABIC_LETTERS.test(l))
-            problems.push(
-              `${name}: line ${String(n + 1)}: Arabic yeh or kaf (U+064A, U+0643); write U+06CC and U+06A9 (R2)`,
-            )
+      const rule = LETTER_RULE[lang]
+      if (rule !== null)
+        source.split('\n').forEach((l, n) => {
+          if (rule.wrong.test(l)) problems.push(`${name}: line ${String(n + 1)}: ${rule.message}`)
         })
-      }
       const { fm, body, problems: fmProblems } = splitFile(source, where.kind)
       const parsed = parseBody(body)
       const own = [...fmProblems, ...parsed.problems]
@@ -169,7 +217,7 @@ export function loadContent(contentDir: string, config: SiteConfig): Record<Lang
     )
     result[lang] = content
   }
-  for (const lang of LANGS) checkLinks(result[lang], problems)
+  for (const lang of LANGS) checkLinks(result[lang], result, config, problems)
   if (problems.length > 0)
     throw new ContentError(
       `content: ${String(problems.length)} problem(s)\n  ${problems.join('\n  ')}`,
@@ -204,9 +252,16 @@ function checkFixedParts(blocks: readonly Block[], problems: string[]): void {
   }
 }
 
-/** Site paths (without the language prefix) a link may point to. */
+/** Site paths (without the language prefix) a link may point to, in the content's language. */
 export function sitePaths(content: Content): Set<string> {
-  const fixed = ['/', '/about/', '/office/', '/articles/', '/booking/', '/check/']
+  const fixed = [
+    '/',
+    '/about/',
+    '/office/',
+    '/booking/',
+    '/check/',
+    ...(isCoreLang(content.lang) ? ['/articles/'] : []),
+  ]
   return new Set([
     ...fixed,
     ...Object.keys(content.pages).map((k) => `/${k}/`),
@@ -216,8 +271,18 @@ export function sitePaths(content: Content): Set<string> {
   ])
 }
 
-function checkLinks(content: Content, problems: string[]): void {
-  const known = sitePaths(content)
+/** Every link names a page that is built (D18: on an Arabic or Tajik page, in that language or
+ *  else in English, and then its visible text ends with the language's "(in English)"). */
+function checkLinks(
+  content: Content,
+  all: Record<Lang, Content>,
+  config: SiteConfig,
+  problems: string[],
+): void {
+  const own = sitePaths(content)
+  const english = sitePaths(all.en)
+  const marker = IN_ENGLISH[content.lang]
+  const known = marker === null ? own : new Set([...own, ...english])
   const docs: [Doc, Block[]][] = [
     ...content.areas.map((d): [Doc, Block[]] => [d, d.blocks]),
     ...[...content.topics, ...content.articles].map((d): [Doc, Block[]] => [
@@ -233,7 +298,32 @@ function checkLinks(content: Content, problems: string[]): void {
       if (/^\/(?!\/)/.test(href) && !known.has(path))
         problems.push(`${doc.file}: link "${href}": no such page on the site`)
     }
+    if (marker !== null)
+      for (const link of linkTexts(blocks))
+        if (
+          resolveLink(link.href, content.lang, config).lang !== content.lang &&
+          !link.text.trim().endsWith(marker)
+        )
+          problems.push(
+            `${doc.file}: link "${link.href}" leads to the English page; its text must end with "${marker}" (D18, MK-10)`,
+          )
     for (const r of doc.related)
       if (!known.has(r)) problems.push(`${doc.file}: related: "${r}": no such page on the site`)
   }
+}
+
+/** Every link of the blocks with its visible text. */
+function linkTexts(blocks: readonly Block[]): { href: string; text: string }[] {
+  const out: { href: string; text: string }[] = []
+  const walk = (c: readonly Inline[]) => {
+    for (const n of c) {
+      if (n.t === 'link') out.push({ href: n.href, text: plainText(n.c) })
+      if ('c' in n && Array.isArray(n.c)) walk(n.c)
+    }
+  }
+  for (const b of blocks) {
+    if (b.t === 'p' || b.t === 'pull' || b.t === 'h2' || b.t === 'h3') walk(b.c)
+    else b.items.forEach(walk)
+  }
+  return out
 }

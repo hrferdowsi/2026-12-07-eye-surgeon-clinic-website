@@ -4,7 +4,7 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { loadConfig, paths, type Lang, type SiteConfig } from '@clinic/shared'
+import { ALL_LANGS, loadConfig, paths, type Lang, type SiteConfig } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -61,13 +61,21 @@ const jsonLd = (html: string): unknown[] =>
     (m) => JSON.parse(m[1] ?? '') as unknown,
   )
 const pagesOf = (b: Built) => b.result.manifest.pages
+/** The page types built in four languages (contract cr-2, "Key pages"). */
+const KEY_TYPES = new Set(['home', 'about', 'office', 'area', 'abroad', 'privacy'])
+const alternatesOf = (html: string) =>
+  new Map(
+    [...head(html).matchAll(/<link rel="alternate" hrefLang="([^"]+)" href="([^"]*)"/g)].map(
+      (m) => [m[1] ?? '', m[2] ?? ''] as const,
+    ),
+  )
 
 describe('found on the web', () => {
   it('criterion 8: every title and every description is unique within its language', () => {
     for (const b of Object.values(built))
-      for (const lang of ['fa', 'en'] as const) {
+      for (const lang of ALL_LANGS) {
         const pages = pagesOf(b).filter((p) => p.lang === lang)
-        expect(pages.length).toBeGreaterThan(10)
+        expect(pages.length).toBeGreaterThan(8)
         const titles = pages.map((p) => titleOf(b.html(p.path)))
         const descriptions = pages.map((p) => descriptionOf(b.html(p.path)))
         expect(titles.every((t) => t !== null && t !== '')).toBe(true)
@@ -80,20 +88,77 @@ describe('found on the web', () => {
       }
   })
 
-  it('criterion 8: canonicals are absolute on site.url; each hreflang pair points to its counterpart and back', () => {
+  it("criterion 8, BA-7, MK-8: canonicals are absolute; each page's hreflang lists exactly its built languages plus x-default, and each points back", () => {
     const b = built.sample
     const site = b.config.site.url.replace(/\/$/, '')
+    const byPath = new Map(pagesOf(b).map((p) => [p.path, p]))
     for (const p of pagesOf(b)) {
       const html = b.html(p.path)
       expect(canonicalOf(html), p.path).toBe(`${site}${p.path}`)
-      expect(hreflang(html, p.lang)).toBe(`${site}${p.path}`)
-      const other = p.lang === 'fa' ? 'en' : 'fa'
-      expect(hreflang(html, other), p.path).toBe(`${site}${p.counterpart}`)
-      const back = b.html(p.counterpart)
-      expect(hreflang(back, p.lang), p.counterpart).toBe(`${site}${p.path}`)
-      expect(hreflang(html, 'x-default')).toBe(hreflang(html, 'fa'))
+      const links = alternatesOf(html)
+      const langs = KEY_TYPES.has(p.type) ? ALL_LANGS : (['fa', 'en'] as const)
+      expect([...links.keys()], p.path).toEqual([...langs, 'x-default'])
+      expect(links.get(p.lang)).toBe(`${site}${p.path}`)
+      for (const l of langs) {
+        const path = (links.get(l) ?? '').slice(site.length)
+        expect(byPath.get(path)?.lang, `${p.path} -> ${l}`).toBe(l)
+        expect(hreflang(b.html(path), p.lang), `${path} back to ${p.path}`).toBe(`${site}${p.path}`)
+      }
+      expect(links.get('x-default')).toBe(links.get('fa'))
       expect(attr(html, /<meta property="og:url" content="([^"]*)"/)).toBe(`${site}${p.path}`)
     }
+  })
+
+  it('BA-5, BA-7: Arabic and Tajik pages are the key pages only: no topic, article, questions or index page under /ar/ or /tg/', () => {
+    const b = built.sample
+    for (const lang of ['ar', 'tg'] as const) {
+      const types = new Set(
+        pagesOf(b)
+          .filter((p) => p.lang === lang)
+          .map((p) => p.type),
+      )
+      expect([...types].sort(), lang).toEqual([
+        'about',
+        'abroad',
+        'area',
+        'home',
+        'office',
+        'privacy',
+      ])
+      for (const p of pagesOf(b).filter((x) => x.lang === lang)) {
+        expect(p.path.startsWith(`/${lang}/`)).toBe(true)
+        const html = b.html(p.path)
+        expect(html).toContain(`<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">`)
+      }
+    }
+  })
+
+  it('BA-7, MK-8: the sitemap lists every Arabic and Tajik key page, each with its four languages and x-default, and no other ar or tg address', () => {
+    const b = built.sample
+    const site = b.config.site.url.replace(/\/$/, '')
+    const xml = readFileSync(join(b.outDir, 'public', 'sitemap.xml'), 'utf8')
+    const urls = [...xml.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1] ?? '')
+    const keyPaths = (lang: Lang) =>
+      [
+        paths.home(lang),
+        paths.about(lang),
+        paths.office(lang),
+        paths.abroad(lang),
+        paths.privacy(lang),
+        ...b.config.areas.list.map((a) => paths.area(lang, a.id)),
+      ].sort()
+    for (const lang of ['ar', 'tg'] as const) {
+      const locs = urls
+        .map((u) => /<loc>([^<]+)<\/loc>/.exec(u)?.[1] ?? '')
+        .filter((l) => l.startsWith(`${site}/${lang}/`))
+        .map((l) => l.slice(site.length))
+      expect(locs.sort(), lang).toEqual(keyPaths(lang))
+    }
+    const arHome = urls.find((u) => u.includes(`<loc>${site}/ar/</loc>`)) ?? ''
+    for (const l of [...ALL_LANGS, 'x-default']) expect(arHome, l).toContain(`hreflang="${l}"`)
+    const topic = urls.find((u) => u.includes('/strabismus/children/</loc>')) ?? ''
+    expect(topic).toContain('hreflang="en"')
+    expect(topic).not.toMatch(/hreflang="(ar|tg)"/)
   })
 
   it('R18: sharing tags give the title, description and the image of the page’s language on the site’s origin', () => {

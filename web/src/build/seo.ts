@@ -3,13 +3,24 @@
 // x-default, sharing tags), the structured data on home, about and office, the sitemap, robots
 // and the tab icon. Every address is absolute on `site.url`. Dynamic and outcome pages are the
 // renderer's, carry noindex and none of this.
-import { paths, type Lang, type SiteConfig, type Weekday } from '@clinic/shared'
+import {
+  ALL_LANGS,
+  paths,
+  type CoreLang,
+  type Lang,
+  type SiteConfig,
+  type Weekday,
+} from '@clinic/shared'
 import { officeDays } from '../format.js'
-import { otherLang } from '../i18n/index.js'
+import { pageTextAr } from '../i18n/ar.js'
+import type { PageText } from '../i18n/index.js'
+import { LANG_INFO, langsOf, type Alternates } from '../i18n/langs.js'
+import { pageTextTg } from '../i18n/tg.js'
 
 export interface Seo {
   canonical: string
-  alternates: Record<Lang, string>
+  /** (cr-2, BA-7, MK-8) The page in each language it is built in; `x-default` is the Persian. */
+  alternates: Alternates
   description: string
   /** Absolute address of the sharing image of the page's language. */
   image: string | null
@@ -37,14 +48,14 @@ export interface PageNode {
   dateModified?: string | null
 }
 
-/** The head data of a built page at `path` whose counterpart is at `counterpart`. `jsonLd`:
- *  the doctor and the office (home, about, office); `portrait`: the served portrait for their
- *  `image`. */
+/** The head data of a built page at `path` that exists at `alternates` (every language it is
+ *  built in, itself included). `jsonLd`: the doctor and the office (home, about, office);
+ *  `portrait`: the served portrait for their `image`. */
 export function seoFor(
   config: SiteConfig,
   lang: Lang,
   path: string,
-  counterpart: string,
+  alternates: Alternates,
   opts: {
     description: string
     image: string | null
@@ -54,21 +65,22 @@ export function seoFor(
     ogType?: 'website' | 'article'
   },
 ): Seo {
-  const other = otherLang(lang)
   const graph: Record<string, unknown>[] = [
     ...(opts.jsonLd === true ? structuredData(config, lang, opts.portrait ?? null) : []),
     ...(opts.page === undefined ? [] : [pageNode(config, lang, path, opts.page)]),
   ]
   return {
     canonical: absolute(config, path),
-    alternates: {
-      [lang]: absolute(config, path),
-      [other]: absolute(config, counterpart),
-    } as Record<Lang, string>,
+    alternates: Object.fromEntries(
+      langsOf({ ...alternates, [lang]: path }).map((l) => [
+        l,
+        absolute(config, alternates[l] ?? path),
+      ]),
+    ),
     description: opts.description,
     image: opts.image === null ? null : absolute(config, opts.image),
     imageAlt: `${config.doctor.name[lang]}, ${config.doctor.role[lang]}`,
-    locale: lang === 'fa' ? 'fa_IR' : 'en_GB',
+    locale: LANG_INFO[lang].ogLocale,
     siteName: config.doctor.name[lang],
     ogType: opts.ogType ?? 'website',
     jsonLd:
@@ -77,19 +89,9 @@ export function seoFor(
   }
 }
 
-/** Titles and descriptions the content files do not give ("W8" where marketing gives none). */
-export const PAGE_TEXT: Record<
-  Lang,
-  {
-    about: (name: string, role: string) => string
-    office: (name: string) => string
-    homeDescription: (name: string, role: string, areas: string) => string
-    aboutDescription: (name: string) => string
-    officeDescription: (name: string) => string
-    articlesDescription: (name: string) => string
-    clinicName: (name: string) => string
-  }
-> = {
+/** Titles and descriptions the content files do not give ("W8" where marketing gives none).
+ *  Arabic and Tajik: in their dictionaries, under the review gate (content/messages.md, cr-2). */
+export const PAGE_TEXT: Record<Lang, PageText> = {
   fa: {
     about: (name, role) => `دربارهٔ ${name} | ${role}، تهران`,
     office: (name) => `مطب ${name} | نشانی، ساعت کار و مسیر، تهران`,
@@ -97,7 +99,6 @@ export const PAGE_TEXT: Record<
       `${name}، ${role}: ${areas}. نوبت مطب را همین‌جا بگیرید.`,
     aboutDescription: (name) => `آموزش، سمت‌ها و بیمارستان‌های ${name}.`,
     officeDescription: (name) => `نشانی، تلفن، روزها و ساعت‌ها، نقشه و مسیر مطب ${name}.`,
-    articlesDescription: (name) => `نوشته‌ها و پرسش‌هایی برای پیش از مراجعه به مطب ${name}.`,
     clinicName: (name) => `مطب ${name}`,
   },
   en: {
@@ -108,9 +109,16 @@ export const PAGE_TEXT: Record<
     aboutDescription: (name) => `Training, posts and hospitals of ${name}.`,
     officeDescription: (name) =>
       `Address, phone numbers, days and hours, map and directions for the office of ${name}.`,
-    articlesDescription: (name) => `Articles and questions to read before a visit to ${name}.`,
     clinicName: (name) => `Office of ${name}`,
   },
+  ar: pageTextAr,
+  tg: pageTextTg,
+}
+
+/** The articles index's description: Persian and English only (no articles in ar or tg). */
+export const ARTICLES_DESCRIPTION: Record<CoreLang, (name: string) => string> = {
+  fa: (name) => `نوشته‌ها و پرسش‌هایی برای پیش از مراجعه به مطب ${name}.`,
+  en: (name) => `Articles and questions to read before a visit to ${name}.`,
 }
 
 const DAYS: Record<Weekday, string> = {
@@ -185,7 +193,10 @@ export function structuredData(
       '@type': 'Physician',
       '@id': ids.doctor,
       name: d.name[lang],
-      alternateName: [d.name[otherLang(lang)], ...d.other_spellings],
+      alternateName: [
+        ...ALL_LANGS.filter((l) => l !== lang).map((l) => d.name[l]),
+        ...d.other_spellings,
+      ],
       description: d.role[lang],
       medicalSpecialty: 'https://schema.org/Ophthalmology',
       url: home,
@@ -219,7 +230,8 @@ export function jsonLdText(data: unknown): string {
 export interface SitemapPage {
   path: string
   lang: Lang
-  counterpart: string
+  /** The page in each language it is built in. */
+  alternates: Alternates
   /** seo-5: only a content file's date (YYYY-MM-DD), never the build time. */
   lastmod?: string | null
 }
@@ -227,22 +239,15 @@ export interface SitemapPage {
 const xml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-/** Every public built page in both languages, each with its pair (criterion 8). */
+/** Every public built page in every language it has, each with its alternates and x-default
+ *  (criterion 8; BA-7, MK-8: the Arabic and Tajik key pages and no other ar or tg address). */
 export function sitemap(config: SiteConfig, pages: readonly SitemapPage[]): string {
-  const byPath = new Map(pages.map((p) => [p.path, p]))
   const urls = pages.map((p) => {
-    const other = byPath.get(p.counterpart)
-    const pair = { [p.lang]: p.path, ...(other === undefined ? {} : { [other.lang]: other.path }) }
-    const links = (['fa', 'en'] as const)
-      .filter((l) => pair[l] !== undefined)
-      .map(
-        (l) =>
-          `<xhtml:link rel="alternate" hreflang="${l}" href="${xml(absolute(config, pair[l] ?? ''))}"/>`,
-      )
-    const fallback =
-      pair.fa === undefined
-        ? ''
-        : `<xhtml:link rel="alternate" hreflang="x-default" href="${xml(absolute(config, pair.fa))}"/>`
+    const set = { ...p.alternates, [p.lang]: p.path }
+    const link = (hreflang: string, path: string) =>
+      `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${xml(absolute(config, path))}"/>`
+    const links = langsOf(set).map((l) => link(l, set[l] ?? ''))
+    const fallback = set.fa === undefined ? '' : link('x-default', set.fa)
     const lastmod = p.lastmod == null ? '' : `<lastmod>${xml(p.lastmod)}</lastmod>`
     return `<url><loc>${xml(absolute(config, p.path))}</loc>${lastmod}${links.join('')}${fallback}</url>`
   })

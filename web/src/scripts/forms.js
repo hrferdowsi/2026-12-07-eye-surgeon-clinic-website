@@ -5,8 +5,11 @@
   const $ = (sel, root = document) => root.querySelector(sel)
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
   const WAIT = 15000
-  const fa = document.documentElement.lang === 'fa'
-  const num = new Intl.NumberFormat(fa ? 'fa-IR' : 'en', { useGrouping: false })
+  // The page's digits (R2, R41): Persian on Persian pages, Latin on English, Arabic and Tajik ones.
+  const DIGITS = { fa: 'fa-IR', en: 'en', ar: 'en', tg: 'en' }
+  const num = new Intl.NumberFormat(DIGITS[document.documentElement.lang] || 'en', {
+    useGrouping: false,
+  })
 
   // Keeps `anchor` where it is on screen while content above it is shown or hidden, so the
   // change shifts nothing the reader is looking at.

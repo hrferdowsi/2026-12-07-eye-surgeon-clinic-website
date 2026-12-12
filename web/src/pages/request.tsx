@@ -16,10 +16,12 @@ import {
   type Choice,
   type FormCtx,
 } from '../components/form-parts.js'
+import { languagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { formatPhone, hoursLine, officeDays, telHref } from '../format.js'
 import { referenceLabel } from '../format-time.js'
-import { dict } from '../i18n/index.js'
+import { coreDict, dict } from '../i18n/index.js'
+import { coreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 
 /** The areas from the configuration and content, then "other" (contract: `name` is the reason). */
@@ -46,11 +48,14 @@ export function OfficePhone({ ctx }: { ctx: DynamicContext }): ReactElement {
 
 export function CallLine({ ctx }: { ctx: DynamicContext }): ReactElement {
   const t = dict(ctx.lang)
+  // DS-9, DS-23: on Arabic and Tajik pages the line ends with the office's language.
+  const spoken = languagesLine(ctx)
   return (
     <p className="small soft call-line">
       {`${t.forms.booking.callLine} `}
       <OfficePhone ctx={ctx} />
       {`${t.listSep}${hoursLine(ctx.config, ctx.lang)}`}
+      {spoken === null ? null : `. ${spoken}`}
     </p>
   )
 }
@@ -74,8 +79,10 @@ export function RequestForm({
   form: FormState<'failed'>
   back: boolean
 }): ReactElement {
-  const { lang, config } = ctx
-  const t = dict(lang).forms
+  // The call request: Persian and English only (R43, manager decision 5; routes, cr-2-T9).
+  const { config } = ctx
+  const lang = coreLang(ctx.lang)
+  const t = coreDict(lang).forms
   const f: FormCtx = {
     lang,
     form: 'request',
@@ -147,8 +154,9 @@ export function RequestSection({
   form: FormState<'failed'>
   back?: boolean
 }): ReactElement {
-  const { lang, config } = ctx
-  const t = dict(lang).forms.request
+  const { config } = ctx
+  const lang = coreLang(ctx.lang)
+  const t = coreDict(lang).forms.request
   return (
     <section id="request" className="request stack" aria-labelledby="request-h">
       <h2 id="request-h" tabIndex={-1}>
@@ -257,7 +265,9 @@ export function RequestDonePage({
     <>
       <DoneHead
         heading={
-          vm.kind === 'call' && !abroad ? t.requestDone.heading : t.requestDone.headingAbroad
+          vm.kind === 'call' && !abroad
+            ? coreDict(coreLang(lang)).forms.requestDone.heading
+            : t.requestDone.headingAbroad
         }
       />
       <div className="ticket">
@@ -265,7 +275,9 @@ export function RequestDonePage({
         <div className="ticket__body">
           <p className="ticket__when">
             <b>
-              {abroad ? config.booking.abroad_answer[lang] : config.booking.request_promise[lang]}
+              {abroad
+                ? config.booking.abroad_answer[lang]
+                : config.booking.request_promise[coreLang(lang)]}
             </b>
             <span>{t.requestDone.workingDays(hoursLine(config, lang))}</span>
           </p>

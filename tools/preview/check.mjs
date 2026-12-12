@@ -113,7 +113,7 @@ export function ruleBreaks(dir, allowedEmails = []) {
     if (!NOINDEX.test(html)) problems.push(`${file}: no noindex`)
     if (/http-equiv="refresh"/i.test(html)) problems.push(`${file}: a refresh`)
     if (/rel="sitemap"/i.test(html)) problems.push(`${file}: names a sitemap`)
-    const lang = /<html lang="(fa|en)"/.exec(html)?.[1]
+    const lang = /<html lang="(fa|en|ar|tg)"/.exec(html)?.[1]
     const notes = file === `${INDEX}index.html` ? [NOTE.fa.text, NOTE.en.text] : [NOTE[lang]?.text]
     if (notes.some((note) => note === undefined || !html.includes(note)))
       problems.push(`${file}: no preview note in its language`)

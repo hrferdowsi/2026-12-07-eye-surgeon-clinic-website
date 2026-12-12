@@ -1,0 +1,197 @@
+// Tajik interface strings (cr-2-T6). Words: content/ui-ar-tg.md and content/messages.md, cr-2
+// (marketing). Machine-written by the team: not for release until a native speaker has reviewed
+// this file and forms-tg.ts (review gate, contracts/content-and-config.md cr-2; MK-9). Cyrillic,
+// Latin digits, left to right; the office is «кабинет». Rows marked "Not used" in ui-ar-tg.md
+// (the call request, R43) are not here.
+import type { MapLabels } from '../components/map.js'
+import { formsTg } from './forms-tg.js'
+import type { PlacesDict } from './places.js'
+import type { KeyReadingDict } from './reading.js'
+import type { KeyDict, PageText } from './types.js'
+
+/** (cr-2, D18) What the visible text of a link to a page that exists only in English ends with
+ *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
+export const IN_ENGLISH_TG = '(бо забони англисӣ)'
+
+/** (cr-2-T8, DS-24) The twelve months of the Iranian (Jalali) calendar for the Tajik ticket, in
+ *  order from Farvardin; not ICU's names (change request four-language-gaps, decision 4). */
+export const JALALI_MONTHS_TG: readonly string[] = [
+  'Фарвардин',
+  'Урдибиҳишт',
+  'Хурдод',
+  'Тир',
+  'Мурдод',
+  'Шаҳривар',
+  'Меҳр',
+  'Обон',
+  'Озар',
+  'Дай',
+  'Баҳман',
+  'Исфанд',
+]
+
+export const readingTg: KeyReadingDict = {
+  crumbs: 'Шумо дар куҷоед',
+  home: 'Саҳифаи асосӣ',
+  toc: 'Дар ин саҳифа',
+  visitHeading: 'Ба муоина сабт шавед',
+  visitLead:
+    'Вақт барои шумо нигоҳ дошта мешавад. Кабинет танҳо дар ҳолати тағйир ёфтани он занг мезанад.',
+  phone: 'Телефон:',
+  asideArea: 'Сабт',
+  areaTopics: () => 'Саҳифаҳо дар ин мавзӯъ (бо забони англисӣ)',
+  abroadAside: 'Кабинет ба таври мухтасар',
+  abroadOffice: 'Кабинет',
+  abroadReach: 'Роҳ ба кабинет',
+  utcOffset: '(UTC+3:30)',
+}
+
+export const tg: KeyDict = {
+  dir: 'ltr',
+  listSep: ', ',
+  and: ' ва ',
+  skip: 'Гузаштан ба матни саҳифа',
+  siteSections: 'Бахшҳои сайт',
+  menu: 'Меню',
+  call: 'Ба кабинет занг занед',
+  book: 'Сабт ба қабул',
+  callAndBook: 'Занг ва сабт',
+  officeLabel: 'Кабинет:',
+  tehranTime: 'бо вақти Теҳрон',
+  rangeTo: 'то',
+  nav: {
+    about: 'Дар бораи духтур',
+    office: 'Кабинет ва роҳ',
+    abroad: 'Беморони берун аз Эрон',
+    check: 'Санҷиши сабт',
+    privacy: 'Ҳифзи маълумот',
+  },
+  weekdays: {
+    sat: 'шанбе',
+    sun: 'якшанбе',
+    mon: 'душанбе',
+    tue: 'сешанбе',
+    wed: 'чоршанбе',
+    thu: 'панҷшанбе',
+    fri: 'ҷумъа',
+  },
+  weekdayLetters: { sat: 'Ш', sun: 'Я', mon: 'Д', tue: 'С', wed: 'Ч', thu: 'П', fri: 'Ҷ' },
+  hoursLine: (days, opens, closes) => `${days}, аз ${opens} то ${closes} бо вақти Теҳрон`,
+  title: (name, role) => `${name} | ${role}, Теҳрон, Эрон`,
+  home: {
+    portraitAlt: (name) => `${name} дар боғ, дар назди баргҳои сурхи тирамоҳ`,
+    areasHeading: 'Духтур чиро табобат мекунад',
+    bookHeading: 'Ба қабули кабинет аз ҳамин ҷо сабт шавед',
+    bookLead:
+      'Вақт барои шумо нигоҳ дошта мешавад. Кабинет танҳо дар ҳолати тағйир ёфтани он занг мезанад.',
+    privacyLine:
+      'Он чи менависед, танҳо барои қабули шумо дар кабинет истифода мешавад ва ба касе дода намешавад.',
+    aboutHeading: 'Дар бораи духтур',
+    theatreAlt: (name) => `${name} бо либос ва ниқоби ҷарроҳӣ, ҳангоми ҷарроҳӣ`,
+    theatreCaption: 'Дар утоқи ҷарроҳӣ',
+    alsoWritten: (spellings) => `Ном инчунин чунин навишта мешавад: ${spellings}`,
+    aboutLink: 'Таҳсил, вазифаҳо ва беморхонаҳо',
+    officeHeading: 'Кабинет',
+    officePhone: 'Телефони кабинет',
+    daysAndHours: 'Рӯзҳо ва соатҳо',
+    abroadHeading: 'Берун аз Эрон зиндагӣ мекунед?',
+    abroadLead:
+      'Маълумоти худро ба кабинет фиристед. Муоина ва ҷарроҳӣ дар Теҳрон анҷом дода мешаванд. Санаҳо дар ин саҳифаҳо мелодӣ ва вақтҳо бо вақти Теҳрон мебошанд.',
+    abroadLeadNoForm:
+      'Муоина ва ҷарроҳӣ дар Теҳрон анҷом дода мешаванд. Санаҳо дар ин саҳифаҳо мелодӣ ва вақтҳо бо вақти Теҳрон мебошанд.',
+    abroadButton: 'Беморони берун аз Эрон',
+  },
+  maps: {
+    google: 'Google Maps',
+    neshan: 'Neshan',
+    balad: 'Balad',
+    order: ['google', 'neshan', 'balad'],
+  },
+  footer: {
+    treatments: 'Табобатҳо',
+    site: 'Сайт',
+    general: 'Матнҳои ин сайт маълумоти умумӣ мебошанд ва ҷои муоинаро намегиранд.',
+    profiles: {
+      lead: 'Духтур Фирдавсӣ дар:',
+      instagram: { text: 'Инстаграм', name: 'Духтур Фирдавсӣ дар Инстаграм' },
+      linkedin: { text: 'LinkedIn', name: 'Духтур Фирдавсӣ дар LinkedIn' },
+    },
+  },
+  building: {
+    slot_3: {
+      alt: () =>
+        'Бинои кабинет аз тарафи дигари кӯча, бо лавҳаи дорухона ва лавҳаҳои духтурон болои даромадгоҳ',
+      caption: 'Бинои рақами 58 аз тарафи дигари кӯча',
+    },
+    slot_4: {
+      alt: (name) => `Лавҳаи ${name} болои даромадгоҳи бино`,
+      caption: 'Ин лавҳаро болои даромадгоҳ ҷӯед',
+    },
+  },
+  licence: {
+    label: 'Иҷозатномаи реклама',
+    qrAlt: 'Рамзи иҷозатномаи реклама',
+    sideAlt: 'Тасвири иҷозатномаи реклама',
+  },
+  reading: readingTg,
+  forms: formsTg,
+}
+
+export const placesTg: PlacesDict = {
+  about: {
+    roleLine: (role) => `${role}, Теҳрон, Эрон.`,
+    alsoWritten: 'Ном инчунин чунин навишта мешавад:',
+    posts: 'Вазифаҳо',
+    training: 'Таҳсил',
+    note: 'Чанд сатр дар бораи ӯ',
+    operates: 'Ӯ чӣ ҷарроҳӣ мекунад',
+    sees: 'Беморонро дар куҷо қабул мекунад',
+    seesLine: (_city, hours) =>
+      `Кабинети духтур дар Теҳрон аст ва ${hours} кушода аст. Ҷарроҳиҳо дар беморхона анҷом дода мешаванд.`,
+    officeLink: 'Суроға, харита ва роҳ',
+    registration: 'Рақами Шӯрои тиббӣ',
+    councilNumber: (n) => `Рақами Шӯрои тиббии Эрон: ${n}`,
+    publications: 'Мақолаҳо',
+  },
+  office: {
+    address: 'Суроға',
+    persianAddress: 'Суроға бо забони форсӣ, барои нишон додан ба ронандаи такси:',
+    phones: 'Телефони кабинет',
+    hours: 'Рӯзҳо ва соатҳои кабинет',
+    span: (opens, closes) => `аз ${opens} то ${closes}`,
+    otherDays:
+      'Дар рӯзҳои дигар кабинет баста аст. Пеш аз омадан сабт шавед. Вақтҳо бо вақти Теҳрон.',
+    mapsIn: 'Суроғаро дар барномаи харита кушоед',
+    coordinates: 'Координатҳо:',
+    directions: 'Роҳ',
+    openInApp: 'Суроғаро дар барномаи харитаи худ кушоед.',
+    services: 'Дар кабинет',
+    look: 'Бино',
+    mapCredit: ['Харитаи содда, бе миқёс. Маълумоти харита: © саҳмгузорони ', ''],
+  },
+}
+
+/** The office map's labels (design/src/build.mjs, MAPT, tg: the office label is two short words
+ *  because the long form does not fit beside the pin). */
+export const mapTg: MapLabels = {
+  name: 'Харитаи содда: кабинет дар кӯчаи Зибо (Кӯдакони Минаб), бинои 58, дар тарафи ҷанубии кӯча, каме баъд аз даромади он аз хиёбони Шариатӣ, байни Зафар ва Мирдомод.',
+  shariati: 'хиёбони Шариатӣ',
+  ziba: 'кӯчаи Зибо (Кӯдакони Минаб)',
+  zafar: 'ба Зафар',
+  mirdamad: 'ба Мирдомод',
+  office: 'Кабинет',
+  unit: 'бинои 58',
+  north: 'Шимол',
+}
+
+/** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
+ *  are not given there: built from the same words (listed in the cycle report). */
+export const pageTextTg: PageText = {
+  about: (name, role) => `Дар бораи ${name} | ${role}, Теҳрон, Эрон`,
+  office: (name) => `Кабинети ${name} | суроға, вақт ва роҳ, Теҳрон, Эрон`,
+  homeDescription: (name, role) =>
+    `${name}, ${role}: ҷарроҳии чашм, пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед.`,
+  aboutDescription: (name) => `Таҳсил, вазифаҳо ва беморхонаҳои ${name}.`,
+  officeDescription: (name) => `Суроға, телефон, рӯзу соатҳо, харита ва роҳ ба кабинети ${name}.`,
+  clinicName: (name) => `Кабинети ${name}`,
+}

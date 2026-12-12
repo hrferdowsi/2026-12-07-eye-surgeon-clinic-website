@@ -6,6 +6,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PreloadImage } from './components/picture.js'
 import { dict } from './i18n/index.js'
+import { langsOf } from './i18n/langs.js'
 import type { Seo } from './build/seo.js'
 import type { ImageSet } from './images/pipeline.js'
 
@@ -28,8 +29,6 @@ export interface ShellProps {
   noindex?: boolean
   /** The hero image, preloaded from the same set as its picture. */
   hero?: ImageSet
-  /** The page's counterpart in the other language. */
-  alternate?: { lang: Lang; href: string }
   bodyClass?: string
   /** seo-8: /favicon.ico and /apple-touch-icon.png are served (the letter icon). */
   rootIcons?: boolean
@@ -43,9 +42,12 @@ function SeoTags({ seo, title, lang }: { seo: Seo; title: string; lang: Lang }):
   return (
     <>
       <link rel="canonical" href={seo.canonical} />
-      <link rel="alternate" hrefLang="fa" href={seo.alternates.fa} />
-      <link rel="alternate" hrefLang="en" href={seo.alternates.en} />
-      <link rel="alternate" hrefLang="x-default" href={seo.alternates.fa} />
+      {langsOf(seo.alternates).map((l) => (
+        <link key={l} rel="alternate" hrefLang={l} href={seo.alternates[l]} />
+      ))}
+      {seo.alternates.fa === undefined ? null : (
+        <link rel="alternate" hrefLang="x-default" href={seo.alternates.fa} />
+      )}
       <meta property="og:type" content={seo.ogType} />
       <meta property="og:site_name" content={seo.siteName} />
       <meta property="og:locale" content={seo.locale} />
@@ -96,11 +98,7 @@ function Document(p: ShellProps): ReactElement {
         {p.noindex === true ? <meta name="robots" content="noindex" /> : null}
         {p.siteScript === undefined ? null : <script src={p.siteScript} defer />}
         {p.formsScript === undefined ? null : <script src={p.formsScript} defer />}
-        {p.seo !== undefined ? (
-          <SeoTags seo={p.seo} title={p.title} lang={p.lang} />
-        ) : p.alternate === undefined || p.noindex === true ? null : (
-          <link rel="alternate" hrefLang={p.alternate.lang} href={p.alternate.href} />
-        )}
+        {p.seo === undefined ? null : <SeoTags seo={p.seo} title={p.title} lang={p.lang} />}
       </head>
       <body className={p.bodyClass}>{p.children}</body>
     </html>

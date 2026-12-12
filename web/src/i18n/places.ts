@@ -3,6 +3,8 @@
 // ("Screens that reuse a template"), so its words and any other sentence the design does not give
 // are marked "W7" and listed in the cycle report for the designer. Facts come from SiteConfig.
 import type { Lang } from '@clinic/shared'
+import { placesAr } from './ar.js'
+import { placesTg } from './tg.js'
 
 export interface PlacesDict {
   about: {
@@ -41,6 +43,10 @@ export interface PlacesDict {
     look: string
     /** The credit around the source's name, which is set in Latin letters. */
     mapCredit: readonly [string, string]
+    /** (cr-2, MK-12, DS-19) The label over the Persian address shown for a driver on the Arabic
+     *  and Tajik office pages; null where the page's own address is the Persian one or none is
+     *  shown (Persian, English). */
+    persianAddress: string | null
   }
 }
 
@@ -61,6 +67,7 @@ const fa: PlacesDict = {
     publications: 'مقاله‌ها',
   },
   office: {
+    persianAddress: null,
     address: 'نشانی',
     phones: 'تلفن مطب',
     hours: 'روزها و ساعت‌های مطب',
@@ -93,6 +100,7 @@ const en: PlacesDict = {
     publications: 'Publications',
   },
   office: {
+    persianAddress: null,
     address: 'Address',
     phones: 'Office phone',
     hours: 'Office days and hours',
@@ -108,6 +116,8 @@ const en: PlacesDict = {
   },
 }
 
+const PLACES: Record<Lang, PlacesDict> = { fa, en, ar: placesAr, tg: placesTg }
+
 export function places(lang: Lang): PlacesDict {
-  return lang === 'fa' ? fa : en
+  return PLACES[lang]
 }

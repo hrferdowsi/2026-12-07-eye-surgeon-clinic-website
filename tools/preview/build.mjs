@@ -39,13 +39,16 @@ const oneLine = (css) =>
     .map((line) => line.trim())
     .join('')
 
-const prefixOf = (path) => (path.startsWith('/en/') ? '/en' : '')
+// Arabic and Tajik pages (cr-2) have no fixture states of their own yet: where one is missing,
+// the English state stands in (ensure).
+const PREFIXES = ['', '/en', '/ar', '/tg']
+const prefixOf = (path) => /^\/(en|ar|tg)\//.exec(path)?.[0].slice(0, -1) ?? ''
 const fileOf = (path) => (path.endsWith('/') ? `${path}index.html` : path)
 const isPage = (file) => file.endsWith('.html')
 
 /** One built or rendered page, made into a preview page. Throws on a form with no rule. */
 function previewPage(html, where, css) {
-  const lang = /<html lang="(fa|en)"/.exec(html)?.[1]
+  const lang = /<html lang="(fa|en|ar|tg)"/.exec(html)?.[1]
   if (lang === undefined) throw new Error(`preview: no language on ${where}`)
   if (!html.includes(CHARSET) || !html.includes('</head>'))
     throw new Error(`preview: no head to add to on ${where}`)
@@ -65,8 +68,7 @@ function previewPage(html, where, css) {
   })
 
   for (const [from, to] of REDIRECTS)
-    for (const pre of ['', '/en'])
-      out = out.replaceAll(`href="${pre}${from}"`, `href="${pre}${to}"`)
+    for (const pre of PREFIXES) out = out.replaceAll(`href="${pre}${from}"`, `href="${pre}${to}"`)
 
   // The script goes first, so it is in place before the site's own deferred scripts run.
   // (Function replacers: the inserted text is taken as it is, whatever characters it holds.)
@@ -79,7 +81,10 @@ function previewPage(html, where, css) {
   const header = /<header\b[^>]*>/.exec(out)
   if (header === null) throw new Error(`preview: no header to hold the note on ${where}`)
   const at = header.index + header[0].length
-  const note = `<p class="preview-note">${NOTE[lang].text} <a href="${INDEX}">${NOTE[lang].link}</a></p>`
+  // The English note on an Arabic or Tajik page is marked English, so a screen reader does not
+  // read it in the page's language (WCAG 3.1.2).
+  const noteLang = lang === 'ar' || lang === 'tg' ? ' lang="en" dir="ltr"' : ''
+  const note = `<p class="preview-note"${noteLang}>${NOTE[lang].text} <a href="${INDEX}">${NOTE[lang].link}</a></p>`
   return out.slice(0, at) + note + out.slice(at)
 }
 
@@ -99,7 +104,10 @@ function ensure(files, target, placed) {
       : route !== undefined
         ? fileOf(`${pre}${route[1]}`)
         : null
-  const data = source === null ? undefined : files.get(source)
+  const data =
+    source === null
+      ? undefined
+      : (files.get(source) ?? files.get(source.replace(/^\/(ar|tg)\//, '/en/')))
   if (data === undefined) return null
   files.set(file, data)
   placed.push({ path, source: source.replace(/index\.html$/, '') })
@@ -117,7 +125,7 @@ function indexPage(gallery, placed, files) {
     entry.links.push(link(page.path.replace(`/${GALLERY}/`, `/${STATES}/`), page.lang))
     states.set(page.id, entry)
   }
-  const errors = ['/404.html', '/500.html', '/en/404.html', '/en/500.html'].filter((f) =>
+  const errors = PREFIXES.flatMap((pre) => [`${pre}/404.html`, `${pre}/500.html`]).filter((f) =>
     files.has(f),
   )
   const built = [...files.keys()]

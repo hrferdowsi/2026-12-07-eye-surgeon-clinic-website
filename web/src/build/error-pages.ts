@@ -1,12 +1,12 @@
-// The built not-found and fault pages (W12; design-spec state 13; R19), in both languages, at
+// The built not-found and fault pages (W12; design-spec state 13; R19), in every language, at
 // the paths the manifest's `errorPages` names, for the proxy and for unknown static paths. They
 // are the renderer's own `error` documents, so the server's answer and the file are the same.
-import type { BuildManifest, Lang } from '@clinic/shared'
+import { ALL_LANGS, type BuildManifest } from '@clinic/shared'
 import { createRenderer } from '../renderer.js'
 import { brotliSize, type PublicDir } from './assets.js'
 import type { PageWeight } from './budget.js'
 
-/** Writes the four files (with Brotli and gzip copies) and returns their weights. Run after
+/** Writes the eight files (with Brotli and gzip copies) and returns their weights. Run after
  *  manifest.json, site.config.json and web-render.json are written. */
 export function writeErrorPages(
   outDir: string,
@@ -17,7 +17,7 @@ export function writeErrorPages(
 ): PageWeight[] {
   const renderer = createRenderer(outDir)
   const weights: PageWeight[] = []
-  for (const lang of ['fa', 'en'] as const satisfies readonly Lang[]) {
+  for (const lang of ALL_LANGS) {
     const files = manifest.errorPages[lang]
     for (const [file, status] of [
       [files.notFound, 404],

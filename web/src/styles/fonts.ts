@@ -17,7 +17,9 @@ export interface FontFile {
   /** Logical asset name, e.g. "vazirmatn-nl.woff2". */
   name: string
   family: string
-  lang: Lang
+  /** (cr-2) The `unicode-range` of a family split into files: the browser downloads a file only
+   *  for a page that draws a character in its range (the Tajik face, D19). */
+  unicodeRange?: string
   /** Path of the font file in its package. A getter, resolved only when the build reads it, so
    * the renderer (which needs the name only) loads without the font packages, which are
    * devDependencies. */
@@ -34,11 +36,18 @@ interface Fallback {
   sizeAdjust: number
 }
 
+/** Fontsource's unicode-range of each Noto Sans file (package index.css, 5.3.1). */
+const NOTO_RANGES = {
+  latin:
+    'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
+  cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
+  'cyrillic-ext': 'U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F',
+} as const
+
 export const FONTS: readonly FontFile[] = [
   {
     name: 'vazirmatn-nl.woff2',
     family: 'Vazirmatn',
-    lang: 'fa',
     get source() {
       return require.resolve('vazirmatn/misc/Non-Latin/fonts/webfonts/Vazirmatn-NL[wght].woff2')
     },
@@ -61,7 +70,6 @@ export const FONTS: readonly FontFile[] = [
   {
     name: 'atkinson-hyperlegible-next.woff2',
     family: 'Atkinson Hyperlegible Next',
-    lang: 'en',
     get source() {
       return require.resolve('@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2')
     },
@@ -81,6 +89,24 @@ export const FONTS: readonly FontFile[] = [
       },
     ],
   },
+  // (cr-2, D19, DS-8) Tajik pages: Noto Sans from @fontsource-variable/noto-sans (OFL-1.1), its
+  // stock latin, cyrillic and cyrillic-ext files behind their unicode-range, so no Persian,
+  // English or Arabic page downloads them. No fallback face is measured for it (no metric data on
+  // the build machine), so none is declared: the stack falls to system-ui.
+  ...(['latin', 'cyrillic', 'cyrillic-ext'] as const).map((subset): FontFile => ({
+    name: `noto-sans-${subset}.woff2`,
+    family: 'Noto Sans',
+    unicodeRange: NOTO_RANGES[subset],
+    get source() {
+      return require.resolve(
+        `@fontsource-variable/noto-sans/files/noto-sans-${subset}-wght-normal.woff2`,
+      )
+    },
+    weight: '100 900',
+    ascent: 1.069,
+    descent: 0.293,
+    fallbacks: [],
+  })),
 ]
 
 const pct = (n: number) => `${(n * 100).toFixed(1)}%`
@@ -97,9 +123,10 @@ function fallbackFace(font: FontFile, family: string, face: Fallback, weight: st
 /** The @font-face rules for every font, given the served path of each file. */
 export function fontFaces(served: (name: string) => string): string {
   return FONTS.map((font) => {
+    const range = font.unicodeRange === undefined ? '' : `;unicode-range:${font.unicodeRange}`
     const own =
       `@font-face{font-family:"${font.family}";src:url("${served(font.name)}") format("woff2");` +
-      `font-weight:${font.weight};font-display:swap}`
+      `font-weight:${font.weight};font-display:swap${range}}`
     const fallbacks = font.fallbacks.flatMap((f) => [
       fallbackFace(font, f.family, f.regular, '100 549'),
       fallbackFace(font, f.family, f.bold, '550 900'),
@@ -108,8 +135,28 @@ export function fontFaces(served: (name: string) => string): string {
   }).join('\n')
 }
 
+function font(name: string): FontFile {
+  const found = FONTS.find((f) => f.name === name)
+  if (found === undefined) throw new Error(`no font ${name}`)
+  return found
+}
+
+/** (cr-2, D19) The font files a page in each language draws with, the preloaded one first:
+ *  Persian one file; English one; Arabic the Persian file, its Latin digits from the English one
+ *  (not preloaded); Tajik the Noto Sans files, the Cyrillic one preloaded. */
+export const PAGE_FONTS: Record<Lang, readonly string[]> = {
+  fa: ['vazirmatn-nl.woff2'],
+  en: ['atkinson-hyperlegible-next.woff2'],
+  ar: ['vazirmatn-nl.woff2', 'atkinson-hyperlegible-next.woff2'],
+  tg: ['noto-sans-cyrillic.woff2', 'noto-sans-latin.woff2', 'noto-sans-cyrillic-ext.woff2'],
+}
+
+/** The font file a page preloads. */
 export function fontFor(lang: Lang): FontFile {
-  const font = FONTS.find((f) => f.lang === lang)
-  if (font === undefined) throw new Error(`no font for ${lang}`)
-  return font
+  return font(PAGE_FONTS[lang][0] ?? '')
+}
+
+/** Every font file a page in `lang` may load. */
+export function fontsOf(lang: Lang): FontFile[] {
+  return PAGE_FONTS[lang].map(font)
 }

@@ -4,7 +4,8 @@ import { paths } from '@clinic/shared'
 import type { PageContext } from '../components/context.js'
 import type { LinkItem } from '../components/reading.js'
 import type { Content } from '../content/loader.js'
-import { dict } from '../i18n/index.js'
+import { coreDict, dict } from '../i18n/index.js'
+import { isCoreLang } from '../i18n/langs.js'
 
 export interface ReadingContext extends PageContext {
   content: Content
@@ -18,10 +19,10 @@ export function pageNames(ctx: ReadingContext): Map<string, string> {
     ['/', ctx.config.doctor.name[lang]],
     ['/about/', t.nav.about],
     ['/office/', t.nav.office],
-    ['/articles/', t.nav.articles],
     ['/booking/', t.book],
     ['/check/', t.nav.check],
   ])
+  if (isCoreLang(lang)) names.set('/articles/', coreDict(lang).nav.articles)
   for (const a of content.areas) names.set(`/${a.id}/`, a.heading)
   for (const p of Object.values(content.pages)) names.set(`/${p.kind}/`, p.heading)
   for (const tp of content.topics) names.set(`/${tp.area}/${tp.slug}/`, tp.heading)
