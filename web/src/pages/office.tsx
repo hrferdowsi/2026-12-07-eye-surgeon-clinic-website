@@ -179,13 +179,7 @@ export function OfficePage({ ctx }: { ctx: PageContext }): ReactElement {
       home={false}
       current="office"
       alternate={paths.office(otherLang(lang))}
-      first={
-        <PageHead
-          ctx={ctx}
-          crumbs={[{ label: t.nav.office }]}
-          heading={t.nav.office}
-        />
-      }
+      first={<PageHead ctx={ctx} crumbs={[{ label: t.nav.office }]} heading={t.nav.office} />}
     >
       <div className="wrap split split--top pad">
         <Facts ctx={ctx} />

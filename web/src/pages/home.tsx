@@ -9,7 +9,14 @@ import { Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
-import { cityLine, formatPhone, hoursLine, officeDays, telHref, weekFromSaturday } from '../format.js'
+import {
+  cityLine,
+  formatPhone,
+  hoursLine,
+  officeDays,
+  telHref,
+  weekFromSaturday,
+} from '../format.js'
 import { dict } from '../i18n/index.js'
 import { places } from '../i18n/places.js'
 
