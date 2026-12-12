@@ -188,7 +188,7 @@ describe('found on the web', () => {
         const html = b.html(paths.home(lang))
         const description = descriptionOf(html) ?? ''
         expect(description, lang).toBe(expected[lang])
-        expect([...description].length, lang).toBeLessThanOrEqual(160)
+        expect(description.length, lang).toBeLessThanOrEqual(160)
         expect(attr(html, /<meta property="og:description" content="([^"]*)"/), lang).toBe(
           description,
         )
