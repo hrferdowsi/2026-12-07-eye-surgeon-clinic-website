@@ -50,7 +50,7 @@ Shown on the site now; each needs the doctor to confirm it.
 | `booking.paused_line` | `{"fa":"نوبت‌گیری اینترنتی برای امروز متوقف شده است. شماره‌تان را بگذارید یا با مطب تماس بگیرید.","en":"Online booking is paused for today. Leave your number or phone the office.","ar":"الحجز عبر الإنترنت متوقف لهذا اليوم. اتصل بالعيادة.","tg":"Сабти онлайн барои имрӯз қатъ шудааст. Ба кабинет занг занед."}` | R26a; content/messages.md (Change request cr-2: ar and tg shortened, no request form) |
 | `abroad.form_on` | `true` | R15a; business-plan.md section 9 item 11 |
 | `abroad.ways` | `["call"]` | R15; business-plan.md section 9 item 11 |
-| `abroad.removed_countries` | `[]` | R15; business-plan.md section 9 item 20 |
+| `abroad.removed_countries` | `["IL"]` | R15; business-plan.md section 9 item 20; 01-scope.md constraint of 2026-12-13 (nothing related to Israel), bug cr-2-sit1-pen-01 |
 | `abroad.countries_first` | `{"ar":["IQ","SA","KW","AE","QA","BH","OM"],"tg":["TJ"]}` | changes/cr-2/request.md item cr-2-5; R45 |
 | `areas.list` | `[{"id":"strabismus","drawing":"squint"},{"id":"eyelids","drawing":"eyelid"},{"id":"tear-ducts","drawing":"tear"},{"id":"orbit","drawing":"orbit"},{"id":"cataract-lasik-glaucoma","drawing":"cataract"}]` | 01-scope.md change 3; changes/cr-1/request.md item cr-1-12 (R12a); business-plan.md section 9 item 9 |
 | `identity.eye_mark` | `true` | R6; business-plan.md section 9 item 14 |
