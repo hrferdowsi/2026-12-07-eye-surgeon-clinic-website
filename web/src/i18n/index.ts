@@ -3,7 +3,7 @@ import { en } from './en.js'
 import { fa } from './fa.js'
 import type { Dict } from './types.js'
 
-export type { Dict, PhotoSlotName } from './types.js'
+export type { BuildingSlot, Dict } from './types.js'
 
 const DICTS: Record<Lang, Dict> = { fa, en }
 

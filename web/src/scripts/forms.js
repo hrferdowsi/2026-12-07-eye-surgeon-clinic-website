@@ -72,6 +72,11 @@
       $$('script, style', fresh).forEach((n) => n.remove())
       const next = document.importNode(fresh, true)
       region.replaceWith(next)
+      // DS-2, DS-22: a check result's footer gives the link and not the address (the ticket
+      // does), so the footer follows the answer too.
+      const foot = $('footer.foot', doc)
+      const old = $('footer.foot')
+      if (foot && old) old.replaceWith(document.importNode(foot, true))
       setup(next)
       focus(
         $(

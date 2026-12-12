@@ -14,7 +14,8 @@ export const SAMPLE_CONFIG_PATH = join(PRODUCT_ROOT, 'config', 'site.yaml')
 export type ConfigVariant =
   'sample' | 'filled' | 'minimumAge7' | 'ceiling2' | 'emailWay' | 'abroadOff'
 
-const t = (fa: string, en: string) => ({ fa, en })
+/** A test text value. Arabic and Tajik get a fixed sample in their own script (cr-2). */
+const t = (fa: string, en: string) => ({ fa, en, ar: 'نص نموذجي', tg: 'Матни намуна' })
 
 const AGE_LINE = {
   rule: t('مطب کودکان را از ۷ سالگی می‌پذیرد.', 'The office sees children from the age of 7.'),

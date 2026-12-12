@@ -6,6 +6,7 @@ import { persianDateEn, timeLabel, whenLabel } from '../../dist/format-time.js'
 import { expect, expectNoTypedValue, test } from './product.js'
 import {
   PEOPLE,
+  addressOnceInTicket,
   bookingUrl,
   chooseTime,
   fillBooking,
@@ -32,6 +33,7 @@ for (const lang of ['fa', 'en'] as const satisfies readonly Lang[]) {
     await expect(page.locator('.ticket__when b')).toHaveText(whenLabel(at, lang))
     if (lang === 'en') await expect(page.locator('.ticket__when')).toContainText(persianDateEn(at))
     expect(await referenceOn(page)).toMatch(/^[1-9]\d{7}$/)
+    expect(await addressOnceInTicket(page, lang)).toEqual([])
     await page.goto(bookingUrl(product.url, lang))
     await expect(page.locator(`input[name="slot"][value="${slot}"]`)).toHaveCount(0)
     await expect(

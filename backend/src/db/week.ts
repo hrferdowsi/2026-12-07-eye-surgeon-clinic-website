@@ -2,7 +2,7 @@
 // seconds. Bookings use `booking_created` (source, created_at) through the IN list; requests use
 // `request_created`. Cancellations have no index on `cancelled_at`: at under 10 bookings a day,
 // kept for the retention period, the scan is a few thousand rows once per staff page view.
-import type { HeardFrom } from '@clinic/shared'
+import type { AllLang, HeardFrom } from '@clinic/shared'
 import type { Db } from './open.js'
 import { perConnection } from './statements.js'
 
@@ -12,7 +12,7 @@ export interface WeekBooking {
   reason: string
   /** Checked against the fixed list when the booking was made (shared forms.ts). */
   heard_from: HeardFrom | null
-  lang: 'fa' | 'en'
+  lang: AllLang
   phone: string
 }
 
@@ -21,7 +21,7 @@ export interface WeekRequest {
   cause: 'chosen' | 'none_free' | 'paused'
   status: 'new' | 'called' | 'closed'
   reason: string
-  lang: 'fa' | 'en'
+  lang: AllLang
   country: string | null
   country_other: string | null
 }

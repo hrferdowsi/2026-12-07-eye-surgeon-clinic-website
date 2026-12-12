@@ -1,6 +1,8 @@
 // The release check and the to-confirm list (R5, R14; task T4). Both read the configuration as
 // entries (value, class, confirmed, sample, source), not as the resolved SiteConfig.
-import { readFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import { parse } from 'yaml'
 import { parseConfig, PLACEHOLDER } from './config.js'
 
@@ -94,8 +96,116 @@ function show(value: unknown): string {
   return `\`${text.replace(/`/g, "'")}\``
 }
 
-/** config/TO-CONFIRM.md, generated from the configuration (R5, M5). */
-export function toConfirmMarkdown(tree: unknown): string {
+// ---------- The review gate for machine-written translations (R48, MK-9, BA-16; D17) ----------
+
+/** The languages whose text is machine-written and must be reviewed before release. */
+export const REVIEWED_LANGS = ['ar', 'tg'] as const
+export type ReviewedLang = (typeof REVIEWED_LANGS)[number]
+
+/** One unit of reviewed text and the SHA-256 (hex) of its text as it is now. */
+export interface TranslationUnit {
+  unit: string
+  sha256: string
+}
+
+/** One record of config/translations-reviewed.yaml. */
+export interface ReviewRecord {
+  unit: string
+  reviewer: string
+  date: string
+  sha256: string
+}
+
+const sha256 = (data: string | Buffer): string => createHash('sha256').update(data).digest('hex')
+
+function filesUnder(dir: string): string[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((d) => d.isFile() && !d.name.startsWith('.'))
+    .map((d) => join(d.parentPath, d.name))
+}
+
+/** Every value of one language in a configuration tree, as key path to text: the entry's key,
+ *  then the path inside its value (e.g. "doctor.posts.0"). Sorted by key path. */
+export function configTextOf(tree: unknown, lang: ReviewedLang): Record<string, string> {
+  const found: Record<string, string> = {}
+  const walk = (node: unknown, path: string): void => {
+    if (typeof node !== 'object' || node === null) return
+    const value = (node as Record<string, unknown>)[lang]
+    if (typeof value === 'string') found[path] = value
+    for (const [k, v] of Object.entries(node)) if (k !== lang) walk(v, `${path}.${k}`)
+  }
+  for (const e of entriesOf(tree)) walk(e.value, e.key)
+  return Object.fromEntries(Object.entries(found).sort(([a], [b]) => (a < b ? -1 : 1)))
+}
+
+/** The units of the review gate (contracts/content-and-config.md, cr-2, Review gate): each file
+ *  under content/ar and content/tg; `dictionary:ar` and `dictionary:tg` (web/src/i18n/<lang>.ts
+ *  then forms-<lang>.ts; missing files count as empty, so the unit exists before the files do);
+ *  `config:ar` and `config:tg`. `root` is the product root. */
+export function translationUnits(root: string, tree: unknown): TranslationUnit[] {
+  const units: TranslationUnit[] = []
+  for (const lang of REVIEWED_LANGS) {
+    for (const file of filesUnder(join(root, 'content', lang)).sort()) {
+      units.push({
+        unit: relative(root, file).split('\\').join('/'),
+        sha256: sha256(readFileSync(file)),
+      })
+    }
+  }
+  for (const lang of REVIEWED_LANGS) {
+    const parts = [`${lang}.ts`, `forms-${lang}.ts`].map((name) => {
+      const file = join(root, 'web', 'src', 'i18n', name)
+      return existsSync(file) ? readFileSync(file) : Buffer.alloc(0)
+    })
+    units.push({ unit: `dictionary:${lang}`, sha256: sha256(Buffer.concat(parts)) })
+  }
+  for (const lang of REVIEWED_LANGS) {
+    units.push({ unit: `config:${lang}`, sha256: sha256(JSON.stringify(configTextOf(tree, lang))) })
+  }
+  return units
+}
+
+/** Reads config/translations-reviewed.yaml; a missing or empty file has no records. */
+export function readReviews(path: string): ReviewRecord[] {
+  if (!existsSync(path)) return []
+  const tree = readYaml(path)
+  if (tree === null || tree === undefined) return []
+  if (!Array.isArray(tree)) throw new Error(`${path}: expected a list of records`)
+  const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+  return tree.map((r: Record<string, unknown>) => ({
+    unit: str(r.unit),
+    reviewer: str(r.reviewer),
+    date: str(r.date),
+    sha256: str(r.sha256),
+  }))
+}
+
+/** The units not yet reviewed as they are now: no record, a blank reviewer or date, or a hash
+ *  that differs from the current text. */
+export function unreviewed(units: TranslationUnit[], records: ReviewRecord[]): TranslationUnit[] {
+  return units.filter((u) => {
+    const r = records.find((x) => x.unit === u.unit)
+    return (
+      !r ||
+      r.reviewer.trim() === '' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(r.date.trim()) ||
+      r.sha256.trim().toLowerCase() !== u.sha256
+    )
+  })
+}
+
+/** One line per unreviewed unit, for the release check, with the current hash beside it. */
+export function translationProblems(units: TranslationUnit[], records: ReviewRecord[]): string[] {
+  return unreviewed(units, records).map(
+    (u) =>
+      `${u.unit}: Arabic or Tajik text not reviewed by the doctor or a native speaker (current sha256 ${u.sha256})`,
+  )
+}
+
+/** config/TO-CONFIRM.md, generated from the configuration (R5, M5) and, from cr-2, the units of
+ *  the translation review gate not yet reviewed (R48). */
+export function toConfirmMarkdown(tree: unknown, notReviewed: TranslationUnit[] = []): string {
   const entries = entriesOf(tree)
   const row = (e: ConfigEntry) =>
     `| \`${e.key}\` | ${show(e.value).replace(/\|/g, '\\|')} | ${e.source.replace(/\|/g, '\\|')} |`
@@ -136,6 +246,16 @@ export function toConfirmMarkdown(tree: unknown): string {
       'Shown nowhere until the doctor supplies them.',
       entries.filter((e) => e.class === 3 && e.value === null),
     ),
+    '## Translations not yet reviewed',
+    '',
+    'Arabic and Tajik text written by the team. Each unit needs the doctor or a native speaker to',
+    'read it and a record in `config/translations-reviewed.yaml` with the hash the release check',
+    'prints (R48).',
+    '',
+    '| Unit | Reviewer | Date |',
+    '|---|---|---|',
+    ...(notReviewed.length ? notReviewed.map((u) => `| \`${u.unit}\` | | |`) : ['| none | | |']),
+    '',
     '## Every item of business-plan.md section 9',
     '',
     '| Item | Where it is held |',

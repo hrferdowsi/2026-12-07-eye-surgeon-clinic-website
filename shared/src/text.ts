@@ -41,10 +41,11 @@ function stripSeparators(value: string): string {
 /** R24. Any digit form, spaces, dashes and brackets allowed. Null when it is not a number the
  *  contract accepts in any form; the caller decides which kinds a field takes. */
 export function parsePhone(value: string): ParsedPhone | null {
-  const v = stripSeparators(value)
-  let m = /^(?:0|\+98|0098)(9\d{9})$/.exec(v)
+  // R24 (cr-2): a leading 00 is the international prefix, for every country.
+  const v = stripSeparators(value).replace(/^00/, '+')
+  let m = /^(?:0|\+98)(9\d{9})$/.exec(v)
   if (m) return { e164: `+98${m[1] ?? ''}`, iranian: true, kind: 'mobile' }
-  m = /^(?:0|\+98|0098)([1-8]\d{9})$/.exec(v)
+  m = /^(?:0|\+98)([1-8]\d{9})$/.exec(v)
   if (m) return { e164: `+98${m[1] ?? ''}`, iranian: true, kind: 'landline' }
   if (/^\+[1-9]\d{7,14}$/.test(v) && !v.startsWith('+98')) {
     return { e164: v, iranian: false, kind: 'foreign' }

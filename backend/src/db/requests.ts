@@ -1,4 +1,5 @@
 // Queries on `request` (architecture section 4; R23, R25b, R15; D12). Times are UTC seconds.
+import type { AllLang } from '@clinic/shared'
 import type { Db } from './open.js'
 import { perConnection } from './statements.js'
 
@@ -20,7 +21,7 @@ export interface NewRequest {
   /** Weekdays joined by commas, e.g. "sat,wed". */
   preferred_days: string
   note: string
-  lang: 'fa' | 'en'
+  lang: AllLang
   created_at: number
 }
 

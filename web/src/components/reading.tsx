@@ -4,7 +4,7 @@ import { paths } from '@clinic/shared'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { absolute, jsonLdText } from '../build/seo.js'
 import type { Inline } from '../content/markdown.js'
-import { formatDay, formatPhone, hoursLine, telHref } from '../format.js'
+import { cityLine, formatDay, formatPhone, hoursLine, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
 import type { PageContext } from './context.js'
 import { Branch, Sketch, type Drawing } from './drawings.js'
@@ -236,7 +236,7 @@ export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string 
         </a>
       </div>
       <p className="visit__office">
-        <b>{t.officeLabel}</b> {`${config.office.office_line[lang]}. ${hoursLine(config, lang)}.`}
+        <b>{t.officeLabel}</b> {`${cityLine(config, lang)}. ${hoursLine(config, lang)}.`}
         <br />
         {`${t.reading.phone} `}
         <a href={telHref(config.office.phone)}>

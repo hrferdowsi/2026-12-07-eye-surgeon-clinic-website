@@ -7,17 +7,26 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parse } from 'yaml'
 import { z } from 'zod'
+import { COUNTRY_CODES } from './countries.js'
 
-const text = z.strictObject({ fa: z.string().min(1), en: z.string().min(1) })
+const line = z.string().min(1)
+/** Visitor text: every language (cr-2). A missing Arabic or Tajik value fails the check. */
+const text = z.strictObject({ fa: line, en: line, ar: line, tg: line })
+/** Text shown only on Persian and English pages (`booking.request_promise`, the call request),
+ *  and `office.own_site_line` until cr-2-T2 removes it. */
+const coreText = z.strictObject({ fa: line, en: line })
 const weekday = z.enum(['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri'])
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'expected HH:mm')
 const e164 = z.string().regex(/^\+[1-9]\d{7,14}$/, 'expected an E.164 number')
 const httpsUrl = z.url({ protocol: /^https$/ })
+const countryCode = z.string().regex(/^[A-Z]{2}$/, 'expected an ISO 3166-1 alpha-2 code')
 const areaId = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'expected a lowercase slug')
 
 /** Paths the build owns; an area may not take one (openapi.yaml, built paths). */
 export const RESERVED_PATHS = [
   'en',
+  'ar',
+  'tg',
   'about',
   'office',
   'abroad',
@@ -116,7 +125,8 @@ const fields = z.strictObject({
         .max(6),
     ),
     directions: optional(z.array(text).min(1)),
-    own_site_line: entry(2, text),
+    own_site_line: entry(2, coreText),
+    languages_line: entry(1, z.strictObject({ ar: line, tg: line })),
     visit_fee: optional(text),
     insurers: optional(z.array(text).min(1)),
     maintainer: optional(text),
@@ -142,7 +152,7 @@ const fields = z.strictObject({
     minimum_age: optional(z.int().min(1).max(17)),
     age_line: optional(z.strictObject({ rule: text, younger: text })),
     retention_months: entry(1, z.int().min(1).max(120)),
-    request_promise: entry(1, text),
+    request_promise: entry(1, coreText),
     abroad_answer: entry(1, text),
     abroad_ticket_line: entry(1, text),
     abroad_pointer: entry(1, text),
@@ -152,6 +162,10 @@ const fields = z.strictObject({
     form_on: entry(1, z.boolean()),
     ways: entry(1, z.array(z.enum(['call', 'whatsapp', 'email'])).min(1)),
     removed_countries: entry(2, z.array(z.string().regex(/^[A-Z]{2}$/))),
+    countries_first: entry(
+      2,
+      z.strictObject({ ar: z.array(countryCode).min(1), tg: z.array(countryCode).min(1) }),
+    ),
     reply_language: optional(text),
     contact_line: optional(text),
     airport_line: optional(text),
@@ -219,17 +233,30 @@ function sameAsOf(raw: unknown): string[] {
   })
 }
 
-const schema = fields.refine(
-  (c) => {
-    const areas = new Set(c.areas.list.map((a) => a.id))
-    const ids = c.office.services.map((s) => s.id)
-    return new Set(ids).size === ids.length && !ids.some((id) => areas.has(id))
-  },
-  { error: 'service ids must be unique and never an area id', path: ['office', 'services'] },
-)
+const schema = fields
+  .refine(
+    (c) => {
+      const areas = new Set(c.areas.list.map((a) => a.id))
+      const ids = c.office.services.map((s) => s.id)
+      return new Set(ids).size === ids.length && !ids.some((id) => areas.has(id))
+    },
+    { error: 'service ids must be unique and never an area id', path: ['office', 'services'] },
+  )
+  .refine(
+    (c) => {
+      const removed = new Set(c.abroad.removed_countries)
+      const first = [...c.abroad.countries_first.ar, ...c.abroad.countries_first.tg]
+      return first.every((code) => COUNTRY_CODES.includes(code) && !removed.has(code))
+    },
+    {
+      error: 'every first country must be one the abroad form offers (R45)',
+      path: ['abroad', 'countries_first'],
+    },
+  )
 
 export type SiteConfig = z.output<typeof schema> & { sameAs: string[] }
 export type LocalText = z.output<typeof text>
+export type CoreText = z.output<typeof coreText>
 
 /** Validates a parsed configuration tree (entries, not values). Throws one error naming every
  *  failing key, e.g. "config/site.yaml: doctor.name.value: Invalid input". */

@@ -5,7 +5,8 @@ import type { Weekday } from '@clinic/shared'
 import type { FormsDict } from './forms-types.js'
 import type { ReadingDict } from './reading.js'
 
-export type PhotoSlotName = 'slot_3' | 'slot_4' | 'slot_5'
+/** The office page's two building photographs (cr-2-4c, DS-15), by their configured slot. */
+export type BuildingSlot = 'slot_3' | 'slot_4'
 
 export interface Dict {
   dir: 'rtl' | 'ltr'
@@ -47,11 +48,8 @@ export interface Dict {
     alsoWritten: (spellings: string) => string
     aboutLink: string
     officeHeading: string
-    address: string
     officePhone: string
     daysAndHours: string
-    mapsIn: string
-    directionsLink: string
     readHeading: string
     allArticles: string
     abroadHeading: string
@@ -77,11 +75,9 @@ export interface Dict {
       linkedin: { text: string; name: string }
     }
   }
-  photoSlot: {
-    placeholder: string
-    what: Record<PhotoSlotName, string>
-    ratio: string
-  }
+  /** Alternative text (from the doctor's name where it names him) and caption of each building
+   *  photograph (content/messages.md, cr-2). */
+  building: Record<BuildingSlot, { alt: (name: string) => string; caption: string }>
   licence: { label: string; qrAlt: string; sideAlt: string }
   testPage: { heading: string; text: string }
   reading: ReadingDict

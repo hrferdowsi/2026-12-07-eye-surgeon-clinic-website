@@ -2,12 +2,18 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  configTextOf,
   entriesOf,
   readMapDrawing,
+  readReviews,
   readYaml,
   releaseProblems,
   SECTION_9_ITEMS,
   toConfirmMarkdown,
+  translationProblems,
+  translationUnits,
+  unreviewed,
+  type ReviewRecord,
 } from '../src/release.js'
 import { PRODUCT_ROOT, SAMPLE_CONFIG_PATH } from '../src/fixtures/index.js'
 
@@ -87,8 +93,78 @@ describe('release check (R5, R14)', () => {
   })
 })
 
+describe('review gate for Arabic and Tajik text (R48, MK-9, BA-16)', () => {
+  const units = translationUnits(PRODUCT_ROOT, tree)
+  const names = units.map((u) => u.unit)
+  const reviews = readReviews(join(PRODUCT_ROOT, 'config', 'translations-reviewed.yaml'))
+
+  it('has one unit per ar and tg content file, both dictionaries and both configurations', () => {
+    expect(names.filter((n) => n.startsWith('content/ar/'))).toHaveLength(7)
+    expect(names.filter((n) => n.startsWith('content/tg/'))).toHaveLength(7)
+    expect(names).toContain('content/ar/pages/privacy.md')
+    expect(names).toContain('content/tg/areas/eyelids.md')
+    for (const n of ['dictionary:ar', 'dictionary:tg', 'config:ar', 'config:tg']) {
+      expect(names).toContain(n)
+    }
+    expect(names.some((n) => n.startsWith('content/fa/') || n.startsWith('content/en/'))).toBe(
+      false,
+    )
+  })
+
+  it('config:ar holds every Arabic value by key path and nothing in another language', () => {
+    const ar = configTextOf(tree, 'ar')
+    const doctor = (tree as { doctor: { posts: { value: { ar: string }[] } } }).doctor
+    expect(ar['doctor.posts.1']).toBe(doctor.posts.value[1]?.ar)
+    expect(Object.keys(ar)).toContain('doctor.name')
+    expect(ar['office.services.0.name']).toBe('وصف النظارات')
+    expect(ar['booking.request_promise']).toBeUndefined()
+    expect(Object.keys(ar)).toEqual([...Object.keys(ar)].sort())
+  })
+
+  it('refuses every unit while the repository records are blank, naming it with its hash', () => {
+    const problems = translationProblems(units, reviews)
+    expect(problems).toHaveLength(units.length)
+    for (const u of units) {
+      expect(problems.some((p) => p.startsWith(`${u.unit}:`) && p.includes(u.sha256))).toBe(true)
+    }
+    expect(problems[0]).toContain('Arabic or Tajik')
+  })
+
+  it('passes once every unit has a reviewer, a date and the current hash; a changed text fails again', () => {
+    const done: ReviewRecord[] = units.map((u) => ({
+      unit: u.unit,
+      reviewer: 'A native speaker',
+      date: '2026-12-20',
+      sha256: u.sha256,
+    }))
+    expect(translationProblems(units, done)).toEqual([])
+    const changed = units.map((u) =>
+      u.unit === 'config:tg' ? { ...u, sha256: '0'.repeat(64) } : u,
+    )
+    expect(translationProblems(changed, done).map((p) => p.split(':')[0])).toEqual(['config'])
+    const blank = done.map((r) => (r.unit === 'dictionary:ar' ? { ...r, reviewer: '' } : r))
+    expect(unreviewed(units, blank).map((u) => u.unit)).toEqual(['dictionary:ar'])
+  })
+
+  it('npm test does not run the gate: the repository passes its tests with every unit unreviewed', () => {
+    expect(unreviewed(units, reviews)).toHaveLength(units.length)
+  })
+})
+
 describe('config/TO-CONFIRM.md (R5, M5)', () => {
-  const list = toConfirmMarkdown(tree)
+  const list = toConfirmMarkdown(
+    tree,
+    unreviewed(
+      translationUnits(PRODUCT_ROOT, tree),
+      readReviews(join(PRODUCT_ROOT, 'config', 'translations-reviewed.yaml')),
+    ),
+  )
+
+  it('R48: lists every unreviewed Arabic and Tajik unit with reviewer and date blank', () => {
+    expect(list).toContain('## Translations not yet reviewed')
+    expect(list).toContain('| `content/ar/areas/eyelids.md` | | |')
+    expect(list).toContain('| `config:tg` | | |')
+  })
 
   it('M5: is up to date with the configuration (run `npm run to-confirm`)', () => {
     expect(readFileSync(join(PRODUCT_ROOT, 'config', 'TO-CONFIRM.md'), 'utf8')).toBe(list)

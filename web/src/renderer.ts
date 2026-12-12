@@ -16,6 +16,7 @@ import {
 import { createElement, type ReactElement } from 'react'
 import { readRenderData } from './build/render-data.js'
 import type { PageContext } from './components/context.js'
+import type { FooterPlace } from './components/footer.js'
 import { TaskLayout, type PageType } from './components/layout.js'
 import { visitIcs } from './ics.js'
 import { dict, otherLang } from './i18n/index.js'
@@ -64,6 +65,7 @@ export function createRenderer(outDir: string): Renderer {
       alternate: string
       forms?: boolean
       noindex?: boolean
+      footer?: FooterPlace
     },
     body: (ctx: PageContext) => ReactElement,
   ): string {
@@ -83,6 +85,7 @@ export function createRenderer(outDir: string): Renderer {
         ctx,
         pageType: opts.pageType,
         alternate: opts.alternate,
+        ...(opts.footer === undefined ? {} : { footer: opts.footer }),
         children: body(ctx),
       }),
     })
@@ -131,6 +134,7 @@ export function createRenderer(outDir: string): Renderer {
           pageType: 'booking',
           alternate: paths.bookingDone(otherLang(lang), vm.viewKey),
           noindex: true,
+          footer: 'link',
         },
         (ctx) => createElement(TicketPage, { ctx, vm }),
       ),
@@ -179,6 +183,8 @@ export function createRenderer(outDir: string): Renderer {
           alternate: paths.check(otherLang(lang)),
           forms: true,
           noindex: true,
+          // DS-2, DS-22: a result shows the ticket, which carries the address.
+          footer: vm.step === 'form' ? 'address' : 'link',
         },
         (ctx) => createElement(CheckPage, { ctx, vm }),
       ),

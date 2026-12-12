@@ -49,11 +49,8 @@ export const fa: Dict = {
     alsoWritten: () => '',
     aboutLink: 'آموزش، سمت‌ها و بیمارستان‌ها',
     officeHeading: 'مطب',
-    address: 'نشانی',
     officePhone: 'تلفن مطب',
     daysAndHours: 'روزها و ساعت‌ها',
-    mapsIn: 'باز کردن نشانی در',
-    directionsLink: 'مسیر و نقشه',
     readHeading: 'پیش از مراجعه بخوانید',
     allArticles: 'همهٔ نوشته‌ها و پرسش‌ها',
     abroadHeading: 'خارج از ایران زندگی می‌کنید؟',
@@ -72,14 +69,16 @@ export const fa: Dict = {
       linkedin: { text: 'لینکدین', name: 'دکتر فردوسی در لینکدین' },
     },
   },
-  photoSlot: {
-    placeholder: 'جای عکس',
-    what: {
-      slot_3: 'نمای ساختمان از خیابان',
-      slot_4: 'ورودی و تابلوی مطب',
-      slot_5: 'اتاق معاینه یا اتاق انتظار',
+  building: {
+    slot_3: {
+      alt: () =>
+        'نمای ساختمان مطب از آن سوی خیابان، با تابلوی داروخانه و تابلوهای پزشکان بالای ورودی',
+      caption: 'ساختمان پلاک ۵۸ از آن سوی خیابان',
     },
-    ratio: '۳ در ۲',
+    slot_4: {
+      alt: (name) => `تابلوی ${name} بالای ورودی ساختمان`,
+      caption: 'این تابلو را بالای ورودی پیدا کنید',
+    },
   },
   licence: {
     label: 'پروانهٔ تبلیغات',
