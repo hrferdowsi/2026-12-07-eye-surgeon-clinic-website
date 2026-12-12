@@ -281,10 +281,9 @@ html:is([lang='en'], [lang='tg']) .bar__num {
   }
 }
 /* DS-6: Arabic and Tajik role lines are long; under 48rem the header's brand is the mark and the
-   name only (the role is on the home page and in the title), so the header stays one row. */
-html[lang='ar'] .top:not(.top--over) .brand {
-  flex: 1 1 10rem;
-}
+   name only (the role is on the home page and in the title), so the header stays one row. The
+   mockup's 10rem basis for the Arabic brand is not added, for the reason given above for English
+   (Decisions cr-1 4): it puts the switch and the menu on a second row at 320 px (header.spec.ts). */
 @media (max-width: 47.99rem) {
   html:is([lang='ar'], [lang='tg']) .brand span span {
     display: none;

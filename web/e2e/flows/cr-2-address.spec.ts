@@ -48,7 +48,9 @@ function builtPages(): string[] {
   walk(root)
   return found.filter((p) => !p.includes('/_')).sort()
 }
-const langOf = (path: string): Lang => (path.startsWith('/en/') ? 'en' : 'fa')
+/** (cr-2-T6) The page's language from its prefix: /en/, /ar/, /tg/, or none for Persian. */
+const langOf = (path: string): Lang =>
+  (/^\/(en|ar|tg)\//.exec(path)?.[1] as Lang | undefined) ?? 'fa'
 const isOffice = (path: string) => path === paths.office(langOf(path))
 
 /** The rendered text of the whole page and of its footer, and the footer's office links. */
@@ -73,7 +75,9 @@ test('BA-1, MK-3, MK-4, DS-1: outside the office page each street name appears a
 }) => {
   const pages = builtPages().filter((p) => !isOffice(p))
   expect(pages.filter((p) => p.startsWith('/en/')).length).toBeGreaterThan(10)
-  expect(pages.filter((p) => !p.startsWith('/en/')).length).toBeGreaterThan(10)
+  expect(pages.filter((p) => langOf(p) === 'fa').length).toBeGreaterThan(10)
+  for (const lang of ['ar', 'tg'] as const)
+    expect(pages.filter((p) => langOf(p) === lang).length, lang).toBeGreaterThan(5)
   for (const path of pages) {
     const lang = langOf(path)
     await page.goto(`${product.url}${path}`)
