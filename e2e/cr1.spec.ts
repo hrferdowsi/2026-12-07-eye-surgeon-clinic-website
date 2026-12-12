@@ -3,9 +3,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const RETIRED = [
-  '+989012405399',
-  '۰۹۰۱ ۲۴۰ ۵۳۹۹',
-  '0901 240 5399',
   'ساختمان پزشکان مینا',
   'مترو',
   'metro station',
@@ -14,6 +11,14 @@ const RETIRED = [
   'Before you travel',
   'جراح و متخصص چشم',
 ]
+// An Iranian mobile number (09xx xxx xxxx, +989xx, 00989xx), in Latin or Persian/Arabic digits,
+// with spaces or dashes between the digits. The clinic's configured number is a Tehran landline;
+// the booking form's example (0912 000 1234, middle group 000) is a placeholder, not a number.
+const MOBILE = /(?<!\d)(?:\+98|0098|0)[\s-]*9(?![\s-]*\d{2}[\s-]*000)(?:[\s-]*\d){9}(?!\d)/
+const latinDigits = (t: string) =>
+  t
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
 const PAGES = {
   fa: [
     '/',
@@ -74,6 +79,7 @@ test('cr-1-3 cr-1-4 cr-1-5 cr-1-8 cr-1-9 cr-1-11: no retired fact on any public 
   for (const url of [...PAGES.fa, ...PAGES.en]) {
     const body = await text(page, url)
     for (const fact of RETIRED) expect(body, `${url} still has ${fact}`).not.toContain(fact)
+    expect(latinDigits(body), `${url} shows a mobile number`).not.toMatch(MOBILE)
   }
   for (const url of ['/sitemap.xml', '/robots.txt']) {
     const res = await page.request.get(url)
