@@ -33,6 +33,8 @@ export default defineConfig({
       OUT_DIR: join(scratch, 'out'),
       DATABASE_PATH: join(scratch, 'clinic.db'),
       BACKUP_DIR: join(scratch, 'backups'),
+      // The tests that look up a wrong pair give themselves their own client address (ownClient).
+      TRUSTED_PROXY: '127.0.0.1',
       FAKE_NOW: '2026-12-12T08:00:00+03:30',
       LOG_LEVEL: 'warn',
     },

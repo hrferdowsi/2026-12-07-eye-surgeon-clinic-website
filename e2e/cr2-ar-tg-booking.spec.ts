@@ -16,7 +16,7 @@ import {
   uniqueDigits,
 } from './cr2-ar-tg-support.js'
 import { DECEMBER_AR, JALALI_AR, STREET_NAME_AR, WHEN_AR } from './ar.js'
-import { must } from './cr2-support.js'
+import { must, ownClient } from './cr2-support.js'
 
 // Monday 14 December, Arabic; Wednesday 16 December, Tajik.
 const DAY = { ar: '2026-12-14', tg: '2026-12-16' }
@@ -34,6 +34,7 @@ for (const lang of ['ar', 'tg'] as const) {
   test(`cr-2-5 BA-13 R42 BA-17: a time booked in ${lang} shows the Gregorian date with the weekday and month in the page's language, the time in Latin digits with the Tehran-time label and the Jalali date; check finds it by +, by 00 and by other digits; cancel frees the time`, async ({
     page,
   }) => {
+    await ownClient(page)
     const digits = uniqueDigits()
     const phone = `${PHONE[lang]} 770 ${digits.slice(0, 3)} ${digits.slice(3)}`
     const { reference, doneUrl } = await bookAt(page, lang, {
@@ -277,6 +278,7 @@ for (const lang of ['ar', 'tg'] as const) {
   test(`cr-2-5 R27: check or cancel with a wrong or malformed reference says so in the page's language and shows no booking (${lang})`, async ({
     page,
   }) => {
+    await ownClient(page)
     await page.goto(`/${lang}/check/`)
     await page.locator('#c-ref').fill('123')
     await page.locator('#c-tel').fill('+968 9123 4567')
