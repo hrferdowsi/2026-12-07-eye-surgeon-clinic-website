@@ -207,10 +207,13 @@ bdi,
 [dir='rtl'] .icon--dir {
   transform: scaleX(-1);
 }
+/* Hidden by its own height, not a fixed length: with text enlarged it wraps and grows, and must
+   still stay clear of the header until it has focus (WCAG 1.4.4, DS-26). */
 .skip {
   position: absolute;
   inset-inline-start: 8px;
-  top: -80px;
+  top: 0;
+  transform: translateY(-120%);
   z-index: 50;
   background: var(--sheet);
   color: var(--ink);
@@ -219,6 +222,7 @@ bdi,
 }
 .skip:focus {
   top: 8px;
+  transform: none;
 }
 
 /* ---------- buttons ---------- */
