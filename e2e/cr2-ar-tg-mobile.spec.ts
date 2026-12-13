@@ -5,11 +5,12 @@
 import { expect, test } from '@playwright/test'
 import { AREA_NAMES_AR, DOCTOR_NAME_AR, IRAN_AR } from './ar.js'
 import { must } from './cr2-support.js'
+import { areaNames } from './cr3-support.js'
 import { ALL_PAGES, SWITCH_NAMES, XLANGS, url, type XLang } from './cr2-ar-tg-support.js'
 
 const AREA_NAMES: Record<XLang, string[]> = {
   ar: AREA_NAMES_AR,
-  tg: ['Ғилайӣ ва танбалии чашм', 'Пилкҳо', 'Мачрои ашк', 'Косаи чашм', 'Катаракта'],
+  tg: areaNames('tg'),
 }
 
 for (const lang of XLANGS) {
