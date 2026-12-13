@@ -100,3 +100,15 @@ export async function bookVisit(
     .join('')
   return { reference }
 }
+
+/**
+ * Gives the page its own client address for the wrong-try limit of the check page (R27: five wrong
+ * tries per client in 15 minutes). The suite's clock is fixed, so that window never ends, and every
+ * test comes from 127.0.0.1: without this, the tests that look up a wrong pair on purpose use up
+ * the limit for all the others, and a correct lookup in whichever test runs next is refused. The
+ * server trusts the loopback address as its proxy (playwright.config.ts), so it reads this one.
+ */
+export async function ownClient(page: Page) {
+  const byte = () => s(Math.floor(Math.random() * 256))
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': `10.${byte()}.${byte()}.${byte()}` })
+}
