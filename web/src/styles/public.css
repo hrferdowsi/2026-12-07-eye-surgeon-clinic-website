@@ -71,9 +71,6 @@
     white-space: normal;
   }
 }
-.nav {
-  display: none;
-}
 .lang,
 .menu summary {
   display: inline-flex;
@@ -141,32 +138,6 @@
   }
 }
 @media (min-width: 70rem) {
-  .menu {
-    display: none;
-  }
-  .nav {
-    display: block;
-  }
-  .nav ul {
-    display: flex;
-    gap: 2px;
-  }
-  .nav a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding-inline: 10px;
-    border-radius: 10px;
-    text-decoration: none;
-    font-size: 1rem;
-    font-weight: 500;
-    background: linear-gradient(currentColor, currentColor) no-repeat 50% calc(100% - 8px) / 0 1.5px;
-    transition: background-size 220ms var(--ease-out);
-  }
-  .nav a:hover,
-  .nav a[aria-current] {
-    background-size: calc(100% - 20px) 1.5px;
-  }
   .top__book {
     display: inline-flex;
     margin-inline-start: 8px;

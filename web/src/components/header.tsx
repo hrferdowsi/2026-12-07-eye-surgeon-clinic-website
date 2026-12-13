@@ -1,6 +1,7 @@
 // Header of every public page (design-spec "What is on each screen", Header): skip link, mark
-// (with the name and role off the home page), the menu row, the language control, call and book,
-// and the menu in a native `details`, which works without script.
+// (with the name and role off the home page), the language control, call and book, and the menu
+// in a native `details`, which works without script. (cr-3, DS-28) The row of page links is
+// retired: the menu is the header's one navigation, in every language at every width.
 // (cr-2, DS-3, DS-4) The language control: on a page in four languages a `details` disclosure
 // with the globe and the four names; on a page in Persian and English the single word.
 import { paths, type CoreLang, type Lang } from '@clinic/shared'
@@ -112,13 +113,6 @@ export function Header({ ctx, home, current, languages }: HeaderProps): ReactEle
               </span>
             </a>
           )}
-          <nav className="nav" aria-label={t.siteSections}>
-            <ul>
-              {nav.main.map((item) => (
-                <Item key={item.key} item={item} {...(current === undefined ? {} : { current })} />
-              ))}
-            </ul>
-          </nav>
           {langsOf(languages).length === SWITCH_ORDER.length ? (
             <LangSwitch lang={lang} languages={languages} />
           ) : (

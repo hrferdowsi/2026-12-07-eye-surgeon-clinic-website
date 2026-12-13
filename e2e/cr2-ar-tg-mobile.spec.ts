@@ -9,7 +9,7 @@ import { ALL_PAGES, SWITCH_NAMES, XLANGS, url, type XLang } from './cr2-ar-tg-su
 
 const AREA_NAMES: Record<XLang, string[]> = {
   ar: AREA_NAMES_AR,
-  tg: ['Ғилайии чашм', 'Пилкҳо', 'Мачрои ашк', 'Косаи чашм', 'Катаракта'],
+  tg: ['Ғилайӣ ва танбалии чашм', 'Пилкҳо', 'Мачрои ашк', 'Косаи чашм', 'Катаракта'],
 }
 
 for (const lang of XLANGS) {
