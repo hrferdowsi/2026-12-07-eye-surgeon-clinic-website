@@ -12,6 +12,7 @@ related:
   - /articles/child-squint-surgery-timing/
   - /strabismus/esotropia/
   - /strabismus/exotropia/
+  - /strabismus/lazy-eye/
 ---
 
 This is general information and does not replace an examination.
