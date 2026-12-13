@@ -18,26 +18,12 @@
     break-inside: avoid;
   }
 }
-.nav a,
 .top__book,
 .lang {
   white-space: nowrap;
 }
-html:is([lang='en'], [lang='tg']) .nav a {
-  padding-inline: 8px;
-  font-size: 0.9375rem;
-}
-html:is([lang='en'], [lang='tg']) .nav {
-  display: none;
-}
-html:is([lang='en'], [lang='tg']) .menu {
-  display: block;
-}
 /* text enlarged without zooming the page: the header wraps instead of running off the screen */
 .top__in {
-  flex-wrap: wrap;
-}
-.nav ul {
   flex-wrap: wrap;
 }
 /* The other-language word is in the visitor's system font, whose width we do not know. The
@@ -125,24 +111,9 @@ html:is([lang='en'], [lang='tg']) .bar__num {
 .top__in {
   width: min(100% - 2 * var(--gut), 88rem);
 }
-/* (cr-1, Decisions cr-1 2) the row has eight items since the fifth area. The design measured
-   1373 px with a system font standing in for Vazirmatn; with the web font the eight items, the
-   brand, the number and "گرفتن نوبت" take 1394 px of row, which only the 88rem row (from 92rem,
-   1472 px) holds with room to spare. Below that the menu button stays
-   (build/cr-1/change-requests/cycle-1-frontend-developer-persian-header-row.md). */
-@media (min-width: 70rem) and (max-width: 91.99rem) {
-  html:is([lang='fa'], [lang='ar']) .nav {
-    display: none;
-  }
-  html:is([lang='fa'], [lang='ar']) .menu {
-    display: block;
-  }
-}
-@media (min-width: 70rem) {
-  html:is([lang='fa'], [lang='ar']) .nav a {
-    padding-inline: 7px;
-  }
-}
+/* (cr-3, DS-28, Decisions cr-3 1) the header's row of page links is retired: with the squint
+   area's longer name it fitted at no width. The menu button is the header's one navigation in
+   every language at every width (public.css no longer hides it from 70rem). */
 
 /* ---------- change request cr-1 (design/src/site.css) ---------- */
 /* (Decisions cr-1 1) under 60rem the hero's buttons come before the office lines, so the lines are
