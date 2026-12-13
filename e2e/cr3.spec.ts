@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { OLD_AREA_NAME_AR, OLD_DESCRIPTIONS_AR } from './ar.js'
 import { must } from './cr2-support.js'
+import { IN_ENGLISH } from './cr2-ar-tg-support.js'
 import {
   CLANGS,
   allSitemapPaths,
@@ -295,7 +296,7 @@ for (const lang of ['fa', 'en'] as const) {
     expect(text).not.toMatch(/[0-9۰-۹]+\s*(%|٪|درصد|percent|per cent)/i)
     expect(text).not.toMatch(/100%|cured for good|تضمین می/i)
     if (lang === 'fa') {
-      expect(text).not.toMatch(/[يك]/u)
+      expect(text).not.toMatch(/[\u064A\u0643]/u)
       expect(text).not.toMatch(/[٠-٩]/u)
     }
     // MK-20: no age named in years.
@@ -312,7 +313,7 @@ for (const lang of ['ar', 'tg'] as const) {
     await expect(links).toHaveCount(1)
     await expect(links).toHaveAttribute('hreflang', 'en')
     const label = await links.innerText()
-    expect(label).toMatch(lang === 'ar' ? /بالإنجليزية/ : /англисӣ/)
+    expect(label).toMatch(IN_ENGLISH[lang])
     // The topic's name is in the page's language, not the English heading.
     expect(label).not.toContain(must(lazyEye('en').front.heading, 'English heading'))
   })
