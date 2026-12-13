@@ -70,7 +70,7 @@ test('BA-19, R29: area and topic pages book with their area; every other page bo
   let withLinks = 0
   for (const path of built) {
     const res = await page.goto(`${baseUrl('sample')}${path}`)
-    expect(res?.ok() || res?.status() === 404 || res?.status() === 500, path).toBe(true)
+    expect([200, 404, 500], path).toContain(res?.status())
     const lang = (await page.locator('html').getAttribute('lang')) as Lang
     const header = await page
       .locator('a.top__book')
