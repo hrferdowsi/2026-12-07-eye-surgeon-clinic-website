@@ -1,5 +1,6 @@
 // Arabic expected strings for the cr-2 Arabic and Tajik specs. Arabic is written with U+064A and U+0643;
 // tools/scan.mjs (R2) exempts this file, so the specs import the text from here.
+import { areaNames } from './cr3-support.js'
 
 export const OFFICE_LANGUAGES_LINE_AR = /لغة العيادة هي الفارسية/
 export const TEHRAN_TIME_AR = 'بتوقيت طهران'
@@ -22,7 +23,8 @@ export const ARABIC_MONTHS = [
 ]
 export const DECEMBER_AR = 'ديسمبر'
 
-export const AREA_NAMES_AR = ['الحَوَل', 'الجفون', 'القناة الدمعية', 'محجر العين', 'الماء الأبيض']
+/** The five area names as the content files give them (cr-3-T3: read, not spelled, so a new wording does not break the suite). */
+export const AREA_NAMES_AR = areaNames('ar')
 export const DOCTOR_NAME_AR = 'فردوسي'
 export const IRAN_AR = /إيران/
 
@@ -37,3 +39,10 @@ export const REPLY_IN_ARABIC_AR = /(?:يتحدث|نتحدث|تتحدث)[^.]*ال
 
 /** Israel in Arabic spellings; the product carries none (01-scope.md constraint). */
 export const ISRAEL_AR = 'اسرائيل|إسرائيل'
+
+/** The strabismus area as the cr-3 change retired it (MK-18, MK-19): the old name and the old description. */
+export const OLD_AREA_NAME_AR = 'الحَوَل'
+export const OLD_DESCRIPTIONS_AR = [
+  'الحول (انحراف العين) عند الأطفال والكبار',
+  'الحَوَل (انحراف العين) عند الأطفال والكبار',
+]

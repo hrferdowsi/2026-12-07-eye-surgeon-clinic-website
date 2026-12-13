@@ -121,6 +121,9 @@ export async function sitemapExtra(request: APIRequestContext): Promise<string[]
 
 /** Cancels the booking the check page is showing: the page asks once more, then the first button cancels. */
 export async function cancelShownVisit(page: Page) {
+  // The lookup's answer replaces the lookup form (no reference field left). Without this wait the first click could land
+  // on the lookup's own button before the answer arrived (flaky in CI, 2026-12-14), and the second step never showed.
+  await expect(page.locator('#c-ref')).toHaveCount(0)
   const buttons = page.locator('main button[type="submit"]')
   await buttons.first().click()
   await expect(buttons).toHaveCount(2)
