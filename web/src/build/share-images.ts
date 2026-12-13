@@ -29,6 +29,21 @@ async function main(): Promise<void> {
       const font = `data:font/woff2;base64,${readFileSync(fontFor(lang).source).toString('base64')}`
       await page.setContent(shareHtml(config, lang, areas[lang], font))
       await page.evaluate(() => document.fonts.ready)
+      // (cr-3, DS-29) A longer name or area must not push text out of the image or over the band.
+      const misfit = await page.evaluate(() => {
+        const share = document.querySelector('.share')
+        const top = document.querySelector('.share > div')
+        const foot = document.querySelector('.foot')
+        if (share === null || top === null || foot === null) return 'template parts missing'
+        if (share.scrollHeight > share.clientHeight) return 'the text is taller than the image'
+        if (top.getBoundingClientRect().bottom > foot.getBoundingClientRect().top)
+          return 'the name and role run into the cream band'
+        for (const el of document.querySelectorAll('.share p, .foot span'))
+          if (el.scrollWidth > el.clientWidth + 1)
+            return `"${el.textContent}" is wider than its line`
+        return ''
+      })
+      if (misfit !== '') throw new Error(`share-${lang}.png: ${misfit}`)
       const shot = await page.screenshot({ type: 'png' })
       const png = await sharp(shot)
         .png({ palette: true, colours: 64, compressionLevel: 9 })

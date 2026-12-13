@@ -13,18 +13,27 @@ export const SHARE_SIZE = { width: 1200, height: 630 } as const
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
-/** The page Playwright screenshots. `font` is the address of the language's web font. */
 /** Each sharing image's face and name metrics (Persian and English; the Arabic and Tajik pages
  *  have no sharing image of their own yet and carry the English one, cr-2-seo-p1-2). */
 const STYLE: Record<CoreLang, { family: string; size: string; line: string; spacing: string }> = {
   fa: { family: 'Vazirmatn', size: '104', line: '1.3', spacing: '0' },
-  en: { family: 'Atkinson Hyperlegible Next', size: '100', line: '1.1', spacing: '-0.02em' },
+  // (cr-3, DS-29) 98, not the design's 100: in the web font the name is 1022 px wide at 100 px and
+  // the image has 1008 px for it, so it took two lines and left no room for the areas' second
+  // line; at 98 it is one line, as the mockup draws it.
+  en: { family: 'Atkinson Hyperlegible Next', size: '98', line: '1.1', spacing: '-0.02em' },
 }
 const ROLE: Record<CoreLang, (config: SiteConfig) => string> = {
   fa: (config) => config.doctor.role.fa,
   en: (config) => `${config.doctor.role.en}, Tehran, Iran`,
 }
 
+/** (cr-3, DS-29) The areas may take two lines; each name stays whole, its separator with it (nowrap). */
+const areaList = (names: readonly string[]) =>
+  names
+    .map((n, i) => `<span class="area">${esc(n)}${i < names.length - 1 ? ' ·' : ''}</span>`)
+    .join(' ')
+
+/** The page Playwright screenshots. `font` is the address of the language's web font. */
 export function shareHtml(
   config: SiteConfig,
   lang: CoreLang,
@@ -47,8 +56,8 @@ p{margin:0}
 .name{font-size:${STYLE[lang].size}px;font-weight:800;line-height:${STYLE[lang].line};letter-spacing:${STYLE[lang].spacing}}
 .role{font-size:44px;font-weight:500;color:#e6b04a;line-height:1.5;margin-block-start:12px}
 .foot{font-size:32px;line-height:1.5;background:#faf4ea;color:#1b2233;margin-inline:-96px;padding:29px 96px;display:flex;flex-direction:column;gap:5px;border-block-start:6px solid #b4232c}
-.foot span{white-space:nowrap}
-</style></head><body><div class="share"><div><p class="name">${esc(config.doctor.name[lang])}</p><p class="role">${esc(role)}</p></div><p class="foot"><span><b>${esc(t.officeLabel)}</b> ${esc(office)}</span><span>${esc(areaNames.join(' · '))}</span></p></div></body></html>`
+.foot>span:first-child,.area{white-space:nowrap}
+</style></head><body><div class="share"><div><p class="name">${esc(config.doctor.name[lang])}</p><p class="role">${esc(role)}</p></div><p class="foot"><span><b>${esc(t.officeLabel)}</b> ${esc(office)}</span><span>${areaList(areaNames)}</span></p></div></body></html>`
 }
 
 /** The hash of both templates, with the font addresses left out (they change per run). */
