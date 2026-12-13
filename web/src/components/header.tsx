@@ -27,14 +27,7 @@ export interface HeaderProps {
   current?: string
   /** The same page in each language it exists in. */
   languages: Alternates
-  /** (cr-3, BA-19, R29) On an area or topic page, its area id: the book button carries it as the
-   *  booking page's fragment, so the reason is already chosen there, as in the visit panel. */
-  reason?: string
 }
-
-/** The booking page, with the area as its fragment when the page belongs to one. */
-export const bookHref = (lang: Lang, reason?: string): string =>
-  reason === undefined ? paths.booking(lang) : `${paths.booking(lang)}#${reason}`
 
 function Item({ item, current, sep = false }: { item: NavItem; current?: string; sep?: boolean }) {
   return (
@@ -97,7 +90,7 @@ export function LangSwitch({
   )
 }
 
-export function Header({ ctx, home, current, languages, reason }: HeaderProps): ReactElement {
+export function Header({ ctx, home, current, languages }: HeaderProps): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
   const nav = navigation(ctx)
@@ -130,7 +123,7 @@ export function Header({ ctx, home, current, languages, reason }: HeaderProps): 
             <span className="vh">{`${t.call} `}</span>
             <bdi>{formatPhone(config.office.phone, lang)}</bdi>
           </a>
-          <a className="btn btn--s top__book" href={bookHref(lang, reason)}>
+          <a className="btn btn--s top__book" href={paths.booking(lang)}>
             {t.book}
           </a>
           <details className="menu">
@@ -165,15 +158,7 @@ export function Header({ ctx, home, current, languages, reason }: HeaderProps): 
 }
 
 /** The phone action bar (under 48rem): call in two lines, and book. On the home page it arrives late. */
-export function ActionBar({
-  ctx,
-  late,
-  reason,
-}: {
-  ctx: PageContext
-  late: boolean
-  reason?: string
-}): ReactElement {
+export function ActionBar({ ctx, late }: { ctx: PageContext; late: boolean }): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
   return (
@@ -182,7 +167,7 @@ export function ActionBar({
         <span className="bar__lbl">{t.call}</span>
         <bdi className="bar__num">{formatPhone(config.office.phone, lang)}</bdi>
       </a>
-      <a className="btn" href={bookHref(lang, reason)}>
+      <a className="btn" href={paths.booking(lang)}>
         <Icon name="calendar" />
         {t.book}
       </a>

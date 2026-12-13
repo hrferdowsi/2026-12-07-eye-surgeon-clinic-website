@@ -60,7 +60,6 @@ export function AreaPage({ ctx, area }: { ctx: ReadingContext; area: Area }): Re
       pageType="area"
       home={false}
       current={area.id}
-      reason={area.id}
       languages={keyAlternates((l) => paths.area(l, area.id))}
       first={
         <PageHead

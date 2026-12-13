@@ -56,8 +56,6 @@ export interface LayoutProps {
   children: ReactNode
   /** The reading progress line (Motion 13), decorative. */
   progress?: boolean
-  /** (cr-3, BA-19) The area id of an area or topic page, for the book buttons' fragment. */
-  reason?: string
 }
 
 export function Layout(p: LayoutProps): ReactElement {
@@ -70,13 +68,8 @@ export function Layout(p: LayoutProps): ReactElement {
         home={p.home}
         languages={p.languages}
         {...(p.current === undefined ? {} : { current: p.current })}
-        {...(p.reason === undefined ? {} : { reason: p.reason })}
       />
-      <ActionBar
-        ctx={p.ctx}
-        late={p.home}
-        {...(p.reason === undefined ? {} : { reason: p.reason })}
-      />
+      <ActionBar ctx={p.ctx} late={p.home} />
       {p.progress === true ? <div className="progress" aria-hidden="true" /> : null}
       <main id="main" className={licenceFirst ? 'licence-first' : undefined}>
         {p.first}
