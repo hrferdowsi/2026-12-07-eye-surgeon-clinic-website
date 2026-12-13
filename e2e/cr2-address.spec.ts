@@ -160,7 +160,7 @@ for (const width of [360, 768, 1024, 1280]) {
         ).toBe(true)
         if (path !== '/booking/') {
           // The booking pages themselves are the way to book (R4).
-          const book = await page.locator(`a[href="${prefix(lang)}/booking/"]`).evaluateAll(
+          const book = await page.locator(`a[href^="${prefix(lang)}/booking/"]`).evaluateAll(
             (els, h) =>
               els.some((e) => {
                 const r = e.getBoundingClientRect()
