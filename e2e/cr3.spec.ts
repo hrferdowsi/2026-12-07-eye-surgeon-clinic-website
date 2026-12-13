@@ -256,17 +256,32 @@ for (const lang of ['fa', 'en'] as const) {
     await inside(page.locator(`.bar a[href^="${lp(lang)}/booking/"]`), 'the book control')
   })
 
-  test(`BA-19 ${lang} (cr-3-sit1-regression-1): the first screen's book control leads to the booking page with #strabismus`, async ({
+  test(`BA-19 ${lang} (retest of cr-3-sit1-functional-1): the first screen's book control leads to the booking page with #strabismus`, async ({
     page,
   }) => {
-    // Green while the bug stands (cr-3-T5 will add the fragment), red when it is fixed: remove this line then.
-    test.fail(true, 'cr-3-sit1-regression-1, cr-3-sit1-functional-1')
     await page.setViewportSize({ width: 360, height: 640 })
     await page.goto(path)
     await expect(page.locator('.bar a.btn:not(.btn--line)')).toHaveAttribute(
       'href',
       `${lp(lang)}/booking/#strabismus`,
     )
+    // Following it lands on the booking page with the strabismus reason chosen.
+    await page.locator('.bar a.btn:not(.btn--line)').click()
+    await expect(page).toHaveURL(new RegExp(`${lp(lang)}/booking/#strabismus$`))
+    await expect(
+      page.locator('input[name="reason"][value="strabismus"]:visible').first(),
+    ).toBeChecked()
+  })
+
+  test(`BA-19 ${lang}: the home page's book control stays the plain booking address`, async ({
+    page,
+  }) => {
+    await page.goto(lp(lang) || '/')
+    const hrefs = await page
+      .locator('.bar a.btn:not(.btn--line)')
+      .evaluateAll((as) => as.map((a) => a.getAttribute('href')))
+    expect(hrefs.length).toBeGreaterThan(0)
+    for (const h of hrefs) expect(h).toBe(`${lp(lang)}/booking/`)
   })
 
   test(`BA-20 ${lang}: no age line while the minimum age is unset; no price, no figure, no promised result; Persian text uses Persian letters`, async ({
