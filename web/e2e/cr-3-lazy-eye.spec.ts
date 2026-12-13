@@ -1,29 +1,27 @@
 // cr-3 (BA-19, R12b): the lazy-eye topic page, opened cold at 360 by 640 px, shows without
 // scrolling the everyday title, his name and role, a call control with the office number as
-// digits, and a book control leading to the language's booking page. BA-19 also asks that this
-// control carry `#strabismus`; today the first screen's control (the action bar) leads to the
-// booking page without it, because the regression suite pins that exact address on every page
-// (e2e/cr2-address.spec.ts, BA-4). The change is ready on branch cr-3/frontend-book-fragment and
-// waits on build/cr-3/change-requests/
-// cycle-1-frontend-developer-book-fragment.md. The page's visit panel already carries
-// the fragment. The page checks (axe at 360 and 1280 px, sideways scrolling, reduced motion, no
-// script) pass on both pages and on the four strabismus area pages.
+// digits, and a book control that leads to the language's booking page with `#strabismus`
+// (cr-3-T5); following it on the product's own server, the booking form has the strabismus
+// reason chosen (R29). The page checks (axe at 360 and 1280 px, sideways scrolling, reduced
+// motion, no script) pass on both pages and on the four strabismus area pages. That every other
+// area and topic page books with its own area is cr-3-book-fragment.spec.ts.
 import { paths } from '@clinic/shared'
 import { testConfig } from '@clinic/shared/fixtures'
-import { expect, test } from '@playwright/test'
 import { formatPhone } from '../src/format.js'
 import { baseUrl } from './support/env.js'
+import { expect, test } from './flows/product.js'
 import { checkPage } from './support/page-check.js'
 
 const config = testConfig('sample')
 
 for (const lang of ['fa', 'en'] as const) {
   const path = paths.topic(lang, 'strabismus', 'lazy-eye')
-  test(`BA-19: ${path} at 360 by 640 shows the title, his name and role, call with the number and book without scrolling; the visit panel books with #strabismus`, async ({
+  test(`BA-19: ${path} at 360 by 640 shows the title, his name and role, call with the number and book to #strabismus without scrolling; following it chooses the strabismus reason`, async ({
     page,
+    product,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 })
-    const res = await page.goto(`${baseUrl('sample')}${path}`)
+    const res = await page.goto(`${product.url}${path}`)
     expect(res?.status()).toBe(200)
     await page.evaluate(() => document.fonts.ready)
     const inside = async (selector: string, what: string) => {
@@ -47,11 +45,15 @@ for (const lang of ['fa', 'en'] as const) {
     const call = `.bar a[href^="tel:"]`
     await inside(call, 'the call control')
     await expect(page.locator(call)).toContainText(number)
-    const book = `.bar a[href="${paths.booking(lang)}"]`
+    const book = `.bar a[href="${paths.booking(lang)}#strabismus"]`
     await inside(book, 'the book control')
-    await expect(page.locator(`.visit a[href="${paths.booking(lang)}#strabismus"]`)).toHaveCount(1)
     await page.locator(book).click()
-    await expect(page).toHaveURL(new RegExp(`${paths.booking(lang)}$`))
+    await expect(page).toHaveURL(new RegExp(`${paths.booking(lang)}#strabismus$`))
+    for (const region of ['#details', '[data-form-region="request"]'])
+      await expect(
+        page.locator(`${region} input[name="reason"][value="strabismus"]`),
+        `${region}: the strabismus reason is chosen`,
+      ).toBeChecked()
   })
 }
 
