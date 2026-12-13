@@ -2,7 +2,7 @@
 // browser can see: the 00 phone rule (R24) and the check-a-booking flow that shows the footer rule
 // for the result page (BA-3, DS-2). Requirements: R3, R4, R24, BA-2, BA-3, MK-2, DS-12.
 import { expect, test } from '@playwright/test'
-import { LANGS, STREETS, bookVisit, count, prefix, s } from './cr2-support.js'
+import { LANGS, STREETS, bookVisit, count, ownClient, prefix, s } from './cr2-support.js'
 
 const unique = () => `${String(Date.now()).slice(-3)} ${s(Math.floor(1000 + Math.random() * 8999))}`
 
@@ -69,6 +69,7 @@ test('cr-2 R24: a number typed with 00 for the country code is the same number a
 })
 
 test('cr-2 R24: a wrong number does not show a booking', async ({ page }) => {
+  await ownClient(page)
   const a = await bookVisit(page, 'en', { time: '17:30', phone: `0912 ${unique()}` })
   await page.goto('/en/check/')
   await page.getByLabel('Reference').fill(a.reference)
