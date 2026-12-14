@@ -113,6 +113,26 @@ function Map({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
+/** (cr-4-10, R14b, DS-43, MK-29) Under the services list: the configured line about the office's
+ *  optometrist (`line_named` once the doctor gives the name), then the office number as a call
+ *  link with the phone icon, as in the block beside the map. No heading, no drawing; nowhere else. */
+function Optometrist({ ctx }: { ctx: PageContext }): ReactElement {
+  const { line, line_named } = ctx.config.office.optometrist
+  return (
+    <>
+      <p className="services__more">{(line_named ?? line)[ctx.lang]}</p>
+      <ul className="facts">
+        <li>
+          <Icon name="phone" />
+          <span>
+            <Phone ctx={ctx} />
+          </span>
+        </li>
+      </ul>
+    </>
+  )
+}
+
 function Ways({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
   const o = places(lang).office
@@ -151,6 +171,7 @@ function Ways({ ctx }: { ctx: PageContext }): ReactElement {
               ))}
             </ul>
           </div>
+          <Optometrist ctx={ctx} />
         </div>
       </div>
     </section>

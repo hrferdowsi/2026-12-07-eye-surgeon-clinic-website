@@ -117,7 +117,11 @@ describe('office page', () => {
       expect(html).toContain(config.office.address[lang])
       expect(html).toContain(`href="${telHref(phone)}"`)
       expect(html).toContain(`<bdi>${formatPhone(phone, lang)}</bdi>`)
-      expect([...html.matchAll(/href="tel:/g)]).toHaveLength(1)
+      // The block beside the map, and (cr-4-10, DS-43) the call link after the optometrist line.
+      expect([...html.matchAll(/href="tel:/g)]).toHaveLength(2)
+      expect(new Set([...html.matchAll(/href="(tel:[^"]+)"/g)].map((m) => m[1]))).toEqual(
+        new Set([telHref(phone)]),
+      )
       expect(html.match(/<th scope="row">/g)).toHaveLength(config.hours.days.length)
       expect(html).toContain(
         `<td>${places(lang).office.span(clock(opens, lang), clock(closes, lang))}</td>`,
@@ -281,5 +285,44 @@ describe('office page', () => {
     const none = main(render(config, 'fa'))
     expect(none).not.toContain('h-look')
     expect(none).not.toContain('<figure class="shot')
+  })
+
+  // (cr-4-10, cr-4-T11) BA-35, MK-29, DS-43: under the services list, message 14 word for word in
+  // the page's language (or `line_named` once set), then the office number as a call link with the
+  // phone icon. No heading, no drawing and no name while unset.
+  it('BA-35 MK-29 DS-43: the optometrist line under the services list, then the call link, in four languages', () => {
+    const phoneIcon =
+      '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h3.5'
+    for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
+      const html = main(render(config, lang))
+      const line = config.office.optometrist.line[lang]
+      const services = html.indexOf('<ul class="services">')
+      const at = html.indexOf(`<p class="services__more">${esc(line)}</p>`)
+      expect(services, lang).toBeGreaterThan(-1)
+      expect(at, lang).toBeGreaterThan(services)
+      // Directly after the list and its wrapper, and directly before the call link.
+      expect(html.slice(html.indexOf('</ul></div>', services) + 11, at), lang).toBe('')
+      expect(html.slice(at), lang).toContain(`${esc(line)}</p><ul class="facts"><li>${phoneIcon}`)
+      const call = html.slice(at, html.indexOf('</ul>', at + 1))
+      expect(call, lang).toContain(
+        `<span><a href="${telHref(config.office.phone)}"><bdi>${formatPhone(config.office.phone, lang)}</bdi></a></span>`,
+      )
+      // No heading, drawing or name of its own.
+      const section = html.slice(services, html.indexOf('</section>', services))
+      expect(section.match(/<h[1-6]/g), lang).toBeNull()
+      expect(section, lang).not.toContain('class="sketch"')
+    }
+    expect(config.office.optometrist.line_named).toBeNull()
+  })
+
+  it('BA-35: with `line_named` set (the filled configuration) the named line shows instead', () => {
+    const filled = testConfig('filled')
+    const named = filled.office.optometrist.line_named
+    if (named === null) throw new Error('the filled configuration names the optometrist')
+    for (const lang of ['fa', 'en'] as const) {
+      const html = main(render(filled, lang))
+      expect(html).toContain(`<p class="services__more">${esc(named[lang])}</p>`)
+      expect(html).not.toContain(esc(filled.office.optometrist.line[lang]))
+    }
   })
 })
