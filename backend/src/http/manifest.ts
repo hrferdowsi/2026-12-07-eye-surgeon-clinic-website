@@ -61,5 +61,6 @@ export function contentSecurityPolicy(m: ServedManifest): string {
     "form-action 'self'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
+    "worker-src 'self'",
   ].join('; ')
 }
