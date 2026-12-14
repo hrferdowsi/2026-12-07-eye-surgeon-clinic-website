@@ -67,7 +67,9 @@ for (const lang of KEY_LANGS) {
         .map((s) => s.getAttribute('aria-labelledby'))
         .filter((id) => id !== 'name'),
     )
-    expect(order).toEqual(['h-abroad', 'h-areas', 'h-book', 'h-doc', 'h-office'])
+    // (cr-4-T15, DS-40, DS-18 amended) The Tajik page starts with the Dushanbe panel.
+    const first = lang === 'tg' ? ['h-dushanbe'] : []
+    expect(order).toEqual([...first, 'h-abroad', 'h-areas', 'h-book', 'h-doc', 'h-office'])
     await expect(page.locator('.band__side')).toHaveCount(0)
     await expect(page.locator('.band .small.soft')).toHaveText(dict(lang).home.privacyLine)
     await expect(page.locator(`a[href*="#request"]`)).toHaveCount(0)
@@ -113,29 +115,33 @@ for (const lang of KEY_LANGS) {
     const line = config.office.languages_line[lang]
     for (const path of keyPages(lang)) {
       await open(page, path)
-      const found = await page.evaluate((words) => {
-        const out: string[] = []
-        for (const a of document.querySelectorAll('a[href^="tel:"]')) {
-          // A notice shown only when sending fails is not text the page shows.
-          if (!a.checkVisibility()) continue
-          const place = a.closest('.top, .hero, .bar, dl > div, p, li')
-          if (place === null) {
-            out.push('a number outside a known place')
-            continue
+      const found = await page.evaluate(
+        ({ words, tel }) => {
+          const out: string[] = []
+          // (cr-4-T15) Only the office's number: the Dushanbe place's number is not the office's.
+          for (const a of document.querySelectorAll(`a[href="tel:${tel}"]`)) {
+            // A notice shown only when sending fails is not text the page shows.
+            if (!a.checkVisibility()) continue
+            const place = a.closest('.top, .hero, .bar, dl > div, p, li')
+            if (place === null) {
+              out.push('a number outside a known place')
+              continue
+            }
+            const text = place instanceof HTMLElement ? place.innerText : ''
+            const inBarOrHero = place.matches('.top, .hero, .bar')
+            if (inBarOrHero && text.includes(words)) out.push(`line in ${place.className}`)
+            // A number inside a content file's paragraph (marketing's words: the abroad page says the
+            // language in its next paragraph, the privacy notice does not) is the content's; the
+            // template adds nothing inside content text. Gap raised in the cycle report.
+            if (!inBarOrHero && place.closest('.prose') === null) {
+              const after = text.slice(text.indexOf(a.textContent.trim()))
+              if (!after.includes(words)) out.push(`no line after the number in ${place.tagName}`)
+            }
           }
-          const text = place instanceof HTMLElement ? place.innerText : ''
-          const inBarOrHero = place.matches('.top, .hero, .bar')
-          if (inBarOrHero && text.includes(words)) out.push(`line in ${place.className}`)
-          // A number inside a content file's paragraph (marketing's words: the abroad page says the
-          // language in its next paragraph, the privacy notice does not) is the content's; the
-          // template adds nothing inside content text. Gap raised in the cycle report.
-          if (!inBarOrHero && place.closest('.prose') === null) {
-            const after = text.slice(text.indexOf(a.textContent.trim()))
-            if (!after.includes(words)) out.push(`no line after the number in ${place.tagName}`)
-          }
-        }
-        return out
-      }, line)
+          return out
+        },
+        { words: line, tel: config.office.phone },
+      )
       expect(found, path).toEqual([])
     }
   })

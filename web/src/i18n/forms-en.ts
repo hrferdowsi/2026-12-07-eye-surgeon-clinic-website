@@ -152,7 +152,10 @@ export const formsEn: FormsDict = {
     bookAgain: 'For a new one, book another time',
   },
   abroad: {
-    heading: 'Send your details to the office',
+    heading: 'Send the office your question',
+    lead: 'If phoning Iran is hard for you, write here. The office arranges your visit with Dr Ferdousi himself.',
+    note: 'Your question',
+    whatsapp: 'Message the office on WhatsApp',
     country: 'Country you live in',
     otherCountry: 'Another country',
     whichCountry: 'Which country?',
@@ -167,7 +170,7 @@ export const formsEn: FormsDict = {
     emailOptional: '(needed only if you chose email)',
     noteHint:
       'The office may not be able to answer a note written in English. The choices above are enough to send.',
-    send: 'Send the request',
+    send: 'Send question',
   },
   notice: {
     summary: (n) => `Complete ${n} ${n === '1' ? 'thing' : 'things'}`,

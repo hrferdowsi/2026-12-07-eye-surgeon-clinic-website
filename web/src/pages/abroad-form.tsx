@@ -20,6 +20,7 @@ import {
   value,
   type FormCtx,
 } from '../components/form-parts.js'
+import { WhatsAppChip } from '../components/whatsapp.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
@@ -71,11 +72,18 @@ export function AbroadForm({
       action={paths.abroadRequest(lang)}
       noValidate
       data-form-region="abroad"
-      aria-labelledby="abroad-h"
+      aria-labelledby="h-form"
     >
-      <h2 id="abroad-h" tabIndex={-1}>
+      {/* (cr-4-T14, DS-42) The heading takes focus when a Dushanbe button leads here (#h-form). */}
+      <h2 id="h-form" tabIndex={-1}>
         {t.abroad.heading}
       </h2>
+      <p>{t.abroad.lead}</p>
+      {config.links.whatsapp === null ? null : (
+        <p>
+          <WhatsAppChip config={config} lang={lang} />
+        </p>
+      )}
       <Token token={form.token} />
       <ErrorSummary f={f} />
       {form.problem === 'failed' ? (
@@ -168,7 +176,7 @@ export function AbroadForm({
           maxLength={254}
         />
       ) : null}
-      <NoteField f={f} hint={t.abroad.noteHint} />
+      <NoteField f={f} hint={t.abroad.noteHint} label={t.abroad.note} />
       <Consent f={f} months={config.booking.retention_months} kind="request" />
       <Trap />
       <div className="btn-row">

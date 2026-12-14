@@ -171,7 +171,16 @@ export function TextField(p: TextFieldProps): ReactElement {
 }
 
 /** The optional note: 300 code points, the counter a fixed line until the script runs. */
-export function NoteField({ f, hint }: { f: FormCtx; hint?: string }): ReactElement {
+/** The note field; `label` replaces the booking's "Note" (cr-4-T14: the abroad form's question). */
+export function NoteField({
+  f,
+  hint,
+  label,
+}: {
+  f: FormCtx
+  hint?: string
+  label?: string
+}): ReactElement {
   const t = dict(f.lang).forms.booking
   const id = fieldId(f, 'note')
   const describe = [
@@ -184,7 +193,7 @@ export function NoteField({ f, hint }: { f: FormCtx; hint?: string }): ReactElem
   return (
     <div className="field">
       <label className="label" htmlFor={id}>
-        {t.note} <span className="optional">{t.optional}</span>
+        {label ?? t.note} <span className="optional">{t.optional}</span>
       </label>
       {hint === undefined ? null : (
         <p className="hint" id={`${id}-h`}>

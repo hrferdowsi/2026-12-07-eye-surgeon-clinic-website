@@ -35,6 +35,12 @@ const PATHS = {
   map: ['M9 5 3.5 7v12L9 17l6 2 5.5-2V5L15 7 9 5ZM9 5v12M15 7v12'],
   instagram: ['M16.6 7.4v.1'],
   linkedin: ['M8.2 11v5M8.2 8v.1M11.7 16v-5M11.7 13.3a2.1 2.1 0 0 1 4.2 0V16'],
+  /** (cr-4-T14, DS-42) The WhatsApp link: a plain outline in the text colour, drawn in the
+   *  design (`ICON.whatsapp`); nothing is loaded from WhatsApp. */
+  whatsapp: [
+    'M4 20l1.3-4.3A8 8 0 1 1 8.5 19L4 20Z',
+    'M9.4 8.7c-.5 2.6 2.7 5.9 5.5 5.6l.8-1.3-1.7-1.1-.8.7c-.9-.4-1.6-1.1-2-2l.7-.8-1-1.7-1.5.6Z',
+  ],
 } as const
 
 export type IconName = keyof typeof PATHS

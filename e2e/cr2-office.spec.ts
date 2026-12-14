@@ -4,17 +4,18 @@ import { createHash } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
 import { LANGS, prefix, must, s } from './cr2-support.js'
+import { doctorName } from './cr4-scratch.js'
 
 const SOUTH = { fa: 'ضلع جنوبی', en: 'south side' }
 const BUILDING_HEADING = { fa: 'ساختمان', en: 'The building' }
 const ALT = {
   fa: [
     'نمای ساختمان مطب از آن سوی خیابان، با تابلوی داروخانه و تابلوهای پزشکان بالای ورودی',
-    'تابلوی دکتر احمدعلی فردوسی بالای ورودی ساختمان',
+    `تابلوی ${doctorName('fa')} بالای ورودی ساختمان`,
   ],
   en: [
     "The office building seen from across the street, with a pharmacy sign and the doctors' panels above the entrance",
-    "Dr Ahmadali Ferdousi's panel above the building's entrance",
+    `${doctorName('en')}'s panel above the building's entrance`,
   ],
 }
 const CAPTION = {

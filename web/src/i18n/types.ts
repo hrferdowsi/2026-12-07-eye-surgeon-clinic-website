@@ -22,6 +22,20 @@ export interface Dict {
    *  close button's accessible name (content/messages.md, "First language (cr-4-7)"; the button's
    *  words are the design's drafts, changes/cr-4/designer.md). Persian never shows it: null. */
   autoNote: { text: string; keep: string } | null
+  /** (cr-4-T15, R15b, DS-39, DS-40) His practice in Dushanbe: content/messages.md, "His practice in
+   *  Dushanbe (cr-4-8)", and the design's drafted label (design spec, "(cr-4) Words this design
+   *  needs"). `callLine` is the sentence around the place's number: the text before it and after
+   *  it. `sayName` is the label before his name in Tajik letters; null on the Tajik page, whose
+   *  sentence already names him so. */
+  dushanbe: {
+    heading: string
+    lead: string
+    button: string
+    map: string
+    callLine: (place: string) => [before: string, after: string]
+    sayName: string | null
+    photoAlt: string
+  }
   officeLabel: string
   /** (cr-2) The label after a date and time (R3): "Tehran time". */
   tehranTime: string

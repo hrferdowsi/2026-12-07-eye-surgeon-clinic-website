@@ -1,7 +1,7 @@
 // Renders a checked content body (src/content/markdown.ts) as elements. Text is React text, so
 // it is escaped; links get the page's language prefix; tokens show the configured value (R17).
 import type { Lang, SiteConfig } from '@clinic/shared'
-import type { ReactElement, ReactNode } from 'react'
+import { Fragment, type ReactElement, type ReactNode } from 'react'
 import type { Block, Inline } from '../content/markdown.js'
 import { resolveLink } from '../content/links.js'
 import { prune } from '../content/prune.js'
@@ -65,7 +65,7 @@ export function InlineText({ c, p }: { c: readonly Inline[]; p: ProseContext }):
         if (value.kind === 'text') return value.text
         // formatPhone already gives the international form on English, Arabic and Tajik pages.
         const shown =
-          p.international === true
+          p.international === true || value.international === true
             ? formatPhoneIntl(value.e164, p.lang)
             : formatPhone(value.e164, p.lang)
         return (
@@ -78,7 +78,7 @@ export function InlineText({ c, p }: { c: readonly Inline[]; p: ProseContext }):
   })
 }
 
-function BlockEl({ b, p }: { b: Block; p: ProseContext }): ReactElement {
+export function BlockEl({ b, p }: { b: Block; p: ProseContext }): ReactElement {
   switch (b.t) {
     case 'h2':
       return (
@@ -116,13 +116,34 @@ function BlockEl({ b, p }: { b: Block; p: ProseContext }): ReactElement {
   }
 }
 
+/** (cr-4-T15) A `##` section the page draws itself: its heading's id, and how to draw its
+ *  heading and blocks (already pruned). */
+export interface OwnSection {
+  id: string
+  render: (heading: Block & { t: 'h2' }, blocks: readonly Block[]) => ReactElement
+}
+
 /** The body in a `.prose` column, with unset values left out (M5). */
-export function Prose({ blocks, p }: { blocks: readonly Block[]; p: ProseContext }): ReactElement {
-  return (
-    <div className="prose">
-      {prune(blocks, p.config, p.lang).map((b, i) => (
-        <BlockEl key={i} b={b} p={p} />
-      ))}
-    </div>
-  )
+export function Prose({
+  blocks,
+  p,
+  section,
+}: {
+  blocks: readonly Block[]
+  p: ProseContext
+  section?: OwnSection
+}): ReactElement {
+  const kept = prune(blocks, p.config, p.lang)
+  const out: ReactElement[] = []
+  for (let i = 0; i < kept.length; i++) {
+    const b = kept[i]
+    if (b === undefined) continue
+    if (section !== undefined && b.t === 'h2' && b.id === section.id) {
+      let end = i + 1
+      while (end < kept.length && kept[end]?.t !== 'h2') end++
+      out.push(<Fragment key={i}>{section.render(b, kept.slice(i + 1, end))}</Fragment>)
+      i = end - 1
+    } else out.push(<BlockEl key={i} b={b} p={p} />)
+  }
+  return <div className="prose">{out}</div>
 }
