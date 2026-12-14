@@ -258,9 +258,17 @@ function workerSettings(dir: string): {
 describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service worker', () => {
   it('cr-4-T7: the home pages inline the seen script with the configured persian_if_listed', () => {
     const seen = /<script>([\s\S]*?)<\/script>/.exec(page('/'))?.[1] ?? ''
-    expect(seen).toBe(seenScript(testConfig('sample').first_language.persian_if_listed))
+    const font = /\/\*root_font\*\/ "([^"]+)"/.exec(seen)?.[1] ?? ''
+    expect(font).toMatch(/^\/assets\/vazirmatn-nl\.[^/]+\.woff2$/)
+    expect(seen).toBe(seenScript(testConfig('sample').first_language.persian_if_listed, font))
     for (const path of ['/en/', '/ar/', '/tg/'])
       expect(/<script>([\s\S]*?)<\/script>/.exec(page(path))?.[1], path).toBe(seen)
+  })
+
+  it('cr-4-performance-p1-1 (D28): `/` has no static font preload; the other homes keep theirs', () => {
+    expect(page('/')).not.toMatch(/<link rel="preload" as="font"/)
+    for (const path of ['/en/', '/ar/', '/tg/'])
+      expect(page(path), path).toMatch(/<link rel="preload" as="font"/)
   })
 
   it('DS-33: the note is in the English, Arabic and Tajik home pages only, with a named close button', () => {

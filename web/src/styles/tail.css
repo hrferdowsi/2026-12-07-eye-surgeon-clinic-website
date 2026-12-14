@@ -270,6 +270,23 @@ html[lang='tg'] .addr-fa__text {
 .sticky-next .btn {
   flex: none;
 }
+/* (DS-44, bug cr-4-mobile-p1-2; not in the design, which measured the stand-in font) In the real
+   Noto Sans, «интихобкардаатон» at 200% text is 1 px wider than the whole 288 px column at 320 px,
+   and browsers have no Tajik hyphenation, so `hyphens: auto` above cannot help. Only when the bar's
+   content box is narrower than 15rem, that is only with enlarged text on a phone, the prompt takes
+   its own row and a word too long for any line breaks at the edge instead of pushing the page
+   sideways. At the default size that box is 256 px (16rem) or wider on every screen from 320 px,
+   so nothing moves. */
+.sticky-next {
+  container: next / inline-size;
+}
+@container next (width < 15rem) {
+  .sticky-next p {
+    flex-basis: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
 
 /* ---------- change request cr-4 (design/src/site.css, "(cr-4)") ---------- */
 /* (cr-4-5, DS-32) The language list: every language the page exists in, always on screen; the
