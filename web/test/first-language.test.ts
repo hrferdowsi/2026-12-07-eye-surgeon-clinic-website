@@ -10,6 +10,8 @@ interface Run {
   /** Where `location.replace` was sent, or null for "stayed". */
   moved: string | null
   classes: string[]
+  /** The links the script appended to the head (D28: the root's font preload). */
+  links: Record<string, string>[]
   local: Map<string, string>
   session: Map<string, string>
 }
@@ -21,10 +23,13 @@ interface Visit {
   local?: Record<string, string>
   session?: Record<string, string>
   now?: number
+  /** The served font path the build writes in ('' : none). */
+  font?: string
 }
 
 const NOW = Date.UTC(2026, 11, 14, 9)
 const CHROME = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36'
+const FONT = '/assets/vazirmatn-nl.0123abcd.woff2'
 
 class Store {
   constructor(readonly map: Map<string, string>) {}
@@ -44,8 +49,9 @@ function run(flag: boolean, v: Visit = {}): Run {
   const session = new Map(Object.entries(v.session ?? {}))
   const classes = new Set<string>()
   let moved: string | null = null
+  const links: Record<string, string>[] = []
   const now = v.now ?? NOW
-  runInNewContext(seenScript(flag), {
+  runInNewContext(seenScript(flag, v.font ?? FONT), {
     location: {
       pathname: v.path ?? '/',
       replace: (to: string) => {
@@ -53,12 +59,16 @@ function run(flag: boolean, v: Visit = {}): Run {
       },
     },
     navigator: { languages: v.languages, userAgent: v.userAgent ?? CHROME },
-    document: { documentElement: { classList: { add: (c: string) => classes.add(c) } } },
+    document: {
+      documentElement: { classList: { add: (c: string) => classes.add(c) } },
+      createElement: () => ({}),
+      head: { appendChild: (l: Record<string, string>) => links.push({ ...l }) },
+    },
     localStorage: new Store(local),
     sessionStorage: new Store(session),
     Date: { now: () => now },
   })
-  return { moved, classes: [...classes], local, session }
+  return { moved, classes: [...classes], links, local, session }
 }
 
 const HOME: Record<string, string | null> = { fa: null, en: '/en/', ar: '/ar/', tg: '/tg/' }
@@ -123,6 +133,42 @@ describe('first language at / (BA-26, MK-23), the shipped script in node:vm', ()
   })
 })
 
+describe('(cr-4-performance-p1-1, D28) the root adds its font preload only for a visitor who stays', () => {
+  const preload = {
+    rel: 'preload',
+    as: 'font',
+    type: 'font/woff2',
+    href: FONT,
+    crossOrigin: 'anonymous',
+  }
+
+  it('a Persian visitor on `/`: exactly one font preload, the same file, crossorigin', () => {
+    expect(run(true, { languages: ['fa-IR', 'fa'] }).links).toEqual([preload])
+  })
+
+  it('a crawler on `/` stays and gets the preload too', () => {
+    const got = run(true, { languages: ['en-US'], userAgent: 'GoogleOther' })
+    expect(got.moved).toBeNull()
+    expect(got.links).toEqual([preload])
+  })
+
+  for (const languages of [['en-US', 'en'], ['ar-IQ'], ['tg-TJ'], ['ru']])
+    it(`a visitor moved away (${languages.join(',')}): no preload`, () => {
+      const got = run(true, { languages })
+      expect(got.moved).not.toBeNull()
+      expect(got.links).toEqual([])
+    })
+
+  for (const path of ['/en/', '/ar/', '/tg/'])
+    it(`${path} adds nothing (its preload is static)`, () => {
+      expect(run(true, { path, languages: ['fa'] }).links).toEqual([])
+    })
+
+  it('no font written in: no preload', () => {
+    expect(run(true, { languages: ['fa'], font: '' }).links).toEqual([])
+  })
+})
+
 const stored = (code: unknown, until: unknown) => ({ lang: JSON.stringify({ code, until }) })
 
 describe('the stored choice (BA-28, contract "What the browser keeps")', () => {
@@ -170,6 +216,15 @@ describe('where the script never moves (MK-22, BA-27, architecture 3.8)', () => 
     'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17 Safari/605.1.15 (Applebot/0.1)',
     'SomeCrawler/1.0',
     'a-spider/2',
+    // cr-4-seo-p1-1: fetchers that do not say "bot"
+    'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0;)',
+    'Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)',
+    'GoogleOther',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GoogleOther) Chrome/140.0 Safari/537.36',
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Google-Read-Aloud',
+    'Mozilla/5.0 (compatible; Yahoo! Slurp; http://help.yahoo.com/help/us/ysearch/slurp)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0',
+    'chatgpt-user',
   ]
   for (const ua of crawlers)
     it(`a crawler stays on the Persian root: ${ua.slice(0, 50)}`, () => {
@@ -177,6 +232,19 @@ describe('where the script never moves (MK-22, BA-27, architecture 3.8)', () => 
       expect(
         run(true, { languages: ['ar'], userAgent: ua, local: stored('tg', NOW + 9) }).moved,
       ).toBeNull()
+    })
+
+  const browsers = [
+    CHROME,
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:140.0) Gecko/20100101 Firefox/140.0',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0',
+  ]
+  for (const ua of browsers)
+    it(`an ordinary browser is still moved (cr-4-seo-p1-1 matches no browser): ${ua.slice(13, 60)}`, () => {
+      expect(run(true, { languages: ['en-US'], userAgent: ua }).moved).toBe('/en/')
     })
 
   for (const path of [
@@ -237,7 +305,11 @@ describe('the note (DS-33): a class on <html> before paint, once, only where the
     runInNewContext(seenScript(true), {
       location: { pathname: '/', replace: (to: string) => (moved = to) },
       navigator: { languages: ['ar'], userAgent: CHROME },
-      document: { documentElement: { classList: { add: () => undefined } } },
+      document: {
+        documentElement: { classList: { add: () => undefined } },
+        createElement: () => ({}),
+        head: { appendChild: () => undefined },
+      },
       localStorage: refuse,
       sessionStorage: refuse,
       Date,
