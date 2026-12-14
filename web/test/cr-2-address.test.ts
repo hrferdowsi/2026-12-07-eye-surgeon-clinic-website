@@ -51,17 +51,22 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/'/g, '&#x27;').repl
 const city = { fa: 'تهران', en: 'Tehran, Iran' } as const
 
 describe('DS-1: the footer is the one place a page gives the address', () => {
-  it('shows name, "Office:" and the address, the office link, hours, number, profile line, in that order', () => {
+  // (cr-4, DS-1 amended, DS-36, DS-37) Each line with its icon; the office link under the address
+  // in the same item; after the number the line for visitors outside Iran.
+  it('shows name, "Office:" and the address with the office link, hours, number, the line for visitors outside Iran, profile line, in that order, each line with its icon', () => {
     for (const lang of LANGS)
       for (const page of [HomePage, AboutPage]) {
         const col = firstColumn(render(page, lang))
         const t = dict(lang)
+        const icon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"'
         const order = [
           `<p class="foot__name">${config.doctor.name[lang]}</p>`,
-          `<p class="foot__addr"><b>${t.officeLabel}</b> ${esc(config.office.address[lang])}</p>`,
-          `<p><a href="${lang === 'fa' ? '/office/' : '/en/office/'}">${places(lang).about.officeLink}</a></p>`,
-          `<p>${hoursLine(config, lang)}</p>`,
-          '<p><a href="tel:',
+          `<li class="foot__addr">${icon}`,
+          `<b>${t.officeLabel}</b> ${esc(config.office.address[lang])}<br/><a href="${lang === 'fa' ? '/office/' : '/en/office/'}">${places(lang).about.officeLink}</a></span></li>`,
+          `<span>${hoursLine(config, lang)}</span>`,
+          '<span><a href="tel:',
+          `<li class="foot__out">`,
+          `${esc(t.footer.outside.question)} <a href="${lang === 'fa' ? '/abroad/' : '/en/abroad/'}">${t.footer.outside.link}</a>`,
           '<p class="social small soft">',
         ].map((part) => col.indexOf(part))
         expect(order, lang).not.toContain(-1)

@@ -105,11 +105,13 @@ describe('R14a, cr-1-13: the services at the office', () => {
   })
 })
 
-describe('R6, cr-1-14: the profile links', () => {
+// (cr-4-3, DS-36, DS-27 amended) The links are glyphs: no visible word, the accessible name on the
+// link and the network's name as its `title`; the link holds one drawn icon and nothing else.
+describe('R6, cr-1-14, DS-36: the profile links', () => {
   const links = (html: string) =>
     [
       ...html.matchAll(
-        /<a href="([^"]+)" rel="noopener noreferrer" aria-label="([^"]+)">([^<]+)<\/a>/g,
+        /<a href="([^"]+)" rel="noopener noreferrer" aria-label="([^"]+)" title="([^"]+)">(<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">(?:(?!<\/svg>).)*<\/svg>)<\/a>/g,
       ),
     ].map((m) => [m[1], m[2], m[3]])
   const expected = (config: SiteConfig, lang: Lang) => {
@@ -126,7 +128,9 @@ describe('R6, cr-1-14: the profile links', () => {
       for (const page of Object.values(PAGES)) {
         const foot = footer(render(page, sample, lang))
         expect(links(foot)).toEqual(expected(sample, lang))
-        expect(foot).toContain(`<p class="social small soft">${dict(lang).footer.profiles.lead} `)
+        expect(foot).toContain(
+          `<p class="social small soft"><span>${dict(lang).footer.profiles.lead}</span> `,
+        )
         expect(foot).not.toMatch(/target=|<img|<iframe|<script/)
       }
   })

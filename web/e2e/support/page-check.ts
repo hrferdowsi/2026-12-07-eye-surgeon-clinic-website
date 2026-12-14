@@ -98,6 +98,15 @@ export async function axe(page: Page, label: string, problems: Problems): Promis
     const where = targets.slice(0, 3).join(', ')
     problems.push(`axe (${label}): ${id}: ${help} at ${where}`)
   }
+  // (cr-4-4, DS-35 e) While the menu is open its scrim lies over the whole page and takes every
+  // tap, so the page's own links under the panel are not targets until it closes.
+  const underScrim = (selector: string) =>
+    page.evaluate(
+      (sel) =>
+        document.querySelector('details.menu[open]') !== null &&
+        document.querySelector(sel)?.closest('details.menu') == null,
+      selector,
+    )
   for (const v of result.violations) {
     if (v.id !== 'target-size') {
       report(
@@ -114,7 +123,7 @@ export async function axe(page: Page, label: string, problems: Problems): Promis
         ([sel, bar]) => document.querySelector(sel)?.closest(bar) != null,
         [selector, BAR] as const,
       )
-      if (barred) inBar.push(selector)
+      if (barred && !(await underScrim(selector))) inBar.push(selector)
     }
     await page.evaluate((bar) => {
       for (const el of document.querySelectorAll<HTMLElement>(bar)) el.style.visibility = 'hidden'
@@ -123,10 +132,12 @@ export async function axe(page: Page, label: string, problems: Problems): Promis
     await page.evaluate((bar) => {
       for (const el of document.querySelectorAll<HTMLElement>(bar)) el.style.visibility = ''
     }, BAR)
-    const left = [
-      ...inBar,
-      ...again.violations.flatMap((w) => w.nodes.map((n) => n.target.join(' '))),
-    ]
+    const left = [...inBar]
+    for (const w of again.violations)
+      for (const n of w.nodes) {
+        const selector = n.target.join(' ')
+        if (!(await underScrim(selector))) left.push(selector)
+      }
     if (left.length > 0) report(v.id, v.help, left)
   }
 }
@@ -276,8 +287,19 @@ export async function checkPage(
     check,
     problems,
   )
+  // (bug cr-4-sit1-functional-1) A scroll-linked animation whose every keyframe steps (the home
+  // page's action bar under reduced motion, which appears at once when the hero's buttons have
+  // left) changes nothing gradually: it is not motion, so it is not counted.
   const running = () =>
-    calm.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length)
+    calm.evaluate(
+      () =>
+        document.getAnimations().filter((a) => {
+          if (a.playState !== 'running') return false
+          if (!(a.timeline instanceof ScrollTimeline)) return true
+          const frames = a.effect instanceof KeyframeEffect ? a.effect.getKeyframes() : []
+          return !frames.every((f) => /^(steps\(|step-)/.test(f.easing))
+        }).length,
+    )
   if ((await running()) > 0) problems.push('animation: running after load with reduced motion')
   await axe(calm, 'reduced motion', problems)
   await scrollToEnd(calm)

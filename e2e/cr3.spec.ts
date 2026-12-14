@@ -50,7 +50,9 @@ for (const lang of CLANGS) {
   }) => {
     await page.setViewportSize({ width: 320, height: 640 })
     await page.goto(`${lp(lang)}/office/`)
-    const links = (await menuPanel(page)).getByRole('link')
+    // cr-4 (DS-34): the menu is grouped; the five areas are the group heads, each holding its
+    // drawing and its name.
+    const links = (await menuPanel(page)).locator('a.mgroup__h')
     const first = links.first()
     await expect(first).toHaveText(name)
     await expect(first).toHaveAttribute('href', area(lang))
@@ -59,7 +61,11 @@ for (const lang of CLANGS) {
     const box = must(await first.boundingBox(), 'the first menu link')
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(320)
-    expect(await lineCount(first), 'the name on one line').toBe(1)
+    // cr-4 (DS-34): beside its drawing the Tajik name takes two lines, as in the design's mockups
+    // (design/shots/cr-4/menu.home.tg.360.png, .1280.png); whole either way.
+    if (lang === 'tg')
+      expect(await lineCount(first), 'the name on two lines at most').toBeLessThanOrEqual(2)
+    else expect(await lineCount(first), 'the name on one line').toBe(1)
     expect(await first.evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true)
   })
 
@@ -362,8 +368,11 @@ for (const lang of CLANGS) {
       const menuHrefs = await header
         .locator('details.menu nav a')
         .evaluateAll((els) => els.map((e) => e.getAttribute('href')))
+      // cr-4 (DS-34): the menu's clinic links include "book a visit", which the header's own book
+      // button (DS-28) also leads to; that button is not a row of page links.
       const shown = await header
         .getByRole('link')
+        .and(page.locator(':not(.top__book)'))
         .evaluateAll((els) =>
           els
             .filter((e) => e.getClientRects().length > 0 && e.checkVisibility())
@@ -387,12 +396,18 @@ for (const lang of CLANGS) {
       heights[width] = must((await header.boundingBox())?.height, 'header height')
       // Opened: the five areas first, the squint area first, by its name, on one line.
       await summary.click()
-      const links = page.locator('header details.menu nav a')
+      const links = page.locator('header details.menu nav a.mgroup__h')
       await expect(links.first()).toBeVisible()
       for (const [i, n] of areaNames(lang).entries())
         await expect(links.nth(i), `${String(width)} px`).toHaveText(n)
       await expect(links.first()).toHaveText(squint)
-      expect(await lineCount(links.first()), `${String(width)} px: the name on one line`).toBe(1)
+      if (lang === 'tg')
+        expect(
+          await lineCount(links.first()),
+          `${String(width)} px: the name on two lines at most`,
+        ).toBeLessThanOrEqual(2)
+      else
+        expect(await lineCount(links.first()), `${String(width)} px: the name on one line`).toBe(1)
       const lb = must(await links.first().boundingBox(), 'first link')
       expect(lb.x, `${String(width)} px`).toBeGreaterThanOrEqual(0)
       expect(lb.x + lb.width, `${String(width)} px`).toBeLessThanOrEqual(width)

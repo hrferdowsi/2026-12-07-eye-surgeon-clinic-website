@@ -1,9 +1,18 @@
 // What every page component reads: the configuration, the page language, the content the shared
 // layout needs, and the build's outputs (images, served asset paths).
-import { paths, type CoreLang, type Lang, type SiteConfig } from '@clinic/shared'
+import { paths, type Lang, type SiteConfig } from '@clinic/shared'
 import type { Drawing } from './drawings.js'
 import { coreDict, dict } from '../i18n/index.js'
+import { coreLang, isCoreLang } from '../i18n/langs.js'
+import type { IconName } from './icons.js'
 import type { ImageSet } from '../images/pipeline.js'
+
+/** (cr-4-2, contract "The menu's data") A topic as the menu lists it under its area. */
+export interface MenuTopic {
+  slug: string
+  /** The topic's everyday name, its `heading`. */
+  name: string
+}
 
 /** What the header, footer, home page and forms need of an area. */
 export interface AreaSummary {
@@ -11,6 +20,9 @@ export interface AreaSummary {
   drawing: Drawing | null
   name: string
   line: string
+  /** The area's topics in the area page's order; empty in Arabic and Tajik and with
+   *  `menu.show_topics` false. */
+  topics: readonly MenuTopic[]
 }
 
 export interface ArticleSummary {
@@ -32,36 +44,95 @@ export interface NavItem {
   href: string
 }
 
-/** The header's items and the menu's further ones (design/src/build.mjs, header). Readers of the
- *  English, Arabic and Tajik pages are the ones abroad (R10): their row names the abroad page,
- *  the Persian one the articles. Arabic and Tajik have no articles (R40). */
-const NAV: Record<
-  Lang,
-  (
-    i: Record<'about' | 'office' | 'abroad' | 'check', NavItem>,
-    lang: Lang,
-  ) => { main: NavItem[]; more: NavItem[] }
-> = {
-  fa: (i) => ({ main: [i.about, i.office, articlesItem('fa')], more: [i.abroad, i.check] }),
-  en: (i) => ({ main: [i.about, i.office, i.abroad], more: [articlesItem('en'), i.check] }),
-  ar: (i) => ({ main: [i.about, i.office, i.abroad], more: [i.check] }),
-  tg: (i) => ({ main: [i.about, i.office, i.abroad], more: [i.check] }),
+/** (cr-4-2, DS-34) An area group of the menu: its head, then its topics. */
+export interface MenuArea extends NavItem {
+  drawing: Drawing | null
+  topics: NavItem[]
 }
 
-function articlesItem(lang: CoreLang): NavItem {
-  return { key: 'articles', label: coreDict(lang).nav.articles, href: paths.articles(lang) }
+/** (cr-4-3, DS-34) A clinic link of the menu, with its icon. */
+export interface ClinicItem extends NavItem {
+  icon: IconName
 }
 
-export function navigation(ctx: PageContext): { main: NavItem[]; more: NavItem[] } {
+type ClinicKey = 'about' | 'office' | 'abroad' | 'articles' | 'questions' | 'booking' | 'check'
+
+/** The clinic links in the design's order (DS-34): Persian and English list the articles and
+ *  the practical questions; Arabic and Tajik have neither (R40), and there "patients from abroad"
+ *  is the contact page of that language (BA-23, BA-30). */
+const CLINIC: Record<Lang, readonly ClinicKey[]> = {
+  fa: ['about', 'office', 'abroad', 'articles', 'questions', 'booking', 'check'],
+  en: ['about', 'office', 'abroad', 'articles', 'questions', 'booking', 'check'],
+  ar: ['about', 'office', 'abroad', 'booking', 'check'],
+  tg: ['about', 'office', 'abroad', 'booking', 'check'],
+}
+
+const ICONS: Record<ClinicKey, IconName> = {
+  about: 'user',
+  office: 'pin',
+  abroad: 'plane',
+  articles: 'doc',
+  questions: 'help',
+  booking: 'calendar',
+  check: 'calcheck',
+}
+
+function clinicItem(key: ClinicKey, lang: Lang): NavItem {
+  const t = dict(lang)
+  if (key === 'articles' || key === 'questions') {
+    const core = coreLang(lang)
+    return key === 'articles'
+      ? { key, label: coreDict(core).nav.articlesMenu, href: paths.articles(core) }
+      : { key, label: coreDict(core).reading.questionsLink, href: paths.questions(core) }
+  }
+  switch (key) {
+    case 'about':
+      return { key, label: t.nav.about, href: paths.about(lang) }
+    case 'office':
+      return { key, label: t.nav.office, href: paths.office(lang) }
+    case 'abroad':
+      return { key, label: t.nav.abroad, href: paths.abroad(lang) }
+    case 'booking':
+      return { key, label: t.book, href: paths.booking(lang) }
+    case 'check':
+      return { key, label: t.nav.check, href: paths.check(lang) }
+  }
+}
+
+/** (cr-4-2, DS-34) The header's menu: the five area groups with their topics, then the clinic
+ *  links with their icons. Everything is in the served HTML (BA-24). */
+export function menu(ctx: PageContext): { areas: MenuArea[]; clinic: ClinicItem[] } {
+  const { lang } = ctx
+  return {
+    areas: ctx.areas.map((a) => ({
+      key: a.id,
+      label: a.name,
+      href: paths.area(lang, a.id),
+      drawing: a.drawing,
+      topics: a.topics.map((x) => ({
+        key: `${a.id}/${x.slug}`,
+        label: x.name,
+        href: paths.topic(lang, a.id, x.slug),
+      })),
+    })),
+    clinic: CLINIC[lang].map((key) => ({ ...clinicItem(key, lang), icon: ICONS[key] })),
+  }
+}
+
+/** The footer's two lists: the areas, and the site's other pages. (cr-4-8, DS-37) The page for
+ *  patients abroad is named once, in the line for visitors outside Iran, so it is not in "Site". */
+export function footerLinks(ctx: PageContext): { areas: NavItem[]; site: NavItem[] } {
   const { lang } = ctx
   const t = dict(lang).nav
   const areas = ctx.areas.map((a) => ({ key: a.id, label: a.name, href: paths.area(lang, a.id) }))
-  const items = {
-    about: { key: 'about', label: t.about, href: paths.about(lang) },
-    office: { key: 'office', label: t.office, href: paths.office(lang) },
-    abroad: { key: 'abroad', label: t.abroad, href: paths.abroad(lang) },
-    check: { key: 'check', label: t.check, href: paths.check(lang) },
-  }
-  const { main, more } = NAV[lang](items, lang)
-  return { main: [...areas, ...main], more }
+  const site: NavItem[] = [
+    { key: 'about', label: t.about, href: paths.about(lang) },
+    { key: 'office', label: t.office, href: paths.office(lang) },
+    ...(isCoreLang(lang)
+      ? [{ key: 'articles', label: coreDict(lang).nav.articles, href: paths.articles(lang) }]
+      : []),
+    { key: 'check', label: t.check, href: paths.check(lang) },
+    { key: 'privacy', label: t.privacy, href: paths.privacy(lang) },
+  ]
+  return { areas, site }
 }

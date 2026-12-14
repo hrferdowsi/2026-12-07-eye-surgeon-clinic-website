@@ -495,3 +495,184 @@ html[lang='tg'] .addr-fa__text {
     animation: fade 180ms ease both;
   }
 }
+
+/* (cr-4-2, DS-34) The grouped menu: one panel under the header, as wide as the page's column on a
+   phone and no taller than the screen below the header, scrolling inside itself; five area groups
+   (the drawing and the area's name as the head, its topics under it behind a rule), then the
+   clinic links with their icons. Two columns of groups from 48rem, three from 70rem; a group is
+   never split, and the clinic links run as a row across the bottom under a hairline. */
+.menu__panel {
+  inset-inline: 0;
+  width: auto;
+  max-height: calc(100dvh - 7.75rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border-radius: 20px;
+  transform-origin: top center;
+}
+[dir='ltr'] .menu__panel {
+  transform-origin: top center;
+}
+.top--over .menu__panel {
+  max-height: calc(100dvh - 5rem);
+}
+.menu__panel a {
+  line-height: 1.5;
+  padding-block: 8px;
+}
+.mgroup {
+  break-inside: avoid;
+  padding-block-end: 8px;
+}
+.mgroup__h {
+  gap: 12px;
+  min-height: 52px;
+  font-weight: 700;
+  font-size: 1.0625rem;
+}
+.menu__panel .sketch {
+  --sk-line: var(--ink);
+  --sk-white: var(--sheet);
+  --sk-accent: var(--leaf-700);
+}
+.mgroup__h .sketch {
+  flex: none;
+  box-sizing: content-box;
+  width: 56px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: var(--cream-2);
+}
+.mgroup__h[aria-current] .sketch {
+  background: var(--sheet);
+}
+.mgroup > ul {
+  margin-inline-start: 44px;
+  border-inline-start: 1.5px solid var(--rule);
+  padding-inline-start: 4px;
+}
+.mgroup--site {
+  margin-block-start: 4px;
+  padding-block: 12px 0;
+  border-block-start: 1px solid var(--rule);
+}
+.mgroup__label {
+  display: block;
+  padding-inline: 12px;
+  margin-block-end: 4px;
+  font-size: var(--t-small);
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.mgroup--site > ul {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+  gap: 0 8px;
+}
+.mgroup--site a {
+  gap: 10px;
+}
+.mgroup--site .icon {
+  flex: none;
+  color: var(--leaf-700);
+}
+.menu__panel a > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Under 22.5rem the panel's padding is 8 px, so that at 320 px the squint area's English name
+   stays on one line beside its drawing (DS-28); the Tajik name takes two lines there, as it does
+   at 360 px in the design's own mockup (shots/cr-4/menu.home.tg.360.png). */
+@media (max-width: 22.49rem) {
+  .menu__panel {
+    padding: 8px;
+  }
+}
+@media (min-width: 48rem) {
+  .menu__panel {
+    inset-inline: auto 0;
+    width: min(46rem, 100%);
+    padding: 20px;
+  }
+  .menu__groups {
+    columns: 2;
+    column-gap: 24px;
+  }
+  .mgroup--site {
+    column-span: all;
+  }
+}
+@media (min-width: 70rem) {
+  .menu__panel {
+    width: min(64rem, 100%);
+  }
+  .menu__groups {
+    columns: 3;
+  }
+}
+
+/* (cr-4-3, DS-36) The footer's contact lines with their icons, in ochre, 18 px. */
+.foot__facts {
+  display: grid;
+  gap: 12px;
+}
+.foot__facts li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.foot__facts .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-block-start: 0.35em;
+  color: var(--ochre);
+}
+.foot__facts a {
+  display: inline-block;
+  padding-block: 3px;
+  min-width: 24px;
+}
+.foot__out a {
+  font-weight: 600;
+}
+
+/* (cr-4-3, DS-36, DS-27 amended) The profile links as glyphs: each a 44 by 44 px target with a
+   24 px outline in the text colour, 4 px apart. Hover: a wash of the text colour; pressed: a
+   slight press, 140 ms (none under reduced motion, by the rule in motion.css). */
+.social {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.social a {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 160ms ease;
+}
+.social a:active {
+  transform: scale(0.94);
+}
+.social .icon {
+  width: 24px;
+  height: 24px;
+}
+@media (hover: hover) {
+  .social a:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}

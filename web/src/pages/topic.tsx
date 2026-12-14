@@ -75,6 +75,7 @@ export function TopicPage({ ctx, topic }: { ctx: ReadingContext; topic: Topic })
       pageType="topic"
       home={false}
       current={topic.area}
+      topic={topic.slug}
       reason={topic.area}
       languages={coreAlternates((l) => paths.topic(l, topic.area, topic.slug))}
       progress

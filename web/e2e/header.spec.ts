@@ -131,8 +131,9 @@ interface Ds28 {
   /** Whether call and book are shown and overlap the menu button's row. */
   callRow: boolean
   bookRow: boolean
+  /** (cr-4, DS-34) The menu's group heads: the five areas. */
   items: string[]
-  /** Lines the first menu item's text takes. */
+  /** Lines the first group head's name takes (its drawing left out). */
   firstLines: number
   scroll: number
 }
@@ -149,7 +150,7 @@ async function ds28(page: Page): Promise<Ds28> {
       const r = el.getBoundingClientRect()
       return r.width > 0 && r.top < m.bottom && r.bottom > m.top
     }
-    const first = document.querySelector('.top .menu__panel a')
+    const first = document.querySelector('.top .menu__panel .mgroup__h > span')
     let firstLines = 0
     if (first !== null) {
       const range = document.createRange()
@@ -162,7 +163,9 @@ async function ds28(page: Page): Promise<Ds28> {
       height: document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
       callRow: onRow('.top .top__call'),
       bookRow: onRow('.top .top__book'),
-      items: [...document.querySelectorAll('.top .menu__panel a')].map((a) => a.textContent.trim()),
+      items: [...document.querySelectorAll('.top .menu__panel .mgroup__h')].map((a) =>
+        a.textContent.trim(),
+      ),
       firstLines,
       scroll: document.documentElement.scrollWidth,
     }
@@ -186,7 +189,15 @@ for (const variant of ['sample', 'filled'] as const)
           expect(seen.nav, at).toBe(0)
           expect(seen.menu, at).toBe(true)
           expect(seen.items.slice(0, 5), at).toEqual(names)
-          expect(seen.firstLines, `${at}: «${names[0] ?? ''}» on one line`).toBe(1)
+          // (cr-4, DS-34) Beside its drawing the Tajik name takes two lines, as in the design's
+          // own mockups at 360 and 1280 px (shots/cr-4/menu.home.tg.360.png, .1280.png); the
+          // others keep one line.
+          if (lang === 'tg')
+            expect(
+              seen.firstLines,
+              `${at}: «${names[0] ?? ''}» on two lines at most`,
+            ).toBeLessThanOrEqual(2)
+          else expect(seen.firstLines, `${at}: «${names[0] ?? ''}» on one line`).toBe(1)
           expect(seen.scroll, at).toBeLessThanOrEqual(width)
           const callFrom = home ? 1120 : 768
           expect(seen.callRow, `${at}: call on the menu's row`).toBe(width >= callFrom)

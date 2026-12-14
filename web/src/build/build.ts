@@ -39,6 +39,7 @@ import {
   type PageWeight,
 } from './budget.js'
 import { loadContent } from '../content/loader.js'
+import { areaSummaries } from './content.js'
 import { readingPages } from './reading-pages.js'
 import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
@@ -137,8 +138,9 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
 
   const images = await processImages((opts.images ?? imageEntries)(config), productRoot, out.emit)
   const content = loadContent(opts.contentDir ?? join(productRoot, 'content'), config)
-  const summary = (lang: Lang) =>
-    content[lang].areas.map(({ id, drawing, name, line }) => ({ id, drawing, name, line }))
+  // (cr-4-2, D26) The areas with the menu's topics: the static pages and, through
+  // web-render.json, the pages the server renders read the same list.
+  const summary = (lang: Lang) => areaSummaries(content[lang], config)
   writeRenderData(outDir, {
     version: 1,
     css,
@@ -168,7 +170,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const ctx: PageContext = {
       config,
       lang,
-      areas: content[lang].areas,
+      areas: summary(lang),
       articles: content[lang].articles,
       images,
     }

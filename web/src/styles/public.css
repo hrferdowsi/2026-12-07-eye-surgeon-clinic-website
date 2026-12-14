@@ -119,11 +119,6 @@
   background: var(--rose-wash);
   font-weight: 700;
 }
-.menu__sep {
-  border-block-start: 1px solid var(--rule);
-  margin-block-start: 6px;
-  padding-block-start: 6px;
-}
 @media (hover: hover) {
   .menu summary:hover {
     background: rgb(250 244 234 / 0.14);

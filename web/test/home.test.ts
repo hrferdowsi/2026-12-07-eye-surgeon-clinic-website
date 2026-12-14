@@ -120,11 +120,11 @@ describe('home page and layout', () => {
     expect(html).not.toContain('h-read')
   })
 
-  it('design "Header": the menu is a native details element with the areas, three pages and two more', () => {
+  it('design "Header" (cr-4, DS-34): the menu is a native details element with the five area groups and the clinic group', () => {
     const html = render('sample', 'fa')
-    const panel = /<nav class="menu__panel"[^>]*><ul>([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? ''
-    expect(panel.match(/<li/g)).toHaveLength(testConfig('sample').areas.list.length + 5)
     expect(html).toContain('<details class="menu"><summary>')
+    expect(html.match(/<li class="mgroup">/g)).toHaveLength(testConfig('sample').areas.list.length)
+    expect(html.match(/<li class="mgroup mgroup--site">/g)).toHaveLength(1)
     // (cr-4, DS-32) the home page has no strip: its language list is in the header's row.
     expect(html).not.toContain('class="langbar')
   })
