@@ -72,9 +72,9 @@ export const en: Dict = {
     site: 'Site',
     general: 'The text on this site is general information and does not replace an examination.',
     profiles: {
-      lead: 'Dr Ferdowsi on:',
-      instagram: { text: 'Instagram', name: 'Dr Ferdowsi on Instagram' },
-      linkedin: { text: 'LinkedIn', name: 'Dr Ferdowsi on LinkedIn' },
+      lead: 'Dr Ferdousi on:',
+      instagram: { text: 'Instagram', name: 'Dr Ferdousi on Instagram' },
+      linkedin: { text: 'LinkedIn', name: 'Dr Ferdousi on LinkedIn' },
     },
   },
   building: {
