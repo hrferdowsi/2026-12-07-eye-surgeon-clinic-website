@@ -73,8 +73,8 @@ const TITLE_CITIES: Record<CLang, [string, string]> = {
   ar: ['طهران', 'دوشنبه'],
   tg: ['Теҳрон', 'Душанбе'],
 }
-/** MK-25: "clinic" only inside the configured place name. In Arabic the site's own word for the office is
- *  «العيادة» (messages.md), so only the bare noun «عيادة» (a clinic) counts there. */
+/** MK-25: "clinic" only inside the configured place name. In the Arabic edition the site's own word for the
+ *  office is the definite form (see messages.md), so only the bare indefinite noun counts there. */
 const CLINIC_WORD: Record<CLang, RegExp> = {
   fa: /کلینیک/u,
   en: /clinic/i,
