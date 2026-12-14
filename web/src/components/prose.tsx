@@ -65,7 +65,7 @@ export function InlineText({ c, p }: { c: readonly Inline[]; p: ProseContext }):
         if (value.kind === 'text') return value.text
         // formatPhone already gives the international form on English, Arabic and Tajik pages.
         const shown =
-          p.international === true
+          p.international === true || value.international === true
             ? formatPhoneIntl(value.e164, p.lang)
             : formatPhone(value.e164, p.lang)
         return (
