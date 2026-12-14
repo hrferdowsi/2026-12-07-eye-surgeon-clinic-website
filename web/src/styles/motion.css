@@ -228,16 +228,9 @@
         opacity: 0.35;
       }
     }
-    @keyframes sink-text {
-      to {
-        transform: translateY(22%);
-      }
-    }
-    .hero__body {
-      animation: sink-text linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 90svh;
-    }
+    /* (cr-4-6, DS-38) the hero's text no longer sinks: sinking carried its last line, the office
+       hours, under the sheet as soon as the reader scrolled. Only the photograph sinks and dims;
+       the text scrolls with the page, so the sheet never covers it. */
     .hero__name {
       animation: rise-clip 760ms var(--ease-expo) 260ms both;
     }
@@ -475,11 +468,6 @@
   @supports (animation-timeline: view()) {
     .seen .hero__photo {
       animation: sink linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 90svh;
-    }
-    .seen .hero__body {
-      animation: sink-text linear both;
       animation-timeline: scroll(root);
       animation-range: 0 90svh;
     }
