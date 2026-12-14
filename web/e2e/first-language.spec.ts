@@ -322,3 +322,69 @@ test.describe('DS-33: the note', () => {
     await close()
   })
 })
+
+test.describe('cr-4-performance-p1-1 (architecture D28, 3.8): the root preloads its font only for a visitor who stays', () => {
+  /** Opens / in a fresh context and lists the font files requested until the fonts are ready. */
+  async function fontsAtRoot(
+    browser: Browser,
+    options: BrowserContextOptions,
+  ): Promise<{ to: string; fonts: string[]; preloads: (string | null)[] }> {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...options })
+    const page = await context.newPage()
+    const fonts: string[] = []
+    page.on('request', (r) => {
+      if (r.resourceType() === 'font' || r.url().endsWith('.woff2'))
+        fonts.push(new URL(r.url()).pathname)
+    })
+    await page.goto(`${base}/`, { waitUntil: 'load' })
+    await page.evaluate(() => document.fonts.ready)
+    await page.waitForTimeout(300)
+    const preloads = await page
+      .locator('link[rel=preload][as=font]')
+      .evaluateAll((links) => links.map((l) => l.getAttribute('href')))
+    const to = pathOf(page)
+    await context.close()
+    return { to, fonts, preloads }
+  }
+
+  for (const locale of ['en-US', 'tg-TJ'])
+    test(`locale ${locale}: / moves on and no Vazirmatn file is requested`, async ({ browser }) => {
+      const got = await fontsAtRoot(browser, { locale })
+      expect(got.to).not.toBe('/')
+      expect(got.fonts.filter((f) => f.includes('vazirmatn'))).toEqual([])
+    })
+
+  test('Persian: / requests exactly one font file, the one its script preloads (crossorigin)', async ({
+    browser,
+  }) => {
+    const got = await fontsAtRoot(browser, { locale: 'fa-IR' })
+    expect(got.to).toBe('/')
+    expect(got.fonts).toHaveLength(1)
+    expect(got.fonts[0]).toMatch(/\/assets\/vazirmatn-nl\.[^/]+\.woff2$/)
+    expect(got.preloads).toEqual([got.fonts[0]])
+  })
+
+  test('the root HTML carries no static font preload; the image preload stays', async ({
+    request,
+  }) => {
+    const html = await (await request.get(`${base}/`)).text()
+    expect(html).not.toMatch(/<link rel="preload" as="font"/)
+    expect(html).toMatch(/<link rel="preload" as="image"/)
+  })
+})
+
+test.describe('cr-4-seo-p1-1: named fetchers that do not say "bot" stay on the Persian root', () => {
+  for (const userAgent of [
+    'Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GoogleOther) Chrome/140.0 Safari/537.36',
+    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36 Google-Read-Aloud',
+    'Mozilla/5.0 (compatible; Yahoo! Slurp; http://help.yahoo.com/help/us/ysearch/slurp)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0',
+  ])
+    test(userAgent.slice(0, 60), async ({ browser }) => {
+      const { page, close } = await open(browser, '/', { locale: 'en-US', userAgent })
+      expect(pathOf(page)).toBe('/')
+      await expect(page.locator('html')).toHaveAttribute('lang', 'fa')
+      await close()
+    })
+})

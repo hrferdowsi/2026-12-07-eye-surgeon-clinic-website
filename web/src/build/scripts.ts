@@ -23,15 +23,18 @@ function fill(js: string, marker: RegExp, value: string, name: string): string {
 }
 
 /** (cr-4-T7) The inlined `seen` script of the home pages, exactly as shipped, with the
- *  configured first-language flag (first_language.persian_if_listed, MK-23) written in. */
-export function seenScript(persianIfListed: boolean): string {
+ *  configured first-language flag (first_language.persian_if_listed, MK-23) written in, and
+ *  (cr-4-performance-p1-1, D28) the served path of the Persian font the root preloads when the
+ *  visitor stays on it; '' adds no preload. */
+export function seenScript(persianIfListed: boolean, rootFont = ''): string {
+  const flagged = fill(
+    readScript('seen.js'),
+    /\/\*persian_if_listed\*\/ (true|false)/,
+    `/*persian_if_listed*/ ${String(persianIfListed)}`,
+    'seen.js',
+  )
   return minifyScript(
-    fill(
-      readScript('seen.js'),
-      /\/\*persian_if_listed\*\/ (true|false)/,
-      `/*persian_if_listed*/ ${String(persianIfListed)}`,
-      'seen.js',
-    ),
+    fill(flagged, /\/\*root_font\*\/ ''/, `/*root_font*/ ${JSON.stringify(rootFont)}`, 'seen.js'),
   )
 }
 
