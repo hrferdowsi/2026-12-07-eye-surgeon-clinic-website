@@ -138,7 +138,7 @@ describe('home page and layout', () => {
   }
   // The names each page's served fonts cannot draw (Vazirmatn: Arabic script; Atkinson: Latin;
   // Noto Sans: Latin and Cyrillic; the Arabic page has Vazirmatn and Atkinson).
-  const SYS: Record<string, string[]> = {
+  const SYS: Record<'fa' | 'en' | 'ar' | 'tg', string[]> = {
     fa: ['en', 'tg'],
     en: ['fa', 'ar', 'tg'],
     ar: ['tg'],
