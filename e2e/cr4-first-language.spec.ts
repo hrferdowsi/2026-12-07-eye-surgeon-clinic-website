@@ -354,7 +354,7 @@ for (const lang of CLANGS) {
     const sentence: Record<CLang, string> = {
       fa: 'مرورگر فقط زبانی را که انتخاب کرده‌اید نگه می‌دارد',
       en: 'The browser keeps only the language you chose',
-      ar: 'يحفظ المتصفح فقط اللغة التي اخترتها',
+      ar: '\u064aحفظ المتصفح فقط اللغة الت\u064a اخترتها',
       tg: 'Браузер танҳо забони интихобкардаи шуморо нигоҳ медорад',
     }
     expect(text).toContain(sentence[lang])
@@ -424,7 +424,7 @@ const NOTE: Record<
     locale: 'en-GB',
   },
   ar: {
-    text: /تظهر هذه الصفحة بالعربية بسبب لغة متصفحك\./,
+    text: /تظهر هذه الصفحة بالعرب\u064aة بسبب لغة متصفح\u0643\./,
     close: /./,
     dir: 'rtl',
     locale: 'ar-IQ',
