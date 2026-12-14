@@ -136,6 +136,14 @@ describe('home page and layout', () => {
     ar: 'العربية',
     tg: 'Тоҷикӣ',
   }
+  // The names each page's served fonts cannot draw (Vazirmatn: Arabic script; Atkinson: Latin;
+  // Noto Sans: Latin and Cyrillic; the Arabic page has Vazirmatn and Atkinson).
+  const SYS: Record<string, string[]> = {
+    fa: ['en', 'tg'],
+    en: ['fa', 'ar', 'tg'],
+    ar: ['tg'],
+    tg: ['fa', 'ar'],
+  }
   it('DS-32 (cr-4-5): the home page lists the four languages in the header row, each a plain link, nothing that opens', () => {
     for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
       const html = render('sample', lang)
@@ -162,10 +170,14 @@ describe('home page and layout', () => {
       expect(links.map((m) => m[6])).toEqual(['fa', 'en', 'ar', 'tg'].map((l) => NAMES[l]))
       expect(list.match(/aria-current="true"/g)).toHaveLength(1)
       expect(list).toMatch(new RegExp(`lang="${lang}"[^>]*aria-current="true"`))
-      // Names other than the page's own are in the system font (F9, DS-8).
+      // A name the page's own fonts cannot draw is in the system font (F9, DS-8, BA-12).
       for (const m of links)
         expect(m[5], `${lang}: ${m[2] ?? ''}`).toBe(
-          m[2] === lang ? ' aria-current="true"' : ' class="lang sys"',
+          m[2] === lang
+            ? ' aria-current="true"'
+            : SYS[lang].includes(m[2] ?? '')
+              ? ' class="lang sys"'
+              : ' class="lang"',
         )
     }
   })

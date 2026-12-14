@@ -45,9 +45,23 @@ function Item({ item, current, sep = false }: { item: NavItem; current?: string;
  *  the fixed order fa, en, ar, tg (four on a key page, Persian and English on any other). Each
  *  name is a plain link to the same page in that language, in its own `lang`, `dir` and
  *  `hreflang`; the current one is a link to the page itself with `aria-current="true"`. Nothing
- *  opens, so nothing can stay open over the menu (DS-35 e). A name other than the page's own is
- *  set in the system font (`sys`, F9), so the list never downloads another language's font file
- *  (DS-8); `lang` marks those links as "another language". */
+ *  opens, so nothing can stay open over the menu (DS-35 e). `lang` marks a link as "another
+ *  language". */
+
+/** The names a page's own served fonts draw (BA-12, DS-8): Vazirmatn draws Arabic script, the
+ *  Arabic page adds Atkinson for Latin, the Tajik page's Noto Sans draws Latin and Cyrillic. Any
+ *  other name is set in the system font (`sys`, F9), so the list never downloads another
+ *  language's font file for one word (DS-8; section 10's font row). */
+const DRAWN_BY_PAGE_FONT: Record<Lang, readonly Lang[]> = {
+  fa: ['fa', 'ar'],
+  en: ['en'],
+  ar: ['fa', 'en', 'ar'],
+  tg: ['en', 'tg'],
+}
+
+const linkClass = (page: Lang, name: Lang): string | undefined =>
+  name === page ? undefined : DRAWN_BY_PAGE_FONT[page].includes(name) ? 'lang' : 'lang sys'
+
 export function LangList({ lang, languages }: { lang: Lang; languages: Alternates }): ReactElement {
   return (
     <nav className="langs" aria-label={LANG_INFO[lang].languageWord}>
@@ -60,7 +74,7 @@ export function LangList({ lang, languages }: { lang: Lang; languages: Alternate
               lang={l}
               dir={LANG_INFO[l].dir}
               hrefLang={l}
-              className={l === lang ? undefined : 'lang sys'}
+              className={linkClass(lang, l)}
               aria-current={l === lang ? 'true' : undefined}
             >
               {LANG_INFO[l].name}

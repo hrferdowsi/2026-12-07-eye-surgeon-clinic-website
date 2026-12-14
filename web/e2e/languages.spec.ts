@@ -231,7 +231,7 @@ for (const path of ['/', '/en/office/', '/ar/_gallery/booking/', '/strabismus/ch
     await expect(page.locator('.langs a').nth(1)).toBeFocused()
   })
 
-// The names other than the page's own are in the visitor's system font (F9, DS-8), whose width
+// A name the page's own fonts cannot draw is in the visitor's system font (F9, DS-8), whose width
 // differs by machine: this pipeline's Linux draws them wider than macOS. So that the answer does
 // not depend on the machine, each such name is given a fixed width: what macOS draws under 30rem
 // (45, 58, 47 and 60 px, measured on the product in cr-4-T3) and 3 px more.

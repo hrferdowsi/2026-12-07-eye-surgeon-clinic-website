@@ -275,9 +275,10 @@ html[lang='tg'] .addr-fa__text {
 /* (cr-4-5, DS-32) The language list: every language the page exists in, always on screen; the
    current one in cream, bold, with an ochre line under it (never colour alone). On the home page
    it sits in the header's row; on every other page in a strip above the header. It is a list of
-   links: nothing opens, nothing can stay open. A name other than the page's own is in the system
-   font (.sys in base.css; F9, DS-8), not the design's per-language faces, so the list never
-   downloads another language's font file. */
+   links: nothing opens, nothing can stay open. A name is drawn by the page's own served fonts
+   where they draw its script, and otherwise by the system font (.sys in base.css; header.tsx,
+   DRAWN_BY_PAGE_FONT), not by the design's per-language faces, so the list never downloads
+   another language's font file (DS-8). */
 .langs {
   display: flex;
   flex-wrap: wrap;
