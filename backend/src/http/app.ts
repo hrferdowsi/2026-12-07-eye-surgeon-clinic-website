@@ -123,6 +123,10 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
     setHeaders: (reply, path) => {
       const asset = relative(deps.manifest.publicRoot, path).startsWith(`assets${sep}`)
       reply.header('cache-control', asset ? IMMUTABLE : 'no-cache')
+      // cr-4: the service worker is a built file at the root; it is not fingerprinted.
+      if (relative(deps.manifest.publicRoot, path) === 'sw.js') {
+        reply.header('content-type', 'text/javascript; charset=utf-8')
+      }
     },
   })
 

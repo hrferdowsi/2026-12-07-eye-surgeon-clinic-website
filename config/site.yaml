@@ -8,11 +8,11 @@
 
 site:
   url:
-    value: 'https://dr-ferdowsi.example'
+    value: 'https://dr-ferdousi.example'
     class: 1
     confirmed: false
     sample: true
-    source: 'stand-in until the user has a domain (R18)'
+    source: 'stand-in until the user has a domain (R18); changes/cr-4/request.md item cr-4-1 (MK-21: no old spelling in any built page)'
   search_verification:
     value: null
     class: 3
@@ -22,11 +22,11 @@ doctor:
   name:
     value:
       fa: 'دکتر احمدعلی فردوسی'
-      en: 'Dr Ahmadali Ferdowsi'
+      en: 'Dr Ahmadali Ferdousi'
       ar: 'الدكتور أحمد علي فردوسي'
       tg: 'Духтур Аҳмадалӣ Фирдавсӣ'
     class: 1
-    source: '00-brief.md; business-plan.md section 9 item 1'
+    source: '00-brief.md; business-plan.md section 9 item 1; changes/cr-4/request.md item cr-4-1 (the Latin name)'
   role:
     value:
       fa: 'جراح و فوق‌تخصص چشم'
@@ -37,9 +37,9 @@ doctor:
     confirmed: true
     source: 'changes/cr-1/request.md item cr-1-3; business-plan.md section 9 item 2'
   other_spellings:
-    value: ['Ahmad Ali Ferdowsi', 'Ahmad Ali Ferdosi']
+    value: ['Ahmad Ali Ferdosi']
     class: 2
-    source: 'research/doctor-profile-second-pass.md; business-plan.md section 9 item 1'
+    source: 'research/doctor-profile-second-pass.md; business-plan.md section 9 item 1; marketing-plan.md decision 54 (cr-4: the old Latin spelling is dropped)'
   posts:
     value:
       - fa: 'عضو هیئت علمی دانشگاه علوم پزشکی شهید بهشتی'
@@ -163,11 +163,11 @@ office:
   location_line:
     value:
       fa: 'از خیابان شریعتی وارد خیابان زیبا (کودکان میناب) شوید. ساختمان پلاک ۵۸ در ضلع جنوبی آن است، دست راست وقتی از شریعتی می‌آیید، و نام دکتر فردوسی روی تابلوی بالای ورودی است.'
-      en: "From Shariati St, turn into Ziba St (Koodakan-e Minab). No. 58 is on its south side, on your right as you come from Shariati St, with Dr Ferdowsi's name on the panel above the entrance."
+      en: "From Shariati St, turn into Ziba St (Koodakan-e Minab). No. 58 is on its south side, on your right as you come from Shariati St, with Dr Ferdousi's name on the panel above the entrance."
       ar: 'من شارع شريعتي ادخل شارع زيبا (كودكان ميناب). المبنى رقم 58 على جانبه الجنوبي، على يمينك وأنت قادم من شارع شريعتي، واسم الدكتور فردوسي على اللوحة فوق المدخل.'
       tg: 'Аз хиёбони Шариатӣ ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои рақами 58 дар тарафи ҷанубии он аст, дар тарафи рости шумо, вақте ки аз хиёбони Шариатӣ меоед, ва номи духтур Фирдавсӣ дар лавҳаи болои даромадгоҳ навишта шудааст.'
     class: 2
-    source: 'changes/cr-2/request.md item cr-2-4a; content/messages.md (Change request cr-2); R14'
+    source: 'changes/cr-2/request.md item cr-2-4a; content/messages.md (Change request cr-2, English corrected in cr-4); R14'
   services:
     value:
       - id: glasses
@@ -194,6 +194,19 @@ office:
     value: null
     class: 3
     source: 'R14: exit, walking time, parking; business-plan.md section 9 item 7'
+  optometrist:
+    line:
+      value:
+        fa: 'بینایی‌سنج (اپتومتریست) مطب در معاینه‌ها به دکتر فردوسی کمک می‌کند و برخی معاینه‌های دیگر چشم را هم انجام می‌دهد. برای پرسیدن دربارهٔ این معاینه‌ها، یا هر پرسش دیگری، با مطب تماس بگیرید.'
+        en: "The office's optometrist assists Dr Ferdousi in examinations and also does some other eye examinations. To ask about these, or with any other question, phone the office."
+        ar: 'يساعد أخصائي البصريات في العيادة الدكتور فردوسي في الفحوص، ويُجري أيضًا بعض فحوص العين الأخرى. للسؤال عن هذه الفحوص أو عن أي أمر آخر، اتصل بالعيادة.'
+        tg: 'Оптометристи кабинет дар муоинаҳо ба духтур Фирдавсӣ кӯмак мекунад ва баъзе муоинаҳои дигари чашмро низ анҷом медиҳад. Барои пурсидан дар бораи ин муоинаҳо ё бо ҳар саволи дигар ба кабинет занг занед.'
+      class: 2
+      source: 'changes/cr-4/request.md item cr-4-10; R14b; content/messages.md (Change request cr-4, message 14); content/to-confirm.md item 82 (the examinations)'
+    line_named:
+      value: null
+      class: 3
+      source: 'R14b; content/to-confirm.md item 82: the same line naming the optometrist, written by marketing once the doctor gives the name'
   languages_line:
     value:
       ar: 'لغة العيادة هي الفارسية.'
@@ -341,6 +354,48 @@ abroad:
     class: 3
     source: 'R15'
 
+first_language:
+  persian_if_listed:
+    value: true
+    class: 2
+    source: 'changes/cr-4/request.md item cr-4-7, user decision 3; R1a; MK-23; build/manager-decisions.md cr-4 decision 3 (provisional, the question is with the user)'
+
+menu:
+  show_topics:
+    value: true
+    class: 2
+    source: 'changes/cr-4/request.md item cr-4-2; R6b; BA-25'
+
+dushanbe:
+  place:
+    value:
+      fa: 'کلینیک بین‌المللی ابن سینا'
+      en: 'Ibn Sina International Clinic'
+      ar: 'عيادة ابن سينا الدولية'
+      tg: 'Клиникаи байналмилалии Ибни Сино'
+    class: 2
+    source: "changes/cr-4/request.md item cr-4-8 (the user's map link); content/messages.md (Change request cr-4); content/to-confirm.md item 83 (official names)"
+  address:
+    value:
+      fa: 'تاجیکستان، دوشنبه، خیابان فاتح نیازی، شمارهٔ ۳۴، کد پستی ۷۳۴۰۰۰'
+      en: '34 Fotekh Niyozi St, Dushanbe 734000, Tajikistan'
+      ar: 'طاجيكستان، دوشنبه، شارع فاتح نيازي، رقم 34، الرمز البريدي 734000'
+      tg: 'Тоҷикистон, Душанбе, кӯчаи Фотеҳ Ниёзӣ 34, 734000'
+    class: 2
+    source: 'changes/cr-4/request.md user decision 4; content/messages.md (Change request cr-4)'
+  phone:
+    value: '+992446400102'
+    class: 2
+    source: 'changes/cr-4/request.md user decision 4; content/to-confirm.md item 83 (whether it books him)'
+  map:
+    value: 'https://maps.app.goo.gl/Sj4Ug8r8wdjaBijG9'
+    class: 2
+    source: 'changes/cr-4/request.md user decision 4 (a plain anchor, architecture 7 cr-4)'
+  days:
+    value: null
+    class: 3
+    source: 'R15b; content/to-confirm.md item 83: his days in Dushanbe'
+
 areas:
   list:
     value:
@@ -404,3 +459,12 @@ photos:
       slot_5: placeholder
     class: 2
     source: "R8; changes/cr-2/request.md items cr-2-2 and cr-2-4c (the designer's crops); design-spec.md Photographs, DS-15; business-plan.md section 9 item 16"
+  dushanbe:
+    file:
+      value: content/photos/dushanbe-visit.webp
+      class: 2
+      source: 'changes/cr-4/request.md user decision 4 (used as is: no crop; metadata and colour profile stripped, pixels in sRGB); R15c'
+    consent_confirmed:
+      value: false
+      class: 2
+      source: '01-scope.md constraint 2 (a patient photograph only with consent); R15c; BA-34; content/to-confirm.md item 84. false: the photo is shown nowhere'

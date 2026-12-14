@@ -58,6 +58,11 @@ export function releaseProblems(tree: unknown, drawing: MapDrawing | null): stri
     if (e.class !== 3 && !e.confirmed)
       problems.push(`${e.key}: class ${String(e.class)} value not confirmed`)
   }
+  if (!config.photos.dushanbe.consent_confirmed) {
+    problems.push(
+      `photos.dushanbe.consent_confirmed: the patient's consent to ${config.photos.dushanbe.file} is not confirmed; the photo is shown nowhere until it is (R15c, scope constraint 2)`,
+    )
+  }
   if (SAMPLE_HOST.test(new URL(config.site.url).hostname)) {
     problems.push(`site.url: ${config.site.url} is the sample address`)
   }

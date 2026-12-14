@@ -2,11 +2,23 @@
 // page's first screen (BA-9, M1), the way to book and call from the first screen (BA-4), and no sideways
 // scrolling (01-scope.md success criterion 2). Also the retests of cr-2-sit1-mobile-1 and cr-2-sit1-functional-1
 // on the new pages.
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { AREA_NAMES_AR, DOCTOR_NAME_AR, IRAN_AR } from './ar.js'
 import { must } from './cr2-support.js'
 import { areaNames } from './cr3-support.js'
 import { ALL_PAGES, SWITCH_NAMES, XLANGS, url, type XLang } from './cr2-ar-tg-support.js'
+
+// cr-4 stopgap (tech lead, cr-4-T1; replaced by cr-4-T16): cr-4-T3 (DS-32) shows the language list
+// open, without the cr-2 disclosure. These helpers work with either markup: they open the
+// disclosure only where it still exists, and otherwise take the always-visible `.langs` list.
+async function openLangs(page: Page) {
+  const summary = page.locator('.langs summary')
+  if ((await summary.count()) > 0) await summary.click()
+}
+async function langControl(page: Page) {
+  const summary = page.locator('.langs summary')
+  return (await summary.count()) > 0 ? summary : page.locator('.langs').first()
+}
 
 const AREA_NAMES: Record<XLang, string[]> = {
   ar: AREA_NAMES_AR,
@@ -20,15 +32,17 @@ for (const lang of XLANGS) {
     await page.setViewportSize({ width: 320, height: 640 })
     for (const p of ['', 'office/', 'booking/', 'abroad/', 'strabismus/', 'check/', 'privacy/']) {
       await page.goto(url(lang, p))
-      const control = page.locator('.langs summary')
+      const control = await langControl(page)
       await expect(control, url(lang, p)).toBeVisible()
       const box = must(await control.boundingBox(), 'the language control')
       expect(box.y + box.height, `${url(lang, p)} inside the first screen`).toBeLessThanOrEqual(640)
       expect(box.x, url(lang, p)).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width, url(lang, p)).toBeLessThanOrEqual(320)
-      // Opened from the keyboard.
-      await control.focus()
-      await page.keyboard.press('Enter')
+      // Opened from the keyboard, where a disclosure still exists (cr-4 stopgap).
+      if ((await page.locator('.langs summary').count()) > 0) {
+        await control.focus()
+        await page.keyboard.press('Enter')
+      }
       const links = page.locator('.langs a')
       await expect(links, url(lang, p)).toHaveCount(4)
       expect(await links.allInnerTexts(), url(lang, p)).toEqual(SWITCH_NAMES)
@@ -52,7 +66,7 @@ for (const lang of XLANGS) {
   }) => {
     await page.setViewportSize({ width: 360, height: 640 })
     await page.goto(url(lang, 'office/'))
-    await page.locator('.langs summary').click()
+    await openLangs(page)
     const other: XLang = lang === 'ar' ? 'tg' : 'ar'
     await page.locator(`.langs a[hreflang="${other}"]`).click()
     await expect(page).toHaveURL(new RegExp(`/${other}/office/$`))
@@ -177,7 +191,7 @@ test('cr-2-5 BA-6: on the Persian and English key pages the control offers all f
 }) => {
   for (const p of ['/', '/en/', '/office/', '/en/booking/']) {
     await page.goto(p)
-    await page.locator('.langs summary').click()
+    await openLangs(page)
     expect(await page.locator('.langs a').allInnerTexts(), p).toEqual(SWITCH_NAMES)
   }
 })

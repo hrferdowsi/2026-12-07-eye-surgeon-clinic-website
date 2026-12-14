@@ -236,7 +236,7 @@ describe('office page', () => {
           'ساختمان پلاک ۵۸ از آن سوی خیابان',
         ],
         panel: [
-          'تابلوی دکتر احمدعلی فردوسی بالای ورودی ساختمان',
+          `تابلوی ${config.doctor.name.fa} بالای ورودی ساختمان`,
           'این تابلو را بالای ورودی پیدا کنید',
         ],
       },
@@ -247,7 +247,7 @@ describe('office page', () => {
           'No. 58 from across the street',
         ],
         panel: [
-          "Dr Ahmadali Ferdowsi's panel above the building's entrance",
+          `${config.doctor.name.en}'s panel above the building's entrance`,
           'Look for this panel above the entrance',
         ],
       },

@@ -125,15 +125,41 @@ describe('home page and layout', () => {
     const panel = /<nav class="menu__panel"[^>]*><ul>([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? ''
     expect(panel.match(/<li/g)).toHaveLength(testConfig('sample').areas.list.length + 5)
     expect(html).toContain('<details class="menu"><summary>')
-    expect(html).not.toMatch(/class="lang( sys)?"/)
+    // (cr-4, DS-32) the home page has no strip: its language list is in the header's row.
+    expect(html).not.toContain('class="langbar')
   })
 
-  it('DS-3: a four-language page has the switch: a disclosure with the globe, the name, and four links in fixed order', () => {
+  // MK-5: each language's own name in its own script.
+  const NAMES: Record<string, string> = {
+    fa: 'فارسی',
+    en: 'English',
+    ar: 'العربية',
+    tg: 'Тоҷикӣ',
+  }
+  // The names each page's served fonts cannot draw (Vazirmatn: Arabic script; Atkinson: Latin;
+  // Noto Sans: Latin and Cyrillic; the Arabic page has Vazirmatn and Atkinson).
+  const SYS: Record<'fa' | 'en' | 'ar' | 'tg', string[]> = {
+    fa: ['en', 'tg'],
+    en: ['fa', 'ar', 'tg'],
+    ar: ['tg'],
+    tg: ['fa', 'ar'],
+  }
+  it('DS-32 (cr-4-5): the home page lists the four languages in the header row, each a plain link, nothing that opens', () => {
     for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
       const html = render('sample', lang)
-      const sw = /<details class="langs">([\s\S]*?)<\/details>/.exec(html)?.[1] ?? ''
-      expect(sw, lang).toContain('<svg class="icon"')
-      const links = [...sw.matchAll(/<a href="([^"]*)" lang="(\w+)" dir="(\w+)" hrefLang="(\w+)"/g)]
+      expect(html, lang).not.toContain('<details class="langs"')
+      expect(html, lang).not.toContain('langs__')
+      const header = /<header[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? ''
+      const list =
+        new RegExp(
+          `<nav class="langs" aria-label="${LANG_INFO[lang].languageWord}">([\\s\\S]*?)</nav>`,
+        ).exec(header)?.[1] ?? ''
+      expect(list, lang).toMatch(/^<svg class="icon"[^>]*aria-hidden="true"/)
+      const links = [
+        ...list.matchAll(
+          /<a href="([^"]*)" lang="(\w+)" dir="(\w+)" hrefLang="(\w+)"([^>]*)>([^<]*)<\/a>/g,
+        ),
+      ]
       expect(
         links.map((m) => m[2]),
         lang,
@@ -141,15 +167,18 @@ describe('home page and layout', () => {
       expect(links.map((m) => m[1])).toEqual(['/', '/en/', '/ar/', '/tg/'])
       for (const m of links) expect(m[4]).toBe(m[2])
       expect(links.map((m) => m[3])).toEqual(['rtl', 'ltr', 'rtl', 'ltr'])
-      expect(sw.match(/aria-current="true"/g)).toHaveLength(1)
-      expect(sw).toMatch(new RegExp(`lang="${lang}"[^>]*aria-current="true"`))
+      expect(links.map((m) => m[6])).toEqual(['fa', 'en', 'ar', 'tg'].map((l) => NAMES[l]))
+      expect(list.match(/aria-current="true"/g)).toHaveLength(1)
+      expect(list).toMatch(new RegExp(`lang="${lang}"[^>]*aria-current="true"`))
+      // A name the page's own fonts cannot draw is in the system font (F9, DS-8, BA-12).
+      for (const m of links)
+        expect(m[5], `${lang}: ${m[2] ?? ''}`).toBe(
+          m[2] === lang
+            ? ' aria-current="true"'
+            : SYS[lang].includes(m[2] ?? '')
+              ? ' class="lang sys"'
+              : ' class="lang"',
+        )
     }
-    for (const lang of ['ar', 'tg'] as const)
-      expect(render('sample', lang)).toContain(
-        `<span class="vh">${LANG_INFO[lang].languageWord}: </span><span class="langs__name">${LANG_INFO[lang].name}</span>`,
-      )
-    expect(render('sample', 'tg')).toContain(
-      '<span class="vh">Забон: </span><span class="langs__name">Тоҷикӣ</span>',
-    )
   })
 })

@@ -20,21 +20,25 @@ import { PRODUCT_ROOT, SAMPLE_CONFIG_PATH } from '../src/fixtures/index.js'
 const tree = readYaml(SAMPLE_CONFIG_PATH)
 const drawn = { lat: 35.76342180918459, lng: 51.444962346314256 }
 
-/** A copy of the repository's configuration with every entry confirmed and nothing sample. */
+/** The entry node at a dotted key path ("office.optometrist.line"). */
+function nodeAt(tree: unknown, key: string): Record<string, unknown> {
+  let node: unknown = tree
+  for (const part of key.split('.')) node = (node as Record<string, unknown>)[part]
+  return node as Record<string, unknown>
+}
+
+/** A copy of the repository's configuration with every entry confirmed, nothing sample, and the
+ *  patient's consent to the Dushanbe photo marked (cr-4). */
 function confirmed(): Record<string, unknown> {
-  const copy = structuredClone(tree) as Record<string, Record<string, Record<string, unknown>>>
+  const copy = structuredClone(tree) as Record<string, unknown>
   for (const e of entriesOf(copy)) {
-    const [group = '', key = ''] = e.key.split('.')
-    const node = copy[group]?.[key]
-    if (node) {
-      node.confirmed = true
-      node.sample = false
-    }
+    const node = nodeAt(copy, e.key)
+    node.confirmed = true
+    node.sample = false
   }
-  const site = copy.site?.url
-  if (site) site.value = 'https://dr-ferdowsi.ir'
-  const linkedin = copy.links?.linkedin
-  if (linkedin) linkedin.value = 'https://www.linkedin.com/in/dr-ferdowsi'
+  nodeAt(copy, 'site.url').value = 'https://dr-ferdousi.ir'
+  nodeAt(copy, 'links.linkedin').value = 'https://www.linkedin.com/in/dr-ferdousi'
+  nodeAt(copy, 'photos.dushanbe.consent_confirmed').value = true
   return copy
 }
 
@@ -81,10 +85,29 @@ describe('release check (R5, R14)', () => {
 
   it('R18: fails for the sample site address alone', () => {
     const t = confirmed() as { site: { url: { value: string } } }
-    t.site.url.value = 'https://dr-ferdowsi.example'
+    t.site.url.value = 'https://dr-ferdousi.example'
     expect(releaseProblems(t, drawn)).toEqual([
-      'site.url: https://dr-ferdowsi.example is the sample address',
+      'site.url: https://dr-ferdousi.example is the sample address',
     ])
+  })
+
+  it('cr-4 (R15c, scope constraint 2): fails naming the photo while the consent mark is off', () => {
+    const repo = releaseProblems(
+      tree,
+      readMapDrawing(join(PRODUCT_ROOT, 'config', 'map-drawing.yaml')),
+    )
+    expect(
+      repo.some((p) =>
+        p.startsWith(
+          "photos.dushanbe.consent_confirmed: the patient's consent to content/photos/dushanbe-visit.webp is not confirmed",
+        ),
+      ),
+    ).toBe(true)
+    const t = confirmed()
+    nodeAt(t, 'photos.dushanbe.consent_confirmed').value = false
+    expect(releaseProblems(t, drawn)).toHaveLength(1)
+    expect(releaseProblems(t, drawn)[0]).toMatch(/^photos\.dushanbe\.consent_confirmed: /)
+    expect(releaseProblems(confirmed(), drawn).join('\n')).not.toContain('photos.dushanbe')
   })
 
   it('R14: fails when the map drawing was made for other coordinates, or is missing', () => {

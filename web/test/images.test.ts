@@ -165,6 +165,8 @@ describe('image pipeline', () => {
 })
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
+/** (cr-4-T2, standards 13a) The English name, from the configuration. */
+const NAME_EN = testConfig('sample').doctor.name.en
 
 describe('Picture and the building photographs', () => {
   it('M7: Picture takes width, height, srcset and sizes from the pipeline only', () => {
@@ -196,14 +198,12 @@ describe('Picture and the building photographs', () => {
       createElement(BuildingShot, {
         slot: 'slot_4',
         lang: 'en',
-        name: 'Dr Ahmadali Ferdowsi',
+        name: NAME_EN,
         image: panel,
       }),
     )
     expect(out).toMatch(/^<figure class="shot shot--panel"><picture>/)
-    expect(out).toContain(
-      'alt="Dr Ahmadali Ferdowsi&#x27;s panel above the building&#x27;s entrance"',
-    )
+    expect(out).toContain(`alt="${NAME_EN}&#x27;s panel above the building&#x27;s entrance"`)
     expect(out).toContain('<figcaption>Look for this panel above the entrance</figcaption>')
     expect(out).toContain(panel.src)
     const unset = html(

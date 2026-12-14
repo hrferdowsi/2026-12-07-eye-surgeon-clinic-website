@@ -53,7 +53,17 @@ const FILLED: Record<string, unknown> = {
   ),
   'abroad.contact_line': t('راه تماس نمونه', 'Sample way to reach the office'),
   'abroad.airport_line': t('خط نمونهٔ فرودگاه', 'Sample airport line'),
+  // (cr-4, BA-31) WhatsApp is offered exactly when its link is set.
+  'abroad.ways': ['call', 'whatsapp'],
   'links.whatsapp': 'https://wa.me/989120000011',
+  'office.optometrist.line_named': t(
+    'بینایی‌سنج نمونه، بینایی‌سنج مطب، در معاینه‌ها کمک می‌کند (نمونه).',
+    "Sample Name, the office's optometrist, assists in examinations (sample).",
+  ),
+  'dushanbe.days': t(
+    'دکتر معمولاً در هفتهٔ اول هر ماه در دوشنبه است (نمونه).',
+    'He is usually in Dushanbe in the first week of each month (sample).',
+  ),
   'links.instagram': 'https://www.instagram.com/sample.example',
   'links.hospital': 'https://hospital.example',
   'licence.box': {

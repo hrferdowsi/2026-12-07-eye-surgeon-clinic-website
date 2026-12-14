@@ -134,13 +134,28 @@ describe('BA-5, BA-6: Arabic and Tajik key pages from the existing templates', (
     }
   })
 
-  it('DS-4: a page in Persian and English only keeps the single word and no globe', () => {
-    for (const path of ['/strabismus/children/', '/en/strabismus/children/', '/articles/']) {
+  it('DS-32 (cr-4-5): a page in Persian and English only lists those two in the strip above the header, nothing that opens', () => {
+    for (const [path, lang] of [
+      ['/strabismus/children/', 'fa'],
+      ['/en/strabismus/children/', 'en'],
+      ['/articles/', 'fa'],
+    ] as const) {
       const page = html(path)
-      expect(page, path).not.toContain('class="langs"')
-      expect(page, path).toMatch(
-        /<a class="lang( sys)?" href="[^"]+" lang="(fa|en)" hrefLang="(fa|en)">/,
-      )
+      expect(page, path).not.toContain('<details class="langs"')
+      const strip =
+        /<div class="langbar on-dark"><div class="langbar__in">(<nav class="langs"[\s\S]*?<\/nav>)<\/div><\/div><header/.exec(
+          page,
+        )?.[1] ?? ''
+      const links = [
+        ...strip.matchAll(/<a href="[^"]+" lang="(\w+)" dir="(\w+)" hrefLang="(\w+)"[^>]*>/g),
+      ]
+      expect(
+        links.map((m) => m[1]),
+        path,
+      ).toEqual(['fa', 'en'])
+      for (const m of links) expect(m[3]).toBe(m[1])
+      expect(strip.match(/aria-current="true"/g), path).toHaveLength(1)
+      expect(strip, path).toMatch(new RegExp(`lang="${lang}"[^>]*aria-current="true"`))
     }
   })
 
@@ -254,8 +269,8 @@ describe('BA-10, MK-10, D18: links on Arabic and Tajik pages', () => {
     for (const lang of ['ar', 'tg'] as const) {
       let english = 0
       for (const p of pagesIn(lang)) {
-        // The switch's four links are the one place a page links to its other languages.
-        const page = html(p.path).replace(/<details class="langs">[\s\S]*?<\/details>/, '')
+        // The language list (DS-32) is the one place a page links to its other languages.
+        const page = html(p.path).replace(/<nav class="langs"[\s\S]*?<\/nav>/, '')
         for (const m of page.matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)) {
           const attrs = m[1] ?? ''
           const href = /href="([^"]*)"/.exec(attrs)?.[1] ?? ''

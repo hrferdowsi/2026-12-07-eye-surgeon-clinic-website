@@ -10,7 +10,7 @@ Stand-ins that must be replaced before the site is published.
 
 | Key | Value now | Source |
 |---|---|---|
-| `site.url` | `https://dr-ferdowsi.example` | stand-in until the user has a domain (R18) |
+| `site.url` | `https://dr-ferdousi.example` | stand-in until the user has a domain (R18); changes/cr-4/request.md item cr-4-1 (MK-21: no old spelling in any built page) |
 | `links.linkedin` | `https://www.linkedin.com/in/REPLACE-ME` | changes/cr-1/request.md item cr-1-14: placeholder until the doctor gives the address |
 
 ## Not yet confirmed (class 1 and class 2)
@@ -19,9 +19,9 @@ Shown on the site now; each needs the doctor to confirm it.
 
 | Key | Value now | Source |
 |---|---|---|
-| `site.url` | `https://dr-ferdowsi.example` | stand-in until the user has a domain (R18) |
-| `doctor.name` | `{"fa":"دکتر احمدعلی فردوسی","en":"Dr Ahmadali Ferdowsi","ar":"الدكتور أحمد علي فردوسي","tg":"Духтур Аҳмадалӣ Фирдавсӣ"}` | 00-brief.md; business-plan.md section 9 item 1 |
-| `doctor.other_spellings` | `["Ahmad Ali Ferdowsi","Ahmad Ali Ferdosi"]` | research/doctor-profile-second-pass.md; business-plan.md section 9 item 1 |
+| `site.url` | `https://dr-ferdousi.example` | stand-in until the user has a domain (R18); changes/cr-4/request.md item cr-4-1 (MK-21: no old spelling in any built page) |
+| `doctor.name` | `{"fa":"دکتر احمدعلی فردوسی","en":"Dr Ahmadali Ferdousi","ar":"الدكتور أحمد علي فردوسي","tg":"Духтур Аҳмадалӣ Фирдавсӣ"}` | 00-brief.md; business-plan.md section 9 item 1; changes/cr-4/request.md item cr-4-1 (the Latin name) |
+| `doctor.other_spellings` | `["Ahmad Ali Ferdosi"]` | research/doctor-profile-second-pass.md; business-plan.md section 9 item 1; marketing-plan.md decision 54 (cr-4: the old Latin spelling is dropped) |
 | `doctor.posts` | `[{"fa":"عضو هیئت علمی دانشگاه علوم پزشکی شهید بهشتی","en":"Faculty member, Shahid Beheshti University of Medical Sciences","ar":"عضو الهيئة التدريسية في جامعة الشهيد بهشتي للعلوم الطبية","tg":"Узви ҳайати илмии Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ"},{"fa":"جراح بیمارستان چشم‌پزشکی نگاه","en":"Surgeon at Negah Eye Hospital","ar":"جرّاح في مستشفى نگاه للعيون","tg":"Ҷарроҳи беморхонаи чашми «Нигоҳ»"}]` | marketing-plan.md section 3 message 2; business-plan.md section 9 items 4 and 5 |
 | `doctor.training` | `[{"fa":"متولد ۱۳۳۸ در بادرود، استان اصفهان","en":"Born in 1959 in Badrud, Isfahan Province","ar":"وُلد عام 1959 في بادرود، محافظة أصفهان","tg":"Соли 1959 дар Бодруд, вилояти Исфаҳон таваллуд шудааст"},{"fa":"دبیرستان در کاشان","en":"School in Kashan","ar":"الدراسة الثانوية في كاشان","tg":"Мактаби миёна дар Кошон"},{"fa":"دکترای پزشکی، دانشگاه علوم پزشکی اصفهان","en":"Medical degree, Isfahan University of Medical Sciences","ar":"شهادة الطب، جامعة أصفهان للعلوم الطبية","tg":"Дипломи духтурӣ, Донишгоҳи улуми тиббии Исфаҳон"},{"fa":"فلوشیپ اربیت و پلاستیک، دانشگاه علوم پزشکی شهید بهشتی","en":"Orbit & Plastic Fellowship, Shahid Beheshti University of Medical Sciences","ar":"زمالة في جراحة محجر العين والجراحة الترميمية للعين، جامعة الشهيد بهشتي للعلوم الطبية","tg":"Феллоушип дар ҷарроҳии орбита ва ҷарроҳии пластикии чашм, Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ"}]` | 01-scope.md change 5; changes/cr-1/request.md item cr-1-3 (fellowship entry) |
 | `doctor.personal_note` | `{"fa":"به موسیقی سنتی ایرانی، طبیعت، باغبانی و مستندهای تاریخی ایران علاقه دارد و بیشتر وقت آزادش را با خانواده‌اش می‌گذراند.","en":"He enjoys traditional Iranian music, nature, gardening and historical documentaries about Iran, and spends most of his free time with his family.","ar":"يحب الموسيقى الإيرانية التقليدية والطبيعة والبستنة والأفلام الوثائقية عن تاريخ إيران، ويقضي معظم وقت فراغه مع عائلته.","tg":"Ӯ мусиқии анъанавии эронӣ, табиат, боғдорӣ ва филмҳои мустанади таърихи Эронро дӯст медорад ва бештари вақти холии худро бо оилааш мегузаронад."}` | 01-scope.md change 4 |
@@ -30,8 +30,9 @@ Shown on the site now; each needs the doctor to confirm it.
 | `office.coordinates` | `{"lat":35.76342180918459,"lng":51.444962346314256}` | 01-scope.md change 3 |
 | `office.map_links` | `{"google":"https://maps.app.goo.gl/ctnFoHr6AJNbm7JB8","neshan":"https://neshan.org/maps/@{lat},{lng},17.0z","balad":"https://balad.ir/location?latitude={lat}&longitude={lng}&zoom=17"}` | 01-scope.md change 3 (google); research/clinic-location-and-map-links.md (neshan, balad: undocumented formats) |
 | `office.map_links_on` | `true` | R6; business-plan.md section 9 item 14 |
-| `office.location_line` | `{"fa":"از خیابان شریعتی وارد خیابان زیبا (کودکان میناب) شوید. ساختمان پلاک ۵۸ در ضلع جنوبی آن است، دست راست وقتی از شریعتی می‌آیید، و نام دکتر فردوسی روی تابلوی بالای ورودی است.","en":"From Shariati St, turn into Ziba St (Koodakan-e Minab). No. 58 is on its south side, on your right as you come from Shariati St, with Dr Ferdowsi's name on the panel above the entrance.","ar":"من شارع شريعتي ادخل شارع زيبا (كودكان ميناب). المبنى رقم 58 على جانبه الجنوبي، على يمينك وأنت قادم من شارع شريعتي، واسم الدكتور فردوسي على اللوحة فوق المدخل.","tg":"Аз хиёбони Шариатӣ ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои рақами 58 дар тарафи ҷанубии он аст, дар тарафи рости шумо, вақте ки аз хиёбони Шариатӣ меоед, ва номи духтур Фирдавсӣ дар лавҳаи болои даромадгоҳ навишта шудааст."}` | changes/cr-2/request.md item cr-2-4a; content/messages.md (Change request cr-2); R14 |
+| `office.location_line` | `{"fa":"از خیابان شریعتی وارد خیابان زیبا (کودکان میناب) شوید. ساختمان پلاک ۵۸ در ضلع جنوبی آن است، دست راست وقتی از شریعتی می‌آیید، و نام دکتر فردوسی روی تابلوی بالای ورودی است.","en":"From Shariati St, turn into Ziba St (Koodakan-e Minab). No. 58 is on its south side, on your right as you come from Shariati St, with Dr Ferdousi's name on the panel above the entrance.","ar":"من شارع شريعتي ادخل شارع زيبا (كودكان ميناب). المبنى رقم 58 على جانبه الجنوبي، على يمينك وأنت قادم من شارع شريعتي، واسم الدكتور فردوسي على اللوحة فوق المدخل.","tg":"Аз хиёбони Шариатӣ ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои рақами 58 дар тарафи ҷанубии он аст, дар тарафи рости шумо, вақте ки аз хиёбони Шариатӣ меоед, ва номи духтур Фирдавсӣ дар лавҳаи болои даромадгоҳ навишта шудааст."}` | changes/cr-2/request.md item cr-2-4a; content/messages.md (Change request cr-2, English corrected in cr-4); R14 |
 | `office.services` | `[{"id":"glasses","name":{"fa":"تجویز عینک","en":"Prescriptions for glasses","ar":"وصف النظارات","tg":"Таъйини айнак"}},{"id":"contact-lenses","name":{"fa":"تجویز لنز تماسی","en":"Prescriptions for contact lenses","ar":"وصف العدسات اللاصقة","tg":"Таъйини линзаҳои контактӣ"}},{"id":"botox","name":{"fa":"تزریق بوتاکس","en":"Botox (botulinum toxin) injection","ar":"حقن البوتوكس (توكسين البوتولينوم)","tg":"Сӯзандоруи ботокс (токсини ботулинум)"}}]` | changes/cr-1/request.md item cr-1-13; R14a; content/messages.md (Change request cr-1) |
+| `office.optometrist.line` | `{"fa":"بینایی‌سنج (اپتومتریست) مطب در معاینه‌ها به دکتر فردوسی کمک می‌کند و برخی معاینه‌های دیگر چشم را هم انجام می‌دهد. برای پرسیدن دربارهٔ این معاینه‌ها، یا هر پرسش دیگری، با مطب تماس بگیرید.","en":"The office's optometrist assists Dr Ferdousi in examinations and also does some other eye examinations. To ask about these, or with any other question, phone the office.","ar":"يساعد أخصائي البصريات في العيادة الدكتور فردوسي في الفحوص، ويُجري أيضًا بعض فحوص العين الأخرى. للسؤال عن هذه الفحوص أو عن أي أمر آخر، اتصل بالعيادة.","tg":"Оптометристи кабинет дар муоинаҳо ба духтур Фирдавсӣ кӯмак мекунад ва баъзе муоинаҳои дигари чашмро низ анҷом медиҳад. Барои пурсидан дар бораи ин муоинаҳо ё бо ҳар саволи дигар ба кабинет занг занед."}` | changes/cr-4/request.md item cr-4-10; R14b; content/messages.md (Change request cr-4, message 14); content/to-confirm.md item 82 (the examinations) |
 | `office.languages_line` | `{"ar":"لغة العيادة هي الفارسية.","tg":"Дар кабинет бо забони форсӣ гап мезананд."}` | changes/cr-2/request.md item cr-2-5; R44; business-plan.md section 9 item 11 |
 | `hours.days` | `["sat","mon","wed"]` | 00-brief.md; business-plan.md section 9 item 7 |
 | `booking.slot_minutes` | `15` | business-plan.md section 4 C; business-plan.md section 9 item 10 |
@@ -51,12 +52,20 @@ Shown on the site now; each needs the doctor to confirm it.
 | `abroad.ways` | `["call"]` | R15; business-plan.md section 9 item 11 |
 | `abroad.removed_countries` | `["IL"]` | R15; business-plan.md section 9 item 20; 01-scope.md constraint of 2026-12-13 (nothing related to Israel), bug cr-2-sit1-pen-01 |
 | `abroad.countries_first` | `{"ar":["IQ","SA","KW","AE","QA","BH","OM"],"tg":["TJ"]}` | changes/cr-2/request.md item cr-2-5; R45 |
+| `first_language.persian_if_listed` | `true` | changes/cr-4/request.md item cr-4-7, user decision 3; R1a; MK-23; build/manager-decisions.md cr-4 decision 3 (provisional, the question is with the user) |
+| `menu.show_topics` | `true` | changes/cr-4/request.md item cr-4-2; R6b; BA-25 |
+| `dushanbe.place` | `{"fa":"کلینیک بین‌المللی ابن سینا","en":"Ibn Sina International Clinic","ar":"عيادة ابن سينا الدولية","tg":"Клиникаи байналмилалии Ибни Сино"}` | changes/cr-4/request.md item cr-4-8 (the user's map link); content/messages.md (Change request cr-4); content/to-confirm.md item 83 (official names) |
+| `dushanbe.address` | `{"fa":"تاجیکستان، دوشنبه، خیابان فاتح نیازی، شمارهٔ ۳۴، کد پستی ۷۳۴۰۰۰","en":"34 Fotekh Niyozi St, Dushanbe 734000, Tajikistan","ar":"طاجيكستان، دوشنبه، شارع فاتح نيازي، رقم 34، الرمز البريدي 734000","tg":"Тоҷикистон, Душанбе, кӯчаи Фотеҳ Ниёзӣ 34, 734000"}` | changes/cr-4/request.md user decision 4; content/messages.md (Change request cr-4) |
+| `dushanbe.phone` | `+992446400102` | changes/cr-4/request.md user decision 4; content/to-confirm.md item 83 (whether it books him) |
+| `dushanbe.map` | `https://maps.app.goo.gl/Sj4Ug8r8wdjaBijG9` | changes/cr-4/request.md user decision 4 (a plain anchor, architecture 7 cr-4) |
 | `areas.list` | `[{"id":"strabismus","drawing":"squint"},{"id":"eyelids","drawing":"eyelid"},{"id":"tear-ducts","drawing":"tear"},{"id":"orbit","drawing":"orbit"},{"id":"cataract-lasik-glaucoma","drawing":"cataract"}]` | 01-scope.md change 3; changes/cr-1/request.md item cr-1-12 (R12a); business-plan.md section 9 item 9 |
 | `identity.eye_mark` | `true` | R6; business-plan.md section 9 item 14 |
 | `identity.sprig` | `true` | R6; business-plan.md section 9 item 14 |
 | `identity.strings` | `true` | R6; business-plan.md section 9 item 14 |
 | `identity.tab_icon` | `letter` | R6; business-plan.md section 9 item 14 (letter or square) |
 | `photos.slots` | `{"slot_3":{"photo":"content/photos/building-front.jpg"},"slot_4":{"photo":"content/photos/doctor-panel.jpg"},"slot_5":"placeholder"}` | R8; changes/cr-2/request.md items cr-2-2 and cr-2-4c (the designer's crops); design-spec.md Photographs, DS-15; business-plan.md section 9 item 16 |
+| `photos.dushanbe.file` | `content/photos/dushanbe-visit.webp` | changes/cr-4/request.md user decision 4 (used as is: no crop; metadata and colour profile stripped, pixels in sRGB); R15c |
+| `photos.dushanbe.consent_confirmed` | `false` | 01-scope.md constraint 2 (a patient photograph only with consent); R15c; BA-34; content/to-confirm.md item 84. false: the photo is shown nowhere |
 
 ## Unset (class 3)
 
@@ -69,6 +78,7 @@ Shown nowhere until the doctor supplies them.
 | `doctor.publications` | unset | business-plan.md section 9 item 4 |
 | `doctor.experience_line` | unset | business-plan.md section 9 item 13 |
 | `office.directions` | unset | R14: exit, walking time, parking; business-plan.md section 9 item 7 |
+| `office.optometrist.line_named` | unset | R14b; content/to-confirm.md item 82: the same line naming the optometrist, written by marketing once the doctor gives the name |
 | `office.visit_fee` | unset | business-plan.md section 9 item 12 |
 | `office.insurers` | unset | business-plan.md section 9 item 12 |
 | `office.maintainer` | unset | business-plan.md section 9 item 18; R17 |
@@ -77,6 +87,7 @@ Shown nowhere until the doctor supplies them.
 | `abroad.reply_language` | unset | R15; business-plan.md section 9 item 11 |
 | `abroad.contact_line` | unset | R15 |
 | `abroad.airport_line` | unset | R15 |
+| `dushanbe.days` | unset | R15b; content/to-confirm.md item 83: his days in Dushanbe |
 | `links.whatsapp` | unset | R6; business-plan.md section 9 item 6 |
 | `links.hospital` | unset | R6; off until the doctor decides |
 | `licence.box` | unset | R7; business-plan.md section 9 item 14; { text: {fa, en}, qr: file, side: file, position: above_footer \| after_first_screen, page_types: [...] } |

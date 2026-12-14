@@ -125,6 +125,12 @@ const fields = z.strictObject({
         .max(6),
     ),
     directions: optional(z.array(text).min(1)),
+    // (cr-4, R14b) The optometrist's line on the office page; `line_named` replaces it once the
+    // doctor gives the name (a whole configured line, no templating in code).
+    optometrist: z.strictObject({
+      line: entry(2, text),
+      line_named: optional(text),
+    }),
     languages_line: entry(1, z.strictObject({ ar: line, tg: line })),
     visit_fee: optional(text),
     insurers: optional(z.array(text).min(1)),
@@ -169,6 +175,23 @@ const fields = z.strictObject({
     contact_line: optional(text),
     airport_line: optional(text),
   }),
+  // (cr-4, R1a, MK-23) true: Persian when `fa` is anywhere in the browser's list; false: the
+  // first of the four languages in the list's order. Inlined into the root script by the build.
+  first_language: z.strictObject({
+    persian_if_listed: entry(2, z.boolean()),
+  }),
+  // (cr-4, R6b, BA-25) false leaves every topic out of the menu.
+  menu: z.strictObject({
+    show_topics: entry(2, z.boolean()),
+  }),
+  // (cr-4, R15b) His practice in Dushanbe; rendered through the `{{dushanbe_*}}` tokens.
+  dushanbe: z.strictObject({
+    place: wrapper(2).pipe(text.nullable()),
+    address: entry(2, text),
+    phone: entry(2, e164),
+    map: entry(2, httpsUrl),
+    days: optional(text),
+  }),
   areas: z.strictObject({
     list: entry(
       2,
@@ -210,6 +233,12 @@ const fields = z.strictObject({
   }),
   photos: z.strictObject({
     slots: entry(2, z.strictObject({ slot_3: photoSlot, slot_4: photoSlot, slot_5: photoSlot })),
+    // (cr-4, R15c, BA-34) The photograph with a patient: rendered only while the patient's
+    // consent is confirmed (scope constraint 2); the release check refuses until it is.
+    dushanbe: z.strictObject({
+      file: entry(2, z.string().min(1)),
+      consent_confirmed: entry(2, z.boolean()),
+    }),
   }),
 })
 
@@ -252,6 +281,11 @@ const schema = fields
       path: ['abroad', 'countries_first'],
     },
   )
+  .refine((c) => (c.links.whatsapp !== null) === c.abroad.ways.includes('whatsapp'), {
+    error:
+      'links.whatsapp and abroad.ways disagree: set links.whatsapp exactly when abroad.ways holds whatsapp (cr-4, BA-31)',
+    path: ['links', 'whatsapp'],
+  })
 
 export type SiteConfig = z.output<typeof schema> & { sameAs: string[] }
 export type LocalText = z.output<typeof text>

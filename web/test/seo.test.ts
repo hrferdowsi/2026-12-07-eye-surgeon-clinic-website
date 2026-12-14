@@ -177,11 +177,13 @@ describe('found on the web', () => {
 
   it('cr-2-seo-p1-1: the four home descriptions are marketing’s sentences and the office line, 160 characters or less', () => {
     // marketing-plan section 3, "Length"; content/messages.md, cr-2, "descriptions: home".
+    // (cr-4-T2, standards 13a) The name is read from the configuration, as the page reads it.
+    const name = built.sample.config.doctor.name
     const expected: Record<Lang, string> = {
-      fa: 'دکتر احمدعلی فردوسی، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.',
-      en: 'Dr Ahmadali Ferdowsi, ophthalmic surgeon and oculoplastic specialist: eye, eyelid and eye socket surgery. Book a visit here. Office: Shariati St, Tehran, Iran.',
-      ar: 'الدكتور أحمد علي فردوسي، جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين. احجز موعدًا هنا. العيادة: طهران، شارع شريعتي، إيران.',
-      tg: 'Духтур Аҳмадалӣ Фирдавсӣ, ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед. Кабинет: Теҳрон, хиёбони Шариатӣ, Эрон.',
+      fa: `${name.fa}، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.`,
+      en: `${name.en}, ophthalmic surgeon and oculoplastic specialist: eye, eyelid and eye socket surgery. Book a visit here. Office: Shariati St, Tehran, Iran.`,
+      ar: `${name.ar}، جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين. احجز موعدًا هنا. العيادة: طهران، شارع شريعتي، إيران.`,
+      tg: `${name.tg}, ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед. Кабинет: Теҳрон, хиёбони Шариатӣ, Эрон.`,
     }
     for (const b of Object.values(built))
       for (const lang of ALL_LANGS) {
