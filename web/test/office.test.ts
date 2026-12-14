@@ -305,8 +305,13 @@ describe('office page', () => {
       expect(html.slice(at), lang).toContain(`${esc(line)}</p><ul class="facts"><li>${phoneIcon}`)
       const call = html.slice(at, html.indexOf('</ul>', at + 1))
       expect(call, lang).toContain(
-        `<span><a href="${telHref(config.office.phone)}"><bdi>${formatPhone(config.office.phone, lang)}</bdi></a></span>`,
+        `<span><a href="${telHref(config.office.phone)}"><bdi>${formatPhone(config.office.phone, lang)}</bdi></a>`,
       )
+      // DS-9: on Arabic and Tajik pages the office's language line follows the number.
+      if (lang === 'ar' || lang === 'tg')
+        expect(call, lang).toContain(
+          `</a><br/><span class="small soft langs-line">${esc(config.office.languages_line[lang])}</span></span>`,
+        )
       // No heading, drawing or name of its own.
       const section = html.slice(services, html.indexOf('</section>', services))
       expect(section.match(/<h[1-6]/g), lang).toBeNull()

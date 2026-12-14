@@ -115,7 +115,9 @@ function Map({ ctx }: { ctx: PageContext }): ReactElement {
 
 /** (cr-4-10, R14b, DS-43, MK-29) Under the services list: the configured line about the office's
  *  optometrist (`line_named` once the doctor gives the name), then the office number as a call
- *  link with the phone icon, as in the block beside the map. No heading, no drawing; nowhere else. */
+ *  link with the phone icon, as in the block beside the map. No heading, no drawing; nowhere else.
+ *  On Arabic and Tajik pages the line saying which language the office speaks follows the number,
+ *  as wherever the number is text (DS-9). */
 function Optometrist({ ctx }: { ctx: PageContext }): ReactElement {
   const { line, line_named } = ctx.config.office.optometrist
   return (
@@ -126,6 +128,7 @@ function Optometrist({ ctx }: { ctx: PageContext }): ReactElement {
           <Icon name="phone" />
           <span>
             <Phone ctx={ctx} />
+            <LanguagesLine ctx={ctx} />
           </span>
         </li>
       </ul>

@@ -584,6 +584,14 @@ html[lang='tg'] .addr-fa__text {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Under 22.5rem the panel's padding is 8 px, so that at 320 px the squint area's English name
+   stays on one line beside its drawing (DS-28); the Tajik name takes two lines there, as it does
+   at 360 px in the design's own mockup (shots/cr-4/menu.home.tg.360.png). */
+@media (max-width: 22.49rem) {
+  .menu__panel {
+    padding: 8px;
+  }
+}
 @media (min-width: 48rem) {
   .menu__panel {
     inset-inline: auto 0;
