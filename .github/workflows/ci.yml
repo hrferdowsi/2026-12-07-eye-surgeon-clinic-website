@@ -15,9 +15,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # `npm test` is these three jobs in one: the jobs run apart so that each ends well inside its
+  # time limit (the slowest at most two thirds of it). Add a test to the group it belongs to.
+
+  # Format, type check, lint, repository scans (secrets included), unit and integration tests,
+  # build, the served-site smoke test, and the preview build with its checks.
   test:
-    runs-on: ubuntu-24.04
     timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:static
+
+  # The browser tests of web/ (they need the build and the preview build).
+  test-web:
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -30,9 +51,29 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
         working-directory: web
-      # Lint, format, type check, repository scans (secrets included), unit and integration
-      # tests, build, browser tests, and the served-site smoke test.
-      - run: npm test
+      - run: npm run test:web
+
+  # The regression suite in e2e/ starts the product itself; it runs in two halves.
+  test-regression:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
   # Dependency audit and the performance budget run apart from `test`, so neither job
   # nears its time limit.
