@@ -86,8 +86,7 @@ const LETTER_RULE: Record<Lang, { wrong: RegExp; message: string } | null> = {
   en: null,
   ar: {
     wrong: PERSIAN_LETTERS,
-    message:
-      'Persian yeh or keheh (U+06CC, U+06A9); Arabic text writes U+064A and U+0643 (BA-11)',
+    message: 'Persian yeh or keheh (U+06CC, U+06A9); Arabic text writes U+064A and U+0643 (BA-11)',
   },
   tg: null,
 }

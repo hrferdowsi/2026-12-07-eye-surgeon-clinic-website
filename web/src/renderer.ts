@@ -68,6 +68,8 @@ export function createRenderer(outDir: string): Renderer {
       forms?: boolean
       noindex?: boolean
       footer?: FooterPlace
+      /** (DS-31) The menu's item for this page. */
+      current?: string
     },
     body: (ctx: PageContext) => ReactElement,
   ): string {
@@ -87,6 +89,7 @@ export function createRenderer(outDir: string): Renderer {
         pageType: opts.pageType,
         languages: opts.languages,
         ...(opts.footer === undefined ? {} : { footer: opts.footer }),
+        ...(opts.current === undefined ? {} : { current: opts.current }),
         children: body(ctx),
       }),
     })
@@ -124,6 +127,7 @@ export function createRenderer(outDir: string): Renderer {
           pageType: 'booking',
           languages: keyAlternates(paths.booking),
           forms: true,
+          current: 'booking',
         },
         (ctx) => createElement(BookingPage, { ctx, vm }),
       ),
@@ -189,6 +193,7 @@ export function createRenderer(outDir: string): Renderer {
           noindex: true,
           // DS-2, DS-22: a result shows the ticket, which carries the address.
           footer: vm.step === 'form' ? 'address' : 'link',
+          ...(vm.step === 'form' ? { current: 'check' } : {}),
         },
         (ctx) => createElement(CheckPage, { ctx, vm }),
       ),

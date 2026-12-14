@@ -24,6 +24,7 @@ export const en: Dict = {
     about: 'About the doctor',
     office: 'Office and directions',
     articles: 'Articles and questions',
+    articlesMenu: 'Articles',
     abroad: 'Patients from abroad',
     check: 'Check a booking',
     privacy: 'Privacy',
@@ -75,6 +76,7 @@ export const en: Dict = {
     treatments: 'Treatments',
     site: 'Site',
     general: 'The text on this site is general information and does not replace an examination.',
+    outside: { question: 'Living outside Iran?', link: 'Send the office your question' },
     profiles: {
       lead: 'Dr Ferdousi on:',
       instagram: { text: 'Instagram', name: 'Dr Ferdousi on Instagram' },

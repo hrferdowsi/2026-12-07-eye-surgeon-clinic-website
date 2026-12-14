@@ -43,6 +43,39 @@ describe('cr-4-T6: /sw.js', () => {
     expect(head.body).toBe('')
   })
 
+  it('every answer keeps the contracted headers in each encoding, on GET, HEAD and 304', async () => {
+    const { app } = await testApp()
+    const encodings = [
+      { name: 'identity', header: undefined },
+      { name: 'br', header: 'br' },
+      { name: 'gzip', header: 'gzip' },
+    ]
+    for (const { name, header } of encodings) {
+      const headers = header ? { 'accept-encoding': header } : {}
+      const get = await app.inject({ url: '/sw.js', headers })
+      for (const method of ['GET', 'HEAD'] as const) {
+        const res = method === 'GET' ? get : await app.inject({ method, url: '/sw.js', headers })
+        const label = `${name} ${method}`
+        expect(res.statusCode, label).toBe(200)
+        expect(res.headers['content-type'], label).toBe('text/javascript; charset=utf-8')
+        expect(res.headers['cache-control'], label).toBe('no-cache')
+        expect(res.headers.etag, label).toBeTruthy()
+        expect(res.headers['x-content-type-options'], label).toBe('nosniff')
+        expect(res.headers['content-security-policy'], label).toBeTruthy()
+        expect(res.headers['referrer-policy'], label).toBeTruthy()
+        expect(res.headers['content-encoding'], label).toBe(header)
+      }
+      const notModified = await app.inject({
+        url: '/sw.js',
+        headers: { ...headers, 'if-none-match': String(get.headers.etag) },
+      })
+      expect(notModified.statusCode, name).toBe(304)
+      expect(notModified.headers['content-type'], name).toBe('text/javascript; charset=utf-8')
+      expect(notModified.headers['cache-control'], name).toBe('no-cache')
+      expect(notModified.headers.etag, name).toBe(get.headers.etag)
+    }
+  })
+
   it('POST and other methods answer 405 with Allow: GET, HEAD, as for any built file', async () => {
     const { app } = await testApp()
     for (const method of ['POST', 'PUT', 'DELETE', 'OPTIONS'] as const) {

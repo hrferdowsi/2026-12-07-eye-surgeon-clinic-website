@@ -30,6 +30,30 @@ From `product/deploy/`:
 
 Run exactly one `app` container. SQLite and the attempt limits assume a single process.
 
+## Repeat visits: the service worker
+
+The site ships one service worker, `/sw.js`, written by the build. It speeds up a returning
+visitor's second page view and nothing else.
+
+- **What it stores.** Only same-origin GET responses with status 200: the public pages the build
+  produced (its allow-list) and the fingerprinted files under `/assets/`. Only what the visitor
+  opened is stored; nothing is fetched ahead, and at most 60 pages are kept.
+- **What it never stores or answers.** Booking, the confirmation and ticket pages, check a
+  booking, requests, staff pages, the calendar file, `/preview/` pages, any POST, and any
+  response that is `no-store`. The build refuses an allow-list that names one of them.
+- **Every release changes the build id.** The id comes from the built pages and assets, so a
+  release that changes any of them gives the worker a new id. The new worker deletes the caches of
+  the old id when it activates; a release that changes nothing keeps the id and the caches.
+  There is nothing to clear by hand.
+- **The kill switch, `SW_KILL`.** `1` builds the worker that deletes every cache it made and then
+  unregisters itself; `0` or unset builds the normal one; any other value stops the build with one
+  line naming it. Use it when a stored page must not be served again at all, for example when a
+  wrong fact was published and the old pages must go from visitors' browsers at their next visit
+  rather than when their cache turns over. Release with it set, keep it for as long as visitors
+  who kept the old worker may still return (weeks), then release again without it:
+  `SW_KILL=1 docker compose up -d --build app`, later `docker compose up -d --build app`.
+  Outside Docker: `SW_KILL=1 npm run build`.
+
 ## Staff accounts (R30)
 
 ```

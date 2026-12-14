@@ -21,6 +21,7 @@ export const fa: Dict = {
     about: 'دربارهٔ دکتر',
     office: 'مطب و مسیر',
     articles: 'نوشته‌ها و پرسش‌ها',
+    articlesMenu: 'نوشته‌ها',
     abroad: 'بیماران خارج از ایران',
     check: 'پیگیری نوبت',
     privacy: 'حریم خصوصی',
@@ -65,6 +66,7 @@ export const fa: Dict = {
     treatments: 'درمان‌ها',
     site: 'سایت',
     general: 'نوشته‌های این سایت اطلاعات عمومی است و جای معاینهٔ پزشک را نمی‌گیرد.',
+    outside: { question: 'خارج از ایران زندگی می‌کنید؟', link: 'پرسش خود را برای مطب بفرستید' },
     profiles: {
       lead: 'دکتر فردوسی در:',
       instagram: { text: 'اینستاگرام', name: 'دکتر فردوسی در اینستاگرام' },

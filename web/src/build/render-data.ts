@@ -1,7 +1,8 @@
 // OUT_DIR/web-render.json: what the renderer needs at request time beside manifest.json and
 // site.config.json, written by the static build: the two stylesheets exactly as hashed into the
-// manifest, the area names per language (the header, footer and the reason choices), and the
-// licence box images. Only web/ writes and reads it (change request 2-frontend-developer-render-data).
+// manifest, the area names per language (the header, footer and the reason choices) with, on
+// each, the topics the menu lists under it (cr-4-2, D26: empty in ar and tg and with
+// `menu.show_topics` false), and the licence box images. Only web/ writes and reads it (change request 2-frontend-developer-render-data).
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Lang } from '@clinic/shared'
