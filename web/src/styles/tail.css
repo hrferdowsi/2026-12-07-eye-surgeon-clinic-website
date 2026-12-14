@@ -25,7 +25,7 @@
 .top__in {
   flex-wrap: wrap;
 }
-/* The other-language word is in the visitor's system font, whose width we do not know. The
+/* (Until cr-4 the other-language word shared this row in the visitor's system font.) The
    name gives way first (down to its longest word, on two lines) and takes its full width back
    when there is room; the row breaks only when even that does not fit. */
 .brand {
