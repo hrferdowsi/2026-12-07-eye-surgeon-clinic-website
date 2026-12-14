@@ -402,3 +402,34 @@ html[lang='tg'] .addr-fa__text {
     display: none !important;
   }
 }
+/* (cr-4-4, DS-35) The menu. While it is open a scrim covers the page under the panel; the scrim
+   is the button's own pseudo-element, so a tap or click anywhere outside the panel lands on the
+   summary and closes the `details` without script. The header sits over the strip, the action
+   bar and the page (z-index 35, as the design), and the panel over the scrim. Links in a closed
+   `details` are not rendered, so they are not Tab stops (DS-35 f). */
+.top {
+  z-index: 35;
+}
+.menu summary {
+  position: relative;
+  z-index: 2;
+}
+.menu[open] > summary {
+  background: rgb(250 244 234 / 0.14);
+}
+.menu[open] > summary::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgb(8 20 15 / 0.5);
+  cursor: default;
+}
+.menu__panel {
+  z-index: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .menu[open] > summary::before {
+    animation: fade 180ms ease both;
+  }
+}

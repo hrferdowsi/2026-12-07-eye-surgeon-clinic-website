@@ -32,4 +32,29 @@
       b.textContent = t.dataset.say ?? ''
       out.replaceChildren(out.dataset.chosen ?? '', b)
     })
+  // (cr-4-4, DS-35) The menu. Without this script it opens, and a tap outside closes it (the
+  // scrim is its button's own pseudo-element). With it: Escape closes it and puts focus on the
+  // button; it closes when focus leaves it (Tab past the last link, Shift+Tab before the first)
+  // and when one of its links is followed.
+  const menu = document.querySelector('header details.menu')
+  const button = menu?.querySelector('summary')
+  if (menu instanceof HTMLDetailsElement && button instanceof HTMLElement) {
+    const close = () => {
+      menu.open = false
+    }
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !menu.open) return
+      close()
+      button.focus()
+    })
+    menu.addEventListener('keydown', (e) => {
+      if (e.key === 'Tab' && e.shiftKey && e.target === menu.querySelector('nav a')) close()
+    })
+    menu.addEventListener('focusout', (e) => {
+      if (e.relatedTarget instanceof Node && !menu.contains(e.relatedTarget)) close()
+    })
+    menu.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('nav a')) close()
+    })
+  }
 })()
