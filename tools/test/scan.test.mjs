@@ -46,6 +46,9 @@ const seeded = {
   },
   'a non-fixture mobile number': { 'backend/test/d.test.ts': `const tel = '09${'35'}1234567'\n` },
   'a private key': { 'backend/src/e.ts': `const k = '-----BEGIN ${'PRIVATE'} KEY-----'\n` },
+  'a clock read in a browser script that has no rule': {
+    'web/src/scripts/sw.js': `const t = Date.${'now'}()\n`,
+  },
   'a clock read': { 'backend/src/f.ts': `export const now = Date.${'now'}()\n` },
 }
 
@@ -56,6 +59,15 @@ for (const [what, files] of Object.entries(seeded)) {
     assert.match(result.stderr, /finding/)
   })
 }
+
+test('the two browser scripts that keep the language expiry may read the clock', () => {
+  const result = scanWith({
+    ...clean,
+    'web/src/scripts/seen.js': `const t = Date.${'now'}()\n`,
+    'web/src/scripts/site.js': `const t = Date.${'now'}()\n`,
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
 
 test('the fixture numbers and the configured numbers pass', () => {
   const result = scanWith({

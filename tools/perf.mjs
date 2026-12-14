@@ -12,6 +12,8 @@ import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { parse, stringify } from 'yaml'
 import { launch } from 'chrome-launcher'
 import lighthouse from 'lighthouse'
 import { chromium } from 'playwright'
@@ -31,6 +33,9 @@ const firstLoad = [...homes, '/ar/booking/', '/tg/booking/']
 const isArTg = (path) => /^\/(ar|tg)\//.test(path)
 const runs = 3
 const limits = { score: 90, lcpMs: 2500, cls: 0.1, homeBytes: 350_000, tajikFontBytes: 130_000 }
+// Standards section 10 as amended at the cr-4 test close: the Tajik home may be 215 kB at 1280 px
+// (two fonts and, with consent, the Dushanbe photo); a visit through `/` adds only the root HTML.
+const desktop = { homeBytes: 200_000, tajikHomeBytes: 215_000, rootHtmlBytes: 25_000 }
 const failures = []
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
@@ -47,30 +52,35 @@ async function waitFor(base) {
 }
 
 /** The first load of one page at 360 px: all bytes, the font bytes, and the origins asked. */
-async function firstLoadOf(base, path) {
+async function firstLoadOf(base, path, { width = 360, height = 640, locale } = {}) {
   const browser = await chromium.launch()
-  const page = await browser.newPage({ viewport: { width: 360, height: 640 } })
+  const page = await browser.newPage({ viewport: { width, height }, ...(locale && { locale }) })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Network.enable')
   let bytes = 0
   let fontBytes = 0
   const fonts = new Set()
   const outside = new Set()
+  const fontFiles = []
   cdp.on('Network.requestWillBeSent', (e) => {
     const url = new URL(e.request.url)
     if (!['data:', 'blob:', 'about:'].includes(url.protocol) && url.origin !== base)
       outside.add(url.origin)
   })
   cdp.on('Network.responseReceived', (e) => {
-    if (e.type === 'Font') fonts.add(e.requestId)
+    if (e.type === 'Font') {
+      fonts.add(e.requestId)
+      fontFiles.push(e.response.url)
+    }
   })
   cdp.on('Network.loadingFinished', (e) => {
     bytes += e.encodedDataLength
     if (fonts.has(e.requestId)) fontBytes += e.encodedDataLength
   })
   await page.goto(base + path, { waitUntil: 'networkidle' })
+  const finalPath = new URL(page.url()).pathname
   await browser.close()
-  return { bytes, fontBytes, outside: [...outside] }
+  return { bytes, fontBytes, outside: [...outside], finalPath, fontFiles }
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'clinic-perf-'))
@@ -79,10 +89,18 @@ const chrome = await launch({
   chromeFlags: ['--headless=new', '--no-sandbox'],
 })
 try {
-  for (const variant of ['sample', 'filled']) {
+  // `consent` is the sample with the Dushanbe photo consent on, written to a scratch copy: the
+  // shipped config/site.yaml is not changed. It runs only the 1280 px Tajik checks.
+  for (const variant of ['sample', 'filled', 'consent']) {
     const outDir = join(scratch, `out-${variant}`)
+    const configPath = writeConfig(scratch, variant === 'consent' ? 'sample' : variant)
+    if (variant === 'consent') {
+      const tree = parse(readFileSync(configPath, 'utf8'))
+      tree.photos.dushanbe.consent_confirmed.value = true
+      writeFileSync(configPath, stringify(tree))
+    }
     const built = spawnSync('npm', ['run', 'build', '-w', 'web'], {
-      env: { ...process.env, SITE_CONFIG: writeConfig(scratch, variant), OUT_DIR: outDir },
+      env: { ...process.env, SITE_CONFIG: configPath, OUT_DIR: outDir },
       stdio: ['ignore', 'ignore', 'inherit'],
     })
     if (built.status !== 0) throw new Error(`perf: the ${variant} build failed`)
@@ -103,6 +121,33 @@ try {
     })
     try {
       await waitFor(base)
+      // cr-4 (D28, D29): a Tajik visit through `/` and the Tajik home at 1280 px, everything fetched.
+      const wide = { width: 1280, height: 800 }
+      const tgHome = await firstLoadOf(base, '/tg/', wide)
+      console.log(
+        `${variant} /tg/ at 1280 px ${(tgHome.bytes / 1000).toFixed(1)} kB (limit 215 kB)`,
+      )
+      if (tgHome.bytes > desktop.tajikHomeBytes)
+        failures.push(`${variant} /tg/ at 1280 px: ${tgHome.bytes} bytes, over 215 kB`)
+      const rootHtml = Number(
+        (await fetch(base + '/', { headers: { 'accept-encoding': 'gzip' } })).headers.get(
+          'content-length',
+        ) ?? 0,
+      )
+      const via = await firstLoadOf(base, '/', { ...wide, locale: 'tg-TJ' })
+      console.log(
+        `${variant} tg-TJ visit through / at 1280 px ${(via.bytes / 1000).toFixed(1)} kB, ended on ${via.finalPath}, fonts ${via.fontFiles.length}`,
+      )
+      if (via.finalPath !== '/tg/')
+        failures.push(`${variant} tg-TJ through /: ended on ${via.finalPath}`)
+      // Depends on the frontend change that removes the Persian font preload from `/` before a redirect.
+      if (via.bytes > desktop.tajikHomeBytes + desktop.rootHtmlBytes)
+        failures.push(
+          `${variant} tg-TJ through / at 1280 px: ${via.bytes} bytes, over 215 kB plus the root HTML (${desktop.rootHtmlBytes} bytes); fonts fetched: ${via.fontFiles.map((u) => new URL(u).pathname).join(', ')} (needs the cr-4 change that drops the font preload on / before a redirect)`,
+        )
+      if (rootHtml > desktop.rootHtmlBytes)
+        failures.push(`${variant} /: root HTML ${rootHtml} bytes, over 25 kB`)
+      if (variant === 'consent') continue
       for (const path of new Set([...firstLoad, ...pages])) {
         const status = (await fetch(base + path)).status
         if (status !== 200) failures.push(`${variant} ${path}: answers ${String(status)}`)

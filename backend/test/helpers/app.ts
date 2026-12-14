@@ -68,6 +68,8 @@ export interface TestAppOptions {
   production?: boolean
   /** Shares a database file with another app (a second process, a restart). */
   db?: Db
+  /** A build output other than the shared fixture. */
+  outDir?: string
 }
 
 /** A movable clock (standards section 6: nothing reads the system time). */
@@ -102,7 +104,7 @@ export async function testApp(
     clock,
     db,
     renderer: stubRenderer(calls),
-    manifest: readManifest(FIXTURE_OUT),
+    manifest: readManifest(options.outDir ?? FIXTURE_OUT),
     logLevel: 'info',
     logStream,
     clientHashKey: HASH_KEY,

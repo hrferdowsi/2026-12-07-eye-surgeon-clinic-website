@@ -3,13 +3,18 @@
 // address, with a link to the office page under it; no "own site" sentence and no map-app line.
 // The office page's footer has neither; a ticket's footer (booking confirmation, check result)
 // has the link only, because the ticket carries the address.
+// cr-4 (DS-1 amended, DS-36, DS-37): the first column's lines are a list with icons (pin, clock,
+// phone), and after the number the line for visitors outside Iran with a plane, linking to the
+// abroad page of the same language (the contact page in Arabic and Tajik), which therefore leaves
+// the "Site" list. The profile links are glyphs, each a 44 px target with its accessible name.
 import { paths } from '@clinic/shared'
-import { Fragment, type ReactElement } from 'react'
+import type { ReactElement } from 'react'
 import { formatPhone, hoursLine, mapLink, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
-import { navigation, type PageContext } from './context.js'
+import { footerLinks, type PageContext } from './context.js'
+import { Icon } from './icons.js'
 
 /** The three map apps in the page language's order; none when the configuration switches them off. */
 export function mapApps(ctx: PageContext): { key: string; label: string; href: string }[] {
@@ -73,8 +78,10 @@ export function profileLinks(
   })
 }
 
-/** "Dr Ferdowsi on: Instagram, LinkedIn" (design-spec "Profile line"): plain same-tab links to
- *  the configured addresses, nothing loaded from either site; no line when neither is set. */
+/** (cr-4-3, DS-36) "Dr Ferdousi on:" and then the glyphs: Instagram, LinkedIn, each a 44 by 44 px
+ *  link holding its drawing, named by marketing's accessible name, with the network's name as
+ *  `title`; no visible word. Plain same-tab links to the configured addresses, nothing loaded
+ *  from either site; no line when neither is set. */
 export function ProfileLine({
   ctx,
   className,
@@ -87,14 +94,17 @@ export function ProfileLine({
   const t = dict(ctx.lang)
   return (
     <p className={className}>
-      {`${t.footer.profiles.lead} `}
-      {links.map((link, i) => (
-        <Fragment key={link.key}>
-          {i > 0 ? t.listSep : null}
-          <a href={link.href} rel="noopener noreferrer" aria-label={link.name}>
-            {link.text}
-          </a>
-        </Fragment>
+      <span>{t.footer.profiles.lead}</span>{' '}
+      {links.map((link) => (
+        <a
+          key={link.key}
+          href={link.href}
+          rel="noopener noreferrer"
+          aria-label={link.name}
+          title={link.text}
+        >
+          <Icon name={link.key} />
+        </a>
       ))}
     </p>
   )
@@ -112,39 +122,56 @@ export function Footer({
 }): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
-  const nav = navigation(ctx)
-  const site = [
-    ...nav.main.slice(ctx.areas.length),
-    ...nav.more,
-    { key: 'privacy', label: t.nav.privacy, href: paths.privacy(lang) },
-  ]
+  const links = footerLinks(ctx)
+  const officeLink = <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
   return (
     <footer className="foot on-dark">
       <div className="wrap">
         <div className="foot__grid">
           <div className="stack">
             <p className="foot__name">{config.doctor.name[lang]}</p>
-            {place === 'address' ? (
-              <p className="foot__addr">
-                <b>{t.officeLabel}</b> {config.office.address[lang]}
-              </p>
-            ) : null}
-            {place === 'none' ? null : (
-              <p>
-                <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
-              </p>
-            )}
-            <p>{hoursLine(config, lang)}</p>
-            <p>
-              <Phone ctx={ctx} />
-              <LanguagesLine ctx={ctx} />
-            </p>
+            <ul className="foot__facts">
+              {place === 'address' ? (
+                <li className="foot__addr">
+                  <Icon name="pin" />
+                  <span>
+                    <b>{t.officeLabel}</b> {config.office.address[lang]}
+                    <br />
+                    {officeLink}
+                  </span>
+                </li>
+              ) : null}
+              {place === 'link' ? (
+                <li>
+                  <Icon name="pin" />
+                  <span>{officeLink}</span>
+                </li>
+              ) : null}
+              <li>
+                <Icon name="clock" />
+                <span>{hoursLine(config, lang)}</span>
+              </li>
+              <li>
+                <Icon name="phone" />
+                <span>
+                  <Phone ctx={ctx} />
+                  <LanguagesLine ctx={ctx} />
+                </span>
+              </li>
+              <li className="foot__out">
+                <Icon name="plane" />
+                <span>
+                  {`${t.footer.outside.question} `}
+                  <a href={paths.abroad(lang)}>{t.footer.outside.link}</a>
+                </span>
+              </li>
+            </ul>
             <ProfileLine ctx={ctx} className="social small soft" />
           </div>
           <nav aria-label={t.footer.treatments}>
             <h2>{t.footer.treatments}</h2>
             <ul>
-              {nav.main.slice(0, ctx.areas.length).map((item) => (
+              {links.areas.map((item) => (
                 <li key={item.key}>
                   <a href={item.href}>{item.label}</a>
                 </li>
@@ -154,7 +181,7 @@ export function Footer({
           <nav aria-label={t.footer.site}>
             <h2>{t.footer.site}</h2>
             <ul>
-              {site.map((item) => (
+              {links.site.map((item) => (
                 <li key={item.key}>
                   <a href={item.href}>{item.label}</a>
                 </li>

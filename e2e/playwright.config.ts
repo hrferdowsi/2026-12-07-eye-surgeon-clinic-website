@@ -19,7 +19,7 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 20_000 },
   reporter: 'list',
-  use: { baseURL: `http://127.0.0.1:${port}`, browserName: 'chromium' },
+  use: { baseURL: `http://127.0.0.1:${port}`, browserName: 'chromium', locale: 'fa' },
   webServer: {
     command: 'npm run dev',
     cwd: '..',

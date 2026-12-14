@@ -13,6 +13,23 @@ export const en: Dict = {
   call: 'Call the office',
   book: 'Book a visit',
   callAndBook: 'Call and book',
+  autoNote: {
+    text: "This page is in English because of your browser's language.",
+    keep: 'Keep English',
+  },
+  dushanbe: {
+    heading: 'Seeing Dr Ferdousi in Dushanbe, Tajikistan',
+    lead: 'Dr Ferdousi also sees patients in Dushanbe.',
+    button: 'Ask the office when he is in Dushanbe',
+    map: 'Map (Google Maps)',
+    callLine: (place) => [
+      `If you phone ${place} directly (`,
+      '), say that you want an appointment with Dr Ahmadali Ferdousi.',
+    ],
+    sayName: 'His name in Tajik:',
+    photoAlt:
+      'Dr Ahmadali Ferdousi talking with a patient in an examination room; the patient is seen from behind.',
+  },
   officeLabel: 'Office:',
   tehranTime: 'Tehran time',
   rangeTo: 'to',
@@ -20,6 +37,7 @@ export const en: Dict = {
     about: 'About the doctor',
     office: 'Office and directions',
     articles: 'Articles and questions',
+    articlesMenu: 'Articles',
     abroad: 'Patients from abroad',
     check: 'Check a booking',
     privacy: 'Privacy',
@@ -55,8 +73,9 @@ export const en: Dict = {
     readHeading: 'Read before you come',
     allArticles: 'All articles and questions',
     abroadHeading: 'Living outside Iran?',
+    // (cr-4-T14, MK-27) message 9 as revised in cr-4.
     abroadLead:
-      'Send your details to the office. Visits and operations are in Tehran. Dates on these pages are Gregorian; times are Tehran time (UTC+3:30).',
+      'Send the office your question. Visits are in Tehran, and Dr Ferdousi also sees patients in Dushanbe.',
     abroadLeadNoForm:
       'Visits and operations are in Tehran. Dates on these pages are Gregorian; times are Tehran time (UTC+3:30).',
     abroadButton: 'Patients from abroad',
@@ -71,10 +90,11 @@ export const en: Dict = {
     treatments: 'Treatments',
     site: 'Site',
     general: 'The text on this site is general information and does not replace an examination.',
+    outside: { question: 'Living outside Iran?', link: 'Send the office your question' },
     profiles: {
-      lead: 'Dr Ferdowsi on:',
-      instagram: { text: 'Instagram', name: 'Dr Ferdowsi on Instagram' },
-      linkedin: { text: 'LinkedIn', name: 'Dr Ferdowsi on LinkedIn' },
+      lead: 'Dr Ferdousi on:',
+      instagram: { text: 'Instagram', name: 'Dr Ferdousi on Instagram' },
+      linkedin: { text: 'LinkedIn', name: 'Dr Ferdousi on LinkedIn' },
     },
   },
   building: {

@@ -19,7 +19,8 @@ import { pageTextTg } from '../i18n/tg.js'
 
 export interface Seo {
   canonical: string
-  /** (cr-2, BA-7, MK-8) The page in each language it is built in; `x-default` is the Persian. */
+  /** (cr-2, BA-7, MK-8) The page in each language it is built in; `x-default` is the English
+   *  (cr-4-7, MK-22), or the Persian where there is no English. */
   alternates: Alternates
   description: string
   /** Absolute address of the sharing image of the page's language. */
@@ -250,6 +251,12 @@ export interface SitemapPage {
 const xml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+/** (cr-4-7, MK-22) The page `x-default` names: its English version, else its Persian one. The
+ *  root's canonical stays the root; only the fallback for an unlisted language moves. */
+export function xDefault(alternates: Alternates): string | undefined {
+  return alternates.en ?? alternates.fa
+}
+
 /** Every public built page in every language it has, each with its alternates and x-default
  *  (criterion 8; BA-7, MK-8: the Arabic and Tajik key pages and no other ar or tg address). */
 export function sitemap(config: SiteConfig, pages: readonly SitemapPage[]): string {
@@ -258,9 +265,10 @@ export function sitemap(config: SiteConfig, pages: readonly SitemapPage[]): stri
     const link = (hreflang: string, path: string) =>
       `<xhtml:link rel="alternate" hreflang="${hreflang}" href="${xml(absolute(config, path))}"/>`
     const links = langsOf(set).map((l) => link(l, set[l] ?? ''))
-    const fallback = set.fa === undefined ? '' : link('x-default', set.fa)
+    const fallback = xDefault(set)
+    const fallbackLink = fallback === undefined ? '' : link('x-default', fallback)
     const lastmod = p.lastmod == null ? '' : `<lastmod>${xml(p.lastmod)}</lastmod>`
-    return `<url><loc>${xml(absolute(config, p.path))}</loc>${lastmod}${links.join('')}${fallback}</url>`
+    return `<url><loc>${xml(absolute(config, p.path))}</loc>${lastmod}${links.join('')}${fallbackLink}</url>`
   })
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',

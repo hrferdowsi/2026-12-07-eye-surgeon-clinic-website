@@ -52,6 +52,8 @@ export interface LayoutProps {
   /** The same page in each language it exists in (DS-3, DS-4). */
   languages: Alternates
   current?: string
+  /** (DS-31) On a topic page, the topic's slug (`current` is then its area). */
+  topic?: string
   first: ReactNode
   children: ReactNode
   /** The reading progress line (Motion 13), decorative. */
@@ -70,6 +72,7 @@ export function Layout(p: LayoutProps): ReactElement {
         home={p.home}
         languages={p.languages}
         {...(p.current === undefined ? {} : { current: p.current })}
+        {...(p.topic === undefined ? {} : { topic: p.topic })}
         {...(p.reason === undefined ? {} : { reason: p.reason })}
       />
       <ActionBar
@@ -102,12 +105,19 @@ export function TaskLayout(p: {
   languages: Alternates
   /** DS-2, DS-22: 'link' where the page shows a ticket, which carries the address. */
   footer?: FooterPlace
+  /** (DS-31) The menu's item for this page (booking, check), marked `aria-current`. */
+  current?: string
   children: ReactNode
 }): ReactElement {
   const box = p.ctx.config.licence.box
   return (
     <>
-      <Header ctx={p.ctx} home={false} languages={p.languages} />
+      <Header
+        ctx={p.ctx}
+        home={false}
+        languages={p.languages}
+        {...(p.current === undefined ? {} : { current: p.current })}
+      />
       <main id="main" className="wrap task">
         {p.children}
         {box === null || p.pageType === null ? null : (

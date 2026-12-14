@@ -13,6 +13,9 @@ COPY . .
 # The release check (R5, R14) runs before a real release; the build itself uses SITE_CONFIG.
 ARG SITE_CONFIG=config/site.yaml
 ENV SITE_CONFIG=${SITE_CONFIG}
+# 1 builds the service worker that removes itself, 0 or empty the normal one (RUNNING.md).
+ARG SW_KILL=
+ENV SW_KILL=${SW_KILL}
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:26-bookworm-slim

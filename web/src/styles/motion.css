@@ -119,8 +119,7 @@
   .next-free {
     animation: rise 520ms var(--ease-out) 80ms both;
   }
-  .menu[open] .menu__panel,
-  .langs[open] .langs__panel {
+  .menu[open] .menu__panel {
     animation: pop 180ms var(--ease-out);
   }
   @keyframes pop {
@@ -229,16 +228,9 @@
         opacity: 0.35;
       }
     }
-    @keyframes sink-text {
-      to {
-        transform: translateY(22%);
-      }
-    }
-    .hero__body {
-      animation: sink-text linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 90svh;
-    }
+    /* (cr-4-6, DS-38) the hero's text no longer sinks: sinking carried its last line, the office
+       hours, under the sheet as soon as the reader scrolled. Only the photograph sinks and dims;
+       the text scrolls with the page, so the sheet never covers it. */
     .hero__name {
       animation: rise-clip 760ms var(--ease-expo) 260ms both;
     }
@@ -479,11 +471,6 @@
       animation-timeline: scroll(root);
       animation-range: 0 90svh;
     }
-    .seen .hero__body {
-      animation: sink-text linear both;
-      animation-timeline: scroll(root);
-      animation-range: 0 90svh;
-    }
   }
 }
 @keyframes iris-in {
@@ -500,5 +487,28 @@
   }
   .seen .hero__fellow {
     animation: none;
+  }
+}
+/* (bug cr-4-sit1-functional-1, DS-17) Under reduced motion the phone's action bar on the home page
+   still waits until the hero's own buttons have left, on the same scroll timeline and range as
+   Motion 7, but it steps in at the range's end instead of sliding: a step is not motion. The rule
+   above that stops every animation is outdone here by specificity, so every longhand is
+   `!important` too. Where scroll-linked animation is unsupported the bar is there from the start,
+   as before. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes bar-wait {
+    from {
+      visibility: hidden;
+    }
+    to {
+      visibility: visible;
+    }
+  }
+  @supports (animation-timeline: scroll()) {
+    .bar--late {
+      animation: bar-wait step-end both !important;
+      animation-timeline: scroll(root) !important;
+      animation-range: 55svh 75svh !important;
+    }
   }
 }

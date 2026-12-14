@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { PreloadImage } from './components/picture.js'
 import { dict } from './i18n/index.js'
 import { langsOf } from './i18n/langs.js'
-import type { Seo } from './build/seo.js'
+import { xDefault, type Seo } from './build/seo.js'
 import type { ImageSet } from './images/pipeline.js'
 
 export interface ShellProps {
@@ -19,6 +19,8 @@ export interface ShellProps {
   css: string
   /** Served path of the page language's font file, preloaded. */
   font: string
+  /** (D28) false on `/` only: its seen script adds the font preload when the visitor stays. */
+  preloadFont?: boolean
   /** The `seen` script's text: home pages only. */
   seen?: string
   /** Served path of the deferred site.js. */
@@ -45,8 +47,8 @@ function SeoTags({ seo, title, lang }: { seo: Seo; title: string; lang: Lang }):
       {langsOf(seo.alternates).map((l) => (
         <link key={l} rel="alternate" hrefLang={l} href={seo.alternates[l]} />
       ))}
-      {seo.alternates.fa === undefined ? null : (
-        <link rel="alternate" hrefLang="x-default" href={seo.alternates.fa} />
+      {xDefault(seo.alternates) === undefined ? null : (
+        <link rel="alternate" hrefLang="x-default" href={xDefault(seo.alternates)} />
       )}
       <meta property="og:type" content={seo.ogType} />
       <meta property="og:site_name" content={seo.siteName} />
@@ -92,7 +94,9 @@ function Document(p: ShellProps): ReactElement {
         {p.rootIcons === true ? <link rel="apple-touch-icon" href="/apple-touch-icon.png" /> : null}
         <meta name="theme-color" content="#0F2A20" />
         {p.seen === undefined ? null : <script>{p.seen}</script>}
-        <link rel="preload" as="font" type="font/woff2" href={p.font} crossOrigin="anonymous" />
+        {p.preloadFont === false ? null : (
+          <link rel="preload" as="font" type="font/woff2" href={p.font} crossOrigin="anonymous" />
+        )}
         {p.hero === undefined ? null : <PreloadImage image={p.hero} />}
         <style>{p.css}</style>
         {p.noindex === true ? <meta name="robots" content="noindex" /> : null}

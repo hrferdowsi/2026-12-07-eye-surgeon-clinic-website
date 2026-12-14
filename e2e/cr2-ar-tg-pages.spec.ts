@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test'
 import { ISRAEL_AR, REPLY_IN_ARABIC_AR, STREET_OR_ZIBA_AR } from './ar.js'
 import { RETIRED_CR2, must, sitemapPaths } from './cr2-support.js'
+import { siteUrl } from './cr4-scratch.js'
 import {
   ALL_PAGES,
   ARABIC_INDIC_DIGITS,
@@ -94,8 +95,8 @@ for (const lang of XLANGS) {
         const body = await res.text()
         expect(body, `${target} lists ${here}`).toContain(`href="https://`)
         expect(
-          body.includes(`hreflang="${lang}" href="https://dr-ferdowsi.example${here}"`) ||
-            body.includes(`hrefLang="${lang}" href="https://dr-ferdowsi.example${here}"`) ||
+          body.includes(`hreflang="${lang}" href="${siteUrl()}${here}"`) ||
+            body.includes(`hrefLang="${lang}" href="${siteUrl()}${here}"`) ||
             new RegExp(`hreflang="${lang}"[^>]*${here}"`, 'i').test(body),
           `${target} has hreflang ${lang} back to ${here}`,
         ).toBe(true)
@@ -137,7 +138,10 @@ for (const lang of XLANGS) {
       const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
         nodeId: root.nodeId,
         selector:
-          'main h1, main h2, main h3, main p, main a, main label, main legend, main li, header a, footer p, footer a',
+          // (cr-4 stopgap, change request language-list-fonts-ba-12) The language list's names
+          // of other languages are written in their own script on purpose (DS-32, MK-5) and are
+          // left out, as readerText leaves them out; cr-4-T16 replaces this.
+          'main h1, main h2, main h3, main p, main a, main label, main legend, main li, header a:not(.langs a:not([aria-current])), footer p, footer a',
       })
       const system = new Set<string>()
       for (const nodeId of nodeIds) {
@@ -178,7 +182,8 @@ for (const lang of XLANGS) {
       expect(tels.length, `${url(lang, p)} has a tap-to-call link`).toBeGreaterThan(0)
       for (const t of tels) {
         expect(t.href, url(lang, p)).toMatch(/^tel:\+\d{8,15}$/)
-        expect(t.text, url(lang, p)).toMatch(/\+98 21 2284 5812/)
+        // (cr-4-T15, DS-39) The contact page and the Tajik home also name the Dushanbe place's number.
+        expect(t.text, url(lang, p)).toMatch(/\+98 21 2284 5812|\+992 44 640 0102/)
         // Latin digits in an isolate: the "+" stays at the left of the number in right-to-left text.
         expect(t.direction, `${url(lang, p)} number direction`).toBe('ltr')
       }

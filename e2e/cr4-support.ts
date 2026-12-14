@@ -1,0 +1,116 @@
+// Shared helpers for the cr-4 specs (cr-4-T16, first round): the language list, the menu, the hours line.
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
+import { CLANGS, lp, type CLang } from './cr3-support.js'
+import { must } from './cr2-support.js'
+
+export { CLANGS, lp, must }
+export type { CLang }
+
+/** DS-32: the names of the four languages, each in its own script, in this order. */
+export const LANG_NAMES: Record<CLang, string> = {
+  fa: 'فارسی',
+  en: 'English',
+  ar: 'العربية',
+  tg: 'Тоҷикӣ',
+}
+export const LANG_DIR: Record<CLang, 'rtl' | 'ltr'> = { fa: 'rtl', en: 'ltr', ar: 'rtl', tg: 'ltr' }
+
+/** The viewports DS-32 names. */
+export const LIST_WIDTHS = [320, 360, 768, 1280] as const
+
+/** The menu button of the header. */
+export const menuButton = (page: Page) => page.locator('header details.menu > summary')
+export const menuDetails = (page: Page) => page.locator('header details.menu')
+export const menuPanel = (page: Page) => page.locator('header details.menu nav')
+
+export async function isMenuOpen(page: Page): Promise<boolean> {
+  return menuDetails(page).evaluate((d) => (d as HTMLDetailsElement).open)
+}
+
+export async function openMenu(page: Page) {
+  await menuButton(page).click()
+  await expect(menuPanel(page)).toBeVisible()
+}
+
+/** The language links of the page, in the order the page lists them. */
+export const langLinks = (page: Page) => page.locator('nav.langs a')
+
+/** The languages a page says it exists in (its `hreflang` alternates, without x-default), mapped to paths. */
+export async function alternates(page: Page): Promise<Partial<Record<CLang, string>>> {
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => [
+      l.getAttribute('hreflang') ?? '',
+      l.getAttribute('href') ?? '',
+    ]),
+  )
+  const out: Partial<Record<CLang, string>> = {}
+  for (const [code, href] of rows) {
+    if (code === 'fa' || code === 'en' || code === 'ar' || code === 'tg')
+      out[code] = new URL(must(href, 'an alternate href')).pathname
+  }
+  return out
+}
+
+/** Whole pixels of a box, or fail. */
+export async function box(loc: ReturnType<Page['locator']>, what: string) {
+  return must(await loc.boundingBox(), what)
+}
+
+// ---------------------------------------------------------------------------------------------
+// cr-4-T7 / cr-4-T8 (second round): a visitor whose browser sends a given language list.
+// ---------------------------------------------------------------------------------------------
+
+export interface Visitor {
+  /** The languages the browser reports (navigator.languages), in order. Default: the config's locale. */
+  languages?: string[]
+  /** Values for localStorage `lang` already in the browser before the first visit. */
+  storedLang?: string
+  userAgent?: string
+  javaScriptEnabled?: boolean
+  viewport?: { width: number; height: number }
+}
+
+/** A fresh browser profile for one visitor (own cookies, storage and cache), as a real person's first visit. */
+export async function visitor(
+  browser: Browser,
+  baseURL: string | undefined,
+  v: Visitor = {},
+): Promise<BrowserContext> {
+  const base = must(baseURL, 'baseURL')
+  const ctx = await browser.newContext({
+    baseURL: base,
+    locale: v.languages?.[0] ?? 'fa',
+    ...(v.userAgent === undefined ? {} : { userAgent: v.userAgent }),
+    ...(v.javaScriptEnabled === undefined ? {} : { javaScriptEnabled: v.javaScriptEnabled }),
+    ...(v.viewport === undefined ? {} : { viewport: v.viewport }),
+    ...(v.storedLang === undefined
+      ? {}
+      : {
+          storageState: {
+            cookies: [],
+            origins: [
+              {
+                origin: new URL(base).origin,
+                localStorage: [{ name: 'lang', value: v.storedLang }],
+              },
+            ],
+          },
+        }),
+  })
+  if (v.languages !== undefined) {
+    const list = v.languages
+    await ctx.addInitScript((l: string[]) => {
+      Object.defineProperty(Navigator.prototype, 'languages', { get: () => l, configurable: true })
+    }, list)
+  }
+  return ctx
+}
+
+/** What the page's browser keeps for the site. */
+export async function stored(page: Page) {
+  return page.evaluate(() => ({
+    local: Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])),
+    sessionKeys: Object.keys(sessionStorage),
+    cookie: document.cookie,
+  }))
+}

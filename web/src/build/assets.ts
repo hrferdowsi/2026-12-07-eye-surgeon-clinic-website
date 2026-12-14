@@ -24,6 +24,9 @@ function brotli(data: Buffer): Buffer {
   })
 }
 
+/** Where fingerprinted files are served (immutable; the service worker serves them cache-first). */
+export const ASSET_PREFIX = '/assets/'
+
 export class PublicDir {
   /** Logical name to served path, for the manifest. */
   readonly assets: Record<string, string> = {}
@@ -49,7 +52,7 @@ export class PublicDir {
     const ext = extname(logicalName)
     const base = logicalName.slice(0, logicalName.length - ext.length)
     const hash = createHash('sha256').update(data).digest('hex').slice(0, 10)
-    const served = `/assets/${base}.${hash}${ext}`
+    const served = `${ASSET_PREFIX}${base}.${hash}${ext}`
     this.write(served, data)
     this.assets[logicalName] = served
     return served

@@ -3,7 +3,7 @@
 // on a seeded one that the check can fail.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { INDEX, NOTE } from './rules.mjs'
+import { INDEX, NOTE, neverStored } from './rules.mjs'
 
 const served = (dir, path) => `/${relative(dir, path).split(sep).join('/')}`
 
@@ -98,6 +98,23 @@ export function ruleBreaks(dir, allowedEmails = []) {
   if (!existsSync(robots) || readFileSync(robots, 'utf8') !== 'User-agent: *\nDisallow: /\n')
     problems.push('/robots.txt: does not refuse every path, or names a sitemap')
   if (!existsSync(join(dir, INDEX, 'index.html'))) problems.push(`${INDEX}: no index of states`)
+
+  const worker = join(dir, 'sw.js')
+  if (!existsSync(worker)) problems.push('/sw.js: no service worker')
+  else {
+    const line = /\/\*settings\*\/ (\{[^\n]*\})/.exec(readFileSync(worker, 'utf8'))
+    let pages
+    try {
+      pages = JSON.parse(line?.[1] ?? '').pages
+    } catch {
+      pages = undefined
+    }
+    if (!Array.isArray(pages)) problems.push('/sw.js: no readable allow-list')
+    else
+      for (const page of pages)
+        if (neverStored(String(page)))
+          problems.push(`/sw.js: lists ${String(page)}, which must not be stored`)
+  }
 
   for (const path of filesOf(dir)) {
     const file = served(dir, path)

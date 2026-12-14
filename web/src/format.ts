@@ -38,6 +38,9 @@ const PHONE_FORM: Record<Lang, 'national' | 'international'> = {
 /** An E.164 number as people write it: Persian pages the national form ("021 2284 5812"),
  *  English, Arabic and Tajik pages the international one ("+98 21 2284 5812"). */
 export function formatPhone(e164: string, lang: Lang): string {
+  // (cr-4-T15) A Tajik number, always international: "+992 44 640 0102".
+  const tj = /^\+992(\d{2})(\d{3})(\d{4})$/.exec(e164)
+  if (tj !== null) return digits(`+992 ${tj.slice(1).join(' ')}`, lang)
   const iran = /^\+98(\d+)$/.exec(e164)
   if (iran?.[1] === undefined) return e164
   const n = iran[1]

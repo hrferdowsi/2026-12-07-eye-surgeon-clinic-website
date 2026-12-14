@@ -104,7 +104,8 @@ describe('found on the web', () => {
         expect(byPath.get(path)?.lang, `${p.path} -> ${l}`).toBe(l)
         expect(hreflang(b.html(path), p.lang), `${path} back to ${p.path}`).toBe(`${site}${p.path}`)
       }
-      expect(links.get('x-default')).toBe(links.get('fa'))
+      // (cr-4-7, MK-22) x-default is the English version; every page here has one.
+      expect(links.get('x-default'), p.path).toBe(links.get('en'))
       expect(attr(html, /<meta property="og:url" content="([^"]*)"/)).toBe(`${site}${p.path}`)
     }
   })
@@ -159,6 +160,12 @@ describe('found on the web', () => {
     const topic = urls.find((u) => u.includes('/strabismus/children/</loc>')) ?? ''
     expect(topic).toContain('hreflang="en"')
     expect(topic).not.toMatch(/hreflang="(ar|tg)"/)
+    // (cr-4-7, MK-22) In the sitemap too, x-default names the English version.
+    for (const u of urls) {
+      const en = /hreflang="en" href="([^"]+)"/.exec(u)?.[1]
+      const fa = /hreflang="fa" href="([^"]+)"/.exec(u)?.[1]
+      expect(/hreflang="x-default" href="([^"]+)"/.exec(u)?.[1], u.slice(0, 80)).toBe(en ?? fa)
+    }
   })
 
   it('R18: sharing tags give the title, description and the image of the page’s language on the site’s origin', () => {
@@ -177,11 +184,13 @@ describe('found on the web', () => {
 
   it('cr-2-seo-p1-1: the four home descriptions are marketing’s sentences and the office line, 160 characters or less', () => {
     // marketing-plan section 3, "Length"; content/messages.md, cr-2, "descriptions: home".
+    // (cr-4-T2, standards 13a) The name is read from the configuration, as the page reads it.
+    const name = built.sample.config.doctor.name
     const expected: Record<Lang, string> = {
-      fa: 'دکتر احمدعلی فردوسی، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.',
-      en: 'Dr Ahmadali Ferdowsi, ophthalmic surgeon and oculoplastic specialist: eye, eyelid and eye socket surgery. Book a visit here. Office: Shariati St, Tehran, Iran.',
-      ar: 'الدكتور أحمد علي فردوسي، جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين. احجز موعدًا هنا. العيادة: طهران، شارع شريعتي، إيران.',
-      tg: 'Духтур Аҳмадалӣ Фирдавсӣ, ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед. Кабинет: Теҳрон, хиёбони Шариатӣ, Эрон.',
+      fa: `${name.fa}، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.`,
+      en: `${name.en}, ophthalmic surgeon and oculoplastic specialist: eye, eyelid and eye socket surgery. Book a visit here. Office: Shariati St, Tehran, Iran.`,
+      ar: `${name.ar}، جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين. احجز موعدًا هنا. العيادة: طهران، شارع شريعتي، إيران.`,
+      tg: `${name.tg}, ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед. Кабинет: Теҳрон, хиёбони Шариатӣ, Эрон.`,
     }
     for (const b of Object.values(built))
       for (const lang of ALL_LANGS) {

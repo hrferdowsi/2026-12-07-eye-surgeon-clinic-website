@@ -112,6 +112,9 @@ const INLINE_ATTR = /<[a-zA-Z][^>]*?\s(?:style|on[a-z]+)\s*=/
 const JSX_INLINE = /\sstyle=\{|\son[A-Z][a-zA-Z]*=\{/
 const DANGEROUS = /dangerouslySetInnerHTML/
 const CONSOLE_LOG = /\bconsole\.log\(/
+// The two browser scripts that read the visitor's clock, and nothing else (a third one, the
+// service worker included, is a finding): seen.js checks the stored language's expiry, site.js sets it.
+const CLOCK_SCRIPTS = new Set(['web/src/scripts/seen.js', 'web/src/scripts/site.js'])
 const CLOCK = /\bDate\.now\(\)|\bnew Date\(\s*\)/
 const URLS = /\bhttps?:\/\/[^\s"'`<>)\]}]+/g
 const SECRETS = [
@@ -157,7 +160,16 @@ for (const { path, file } of files) {
     CONSOLE_LOG.test(text)
   )
     report(file, 'console.log outside commands and tests')
-  if (inSrc && isCode(file) && !isTest(file) && !file.endsWith('/clock.ts') && CLOCK.test(text))
+  // The browser scripts read the visitor's clock only for the stored language's expiry
+  // (contracts/content-and-config.md, "What the browser keeps"; standards 6 and 12).
+  if (
+    inSrc &&
+    isCode(file) &&
+    !isTest(file) &&
+    !file.endsWith('/clock.ts') &&
+    !CLOCK_SCRIPTS.has(file) &&
+    CLOCK.test(text)
+  )
     report(file, 'reads the clock outside the clock module')
   if (inWebSrc || inBuilt) {
     for (const [url] of text.matchAll(URLS)) {

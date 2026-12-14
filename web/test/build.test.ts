@@ -3,10 +3,11 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PRODUCT_ROOT, writeConfig } from '@clinic/shared/fixtures'
+import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { BudgetError } from '../src/build/budget.js'
 import { buildSite, type BuildResult } from '../src/build/build.js'
+import { seenScript, serviceWorker } from '../src/build/scripts.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { fixtureContent, REAL_CONTENT } from './support/content-fixture.js'
 
@@ -242,6 +243,103 @@ function buildReal(): Promise<{ outDir: string; result: BuildResult }> {
 }
 
 /** Every text file the build wrote (not the compressed copies, pictures or fonts). */
+/** The settings the build wrote into sw.js. */
+function workerSettings(dir: string): {
+  id: string
+  kill: boolean
+  assets: string
+  pages: string[]
+} {
+  const js = readFileSync(join(dir, 'public', 'sw.js'), 'utf8')
+  const json = /\/\*settings\*\/ (\{.*\})/.exec(js)?.[1] ?? 'null'
+  return JSON.parse(json) as { id: string; kill: boolean; assets: string; pages: string[] }
+}
+
+describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service worker', () => {
+  it('cr-4-T7: the home pages inline the seen script with the configured persian_if_listed', () => {
+    const seen = /<script>([\s\S]*?)<\/script>/.exec(page('/'))?.[1] ?? ''
+    const font = /\/\*root_font\*\/ "([^"]+)"/.exec(seen)?.[1] ?? ''
+    expect(font).toMatch(/^\/assets\/vazirmatn-nl\.[^/]+\.woff2$/)
+    expect(seen).toBe(seenScript(testConfig('sample').first_language.persian_if_listed, font))
+    for (const path of ['/en/', '/ar/', '/tg/'])
+      expect(/<script>([\s\S]*?)<\/script>/.exec(page(path))?.[1], path).toBe(seen)
+  })
+
+  it('cr-4-performance-p1-1 (D28): `/` has no static font preload; the other homes keep theirs', () => {
+    expect(page('/')).not.toMatch(/<link rel="preload" as="font"/)
+    for (const path of ['/en/', '/ar/', '/tg/'])
+      expect(page(path), path).toMatch(/<link rel="preload" as="font"/)
+  })
+
+  it('DS-33: the note is in the English, Arabic and Tajik home pages only, with a named close button', () => {
+    for (const path of ['/en/', '/ar/', '/tg/']) {
+      const html = page(path)
+      expect(html, path).toMatch(
+        /<p class="langnote" id="langnote" role="status"><span>[^<]+<\/span><button type="button" class="langnote__x" aria-label="[^"]+">/,
+      )
+    }
+    for (const path of ['/', '/en/_test/', '/_test/'])
+      expect(page(path), path).not.toContain('id="langnote"')
+  })
+
+  it('cr-4-T8, contract /sw.js: sw.js is at the public directory root beside robots.txt, not fingerprinted', () => {
+    expect(existsSync(join(outDir, 'public', 'sw.js'))).toBe(true)
+    expect(existsSync(join(outDir, 'public', 'robots.txt'))).toBe(true)
+    expect(existsSync(join(outDir, 'sw.js'))).toBe(false)
+    expect(Object.keys(result.manifest.assets)).not.toContain('sw.js')
+  })
+
+  it('standards 13c: the allow-list is every public built page in every language, and no patient, staff or preview address', () => {
+    const s = workerSettings(outDir)
+    const built = result.manifest.pages.filter((p) => p.type !== 'test').map((p) => p.path)
+    expect([...s.pages].sort()).toEqual([...built].sort())
+    for (const l of ['/', '/en/', '/ar/', '/tg/']) expect(s.pages).toContain(l)
+    for (const p of s.pages) {
+      expect(p, p).not.toMatch(/booking|request|check|staff|preview|done|visit\.ics|_test/)
+      expect(p, p).toMatch(/^\/[a-z0-9/-]*$/)
+    }
+    expect(s.assets).toBe('/assets/')
+    expect(s.kill).toBe(false)
+    expect(s.id).toMatch(/^[0-9a-f]{12}$/)
+  })
+
+  it('standards 13c: the build refuses an allow-list holding a never-stored address', () => {
+    for (const bad of [
+      '/booking/',
+      '/en/check/',
+      '/staff/',
+      '/preview/x/',
+      '/tg/request/',
+      '/en/booking/done/abc/',
+    ])
+      expect(
+        () => serviceWorker({ buildId: 'x', pages: ['/', bad], assets: '/assets/', kill: false }),
+        bad,
+      ).toThrow(/never-stored/)
+  })
+
+  it('SW_KILL: the kill build writes a worker with no pages that deletes its caches and unregisters; the id is a hash of what was built', async () => {
+    const killDir = tmp()
+    await buildSite({
+      productRoot: PRODUCT_ROOT,
+      configPath: writeConfig(tmp(), 'sample'),
+      outDir: killDir,
+      contentDir: fixtureContent(join(tmp(), 'content')),
+      testPages: true,
+      images,
+      swKill: true,
+    })
+    const s = workerSettings(killDir)
+    expect(s.kill).toBe(true)
+    expect(s.pages).toEqual([])
+    // The same input builds the same id; the id is not the time of the build.
+    expect(s.id).toBe(workerSettings(outDir).id)
+    const js = readFileSync(join(killDir, 'public', 'sw.js'), 'utf8')
+    expect(js).toContain('unregister()')
+    expect(js).not.toMatch(/importScripts|https?:\/\//)
+  })
+})
+
 function textFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true, encoding: 'utf8' })
     .map((f) => join(dir, f))

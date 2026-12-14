@@ -12,6 +12,7 @@
 //     no sitemap, no compressed copies.
 // It fails on any form or internal link it has no rule for, so the preview cannot drift from
 // the pages without someone noticing.
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -26,8 +27,8 @@ import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildSite } from '../../web/dist/build/build.js'
 import { GALLERY, writeGallery } from '../../web/dist/build/gallery.js'
-import { minifyScript } from '../../web/dist/build/scripts.js'
-import { INDEX, NEXT, NOTE, REDIRECTS, ROUTES, SCRIPT, STATES } from './rules.mjs'
+import { NEVER_STORED, minifyScript, serviceWorker } from '../../web/dist/build/scripts.js'
+import { INDEX, NEXT, NOTE, REDIRECTS, ROUTES, SCRIPT, STATES, neverStored } from './rules.mjs'
 
 const NOINDEX = '<meta name="robots" content="noindex"/>'
 const CHARSET = '<meta charSet="utf-8"/>'
@@ -112,6 +113,25 @@ function ensure(files, target, placed) {
   files.set(file, data)
   placed.push({ path, source: source.replace(/index\.html$/, '') })
   return file
+}
+
+/** (cr-4-T12) The preview's sw.js: the one the static build wrote, written again through the same
+ *  settings line with the allow-list filtered. The filter drops every /preview/ path and every
+ *  address only the server answers (they are fixture pages here), so the worker never stores a
+ *  sample state. The build id changes with the preview's own files, which empties the old caches. */
+function previewWorker(built, files) {
+  const line = /\/\*settings\*\/ (\{[^\n]*\})/.exec(built.toString('utf8'))
+  if (line === null) throw new Error('preview: no settings line in the built sw.js')
+  const settings = JSON.parse(line[1])
+  const pages = settings.pages.filter((p) => !neverStored(p) && !NEVER_STORED.test(p))
+  const hash = createHash('sha256').update(settings.id)
+  for (const file of [...files.keys()].sort()) hash.update(file).update(files.get(file))
+  return serviceWorker({
+    buildId: hash.digest('hex').slice(0, 12),
+    pages,
+    assets: settings.assets,
+    kill: settings.kill,
+  })
 }
 
 const esc = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -203,6 +223,10 @@ export async function buildPreview({ productRoot, configPath, previewDir }) {
     for (const [from] of REDIRECTS) for (const pre of ['', '/en']) ensure(files, pre + from, placed)
 
     files.set(SCRIPT, minifyScript(here('client.js')))
+    const worker = files.get('/sw.js')
+    if (worker === undefined) throw new Error('preview: the static build wrote no sw.js')
+    files.delete('/sw.js')
+    files.set('/sw.js', previewWorker(worker, files))
     files.set('/robots.txt', 'User-agent: *\nDisallow: /\n')
     files.set(fileOf(INDEX), indexPage(gallery, placed, files))
 

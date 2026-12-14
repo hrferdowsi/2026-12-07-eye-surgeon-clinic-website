@@ -10,7 +10,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { test as base, expect, type Page } from '@playwright/test'
 import { FIXED_NOW } from '@clinic/shared/fixtures'
-import { outDir } from '../support/env.js'
+import { outDir, type Variant } from '../support/env.js'
 
 export type Scenario = 'empty' | 'busy' | 'full' | 'staff'
 const productRoot = fileURLToPath(new URL('../../../', import.meta.url))
@@ -35,7 +35,12 @@ export interface Product {
   stop: () => Promise<void>
 }
 
-export async function startProduct(scenario: Scenario): Promise<Product> {
+/** `variant`: the build (and so the configuration) the server answers from; (cr-4-T14) `filled`
+ *  sets a test WhatsApp number (BA-31). */
+export async function startProduct(
+  scenario: Scenario,
+  variant: Variant = 'sample',
+): Promise<Product> {
   const scratch = mkdtempSync(join(tmpdir(), 'clinic-flows-'))
   const port = await freePort()
   const env = {
@@ -43,7 +48,7 @@ export async function startProduct(scenario: Scenario): Promise<Product> {
     NODE_ENV: 'test',
     HOST: '127.0.0.1',
     PORT: String(port),
-    OUT_DIR: outDir('sample'),
+    OUT_DIR: outDir(variant),
     DATABASE_PATH: join(scratch, 'flows.db'),
     BACKUP_DIR: join(scratch, 'backups'),
     FAKE_NOW,
@@ -91,10 +96,16 @@ const FAKE_NOW = FIXED_NOW.replace('Z', '+00:00')
 
 /** A test with its own server; `scenario` defaults to `busy`. Every address a page visits is
  *  kept in `visited`, for criterion 5's "no typed value in an address". */
-export const test = base.extend<{ scenario: Scenario; product: Product; visited: string[] }>({
+export const test = base.extend<{
+  scenario: Scenario
+  variant: Variant
+  product: Product
+  visited: string[]
+}>({
   scenario: ['busy', { option: true }],
-  product: async ({ scenario }, use) => {
-    const product = await startProduct(scenario)
+  variant: ['sample', { option: true }],
+  product: async ({ scenario, variant }, use) => {
+    const product = await startProduct(scenario, variant)
     await use(product)
     await product.stop()
   },

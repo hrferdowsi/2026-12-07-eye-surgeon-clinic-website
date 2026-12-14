@@ -1,5 +1,7 @@
 // Line icons, 24 px grid (design-spec "Icons and drawings"; paths from design/src/build.mjs).
-// Decorative: every icon stands beside a text label.
+// Decorative: every icon stands beside a text label, except the two profile glyphs (cr-4-3,
+// DS-36), whose link carries the accessible name. (cr-4-3) Drawn in the project, inline: no icon
+// library, icon font, sprite or file from another origin.
 import type { ReactElement } from 'react'
 
 const PATHS = {
@@ -16,10 +18,28 @@ const PATHS = {
   alert: ['M12 7.5v5.5M12 16.4v.1'],
   lock: ['M8 10.5V8a4 4 0 0 1 8 0v2.5'],
   plus: ['M12 5v14M5 12h14'],
+  /** (cr-4-7, DS-33) The note's close button. */
+  close: ['M6 6l12 12M18 6 6 18'],
   print: ['M7 8V4h10v4M7 17H4.5V9.5h15V17H17M7 14h10v6H7z'],
   /** (cr-2, DS-3) The language switch. */
   globe: [
     'M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5s1.3-6.1 3.9-8.5Z',
+  ],
+  /** (cr-4-3, DS-34, DS-36) The menu's clinic links, the footer's line for visitors outside
+   *  Iran and the profile glyphs: `ICON` in design/src/build.mjs. */
+  plane: ['M3 13.5 21 5l-4.5 15-4-6.5-9.5 0Z', 'm12.5 13.5 3.5-4'],
+  user: ['M4.8 20c.7-3.7 3.5-5.8 7.2-5.8s6.5 2.1 7.2 5.8'],
+  doc: ['M6.5 3.5h8L18 7v13.5H6.5z', 'M14.2 3.6V7.3H18M9.5 12h5.5M9.5 15.5h5.5'],
+  help: ['M9.5 9.7a2.6 2.6 0 1 1 3.8 2.3c-.9.5-1.3 1-1.3 1.9M12 16.7v.1'],
+  calcheck: ['M3.5 10h17M8 3v4M16 3v4M9 15l2.2 2.2 3.9-4.2'],
+  map: ['M9 5 3.5 7v12L9 17l6 2 5.5-2V5L15 7 9 5ZM9 5v12M15 7v12'],
+  instagram: ['M16.6 7.4v.1'],
+  linkedin: ['M8.2 11v5M8.2 8v.1M11.7 16v-5M11.7 13.3a2.1 2.1 0 0 1 4.2 0V16'],
+  /** (cr-4-T14, DS-42) The WhatsApp link: a plain outline in the text colour, drawn in the
+   *  design (`ICON.whatsapp`); nothing is loaded from WhatsApp. */
+  whatsapp: [
+    'M4 20l1.3-4.3A8 8 0 1 1 8.5 19L4 20Z',
+    'M9.4 8.7c-.5 2.6 2.7 5.9 5.5 5.6l.8-1.3-1.7-1.1-.8.7c-.9-.4-1.6-1.1-2-2l.7-.8-1-1.7-1.5.6Z',
   ],
 } as const
 
@@ -28,11 +48,24 @@ export type IconName = keyof typeof PATHS
 function Extra({ name }: { name: IconName }): ReactElement | null {
   switch (name) {
     case 'calendar':
+    case 'calcheck':
       return <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    case 'user':
+      return <circle cx="12" cy="8" r="3.6" />
+    case 'instagram':
+      return (
+        <>
+          <rect x="4" y="4" width="16" height="16" rx="4.6" />
+          <circle cx="12" cy="12" r="3.6" />
+        </>
+      )
+    case 'linkedin':
+      return <rect x="4" y="4" width="16" height="16" rx="3" />
     case 'pin':
       return <circle cx="12" cy="10" r="2.3" />
     case 'clock':
     case 'globe':
+    case 'help':
     case 'info':
     case 'alert':
       return <circle cx="12" cy="12" r="8.5" />

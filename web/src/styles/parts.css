@@ -449,8 +449,10 @@ select.input {
 .choice input:focus-visible {
   outline: none;
 }
+/* DS-44: the decorative drawing gives way under enlarged text (16rem is wider than the screen
+   only then), so no word of a reason is split. */
 .choice .sketch {
-  width: 60px;
+  width: clamp(0px, 100vw - 16rem, 60px);
   margin-inline-start: auto;
   flex: none;
 }

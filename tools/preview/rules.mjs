@@ -89,3 +89,8 @@ export const NOTE = {
 // the English note (cr-2).
 NOTE.ar = NOTE.en
 NOTE.tg = NOTE.en
+
+/** An address the preview's service worker must not list: a /preview/ path, or one only the
+ *  server answers (booking, a done page or ticket, check, request, staff, the calendar file). */
+export const neverStored = (path) =>
+  /(^|\/)(preview|booking|done|check|request|staff)(\/|$)|visit\.ics$/.test(path)

@@ -2,7 +2,7 @@
 // builds pages: manifest.json (BuildManifest), site.config.json from the sample configuration, and
 // public/ pages with .br and .gz copies, and a minimal web-render.json so the compiled server can
 // construct the real renderer (process tests). The policy hashes are computed from the inlined bytes.
-// Usage: node test/fixtures/make-out.mjs [outDir]
+// Usage: node test/fixtures/make-out.mjs [outDir [--no-sw]]
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,6 +16,7 @@ export const FIXTURE_OUT = fileURLToPath(new URL('./out/', import.meta.url))
 
 const STYLE = 'body{margin:0;font:1rem/1.5 system-ui}h1{font-size:2rem}'
 const SCRIPT = "document.documentElement.classList.add('seen')"
+export const SERVICE_WORKER = 'globalThis.fixtureWorker = 1\n'
 const hash = (text) => createHash('sha256').update(text, 'utf8').digest('base64')
 
 const page = (lang, title, withScript) =>
@@ -41,9 +42,10 @@ function write(file, text, compressed) {
   writeFileSync(`${file}.gz`, gzipSync(Buffer.from(text)))
 }
 
-export function makeFixtureOut(outDir = FIXTURE_OUT) {
+export function makeFixtureOut(outDir = FIXTURE_OUT, { serviceWorker = true } = {}) {
   rmSync(outDir, { recursive: true, force: true })
   for (const [path, text] of Object.entries(PUBLIC)) write(join(outDir, 'public', path), text, true)
+  if (serviceWorker) write(join(outDir, 'public', 'sw.js'), SERVICE_WORKER, true)
   for (const lang of ['fa', 'en']) {
     write(join(outDir, 'errors', `${lang}-404.html`), page(lang, '404', false), false)
     write(join(outDir, 'errors', `${lang}-500.html`), page(lang, '500', false), false)
@@ -84,5 +86,7 @@ export function makeFixtureOut(outDir = FIXTURE_OUT) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.stdout.write(`${makeFixtureOut(process.argv[2])}\n`)
+  process.stdout.write(
+    `${makeFixtureOut(process.argv[2], { serviceWorker: process.argv[3] !== '--no-sw' })}\n`,
+  )
 }

@@ -18,6 +18,24 @@ export interface Dict {
   call: string
   book: string
   callAndBook: string
+  /** (cr-4-7, DS-33) The note on a home page whose language was taken from the browser, and its
+   *  close button's accessible name (content/messages.md, "First language (cr-4-7)"; the button's
+   *  words are the design's drafts, changes/cr-4/designer.md). Persian never shows it: null. */
+  autoNote: { text: string; keep: string } | null
+  /** (cr-4-T15, R15b, DS-39, DS-40) His practice in Dushanbe: content/messages.md, "His practice in
+   *  Dushanbe (cr-4-8)", and the design's drafted label (design spec, "(cr-4) Words this design
+   *  needs"). `callLine` is the sentence around the place's number: the text before it and after
+   *  it. `sayName` is the label before his name in Tajik letters; null on the Tajik page, whose
+   *  sentence already names him so. */
+  dushanbe: {
+    heading: string
+    lead: string
+    button: string
+    map: string
+    callLine: (place: string) => [before: string, after: string]
+    sayName: string | null
+    photoAlt: string
+  }
   officeLabel: string
   /** (cr-2) The label after a date and time (R3): "Tehran time". */
   tehranTime: string
@@ -27,6 +45,9 @@ export interface Dict {
     about: string
     office: string
     articles: string
+    /** (cr-4-2, DS-34) The articles in the menu's clinic links, where the practical questions
+     *  have their own link (design/src/build.mjs, `site`). */
+    articlesMenu: string
     abroad: string
     check: string
     privacy: string
@@ -70,6 +91,9 @@ export interface Dict {
     treatments: string
     site: string
     general: string
+    /** (cr-4-8, R4a, DS-37) The line for visitors outside Iran after the office number: the
+     *  question, then the link to the abroad page (design-spec "Footer (cr-4-3, cr-4-8)"). */
+    outside: { question: string; link: string }
     /** cr-1-14: the profile line's lead-in, link texts and accessible names (messages.md). */
     profiles: {
       lead: string
@@ -90,7 +114,7 @@ export interface Dict {
  *  only Persian and English pages show (articles, "read before you come", the call request, the
  *  test page; R43, manager decision 5). `dict(lang)` gives this; `coreDict(lang)` the whole. */
 export type KeyDict = Omit<Dict, 'testPage' | 'nav' | 'home' | 'reading' | 'forms'> & {
-  nav: Omit<Dict['nav'], 'articles'>
+  nav: Omit<Dict['nav'], 'articles' | 'articlesMenu'>
   home: Omit<Dict['home'], 'requestLine' | 'requestButton' | 'readHeading' | 'allArticles'>
   reading: KeyReadingDict
   forms: KeyFormsDict

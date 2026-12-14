@@ -1,4 +1,4 @@
-# Dr Ferdowsi: office website and booking
+# Dr Ferdousi: office website and booking
 
 The office's own site (Persian and English) with online booking and the staff pages.
 Plan, design and architecture live in the job folder beside this repository's working copy.
@@ -39,8 +39,9 @@ The facts shown on the site are in `config/site.yaml`; the texts in `content/`.
 
 ## Pipeline
 
-`.github/workflows/ci.yml` runs `npm ci`, `npm test`, the dependency audit and, once it exists,
-`npm run test:perf`, on Node 26; a second job scans the whole history for committed secrets with
+`.github/workflows/ci.yml` runs `npm ci`, then `npm test` in three parts that run side by side
+(`npm run test:static`, `npm run test:web` in four parts, and the regression suite in two halves), the
+dependency audit and `npm run test:perf`, on Node 26; a second job scans the whole history for committed secrets with
 gitleaks. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
 
@@ -61,6 +62,10 @@ no server behind it, and `npm run build`, `out/public` and the container image a
   (`method="dialog"`), the preview's script takes `fetch` away, and a browser test fails on any
   request that is not a GET for one of the preview's own files. The office's facts are those of
   `config/site.yaml`, confirmed or not.
+- **Repeat visits.** The preview carries the site's `sw.js`, rewritten with an allow-list of the
+  built pages only: none of the `/preview/` states and none of the addresses only the server
+  answers (booking, the confirmation, check, request, staff) is ever stored. `npm run test:preview`
+  fails if the list holds one.
 - **It is marked.** `robots.txt` refuses every path, every page carries `noindex` and a note in
   its language, and there is no sitemap.
 
