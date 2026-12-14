@@ -1,5 +1,5 @@
 // Shared helpers for the cr-4 specs (cr-4-T16, first round): the language list, the menu, the hours line.
-import { expect, type Page } from '@playwright/test'
+import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { CLANGS, lp, type CLang } from './cr3-support.js'
 import { must } from './cr2-support.js'
 
@@ -54,4 +54,63 @@ export async function alternates(page: Page): Promise<Partial<Record<CLang, stri
 /** Whole pixels of a box, or fail. */
 export async function box(loc: ReturnType<Page['locator']>, what: string) {
   return must(await loc.boundingBox(), what)
+}
+
+// ---------------------------------------------------------------------------------------------
+// cr-4-T7 / cr-4-T8 (second round): a visitor whose browser sends a given language list.
+// ---------------------------------------------------------------------------------------------
+
+export interface Visitor {
+  /** The languages the browser reports (navigator.languages), in order. Default: the config's locale. */
+  languages?: string[]
+  /** Values for localStorage `lang` already in the browser before the first visit. */
+  storedLang?: string
+  userAgent?: string
+  javaScriptEnabled?: boolean
+  viewport?: { width: number; height: number }
+}
+
+/** A fresh browser profile for one visitor (own cookies, storage and cache), as a real person's first visit. */
+export async function visitor(
+  browser: Browser,
+  baseURL: string | undefined,
+  v: Visitor = {},
+): Promise<BrowserContext> {
+  const base = must(baseURL, 'baseURL')
+  const ctx = await browser.newContext({
+    baseURL: base,
+    locale: v.languages?.[0] ?? 'fa',
+    ...(v.userAgent === undefined ? {} : { userAgent: v.userAgent }),
+    ...(v.javaScriptEnabled === undefined ? {} : { javaScriptEnabled: v.javaScriptEnabled }),
+    ...(v.viewport === undefined ? {} : { viewport: v.viewport }),
+    ...(v.storedLang === undefined
+      ? {}
+      : {
+          storageState: {
+            cookies: [],
+            origins: [
+              {
+                origin: new URL(base).origin,
+                localStorage: [{ name: 'lang', value: v.storedLang }],
+              },
+            ],
+          },
+        }),
+  })
+  if (v.languages !== undefined) {
+    const list = v.languages
+    await ctx.addInitScript((l: string[]) => {
+      Object.defineProperty(Navigator.prototype, 'languages', { get: () => l, configurable: true })
+    }, list)
+  }
+  return ctx
+}
+
+/** What the page's browser keeps for the site. */
+export async function stored(page: Page) {
+  return page.evaluate(() => ({
+    local: Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)])),
+    sessionKeys: Object.keys(sessionStorage),
+    cookie: document.cookie,
+  }))
 }
