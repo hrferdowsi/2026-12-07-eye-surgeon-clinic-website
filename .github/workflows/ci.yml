@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # `npm test` is these three jobs in one: the jobs run apart so that each ends well inside its
+  # `npm test` is these jobs in one: the jobs run apart so that each ends well inside its
   # time limit (the slowest at most two thirds of it). Add a test to the group it belongs to.
 
   # Format, type check, lint, repository scans (secrets included), unit and integration tests,
@@ -35,9 +35,14 @@ jobs:
       - run: npm ci
       - run: npm run test:static
 
-  # The browser tests of web/ (they need the build and the preview build).
+  # The browser tests of web/ (they need the build and the preview build), in four parts: they
+  # took 19 minutes in one.
   test-web:
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/4', '2/4', '3/4', '4/4']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -51,7 +56,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
         working-directory: web
-      - run: npm run test:web
+      - run: npm run test:web -- --shard=${{ matrix.shard }}
 
   # The regression suite in e2e/ starts the product itself; it runs in two halves.
   test-regression:

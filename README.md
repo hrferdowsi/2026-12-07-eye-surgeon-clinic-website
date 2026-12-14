@@ -40,7 +40,7 @@ The facts shown on the site are in `config/site.yaml`; the texts in `content/`.
 ## Pipeline
 
 `.github/workflows/ci.yml` runs `npm ci`, then `npm test` in three parts that run side by side
-(`npm run test:static`, `npm run test:web`, and the regression suite in two halves), the
+(`npm run test:static`, `npm run test:web` in four parts, and the regression suite in two halves), the
 dependency audit and `npm run test:perf`, on Node 26; a second job scans the whole history for committed secrets with
 gitleaks. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
