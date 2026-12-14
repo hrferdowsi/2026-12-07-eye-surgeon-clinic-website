@@ -129,6 +129,13 @@ describe('home page and layout', () => {
     expect(html).not.toContain('class="langbar')
   })
 
+  // MK-5: each language's own name in its own script.
+  const NAMES: Record<string, string> = {
+    fa: 'فارسی',
+    en: 'English',
+    ar: 'العربية',
+    tg: 'Тоҷикӣ',
+  }
   it('DS-32 (cr-4-5): the home page lists the four languages in the header row, each a plain link, nothing that opens', () => {
     for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
       const html = render('sample', lang)
@@ -152,7 +159,7 @@ describe('home page and layout', () => {
       expect(links.map((m) => m[1])).toEqual(['/', '/en/', '/ar/', '/tg/'])
       for (const m of links) expect(m[4]).toBe(m[2])
       expect(links.map((m) => m[3])).toEqual(['rtl', 'ltr', 'rtl', 'ltr'])
-      expect(links.map((m) => m[6])).toEqual(['فارسی', 'English', 'العربية', 'Тоҷикӣ'])
+      expect(links.map((m) => m[6])).toEqual(['fa', 'en', 'ar', 'tg'].map((l) => NAMES[l]))
       expect(list.match(/aria-current="true"/g)).toHaveLength(1)
       expect(list).toMatch(new RegExp(`lang="${lang}"[^>]*aria-current="true"`))
       // Names other than the page's own are in the system font (F9, DS-8).
