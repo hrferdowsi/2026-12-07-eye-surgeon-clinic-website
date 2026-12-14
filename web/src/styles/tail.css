@@ -430,6 +430,14 @@ html[lang='tg'] .addr-fa__text {
 .autolang .langnote {
   display: flex;
 }
+/* (bug cr-4-sit2-accessibility-1, WCAG 2.4.11) While the menu is open the note is not shown, so
+   it never lies over the panel's first links; it shows again when the menu closes. The note is
+   the `details`' next sibling, so no `:has()` is needed and every browser of the table has it.
+   Its state (the class on <html>, the session key) is untouched: it still ends only by its close
+   button or a language link. */
+.menu[open] ~ .langnote {
+  display: none;
+}
 .langnote > span {
   padding-block: 10px;
 }
