@@ -261,7 +261,9 @@ describe('the optometrist (cr-4-10)', () => {
         const head = html.slice(0, html.indexOf('</head>'))
         const menu = /<nav class="menu__panel"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
         for (const part of [head, menu, ...(html.match(/<h[1-6][\s\S]*?<\/h[1-6]>/g) ?? [])])
-          expect(part, path).not.toMatch(/optometrist|اپتومتریست|بینایی‌سنج|البصريات|Оптометрист/i)
+          expect(part, path).not.toMatch(
+            /optometrist|اپتومتریست|بینایی‌سنج|البصر\u064Aات|Оптометрист/i,
+          )
       }
     }
   })
