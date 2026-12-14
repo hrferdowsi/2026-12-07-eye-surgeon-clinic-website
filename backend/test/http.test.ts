@@ -15,7 +15,7 @@ const script = manifest.scriptHashes[0] ?? ''
 const POLICY =
   `default-src 'none'; style-src 'sha256-${style}'; script-src 'self' 'sha256-${script}'; ` +
   "img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; " +
-  "frame-ancestors 'none'"
+  "frame-ancestors 'none'; worker-src 'self'"
 const HOME = readFileSync(join(FIXTURE_OUT, 'public', 'index.html'), 'utf8')
 const FORM = 'application/x-www-form-urlencoded'
 
