@@ -57,4 +57,48 @@
       if (e.target instanceof Element && e.target.closest('nav a')) close()
     })
   }
+  // (cr-4-T7, BA-28, DS-33) Following a language in the list, or closing the note (which keeps
+  // the page's language), remembers that language for 365 days and ends the note. Only the code
+  // and its expiry are stored (contract, "What the browser keeps").
+  const root = document.documentElement
+  const remember = (code) => {
+    root.classList.remove('autolang')
+    try {
+      sessionStorage.removeItem('autoLang')
+      localStorage.setItem('lang', JSON.stringify({ code, until: Date.now() + 365 * 864e5 }))
+    } catch {
+      // storage refused: the choice is not remembered; the link still works
+    }
+  }
+  document.addEventListener('click', (e) => {
+    const link = e.target instanceof Element ? e.target.closest('.langs a[hreflang]') : null
+    if (link instanceof HTMLAnchorElement) remember(link.hreflang)
+  })
+  const note = document.getElementById('langnote')
+  note?.querySelector('button')?.addEventListener('click', () => {
+    remember(root.lang)
+    const current = document.querySelector('.langs a[aria-current]')
+    if (current instanceof HTMLElement) current.focus()
+  })
+  // (cr-4-T8, D25) The service worker for repeat visits, after load so it is never on the first
+  // load's path. The first page was loaded without it: name that page and its files once, so a
+  // second visit works offline too.
+  if ('serviceWorker' in navigator)
+    addEventListener('load', () => {
+      const first = !navigator.serviceWorker.controller
+      navigator.serviceWorker
+        .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .then(() => navigator.serviceWorker.ready)
+        .then((reg) => {
+          if (!first || !reg.active) return
+          const opened = performance
+            .getEntriesByType('resource')
+            .map((r) => r.name)
+            .filter((u) => u.startsWith(`${location.origin}/assets/`))
+          reg.active.postMessage({ opened: [location.href, ...opened] })
+        })
+        .catch(() => {
+          // no worker: every visit is as before
+        })
+    })
 })()

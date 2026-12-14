@@ -86,6 +86,24 @@ export function LangList({ lang, languages }: { lang: Lang; languages: Alternate
   )
 }
 
+/** (cr-4-7, DS-33) The note on an English, Arabic or Tajik home page whose language the root
+ *  address took from the browser. Served in every such page, identical for every visitor (so a
+ *  stored copy is too); the stylesheet hides it unless the `seen` script put `autolang` on <html>
+ *  before paint, so without script it never shows and showing it moves nothing. Closing it keeps
+ *  the page's language (site.js). */
+function AutoNote({ lang }: { lang: Lang }): ReactElement | null {
+  const note = dict(lang).autoNote
+  if (note === null) return null
+  return (
+    <p className="langnote" id="langnote" role="status">
+      <span>{note.text}</span>
+      <button type="button" className="langnote__x" aria-label={note.keep}>
+        <Icon name="close" />
+      </button>
+    </p>
+  )
+}
+
 export function Header({ ctx, home, current, languages, reason }: HeaderProps): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
@@ -152,6 +170,7 @@ export function Header({ ctx, home, current, languages, reason }: HeaderProps): 
               </ul>
             </nav>
           </details>
+          {home ? <AutoNote lang={lang} /> : null}
         </div>
       </header>
     </>

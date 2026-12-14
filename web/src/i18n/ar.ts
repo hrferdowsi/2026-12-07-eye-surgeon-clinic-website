@@ -55,6 +55,7 @@ export const ar: KeyDict = {
   call: 'اتصل بالعيادة',
   book: 'حجز موعد',
   callAndBook: 'اتصال وحجز',
+  autoNote: { text: 'تظهر هذه الصفحة بالعربية بسبب لغة متصفحك.', keep: 'البقاء على العربية' },
   officeLabel: 'العيادة:',
   tehranTime: 'بتوقيت طهران',
   rangeTo: 'إلى',

@@ -215,7 +215,7 @@ for (const lang of ['fa', 'en'] as const) {
         ),
       )
     expect(alt.sort()).toEqual(
-      [`en ${lazy('en')}`, `fa ${lazy('fa')}`, `x-default ${lazy('fa')}`].sort(),
+      [`en ${lazy('en')}`, `fa ${lazy('fa')}`, `x-default ${lazy('en')}`].sort(),
     )
     // The language list (DS-32; in a strip above the header off the home page) offers the two
     // languages of a two-language page, no Arabic or Tajik. (cr-4 stopgap; cr-4-T16 replaces it.)

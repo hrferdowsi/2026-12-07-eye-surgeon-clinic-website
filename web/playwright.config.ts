@@ -1,5 +1,9 @@
 // Browser tests (standards section 8): Chromium only, no retries. `npm run build` comes first,
 // and `npm run build:preview` for preview.spec.ts; `npm test` runs both.
+// (cr-4-T7) Browsers default to en-US, and the root now follows the browser's language: the
+// suite runs in Persian, so a test that opens / keeps testing the Persian page; the first-language
+// tests set their own locales. (cr-4-T8) Service workers are blocked so `page.route` sees every
+// request as before; sw.spec.ts allows them.
 import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
@@ -11,5 +15,5 @@ export default defineConfig({
   fullyParallel: true,
   timeout: 120_000,
   reporter: 'list',
-  use: { browserName: 'chromium' },
+  use: { browserName: 'chromium', locale: 'fa', serviceWorkers: 'block' },
 })

@@ -16,6 +16,8 @@ const PATHS = {
   alert: ['M12 7.5v5.5M12 16.4v.1'],
   lock: ['M8 10.5V8a4 4 0 0 1 8 0v2.5'],
   plus: ['M12 5v14M5 12h14'],
+  /** (cr-4-7, DS-33) The note's close button. */
+  close: ['M6 6l12 12M18 6 6 18'],
   print: ['M7 8V4h10v4M7 17H4.5V9.5h15V17H17M7 14h10v6H7z'],
   /** (cr-2, DS-3) The language switch. */
   globe: [

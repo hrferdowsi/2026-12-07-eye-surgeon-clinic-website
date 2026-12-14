@@ -157,7 +157,16 @@ for (const { path, file } of files) {
     CONSOLE_LOG.test(text)
   )
     report(file, 'console.log outside commands and tests')
-  if (inSrc && isCode(file) && !isTest(file) && !file.endsWith('/clock.ts') && CLOCK.test(text))
+  // The browser scripts read the visitor's clock only for the stored language's expiry
+  // (contracts/content-and-config.md, "What the browser keeps"; standards 6 and 12).
+  if (
+    inSrc &&
+    isCode(file) &&
+    !isTest(file) &&
+    !file.endsWith('/clock.ts') &&
+    !file.startsWith('web/src/scripts/') &&
+    CLOCK.test(text)
+  )
     report(file, 'reads the clock outside the clock module')
   if (inWebSrc || inBuilt) {
     for (const [url] of text.matchAll(URLS)) {

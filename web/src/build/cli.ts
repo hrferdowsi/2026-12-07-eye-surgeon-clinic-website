@@ -12,8 +12,17 @@ function env(name: string, fallback: string): string {
   return value === undefined || value === '' ? fallback : value
 }
 
+// (cr-4-T8, standards 4) SW_KILL=1 writes the service worker that removes itself.
+function swKill(): boolean {
+  const value = process.env.SW_KILL ?? ''
+  if (value !== '' && value !== '0' && value !== '1')
+    throw new Error(`SW_KILL must be 1, 0 or unset, not ${JSON.stringify(value)}`)
+  return value === '1'
+}
+
 try {
   const result = await buildSite({
+    swKill: swKill(),
     productRoot,
     configPath: fromRoot(env('SITE_CONFIG', 'config/site.yaml')),
     outDir: fromRoot(env('OUT_DIR', 'out')),

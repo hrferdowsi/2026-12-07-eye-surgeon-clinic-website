@@ -13,6 +13,10 @@ export const en: Dict = {
   call: 'Call the office',
   book: 'Book a visit',
   callAndBook: 'Call and book',
+  autoNote: {
+    text: "This page is in English because of your browser's language.",
+    keep: 'Keep English',
+  },
   officeLabel: 'Office:',
   tehranTime: 'Tehran time',
   rangeTo: 'to',

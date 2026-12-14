@@ -18,6 +18,10 @@ export interface Dict {
   call: string
   book: string
   callAndBook: string
+  /** (cr-4-7, DS-33) The note on a home page whose language was taken from the browser, and its
+   *  close button's accessible name (content/messages.md, "First language (cr-4-7)"; the button's
+   *  words are the design's drafts, changes/cr-4/designer.md). Persian never shows it: null. */
+  autoNote: { text: string; keep: string } | null
   officeLabel: string
   /** (cr-2) The label after a date and time (R3): "Tehran time". */
   tehranTime: string

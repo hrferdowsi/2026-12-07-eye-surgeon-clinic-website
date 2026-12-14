@@ -1,5 +1,6 @@
 // The static build (architecture section 3.2): validates the configuration, writes the pages,
 // fingerprinted assets with Brotli and gzip copies, manifest.json and the budget report.
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
@@ -28,7 +29,7 @@ import { TestPage } from '../pages/test-page.js'
 import { renderDocument, type ShellProps } from '../shell.js'
 import { FONTS, fontFor, fontsOf } from '../styles/fonts.js'
 import { buildStylesheet } from '../styles/stylesheet.js'
-import { PublicDir, brotliSize, sha256Base64 } from './assets.js'
+import { ASSET_PREFIX, PublicDir, brotliSize, sha256Base64 } from './assets.js'
 import {
   BUDGETS,
   BudgetError,
@@ -41,7 +42,7 @@ import { loadContent } from '../content/loader.js'
 import { readingPages } from './reading-pages.js'
 import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
-import { minifyScript, readScript } from './scripts.js'
+import { minifyScript, readScript, seenScript, serviceWorker } from './scripts.js'
 import { glyphPath } from './glyph.js'
 import { drawnText, missingGlyphs, woff2Cmap } from './font-check.js'
 import {
@@ -83,6 +84,10 @@ export interface BuildOptions {
   contentDir?: string
   /** Replaces the image manifest (tests). */
   images?: (config: SiteConfig) => ImageEntry[]
+  /** (cr-4-T8) SW_KILL=1: write the service worker that deletes its caches and unregisters. */
+  swKill?: boolean
+  /** Replaces the build id written into sw.js (tests); by default a hash of what was built. */
+  buildId?: string
 }
 
 export interface BuildResult {
@@ -123,7 +128,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     public: buildStylesheet('public', (n) => out.served(n)),
     staff: buildStylesheet('staff', (n) => out.served(n)),
   }
-  const seen = minifyScript(readScript('seen.js'))
+  const seen = seenScript(config.first_language.persian_if_listed)
   const siteJs = out.emit('site.js', minifyScript(readScript('site.js')))
   const siteJsSize = brotliSize(minifyScript(readScript('site.js')))
   const formsJs = out.emit('forms.js', minifyScript(readScript('forms.js')))
@@ -308,6 +313,23 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const listed = pages.filter((p) => p.type !== 'test')
   out.write(paths.sitemap(), sitemap(config, listed))
   out.write(paths.robots(), robots(config))
+  // (cr-4-T8, D25) The service worker, at the public directory's root beside robots.txt
+  // (contract /sw.js): this build's id, the public pages it built, the assets prefix.
+  const buildId =
+    opts.buildId ??
+    createHash('sha256')
+      .update(JSON.stringify([out.assets, pages.map((p) => [p.path, p.html])]))
+      .digest('hex')
+      .slice(0, 12)
+  out.write(
+    '/sw.js',
+    serviceWorker({
+      buildId,
+      pages: listed.map((p) => p.path),
+      assets: ASSET_PREFIX,
+      kill: opts.swKill === true,
+    }),
+  )
 
   const manifest: BuildManifest = {
     version: 1,
