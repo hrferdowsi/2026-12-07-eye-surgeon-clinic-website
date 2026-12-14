@@ -297,7 +297,7 @@ export async function checkPage(
           if (a.playState !== 'running') return false
           if (!(a.timeline instanceof ScrollTimeline)) return true
           const frames = a.effect instanceof KeyframeEffect ? a.effect.getKeyframes() : []
-          return !frames.every((f) => /^(steps\(|step-)/.test(f.easing ?? ''))
+          return !frames.every((f) => /^(steps\(|step-)/.test(f.easing))
         }).length,
     )
   if ((await running()) > 0) problems.push('animation: running after load with reduced motion')
