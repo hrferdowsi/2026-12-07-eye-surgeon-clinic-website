@@ -4,8 +4,12 @@
 // browser's list; anything but Persian moves to that home page before paint, with `replace`, so
 // Back does not bounce. Never for a crawler. 2. On the home page it moved to: the note (DS-33),
 // by a class on <html>, once. 3. The hero entrance plays once per visit.
+// (cr-4-performance-p1-1, D28) `/` carries no static font preload, because the preload scanner
+// would fetch it before the move: when the visitor stays on the Persian root, this script adds the
+// same preload (the build writes the file's served path in below).
 ;(function () {
   var LISTED = /*persian_if_listed*/ true
+  var FONT = /*root_font*/ ''
   var CODES = ['fa', 'en', 'ar', 'tg']
   var root = document.documentElement
   var path = location.pathname
@@ -42,7 +46,10 @@
   } catch {
     // storage refused: the browser's list decides
   }
-  var crawler = /bot|crawler|spider|googlebot|bingbot|yandexbot|applebot/i
+  // (cr-4-seo-p1-1) Google's inspection, read-aloud and other fetchers, Yahoo's Slurp and
+  // ChatGPT-User do not say "bot"; they are named. Ordinary browsers name none of these.
+  var crawler =
+    /bot|crawler|spider|slurp|google-inspectiontool|googleother|google-read-aloud|chatgpt-user/i
   if (path === '/' && !crawler.test(navigator.userAgent)) {
     var lang = chosen || pick(navigator.languages || [])
     if (lang !== 'fa') {
@@ -55,6 +62,15 @@
       location.replace('/' + lang + '/')
       return
     }
+  }
+  if (path === '/' && FONT !== '') {
+    var font = document.createElement('link')
+    font.rel = 'preload'
+    font.as = 'font'
+    font.type = 'font/woff2'
+    font.href = FONT
+    font.crossOrigin = 'anonymous'
+    document.head.appendChild(font)
   }
   try {
     var auto = sessionStorage.getItem('autoLang')

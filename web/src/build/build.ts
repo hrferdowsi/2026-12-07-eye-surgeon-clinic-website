@@ -129,7 +129,9 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     public: buildStylesheet('public', (n) => out.served(n)),
     staff: buildStylesheet('staff', (n) => out.served(n)),
   }
-  const seen = seenScript(config.first_language.persian_if_listed)
+  // (D28) The root's font preload is added by its script, only when the visitor stays on Persian.
+  const rootFont = out.served(fontFor('fa').name)
+  const seen = seenScript(config.first_language.persian_if_listed, rootFont)
   const siteJs = out.emit('site.js', minifyScript(readScript('site.js')))
   const siteJsSize = brotliSize(minifyScript(readScript('site.js')))
   const formsJs = out.emit('forms.js', minifyScript(readScript('forms.js')))
@@ -226,6 +228,9 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
           { page: { type: 'WebPage', name: homeTitle } },
         ),
         seen,
+        // (cr-4-performance-p1-1, D28) no static font preload on `/`: the scanner would fetch it
+        // before a redirect; the seen script adds it for a visitor who stays.
+        preloadFont: paths.home(lang) !== '/',
         ...(hero === undefined ? {} : { hero }),
         bodyClass: 'has-bar',
         children: el(HomePage, { ctx }),
