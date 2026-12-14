@@ -182,7 +182,7 @@ export function TextPage({
       ctx={ctx}
       pageType={kind}
       home={false}
-      {...(kind === 'questions' ? { current: 'articles' } : {})}
+      {...(kind === 'questions' ? { current: 'questions' } : {})}
       languages={languages}
       first={
         <PageHead

@@ -109,6 +109,7 @@ export const ar: KeyDict = {
     treatments: 'العلاجات',
     site: 'الموقع',
     general: 'النصوص في هذا الموقع معلومات عامة ولا تغني عن الفحص.',
+    outside: { question: 'تعيش خارج إيران؟', link: 'أرسل سؤالك إلى العيادة' },
     profiles: {
       lead: 'الدكتور فردوسي على:',
       instagram: { text: 'إنستغرام', name: 'الدكتور فردوسي على إنستغرام' },

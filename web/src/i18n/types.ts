@@ -31,6 +31,9 @@ export interface Dict {
     about: string
     office: string
     articles: string
+    /** (cr-4-2, DS-34) The articles in the menu's clinic links, where the practical questions
+     *  have their own link (design/src/build.mjs, `site`). */
+    articlesMenu: string
     abroad: string
     check: string
     privacy: string
@@ -74,6 +77,9 @@ export interface Dict {
     treatments: string
     site: string
     general: string
+    /** (cr-4-8, R4a, DS-37) The line for visitors outside Iran after the office number: the
+     *  question, then the link to the abroad page (design-spec "Footer (cr-4-3, cr-4-8)"). */
+    outside: { question: string; link: string }
     /** cr-1-14: the profile line's lead-in, link texts and accessible names (messages.md). */
     profiles: {
       lead: string
@@ -94,7 +100,7 @@ export interface Dict {
  *  only Persian and English pages show (articles, "read before you come", the call request, the
  *  test page; R43, manager decision 5). `dict(lang)` gives this; `coreDict(lang)` the whole. */
 export type KeyDict = Omit<Dict, 'testPage' | 'nav' | 'home' | 'reading' | 'forms'> & {
-  nav: Omit<Dict['nav'], 'articles'>
+  nav: Omit<Dict['nav'], 'articles' | 'articlesMenu'>
   home: Omit<Dict['home'], 'requestLine' | 'requestButton' | 'readHeading' | 'allArticles'>
   reading: KeyReadingDict
   forms: KeyFormsDict
