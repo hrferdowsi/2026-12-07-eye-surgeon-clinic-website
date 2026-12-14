@@ -144,6 +144,15 @@ test('a second visit to the home page and a topic page with the network off is s
   await expect.poll(async () => (await held(page))['pages-one'] ?? []).toContain(TOPIC)
   const phone = await page.locator('a[href^="tel:"]').first().getAttribute('href')
 
+  // Offline, a lazy picture the online visit never fetched is not in the cache, so the browser
+  // reports it as failed. That is lazy-loading, not the worker: such a failure is allowed for a
+  // fingerprinted picture only, and any other failed request is still a problem.
+  const failed: string[] = []
+  // The worker's own network attempts fail offline by design (it then answers from its cache);
+  // only the pages' requests count here.
+  ctx.on('requestfailed', (r) => {
+    if (r.serviceWorker() === null) failed.push(new URL(r.url()).pathname)
+  })
   await ctx.setOffline(true)
   for (const path of ['/', TOPIC]) {
     const res = await page.goto(`${s.url}${path}`)
@@ -159,7 +168,10 @@ test('a second visit to the home page and a topic page with the network off is s
     expect(font, path).toBe(true)
   }
   await ctx.setOffline(false)
-  expect(problems).toEqual([])
+  for (const p of failed) expect(p, p).toMatch(/^\/assets\/[^/]+\.(?:avif|webp|jpg)$/)
+  const loadErrors = problems.filter((m) => m.startsWith('Failed to load resource:'))
+  expect(loadErrors.length).toBeLessThanOrEqual(failed.length)
+  expect(problems.filter((m) => !loadErrors.includes(m))).toEqual([])
   await ctx.close()
   await s.close()
 })
@@ -181,6 +193,10 @@ test('the first visit makes no new request before load; after load only /sw.js a
     ctx.on('request', (r) => (loaded ? after : before).push(new URL(r.url()).pathname))
     await page.goto(`${s.url}/`, { waitUntil: 'load' })
     if (allow) await expect.poll(async () => (await held(page))['pages-one'] ?? []).toContain('/')
+    // Both runs wait until the network is quiet, so a lazy picture the page asks for after load
+    // is asked for in both (the worker run used to wait longer, for its cache, and the cold run
+    // closed first: the after-load comparison then failed by timing).
+    await page.waitForLoadState('networkidle')
     await ctx.close()
     return { before, after }
   }
