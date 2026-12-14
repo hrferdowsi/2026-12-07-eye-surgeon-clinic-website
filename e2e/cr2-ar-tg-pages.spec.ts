@@ -181,7 +181,8 @@ for (const lang of XLANGS) {
       expect(tels.length, `${url(lang, p)} has a tap-to-call link`).toBeGreaterThan(0)
       for (const t of tels) {
         expect(t.href, url(lang, p)).toMatch(/^tel:\+\d{8,15}$/)
-        expect(t.text, url(lang, p)).toMatch(/\+98 21 2284 5812/)
+        // (cr-4-T15, DS-39) The contact page and the Tajik home also name the Dushanbe place's number.
+        expect(t.text, url(lang, p)).toMatch(/\+98 21 2284 5812|\+992 44 640 0102/)
         // Latin digits in an isolate: the "+" stays at the left of the number in right-to-left text.
         expect(t.direction, `${url(lang, p)} number direction`).toBe('ltr')
       }
