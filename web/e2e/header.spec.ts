@@ -1,9 +1,9 @@
-// The public header is one row at 320 and 360 px in both languages, whatever the width of the
-// visitor's system font. The other-language word is set in that font (design-spec, "Type": no
-// second font file for one word), so its width differs by system: this pipeline's Linux has a
-// word about a third wider than macOS's. Each test widens the word further, to 1.6 times its
-// width here, so the answer does not depend on the machine the test runs on. The 60 px test
-// instead gives the word one fixed reference width (REFERENCE_WORD), the same on every machine.
+// The public header of an inner page is one row at 320 and 360 px in all four languages. Until
+// cr-4 the other-language word sat in this row in the visitor's system font, whose width differs
+// by machine, and these tests widened it to prove the row held. (cr-4-5, DS-32) The languages are
+// now in the strip above the header, so the header row holds the name, the role and the menu
+// button only, all in the page's own font; the home page's row, which does hold the language
+// list, is tested in languages.spec.ts with the names at a fixed reference width.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -19,105 +19,83 @@ const PAGES = [
   { lang: 'fa', path: '/strabismus/children/' },
 ] as const
 const WIDTHS = [320, 360] as const
-const WIDER = 1.6
 
 interface Row {
-  /** How many rows the three take: 1 when every one of them overlaps the others in height. */
+  /** How many rows the name and the menu button take: 1 when they overlap in height. */
   rows: number
   past: string[]
+  /** The header row's height. */
+  height: number
+  /** The role line's font size, where it is shown. */
+  role: number
 }
 
-/** Where the name, the language word and the menu button sit, with the word made wider. */
-async function header(page: Page, widen: number, oldRule = false, atLeast = 0): Promise<Row> {
-  return page.evaluate(
-    ({ widen, oldRule, atLeast }) => {
-      const pick = (selector: string): HTMLElement => {
-        const el = document.querySelector<HTMLElement>(selector)
-        if (el === null) throw new Error(`no ${selector}`)
-        return el
-      }
-      const brand = pick('.top .brand')
-      // cr-2 (DS-3, DS-4): the single word on two-language pages, the switch's summary on key pages.
-      const word = pick('.top .lang, .top .langs summary')
-      const menu = pick('.top .menu summary')
-      // The rule this replaced: the name kept its full width and the row broke instead.
-      if (oldRule) {
-        brand.style.flex = '0 1 auto'
-        brand.style.minWidth = '0'
-        brand.style.maxWidth = 'none'
-      }
-      word.style.boxSizing = 'border-box'
-      const own = word.getBoundingClientRect().width
-      word.style.inlineSize = `${String(Math.max(own * widen, atLeast))}px`
-      const vw = document.documentElement.clientWidth
-      const past: string[] = []
-      let top = -Infinity
-      let bottom = Infinity
-      for (const [name, el] of [
-        ['name', brand],
-        ['word', word],
-        ['menu', menu],
-      ] as const) {
-        const r = el.getBoundingClientRect()
-        top = Math.max(top, r.top)
-        bottom = Math.min(bottom, r.bottom)
-        if (r.left < -1 || r.right > vw + 1) past.push(name)
-      }
-      return { rows: top < bottom ? 1 : 2, past }
-    },
-    { widen, oldRule, atLeast },
-  )
+async function header(page: Page): Promise<Row> {
+  return page.evaluate(() => {
+    const pick = (selector: string): HTMLElement => {
+      const el = document.querySelector<HTMLElement>(selector)
+      if (el === null) throw new Error(`no ${selector}`)
+      return el
+    }
+    const vw = document.documentElement.clientWidth
+    const past: string[] = []
+    let top = -Infinity
+    let bottom = Infinity
+    for (const [name, el] of [
+      ['name', pick('.top .brand')],
+      ['menu', pick('.top .menu summary')],
+    ] as const) {
+      const r = el.getBoundingClientRect()
+      top = Math.max(top, r.top)
+      bottom = Math.min(bottom, r.bottom)
+      if (r.left < -1 || r.right > vw + 1) past.push(name)
+    }
+    const role = document.querySelector('.top .brand span span')
+    return {
+      rows: top < bottom ? 1 : 2,
+      past,
+      height: pick('.top .top__in').getBoundingClientRect().height,
+      role:
+        role === null || getComputedStyle(role).display === 'none'
+          ? 0
+          : parseFloat(getComputedStyle(role).fontSize),
+    }
+  })
 }
 
 for (const { path } of PAGES)
   for (const variant of ['sample', 'filled'] as const)
     for (const width of WIDTHS) {
-      test(`header: one row at ${String(width)} px with a wider system font (${path}, ${variant})`, async ({
+      test(`header: one row at ${String(width)} px, nothing past the edges (${path}, ${variant})`, async ({
         page,
       }) => {
         await page.setViewportSize({ width, height: 640 })
         await page.goto(`${baseUrl(variant)}${path}`)
-        for (const widen of [1, WIDER]) {
-          const row = await header(page, widen)
-          expect(row.past, `×${String(widen)}`).toEqual([])
-          expect(row.rows, `×${String(widen)}`).toBe(1)
-        }
+        const row = await header(page)
+        expect(row.past).toEqual([])
+        expect(row.rows).toBe(1)
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
           width,
         )
       })
     }
 
-test('header: the companion: under the rule this replaced, the wider word puts the menu on a second row', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto(`${baseUrl('sample')}/en/abroad/`)
-  const row = await header(page, WIDER, true)
-  expect(row.rows).toBe(2)
-})
-
-// cr-1 (Decisions cr-1 2, 4): the English role is 47 letters and there are five areas.
-// 1.6 times the language word as option A renders it on macOS (44 px minimum); decision in build/cr-1/change-requests/cycle-3-frontend-developer-english-header-reference-width.md.
-const REFERENCE_WORD = 70
+// cr-1 (Decisions cr-1 2, 4): the English role is 47 letters and there are five areas. (cr-4-5)
+// Under 48rem the strip's 45 px are given back: the header row under the strip is 52 px, not 60;
+// the English role line makes it 55 px in the design's stand-in font ("Measurements", cr-4).
 for (const variant of ['sample', 'filled'] as const) {
   for (const width of WIDTHS)
-    test(`R12a, cr-1-3: the header is 60 px tall at ${String(width)} px in English with the longer role (${variant})`, async ({
+    test(`R12a, cr-1-3, DS-32: the English header row under the strip is at most 60 px at ${String(width)} px with the longer role (${variant})`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 640 })
       await page.goto(`${baseUrl(variant)}/en/abroad/`)
-      const row = await header(page, 1, false, REFERENCE_WORD)
-      const seen = await page.evaluate(() => {
-        const role = document.querySelector('.top .brand span span')
-        return {
-          height: document.querySelector('.top .top__in')?.getBoundingClientRect().height ?? 0,
-          role: role === null ? 0 : parseFloat(getComputedStyle(role).fontSize),
-        }
-      })
+      const row = await header(page)
       expect(row.past).toEqual([])
-      expect(seen.height).toBe(60)
-      expect(seen.role).toBeGreaterThanOrEqual(12)
+      expect(row.rows).toBe(1)
+      expect(row.height).toBeGreaterThanOrEqual(52)
+      expect(row.height).toBeLessThanOrEqual(60)
+      expect(row.role).toBeGreaterThanOrEqual(12)
     })
 }
 

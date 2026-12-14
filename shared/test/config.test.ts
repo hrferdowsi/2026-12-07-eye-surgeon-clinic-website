@@ -32,9 +32,43 @@ describe('loadConfig', () => {
       c.links.whatsapp,
       c.links.hospital,
       c.licence.box,
+      c.office.optometrist.line_named,
+      c.dushanbe.days,
     ]) {
       expect(unset).toBeNull()
     }
+  })
+
+  it('cr-4: holds the Latin name Ferdousi, the Dushanbe practice and the photo with its consent mark off', () => {
+    const c = loadConfig(SAMPLE_CONFIG_PATH)
+    expect(c.doctor.name.en).toBe('Dr Ahmadali Ferdousi')
+    expect(c.doctor.other_spellings).toEqual(['Ahmad Ali Ferdosi'])
+    expect(c.site.url).toBe('https://dr-ferdousi.example')
+    expect(c.first_language.persian_if_listed).toBe(true)
+    expect(c.menu.show_topics).toBe(true)
+    expect(c.dushanbe.phone).toBe('+992446400102')
+    expect(c.dushanbe.place?.en).toBe('Ibn Sina International Clinic')
+    expect(c.photos.dushanbe).toEqual({
+      file: 'content/photos/dushanbe-visit.webp',
+      consent_confirmed: false,
+    })
+    expect(c.office.optometrist.line.en).toContain('optometrist')
+  })
+
+  it('cr-4 (BA-31): links.whatsapp is set exactly when abroad.ways holds whatsapp', () => {
+    const raw = readYaml(SAMPLE_CONFIG_PATH) as {
+      links: { whatsapp: { value: unknown } }
+      abroad: { ways: { value: unknown } }
+    }
+    const linkOnly = structuredClone(raw)
+    linkOnly.links.whatsapp.value = 'https://wa.me/989120000011'
+    expect(() => parseConfig(linkOnly, 'x')).toThrow(/links\.whatsapp.*abroad\.ways/)
+    const wayOnly = structuredClone(raw)
+    wayOnly.abroad.ways.value = ['call', 'whatsapp']
+    expect(() => parseConfig(wayOnly, 'x')).toThrow(/links\.whatsapp.*abroad\.ways/)
+    const both = structuredClone(wayOnly)
+    both.links.whatsapp.value = 'https://wa.me/989120000011'
+    expect(parseConfig(both, 'x').abroad.ways).toContain('whatsapp')
   })
 
   it('cr-1: sameAs holds the confirmed Instagram address and never the LinkedIn placeholder', () => {

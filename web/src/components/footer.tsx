@@ -73,7 +73,7 @@ export function profileLinks(
   })
 }
 
-/** "Dr Ferdowsi on: Instagram, LinkedIn" (design-spec "Profile line"): plain same-tab links to
+/** "Dr Ferdousi on: Instagram, LinkedIn" (design-spec "Profile line"): plain same-tab links to
  *  the configured addresses, nothing loaded from either site; no line when neither is set. */
 export function ProfileLine({
   ctx,

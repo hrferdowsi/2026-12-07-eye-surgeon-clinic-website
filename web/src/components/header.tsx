@@ -1,21 +1,16 @@
 // Header of every public page (design-spec "What is on each screen", Header): skip link, mark
-// (with the name and role off the home page), the language control, call and book, and the menu
-// in a native `details`, which works without script. (cr-3, DS-28) The row of page links is
-// retired: the menu is the header's one navigation, in every language at every width.
-// (cr-2, DS-3, DS-4) The language control: on a page in four languages a `details` disclosure
-// with the globe and the four names; on a page in Persian and English the single word.
-import { paths, type CoreLang, type Lang } from '@clinic/shared'
+// (with the name and role off the home page), call and book, and the menu in a native `details`,
+// which works without script. (cr-3, DS-28) The row of page links is retired: the menu is the
+// header's one navigation, in every language at every width. (cr-4-5, DS-32) The cr-2 language
+// disclosure and single word (DS-3, DS-4) are retired: the language list is always on screen, in
+// the header's row on the home page and in a strip above the header on every other page.
+// (cr-4-4, DS-35) The menu's scrim is its button's own pseudo-element, so a tap outside the panel
+// closes it without script; site.js adds Escape, focus leaving the panel and following a link.
+import { paths, type Lang } from '@clinic/shared'
 import type { ReactElement } from 'react'
 import { formatPhone, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
-import {
-  coreLang,
-  LANG_INFO,
-  langsOf,
-  OTHER_CORE,
-  SWITCH_ORDER,
-  type Alternates,
-} from '../i18n/langs.js'
+import { LANG_INFO, langsOf, type Alternates } from '../i18n/langs.js'
 import { navigation, type NavItem, type PageContext } from './context.js'
 import { Mark } from './drawings.js'
 import { Icon } from './icons.js'
@@ -46,46 +41,40 @@ function Item({ item, current, sep = false }: { item: NavItem; current?: string;
   )
 }
 
-/** The single word of a two-language page (F9, DS-4): the other language's name. English is set
- *  in the system font on a Persian page, so the page never loads the Latin font for one word. */
-const WORD_CLASS: Record<CoreLang, string> = { fa: 'lang', en: 'lang sys' }
+/** (cr-4-5, DS-32) The language list: every language the page exists in, always on screen, in
+ *  the fixed order fa, en, ar, tg (four on a key page, Persian and English on any other). Each
+ *  name is a plain link to the same page in that language, in its own `lang`, `dir` and
+ *  `hreflang`; the current one is a link to the page itself with `aria-current="true"`. Nothing
+ *  opens, so nothing can stay open over the menu (DS-35 e). `lang` marks a link as "another
+ *  language". */
 
-function LangWord({ lang, languages }: { lang: Lang; languages: Alternates }): ReactElement {
-  const other = OTHER_CORE[coreLang(lang)]
-  return (
-    <a className={WORD_CLASS[other]} href={languages[other]} lang={other} hrefLang={other}>
-      {LANG_INFO[other].name}
-    </a>
-  )
+/** The names a page's own served fonts draw (BA-12, DS-8): Vazirmatn draws Arabic script, the
+ *  Arabic page adds Atkinson for Latin, the Tajik page's Noto Sans draws Latin and Cyrillic. Any
+ *  other name is set in the system font (`sys`, F9), so the list never downloads another
+ *  language's font file for one word (DS-8; section 10's font row). */
+const DRAWN_BY_PAGE_FONT: Record<Lang, readonly Lang[]> = {
+  fa: ['fa', 'ar'],
+  en: ['en'],
+  ar: ['fa', 'en', 'ar'],
+  tg: ['en', 'tg'],
 }
 
-/** DS-3: the four-language switch, a native disclosure (works without script). Each name is in
- *  its own language (`lang`, `dir`, `hreflang`); a name other than the page's own is set in the
- *  system font (`sys`), so opening the panel never downloads another language's font file. */
-export function LangSwitch({
-  lang,
-  languages,
-}: {
-  lang: Lang
-  languages: Alternates
-}): ReactElement {
-  const self = LANG_INFO[lang]
+const linkClass = (page: Lang, name: Lang): string | undefined =>
+  name === page ? undefined : DRAWN_BY_PAGE_FONT[page].includes(name) ? 'lang' : 'lang sys'
+
+export function LangList({ lang, languages }: { lang: Lang; languages: Alternates }): ReactElement {
   return (
-    <details className="langs">
-      <summary>
-        <Icon name="globe" />
-        <span className="vh">{`${self.languageWord}: `}</span>
-        <span className="langs__name">{self.name}</span>
-      </summary>
-      <ul className="langs__panel">
-        {SWITCH_ORDER.map((l) => (
+    <nav className="langs" aria-label={LANG_INFO[lang].languageWord}>
+      <Icon name="globe" />
+      <ul>
+        {langsOf(languages).map((l) => (
           <li key={l}>
             <a
               href={languages[l]}
               lang={l}
               dir={LANG_INFO[l].dir}
               hrefLang={l}
-              className={l === lang ? undefined : 'sys'}
+              className={linkClass(lang, l)}
               aria-current={l === lang ? 'true' : undefined}
             >
               {LANG_INFO[l].name}
@@ -93,7 +82,7 @@ export function LangSwitch({
           </li>
         ))}
       </ul>
-    </details>
+    </nav>
   )
 }
 
@@ -107,6 +96,15 @@ export function Header({ ctx, home, current, languages, reason }: HeaderProps): 
       <a className="skip" href="#main">
         {t.skip}
       </a>
+      {/* DS-32: on every page but the home page the list is a strip above the header, so it is
+          the first Tab stop after the skip link. */}
+      {home ? null : (
+        <div className="langbar on-dark">
+          <div className="langbar__in">
+            <LangList lang={lang} languages={languages} />
+          </div>
+        </div>
+      )}
       <header className={home ? 'top on-dark top--over' : 'top on-dark'}>
         <div className="wrap top__in">
           {home ? (
@@ -120,11 +118,7 @@ export function Header({ ctx, home, current, languages, reason }: HeaderProps): 
               </span>
             </a>
           )}
-          {langsOf(languages).length === SWITCH_ORDER.length ? (
-            <LangSwitch lang={lang} languages={languages} />
-          ) : (
-            <LangWord lang={lang} languages={languages} />
-          )}
+          {home ? <LangList lang={lang} languages={languages} /> : null}
           <a className="top__call" href={telHref(config.office.phone)}>
             <Icon name="phone" />
             <span className="vh">{`${t.call} `}</span>
