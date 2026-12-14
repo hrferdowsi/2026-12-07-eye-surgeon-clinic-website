@@ -47,6 +47,8 @@ export const siteUrl = () => String(fact('site.url')).replace(/\/$/, '')
 export interface ScratchSite {
   base: string
   out: string
+  /** The scratch database file (read it with node:sqlite to see what the server stored). */
+  db: string
   stop: () => Promise<void>
 }
 
@@ -71,6 +73,7 @@ export async function startScratchSite(
   })
   const port = String(Number(process.env.E2E_PORT ?? '4120') + offset)
   const base = `http://127.0.0.1:${port}`
+  const db = join(scratch, 'clinic.db')
   const child: ChildProcess = spawn('node', ['backend/dist/main.js'], {
     cwd: ROOT,
     stdio: 'ignore',
@@ -80,7 +83,7 @@ export async function startScratchSite(
       HOST: '127.0.0.1',
       PORT: port,
       OUT_DIR: out,
-      DATABASE_PATH: join(scratch, 'clinic.db'),
+      DATABASE_PATH: db,
       BACKUP_DIR: join(scratch, 'backups'),
       FAKE_NOW: '2026-12-12T08:00:00+03:30',
       LOG_LEVEL: 'warn',
@@ -105,5 +108,5 @@ export async function startScratchSite(
     await stop()
     throw error
   }
-  return { base, out, stop }
+  return { base, out, db, stop }
 }
