@@ -32,7 +32,7 @@ class Store {
     return this.map.get(k) ?? null
   }
   setItem(k: string, v: string): void {
-    this.map.set(k, String(v))
+    this.map.set(k, v)
   }
   removeItem(k: string): void {
     this.map.delete(k)

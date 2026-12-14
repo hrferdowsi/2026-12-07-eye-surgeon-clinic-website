@@ -28,7 +28,7 @@
     var v = null
     try {
       v = JSON.parse(raw)
-    } catch (e) {
+    } catch {
       v = null
     }
     if (v && CODES.indexOf(v.code) >= 0 && typeof v.until === 'number' && v.until > Date.now())
@@ -39,7 +39,7 @@
   var chosen = ''
   try {
     chosen = stored()
-  } catch (e) {
+  } catch {
     // storage refused: the browser's list decides
   }
   var crawler = /bot|crawler|spider|googlebot|bingbot|yandexbot|applebot/i
@@ -49,7 +49,7 @@
       try {
         if (chosen) sessionStorage.removeItem('autoLang')
         else sessionStorage.setItem('autoLang', lang)
-      } catch (e) {
+      } catch {
         // no note then; the move still happens
       }
       location.replace('/' + lang + '/')
@@ -62,13 +62,13 @@
       sessionStorage.removeItem('autoLang')
       if (!chosen) root.classList.add('autolang')
     }
-  } catch (e) {
+  } catch {
     // storage refused: no note
   }
   try {
     if (sessionStorage.getItem('seen')) root.classList.add('seen')
     sessionStorage.setItem('seen', '1')
-  } catch (e) {
+  } catch {
     // storage refused: the entrance replays, nothing else changes
   }
 })()

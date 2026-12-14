@@ -133,7 +133,7 @@
           var url
           try {
             url = new URL(String(raw), location.origin)
-          } catch (err) {
+          } catch {
             return undefined
           }
           var name = kind(url)

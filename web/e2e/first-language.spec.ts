@@ -22,7 +22,9 @@ const NOTE: Record<Exclude<Lang, 'fa'>, { text: string; keep: string }> = {
 
 type Stored = { code: string; until: number } | string
 
-function storage(value: Stored): BrowserContextOptions['storageState'] {
+function storage(
+  value: Stored,
+): Exclude<BrowserContextOptions['storageState'], string | undefined> {
   return {
     cookies: [],
     origins: [
