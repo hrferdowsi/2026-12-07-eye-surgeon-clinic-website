@@ -41,9 +41,6 @@
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .top:not(.top--over) .lang {
-    padding-inline: 8px;
-  }
 }
 .brand span span {
   display: block;
@@ -71,7 +68,6 @@
     white-space: normal;
   }
 }
-.lang,
 .menu summary {
   display: inline-flex;
   align-items: center;
@@ -129,7 +125,6 @@
   padding-block-start: 6px;
 }
 @media (hover: hover) {
-  .lang:hover,
   .menu summary:hover {
     background: rgb(250 244 234 / 0.14);
   }

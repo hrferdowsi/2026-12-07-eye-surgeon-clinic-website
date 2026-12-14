@@ -119,8 +119,7 @@
   .next-free {
     animation: rise 520ms var(--ease-out) 80ms both;
   }
-  .menu[open] .menu__panel,
-  .langs[open] .langs__panel {
+  .menu[open] .menu__panel {
     animation: pop 180ms var(--ease-out);
   }
   @keyframes pop {

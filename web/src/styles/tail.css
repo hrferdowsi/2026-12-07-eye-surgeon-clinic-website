@@ -18,8 +18,7 @@
     break-inside: avoid;
   }
 }
-.top__book,
-.lang {
+.top__book {
   white-space: nowrap;
 }
 /* text enlarged without zooming the page: the header wraps instead of running off the screen */
@@ -159,102 +158,15 @@ html:is([lang='en'], [lang='tg']) .bar__num {
   html:is([lang='en'], [lang='tg']) .top .brand b {
     font-size: 0.9375rem;
   }
-  html:is([lang='en'], [lang='tg']) .top :is(.lang, .langs summary) {
-    padding-inline: 4px;
-    min-width: 44px;
-    justify-content: center;
-  }
 }
 
-/* ---------- (cr-2) Arabic and Tajik; the four-language switch (DS-3 to DS-6) ---------- */
-/* The switch of a page in four languages: a native disclosure in the header, at every width. */
-.langs {
-  position: relative;
-}
-.langs summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding-inline: 10px;
-  border-radius: 10px;
-  font-weight: 500;
-  cursor: pointer;
-  list-style: none;
-  white-space: nowrap;
-}
-.langs summary::-webkit-details-marker {
-  display: none;
-}
-.langs summary .icon {
-  width: 20px;
-  height: 20px;
-  color: var(--ochre);
-}
-.langs__panel {
-  position: absolute;
-  z-index: 5;
-  inset-inline-end: 0;
-  top: calc(100% + 6px);
-  min-width: 11rem;
-  margin: 0;
-  padding: 8px;
-  list-style: none;
-  background: var(--sheet);
-  color: var(--ink);
-  --focus: var(--ink);
-  border-radius: 16px;
-  box-shadow: var(--shadow-2);
-  transform-origin: top left;
-}
-[dir='ltr'] .langs__panel {
-  transform-origin: top right;
-}
-.langs__panel a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding-inline: 12px;
-  border-radius: 10px;
-  text-decoration: none;
-  font-size: 1.0625rem;
-  line-height: 1.5;
-}
-.langs__panel a[aria-current] {
-  background: var(--rose-wash);
-  font-weight: 700;
-}
-@media (hover: hover) {
-  .langs summary:hover {
-    background: rgb(250 244 234 / 0.14);
-  }
-  .langs__panel a:hover {
-    background: var(--cream-2);
-  }
-}
-/* Under 30rem, beside the doctor's name, the globe alone (its accessible name stays). */
-@media (max-width: 29.99rem) {
-  .top:not(.top--over) .langs__name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-  .top:not(.top--over) .langs summary {
-    padding-inline: 12px;
-  }
-}
-@media print {
-  .langs {
-    display: none !important;
-  }
-}
+/* ---------- (cr-2) Arabic and Tajik (DS-5 to DS-9) ---------- */
+/* (cr-4-5) the four-language switch of DS-3 and DS-4 is retired; the language list (DS-32) is at
+   the end of this file. */
 /* DS-6: Arabic and Tajik role lines are long; under 48rem the header's brand is the mark and the
    name only (the role is on the home page and in the title), so the header stays one row. The
    mockup's 10rem basis for the Arabic brand is not added, for the reason given above for English
-   (Decisions cr-1 4): it puts the switch and the menu on a second row at 320 px (header.spec.ts). */
+   (Decisions cr-1 4). */
 @media (max-width: 47.99rem) {
   html:is([lang='ar'], [lang='tg']) .brand span span {
     display: none;
@@ -357,4 +269,136 @@ html[lang='tg'] .addr-fa__text {
 }
 .sticky-next .btn {
   flex: none;
+}
+
+/* ---------- change request cr-4 (design/src/site.css, "(cr-4)") ---------- */
+/* (cr-4-5, DS-32) The language list: every language the page exists in, always on screen; the
+   current one in cream, bold, with an ochre line under it (never colour alone). On the home page
+   it sits in the header's row; on every other page in a strip above the header. It is a list of
+   links: nothing opens, nothing can stay open. A name other than the page's own is in the system
+   font (.sys in base.css; F9, DS-8), not the design's per-language faces, so the list never
+   downloads another language's font file. */
+.langs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  white-space: nowrap;
+}
+.langs > .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ochre);
+  margin-inline-end: 4px;
+}
+.langs ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+.langs a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding-inline: 8px;
+  border-radius: 10px;
+  text-decoration: none;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  font-weight: 500;
+  color: var(--on-dark-2);
+}
+.langs a[aria-current] {
+  color: var(--on-dark);
+  font-weight: 700;
+}
+.langs a[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset-inline: 8px;
+  bottom: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ochre);
+}
+@media (hover: hover) {
+  .langs a:hover {
+    background: rgb(250 244 234 / 0.14);
+    color: var(--on-dark);
+  }
+}
+.langbar {
+  position: relative;
+  z-index: 20;
+  background: var(--leaf-900);
+  border-block-end: 1px solid rgb(250 244 234 / 0.16);
+}
+.langbar__in {
+  display: flex;
+  justify-content: flex-end;
+  width: min(100% - 2 * var(--gut), 88rem);
+  margin-inline: auto;
+}
+/* Home, phone: the list shares the header's row with the mark and the menu button, which shows
+   its icon alone (its word stays its accessible name). */
+@media (max-width: 29.99rem) {
+  .top--over .menu summary span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .top--over .top__in {
+    gap: 4px;
+  }
+  .top--over .menu summary {
+    padding-inline: 10px;
+  }
+  .langs > .icon {
+    display: none;
+  }
+  .langs a {
+    padding-inline: 5px;
+    min-width: 0;
+    font-size: 0.875rem;
+  }
+  .langs a[aria-current]::after {
+    inset-inline: 5px;
+  }
+}
+@media (max-width: 22.49rem) {
+  .top--over .mark {
+    display: none;
+  }
+}
+/* Phones: the strip adds 45 px above the header of every page but the home page. The page head
+   gives the same 45 px back (header row 52 px, not 60; no top padding; 8 px under the breadcrumb;
+   15 px under the title), so what a phone shows first does not move down; the booking,
+   confirmation and check pages give back 24 px (header row, and 8 px above the title). */
+@media (max-width: 47.99rem) {
+  .langbar + .top .top__in {
+    min-height: 52px;
+  }
+  .langbar ~ main .phead {
+    padding-block: 0 calc(var(--r-l) + 15px);
+  }
+  .langbar ~ main .phead .crumbs {
+    margin-block-end: -12px;
+  }
+  .langbar ~ main.task,
+  .langbar ~ main .task {
+    padding-block-start: 8px;
+  }
+}
+@media print {
+  .langs,
+  .langbar {
+    display: none !important;
+  }
 }
