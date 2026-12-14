@@ -70,8 +70,17 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
     trustProxy: false,
   })
   // Rule 8 on every response; rule 9: anything that has not chosen its caching is dynamic.
-  app.addHook('onSend', async (_request, reply) => {
+  app.addHook('onSend', async (request, reply) => {
     common(reply)
+    // cr-4: the service worker is a built file at the root; it is not fingerprinted. Set here, after
+    // fastify-static, which resets the type from the precompressed copy's name (sw.js.br, sw.js.gz).
+    if (
+      (reply.statusCode === 200 || reply.statusCode === 304) &&
+      pathOf(request.url) === '/sw.js' &&
+      (request.method === 'GET' || request.method === 'HEAD')
+    ) {
+      reply.header('content-type', 'text/javascript; charset=utf-8')
+    }
   })
 
   // R37a: one line per request; the route pattern, never the raw path, query or address.
@@ -123,10 +132,6 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
     setHeaders: (reply, path) => {
       const asset = relative(deps.manifest.publicRoot, path).startsWith(`assets${sep}`)
       reply.header('cache-control', asset ? IMMUTABLE : 'no-cache')
-      // cr-4: the service worker is a built file at the root; it is not fingerprinted.
-      if (relative(deps.manifest.publicRoot, path) === 'sw.js') {
-        reply.header('content-type', 'text/javascript; charset=utf-8')
-      }
     },
   })
 
