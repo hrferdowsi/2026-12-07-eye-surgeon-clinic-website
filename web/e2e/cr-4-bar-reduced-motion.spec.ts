@@ -37,7 +37,7 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
               return {
                 onScreen: r.top + r.height / 2 < innerHeight,
                 line: el !== null && li.contains(el),
-                el: el === null ? 'nothing' : `${el.tagName}.${el.className.toString()}`,
+                el: el === null ? 'nothing' : `${el.tagName}.${el.className}`,
               }
             })
           }, y)
