@@ -210,11 +210,15 @@ for (const lang of XLANGS) {
     const links = await sections.evaluateAll((els) =>
       els.map((e) => [...e.querySelectorAll('a')].map((a) => a.getAttribute('href') ?? '')),
     )
-    expect(links[0]).toContain(`/${lang}/abroad/`)
-    expect(links[1]).toContain(`/${lang}/strabismus/`)
-    expect(links[2]).toContain(`/${lang}/booking/`)
-    expect(links[3]).toContain(`/${lang}/about/`)
-    expect(links[4]).toContain(`/${lang}/office/`)
+    // (cr-4-T15, DS-40, DS-18 amended) The Tajik page starts with the Dushanbe panel, whose button
+    // leads to the contact page's form; the box for patients abroad follows it.
+    const at = lang === 'tg' ? 1 : 0
+    if (lang === 'tg') expect(links[0]).toContain('/tg/abroad/#h-form')
+    expect(links[at]).toContain(`/${lang}/abroad/`)
+    expect(links[at + 1]).toContain(`/${lang}/strabismus/`)
+    expect(links[at + 2]).toContain(`/${lang}/booking/`)
+    expect(links[at + 3]).toContain(`/${lang}/about/`)
+    expect(links[at + 4]).toContain(`/${lang}/office/`)
     await expect(page.locator('main a[href*="/articles/"]')).toHaveCount(0)
     // The home page repeats no street (R4) and no photograph slot.
     expect((await page.getByRole('main').innerText()).match(STREET[lang]) ?? []).toHaveLength(0)

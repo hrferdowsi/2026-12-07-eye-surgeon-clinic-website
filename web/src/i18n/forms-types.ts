@@ -127,6 +127,12 @@ export interface FormsDict {
   }
   abroad: {
     heading: string
+    /** (cr-4-T14, MK-27) Under the heading, only where the form is served (R15a). */
+    lead: string
+    /** (cr-4-T14) The note field's label; the "(optional)" word is `booking.optional`. */
+    note: string
+    /** (cr-4-T14, BA-31) The WhatsApp link's words, only when `links.whatsapp` is set. */
+    whatsapp: string
     country: string
     otherCountry: string
     whichCountry: string
