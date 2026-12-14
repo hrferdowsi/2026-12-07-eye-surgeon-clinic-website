@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { PreloadImage } from './components/picture.js'
 import { dict } from './i18n/index.js'
 import { langsOf } from './i18n/langs.js'
-import type { Seo } from './build/seo.js'
+import { xDefault, type Seo } from './build/seo.js'
 import type { ImageSet } from './images/pipeline.js'
 
 export interface ShellProps {
@@ -45,8 +45,8 @@ function SeoTags({ seo, title, lang }: { seo: Seo; title: string; lang: Lang }):
       {langsOf(seo.alternates).map((l) => (
         <link key={l} rel="alternate" hrefLang={l} href={seo.alternates[l]} />
       ))}
-      {seo.alternates.fa === undefined ? null : (
-        <link rel="alternate" hrefLang="x-default" href={seo.alternates.fa} />
+      {xDefault(seo.alternates) === undefined ? null : (
+        <link rel="alternate" hrefLang="x-default" href={xDefault(seo.alternates)} />
       )}
       <meta property="og:type" content={seo.ogType} />
       <meta property="og:site_name" content={seo.siteName} />

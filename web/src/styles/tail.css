@@ -399,8 +399,69 @@ html[lang='tg'] .addr-fa__text {
 }
 @media print {
   .langs,
-  .langbar {
+  .langbar,
+  .langnote {
     display: none !important;
+  }
+}
+/* (cr-4-7, DS-33) The note under the list on a home page whose language the root took from the
+   browser. Served in the page and hidden; shown only by the class the inlined `seen` script puts
+   on <html> before paint (so without script it never shows). It lies over the top of the
+   photograph under the header's row at the end side, out of the flow, so it moves nothing. */
+.langnote {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  inset-inline-end: 0;
+  top: calc(100% + 2px);
+  align-items: flex-start;
+  gap: 4px;
+  max-width: min(24rem, 100%);
+  margin: 0;
+  padding: 4px;
+  padding-inline-start: 14px;
+  border-radius: 12px;
+  background: rgb(15 42 32 / 0.95);
+  border: 1px solid rgb(250 244 234 / 0.24);
+  color: var(--on-dark);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+.autolang .langnote {
+  display: flex;
+}
+.langnote > span {
+  padding-block: 10px;
+}
+.langnote__x {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-out);
+}
+.langnote__x:active {
+  transform: scale(0.94);
+}
+.langnote__x .icon {
+  width: 18px;
+  height: 18px;
+}
+@media (hover: hover) {
+  .langnote__x:hover {
+    background: rgb(250 244 234 / 0.14);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .autolang .langnote {
+    animation: rise 220ms var(--ease-out) both;
   }
 }
 /* (cr-4-4, DS-35) The menu. While it is open a scrim covers the page under the panel; the scrim
