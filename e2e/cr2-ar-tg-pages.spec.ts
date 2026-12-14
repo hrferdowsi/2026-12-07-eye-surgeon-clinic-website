@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test'
 import { ISRAEL_AR, REPLY_IN_ARABIC_AR, STREET_OR_ZIBA_AR } from './ar.js'
 import { RETIRED_CR2, must, sitemapPaths } from './cr2-support.js'
+import { siteUrl } from './cr4-scratch.js'
 import {
   ALL_PAGES,
   ARABIC_INDIC_DIGITS,
@@ -94,8 +95,8 @@ for (const lang of XLANGS) {
         const body = await res.text()
         expect(body, `${target} lists ${here}`).toContain(`href="https://`)
         expect(
-          body.includes(`hreflang="${lang}" href="https://dr-ferdousi.example${here}"`) ||
-            body.includes(`hrefLang="${lang}" href="https://dr-ferdousi.example${here}"`) ||
+          body.includes(`hreflang="${lang}" href="${siteUrl()}${here}"`) ||
+            body.includes(`hrefLang="${lang}" href="${siteUrl()}${here}"`) ||
             new RegExp(`hreflang="${lang}"[^>]*${here}"`, 'i').test(body),
           `${target} has hreflang ${lang} back to ${here}`,
         ).toBe(true)
