@@ -94,8 +94,8 @@ for (const lang of XLANGS) {
         const body = await res.text()
         expect(body, `${target} lists ${here}`).toContain(`href="https://`)
         expect(
-          body.includes(`hreflang="${lang}" href="https://dr-ferdowsi.example${here}"`) ||
-            body.includes(`hrefLang="${lang}" href="https://dr-ferdowsi.example${here}"`) ||
+          body.includes(`hreflang="${lang}" href="https://dr-ferdousi.example${here}"`) ||
+            body.includes(`hrefLang="${lang}" href="https://dr-ferdousi.example${here}"`) ||
             new RegExp(`hreflang="${lang}"[^>]*${here}"`, 'i').test(body),
           `${target} has hreflang ${lang} back to ${here}`,
         ).toBe(true)

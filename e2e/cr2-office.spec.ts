@@ -14,7 +14,7 @@ const ALT = {
   ],
   en: [
     "The office building seen from across the street, with a pharmacy sign and the doctors' panels above the entrance",
-    "Dr Ahmadali Ferdowsi's panel above the building's entrance",
+    "Dr Ahmadali Ferdousi's panel above the building's entrance",
   ],
 }
 const CAPTION = {
