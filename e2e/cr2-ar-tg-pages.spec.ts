@@ -137,7 +137,10 @@ for (const lang of XLANGS) {
       const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
         nodeId: root.nodeId,
         selector:
-          'main h1, main h2, main h3, main p, main a, main label, main legend, main li, header a, footer p, footer a',
+          // (cr-4 stopgap, change request language-list-fonts-ba-12) The language list's names
+          // of other languages are written in their own script on purpose (DS-32, MK-5) and are
+          // left out, as readerText leaves them out; cr-4-T16 replaces this.
+          'main h1, main h2, main h3, main p, main a, main label, main legend, main li, header a:not(.langs a:not([aria-current])), footer p, footer a',
       })
       const system = new Set<string>()
       for (const nodeId of nodeIds) {
