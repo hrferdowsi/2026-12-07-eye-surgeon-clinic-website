@@ -60,7 +60,8 @@ describe('the page for patients abroad', () => {
       const html = page('abroadOff', `${path}abroad/`)
       expect(html).not.toContain('<form')
       expect(html).not.toContain('forms.')
-      const t = lang === 'en' ? 'Send your details' : 'مشخصات خود را'
+      // (cr-4-T14) The form's lead says to write here; only where the form is served.
+      const t = lang === 'en' ? 'write here' : 'از اینجا بنویسید'
       expect(html).not.toContain(t)
       expect(page('abroadOff', path)).not.toContain(t)
     }
@@ -83,7 +84,7 @@ describe('the page for patients abroad', () => {
       },
       'en',
     )
-    expect(booking).not.toContain('Send your details')
+    expect(booking).not.toContain('write here')
   })
 
   it('R15: the office number is in international form on both languages’ pages', () => {

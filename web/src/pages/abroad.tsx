@@ -3,10 +3,19 @@
 // with the office in short. Phone numbers are in international form in both languages (R15).
 import { paths } from '@clinic/shared'
 import type { ReactElement } from 'react'
+import type { Block } from '../content/markdown.js'
+import {
+  DushanbeActions,
+  DushanbeCall,
+  DushanbePhone,
+  DushanbePhoto,
+  formTarget,
+  splitAtPhone,
+} from '../components/dushanbe.js'
 import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
-import { Prose } from '../components/prose.js'
+import { BlockEl, InlineText, Prose, type ProseContext } from '../components/prose.js'
 import { PageHead } from '../components/reading.js'
 import { cityLine, formatPhoneIntl, hoursLine, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
@@ -16,11 +25,59 @@ import { AbroadForm } from './abroad-form.js'
 import type { ReadingContext } from './reading-context.js'
 import { FormNotices } from './request.js'
 
+/** The phoning sentence: the section's paragraph that holds the place's number. */
+const holdsPhone = (b: Block): boolean =>
+  b.t === 'p' && b.c.some((n) => n.t === 'token' && n.name === 'dushanbe_phone')
+
+/** (cr-4-T15, DS-39) The content file's `#dushanbe` section, in the panel's order: the heading,
+ *  the paragraphs other than the phoning sentence, the actions (the office's form first), the
+ *  phoning sentence as the call notice, the photograph. */
+function DushanbeSection({
+  ctx,
+  p,
+  heading,
+  blocks,
+}: {
+  ctx: ReadingContext
+  p: ProseContext
+  heading: Block
+  blocks: readonly Block[]
+}): ReactElement {
+  const call = blocks.find(holdsPhone)
+  const parts = call?.t === 'p' ? splitAtPhone(call.c) : null
+  return (
+    <section className="dush" aria-labelledby="dushanbe">
+      <BlockEl b={heading} p={p} />
+      {blocks
+        .filter((b) => b !== call)
+        .map((b, i) => (
+          <BlockEl key={i} b={b} p={p} />
+        ))}
+      <DushanbeActions config={ctx.config} lang={ctx.lang} to={formTarget(ctx.lang, true)} />
+      {call?.t === 'p' ? (
+        <DushanbeCall config={ctx.config} lang={ctx.lang}>
+          {parts === null ? (
+            <InlineText c={call.c} p={p} />
+          ) : (
+            <>
+              <InlineText c={parts.before} p={p} />
+              <DushanbePhone config={ctx.config} lang={ctx.lang} paren={parts.paren} />
+              <InlineText c={parts.after} p={p} />
+            </>
+          )}
+        </DushanbeCall>
+      ) : null}
+      <DushanbePhoto ctx={ctx} />
+    </section>
+  )
+}
+
 export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | null {
   const { lang, config } = ctx
   const t = dict(lang)
   const page = ctx.content.pages.abroad
   if (page === undefined) return null
+  const prose: ProseContext = { config, lang, international: true }
   const phone = (e164: string) => (
     <a href={telHref(e164)}>
       <bdi>{formatPhoneIntl(e164, lang)}</bdi>
@@ -38,7 +95,16 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
       {/* --abroad: the privacy link's 24 px target (DS-27) */}
       <div className="wrap article-grid article-grid--abroad">
         <div className="stack-l">
-          <Prose blocks={page.blocks} p={{ config, lang, international: true }} />
+          <Prose
+            blocks={page.blocks}
+            p={prose}
+            section={{
+              id: 'dushanbe',
+              render: (heading, blocks) => (
+                <DushanbeSection ctx={ctx} p={prose} heading={heading} blocks={blocks} />
+              ),
+            }}
+          />
           <section className="prose" aria-labelledby="reach">
             <h2 id="reach">{t.reading.abroadReach}</h2>
             <p>

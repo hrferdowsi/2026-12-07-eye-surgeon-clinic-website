@@ -684,3 +684,113 @@ html[lang='tg'] .addr-fa__text {
     background: color-mix(in srgb, currentColor 12%, transparent);
   }
 }
+
+/* (cr-4-T14, cr-4-T15; design spec "Dushanbe (cr-4)", DS-39 to DS-42) The Dushanbe parts: the two
+   actions, the call line as the key notice (the place's number inside it, his name in Tajik
+   letters under it), the photograph whole; the panel on the Tajik home page; the WhatsApp chip.
+   From design/mockups/site.css (cr-4). */
+.dush {
+  overflow-wrap: anywhere;
+}
+.dush__photo {
+  margin-block: 20px;
+}
+.dush__photo img {
+  width: 100%;
+  height: auto;
+  border-radius: 20px;
+  border: 1px solid var(--rule);
+  box-shadow: var(--shadow-1);
+  background: var(--cream-2);
+}
+.dush__acts {
+  align-items: center;
+  margin-block-start: 16px;
+}
+.dush:not(.dush--panel) .dush__acts + .dush__call {
+  margin-block-start: 20px;
+}
+.dush__call {
+  flex-wrap: wrap;
+}
+.dush__call > span {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+/* The place's number stays whole on one line while it fits; only at enlarged text may it break. */
+.dush__call a {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0;
+  font-weight: 700;
+  color: var(--crimson-deep);
+}
+.dush__call bdi {
+  white-space: normal;
+}
+.dush__say {
+  display: block;
+  margin-block-start: 6px;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.dush__say b {
+  display: inline-block;
+  color: var(--ink);
+  font-size: 1rem;
+  /* The system face, not the mockup's Noto Sans: Persian, English and Arabic pages never name the
+     Tajik font files (BA-12, DS-8), so nothing more is downloaded for one name. */
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+.prose .dush .btn {
+  color: #fff;
+  font-weight: 600;
+}
+.prose .chip {
+  color: inherit;
+}
+.chip {
+  max-width: 100%;
+}
+.chip--wa .icon {
+  color: var(--leaf-700);
+}
+.dush--panel {
+  display: grid;
+  gap: 20px;
+  padding: 20px;
+  border: 1.5px solid var(--leaf-700);
+  border-radius: 20px;
+  background: var(--leaf-wash);
+}
+.dush--panel .dush__photo {
+  margin: 0;
+}
+.dush--panel > .stack {
+  min-width: 0;
+}
+@media (min-width: 60rem) {
+  .dush--panel {
+    grid-template-columns: minmax(0, 30rem) 1fr;
+    gap: 40px;
+    padding: 32px;
+    align-items: center;
+  }
+  .dush--panel > .stack:only-child {
+    grid-column: 1 / -1;
+  }
+}
+.sec--follow {
+  padding-block-start: 0;
+}
+/* (marketing S1) The brackets stay with the place's number, and the number with them. */
+.dush__num {
+  white-space: nowrap;
+}
+/* (cr-4-T14) The WhatsApp chip alone on its line under the form's lead stays a chip. */
+.form > p > a.chip,
+p > a.chip:only-child {
+  display: inline-flex;
+  padding-block: 0;
+  text-align: start;
+}

@@ -28,8 +28,7 @@ export type TokenName = (typeof TOKEN_NAMES)[number]
 /** A phone with `international` is always written in international form (the Dushanbe place's
  *  number, R15b): on Persian pages in Persian digits, never the national form. */
 export type TokenValue =
-  | { kind: 'text'; text: string }
-  | { kind: 'phone'; e164: string; international?: true }
+  { kind: 'text'; text: string } | { kind: 'phone'; e164: string; international?: true }
 
 const text = (value: string): TokenValue => ({ kind: 'text', text: value })
 

@@ -142,6 +142,27 @@ function smallEntry(name: string, source: string, width: number): ImageEntry {
   }
 }
 
+/** (cr-4-T15, R15c, DS-41) The photograph of the doctor with a patient: used whole (no crop, no
+ *  aspect), at most 800 px wide, every served file at most 60 kB (DS-41; checked by the build
+ *  test), written anew from the pixels so it carries no metadata. Only in a build whose
+ *  configuration confirms the patient's consent: otherwise no file is made at all. */
+export const DUSHANBE = 'dushanbe'
+export const DUSHANBE_WIDTHS = [480, 800] as const
+
+function dushanbeEntry(source: string): ImageEntry {
+  return {
+    name: DUSHANBE,
+    source,
+    rect: null,
+    aspect: null,
+    widths: DUSHANBE_WIDTHS,
+    fallbackWidth: 800,
+    sizes: '(min-width: 60rem) 30rem, calc(100vw - 2rem)',
+    encoders: PHOTO,
+    limit: { format: 'avif', width: 800, bytes: PHOTO_LIMIT },
+  }
+}
+
 /** Every image a build of this configuration serves. */
 export function imageEntries(config: SiteConfig): ImageEntry[] {
   const entries = [PORTRAIT, THEATRE]
@@ -151,6 +172,8 @@ export function imageEntries(config: SiteConfig): ImageEntry[] {
     else if (slot === 'slot_4') entries.push(panelEntry(state.photo))
     else entries.push(slotEntry(slot, state.photo))
   }
+  const dushanbe = config.photos.dushanbe
+  if (dushanbe.consent_confirmed) entries.push(dushanbeEntry(dushanbe.file))
   const box = config.licence.box
   if (box !== null) {
     entries.push(smallEntry('licence-qr', box.qr, 176))

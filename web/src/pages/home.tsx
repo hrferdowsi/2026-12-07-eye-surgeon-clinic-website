@@ -5,6 +5,7 @@ import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
 import { Branch, Sketch, Strings } from '../components/drawings.js'
+import { DushanbePanel } from '../components/dushanbe.js'
 import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
@@ -293,11 +294,12 @@ function Reading({ ctx, lang }: { ctx: PageContext; lang: CoreLang }): ReactElem
   )
 }
 
-function Abroad({ ctx }: { ctx: PageContext }): ReactElement {
+function Abroad({ ctx, follow }: { ctx: PageContext; follow: boolean }): ReactElement {
   const { lang } = ctx
   const t = dict(lang).home
   return (
-    <section className="sec" aria-labelledby="h-abroad">
+    // (cr-4-T15, DS-40) Directly under the Tajik Dushanbe panel it takes no space of its own above.
+    <section className={follow ? 'sec sec--follow' : 'sec'} aria-labelledby="h-abroad">
       <div className="wrap">
         <div className="abroad">
           <div className="stack">
@@ -315,7 +317,7 @@ function Abroad({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
-type Section = 'areas' | 'abroad' | 'booking' | 'about' | 'office' | 'reading'
+type Section = 'dushanbe' | 'areas' | 'abroad' | 'booking' | 'about' | 'office' | 'reading'
 
 /** The sheet's sections in each language's order (S1, S2, S28, S29; R10, DS-18): on the English
  *  page the abroad box follows the areas; on the Arabic and Tajik pages, whose readers almost all
@@ -324,7 +326,8 @@ const SECTIONS: Record<Lang, readonly Section[]> = {
   fa: ['areas', 'booking', 'about', 'office', 'reading', 'abroad'],
   en: ['areas', 'abroad', 'booking', 'about', 'office', 'reading'],
   ar: ['abroad', 'areas', 'booking', 'about', 'office'],
-  tg: ['abroad', 'areas', 'booking', 'about', 'office'],
+  // (cr-4-T15, DS-40, DS-18 amended) The Dushanbe panel first, then the box for patients abroad.
+  tg: ['dushanbe', 'abroad', 'areas', 'booking', 'about', 'office'],
 }
 
 function HomeSection({
@@ -337,8 +340,10 @@ function HomeSection({
   switch (section) {
     case 'areas':
       return <Areas ctx={ctx} />
+    case 'dushanbe':
+      return <DushanbePanel ctx={ctx} />
     case 'abroad':
-      return <Abroad ctx={ctx} />
+      return <Abroad ctx={ctx} follow={SECTIONS[ctx.lang].indexOf('abroad') === 1} />
     case 'booking':
       return <Booking ctx={ctx} />
     case 'about':
