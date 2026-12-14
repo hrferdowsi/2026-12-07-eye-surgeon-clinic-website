@@ -217,14 +217,18 @@ html:is([lang='en'], [lang='tg']) .hero__name {
   margin-block-start: 0.22em;
   color: var(--ochre);
 }
+/* (cr-3 test pass 1, DS-30; bug cr-4-mobile-p1-1) text at 200% on a 320 px screen: the column
+   cannot grow past the screen, and the call button's padding gives way. 17rem is wider than the
+   screen only when text is enlarged, so at the default size the padding is the usual 14px. */
 .hero__actions {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .hero__actions .btn--line {
   justify-content: space-between;
   white-space: nowrap;
-  padding-inline: 14px;
+  padding-inline: clamp(0px, 100vw - 17rem, 14px);
 }
 @media (min-width: 26rem) {
   .hero__actions {
@@ -646,8 +650,9 @@ ul.facts > li > span {
   gap: 12px;
   font-weight: 700;
 }
+/* (DS-30, DS-44; bugs cr-4-mobile-p1-1 and -p1-2) the indent gives way under enlarged text only. */
 .facts dd {
-  padding-inline-start: calc(1.25em + 12px);
+  padding-inline-start: clamp(0px, 100vw - 17rem, calc(1.25em + 12px));
 }
 .facts dd + dd {
   margin-block-start: 2px;
@@ -1104,15 +1109,19 @@ ul.facts > li > span {
 .task h1 {
   font-size: clamp(1.625rem, 1.3rem + 1.5vw, 2.25rem);
 }
+/* (cr-4 test pass 1, DS-44; bug cr-4-mobile-p1-2) the steps wrap only when their words cannot
+   share a row (Tajik at 320 px with text at 200%); at the default size nothing moves. */
 .steps {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-block: 12px 24px;
   font-size: 1rem;
   color: var(--ink-2);
 }
 .steps li {
-  flex: 1;
+  flex: 1 1 0;
+  min-width: min-content;
   padding-block-start: 10px;
   border-block-start: 3px solid var(--rule);
 }
@@ -1188,6 +1197,8 @@ ul.facts > li > span {
   color: var(--ink);
   border-color: var(--edge);
   border-width: 1.5px;
+  /* DS-44: gives way under enlarged text only */
+  padding-inline: clamp(0px, 100vw - 17rem, 16px);
 }
 .days {
   display: grid;
@@ -1200,6 +1211,8 @@ ul.facts > li > span {
 }
 .day {
   padding: 16px;
+  /* DS-44: gives way under enlarged text only */
+  padding-inline: clamp(4px, 100vw - 17rem, 16px);
   border-radius: 20px;
   background: var(--sheet);
   border: 1px solid var(--rule);
