@@ -26,7 +26,7 @@ The office staff, who sign in with a name and password. Your details are not giv
 
 This site has no statistics, advertising or tracking tools, and every page loads from the site itself. No cookie is set for patients. Only office staff get a sign-in cookie when they sign in to the staff page.
 
-Nothing about you is kept in your browser. The browser keeps only the language you chose, so that the site opens in it next time, and copies of the public pages, so that they open faster; you can delete both in your browser's settings.
+Nothing about you is kept in your browser. The browser keeps only the language you chose, so that the site opens in it next time, and copies of the public pages, so that they open faster; you can delete both in your browser's settings. The chosen language is kept for one year (365 days) and then deleted automatically.
 
 ## How long are they kept? {#how-long}
 
