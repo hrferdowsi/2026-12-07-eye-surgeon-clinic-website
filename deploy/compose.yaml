@@ -8,6 +8,9 @@ services:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
+      # Empty or unset: the normal service worker. 1: the one that removes itself (RUNNING.md).
+      args:
+        SW_KILL: ${SW_KILL:-}
     image: clinic:local
     restart: unless-stopped
     # Exactly one replica: SQLite and the in-process limits assume one writer (section 4).

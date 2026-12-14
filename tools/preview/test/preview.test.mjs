@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -175,4 +176,48 @@ test('the rule check fails on each seeded fault', () => {
 test('the repository scan passes with the preview in place: no inline style, other origin or real number', () => {
   const scan = spawnSync(process.execPath, ['tools/scan.mjs'], { cwd: root, encoding: 'utf8' })
   assert.equal(scan.status, 0, scan.stderr)
+})
+
+const allowList = (dir) =>
+  JSON.parse(/\/\*settings\*\/ (\{[^\n]*\})/.exec(readFileSync(join(dir, 'sw.js'), 'utf8'))[1])
+
+test('the preview carries sw.js with an allow-list of built pages only (cr-4-T12)', () => {
+  const worker = allowList(previewDir)
+  assert.equal(worker.kill, false)
+  assert.equal(worker.assets, '/assets/')
+  assert.ok(worker.pages.length > 50, `${String(worker.pages.length)} pages`)
+  assert.ok(worker.pages.includes('/') && worker.pages.includes('/en/'))
+  for (const path of worker.pages) {
+    assert.ok(!path.startsWith('/preview/') && !path.includes('/preview/'), path)
+    assert.doesNotMatch(path, /\/(booking|done|check|request|staff)(\/|$)|visit\.ics$/, path)
+    // Each listed page is a page of the preview.
+    assert.ok(existsSync(join(previewDir, path, 'index.html')), path)
+  }
+  assert.equal(ruleBreaks(previewDir, []).filter((line) => line.startsWith('/sw.js')).length, 0)
+})
+
+test('the rule check fails on a sw.js that lists a sample state or a server-only address', () => {
+  const line = (pages) =>
+    `;(function(){var S = /*settings*/ ${JSON.stringify({ id: 'x', kill: false, assets: '/assets/', pages })}\n})()`
+  for (const bad of [
+    '/preview/booking/',
+    '/booking/',
+    '/en/booking/done/AAAAAAAAAAAAAAAAAAAAAA/',
+    '/check/',
+    '/request/',
+    '/abroad/request/',
+    '/staff/day/',
+    '/ar/staff/',
+  ]) {
+    const dir = seeded((write) => write('sw.js', line(['/', bad])))
+    const found = ruleBreaks(dir).filter((l) => l.startsWith('/sw.js'))
+    assert.equal(found.length, 1, `${bad}: ${found.join('\n')}`)
+  }
+  const clean = seeded((write) => write('sw.js', line(['/', '/en/', '/about/'])))
+  assert.deepEqual(
+    ruleBreaks(clean).filter((l) => l.startsWith('/sw.js')),
+    [],
+  )
+  const gone = seeded((_, at) => rmSync(join(at, 'sw.js')))
+  assert.match(ruleBreaks(gone).join('\n'), /\/sw\.js: no service worker/)
 })
