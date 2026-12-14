@@ -250,6 +250,17 @@ test('BA-33, MK-28, DS-40 tg: the Tajik home page has the Dushanbe panel first b
   }
 })
 
+test('BA-31, MK-27, DS-42: with the default configuration no public page names WhatsApp, links to it or draws its glyph', async ({
+  request,
+}) => {
+  expect(fact('links.whatsapp')).toBeNull()
+  const paths = await allSitemapPaths(request)
+  for (const p of paths) {
+    const html = await (await request.get(p)).text()
+    expect(html, p).not.toMatch(/whatsapp|wa\.me|واتس/i)
+  }
+})
+
 test('BA-34, MK-26, DS-41: with the consent mark off the photograph appears on no page and leaves no empty box', async ({
   page,
   request,
