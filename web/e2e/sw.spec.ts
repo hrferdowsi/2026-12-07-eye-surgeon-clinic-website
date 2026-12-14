@@ -186,11 +186,16 @@ test('the first visit makes no new request before load; after load only /sw.js a
   }
   const cold = await requestsOf(false)
   const withWorker = await requestsOf(true)
-  // Registration waits for load: nothing new before it. (A lazy picture may start just before or
-  // after load in either run, so the two lists are compared as sets of addresses.)
+  // Registration waits for load: nothing new before it. The comparison covers pages, scripts and
+  // /sw.js. A fingerprinted /assets/ file (a lazy picture) starts before or after load, or not at
+  // all, by the browser's lazy-loading, not the worker, so one the cold run never requested is
+  // ignored here (sw-first-visit-test-flaky, sit run 49240867874).
   const coldAll = new Set([...cold.before, ...cold.after])
   expect(withWorker.before).not.toContain('/sw.js')
-  for (const p of withWorker.before) expect(coldAll.has(p), p).toBe(true)
+  for (const p of withWorker.before) {
+    if (p.startsWith('/assets/') && !coldAll.has(p)) continue
+    expect(coldAll.has(p), p).toBe(true)
+  }
   // After load: the worker itself, and the opened page and files fetched once more.
   for (const p of withWorker.after) expect(p === '/sw.js' || coldAll.has(p), p).toBe(true)
   expect(withWorker.after).toContain('/sw.js')
