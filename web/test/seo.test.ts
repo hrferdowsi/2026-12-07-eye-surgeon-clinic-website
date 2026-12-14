@@ -104,7 +104,8 @@ describe('found on the web', () => {
         expect(byPath.get(path)?.lang, `${p.path} -> ${l}`).toBe(l)
         expect(hreflang(b.html(path), p.lang), `${path} back to ${p.path}`).toBe(`${site}${p.path}`)
       }
-      expect(links.get('x-default')).toBe(links.get('fa'))
+      // (cr-4-7, MK-22) x-default is the English version; every page here has one.
+      expect(links.get('x-default'), p.path).toBe(links.get('en'))
       expect(attr(html, /<meta property="og:url" content="([^"]*)"/)).toBe(`${site}${p.path}`)
     }
   })
@@ -159,6 +160,12 @@ describe('found on the web', () => {
     const topic = urls.find((u) => u.includes('/strabismus/children/</loc>')) ?? ''
     expect(topic).toContain('hreflang="en"')
     expect(topic).not.toMatch(/hreflang="(ar|tg)"/)
+    // (cr-4-7, MK-22) In the sitemap too, x-default names the English version.
+    for (const u of urls) {
+      const en = /hreflang="en" href="([^"]+)"/.exec(u)?.[1]
+      const fa = /hreflang="fa" href="([^"]+)"/.exec(u)?.[1]
+      expect(/hreflang="x-default" href="([^"]+)"/.exec(u)?.[1], u.slice(0, 80)).toBe(en ?? fa)
+    }
   })
 
   it('R18: sharing tags give the title, description and the image of the page’s language on the site’s origin', () => {

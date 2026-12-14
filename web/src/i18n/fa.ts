@@ -13,6 +13,7 @@ export const fa: Dict = {
   call: 'تماس با مطب',
   book: 'گرفتن نوبت',
   callAndBook: 'تماس و نوبت',
+  autoNote: null,
   officeLabel: 'مطب:',
   tehranTime: 'به وقت تهران',
   rangeTo: 'تا',

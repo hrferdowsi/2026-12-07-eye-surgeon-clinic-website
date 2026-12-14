@@ -56,6 +56,7 @@ export const tg: KeyDict = {
   call: 'Ба кабинет занг занед',
   book: 'Сабт ба қабул',
   callAndBook: 'Занг ва сабт',
+  autoNote: { text: 'Забони саҳифа аз рӯи браузери шумо интихоб шуд.', keep: 'Бо тоҷикӣ мондан' },
   officeLabel: 'Кабинет:',
   tehranTime: 'бо вақти Теҳрон',
   rangeTo: 'то',
