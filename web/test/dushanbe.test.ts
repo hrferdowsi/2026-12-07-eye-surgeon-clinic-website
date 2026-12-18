@@ -81,19 +81,19 @@ describe('cr-4-T15 tokens', () => {
 // ---- the built pages (real content: the four abroad files carry the #dushanbe section) ----------
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-dushanbe-'))
-const BUILDS = ['sample', 'filled', 'photo'] as const
+const BUILDS = ['sample', 'filled', 'unset'] as const
 type Build = (typeof BUILDS)[number]
 const built = {} as Record<Build, { dir: string; result: BuildResult; config: SiteConfig }>
 
-/** `photo`: the filled configuration with the patient's consent confirmed (a test configuration;
- *  config/site.yaml keeps it false). */
+/** `unset`: the delivered configuration with the patient's consent mark unset (a test
+ *  configuration; since cr-5 config/site.yaml has it set: BA-36, BA-34 amended). */
 function configFile(variant: Build): string {
-  if (variant !== 'photo') return writeConfig(tmp(), variant)
-  const tree = configTree('filled') as {
+  if (variant !== 'unset') return writeConfig(tmp(), variant)
+  const tree = configTree('sample') as {
     photos: { dushanbe: { consent_confirmed: { value: boolean } } }
   }
-  tree.photos.dushanbe.consent_confirmed.value = true
-  const path = join(tmp(), 'site.photo.yaml')
+  tree.photos.dushanbe.consent_confirmed.value = false
+  const path = join(tmp(), 'site.unset.yaml')
   writeFileSync(path, stringify(tree))
   return path
 }
@@ -305,35 +305,36 @@ describe('cr-4-T14: the form for patients abroad and message 9 (MK-27, BA-31, DS
   })
 })
 
-describe('cr-4-T15: the photograph (BA-34, MK-26, DS-41)', () => {
+describe('cr-4-T15, cr-5-T2: the photograph (BA-34, BA-36, MK-26, DS-41)', () => {
   const PINNED = [...LANGS.map((l) => paths.abroad(l)), paths.home('tg')].sort()
   const files = (b: Build) =>
     readdirSync(join(built[b].dir, 'public', 'assets')).filter((f) => f.startsWith(`${DUSHANBE}-`))
 
-  it('with the consent mark unset: no file is made, no page has a figure or an empty box', () => {
-    for (const b of ['sample', 'filled'] as const) {
-      expect(built[b].config.photos.dushanbe.consent_confirmed).toBe(false)
-      expect(files(b)).toEqual([])
-      for (const p of publicPages(b)) {
-        const page = body(b, p.path)
-        expect(page, p.path).not.toContain('dush__photo')
-        expect(page, p.path).not.toContain(`/${DUSHANBE}-`)
-      }
+  it('BA-34: with the consent mark unset in a test configuration: no file is made, no page has a figure or an empty box', () => {
+    expect(built.unset.config.photos.dushanbe.consent_confirmed).toBe(false)
+    expect(files('unset')).toEqual([])
+    for (const p of publicPages('unset')) {
+      const page = body('unset', p.path)
+      expect(page, p.path).not.toContain('dush__photo')
+      expect(page, p.path).not.toContain(`/${DUSHANBE}-`)
     }
   })
 
-  it('with the mark set in a test configuration: on exactly the four abroad or contact pages and /tg/ (the pinned list)', () => {
-    const using = publicPages('photo')
-      .filter((p) => html('photo', p.path).includes(`/${DUSHANBE}-`))
-      .map((p) => p.path)
-      .sort()
-    expect(using).toEqual(PINNED)
+  it('BA-36, MK-26: with the delivered configuration (mark set): on exactly the four abroad or contact pages and /tg/ (the pinned list)', () => {
+    for (const b of ['sample', 'filled'] as const) {
+      expect(built[b].config.photos.dushanbe.consent_confirmed).toBe(true)
+      const using = publicPages(b)
+        .filter((p) => html(b, p.path).includes(`/${DUSHANBE}-`))
+        .map((p) => p.path)
+        .sort()
+      expect(using, b).toEqual(PINNED)
+    }
   })
 
   it('lazy, sized, the alt of messages.md in the page language, no caption; never in a sharing image or structured data', () => {
     for (const path of PINNED) {
       const lang = LANGS.find((l) => paths.home(l) === path || paths.abroad(l) === path) ?? 'fa'
-      const page = html('photo', path)
+      const page = html('sample', path)
       const at = page.indexOf('<figure class="dush__photo">')
       expect(at, path).toBeGreaterThan(-1)
       const figure = page.slice(at, page.indexOf('</figure>', at))
@@ -351,10 +352,10 @@ describe('cr-4-T15: the photograph (BA-34, MK-26, DS-41)', () => {
   })
 
   it('every served file is at most 60 kB, at most 800 px wide, and carries no metadata', async () => {
-    const made = files('photo')
+    const made = files('sample')
     expect(made.length).toBeGreaterThan(0)
     for (const f of made) {
-      const full = join(built.photo.dir, 'public', 'assets', f)
+      const full = join(built.sample.dir, 'public', 'assets', f)
       expect(statSync(full).size, f).toBeLessThanOrEqual(PHOTO_LIMIT)
       const meta = await sharp(full).metadata()
       expect(meta.width, f).toBeLessThanOrEqual(800)
@@ -364,9 +365,9 @@ describe('cr-4-T15: the photograph (BA-34, MK-26, DS-41)', () => {
     }
     // Whole: the source's proportion, nothing cropped.
     const source = await sharp(
-      join(PRODUCT_ROOT, built.photo.config.photos.dushanbe.file),
+      join(PRODUCT_ROOT, built.sample.config.photos.dushanbe.file),
     ).metadata()
-    const entry = imageEntries(built.photo.config).find((e) => e.name === DUSHANBE)
+    const entry = imageEntries(built.sample.config).find((e) => e.name === DUSHANBE)
     expect(entry?.rect).toBeNull()
     expect(entry?.aspect).toBeNull()
     expect(Math.round((800 * source.height) / source.width)).toBe(473)

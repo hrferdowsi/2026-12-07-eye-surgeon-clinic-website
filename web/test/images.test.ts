@@ -3,8 +3,8 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PRODUCT_ROOT } from '@clinic/shared/fixtures'
-import { testConfig } from '@clinic/shared/fixtures'
+import { parseConfig } from '@clinic/shared'
+import { configTree, PRODUCT_ROOT, testConfig } from '@clinic/shared/fixtures'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import sharp from 'sharp'
@@ -13,11 +13,14 @@ import { PublicDir } from '../src/build/assets.js'
 import { BuildingShot } from '../src/components/photo-slot.js'
 import { Picture, PreloadImage } from '../src/components/picture.js'
 import {
+  EXAM_ENTRY,
+  EXAM_LIMIT,
   FRONT_LIMIT,
   imageEntries,
   PANEL_LIMIT,
   PORTRAIT,
   THEATRE,
+  THEATRE_LIMIT,
   type ImageEntry,
 } from '../src/images/manifest.js'
 import { ImageLimitError, processImage, type ImageSet } from '../src/images/pipeline.js'
@@ -26,6 +29,7 @@ const outDir = () => mkdtempSync(join(tmpdir(), 'web-images-'))
 let dir: string
 let portrait: ImageSet
 let theatre: ImageSet
+let exam: ImageSet
 let front: ImageSet
 let panel: ImageSet
 
@@ -40,6 +44,7 @@ beforeAll(async () => {
   const out = new PublicDir(dir)
   portrait = await processImage(PORTRAIT, PRODUCT_ROOT, out.emit)
   theatre = await processImage(THEATRE, PRODUCT_ROOT, out.emit)
+  exam = await processImage(EXAM_ENTRY, PRODUCT_ROOT, out.emit)
   front = await processImage(entry('slot_3'), PRODUCT_ROOT, out.emit)
   panel = await processImage(entry('slot_4'), PRODUCT_ROOT, out.emit)
 }, 60_000)
@@ -54,13 +59,17 @@ const NONE = { exif: undefined, icc: undefined, xmp: undefined, iptc: undefined 
 const file = (path: string) => readFileSync(join(dir, path))
 
 describe('image pipeline', () => {
-  it('M7: the portrait at 480, 720 and 1080 px and the theatre print at 296 by 280, each in three formats', async () => {
+  it('M7, DS-45, DS-46: the portrait at 480, 720 and 1080 px, the theatre print at 320 by 400 and 640 by 800, the examination photograph at 640 by 480 and 960 by 720, each in three formats', async () => {
     const sizes = (set: ImageSet) => [
       ...new Set(set.files.map((f) => `${String(f.width)}x${String(f.height)}`)),
     ]
     expect(sizes(portrait)).toEqual(['480x640', '720x960', '1080x1440'])
-    expect(sizes(theatre)).toEqual(['296x280'])
-    for (const set of [portrait, theatre]) {
+    expect(sizes(theatre)).toEqual(['320x400', '640x800'])
+    expect(sizes(exam)).toEqual(['640x480', '960x720'])
+    expect([theatre.width, theatre.height]).toEqual([320, 400])
+    expect([exam.width, exam.height]).toEqual([640, 480])
+    for (const set of [portrait, theatre, exam]) {
+      expect(set.files).toHaveLength(3 * new Set(set.files.map((f) => f.width)).size)
       expect(new Set(set.files.map((f) => f.format))).toEqual(new Set(['avif', 'webp', 'jpeg']))
       for (const f of set.files) {
         const meta = await sharp(file(f.path)).metadata()
@@ -70,8 +79,10 @@ describe('image pipeline', () => {
     }
   })
 
-  it('R8, DS-16: no output carries metadata (EXIF and its GPS, ICC, XMP, IPTC), the building photographs included', async () => {
-    const all = [...portrait.files, ...theatre.files, ...front.files, ...panel.files]
+  it('R8, DS-16, DS-47: no output carries metadata (EXIF and its GPS, ICC, XMP, IPTC), the building photographs and both cr-5 photographs included', async () => {
+    const all = [...portrait.files, ...theatre.files, ...exam.files, ...front.files, ...panel.files]
+    expect(theatre.files).toHaveLength(6)
+    expect(exam.files).toHaveLength(6)
     expect(front.files).toHaveLength(6)
     expect(panel.files).toHaveLength(3)
     for (const f of all) expect(await metadataOf(file(f.path)), f.path).toEqual(NONE)
@@ -124,12 +135,12 @@ describe('image pipeline', () => {
     const wide: ImageEntry = {
       ...THEATRE,
       name: 'wide',
-      widths: [296, 600, 900],
-      fallbackWidth: 600,
+      widths: [640, 900, 1200],
+      fallbackWidth: 900,
     }
     const set = await processImage(wide, PRODUCT_ROOT, new PublicDir(outDir()).emit)
-    expect([...new Set(set.files.map((f) => f.width))]).toEqual([296])
-    expect(set.width).toBe(296)
+    expect([...new Set(set.files.map((f) => f.width))]).toEqual([640])
+    expect(set.width).toBe(640)
   })
 
   it('R8: the 720 px AVIF portrait is at most 45 000 bytes', () => {
@@ -138,11 +149,11 @@ describe('image pipeline', () => {
   })
 
   it('R8: an output over its limit fails the build, naming the file', async () => {
-    const tight: ImageEntry = { ...THEATRE, limit: { format: 'avif', width: 296, bytes: 1_000 } }
+    const tight: ImageEntry = { ...THEATRE, limit: { format: 'avif', width: 640, bytes: 1_000 } }
     const run = processImage(tight, PRODUCT_ROOT, new PublicDir(outDir()).emit)
     await expect(run).rejects.toThrow(ImageLimitError)
     await expect(run).rejects.toThrow(
-      /content\/photos\/theatre\.png: \/assets\/theatre-296\.[0-9a-f]{10}\.avif is \d+ bytes, over its limit of 1000/,
+      /content\/photos\/theatre\.png: \/assets\/theatre-640\.[0-9a-f]{10}\.avif is \d+ bytes, over its limit of 1000/,
     )
   })
 
@@ -150,17 +161,60 @@ describe('image pipeline', () => {
     expect(imageEntries(testConfig('sample')).map((e) => e.name)).toEqual([
       'portrait',
       'theatre',
+      'exam',
       'slot_3',
       'slot_4',
+      'dushanbe',
     ])
     expect(imageEntries(testConfig('filled')).map((e) => e.name)).toEqual([
       'portrait',
       'theatre',
+      'exam',
       'slot_3',
       'slot_4',
+      'dushanbe',
       'licence-qr',
       'licence-side',
     ])
+  })
+
+  it('BA-34, cr-5-T3: the Dushanbe photograph joins only while its consent mark is set; the theatre print and the examination photograph are constant (no key, no gate)', () => {
+    const tree = configTree('sample') as {
+      photos: { dushanbe: { consent_confirmed: { value: boolean } } }
+    }
+    tree.photos.dushanbe.consent_confirmed.value = false
+    expect(imageEntries(parseConfig(tree, 'unset')).map((e) => e.name)).toEqual([
+      'portrait',
+      'theatre',
+      'exam',
+      'slot_3',
+      'slot_4',
+    ])
+  })
+
+  it("DS-47, D31: the theatre print's 640 px AVIF is at most 12 000 bytes and the examination photograph's 960 px AVIF at most 35 000; both are lazy-sized for their slot", () => {
+    const avif = (set: ImageSet, width: number) =>
+      set.files.find((f) => f.format === 'avif' && f.width === width)?.bytes ?? Infinity
+    expect(THEATRE_LIMIT).toBe(12_000)
+    expect(EXAM_LIMIT).toBe(35_000)
+    expect(THEATRE.limit).toEqual({ format: 'avif', width: 640, bytes: 12_000 })
+    expect(EXAM_ENTRY.limit).toEqual({ format: 'avif', width: 960, bytes: 35_000 })
+    expect(avif(theatre, 640)).toBeLessThanOrEqual(12_000)
+    expect(avif(exam, 960)).toBeLessThanOrEqual(35_000)
+    expect(THEATRE.encoders.avif.quality).toBe(38)
+    expect(theatre.sizes).toBe('(min-width: 60rem) 17rem, 13.5rem')
+    expect(exam.sizes).toBe('(min-width: 42rem) 38rem, 100vw')
+    for (const set of [theatre, exam])
+      for (const s of set.sources) expect(s.srcset.split(', ')).toHaveLength(2)
+    expect(theatre.srcset).toMatch(/ 320w, .* 640w$/)
+    expect(exam.srcset).toMatch(/ 640w, .* 960w$/)
+  })
+
+  it('DS-47: an examination photograph over its limit fails the build, naming the file', async () => {
+    const tight: ImageEntry = { ...EXAM_ENTRY, limit: { format: 'avif', width: 960, bytes: 1_000 } }
+    await expect(processImage(tight, PRODUCT_ROOT, new PublicDir(outDir()).emit)).rejects.toThrow(
+      /content\/photos\/exam\.png: \/assets\/exam-960\.[0-9a-f]{10}\.avif is \d+ bytes/,
+    )
   })
 })
 

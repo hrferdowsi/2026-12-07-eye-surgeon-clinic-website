@@ -210,7 +210,11 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       })
 
     const heroBytes = hero?.files.find((f) => f.format === 'avif' && f.width === 720)?.bytes ?? 0
-    const theatreBytes = images.get('theatre')?.files.find((f) => f.format === 'avif')?.bytes ?? 0
+    // (cr-5-T2, D31, standards 13d) The print's largest AVIF: the file a 2x or 3x phone selects.
+    const theatreBytes =
+      (images.get('theatre')?.files ?? [])
+        .filter((f) => f.format === 'avif')
+        .sort((a, b) => b.width - a.width)[0]?.bytes ?? 0
     const homeTitle = t.title(name, config.doctor.role[lang])
     pages.push({
       path: paths.home(lang),

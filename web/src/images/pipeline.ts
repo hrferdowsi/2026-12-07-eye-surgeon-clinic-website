@@ -1,6 +1,9 @@
 // The build step of the image manifest (architecture section 3.6; R8): AVIF, WebP and JPEG at
 // each width, without metadata, fingerprinted. It returns what the renderer needs: width,
 // height, srcset per format, sizes and the preload attributes. Nothing is ever upscaled.
+import { createHash, randomBytes } from 'node:crypto'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import sharp, { type Sharp } from 'sharp'
 import { FORMATS, MIME, type ImageEntry, type ImageFormat, type Rect } from './manifest.js'
@@ -30,6 +33,75 @@ export interface ImageSet {
 export type EmitAsset = (logicalName: string, bytes: Buffer) => string
 
 export class ImageLimitError extends Error {}
+
+// A memo of encoded files (cr-5 cycle 2). The encoders are deterministic, so the same source
+// bytes, framing, width, format, settings and sharp build give the same bytes; a repeated build
+// (the tests run about thirty) reads them back instead of encoding again. It lives in memory and
+// on disk outside OUT_DIR, under node_modules/.cache (never committed), and each disk file is
+// written to a temporary name and renamed, so parallel test workers never read half a file.
+// CLINIC_IMAGE_CACHE=off turns the disk copy off; a path there moves it.
+
+/** Raise when the encoding below changes in a way the key does not capture. */
+const MEMO_VERSION = 1
+const memory = new Map<string, Promise<Buffer>>()
+
+/** How many files were encoded, and how many came from the memo; read by the tests. */
+export const memoStats = { encoded: 0, memoryHits: 0, diskHits: 0 }
+
+/** Forgets the in-memory copies (the disk copies stay); for the tests. */
+export function clearImageMemo(): void {
+  memory.clear()
+}
+
+function memoDir(productRoot: string): string | null {
+  const setting = process.env.CLINIC_IMAGE_CACHE
+  if (setting === 'off') return null
+  if (setting !== undefined && setting !== '') return setting
+  return join(productRoot, 'node_modules', '.cache', 'clinic-images')
+}
+
+function readDisk(file: string): Buffer | null {
+  try {
+    return readFileSync(file)
+  } catch {
+    return null
+  }
+}
+
+function writeDisk(dir: string, file: string, bytes: Buffer): void {
+  try {
+    mkdirSync(dir, { recursive: true })
+    const temp = `${file}.${String(process.pid)}.${randomBytes(6).toString('hex')}.tmp`
+    writeFileSync(temp, bytes)
+    renameSync(temp, file)
+  } catch {
+    // A read-only or full disk only costs the next build an encode.
+  }
+}
+
+function memoised(key: string, dir: string | null, make: () => Promise<Buffer>): Promise<Buffer> {
+  const held = memory.get(key)
+  if (held !== undefined) {
+    memoStats.memoryHits += 1
+    return held
+  }
+  const file = dir === null ? null : join(dir, `${key}.bin`)
+  const found = file === null ? null : readDisk(file)
+  let pending: Promise<Buffer>
+  if (found !== null) {
+    memoStats.diskHits += 1
+    pending = Promise.resolve(found)
+  } else {
+    pending = make().then((bytes) => {
+      memoStats.encoded += 1
+      if (dir !== null && file !== null) writeDisk(dir, file, bytes)
+      return bytes
+    })
+  }
+  memory.set(key, pending)
+  pending.catch(() => memory.delete(key))
+  return pending
+}
 
 function encode(pipe: Sharp, format: ImageFormat, entry: ImageEntry): Sharp {
   const { quality, effort } = entry.encoders[format]
@@ -64,7 +136,9 @@ export async function processImage(
   emit: EmitAsset,
 ): Promise<ImageSet> {
   const source = join(productRoot, entry.source)
-  const meta = await sharp(source).metadata()
+  const sourceBytes = await readFile(source)
+  const sourceHash = createHash('sha256').update(sourceBytes).digest('hex')
+  const meta = await sharp(sourceBytes).metadata()
   const rect = frame(entry, meta.width, meta.height)
   const fit = entry.widths.filter((w) => w <= rect.width)
   const widths = fit.length > 0 ? fit : [rect.width]
@@ -73,11 +147,31 @@ export async function processImage(
     : (widths.at(-1) ?? rect.width)
   const heightOf = (w: number) => Math.round((w * rect.height) / rect.width)
 
+  const dir = memoDir(productRoot)
   const files: ImageFile[] = []
   for (const format of FORMATS) {
     for (const width of widths) {
-      const pipe = sharp(source).extract(rect).resize({ width, withoutEnlargement: true })
-      const bytes = await encode(pipe, format, entry).toBuffer()
+      const key = createHash('sha256')
+        .update(
+          JSON.stringify([
+            MEMO_VERSION,
+            sharp.versions,
+            sourceHash,
+            rect,
+            entry.aspect,
+            width,
+            format,
+            entry.encoders[format],
+          ]),
+        )
+        .digest('hex')
+      const bytes = await memoised(key, dir, () =>
+        encode(
+          sharp(sourceBytes).extract(rect).resize({ width, withoutEnlargement: true }),
+          format,
+          entry,
+        ).toBuffer(),
+      )
       const ext = format === 'jpeg' ? 'jpg' : format
       const path = emit(`${entry.name}-${String(width)}.${ext}`, bytes)
       files.push({ format, width, height: heightOf(width), path, bytes: bytes.length })

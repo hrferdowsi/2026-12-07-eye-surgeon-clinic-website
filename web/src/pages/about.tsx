@@ -15,6 +15,7 @@ import { digits, hoursLine } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
+import { EXAM } from '../images/manifest.js'
 
 const PORTRAIT_SIZES = '(min-width: 60rem) 15rem, 6.5rem'
 
@@ -69,6 +70,7 @@ export function AboutPage({ ctx }: { ctx: PageContext }): ReactElement {
   const a = places(lang).about
   const d = config.doctor
   const theatre = ctx.images.get('theatre')
+  const exam = ctx.images.get(EXAM)
   // The fellowship line closes the list unless a training entry already names it (cr-1-3: the
   // training holds "Orbit & Plastic Fellowship, Shahid Beheshti …", so it is said once).
   const studied = d.training.map((x) => x[lang])
@@ -130,6 +132,12 @@ export function AboutPage({ ctx }: { ctx: PageContext }): ReactElement {
             <p>
               <a href={paths.office(lang)}>{a.officeLink}</a>
             </p>
+            {exam === undefined ? null : (
+              <figure className="shot shot--exam">
+                <Picture image={exam} alt={t.photo.exam.alt(d.name[lang])} />
+                <figcaption>{t.photo.exam.caption}</figcaption>
+              </figure>
+            )}
             <ProfileLine ctx={ctx} className="social" />
             {d.council_number === null ? null : (
               <>

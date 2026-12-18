@@ -127,7 +127,7 @@ describe('static build', () => {
 
   // cr-1-T3 criterion 1, cr-1-T4 criterion 2: facts the doctor withdrew are on no built page, in
   // no structured data and in no other text file of the real build.
-  it('cr-1-3, cr-1-4, cr-1-5, cr-1-8, cr-1-9, cr-1-11: no built file holds a retired fact', async () => {
+  it('cr-1-3, cr-1-4, cr-1-5, cr-1-8, cr-1-9, cr-1-11, MK-30: no built file holds a retired fact or a retired alt text', async () => {
     const real = await buildReal()
     const files = textFiles(real.outDir)
     expect(files.filter((f) => f.endsWith('.html')).length).toBeGreaterThan(40)
@@ -173,7 +173,8 @@ describe('static build', () => {
 })
 
 /** What cr-1 removed: the second phone, the building's name, the station, the old Persian map
- *  label, the before-you-travel section and the old Persian role (changes/cr-1/request.md). Each
+ *  label, the before-you-travel section and the old Persian role (changes/cr-1/request.md); and
+ *  the earlier theatre print's alternative text (cr-5, content/messages.md). Each
  *  is written in two pieces, so a search of the repository for the old facts finds none here. */
 const RETIRED_TEXT = [
   ['90124', '05399'],
@@ -187,6 +188,12 @@ const RETIRED_TEXT = [
   ['پیش از', ' سفر'],
   ['Before you', ' travel'],
   ['جراح و', ' متخصص چشم'],
+  // cr-5-T2 (MK-30): the earlier print's alternative text in four languages, retired with it.
+  ['با لباس و ماسک', ' جراحی، هنگام عمل'],
+  ['in surgical gown', ' and mask, operating'],
+  // The Arabic one with U+0643 and U+064A escaped: the R2 scan reads this file as Persian.
+  ['بثوب الجراحة', ' وال\u0643مامة، أثناء عمل\u064Aة'],
+  ['бо либос ва ниқоби', ' ҷарроҳӣ, ҳангоми ҷарроҳӣ'],
 ].map((parts) => parts.join(''))
 const RETIRED = RETIRED_TEXT.map((text) => new RegExp(text, /[a-z]/i.test(text) ? 'i' : ''))
 
