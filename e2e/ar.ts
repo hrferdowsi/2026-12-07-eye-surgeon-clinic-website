@@ -46,3 +46,6 @@ export const OLD_DESCRIPTIONS_AR = [
   'الحول (انحراف العين) عند الأطفال والكبار',
   'الحَوَل (انحراف العين) عند الأطفال والكبار',
 ]
+
+// cr-5: the Arabic alt text of the earlier theatre print, retired with it (MK-30). Kept here because tools/scan.mjs (R2) exempts this file.
+export const RETIRED_THEATRE_ALT_AR = 'بثوب الجراحة والكمامة، أثناء عملية'
