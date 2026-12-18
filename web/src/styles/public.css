@@ -611,7 +611,8 @@ p > a:only-child {
 }
 .snap img {
   width: 100%;
-  aspect-ratio: 296/280;
+  height: auto;
+  aspect-ratio: 4/5;
   object-fit: cover;
   border: 6px solid var(--sheet);
   border-radius: 10px;
@@ -734,6 +735,14 @@ ul.facts > li > span {
   border: 1px solid var(--rule);
   box-shadow: var(--shadow-1);
   background: var(--cream-2);
+}
+/* cr-5 (DS-46): the examination photograph in the about page's text column */
+.shot--exam {
+  margin-block: 24px 20px;
+}
+.shot--exam img {
+  aspect-ratio: 4/3;
+  object-fit: cover;
 }
 .shot figcaption {
   margin-block-start: 10px;
