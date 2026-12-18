@@ -60,7 +60,7 @@ export const fa: Dict = {
     requestButton: 'درخواست تماس',
     privacyLine: 'آنچه می‌نویسید فقط برای نوبت شما در مطب به کار می‌رود و به کسی داده نمی‌شود.',
     aboutHeading: 'دربارهٔ دکتر',
-    theatreAlt: (name) => `${name} با لباس و ماسک جراحی، هنگام عمل`,
+    theatreAlt: (name) => `${name} با کلاه، ماسک و عینک، هنگام عمل جراحی`,
     theatreCaption: 'در اتاق عمل',
     alsoWritten: () => '',
     aboutLink: 'آموزش، سمت‌ها و بیمارستان‌ها',
@@ -96,6 +96,12 @@ export const fa: Dict = {
     slot_4: {
       alt: (name) => `تابلوی ${name} بالای ورودی ساختمان`,
       caption: 'این تابلو را بالای ورودی پیدا کنید',
+    },
+  },
+  photo: {
+    exam: {
+      alt: (name) => `${name} چشم پسری را با دستگاه معاینهٔ چشم (اسلیت‌لمپ) معاینه می‌کند.`,
+      caption: 'معاینهٔ چشم',
     },
   },
   licence: {

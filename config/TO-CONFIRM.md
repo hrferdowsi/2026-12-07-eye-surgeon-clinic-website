@@ -65,7 +65,6 @@ Shown on the site now; each needs the doctor to confirm it.
 | `identity.tab_icon` | `letter` | R6; business-plan.md section 9 item 14 (letter or square) |
 | `photos.slots` | `{"slot_3":{"photo":"content/photos/building-front.jpg"},"slot_4":{"photo":"content/photos/doctor-panel.jpg"},"slot_5":"placeholder"}` | R8; changes/cr-2/request.md items cr-2-2 and cr-2-4c (the designer's crops); design-spec.md Photographs, DS-15; business-plan.md section 9 item 16 |
 | `photos.dushanbe.file` | `content/photos/dushanbe-visit.webp` | changes/cr-4/request.md user decision 4 (used as is: no crop; metadata and colour profile stripped, pixels in sRGB); R15c |
-| `photos.dushanbe.consent_confirmed` | `false` | 01-scope.md constraint 2 (a patient photograph only with consent); R15c; BA-34; content/to-confirm.md item 84. false: the photo is shown nowhere |
 
 ## Unset (class 3)
 

@@ -97,7 +97,7 @@ export const ar: KeyDict = {
     bookLead: 'يُحجز الوقت لك. لا تتصل العيادة إلا إذا اضطرت إلى تغييره.',
     privacyLine: 'ما تكتبه تستخدمه العيادة لموعدك فقط ولا يُعطى لأحد.',
     aboutHeading: 'عن الطبيب',
-    theatreAlt: (name) => `${name} بثوب الجراحة والكمامة، أثناء عملية`,
+    theatreAlt: (name) => `${name} بقبعة الجراحة والكمامة والنظارة، أثناء عملية`,
     theatreCaption: 'في غرفة العمليات',
     alsoWritten: (spellings) => `يُكتب الاسم أيضًا: ${spellings}`,
     aboutLink: 'الدراسة والمناصب والمستشفيات',
@@ -137,6 +137,12 @@ export const ar: KeyDict = {
     slot_4: {
       alt: (name) => `لوحة ${name} فوق مدخل المبنى`,
       caption: 'ابحث عن هذه اللوحة فوق المدخل',
+    },
+  },
+  photo: {
+    exam: {
+      alt: (name) => `${name} يفحص عينَي صبي بمجهر فحص العين (المصباح الشقّي).`,
+      caption: 'فحص العين',
     },
   },
   licence: {
