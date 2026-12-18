@@ -66,17 +66,43 @@ export const PORTRAIT: ImageEntry = {
   limit: { format: 'avif', width: 720, bytes: PORTRAIT_LIMIT },
 }
 
-/** Already cropped outside the repository (D11); the rectangle is framing only. */
+/** (cr-5-T2, cr-5-1; DS-45, DS-47, D31) The print: the user's photograph 1, prepared by the designer
+ *  (cropped to the doctor alone, 730 by 912, no metadata; D30). Served at 320 and 640 px, 4:5. A home
+ *  page can select the 640 px AVIF, so that file is held to 12 000 bytes to keep the home budget
+ *  (standards 13d): AVIF quality 38 for this entry (48 gives about 16.8 kB). */
+export const THEATRE_LIMIT = 12_000
+/** The print's slot (design "Components", `.snap`): `min(13.5rem, 62%)`, from 60rem `min(17rem, 80%)`. */
+export const THEATRE_SIZES = '(min-width: 60rem) 17rem, 13.5rem'
+
 export const THEATRE: ImageEntry = {
   name: 'theatre',
   source: 'content/photos/theatre.png',
-  rect: { left: 0, top: 0, width: 296, height: 280 },
-  aspect: null,
-  widths: [296],
-  fallbackWidth: 296,
-  sizes: '296px',
+  rect: null,
+  aspect: 4 / 5,
+  widths: [320, 640],
+  fallbackWidth: 320,
+  sizes: THEATRE_SIZES,
+  encoders: { ...PHOTO, avif: { quality: 38, effort: 6 } },
+  limit: { format: 'avif', width: 640, bytes: THEATRE_LIMIT },
+}
+
+/** (cr-5-T3, cr-5-2; DS-46, DS-47) The examination photograph: the user's photograph 2, prepared by
+ *  the designer (sign, screen and monitor maker blurred into the pixels, 1126 by 845, no metadata).
+ *  Always served (no configuration key, no consent gate: architecture 3.6, cr-5); rendered only by
+ *  the about page, as wide as its text column (at most 38rem). */
+export const EXAM = 'exam'
+export const EXAM_LIMIT = 35_000
+
+export const EXAM_ENTRY: ImageEntry = {
+  name: EXAM,
+  source: 'content/photos/exam.png',
+  rect: null,
+  aspect: 4 / 3,
+  widths: [640, 960],
+  fallbackWidth: 640,
+  sizes: '(min-width: 42rem) 38rem, 100vw',
   encoders: PHOTO,
-  limit: { format: 'avif', width: 296, bytes: PHOTO_LIMIT },
+  limit: { format: 'avif', width: 960, bytes: EXAM_LIMIT },
 }
 
 /** cr-2-4c (design "Photographs", DS-15, DS-16): the building's front at 600 and 900 px, 15:11,
@@ -165,7 +191,7 @@ function dushanbeEntry(source: string): ImageEntry {
 
 /** Every image a build of this configuration serves. */
 export function imageEntries(config: SiteConfig): ImageEntry[] {
-  const entries = [PORTRAIT, THEATRE]
+  const entries = [PORTRAIT, THEATRE, EXAM_ENTRY]
   for (const [slot, state] of Object.entries(config.photos.slots)) {
     if (typeof state !== 'object') continue
     if (slot === 'slot_3') entries.push(frontEntry(state.photo))

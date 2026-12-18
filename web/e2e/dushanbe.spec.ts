@@ -1,7 +1,7 @@
 // cr-4-T15 (BA-32 to BA-34, MK-25, MK-26, DS-39 to DS-41) and cr-4-T14 (DS-42) in Chromium: the
 // Dushanbe section in four languages, the Tajik home panel, and the photograph in its two states.
-// The sample and filled builds come from the global setup (consent mark unset, as in
-// config/site.yaml); a third build here sets the mark in a test configuration.
+// The sample and filled builds come from the global setup (consent mark set, as config/site.yaml
+// has it since cr-5: BA-36); a third build here unsets the mark in a test configuration (BA-34).
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,24 +22,24 @@ test.describe.configure({ mode: 'default' })
 const LANGS: readonly Lang[] = ['fa', 'en', 'ar', 'tg']
 const productRoot = fileURLToPath(new URL('../../', import.meta.url))
 
-let photo: StaticServer
+let unset: StaticServer
 
 test.beforeAll(async () => {
   test.setTimeout(240_000)
-  const dir = mkdtempSync(join(tmpdir(), 'web-dushanbe-photo-'))
-  const tree = configTree('filled') as {
+  const dir = mkdtempSync(join(tmpdir(), 'web-dushanbe-unset-'))
+  const tree = configTree('sample') as {
     photos: { dushanbe: { consent_confirmed: { value: boolean } } }
   }
-  tree.photos.dushanbe.consent_confirmed.value = true
-  const configPath = join(dir, 'site.photo.yaml')
+  tree.photos.dushanbe.consent_confirmed.value = false
+  const configPath = join(dir, 'site.unset.yaml')
   writeFileSync(configPath, stringify(tree))
   const outDir = join(dir, 'out')
   await buildSite({ productRoot, configPath, outDir, contentDir: REAL_CONTENT, testPages: true })
-  photo = await startServer(outDir)
+  unset = await startServer(outDir)
 })
 
 test.afterAll(async () => {
-  await photo.close()
+  await unset.close()
 })
 
 async function open(browser: Browser, url: string, width: number, height = 640): Promise<Page> {
@@ -77,7 +77,7 @@ for (const lang of LANGS)
 test('DS-40, BA-33, BA-9: on /tg/ at 360 by 640 the first screen is unchanged and the Dushanbe panel starts below it, before the box for patients abroad', async ({
   browser,
 }) => {
-  for (const base of [baseUrl('sample'), photo.url]) {
+  for (const base of [baseUrl('sample'), unset.url]) {
     const page = await open(browser, `${base}${paths.home('tg')}`, 360)
     const panel = await top(page, '.dush--panel')
     expect(panel).toBeGreaterThanOrEqual(640)
@@ -92,21 +92,21 @@ test('DS-40, BA-33, BA-9: on /tg/ at 360 by 640 the first screen is unchanged an
   }
 })
 
-test('DS-41: with the consent mark unset no page of the four or /tg/ draws a figure or an empty box', async ({
+test('BA-34, DS-41: with the consent mark unset in a test configuration no page of the four or /tg/ draws a figure or an empty box', async ({
   browser,
 }) => {
   for (const path of [...LANGS.map((l) => paths.abroad(l)), paths.home('tg')]) {
-    const page = await open(browser, `${baseUrl('sample')}${path}`, 360)
+    const page = await open(browser, `${unset.url}${path}`, 360)
     await expect(page.locator('.dush__photo, .dush img')).toHaveCount(0)
     await page.context().close()
   }
 })
 
-test('BA-34, DS-41: with the mark set, the photograph is lazy, below the first screen at 360 by 640, whole, and moves nothing when it loads', async ({
+test('BA-36, MK-26, DS-41: with the delivered configuration (mark set), the photograph is lazy, below the first screen at 360 by 640, whole, and moves nothing when it loads', async ({
   browser,
 }) => {
   for (const path of [...LANGS.map((l) => paths.abroad(l)), paths.home('tg')]) {
-    const page = await open(browser, `${photo.url}${path}`, 360)
+    const page = await open(browser, `${baseUrl('sample')}${path}`, 360)
     const img = page.locator('.dush__photo img')
     await expect(img).toHaveCount(1)
     await expect(img).toHaveAttribute('loading', 'lazy')
@@ -131,11 +131,15 @@ const CHECKED: { path: string; label: string; base: () => string }[] = [
   })),
   ...LANGS.map((l) => ({
     path: paths.abroad(l),
-    label: 'photograph shown',
-    base: () => photo.url,
+    label: 'photograph shown, delivered configuration',
+    base: () => baseUrl('sample'),
   })),
-  { path: paths.home('tg'), label: 'default', base: () => baseUrl('sample') },
-  { path: paths.home('tg'), label: 'photograph shown', base: () => photo.url },
+  {
+    path: paths.home('tg'),
+    label: 'photograph shown, delivered configuration',
+    base: () => baseUrl('sample'),
+  },
+  { path: paths.home('tg'), label: 'consent mark unset', base: () => unset.url },
 ]
 
 for (const c of CHECKED)

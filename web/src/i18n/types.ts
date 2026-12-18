@@ -104,6 +104,9 @@ export interface Dict {
   /** Alternative text (from the doctor's name where it names him) and caption of each building
    *  photograph (content/messages.md, cr-2). */
   building: Record<BuildingSlot, { alt: (name: string) => string; caption: string }>
+  /** (cr-5-T3, MK-31, DS-46) The examination photograph on the about page: its alternative text,
+   *  naming the doctor, and its visible caption (content/messages.md, "Change request cr-5"). */
+  photo: { exam: { alt: (name: string) => string; caption: string } }
   licence: { label: string; qrAlt: string; sideAlt: string }
   testPage: { heading: string; text: string }
   reading: ReadingDict

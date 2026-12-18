@@ -39,7 +39,7 @@ describe('loadConfig', () => {
     }
   })
 
-  it('cr-4: holds the Latin name Ferdousi, the Dushanbe practice and the photo with its consent mark off', () => {
+  it('cr-4: holds the Latin name Ferdousi, the Dushanbe practice and the photo with its consent mark on (cr-5, BA-36)', () => {
     const c = loadConfig(SAMPLE_CONFIG_PATH)
     expect(c.doctor.name.en).toBe('Dr Ahmadali Ferdousi')
     expect(c.doctor.other_spellings).toEqual(['Ahmad Ali Ferdosi'])
@@ -50,7 +50,7 @@ describe('loadConfig', () => {
     expect(c.dushanbe.place?.en).toBe('Ibn Sina International Clinic')
     expect(c.photos.dushanbe).toEqual({
       file: 'content/photos/dushanbe-visit.webp',
-      consent_confirmed: false,
+      consent_confirmed: true,
     })
     expect(c.office.optometrist.line.en).toContain('optometrist')
   })

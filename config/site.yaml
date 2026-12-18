@@ -465,6 +465,7 @@ photos:
       class: 2
       source: 'changes/cr-4/request.md user decision 4 (used as is: no crop; metadata and colour profile stripped, pixels in sRGB); R15c'
     consent_confirmed:
-      value: false
+      value: true
       class: 2
-      source: '01-scope.md constraint 2 (a patient photograph only with consent); R15c; BA-34; content/to-confirm.md item 84. false: the photo is shown nowhere'
+      confirmed: true
+      source: '01-scope.md constraint 2 (a patient photograph only with consent); changes/cr-5/request.md user decision 2 (everyone in the photo agreed); R15c; BA-34; BA-36; content/to-confirm.md item 84. false: the photo is shown nowhere'

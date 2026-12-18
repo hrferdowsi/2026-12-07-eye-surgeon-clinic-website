@@ -91,22 +91,18 @@ describe('release check (R5, R14)', () => {
     ])
   })
 
-  it('cr-4 (R15c, scope constraint 2): fails naming the photo while the consent mark is off', () => {
+  it('cr-4, cr-5 (R15c, BA-34, BA-36): fails naming the photo only while the consent mark is off; the delivered mark is on', () => {
     const repo = releaseProblems(
       tree,
       readMapDrawing(join(PRODUCT_ROOT, 'config', 'map-drawing.yaml')),
     )
-    expect(
-      repo.some((p) =>
-        p.startsWith(
-          "photos.dushanbe.consent_confirmed: the patient's consent to content/photos/dushanbe-visit.webp is not confirmed",
-        ),
-      ),
-    ).toBe(true)
+    expect(repo.join('\n')).not.toContain("the patient's consent")
     const t = confirmed()
     nodeAt(t, 'photos.dushanbe.consent_confirmed').value = false
     expect(releaseProblems(t, drawn)).toHaveLength(1)
-    expect(releaseProblems(t, drawn)[0]).toMatch(/^photos\.dushanbe\.consent_confirmed: /)
+    expect(releaseProblems(t, drawn)[0]).toMatch(
+      /^photos\.dushanbe\.consent_confirmed: the patient's consent to content\/photos\/dushanbe-visit\.webp is not confirmed/,
+    )
     expect(releaseProblems(confirmed(), drawn).join('\n')).not.toContain('photos.dushanbe')
   })
 

@@ -63,7 +63,7 @@ export const en: Dict = {
     requestButton: 'Ask to be called',
     privacyLine: 'What you write is used only by the office for your visit and is not shared.',
     aboutHeading: 'About the doctor',
-    theatreAlt: (name) => `${name} in surgical gown and mask, operating`,
+    theatreAlt: (name) => `${name} in surgical cap, mask and glasses, operating`,
     theatreCaption: 'In the operating theatre',
     alsoWritten: (spellings) => `Also written: ${spellings}`,
     aboutLink: 'Training, posts and hospitals',
@@ -106,6 +106,12 @@ export const en: Dict = {
     slot_4: {
       alt: (name) => `${name}'s panel above the building's entrance`,
       caption: 'Look for this panel above the entrance',
+    },
+  },
+  photo: {
+    exam: {
+      alt: (name) => `${name} examining a boy's eyes with an eye microscope (slit lamp).`,
+      caption: 'An eye examination',
     },
   },
   licence: {

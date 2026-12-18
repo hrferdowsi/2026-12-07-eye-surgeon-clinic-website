@@ -1,8 +1,8 @@
 // cr-4-T16 (SIT round 4): patients outside Iran (cr-4-8). The question form's cr-4 words (MK-27, DS-42), message 9 on
 // the home pages (MK-27), the Dushanbe section on the four abroad and contact pages (MK-25, BA-32, DS-39), the Tajik
-// home panel (BA-33, MK-28, DS-40), and the photograph in its two states (BA-34, MK-26, DS-41). The shipped
-// configuration (consent mark off, no WhatsApp number, no days) is the default site; a scratch site built from a test
-// configuration sets the mark, a WhatsApp number and the days (BA-31, BA-32, BA-34).
+// home panel (BA-33, MK-28, DS-40), and the photograph (BA-34, MK-26, DS-41). The shipped configuration (consent mark
+// on since cr-5, no WhatsApp number, no days) is the default site; a scratch site built from a test configuration
+// sets the mark, a WhatsApp number and the days (BA-31, BA-32, BA-34).
 import { DatabaseSync } from 'node:sqlite'
 import { expect, test, type Page } from '@playwright/test'
 import { allSitemapPaths } from './cr3-support.js'
@@ -100,7 +100,7 @@ async function noSideways(page: Page) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// The shipped configuration: no WhatsApp, no days, the photograph's consent mark off.
+// The shipped configuration: no WhatsApp, no days, the photograph's consent mark on (cr-5).
 // ---------------------------------------------------------------------------------------------------------------
 for (const lang of CLANGS) {
   test(`MK-27, DS-42 ${lang}: the form has the cr-4 heading, lead, note label and button, no account or password, and with the default configuration no WhatsApp and no reach-by choice`, async ({
@@ -261,24 +261,21 @@ test('BA-31, MK-27, DS-42: with the default configuration no public page names W
   }
 })
 
-test('BA-34, MK-26, DS-41: with the consent mark off the photograph appears on no page and leaves no empty box', async ({
-  page,
+// cr-5-T1 stopgap (cr-5-T4 replaces it): the shipped configuration now has the consent mark set (cr-5 user decision 2,
+// BA-36), so the shipped site shows the photograph on the four abroad pages and the Tajik home page and nowhere else.
+test('BA-34, BA-36, MK-26, DS-41: with the shipped consent mark on the photograph appears on exactly the four abroad pages and the Tajik home page', async ({
   request,
 }) => {
-  expect(fact('photos.dushanbe.consent_confirmed')).toBe(false)
-  for (const p of [...CLANGS.map(abroad), '/tg/']) {
-    await page.goto(p)
-    await expect(page.locator('.dush__photo, section.dush img, .dush--panel img'), p).toHaveCount(0)
-    for (const lang of CLANGS) expect(await page.content(), p).not.toContain(PHOTO_ALT[lang])
-  }
-  // Nowhere else either: scan every public page's HTML for the photograph's alt text and its file name.
+  expect(fact('photos.dushanbe.consent_confirmed')).toBe(true)
   const paths = await allSitemapPaths(request)
   expect(paths.length).toBeGreaterThan(50)
+  const shows: string[] = []
   for (const p of paths) {
     const html = await (await request.get(p)).text()
-    expect(html.includes('dushanbe-visit'), p).toBe(false)
-    for (const lang of CLANGS) expect(html.includes(PHOTO_ALT[lang]), p).toBe(false)
+    if (CLANGS.some((l) => html.includes(PHOTO_ALT[l])) || html.includes('dushanbe-visit'))
+      shows.push(p)
   }
+  expect(shows.sort()).toEqual([...CLANGS.map(abroad), '/tg/'].sort())
 })
 
 // ---------------------------------------------------------------------------------------------------------------
