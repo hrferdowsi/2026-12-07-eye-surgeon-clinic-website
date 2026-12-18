@@ -5,6 +5,7 @@
 // DS-48 and the readable-text parts of MK-30 and MK-31 are a person's look at the served files, not automated.
 import sharp from 'sharp'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { RETIRED_THEATRE_ALT_AR } from './ar.js'
 import { allSitemapPaths } from './cr3-support.js'
 import { fact, startScratchSite, text, type ScratchSite } from './cr4-scratch.js'
 import { CLANGS, lp, must, type CLang } from './cr4-support.js'
@@ -44,7 +45,7 @@ const EXAM_CAPTION: Record<CLang, string> = {
 const RETIRED_ALT = [
   'با لباس و ماسک جراحی، هنگام عمل',
   'in surgical gown and mask, operating',
-  'بثوب الجراحة والكمامة، أثناء عملية',
+  RETIRED_THEATRE_ALT_AR,
   'бо либос ва ниқоби ҷарроҳӣ, ҳангоми ҷарроҳӣ',
 ]
 // The Dushanbe photograph's alt texts (cr-4, unchanged).
@@ -475,6 +476,8 @@ for (const lang of ['fa', 'en', 'ar'] as const) {
 }
 
 test.describe('BA-34, BA-36, MK-26: a test configuration with the consent mark unset', () => {
+  // One scratch site for the group, on one port: the tests run in one worker, in order.
+  test.describe.configure({ mode: 'serial' })
   let site: ScratchSite
   test.beforeAll(async () => {
     test.setTimeout(240_000)
