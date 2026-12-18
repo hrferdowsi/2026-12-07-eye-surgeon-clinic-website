@@ -261,23 +261,8 @@ test('BA-31, MK-27, DS-42: with the default configuration no public page names W
   }
 })
 
-// cr-5-T1 stopgap (cr-5-T4 replaces it): the shipped configuration now has the consent mark set (cr-5 user decision 2,
-// BA-36), so the shipped site shows the photograph on the four abroad pages and the Tajik home page and nowhere else.
-test('BA-34, BA-36, MK-26, DS-41: with the shipped consent mark on the photograph appears on exactly the four abroad pages and the Tajik home page', async ({
-  request,
-}) => {
-  expect(fact('photos.dushanbe.consent_confirmed')).toBe(true)
-  const paths = await allSitemapPaths(request)
-  expect(paths.length).toBeGreaterThan(50)
-  const shows: string[] = []
-  for (const p of paths) {
-    const html = await (await request.get(p)).text()
-    if (CLANGS.some((l) => html.includes(PHOTO_ALT[l])) || html.includes('dushanbe-visit'))
-      shows.push(p)
-  }
-  expect(shows.sort()).toEqual([...CLANGS.map(abroad), '/tg/'].sort())
-})
-
+// The shipped state of the photograph (consent mark on, cr-5-4) is tested in cr5.spec.ts (BA-36, MK-26), with the
+// unset state through a test configuration; below, the mark is set in a test configuration with other facts.
 // ---------------------------------------------------------------------------------------------------------------
 // A test configuration: the consent mark set, a WhatsApp number, his days in Dushanbe.
 // ---------------------------------------------------------------------------------------------------------------
