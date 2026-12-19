@@ -13,6 +13,8 @@ import { CLANGS, lp, must, type CLang } from './cr4-support.js'
 const home = (lang: CLang) => `${lp(lang)}/`
 const about = (lang: CLang) => `${lp(lang)}/about/`
 const abroad = (lang: CLang) => `${lp(lang)}/abroad/`
+// stopgap cr-6-T1, replaced by cr-6-T6
+const office = (lang: CLang) => `${lp(lang)}/office/`
 const WIDTHS = [320, 360, 768, 1280] as const
 
 // content/messages.md, "Change request cr-5": the new alt texts and captions, with the doctor's name in the page's
@@ -35,11 +37,12 @@ const EXAM_ALT: Record<CLang, (name: string) => string> = {
   ar: (n) => `${n} يفحص عينَي صبي بمجهر فحص العين (المصباح الشقّي).`,
   tg: (n) => `${n} чашмони писарбачаеро бо микроскопи муоинаи чашм муоина мекунад.`,
 }
+// stopgap cr-6-T1, replaced by cr-6-T6: the cr-6 caption (content/messages.md, "Change request cr-6").
 const EXAM_CAPTION: Record<CLang, string> = {
-  fa: 'معاینهٔ چشم',
-  en: 'An eye examination',
-  ar: 'فحص العين',
-  tg: 'Муоинаи чашм',
+  fa: 'معاینهٔ چشم در مطب',
+  en: 'An eye examination at the office',
+  ar: 'فحص العين في العيادة',
+  tg: 'Муоинаи чашм дар кабинет',
 }
 // The four alt texts of the earlier print, retired with it (MK-30).
 const RETIRED_ALT = [
@@ -304,7 +307,8 @@ test('MK-31, DS-46: the examination photograph is on the four about pages only, 
   for (const [p, { files }] of pages) {
     if (files.some((f) => f.includes('/assets/exam-'))) showing.push(p)
   }
-  expect(showing.sort()).toEqual(CLANGS.map(about).sort())
+  // stopgap cr-6-T1, replaced by cr-6-T6: the four about and the four office pages (BA-37, DS-50).
+  expect(showing.sort()).toEqual([...CLANGS.map(about), ...CLANGS.map(office)].sort())
 })
 
 test('DS-46 en: a phone shows the figure below the first screen at 360 by 640', async ({
