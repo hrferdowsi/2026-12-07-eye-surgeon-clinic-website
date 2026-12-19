@@ -150,7 +150,7 @@ export const tg: KeyDict = {
   photo: {
     exam: {
       alt: (name) => `${name} чашмони писарбачаеро бо микроскопи муоинаи чашм муоина мекунад.`,
-      caption: 'Муоинаи чашм',
+      caption: 'Муоинаи чашм дар кабинет',
     },
   },
   licence: {

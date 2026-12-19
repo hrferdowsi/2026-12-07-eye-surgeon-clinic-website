@@ -744,8 +744,10 @@ ul.facts > li > span {
   box-shadow: var(--shadow-1);
   background: var(--cream-2);
 }
-/* cr-5 (DS-46): the examination photograph in the about page's text column */
+/* cr-5 (DS-46): the examination photograph in the about page's text column; (cr-6-T2, DS-50)
+   also the last thing in the office page's "At the office" column, never wider than 38rem */
 .shot--exam {
+  max-width: 38rem;
   margin-block: 24px 20px;
 }
 .shot--exam img {
