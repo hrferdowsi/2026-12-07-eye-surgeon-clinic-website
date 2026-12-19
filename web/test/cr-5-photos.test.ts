@@ -17,6 +17,7 @@ import { EXAM, EXAM_ENTRY, PORTRAIT, THEATRE } from '../src/images/manifest.js'
 import { processImage, type ImageSet } from '../src/images/pipeline.js'
 import { PublicDir } from '../src/build/assets.js'
 import { AboutPage } from '../src/pages/about.js'
+import { OFFICE_EXAM_SIZES, OfficePage } from '../src/pages/office.js'
 import { REAL_CONTENT, sampleFixtureContent } from './support/content-fixture.js'
 
 const LANGS: readonly Lang[] = ['fa', 'en', 'ar', 'tg']
@@ -71,11 +72,11 @@ const ogImage = (page: string) =>
     .join('\n')
 
 describe('cr-5-T3: the examination photograph (MK-31, DS-46, DS-47)', () => {
-  it('MK-31: files of `exam` are referenced by exactly the four about pages, and by no sharing image, og:image or JSON-LD', () => {
+  it('MK-31, BA-37 (cr-6-T2): files of `exam` are referenced by exactly the four about and the four office pages, and by no sharing image, og:image or JSON-LD', () => {
     const using = publicPages()
       .filter((p) => html(p).includes(`/assets/${EXAM}-`))
       .sort()
-    expect(using).toEqual(LANGS.map((l) => paths.about(l)).sort())
+    expect(using).toEqual(LANGS.flatMap((l) => [paths.about(l), paths.office(l)]).sort())
     for (const p of publicPages()) {
       const page = html(p)
       expect(jsonLd(page), p).not.toContain(`${EXAM}-`)
@@ -151,7 +152,72 @@ describe('cr-5-T3: the examination photograph (MK-31, DS-46, DS-47)', () => {
     expect(dict('en').photo.exam.alt('X')).toBe(
       "X examining a boy's eyes with an eye microscope (slit lamp).",
     )
-    expect(dict('en').photo.exam.caption).toBe('An eye examination')
+    // (cr-6-T2) marketing's cr-6 caption, on both pages (content/messages.md, "Change request cr-6").
+    expect(dict('en').photo.exam.caption).toBe('An eye examination at the office')
+    expect(dict('fa').photo.exam.caption).toBe('معاینهٔ چشم در مطب')
+    expect(dict('tg').photo.exam.caption).toBe('Муоинаи чашм дар кабинет')
+  })
+
+  it('DS-50 (cr-6-T2): in four languages "At the office" ends with the figure, after the services, the optometrist line and the office number; office sizes, lazy, not a link, outside "The building"', () => {
+    for (const lang of LANGS) {
+      const page = body(paths.office(lang))
+      const t = dict(lang)
+      const column = page.indexOf('<h2 id="h-services">')
+      expect(column, lang).toBeGreaterThan(-1)
+      const end = page.indexOf('</section>', column)
+      const figure = figureOf(page, 'shot shot--exam')
+      const at = page.indexOf(figure)
+      expect(page.split('shot--exam').length - 1, lang).toBe(1)
+      // Inside the column: services list, the optometrist line, the number's list, then the figure,
+      // and nothing after it in the column.
+      const services = page.indexOf('<ul class="services">', column)
+      const more = page.indexOf('<p class="services__more">', column)
+      const number = page.indexOf('<ul class="facts">', more)
+      expect(services, lang).toBeGreaterThan(column)
+      expect(more, lang).toBeGreaterThan(services)
+      expect(number, lang).toBeGreaterThan(more)
+      expect(at, lang).toBeGreaterThan(number)
+      expect(page.slice(at + figure.length, end), lang).toBe('</div></div>')
+      // Not in "The building" (MK-7): this build has no building photographs, so the section is
+      // absent and the one exam figure is the column's (the count above); `office.test.ts` pins
+      // the building's two figures.
+      expect(page.indexOf('id="h-look"'), lang).toBe(-1)
+      expect(figure).toContain(`alt="${attr(t.photo.exam.alt(name(lang)))}"`)
+      expect(figure).toContain(`<figcaption>${t.photo.exam.caption}</figcaption>`)
+      expect(figure).not.toContain('<a ')
+      const img = /<img [^>]*>/.exec(figure)?.[0] ?? ''
+      expect(img).toContain('loading="lazy"')
+      expect(img).toContain('width="640" height="480"')
+      expect(img).toContain(`sizes="${OFFICE_EXAM_SIZES}"`)
+      expect(img).toMatch(/srcSet="[^"]* 640w, [^"]* 960w"/i)
+      expect(img).not.toContain('fetchPriority')
+      for (const source of figure.match(/<source [^>]*>/g) ?? [])
+        expect(source).toContain(`sizes="${OFFICE_EXAM_SIZES}"`)
+    }
+    expect(OFFICE_EXAM_SIZES).toBe(
+      '(min-width: 60rem) min(34rem, 50vw - 4rem), (min-width: 42rem) 38rem, 100vw',
+    )
+  })
+
+  it('DS-50 (cr-6-T2): without the entry in a test build the office page draws no figure, no caption and no empty box', () => {
+    const config = testConfig('sample')
+    const content = sampleFixtureContent()
+    const out = renderToStaticMarkup(
+      createElement(OfficePage, {
+        ctx: {
+          config,
+          lang: 'en',
+          areas: readAreas(content, config, 'en'),
+          articles: readArticles(content, config, 'en'),
+          images: new Map(),
+        },
+      }),
+    )
+    expect(out).toContain('<h2 id="h-services">')
+    expect(out).not.toContain('shot--exam')
+    expect(out).not.toContain(dict('en').photo.exam.caption)
+    expect(out).not.toContain('<figure class="shot')
+    expect(out).toMatch(/<\/ul><\/div><\/div><\/section>/)
   })
 })
 

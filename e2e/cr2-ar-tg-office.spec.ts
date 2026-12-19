@@ -160,7 +160,11 @@ for (const lang of XLANGS) {
     await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(url(lang, 'office/'))
     await expect(page.getByRole('heading', { name: BUILDING[lang], exact: true })).toHaveCount(1)
-    const figures = page.locator('main figure').filter({ has: page.locator('img') })
+    // stopgap cr-6-T1, replaced by cr-6-T6: the building's figures only; DS-50 puts the
+    // examination photograph in "At the office" too.
+    const figures = page
+      .locator('main section[aria-labelledby="h-look"] figure')
+      .filter({ has: page.locator('img') })
     await expect(figures).toHaveCount(2)
     for (const [i, fig] of [figures.nth(0), figures.nth(1)].entries()) {
       const img = fig.locator('img')
