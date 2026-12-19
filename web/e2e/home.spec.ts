@@ -240,6 +240,51 @@ for (const [width, scale] of [
   })
 }
 
+// D33 (cr-6-T4, bug cr-5-sit1-performance-1): on a 360 px phone at 3x, with the Dushanbe photograph
+// consented (the sample configuration), the Tajik home takes the 480 px Dushanbe file, not 800, and
+// stays within its 215 kB budget at rest (standards section 10), counted as the test above counts.
+// The photo's drawn box is the one a 1x phone draws; /tg/abroad/ makes the same file choice.
+test('D33, standards section 10: the Tajik home at 360 by 740, 3x, takes dushanbe-480 and stays within 215 000 bytes; same drawn box as 1x; /tg/abroad/ chooses the same', async ({
+  browser,
+}) => {
+  const viewport = { width: 360, height: 740 }
+  const drawn = (page: Page) =>
+    page.locator('.dush__photo img').evaluate((img) => {
+      const r = img.getBoundingClientRect()
+      return { width: r.width, height: r.height }
+    })
+  const context = await browser.newContext({ viewport, deviceScaleFactor: 3, isMobile: true })
+  const page = await context.newPage()
+  const requests: { url: string; bytes: Promise<number> }[] = []
+  page.on('requestfinished', (req) => {
+    requests.push({
+      url: req.url(),
+      bytes: req.sizes().then((s) => s.responseBodySize + s.responseHeadersSize),
+    })
+  })
+  await page.goto(`${baseUrl('sample')}/tg/`, { waitUntil: 'networkidle' })
+  const urls = requests.map((r) => r.url)
+  expect(urls.filter((u) => u.includes('/assets/dushanbe-480.'))).toHaveLength(1)
+  expect(urls.filter((u) => u.includes('/assets/dushanbe-800.'))).toHaveLength(0)
+  const total = (await Promise.all(requests.map((r) => r.bytes))).reduce((a, b) => a + b, 0)
+  expect(total, '/tg/ transfer at rest').toBeLessThanOrEqual(215_000)
+  const at3x = await drawn(page)
+  await page.goto(`${baseUrl('sample')}/tg/abroad/`)
+  const img = page.locator('.dush__photo img')
+  await img.scrollIntoViewIfNeeded()
+  await expect
+    .poll(() => img.evaluate((i: HTMLImageElement) => i.complete && i.currentSrc))
+    .toContain('/assets/dushanbe-480.')
+  await context.close()
+
+  const one = await browser.newContext({ viewport, deviceScaleFactor: 1, isMobile: true })
+  const flat = await one.newPage()
+  await flat.goto(`${baseUrl('sample')}/tg/`)
+  expect(await drawn(flat)).toEqual(at3x)
+  expect(at3x.width).toBeGreaterThan(0)
+  await one.close()
+})
+
 test('criterion 3: on Slow 3G the name, role and call control are visible within 5 s', async ({
   browser,
 }) => {
