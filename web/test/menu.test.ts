@@ -1,8 +1,8 @@
 // (cr-4-2, cr-4-T9) The grouped menu, from the served HTML (BA-24: every link is there without
-// script). BA-22: on every Persian and English page the five area groups in the configured order,
+// script). BA-22: on every Persian and English page every configured area group (six since cr-6) in the configured order,
 // each with every topic of its area in the area page's order, then the clinic group with about,
 // office, patients abroad, articles, questions, booking and check. BA-23: Arabic and Tajik have the
-// five areas, no topics and five clinic links, none leading outside their language. BA-25: with
+// configured areas, no topics and five clinic links, none leading outside their language. BA-25: with
 // `menu.show_topics` false no language lists a topic and the area pages still do. D26: the pages
 // the server renders read the same menu from web-render.json. DS-31: the current page and section.
 // DS-37: the abroad (contact) page is among the clinic links. Built from the real content set, as
@@ -21,6 +21,8 @@ import { createRenderer } from '../src/renderer.js'
 import { REAL_CONTENT } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-menu-'))
+/** (cr-6-4) The configuration decides how many areas there are: six since cr-6. */
+const AREA_COUNT = testConfig('sample').areas.list.length
 const builds = {} as Record<'on' | 'off', string>
 
 /** The sample configuration with the menu's topics switched on or off (BA-25). */
@@ -134,7 +136,7 @@ const CLINIC_KEY = (lang: Lang) => [
 ]
 
 describe('the grouped menu (cr-4-2, DS-34)', () => {
-  it('BA-22 fa, en: five area groups in the configured order, each with every topic of its area as the area page lists it, then the seven clinic links with icons', () => {
+  it('BA-22 fa, en: every configured area group in the configured order, each with every topic of its area as the area page lists it, then the seven clinic links with icons', () => {
     const areas = readRenderData(builds.on).areas
     for (const lang of ['fa', 'en'] as const) {
       const menu = menuOf(page('on', paths.home(lang)))
@@ -172,12 +174,12 @@ describe('the grouped menu (cr-4-2, DS-34)', () => {
     }
   })
 
-  it('BA-23 ar, tg: five areas, no topic links, five clinic links with the contact page, none outside the language', () => {
+  it('BA-23 ar, tg: every configured area, no topic links, five clinic links with the contact page, none outside the language', () => {
     for (const lang of ['ar', 'tg'] as const)
       for (const path of pagesOf('on', lang)) {
         const html = page('on', path)
         const menu = menuOf(html)
-        expect(menu.groups, path).toHaveLength(5)
+        expect(menu.groups, path).toHaveLength(AREA_COUNT)
         expect(
           menu.groups.every((g) => g.topics.length === 0),
           path,
@@ -191,7 +193,7 @@ describe('the grouped menu (cr-4-2, DS-34)', () => {
   it('BA-25: with the topics switched off no language lists a topic, and the area pages still do', () => {
     for (const lang of ALL_LANGS) {
       const menu = menuOf(page('off', paths.home(lang)))
-      expect(menu.groups, lang).toHaveLength(5)
+      expect(menu.groups, lang).toHaveLength(AREA_COUNT)
       expect(menu.groups.every((g) => g.topics.length === 0)).toBe(true)
     }
     for (const lang of ['fa', 'en'] as const)

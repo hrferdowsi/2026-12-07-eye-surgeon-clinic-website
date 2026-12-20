@@ -118,8 +118,8 @@ describe('review gate for Arabic and Tajik text (R48, MK-9, BA-16)', () => {
   const reviews = readReviews(join(PRODUCT_ROOT, 'config', 'translations-reviewed.yaml'))
 
   it('has one unit per ar and tg content file, both dictionaries and both configurations', () => {
-    expect(names.filter((n) => n.startsWith('content/ar/'))).toHaveLength(7)
-    expect(names.filter((n) => n.startsWith('content/tg/'))).toHaveLength(7)
+    expect(names.filter((n) => n.startsWith('content/ar/'))).toHaveLength(8)
+    expect(names.filter((n) => n.startsWith('content/tg/'))).toHaveLength(8)
     expect(names).toContain('content/ar/pages/privacy.md')
     expect(names).toContain('content/tg/areas/eyelids.md')
     for (const n of ['dictionary:ar', 'dictionary:tg', 'config:ar', 'config:tg']) {

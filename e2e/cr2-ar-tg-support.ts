@@ -26,6 +26,8 @@ export const KEY_PAGES = [
   'tear-ducts/',
   'orbit/',
   'cataract-lasik-glaucoma/',
+  // stopgap cr-6 (cr-6-T6 folded into cr-6-T7): the sixth area page (cr-6-4).
+  'laser-vision/',
 ] as const
 export const SERVED_PAGES = ['booking/', 'check/'] as const
 export const ALL_PAGES = [...KEY_PAGES, ...SERVED_PAGES]

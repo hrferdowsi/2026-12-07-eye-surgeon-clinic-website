@@ -100,7 +100,7 @@ for (const variant of ['sample', 'filled'] as const) {
 }
 
 // cr-3 (DS-28, Decisions cr-3 1): the header's row of page links is retired. In every language
-// and at every width the menu button is the header's one navigation, its panel lists the five
+// and at every width the menu button is the header's one navigation, its panel lists the
 // areas first (R12a), the squint area by its new name on one line; the Persian and Arabic headers
 // stay one row (no taller at 1920 px than at 1280 px); from 768 px (home page: from 1120 px)
 // call and book sit on the menu button's row. The area names are read from the content files, so
@@ -175,7 +175,7 @@ async function ds28(page: Page): Promise<Ds28> {
 for (const variant of ['sample', 'filled'] as const)
   for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
     for (const home of [false, true])
-      test(`DS-28, R12a: no row of links, the menu button at every width, five areas first, call and book on its row (${lang}, ${home ? 'home' : 'inner page'}, ${variant})`, async ({
+      test(`DS-28, R12a: no row of links, the menu button at every width, the areas first, call and book on its row (${lang}, ${home ? 'home' : 'inner page'}, ${variant})`, async ({
         page,
       }) => {
         const names = areaNames(lang)
@@ -188,7 +188,7 @@ for (const variant of ['sample', 'filled'] as const)
           const seen = await ds28(page)
           expect(seen.nav, at).toBe(0)
           expect(seen.menu, at).toBe(true)
-          expect(seen.items.slice(0, 5), at).toEqual(names)
+          expect(seen.items.slice(0, names.length), at).toEqual(names)
           // (cr-4, DS-34) Beside its drawing the Tajik name takes two lines, as in the design's
           // own mockups at 360 and 1280 px (shots/cr-4/menu.home.tg.360.png, .1280.png); the
           // others keep one line.
