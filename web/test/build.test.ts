@@ -173,8 +173,9 @@ describe('static build', () => {
 })
 
 /** What cr-1 removed: the second phone, the building's name, the station, the old Persian map
- *  label, the before-you-travel section and the old Persian role (changes/cr-1/request.md); and
- *  the earlier theatre print's alternative text (cr-5, content/messages.md). Each
+ *  label, the before-you-travel section and the old Persian role (changes/cr-1/request.md); the
+ *  earlier theatre print's alternative text (cr-5, content/messages.md); and the cr-5 captions of
+ *  the examination photograph (cr-6, content/messages.md). Each
  *  is written in two pieces, so a search of the repository for the old facts finds none here. */
 const RETIRED_TEXT = [
   ['90124', '05399'],
@@ -194,6 +195,12 @@ const RETIRED_TEXT = [
   // The Arabic one with U+0643 and U+064A escaped: the R2 scan reads this file as Persian.
   ['بثوب الجراحة', ' وال\u0643مامة، أثناء عمل\u064Aة'],
   ['бо либос ва ниқоби', ' ҷарроҳӣ, ҳангоми ҷарроҳӣ'],
+  // cr-6-T2 (DS-46 amended): the cr-5 captions of the examination photograph, retired as whole
+  // captions (the cr-6 words begin with them). The Arabic one with U+064A escaped, as above.
+  ['<figcaption>معاینهٔ', ' چشم</figcaption>'],
+  ['<figcaption>An eye', ' examination</figcaption>'],
+  ['<figcaption>فحص', ' الع\u064Aن</figcaption>'],
+  ['<figcaption>Муоинаи', ' чашм</figcaption>'],
 ].map((parts) => parts.join(''))
 const RETIRED = RETIRED_TEXT.map((text) => new RegExp(text, /[a-z]/i.test(text) ? 'i' : ''))
 

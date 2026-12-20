@@ -88,8 +88,9 @@ export const THEATRE: ImageEntry = {
 
 /** (cr-5-T3, cr-5-2; DS-46, DS-47) The examination photograph: the user's photograph 2, prepared by
  *  the designer (sign, screen and monitor maker blurred into the pixels, 1126 by 845, no metadata).
- *  Always served (no configuration key, no consent gate: architecture 3.6, cr-5); rendered only by
- *  the about page, as wide as its text column (at most 38rem). */
+ *  Always served (no configuration key, no consent gate: architecture 3.6, cr-5); rendered by the
+ *  about page, as wide as its text column (at most 38rem), and (cr-6-T2, DS-50) by the office page,
+ *  last in "At the office", which passes its own `sizes` (OFFICE_EXAM_SIZES in pages/office.tsx). */
 export const EXAM = 'exam'
 export const EXAM_LIMIT = 35_000
 
@@ -174,6 +175,11 @@ function smallEntry(name: string, source: string, width: number): ImageEntry {
  *  configuration confirms the patient's consent: otherwise no file is made at all. */
 export const DUSHANBE = 'dushanbe'
 export const DUSHANBE_WIDTHS = [480, 800] as const
+/** (cr-6-T4, D33) The drawn size still comes from the stylesheet. Below 30rem the set claims 160px,
+ *  so a 3x phone (360 px) takes the 480 px file, not 800: the Tajik home stays within 215 kB on a
+ *  phone (standards section 10). A 1x or 2x phone and every window from 30rem choose as before. */
+export const DUSHANBE_SIZES =
+  '(min-width: 60rem) 30rem, (min-width: 30rem) calc(100vw - 2rem), 160px'
 
 function dushanbeEntry(source: string): ImageEntry {
   return {
@@ -183,7 +189,7 @@ function dushanbeEntry(source: string): ImageEntry {
     aspect: null,
     widths: DUSHANBE_WIDTHS,
     fallbackWidth: 800,
-    sizes: '(min-width: 60rem) 30rem, calc(100vw - 2rem)',
+    sizes: DUSHANBE_SIZES,
     encoders: PHOTO,
     limit: { format: 'avif', width: 800, bytes: PHOTO_LIMIT },
   }

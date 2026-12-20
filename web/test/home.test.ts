@@ -120,7 +120,7 @@ describe('home page and layout', () => {
     expect(html).not.toContain('h-read')
   })
 
-  it('design "Header" (cr-4, DS-34): the menu is a native details element with the five area groups and the clinic group', () => {
+  it('design "Header" (cr-4, DS-34): the menu is a native details element with the area groups and the clinic group', () => {
     const html = render('sample', 'fa')
     expect(html).toContain('<details class="menu"><summary>')
     expect(html.match(/<li class="mgroup">/g)).toHaveLength(testConfig('sample').areas.list.length)

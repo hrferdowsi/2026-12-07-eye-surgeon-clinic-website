@@ -44,7 +44,7 @@ export function shareHtml(
   const { family } = STYLE[lang]
   // The short office line of the design ("تهران، خیابان شریعتی", "Shariati St, Tehran"): the
   // configured line's first two parts. (cr-1, Decisions cr-1 3) The band is two rows: the office
-  // line, then the five area names.
+  // line, then the area names, wrapping between names onto a second line when there are six (cr-6-4).
   const sep = t.listSep
   const office = config.office.office_line[lang].split(sep).slice(0, 2).join(sep)
   const role = ROLE[lang](config)

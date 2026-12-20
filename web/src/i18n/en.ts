@@ -111,7 +111,7 @@ export const en: Dict = {
   photo: {
     exam: {
       alt: (name) => `${name} examining a boy's eyes with an eye microscope (slit lamp).`,
-      caption: 'An eye examination',
+      caption: 'An eye examination at the office',
     },
   },
   licence: {

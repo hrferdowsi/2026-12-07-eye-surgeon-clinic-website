@@ -237,7 +237,10 @@ test('cr-1-12: cataract, LASIK/PRK and glaucoma pages exist in both languages', 
     for (const p of [
       '/cataract-lasik-glaucoma/',
       '/cataract-lasik-glaucoma/cataract/',
+      // stopgap cr-6 (cr-6-T6 folded into cr-6-T7): LASIK/PRK moved under laser-vision (cr-6-4);
+      // the old address answers 308 (backend) and is followed here.
       '/cataract-lasik-glaucoma/lasik-prk/',
+      '/laser-vision/lasik-prk/',
       '/cataract-lasik-glaucoma/glaucoma/',
     ]) {
       const res = await page.goto(base + p)

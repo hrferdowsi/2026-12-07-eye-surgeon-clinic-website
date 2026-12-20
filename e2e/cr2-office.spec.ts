@@ -130,7 +130,11 @@ for (const lang of LANGS) {
     await page.goto(`${prefix(lang)}/office/`)
     const heading = page.getByRole('heading', { name: BUILDING_HEADING[lang], exact: true })
     await expect(heading).toHaveCount(1)
-    const figures = page.locator('main figure').filter({ has: page.locator('img') })
+    // stopgap cr-6-T1, replaced by cr-6-T6: the building's figures only; DS-50 puts the
+    // examination photograph in "At the office" too.
+    const figures = page
+      .locator('main section[aria-labelledby="h-look"] figure')
+      .filter({ has: page.locator('img') })
     await expect(figures).toHaveCount(2)
     for (const [i, fig] of [figures.nth(0), figures.nth(1)].entries()) {
       const img = fig.locator('img')
@@ -165,7 +169,11 @@ for (const lang of LANGS) {
     ] as const) {
       await page.setViewportSize({ width, height: 900 })
       await page.goto(`${prefix(lang)}/office/`)
-      const figs = page.locator('main figure').filter({ has: page.locator('img') })
+      // stopgap cr-6-T1, replaced by cr-6-T6: the building's figures only; DS-50 puts the
+      // examination photograph in "At the office" too.
+      const figs = page
+        .locator('main section[aria-labelledby="h-look"] figure')
+        .filter({ has: page.locator('img') })
       await figs.first().scrollIntoViewIfNeeded()
       const [a, b] = await Promise.all([figs.nth(0).boundingBox(), figs.nth(1).boundingBox()])
       expect(a && b).toBeTruthy()
@@ -223,7 +231,11 @@ test('cr-2-4c DS-16: each served building photograph carries no EXIF, ICC, XMP o
 }) => {
   await page.goto('/office/')
   const urls: Record<'front' | 'panel', string[]> = { front: [], panel: [] }
-  const figs = page.locator('main figure').filter({ has: page.locator('img') })
+  // stopgap cr-6-T1, replaced by cr-6-T6: the building's figures only; DS-50 puts the
+  // examination photograph in "At the office" too.
+  const figs = page
+    .locator('main section[aria-labelledby="h-look"] figure')
+    .filter({ has: page.locator('img') })
   await expect(figs).toHaveCount(2)
   for (const [i, kind] of (['front', 'panel'] as const).entries()) {
     const set = await figs.nth(i).evaluate((f) =>

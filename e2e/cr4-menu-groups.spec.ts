@@ -8,7 +8,15 @@ import { areaNames } from './cr3-support.js'
 import { startScratchSite, type ScratchSite } from './cr4-scratch.js'
 import { CLANGS, lp, menuButton, menuPanel, must, openMenu, type CLang } from './cr4-support.js'
 
-const AREA_SLUGS = ['strabismus', 'eyelids', 'tear-ducts', 'orbit', 'cataract-lasik-glaucoma']
+// stopgap cr-6 (cr-6-T6 folded into cr-6-T7): six areas since cr-6-4, laser-vision last (order 6).
+const AREA_SLUGS = [
+  'strabismus',
+  'eyelids',
+  'tear-ducts',
+  'orbit',
+  'cataract-lasik-glaucoma',
+  'laser-vision',
+]
 const CLINIC: Record<CLang, string[]> = {
   fa: ['about', 'office', 'abroad', 'articles', 'questions', 'booking', 'check'],
   en: ['about', 'office', 'abroad', 'articles', 'questions', 'booking', 'check'],
@@ -65,7 +73,7 @@ async function areaPageTopics(page: Page, areaHref: string) {
 }
 
 for (const lang of ['fa', 'en'] as const) {
-  test(`BA-22, DS-34 ${lang}: the menu on a home, an area and a topic page has the five areas in order, each with the topics its area page lists, then the clinic links`, async ({
+  test(`BA-22, DS-34 ${lang}: the menu on a home, an area and a topic page has the six areas in order, each with the topics its area page lists, then the clinic links`, async ({
     page,
   }) => {
     const names = areaNames(lang)
@@ -99,12 +107,12 @@ for (const lang of ['fa', 'en'] as const) {
     }
     // The lazy-eye topic is under squint, the office services are not areas (R6, R14a, R14b).
     expect(menu.groups[0]?.topics).toContain(`${lp(lang)}/strabismus/lazy-eye/`)
-    expect(menu.groups).toHaveLength(5)
+    expect(menu.groups).toHaveLength(AREA_SLUGS.length) // stopgap cr-6: six areas
   })
 }
 
 for (const lang of ['ar', 'tg'] as const) {
-  test(`BA-23 ${lang}: five areas, no topic links, the clinic links with the contact page, nothing outside /${lang}/`, async ({
+  test(`BA-23 ${lang}: six areas, no topic links, the clinic links with the contact page, nothing outside /${lang}/`, async ({
     page,
   }) => {
     for (const start of [`/${lang}/`, `/${lang}/strabismus/`, `/${lang}/office/`]) {
@@ -267,7 +275,7 @@ test.describe('BA-25 with menu.show_topics switched off in a test configuration'
   })
 
   for (const lang of CLANGS) {
-    test(`BA-25 ${lang}: the menu shows the five areas and the clinic links only, and the area page still lists its topics`, async ({
+    test(`BA-25 ${lang}: the menu shows the six areas and the clinic links only, and the area page still lists its topics`, async ({
       browser,
     }) => {
       const ctx = await browser.newContext({ baseURL: site.base, locale: 'fa' })
@@ -276,7 +284,7 @@ test.describe('BA-25 with menu.show_topics switched off in a test configuration'
         await page.goto(`${lp(lang)}/`)
         await openMenu(page)
         const menu = await readMenu(page)
-        expect(menu.groups).toHaveLength(5)
+        expect(menu.groups).toHaveLength(AREA_SLUGS.length) // stopgap cr-6: six areas
         expect(menu.groups.flatMap((g) => g.topics)).toEqual([])
         expect(menu.clinic).toEqual(CLINIC[lang].map((c) => `${lp(lang)}/${c}/`))
         if (lang === 'fa' || lang === 'en') {

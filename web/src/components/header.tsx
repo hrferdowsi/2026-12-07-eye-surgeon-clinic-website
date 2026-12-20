@@ -6,7 +6,7 @@
 // the header's row on the home page and in a strip above the header on every other page.
 // (cr-4-4, DS-35) The menu's scrim is its button's own pseudo-element, so a tap outside the panel
 // closes it without script; site.js adds Escape, focus leaving the panel and following a link.
-// (cr-4-2, DS-34) The panel is grouped: five area groups, each headed by the area's drawing and
+// (cr-4-2, DS-34) The panel is grouped: the area groups (six since cr-6-4), each headed by the area's drawing and
 // name with its topics under it (Persian and English), then the clinic links with their icons.
 import { paths, type Lang } from '@clinic/shared'
 import type { ReactElement } from 'react'

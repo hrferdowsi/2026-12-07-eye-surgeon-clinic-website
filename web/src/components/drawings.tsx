@@ -3,7 +3,7 @@
 // The per-element values of the mockups (--from, --i) are classes here (.mv, .leaf.i0 to .i7).
 import type { ReactElement } from 'react'
 
-export type Drawing = 'squint' | 'eyelid' | 'tear' | 'orbit' | 'cataract'
+export type Drawing = 'squint' | 'eyelid' | 'tear' | 'orbit' | 'cataract' | 'laser'
 
 const lid = (x: number, up: number, low: number) =>
   `M${String(x + 2)},22 Q${String(x + 30)},${String(up)} ${String(x + 58)},22 Q${String(x + 30)},${String(low)} ${String(x + 2)},22Z`
@@ -97,6 +97,16 @@ function SketchBody({ drawing, id }: { drawing: Drawing; id: string }): ReactEle
         <>
           {left}
           <Eye id={`${id}b`} x={72} cloud />
+        </>
+      )
+    // (cr-6-4) Laser vision correction: a thin beam meeting the front of the second eye
+    // (design/icons/laser-vision.svg).
+    case 'laser':
+      return (
+        <>
+          {left}
+          <Eye id={`${id}b`} x={72} />
+          <path className="d" d="M121.5,0 l3.2,2.2 -19.4,17.2 -1.3,-1.4Z" />
         </>
       )
   }

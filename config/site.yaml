@@ -404,8 +404,9 @@ areas:
       - { id: tear-ducts, drawing: tear }
       - { id: orbit, drawing: orbit }
       - { id: cataract-lasik-glaucoma, drawing: cataract }
+      - { id: laser-vision, drawing: laser }
     class: 2
-    source: '01-scope.md change 3; changes/cr-1/request.md item cr-1-12 (R12a); business-plan.md section 9 item 9'
+    source: '01-scope.md change 3; changes/cr-1/request.md item cr-1-12 (R12a); business-plan.md section 9 item 9; changes/cr-6/request.md cr-6-4'
 
 identity:
   eye_mark:

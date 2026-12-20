@@ -710,11 +710,19 @@ ul.facts > li > span {
 .office-strip .facts {
   gap: 8px;
 }
+/* (cr-6-T3, DS-49) From 60rem a wrapping row, not a three-column grid: with room the heading,
+   the facts (taking what is left) and the button share one row as before; with text at 200% on a
+   960 to 1200 px window the button goes to a row of its own under the facts instead of passing
+   the edge. From design/src/site.css (cr-6). */
 @media (min-width: 60rem) {
   .office-strip {
-    grid-template-columns: auto 1fr auto;
-    gap: 48px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 48px;
     align-items: center;
+  }
+  .office-strip > .facts {
+    flex: 1 1 0;
   }
   .office-strip .facts {
     grid-template-columns: auto auto;
@@ -736,8 +744,10 @@ ul.facts > li > span {
   box-shadow: var(--shadow-1);
   background: var(--cream-2);
 }
-/* cr-5 (DS-46): the examination photograph in the about page's text column */
+/* cr-5 (DS-46): the examination photograph in the about page's text column; (cr-6-T2, DS-50)
+   also the last thing in the office page's "At the office" column, never wider than 38rem */
 .shot--exam {
+  max-width: 38rem;
   margin-block: 24px 20px;
 }
 .shot--exam img {
