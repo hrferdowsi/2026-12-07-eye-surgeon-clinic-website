@@ -142,7 +142,7 @@ export const ar: KeyDict = {
   photo: {
     exam: {
       alt: (name) => `${name} يفحص عينَي صبي بمجهر فحص العين (المصباح الشقّي).`,
-      caption: 'فحص العين',
+      caption: 'فحص العين في العيادة',
     },
   },
   licence: {

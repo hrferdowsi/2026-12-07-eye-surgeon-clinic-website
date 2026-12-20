@@ -13,11 +13,13 @@ import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { coordinatesText, OfficeMap } from '../components/map.js'
 import { BuildingShot } from '../components/photo-slot.js'
+import { Picture } from '../components/picture.js'
 import { PageHead } from '../components/reading.js'
 import { clock, officeDays } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
+import { EXAM } from '../images/manifest.js'
 
 function Facts({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
@@ -136,6 +138,30 @@ function Optometrist({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
+/** (cr-6-T2, cr-6-1; BA-37, DS-50) The office page's `sizes` for the examination photograph: as
+ *  wide as the "At the office" column (half the wrap from 60rem), at most 38rem. Same entry and
+ *  files as on the about page (standards 13e). */
+export const OFFICE_EXAM_SIZES =
+  '(min-width: 60rem) min(34rem, 50vw - 4rem), (min-width: 42rem) 38rem, 100vw'
+
+/** (cr-6-T2; DS-50) The examination photograph, the last thing in "At the office": the about
+ *  page's figure, lazy, never preloaded, not a link. Absent when the entry is not built. */
+function Exam({ ctx }: { ctx: PageContext }): ReactElement | null {
+  const exam = ctx.images.get(EXAM)
+  if (exam === undefined) return null
+  const t = dict(ctx.lang)
+  return (
+    <figure className="shot shot--exam">
+      <Picture
+        image={exam}
+        alt={t.photo.exam.alt(ctx.config.doctor.name[ctx.lang])}
+        sizes={OFFICE_EXAM_SIZES}
+      />
+      <figcaption>{t.photo.exam.caption}</figcaption>
+    </figure>
+  )
+}
+
 function Ways({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
   const o = places(lang).office
@@ -175,6 +201,7 @@ function Ways({ ctx }: { ctx: PageContext }): ReactElement {
             </ul>
           </div>
           <Optometrist ctx={ctx} />
+          <Exam ctx={ctx} />
         </div>
       </div>
     </section>

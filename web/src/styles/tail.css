@@ -786,15 +786,24 @@ html[lang='tg'] .addr-fa__text {
 .dush--panel > .stack {
   min-width: 0;
 }
+/* (cr-6-T3, DS-49) From 60rem a wrapping row, not a two-column grid: with room the photograph
+   (30rem) and the text (what is left, at least 18rem) stand side by side as before; with text at
+   200% on a 960 to 1200 px window the text goes under the photograph instead of shrinking to one
+   letter. Without the photograph the text takes the whole row. From design/src/site.css (cr-6). */
 @media (min-width: 60rem) {
   .dush--panel {
-    grid-template-columns: minmax(0, 30rem) 1fr;
-    gap: 40px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 40px;
     padding: 32px;
     align-items: center;
   }
-  .dush--panel > .stack:only-child {
-    grid-column: 1 / -1;
+  .dush--panel > .dush__photo {
+    flex: 0 1 30rem;
+    min-width: 0;
+  }
+  .dush--panel > .stack {
+    flex: 1 1 18rem;
   }
 }
 .sec--follow {

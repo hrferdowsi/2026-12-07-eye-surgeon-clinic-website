@@ -101,7 +101,7 @@ export const fa: Dict = {
   photo: {
     exam: {
       alt: (name) => `${name} چشم پسری را با دستگاه معاینهٔ چشم (اسلیت‌لمپ) معاینه می‌کند.`,
-      caption: 'معاینهٔ چشم',
+      caption: 'معاینهٔ چشم در مطب',
     },
   },
   licence: {
