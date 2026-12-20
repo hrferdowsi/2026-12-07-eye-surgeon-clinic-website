@@ -134,3 +134,27 @@ for (const lang of LANGS)
       await axe(page, `${lang} about, ${String(width)} px`, problems)
       expect(problems).toEqual([])
     })
+
+// (cr-6-5) The profile glyphs sit on the label's line: each drawing's vertical centre is within
+// 2 px of the "Dr Ferdousi on:" text's, in four languages, at 360 and 1280 px.
+for (const lang of LANGS)
+  for (const width of [360, 1280])
+    test(`cr-6-5 ${lang}: the footer's profile glyphs are centred on the label's line (${String(width)} px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 })
+      await open(page, paths.home(lang))
+      const line = page.locator('footer .social')
+      await line.scrollIntoViewIfNeeded()
+      const label = await line.locator('> span').boundingBox()
+      expect(label).not.toBeNull()
+      const middle = (b: { y: number; height: number }) => b.y + b.height / 2
+      const glyphs = await line.locator('a svg').all()
+      expect(glyphs.length).toBeGreaterThan(0)
+      for (const glyph of glyphs) {
+        const box = await glyph.boundingBox()
+        expect(box).not.toBeNull()
+        if (label === null || box === null) continue
+        expect(Math.abs(middle(box) - middle(label))).toBeLessThanOrEqual(2)
+      }
+    })
