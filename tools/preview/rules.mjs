@@ -48,6 +48,11 @@ export const REDIRECTS = [
   ['/staff/', '/staff/sign-in/'],
 ]
 
+/** (cr-6-4) Pages that moved: [old path, new path]. The backend answers the old one with a 308;
+ *  a static host cannot, so the preview holds a small page there that points to the new one.
+ *  A later move is one more line. Made for each language in PREFIXES, where the new page is built. */
+export const MOVED = [['/cataract-lasik-glaucoma/lasik-prk/', '/laser-vision/lasik-prk/']]
+
 /** A form's action, and the page its answer leads to (the contract's 303, or the fixture of
  *  the answer when the answer has no address of its own). */
 export const NEXT = [

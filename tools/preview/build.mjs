@@ -28,7 +28,17 @@ import { fileURLToPath } from 'node:url'
 import { buildSite } from '../../web/dist/build/build.js'
 import { GALLERY, writeGallery } from '../../web/dist/build/gallery.js'
 import { NEVER_STORED, minifyScript, serviceWorker } from '../../web/dist/build/scripts.js'
-import { INDEX, NEXT, NOTE, REDIRECTS, ROUTES, SCRIPT, STATES, neverStored } from './rules.mjs'
+import {
+  INDEX,
+  MOVED,
+  NEXT,
+  NOTE,
+  REDIRECTS,
+  ROUTES,
+  SCRIPT,
+  STATES,
+  neverStored,
+} from './rules.mjs'
 
 const NOINDEX = '<meta name="robots" content="noindex"/>'
 const CHARSET = '<meta charSet="utf-8"/>'
@@ -87,6 +97,18 @@ function previewPage(html, where, css) {
   const noteLang = lang === 'ar' || lang === 'tg' ? ' lang="en" dir="ltr"' : ''
   const note = `<p class="preview-note"${noteLang}>${NOTE[lang].text} <a href="${INDEX}">${NOTE[lang].link}</a></p>`
   return out.slice(0, at) + note + out.slice(at)
+}
+
+/** (cr-6-4) The page that stands at a moved address: it names the new address, sends the browser
+ *  there and is not indexed. `lang` is the language of the path's prefix. */
+export function movedPage(to, lang) {
+  const dir = lang === 'ar' ? ' dir="rtl"' : ''
+  return (
+    `<!doctype html><html lang="${lang}"${dir}><head>${CHARSET}${NOINDEX}` +
+    `<title>${to}</title><link rel="canonical" href="${to}"/>` +
+    `<meta http-equiv="refresh" content="0; url=${to}"/></head><body>` +
+    `<p class="preview-note">${NOTE[lang].text} <a href="${to}">${to}</a></p></body></html>\n`
+  )
 }
 
 /** Makes sure `target` is a file of the preview, from ROUTES or REDIRECTS. Returns the file, or
@@ -221,6 +243,15 @@ export async function buildPreview({ productRoot, configPath, previewDir }) {
     }
     // The POST-only addresses nothing links to: there for someone who types them.
     for (const [from] of REDIRECTS) for (const pre of ['', '/en']) ensure(files, pre + from, placed)
+
+    // (cr-6-4) A moved page: a stub at the old address, where the new page is built and the old
+    // one is gone.
+    for (const [from, to] of MOVED)
+      for (const pre of PREFIXES) {
+        const lang = pre === '' ? 'fa' : pre.slice(1)
+        if (files.has(fileOf(pre + to)) && !files.has(fileOf(pre + from)))
+          files.set(fileOf(pre + from), movedPage(pre + to, lang))
+      }
 
     files.set(SCRIPT, minifyScript(here('client.js')))
     const worker = files.get('/sw.js')
