@@ -41,6 +41,17 @@ export function slashTarget(path: string): string | null {
   return last.includes('.') ? null : `${path}/`
 }
 
+/** Pages that moved: old path (with its slash) to the new one, for both languages (cr-6-4). */
+const MOVED = new Map([
+  ['/cataract-lasik-glaucoma/lasik-prk/', '/laser-vision/lasik-prk/'],
+  ['/en/cataract-lasik-glaucoma/lasik-prk/', '/en/laser-vision/lasik-prk/'],
+])
+
+/** The 308 target for a moved page, with or without its trailing slash, or null. */
+export function movedTarget(path: string): string | null {
+  return MOVED.get(path.endsWith('/') ? path : `${path}/`) ?? null
+}
+
 /** True when a built file answers GET for `path` (a directory answers with its index.html). */
 export function builtFileExists(publicRoot: string, path: string): boolean {
   let decoded: string

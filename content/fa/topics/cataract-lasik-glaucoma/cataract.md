@@ -9,7 +9,7 @@ date: "2026-12-10"
 order: 1
 related:
   - /cataract-lasik-glaucoma/glaucoma/
-  - /cataract-lasik-glaucoma/lasik-prk/
+  - /laser-vision/lasik-prk/
 ---
 
 این نوشته اطلاعات عمومی است و جای معاینهٔ پزشک را نمی‌گیرد.

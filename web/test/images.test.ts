@@ -13,6 +13,8 @@ import { PublicDir } from '../src/build/assets.js'
 import { BuildingShot } from '../src/components/photo-slot.js'
 import { Picture, PreloadImage } from '../src/components/picture.js'
 import {
+  DUSHANBE,
+  DUSHANBE_SIZES,
   EXAM_ENTRY,
   EXAM_LIMIT,
   FRONT_LIMIT,
@@ -208,6 +210,17 @@ describe('image pipeline', () => {
       for (const s of set.sources) expect(s.srcset.split(', ')).toHaveLength(2)
     expect(theatre.srcset).toMatch(/ 320w, .* 640w$/)
     expect(exam.srcset).toMatch(/ 640w, .* 960w$/)
+  })
+
+  it("D33, cr-6-T4: the Dushanbe photograph's sizes has a phone branch (160px below 30rem); its widths and limit are unchanged, and the hero portrait's sizes is untouched", () => {
+    const entry = imageEntries(testConfig('sample')).find((e) => e.name === DUSHANBE)
+    expect(DUSHANBE_SIZES).toBe(
+      '(min-width: 60rem) 30rem, (min-width: 30rem) calc(100vw - 2rem), 160px',
+    )
+    expect(entry?.sizes).toBe(DUSHANBE_SIZES)
+    expect(entry?.widths).toEqual([480, 800])
+    expect(entry?.limit).toEqual({ format: 'avif', width: 800, bytes: 60_000 })
+    expect(PORTRAIT.sizes).toBe('(min-width: 60rem) 34rem, 60vw')
   })
 
   it('DS-47: an examination photograph over its limit fails the build, naming the file', async () => {

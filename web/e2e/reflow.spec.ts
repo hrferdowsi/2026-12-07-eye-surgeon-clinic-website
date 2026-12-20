@@ -164,3 +164,105 @@ for (const lang of LANGS) {
         expect(w).toBe(60)
     })
 }
+
+// DS-49 (cr-6-T3, bug cr-5-mobile-p1-1): on a window 960 to 1200 px wide with text at 200% the home
+// page is in its wide layout with every word twice as wide. The office strip and the Tajik Dushanbe
+// panel are wrapping rows: no sideways scroll, the strip's button inside the strip, the panel's text
+// under its photograph and at least 18rem wide with both buttons inside the panel. At the default
+// size nothing moves: at 960, 1024 and 1280 px both stand on one row as before. One page per
+// language; the viewport changes between widths (2-core CI runner).
+type Box = { left: number; right: number; top: number; bottom: number; width: number }
+const inside = (inner: Box, outer: Box) =>
+  inner.left >= outer.left - 0.5 &&
+  inner.right <= outer.right + 0.5 &&
+  inner.top >= outer.top - 0.5 &&
+  inner.bottom <= outer.bottom + 0.5
+
+/** The boxes DS-49 measures, read in one round trip. */
+function measure(page: Page) {
+  return page.evaluate(() => {
+    const box = (sel: string): Box | null => {
+      const r = document.querySelector(sel)?.getBoundingClientRect()
+      return r === undefined
+        ? null
+        : { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width }
+    }
+    const strip = document.querySelector('.office-strip')
+    const pad = strip === null ? 0 : parseFloat(getComputedStyle(strip).paddingInlineEnd)
+    const boxes = (sel: string) =>
+      [...document.querySelectorAll(sel)].map((e) => {
+        const r = e.getBoundingClientRect()
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width }
+      })
+    return {
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+      rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+      rtl: document.documentElement.dir === 'rtl',
+      pad,
+      strip: box('.office-strip'),
+      facts: box('.office-strip > .facts'),
+      button: box('.office-strip > .btn'),
+      panel: box('.dush--panel'),
+      photo: box('.dush--panel > .dush__photo'),
+      text: box('.dush--panel > .stack'),
+      panelButtons: boxes('.dush--panel > .stack .btn, .dush--panel > .stack .chip'),
+    }
+  })
+}
+
+for (const lang of LANGS) {
+  test(`DS-49: the home page with text at 200% at 960 to 1200 px, and at the default size at 960, 1024 and 1280 px (${lang})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 960, height: 800 })
+    await page.goto(`${baseUrl('sample')}${prefix(lang)}/`)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+      return document.fonts.ready
+    })
+    for (const width of [960, 1024, 1080, 1200]) {
+      await page.setViewportSize({ width, height: 800 })
+      const m = await measure(page)
+      const at = `${String(width)} px, 200%`
+      expect(m.scroll, at).toBe(m.client)
+      expect(m.strip && m.button && inside(m.button, m.strip), `${at}: strip button`).toBe(true)
+      if (lang === 'tg') {
+        expect(m.panel && m.photo && m.text, at).toBeTruthy()
+        if (!m.panel || !m.photo || !m.text) continue
+        expect(m.text.top, `${at}: panel text under its photograph`).toBeGreaterThanOrEqual(
+          m.photo.bottom - 0.5,
+        )
+        expect(m.text.width, `${at}: panel text width`).toBeGreaterThanOrEqual(18 * m.rem)
+        expect(m.panelButtons.length, at).toBeGreaterThanOrEqual(2)
+        for (const b of m.panelButtons) expect(inside(b, m.panel), `${at}: panel button`).toBe(true)
+      }
+    }
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = ''
+    })
+    for (const width of [960, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const m = await measure(page)
+      const at = `${String(width)} px, default size`
+      expect(m.scroll, at).toBe(m.client)
+      expect(m.strip && m.facts && m.button, at).toBeTruthy()
+      if (!m.strip || !m.facts || !m.button) continue
+      // One row: the button starts above the facts' bottom, and stands at the strip's end edge.
+      expect(m.button.top, `${at}: strip button on the first row`).toBeLessThan(m.facts.bottom)
+      const end = m.rtl
+        ? m.strip.left + m.pad - m.button.left
+        : m.strip.right - m.pad - m.button.right
+      expect(Math.abs(end), `${at}: strip button at the end edge`).toBeLessThanOrEqual(1)
+      if (lang === 'tg') {
+        expect(m.photo && m.text, at).toBeTruthy()
+        if (!m.photo || !m.text) continue
+        expect(Math.round(m.photo.width), `${at}: panel photo`).toBe(480)
+        expect(m.text.top, `${at}: panel two columns`).toBeLessThan(m.photo.bottom)
+        expect(m.text.left >= m.photo.right - 0.5 || m.text.right <= m.photo.left + 0.5, at).toBe(
+          true,
+        )
+      }
+    }
+  })
+}

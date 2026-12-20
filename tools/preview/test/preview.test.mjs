@@ -17,7 +17,8 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
 import { before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { NOTE } from '../rules.mjs'
+import { MOVED, NOTE } from '../rules.mjs'
+import { movedPage } from '../build.mjs'
 import { brokenReferences, ruleBreaks } from '../check.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -220,4 +221,25 @@ test('the rule check fails on a sw.js that lists a sample state or a server-only
   )
   const gone = seeded((_, at) => rmSync(join(at, 'sw.js')))
   assert.match(ruleBreaks(gone).join('\n'), /\/sw\.js: no service worker/)
+})
+
+test('a moved page has a stub at its old address: canonical, refresh, noindex, the note (cr-6-4)', () => {
+  const stub = movedPage('/en/laser-vision/lasik-prk/', 'en')
+  assert.ok(stub.includes('<link rel="canonical" href="/en/laser-vision/lasik-prk/"/>'))
+  assert.ok(stub.includes('content="0; url=/en/laser-vision/lasik-prk/"'))
+  assert.ok(stub.includes('<meta name="robots" content="noindex"/>') && stub.includes(NOTE.en.text))
+  // Where the build holds the new page (the content move is in PR #44), the old address holds a
+  // stub that points to it, in every language.
+  for (const [from, to] of MOVED)
+    for (const pre of ['', '/en', '/ar', '/tg']) {
+      if (!existsSync(join(previewDir, pre + to, 'index.html'))) continue
+      const html = page(pre + from)
+      assert.ok(html.includes(`<link rel="canonical" href="${pre + to}"/>`), pre + from)
+      assert.ok(html.includes(`content="0; url=${pre + to}"`), pre + from)
+    }
+})
+
+test('the rule check fails on a refresh that is not a moved page', () => {
+  const dir = seeded((write) => write('/en/refresh-test/index.html', movedPage('/en/', 'en')))
+  assert.ok(ruleBreaks(dir).some((p) => p.includes('a refresh')))
 })

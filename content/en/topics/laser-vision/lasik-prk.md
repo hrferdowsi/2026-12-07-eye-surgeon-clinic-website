@@ -1,21 +1,21 @@
 ---
-title: "LASIK and PRK: laser vision correction"
-description: "What LASIK and PRK are, who may be suitable, how the laser corrects short sight, long sight and astigmatism, and the risks."
+title: "Femto-LASIK, LASIK and PRK: laser vision correction"
+description: "Femto-LASIK, LASIK and PRK: who may be suitable, how laser corrects short sight, long sight and astigmatism, and the risks."
 heading: "Laser vision correction"
-second_line: "LASIK, PRK"
+second_line: "Femto-LASIK, LASIK, PRK"
 for_whom: "For adults who wear glasses or contact lenses and want to know whether laser correction suits them."
 children: false
 date: "2026-12-10"
-order: 2
+order: 1
 related:
   - /cataract-lasik-glaucoma/cataract/
 ---
 
 This is general information and does not replace an examination.
 
-## What are LASIK and PRK? {#what}
+## What are femto-LASIK, LASIK and PRK? {#what}
 
-Both are laser operations that reshape the clear front of the eye (the cornea), so that light focuses better without glasses or contact lenses. They are used for short sight, long sight and astigmatism. In LASIK a thin flap is made on the cornea, the laser reshapes the tissue under it, and the flap is laid back. In PRK there is no flap: the thin surface layer is removed, the laser reshapes the surface, and the layer grows back over a few days.
+All three are laser operations that reshape the clear front of the eye (the cornea), so that light focuses better without glasses or contact lenses. They are used for short sight, long sight and astigmatism. In LASIK a thin flap is made on the cornea, the laser reshapes the tissue under it, and the flap is laid back. In femto-LASIK the flap is made with a second laser (a femtosecond laser) instead of a fine blade; the rest is the same as LASIK. In PRK there is no flap: the thin surface layer is removed, the laser reshapes the surface, and the layer grows back over a few days.
 
 ## Who may be suitable? {#who}
 
@@ -27,7 +27,7 @@ There is no illness to find here: the reason to come is wanting to depend less o
 
 ## Treatment {#treatment}
 
-The assessment includes the prescription, maps of the cornea and its thickness, and a full eye examination. If you are suitable, the doctor explains whether LASIK or PRK fits your eyes better. The laser itself works for less than a minute for each eye; the whole procedure takes some minutes. Both eyes are often treated on the same day. Laser correction does not stop the need for reading glasses that comes with age in the forties.
+The assessment includes the prescription, maps of the cornea and its thickness, and a full eye examination. If you are suitable, the doctor explains which of femto-LASIK, LASIK or PRK fits your eyes better. The laser itself works for less than a minute for each eye; the whole procedure takes some minutes. Both eyes are often treated on the same day. Laser correction does not stop the need for reading glasses that comes with age in the forties.
 
 ## Anaesthesia {#anaesthesia}
 
@@ -35,7 +35,7 @@ You are awake. The eye is numbed with drops, and a calming tablet may be given. 
 
 ## Recovery {#recovery}
 
-After LASIK, sight is often clear enough for daily life within a day or two, and the eyes may feel gritty for some hours. After PRK, the eye is sore for a few days, a soft contact lens is placed as a bandage, and sight improves more slowly over some weeks. With both, drops are used for some weeks, and rubbing the eyes, swimming and eye make-up are avoided for the time the doctor advises.
+After LASIK or femto-LASIK, sight is often clear enough for daily life within a day or two, and the eyes may feel gritty for some hours. After PRK, the eye is sore for a few days, a soft contact lens is placed as a bandage, and sight improves more slowly over some weeks. With both, drops are used for some weeks, and rubbing the eyes, swimming and eye make-up are avoided for the time the doctor advises.
 
 ## Risks {#risks}
 

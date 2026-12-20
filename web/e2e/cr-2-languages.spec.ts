@@ -3,11 +3,14 @@
 // (DS-6, amended in cr-4); which pages download the Tajik font files (DS-8). The cr-2 switch
 // (DS-3, DS-4) is retired in cr-4; the language list is in languages.spec.ts (DS-32).
 import { paths, type Lang } from '@clinic/shared'
+import { testConfig } from '@clinic/shared/fixtures'
 import { expect, test, type Page } from '@playwright/test'
 import { baseUrl } from './support/env.js'
 import { checkPage } from './support/page-check.js'
 
-const AREAS = ['strabismus', 'eyelids', 'tear-ducts', 'orbit', 'cataract-lasik-glaucoma']
+const config = testConfig('sample')
+// (cr-6-4) The configured areas, six since cr-6, rather than a pinned list.
+const AREAS = config.areas.list.map((a) => a.id)
 const KEY = (lang: Lang) => [
   paths.home(lang),
   paths.about(lang),

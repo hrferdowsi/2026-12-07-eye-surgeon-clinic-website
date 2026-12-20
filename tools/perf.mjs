@@ -7,7 +7,9 @@
 // included). All seven pages are measured in both configurations; any page that does not answer 200
 // fails the run. Fails below criterion 3, over 350 kB on a home page, or (cr-2-T11) when a request
 // from an Arabic or Tajik page goes to another origin or a Tajik page loads more than 130 kB of
-// font (standards 13b). Needs nothing beyond localhost: Chromium is Playwright's.
+// font (standards 13b). (cr-6-T5) Also the 3x phone run: the four homes at 360 by 740, device scale
+// factor 3, mobile and touch, empty cache, bytes until 1.5 s after load (Tajik 215 kB, the others
+// 240 kB), then after a scroll to the end (350 kB). Needs nothing beyond localhost: Chromium is Playwright's.
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -36,6 +38,13 @@ const limits = { score: 90, lcpMs: 2500, cls: 0.1, homeBytes: 350_000, tajikFont
 // Standards section 10 as amended at the cr-4 test close: the Tajik home may be 215 kB at 1280 px
 // (two fonts and, with consent, the Dushanbe photo); a visit through `/` adds only the root HTML.
 const desktop = { homeBytes: 200_000, tajikHomeBytes: 215_000, rootHtmlBytes: 25_000 }
+// cr-6 (D33): the same first load on a 360 px phone at 3x, at rest and after a scroll to the end.
+const phone3x = {
+  restBytes: 240_000,
+  tajikRestBytes: 215_000,
+  scrolledBytes: 350_000,
+  settleMs: 1500,
+}
 const failures = []
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
@@ -52,9 +61,15 @@ async function waitFor(base) {
 }
 
 /** The first load of one page at 360 px: all bytes, the font bytes, and the origins asked. */
-async function firstLoadOf(base, path, { width = 360, height = 640, locale } = {}) {
+async function firstLoadOf(base, path, { width = 360, height = 640, locale, phone = false } = {}) {
   const browser = await chromium.launch()
-  const page = await browser.newPage({ viewport: { width, height }, ...(locale && { locale }) })
+  // `phone`: 3x density, mobile and touch, and the bytes counted 1.5 s after `load`, then after a
+  // scroll to the end, instead of at network idle. A new browser means an empty cache.
+  const page = await browser.newPage({
+    viewport: { width, height },
+    ...(locale && { locale }),
+    ...(phone && { deviceScaleFactor: 3, isMobile: true, hasTouch: true }),
+  })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Network.enable')
   let bytes = 0
@@ -62,25 +77,57 @@ async function firstLoadOf(base, path, { width = 360, height = 640, locale } = {
   const fonts = new Set()
   const outside = new Set()
   const fontFiles = []
+  const imageFiles = []
   cdp.on('Network.requestWillBeSent', (e) => {
     const url = new URL(e.request.url)
     if (!['data:', 'blob:', 'about:'].includes(url.protocol) && url.origin !== base)
       outside.add(url.origin)
   })
+  // Chromium sometimes ends a late lazy image with `encodedDataLength` 0 on `loadingFinished`
+  // while `responseReceived` already carries its size; take the larger of the two per request.
+  const received = new Map()
   cdp.on('Network.responseReceived', (e) => {
+    received.set(e.requestId, e.response.encodedDataLength ?? 0)
+    if (e.type === 'Image') imageFiles.push(new URL(e.response.url).pathname)
     if (e.type === 'Font') {
       fonts.add(e.requestId)
       fontFiles.push(e.response.url)
     }
   })
   cdp.on('Network.loadingFinished', (e) => {
-    bytes += e.encodedDataLength
-    if (fonts.has(e.requestId)) fontBytes += e.encodedDataLength
+    const size = Math.max(e.encodedDataLength, received.get(e.requestId) ?? 0)
+    bytes += size
+    if (fonts.has(e.requestId)) fontBytes += size
   })
-  await page.goto(base + path, { waitUntil: 'networkidle' })
+  let atRest
+  let rest
+  if (phone) {
+    await page.goto(base + path, { waitUntil: 'load' })
+    await page.waitForTimeout(phone3x.settleMs)
+    atRest = { bytes, images: [...imageFiles] }
+    // A string, so the browser's globals are not linted as Node's.
+    await page.evaluate(`(async () => {
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 300) {
+        window.scrollTo(0, y)
+        await new Promise((r) => setTimeout(r, 50))
+      }
+      window.scrollTo(0, document.documentElement.scrollHeight)
+    })()`)
+    await page.waitForTimeout(phone3x.settleMs)
+    rest = { bytes, images: [...imageFiles] }
+  } else {
+    await page.goto(base + path, { waitUntil: 'networkidle' })
+  }
   const finalPath = new URL(page.url()).pathname
   await browser.close()
-  return { bytes, fontBytes, outside: [...outside], finalPath, fontFiles }
+  return {
+    bytes,
+    fontBytes,
+    outside: [...outside],
+    finalPath,
+    fontFiles,
+    ...(phone && { atRest, scrolled: rest }),
+  }
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'clinic-perf-'))
@@ -148,6 +195,25 @@ try {
       if (rootHtml > desktop.rootHtmlBytes)
         failures.push(`${variant} /: root HTML ${rootHtml} bytes, over 25 kB`)
       if (variant === 'consent') continue
+      // cr-6-T5 (D33): the four homes on a 360 by 740 phone at 3x, with the Dushanbe consent on.
+      for (const path of homes) {
+        const r = await firstLoadOf(base, path, { height: 740, phone: true })
+        const files = (list) => list.filter((f) => /portrait|dushanbe|theatre/i.test(f)).join(', ')
+        const limit = path === '/tg/' ? phone3x.tajikRestBytes : phone3x.restBytes
+        console.log(
+          `${variant} ${path} 3x phone at rest ${(r.atRest.bytes / 1000).toFixed(1)} kB (limit ${limit / 1000} kB), after scroll ${(r.scrolled.bytes / 1000).toFixed(1)} kB (limit 350 kB); portrait, Dushanbe and theatre files: ${files(r.scrolled.images) || 'none'}`,
+        )
+        if (r.atRest.bytes > limit)
+          failures.push(`${variant} ${path} at 3x: ${r.atRest.bytes} bytes at rest, over ${limit}`)
+        if (r.scrolled.bytes > phone3x.scrolledBytes)
+          failures.push(
+            `${variant} ${path} at 3x: ${r.scrolled.bytes} bytes after scroll, over 350 kB`,
+          )
+        if (r.outside.length > 0 && isArTg(path))
+          failures.push(
+            `${variant} ${path} at 3x: requests to another origin: ${r.outside.join(', ')}`,
+          )
+      }
       for (const path of new Set([...firstLoad, ...pages])) {
         const status = (await fetch(base + path)).status
         if (status !== 200) failures.push(`${variant} ${path}: answers ${String(status)}`)
