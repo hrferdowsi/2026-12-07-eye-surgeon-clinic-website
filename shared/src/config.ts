@@ -201,7 +201,7 @@ const fields = z.strictObject({
             id: areaId.refine((id) => !(RESERVED_PATHS as readonly string[]).includes(id), {
               error: 'an area may not be named like a fixed path',
             }),
-            drawing: z.enum(['squint', 'eyelid', 'tear', 'orbit', 'cataract']).nullable(),
+            drawing: z.enum(['squint', 'eyelid', 'tear', 'orbit', 'cataract', 'laser']).nullable(),
           }),
         )
         .min(1)
