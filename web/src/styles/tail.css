@@ -668,14 +668,17 @@ html[lang='tg'] .addr-fa__text {
 
 /* (cr-4-3, DS-36, DS-27 amended) The profile links as glyphs: each a 44 by 44 px target with a
    24 px outline in the text colour, 4 px apart. Hover: a wash of the text colour; pressed: a
-   slight press, 140 ms (none under reduced motion, by the rule in motion.css). */
+   slight press, 140 ms (none under reduced motion, by the rule in motion.css).
+   (cr-6-5) `.foot .social a` outranks public.css's `.foot p a` (inline-block, 3 px block padding),
+   which had pushed the footer glyphs above the label's line; the glyph is centred in its box. */
 .social {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 4px;
 }
-.social a {
+.social a,
+.foot .social a {
   display: inline-grid;
   place-items: center;
   width: 44px;
