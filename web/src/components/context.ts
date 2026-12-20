@@ -99,7 +99,7 @@ function clinicItem(key: ClinicKey, lang: Lang): NavItem {
   }
 }
 
-/** (cr-4-2, DS-34) The header's menu: the five area groups with their topics, then the clinic
+/** (cr-4-2, DS-34) The header's menu: the area groups (six since cr-6-4) with their topics, then the clinic
  *  links with their icons. Everything is in the served HTML (BA-24). */
 export function menu(ctx: PageContext): { areas: MenuArea[]; clinic: ClinicItem[] } {
   const { lang } = ctx

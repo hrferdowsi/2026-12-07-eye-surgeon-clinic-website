@@ -522,7 +522,7 @@ html[lang='tg'] .addr-fa__text {
 }
 
 /* (cr-4-2, DS-34) The grouped menu: one panel under the header, as wide as the page's column on a
-   phone and no taller than the screen below the header, scrolling inside itself; five area groups
+   phone and no taller than the screen below the header, scrolling inside itself; the area groups
    (the drawing and the area's name as the head, its topics under it behind a rule), then the
    clinic links with their icons. Two columns of groups from 48rem, three from 70rem; a group is
    never split, and the clinic links run as a row across the bottom under a hairline. */

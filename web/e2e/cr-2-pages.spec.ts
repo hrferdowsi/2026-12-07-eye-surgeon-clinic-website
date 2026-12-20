@@ -11,7 +11,8 @@ import { baseUrl, outDir } from './support/env.js'
 
 const config = testConfig('sample')
 const KEY_LANGS = ['ar', 'tg'] as const
-const AREAS = ['strabismus', 'eyelids', 'tear-ducts', 'orbit', 'cataract-lasik-glaucoma']
+// (cr-6-4) The configured areas, six since cr-6, rather than a pinned list.
+const AREAS = config.areas.list.map((a) => a.id)
 const keyPages = (lang: Lang) => [
   paths.home(lang),
   paths.about(lang),
@@ -26,7 +27,7 @@ const open = async (page: Page, path: string) => {
 }
 
 for (const lang of KEY_LANGS) {
-  test(`DS-17, BA-9: at 360 by 640 the ${lang} home page shows name, role line ending with the city, five areas, book and call with the number, without scrolling`, async ({
+  test(`DS-17, BA-9: at 360 by 640 the ${lang} home page shows name, role line ending with the city, every area, book and call with the number, without scrolling`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 })
@@ -55,7 +56,7 @@ for (const lang of KEY_LANGS) {
     )
     expect(seen).toEqual({ name: true, role: true, areas: true, book: true, call: true })
     const areas = (await page.locator('.hero__areas').textContent()) ?? ''
-    expect(areas.split(' · ')).toHaveLength(5)
+    expect(areas.split(' · ')).toHaveLength(AREAS.length)
   })
 
   test(`DS-18: the ${lang} home page's sections are abroad, areas, a one-column booking band, the doctor, the office strip; no articles and no call request`, async ({

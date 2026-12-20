@@ -223,7 +223,9 @@ describe('found on the web', () => {
       card: 'summary_large_image',
     })
     const pages = pagesOf(b).filter((p) => p.lang === 'ar' || p.lang === 'tg')
-    expect(pages).toHaveLength(20)
+    // Two languages, each with home, about, office, abroad, privacy and one page per configured
+    // area (six since cr-6-4).
+    expect(pages).toHaveLength(2 * (5 + b.config.areas.list.length))
     for (const p of pages) expect(tags(b.html(p.path)), p.path).toEqual(en)
     // The English file is served from the build output.
     expect(existsSync(join(b.outDir, 'public', en.image?.slice(site.length) ?? 'none'))).toBe(true)
