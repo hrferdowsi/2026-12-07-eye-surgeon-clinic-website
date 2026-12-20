@@ -205,7 +205,7 @@ const fields = z.strictObject({
           }),
         )
         .min(1)
-        .max(5),
+        .max(6),
     ),
   }),
   identity: z.strictObject({
