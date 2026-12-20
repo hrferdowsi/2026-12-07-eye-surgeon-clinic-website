@@ -18,7 +18,7 @@ import { registerBooking } from './booking.js'
 import { registerCheck } from './check.js'
 import { sendError, statusOfFault } from './errors.js'
 import { contentSecurityPolicy, type ServedManifest } from './manifest.js'
-import { builtFileExists, langOf, pathOf, slashTarget } from './paths.js'
+import { builtFileExists, langOf, movedTarget, pathOf, slashTarget } from './paths.js'
 import { registerRequests } from './request.js'
 import { registerStaff } from './staff.js'
 
@@ -98,7 +98,8 @@ export async function createApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // Rule 2.
   app.addHook('onRequest', async (request, reply) => {
-    const target = slashTarget(pathOf(request.url))
+    const path = pathOf(request.url)
+    const target = movedTarget(path) ?? slashTarget(path)
     if (target !== null) await reply.code(308).header('location', target).send()
   })
 

@@ -109,6 +109,21 @@ describe('http: paths and methods (rules 1 to 4)', () => {
     }
   })
 
+  it('answers the moved LASIK/PRK page, with or without its slash, with 308 to the new path (cr-6-4)', async () => {
+    const { app } = await testApp()
+    for (const [url, location] of [
+      ['/cataract-lasik-glaucoma/lasik-prk/', '/laser-vision/lasik-prk/'],
+      ['/cataract-lasik-glaucoma/lasik-prk', '/laser-vision/lasik-prk/'],
+      ['/en/cataract-lasik-glaucoma/lasik-prk/?x=1', '/en/laser-vision/lasik-prk/'],
+      ['/en/cataract-lasik-glaucoma/lasik-prk', '/en/laser-vision/lasik-prk/'],
+    ] as const) {
+      const res = await app.inject({ url })
+      expect(res.statusCode, url).toBe(308)
+      expect(res.headers.location, url).toBe(location)
+      expectCommonHeaders(res.headers)
+    }
+  })
+
   it('never redirects to another host', async () => {
     const { app } = await testApp()
     for (const url of ['//evil.example', '/\\evil.example']) {
