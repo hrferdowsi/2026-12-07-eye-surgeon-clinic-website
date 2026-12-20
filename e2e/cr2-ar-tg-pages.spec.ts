@@ -318,7 +318,7 @@ test('cr-2-5 BA-5 R40: the root address with Accept-Language ar or tg stays Pers
   }
 })
 
-test('cr-2-5 BA-7: the sitemap lists the ten Arabic and the ten Tajik key pages and no other /ar/ or /tg/ address', async ({
+test('cr-2-5 BA-7: the sitemap lists the eleven Arabic and the eleven Tajik key pages and no other /ar/ or /tg/ address', async ({
   request,
 }) => {
   const all = await sitemapExtra(request)
