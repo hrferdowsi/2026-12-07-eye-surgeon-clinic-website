@@ -178,6 +178,8 @@ export interface TestWorker {
   logs: string[]
   /** Moves the Worker's clock; it starts at FIXED_NOW. */
   setNow(ms: number): void
+  /** Runs the Worker's scheduled handler, as the Cron Trigger does. */
+  scheduled(): Promise<void>
 }
 
 export interface TestWorkerOptions {
@@ -232,5 +234,13 @@ export async function testWorker(
     ...options.env,
   }
   const origin = production ? new URL(config.site.url).origin : 'http://localhost'
-  return { app: appOf(worker, env, origin), db: d1.db, env, calls, logs, setNow: clock.set }
+  return {
+    app: appOf(worker, env, origin),
+    db: d1.db,
+    env,
+    calls,
+    logs,
+    setNow: clock.set,
+    scheduled: () => worker.scheduled({ cron: '30 20 * * *' }, env),
+  }
 }

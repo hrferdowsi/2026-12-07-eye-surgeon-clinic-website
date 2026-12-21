@@ -120,7 +120,9 @@ describe('cr-7-T2: the D1 schema equals the Node schema', () => {
       .map((e) => e.name)
     expect(workerOnly).toEqual([...WORKER_ONLY])
     const notice = d1Schema.find((e) => e.name === 'staff_notice')
-    expect(notice?.sql).toMatch(/session_id INTEGER PRIMARY KEY REFERENCES session \(id\) ON DELETE CASCADE/)
+    expect(notice?.sql).toMatch(
+      /session_id INTEGER PRIMARY KEY REFERENCES session \(id\) ON DELETE CASCADE/,
+    )
   })
 
   it('every table and index of the Node schema is on D1 with the same SQL, and nothing more', async () => {
