@@ -44,6 +44,7 @@ import { areaSummaries } from './content.js'
 import { readingPages } from './reading-pages.js'
 import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
+import { assertTajikIcu, tgWordsFromIntl } from '../locale-words.js'
 import { minifyScript, readScript, seenScript, serviceWorker } from './scripts.js'
 import { glyphPath } from './glyph.js'
 import { drawnText, missingGlyphs, woff2Cmap } from './font-check.js'
@@ -120,6 +121,8 @@ interface Page {
 
 export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const { productRoot, outDir } = opts
+  // (cr-7-T14) The Tajik words in web-render.json come from this Node's ICU: refuse one without.
+  assertTajikIcu()
   const config = writeBuiltConfig(opts.configPath, outDir)
   rmSync(join(outDir, PUBLIC), { recursive: true, force: true })
   const out = new PublicDir(join(outDir, PUBLIC))
@@ -149,6 +152,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     css,
     areas: { fa: summary('fa'), en: summary('en'), ar: summary('ar'), tg: summary('tg') },
     images: Object.fromEntries([...images].filter(([name]) => name.startsWith('licence'))),
+    // (cr-7-T14, standards 13f) Tajik words from Node's ICU, for the Worker, whose Intl has none.
+    locale: { tg: tgWordsFromIntl([config.office.postal.country]) },
   })
 
   // A language with no sharing image of its own (Arabic, Tajik) shares the English one, with its

@@ -5,9 +5,12 @@
 // `menu.show_topics` false), and the licence box images. Only web/ writes and reads it (change
 // request 2-frontend-developer-render-data). (cr-7-T1) The type and its check load no `node:`
 // module, so the Worker parses the file it imported; build/render-data.ts reads and writes it.
+// (cr-7-T14, standards 13f) `locale.tg`: the Tajik weekday, month and country names and the
+// country order, made in Node at build time, for a runtime whose Intl has no Tajik (the Worker).
 import type { Lang } from '@clinic/shared/core'
 import type { AreaSummary } from './components/context.js'
 import type { ImageSet } from './images/pipeline.js'
+import type { TgWords } from './locale-words.js'
 
 export const RENDER_DATA_FILE = 'web-render.json'
 
@@ -16,6 +19,9 @@ export interface RenderData {
   css: { public: string; staff: string }
   areas: Record<Lang, AreaSummary[]>
   images: Record<string, ImageSet>
+  /** Absent in a file written before cr-7-T14 (and in the backend's test fixture): the renderer
+   *  then takes Tajik words from Intl, which is right in Node only. */
+  locale?: { tg: TgWords }
 }
 
 /** The parsed JSON of web-render.json, checked to be this build's format. */
