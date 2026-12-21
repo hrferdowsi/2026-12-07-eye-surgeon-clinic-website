@@ -202,7 +202,7 @@ if (existsSync(join(root, '.git'))) {
     if (/(^|\/)node_modules\//.test(file)) report(file, 'node_modules in the index')
     if (/(^|\/)\.env(\.|$)/.test(file) && !file.endsWith('.env.example'))
       report(file, '.env file in the index')
-    if (/(^|\/)\.dev\.vars$/.test(file) || /(^|\/)worker\/\.staff-key$/.test(file))
+    if (/(^|\/)\.dev\.vars$/.test(file) || /(^|\/)(backend\/)?worker\/\.staff-key$/.test(file))
       report(file, 'local Worker secrets file in the index (cr-7)')
     if (/\.(db|db-wal|db-shm|sqlite|sqlite3)$/.test(file))
       report(file, 'database file in the index')

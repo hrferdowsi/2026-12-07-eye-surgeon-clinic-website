@@ -148,8 +148,8 @@ test('cr-7: .dev.vars in the index fails', () => {
   assert.match(result.stderr, /\.dev\.vars/)
 })
 
-test('cr-7: worker/.staff-key in the index fails', () => {
-  const result = scanIndexed({ 'worker/.staff-key': 'x\n' })
+test('cr-7: backend/worker/.staff-key in the index fails', () => {
+  const result = scanIndexed({ 'backend/worker/.staff-key': 'x\n' })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /staff-key/)
 })

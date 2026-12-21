@@ -13,4 +13,4 @@ playwright-report/
 # Cloudflare (cr-7): local Worker secrets, Wrangler's local state, the staff key made by staff:sql
 .dev.vars
 .wrangler/
-worker/.staff-key
+backend/worker/.staff-key

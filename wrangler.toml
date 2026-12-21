@@ -5,7 +5,7 @@
 # (`.dev.vars.example` has local-only stand-ins).
 
 name = "clinic"
-main = "worker/src/index.ts"
+main = "backend/worker/src/index.ts" # the Worker lives in backend/worker/ (plan, "Decisions in the build", cycle 2)
 
 # Pinned so the runtime does not change under the site. Wrangler 4.176.1 accepts it (checked
 # with `deploy --dry-run`). Raise it on purpose, with the tests run, never by drift.
@@ -49,7 +49,7 @@ run_worker_first = true
 binding = "DB"
 database_name = "clinic"
 database_id = "00000000-0000-0000-0000-000000000000" # PLACEHOLDER, filled by deploy.yml
-migrations_dir = "worker/migrations"
+migrations_dir = "backend/worker/migrations" # plan, "Decisions in the build", cycle 2
 
 # R37 clean-up, 20:30 UTC = 00:00 in Tehran (plan section 1, "Cron Triggers"). One of the
 # free plan's five.
