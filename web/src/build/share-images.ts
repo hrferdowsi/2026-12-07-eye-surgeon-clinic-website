@@ -10,6 +10,7 @@ import { chromium } from '@playwright/test'
 import sharp from 'sharp'
 import { loadContent } from '../content/loader.js'
 import { fontFor } from '../styles/fonts.js'
+import { fontSource } from './font-source.js'
 import { shareFile, SHARE_DIR } from './build.js'
 import { SHARE_LIMIT, SHARE_SIZE, shareHtml, templateHash } from './share.js'
 
@@ -26,7 +27,7 @@ async function main(): Promise<void> {
   try {
     const page = await browser.newPage({ viewport: SHARE_SIZE, deviceScaleFactor: 1 })
     for (const lang of CORE_LANGS) {
-      const font = `data:font/woff2;base64,${readFileSync(fontFor(lang).source).toString('base64')}`
+      const font = `data:font/woff2;base64,${readFileSync(fontSource(fontFor(lang))).toString('base64')}`
       await page.setContent(shareHtml(config, lang, areas[lang], font))
       await page.evaluate(() => document.fonts.ready)
       // (cr-3, DS-29) A longer name or area must not push text out of the image or over the band.
