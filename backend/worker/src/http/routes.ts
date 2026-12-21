@@ -2,6 +2,7 @@
 // handler. No router dependency. Paths are matched on the decoded path (rule 4); `:name` matches
 // one path segment. GET routes answer HEAD too (rule 3).
 import type { FormBody, Renderer, SiteConfig } from '@clinic/shared/core'
+import type { StaffSession } from '../auth/sessions.js'
 import type { D1Database } from '../bindings.js'
 import type { Log } from './log.js'
 import type { Notify } from './notify.js'
@@ -20,6 +21,14 @@ export interface Ctx {
   client(): Promise<string>
   /** The keyed hash of a phone number, for the per-phone limit (R27). */
   phone(e164: string): Promise<string>
+  /** The keyed hashes of a user name from this client and from all clients (R30). */
+  signInSubjects(user: string): Promise<{ perClient: string; all: string }>
+  /** ENVIRONMENT=production: the `__Host-` cookie and `Secure` (standards 11.5). */
+  production: boolean
+  /** STAFF_PASSWORD_KEY as set; checked where it is used (password.ts). */
+  staffKey: string | undefined
+  /** The live staff session the guard found on a staff path; null elsewhere. */
+  staff: StaffSession | null
 }
 
 export interface RouteInput {
@@ -33,7 +42,8 @@ export type Handler = (input: RouteInput) => Promise<Response>
 export type Method = 'GET' | 'POST'
 
 interface Route {
-  method: Method
+  /** OTHER: every method but GET, HEAD and (when the path has one) POST (rule 3, 405). */
+  method: Method | 'OTHER'
   pattern: string
   match: RegExp
   keys: string[]
@@ -51,7 +61,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export class RouteTable {
   private readonly routes: Route[] = []
 
-  add(method: Method, pattern: string, handler: Handler): void {
+  add(method: Route['method'], pattern: string, handler: Handler): void {
     const keys: string[] = []
     const source = pattern
       .split('/')
@@ -72,11 +82,17 @@ export class RouteTable {
     this.add('POST', pattern, handler)
   }
 
+  /** Rule 3 for a path with parameters, which methodsOf cannot see: any method `pattern` does not
+   *  have reaches `handler` (a 405 with Allow). */
+  others(pattern: string, handler: Handler): void {
+    this.add('OTHER', pattern, handler)
+  }
+
   /** The route for `method` (HEAD as GET) on the decoded `path`, or null. */
   find(method: string, path: string): Match | null {
     const wanted = method === 'HEAD' ? 'GET' : method
     for (const r of this.routes) {
-      if (r.method !== wanted) continue
+      if (r.method === 'OTHER' ? wanted === 'GET' : r.method !== wanted) continue
       const m = r.match.exec(path)
       if (m === null) continue
       const params: Record<string, string> = {}
@@ -91,6 +107,8 @@ export class RouteTable {
   /** Rule 3 for a path no route of this method serves: as the Node server's `hasRoute`, only
    *  routes written without parameters count. */
   methodsOf(path: string): Method[] {
-    return this.routes.filter((r) => r.keys.length === 0 && r.pattern === path).map((r) => r.method)
+    return this.routes
+      .filter((r) => r.keys.length === 0 && r.pattern === path)
+      .flatMap((r) => (r.method === 'OTHER' ? [] : [r.method]))
   }
 }
