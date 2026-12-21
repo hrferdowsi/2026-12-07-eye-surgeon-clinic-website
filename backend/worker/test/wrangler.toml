@@ -1,0 +1,11 @@
+# Test-only Wrangler configuration (cr-7-T2): the D1 binding the Worker's tests get from
+# getPlatformProxy(), and `wrangler d1 migrations apply DB --local` in the schema guard. It is never
+# deployed: the site's configuration is the root wrangler.toml. Local commands ignore database_id.
+name = "clinic-test"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "clinic"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "../migrations"
