@@ -129,7 +129,9 @@ describe('cr-7-T4: staff:sql', () => {
 
   it('criterion 4: a second run for the same name changes the password, lifts a pause and ends the sessions; the key is reused and its step not printed again', async () => {
     const before = readFileSync(keyFile, 'utf8')
-    const t0 = await apply(printed(staffSql(['maryam', '--key', 'staff.key'], scratch)).file)
+    const again = printed(staffSql(['maryam', '--key', 'staff.key'], scratch)).file
+    made.push(again)
+    const t0 = await apply(again)
     await run(
       t0.db,
       "UPDATE staff_account SET paused_until = unixepoch() + 900 WHERE username = 'maryam'",
