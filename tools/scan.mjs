@@ -139,7 +139,7 @@ for (const { path, file } of files) {
   const text = readFileSync(path, 'utf8')
   const inWebSrc = file.startsWith('web/src/')
   const inBuilt = file.startsWith('out/')
-  const inSrc = /^(web|backend|shared)\/src\//.test(file)
+  const inSrc = /^(web|backend|shared|worker)\/src\//.test(file)
 
   if (isCode(file) && FOCUSED.test(text)) report(file, 'focused, skipped or todo test')
   // R2 reads the sources only (cr-2): built pages now carry Arabic on purpose (the language
