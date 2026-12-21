@@ -2,7 +2,7 @@
 // Wording from design/mockups/booking.*.html, booking-states.fa.html, abroad.en.html and the
 // design spec's "Booking" and "Booking states" tables. Sentences that carry a configured value
 // take it as a parameter; the value itself comes from SiteConfig.
-import type { FieldErrorCode, FieldName, HeardFrom } from '@clinic/shared'
+import type { FieldErrorCode, FieldName, HeardFrom } from '@clinic/shared/core'
 
 export type FormName = 'booking' | 'request' | 'abroad' | 'check'
 

@@ -4,7 +4,7 @@
 // tells the caller to ask for Dr Ferdousi by name, and the way to his own office comes first.
 // The photograph is rendered here and nowhere else, only while the patient's consent is
 // confirmed (standards 13c); otherwise no figure and no empty box.
-import { paths, type Lang, type SiteConfig } from '@clinic/shared'
+import { paths, type Lang, type SiteConfig } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { Inline } from '../content/markdown.js'
 import { formatPhoneIntl, telHref } from '../format.js'

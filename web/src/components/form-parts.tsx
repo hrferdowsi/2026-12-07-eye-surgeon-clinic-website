@@ -1,7 +1,13 @@
 // Parts every patient form shares (design-spec "Components", state 06; openapi.yaml rules 11 to
 // 13): the hidden one-time token, the trap field, labelled fields with hints and errors tied by
 // aria-describedby, the error summary, the privacy line with the agreement tick.
-import { paths, type FieldError, type FieldName, type FormValues, type Lang } from '@clinic/shared'
+import {
+  paths,
+  type FieldError,
+  type FieldName,
+  type FormValues,
+  type Lang,
+} from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { digits } from '../format.js'
 import { dict } from '../i18n/index.js'

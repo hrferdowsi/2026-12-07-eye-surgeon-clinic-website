@@ -10,7 +10,7 @@ import {
   type Lang,
   type SiteConfig,
   type Weekday,
-} from '@clinic/shared'
+} from '@clinic/shared/core'
 import { officeDays } from '../format.js'
 import { pageTextAr } from '../i18n/ar.js'
 import type { PageText } from '../i18n/index.js'

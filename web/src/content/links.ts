@@ -3,7 +3,7 @@
 // Tajik pages: that language's page when it is a key page (built in four languages), otherwise the
 // English page, marked `hreflang="en"`; never a Persian page (MK-10). The visible words saying so
 // ("(in English)") are in the content, and the loader checks they are there.
-import { paths, type Lang, type SiteConfig } from '@clinic/shared'
+import { paths, type Lang, type SiteConfig } from '@clinic/shared/core'
 import { isCoreLang } from '../i18n/langs.js'
 
 /** Site paths (without the language prefix) of the key pages: built in all four languages. */

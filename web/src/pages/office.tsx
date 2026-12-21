@@ -5,7 +5,7 @@
 // has no second line, the address is given once (beside the map), and the page ends with the
 // building's two photographs. The band's second column lists the services at the office, each with its
 // configured id as an anchor (cr-1-13, R14a; Decisions cr-1 5, 6): never areas, never a reason.
-import { paths } from '@clinic/shared'
+import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import type { PageContext } from '../components/context.js'
 import { LanguagesLine, mapApps, Phone } from '../components/footer.js'
