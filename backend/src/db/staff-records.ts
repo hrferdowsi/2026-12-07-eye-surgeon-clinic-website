@@ -6,7 +6,6 @@ import { perConnection } from './statements.js'
 
 export type { BookingRow, RequestRow } from './rows-types.js'
 
-
 export const REQUESTS_PER_PAGE = 50
 /** Find by phone (R36): the most recent records of one number; more is never useful on a phone. */
 export const FIND_LIMIT = 50
