@@ -1,0 +1,13 @@
+# gitleaks configuration (read by the `secrets` job in .github/workflows/ci.yml).
+title = "clinic"
+
+[extend]
+useDefault = true
+
+# cr-7-T5: .dev.vars.example holds public, local-only stand-ins for the Worker secrets. The
+# allowance is the value, not the file: base64 of "local-only-not-a-secret-...", so a real
+# secret pasted into the same file is still found.
+[[allowlists]]
+description = "local-only stand-ins in .dev.vars.example"
+regexTarget = "secret"
+regexes = ['''^bG9jYWwtb25seS1ub3QtYS1zZWNyZXQt[A-Za-z0-9+/=]*$''']
