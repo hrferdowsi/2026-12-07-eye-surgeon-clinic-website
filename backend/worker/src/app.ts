@@ -1,0 +1,216 @@
+// The Worker's fetch handler (cr-7-T3; plan section 1): the host redirect, the rules that hold on
+// every path (openapi.yaml 1 to 5, 8, 9 and 15), /healthz on D1, the public dynamic routes, and
+// everything else from the built files (env.ASSETS). Ported from backend/src/http/app.ts.
+// createWorker takes its renderer and clock, so the tests give it a stub renderer and a movable
+// clock; only index.ts builds the real renderer.
+import { decodedPathOf, langOf, movedTarget, pathOf, slashTarget } from '@clinic/backend/pure'
+import type { BuildManifest, Renderer, SiteConfig } from '@clinic/shared/core'
+import type { Env } from './bindings.js'
+import { hmacKey, randomBytes, secretBytes } from './bytes.js'
+import { clientAddress, clientSubject, phoneSubject } from './client.js'
+import { clockFromEnv, elapsedFrom, nowSeconds, startMs, type Clock } from './clock.js'
+import { readable } from './db/index.js'
+import { readForm } from './http/body.js'
+import { registerBooking } from './http/booking.js'
+import { registerCheck } from './http/check.js'
+import { consoleSink, errorFields, logger, threshold, type Log, type Sink } from './http/log.js'
+import { silentNotify, type Notify } from './http/notify.js'
+import { registerRequests } from './http/request.js'
+import {
+  answer,
+  contentSecurityPolicy,
+  errorPage,
+  IMMUTABLE,
+  withCommonHeaders,
+} from './http/respond.js'
+import { RouteTable, type Ctx, type Match } from './http/routes.js'
+
+export interface WorkerDeps {
+  renderer: Renderer
+  config: SiteConfig
+  /** OUT_DIR/manifest.json, for the Content-Security-Policy hashes. */
+  manifest: BuildManifest
+  /** Tests and the bench move time themselves; otherwise FAKE_NOW or the system clock. */
+  clock?: Clock
+  /** R39; does nothing when absent. */
+  notify?: Notify
+  /** Where the log lines go; the Workers console when absent. */
+  sink?: Sink
+  /** Tests only: routes added beside the real ones. */
+  extend?: (routes: RouteTable) => void
+}
+
+export interface Worker {
+  fetch: (request: Request, env: Env) => Promise<Response>
+  /** R37 clean-up, cr-7-T4; a stub until then. */
+  scheduled: (controller: unknown, env: Env) => Promise<void>
+}
+
+/** Rule 3: what answers a method a path does not have. */
+function allowOf(methods: readonly string[]): string {
+  return methods.includes('POST') ? 'GET, HEAD, POST' : 'GET, HEAD'
+}
+
+/** Rule 9 for a built file: immutable under /assets/, no-cache for the rest. */
+function servedFile(response: Response, path: string): Response {
+  const out = new Response(response.body, response)
+  if (response.status === 200 || response.status === 304) {
+    out.headers.set('cache-control', path.startsWith('/assets/') ? IMMUTABLE : 'no-cache')
+    // cr-4: the service worker is a built file at the root and is not fingerprinted.
+    if (path === '/sw.js') out.headers.set('content-type', 'text/javascript; charset=utf-8')
+  }
+  return out
+}
+
+export function createWorker(deps: WorkerDeps): Worker {
+  const policy = contentSecurityPolicy(deps.manifest)
+  const canonical = new URL(deps.config.site.url).origin
+  const notify = deps.notify ?? silentNotify
+  const sink = deps.sink ?? consoleSink
+  const routes = new RouteTable()
+  routes.get('/healthz', async ({ ctx }) => {
+    const ok = await readable(ctx.db)
+    return answer(ok ? 200 : 503, ok ? 'ok' : 'unavailable', {
+      'content-type': 'text/plain; charset=utf-8',
+    })
+  })
+  registerBooking(routes)
+  registerRequests(routes)
+  registerCheck(routes)
+  deps.extend?.(routes)
+
+  // Outside production without CLIENT_HASH_KEY, one random key for this isolate (as the Node
+  // server does for its process). Made at the first request: Workers allow no random values at
+  // module scope.
+  let devKey: Promise<CryptoKey> | null = null
+  const keys = new Map<string, Promise<CryptoKey>>()
+  const clientKey = (env: Env, production: boolean): Promise<CryptoKey> => {
+    const raw = env.CLIENT_HASH_KEY ?? ''
+    const bytes = secretBytes(raw)
+    if (bytes === null) {
+      if (production) throw new Error('CLIENT_HASH_KEY: required in production, base64 of 32 bytes')
+      devKey ??= hmacKey(randomBytes(32))
+      return devKey
+    }
+    let key = keys.get(raw)
+    if (key === undefined) {
+      key = hmacKey(bytes)
+      keys.set(raw, key)
+    }
+    return key
+  }
+
+  let requests = 0
+
+  /** Rules 1 to 5 and the routes; the caller adds the rule 8 headers and logs the line. */
+  async function dispatch(
+    request: Request,
+    env: Env,
+    log: Log,
+    production: boolean,
+    clock: Clock,
+  ): Promise<{ response: Response; route: string }> {
+    const url = new URL(request.url)
+    const path = pathOf(url.pathname)
+    const lang = langOf(path)
+    // Production: one address, https://drferdousi.com (plan section 1); the query is dropped (rule 1).
+    if (production && url.origin !== canonical) {
+      return { response: answer(301, null, { location: `${canonical}${path}` }), route: 'host' }
+    }
+    // Rule 4: a path whose percent-encoding is malformed; it may be a staff path, so noindex.
+    const decoded = decodedPathOf(path)
+    if (decoded === null) {
+      const response = errorPage(deps.renderer, lang, 400, { 'x-robots-tag': 'noindex' })
+      return { response, route: 'not-found' }
+    }
+    const method = request.method
+    const match: Match | null = routes.find(method, decoded)
+    const route = match?.pattern ?? 'not-found'
+    // Rule 2.
+    const target = movedTarget(path) ?? slashTarget(path)
+    if (target !== null) return { response: answer(308, null, { location: target }), route }
+
+    if (match === null) {
+      if (method === 'GET' || method === 'HEAD') {
+        const served = await env.ASSETS.fetch(request)
+        if (served.status === 404) {
+          return { response: errorPage(deps.renderer, lang, 404), route: 'not-found' }
+        }
+        return { response: servedFile(served, decoded), route: '/*' }
+      }
+      // Rules 3 and 4: another method on a path that GET answers is 405, else 404.
+      const methods = routes.methodsOf(decoded)
+      const head = await env.ASSETS.fetch(new Request(url, { method: 'HEAD' }))
+      if (methods.includes('GET') || head.status < 400) {
+        const response = errorPage(deps.renderer, lang, 405, { allow: allowOf(methods) })
+        return { response, route: 'not-found' }
+      }
+      return { response: errorPage(deps.renderer, lang, 404), route: 'not-found' }
+    }
+
+    let body = {}
+    if (method === 'POST') {
+      const read = await readForm(request)
+      if (read.kind === 'refused') {
+        log.info({ status: read.status }, 'refused')
+        return { response: errorPage(deps.renderer, lang, read.status), route }
+      }
+      body = read.body
+    }
+    const devHeader = env.DEV_CLIENT_HEADER?.trim().toLowerCase() ?? ''
+    const ctx: Ctx = {
+      request,
+      db: env.DB,
+      config: deps.config,
+      renderer: deps.renderer,
+      notify,
+      log,
+      now: nowSeconds(clock),
+      client: async () =>
+        clientSubject(
+          await clientKey(env, production),
+          clientAddress(request.headers, devHeader === '' ? null : devHeader),
+        ),
+      phone: async (e164) => phoneSubject(await clientKey(env, production), e164),
+    }
+    return { response: await match.handler({ ctx, params: match.params, body }), route }
+  }
+
+  return {
+    async fetch(request, env) {
+      const started = startMs()
+      requests += 1
+      const log = logger(sink, threshold(env.LOG_LEVEL), `req-${String(requests)}`)
+      const production = env.ENVIRONMENT === 'production'
+      let route = 'not-found'
+      let response: Response
+      try {
+        // FAKE_NOW and DEV_CLIENT_HEADER are refused in production (standards 13f).
+        for (const name of ['FAKE_NOW', 'DEV_CLIENT_HEADER'] as const) {
+          if (production && (env[name] ?? '').trim() !== '') {
+            throw new Error(`${name}: refused in production`)
+          }
+        }
+        const clock = deps.clock ?? clockFromEnv(env.FAKE_NOW, production)
+        ;({ response, route } = await dispatch(request, env, log, production, clock))
+      } catch (err) {
+        // Rule 15: the error page; the fault is logged, never sent.
+        log.error({ err: errorFields(err) }, 'fault')
+        response = errorPage(deps.renderer, langOf(pathOf(new URL(request.url).pathname)), 500)
+      }
+      response = withCommonHeaders(response, policy, production)
+      // Rule 3: HEAD has the headers of GET and no body.
+      if (request.method === 'HEAD') response = new Response(null, response)
+      const line = {
+        method: request.method,
+        route,
+        status: response.status,
+        ms: elapsedFrom(started),
+      }
+      if (route === '/healthz') log.debug(line, 'request')
+      else log.info(line, 'request')
+      return response
+    },
+    scheduled: () => Promise.resolve(),
+  }
+}
