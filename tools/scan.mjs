@@ -125,7 +125,8 @@ const SECRETS = [
   /\bxox[abprs]-[A-Za-z0-9-]{10,}\b/,
   /\bsk_live_[A-Za-z0-9]{10,}\b/,
   /\bAIza[0-9A-Za-z_-]{35}\b/,
-  /^\s*(?:CLIENT_HASH_KEY|[A-Z_]*SECRET|[A-Z_]*PASSWORD|[A-Z_]*API_KEY)\s*=\s*\S{8,}/m,
+  // The one allowed value is base64 of "local-only-not-a-secret" (.dev.vars.example, cr-7).
+  /^\s*(?:CLIENT_HASH_KEY|STAFF_PASSWORD_KEY|[A-Z_]*SECRET|[A-Z_]*PASSWORD|[A-Z_]*API_KEY)\s*=\s*(?!bG9jYWwtb25seS1ub3QtYS1zZWNyZXQt)\S{8,}/m,
 ]
 const MOBILE = /(?:\+98|0098|\b0)[\s-]?9(?:[\s-]?\d){9}(?!\d)/g
 const FIXTURE_MOBILE = /^\+98912000\d{4}$/
@@ -200,6 +201,8 @@ if (existsSync(join(root, '.git'))) {
     if (/(^|\/)node_modules\//.test(file)) report(file, 'node_modules in the index')
     if (/(^|\/)\.env(\.|$)/.test(file) && !file.endsWith('.env.example'))
       report(file, '.env file in the index')
+    if (/(^|\/)\.dev\.vars$/.test(file) || /(^|\/)worker\/\.staff-key$/.test(file))
+      report(file, 'local Worker secrets file in the index (cr-7)')
     if (/\.(db|db-wal|db-shm|sqlite|sqlite3)$/.test(file))
       report(file, 'database file in the index')
     if (/doctor-operating-theatre/.test(file))
