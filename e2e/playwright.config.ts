@@ -2,6 +2,12 @@
 // It starts the product itself from the README: `npm run dev` (build, then serve), on
 // E2E_PORT (default 4120), with a scratch database and a fixed clock. Run from the repository
 // root: `npx playwright test -c e2e`. Chromium only; no retries.
+//
+// cr-7-T9 (tech lead, a declared exception for this file): with E2E_TARGET=worker
+// (`npm run test:e2e:worker`) the same specs run against the Cloudflare Worker in Wrangler's local
+// mode (standards 13f, "Testing"). The site is built into out/ (the Worker bundles out/'s JSON),
+// the D1 migrations are applied to a scratch --persist-to directory, and `wrangler dev --local`
+// serves on E2E_PORT with the same fixed clock. Nothing remote is run.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,9 +15,64 @@ import { defineConfig } from '@playwright/test'
 
 const port = process.env.E2E_PORT ?? '4120'
 const scratch = mkdtempSync(join(tmpdir(), 'clinic-e2e-'))
+const worker = process.env.E2E_TARGET === 'worker'
+const fakeNow = '2026-12-12T08:00:00+03:30'
+
+// These specs build and start their own Node server from an edited configuration (cr4-scratch.ts
+// and the service worker's kill switch). They test the shared renderer and the build, not the
+// Worker, so the Worker run leaves them to the Node run (plan section 1, "Tests against the Worker").
+const NODE_ONLY = [
+  'cr2-ar-tg-pages.spec.ts',
+  'cr2-office.spec.ts',
+  'cr4-abroad.spec.ts',
+  'cr4-menu-groups.spec.ts',
+  'cr4-optometrist.spec.ts',
+  'cr4-preview-docs.spec.ts',
+  'cr4-service-worker.spec.ts',
+  'cr5.spec.ts',
+]
+
+const persist = join(scratch, 'd1')
+const workerServer = {
+  // The tests that look up a wrong pair give themselves their own client address (ownClient) in
+  // X-Forwarded-For; DEV_CLIENT_HEADER lets the Worker read it outside production only.
+  command: [
+    'npm run build',
+    `npx --no-install wrangler d1 migrations apply DB --local --persist-to ${persist}`,
+    `npx --no-install wrangler dev --local --ip 127.0.0.1 --port ${port} --persist-to ${persist}` +
+      ` --var ENVIRONMENT:development --var FAKE_NOW:${fakeNow}` +
+      ' --var DEV_CLIENT_HEADER:x-forwarded-for --var LOG_LEVEL:warn',
+  ].join(' && '),
+  cwd: '..',
+  url: `http://127.0.0.1:${port}/healthz`,
+  reuseExistingServer: false,
+  timeout: 300_000,
+  env: { WRANGLER_SEND_METRICS: 'false' },
+}
+
+const nodeServer = {
+  command: 'npm run dev',
+  cwd: '..',
+  url: `http://127.0.0.1:${port}/healthz`,
+  reuseExistingServer: false,
+  timeout: 300_000,
+  env: {
+    NODE_ENV: 'development',
+    HOST: '127.0.0.1',
+    PORT: port,
+    OUT_DIR: join(scratch, 'out'),
+    DATABASE_PATH: join(scratch, 'clinic.db'),
+    BACKUP_DIR: join(scratch, 'backups'),
+    // The tests that look up a wrong pair give themselves their own client address (ownClient).
+    TRUSTED_PROXY: '127.0.0.1',
+    FAKE_NOW: fakeNow,
+    LOG_LEVEL: 'warn',
+  },
+}
 
 export default defineConfig({
   testDir: '.',
+  testIgnore: worker ? NODE_ONLY : [],
   outputDir: join(scratch, 'results'),
   retries: 0,
   forbidOnly: true,
@@ -20,23 +81,5 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, browserName: 'chromium', locale: 'fa' },
-  webServer: {
-    command: 'npm run dev',
-    cwd: '..',
-    url: `http://127.0.0.1:${port}/healthz`,
-    reuseExistingServer: false,
-    timeout: 300_000,
-    env: {
-      NODE_ENV: 'development',
-      HOST: '127.0.0.1',
-      PORT: port,
-      OUT_DIR: join(scratch, 'out'),
-      DATABASE_PATH: join(scratch, 'clinic.db'),
-      BACKUP_DIR: join(scratch, 'backups'),
-      // The tests that look up a wrong pair give themselves their own client address (ownClient).
-      TRUSTED_PROXY: '127.0.0.1',
-      FAKE_NOW: '2026-12-12T08:00:00+03:30',
-      LOG_LEVEL: 'warn',
-    },
-  },
+  webServer: worker ? workerServer : nodeServer,
 })
