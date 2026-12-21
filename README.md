@@ -80,6 +80,10 @@ only by hand and nobody on the team runs it. The steps that are the repository o
 
 ## Production
 
+The live site is on Cloudflare (Workers static assets, one Worker, D1) at drferdousi.com. The
+user's steps and the manual `deploy` workflow are in `deploy/CLOUDFLARE.md`. The rest of this
+section is the self-hosted target.
+
 `deploy/` holds the container image, the compose file and the Caddy proxy file. `deploy/RUNNING.md`
 explains how to start the site, release a version, add staff accounts, and schedule the daily
 backup and clean-up. Nothing has been deployed.
