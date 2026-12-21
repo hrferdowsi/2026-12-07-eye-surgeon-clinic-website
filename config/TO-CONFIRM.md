@@ -10,7 +10,6 @@ Stand-ins that must be replaced before the site is published.
 
 | Key | Value now | Source |
 |---|---|---|
-| `site.url` | `https://dr-ferdousi.example` | stand-in until the user has a domain (R18); changes/cr-4/request.md item cr-4-1 (MK-21: no old spelling in any built page) |
 | `links.linkedin` | `https://www.linkedin.com/in/REPLACE-ME` | changes/cr-1/request.md item cr-1-14: placeholder until the doctor gives the address |
 
 ## Not yet confirmed (class 1 and class 2)
@@ -19,7 +18,6 @@ Shown on the site now; each needs the doctor to confirm it.
 
 | Key | Value now | Source |
 |---|---|---|
-| `site.url` | `https://dr-ferdousi.example` | stand-in until the user has a domain (R18); changes/cr-4/request.md item cr-4-1 (MK-21: no old spelling in any built page) |
 | `doctor.name` | `{"fa":"دکتر احمدعلی فردوسی","en":"Dr Ahmadali Ferdousi","ar":"الدكتور أحمد علي فردوسي","tg":"Духтур Аҳмадалӣ Фирдавсӣ"}` | 00-brief.md; business-plan.md section 9 item 1; changes/cr-4/request.md item cr-4-1 (the Latin name) |
 | `doctor.other_spellings` | `["Ahmad Ali Ferdosi"]` | research/doctor-profile-second-pass.md; business-plan.md section 9 item 1; marketing-plan.md decision 54 (cr-4: the old Latin spelling is dropped) |
 | `doctor.posts` | `[{"fa":"عضو هیئت علمی دانشگاه علوم پزشکی شهید بهشتی","en":"Faculty member, Shahid Beheshti University of Medical Sciences","ar":"عضو الهيئة التدريسية في جامعة الشهيد بهشتي للعلوم الطبية","tg":"Узви ҳайати илмии Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ"},{"fa":"جراح بیمارستان چشم‌پزشکی نگاه","en":"Surgeon at Negah Eye Hospital","ar":"جرّاح في مستشفى نگاه للعيون","tg":"Ҷарроҳи беморхонаи чашми «Нигоҳ»"}]` | marketing-plan.md section 3 message 2; business-plan.md section 9 items 4 and 5 |
