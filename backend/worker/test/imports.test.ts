@@ -2,7 +2,9 @@
 // better-sqlite3, yaml or node: import, and reaches only the node-free entries of the workspace
 // packages. Modelled on web/test/renderer-core.test.ts, with a control case. A type-only import is
 // erased at build time (verbatimModuleSyntax), so it is not followed.
-import { readdirSync, readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -109,4 +111,43 @@ describe('cr-7-T2: the Worker loads no Node-only module', () => {
     expect(specs).toEqual(expect.arrayContaining(['node:fs', 'better-sqlite3']))
     expect(node.bare.filter((e) => FORBIDDEN.test(e.spec)).length).toBeGreaterThan(0)
   })
+})
+
+/** Type-checks `code` as a Worker source would be: a file beside worker/src, under a tsconfig that
+ *  extends worker/tsconfig.json. Returns tsc's exit code and output. */
+function typecheckAsWorker(code: string): { status: number | null; output: string } {
+  const dir = mkdtempSync(join(worker, '.probe-'))
+  try {
+    writeFileSync(join(dir, 'probe.ts'), code)
+    writeFileSync(
+      join(dir, 'tsconfig.json'),
+      JSON.stringify({ extends: '../tsconfig.json', include: ['probe.ts'] }),
+    )
+    const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc')
+    const run = spawnSync(process.execPath, [tsc, '-p', join(dir, 'tsconfig.json')], {
+      encoding: 'utf8',
+    })
+    return { status: run.status, output: run.stdout + run.stderr }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+describe('cr-7-T4 (change request backend-pure-types): no Node types reach the Worker', () => {
+  const IMPORTS = "import { gridOf, bookingRowVM } from '@clinic/backend/pure'\n"
+  const USES = 'export const used = [gridOf, bookingRowVM]\n'
+
+  it('a Worker source that imports @clinic/backend/pure and uses Buffer fails the type check', () => {
+    const probe = typecheckAsWorker(
+      `${IMPORTS}${USES}export const leak: Buffer | undefined = undefined\n`,
+    )
+    expect(probe.status).not.toBe(0)
+    expect(probe.output).toMatch(/Cannot find name 'Buffer'/)
+  }, 60_000)
+
+  it('control: the same source without Buffer passes, so Buffer is what failed', () => {
+    const probe = typecheckAsWorker(`${IMPORTS}${USES}`)
+    expect(probe.output).toBe('')
+    expect(probe.status).toBe(0)
+  }, 60_000)
 })
