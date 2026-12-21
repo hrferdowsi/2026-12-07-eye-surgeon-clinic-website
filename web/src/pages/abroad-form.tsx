@@ -29,16 +29,36 @@ import {
 import { WhatsAppChip } from '../components/whatsapp.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
+import { sortByTgName, tgCountryName } from '../locale-words.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { OfficePhone, reasonChoices } from './request.js'
 
-/** The country choices in the page's language: code and name, by name, `other` not included. */
-export function countryOptions(config: SiteConfig, lang: Lang): { code: string; name: string }[] {
+interface CountryOption {
+  code: string
+  name: string
+}
+
+function intlCountryOptions(config: SiteConfig, lang: Lang): CountryOption[] {
   const names = new Intl.DisplayNames([lang], { type: 'region' })
   const collator = new Intl.Collator(lang)
   return countryCodes(config)
     .map((code) => ({ code, name: names.of(code) ?? code }))
     .sort((a, b) => collator.compare(a.name, b.name))
+}
+
+/** (cr-7-T14, standards 13f) Tajik names and order from the build's data (locale-words.ts): the
+ *  Worker's Intl has no Tajik. The other languages from Intl. */
+const COUNTRY_OPTIONS: Record<Lang, (config: SiteConfig) => CountryOption[]> = {
+  fa: (config) => intlCountryOptions(config, 'fa'),
+  en: (config) => intlCountryOptions(config, 'en'),
+  ar: (config) => intlCountryOptions(config, 'ar'),
+  tg: (config) =>
+    sortByTgName(countryCodes(config)).map((code) => ({ code, name: tgCountryName(code) })),
+}
+
+/** The country choices in the page's language: code and name, by name, `other` not included. */
+export function countryOptions(config: SiteConfig, lang: Lang): CountryOption[] {
+  return COUNTRY_OPTIONS[lang](config)
 }
 
 /** (cr-2, R45, BA-14, DS-21) The countries the page's language serves first, in the configured
