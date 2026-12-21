@@ -2,15 +2,13 @@
 // apply DB --local`, the D1 schema equals, table by table, the one backend's openDatabase makes.
 // Only the Worker's own `staff_notice` (cr-7-T4, migrations/0002_staff_notice.sql) is excepted,
 // and it must be there.
-import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDatabase, openDatabase } from '../../src/db/index.js'
 import type { D1Database } from '../src/bindings.js'
-import { localD1, TEST_CONFIG, type LocalD1 } from './helpers/d1.js'
+import { localD1, wranglerD1Local, type LocalD1 } from './helpers/d1.js'
 
 interface Entry {
   type: string
@@ -64,34 +62,7 @@ describe('cr-7-T2: the D1 schema equals the Node schema', () => {
 
   beforeAll(async () => {
     // The real migration path: wrangler's own `d1 migrations apply`, local only.
-    const cli = createRequire(import.meta.url).resolve('wrangler')
-    const wrangler = join(dirname(cli), '..', 'bin', 'wrangler.js')
-    const run = spawnSync(
-      process.execPath,
-      [
-        wrangler,
-        'd1',
-        'migrations',
-        'apply',
-        'DB',
-        '--local',
-        '--persist-to',
-        dir,
-        '--config',
-        TEST_CONFIG,
-      ],
-      {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          CI: '1',
-          WRANGLER_SEND_METRICS: 'false',
-          WRANGLER_HIDE_BANNER: 'true',
-        },
-        cwd: join(TEST_CONFIG, '..'),
-      },
-    )
-    applied = { status: run.status, output: run.stdout + run.stderr }
+    applied = wranglerD1Local(['migrations', 'apply', 'DB'], dir)
     // --persist-to <dir> keeps its state under <dir>/v3, where getPlatformProxy's path points.
     d1 = await localD1({ migrate: false, dir: join(dir, 'v3') })
     const nodeDir = mkdtempSync(join(tmpdir(), 'clinic-worker-node-'))
