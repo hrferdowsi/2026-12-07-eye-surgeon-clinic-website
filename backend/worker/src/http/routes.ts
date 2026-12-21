@@ -1,0 +1,96 @@
+// The route table (plan section 1, "Fastify replacement"): method plus path pattern, then the
+// handler. No router dependency. Paths are matched on the decoded path (rule 4); `:name` matches
+// one path segment. GET routes answer HEAD too (rule 3).
+import type { FormBody, Renderer, SiteConfig } from '@clinic/shared/core'
+import type { D1Database } from '../bindings.js'
+import type { Log } from './log.js'
+import type { Notify } from './notify.js'
+
+/** What a handler gets about its request. */
+export interface Ctx {
+  request: Request
+  db: D1Database
+  config: SiteConfig
+  renderer: Renderer
+  notify: Notify
+  log: Log
+  /** The request's time, UTC seconds (FAKE_NOW outside production). */
+  now: number
+  /** The keyed hash of the client's address (architecture section 7). */
+  client(): Promise<string>
+  /** The keyed hash of a phone number, for the per-phone limit (R27). */
+  phone(e164: string): Promise<string>
+}
+
+export interface RouteInput {
+  ctx: Ctx
+  params: Readonly<Record<string, string>>
+  /** The parsed form for POST (rule 5 already checked); empty for GET. */
+  body: FormBody
+}
+
+export type Handler = (input: RouteInput) => Promise<Response>
+export type Method = 'GET' | 'POST'
+
+interface Route {
+  method: Method
+  pattern: string
+  match: RegExp
+  keys: string[]
+  handler: Handler
+}
+
+export interface Match {
+  pattern: string
+  params: Record<string, string>
+  handler: Handler
+}
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+export class RouteTable {
+  private readonly routes: Route[] = []
+
+  add(method: Method, pattern: string, handler: Handler): void {
+    const keys: string[] = []
+    const source = pattern
+      .split('/')
+      .map((part) => {
+        if (!part.startsWith(':')) return escape(part)
+        keys.push(part.slice(1))
+        return '([^/]+)'
+      })
+      .join('/')
+    this.routes.push({ method, pattern, match: new RegExp(`^${source}$`), keys, handler })
+  }
+
+  get(pattern: string, handler: Handler): void {
+    this.add('GET', pattern, handler)
+  }
+
+  post(pattern: string, handler: Handler): void {
+    this.add('POST', pattern, handler)
+  }
+
+  /** The route for `method` (HEAD as GET) on the decoded `path`, or null. */
+  find(method: string, path: string): Match | null {
+    const wanted = method === 'HEAD' ? 'GET' : method
+    for (const r of this.routes) {
+      if (r.method !== wanted) continue
+      const m = r.match.exec(path)
+      if (m === null) continue
+      const params: Record<string, string> = {}
+      r.keys.forEach((k, i) => {
+        params[k] = m[i + 1] ?? ''
+      })
+      return { pattern: r.pattern, params, handler: r.handler }
+    }
+    return null
+  }
+
+  /** Rule 3 for a path no route of this method serves: as the Node server's `hasRoute`, only
+   *  routes written without parameters count. */
+  methodsOf(path: string): Method[] {
+    return this.routes.filter((r) => r.keys.length === 0 && r.pattern === path).map((r) => r.method)
+  }
+}
