@@ -1,6 +1,7 @@
 # Running the site in production
 
-Nothing here has been deployed. These files let the clinic, or whoever hosts it, run the site on
+Nothing here has been deployed. The live site at drferdousi.com runs on Cloudflare instead:
+see [CLOUDFLARE.md](CLOUDFLARE.md). This page is the self-hosted target. These files let the clinic, or whoever hosts it, run the site on
 one machine with Docker. Architecture section 9 describes the layout. One container runs the
 Node server with SQLite, and Caddy sits in front of it to handle TLS.
 
