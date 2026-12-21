@@ -1,6 +1,6 @@
 // What the reading pages read beside the page context: the language's loaded content, and the
 // name of every page a related link can point to.
-import { paths } from '@clinic/shared'
+import { paths } from '@clinic/shared/core'
 import type { PageContext } from '../components/context.js'
 import type { LinkItem } from '../components/reading.js'
 import type { Content } from '../content/loader.js'

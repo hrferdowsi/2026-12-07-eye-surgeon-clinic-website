@@ -2,7 +2,7 @@
 // end, the office address, a UID from the view key, DTSTAMP from when the booking was made (so the
 // file is the same on every load), and no patient data or reference. CRLF line ends, lines folded
 // at 75 octets (RFC 5545 section 3.1).
-import type { Instant, Lang, SiteConfig, TicketVM } from '@clinic/shared'
+import type { Instant, Lang, SiteConfig, TicketVM } from '@clinic/shared/core'
 
 const utc = (instant: Instant) => instant.replace(/[-:]/g, '').replace(/\.\d+/, '')
 

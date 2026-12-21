@@ -1,5 +1,5 @@
 // The error page (design-spec state 13; R19): not found, or a fault, with the ways on.
-import { paths, type ErrorVM } from '@clinic/shared'
+import { paths, type ErrorVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../components/icons.js'
 import { formatPhone, telHref } from '../format.js'

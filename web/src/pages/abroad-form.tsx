@@ -2,7 +2,13 @@
 // form of choices. Countries are `countryCodes(config)` named by the platform in the page's
 // language and sorted by that name, "another country" last; the ways to be reached are the
 // configured ones, and the email field exists only when email is one of them.
-import { countryCodes, paths, type FormState, type Lang, type SiteConfig } from '@clinic/shared'
+import {
+  countryCodes,
+  paths,
+  type FormState,
+  type Lang,
+  type SiteConfig,
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import {
   ChoiceGroup,

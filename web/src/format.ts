@@ -5,7 +5,7 @@ import {
   type SiteConfig,
   type TehranDate,
   type Weekday,
-} from '@clinic/shared'
+} from '@clinic/shared/core'
 import { dict } from './i18n/index.js'
 
 const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })

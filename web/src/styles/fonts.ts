@@ -8,10 +8,10 @@
 // regular face and the mean of weights 400 and 800 against the system bold for the bold face.
 // Segoe UI, Noto Naskh Arabic and Roboto are not installed on the build machine and could not be
 // measured; they are left out rather than guessed (standards section 8, "Not verifiable").
-import { createRequire } from 'node:module'
-import type { Lang } from '@clinic/shared'
-
-const require = createRequire(import.meta.url)
+//
+// (cr-7-T1) This module loads no `node:` module, so the renderer core can run in a Worker: a font
+// names its file as a package specifier, and build/font-source.ts resolves it on disk.
+import type { Lang } from '@clinic/shared/core'
 
 export interface FontFile {
   /** Logical asset name, e.g. "vazirmatn-nl.woff2". */
@@ -20,10 +20,10 @@ export interface FontFile {
   /** (cr-2) The `unicode-range` of a family split into files: the browser downloads a file only
    *  for a page that draws a character in its range (the Tajik face, D19). */
   unicodeRange?: string
-  /** Path of the font file in its package. A getter, resolved only when the build reads it, so
-   * the renderer (which needs the name only) loads without the font packages, which are
+  /** The font file as a package specifier. Only the build resolves it (build/font-source.ts),
+   * so the renderer (which needs the name only) loads without the font packages, which are
    * devDependencies. */
-  readonly source: string
+  file: string
   weight: string
   /** The web font's own ascent and descent, as a fraction of the em (measured). */
   ascent: number
@@ -48,9 +48,7 @@ export const FONTS: readonly FontFile[] = [
   {
     name: 'vazirmatn-nl.woff2',
     family: 'Vazirmatn',
-    get source() {
-      return require.resolve('vazirmatn/misc/Non-Latin/fonts/webfonts/Vazirmatn-NL[wght].woff2')
-    },
+    file: 'vazirmatn/misc/Non-Latin/fonts/webfonts/Vazirmatn-NL[wght].woff2',
     weight: '100 900',
     ascent: 1.03,
     descent: 0.54,
@@ -70,9 +68,7 @@ export const FONTS: readonly FontFile[] = [
   {
     name: 'atkinson-hyperlegible-next.woff2',
     family: 'Atkinson Hyperlegible Next',
-    get source() {
-      return require.resolve('@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2')
-    },
+    file: '@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2',
     weight: '200 800',
     ascent: 0.98,
     descent: 0.32,
@@ -97,11 +93,7 @@ export const FONTS: readonly FontFile[] = [
     name: `noto-sans-${subset}.woff2`,
     family: 'Noto Sans',
     unicodeRange: NOTO_RANGES[subset],
-    get source() {
-      return require.resolve(
-        `@fontsource-variable/noto-sans/files/noto-sans-${subset}-wght-normal.woff2`,
-      )
-    },
+    file: `@fontsource-variable/noto-sans/files/noto-sans-${subset}-wght-normal.woff2`,
     weight: '100 900',
     ascent: 1.069,
     descent: 0.293,

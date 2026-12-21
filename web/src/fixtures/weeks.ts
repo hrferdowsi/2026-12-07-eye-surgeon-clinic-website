@@ -8,7 +8,7 @@ import {
   type SlotVM,
   type WeekVM,
   type Weekday,
-} from '@clinic/shared'
+} from '@clinic/shared/core'
 import { FIXED_NOW } from '@clinic/shared/fixtures'
 
 const WEEKDAYS: readonly Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']

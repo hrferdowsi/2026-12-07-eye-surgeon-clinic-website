@@ -1,5 +1,5 @@
 // (cr-4-T14; R15, BA-31, DS-42, standards 13c) The link to the office's WhatsApp chat.
-import type { Lang, SiteConfig } from '@clinic/shared'
+import type { Lang, SiteConfig } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { dict } from '../i18n/index.js'
 import { Icon } from './icons.js'

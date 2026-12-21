@@ -2,7 +2,7 @@
 // page are from mockups/about.*.html and office.fa.html; the English office page has no mockup
 // ("Screens that reuse a template"), so its words and any other sentence the design does not give
 // are marked "W7" and listed in the cycle report for the designer. Facts come from SiteConfig.
-import type { Lang } from '@clinic/shared'
+import type { Lang } from '@clinic/shared/core'
 import { placesAr } from './ar.js'
 import { placesTg } from './tg.js'
 

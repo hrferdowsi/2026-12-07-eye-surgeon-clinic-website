@@ -9,7 +9,7 @@ import {
   type Lang,
   type SlotVM,
   type WeekVM,
-} from '@clinic/shared'
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Branch } from '../components/drawings.js'
 import {

@@ -1,6 +1,6 @@
 // The area page (design-spec S21, F2) and the simple reading pages built from the same parts:
 // the articles index, practical questions and the privacy notice ("Screens that reuse a template").
-import { paths } from '@clinic/shared'
+import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Layout } from '../components/layout.js'
 import { InlineText, Prose } from '../components/prose.js'
