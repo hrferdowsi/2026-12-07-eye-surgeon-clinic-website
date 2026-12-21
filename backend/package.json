@@ -25,7 +25,8 @@
     "cleanup": "cd .. && node backend/dist/commands/cleanup.js"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "9.6.0"
+    "@types/better-sqlite3": "9.6.0",
+    "wrangler": "4.176.1"
   },
   "dependencies": {
     "@clinic/shared": "*",
