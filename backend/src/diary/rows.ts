@@ -1,5 +1,5 @@
 // Database rows to the staff view models (contracts/shared-types.ts BookingRowVM, RequestRowVM).
-import type { BookingRowVM, RequestRowVM, TehranDate, Weekday } from '@clinic/shared'
+import type { BookingRowVM, RequestRowVM, TehranDate, Weekday } from '@clinic/shared/core'
 import type { BookingRow, RequestRow } from '../db/index.js'
 import { instantAt } from './grid.js'
 
