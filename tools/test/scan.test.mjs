@@ -50,6 +50,10 @@ const seeded = {
     'web/src/scripts/sw.js': `const t = Date.${'now'}()\n`,
   },
   'a clock read': { 'backend/src/f.ts': `export const now = Date.${'now'}()\n` },
+  'a clock read in the Worker': {
+    'backend/worker/src/f.ts': `export const now = Date.${'now'}()\n`,
+  },
+  'a console.log in the Worker': { 'backend/worker/src/g.ts': `console.${'log'}('x')\n` },
 }
 
 for (const [what, files] of Object.entries(seeded)) {
