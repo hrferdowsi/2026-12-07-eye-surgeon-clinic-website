@@ -1,6 +1,7 @@
 // cr-7-T2, the divergence guard (plan "The Node server stays"): after `wrangler d1 migrations
 // apply DB --local`, the D1 schema equals, table by table, the one backend's openDatabase makes.
-// Only the Worker's own `staff_notice` (cr-7-T4) is excepted.
+// Only the Worker's own `staff_notice` (cr-7-T4, migrations/0002_staff_notice.sql) is excepted,
+// and it must be there.
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -105,9 +106,21 @@ describe('cr-7-T2: the D1 schema equals the Node schema', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it('wrangler d1 migrations apply --local applies 0001_schema.sql', () => {
+  it('wrangler d1 migrations apply --local applies 0001_schema.sql and 0002_staff_notice.sql', () => {
     expect(applied.status, applied.output).toBe(0)
     expect(applied.output).toContain('0001_schema.sql')
+    expect(applied.output).toContain('0002_staff_notice.sql')
+  })
+
+  it('cr-7-T4: the declared exception is exactly staff_notice, keyed by its session', async () => {
+    const d1Schema = await listing(d1.db)
+    const workerOnly = d1Schema
+      .filter((e) => e.type === 'table' && !/^(sqlite_|_cf_|d1_migrations$)/.test(e.name))
+      .filter((e) => !node.some((n) => n.name === e.name))
+      .map((e) => e.name)
+    expect(workerOnly).toEqual([...WORKER_ONLY])
+    const notice = d1Schema.find((e) => e.name === 'staff_notice')
+    expect(notice?.sql).toMatch(/session_id INTEGER PRIMARY KEY REFERENCES session \(id\) ON DELETE CASCADE/)
   })
 
   it('every table and index of the Node schema is on D1 with the same SQL, and nothing more', async () => {

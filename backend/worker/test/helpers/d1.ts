@@ -40,7 +40,15 @@ export interface LocalD1 {
   dispose(): Promise<void>
 }
 
-const TABLES = ['request', 'booking', 'closure', 'attempt', 'session', 'staff_account'] as const
+const TABLES = [
+  'request',
+  'booking',
+  'closure',
+  'attempt',
+  'staff_notice',
+  'session',
+  'staff_account',
+] as const
 
 export async function localD1(options: { migrate?: boolean; dir?: string } = {}): Promise<LocalD1> {
   const dir = options.dir ?? mkdtempSync(join(tmpdir(), 'clinic-worker-'))
