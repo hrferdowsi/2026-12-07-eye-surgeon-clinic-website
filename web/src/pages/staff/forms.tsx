@@ -6,7 +6,7 @@ import {
   type StaffBookingFormVM,
   type StaffClosuresVM,
   type StaffEditVM,
-} from '@clinic/shared'
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { digits } from '../../format.js'
 import { referenceLabel } from '../../format-time.js'

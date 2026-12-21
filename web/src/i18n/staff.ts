@@ -1,7 +1,7 @@
 // The staff pages' words (W9; design-spec F8 and "Staff"; mockups/staff.fa.html). Persian only
 // (R38 withdrawn). Strings from the mockup and the design are kept as written; the ones the
 // design does not give are marked "W9" and listed in the cycle report for the designer.
-import type { Lang, FieldErrorCode, HeardFrom, Weekday } from '@clinic/shared'
+import type { Lang, FieldErrorCode, HeardFrom, Weekday } from '@clinic/shared/core'
 
 type Errors = Partial<Record<FieldErrorCode, string>>
 

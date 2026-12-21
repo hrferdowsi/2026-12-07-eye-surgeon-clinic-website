@@ -1,7 +1,7 @@
 // The request to be called (design-spec S11, S12, F5; states 05, 06, 08, 14): the form on the
 // booking page, the page that holds only that form (a refused send), the request-received page,
 // and the notices forms.js takes from the page's templates (openapi.yaml rule 11).
-import { paths, type FormState, type Lang, type RequestDoneVM } from '@clinic/shared'
+import { paths, type FormState, type Lang, type RequestDoneVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Sketch } from '../components/drawings.js'
 import {

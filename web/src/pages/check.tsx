@@ -1,7 +1,7 @@
 // Check or cancel a booking (design-spec F6, state 11; R27; openapi.yaml /check/ and
 // /check/cancel/): the reference and the phone number together, the ticket with its state, the
 // cancel question asked once more, and the cancelled notice. Every answer is a POST's own page.
-import { paths, type CheckVM, type FormState, type TicketVM } from '@clinic/shared'
+import { paths, type CheckVM, type FormState, type TicketVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { DangerNotice, ErrorSummary, TextField, type FormCtx } from '../components/form-parts.js'
 import { LanguagesLine, Phone } from '../components/footer.js'

@@ -1,0 +1,232 @@
+// The renderer the server injects (contracts/shared-types.ts Renderer; architecture section 3,
+// "The seam"), built from the build output already parsed. (cr-7-T1) Its whole import graph loads
+// no `node:` module, so a Cloudflare Worker imports it as `@clinic/web/renderer` and passes the
+// JSON modules it bundled; renderer.ts reads the same three files from disk for the Node server.
+// Every function returns a whole document and never throws on a valid view model.
+import {
+  paths,
+  type BuildManifest,
+  type ErrorVM,
+  type Lang,
+  type Renderer,
+  type SiteConfig,
+} from '@clinic/shared/core'
+import { createElement, type ReactElement } from 'react'
+import type { RenderData } from './render-data.js'
+import type { PageContext } from './components/context.js'
+import type { FooterPlace } from './components/footer.js'
+import { TaskLayout, type PageType } from './components/layout.js'
+import { visitIcs } from './ics.js'
+import { coreDict, dict } from './i18n/index.js'
+import { coreAlternates, coreLang, keyAlternates, type Alternates } from './i18n/langs.js'
+import { AbroadForm } from './pages/abroad-form.js'
+import { BookingPage } from './pages/booking.js'
+import { CheckPage } from './pages/check.js'
+import { ErrorPage, errorHeading } from './pages/error.js'
+import { FormNotices, RequestDonePage, RequestFormPage } from './pages/request.js'
+import { TicketPage, ticketTitle } from './pages/ticket.js'
+import { StaffConfirmPage } from './pages/staff/confirm.js'
+import { StaffDayPage } from './pages/staff/day.js'
+import { StaffBookingFormPage, StaffClosuresPage, StaffEditPage } from './pages/staff/forms.js'
+import { StaffFindPage, StaffRequestsPage, StaffSignInPage } from './pages/staff/lists.js'
+import type { StaffCtx } from './pages/staff/parts.js'
+import { StaffWeekPage } from './pages/staff/week.js'
+import { staffFa } from './i18n/staff.js'
+import { renderDocument } from './shell.js'
+import { fontFor } from './styles/fonts.js'
+
+export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
+
+export interface RendererInputs {
+  /** OUT_DIR/manifest.json, parsed: the served asset paths. */
+  manifest: BuildManifest
+  /** OUT_DIR/site.config.json, already through parseConfig from @clinic/shared/core. */
+  config: SiteConfig
+  /** OUT_DIR/web-render.json, parsed (parseRenderData checks its version). */
+  renderData: RenderData
+}
+
+export function createRendererFrom({
+  manifest,
+  config,
+  renderData: data,
+}: RendererInputs): Renderer {
+  const asset = (name: string) => manifest.assets[name] ?? ''
+  const host = new URL(config.site.url).hostname
+
+  const ctxOf = (lang: Lang): PageContext => ({
+    config,
+    lang,
+    areas: data.areas[lang],
+    articles: [],
+    images: new Map(Object.entries(data.images)),
+  })
+
+  /** A task page: the shell with the forms script, the task layout and the page's body. */
+  function page(
+    lang: Lang,
+    opts: {
+      title: string
+      pageType: PageType | null
+      /** The same page in each language it exists in (the header's language control). */
+      languages: Alternates
+      forms?: boolean
+      noindex?: boolean
+      footer?: FooterPlace
+      /** (DS-31) The menu's item for this page. */
+      current?: string
+    },
+    body: (ctx: PageContext) => ReactElement,
+  ): string {
+    const ctx = ctxOf(lang)
+    return renderDocument({
+      lang,
+      title: `${opts.title} | ${config.doctor.name[lang]}`,
+      css: data.css.public,
+      font: asset(fontFor(lang).name),
+      siteScript: asset('site.js'),
+      ...(opts.forms === true ? { formsScript: asset('forms.js') } : {}),
+      // W8: every page the server renders (forms, outcomes, errors) is dynamic: never indexed,
+      // no canonical, not in the sitemap.
+      noindex: true,
+      children: createElement(TaskLayout, {
+        ctx,
+        pageType: opts.pageType,
+        languages: opts.languages,
+        ...(opts.footer === undefined ? {} : { footer: opts.footer }),
+        ...(opts.current === undefined ? {} : { current: opts.current }),
+        children: body(ctx),
+      }),
+    })
+  }
+
+  const error = (vm: ErrorVM, lang: Lang): string =>
+    page(
+      lang,
+      { title: errorHeading(vm, lang), pageType: null, languages: keyAlternates(paths.home) },
+      (ctx) => createElement(ErrorPage, { ctx, vm }),
+    )
+
+  // Staff pages (W9): Persian only, the staff stylesheet, never indexed, forms.js for the
+  // dialogs and the 15 s rule; no site.js (no menu or scroll motion on the staff side).
+  const staffCtx: StaffCtx = { config, areas: data.areas.fa }
+  const staffPage = (title: string, body: ReactElement): string =>
+    renderDocument({
+      lang: 'fa',
+      title: `${title} | ${staffFa.title}`,
+      css: data.css.staff,
+      font: asset(fontFor('fa').name),
+      formsScript: asset('forms.js'),
+      noindex: true,
+      bodyClass: 'staff',
+      children: body,
+    })
+  const t = staffFa
+
+  return {
+    booking: (vm, lang) =>
+      page(
+        lang,
+        {
+          title: dict(lang).forms.booking.title,
+          pageType: 'booking',
+          languages: keyAlternates(paths.booking),
+          forms: true,
+          current: 'booking',
+        },
+        (ctx) => createElement(BookingPage, { ctx, vm }),
+      ),
+    ticket: (vm, lang) =>
+      page(
+        lang,
+        {
+          title: ticketTitle(vm, lang),
+          pageType: 'booking',
+          languages: keyAlternates((l) => paths.bookingDone(l, vm.viewKey)),
+          noindex: true,
+          footer: 'link',
+        },
+        (ctx) => createElement(TicketPage, { ctx, vm }),
+      ),
+    visitIcs: (vm, lang) => visitIcs(vm, lang, config, host),
+    requestForm: (vm, lang) =>
+      page(
+        lang,
+        {
+          // The call request exists in Persian and English only (R43; routes, cr-2-T9).
+          title:
+            vm.kind === 'call'
+              ? coreDict(coreLang(lang)).forms.request.heading
+              : dict(lang).forms.abroad.heading,
+          pageType: vm.kind === 'call' ? 'request' : 'abroad',
+          languages:
+            vm.kind === 'call' ? coreAlternates(paths.booking) : keyAlternates(paths.abroad),
+          forms: true,
+        },
+        (ctx) =>
+          vm.kind === 'call'
+            ? createElement(RequestFormPage, { ctx, form: vm.form })
+            : createElement(
+                'div',
+                { className: 'stack' },
+                createElement(AbroadForm, { ctx, form: vm.form }),
+                createElement(FormNotices, { ctx }),
+              ),
+      ),
+    requestDone: (vm, lang) =>
+      page(
+        lang,
+        {
+          title:
+            vm.kind === 'call'
+              ? coreDict(coreLang(lang)).forms.requestDone.heading
+              : dict(lang).forms.requestDone.headingAbroad,
+          pageType: 'request',
+          languages: vm.kind === 'call' ? coreAlternates(paths.home) : keyAlternates(paths.home),
+          noindex: true,
+        },
+        (ctx) => createElement(RequestDonePage, { ctx, vm }),
+      ),
+    check: (vm, lang) =>
+      page(
+        lang,
+        {
+          title: dict(lang).forms.check.title,
+          pageType: 'check',
+          languages: keyAlternates(paths.check),
+          forms: true,
+          noindex: true,
+          // DS-2, DS-22: a result shows the ticket, which carries the address.
+          footer: vm.step === 'form' ? 'address' : 'link',
+          ...(vm.step === 'form' ? { current: 'check' } : {}),
+        },
+        (ctx) => createElement(CheckPage, { ctx, vm }),
+      ),
+    error,
+    staff: {
+      signIn: (vm) => staffPage(t.signIn.heading, createElement(StaffSignInPage, { config, vm })),
+      day: (vm) => staffPage(t.tabs.day, createElement(StaffDayPage, { ctx: staffCtx, vm })),
+      find: (vm) => staffPage(t.find.heading, createElement(StaffFindPage, { ctx: staffCtx, vm })),
+      requests: (vm) =>
+        staffPage(t.requests.heading, createElement(StaffRequestsPage, { ctx: staffCtx, vm })),
+      bookingForm: (vm) =>
+        staffPage(
+          vm.requestId === null ? t.bookingForm.heading : t.bookingForm.headingRequest,
+          createElement(StaffBookingFormPage, { ctx: staffCtx, vm }),
+        ),
+      confirm: (vm) =>
+        staffPage(
+          vm.action === 'cancel' ? t.confirm.cancelYes : t.edit.deleteHeading,
+          createElement(StaffConfirmPage, { ctx: staffCtx, vm }),
+        ),
+      edit: (vm) =>
+        staffPage(
+          vm.target.kind === 'booking' ? t.edit.booking : t.edit.request,
+          createElement(StaffEditPage, { ctx: staffCtx, vm }),
+        ),
+      closures: (vm) =>
+        staffPage(t.closures.heading, createElement(StaffClosuresPage, { ctx: staffCtx, vm })),
+      week: (vm) => staffPage(t.tabs.week, createElement(StaffWeekPage, { ctx: staffCtx, vm })),
+    },
+  }
+}

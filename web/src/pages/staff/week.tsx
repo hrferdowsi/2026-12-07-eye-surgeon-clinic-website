@@ -1,5 +1,5 @@
 // S19, R35: the week's counts, Saturday to Friday.
-import { instantOf, paths, type HeardFrom, type StaffWeekVM } from '@clinic/shared'
+import { instantOf, paths, type HeardFrom, type StaffWeekVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { dayLabel } from '../../format-time.js'
 import { staffFa as t } from '../../i18n/staff.js'

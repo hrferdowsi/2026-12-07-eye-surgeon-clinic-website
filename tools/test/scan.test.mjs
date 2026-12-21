@@ -50,6 +50,10 @@ const seeded = {
     'web/src/scripts/sw.js': `const t = Date.${'now'}()\n`,
   },
   'a clock read': { 'backend/src/f.ts': `export const now = Date.${'now'}()\n` },
+  'a clock read in the Worker': {
+    'backend/worker/src/f.ts': `export const now = Date.${'now'}()\n`,
+  },
+  'a console.log in the Worker': { 'backend/worker/src/g.ts': `console.${'log'}('x')\n` },
 }
 
 for (const [what, files] of Object.entries(seeded)) {
@@ -124,4 +128,45 @@ test('R2: the same text in a source file under content/fa/ is still a finding', 
   const result = scanWith({ ...clean, 'content/fa/pages/a.md': `---\ntitle: ${arabic}\n---\n` })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /R2/)
+})
+
+// cr-7-T5: the local Worker secrets files must never be committed; the example file may be.
+function scanIndexed(files) {
+  const root = mkdtempSync(join(tmpdir(), 'clinic-scan-git-'))
+  for (const [name, text] of Object.entries({ ...clean, ...files })) {
+    mkdirSync(dirname(join(root, name)), { recursive: true })
+    writeFileSync(join(root, name), text)
+  }
+  spawnSync('git', ['init', '-q'], { cwd: root })
+  spawnSync('git', ['add', '-A', '-f'], { cwd: root })
+  return spawnSync(process.execPath, [scan, root], { encoding: 'utf8' })
+}
+
+test('cr-7: .dev.vars in the index fails', () => {
+  const result = scanIndexed({ '.dev.vars': 'ENVIRONMENT=development\n' })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /\.dev\.vars/)
+})
+
+test('cr-7: worker/.staff-key in the index fails', () => {
+  const result = scanIndexed({ 'worker/.staff-key': 'x\n' })
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /staff-key/)
+})
+
+test('cr-7: .dev.vars.example, with its fake local values, passes', () => {
+  const key = Buffer.from('local-only-not-a-secret-00000000').toString('base64')
+  const result = scanIndexed({
+    '.dev.vars.example': `ENVIRONMENT=development\nCLIENT_HASH_KEY=${key}\nSTAFF_PASSWORD_KEY=${key}\n`,
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+test('cr-7: a Worker key assignment with a real-looking value fails, the local stand-in passes', () => {
+  const fake = Buffer.from('local-only-not-a-secret-00000000').toString('base64')
+  const real = Buffer.from('0123456789abcdef0123456789abcdef').toString('base64')
+  for (const name of ['CLIENT_HASH_KEY', 'STAFF_PASSWORD_KEY']) {
+    assert.equal(scanWith({ ...clean, 'config/a.txt': `${name}=${fake}\n` }).status, 0, name)
+    assert.equal(scanWith({ ...clean, 'config/a.txt': `${name}=${real}\n` }).status, 1, name)
+  }
 })

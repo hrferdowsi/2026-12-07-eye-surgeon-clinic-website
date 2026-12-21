@@ -7,7 +7,7 @@
 // phone), and after the number the line for visitors outside Iran with a plane, linking to the
 // abroad page of the same language (the contact page in Arabic and Tajik), which therefore leaves
 // the "Site" list. The profile links are glyphs, each a 44 px target with its accessible name.
-import { paths } from '@clinic/shared'
+import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { formatPhone, hoursLine, mapLink, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'

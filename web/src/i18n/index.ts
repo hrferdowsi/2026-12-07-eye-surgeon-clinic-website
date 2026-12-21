@@ -1,4 +1,4 @@
-import type { CoreLang, Lang } from '@clinic/shared'
+import type { CoreLang, Lang } from '@clinic/shared/core'
 import { ar } from './ar.js'
 import { en } from './en.js'
 import { fa } from './fa.js'

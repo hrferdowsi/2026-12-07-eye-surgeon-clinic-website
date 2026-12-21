@@ -1,6 +1,6 @@
 // Home page, S1 and S2 (design-spec "What is on each screen"; mockups home.fa.html, home.en.html).
 // Every fact comes from SiteConfig or the content; an unset value renders nothing (M5).
-import { paths, type CoreLang, type Lang } from '@clinic/shared'
+import { paths, type CoreLang, type Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'

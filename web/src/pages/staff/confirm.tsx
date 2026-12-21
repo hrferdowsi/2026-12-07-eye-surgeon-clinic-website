@@ -1,7 +1,7 @@
 // S16, R32, R37, D10: the cancel and delete questions. Without script each is an ordinary page,
 // the safe choice beside the destructive one; forms.js fetches the same page and shows its
 // [data-dialog] part in a native modal dialog (focus kept inside, Escape closes, focus returns).
-import { paths, tehranDate, type StaffConfirmVM } from '@clinic/shared'
+import { paths, tehranDate, type StaffConfirmVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { staffFa as t } from '../../i18n/staff.js'

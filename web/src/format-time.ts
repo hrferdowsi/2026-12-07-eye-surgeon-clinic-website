@@ -4,8 +4,8 @@
 // Gregorian calendar with Latin digits and one "Tehran time" label; their ticket also gives the
 // Persian-calendar (Jalali) date in the page's language (R21a, DS-24). Nothing here reads the
 // clock or does date arithmetic.
-import type { DayVM, Instant, Lang, Reference } from '@clinic/shared'
-import { instantOf } from '@clinic/shared'
+import type { DayVM, Instant, Lang, Reference } from '@clinic/shared/core'
+import { instantOf } from '@clinic/shared/core'
 import { DATE_LOCALE, digits } from './format.js'
 import { JALALI_MONTHS_AR } from './i18n/ar.js'
 import { dict } from './i18n/index.js'

@@ -1,6 +1,6 @@
 // A building photograph on the office page (cr-2-2, cr-2-4c; design-spec S5 and "Photographs",
 // DS-15): set and shown with its caption, or not set and absent. It never draws a placeholder.
-import type { Lang } from '@clinic/shared'
+import type { Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { dict, type BuildingSlot } from '../i18n/index.js'
 import type { ImageSet } from '../images/pipeline.js'

@@ -1,7 +1,7 @@
 // About the doctor, S7 and S22 (design-spec "What is on each screen"; mockups/about.*.html; R11).
 // Every fact is configured. A class 3 fact that is unset (fellowship title, council number,
 // publications, experience line) renders nothing, heading included (M5).
-import { paths } from '@clinic/shared'
+import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'

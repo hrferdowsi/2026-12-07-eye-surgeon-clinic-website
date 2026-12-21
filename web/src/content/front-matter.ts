@@ -1,6 +1,6 @@
 // Front matter (contracts/content-and-config.md section 1, "Front matter"): which fields each
 // kind of file may hold, which it must, and their shapes. Every problem names its field.
-import { isTehranDate, lengthOf } from '@clinic/shared'
+import { isTehranDate, lengthOf } from '@clinic/shared/core'
 import { parse } from 'yaml'
 
 export type Kind = 'area' | 'topic' | 'article' | 'page'
