@@ -1,7 +1,7 @@
 // cr-7-T5: the .assetsignore step keeps precompressed copies and source maps out of the upload.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
@@ -34,4 +34,15 @@ test('a missing directory fails and creates nothing', () => {
   const result = spawnSync(process.execPath, [script, missing], { encoding: 'utf8' })
   assert.equal(result.status, 1)
   assert.match(result.stderr, /run the build first/)
+})
+
+test('without an argument it follows OUT_DIR, as the build does', () => {
+  const out = mkdtempSync(join(tmpdir(), 'clinic-assetsignore-'))
+  mkdirSync(join(out, 'public'))
+  const result = spawnSync(process.execPath, [script], {
+    encoding: 'utf8',
+    env: { ...process.env, OUT_DIR: out },
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(readFileSync(join(out, 'public', '.assetsignore'), 'utf8'), ASSETSIGNORE)
 })

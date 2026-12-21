@@ -1,4 +1,5 @@
-# gitleaks configuration (read by the `secrets` job in .github/workflows/ci.yml).
+# gitleaks configuration (read by the `secrets` job in .github/workflows/ci.yml, which runs
+# gitleaks 8.24: the singular [allowlist] table, not [[allowlists]] of 8.25 and later).
 title = "clinic"
 
 [extend]
@@ -6,6 +7,6 @@ useDefault = true
 
 # cr-7-T5: .dev.vars.example holds public, local-only stand-ins for the Worker secrets (base64
 # of "local-only-not-a-secret-..."). The path is allowed, so review any change to that file.
-[[allowlists]]
+[allowlist]
 description = "the local-only stand-in values in .dev.vars.example"
 paths = ['''^\.dev\.vars\.example$''']
