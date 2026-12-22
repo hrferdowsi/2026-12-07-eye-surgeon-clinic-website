@@ -63,6 +63,20 @@ Shown on the site now; each needs the doctor to confirm it.
 | `identity.tab_icon` | `letter` | R6; business-plan.md section 9 item 14 (letter or square) |
 | `photos.slots` | `{"slot_3":{"photo":"content/photos/building-front.jpg"},"slot_4":{"photo":"content/photos/doctor-panel.jpg"},"slot_5":"placeholder"}` | R8; changes/cr-2/request.md items cr-2-2 and cr-2-4c (the designer's crops); design-spec.md Photographs, DS-15; business-plan.md section 9 item 16 |
 | `photos.dushanbe.file` | `content/photos/dushanbe-visit.webp` | changes/cr-4/request.md user decision 4 (used as is: no crop; metadata and colour profile stripped, pixels in sRGB); R15c |
+| `portal.test_notice` | `true` | R90, BA-80: the site is live and the portal holds test data only (changes/cr-8/request.md, answer 1) |
+| `portal.test_line` | `{"fa":"این بخش آزمایشی است. اطلاعات پزشکی واقعی وارد نکنید.","en":"This portal is a test. Do not enter real medical details."}` | R90; wording by the tech lead (cr-8-T2) until marketing gives one (content/messages.md, Change request cr-8) |
+| `portal.urgent_line` | `{"fa":"پاسخ در روزهای کاری مطب داده می‌شود. اگر بینایی‌تان ناگهان کم شد، چشمتان پس از عمل درد شدید یا قرمزی رو به افزایش دارد، یا آسیب دیده است، منتظر پاسخ نمانید: با مطب به شمارهٔ {phone} تماس بگیرید یا به اورژانس چشم بروید.","en":"Replies come on the office's working days. If your sight suddenly gets worse, your eye has severe pain or growing redness after an operation, or it has been injured, do not wait for a reply: phone the office on {phone} or go to an eye emergency department."}` | R77, DS-83; content/messages.md, Change request cr-8, "Beside every box where a patient writes" ({phone} added by the tech lead); the doctor confirms the signs (content/to-confirm.md item 95) |
+| `portal.routing.routine` | `optometrist` | R91; changes/cr-8/request.md answer 4 |
+| `portal.insurers.basic` | `[{"key":"social-security","fa":"تأمین اجتماعی","en":"Social Security"},{"key":"iran-health","fa":"بیمهٔ سلامت ایران","en":"Iran Health Insurance"},{"key":"armed-forces","fa":"خدمات درمانی نیروهای مسلح","en":"Armed Forces Medical Services"}]` | R60; changes/cr-8/request.md, "Insurance"; the office adds the rest; business-plan.md section 9 item 27 |
+| `portal.insurers.supplementary` | `[]` | R60; empty until the office names them; business-plan.md section 9 item 27 |
+| `portal.provinces` | `[{"key":"azarbaijan-sharqi","fa":"آذربایجان شرقی","en":"East Azerbaijan"},{"key":"azarbaijan-gharbi","fa":"آذربایجان غربی","en":"West Azerbaijan"},{"key":"ardabil","fa":"اردبیل","en":"Ardabil"},{"key":"isfahan","fa":"اصفهان","en":"Isfahan"},{"key":"alborz","fa":"البرز","en":"Alborz"},{"key":"ilam","fa":"ایلام","en":"Ilam"},{"key":"bushehr","fa":"بوشهر","en":"Bushehr"},{"key":"tehran","fa":"تهران","en":"Tehran"},{"key":"chaharmahal-bakhtiari","fa":"چهارمحال و بختیاری","en":"Chaharmahal and Bakhtiari"},{"key":"khorasan-jonubi","fa":"خراسان جنوبی","en":"South Khorasan"},{"key":"khorasan-razavi","fa":"خراسان رضوی","en":"Razavi Khorasan"},{"key":"khorasan-shomali","fa":"خراسان شمالی","en":"North Khorasan"},{"key":"khuzestan","fa":"خوزستان","en":"Khuzestan"},{"key":"zanjan","fa":"زنجان","en":"Zanjan"},{"key":"semnan","fa":"سمنان","en":"Semnan"},{"key":"sistan-baluchestan","fa":"سیستان و بلوچستان","en":"Sistan and Baluchestan"},{"key":"fars","fa":"فارس","en":"Fars"},{"key":"qazvin","fa":"قزوین","en":"Qazvin"},{"key":"qom","fa":"قم","en":"Qom"},{"key":"kurdistan","fa":"کردستان","en":"Kurdistan"},{"key":"kerman","fa":"کرمان","en":"Kerman"},{"key":"kermanshah","fa":"کرمانشاه","en":"Kermanshah"},{"key":"kohgiluyeh-boyer-ahmad","fa":"کهگیلویه و بویراحمد","en":"Kohgiluyeh and Boyer-Ahmad"},{"key":"golestan","fa":"گلستان","en":"Golestan"},{"key":"gilan","fa":"گیلان","en":"Gilan"},{"key":"lorestan","fa":"لرستان","en":"Lorestan"},{"key":"mazandaran","fa":"مازندران","en":"Mazandaran"},{"key":"markazi","fa":"مرکزی","en":"Markazi"},{"key":"hormozgan","fa":"هرمزگان","en":"Hormozgan"},{"key":"hamadan","fa":"همدان","en":"Hamadan"},{"key":"yazd","fa":"یزد","en":"Yazd"}]` | R60: the 31 provinces of Iran |
+| `portal.hospitals` | `[{"key":"negah","fa":"بیمارستان چشم‌پزشکی نگاه","en":"Negah Eye Hospital"}]` | R93 surgery place; business-plan.md section 9 items 5 and 27 (Negah, class 2; "other" is added by the form) |
+| `portal.follow_up_days` | `[1,7,30,90]` | R94; the doctor confirms the check-up days; business-plan.md section 9 item 27 |
+| `portal.stage_lines` | `{}` | R95; unset renders nothing until the doctor writes them; business-plan.md section 9 item 27 |
+| `portal.note_headings` | `[{"key":"allergies","fa":"حساسیت‌ها","en":"Allergies"},{"key":"history","fa":"سابقهٔ بیماری","en":"Medical history"},{"key":"medicines","fa":"داروها","en":"Medicines"},{"key":"examination","fa":"معاینه","en":"Examination"},{"key":"plan","fa":"برنامهٔ درمان","en":"Treatment plan"}]` | R73; `allergies` is required (the allergy mark) |
+| `portal.satisfaction_days` | `14` | R96; the mockups win (changes/cr-8/request.md, manager decision 2) |
+| `portal.satisfaction` | `true` | R96; the doctor may turn the question off (content/to-confirm.md item 97); business-plan.md section 9 item 27 |
+| `portal.signup_daily_ceiling` | `40` | R52 |
 
 ## Unset (class 3)
 
@@ -126,7 +140,7 @@ prints (R48).
 | 2 | `doctor.role`, `doctor.fellowship_line` |
 | 3 | `doctor.council_number` |
 | 4 | `doctor.posts`, `doctor.publications` |
-| 5 | `doctor.posts` |
+| 5 | `doctor.posts`, `portal.hospitals` |
 | 6 | `links.whatsapp` |
 | 7 | `office.directions`, `hours.days` |
 | 8 | `booking.minimum_age` |
