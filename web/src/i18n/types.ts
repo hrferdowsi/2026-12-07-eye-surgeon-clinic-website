@@ -50,6 +50,9 @@ export interface Dict {
     articlesMenu: string
     abroad: string
     check: string
+    /** (cr-8-T8, R50, DS-56) The footer's link to the sign-in page; on Arabic and Tajik pages it
+     *  leads to the English page and says so. */
+    signIn: string
     privacy: string
   }
   weekdays: Record<Weekday, string>
