@@ -354,6 +354,61 @@ for (const size of SIZES) {
       await expect(page.getByRole('status')).toContainText('نوبت و مشخصات بیمار پاک شد.')
     })
 
+    test('R37 DS W13 (bug cr-7-sit1-regression-1): after deleting a request the office is told it was done', async ({
+      page,
+      browser,
+      clinic,
+    }) => {
+      const name = `درخواست پاک‌شدنی ${String(size.n)}`
+      const visitor = await patient(browser, clinic, size.viewport)
+      await visitor.goto('/booking/')
+      const form = visitor.getByRole('form', { name: 'درخواست تماس' })
+      if (!(await form.isVisible()))
+        await visitor.locator('a[href="#request"]:visible').first().click()
+      await form.locator('input[name="name"]').fill(name)
+      await form.locator('input[name="tel"]').fill(phone(11))
+      await form.locator('input[name="reason"][value="orbit"]').check()
+      await form.locator('input[name="consent"]').check()
+      await form.getByRole('button', { name: /درخواست/ }).click()
+      await expect(visitor.getByRole('heading', { name: 'درخواست تماس شما ثبت شد' })).toBeVisible()
+      await visitor.context().close()
+
+      await staff(page, clinic)
+      await page.goto('/staff/requests/')
+      const item = page.getByRole('listitem').filter({ hasText: name })
+      await item.getByRole('link', { name: 'اصلاح' }).click()
+      await page.getByRole('link', { name: 'پاک‌کردن این درخواست و مشخصات بیمار' }).click()
+      await act(page, page.getByRole('button', { name: 'پاک شود' }))
+      await expect(page).toHaveURL(/\/staff\/requests\/$/)
+      await expect(item).toHaveCount(0)
+      await expect(page.getByRole('status')).toContainText('درخواست و مشخصات بیمار پاک شد.')
+    })
+
+    test('F8 states (bug cr-7-sit1-regression-1): a delete that gets no answer says it was not saved', async ({
+      page,
+      clinic,
+    }) => {
+      const date = '2027-01-16'
+      const name = `بی‌پاسخ ${String(size.n)}`
+      await staff(page, clinic)
+      await bookByPhone(page, date, at, name, phone(12))
+      await row(page, name).getByRole('link', { name: 'اصلاح' }).click()
+      await page.getByRole('link', { name: 'پاک‌کردن این نوبت و مشخصات بیمار' }).click()
+      // The delete never reaches the server: the request is held and not answered.
+      let held = false
+      await page.route('**/staff/bookings/*/delete/', (route) => {
+        if (route.request().method() !== 'POST') return route.fallback()
+        held = true
+      })
+      await page.getByRole('button', { name: 'پاک شود' }).click()
+      await expect.poll(() => held).toBe(true)
+      // The page gives up after 15 s, so the wait for its notice is longer than the usual one.
+      await expect(page.getByRole('alert')).toContainText('ثبت نشد.', { timeout: 30_000 })
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await page.goto(`/staff/day/${date}/`)
+      await expect(row(page, name), 'nothing was deleted').toBeVisible()
+    })
+
     test('BA-13 BA-18 R35: bookings made in Arabic and Tajik show their language to staff and in the week counts', async ({
       page,
       browser,
