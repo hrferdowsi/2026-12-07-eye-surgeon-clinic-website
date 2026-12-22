@@ -1,7 +1,7 @@
 // The built page for patients abroad (design-spec S6, F7; R15, R15a): the text of
 // pages/abroad.md, then the form of choices when the configuration switches it on, beside a panel
 // with the office in short. Phone numbers are in international form in both languages (R15).
-import { paths } from '@clinic/shared'
+import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import type { Block } from '../content/markdown.js'
 import {

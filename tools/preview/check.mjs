@@ -121,7 +121,9 @@ export function ruleBreaks(dir, allowedEmails = []) {
     if (/sitemap/i.test(file)) problems.push(`${file}: a sitemap`)
     if (/\.(br|gz)$/.test(file)) problems.push(`${file}: a compressed copy`)
     if (!TEXT.test(file)) continue
-    for (const [email] of readFileSync(path, 'utf8').matchAll(EMAIL))
+    for (const [email] of readFileSync(path, 'utf8')
+      .replace(/^UID:.*$/gm, '')
+      .matchAll(EMAIL))
       if (!/[@.]example(\.com|\.org|\.net)?$/.test(email) && !allowedEmails.includes(email))
         problems.push(`${file}: an email address that is not an example: ${email}`)
   }

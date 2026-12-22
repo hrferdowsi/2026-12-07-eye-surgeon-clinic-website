@@ -1,7 +1,7 @@
 // Topic and article pages (design-spec S3, S4, F2; the article is S3 without the fixed parts):
 // page head, age line, general-information notice with the date, contents chips, the text,
 // related pages, and the visit panel beside the text from 70rem.
-import { paths } from '@clinic/shared'
+import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Layout } from '../components/layout.js'
 import { Prose } from '../components/prose.js'

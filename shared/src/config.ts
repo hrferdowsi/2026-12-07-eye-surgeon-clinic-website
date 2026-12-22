@@ -3,9 +3,6 @@
 // entry to its plain value, so `SiteConfig` holds values only and an unset class 3 value is null.
 // File paths inside the configuration (licence images, slot photographs) are relative to the
 // product root, the working directory of the build.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { parse } from 'yaml'
 import { z } from 'zod'
 import { COUNTRY_CODES } from './countries.js'
 
@@ -300,27 +297,6 @@ export function parseConfig(raw: unknown, label: string): SiteConfig {
   throw new Error(lines.join('\n'))
 }
 
-function readTree(path: string): unknown {
-  return parse(readFileSync(path, 'utf8'))
-}
-
-/** Reads and validates the YAML file at `path` (the build; `SITE_CONFIG`). */
-export function loadConfig(path: string): SiteConfig {
-  return parseConfig(readTree(path), path)
-}
-
-/** The validated copy the build wrote to `OUT_DIR/site.config.json` (the server, the renderer). */
+/** The validated copy the build wrote to `OUT_DIR/site.config.json` (the server, the renderer).
+ *  Read and written by `config-files.ts`; a Worker imports the JSON and calls `parseConfig`. */
 export const BUILT_CONFIG_FILE = 'site.config.json'
-/** The build: validates the YAML at `path` and writes its tree to `OUT_DIR/site.config.json`. */
-export function writeBuiltConfig(path: string, outDir: string): SiteConfig {
-  const tree = readTree(path)
-  const config = parseConfig(tree, path)
-  mkdirSync(outDir, { recursive: true })
-  writeFileSync(join(outDir, BUILT_CONFIG_FILE), JSON.stringify(tree))
-  return config
-}
-
-export function readBuiltConfig(outDir: string): SiteConfig {
-  const path = join(outDir, BUILT_CONFIG_FILE)
-  return parseConfig(JSON.parse(readFileSync(path, 'utf8')), path)
-}

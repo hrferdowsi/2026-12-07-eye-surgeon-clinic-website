@@ -1,5 +1,5 @@
 // The only module that reads the time (standards section 6). Everything else takes a Clock.
-import { isTehranDate } from '@clinic/shared'
+import { isTehranDate } from '@clinic/shared/core'
 
 export interface Clock {
   /** Milliseconds since the epoch. */

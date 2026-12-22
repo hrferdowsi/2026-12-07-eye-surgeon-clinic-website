@@ -1,7 +1,7 @@
 // The document shell (standards section 9; D1): the one function that assembles every page.
 // Doctype, html with lang and dir, the head, the inlined stylesheet, and on the two home pages
 // the inlined `seen` script. React writes the text of <style> and <script> unescaped (S3).
-import type { Lang } from '@clinic/shared'
+import type { Lang } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { PreloadImage } from './components/picture.js'

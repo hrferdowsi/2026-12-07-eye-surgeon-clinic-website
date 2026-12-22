@@ -8,7 +8,7 @@
 // closes it without script; site.js adds Escape, focus leaving the panel and following a link.
 // (cr-4-2, DS-34) The panel is grouped: the area groups (six since cr-6-4), each headed by the area's drawing and
 // name with its topics under it (Persian and English), then the clinic links with their icons.
-import { paths, type Lang } from '@clinic/shared'
+import { paths, type Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { formatPhone, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'

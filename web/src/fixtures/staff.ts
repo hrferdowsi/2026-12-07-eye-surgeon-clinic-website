@@ -13,7 +13,7 @@ import {
   type SiteConfig,
   type StaffChromeVM,
   type StaffDayVM,
-} from '@clinic/shared'
+} from '@clinic/shared/core'
 import { FIXED_NOW, NAMES, PHONES } from '@clinic/shared/fixtures'
 import { fixtureWeeks } from './weeks.js'
 

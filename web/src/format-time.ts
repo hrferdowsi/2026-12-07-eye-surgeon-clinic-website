@@ -3,13 +3,15 @@
 // Persian pages: the Persian calendar with Persian digits. English, Arabic and Tajik pages: the
 // Gregorian calendar with Latin digits and one "Tehran time" label; their ticket also gives the
 // Persian-calendar (Jalali) date in the page's language (R21a, DS-24). Nothing here reads the
-// clock or does date arithmetic.
-import type { DayVM, Instant, Lang, Reference } from '@clinic/shared'
-import { instantOf } from '@clinic/shared'
+// clock or does date arithmetic. (cr-7-T14, standards 13f) Tajik words come from build-time data
+// (locale-words.ts), not from Intl, which has no Tajik on the Worker.
+import type { DayVM, Instant, Lang, Reference } from '@clinic/shared/core'
+import { instantOf } from '@clinic/shared/core'
 import { DATE_LOCALE, digits } from './format.js'
 import { JALALI_MONTHS_AR } from './i18n/ar.js'
 import { dict } from './i18n/index.js'
 import { JALALI_MONTHS_TG } from './i18n/tg.js'
+import { tgParts } from './locale-words.js'
 
 type Part = 'weekday' | 'day' | 'month' | 'year' | 'hour' | 'minute'
 
@@ -69,26 +71,34 @@ function parts(instant: Instant, locale: string): Record<Part, string> {
   return out
 }
 
+/** The page's date parts: Intl in Persian, English and Arabic; the build's data in Tajik. */
+const PARTS: Record<Lang, (instant: Instant) => Parts> = {
+  fa: (instant) => parts(instant, LOCALE.fa),
+  en: (instant) => parts(instant, LOCALE.en),
+  ar: (instant) => parts(instant, LOCALE.ar),
+  tg: (instant) => tgParts(new Date(instant)),
+}
+
 /** "شنبه ۲۱ آذر", "Saturday 12 December". */
 export function dayLabel(instant: Instant, lang: Lang): string {
-  const p = parts(instant, LOCALE[lang])
+  const p = PARTS[lang](instant)
   return `${p.weekday} ${p.day} ${p.month}`
 }
 
 /** "۱۶:۳۰", "16:30". */
 export function timeLabel(instant: Instant, lang: Lang): string {
-  const p = parts(instant, LOCALE[lang])
+  const p = PARTS[lang](instant)
   return `${p.hour}:${p.minute}`
 }
 
 /** A time as the chosen bar says it: "شنبه ۲۱ آذر، ساعت ۱۶:۳۰", "Saturday 12 December, 16:30". */
 export function slotLabel(instant: Instant, lang: Lang): string {
-  return SLOT[lang](parts(instant, LOCALE[lang]))
+  return SLOT[lang](PARTS[lang](instant))
 }
 
 /** The whole instant: "شنبه ۲۱ آذر ۱۴۰۵، ساعت ۱۶:۳۰", "Saturday 12 December 2026, 16:30 Tehran time". */
 export function whenLabel(instant: Instant, lang: Lang): string {
-  return WHEN[lang](parts(instant, LOCALE[lang]))
+  return WHEN[lang](PARTS[lang](instant))
 }
 
 /** (cr-2-T8, DS-24) The Jalali month names the Arabic and Tajik tickets take from their
@@ -125,7 +135,7 @@ export function persianDate(instant: Instant, lang: Lang): string {
   const n: Record<string, string> = {}
   for (const p of jalaliNumbers.formatToParts(new Date(instant))) n[p.type] = p.value
   return JALALI[lang]({
-    weekday: parts(instant, LOCALE[lang]).weekday,
+    weekday: PARTS[lang](instant).weekday,
     day: n.day ?? '',
     month: names[Number(n.month) - 1] ?? '',
     year: n.year ?? '',
@@ -142,8 +152,8 @@ export function weekRange(days: readonly DayVM[], lang: Lang): string {
   const first = days[0]
   const last = days[days.length - 1]
   if (first === undefined || last === undefined) return ''
-  const a = parts(instantOf(first.date), LOCALE[lang])
-  const b = parts(instantOf(last.date), LOCALE[lang])
+  const a = PARTS[lang](instantOf(first.date))
+  const b = PARTS[lang](instantOf(last.date))
   const to = dict(lang).rangeTo
   return a.month === b.month
     ? `${a.day} ${to} ${b.day} ${b.month}`

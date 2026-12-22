@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { loadConfig, parseConfig, readBuiltConfig, writeBuiltConfig } from '../src/config.js'
+import { parseConfig } from '../src/config.js'
+import { loadConfig, readBuiltConfig, writeBuiltConfig } from '../src/config-files.js'
 import { readYaml } from '../src/release.js'
 import { SAMPLE_CONFIG_PATH, writeConfig } from '../src/fixtures/index.js'
 
@@ -43,7 +44,7 @@ describe('loadConfig', () => {
     const c = loadConfig(SAMPLE_CONFIG_PATH)
     expect(c.doctor.name.en).toBe('Dr Ahmadali Ferdousi')
     expect(c.doctor.other_spellings).toEqual(['Ahmad Ali Ferdosi'])
-    expect(c.site.url).toBe('https://dr-ferdousi.example')
+    expect(c.site.url).toBe('https://drferdousi.com')
     expect(c.first_language.persian_if_listed).toBe(true)
     expect(c.menu.show_topics).toBe(true)
     expect(c.dushanbe.phone).toBe('+992446400102')

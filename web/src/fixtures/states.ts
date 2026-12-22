@@ -14,8 +14,8 @@ import type {
   RequestFormVM,
   SiteConfig,
   TicketVM,
-} from '@clinic/shared'
-import { toInstant } from '@clinic/shared'
+} from '@clinic/shared/core'
+import { toInstant } from '@clinic/shared/core'
 import { BODIES, FIXED_NOW, NAMES, PHONES, TOKEN, TOKEN_2 } from '@clinic/shared/fixtures'
 import { fixtureWeeks, freeSlots } from './weeks.js'
 

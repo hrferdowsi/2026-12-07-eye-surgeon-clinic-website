@@ -3,7 +3,7 @@
 // error that lists every problem, each naming its file and field. Nothing is guessed.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { ALL_LANGS, CORE_LANGS, type Lang, type SiteConfig } from '@clinic/shared'
+import { ALL_LANGS, CORE_LANGS, type Lang, type SiteConfig } from '@clinic/shared/core'
 import { IN_ENGLISH_AR } from '../i18n/ar.js'
 import { isCoreLang } from '../i18n/langs.js'
 import { IN_ENGLISH_TG } from '../i18n/tg.js'

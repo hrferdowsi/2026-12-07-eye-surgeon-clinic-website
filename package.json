@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces",
     "scan": "node tools/scan.mjs",
-    "build": "npm run build --workspaces",
+    "build": "npm run build --workspaces && node tools/assetsignore.mjs",
     "build:preview": "tsc -b web/tsconfig.build.json && node tools/preview/build.mjs",
     "test:unit": "npm run test --workspaces --if-present && node --test tools/test/",
     "test": "npm run test:static && npm run e2e -w web --if-present && npm run test:e2e",
@@ -29,6 +29,8 @@
     "smoke": "node tools/smoke.mjs",
     "test:preview": "node --test tools/preview/test/",
     "test:e2e": "playwright test -c e2e",
+    "dev:worker": "npm run build && wrangler dev --local",
+    "test:e2e:worker": "E2E_TARGET=worker playwright test -c e2e",
     "test:perf": "npm run build && node tools/perf.mjs"
   },
   "devDependencies": {

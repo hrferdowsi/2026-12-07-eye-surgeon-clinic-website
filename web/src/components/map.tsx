@@ -12,7 +12,7 @@
 // labels beside the pin; the drawing is 12 units taller. The drawn-for coordinates are unchanged.
 // cr-2 test pass 1 (DS-25): labels moved, not reworded, so none leaves the frame or meets another
 // label, an arrow or the box under the 1.4.12 text spacing.
-import type { Lang, SiteConfig } from '@clinic/shared'
+import type { Lang, SiteConfig } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { digits } from '../format.js'
 import { dict } from '../i18n/index.js'

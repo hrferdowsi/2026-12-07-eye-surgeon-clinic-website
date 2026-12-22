@@ -1,7 +1,7 @@
 // (cr-2-T6, standards 13b) What each of the four languages is, in one place: a choice by language
 // is a lookup in a `Record<Lang, …>` here or in the dictionaries, never a two-way branch, so the
 // type checker names every place a language must be handled.
-import { ALL_LANGS, CORE_LANGS, type CoreLang, type Lang } from '@clinic/shared'
+import { ALL_LANGS, CORE_LANGS, type CoreLang, type Lang } from '@clinic/shared/core'
 
 export interface LangInfo {
   dir: 'rtl' | 'ltr'

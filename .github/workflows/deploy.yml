@@ -1,0 +1,147 @@
+# Deploys the live site to Cloudflare (Workers static assets + the Worker "clinic" on D1) at
+# https://drferdousi.com. Plan changes/cr-7/plan.md, section 3; standards 13f; guide:
+# deploy/CLOUDFLARE.md. Started by hand only, from the Actions tab: it never runs on a push or a
+# pull request. The team does not run it; the user does, once the two repository secrets below
+# exist (the guide says how the user creates them).
+#
+# Repository secrets the user creates:
+#   CLOUDFLARE_API_TOKEN   the clinic-deploy token (permissions in deploy/CLOUDFLARE.md)
+#   CLOUDFLARE_ACCOUNT_ID  the account id
+# The workflow creates the Worker secret CLIENT_HASH_KEY itself, only when it is absent, and
+# never prints it. It never creates STAFF_PASSWORD_KEY: the user stores that from the key file
+# that `npm run staff:sql -w backend` writes (standards 13f).
+name: deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time; a second one waits instead of cutting the first short.
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+env:
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Check that the two Cloudflare secrets are set
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Create the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (deploy/CLOUDFLARE.md, steps 1 to 3)."
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run build
+      # The Worker's tests (local D1 through Wrangler's getPlatformProxy; nothing remote).
+      - run: npm test -w backend
+
+      - name: Find or create the D1 database "clinic" and put its id in wrangler.toml
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          find_id() {
+            npx --no-install wrangler d1 list --json | node -e '
+              let s = ""
+              process.stdin.on("data", (c) => (s += c)).on("end", () => {
+                const row = JSON.parse(s).find((d) => d.name === "clinic")
+                process.stdout.write(row ? String(row.uuid) : "")
+              })'
+          }
+          id="$(find_id)"
+          if [ -z "$id" ]; then
+            echo "Database clinic not found: creating it."
+            npx --no-install wrangler d1 create clinic > /dev/null
+            id="$(find_id)"
+          fi
+          if ! printf '%s' "$id" | grep -Eq '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'; then
+            echo "::error::Could not read the id of the D1 database clinic."
+            exit 1
+          fi
+          echo "::add-mask::$id"
+          # The one line `database_id = "..."`; the file in git keeps the placeholder.
+          sed -i "s|^database_id = \"[^\"]*\"|database_id = \"$id\"|" wrangler.toml
+          test "$(grep -c '^database_id = "' wrangler.toml)" = 1
+          echo "wrangler.toml now names the database clinic."
+
+      - name: Apply the D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --no-install wrangler d1 migrations apply DB --remote
+
+      - name: Deploy the Worker and the static assets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --no-install wrangler deploy
+
+      # Runs after the deploy, when the Worker certainly exists. The key is generated on the runner, piped straight into Wrangler and never echoed. An
+      # existing key is never replaced: that would invalidate every hashed client address.
+      - name: Create the Worker secret CLIENT_HASH_KEY when it is absent
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          if names="$(npx --no-install wrangler secret list --format json 2>&1)"; then
+            :
+          elif printf '%s' "$names" | grep -Eq '10007|not found|does not exist'; then
+            names='[]' # the Worker does not exist yet: first deploy
+          else
+            echo "::error::Could not list the Worker secrets."
+            exit 1
+          fi
+          if printf '%s' "$names" | grep -q '"CLIENT_HASH_KEY"'; then
+            echo "CLIENT_HASH_KEY exists: left as it is."
+          else
+            openssl rand -base64 32 | npx --no-install wrangler secret put CLIENT_HASH_KEY > /dev/null
+            echo "CLIENT_HASH_KEY created."
+          fi
+
+      # The custom domain's certificate can take a minute on the first deploy: retry.
+      - name: Check the live site (200 and a Content-Security-Policy header)
+        run: |
+          set -uo pipefail
+          fail=0
+          for path in /healthz / /booking/; do
+            ok=0
+            status=''
+            for _ in 1 2 3 4 5 6 7 8 9 10; do
+              headers="$(curl -sS -o /dev/null -D - --max-time 20 "https://drferdousi.com$path" 2>/dev/null || true)"
+              status="$(printf '%s' "$headers" | head -n 1 | awk '{print $2}')"
+              if [ "$status" = "200" ] && printf '%s' "$headers" | grep -qi '^content-security-policy:'; then
+                ok=1
+                break
+              fi
+              sleep 15
+            done
+            if [ "$ok" = 1 ]; then
+              echo "OK $path: 200 with a Content-Security-Policy header"
+            else
+              echo "::error::$path did not answer 200 with a Content-Security-Policy header (last status: ${status:-none})"
+              fail=1
+            fi
+          done
+          exit "$fail"

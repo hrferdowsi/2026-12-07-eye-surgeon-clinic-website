@@ -8,6 +8,7 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: /^@clinic\/shared$/, replacement: shared('index.ts') },
+      { find: /^@clinic\/shared\/core$/, replacement: shared('core.ts') },
       { find: /^@clinic\/shared\/fixtures$/, replacement: shared('fixtures/index.ts') },
     ],
   },

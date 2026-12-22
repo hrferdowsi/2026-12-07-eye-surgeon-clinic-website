@@ -1,6 +1,6 @@
 // Parts of the reading pages (design-spec S3, S4, S21): the dark page head with breadcrumbs, the
 // notices at the top of the text, the contents chips, link lists and the one visit panel.
-import { paths } from '@clinic/shared'
+import { paths } from '@clinic/shared/core'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { absolute, jsonLdText } from '../build/seo.js'
 import type { Inline } from '../content/markdown.js'

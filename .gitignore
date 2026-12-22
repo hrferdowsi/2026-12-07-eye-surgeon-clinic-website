@@ -9,3 +9,8 @@ data/
 test-results/
 playwright-report/
 .DS_Store
+
+# Cloudflare (cr-7): local Worker secrets, Wrangler's local state, the staff key made by staff:sql
+.dev.vars
+.wrangler/
+backend/worker/.staff-key

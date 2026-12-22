@@ -6,13 +6,19 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./pure": {
+      "types": "./dist/pure.d.ts",
+      "default": "./dist/pure.js"
     }
   },
   "scripts": {
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json",
+    "typecheck": "tsc -b tsconfig.build.json && tsc -p tsconfig.json && tsc -p worker/tsconfig.json && tsc -p worker/test/tsconfig.json",
     "build": "tsc -b tsconfig.build.json",
-    "test": "tsc -b tsconfig.build.json && vitest run",
+    "test": "tsc -b tsconfig.build.json && vitest run && vitest run -c worker/vitest.config.ts",
+    "bench:worker": "tsc -b tsconfig.build.json && tsc -p worker/tsconfig.json --noEmit false --outDir worker/dist --rootDir worker/src && node worker/bench/cpu.mjs",
+    "staff:sql": "tsc -b tsconfig.build.json && tsc -p worker/tsconfig.json --noEmit false --outDir worker/dist --rootDir worker/src && node worker/scripts/staff-sql.mjs",
     "dev": "cd .. && OUT_DIR=${OUT_DIR:-out} node backend/dist/main.js",
     "seed": "cd .. && node backend/dist/commands/seed.js",
     "staff:add": "cd .. && node backend/dist/commands/staff.js add",
@@ -21,7 +27,8 @@
     "cleanup": "cd .. && node backend/dist/commands/cleanup.js"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "9.6.0"
+    "@types/better-sqlite3": "9.6.0",
+    "wrangler": "4.176.1"
   },
   "dependencies": {
     "@clinic/shared": "*",

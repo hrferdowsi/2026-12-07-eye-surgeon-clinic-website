@@ -48,12 +48,17 @@ describe('release check (R5, R14)', () => {
       tree,
       readMapDrawing(join(PRODUCT_ROOT, 'config', 'map-drawing.yaml')),
     )
-    expect(problems).toContain('site.url: marked sample')
     expect(problems).toContain('doctor.name: class 1 value not confirmed')
     expect(problems).toContain('doctor.posts: class 2 value not confirmed')
     expect(problems).toContain('links.linkedin: marked sample')
     expect(problems).toContain('links.linkedin: contains the placeholder REPLACE-ME')
-    for (const done of ['doctor.role', 'office.address', 'office.phone', 'hours.closes']) {
+    for (const done of [
+      'site.url',
+      'doctor.role',
+      'office.address',
+      'office.phone',
+      'hours.closes',
+    ]) {
       expect(problems.some((p) => p.startsWith(`${done}:`))).toBe(false)
     }
     expect(problems.some((p) => p.startsWith('doctor.council_number'))).toBe(false)
