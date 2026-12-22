@@ -32,8 +32,7 @@ async function at200(page: Page): Promise<string[]> {
       out.push(`page ${String(root.scrollWidth)} > ${String(root.clientWidth)}`)
     for (const b of document.querySelectorAll<HTMLElement>('button, .btn, .tabs a, .testline')) {
       if (b.closest('template, [hidden], .slip') !== null) continue
-      if (b.scrollWidth > b.clientWidth + 1)
-        out.push(`cut: "${b.textContent.trim().slice(0, 30)}"`)
+      if (b.scrollWidth > b.clientWidth + 1) out.push(`cut: "${b.textContent.trim().slice(0, 30)}"`)
     }
     return out
   })
