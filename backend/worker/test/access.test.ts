@@ -1,0 +1,345 @@
+// cr-8-T5: the permission table through the Worker's fetch handler on local D1 (R57, R87, BA-46;
+// openapi.yaml P8, P11, P14; architecture D35, D37; standards 13g "Access" and definition of done
+// item 7). One row per action and role, named `R87: <action> <role>`: a role marked `no` gets 403
+// on a POST and a redirect to its home on a GET, and no row changes. This cycle covers the actions
+// of the routes wired in cycle 1; each later task adds its rows here (and cr-8-T16 the acting
+// admin). Also: every portal route names its access, and the audit lines of sign-in, sign-out and
+// password change hold no password, phone or email (R88).
+import type { PortalAction, Role } from '@clinic/shared/core'
+import { NAMES, PHONES, SLOT } from '@clinic/shared/fixtures'
+import { describe, expect, it } from 'vitest'
+import { allows, isPortalPath, PERMISSIONS, policyOf } from '../src/access.js'
+import type { RouteTable } from '../src/http/routes.js'
+import { hashPassword } from '../src/password.js'
+import { encode, rows } from './helpers/forms.js'
+import { bookingRow } from './helpers/rows.js'
+import {
+  cookieOf,
+  FORM,
+  insertAccount,
+  insertBooking,
+  SAME,
+  signedIn,
+  STAFF_KEY,
+  staffWorker,
+  tehran,
+} from './helpers/staff.js'
+import { useLocalD1, type TestWorker } from './helpers/worker.js'
+
+const d1 = useLocalD1()
+const ROLES: readonly Role[] = ['admin', 'doctor', 'assistant', 'patient']
+const PASSWORD = 'a password for every role'
+const HASH = await hashPassword(PASSWORD, STAFF_KEY)
+/** Sign-ins per role: a patient by number, staff by email (R50). */
+const SIGN_IN: Record<Role, string> = {
+  admin: 'admin@example.com',
+  doctor: 'doctor@example.com',
+  assistant: 'assistant@example.com',
+  patient: '2000015',
+}
+
+/** Every table a refused request must leave as it was (the session's last_seen_at aside). */
+const WATCHED = [
+  'booking',
+  'closure',
+  'request',
+  'login',
+  'staff_notice',
+  'audit',
+  'patient',
+  'login_patient',
+  'note',
+]
+
+async function snapshot(t: TestWorker): Promise<string> {
+  const out: Record<string, unknown> = {}
+  for (const table of WATCHED)
+    out[table] = await rows(t.db, `SELECT * FROM ${table} ORDER BY rowid`)
+  return JSON.stringify(out)
+}
+
+/** A worker with a login of `role`, signed in. */
+async function as(role: Role) {
+  const t = await staffWorker(d1())
+  await insertAccount(t.db, role === 'patient' ? SIGN_IN.patient : `${role}-login`, HASH, {
+    role,
+    ...(role === 'patient' ? {} : { email: SIGN_IN[role] }),
+  })
+  return signedIn(t, SIGN_IN[role], PASSWORD)
+}
+
+interface Case {
+  action: PortalAction
+  method: 'GET' | 'POST'
+  /** What the case needs in the database; returns the path. */
+  setup: (t: TestWorker) => Promise<string>
+  body?: Record<string, string>
+}
+
+const CASES: Case[] = [
+  {
+    action: 'own.password',
+    method: 'POST',
+    // Field errors only: the action is allowed, nothing is saved.
+    setup: () => Promise.resolve('/password/'),
+    body: { current: 'x', new: 'short', again: 'short' },
+  },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/day/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/week/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/requests/') },
+  {
+    action: 'patients.search',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/find/'),
+    body: { q: '12345678' },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/bookings/'),
+    body: {
+      slot: SLOT,
+      name: NAMES.fa2,
+      tel: PHONES.landlineLocal,
+      child: 'no',
+      reason: 'orbit',
+      note: '',
+    },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: async (t) =>
+      `/staff/bookings/${String(await insertBooking(t.db, bookingRow(tehran(SLOT))))}/cancel/`,
+    body: { free: 'free' },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'GET',
+    setup: () => Promise.resolve(`/staff/bookings/new/${SLOT.slice(0, 10)}/1615/`),
+  },
+  { action: 'calendar.hours', method: 'GET', setup: () => Promise.resolve('/staff/closures/') },
+  {
+    action: 'calendar.hours',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/closures/'),
+    body: { date: '2026-12-14', span: 'hours', from: '16:00', to: '17:00' },
+  },
+]
+
+describe('cr-8-T5: the permission table, through the fetch handler (R87, BA-46)', () => {
+  for (const c of CASES) {
+    for (const role of ROLES) {
+      const allowed = policyOf(role, c.action) !== 'no'
+      it(`R87: ${c.action} ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
+        const s = await as(role)
+        const url = await c.setup(s)
+        const before = await snapshot(s)
+        const res = c.method === 'GET' ? await s.get(url) : await s.post(url, c.body ?? {})
+        const home = role === 'patient' ? '/portal/' : '/staff/'
+        if (allowed) {
+          expect(res.statusCode, url).not.toBe(403)
+          if (res.statusCode === 303) expect(res.headers.location).not.toBe(home)
+          expect(res.statusCode).toBeLessThan(500)
+          return
+        }
+        if (c.method === 'GET') {
+          expect(res.statusCode, url).toBe(303)
+          expect(res.headers.location).toBe(home)
+        } else {
+          expect(res.statusCode, url).toBe(403)
+        }
+        expect(await snapshot(s)).toBe(before)
+      })
+    }
+  }
+
+  it('P8: a staff session GET of a patient page goes to /staff/; its POST is 403', async () => {
+    const s = await as('assistant')
+    expect((await s.get('/portal/')).headers.location).toBe('/staff/')
+    expect((await s.get('/en/portal/visits/')).headers.location).toBe('/en/staff/')
+    expect((await s.post('/portal/switch/', { patient: '1' })).statusCode).toBe(403)
+  })
+
+  it('P8: /staff/admin/ is the admin’s only: a doctor GET goes home, a POST is 403', async () => {
+    const s = await as('doctor')
+    expect((await s.get('/staff/admin/')).headers.location).toBe('/staff/')
+    expect((await s.post('/staff/admin/users/', {})).statusCode).toBe(403)
+    const admin = await as('admin')
+    // No admin page exists yet (cr-8-T38): the guard lets the admin through to a 404.
+    expect((await admin.get('/staff/admin/')).statusCode).toBe(404)
+  })
+
+  it('P8: a patient session GET of a staff page goes to /portal/, under /en to /en/portal/', async () => {
+    const s = await as('patient')
+    expect((await s.get('/staff/')).headers.location).toBe('/portal/')
+    expect((await s.get('/en/staff/day/')).headers.location).toBe('/en/portal/')
+  })
+})
+
+describe('cr-8-T5: the table as data (user note 2, D35)', () => {
+  it('the admin column allows every action', () => {
+    for (const action of Object.keys(PERMISSIONS) as PortalAction[]) {
+      expect(policyOf('admin', action), action).toBe('yes')
+      expect(allows('admin', action)).toBe(true)
+    }
+  })
+
+  it('a patient may make only portal actions and its own password; staff no portal action', () => {
+    for (const action of Object.keys(PERMISSIONS) as PortalAction[]) {
+      const patientMay = action.startsWith('portal.') || action === 'own.password'
+      expect(allows('patient', action), action).toBe(patientMay)
+      for (const role of ['doctor', 'assistant'] as const) {
+        if (action.startsWith('portal.'))
+          expect(allows(role, action), `${action} ${role}`).toBe(false)
+      }
+    }
+  })
+
+  it('a route with no access named is refused (deny by default)', () => {
+    for (const role of ROLES) expect(allows(role, undefined)).toBe(false)
+  })
+})
+
+describe('cr-8-T5: every portal route names its access (D35)', () => {
+  /** The portal routes with no access, as `METHOD pattern`. */
+  function unlisted(table: RouteTable): string[] {
+    return table
+      .list()
+      .filter((r) => isPortalPath(r.pattern.replace(/:[a-z]+/g, '1')) && r.access === undefined)
+      .map((r) => `${r.method} ${r.pattern}`)
+  }
+
+  it('fails for a route without one: a deliberately unlisted route is found, and refused at run time', async () => {
+    const held: { table: RouteTable | null } = { table: null }
+    let reached = false
+    const t = await staffWorker(d1(), {
+      extend: (routes) => {
+        held.table = routes
+        routes.get('/staff/unlisted-test/', () => {
+          reached = true
+          return Promise.resolve(new Response('reached'))
+        })
+      },
+    })
+    const table = held.table
+    if (table === null) throw new Error('no route table')
+    expect(unlisted(table)).toEqual(['GET /staff/unlisted-test/'])
+    const s = await signedIn(t)
+    const res = await s.get('/staff/unlisted-test/')
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/staff/')
+    expect(reached).toBe(false)
+  })
+
+  it('the Worker’s own portal routes all name one', async () => {
+    const held: { table: RouteTable | null } = { table: null }
+    await staffWorker(d1(), {
+      extend: (routes) => {
+        held.table = routes
+      },
+    })
+    const table = held.table
+    if (table === null) throw new Error('no route table')
+    const portal = table.list().filter((r) => isPortalPath(r.pattern.replace(/:[a-z]+/g, '1')))
+    expect(portal.length).toBeGreaterThan(30)
+    expect(unlisted(table)).toEqual([])
+  })
+})
+
+describe('cr-8-T5: audit lines of sign-in, sign-out and password change (R88, P14)', () => {
+  interface Line {
+    actor: number | null
+    acting_admin: number | null
+    action: string
+    patient_id: number | null
+    target_login: number | null
+    fields: string
+  }
+
+  it('R88: sign-in ok and wrong (known and unknown), sign-out and password change write one line each, with no password, phone or email', async () => {
+    const t = await staffWorker(d1())
+    const email = 'patient.audit@example.com'
+    const id = await insertAccount(t.db, '2000011', HASH, { role: 'patient', email })
+    const post = (body: Record<string, string>, headers: Record<string, string> = {}) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/sign-in/',
+        headers: { 'content-type': FORM, ...SAME, ...headers },
+        payload: encode(body),
+      })
+    expect((await post({ user: email, pass: 'wrong password' })).statusCode).toBe(401)
+    expect((await post({ user: 'unknown@example.com', pass: 'wrong password' })).statusCode).toBe(
+      401,
+    )
+    const ok = await post({ user: email, pass: PASSWORD })
+    expect(ok.statusCode).toBe(303)
+    const s = await signedIn(t, '2000011', PASSWORD)
+    const next = 'another password 2'
+    expect(
+      (await s.post('/password/', { current: PASSWORD, new: next, again: next })).statusCode,
+    ).toBe(303)
+    expect((await s.post('/sign-out/')).statusCode).toBe(303)
+    expect(cookieOf(ok)).not.toBe('')
+
+    const lines = await rows<Line>(
+      t.db,
+      'SELECT actor, acting_admin, action, patient_id, target_login, fields FROM audit ORDER BY id',
+    )
+    const line = (action: string, actor: number | null, fields = ''): Line => ({
+      actor,
+      acting_admin: null,
+      action,
+      patient_id: null,
+      target_login: actor,
+      fields,
+    })
+    expect(lines).toEqual([
+      line('sign_in_wrong', id),
+      line('sign_in_wrong', null),
+      line('sign_in', id),
+      line('sign_in', id),
+      line('password_change', id, 'password'),
+      line('sign_out', id),
+    ])
+    const text = JSON.stringify(await rows(t.db, 'SELECT * FROM audit'))
+    for (const secret of [PASSWORD, next, email, '2000011', PHONES.mobile, 'unknown@example.com']) {
+      expect(text).not.toContain(secret)
+    }
+  })
+
+  it('R88: a refused sign-in for a locked login is audited too, keyed by login', async () => {
+    const t = await staffWorker(d1())
+    const id = await insertAccount(t.db, '2000012', HASH, { role: 'patient' })
+    for (let i = 0; i < 6; i += 1) {
+      await t.app.inject({
+        method: 'POST',
+        url: '/sign-in/',
+        headers: { 'content-type': FORM, ...SAME },
+        payload: encode({ user: '2000012', pass: `wrong ${String(i)}` }),
+      })
+    }
+    const actions = await rows<{ action: string; actor: number }>(
+      t.db,
+      'SELECT action, actor FROM audit ORDER BY id',
+    )
+    expect(actions.map((a) => a.action)).toEqual([
+      ...Array<string>(5).fill('sign_in_wrong'),
+      'sign_in_locked',
+    ])
+    expect(actions.every((a) => a.actor === id)).toBe(true)
+  })
+
+  it('audit(): a value in place of a field name is refused', async () => {
+    const { audit } = await import('../src/audit.js')
+    const t = await staffWorker(d1())
+    expect(() =>
+      audit({ db: t.db, now: 0, session: null }, 'password_change', { fields: ['0912 000 0001'] }),
+    ).toThrow(/field name/)
+    expect(() =>
+      audit({ db: t.db, now: 0, session: null }, 'password_change', {
+        fields: ['someone@example.com'],
+      }),
+    ).toThrow(/field name/)
+  })
+})
