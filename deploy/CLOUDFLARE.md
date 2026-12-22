@@ -13,6 +13,12 @@ Commands starting with `npx wrangler` or `npm run` are run on your Mac in the re
 `product/` folder after `npm ci`. Wrangler is installed with the project (version 4.176.1); no
 global install is needed.
 
+**Your commands on the live database need `-c deploy/d1-remote.toml`** (steps 5, 8 and 9 show
+it). `wrangler.toml` holds a placeholder database id, which only the deploy workflow replaces, on
+its runner. Without the flag Wrangler looks for that placeholder, which is not your database. The
+file named by the flag holds no id, so Wrangler finds `clinic` by its name in your account. There
+is no id to copy, and do not write one into `wrangler.toml`.
+
 ## What you need
 
 - A Cloudflare account with the zone `drferdousi.com` on it (its nameservers already at Cloudflare).
@@ -107,10 +113,11 @@ interface):
    with it can be checked: store a new key and run `staff:sql` again for every account.
 
 4. The command also writes a small SQL file in your temporary folder (it holds a hash, never the
-   password) and prints a line like the following. Run exactly that line:
+   password) and prints a `wrangler d1 execute` line with its path. Do not run the printed line
+   as it is: run this one, which has `-c deploy/d1-remote.toml`, with the printed path at the end:
 
    ```
-   npx wrangler d1 execute clinic --remote --file <the printed path>
+   npx wrangler d1 execute clinic --remote -c deploy/d1-remote.toml --file <the printed path>
    ```
 
 5. Delete the SQL file. Then open `https://drferdousi.com/staff/` and sign in with the user name
@@ -171,13 +178,15 @@ Its DNS must be on Cloudflare for a Redirect Rule to work.
 D1 keeps the database's history for 7 days on the free plan (30 on Workers Paid).
 
 ```
-npx wrangler d1 time-travel info clinic
-npx wrangler d1 time-travel restore clinic --timestamp=<time, e.g. 2026-12-30T09:00:00Z>
+npx wrangler d1 time-travel info clinic -c deploy/d1-remote.toml
+npx wrangler d1 time-travel restore clinic -c deploy/d1-remote.toml --timestamp=<time, e.g. 2026-12-30T09:00:00Z>
 ```
 
 `info` shows the current bookmark and the restorable period. `restore` rewinds the whole
 database to that moment, so everything written after it is lost; it prints the bookmark from
-before the restore, so you can undo it with `--bookmark=<that value>`.
+before the restore, so you can undo it by running `restore` again with `--bookmark=<that value>`
+in place of `--timestamp`. Keep `-c deploy/d1-remote.toml` on it, also when a command that
+Wrangler prints comes without it.
 
 ## 9. Manual export (your own copy)
 
@@ -185,7 +194,7 @@ Time Travel is shorter than the 30 days the clinic's own backup kept. Take a cop
 (for example weekly) and keep it off the Mac's synced folders; it holds patient data:
 
 ```
-npx wrangler d1 export clinic --remote --output=clinic-$(date +%F).sql
+npx wrangler d1 export clinic --remote -c deploy/d1-remote.toml --output=clinic-$(date +%F).sql
 ```
 
 The file is plain SQL. Treat it like the database: encrypt it or keep it on an encrypted disk,
@@ -211,4 +220,5 @@ static files included, goes through the Worker; see plan section 1).
 | "Check that the two Cloudflare secrets are set" fails | Step 3 was not done, or a name is misspelled. |
 | A step with `d1` or `deploy` answers 10000 or "Authentication error" | The token lacks a permission of step 2, or its zone/account resources are wrong. Edit the token, then run the workflow again. |
 | "Check the live site" fails | Open the page in a browser. Wait a few minutes after the first deploy (certificate), then run the workflow again. |
+| A `d1` command on your Mac says the database was not found | `-c deploy/d1-remote.toml` is missing (see the top of this guide), or the deploy of step 4 has not run yet. |
 | Staff cannot sign in, everything else works | `STAFF_PASSWORD_KEY` is not stored (step 5, item 3), or the account was not created (item 4). |

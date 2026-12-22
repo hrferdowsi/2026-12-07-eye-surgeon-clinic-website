@@ -31,11 +31,13 @@ async function textUpTo(request: Request, limit: number): Promise<string | null>
   return new TextDecoder().decode(all)
 }
 
-/** Fields as Fastify's form parser gives them: a field sent twice is a list. */
+/** Fields as Fastify's form parser gives them: a field sent twice is a list. The object has no
+ *  prototype (as fast-querystring's), so a field named `constructor`, `__proto__`, `toString` or
+ *  `valueOf` is an ordinary field that no form reads, never an inherited member (rule 5). */
 export function parseForm(text: string): FormBody {
-  const fields: Record<string, string | string[]> = {}
+  const fields = Object.create(null) as Record<string, string | string[]>
   for (const [key, value] of new URLSearchParams(text)) {
-    const had = fields[key]
+    const had = Object.hasOwn(fields, key) ? fields[key] : undefined
     fields[key] = had === undefined ? value : [...(typeof had === 'string' ? [had] : had), value]
   }
   return fields
