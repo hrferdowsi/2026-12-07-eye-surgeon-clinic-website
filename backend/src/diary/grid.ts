@@ -10,7 +10,7 @@ import {
   type SiteConfig,
   type TehranDate,
 } from '@clinic/shared/core'
-import type { Span } from '../db/index.js'
+import type { Span } from '../db/rows-types.js'
 
 export const seconds = (instant: Instant): number => Date.parse(instant) / 1000
 export const instantAt = (s: number): Instant => toInstant(new Date(s * 1000))

@@ -1,7 +1,7 @@
 // Running bound statements on D1 (standards 13f, "D1 rules"): every value is bound, never written
 // into the SQL text. A rule that limits a write is checked inside the write, and the caller reads
 // `meta.changes`; `last_row_id` is read only when one row was written (cycle-1 probe).
-import type { D1Database, D1Result, D1Value } from '../bindings.js'
+import type { D1Database, D1PreparedStatement, D1Result, D1Value } from '../bindings.js'
 
 export async function all<T>(db: D1Database, sql: string, ...values: D1Value[]): Promise<T[]> {
   return (
@@ -53,13 +53,13 @@ export async function guardedInsert(
   sql: string,
   values: D1Value[],
 ): Promise<Inserted> {
+  return guardedRun(table, db.prepare(sql).bind(...values))
+}
+
+/** guardedInsert for a statement already bound. */
+export async function guardedRun(table: string, statement: D1PreparedStatement): Promise<Inserted> {
   try {
-    const id = insertedId(
-      await db
-        .prepare(sql)
-        .bind(...values)
-        .run(),
-    )
+    const id = insertedId(await statement.run())
     return id === null ? { kind: 'refused' } : { kind: 'inserted', id }
   } catch (err) {
     const column = uniqueColumn(err, table)

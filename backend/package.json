@@ -18,6 +18,7 @@
     "build": "tsc -b tsconfig.build.json",
     "test": "tsc -b tsconfig.build.json && vitest run && vitest run -c worker/vitest.config.ts",
     "bench:worker": "tsc -b tsconfig.build.json && tsc -p worker/tsconfig.json --noEmit false --outDir worker/dist --rootDir worker/src && node worker/bench/cpu.mjs",
+    "staff:sql": "tsc -b tsconfig.build.json && tsc -p worker/tsconfig.json --noEmit false --outDir worker/dist --rootDir worker/src && node worker/scripts/staff-sql.mjs",
     "dev": "cd .. && OUT_DIR=${OUT_DIR:-out} node backend/dist/main.js",
     "seed": "cd .. && node backend/dist/commands/seed.js",
     "staff:add": "cd .. && node backend/dist/commands/staff.js add",

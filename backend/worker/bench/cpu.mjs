@@ -6,8 +6,11 @@
 // proxy's own work in this process (serialising each query and its rows) is not the Worker's: it
 // is measured while any D1 call is in flight and shown apart, and the Worker's figure is the
 // total less it. Both are printed.
+// The staff day and week (cr-7-T4) run signed in, on a diary with every other time of the window
+// booked and 60 requests.
 // Target: p95 under 5 ms for public routes. Usage: `npm run build` once, then
 // `npm run bench:worker -w backend` (the script compiles the Worker to backend/worker/dist first).
+import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
@@ -18,6 +21,7 @@ import { BODIES } from '@clinic/shared/fixtures'
 import { createRendererFrom, parseRenderData } from '@clinic/web/renderer'
 import { getPlatformProxy } from 'wrangler'
 import { createWorker } from '../dist/app.js'
+import { generatePassword, hashPassword } from '../dist/password.js'
 
 const cpuMs = (used) => (used.user + used.system) / 1000
 const WARM = 30
@@ -123,7 +127,14 @@ const worker = createWorker({
   sink: () => undefined,
 })
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(3)))
-const env = { DB: db, ASSETS, ENVIRONMENT: 'development', CLIENT_HASH_KEY: KEY }
+const STAFF_KEY = randomBytes(32).toString('base64')
+const env = {
+  DB: db,
+  ASSETS,
+  ENVIRONMENT: 'development',
+  CLIENT_HASH_KEY: KEY,
+  STAFF_PASSWORD_KEY: STAFF_KEY,
+}
 
 /** The first bookable time of the window, as the form's slot value. */
 function firstSlot() {
@@ -146,9 +157,9 @@ const form = (fields) => {
   return params.toString()
 }
 
-function request(method, path, fields) {
+function request(method, path, fields, extra = {}) {
   serial += 1
-  const headers = { 'cf-connecting-ip': address() }
+  const headers = { 'cf-connecting-ip': address(), ...extra }
   if (fields === undefined) return new Request(`http://localhost${path}`, { method, headers })
   return new Request(`http://localhost${path}`, {
     method,
@@ -173,6 +184,90 @@ async function oneBooking() {
   if (res.status !== 303) throw new Error(`bench: booking answered ${String(res.status)}`)
   const row = await db.prepare('SELECT reference, phone FROM booking').first()
   return { ticket: location, ref: row.reference, tel: fields.tel }
+}
+
+/** A signed-in staff session on a busy diary: every other grid time of the window booked (some
+ *  cancelled, some confirmed), 60 requests, one closed afternoon. Returns the cookie and a day. */
+async function staffDiary() {
+  await reset()
+  await db.batch(
+    ['staff_notice', 'session', 'staff_account'].map((t) => db.prepare(`DELETE FROM ${t}`)),
+  )
+  const now = Math.floor(NOW_MS / 1000)
+  const w = windowAt(config, now)
+  const times = windowDates(w).flatMap((d) => gridOf(config, d))
+  const length = config.booking.slot_minutes * 60
+  const bookings = times
+    .filter((_, i) => i % 2 === 0)
+    .map((t, i) =>
+      db
+        .prepare(
+          `INSERT INTO booking (reference, view_key, starts_at, ends_at, status, confirmed_at, name,
+             phone, is_child, age, reason, note, heard_from, lang, source, created_at)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, '', ?12, ?13, ?14, ?15)`,
+        )
+        .bind(
+          String(30_000_000 + i),
+          `bench-view-${String(i).padStart(11, '0')}`,
+          t,
+          t + length,
+          i % 7 === 3 ? 'cancelled' : 'booked',
+          i % 3 === 0 ? now : null,
+          BODIES.booking.name,
+          `+98912000${String(1000 + i).slice(-4)}`,
+          i % 4 === 0 ? 1 : 0,
+          i % 4 === 0 ? 8 : null,
+          'strabismus',
+          i % 2 === 0 ? 'search' : null,
+          ['fa', 'en', 'ar', 'tg'][i % 4],
+          i % 5 === 0 ? 'staff' : 'web',
+          now - (i % 10) * 86_400,
+        ),
+    )
+  const requests = Array.from({ length: 60 }, (_, i) =>
+    db
+      .prepare(
+        `INSERT INTO request (reference, view_key, kind, status, cause, name, phone, email, country,
+           reach_by, reason, preferred_days, lang, created_at)
+         VALUES (?1, ?2, ?3, ?4, 'chosen', ?5, ?6, ?7, ?8, ?9, 'eyelids', 'sat,wed', 'fa', ?10)`,
+      )
+      .bind(
+        String(40_000_000 + i),
+        `bench-req-${String(i).padStart(12, '0')}`,
+        i % 4 === 0 ? 'abroad' : 'call',
+        ['new', 'called', 'closed'][i % 3],
+        BODIES.booking.name,
+        i % 4 === 0 ? null : `+98912000${String(5000 + i).slice(-4)}`,
+        i % 4 === 0 ? `p${String(i)}@example.test` : null,
+        i % 4 === 0 ? 'OM' : null,
+        i % 4 === 0 ? 'email' : 'call',
+        now - (i % 7) * 86_400,
+      ),
+  )
+  await db.batch([...bookings, ...requests])
+  const day = windowDates(w).find((d) => gridOf(config, d).length > 0)
+  const first = gridOf(config, day)[0]
+  await db
+    .prepare(
+      "INSERT INTO closure (starts_at, ends_at, note, created_by, created_at) VALUES (?1, ?2, '', NULL, ?3)",
+    )
+    .bind(first + 6 * length, first + 10 * length, now)
+    .run()
+  const token = randomBytes(32).toString('base64url')
+  const pass = generatePassword()
+  const account = await db
+    .prepare(
+      "INSERT INTO staff_account (username, password_hash, created_at) VALUES ('bench', ?2, ?1) RETURNING id",
+    )
+    .bind(now, await hashPassword(pass, STAFF_KEY))
+    .first()
+  await db
+    .prepare(
+      'INSERT INTO session (token_hash, account_id, csrf, created_at, last_seen_at) VALUES (?1, ?2, ?3, ?4, ?4)',
+    )
+    .bind(createHash('sha256').update(token).digest('hex'), account.id, 'bench-csrf', now)
+    .run()
+  return { cookie: `staff=${token}`, day, pass }
 }
 
 const routes = [
@@ -205,6 +300,28 @@ const routes = [
     expect: 303,
   },
   { name: 'GET /healthz', make: () => request('GET', '/healthz') },
+  {
+    name: 'POST /staff/sign-in/ (staff, right password)',
+    setup: staffDiary,
+    make: (s) =>
+      request(
+        'POST',
+        '/staff/sign-in/',
+        { user: 'bench', pass: s.pass },
+        { origin: 'http://localhost' },
+      ),
+    expect: 303,
+  },
+  {
+    name: 'GET /staff/day/{date}/ (staff, busy day)',
+    setup: staffDiary,
+    make: (s) => request('GET', `/staff/day/${s.day}/`, undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'GET /staff/week/ (staff, current week)',
+    setup: staffDiary,
+    make: (s) => request('GET', '/staff/week/', undefined, { cookie: s.cookie }),
+  },
 ]
 
 const at = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))]
@@ -250,13 +367,13 @@ process.stdout.write(
   `Worker CPU per request, ms (${String(RUNS)} runs after ${String(WARM)} warm-up; Node ${process.version})\n`,
 )
 process.stdout.write(
-  `${pad('route', 40)}${pad('median', 9)}${pad('p95', 9)}${pad('p95 total', 11)}${pad('D1 proxy', 10)}\n`,
+  `${pad('route', 46)}${pad('median', 9)}${pad('p95', 9)}${pad('p95 total', 11)}${pad('D1 proxy', 10)}\n`,
 )
 for (const r of results) {
   const over =
     r.p95 > TARGET_MS ? `  OVER ${String(TARGET_MS)} ms by ${(r.p95 - TARGET_MS).toFixed(2)}` : ''
   process.stdout.write(
-    `${pad(r.route, 40)}${pad(r.median.toFixed(2), 9)}${pad(r.p95.toFixed(2), 9)}` +
+    `${pad(r.route, 46)}${pad(r.median.toFixed(2), 9)}${pad(r.p95.toFixed(2), 9)}` +
       `${pad(r.total.toFixed(2), 11)}${pad(r.proxy.toFixed(2), 10)}${over}\n`,
   )
 }
@@ -264,9 +381,9 @@ process.stdout.write(
   'median and p95: the Worker (total less the local D1 proxy); p95 total: everything measured; ' +
     'D1 proxy: median CPU of the local proxy per request.\n',
 )
-const over = results.filter((r) => r.p95 > TARGET_MS)
+const over = results.filter((r) => r.p95 > TARGET_MS && !r.route.includes('(staff'))
 process.stdout.write(
   over.length === 0
-    ? `Every route is under ${String(TARGET_MS)} ms at p95.\n`
-    : `Over ${String(TARGET_MS)} ms at p95: ${over.map((r) => r.route).join('; ')}\n`,
+    ? `Every public route is under ${String(TARGET_MS)} ms at p95.\n`
+    : `Public routes over ${String(TARGET_MS)} ms at p95: ${over.map((r) => r.route).join('; ')}\n`,
 )

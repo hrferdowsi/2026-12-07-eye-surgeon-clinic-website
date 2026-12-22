@@ -1,15 +1,14 @@
 // cr-7-T2, the divergence guard (plan "The Node server stays"): after `wrangler d1 migrations
 // apply DB --local`, the D1 schema equals, table by table, the one backend's openDatabase makes.
-// Only the Worker's own `staff_notice` (cr-7-T4) is excepted.
-import { spawnSync } from 'node:child_process'
+// Only the Worker's own `staff_notice` (cr-7-T4, migrations/0002_staff_notice.sql) is excepted,
+// and it must be there.
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { closeDatabase, openDatabase } from '../../src/db/index.js'
 import type { D1Database } from '../src/bindings.js'
-import { localD1, TEST_CONFIG, type LocalD1 } from './helpers/d1.js'
+import { localD1, wranglerD1Local, type LocalD1 } from './helpers/d1.js'
 
 interface Entry {
   type: string
@@ -63,34 +62,7 @@ describe('cr-7-T2: the D1 schema equals the Node schema', () => {
 
   beforeAll(async () => {
     // The real migration path: wrangler's own `d1 migrations apply`, local only.
-    const cli = createRequire(import.meta.url).resolve('wrangler')
-    const wrangler = join(dirname(cli), '..', 'bin', 'wrangler.js')
-    const run = spawnSync(
-      process.execPath,
-      [
-        wrangler,
-        'd1',
-        'migrations',
-        'apply',
-        'DB',
-        '--local',
-        '--persist-to',
-        dir,
-        '--config',
-        TEST_CONFIG,
-      ],
-      {
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          CI: '1',
-          WRANGLER_SEND_METRICS: 'false',
-          WRANGLER_HIDE_BANNER: 'true',
-        },
-        cwd: join(TEST_CONFIG, '..'),
-      },
-    )
-    applied = { status: run.status, output: run.stdout + run.stderr }
+    applied = wranglerD1Local(['migrations', 'apply', 'DB'], dir)
     // --persist-to <dir> keeps its state under <dir>/v3, where getPlatformProxy's path points.
     d1 = await localD1({ migrate: false, dir: join(dir, 'v3') })
     const nodeDir = mkdtempSync(join(tmpdir(), 'clinic-worker-node-'))
@@ -105,9 +77,23 @@ describe('cr-7-T2: the D1 schema equals the Node schema', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it('wrangler d1 migrations apply --local applies 0001_schema.sql', () => {
+  it('wrangler d1 migrations apply --local applies 0001_schema.sql and 0002_staff_notice.sql', () => {
     expect(applied.status, applied.output).toBe(0)
     expect(applied.output).toContain('0001_schema.sql')
+    expect(applied.output).toContain('0002_staff_notice.sql')
+  })
+
+  it('cr-7-T4: the declared exception is exactly staff_notice, keyed by its session', async () => {
+    const d1Schema = await listing(d1.db)
+    const workerOnly = d1Schema
+      .filter((e) => e.type === 'table' && !/^(sqlite_|_cf_|d1_migrations$)/.test(e.name))
+      .filter((e) => !node.some((n) => n.name === e.name))
+      .map((e) => e.name)
+    expect(workerOnly).toEqual([...WORKER_ONLY])
+    const notice = d1Schema.find((e) => e.name === 'staff_notice')
+    expect(notice?.sql).toMatch(
+      /session_id INTEGER PRIMARY KEY REFERENCES session \(id\) ON DELETE CASCADE/,
+    )
   })
 
   it('every table and index of the Node schema is on D1 with the same SQL, and nothing more', async () => {

@@ -1,49 +1,10 @@
 // What the staff pages read and change on `booking` and `request` (R31 to R34, R36, R32a, R37).
 // Every list is bounded: a day, a page of 50, or a find capped at FIND_LIMIT.
-import type { HeardFrom, Lang } from '@clinic/shared'
 import type { Db } from './open.js'
+import type { BookingRow, RequestRow } from './rows-types.js'
 import { perConnection } from './statements.js'
 
-/** A booking as the staff see it: every column but the view key and the form token. */
-export interface BookingRow {
-  id: number
-  reference: string
-  starts_at: number
-  ends_at: number
-  status: 'booked' | 'cancelled'
-  confirmed_at: number | null
-  cancelled_by: 'patient' | 'staff' | null
-  name: string
-  phone: string
-  is_child: 0 | 1
-  age: number | null
-  reason: string
-  note: string
-  heard_from: HeardFrom | null
-  lang: Lang
-  source: 'web' | 'staff'
-}
-
-export interface RequestRow {
-  id: number
-  reference: string
-  kind: 'call' | 'abroad'
-  status: 'new' | 'called' | 'closed'
-  cause: 'chosen' | 'none_free' | 'paused'
-  name: string
-  phone: string | null
-  email: string | null
-  country: string | null
-  country_other: string | null
-  reach_by: 'call' | 'whatsapp' | 'email'
-  reason: string
-  preferred_days: string
-  note: string
-  lang: Lang
-  created_at: number
-  closed_at: number | null
-  booking_id: number | null
-}
+export type { BookingRow, RequestRow } from './rows-types.js'
 
 export const REQUESTS_PER_PAGE = 50
 /** Find by phone (R36): the most recent records of one number; more is never useful on a phone. */

@@ -1,9 +1,12 @@
 // What the staff pages read and change on `booking` and `request` (R31 to R34, R36, R32a, R37;
 // ported from backend/src/db/staff-records.ts). Every list is bounded: a day, a page of 50, or a
-// find capped at FIND_LIMIT. The routes that use them are cr-7-T4.
+// find capped at FIND_LIMIT. A change that writes more than one row is one batch, each dependent
+// write guarded in its own WHERE and its `changes` checked (standards 13f).
 import type { HeardFrom, Lang } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
-import { all, changes, first } from './run.js'
+import { bookingInsert, type NewBooking } from './bookings.js'
+import type { NewClosure } from './closures.js'
+import { all, changes, first, insertedId, uniqueColumn, type Inserted } from './run.js'
 
 /** A booking as the staff see it: every column but the view key and the form token. */
 export interface BookingRow {
@@ -118,6 +121,84 @@ export async function confirmBooking(db: D1Database, id: number, at: number): Pr
     at,
   )
   return n === 1
+}
+
+/** R34, a booking taken by the office, in one batch when it comes from a request: the guarded
+ *  insert (no web limits; also refused when the request is gone), then the request closed and
+ *  pointing to the new booking, guarded by the insert having written its row. */
+export async function insertStaffBooking(
+  db: D1Database,
+  row: NewBooking,
+  requestId: number | null,
+): Promise<Inserted> {
+  const statements = [bookingInsert(db, row, null, requestId)]
+  if (requestId !== null) {
+    statements.push(
+      db
+        .prepare(
+          `UPDATE request SET status = 'closed', closed_at = coalesce(closed_at, ?2),
+             booking_id = (SELECT id FROM booking WHERE view_key = ?3)
+           WHERE id = ?1 AND changes() = 1`,
+        )
+        .bind(requestId, row.created_at, row.view_key),
+    )
+  }
+  let results
+  try {
+    results = await db.batch(statements)
+  } catch (err) {
+    const column = uniqueColumn(err, 'booking')
+    if (column === null) throw err
+    return { kind: 'unique', column }
+  }
+  const [made, closed] = results
+  const id = made === undefined ? null : insertedId(made)
+  if (id === null) return { kind: 'refused' }
+  if (requestId !== null && closed?.meta.changes !== 1) {
+    throw new Error('request: the booking was made but the request was not closed')
+  }
+  return { kind: 'inserted', id }
+}
+
+/** R32, the office's cancel in one batch: the booking (this id and reference, still booked) is
+ *  cancelled, and with `closure` the time is closed, guarded by the cancel having changed its row.
+ *  False when nothing was cancelled (already cancelled, or gone). */
+export async function cancelByStaffBatch(
+  db: D1Database,
+  booking: { id: number; reference: string },
+  at: number,
+  closure: NewClosure | null,
+): Promise<boolean> {
+  const statements = [
+    db
+      .prepare(
+        `UPDATE booking SET status = 'cancelled', cancelled_by = 'staff', cancelled_at = ?3
+         WHERE id = ?1 AND reference = ?2 AND status = 'booked'`,
+      )
+      .bind(booking.id, booking.reference, at),
+  ]
+  if (closure !== null) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO closure (starts_at, ends_at, note, created_by, created_at)
+           SELECT ?1, ?2, ?3, ?4, ?5 WHERE changes() = 1`,
+        )
+        .bind(
+          closure.starts_at,
+          closure.ends_at,
+          closure.note,
+          closure.created_by,
+          closure.created_at,
+        ),
+    )
+  }
+  const [cancelled, closed] = await db.batch(statements)
+  if (cancelled?.meta.changes !== 1) return false
+  if (closure !== null && closed?.meta.changes !== 1) {
+    throw new Error('closure: the booking was cancelled but its time was not closed')
+  }
+  return true
 }
 
 export async function editBooking(

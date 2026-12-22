@@ -2,8 +2,8 @@
 // UTC seconds. A booking is written by one guarded statement (plan section 1, "Transactions"):
 // the rules that limit it are checked inside the insert, not before it across an await.
 import type { AllLang } from '@clinic/shared/core'
-import type { D1Database } from '../bindings.js'
-import { all, changes, first, guardedInsert, type Inserted } from './run.js'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { all, changes, first, guardedRun, type Inserted } from './run.js'
 
 export interface NewBooking {
   reference: string
@@ -56,28 +56,31 @@ export interface WebGuards {
 
 const RECORD = 'id, reference, view_key, starts_at, ends_at, status, phone, created_at'
 
-/** Inserts the booking unless, at that instant, a booked booking or a closure overlaps its time,
- *  a request holds its reference, or (web) the number or the day is at its limit. The partial
- *  unique index `booking_one_per_time` stays the last guard of criterion 6. */
-export function insertBookingGuarded(
+/** The guarded insert of a booking: it writes the row unless, at that instant, a booked booking or
+ *  a closure overlaps its time, a request holds its reference, (web) the number or the day is at
+ *  its limit, or (`requestId`, R34) that request no longer exists. The partial unique index
+ *  `booking_one_per_time` stays the last guard of criterion 6. A statement, so a batch can hold it. */
+export function bookingInsert(
   db: D1Database,
   row: NewBooking,
   web: WebGuards | null,
-): Promise<Inserted> {
-  return guardedInsert(
-    db,
-    'booking',
-    `INSERT INTO booking (reference, view_key, form_token, starts_at, ends_at, name, phone,
-       is_child, age, reason, note, heard_from, lang, source, created_at)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
-     WHERE NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND starts_at < ?5 AND ends_at > ?4)
-       AND NOT EXISTS (SELECT 1 FROM closure WHERE starts_at < ?5 AND ends_at > ?4)
-       AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ?1)
-       AND (?16 IS NULL OR (SELECT count(*) FROM booking
-             WHERE phone = ?7 AND status = 'booked' AND ends_at > ?17) < ?16)
-       AND (?18 IS NULL OR (SELECT count(*) FROM booking
-             WHERE source = 'web' AND created_at >= ?19 AND created_at < ?20) < ?18)`,
-    [
+  requestId: number | null = null,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO booking (reference, view_key, form_token, starts_at, ends_at, name, phone,
+         is_child, age, reason, note, heard_from, lang, source, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
+       WHERE NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND starts_at < ?5 AND ends_at > ?4)
+         AND NOT EXISTS (SELECT 1 FROM closure WHERE starts_at < ?5 AND ends_at > ?4)
+         AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ?1)
+         AND (?16 IS NULL OR (SELECT count(*) FROM booking
+               WHERE phone = ?7 AND status = 'booked' AND ends_at > ?17) < ?16)
+         AND (?18 IS NULL OR (SELECT count(*) FROM booking
+               WHERE source = 'web' AND created_at >= ?19 AND created_at < ?20) < ?18)
+         AND (?21 IS NULL OR EXISTS (SELECT 1 FROM request WHERE id = ?21))`,
+    )
+    .bind(
       row.reference,
       row.view_key,
       row.form_token,
@@ -98,8 +101,17 @@ export function insertBookingGuarded(
       web?.ceiling.max ?? null,
       web?.ceiling.from ?? null,
       web?.ceiling.to ?? null,
-    ],
-  )
+      requestId,
+    )
+}
+
+/** Runs bookingInsert alone: written, refused by its guard, or refused by a unique constraint. */
+export function insertBookingGuarded(
+  db: D1Database,
+  row: NewBooking,
+  web: WebGuards | null,
+): Promise<Inserted> {
+  return guardedRun('booking', bookingInsert(db, row, web))
 }
 
 export function bookingByViewKey(db: D1Database, viewKey: string): Promise<BookingRecord | null> {
@@ -171,24 +183,6 @@ export async function webBookingsCreated(
     to,
   )
   return row?.n ?? 0
-}
-
-/** Returns false when the booking does not exist or is already cancelled. */
-export async function cancelBooking(
-  db: D1Database,
-  id: number,
-  by: 'patient' | 'staff',
-  at: number,
-): Promise<boolean> {
-  const n = await changes(
-    db,
-    `UPDATE booking SET status = 'cancelled', cancelled_by = ?2, cancelled_at = ?3
-     WHERE id = ?1 AND status = 'booked'`,
-    id,
-    by,
-    at,
-  )
-  return n === 1
 }
 
 /** R27: the patient's cancel, with the 2-hour rule inside the update: the booking must still be
