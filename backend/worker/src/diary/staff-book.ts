@@ -1,0 +1,169 @@
+// What the office does to the diary (R32, R34; ported from backend/src/diary/staff-book.ts): a
+// booking taken by phone, through the same `isBookable` and guarded insert as a web booking, and a
+// cancel that frees the time or keeps it closed. Each change that writes more than one row is one
+// batch whose dependent write is guarded in its own WHERE (db/staff-records.ts). Refusals are
+// values.
+import { addDays, gridOf, instantAt, seconds, slotSeconds, windowAt } from '@clinic/backend/pure'
+import {
+  fromSlotValue,
+  instantOf,
+  tehranDate,
+  toSlotValue,
+  type DayVM,
+  type SiteConfig,
+  type SlotVM,
+  type StaffBookingData,
+  type TehranDate,
+} from '@clinic/shared/core'
+import type { D1Database } from '../bindings.js'
+import {
+  bookingById,
+  cancelByStaffBatch,
+  insertStaffBooking,
+  referenceUsed,
+  requestById,
+  type BookingRow,
+  type NewBooking,
+} from '../db/index.js'
+import { isBookable } from './book.js'
+import { daysOf } from './calendar.js'
+import { KEY_TRIES, newReference, newViewKey } from './keys.js'
+
+/** The staff window: the web's, without the hours-before limit (openapi.yaml /staff/bookings/). */
+function staffWindow(config: SiteConfig, now: number) {
+  return { ...windowAt(config, now), earliest: now }
+}
+
+/** Free grid times for the staff, by day: every day of the window, or only `date`. */
+export async function staffChoices(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  date: TehranDate | null = null,
+): Promise<DayVM[]> {
+  const w = staffWindow(config, now)
+  const days =
+    date === null
+      ? await daysOf(db, config, w)
+      : await daysOf(db, config, {
+          ...w,
+          today: date,
+          lastDate: date,
+          from: seconds(instantOf(date)),
+          to: seconds(instantOf(addDays(date, 1))),
+        })
+  return days
+    .map((d) => ({ ...d, slots: d.slots.filter((s) => s.state === 'free') }))
+    .filter((d) => d.slots.length > 0)
+}
+
+export type FixedSlot =
+  { kind: 'none' } | { kind: 'free'; slot: SlotVM } | { kind: 'taken'; date: TehranDate }
+
+/** GET /staff/bookings/new/{date}/{time}/: `none` (404) for a time that is not a grid time of the
+ *  day, past or beyond the days-ahead limit; `taken` when it is booked or closed. */
+export async function fixedSlot(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  date: TehranDate,
+  time: string,
+): Promise<FixedSlot> {
+  const asked = fromSlotValue(`${date}T${time}`)
+  if (asked === null) return { kind: 'none' }
+  const start = seconds(asked)
+  const w = staffWindow(config, now)
+  if (start < now || date > w.lastDate || !gridOf(config, date).includes(start)) {
+    return { kind: 'none' }
+  }
+  if (!(await isBookable(db, config, now, start, now))) return { kind: 'taken', date }
+  const startsAt = instantAt(start)
+  return { kind: 'free', slot: { value: toSlotValue(startsAt), startsAt, state: 'free' } }
+}
+
+export type StaffBookResult =
+  { kind: 'booked'; id: number; date: TehranDate } | { kind: 'taken' } | { kind: 'no_request' }
+
+/** POST /staff/bookings/ (R34): no 2-hour rule, per-number limit, ceiling, minimum age or
+ *  agreement; from a request, the request is closed and points to the booking in the same batch. */
+export async function staffBook(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  data: StaffBookingData,
+): Promise<StaffBookResult> {
+  const asked = fromSlotValue(data.slot)
+  const start = asked === null ? null : seconds(asked)
+  const request = data.requestId === null ? null : await requestById(db, data.requestId)
+  if (data.requestId !== null && request === null) return { kind: 'no_request' }
+  if (start === null || !(await isBookable(db, config, now, start, now))) return { kind: 'taken' }
+
+  for (let i = 0; i < KEY_TRIES; i++) {
+    const row: NewBooking = {
+      reference: newReference(),
+      view_key: newViewKey(),
+      form_token: null,
+      starts_at: start,
+      ends_at: start + slotSeconds(config),
+      name: data.name,
+      phone: data.phone.e164,
+      is_child: data.child ? 1 : 0,
+      age: data.child ? data.age : null,
+      reason: data.reason,
+      note: data.note,
+      heard_from: null,
+      // The language the patient wrote the request in; Persian for a call to the office.
+      lang: request?.lang ?? 'fa',
+      source: 'staff',
+      created_at: now,
+    }
+    const result = await insertStaffBooking(db, row, data.requestId)
+    if (result.kind === 'inserted') {
+      return { kind: 'booked', id: result.id, date: tehranDate(instantAt(start)) }
+    }
+    if (result.kind === 'unique') {
+      // Criterion 6: the unique index is the last guard.
+      if (result.column === 'starts_at') return { kind: 'taken' }
+      if (result.column === 'reference' || result.column === 'view_key') continue
+      throw new Error(`booking: unique constraint on ${result.column}`)
+    }
+    // Refused by its own guard: the reference, the request gone meanwhile, or the time.
+    if (await referenceUsed(db, row.reference)) continue
+    if (data.requestId !== null && (await requestById(db, data.requestId)) === null) {
+      return { kind: 'no_request' }
+    }
+    return { kind: 'taken' }
+  }
+  throw new Error('booking: no unused reference')
+}
+
+export type StaffCancelResult =
+  | { kind: 'cancelled'; booking: BookingRow }
+  | { kind: 'already'; booking: BookingRow }
+  | { kind: 'none' }
+
+/** R32: `free=open` makes the time bookable again; `closed` writes a closure over the booking's
+ *  span in the same batch. Cancelling a cancelled booking changes nothing. */
+export async function cancelByStaff(
+  db: D1Database,
+  now: number,
+  id: number,
+  keepClosed: boolean,
+  accountId: number,
+): Promise<StaffCancelResult> {
+  const booking = await bookingById(db, id)
+  if (booking === null) return { kind: 'none' }
+  const closure = keepClosed
+    ? {
+        starts_at: booking.starts_at,
+        ends_at: booking.ends_at,
+        note: '',
+        created_by: accountId,
+        created_at: now,
+      }
+    : null
+  if (!(await cancelByStaffBatch(db, booking, now, closure))) {
+    return (await bookingById(db, id)) === null ? { kind: 'none' } : { kind: 'already', booking }
+  }
+  return { kind: 'cancelled', booking }
+}

@@ -2,6 +2,9 @@
 import type { AllLang } from '@clinic/shared'
 import type { Db } from './open.js'
 import { perConnection } from './statements.js'
+import type { Span } from './rows-types.js'
+
+export type { Span } from './rows-types.js'
 
 export interface NewBooking {
   reference: string
@@ -37,11 +40,6 @@ export interface BookingRecord {
   status: 'booked' | 'cancelled'
   phone: string
   created_at: number
-}
-
-export interface Span {
-  starts_at: number
-  ends_at: number
 }
 
 const queries = perConnection((db: Db) => ({

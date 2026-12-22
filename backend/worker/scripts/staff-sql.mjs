@@ -1,0 +1,127 @@
+// `npm run staff:sql -w backend -- <user> [--key <file>]` (cr-7-T4; standards 13f; the manager's
+// decision on staff passwords in changes/cr-7/request.md; deploy/CLOUDFLARE.md section 5).
+// Creates a staff account on the live site, or gives an existing one a new password, without any
+// agent or script touching the remote database: it writes a SQL file that the user applies with
+// `wrangler d1 execute`.
+//
+// - It asks for no password. It generates one (128 random bits, password.ts generatePassword) and
+//   prints it once. The password is never written to a file.
+// - The password is stored as `hmac-sha256$salt$mac` keyed by STAFF_PASSWORD_KEY, read from the key
+//   file (default backend/worker/.staff-key, git-ignored). The first run creates that file: 32
+//   random bytes, base64, mode 0600, and prints once the command that stores it as the Worker
+//   secret through stdin.
+// - The SQL (upsert of the hash, pause lifted, the account's sessions deleted) goes to a mode-0600
+//   file in a new directory under the OS temporary directory. The hash is never printed.
+//
+// The script is run by `npm run staff:sql`, which first compiles the Worker to backend/worker/dist,
+// so the password is hashed by exactly the code that checks it on the Worker.
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { LIMITS, cleanText, lengthOf } from '@clinic/shared/core'
+import { secretBytes } from '../dist/bytes.js'
+import { generatePassword, hashPassword } from '../dist/password.js'
+
+const USAGE = 'usage: npm run staff:sql -w backend -- <user> [--key <file>]'
+const DEFAULT_KEY = fileURLToPath(new URL('../.staff-key', import.meta.url))
+/** How the default key file is named to the user, from product/ (deploy/CLOUDFLARE.md). */
+const DEFAULT_KEY_SHOWN = 'backend/worker/.staff-key'
+
+class Refused extends Error {}
+
+/** `<user>` and an optional `--key <file>`; nothing else (a password is never an argument). */
+function parseArgs(argv) {
+  const rest = [...argv]
+  let key = null
+  const at = rest.indexOf('--key')
+  if (at !== -1) {
+    key = rest[at + 1] ?? ''
+    rest.splice(at, 2)
+    if (key === '' || key.startsWith('--')) throw new Refused(USAGE)
+  }
+  if (rest.length !== 1 || rest[0].startsWith('--')) throw new Refused(USAGE)
+  const user = cleanText(rest[0])
+  if (user === '' || lengthOf(user) > LIMITS.userMax || /\s/u.test(user)) {
+    throw new Refused(
+      `refused: a user name is 1 to ${String(LIMITS.userMax)} characters without spaces`,
+    )
+  }
+  return { user, key }
+}
+
+/** The key, read from `path`, or made there on first use. */
+function readOrCreateKey(path) {
+  if (!existsSync(path)) {
+    writeFileSync(path, randomBytes(32).toString('base64'), { mode: 0o600, flag: 'wx' })
+    return { key: readFileSync(path, 'utf8'), created: true }
+  }
+  if ((statSync(path).mode & 0o077) !== 0) {
+    throw new Refused(`refused: ${path} must be readable by you only (chmod 600 ${path})`)
+  }
+  const key = readFileSync(path, 'utf8')
+  if (secretBytes(key) === null) {
+    throw new Refused(`refused: ${path} does not hold base64 of at least 32 bytes`)
+  }
+  return { key, created: false }
+}
+
+/** A SQL string literal. The values are a checked user name and a hash of base64url and `$`. */
+const literal = (text) => `'${text.replaceAll("'", "''")}'`
+
+/** The upsert: the hash, the pause lifted, every session of the account ended (R30). */
+function upsertSql(user, hash) {
+  const u = literal(user)
+  return [
+    '-- staff:sql (cr-7-T4): one staff account and its new password hash; no password.',
+    `INSERT INTO staff_account (username, password_hash, created_at) VALUES (${u}, ${literal(hash)}, unixepoch())`,
+    '  ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash, paused_until = NULL;',
+    `DELETE FROM session WHERE account_id = (SELECT id FROM staff_account WHERE username = ${u});`,
+    '',
+  ].join('\n')
+}
+
+async function main() {
+  const { user, key: keyArg } = parseArgs(process.argv.slice(2))
+  // npm runs the script in backend/; a --key path is the user's, from where they typed it.
+  const keyPath =
+    keyArg === null ? DEFAULT_KEY : resolve(process.env.INIT_CWD ?? process.cwd(), keyArg)
+  const keyShown = keyArg ?? DEFAULT_KEY_SHOWN
+  const { key, created } = readOrCreateKey(keyPath)
+
+  const password = generatePassword()
+  const hash = await hashPassword(password, key)
+  const dir = mkdtempSync(join(tmpdir(), 'clinic-staff-'))
+  const file = join(dir, 'staff.sql')
+  writeFileSync(file, upsertSql(user, hash), { mode: 0o600, flag: 'wx' })
+
+  const out = []
+  if (created) {
+    out.push(
+      `Created the key file ${keyShown}. Keep it safe and never commit it.`,
+      'Store it as the Worker secret, once:',
+      `  npx wrangler secret put STAFF_PASSWORD_KEY < ${keyShown}`,
+      '',
+    )
+  }
+  out.push(
+    `Password for ${user}, shown only now (dashes and capitals do not matter):`,
+    `  ${password}`,
+    '',
+    'Apply the account to the live database:',
+    `  npx wrangler d1 execute clinic --remote --file ${file}`,
+    `Then delete ${file}.`,
+    '',
+  )
+  process.stdout.write(out.join('\n'))
+}
+
+main().catch((err) => {
+  const line =
+    err instanceof Refused
+      ? err.message
+      : `failed: ${err instanceof Error ? err.message : 'unknown'}`
+  process.stderr.write(`staff:sql: ${line.split('\n')[0] ?? line}\n`)
+  process.exitCode = 1
+})

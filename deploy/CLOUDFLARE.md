@@ -65,9 +65,10 @@ The workflow, which only ever starts this way and never on a push:
 2. finds the D1 database `clinic` or creates it, and writes its id into `wrangler.toml` on the
    runner only (the file in git keeps a placeholder);
 3. runs `wrangler d1 migrations apply DB --remote`;
-4. creates the Worker secret `CLIENT_HASH_KEY` only when it does not exist, without printing it;
-5. runs `wrangler deploy`, which attaches `drferdousi.com` and `www.drferdousi.com` as custom
+4. runs `wrangler deploy`, which attaches `drferdousi.com` and `www.drferdousi.com` as custom
    domains (Cloudflare adds their DNS records and certificates);
+5. creates the Worker secret `CLIENT_HASH_KEY` only when it does not exist, without printing it
+   (after the deploy, because the Worker then certainly exists);
 6. requests `https://drferdousi.com/healthz`, `/` and `/booking/` and requires status 200 and a
    `Content-Security-Policy` header on each, retrying for about 2.5 minutes while the certificate
    is issued.

@@ -1,13 +1,22 @@
-// The Worker's fetch handler (cr-7-T3; plan section 1): the host redirect, the rules that hold on
-// every path (openapi.yaml 1 to 5, 8, 9 and 15), /healthz on D1, the public dynamic routes, and
-// everything else from the built files (env.ASSETS). Ported from backend/src/http/app.ts.
+// The Worker's fetch handler (cr-7-T3, cr-7-T4; plan section 1): the host redirect, the rules that
+// hold on every path (openapi.yaml 1 to 5, 8, 9 and 15), /healthz on D1, the public dynamic routes,
+// the staff guard and routes, and everything else from the built files (env.ASSETS). Ported from
+// backend/src/http/app.ts and staff.ts. `scheduled` is the R37 clean-up (cleanup.ts).
 // createWorker takes its renderer and clock, so the tests give it a stub renderer and a movable
 // clock; only index.ts builds the real renderer.
 import { decodedPathOf, langOf, movedTarget, pathOf, slashTarget } from '@clinic/backend/pure'
 import type { BuildManifest, Renderer, SiteConfig } from '@clinic/shared/core'
 import type { Env } from './bindings.js'
 import { hmacKey, randomBytes, secretBytes } from './bytes.js'
-import { clientAddress, clientSubject, phoneSubject } from './client.js'
+import type { StaffSession } from './auth/sessions.js'
+import { cleanup } from './cleanup.js'
+import {
+  accountSubject,
+  clientAddress,
+  clientSubject,
+  phoneSubject,
+  signInSubject,
+} from './client.js'
 import { clockFromEnv, elapsedFrom, nowSeconds, startMs, type Clock } from './clock.js'
 import { readable } from './db/index.js'
 import { readForm } from './http/body.js'
@@ -21,9 +30,18 @@ import {
   contentSecurityPolicy,
   errorPage,
   IMMUTABLE,
+  seeOther,
   withCommonHeaders,
 } from './http/respond.js'
 import { RouteTable, type Ctx, type Match } from './http/routes.js'
+import {
+  isGuarded,
+  isStaffPath,
+  registerStaff,
+  sameOrigin,
+  sessionFor,
+  SIGN_IN,
+} from './http/staff.js'
 
 export interface WorkerDeps {
   renderer: Renderer
@@ -42,7 +60,7 @@ export interface WorkerDeps {
 
 export interface Worker {
   fetch: (request: Request, env: Env) => Promise<Response>
-  /** R37 clean-up, cr-7-T4; a stub until then. */
+  /** The Cron Trigger (wrangler.toml, 00:00 Tehran): the R37 clean-up in one batch. */
   scheduled: (controller: unknown, env: Env) => Promise<void>
 }
 
@@ -77,6 +95,7 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerBooking(routes)
   registerRequests(routes)
   registerCheck(routes)
+  registerStaff(routes)
   deps.extend?.(routes)
 
   // Outside production without CLIENT_HASH_KEY, one random key for this isolate (as the Node
@@ -130,6 +149,21 @@ export function createWorker(deps: WorkerDeps): Worker {
     const target = movedTarget(path) ?? slashTarget(path)
     if (target !== null) return { response: answer(308, null, { location: target }), route }
 
+    // Rule 16, staff steps 1 and 2, before the body is read: the session (else 303 to sign-in,
+    // on every guarded path whether or not a route exists), then Origin on a POST (else 403).
+    // Sign-in has no session to check, only its Origin.
+    const now = nowSeconds(clock)
+    let staff: StaffSession | null = null
+    if (isGuarded(decoded)) {
+      const found = await sessionFor({ db: env.DB, now, request, production })
+      if (found.kind !== 'ok') return { response: seeOther(SIGN_IN), route }
+      staff = found.session
+    }
+    const originChecked = staff !== null || (decoded === SIGN_IN && match !== null)
+    if (method === 'POST' && originChecked && !sameOrigin(request)) {
+      return { response: errorPage(deps.renderer, 'fa', 403), route }
+    }
+
     if (match === null) {
       if (method === 'GET' || method === 'HEAD') {
         const served = await env.ASSETS.fetch(request)
@@ -165,13 +199,25 @@ export function createWorker(deps: WorkerDeps): Worker {
       renderer: deps.renderer,
       notify,
       log,
-      now: nowSeconds(clock),
+      now,
+      production,
+      staffKey: env.STAFF_PASSWORD_KEY,
+      staff,
       client: async () =>
         clientSubject(
           await clientKey(env, production),
           clientAddress(request.headers, devHeader === '' ? null : devHeader),
         ),
       phone: async (e164) => phoneSubject(await clientKey(env, production), e164),
+      signInSubjects: async (user) => {
+        const key = await clientKey(env, production)
+        const address = clientAddress(request.headers, devHeader === '' ? null : devHeader)
+        const [perClient, all] = await Promise.all([
+          signInSubject(key, user, address),
+          accountSubject(key, user),
+        ])
+        return { perClient, all }
+      },
     }
     return { response: await match.handler({ ctx, params: match.params, body }), route }
   }
@@ -199,6 +245,9 @@ export function createWorker(deps: WorkerDeps): Worker {
         response = errorPage(deps.renderer, langOf(pathOf(new URL(request.url).pathname)), 500)
       }
       response = withCommonHeaders(response, policy, production)
+      // Rule 9: every staff answer, redirects and error pages included, by the decoded path.
+      const decoded = decodedPathOf(pathOf(new URL(request.url).pathname))
+      if (decoded === null || isStaffPath(decoded)) response.headers.set('x-robots-tag', 'noindex')
       // Rule 3: HEAD has the headers of GET and no body.
       if (request.method === 'HEAD') response = new Response(null, response)
       const line = {
@@ -211,6 +260,17 @@ export function createWorker(deps: WorkerDeps): Worker {
       else log.info(line, 'request')
       return response
     },
-    scheduled: () => Promise.resolve(),
+    async scheduled(_controller, env) {
+      const log = logger(sink, threshold(env.LOG_LEVEL), 'cron')
+      try {
+        const clock = deps.clock ?? clockFromEnv(env.FAKE_NOW, env.ENVIRONMENT === 'production')
+        const counts = await cleanup(env.DB, deps.config, nowSeconds(clock))
+        // R37a: counts only, never a row's content.
+        log.info({ ...counts }, 'cleanup')
+      } catch (err) {
+        log.error({ err: errorFields(err) }, 'cleanup failed')
+        throw err
+      }
+    },
   }
 }

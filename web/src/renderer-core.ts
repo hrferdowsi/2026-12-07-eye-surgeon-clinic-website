@@ -19,6 +19,7 @@ import { TaskLayout, type PageType } from './components/layout.js'
 import { visitIcs } from './ics.js'
 import { coreDict, dict } from './i18n/index.js'
 import { coreAlternates, coreLang, keyAlternates, type Alternates } from './i18n/langs.js'
+import { installTgWords } from './locale-words.js'
 import { AbroadForm } from './pages/abroad-form.js'
 import { BookingPage } from './pages/booking.js'
 import { CheckPage } from './pages/check.js'
@@ -51,6 +52,8 @@ export function createRendererFrom({
   config,
   renderData: data,
 }: RendererInputs): Renderer {
+  // (cr-7-T14) The Tajik words made at build time: the Worker's Intl has none.
+  installTgWords(data.locale?.tg)
   const asset = (name: string) => manifest.assets[name] ?? ''
   const host = new URL(config.site.url).hostname
 

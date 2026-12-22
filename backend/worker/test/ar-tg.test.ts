@@ -1,12 +1,12 @@
 // cr-2-T9: the dynamic routes under /ar and /tg hold every rule of openapi.yaml as under /en.
 // Each case loops over the new prefixes; the call request is not registered there (R43).
 // Ported from backend/test/ar-tg.test.ts (cr-7-T3): the same cases through the Worker's fetch
-// handler on local D1. The staff day and week halves of BA-13/17/18 come with the staff routes
-// (cr-7-T4); the public half is here.
+// handler on local D1, with the staff day and week halves of BA-13/17/18 (cr-7-T4).
 import { langOf } from '@clinic/backend/pure'
-import { BODIES } from '@clinic/shared/fixtures'
+import { BODIES, SLOT } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { count, lastVm, post, rows } from './helpers/forms.js'
+import { staffTest, staffVm } from './helpers/staff.js'
 import { testWorker, useLocalD1 } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -18,6 +18,7 @@ const NEW = [
 ] as const
 const FORM = 'application/x-www-form-urlencoded'
 const KEY = 'A'.repeat(22)
+const MONDAY = '2026-12-14'
 
 describe('cr-2-T9: paths and methods on /ar and /tg', () => {
   it('langOf: the error page language is English under /en, /ar and /tg, Persian elsewhere', () => {
@@ -183,8 +184,8 @@ describe('cr-2-T9: paths and methods on /ar and /tg', () => {
 })
 
 describe('cr-2-T9: bookings and requests made on /ar and /tg', () => {
-  it('BA-13, BA-17, BA-18: +964 and 00992 numbers are stored as E.164 with the prefix language', async () => {
-    const s = await testApp()
+  it('BA-13, BA-17, BA-18: +964 and 00992 numbers are stored as E.164 with the prefix language, and staff see them', async () => {
+    const s = await staffTest(d1())
     const ar = await post(s.app, '/ar/booking/', { ...BODIES.booking, tel: '+964 770 123 4567' })
     expect(ar.statusCode).toBe(303)
     expect(ar.headers.location).toMatch(/^\/ar\/booking\/done\/[A-Za-z0-9_-]{22}\/$/)
@@ -213,6 +214,22 @@ describe('cr-2-T9: bookings and requests made on /ar and /tg', () => {
     const ics = await s.app.inject({ url: `${String(ar.headers.location)}visit.ics` })
     expect(ics.statusCode).toBe(200)
     expect(String(ics.headers['content-type'])).toBe('text/calendar; charset=utf-8')
+
+    await s.get(`/staff/day/${MONDAY}/`)
+    const people = staffVm(s.calls, 'staff.day')
+      .rows.flatMap((r) => (r.kind === 'booking' ? [r.booking] : []))
+      .map((b) => ({ phone: b.phone, lang: b.lang }))
+    expect(people).toEqual(
+      expect.arrayContaining([
+        { phone: '+9647701234567', lang: 'ar' },
+        { phone: '+992931234567', lang: 'tg' },
+      ]),
+    )
+
+    await s.get('/staff/week/')
+    const week = staffVm(s.calls, 'staff.week')
+    expect(week.byLang).toMatchObject({ ar: 1, tg: 1 })
+    expect(SLOT.startsWith(MONDAY)).toBe(true)
   })
 
   it('BA-5: an abroad request on /tg/abroad/request/ stores lang tg and redirects to /tg/request/done/', async () => {
