@@ -69,8 +69,8 @@ export function bookingInsert(
   return db
     .prepare(
       `INSERT INTO booking (reference, view_key, form_token, starts_at, ends_at, name, phone,
-         is_child, age, reason, note, heard_from, lang, source, created_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15
+         is_child, age, reason, note, heard_from, lang, source, created_at, doctor_id)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 1
        WHERE NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND starts_at < ?5 AND ends_at > ?4)
          AND NOT EXISTS (SELECT 1 FROM closure WHERE starts_at < ?5 AND ends_at > ?4)
          AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ?1)
