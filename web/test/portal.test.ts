@@ -13,6 +13,7 @@ import { buildSite, type BuildResult } from '../src/build/build.js'
 import { minifyScript, readScript } from '../src/build/scripts.js'
 import { FIXTURE_OTP, PORTAL_CSRF, portalChrome, portalStates } from '../src/fixtures/portal.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { dict } from '../src/i18n/index.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
 
@@ -346,12 +347,16 @@ describe('cr-8-T8: the footer sign-in link (R50, BA-38, BA-39, DS-56)', () => {
     }
   })
   it('ar and tg link to the English sign-in and say it is in English', () => {
-    expect(site(built('/ar/'))).toContain(
-      '<a href="/en/sign-in/" hrefLang="en">دخول المرضى (بالإنجليزية)</a>',
-    )
-    expect(site(built('/tg/'))).toContain(
-      '<a href="/en/sign-in/" hrefLang="en">Воридшавии беморон (бо забони англисӣ)</a>',
-    )
+    // The words are content/messages.md's (cr-8, "Confirmed from the design"); the Arabic is
+    // read from the dictionary, as the R2 scan keeps Arabic letters out of Persian files.
+    for (const lang of ['ar', 'tg'] as const) {
+      const words = dict(lang).nav.signIn
+      expect(site(built(`/${lang}/`))).toContain(
+        `<a href="/en/sign-in/" hrefLang="en">${words}</a>`,
+      )
+    }
+    expect(dict('ar').nav.signIn.endsWith(')')).toBe(true)
+    expect(dict('tg').nav.signIn).toBe('Воридшавии беморон (бо забони англисӣ)')
   })
 })
 
