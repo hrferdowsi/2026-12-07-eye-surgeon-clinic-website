@@ -18,7 +18,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 import { before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { MOVED, NOTE } from '../rules.mjs'
-import { movedPage } from '../build.mjs'
+import { movedPage, placeLinked } from '../build.mjs'
 import { brokenReferences, ruleBreaks } from '../check.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
@@ -118,6 +118,37 @@ test('the pages only the server answers are also files under /ar and /tg, each w
     assert.ok(index.includes(`href="${file}"`), `${file} is not in the index's error pages`)
 })
 
+test('a footer link to the sign-in page passes the link check (cr-8-T9)', () => {
+  // A fixture page with the public footers' two links (R50): Arabic and Tajik link to English.
+  const files = new Map([
+    [
+      '/seeded/index.html',
+      '<html lang="fa"><a href="/sign-in/">x</a><a href="/en/sign-in/">y</a></html>',
+    ],
+  ])
+  const placed = placeLinked(files)
+  assert.deepEqual(placed.map((p) => p.path).sort(), ['/en/sign-in/', '/sign-in/'])
+  const dir = mkdtempSync(join(tmpdir(), 'clinic-preview-test-'))
+  cpSync(join(previewDir, 'preview'), join(dir, 'preview'), { recursive: true })
+  for (const [file, html] of files) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true })
+    writeFileSync(join(dir, file), html)
+  }
+  const unchecked = brokenReferences(dir).filter((line) => !line.startsWith('/preview/'))
+  assert.deepEqual(unchecked, [])
+  assert.match(files.get('/sign-in/index.html'), /<html lang="fa" dir="rtl">/)
+  assert.ok(files.get('/en/sign-in/index.html').includes(NOTE.en.text))
+})
+
+test('the link check still fails on a sign-in address the portal does not have (cr-8-T9)', () => {
+  for (const bad of ['/ar/sign-in/', '/tg/sign-in/', '/sign-inn/'])
+    assert.throws(
+      () => placeLinked(new Map([['/seeded/index.html', `<a href="${bad}">x</a>`]])),
+      /no rule covers/,
+      bad,
+    )
+})
+
 test('every internal link, asset and form target on every page is a file of the preview', () => {
   assert.deepEqual(brokenReferences(previewDir), [])
 })
@@ -207,6 +238,8 @@ test('the rule check fails on a sw.js that lists a sample state or a server-only
     '/check/',
     '/request/',
     '/abroad/request/',
+    '/sign-in/',
+    '/en/sign-in/',
     '/staff/day/',
     '/ar/staff/',
   ]) {
