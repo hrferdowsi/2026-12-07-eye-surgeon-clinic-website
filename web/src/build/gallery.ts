@@ -5,7 +5,8 @@
 // size with every week of times (standards section 10) and fails over that budget.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { ALL_LANGS, paths, readBuiltConfig, type Lang } from '@clinic/shared'
+import { ALL_LANGS, CORE_LANGS, paths, readBuiltConfig, type Lang } from '@clinic/shared'
+import { portalStates } from '../fixtures/portal.js'
 import { staffStates } from '../fixtures/staff.js'
 import { fixtureTicket, galleryStates } from '../fixtures/states.js'
 import { isCoreLang } from '../i18n/langs.js'
@@ -44,6 +45,14 @@ export function writeGallery(outDir: string): GalleryResult {
       if (state.id === 'booking') result.bookingBytes[lang] = brotliSize(html)
     }
     write(`${base}visit.ics`, renderer.visitIcs(fixtureTicket(config), lang))
+  }
+  // (cr-8-T6, T7) The portal's chrome and account pages, Persian and English (P1).
+  for (const lang of CORE_LANGS) {
+    const base = `${paths.home(lang)}${GALLERY}/`
+    for (const state of portalStates()) {
+      write(`${base}${state.id}/index.html`, state.render(renderer, lang))
+      result.pages.push({ id: state.id, lang, path: `${base}${state.id}/`, label: state.label })
+    }
   }
   // The staff pages are Persian only (R38 withdrawn): under /_gallery/ alone.
   for (const state of staffStates(config)) {
