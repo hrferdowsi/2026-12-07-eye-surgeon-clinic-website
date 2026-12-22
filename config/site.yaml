@@ -8,11 +8,11 @@
 
 site:
   url:
-    value: 'https://dr-ferdousi.example'
+    value: 'https://drferdousi.com'
     class: 1
-    confirmed: false
-    sample: true
-    source: 'stand-in until the user has a domain (R18); changes/cr-4/request.md item cr-4-1 (MK-21: no old spelling in any built page)'
+    confirmed: true
+    sample: false
+    source: "the user's domain on Cloudflare; changes/cr-7/request.md item cr-7-2 (spelled like the visible name, MK-21)"
   search_verification:
     value: null
     class: 3

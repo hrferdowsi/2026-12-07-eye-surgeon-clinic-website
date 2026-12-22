@@ -20,6 +20,7 @@ import { staffFa } from '../src/i18n/staff.js'
 import { IN_ENGLISH_TG, JALALI_MONTHS_TG } from '../src/i18n/tg.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { fontsOf, PAGE_FONTS } from '../src/styles/fonts.js'
+import { fontSource } from '../src/build/font-source.js'
 import { fixtureContent } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-cr2-'))
@@ -257,7 +258,7 @@ describe('BA-12, DS-8: fonts', () => {
   // (build/cr-2/change-requests/tajik-font-budget.md). This test holds the measurement, so the
   // number in the report cannot drift unseen; it does not claim the budget is met.
   it('DS-8, standards 13b: the font files a Tajik page may load total at most 130 kB (change request tajik-font-budget, approved)', () => {
-    const bytes = fontsOf('tg').reduce((n, f) => n + readFileSync(f.source).length, 0)
+    const bytes = fontsOf('tg').reduce((n, f) => n + readFileSync(fontSource(f)).length, 0)
     expect(bytes).toBeLessThanOrEqual(130_000)
     // Measured when the budget was set; a new font package version changes it and is reviewed.
     expect(bytes).toBe(126_580)

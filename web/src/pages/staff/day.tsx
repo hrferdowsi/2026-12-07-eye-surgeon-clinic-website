@@ -1,6 +1,6 @@
 // S14, R31, R36: one Tehran day, every grid time in order, and the find form (sent by POST, so
 // what is typed never reaches an address). Printing keeps only the list (staff.css, R36).
-import { paths, type DayRowVM, type StaffDayVM } from '@clinic/shared'
+import { paths, type DayRowVM, type StaffDayVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { staffFa as t } from '../../i18n/staff.js'

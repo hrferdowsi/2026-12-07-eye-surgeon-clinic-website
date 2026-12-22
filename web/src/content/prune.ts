@@ -1,7 +1,7 @@
 // M5 for content: a paragraph or list item holding a token whose value is unset is left out
 // whole, and so is a `##` heading left with nothing under it (contracts/content-and-config.md
 // section 1, Body). No heading, no gap.
-import type { Lang, SiteConfig } from '@clinic/shared'
+import type { Lang, SiteConfig } from '@clinic/shared/core'
 import type { Block, Inline } from './markdown.js'
 import { tokenValue } from './tokens.js'
 

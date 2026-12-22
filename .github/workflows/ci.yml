@@ -80,6 +80,29 @@ jobs:
         working-directory: web
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
+  # The same regression suite against the Cloudflare Worker, which Playwright starts itself with
+  # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
+  # remote Wrangler command). Needs no secret.
+  e2e-worker:
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      E2E_PORT: '4120'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:e2e:worker
+
   # Dependency audit and the performance budget run apart from `test`, so neither job
   # nears its time limit.
   audit-perf:
@@ -124,3 +147,27 @@ jobs:
       # Builds the production image only; nothing is pushed anywhere.
       - run: docker build -f deploy/Dockerfile -t clinic:ci .
       - run: docker run --rm --entrypoint sh clinic:ci -c 'test "$(id -un)" = node && ! test -e node_modules/sharp'
+
+  # Lints every workflow in .github/workflows (ci, deploy, preview). The tool is the release
+  # binary of rhysd/actionlint, checked against the sha256 its release publishes. No secret.
+  actionlint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      ACTIONLINT_VERSION: '1.7.12'
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 # actionlint_1.7.12_linux_amd64.tar.gz
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download actionlint and check its sha256
+        run: |
+          set -euo pipefail
+          archive="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$archive"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" actionlint
+      - name: Lint ci.yml, deploy.yml and preview.yml
+        run: '"$RUNNER_TEMP/actionlint" -color .github/workflows/*.yml'

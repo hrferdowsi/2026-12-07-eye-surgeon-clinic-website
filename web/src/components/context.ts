@@ -1,6 +1,6 @@
 // What every page component reads: the configuration, the page language, the content the shared
 // layout needs, and the build's outputs (images, served asset paths).
-import { paths, type Lang, type SiteConfig } from '@clinic/shared'
+import { paths, type Lang, type SiteConfig } from '@clinic/shared/core'
 import type { Drawing } from './drawings.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreLang, isCoreLang } from '../i18n/langs.js'

@@ -28,6 +28,7 @@ import { OfficePage } from '../pages/office.js'
 import { TestPage } from '../pages/test-page.js'
 import { renderDocument, type ShellProps } from '../shell.js'
 import { FONTS, fontFor, fontsOf } from '../styles/fonts.js'
+import { fontSource } from './font-source.js'
 import { buildStylesheet } from '../styles/stylesheet.js'
 import { ASSET_PREFIX, PublicDir, brotliSize, sha256Base64 } from './assets.js'
 import {
@@ -43,6 +44,7 @@ import { areaSummaries } from './content.js'
 import { readingPages } from './reading-pages.js'
 import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
+import { assertTajikIcu, tgWordsFromIntl } from '../locale-words.js'
 import { minifyScript, readScript, seenScript, serviceWorker } from './scripts.js'
 import { glyphPath } from './glyph.js'
 import { drawnText, missingGlyphs, woff2Cmap } from './font-check.js'
@@ -119,11 +121,13 @@ interface Page {
 
 export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const { productRoot, outDir } = opts
+  // (cr-7-T14) The Tajik words in web-render.json come from this Node's ICU: refuse one without.
+  assertTajikIcu()
   const config = writeBuiltConfig(opts.configPath, outDir)
   rmSync(join(outDir, PUBLIC), { recursive: true, force: true })
   const out = new PublicDir(join(outDir, PUBLIC))
 
-  for (const font of FONTS) out.emit(font.name, readFileSync(font.source))
+  for (const font of FONTS) out.emit(font.name, readFileSync(fontSource(font)))
 
   const css = {
     public: buildStylesheet('public', (n) => out.served(n)),
@@ -148,6 +152,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     css,
     areas: { fa: summary('fa'), en: summary('en'), ar: summary('ar'), tg: summary('tg') },
     images: Object.fromEntries([...images].filter(([name]) => name.startsWith('licence'))),
+    // (cr-7-T14, standards 13f) Tajik words from Node's ICU, for the Worker, whose Intl has none.
+    locale: { tg: tgWordsFromIntl([config.office.postal.country]) },
   })
 
   // A language with no sharing image of its own (Arabic, Tajik) shares the English one, with its
@@ -187,7 +193,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       siteScript: siteJs,
     }
     // The first load's font bytes: every file the page's language may draw with (BA-8, DS-8).
-    const fontBytes = fontsOf(lang).reduce((n, f) => n + readFileSync(f.source).length, 0)
+    const fontBytes = fontsOf(lang).reduce((n, f) => n + readFileSync(fontSource(f)).length, 0)
     const homes = keyAlternates(paths.home)
     const text = PAGE_TEXT[lang]
     const describe = (sentence: string) =>
@@ -392,7 +398,7 @@ export function checkFonts(pages: readonly Pick<Page, 'path' | 'lang' | 'html'>[
     if (isCoreLang(page.lang)) continue
     let fonts = cmaps.get(page.lang)
     if (fonts === undefined) {
-      fonts = fontsOf(page.lang).map((f) => woff2Cmap(readFileSync(f.source)))
+      fonts = fontsOf(page.lang).map((f) => woff2Cmap(readFileSync(fontSource(f))))
       cmaps.set(page.lang, fonts)
     }
     const missing = missingGlyphs(drawnText(page.html, page.lang), fonts)

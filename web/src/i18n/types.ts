@@ -1,7 +1,7 @@
 // The typed dictionary (standards section 5; criterion 1): every interface string a visitor reads.
 // A key missing in one language fails the type check. Facts (names, numbers, addresses) are not
 // here: they come from SiteConfig and are passed in where a sentence holds one.
-import type { Weekday } from '@clinic/shared'
+import type { Weekday } from '@clinic/shared/core'
 import type { FormsDict, KeyFormsDict } from './forms-types.js'
 import type { KeyReadingDict, ReadingDict } from './reading.js'
 

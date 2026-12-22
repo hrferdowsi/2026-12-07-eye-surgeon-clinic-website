@@ -2,7 +2,7 @@
 // framing rectangle, output widths, encoder settings and byte limit. Paths are relative to the
 // product root. The settings were fixed in W2 by measurement (cycle 1 report): the portrait at
 // 720 px AVIF must stay at or under 45 000 bytes, and AVIF quality 50 gave 45 608.
-import type { SiteConfig } from '@clinic/shared'
+import type { SiteConfig } from '@clinic/shared/core'
 
 export type ImageFormat = 'avif' | 'webp' | 'jpeg'
 export const FORMATS: readonly ImageFormat[] = ['avif', 'webp', 'jpeg']

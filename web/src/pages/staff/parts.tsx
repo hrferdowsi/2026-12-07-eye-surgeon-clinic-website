@@ -15,8 +15,8 @@ import {
   type SiteConfig,
   type StaffChromeVM,
   type TehranDate,
-} from '@clinic/shared'
-import { instantOf, type Lang } from '@clinic/shared'
+} from '@clinic/shared/core'
+import { instantOf, type Lang } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'

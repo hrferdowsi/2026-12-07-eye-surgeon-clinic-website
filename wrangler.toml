@@ -1,0 +1,57 @@
+# Cloudflare Workers configuration for the live site (changes/cr-7/plan.md, section 1;
+# standards 13f). Only local Wrangler commands are run by agents (dev, types, deploy --dry-run,
+# d1 ... --local); `wrangler deploy` is the user's step through the deploy workflow.
+# Secrets are never here: CLIENT_HASH_KEY and STAFF_PASSWORD_KEY are Worker secrets
+# (`.dev.vars.example` has local-only stand-ins).
+
+name = "clinic"
+main = "backend/worker/src/index.ts" # the Worker lives in backend/worker/ (plan, "Decisions in the build", cycle 2)
+
+# Pinned so the runtime does not change under the site. Wrangler 4.176.1 accepts it (checked
+# with `deploy --dry-run`). Raise it on purpose, with the tests run, never by drift.
+compatibility_date = "2026-12-01"
+# No compatibility_flags: the Worker imports no node: module (standards 13f), and Web Crypto,
+# fetch and D1 need no flag. Add nodejs_compat only if a later task needs a Node API.
+
+# The Worker is the site's only public address (plan section 1: host redirect, so none of these
+# may answer): no *.workers.dev address and no preview URLs.
+workers_dev = false
+preview_urls = false
+
+# Both names are Workers custom domains: Cloudflare creates the DNS records and certificates
+# when the user deploys (the zone drferdousi.com must be on the user's Cloudflare account).
+# www is served by the Worker only to redirect to the apex (plan section 1).
+routes = [
+  { pattern = "drferdousi.com", custom_domain = true },
+  { pattern = "www.drferdousi.com", custom_domain = true },
+]
+
+# Plain, non-secret variable. The Worker refuses FAKE_NOW and DEV_CLIENT_HEADER when this is
+# "production" (standards 13f); .dev.vars sets "development" locally.
+[vars]
+ENVIRONMENT = "production"
+
+# The built site (`npm run build`). run_worker_first = true: every request, assets included,
+# goes through the Worker, so the every-path rules, error pages and security headers apply to
+# static files too (plan section 1, "Why the Worker runs first"). The Worker serves files
+# with env.ASSETS.fetch(). out/public/.assetsignore (tools/assetsignore.mjs) keeps the .br,
+# .gz and .map files out of the upload.
+[assets]
+directory = "out/public"
+binding = "ASSETS"
+run_worker_first = true
+
+# D1 database "clinic" (plan section 1). The database_id below is a PLACEHOLDER that is not a
+# real id: deploy.yml (cr-7-T6) finds or creates the database and writes its id here in the
+# runner's checkout before `d1 migrations apply --remote` and `deploy`. The file in git keeps
+# the placeholder, so no account identifier is committed. Local commands (--local) ignore it.
+[[d1_databases]]
+binding = "DB"
+database_name = "clinic"
+database_id = "00000000-0000-0000-0000-000000000000" # PLACEHOLDER, filled by deploy.yml
+migrations_dir = "backend/worker/migrations" # plan, "Decisions in the build", cycle 2
+
+# R37 clean-up, 20:30 UTC = 00:00 in Tehran (plan section 1, "Cron Triggers"). One of the
+# free plan's five.
+[triggers]
+crons = ["30 20 * * *"]

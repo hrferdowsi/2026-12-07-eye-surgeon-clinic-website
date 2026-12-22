@@ -5,8 +5,9 @@ import {
   type SiteConfig,
   type TehranDate,
   type Weekday,
-} from '@clinic/shared'
+} from '@clinic/shared/core'
 import { dict } from './i18n/index.js'
+import { tgCountryName, tgDay } from './locale-words.js'
 
 const faDigits = new Intl.NumberFormat('fa-IR', { useGrouping: false })
 const persian = (text: string) => text.replace(/\d/g, (d) => faDigits.format(Number(d)))
@@ -105,8 +106,21 @@ const CITY_LINE: Record<Lang, (city: string, country: string) => string> = {
   tg: (city, country) => `${city}, ${countryName(country, 'tg')}`,
 }
 
-function countryName(code: string, lang: Lang): string {
+function intlCountryName(code: string, lang: Lang): string {
   return new Intl.DisplayNames(lang, { type: 'region' }).of(code) ?? code
+}
+
+/** (cr-7-T14, standards 13f) A region's name: Intl in Persian, English and Arabic; the build's
+ *  data in Tajik, which the Worker's Intl lacks. */
+const COUNTRY_NAME: Record<Lang, (code: string) => string> = {
+  fa: (code) => intlCountryName(code, 'fa'),
+  en: (code) => intlCountryName(code, 'en'),
+  ar: (code) => intlCountryName(code, 'ar'),
+  tg: tgCountryName,
+}
+
+function countryName(code: string, lang: Lang): string {
+  return COUNTRY_NAME[lang](code)
 }
 
 export function cityLine(config: SiteConfig, lang: Lang): string {
@@ -136,16 +150,20 @@ const dayFormat = (locale: string) =>
     month: 'long',
     year: 'numeric',
   })
-const DATE_FORMATS: Record<Lang, Intl.DateTimeFormat> = {
-  fa: dayFormat(DATE_LOCALE.fa),
-  en: dayFormat(DATE_LOCALE.en),
-  ar: dayFormat(DATE_LOCALE.ar),
-  tg: dayFormat(DATE_LOCALE.tg),
+const faDay = dayFormat(DATE_LOCALE.fa)
+const enDay = dayFormat(DATE_LOCALE.en)
+const arDay = dayFormat(DATE_LOCALE.ar)
+/** (cr-7-T14) Tajik from the build's data (locale-words.ts), the others from Intl. */
+const DATE_FORMATS: Record<Lang, (date: Date) => string> = {
+  fa: (date) => faDay.format(date),
+  en: (date) => enDay.format(date),
+  ar: (date) => arDay.format(date),
+  tg: tgDay,
 }
 
 /** A Tehran day in the page's calendar: "۱۶ آذر ۱۴۰۵", "7 December 2026" (R21). */
 export function formatDay(date: TehranDate, lang: Lang): string {
-  return DATE_FORMATS[lang].format(new Date(instantOf(date)))
+  return DATE_FORMATS[lang](new Date(instantOf(date)))
 }
 
 /** An office number in international form in the page's digits (R15: the abroad page). */

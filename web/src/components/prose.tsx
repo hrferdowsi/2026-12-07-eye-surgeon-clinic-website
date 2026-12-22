@@ -1,6 +1,6 @@
 // Renders a checked content body (src/content/markdown.ts) as elements. Text is React text, so
 // it is escaped; links get the page's language prefix; tokens show the configured value (R17).
-import type { Lang, SiteConfig } from '@clinic/shared'
+import type { Lang, SiteConfig } from '@clinic/shared/core'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import type { Block, Inline } from '../content/markdown.js'
 import { resolveLink } from '../content/links.js'

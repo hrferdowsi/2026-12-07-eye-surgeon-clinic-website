@@ -1,7 +1,7 @@
 // The ticket (design-spec S10, state 15; R21a, R22, R22a): the reference, weekday, date, time,
 // office address and phone, and the R22 wording; never what the patient typed. The same ticket
 // is the result of "check a booking" (state 11).
-import { paths, type Lang, type TicketVM } from '@clinic/shared'
+import { paths, type Lang, type TicketVM } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'

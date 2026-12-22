@@ -1,7 +1,7 @@
 // Configured values written as tokens in content (contracts/content-and-config.md section 1,
 // Body; R17): the text can never disagree with the configuration. An unset (class 3) value is
 // null, and the paragraph or list item holding it is left out (prune.ts).
-import type { Lang, SiteConfig } from '@clinic/shared'
+import type { Lang, SiteConfig } from '@clinic/shared/core'
 import { digits, hoursLine } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { coreLang } from '../i18n/langs.js'

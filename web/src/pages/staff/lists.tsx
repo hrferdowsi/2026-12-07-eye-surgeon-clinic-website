@@ -5,7 +5,7 @@ import {
   type StaffFindVM,
   type StaffRequestsVM,
   type StaffSignInVM,
-} from '@clinic/shared'
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { staffFa as t } from '../../i18n/staff.js'

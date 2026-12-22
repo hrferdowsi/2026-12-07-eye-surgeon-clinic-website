@@ -1,7 +1,7 @@
 // The shared layout of a public page: header, action bar, the first screen, the cream sheet with
 // the licence box slot (R7), and the footer.
 import type { ReactElement, ReactNode } from 'react'
-import type { PAGE_TYPES } from '@clinic/shared'
+import type { PAGE_TYPES } from '@clinic/shared/core'
 import { dict } from '../i18n/index.js'
 import type { Alternates } from '../i18n/langs.js'
 import type { PageContext } from './context.js'
