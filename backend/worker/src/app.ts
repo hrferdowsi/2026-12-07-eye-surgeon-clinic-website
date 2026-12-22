@@ -2,13 +2,34 @@
 // hold on every path (openapi.yaml 1 to 5, 8, 9 and 15), /healthz on D1, the public dynamic routes,
 // the staff guard and routes, and everything else from the built files (env.ASSETS). Ported from
 // backend/src/http/app.ts and staff.ts. `scheduled` is the R37 clean-up (cleanup.ts).
+// (cr-8-T4, cr-8-T5) One guard holds every portal path (openapi.yaml P2 to P11): the session,
+// Origin, the body (65 536 bytes), the CSRF value, the forced password change, the area and the
+// access each route names, in that order, before any handler reads data.
 // createWorker takes its renderer and clock, so the tests give it a stub renderer and a movable
 // clock; only index.ts builds the real renderer.
 import { decodedPathOf, langOf, movedTarget, pathOf, slashTarget } from '@clinic/backend/pure'
-import type { BuildManifest, Renderer, SiteConfig } from '@clinic/shared/core'
+import {
+  LIMITS,
+  one,
+  portalPaths,
+  type BuildManifest,
+  type PortalRenderer,
+  type Renderer,
+  type SiteConfig,
+} from '@clinic/shared/core'
+import {
+  allows,
+  areaOf,
+  homeOf,
+  inArea,
+  isOpenPortalPath,
+  isPortalPath,
+  passesMustChange,
+  splitLang,
+} from './access.js'
 import type { Env } from './bindings.js'
 import { hmacKey, randomBytes, secretBytes } from './bytes.js'
-import type { StaffSession } from './auth/sessions.js'
+import { sameText, type PortalSession } from './auth/sessions.js'
 import { cleanup } from './cleanup.js'
 import {
   accountSubject,
@@ -19,6 +40,7 @@ import {
 } from './client.js'
 import { clockFromEnv, elapsedFrom, nowSeconds, startMs, type Clock } from './clock.js'
 import { readable } from './db/index.js'
+import { MOVED_ACCOUNT_PATHS, registerAccount } from './http/account.js'
 import { readForm } from './http/body.js'
 import { registerBooking } from './http/booking.js'
 import { registerCheck } from './http/check.js'
@@ -33,18 +55,15 @@ import {
   seeOther,
   withCommonHeaders,
 } from './http/respond.js'
+import { sameOrigin, sessionFor } from './http/portal-kit.js'
 import { RouteTable, type Ctx, type Match } from './http/routes.js'
-import {
-  isGuarded,
-  isStaffPath,
-  registerStaff,
-  sameOrigin,
-  sessionFor,
-  SIGN_IN,
-} from './http/staff.js'
+import { isStaffPath, registerStaff } from './http/staff.js'
 
 export interface WorkerDeps {
   renderer: Renderer
+  /** (cr-8) The account pages, web/'s cr-8-T7 functions. Absent until index.ts is wired to a
+   *  renderer that has them; the account pages are then a fault (500), never improvised. */
+  account?: PortalRenderer['account']
   config: SiteConfig
   /** OUT_DIR/manifest.json, for the Content-Security-Policy hashes. */
   manifest: BuildManifest
@@ -95,6 +114,7 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerBooking(routes)
   registerRequests(routes)
   registerCheck(routes)
+  registerAccount(routes)
   registerStaff(routes)
   deps.extend?.(routes)
 
@@ -149,23 +169,66 @@ export function createWorker(deps: WorkerDeps): Worker {
     const target = movedTarget(path) ?? slashTarget(path)
     if (target !== null) return { response: answer(308, null, { location: target }), route }
 
-    // Rule 16, staff steps 1 and 2, before the body is read: the session (else 303 to sign-in,
-    // on every guarded path whether or not a route exists), then Origin on a POST (else 403).
-    // Sign-in has no session to check, only its Origin.
+    // cr-7's staff sign-in and sign-out moved (308 keeps the method and the body).
+    const moved = MOVED_ACCOUNT_PATHS.get(decoded)
+    if (moved !== undefined) return { response: answer(308, null, { location: moved }), route }
+
     const now = nowSeconds(clock)
-    let staff: StaffSession | null = null
-    if (isGuarded(decoded)) {
+    const portal = isPortalPath(decoded)
+    const { lang: plang } = splitLang(decoded)
+    const reading = method === 'GET' || method === 'HEAD'
+    // P6, P11 step 1: every portal path but sign-in and sign-up needs a live session, whether or
+    // not a route exists for it; else 303 to sign-in (the keep-alive answers 401, empty).
+    let session: PortalSession | null = null
+    if (portal && !isOpenPortalPath(decoded)) {
       const found = await sessionFor({ db: env.DB, now, request, production })
-      if (found.kind !== 'ok') return { response: seeOther(SIGN_IN), route }
-      staff = found.session
+      if (found.kind !== 'ok') {
+        if (method === 'POST' && decoded === portalPaths.sessionKeep()) {
+          return { response: answer(401, null), route }
+        }
+        return { response: seeOther(portalPaths.signIn(plang)), route }
+      }
+      session = found.session
     }
-    const originChecked = staff !== null || (decoded === SIGN_IN && match !== null)
+    // P10, P11 step 2: Origin on every portal POST (sign-in and sign-up: when the route exists).
+    const originChecked = session !== null || (portal && match !== null)
     if (method === 'POST' && originChecked && !sameOrigin(request)) {
-      return { response: errorPage(deps.renderer, 'fa', 403), route }
+      return { response: errorPage(deps.renderer, plang, 403), route }
+    }
+
+    // P11 step 3: content type and size; the portal's limit is 65 536 bytes (P3).
+    let body = {}
+    if (method === 'POST' && (match !== null || session !== null)) {
+      const read = await readForm(request, portal ? LIMITS.portalBodyBytes : LIMITS.bodyBytes)
+      if (read.kind === 'refused') {
+        log.info({ status: read.status }, 'refused')
+        return { response: errorPage(deps.renderer, lang, read.status), route }
+      }
+      body = read.body
+    }
+
+    if (session !== null) {
+      // P11 step 4: the session's CSRF value.
+      if (method === 'POST' && !sameText(one(body, 'csrf'), session.csrf)) {
+        return { response: errorPage(deps.renderer, plang, 403), route }
+      }
+      // P7, step 5: a one-time password was used; only the password page and sign-out remain.
+      if (session.mustChange && !passesMustChange(decoded)) {
+        return { response: seeOther(portalPaths.password(plang)), route }
+      }
+      // P8, step 6: the area, then the action the route names (deny by default). A GET goes home.
+      const access = match?.access
+      const area = inArea(session.role, areaOf(decoded))
+      if (!area || (match !== null && !allows(session.role, access))) {
+        const response = reading
+          ? seeOther(homeOf(session.role, plang))
+          : errorPage(deps.renderer, plang, 403)
+        return { response, route }
+      }
     }
 
     if (match === null) {
-      if (method === 'GET' || method === 'HEAD') {
+      if (reading) {
         const served = await env.ASSETS.fetch(request)
         if (served.status === 404) {
           return { response: errorPage(deps.renderer, lang, 404), route: 'not-found' }
@@ -182,15 +245,6 @@ export function createWorker(deps: WorkerDeps): Worker {
       return { response: errorPage(deps.renderer, lang, 404), route: 'not-found' }
     }
 
-    let body = {}
-    if (method === 'POST') {
-      const read = await readForm(request)
-      if (read.kind === 'refused') {
-        log.info({ status: read.status }, 'refused')
-        return { response: errorPage(deps.renderer, lang, read.status), route }
-      }
-      body = read.body
-    }
     const devHeader = env.DEV_CLIENT_HEADER?.trim().toLowerCase() ?? ''
     const ctx: Ctx = {
       request,
@@ -202,7 +256,8 @@ export function createWorker(deps: WorkerDeps): Worker {
       now,
       production,
       staffKey: env.STAFF_PASSWORD_KEY,
-      staff,
+      account: deps.account ?? null,
+      session,
       client: async () =>
         clientSubject(
           await clientKey(env, production),
@@ -245,9 +300,14 @@ export function createWorker(deps: WorkerDeps): Worker {
         response = errorPage(deps.renderer, langOf(pathOf(new URL(request.url).pathname)), 500)
       }
       response = withCommonHeaders(response, policy, production)
-      // Rule 9: every staff answer, redirects and error pages included, by the decoded path.
+      // Rule 9 and P2: every staff and portal answer, redirects and error pages included, by the
+      // decoded path, is noindex; a portal answer is also no-store.
       const decoded = decodedPathOf(pathOf(new URL(request.url).pathname))
-      if (decoded === null || isStaffPath(decoded)) response.headers.set('x-robots-tag', 'noindex')
+      if (decoded === null || isStaffPath(decoded) || isPortalPath(decoded)) {
+        response.headers.set('x-robots-tag', 'noindex')
+      }
+      if (decoded !== null && isPortalPath(decoded))
+        response.headers.set('cache-control', 'no-store')
       // Rule 3: HEAD has the headers of GET and no body.
       if (request.method === 'HEAD') response = new Response(null, response)
       const line = {

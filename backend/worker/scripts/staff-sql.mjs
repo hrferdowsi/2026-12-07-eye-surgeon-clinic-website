@@ -74,10 +74,10 @@ const literal = (text) => `'${text.replaceAll("'", "''")}'`
 function upsertSql(user, hash) {
   const u = literal(user)
   return [
-    '-- staff:sql (cr-7-T4): one staff account and its new password hash; no password.',
-    `INSERT INTO staff_account (username, password_hash, created_at) VALUES (${u}, ${literal(hash)}, unixepoch())`,
-    '  ON CONFLICT (username) DO UPDATE SET password_hash = excluded.password_hash, paused_until = NULL;',
-    `DELETE FROM session WHERE account_id = (SELECT id FROM staff_account WHERE username = ${u});`,
+    '-- staff:sql (cr-7-T4; cr-8: an admin login): one login and its new password hash; no password.',
+    `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en) VALUES (${u}, ${literal(hash)}, unixepoch(), 'admin', ${u}, ${u})`,
+    '  ON CONFLICT (sign_in) DO UPDATE SET password_hash = excluded.password_hash, paused_until = NULL;',
+    `DELETE FROM session WHERE account_id = (SELECT id FROM login WHERE sign_in = ${u});`,
     '',
   ].join('\n')
 }

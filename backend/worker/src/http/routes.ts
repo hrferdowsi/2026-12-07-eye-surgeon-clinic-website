@@ -1,8 +1,10 @@
 // The route table (plan section 1, "Fastify replacement"): method plus path pattern, then the
 // handler. No router dependency. Paths are matched on the decoded path (rule 4); `:name` matches
-// one path segment. GET routes answer HEAD too (rule 3).
-import type { FormBody, Renderer, SiteConfig } from '@clinic/shared/core'
-import type { StaffSession } from '../auth/sessions.js'
+// one path segment. GET routes answer HEAD too (rule 3). (cr-8-T5) Every route may name its
+// access (access.ts); every portal route must, and access.test.ts fails for one that does not.
+import type { FormBody, PortalRenderer, Renderer, SiteConfig } from '@clinic/shared/core'
+import type { RouteAccess } from '../access.js'
+import type { PortalSession } from '../auth/sessions.js'
 import type { D1Database } from '../bindings.js'
 import type { Log } from './log.js'
 import type { Notify } from './notify.js'
@@ -13,6 +15,8 @@ export interface Ctx {
   db: D1Database
   config: SiteConfig
   renderer: Renderer
+  /** (cr-8) The account pages (cr-8-T7); null until index.ts is given web's portal renderer. */
+  account: PortalRenderer['account'] | null
   notify: Notify
   log: Log
   /** The request's time, UTC seconds (FAKE_NOW outside production). */
@@ -27,8 +31,8 @@ export interface Ctx {
   production: boolean
   /** STAFF_PASSWORD_KEY as set; checked where it is used (password.ts). */
   staffKey: string | undefined
-  /** The live staff session the guard found on a staff path; null elsewhere. */
-  staff: StaffSession | null
+  /** The live session the guard found on a portal path; null elsewhere. */
+  session: PortalSession | null
 }
 
 export interface RouteInput {
@@ -48,12 +52,21 @@ interface Route {
   match: RegExp
   keys: string[]
   handler: Handler
+  access: RouteAccess | undefined
 }
 
 export interface Match {
   pattern: string
   params: Record<string, string>
   handler: Handler
+  access: RouteAccess | undefined
+}
+
+/** A route as access.test.ts lists it. */
+export interface RouteEntry {
+  method: Route['method']
+  pattern: string
+  access: RouteAccess | undefined
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -61,7 +74,7 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export class RouteTable {
   private readonly routes: Route[] = []
 
-  add(method: Route['method'], pattern: string, handler: Handler): void {
+  add(method: Route['method'], pattern: string, handler: Handler, access?: RouteAccess): void {
     const keys: string[] = []
     const source = pattern
       .split('/')
@@ -71,21 +84,26 @@ export class RouteTable {
         return '([^/]+)'
       })
       .join('/')
-    this.routes.push({ method, pattern, match: new RegExp(`^${source}$`), keys, handler })
+    this.routes.push({ method, pattern, match: new RegExp(`^${source}$`), keys, handler, access })
   }
 
-  get(pattern: string, handler: Handler): void {
-    this.add('GET', pattern, handler)
+  get(pattern: string, handler: Handler, access?: RouteAccess): void {
+    this.add('GET', pattern, handler, access)
   }
 
-  post(pattern: string, handler: Handler): void {
-    this.add('POST', pattern, handler)
+  post(pattern: string, handler: Handler, access?: RouteAccess): void {
+    this.add('POST', pattern, handler, access)
   }
 
   /** Rule 3 for a path with parameters, which methodsOf cannot see: any method `pattern` does not
    *  have reaches `handler` (a 405 with Allow). */
-  others(pattern: string, handler: Handler): void {
-    this.add('OTHER', pattern, handler)
+  others(pattern: string, handler: Handler, access?: RouteAccess): void {
+    this.add('OTHER', pattern, handler, access)
+  }
+
+  /** Every route, in the order added. */
+  list(): RouteEntry[] {
+    return this.routes.map((r) => ({ method: r.method, pattern: r.pattern, access: r.access }))
   }
 
   /** The route for `method` (HEAD as GET) on the decoded `path`, or null. */
@@ -99,7 +117,7 @@ export class RouteTable {
       r.keys.forEach((k, i) => {
         params[k] = m[i + 1] ?? ''
       })
-      return { pattern: r.pattern, params, handler: r.handler }
+      return { pattern: r.pattern, params, handler: r.handler, access: r.access }
     }
     return null
   }

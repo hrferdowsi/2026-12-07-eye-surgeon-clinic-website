@@ -13,10 +13,12 @@ async function week(ctx: Ctx, date: TehranDate): Promise<Response> {
 }
 
 export function registerStaffWeek(routes: RouteTable): void {
-  staffGet(routes, paths.staff.week(), ({ ctx }) => week(ctx, windowAt(ctx.config, ctx.now).today))
+  staffGet(routes, paths.staff.week(), 'calendar.view', ({ ctx }) =>
+    week(ctx, windowAt(ctx.config, ctx.now).today),
+  )
 
   const weekPath = paths.staff.weekOf(':date')
-  staffGet(routes, weekPath, async ({ ctx, params }) => {
+  staffGet(routes, weekPath, 'calendar.view', async ({ ctx, params }) => {
     const date = dateOf(params.date)
     return date === null ? notFound(ctx) : week(ctx, date)
   })

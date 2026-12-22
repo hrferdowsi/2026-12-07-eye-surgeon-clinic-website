@@ -46,10 +46,10 @@ const markOf = (text: string | undefined) => (text === 'called' || text === 'clo
 /** The request routes. The mark path `/staff/requests/:id/:mark/` matches any two segments, so it
  *  is registered after the request paths with a fixed last segment (edit, delete, book, page). */
 export function registerStaffRequests(routes: RouteTable): void {
-  staffGet(routes, paths.staff.requests(), ({ ctx }) => list(ctx, 1))
+  staffGet(routes, paths.staff.requests(), 'calendar.view', ({ ctx }) => list(ctx, 1))
 
   const pagePath = paths.staff.requestsPage(0).replace('/0/', '/:n/')
-  staffGet(routes, pagePath, async ({ ctx, params }) => {
+  staffGet(routes, pagePath, 'calendar.view', async ({ ctx, params }) => {
     const n = /^[1-9]\d{0,5}$/.test(params.n ?? '') ? Number(params.n) : null
     return n === null ? notFound(ctx) : list(ctx, n)
   })
@@ -60,12 +60,12 @@ export function registerStaffRequests(routes: RouteTable): void {
     '/called/',
     '/:mark/',
   )
-  staffGet(routes, markPath, ({ ctx, params }) =>
+  staffGet(routes, markPath, 'visits.check_in', ({ ctx, params }) =>
     Promise.resolve(
       markOf(params.mark) === null ? notFound(ctx) : seeOther(paths.staff.requests()),
     ),
   )
-  staffPost(routes, markPath, async ({ ctx, params }) => {
+  staffPost(routes, markPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
     const mark = markOf(params.mark)
     if (id === null || mark === null || (await requestById(ctx.db, id)) === null) {

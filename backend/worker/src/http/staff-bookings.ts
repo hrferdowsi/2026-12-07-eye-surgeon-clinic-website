@@ -81,7 +81,7 @@ export function registerStaffBookings(routes: RouteTable): void {
   // R32: confirmed once by any account, then for every account.
   const confirmPath = withId(paths.staff.confirmBooking)
   getRedirect(routes, confirmPath, paths.staff.today())
-  staffPost(routes, confirmPath, async ({ ctx, params }) => {
+  staffPost(routes, confirmPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
     const booking = id === null ? null : await bookingById(ctx.db, id)
     if (id === null || booking === null) return notFound(ctx)
@@ -91,18 +91,18 @@ export function registerStaffBookings(routes: RouteTable): void {
   onlyMethods(routes, confirmPath, true)
 
   const cancelPath = withId(paths.staff.cancelBooking)
-  staffGet(routes, cancelPath, async ({ ctx, params }) => {
+  staffGet(routes, cancelPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
     return id === null ? notFound(ctx) : question(ctx, 200, id)
   })
-  staffPost(routes, cancelPath, async ({ ctx, params, body, session }) => {
+  staffPost(routes, cancelPath, 'visits.check_in', async ({ ctx, params, body, session }) => {
     const id = idOf(params.id)
     if (id === null || (await bookingById(ctx.db, id)) === null) return notFound(ctx)
     const free = one(body, 'free')
     if (free !== 'open' && free !== 'closed') {
       return question(ctx, 422, id, [{ field: 'free', code: free === '' ? 'required' : 'invalid' }])
     }
-    const result = await cancelByStaff(ctx.db, ctx.now, id, free === 'closed', session.accountId)
+    const result = await cancelByStaff(ctx.db, ctx.now, id, free === 'closed', session.loginId)
     if (result.kind === 'none') return notFound(ctx)
     const b = result.booking
     if (result.kind === 'cancelled') {
@@ -122,7 +122,7 @@ export function registerStaffBookings(routes: RouteTable): void {
   // R34: the form opened from a free row; a time booked or closed meanwhile shows that day's free
   // times instead. The builder drops the colon of a time, so the pattern is made from a sample.
   const newPath = paths.staff.newBooking('date', '0000').replace('/date/0000/', '/:date/:time/')
-  staffGet(routes, newPath, async ({ ctx, params }) => {
+  staffGet(routes, newPath, 'visits.check_in', async ({ ctx, params }) => {
     const date = dateOf(params.date)
     const raw = params.time ?? ''
     const time = /^[0-2]\d[0-5]\d$/.test(raw) ? `${raw.slice(0, 2)}:${raw.slice(2)}` : null
@@ -148,7 +148,7 @@ export function registerStaffBookings(routes: RouteTable): void {
 
   // R34: a request turned into a booking, its details filled in, the time chosen.
   const bookRequestPath = withId(paths.staff.bookRequest)
-  staffGet(routes, bookRequestPath, async ({ ctx, params }) => {
+  staffGet(routes, bookRequestPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
     const r = id === null ? null : await requestById(ctx.db, id)
     if (r === null) return notFound(ctx)
@@ -162,7 +162,7 @@ export function registerStaffBookings(routes: RouteTable): void {
   onlyMethods(routes, bookRequestPath, false)
 
   getRedirect(routes, paths.staff.bookings(), paths.staff.today())
-  staffPost(routes, paths.staff.bookings(), async ({ ctx, body }) => {
+  staffPost(routes, paths.staff.bookings(), 'visits.check_in', async ({ ctx, body }) => {
     const parsed = staffBookingForm(ctx.config, body)
     const requestId = idOf(one(body, 'request_id'))
     if (requestId !== null && (await requestById(ctx.db, requestId)) === null) {

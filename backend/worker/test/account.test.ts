@@ -1,0 +1,765 @@
+// cr-8-T4: sign-in for every role, one-time passwords, the forced change, changing one's own
+// password, sessions by role and the lockout, through the Worker's fetch handler on local D1
+// (R50, R51, R53, R55; BA-38, BA-40, BA-42, BA-44; openapi.yaml P2 to P7, P10, P11, the account
+// paths and the 308s of /staff/sign-in/ and /staff/sign-out/; standards 13g; D34). Ported from
+// cr-7's auth.test.ts where R30's rules carry over to R55. Times move with the test clock
+// (FAKE_NOW's stand-in, standards section 6).
+import { normaliseOneTimePassword, type PasswordVM, type SignInVM } from '@clinic/shared/core'
+import { FIXED_NOW, PATIENT_NUMBERS, PORTAL_EMAILS } from '@clinic/shared/fixtures'
+import { describe, expect, it } from 'vitest'
+import { generateOneTimePassword, hashCr7Password, hashPassword } from '../src/password.js'
+import { count, encode, row, rows } from './helpers/forms.js'
+import {
+  cookieOf,
+  FORM,
+  insertAccount,
+  PASS,
+  SAME,
+  signedIn,
+  STAFF_KEY,
+  staffWorker,
+  USER,
+} from './helpers/staff.js'
+import { useLocalD1, type Injected, type Rendered, type TestWorker } from './helpers/worker.js'
+
+const d1 = useLocalD1()
+const START = Date.parse(FIXED_NOW)
+const NOW = Math.floor(START / 1000)
+const MIN = 60_000
+const HOUR = 3_600_000
+
+const staffApp = (
+  options: { production?: boolean; staffKey?: string | null; account?: false } = {},
+) => staffWorker(d1(), options)
+
+interface AccountVmOf {
+  'account.signIn': SignInVM
+  'account.password': PasswordVM
+}
+
+/** The model of the last account render named `name`. */
+function vmOf<K extends keyof AccountVmOf>(calls: Rendered[], name: K): AccountVmOf[K] {
+  const found = calls.filter((c) => c.name === name).at(-1)
+  if (found === undefined) throw new Error(`nothing rendered with ${name}`)
+  // The stub records what the route passed to this render function.
+  return found.vm as AccountVmOf[K]
+}
+
+function signIn(
+  t: TestWorker,
+  body: Record<string, string>,
+  remoteAddress = '127.0.0.1',
+  headers: Record<string, string> = SAME,
+  url = '/sign-in/',
+): Promise<Injected> {
+  return t.app.inject({
+    method: 'POST',
+    url,
+    headers: { 'content-type': FORM, ...headers },
+    payload: encode(body),
+    remoteAddress,
+  })
+}
+
+/** A login with a chosen password (D34). */
+async function addLogin(
+  t: TestWorker,
+  signIn: string,
+  password: string,
+  more: Parameters<typeof insertAccount>[3] = {},
+): Promise<number> {
+  return insertAccount(t.db, signIn, await hashPassword(password, STAFF_KEY), more)
+}
+
+/** A login holding a one-time password (R51), issued now and valid 7 days. */
+async function addOneTime(
+  t: TestWorker,
+  signIn: string,
+  more: Parameters<typeof insertAccount>[3] = {},
+): Promise<{ id: number; otp: string }> {
+  const otp = generateOneTimePassword()
+  const hash = await hashPassword(normaliseOneTimePassword(otp), STAFF_KEY)
+  const id = await insertAccount(t.db, signIn, hash, {
+    mustChange: true,
+    otpExpiresAt: NOW + 7 * 86_400,
+    ...more,
+  })
+  return { id, otp }
+}
+
+const PATIENT_PASS = 'patient pw 1'
+const PATIENT = PATIENT_NUMBERS.adult
+
+describe('cr-8-T4: the guard of every portal path (P2, P6, P11)', () => {
+  const PATHS = [
+    '/staff/',
+    '/staff/day/',
+    '/staff/day/2026-12-14/',
+    '/staff/bookings/1/cancel/',
+    '/staff/not-a-page/',
+    '/en/staff/',
+    '/sign-out/',
+    '/en/sign-out/',
+    '/password/',
+    '/en/password/',
+    '/portal/',
+    '/en/portal/visits/',
+    '/session/act/stop/',
+  ]
+
+  it('P6: without a live session every portal GET and POST answers 303 to sign-in in its language, no body, no-store, noindex', async () => {
+    const t = await staffApp()
+    for (const cookie of [undefined, 'session=unknown-value', `staff=anything`]) {
+      for (const url of PATHS) {
+        for (const method of ['GET', 'POST'] as const) {
+          const res = await t.app.inject({
+            method,
+            url,
+            headers: { ...SAME, 'content-type': FORM, ...(cookie ? { cookie } : {}) },
+            ...(method === 'POST' ? { payload: 'csrf=x' } : {}),
+          })
+          expect(res.statusCode, `${method} ${url}`).toBe(303)
+          expect(res.headers.location).toBe(url.startsWith('/en/') ? '/en/sign-in/' : '/sign-in/')
+          expect(res.body).toBe('')
+          expect(res.headers['cache-control']).toBe('no-store')
+          expect(res.headers['x-robots-tag']).toBe('noindex')
+        }
+      }
+    }
+  })
+
+  it('P6: POST /session/keep/ without a session answers 401 with an empty body', async () => {
+    const t = await staffApp()
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/session/keep/',
+      headers: { ...SAME, 'content-type': FORM },
+      payload: 'csrf=x',
+    })
+    expect(res.statusCode).toBe(401)
+    expect(res.body).toBe('')
+  })
+
+  it('/staff/sign-in/ and /staff/sign-out/ answer 308 to /sign-in/ and /sign-out/, GET and POST, session or not', async () => {
+    const t = await staffApp()
+    const s = await signedIn(t)
+    for (const headers of [{}, s.headers]) {
+      for (const method of ['GET', 'POST'] as const) {
+        for (const [from, to] of [
+          ['/staff/sign-in/', '/sign-in/'],
+          ['/staff/sign-out/', '/sign-out/'],
+        ] as const) {
+          const res = await t.app.inject({ method, url: from, headers })
+          expect(res.statusCode, `${method} ${from}`).toBe(308)
+          expect(res.headers.location).toBe(to)
+          expect(res.headers['cache-control']).toBe('no-store')
+          expect(res.headers['x-robots-tag']).toBe('noindex')
+        }
+      }
+    }
+  })
+
+  it('P11: a signed-in POST checks session, Origin, content type, then csrf; the first that fails decides', async () => {
+    const t = await staffApp()
+    const s = await signedIn(t)
+    const out = (headers: Record<string, string>, payload: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/sign-out/',
+        headers: { cookie: `session=${s.cookie}`, 'content-type': FORM, ...headers },
+        payload,
+      })
+    expect((await out(SAME, 'csrf=wrong')).statusCode).toBe(403)
+    expect((await out(SAME, '')).statusCode).toBe(403)
+    expect((await out({ origin: 'https://evil.example' }, `csrf=${s.csrf}`)).statusCode).toBe(403)
+    expect((await out({ origin: 'null' }, `csrf=${s.csrf}`)).statusCode).toBe(403)
+    expect((await out({}, `csrf=${s.csrf}`)).statusCode).toBe(403)
+    expect((await out({ 'sec-fetch-site': 'cross-site' }, `csrf=${s.csrf}`)).statusCode).toBe(403)
+    expect(
+      (await out({ origin: 'https://evil.example', 'content-type': 'text/plain' }, 'x')).statusCode,
+    ).toBe(403)
+    expect((await out({ ...SAME, 'content-type': 'text/plain' }, 'x')).statusCode).toBe(415)
+    const none = await t.app.inject({
+      method: 'POST',
+      url: '/sign-out/',
+      headers: { origin: 'https://evil.example', 'content-type': 'text/plain' },
+      payload: 'x',
+    })
+    expect(none.statusCode).toBe(303)
+    expect(await count(t.db, 'session')).toBe(1)
+
+    const ok = await out({ 'sec-fetch-site': 'same-origin' }, `csrf=${s.csrf}`)
+    expect(ok.statusCode).toBe(303)
+    expect(ok.headers.location).toBe('/sign-in/')
+    expect(String(ok.headers['set-cookie'])).toMatch(/^session=;/)
+    expect(await count(t.db, 'session')).toBe(0)
+    const after = await t.app.inject({ url: '/staff/day/', headers: s.headers })
+    expect(after.headers.location).toBe('/sign-in/')
+  })
+
+  it('P3: a portal body may be 65 536 bytes; 65 537 is 413', async () => {
+    const t = await staffApp()
+    const s = await signedIn(t)
+    const at = (n: number) => {
+      const head = `csrf=${s.csrf}&text=`
+      return head + 'x'.repeat(n - head.length)
+    }
+    const send = (payload: string) =>
+      t.app.inject({
+        method: 'POST',
+        url: '/password/',
+        headers: { ...s.headers, 'content-type': FORM },
+        payload,
+      })
+    expect((await send(at(65_536))).statusCode).toBe(422)
+    expect((await send(at(65_537))).statusCode).toBe(413)
+  })
+
+  it('standards 11.6: an Origin of another port or another host is foreign', async () => {
+    const t = await staffApp()
+    const s = await signedIn(t)
+    for (const origin of [
+      'http://localhost:8787',
+      'http://localhost.evil',
+      'http://evil.localhost',
+    ]) {
+      const res = await t.app.inject({
+        method: 'POST',
+        url: '/staff/find/',
+        headers: { ...s.headers, origin, 'content-type': FORM },
+        payload: encode({ csrf: s.csrf, q: '12345678' }),
+      })
+      expect(res.statusCode, origin).toBe(403)
+    }
+    expect((await s.post('/staff/find/', { q: '12345678' })).statusCode).toBe(200)
+  })
+})
+
+describe('cr-8-T4: sign-in for every role (R50, BA-38)', () => {
+  it('R50: a staff login signs in by user name, a new session id, only its hash stored, a strict HttpOnly cookie; to /staff/', async () => {
+    const t = await staffApp()
+    const res = await signIn(t, { user: USER, pass: PASS })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/staff/')
+    const cookie = cookieOf(res)
+    expect(String(res.headers['set-cookie'])).toBe(
+      `session=${cookie}; Path=/; HttpOnly; SameSite=Strict`,
+    )
+    const stored = await rows<{ token_hash: string }>(t.db, 'SELECT token_hash FROM session')
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.token_hash).not.toBe(cookie)
+    expect(stored[0]?.token_hash).toMatch(/^[0-9a-f]{64}$/)
+    // /staff/ sends an admin to the admin home, others to today's list.
+    const home = await t.app.inject({ url: '/staff/', headers: { cookie: `session=${cookie}` } })
+    expect(home.headers.location).toBe('/staff/admin/')
+
+    // A second sign-in from the same browser ends the first session.
+    const again = await signIn(t, { user: USER, pass: PASS }, '127.0.0.1', {
+      ...SAME,
+      cookie: `session=${cookie}`,
+    })
+    expect(cookieOf(again)).not.toBe(cookie)
+    expect(await count(t.db, 'session')).toBe(1)
+    const signedInPage = await t.app.inject({
+      url: '/sign-in/',
+      headers: { cookie: `session=${cookieOf(again)}` },
+    })
+    expect(signedInPage.headers.location).toBe('/staff/')
+  })
+
+  it('BA-38: a patient signs in by number in Persian digits and by email in any case; to /portal/; /en keeps English', async () => {
+    const t = await staffApp()
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email: PORTAL_EMAILS.mother })
+    const persian = PATIENT.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)] ?? d)
+    for (const user of [
+      PATIENT,
+      persian,
+      PORTAL_EMAILS.mother.toUpperCase(),
+      ` ${PORTAL_EMAILS.mother} `,
+    ]) {
+      const res = await signIn(t, { user, pass: PATIENT_PASS })
+      expect(res.statusCode, user).toBe(303)
+      expect(res.headers.location).toBe('/portal/')
+    }
+    const en = await signIn(
+      t,
+      { user: PATIENT, pass: PATIENT_PASS },
+      '127.0.0.1',
+      SAME,
+      '/en/sign-in/',
+    )
+    expect(en.headers.location).toBe('/en/portal/')
+    const doctor = await addLogin(t, 'doc', 'doctor password', {
+      role: 'doctor',
+      email: 'doc@example.com',
+    })
+    expect(doctor).toBeGreaterThan(0)
+    const d = await signIn(t, { user: 'doc@example.com', pass: 'doctor password' })
+    const home = await t.app.inject({
+      url: '/staff/',
+      headers: { cookie: `session=${cookieOf(d)}` },
+    })
+    expect(home.headers.location).toBe('/staff/day/')
+  })
+
+  it('R50: a wrong password, an unknown login and a disabled login answer the same 401 wrong; a chosen password keeps its case', async () => {
+    const t = await staffApp()
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient' })
+    await addLogin(t, '2000016', PATIENT_PASS, { role: 'patient' })
+    await t.db.prepare("UPDATE login SET status = 'disabled' WHERE sign_in = '2000016'").run()
+    for (const body of [
+      { user: PATIENT, pass: 'not the password' },
+      { user: PATIENT, pass: PATIENT_PASS.toUpperCase() },
+      { user: '2999999', pass: PATIENT_PASS },
+      { user: 'nobody@example.com', pass: PATIENT_PASS },
+      { user: '2000016', pass: PATIENT_PASS },
+    ]) {
+      const res = await signIn(t, body)
+      expect(res.statusCode, body.user).toBe(401)
+      expect(res.headers['set-cookie']).toBeUndefined()
+      expect(vmOf(t.calls, 'account.signIn')).toEqual({
+        lang: 'fa',
+        testNotice: true,
+        problem: 'wrong',
+        user: body.user,
+      })
+    }
+  })
+
+  it('openapi.yaml: an empty, absent or over-long user or pass answers 401 wrong and is not counted', async () => {
+    const t = await staffApp()
+    for (const body of [
+      {},
+      { user: USER },
+      { user: USER, pass: '' },
+      { user: '', pass: PASS },
+      { user: 'u'.repeat(255), pass: PASS },
+      { user: USER, pass: 'p'.repeat(257) },
+    ]) {
+      expect((await signIn(t, body)).statusCode).toBe(401)
+    }
+    expect(await count(t.db, 'attempt')).toBe(0)
+    expect(await row(t.db, 'SELECT count(*) AS n FROM audit')).toEqual({ n: 0 })
+  })
+
+  it('P5: in production the cookie is __Host-session and Secure', async () => {
+    const t = await staffApp({ production: true })
+    const res = await signIn(t, { user: USER, pass: PASS }, '127.0.0.1', {
+      origin: 'https://drferdousi.com',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(String(res.headers['set-cookie'])).toMatch(
+      /^__Host-session=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Strict$/,
+    )
+  })
+
+  it('P10: sign-in checks Origin before the content type', async () => {
+    const t = await staffApp()
+    const foreign = await signIn(t, { user: USER, pass: PASS }, '127.0.0.1', {
+      origin: 'https://evil.example',
+      'content-type': 'text/plain',
+    })
+    expect(foreign.statusCode).toBe(403)
+    const plain = await signIn(t, { user: USER, pass: PASS }, '127.0.0.1', {
+      ...SAME,
+      'content-type': 'text/plain',
+    })
+    expect(plain.statusCode).toBe(415)
+  })
+})
+
+describe('cr-8-T4: lockout for every login (R55, BA-44)', () => {
+  it('BA-44: 5 wrong from one client lock a patient login 15 minutes, even with the right password; another client is not locked', async () => {
+    const t = await staffApp()
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email: PORTAL_EMAILS.mother })
+    for (let i = 0; i < 5; i += 1) {
+      // By number and by email alike: the lock is the login's.
+      const user = i % 2 === 0 ? PATIENT : PORTAL_EMAILS.mother
+      expect((await signIn(t, { user, pass: `wrong-${String(i)}` })).statusCode).toBe(401)
+    }
+    const locked = await signIn(t, { user: PATIENT, pass: PATIENT_PASS })
+    expect(locked.statusCode).toBe(429)
+    expect(vmOf(t.calls, 'account.signIn').problem).toBe('locked')
+    expect(
+      (await signIn(t, { user: PATIENT, pass: PATIENT_PASS }, '198.51.100.7')).statusCode,
+    ).toBe(303)
+    t.setNow(START + 15 * MIN + 1000)
+    expect((await signIn(t, { user: PATIENT, pass: PATIENT_PASS })).statusCode).toBe(303)
+  })
+
+  it('R55: a right password after 4 wrong ones signs in and gives its place back', async () => {
+    const t = await staffApp()
+    for (let i = 0; i < 4; i += 1) await signIn(t, { user: USER, pass: `wrong-${String(i)}` })
+    expect((await signIn(t, { user: USER, pass: PASS })).statusCode).toBe(303)
+    expect((await signIn(t, { user: USER, pass: PASS })).statusCode).toBe(303)
+    expect(await count(t.db, 'attempt')).toBe(8)
+  })
+
+  it('R55: 20 wrong in an hour from all clients pause the login 15 minutes', async () => {
+    const t = await staffApp()
+    for (let i = 1; i <= 20; i += 1) {
+      expect(
+        (await signIn(t, { user: USER, pass: 'wrong' }, `198.51.100.${String(i)}`)).statusCode,
+      ).toBe(401)
+    }
+    expect((await signIn(t, { user: USER, pass: PASS }, '203.0.113.9')).statusCode).toBe(429)
+    t.setNow(START + 15 * MIN + 1000)
+    expect((await signIn(t, { user: USER, pass: PASS }, '203.0.113.9')).statusCode).toBe(303)
+  })
+
+  it('R55 (guarded statements): 12 concurrent wrong tries from one client count exactly 5', async () => {
+    const t = await staffApp()
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => signIn(t, { user: USER, pass: `wrong-${String(i)}` })),
+    )
+    const codes = answers.map((a) => a.statusCode)
+    expect(codes.filter((c) => c === 401)).toHaveLength(5)
+    expect(codes.filter((c) => c === 429)).toHaveLength(7)
+    expect((await signIn(t, { user: USER, pass: PASS })).statusCode).toBe(429)
+  })
+
+  it('R55 (guarded statements): 25 concurrent wrong tries from 25 clients pause the login', async () => {
+    const t = await staffApp()
+    await Promise.all(
+      Array.from({ length: 25 }, (_, i) =>
+        signIn(t, { user: USER, pass: 'wrong' }, `198.51.100.${String(i + 1)}`),
+      ),
+    )
+    expect(await row(t.db, 'SELECT paused_until FROM login')).toEqual({
+      paused_until: NOW + 15 * 60,
+    })
+    expect((await signIn(t, { user: USER, pass: PASS }, '203.0.113.9')).statusCode).toBe(429)
+  })
+})
+
+describe('cr-8-T4: sessions by role (R55, P5)', () => {
+  async function at(t: TestWorker, cookie: string, ms: number): Promise<string | undefined> {
+    t.setNow(ms)
+    return (await t.app.inject({ url: '/password/', headers: { cookie: `session=${cookie}` } }))
+      .headers.location
+  }
+
+  it('BA-44: a patient session ends after 30 idle minutes; the sign-in page says ended once and clears the cookie', async () => {
+    const t = await staffApp()
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient' })
+    const cookie = cookieOf(await signIn(t, { user: PATIENT, pass: PATIENT_PASS }))
+    expect(await at(t, cookie, START + 29 * MIN)).toBeUndefined()
+    expect(await at(t, cookie, START + 58 * MIN)).toBeUndefined()
+    expect(await at(t, cookie, START + 88 * MIN)).toBe('/sign-in/')
+    expect(await count(t.db, 'session')).toBe(0)
+    const ended = await t.app.inject({ url: '/sign-in/', headers: { cookie: `session=${cookie}` } })
+    expect(ended.statusCode).toBe(200)
+    expect(vmOf(t.calls, 'account.signIn').problem).toBe('ended')
+    expect(String(ended.headers['set-cookie'])).toBe(
+      'session=; Max-Age=0; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Strict',
+    )
+    await t.app.inject({ url: '/sign-in/' })
+    expect(vmOf(t.calls, 'account.signIn').problem).toBeNull()
+  })
+
+  it('BA-44: a staff session ends after 2 idle hours', async () => {
+    const t = await staffApp()
+    const s = await signedIn(t)
+    expect(await at(t, s.cookie, START + 119 * MIN)).toBeUndefined()
+    expect(await at(t, s.cookie, START + 238 * MIN)).toBeUndefined()
+    expect(await at(t, s.cookie, START + 358 * MIN)).toBe('/sign-in/')
+  })
+
+  it('BA-44: every session ends 12 hours after sign-in, however active; the keep-alive does not extend it', async () => {
+    const t = await staffApp()
+    const s = await signedIn(t)
+    for (let h = 1; h < 12; h += 1) {
+      t.setNow(START + h * HOUR)
+      const kept = await s.post('/session/keep/')
+      expect(kept.statusCode, String(h)).toBe(204)
+      expect(kept.body).toBe('')
+    }
+    t.setNow(START + 12 * HOUR)
+    expect((await s.post('/session/keep/')).statusCode).toBe(401)
+  })
+
+  it('/session/keep/: 204 restarts the idle clock; a wrong csrf is 403; GET goes to sign-in', async () => {
+    const t = await staffApp()
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient' })
+    const s = await signedIn(t, PATIENT, PATIENT_PASS)
+    t.setNow(START + 25 * MIN)
+    expect((await s.post('/session/keep/')).statusCode).toBe(204)
+    expect(await row(t.db, 'SELECT last_seen_at FROM session')).toEqual({
+      last_seen_at: NOW + 25 * 60,
+    })
+    expect((await s.post('/session/keep/', { csrf: 'wrong' })).statusCode).toBe(403)
+    t.setNow(START + 50 * MIN)
+    expect((await s.get('/session/keep/')).headers.location).toBe('/sign-in/')
+  })
+})
+
+describe('cr-8-T4: one-time passwords and the forced change (R51, P7, BA-40)', () => {
+  it('BA-40: a one-time password signs in, in any case and with a dash, only to /password/; every other path redirects there', async () => {
+    const t = await staffApp()
+    const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
+    const typed = `${otp.slice(0, 5).toUpperCase()}-${otp.slice(5)}`
+    const res = await signIn(t, { user: PATIENT, pass: typed })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/password/')
+    const s = await (async () => {
+      const cookie = cookieOf(res)
+      const csrf = (await row<{ csrf: string }>(t.db, 'SELECT csrf FROM session'))?.csrf ?? ''
+      return { cookie, csrf, headers: { ...SAME, cookie: `session=${cookie}` } }
+    })()
+    for (const url of ['/portal/', '/staff/day/', '/en/portal/', '/sign-in/', '/session/keep/']) {
+      const got = await t.app.inject({ url, headers: s.headers })
+      expect(got.statusCode, url).toBe(303)
+      expect(got.headers.location, url).toBe(
+        url.startsWith('/en/') ? '/en/password/' : '/password/',
+      )
+    }
+    const post = await t.app.inject({
+      method: 'POST',
+      url: '/staff/find/',
+      headers: { ...s.headers, 'content-type': FORM },
+      payload: encode({ csrf: s.csrf, q: '12345678' }),
+    })
+    expect(post.headers.location).toBe('/password/')
+    const page = await t.app.inject({ url: '/password/', headers: s.headers })
+    expect(page.statusCode).toBe(200)
+    expect(vmOf(t.calls, 'account.password')).toMatchObject({
+      first: true,
+      staff: false,
+    })
+    // Sign-out is allowed.
+    const out = await t.app.inject({
+      method: 'POST',
+      url: '/sign-out/',
+      headers: { ...s.headers, 'content-type': FORM },
+      payload: encode({ csrf: s.csrf }),
+    })
+    expect(out.headers.location).toBe('/sign-in/')
+  })
+
+  it('BA-40: used twice it fails, with the same 401 as a wrong password', async () => {
+    const t = await staffApp()
+    const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
+    expect((await signIn(t, { user: PATIENT, pass: otp })).statusCode).toBe(303)
+    const second = await signIn(t, { user: PATIENT, pass: otp })
+    expect(second.statusCode).toBe(401)
+    expect(vmOf(t.calls, 'account.signIn').problem).toBe('wrong')
+  })
+
+  it('BA-40: two sign-ins with one one-time password at once: exactly one gets a session', async () => {
+    const t = await staffApp()
+    const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
+    const answers = await Promise.all([
+      signIn(t, { user: PATIENT, pass: otp }, '198.51.100.1'),
+      signIn(t, { user: PATIENT, pass: otp }, '198.51.100.2'),
+    ])
+    expect(answers.map((a) => a.statusCode).sort()).toEqual([303, 401])
+    expect(await count(t.db, 'session')).toBe(1)
+  })
+
+  it('BA-40: at 7 days and 1 minute it fails with the same 401 as a wrong password; at 7 days less a minute it works', async () => {
+    const t = await staffApp()
+    const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
+    t.setNow(START + 7 * 24 * HOUR + MIN)
+    const late = await signIn(t, { user: PATIENT, pass: otp })
+    expect(late.statusCode).toBe(401)
+    expect(vmOf(t.calls, 'account.signIn')).toMatchObject({
+      problem: 'wrong',
+      user: PATIENT,
+    })
+    t.setNow(START + 7 * 24 * HOUR - MIN)
+    expect((await signIn(t, { user: PATIENT, pass: otp })).statusCode).toBe(303)
+  })
+})
+
+describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
+  async function changeAs(t: TestWorker, user: string, pass: string) {
+    const s = await signedIn(t, user, pass)
+    return {
+      s,
+      change: (body: Record<string, string>) => s.post('/password/', body),
+    }
+  }
+
+  it('BA-42: a patient: 7 characters refused (too_short), 8 accepted; the passwords never come back', async () => {
+    const t = await staffApp()
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email: PORTAL_EMAILS.mother })
+    const { change } = await changeAs(t, PATIENT, PATIENT_PASS)
+    const short = await change({ current: PATIENT_PASS, new: '1234567', again: '1234567' })
+    expect(short.statusCode).toBe(422)
+    const vm = vmOf(t.calls, 'account.password')
+    expect(vm.form.errors).toEqual([{ field: 'new', code: 'too_short' }])
+    expect(vm.form.values).toEqual({})
+    expect(JSON.stringify(vm)).not.toContain(PATIENT_PASS)
+    const ok = await change({ current: PATIENT_PASS, new: '12345678', again: '12345678' })
+    expect(ok.statusCode).toBe(303)
+    expect(ok.headers.location).toBe('/portal/')
+    expect((await signIn(t, { user: PATIENT, pass: '12345678' })).statusCode).toBe(303)
+  })
+
+  it('BA-42: staff: 11 characters refused, 12 accepted; mismatch is reported on again', async () => {
+    const t = await staffApp()
+    const { change } = await changeAs(t, USER, PASS)
+    expect(
+      (await change({ current: PASS, new: 'a'.repeat(11), again: 'a'.repeat(11) })).statusCode,
+    ).toBe(422)
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+      { field: 'new', code: 'too_short' },
+    ])
+    expect(
+      (await change({ current: PASS, new: 'b'.repeat(12), again: 'c'.repeat(12) })).statusCode,
+    ).toBe(422)
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+      { field: 'again', code: 'mismatch' },
+    ])
+    const ok = await change({ current: PASS, new: 'b'.repeat(12), again: 'b'.repeat(12) })
+    expect(ok.headers.location).toBe('/staff/')
+  })
+
+  it('BA-42: the sign-in or the email (any case) as the new password is weak', async () => {
+    const t = await staffApp()
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email: PORTAL_EMAILS.mother })
+    const patient = await changeAs(t, PATIENT, PATIENT_PASS)
+    const email = PORTAL_EMAILS.mother.toUpperCase()
+    expect(
+      (await patient.change({ current: PATIENT_PASS, new: email, again: email })).statusCode,
+    ).toBe(422)
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([{ field: 'new', code: 'weak' }])
+    // A patient number has 7 digits, under the 8 of R53, so it is refused as too short first
+    // (shared passwordForm); a sign-in long enough to pass the length is weak.
+    expect(
+      (await patient.change({ current: PATIENT_PASS, new: PATIENT, again: PATIENT })).statusCode,
+    ).toBe(422)
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+      { field: 'new', code: 'too_short' },
+    ])
+    const long = 'receptionist-desk'
+    await addLogin(t, long, 'desk password 1', { role: 'assistant' })
+    const staff = await changeAs(t, long, 'desk password 1')
+    const upper = long.toUpperCase()
+    expect(
+      (await staff.change({ current: 'desk password 1', new: upper, again: upper })).statusCode,
+    ).toBe(422)
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([{ field: 'new', code: 'weak' }])
+  })
+
+  it('BA-42: after a one-time password, the one-time password itself as the new one is weak; then the change clears must_change', async () => {
+    const t = await staffApp()
+    const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
+    const s = await signedIn(t, PATIENT, otp)
+    const same = await s.post('/password/', { new: otp.toUpperCase(), again: otp.toUpperCase() })
+    expect(same.statusCode).toBe(422)
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([{ field: 'new', code: 'weak' }])
+    const ok = await s.post('/password/', { new: 'a new one!', again: 'a new one!' })
+    expect(ok.headers.location).toBe('/portal/')
+    expect(
+      await row(
+        t.db,
+        'SELECT must_change, otp_expires_at FROM login WHERE sign_in = ' + `'${PATIENT}'`,
+      ),
+    ).toEqual({
+      must_change: 0,
+      otp_expires_at: null,
+    })
+    // The forced change is over: the session reaches its pages again, with the notice.
+    expect((await s.get('/password/')).statusCode).toBe(200)
+    expect(vmOf(t.calls, 'account.password').chrome.notice).toBe('password_changed')
+  })
+
+  it('BA-42: saving ends every other session of the login, and keeps this one', async () => {
+    const t = await staffApp()
+    const other = await signedIn(t)
+    const { s, change } = await changeAs(t, USER, PASS)
+    expect(await count(t.db, 'session')).toBe(2)
+    expect(
+      (await change({ current: PASS, new: 'x'.repeat(12), again: 'x'.repeat(12) })).statusCode,
+    ).toBe(303)
+    expect(await count(t.db, 'session')).toBe(1)
+    expect((await other.get('/password/')).headers.location).toBe('/sign-in/')
+    expect((await s.get('/password/')).statusCode).toBe(200)
+  })
+
+  it('R55: a wrong current password is `current invalid` and counts as a wrong try; the sixth is locked', async () => {
+    const t = await staffApp()
+    const { change } = await changeAs(t, USER, PASS)
+    for (let i = 0; i < 5; i += 1) {
+      const res = await change({
+        current: `wrong-${String(i)}`,
+        new: 'y'.repeat(12),
+        again: 'y'.repeat(12),
+      })
+      expect(res.statusCode).toBe(422)
+      expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+        { field: 'current', code: 'invalid' },
+      ])
+    }
+    const locked = await change({ current: PASS, new: 'y'.repeat(12), again: 'y'.repeat(12) })
+    expect(locked.statusCode).toBe(429)
+    expect(vmOf(t.calls, 'account.password').form.problem).toBe('locked')
+  })
+
+  it('P13: while the admin acts as another user, POST /password/ is 403 and nothing changes', async () => {
+    const t = await staffApp()
+    const s = await signedIn(t)
+    const other = await addLogin(t, 'reza', 'reza password 1', { role: 'assistant' })
+    await t.db.prepare('UPDATE session SET acting_as = ?1').bind(other).run()
+    const before = await row(t.db, 'SELECT password_hash FROM login WHERE id = 1')
+    const res = await s.post('/password/', {
+      current: PASS,
+      new: 'z'.repeat(12),
+      again: 'z'.repeat(12),
+    })
+    expect(res.statusCode).toBe(403)
+    expect(await row(t.db, 'SELECT password_hash FROM login WHERE id = 1')).toEqual(before)
+  })
+
+  it('D34: a cr-7 hmac-sha256 hash signs in and is rewritten as pbkdf2 at the change', async () => {
+    const t = await staffApp()
+    const cr7 = 'abcde-fghij-klmno-pqrst-uvwxy-z'
+    await insertAccount(t.db, 'old', await hashCr7Password(cr7, STAFF_KEY))
+    const { change } = await changeAs(t, 'old', cr7.toUpperCase())
+    expect(
+      (await change({ current: cr7, new: 'the new password', again: 'the new password' }))
+        .statusCode,
+    ).toBe(303)
+    const stored = await row<{ password_hash: string }>(
+      t.db,
+      "SELECT password_hash FROM login WHERE sign_in = 'old'",
+    )
+    expect(stored?.password_hash).toMatch(/^pbkdf2-sha256\$100000\$/)
+    expect((await signIn(t, { user: 'old', pass: 'the new password' })).statusCode).toBe(303)
+    expect((await signIn(t, { user: 'old', pass: cr7 })).statusCode).toBe(401)
+  })
+})
+
+describe('cr-8-T4: failing closed (standards 13f and 13g)', () => {
+  for (const [label, key] of [
+    ['unset', null],
+    ['empty', ''],
+    ['31 bytes', Buffer.alloc(31, 1).toString('base64')],
+  ] as const) {
+    it(`STAFF_PASSWORD_KEY ${label}: every sign-in is refused as wrong, nothing is counted, the log says why; public pages still work`, async () => {
+      const t = await staffApp({ staffKey: key })
+      for (const body of [
+        { user: USER, pass: PASS },
+        { user: 'nobody', pass: PASS },
+      ]) {
+        const res = await signIn(t, body)
+        expect(res.statusCode).toBe(401)
+        expect(res.headers['set-cookie']).toBeUndefined()
+      }
+      expect(await count(t.db, 'attempt')).toBe(0)
+      expect(await count(t.db, 'session')).toBe(0)
+      expect(t.logs.filter((l) => l.includes('"msg":"staff key missing"'))).toHaveLength(2)
+      expect(t.logs.join('\n')).not.toContain(PASS)
+      for (const url of ['/', '/booking/', '/check/', '/healthz']) {
+        expect((await t.app.inject({ url })).statusCode, url).toBe(200)
+      }
+    })
+  }
+
+  it('until index.ts has web’s account renderer, the account pages are a fault (500), never a page made up here', async () => {
+    const t = await staffApp({ account: false })
+    expect((await t.app.inject({ url: '/sign-in/' })).statusCode).toBe(500)
+    expect((await t.app.inject({ url: '/booking/' })).statusCode).toBe(200)
+  })
+})

@@ -1,4 +1,4 @@
-// POST bodies (openapi.yaml rule 5): form-encoded only, at most LIMITS.bodyBytes. The size is
+// POST bodies (openapi.yaml rule 5, P3): form-encoded only, at most the path's limit. The size is
 // checked from Content-Length and again while reading, so a body without a length cannot pass it.
 import { LIMITS, type FormBody } from '@clinic/shared/core'
 
@@ -41,13 +41,17 @@ export function parseForm(text: string): FormBody {
   return fields
 }
 
-/** Rule 5: 415 for anything but a form (also no type and an empty body), 413 past the limit. */
-export async function readForm(request: Request): Promise<BodyResult> {
+/** Rule 5: 415 for anything but a form (also no type and an empty body), 413 past the limit:
+ *  LIMITS.bodyBytes on public paths, LIMITS.portalBodyBytes on portal paths (P3). */
+export async function readForm(
+  request: Request,
+  limit: number = LIMITS.bodyBytes,
+): Promise<BodyResult> {
   if (!FORM_TYPE.test(request.headers.get('content-type') ?? '')) {
     return { kind: 'refused', status: 415 }
   }
   const declared = Number(request.headers.get('content-length') ?? '0')
-  if (declared > LIMITS.bodyBytes) return { kind: 'refused', status: 413 }
-  const text = await textUpTo(request, LIMITS.bodyBytes)
+  if (declared > limit) return { kind: 'refused', status: 413 }
+  const text = await textUpTo(request, limit)
   return text === null ? { kind: 'refused', status: 413 } : { kind: 'ok', body: parseForm(text) }
 }

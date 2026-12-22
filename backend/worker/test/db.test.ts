@@ -13,13 +13,13 @@ import {
   insertBookingGuarded,
   insertClosure,
   insertRequestGuarded,
-  insertSession,
+  oneTimePasswordStatements,
   readable,
   referenceUsed,
   requestByToken,
   requestsPage,
   sessionByHash,
-  setPassword,
+  sessionInsertStatement,
   upcomingForPhone,
   webBookingsCreated,
   type WebGuards,
@@ -180,17 +180,18 @@ describe('cr-7-T2: requests, attempts, sessions and the clean-up', () => {
     expect(await isLimited(d1.db, NOW + 900, 'check', 'client', window)).toBe(false)
   })
 
-  it('a new password ends every session of the account, in one batch', async () => {
+  it('R51: a one-time password issued ends every session of the login, in one batch', async () => {
     await d1.db
-      .prepare(
-        "INSERT INTO staff_account (id, username, password_hash, created_at) VALUES (1, 'a', 'x', 0)",
-      )
+      .prepare("INSERT INTO login (id, sign_in, password_hash, created_at) VALUES (1, 'a', 'x', 0)")
       .run()
-    await insertSession(d1.db, { hash: 'h1', account: 1, csrf: 'c', at: NOW })
-    await insertSession(d1.db, { hash: 'h2', account: 1, csrf: 'c', at: NOW })
-    expect((await sessionByHash(d1.db, 'h1'))?.username).toBe('a')
-    await setPassword(d1.db, 1, 'y')
+    await sessionInsertStatement(d1.db, { hash: 'h1', login: 1, csrf: 'c', at: NOW }).run()
+    await sessionInsertStatement(d1.db, { hash: 'h2', login: 1, csrf: 'c', at: NOW }).run()
+    expect((await sessionByHash(d1.db, 'h1'))?.sign_in).toBe('a')
+    await d1.db.batch(oneTimePasswordStatements(d1.db, 1, 'y', NOW + 7 * 86_400))
     expect(await count(COUNTS.session)).toBe(0)
+    expect(
+      await d1.db.prepare('SELECT must_change, otp_expires_at FROM login WHERE id = 1').first(),
+    ).toEqual({ must_change: 1, otp_expires_at: NOW + 7 * 86_400 })
   })
 
   it('R37: the clean-up deletes in one batch and returns only counts', async () => {
@@ -202,7 +203,9 @@ describe('cr-7-T2: requests, attempts, sessions and the clean-up', () => {
       booking: NOW - 86_400,
       request: NOW - 86_400,
       attempt: NOW - 86_400,
-      idle: NOW - 8 * 3600,
+      staffIdle: NOW - 2 * 3600,
+      patientIdle: NOW - 1800,
+      started: NOW - 12 * 3600,
     })
     expect(counts).toEqual({ bookings: 1, requests: 0, attempts: 1, sessions: 0 })
     expect(await pruneAttempts(d1.db, NOW)).toBe(0)

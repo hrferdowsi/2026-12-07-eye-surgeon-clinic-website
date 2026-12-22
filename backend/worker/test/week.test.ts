@@ -201,7 +201,7 @@ describe('weekly counts (B11, R35)', () => {
     const s = await seeded()
     const res = await s.app.inject({ url: '/staff/week/' })
     expect(res.statusCode).toBe(303)
-    expect(res.headers.location).toBe('/staff/sign-in/')
+    expect(res.headers.location).toBe('/sign-in/')
   })
 })
 

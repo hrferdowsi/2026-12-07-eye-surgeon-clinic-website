@@ -105,11 +105,11 @@ async function deletePage(ctx: Ctx, found: Found): Promise<Response> {
 export function registerStaffEdit(routes: RouteTable): void {
   for (const kind of ['bookings', 'requests'] as const) {
     const editPath = withId((id) => paths.staff.edit(kind, id))
-    staffGet(routes, editPath, async ({ ctx, params }) => {
+    staffGet(routes, editPath, 'visits.check_in', async ({ ctx, params }) => {
       const found = await find(ctx, kind, params.id)
       return found === null ? notFound(ctx) : editPage(ctx, 200, found, valuesOf(found))
     })
-    staffPost(routes, editPath, async ({ ctx, params, body }) => {
+    staffPost(routes, editPath, 'visits.check_in', async ({ ctx, params, body }) => {
       const found = await find(ctx, kind, params.id)
       if (found === null) return notFound(ctx)
       const hasEmail = found.kind === 'request' && found.row.email !== null
@@ -137,11 +137,11 @@ export function registerStaffEdit(routes: RouteTable): void {
     onlyMethods(routes, editPath, true)
 
     const deletePath = withId((id) => paths.staff.remove(kind, id))
-    staffGet(routes, deletePath, async ({ ctx, params }) => {
+    staffGet(routes, deletePath, 'visits.check_in', async ({ ctx, params }) => {
       const found = await find(ctx, kind, params.id)
       return found === null ? notFound(ctx) : deletePage(ctx, found)
     })
-    staffPost(routes, deletePath, async ({ ctx, params }) => {
+    staffPost(routes, deletePath, 'visits.check_in', async ({ ctx, params }) => {
       const found = await find(ctx, kind, params.id)
       if (found === null) return notFound(ctx)
       const gone =

@@ -6,7 +6,13 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
-import type { BuildManifest, Lang, Renderer, RequestDoneVM } from '@clinic/shared/core'
+import type {
+  BuildManifest,
+  Lang,
+  PortalRenderer,
+  Renderer,
+  RequestDoneVM,
+} from '@clinic/shared/core'
 import { FIXED_NOW, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import { afterAll, beforeAll } from 'vitest'
 import { createWorker, type Worker } from '../../src/app.js'
@@ -58,6 +64,23 @@ export function stubRenderer(calls: Rendered[]): Renderer {
       closures: record('staff.closures'),
       week: record('staff.week'),
     },
+  }
+}
+
+/** (cr-8) The account pages (cr-8-T7), recorded as `account.<name>` with the page language. */
+export function stubAccount(calls: Rendered[]): PortalRenderer['account'] {
+  const record =
+    (name: string) =>
+    (vm: { lang?: Lang; chrome?: { lang: Lang } | null }): string => {
+      const lang = vm.lang ?? vm.chrome?.lang ?? 'fa'
+      calls.push({ name: `account.${name}`, vm, lang })
+      return `<!doctype html><html lang="${lang}"><body>account.${name}</body></html>`
+    }
+  return {
+    signIn: record('signIn'),
+    signUp: record('signUp'),
+    oneTimePassword: record('oneTimePassword'),
+    password: record('password'),
   }
 }
 
@@ -190,6 +213,8 @@ export interface TestWorkerOptions {
   keepDb?: boolean
   extend?: (routes: RouteTable) => void
   env?: Partial<Env>
+  /** (cr-8) false: no account renderer, as index.ts until web's portal renderer is wired. */
+  account?: false
 }
 
 /** Registers one local D1 for the test file; testWorker() empties it for each Worker it makes. */
@@ -218,6 +243,7 @@ export async function testWorker(
   const clock = testClock(Date.parse(FIXED_NOW))
   const worker = createWorker({
     renderer: stubRenderer(calls),
+    ...(options.account === false ? {} : { account: stubAccount(calls) }),
     config,
     manifest: fixtureManifest(),
     clock,

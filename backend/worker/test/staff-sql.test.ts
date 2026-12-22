@@ -93,7 +93,7 @@ describe('cr-7-T4: staff:sql', () => {
   const signIn = (t: TestWorker, pass: string) =>
     t.app.inject({
       method: 'POST',
-      url: '/staff/sign-in/',
+      url: '/sign-in/',
       headers: { 'content-type': FORM, ...SAME },
       payload: encode({ user: 'maryam', pass }),
     })
@@ -110,12 +110,14 @@ describe('cr-7-T4: staff:sql', () => {
     expect(ran.out).toContain('\n  npx wrangler secret put STAFF_PASSWORD_KEY < staff.key\n')
     // The password once, the hash never.
     expect(ran.out.split(password)).toHaveLength(2)
-    expect(ran.out + ran.err).not.toMatch(/hmac-sha256|\$[A-Za-z0-9_-]{22}\$/)
+    expect(ran.out + ran.err).not.toMatch(/pbkdf2-sha256|hmac-sha256|\$[A-Za-z0-9_-]{22}\$/)
     // The SQL: mode 0600 in its own directory under the temporary folder; a hash, no password.
     expect(dirname(dirname(file))).toBe(tmpdir())
     expect(statSync(file).mode & 0o777).toBe(0o600)
     const sql = readFileSync(file, 'utf8')
-    expect(sql).toMatch(/'hmac-sha256\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}'/)
+    // cr-8 (D34): the PBKDF2 form, for an admin login.
+    expect(sql).toMatch(/'pbkdf2-sha256\$100000\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}'/)
+    expect(sql).toContain("'admin'")
     for (const form of [password, normalisePassword(password), password.toUpperCase()]) {
       expect(sql).not.toContain(form)
     }
@@ -123,7 +125,7 @@ describe('cr-7-T4: staff:sql', () => {
     const t = await apply(file)
     const res = await signIn(t, password)
     expect(res.statusCode).toBe(303)
-    expect(res.headers.location).toBe('/staff/day/')
+    expect(res.headers.location).toBe('/staff/')
     expect(await count(t.db, 'session')).toBe(1)
   }, 120_000)
 
@@ -132,11 +134,8 @@ describe('cr-7-T4: staff:sql', () => {
     const again = printed(staffSql(['maryam', '--key', 'staff.key'], scratch)).file
     made.push(again)
     const t0 = await apply(again)
-    await run(
-      t0.db,
-      "UPDATE staff_account SET paused_until = unixepoch() + 900 WHERE username = 'maryam'",
-    )
-    const first = await row(t0.db, 'SELECT password_hash FROM staff_account')
+    await run(t0.db, "UPDATE login SET paused_until = unixepoch() + 900 WHERE sign_in = 'maryam'")
+    const first = await row(t0.db, 'SELECT password_hash FROM login')
 
     const ran = staffSql(['maryam', '--key', keyFile], '/')
     expect(ran.status, ran.err).toBe(0)
@@ -147,11 +146,11 @@ describe('cr-7-T4: staff:sql', () => {
 
     const t = await apply(file)
     expect(await count(t.db, 'session')).toBe(0)
-    expect(await row(t.db, 'SELECT count(*) AS n, paused_until FROM staff_account')).toEqual({
+    expect(await row(t.db, 'SELECT count(*) AS n, paused_until FROM login')).toEqual({
       n: 1,
       paused_until: null,
     })
-    expect(await row(t.db, 'SELECT password_hash FROM staff_account')).not.toEqual(first)
+    expect(await row(t.db, 'SELECT password_hash FROM login')).not.toEqual(first)
     expect((await signIn(t, password)).statusCode).toBe(303)
   }, 120_000)
 

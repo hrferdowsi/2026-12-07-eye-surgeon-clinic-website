@@ -7,7 +7,7 @@ import { BODIES, FIXED_NOW, NAMES, PHONES, SLOT, testConfig } from '@clinic/shar
 import { describe, expect, it, vi } from 'vitest'
 import { addMinutes, dayTimes } from '../../test/helpers/hours.js'
 import { logText } from '../../test/helpers/logs.js'
-import { startSession } from '../src/auth/sessions.js'
+import { newSession } from '../src/auth/sessions.js'
 import { isBookable } from '../src/diary/index.js'
 import type { Notify } from '../src/http/notify.js'
 import { count, lastVm, post, row, rows, run } from './helpers/forms.js'
@@ -64,7 +64,7 @@ describe('staff guard on the decoded path (criterion 7, standards 11 item 5)', (
           ...(method === 'POST' ? { payload: 'csrf=x' } : {}),
         })
         expect(res.statusCode, `${method} ${url}`).toBe(303)
-        expect(res.headers.location).toBe('/staff/sign-in/')
+        expect(res.headers.location).toBe('/sign-in/')
         expect(res.headers['x-robots-tag'], url).toBe('noindex')
       }
     }
@@ -212,11 +212,12 @@ describe('staff day (R31)', () => {
     const s = await staffTest()
     const id = await insertBooking(s.db, bookingRow(SLOT_START))
     const other = await insertAccount(s.db, 'reza', 'x')
-    const otherCookie = await startSession(s.db, NOW, other)
+    const otherSession = await newSession(s.db, NOW, other)
+    await otherSession.statement.run()
     const asOther = async () => {
       await s.app.inject({
         url: `/staff/day/${MONDAY}/`,
-        headers: { cookie: `staff=${otherCookie}` },
+        headers: { cookie: `session=${otherSession.token}` },
       })
       const r = staffVm(s.calls, 'staff.day').rows.find((x) => x.kind === 'booking')
       return r?.kind === 'booking' ? r.booking.confirmed : null
@@ -586,7 +587,7 @@ describe('B15: the notice after a correction or deletion, and closing from the d
     // Signing out deletes the session and, with it, a notice not yet shown.
     await s.post(`/staff/bookings/${String(id)}/delete/`)
     expect(await rows(s.db, 'SELECT notice FROM staff_notice')).toEqual([{ notice: 'deleted' }])
-    expect((await s.post('/staff/sign-out/')).statusCode).toBe(303)
+    expect((await s.post('/sign-out/')).statusCode).toBe(303)
     expect(await rows(s.db, 'SELECT notice FROM staff_notice')).toEqual([])
   })
 

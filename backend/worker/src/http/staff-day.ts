@@ -50,17 +50,19 @@ async function day(ctx: Ctx, date: string): Promise<Response> {
 }
 
 export function registerStaffDay(routes: RouteTable): void {
-  staffGet(routes, paths.staff.today(), ({ ctx }) => day(ctx, windowAt(ctx.config, ctx.now).today))
+  staffGet(routes, paths.staff.today(), 'calendar.view', ({ ctx }) =>
+    day(ctx, windowAt(ctx.config, ctx.now).today),
+  )
 
   const dayPath = paths.staff.day(':date')
-  staffGet(routes, dayPath, async ({ ctx, params }) => {
+  staffGet(routes, dayPath, 'calendar.view', async ({ ctx, params }) => {
     const date = dateOf(params.date)
     return date === null ? notFound(ctx) : day(ctx, date)
   })
   onlyMethods(routes, dayPath, false)
 
   getRedirect(routes, paths.staff.find(), paths.staff.today())
-  staffPost(routes, paths.staff.find(), async ({ ctx, body }) => {
+  staffPost(routes, paths.staff.find(), 'patients.search', async ({ ctx, body }) => {
     const form = findForm(body)
     const vm: StaffFindVM = {
       chrome: await chrome(ctx),

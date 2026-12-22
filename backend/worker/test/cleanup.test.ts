@@ -80,8 +80,8 @@ describe('cleanup (R37)', () => {
     await run(
       t.db,
       `INSERT INTO session (token_hash, account_id, csrf, created_at, last_seen_at) VALUES
-         ('h1', ${String(account)}, 'c', 0, ${String(NOW - 9 * 3600)}),
-         ('h2', ${String(account)}, 'c', 0, ${String(NOW - 3600)})`,
+         ('h1', ${String(account)}, 'c', ${String(NOW - 10 * 3600)}, ${String(NOW - 9 * 3600)}),
+         ('h2', ${String(account)}, 'c', ${String(NOW - 3600)}, ${String(NOW - 3600)})`,
     )
 
     await t.scheduled()
@@ -119,8 +119,8 @@ describe('cleanup (R37)', () => {
     await run(
       t.db,
       `INSERT INTO session (id, token_hash, account_id, csrf, created_at, last_seen_at) VALUES
-         (1, 'h1', ${String(account)}, 'c', 0, ${String(NOW - 9 * 3600)}),
-         (2, 'h2', ${String(account)}, 'c', 0, ${String(NOW - 3600)})`,
+         (1, 'h1', ${String(account)}, 'c', ${String(NOW - 10 * 3600)}, ${String(NOW - 9 * 3600)}),
+         (2, 'h2', ${String(account)}, 'c', ${String(NOW - 3600)}, ${String(NOW - 3600)})`,
     )
     await run(
       t.db,
@@ -129,6 +129,27 @@ describe('cleanup (R37)', () => {
     await t.scheduled()
     expect(await rows(t.db, 'SELECT session_id, notice FROM staff_notice')).toEqual([
       { session_id: 2, notice: 'corrected' },
+    ])
+  })
+
+  it('R55 (cr-8): the clean-up ends sessions past their role idle limit or 12 hours old', async () => {
+    const t = await testApp()
+    const staff = await insertAccount(t.db, 'a', 'x')
+    const patient = await insertAccount(t.db, '1234567', 'x', { role: 'patient' })
+    const at = (s: number) => String(NOW - s)
+    await run(
+      t.db,
+      `INSERT INTO session (token_hash, account_id, csrf, created_at, last_seen_at) VALUES
+         ('staff-119m', ${String(staff)}, 'c', ${at(3 * 3600)}, ${at(119 * 60)}),
+         ('staff-120m', ${String(staff)}, 'c', ${at(3 * 3600)}, ${at(120 * 60)}),
+         ('staff-12h', ${String(staff)}, 'c', ${at(12 * 3600)}, ${at(60)}),
+         ('patient-29m', ${String(patient)}, 'c', ${at(3600)}, ${at(29 * 60)}),
+         ('patient-30m', ${String(patient)}, 'c', ${at(3600)}, ${at(30 * 60)})`,
+    )
+    await t.scheduled()
+    expect(await rows(t.db, 'SELECT token_hash FROM session ORDER BY token_hash')).toEqual([
+      { token_hash: 'patient-29m' },
+      { token_hash: 'staff-119m' },
     ])
   })
 
