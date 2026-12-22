@@ -14,6 +14,7 @@ const SKIP_DIRS = new Set([
   'data',
   'test-results',
   'playwright-report',
+  '.wrangler',
 ])
 const TEXT = new Set([
   '.ts',
