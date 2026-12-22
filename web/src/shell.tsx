@@ -27,6 +27,8 @@ export interface ShellProps {
   siteScript?: string
   /** Served path of the deferred forms.js (pages with a patient form). */
   formsScript?: string
+  /** (cr-8) Served paths of other deferred scripts: the portal's session.js and account.js. */
+  scripts?: readonly string[]
   /** Patient outcome pages (standards section 11, item 2). */
   noindex?: boolean
   /** The hero image, preloaded from the same set as its picture. */
@@ -102,6 +104,9 @@ function Document(p: ShellProps): ReactElement {
         {p.noindex === true ? <meta name="robots" content="noindex" /> : null}
         {p.siteScript === undefined ? null : <script src={p.siteScript} defer />}
         {p.formsScript === undefined ? null : <script src={p.formsScript} defer />}
+        {(p.scripts ?? []).map((src) => (
+          <script key={src} src={src} defer />
+        ))}
         {p.seo === undefined ? null : <SeoTags seo={p.seo} title={p.title} lang={p.lang} />}
       </head>
       <body className={p.bodyClass}>{p.children}</body>
