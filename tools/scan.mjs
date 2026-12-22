@@ -4,6 +4,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
+import ts from 'typescript'
 import { parse } from 'yaml'
 
 const root = process.argv[2] ?? process.cwd()
@@ -132,6 +133,95 @@ const SECRETS = [
 const MOBILE = /(?:\+98|0098|\b0)[\s-]?9(?:[\s-]?\d){9}(?!\d)/g
 const FIXTURE_MOBILE = /^\+98912000\d{4}$/
 
+// cr-8-T9 (standards 13g, Audit; architecture D37): `audit` and `entry_version` are append-only.
+// No SQL in the Worker may change or remove their rows. REPLACE INTO counts: it deletes the row.
+const APPEND_ONLY =
+  /\b(?:update(?:\s+or\s+[a-z]+)?|delete\s+from|replace\s+into)\s+(?:["'`[]?main["'`\]]?\s*\.\s*)?["'`[]?(?:audit|entry_version)\b/i
+
+// cr-8-T9 (MK-35; content/messages.md, "Refused in the portal and staff screens too"): list A and
+// the English list of the marketing plan, section 3, in the portal's and staff screens' words.
+// "first" and "only" are refused as claims only, which a word match cannot tell from "only you";
+// they are left to the reader.
+const REFUSED_FA = [
+  'بهترین',
+  'برترین',
+  'مجهزترین',
+  'ماهرترین',
+  'باتجربه\u200cترین',
+  'معروف\u200cترین',
+  'بی\u200cنظیر',
+  'بی\u200cرقیب',
+  'گارانتی',
+  'صددرصد',
+  'معجزه',
+  'رایگان',
+  'تخفیف',
+  'اقساط',
+  'قسطی',
+  'جایزه',
+  'هدیه',
+  'قرعه\u200cکشی',
+  'وام',
+  'کلینیک',
+]
+const REFUSED_EN = [
+  'best',
+  'top',
+  'leading',
+  'foremost',
+  'renowned',
+  'world[- ]class',
+  'unrivalled',
+  'permanent',
+  'cure[sd]?',
+  '100\\s?%',
+  'success rate',
+  'free',
+  'discount(?:s|ed)?',
+  'instal?lments?',
+  'offers?',
+  'clinics?',
+  'cent(?:re|er)s?',
+  'cosmetic surgeon',
+  'aesthetics?',
+  'guarantee[sd]?',
+  'risk[- ]free',
+  'painless',
+]
+// A Persian word may carry a suffix after a half-space or a final ی, but is not part of a longer
+// word (وام is not found in دوام).
+const REFUSED = [
+  ...REFUSED_FA.map(
+    (word) => new RegExp(`(?<![\\p{L}\\p{M}])${word}(?:ی|ها)?(?![\\p{L}\\p{M}])`, 'u'),
+  ),
+  ...REFUSED_EN.map((word) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${word})(?![\\p{L}\\p{N}])`, 'iu')),
+]
+// The dictionaries of the public pages, where "Next free time" is right: only their portal and
+// staff keys are checked. Any other file under web/src/i18n/ (staff.ts, a portal dictionary) is
+// checked whole, so a new one is covered without an edit here.
+const PUBLIC_DICTIONARY =
+  /^web\/src\/i18n\/(?:(?:forms-)?(?:fa|en)|forms-types|index|langs|places|reading|types)\.ts$/
+const OTHER_LANGUAGE_DICTIONARY = /^web\/src\/i18n\/(?:forms-)?(?:ar|tg)\.ts$/
+const PORTAL_KEY = /^(?:portal|staff|account|admin)/i
+
+/** The words a dictionary shows (its string values, template parts included; no key, type, import
+ *  or comment), only those under a portal or staff name when `portalOnly`. */
+function dictionaryStrings(file, text, portalOnly) {
+  const out = []
+  const visit = (node, inPortal) => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node) || ts.isTypeNode(node)) return
+    const name = (ts.isPropertyAssignment(node) || ts.isVariableDeclaration(node)) && node.name.text
+    const inside = inPortal || (typeof name === 'string' && PORTAL_KEY.test(name))
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      const isKey = node.parent && node.parent.name === node
+      if (!isKey && inside) out.push(node.text)
+    }
+    ts.forEachChild(node, (child) => visit(child, inside))
+  }
+  visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true), !portalOnly)
+  return out
+}
+
 const origins = allowedOrigins()
 const phones = configPhones()
 const files = walk(root).map((path) => ({ path, file: rel(path) }))
@@ -183,6 +273,19 @@ for (const { path, file } of files) {
         /* report the raw text */
       }
       if (!origins.has(origin)) report(file, `URL of another origin: ${origin}`)
+    }
+  }
+  if (file.startsWith('backend/worker/src/') && APPEND_ONLY.test(text))
+    report(file, 'UPDATE or DELETE of an append-only table, audit or entry_version (D37)')
+  if (
+    file.startsWith('web/src/i18n/') &&
+    file.endsWith('.ts') &&
+    !OTHER_LANGUAGE_DICTIONARY.test(file)
+  ) {
+    const strings = dictionaryStrings(file, text, PUBLIC_DICTIONARY.test(file))
+    for (const re of REFUSED) {
+      const found = strings.map((s) => re.exec(s)?.[0]).find(Boolean)
+      if (found) report(file, `refused word in a portal or staff string (MK-35): ${found}`)
     }
   }
   if (SECRETS.some((re) => re.test(text)))
