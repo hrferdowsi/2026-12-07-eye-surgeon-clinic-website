@@ -235,13 +235,16 @@ export interface PortalChromeVM {
     changeRequests: number
     adminRequests: number
     followUpsDue: number
+    /** (cr-8 cycle 2) New and waiting call requests. Optional until cr-8-T12 and cr-8-T14 both fill and show it. */
+    callRequests?: number
   } | null
   /** Staff only: the cr-7 daily ceilings. */
   bookingsPaused: boolean
   requestsPaused: boolean
 }
 
-export type AccountProblem = 'wrong' | 'locked' | 'ended' | 'failed' | 'token_reused'
+/** `expired` (cr-8 cycle 2): sign-in with a one-time password past its 7 days or already spent (state A4). */
+export type AccountProblem = 'wrong' | 'locked' | 'ended' | 'failed' | 'token_reused' | 'expired'
 export interface SignInVM {
   lang: CoreLang
   testNotice: boolean
@@ -299,6 +302,8 @@ export interface PortalVisitRowVM {
   cancellable: boolean
 }
 export interface PortalHomeVM extends PortalBaseVM {
+  /** (cr-8 cycle 2) Every record on the account is archived (state A10, R64); `people: []` alone also means "none linked yet". Optional until cr-8-T23 and cr-8-T27. */
+  allArchived?: boolean
   next: PortalVisitRowVM | null
   questionsWaiting: number
   /** R95: the open follow-up's due date, and the stage line key while a stage has one. */

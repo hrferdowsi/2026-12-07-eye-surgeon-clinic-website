@@ -315,6 +315,8 @@ describe('portal paths', () => {
     expect(portalPaths.signIn('fa')).toBe('/sign-in/')
     expect(portalPaths.signIn('en')).toBe('/en/sign-in/')
     expect(portalPaths.staff.section('en', 12, 'care')).toBe('/en/staff/patients/12/care/')
+    expect(portalPaths.staff.requests('en')).toBe('/en/staff/requests/')
+    expect(portalPaths.staff.requests('fa')).toBe('/staff/requests/')
     expect(portalPaths.staff.newBooking('fa', '2026-12-14', '16:15', 2)).toBe(
       '/staff/bookings/new/2026-12-14/1615/2/',
     )
