@@ -237,7 +237,7 @@
     })
   }
 
-  // Staff pages (W9; R32; D10). An action form is sent with fetch: the redirect is the answer
+  // Staff pages (W9; R32; D10). A row action form is sent with fetch: the redirect is the answer
   // and is followed; no answer in 15 s, or any other answer, shows the not-saved notice above
   // the list and leaves the row as it was. The cancel and delete questions, ordinary pages
   // without script, open in a native modal dialog: the browser keeps focus inside it and Escape
@@ -289,8 +289,7 @@
       }
     }
 
-    const act = async (form) => {
-      if (form.dataset.busy || !navigator.onLine) return
+    const busy = (form) => {
       const button = $('button[type=submit]', form)
       const label = button && button.textContent
       form.dataset.busy = '1'
@@ -298,6 +297,35 @@
         if (button.dataset.sending) button.textContent = button.dataset.sending
         button.setAttribute('aria-disabled', 'true')
       }
+      return () => {
+        delete form.dataset.busy
+        if (button) {
+          button.textContent = label
+          button.removeAttribute('aria-disabled')
+        }
+      }
+    }
+    const failed = () => {
+      if (dialog.open) dialog.close()
+      show(navigator.onLine ? 'staff-failed' : 'staff-offline')
+    }
+
+    // A question's answer (cancel, delete) leaves the page and may carry the one-shot notice
+    // (W13), so the browser sends it natively: the page it lands on is the one GET that takes
+    // the notice, as without script (bug cr-7-sit1-regression-1). No answer in 15 s stops the
+    // navigation and shows the not-saved notice, as for the row actions.
+    const leave = (form) => {
+      busy(form)
+      const timer = setTimeout(() => {
+        stop()
+        failed()
+      }, WAIT)
+      addEventListener('pagehide', () => clearTimeout(timer), { once: true })
+    }
+
+    // A row action stays on the list: fetch, and on success follow the redirect.
+    const act = async (form) => {
+      const reset = busy(form)
       try {
         const res = await get(form.action, {
           method: 'POST',
@@ -307,13 +335,8 @@
       } catch {
         // No answer in time, or no connection: the same notice.
       }
-      delete form.dataset.busy
-      if (button) {
-        button.textContent = label
-        button.removeAttribute('aria-disabled')
-      }
-      if (dialog.open) dialog.close()
-      show(navigator.onLine ? 'staff-failed' : 'staff-offline')
+      reset()
+      failed()
     }
 
     const open = async (a) => {
@@ -350,8 +373,14 @@
     document.addEventListener('submit', (e) => {
       const form = e.target.closest('form[data-staff-action]')
       if (!form) return
+      if (form.dataset.busy || !navigator.onLine) return void e.preventDefault()
+      if (form.closest('dialog')) return void leave(form)
       e.preventDefault()
       act(form)
+    })
+    // Back from the next page (back-forward cache): the question is closed, not still sending.
+    addEventListener('pageshow', (e) => {
+      if (e.persisted && dialog.open) dialog.close()
     })
     $$('[data-print]').forEach((b) => {
       b.hidden = false

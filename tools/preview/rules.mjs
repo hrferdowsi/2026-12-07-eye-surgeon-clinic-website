@@ -38,6 +38,20 @@ export const ROUTES = [
   [/^\/staff\/requests\/\d+\/delete\/$/, state('staff-delete-request')],
 ]
 
+/** (cr-8-T9) Addresses only the server answers that have no fixture state to show: the sign-in
+ *  page, which every public footer links to (Arabic and Tajik footers to the English one, R50).
+ *  build.mjs writes a page at each that says so. When the gallery gets sign-in states, an entry
+ *  in ROUTES takes this one's place. */
+export const STAND_INS = [
+  [
+    '/sign-in/',
+    {
+      fa: { title: 'ورود بیماران', text: 'صفحهٔ ورود در این پیش‌نمایش نیست.' },
+      en: { title: 'Patient sign-in', text: 'The sign-in page is not part of this preview.' },
+    },
+  ],
+]
+
 /** Addresses that take a POST only: where the server sends a GET (openapi.yaml, x-get-redirect;
  *  /staff/ without a session). A link to one goes straight to the target; the address itself
  *  holds a copy of the target page. */
@@ -98,4 +112,4 @@ NOTE.tg = NOTE.en
 /** An address the preview's service worker must not list: a /preview/ path, or one only the
  *  server answers (booking, a done page or ticket, check, request, staff, the calendar file). */
 export const neverStored = (path) =>
-  /(^|\/)(preview|booking|done|check|request|staff)(\/|$)|visit\.ics$/.test(path)
+  /(^|\/)(preview|booking|done|check|request|staff|sign-in)(\/|$)|visit\.ics$/.test(path)

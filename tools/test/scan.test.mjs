@@ -170,3 +170,67 @@ test('cr-7: a Worker key assignment with a real-looking value fails, the local s
     assert.equal(scanWith({ ...clean, 'config/a.txt': `${name}=${real}\n` }).status, 1, name)
   }
 })
+
+// cr-8-T9: the append-only tables (D37) and the refused words of the portal (MK-35).
+const worker = (sql) => ({ 'backend/worker/src/db/x.ts': `export const q = \`${sql}\`\n` })
+
+test('the scan fails on every way of changing an append-only table (cr-8-T9)', () => {
+  for (const sql of [
+    'update audit SET x = 1',
+    'UPDATE OR IGNORE entry_version SET x = 1',
+    'DELETE FROM entry_version WHERE id = ?1',
+    'delete\n    from\n    "audit"',
+    'Update main.audit set x = 1',
+    'INSERT OR REPLACE INTO audit (id) VALUES (1)',
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /append-only table/, sql)
+  }
+})
+
+test('the scan passes on adding to them, reading them and changing other tables (cr-8-T9)', () => {
+  for (const sql of [
+    'INSERT INTO audit (id) VALUES (?1)',
+    'SELECT * FROM entry_version',
+    'UPDATE audit_export SET x = 1',
+    'DELETE FROM attempt WHERE at < ?1',
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 0, `${sql}: ${result.stderr}`)
+  }
+  // Outside the Worker's source the rule does not apply (a test may show the trigger refusing).
+  const result = scanWith({ ...clean, 'backend/worker/test/a.test.ts': "'DELETE FROM audit'\n" })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+const dictionary = (file, body) => ({ [`web/src/i18n/${file}`]: `export const d = ${body}\n` })
+
+test('the scan fails on a refused word in a portal or staff string (cr-8-T9)', () => {
+  const faults = {
+    'a portal dictionary, English': dictionary('portal.ts', "{ fee: 'Free visit' }"),
+    'a portal dictionary, Persian': dictionary('portal-fa.ts', "{ fee: 'ویزیت رایگان' }"),
+    'the staff dictionary': dictionary('staff.ts', "{ a: 'کلینیک' }"),
+    'a template string': dictionary('account.ts', '{ a: (n) => `${n} discounts` }'),
+    'a portal key of a public dictionary': dictionary('en.ts', "{ portal: { a: 'Our clinic' } }"),
+    'a staff key of a public dictionary': dictionary('forms-fa.ts', "{ staffDay: 'تخفیف' }"),
+  }
+  for (const [name, files] of Object.entries(faults)) {
+    const result = scanWith({ ...clean, ...files })
+    assert.equal(result.status, 1, name)
+    assert.match(result.stderr, /refused word/, name)
+  }
+})
+
+test('the scan passes on the allowed words and on public strings (cr-8-T9)', () => {
+  const result = scanWith({
+    ...clean,
+    ...dictionary(
+      'portal.ts',
+      "{ free: 'No charge', a: 'Who sees this: only you', b: 'دوام', c: 'Stop' }",
+    ),
+    'web/src/i18n/forms-en.ts': "export const d = { nextFree: 'Next free time' }\n",
+    'web/src/i18n/ar.ts': "export const d = { portal: 'free' }\n",
+  })
+  assert.equal(result.status, 0, result.stderr)
+})
