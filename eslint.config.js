@@ -14,6 +14,8 @@ export default tseslint.config(
       'data/**',
       '**/test-results/**',
       '**/playwright-report/**',
+      // wrangler dev leaves generated bundles here (cr-7-T15).
+      '.wrangler/**',
     ],
   },
   js.configs.recommended,

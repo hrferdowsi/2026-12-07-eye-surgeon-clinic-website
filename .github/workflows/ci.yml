@@ -80,6 +80,29 @@ jobs:
         working-directory: web
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
+  # The same regression suite against the Cloudflare Worker, which Playwright starts itself with
+  # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
+  # remote Wrangler command). Needs no secret.
+  e2e-worker:
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+      E2E_PORT: '4120'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run test:e2e:worker
+
   # Dependency audit and the performance budget run apart from `test`, so neither job
   # nears its time limit.
   audit-perf:
