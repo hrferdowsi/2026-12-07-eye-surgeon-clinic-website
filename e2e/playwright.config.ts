@@ -32,14 +32,24 @@ const NODE_ONLY = [
   'cr5.spec.ts',
 ]
 
+// cr-7: these need the Worker itself (the Cron Trigger, D1's concurrency), so the Node run leaves
+// them to the Worker run.
+const WORKER_ONLY = ['cr7-worker.spec.ts']
+
+// Wrangler's inspector would otherwise take port 9229; it stays next to E2E_PORT.
+const inspectorPort = String(Number(port) + 5)
+
 const persist = join(scratch, 'd1')
 const workerServer = {
   // The tests that look up a wrong pair give themselves their own client address (ownClient) in
   // X-Forwarded-For; DEV_CLIENT_HEADER lets the Worker read it outside production only.
   command: [
     'npm run build',
+    // cr-7: what `npm run staff:sql` compiles, once here, for the staff specs' accounts.
+    'npx --no-install tsc -p backend/worker/tsconfig.json --noEmit false --outDir backend/worker/dist --rootDir backend/worker/src',
     `npx --no-install wrangler d1 migrations apply DB --local --persist-to ${persist}`,
     `npx --no-install wrangler dev --local --ip 127.0.0.1 --port ${port} --persist-to ${persist}` +
+      ` --inspector-port ${inspectorPort}` +
       ` --var ENVIRONMENT:development --var FAKE_NOW:${fakeNow}` +
       ' --var DEV_CLIENT_HEADER:x-forwarded-for --var LOG_LEVEL:warn',
   ].join(' && '),
@@ -72,7 +82,7 @@ const nodeServer = {
 
 export default defineConfig({
   testDir: '.',
-  testIgnore: worker ? NODE_ONLY : [],
+  testIgnore: worker ? NODE_ONLY : WORKER_ONLY,
   outputDir: join(scratch, 'results'),
   retries: 0,
   forbidOnly: true,
