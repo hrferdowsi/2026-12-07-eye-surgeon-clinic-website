@@ -249,8 +249,10 @@ describe('staff day (R31)', () => {
     await s.get('/staff/day/2026-12-15/')
     expect(staffVm(s.calls, 'staff.day')).toMatchObject({ officeDay: false, rows: [] })
 
+    // (cr-8-T18, R69; openapi /{plang}/staff/day/{date}/{doctor}/) Any date: the 45-day limit on
+    // `next` is gone, with or without a later booking.
     await s.get('/staff/day/2027-01-26/')
-    expect(staffVm(s.calls, 'staff.day').next).toBeNull()
+    expect(staffVm(s.calls, 'staff.day').next).toBe('2027-01-27')
     await insertBooking(s.db, bookingRow(tehran('2027-02-01T16:00')))
     await s.get('/staff/day/2027-01-26/')
     expect(staffVm(s.calls, 'staff.day').next).toBe('2027-01-27')

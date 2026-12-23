@@ -429,3 +429,35 @@ export function nextVisitOf(
     now,
   )
 }
+
+/** (cr-8-T18, R69) The records of a day's bookings, one read; merged ones are left out. */
+export function patientsByIds(db: D1Database, ids: readonly number[]): Promise<PatientRow[]> {
+  if (ids.length === 0) return Promise.resolve([])
+  const marks = ids.map((_, i) => `?${String(i + 1)}`).join(', ')
+  return all<PatientRow>(
+    db,
+    `SELECT ${COLUMNS} FROM patient p WHERE p.id IN (${marks}) AND p.merged_into IS NULL`,
+    ...ids,
+  )
+}
+
+/** (cr-8-T18, R70, BA-62) Likely records for a booking at check-in: the same phone first, then the
+ *  same loose name, then the typed patient-number hint; live (not archived, not merged) records
+ *  only, each by an indexed equality, at most 50. */
+export function likelyPatients(
+  db: D1Database,
+  like: { phone: string; nameKey: string; hint: string | null },
+): Promise<(PatientRow & { m_tel: number; m_name: number; m_hint: number })[]> {
+  return all(
+    db,
+    `SELECT ${COLUMNS}, (p.mobile = ?1 OR p.landline = ?1) AS m_tel, (p.name_key = ?2) AS m_name,
+       coalesce(p.id = (SELECT patient_id FROM issued_number WHERE number = ?3), 0) AS m_hint
+     FROM patient p
+     WHERE p.merged_into IS NULL AND p.archived_at IS NULL AND (p.mobile = ?1 OR p.landline = ?1
+       OR p.name_key = ?2 OR p.id = (SELECT patient_id FROM issued_number WHERE number = ?3))
+     ORDER BY m_tel DESC, m_name DESC, p.id DESC LIMIT 50`,
+    like.phone,
+    like.nameKey,
+    like.hint,
+  )
+}

@@ -28,6 +28,10 @@ export type AuditAction =
   | 'sign_up'
   | 'login_disable'
   | 'login_enable'
+  // cr-8-T18: check-in (R70), a booking linked to a record, a visit state set.
+  | 'visit_check_in'
+  | 'visit_link'
+  | 'visit_state'
 
 export interface AuditCtx {
   db: D1Database
@@ -43,6 +47,8 @@ export interface AuditTarget {
   login?: number | { signIn: string } | null
   /** Names of the fields changed (lower case and `_`), never their values. */
   fields?: readonly string[]
+  /** Only when the statement before it in the batch changed one row (a guarded change). */
+  afterChange?: boolean
 }
 
 const FIELD_NAME = /^[a-z][a-z_]{0,39}$/
@@ -68,5 +74,6 @@ export function audit(
     patient: target.patient ?? null,
     targetLogin: target.login ?? null,
     fields: fields.join(','),
+    afterChange: target.afterChange === true,
   })
 }

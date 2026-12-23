@@ -14,6 +14,9 @@ export interface AuditRow {
   targetLogin: number | { signIn: string } | null
   /** Names of the fields changed, comma-separated; never values. */
   fields: string
+  /** (cr-8-T18) Written only when the statement before it in the batch changed one row, so a
+   *  guarded change that was refused leaves no line. */
+  afterChange?: boolean
 }
 
 /** The insert, bound, for the caller's batch(). */
@@ -29,7 +32,7 @@ export function auditStatement(db: D1Database, row: AuditRow): D1PreparedStateme
   return db
     .prepare(
       `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields)
-       VALUES (?1, ?2, ?3, ?4, ${patient}, ${login}, ?7)`,
+       SELECT ?1, ?2, ?3, ?4, ${patient}, ${login}, ?7${row.afterChange === true ? ' WHERE changes() = 1' : ''}`,
     )
     .bind(
       row.at,

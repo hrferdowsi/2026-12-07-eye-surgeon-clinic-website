@@ -1,18 +1,26 @@
 // The day list and find (openapi.yaml /staff/day/, /staff/day/{date}/, /staff/find/; R31, R36;
 // ported from backend/src/http/staff-day.ts). The typed find value travels only in a POST body:
 // never in an address, never in the log. (cr-8-T10, R62) It also finds patient records.
+// (cr-8-T18; R69; openapi /{plang}/staff/day/{date}/{doctor}/, /{plang}/staff/day/go/; P1) Any
+// date, for one doctor or all, in Persian and under /en/.
 import { bookingRowVM, requestRowVM, windowAt } from '@clinic/backend/pure'
 import {
+  one,
   paths,
   patientSearchForm,
+  portalPaths,
+  readDate,
+  type CoreLang,
   type PatientQuery,
   type PatientRowVM,
   type StaffFindVM,
+  type TehranDate,
 } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
 import {
   bookingRowByReference,
   bookingsByPhone,
+  doctorById,
   requestRowByReference,
   requestsByPhone,
   searchPatients,
@@ -21,13 +29,17 @@ import {
 } from '../db/index.js'
 import { promiseDays, staffDay } from '../diary/index.js'
 import { rowVM } from '../records/index.js'
+import { seeOther } from './respond.js'
 import {
   chrome,
   dateOf,
   getRedirect,
+  idOf,
+  inLang,
   notFound,
   onlyMethods,
   page,
+  STAFF_LANGS,
   staffGet,
   staffPost,
 } from './staff-kit.js'
@@ -74,28 +86,70 @@ async function found(
   }
 }
 
-async function day(ctx: Ctx, date: string): Promise<Response> {
-  const [c, d] = await Promise.all([chrome(ctx), staffDay(ctx.db, ctx.config, ctx.now, date)])
-  return page(200, ctx.renderer.staff.day({ chrome: c, ...d }))
+/** The day page of `date` for one doctor or all (`null`); 404 for an unknown doctor. */
+export async function dayPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  date: TehranDate,
+  doctorId: number | null = null,
+  status = 200,
+): Promise<Response> {
+  const [c, d] = await Promise.all([
+    chrome(ctx, lang),
+    staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang),
+  ])
+  if (d === null) return notFound(ctx, lang)
+  return page(status, ctx.renderer.staff.day({ chrome: c, ...d }))
 }
 
-export function registerStaffDay(routes: RouteTable): void {
-  staffGet(routes, paths.staff.today(), 'calendar.view', ({ ctx }) =>
-    day(ctx, windowAt(ctx.config, ctx.now).today),
+function register(routes: RouteTable, lang: CoreLang): void {
+  const L = (path: string) => inLang(lang, path)
+  const today = (ctx: Ctx) => windowAt(ctx.config, ctx.now).today
+  staffGet(routes, L(paths.staff.today()), 'calendar.view', ({ ctx }) =>
+    dayPage(ctx, lang, today(ctx)),
   )
 
-  const dayPath = paths.staff.day(':date')
+  // P1 and the cr-8 routes: `go` is a POST-only path, matched before `{date}`.
+  const go = portalPaths.staff.dayGo(lang)
+  getRedirect(routes, go, portalPaths.staff.today(lang))
+  staffPost(routes, go, 'calendar.view', async ({ ctx, body }) => {
+    const read = readDate(
+      { year: one(body, 'year'), month: one(body, 'month'), day: one(body, 'day') },
+      lang,
+    )
+    if (!read.ok && !read.empty) return dayPage(ctx, lang, today(ctx), null, 422)
+    const date = read.ok ? read.date : today(ctx)
+    const doctor = one(body, 'doctor')
+    if (doctor === '' || doctor === 'all') return seeOther(portalPaths.staff.day(lang, date))
+    const id = idOf(doctor)
+    if (id === null || (await doctorById(ctx.db, id)) === null) {
+      return dayPage(ctx, lang, today(ctx), null, 422)
+    }
+    return seeOther(portalPaths.staff.doctorDay(lang, date, id))
+  })
+  onlyMethods(routes, go, true)
+
+  const dayPath = L(paths.staff.day(':date'))
   staffGet(routes, dayPath, 'calendar.view', async ({ ctx, params }) => {
     const date = dateOf(params.date)
-    return date === null ? notFound(ctx) : day(ctx, date)
+    return date === null ? notFound(ctx, lang) : dayPage(ctx, lang, date)
   })
   onlyMethods(routes, dayPath, false)
 
-  getRedirect(routes, paths.staff.find(), paths.staff.today())
-  staffPost(routes, paths.staff.find(), 'patients.search', async ({ ctx, body }) => {
+  const doctorDay = `${dayPath}:doctor/`
+  staffGet(routes, doctorDay, 'calendar.view', async ({ ctx, params }) => {
+    const date = dateOf(params.date)
+    const doctor = idOf(params.doctor)
+    return date === null || doctor === null ? notFound(ctx, lang) : dayPage(ctx, lang, date, doctor)
+  })
+  onlyMethods(routes, doctorDay, false)
+
+  const find = L(paths.staff.find())
+  getRedirect(routes, find, L(paths.staff.today()))
+  staffPost(routes, find, 'patients.search', async ({ ctx, body }) => {
     const form = patientSearchForm(body)
     const vm: StaffFindVM = {
-      chrome: await chrome(ctx),
+      chrome: await chrome(ctx, lang),
       form: { token: '', values: form.values, errors: [], problem: null },
       searched: false,
       bookings: [],
@@ -122,4 +176,8 @@ export function registerStaffDay(routes: RouteTable): void {
       }),
     )
   })
+}
+
+export function registerStaffDay(routes: RouteTable): void {
+  for (const lang of STAFF_LANGS) register(routes, lang)
 }

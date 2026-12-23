@@ -2,19 +2,29 @@
 // backend/src/http/staff-kit.ts): the session the guard found, the page chrome with the one-shot
 // notice, path parameters and the answers. (cr-8) Every staff route names its access (access.ts);
 // the portal guard in app.ts checks the session, Origin, the CSRF value, the forced password
-// change and the access before any handler runs (openapi.yaml P11).
+// change and the access before any handler runs (openapi.yaml P11). (cr-8-T18, P1) Every cr-7
+// staff path also exists under /en/; its handlers take the page language, and every redirect
+// keeps the prefix.
 import {
   isTehranDate,
+  type CoreLang,
   type PortalAction,
+  type PortalChromeVM,
   type StaffChromeVM,
   type TehranDate,
 } from '@clinic/shared/core'
 import type { RouteAccess } from '../access.js'
 import type { PortalSession } from '../auth/sessions.js'
 import { newRequestCount, saveNotice, takeNotice } from '../db/index.js'
-import { ceilingReached, requestCeilingReached } from '../diary/index.js'
+import { portalChrome } from './portal-kit.js'
 import { errorPage, html, seeOther } from './respond.js'
 import type { Ctx, RouteInput, RouteTable } from './routes.js'
+
+export const STAFF_LANGS: readonly CoreLang[] = ['fa', 'en']
+
+/** A cr-7 staff path (`paths.staff.*`, written in Persian) in the page language (P1). */
+export const inLang = (lang: CoreLang, path: string): string =>
+  lang === 'en' ? `/en${path}` : path
 
 export interface StaffInput extends RouteInput {
   /** The session the guard set; every staff route runs behind the guard. */
@@ -28,20 +38,25 @@ function sessionOf(ctx: Ctx): PortalSession {
   return ctx.session
 }
 
-/** The chrome of a staff page. On a GET it takes the session's notice (`done`) in the same
- *  statement that clears it; a HEAD has no body to show it in, and a POST's own page is not the
- *  page after the 303. */
-export async function chrome(ctx: Ctx): Promise<StaffChromeVM> {
+/** The chrome of a cr-7 staff page: both the cr-7 `StaffChromeVM` and the portal's
+ *  `PortalChromeVM` with the page language (cr-8-T18, P1), so the cr-7 renderers draw it today and
+ *  the portal chrome (cr-8-T14a) reads `lang` from it. On a GET it takes the session's notice in
+ *  the statement that clears it; a HEAD has no body to show it in, and a POST's own page is not
+ *  the page after the 303. */
+export async function chrome(
+  ctx: Ctx,
+  lang: CoreLang = 'fa',
+): Promise<StaffChromeVM & PortalChromeVM> {
   const s = sessionOf(ctx)
-  const [newRequests, bookingsPaused, requestsPaused, done] = await Promise.all([
+  const [portal, newRequests, corrected] = await Promise.all([
+    portalChrome(ctx, s, lang),
     newRequestCount(ctx.db),
-    ceilingReached(ctx.db, ctx.config, ctx.now),
-    requestCeilingReached(ctx.db, ctx.config, ctx.now),
     ctx.request.method === 'GET'
-      ? takeNotice(ctx.db, s.id, ['corrected', 'deleted'] as const)
+      ? takeNotice(ctx.db, s.id, ['corrected'] as const)
       : Promise.resolve(null),
   ])
-  return { username: s.signIn, csrf: s.csrf, newRequests, bookingsPaused, requestsPaused, done }
+  const done = corrected ?? (portal.notice === 'deleted' ? 'deleted' : null)
+  return { ...portal, username: s.signIn, newRequests, done }
 }
 
 /** Holds `done` for the session's next staff page, after a successful edit or delete. */
@@ -52,8 +67,10 @@ export function done(ctx: Ctx, value: 'corrected' | 'deleted'): Promise<void> {
 /** A staff document: no-store and noindex (rule 9). */
 export const page = (status: number, document: string): Response => html(status, document, true)
 
-export const notFound = (ctx: Ctx): Response => errorPage(ctx.renderer, 'fa', 404)
-export const forbidden = (ctx: Ctx): Response => errorPage(ctx.renderer, 'fa', 403)
+export const notFound = (ctx: Ctx, lang: CoreLang = 'fa'): Response =>
+  errorPage(ctx.renderer, lang, 404)
+export const forbidden = (ctx: Ctx, lang: CoreLang = 'fa'): Response =>
+  errorPage(ctx.renderer, lang, 403)
 
 export function staffGet(
   routes: RouteTable,
@@ -88,11 +105,12 @@ export function getRedirect(
 /** Rule 3 for a path with parameters: every method but GET, HEAD and (when `post`) POST answers
  *  405 with `Allow`. Registered after the path's own routes. */
 export function onlyMethods(routes: RouteTable, pattern: string, post: boolean): void {
+  const lang: CoreLang = pattern.startsWith('/en/') ? 'en' : 'fa'
   routes.others(
     pattern,
     ({ ctx }) =>
       Promise.resolve(
-        errorPage(ctx.renderer, 'fa', 405, { allow: post ? 'GET, HEAD, POST' : 'GET, HEAD' }),
+        errorPage(ctx.renderer, lang, 405, { allow: post ? 'GET, HEAD, POST' : 'GET, HEAD' }),
       ),
     'signed-in',
   )

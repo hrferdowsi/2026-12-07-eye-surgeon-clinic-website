@@ -1,0 +1,74 @@
+// Visit states on `booking` (cr-8-T18; architecture 3.9 "Calendars and visits", D36; R69, R70).
+// `booking.status` keeps booked and cancelled; `visit_state` holds arrived, in_exam, seen and
+// no_show with their times. Each change is one guarded UPDATE, so "arrived" without a linked
+// record, or "seen" before "arrived", cannot be written whatever the page sent.
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
+
+/** R70: a linked, booked booking that has not arrived becomes arrived with the time. */
+export function checkInStatement(db: D1Database, id: number, at: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET visit_state = 'arrived', arrived_at = ?2
+       WHERE id = ?1 AND status = 'booked' AND patient_id IS NOT NULL AND visit_state IS NULL`,
+    )
+    .bind(id, at)
+}
+
+/** R70: an unlinked, booked booking is linked to a live record and arrives, in one statement. */
+export function linkAndArriveStatement(
+  db: D1Database,
+  id: number,
+  patientId: number,
+  at: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET patient_id = ?2, visit_state = 'arrived', arrived_at = ?3
+       WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL
+         AND EXISTS (SELECT 1 FROM patient WHERE id = ?2 AND archived_at IS NULL
+           AND merged_into IS NULL)`,
+    )
+    .bind(id, patientId, at)
+}
+
+/** As linkAndArriveStatement, for the record made earlier in the same batch (its number). */
+export function linkNewAndArriveStatement(
+  db: D1Database,
+  id: number,
+  number: string,
+  at: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET visit_state = 'arrived', arrived_at = ?3,
+         patient_id = (SELECT patient_id FROM issued_number WHERE number = ?2)
+       WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL`,
+    )
+    .bind(id, number, at)
+}
+
+export type VisitStateValue = 'in_exam' | 'seen' | 'no_show' | 'booked'
+
+/** The state change, guarded by the states it may follow (R69, BA-62): in_exam after arrived,
+ *  seen after arrived or in_exam, both only on a linked visit; no_show before arrival; booked
+ *  only clears a no_show. Setting the state a visit already has changes nothing and is not an
+ *  error (the caller reads the row). */
+export function visitStateStatement(
+  db: D1Database,
+  id: number,
+  state: VisitStateValue,
+  at: number,
+): D1PreparedStatement {
+  const sql: Record<VisitStateValue, string> = {
+    in_exam: `UPDATE booking SET visit_state = 'in_exam', in_exam_at = ?2
+      WHERE id = ?1 AND status = 'booked' AND patient_id IS NOT NULL AND visit_state = 'arrived'`,
+    seen: `UPDATE booking SET visit_state = 'seen', seen_at = ?2
+      WHERE id = ?1 AND status = 'booked' AND patient_id IS NOT NULL
+        AND visit_state IN ('arrived', 'in_exam')`,
+    no_show: `UPDATE booking SET visit_state = 'no_show'
+      WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND ?2 IS NOT NULL`,
+    booked: `UPDATE booking SET visit_state = NULL
+      WHERE id = ?1 AND status = 'booked' AND visit_state = 'no_show' AND ?2 IS NOT NULL`,
+  }
+  return db.prepare(sql[state]).bind(id, at)
+}
