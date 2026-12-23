@@ -65,7 +65,10 @@ export const PATIENT_ROWS: PatientRowVM[] = [
     archived: false,
     stage: 'surgery_booked',
     allergy: false,
-    birthYear: 1989,
+    // (bug cr-8-sit3-functional-1) `birth` (openapi 1.10.0): 1367 on a Persian page, 1988 on an
+    // English one. The second row has no `birth`, so `birthYear` shows.
+    birthYear: 1988,
+    birth: '1988-04-02',
     tel: PHONES.mobile,
     matched: [],
   },
@@ -478,6 +481,20 @@ export function staffStates(
         }),
     },
     {
+      id: 'patients-start',
+      label: 'bug cr-8-sit3-accessibility-3: the Patients page before a search (openapi 1.11.0)',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({}),
+          searched: false,
+          bookings: [],
+          requests: [],
+          patients: [],
+          archived: false,
+        }),
+    },
+    {
       id: 'patients-archived',
       label: 'cr-8-T14b, S47: with the tick, archived records too, marked',
       render: (r) =>
@@ -849,6 +866,31 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
             ],
             problem: null,
           },
+        }),
+    },
+    {
+      id: 'record-similar-long',
+      label: 'bug cr-8-sit3-mobile-1: a long name and email on the similar step wrap',
+      render: (r) =>
+        r.staffPortal.similar({
+          chrome,
+          similar: PATIENT_ROWS.filter((p) => p.id === 11).map((p) => ({
+            ...p,
+            matched: ['name'] as const,
+          })),
+          form: {
+            token: 'fixture-token-new-record-4',
+            values: {
+              first: 'مریم',
+              last: 'حسینی‌تهرانی‌نمونه‌زاده‌پوربهرامی',
+              email: 'maryam.hosseini.tehrani1368.sample@example.com',
+              consent: 'on',
+              login: 'new',
+            },
+            errors: [],
+            problem: null,
+          },
+          bookingId: null,
         }),
     },
     {

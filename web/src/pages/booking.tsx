@@ -4,6 +4,7 @@
 // on the same page, or leads when nothing can be booked (state 03).
 import {
   paths,
+  portalPaths,
   type BookingPageVM,
   type DayVM,
   type Lang,
@@ -314,7 +315,13 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
     <form
       className="booking"
       method="post"
-      action={paths.booking(lang)}
+      action={
+        // (bug cr-8-sit2-functional-3) The routine page posts to itself (openapi 1.9.0,
+        // /{lang}/booking/routine/), fa and en only.
+        vm.calendar === 'routine' && (lang === 'fa' || lang === 'en')
+          ? portalPaths.bookingRoutine(lang)
+          : paths.booking(lang)
+      }
       noValidate
       data-form-region="booking"
       aria-labelledby="booking-h"

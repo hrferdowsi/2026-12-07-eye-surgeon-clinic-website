@@ -634,8 +634,14 @@ html[lang='en'] .signin bdi {
 .signin__new h2 {
   font-size: 1.125rem;
 }
+/* (bug cr-8-sit2-mobile-1) As account.fa.html: sign-in is a centred column; sign-up's block
+   takes the page's width, its form keeping the form's own measure at the start. */
+.portal-main > .signin {
+  width: 100%;
+  margin-inline: auto;
+}
 .narrow-form {
-  max-width: 40rem;
+  max-width: none;
 }
 .slip {
   display: none;
@@ -708,4 +714,27 @@ html[lang='en'] .signin bdi {
   grid-column: 1;
   grid-row: auto;
   margin-block-start: 8px;
+}
+
+/* (bugs cr-8-sit3-mobile-2, accessibility-4, mobile-1) The staff pages in the portal chrome:
+   16 px under the tabs as .portal-main (so a focused heading's ring shows whole); a back link
+   at least 24 by 24 px (DS-54); the similar step's "record you want to create" line wraps. */
+.staff-main {
+  padding-block-start: 16px;
+}
+.staff-main h1:focus-visible {
+  scroll-margin-block-start: 16px;
+}
+a.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  min-width: 24px;
+  padding-block: 3px;
+}
+.creating,
+.creating bdi {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
 }

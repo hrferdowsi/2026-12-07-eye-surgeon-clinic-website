@@ -408,7 +408,9 @@ export function createRendererFrom({
       find: (vm) =>
         staffDoc(
           vm.chrome,
-          (d) => d.find.heading,
+          // (bug cr-8-sit3-accessibility-2) In the portal chrome this is the Patients page, in
+          // every state; the cr-7 chrome keeps "Find a booking".
+          (d) => (isPortalChrome(vm.chrome) ? d.patients.heading : d.find.heading),
           (ctx) => createElement(StaffFindPage, { ctx, vm }),
         ),
       requests: (vm) =>
