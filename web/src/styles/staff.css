@@ -199,7 +199,9 @@
   border: 1.5px solid var(--edge);
   background: var(--sheet);
   color: var(--ink);
-  white-space: nowrap;
+  /* One line while it fits; at 200% text in a wide font a tag wraps rather than widen the row
+     (bug cr-8-sit1-accessibility-3). */
+  max-width: 100%;
 }
 .tag .icon {
   width: 0.875rem;
@@ -466,4 +468,12 @@ dialog.dialog::backdrop {
 .row__name bdi,
 .row__meta bdi[dir='auto'] {
   white-space: normal;
+}
+/* A phone number on a staff page breaks between its digit groups, and a number with no groups
+   inside itself, rather than reach past a phone screen at 200% text in a wider font (Linux CI,
+   bug cr-8-sit1-accessibility-3). At the default size it fits and stays on one line; dir=ltr
+   keeps the digits in order. */
+.tel {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
