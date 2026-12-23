@@ -11,13 +11,14 @@ import {
   type CoreLang,
   type DayRowVM,
   type FormState,
+  type PatientRowVM,
   type PortalChromeVM,
   type RequestRowVM,
   type SiteConfig,
   type StaffChromeVM,
   type StaffDayVM,
 } from '@clinic/shared/core'
-import { FIXED_NOW, NAMES, PHONES } from '@clinic/shared/fixtures'
+import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
 import type { WebRenderer } from '../renderer-core.js'
 import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
 import { portalChrome } from './portal.js'
@@ -43,6 +44,64 @@ export const STAFF_CSRF = 'fixture-csrf-0000000001'
 export const SCRIPT_NOTE = '<script>document.title="x"</script> چشم چپ وقتی خسته است می‌چرخد.'
 /** 80 characters (R36). */
 export const NOTE_80 = 'یادداشت آزمون '.repeat(6).slice(0, 80)
+
+/** (cr-8-T14b) Search results (R62, DS-61): one of each mark; the archived one shows only with
+ *  the tick. A name in Latin letters too, and one with no phone or birth year. */
+export const PATIENT_ROWS: PatientRowVM[] = [
+  {
+    id: 11,
+    number: PATIENT_NUMBERS.mother,
+    ...PORTAL_NAMES.mother,
+    verified: true,
+    possibleDuplicate: false,
+    archived: false,
+    stage: 'surgery_booked',
+    allergy: false,
+    birthYear: 1989,
+    tel: PHONES.mobile,
+    matched: [],
+  },
+  {
+    id: 17,
+    number: PATIENT_NUMBERS.duplicate,
+    ...PORTAL_NAMES.motherLoose,
+    verified: false,
+    possibleDuplicate: true,
+    archived: false,
+    stage: 'none',
+    allergy: false,
+    birthYear: 2000,
+    tel: PHONES.mobile2,
+    matched: [],
+  },
+  {
+    id: 15,
+    number: PATIENT_NUMBERS.adult,
+    ...PORTAL_NAMES.adult,
+    verified: true,
+    possibleDuplicate: false,
+    archived: false,
+    stage: 'none',
+    allergy: false,
+    birthYear: null,
+    tel: null,
+    matched: [],
+  },
+  {
+    id: 16,
+    number: PATIENT_NUMBERS.archived,
+    first: 'مریم',
+    last: 'نمونه‌زاده',
+    verified: false,
+    possibleDuplicate: false,
+    archived: true,
+    stage: 'none',
+    allergy: false,
+    birthYear: 1962,
+    tel: PHONES.foreign,
+    matched: [],
+  },
+]
 
 const DAY = '2026-12-12'
 const cr7Chrome: ChromeOf = (extra = {}): StaffChromeVM => ({
@@ -397,6 +456,62 @@ export function staffStates(
         }),
     },
     {
+      id: 'patients',
+      label: 'cr-8-T14b, S47 (R62, DS-61): patients found, with their marks',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: 'نمونه' } }),
+          searched: true,
+          bookings: [],
+          requests: [],
+          patients: PATIENT_ROWS.filter((p) => !p.archived),
+          archived: false,
+        }),
+    },
+    {
+      id: 'patients-archived',
+      label: 'cr-8-T14b, S47: with the tick, archived records too, marked',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: 'نمونه' } }),
+          searched: true,
+          bookings: [fresh],
+          requests: [],
+          patients: PATIENT_ROWS,
+          archived: true,
+        }),
+    },
+    {
+      id: 'patients-none',
+      label: 'cr-8-T14b, F12: nobody found, with "create a new record"',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: 'ناشناس' } }),
+          searched: true,
+          bookings: [],
+          requests: [],
+          patients: [],
+          archived: false,
+        }),
+    },
+    {
+      id: 'patients-short',
+      label: 'cr-8-T14b: one character is too short',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: 'م' }, errors: [{ field: 'q', code: 'too_short' }] }),
+          searched: false,
+          bookings: [],
+          requests: [],
+          patients: [],
+          archived: false,
+        }),
+    },
+    {
       id: 'find-invalid',
       label: 'R36: find, neither a reference nor a number',
       render: (r) =>
@@ -655,7 +770,7 @@ const portalStaffChrome = (lang: CoreLang, who: Who): ChromeOf => portalStaffChr
 
 /** The ids a doctor's chrome is shown with: the pages a doctor may open (calendar.view and
  *  patients.search), plus closures to show it holds no control. */
-const DOCTOR_PAGES = ['day', 'day-empty', 'requests', 'find', 'week', 'closures']
+const DOCTOR_PAGES = ['day', 'day-empty', 'requests', 'find', 'patients-none', 'week', 'closures']
 
 /** (cr-8-T14a) Every staff state in the portal chrome in `lang`: an assistant's (each state as
  *  `portal-staff-<id>`), a doctor's (`portal-doctor-<id>`, criterion 2) and the admin's requests

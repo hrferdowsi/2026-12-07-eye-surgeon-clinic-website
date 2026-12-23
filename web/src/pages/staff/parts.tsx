@@ -35,7 +35,8 @@ export interface StaffCtx {
   areas: readonly AreaSummary[]
 }
 
-export type StaffTab = 'day' | 'requests' | 'closures' | 'week' | null
+/** (cr-8-T14b) `patients`: the search page in the portal chrome (the Patients section). */
+export type StaffTab = 'day' | 'requests' | 'closures' | 'week' | 'patients' | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
 export const hhmm = (instant: Instant): string => timeLabel(instant, 'en')
@@ -148,6 +149,7 @@ const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   requests: 'requests',
   closures: 'hours',
   week: 'hours',
+  patients: 'patients',
 }
 
 interface SubLink {
@@ -257,10 +259,13 @@ function Templates(): ReactElement {
 export function StaffFrame({
   chrome,
   tab,
+  search = true,
   children,
 }: {
   chrome: AnyStaffChrome
   tab: StaffTab
+  /** (cr-8-T14b) The patient search under the sections; false on the search page itself. */
+  search?: boolean
   children: ReactNode
 }): ReactElement {
   const s = useStaff()
@@ -285,6 +290,7 @@ export function StaffFrame({
         subnav={<SubTabs tab={tab} />}
         staffMain
         notice={doneText}
+        search={search}
       >
         <Paused chrome={s.portal} />
         {children}

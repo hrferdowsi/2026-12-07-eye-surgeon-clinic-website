@@ -151,27 +151,36 @@ export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactEl
           </button>
         </div>
       </div>
-      <form className="field find" role="search" method="post" action={s.path(paths.staff.find())}>
-        <Csrf value={vm.chrome.csrf} />
-        <label className="label small" htmlFor="q">
-          {t.day.findLabel}
-        </label>
-        <div className="find__row">
-          <input
-            className="input"
-            id="q"
-            name="q"
-            type="search"
-            inputMode="search"
-            autoComplete="off"
-            maxLength={40}
-            required
-          />
-          <button className="btn btn--line" type="submit">
-            {t.day.find}
-          </button>
-        </div>
-      </form>
+      {/* (cr-8-T14b) In the portal chrome the search under the sections finds bookings too, and
+          the cr-8 day (staff.fa.html#day) has no find form of its own. */}
+      {s.portal !== null ? null : (
+        <form
+          className="field find"
+          role="search"
+          method="post"
+          action={s.path(paths.staff.find())}
+        >
+          <Csrf value={vm.chrome.csrf} />
+          <label className="label small" htmlFor="q">
+            {t.day.findLabel}
+          </label>
+          <div className="find__row">
+            <input
+              className="input"
+              id="q"
+              name="q"
+              type="search"
+              inputMode="search"
+              autoComplete="off"
+              maxLength={40}
+              required
+            />
+            <button className="btn btn--line" type="submit">
+              {t.day.find}
+            </button>
+          </div>
+        </form>
+      )}
       {vm.officeDay ? null : (
         <Notice>
           <p>{t.day.notOfficeDay}</p>
