@@ -238,8 +238,15 @@ export interface Booking {
   tel: string
 }
 
-/** A Saturday that guestBooking() never books: the doctors' hours test books its times. */
-export const KEPT_DAY = '2027-01-23'
+/**
+ * A Saturday that guestBooking() never books: the doctors' hours test books its times. Not the
+ * day the seed books "in 30 days" from the real Tehran date (bug cr-8-sit4-functional-3).
+ */
+export const KEPT_DAY = new Date(Date.now() + (30 * 24 + 3.5) * 3_600_000)
+  .toISOString()
+  .startsWith('2027-01-23')
+  ? '2027-01-09'
+  : '2027-01-23'
 
 /** One of the public booking page's free times, at random. */
 function freeSlot(page: string): string {
