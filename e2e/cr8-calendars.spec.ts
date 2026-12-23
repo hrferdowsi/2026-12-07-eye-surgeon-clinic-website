@@ -162,9 +162,16 @@ test('BA-60: each doctor has their own hours and times; a doctor with no hours o
   expect(saved.status()).toBe(303)
   expect(await times()).toEqual(['16:00', '16:15', '16:30', '16:45'])
 
+  // The seed dates some of Dr Ferdousi's bookings from the real calendar ("next month" is 30 days
+  // on), so on some days they fall on this Saturday: take a time that is free for him.
+  const taken = sql(
+    `SELECT strftime('%H:%M', starts_at + 12600, 'unixepoch') AS t FROM booking WHERE doctor_id = 1 AND status <> 'cancelled' AND date(starts_at + 12600, 'unixepoch') = ${q(date)}`,
+  ).map((r) => r.t)
+  const time = ['16:00', '16:15', '16:30', '16:45'].find((t) => !taken.includes(t)) ?? '16:00'
+
   const book = (doctorId: number, name: string) =>
     desk.post('/staff/bookings/', {
-      slot: `${date}T16:00`,
+      slot: `${date}T${time}`,
       doctor: String(doctorId),
       name,
       tel: mobile(),
