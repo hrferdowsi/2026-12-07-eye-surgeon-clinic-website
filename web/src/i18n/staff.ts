@@ -186,6 +186,9 @@ export interface StaffDict {
     /** W9. */
     email: string
     other: string
+    /** (bug cr-8-T29-regression-3; messages.md "Reasons", R91, R94) */
+    routine: string
+    postOp: string
   }
   requests: {
     heading: string
@@ -628,6 +631,8 @@ export const staffFa: StaffDict = {
     booked: 'به نوبت تبدیل شد',
     email: 'ایمیل:',
     other: 'مورد دیگر',
+    routine: 'عینک، لنز تماسی یا معاینهٔ معمول چشم',
+    postOp: 'معاینهٔ پس از عمل با دکتر فردوسی',
   },
   requests: {
     heading: 'درخواست‌های تماس',
@@ -1193,6 +1198,8 @@ export const staffEn: StaffDict = {
     booked: 'Turned into a booking',
     email: 'Email:',
     other: 'Something else',
+    routine: 'Glasses, contact lenses or a routine eye check',
+    postOp: 'Check-up after an operation with Dr Ferdousi',
   },
   requests: {
     heading: 'Call requests',
