@@ -117,31 +117,39 @@ The first admin is made on your Mac; every other staff login is then made by an 
 Do this after the deploy of step 4, which creates the database table the login goes into.
 
 1. Sign Wrangler in once: `npx wrangler login` (a browser window opens).
-2. If the site already has `STAFF_PASSWORD_KEY` (you stored it for an earlier release), your key
-   file `backend/worker/.staff-key` must be in this `product/` folder before the next step. Copy
-   it there from where you kept it. Without it the command makes a new key, which does not match
-   the live one.
-3. Create the login, in `product/`:
+2. **The site already has its password key** (`STAFF_PASSWORD_KEY`): it does if you stored one
+   for an earlier release, as the site you have now does. Copy your key file,
+   `backend/worker/.staff-key`, from where you kept it into the same place in this `product/`
+   folder. Only a site that has never had a key has no file to copy.
+3. **With the key file in place**, create the login, in `product/`:
 
    ```
    npm run staff:sql -w backend -- <user name>
    ```
 
-   It asks for no password. It shows a **one-time password** once on the terminal. Write it down
-   now: it is not saved anywhere and cannot be shown again. The site makes you choose your own
-   password (at least 12 characters) the first time you sign in, and a one-time password lapses
-   after seven days.
+   Do not add `--new-key`, and run no `secret put` command: a new key does not match the live one.
+   Without the key file the command refuses and writes nothing.
 
-4. **Only the first time the site gets a key:** if the command says it created
-   `backend/worker/.staff-key` and the site has no `STAFF_PASSWORD_KEY` yet, store it with the
-   command it prints:
+4. **Only for a site that has never had a key**, instead of item 3, make the key together with the
+   login:
+
+   ```
+   npm run staff:sql -w backend -- --new-key <user name>
+   ```
+
+   It creates `backend/worker/.staff-key` and prints the command that stores it. Run that once:
 
    ```
    npx wrangler secret put STAFF_PASSWORD_KEY < backend/worker/.staff-key
    ```
 
-   If the site already has the secret, do **not** run this line (see item 2 and the rule below).
-   Keep the key file safe, and never commit it.
+   Keep the key file safe, and never commit it. If the file is already there, the command refuses
+   `--new-key`.
+
+   Item 3 and item 4 ask for no password. Each shows a **one-time password** once on the
+   terminal. Write it down now: it is not saved anywhere and cannot be shown again. The site
+   makes you choose your own password (at least 12 characters) the first time you sign in, and a
+   one-time password lapses after seven days.
 
 5. The command also writes a small SQL file in your temporary folder (it holds a hash, never the
    password) and prints a `wrangler d1 execute` line with its path. Run that line. It must contain
@@ -159,9 +167,10 @@ same user name.
 
 **Never change (rotate) `STAFF_PASSWORD_KEY`, except after a leak.** Every password on the site,
 staff's and patients', is checked together with this key, so a new key makes all of them fail at
-once and nobody can change them back. After a leak: store a new key, run `staff:sql` again for the
-admin, and have staff give everyone else a new one-time password. The same is needed if the key
-is lost and the secret on the site has to be replaced.
+once and nobody can change them back. After a leak: move the old key file aside, run `staff:sql`
+with `--new-key` for the admin (item 4), store the new key with the line it prints, apply the SQL
+(item 5), and have staff give everyone else a new one-time password. The same is needed if the key
+file is lost and the secret on the site has to be replaced.
 
 ## 6. Dashboard settings for drferdousi.com
 
@@ -271,5 +280,6 @@ deployed: on the free plan a request may use 10 ms of CPU, so sign-in fails with
 | A step with `d1` or `deploy` answers 10000 or "Authentication error" | The token lacks a permission of step 2, or its zone/account resources are wrong. Edit the token, then run the workflow again. |
 | "Check the live site" fails | Open the page in a browser. Wait a few minutes after the first deploy (certificate), then run the workflow again. |
 | A `d1` command on your Mac says the database was not found | `-c deploy/d1-remote.toml` is missing (see the top of this guide), or the deploy of step 4 has not run yet. |
+| `staff:sql` refuses and names `--new-key` and section 5 | The key file `backend/worker/.staff-key` is not there. If the site already has `STAFF_PASSWORD_KEY`, copy your key file into place (step 5, item 2); add `--new-key` only for a site that has never had a key (item 4). |
 | Sign-in fails with error 1102 | The account is not on Workers Paid (step 11). |
 | Nobody can sign in, everything else works | `STAFF_PASSWORD_KEY` is not stored (step 5, item 4) or was replaced, or the login was not created (item 5). |

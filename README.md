@@ -84,6 +84,10 @@ The live site is on Cloudflare (Workers static assets, one Worker, D1) at drferd
 user's steps and the manual `deploy` workflow are in `deploy/CLOUDFLARE.md`. The rest of this
 section is the self-hosted target.
 
+To run the Worker on this computer, with a local database and the portal's test logins:
+`npm run dev:worker`, then open <http://localhost:8787/sign-in/>. The test logins are listed in
+`shared/src/fixtures/portal.ts`; their password is `SEED_PASSWORD` in `.dev.vars`.
+
 `deploy/` holds the container image, the compose file and the Caddy proxy file. `deploy/RUNNING.md`
 explains how to start the site, release a version, add staff accounts, and schedule the daily
 backup and clean-up. Nothing has been deployed.
