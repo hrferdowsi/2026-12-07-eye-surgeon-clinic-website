@@ -32,6 +32,9 @@ export type AuditAction =
   | 'visit_check_in'
   | 'visit_link'
   | 'visit_state'
+  // cr-8-T16: the admin starts and ends acting as another user (R58, P13).
+  | 'act_start'
+  | 'act_end'
 
 export interface AuditCtx {
   db: D1Database

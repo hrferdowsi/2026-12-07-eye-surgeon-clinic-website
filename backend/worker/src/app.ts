@@ -39,7 +39,8 @@ import {
   signInSubject,
 } from './client.js'
 import { clockFromEnv, elapsedFrom, nowSeconds, startMs, type Clock } from './clock.js'
-import { readable } from './db/index.js'
+import { audit } from './audit.js'
+import { actEndStatement, noticeStatement, readable } from './db/index.js'
 import { MOVED_ACCOUNT_PATHS, registerAccount } from './http/account.js'
 import { readForm } from './http/body.js'
 import { registerBooking } from './http/booking.js'
@@ -191,6 +192,19 @@ export function createWorker(deps: WorkerDeps): Worker {
         return { response: seeOther(portalPaths.signIn(plang)), route }
       }
       session = found.session
+      // P13: acting ends 30 minutes after it started, checked on every request; the next page is
+      // the admin's home with notice `act_ended`. Ending it is audited.
+      if (found.endedAct !== null) {
+        await env.DB.batch([
+          actEndStatement(env.DB, session.id),
+          audit({ db: env.DB, now, session }, 'act_end', {
+            login: found.endedAct,
+            afterChange: true,
+          }),
+          noticeStatement(env.DB, session.id, 'act_ended'),
+        ])
+        return { response: seeOther(portalPaths.admin.home(plang)), route }
+      }
     }
     // P10, P11 step 2: Origin on every portal POST (sign-in and sign-up: when the route exists).
     const originChecked = session !== null || (portal && match !== null)
@@ -220,6 +234,11 @@ export function createWorker(deps: WorkerDeps): Worker {
       }
       // P8, step 6: the area, then the action the route names (deny by default). A GET goes home.
       const access = match?.access
+      // P13: while acting, every /staff/admin/ path is refused with 403, GET included (the
+      // acted-as user is never an admin).
+      if (session.actingAs !== null && areaOf(decoded) === 'admin') {
+        return { response: errorPage(deps.renderer, plang, 403), route }
+      }
       const area = inArea(session.role, areaOf(decoded))
       if (!area || (match !== null && !allows(session.role, access))) {
         const response = reading

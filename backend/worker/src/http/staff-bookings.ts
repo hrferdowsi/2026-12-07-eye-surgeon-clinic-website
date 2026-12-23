@@ -140,7 +140,13 @@ function register(routes: RouteTable, lang: CoreLang): void {
     if (free !== 'open' && free !== 'closed') {
       return question(ctx, 422, id, [{ field: 'free', code: free === '' ? 'required' : 'invalid' }])
     }
-    const result = await cancelByStaff(ctx.db, ctx.now, id, free === 'closed', session.loginId)
+    const result = await cancelByStaff(
+      ctx.db,
+      ctx.now,
+      id,
+      free === 'closed',
+      session.actingAs ?? session.loginId,
+    )
     if (result.kind === 'none') return notFound(ctx, lang)
     const b = result.booking
     if (result.kind === 'cancelled') {
