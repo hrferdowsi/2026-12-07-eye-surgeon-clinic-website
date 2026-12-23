@@ -114,6 +114,8 @@ export const portalPaths = {
       `${plang(lang)}/staff/bookings/new/${date}/${time.replace(':', '')}/${doctor === undefined ? '' : `${id(doctor)}/`}`,
     checkIn: (lang: CoreLang, booking: number) =>
       `${plang(lang)}/staff/bookings/${id(booking)}/check-in/`,
+    /** (openapi 1.9.0, change request booking-move-path) */
+    move: (lang: CoreLang, booking: number) => `${plang(lang)}/staff/bookings/${id(booking)}/move/`,
     link: (lang: CoreLang, booking: number) => `${plang(lang)}/staff/bookings/${id(booking)}/link/`,
     newPatientAtDesk: (lang: CoreLang, booking: number) =>
       `${plang(lang)}/staff/bookings/${id(booking)}/new-patient/`,

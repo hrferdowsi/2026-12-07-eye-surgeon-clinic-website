@@ -178,6 +178,8 @@ export interface Injected {
   statusCode: number
   headers: Record<string, string | undefined>
   body: string
+  /** (cr-8-T38) The bytes as sent: `body` is decoded and drops a byte-order mark. */
+  bytes: Uint8Array
   json(): unknown
 }
 
@@ -202,8 +204,15 @@ export function appOf(worker: Worker, env: Env, origin: string): App {
       response.headers.forEach((value, key) => {
         headers[key] = value
       })
-      const body = await response.text()
-      return { statusCode: response.status, headers, body, json: (): unknown => JSON.parse(body) }
+      const bytes = new Uint8Array(await response.arrayBuffer())
+      const body = new TextDecoder().decode(bytes)
+      return {
+        statusCode: response.status,
+        headers,
+        body,
+        bytes,
+        json: (): unknown => JSON.parse(body),
+      }
     },
   }
 }

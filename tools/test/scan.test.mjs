@@ -265,6 +265,47 @@ test('the scan passes on a migration that creates them or changes other tables (
   }
 })
 
+// Change request act-reason-audit: `act_reason` (migration 0004) is append-only too.
+test('the scan fails on an UPDATE or DELETE of act_reason in the Worker (cr-8)', () => {
+  for (const sql of [
+    'UPDATE act_reason SET reason = ?1 WHERE audit_id = ?2',
+    'DELETE FROM act_reason',
+    'INSERT OR REPLACE INTO main.act_reason (audit_id, reason) VALUES (?1, ?2)',
+    'INSERT INTO "act_reason" (audit_id) VALUES (?1) ON CONFLICT DO UPDATE SET reason = ?2',
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /append-only table/, sql)
+  }
+})
+
+test('the scan fails on a migration that drops or alters act_reason or its triggers (cr-8)', () => {
+  for (const sql of [
+    'DROP TABLE act_reason',
+    'ALTER TABLE act_reason ADD COLUMN note TEXT',
+    'DROP TRIGGER act_reason_no_update',
+  ]) {
+    const result = scanWith({ ...clean, ...migration(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /DROP or ALTER of an append-only table/, sql)
+  }
+})
+
+test('the scan passes on creating, filling and reading act_reason (cr-8)', () => {
+  const insert =
+    "INSERT INTO act_reason (audit_id, reason) SELECT max(id), ?1 FROM audit WHERE action = 'act_start' AND actor = ?2"
+  for (const files of [
+    worker(insert),
+    worker('SELECT reason FROM act_reason WHERE audit_id = ?1'),
+    migration(
+      "CREATE TABLE act_reason (audit_id INTEGER PRIMARY KEY, reason TEXT NOT NULL) STRICT;\nCREATE TRIGGER act_reason_no_delete BEFORE DELETE ON act_reason BEGIN SELECT RAISE(ABORT, 'no'); END",
+    ),
+  ]) {
+    const result = scanWith({ ...clean, ...files })
+    assert.equal(result.status, 0, result.stderr)
+  }
+})
+
 const dictionary = (file, body) => ({ [`web/src/i18n/${file}`]: `export const d = ${body}\n` })
 
 test('the scan fails on a refused word in a portal or staff string (cr-8-T9)', () => {

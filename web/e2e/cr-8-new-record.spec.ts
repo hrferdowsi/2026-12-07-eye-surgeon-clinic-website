@@ -8,7 +8,7 @@ import { baseUrl } from './support/env.js'
 const gallery = (lang: 'fa' | 'en', id: string) =>
   `${baseUrl('sample')}${lang === 'fa' ? '' : '/en'}/_gallery/${id}/`
 
-test('cr-8-T15a criterion 3: without the agreement ticked the record is not sent; ticked, it is', async ({
+test('cr-8-T15a criterion 3, bug cr-8-sit3-mobile-3: the form leaves checking to the server; the tick is sent only when ticked, and its refusal is in the page words', async ({
   page,
 }) => {
   const sent: string[] = []
@@ -17,6 +17,10 @@ test('cr-8-T15a criterion 3: without the agreement ticked the record is not sent
     await route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>made</title>' })
   })
   await page.goto(gallery('en', 'record-new'))
+  // No browser bubble in the phone's language: the page's own summary and messages (novalidate).
+  expect(
+    await page.locator('form.new-record').evaluate((f) => (f as HTMLFormElement).noValidate),
+  ).toBe(true)
   await page.getByLabel('First name').fill('Sample')
   await page.getByLabel('Last name').fill('Adult')
   await page.getByLabel('Mobile number').fill('0912 000 0011')
@@ -24,9 +28,16 @@ test('cr-8-T15a criterion 3: without the agreement ticked the record is not sent
     name: 'The patient agrees to the office keeping these details in their record.',
   })
   await expect(tick).not.toBeChecked()
-  await page.getByRole('button', { name: 'Create the record' }).click()
-  expect(await tick.evaluate((el) => (el as HTMLInputElement).validity.valueMissing)).toBe(true)
-  expect(sent).toEqual([])
+  await Promise.all([
+    page.waitForURL('**/staff/patients/new/'),
+    page.getByRole('button', { name: 'Create the record' }).click(),
+  ])
+  expect(sent.length).toBe(1)
+  expect(sent[0]).not.toContain('consent=on')
+  await page.goto(gallery('en', 'record-new'))
+  await page.getByLabel('First name').fill('Sample')
+  await page.getByLabel('Last name').fill('Adult')
+  await page.getByLabel('Mobile number').fill('0912 000 0011')
   await tick.focus()
   await page.keyboard.press('Space')
   await expect(tick).toBeChecked()
@@ -34,9 +45,12 @@ test('cr-8-T15a criterion 3: without the agreement ticked the record is not sent
     page.waitForURL('**/staff/patients/new/'),
     page.getByRole('button', { name: 'Create the record' }).click(),
   ])
-  expect(sent.length).toBe(1)
-  expect(sent[0]).toContain('consent=on')
-  expect(sent[0]).toContain('login=new')
+  expect(sent.length).toBe(2)
+  expect(sent[1]).toContain('consent=on')
+  expect(sent[1]).toContain('login=new')
+  // The server's refusal of an unticked agreement, in the page's words, takes focus.
+  await page.goto(gallery('en', 'record-new-errors'))
+  await expect(page.locator('.errsum')).toBeFocused()
 })
 
 test('cr-8-T15a, DS-62: the similar page puts focus on its heading; "create anyway" follows the list by keyboard', async ({

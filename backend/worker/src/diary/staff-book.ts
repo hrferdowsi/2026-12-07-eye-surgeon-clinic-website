@@ -17,7 +17,7 @@ import {
   type StaffBookingData,
   type TehranDate,
 } from '@clinic/shared/core'
-import type { D1Database } from '../bindings.js'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import {
   bookingById,
   cancelByStaffBatch,
@@ -103,6 +103,8 @@ export interface StaffBookExtra {
   heardFrom: HeardFrom | null
   referralName: string
   bookedBy: number
+  /** (cr-8-sit3-pen-01) The audit line, written in the booking's batch. */
+  after?: readonly D1PreparedStatement[]
 }
 
 /** POST /staff/bookings/ (R34): no 2-hour rule, per-number limit, ceiling, minimum age or
@@ -147,7 +149,7 @@ export async function staffBook(
       referral_name: extra?.heardFrom === 'doctor' ? extra.referralName : null,
       booked_by: extra?.bookedBy ?? null,
     }
-    const result = await insertStaffBooking(db, row, data.requestId)
+    const result = await insertStaffBooking(db, row, data.requestId, extra?.after ?? [])
     if (result.kind === 'inserted') {
       return { kind: 'booked', id: result.id, date: tehranDate(instantAt(start)) }
     }
@@ -180,6 +182,7 @@ export async function cancelByStaff(
   id: number,
   keepClosed: boolean,
   accountId: number,
+  after: readonly D1PreparedStatement[] = [],
 ): Promise<StaffCancelResult> {
   const booking = await bookingById(db, id)
   if (booking === null) return { kind: 'none' }
@@ -192,7 +195,7 @@ export async function cancelByStaff(
         created_at: now,
       }
     : null
-  if (!(await cancelByStaffBatch(db, booking, now, closure))) {
+  if (!(await cancelByStaffBatch(db, booking, now, closure, after))) {
     return (await bookingById(db, id)) === null ? { kind: 'none' } : { kind: 'already', booking }
   }
   return { kind: 'cancelled', booking }

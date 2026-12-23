@@ -10,6 +10,7 @@ import {
   type FieldError,
   type FormValues,
 } from '@clinic/shared/core'
+import { audit } from '../audit.js'
 import { replaceHoursStatements } from '../db/index.js'
 import { allCalendars, calendarOf, doctorRef } from '../diary/index.js'
 import { LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
@@ -62,6 +63,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
       await ctx.db.batch([
         ...replaceHoursStatements(ctx.db, cal.doctorId, form.data.hours, form.data.slotMinutes),
         noticeFor(ctx, 'hours_saved'),
+        // (cr-8-sit3-pen-01, P14) Field names only.
+        audit(ctx, 'hours_set', { fields: ['hours', 'slot_minutes'] }),
       ])
       return seeOther(list)
     },

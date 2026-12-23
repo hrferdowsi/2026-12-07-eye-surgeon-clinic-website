@@ -1,0 +1,324 @@
+// cr-8: helpers for the portal specs. They run against the second, seeded Worker that
+// playwright.config.ts starts (see there). Every test makes the logins, records and bookings it
+// changes, with random names and numbers and its own client address, so the order does not matter
+// and workers do not meet. The database is a scratch directory, gone with the run. The seeded
+// staff logins are only signed in to, never changed.
+import { execFileSync } from 'node:child_process'
+import {
+  expect,
+  request as playwrightRequest,
+  type APIRequestContext,
+  type APIResponse,
+  type Page,
+} from '@playwright/test'
+import { must } from './cr2-support.js'
+
+export const BASE = `http://127.0.0.1:${process.env.E2E_CR8_PORT ?? ''}`
+export const SEED_PASSWORD = process.env.E2E_CR8_SEED_PASSWORD ?? ''
+
+export const SEEDED = {
+  admin: 'admin@example.com',
+  doctor: 'doctor1@example.com',
+  assistant: 'assistant@example.com',
+  mother: 'mother@example.com',
+  /** A guardian who is not a patient: a sign-in number no record uses (R50). */
+  guardianNumber: '2000013',
+}
+
+export const PHONE_VIEW = { width: 360, height: 640 }
+export const DESKTOP_VIEW = { width: 1280, height: 800 }
+export const VIEWS = [
+  { name: 'phone 360', viewport: PHONE_VIEW },
+  { name: 'desktop 1280', viewport: DESKTOP_VIEW },
+]
+
+export const faDigits = (s: string) =>
+  s.replace(/\d/g, (d) => String.fromCharCode(0x06f0 + Number(d)))
+export const latinDigits = (s: string) =>
+  s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+
+const int = (below: number) => Math.floor(Math.random() * below)
+export const clientAddress = () => `10.${String(int(256))}.${String(int(256))}.${String(int(256))}`
+/** A made-up Iranian mobile. */
+export const mobile = () => `0912${String(int(10_000_000)).padStart(7, '0')}`
+/** A made-up word of letters, so two tests' names are never "similar". */
+export const word = () =>
+  Array.from({ length: 8 }, () => 'bcdfghklmnprstvz'.charAt(int(16))).join('')
+/** A national code with a right check digit, or a wrong one. */
+export function nationalCode(valid = true): string {
+  const d = Array.from({ length: 9 }, () => int(10))
+  const r = d.reduce((sum, n, i) => sum + n * (10 - i), 0) % 11
+  const check = r < 2 ? r : 11 - r
+  return d.join('') + String(valid ? check : (check + 1) % 10)
+}
+
+/** Runs one SQL statement on the portal server's local D1 and gives its rows. For what only time or
+ *  the database can show: the clock-based limits, and rows no page of this build shows. It goes
+ *  through the running server (Wrangler's local explorer), so it is queued behind the server's own
+ *  statements. Opening the database from outside (`wrangler d1 execute`, or the file itself) now
+ *  and then made the server answer another test's request with "database is locked". */
+export function sql(query: string): Record<string, unknown>[] {
+  const out = execFileSync(
+    'curl',
+    [
+      ...['--silent', '--show-error', '--fail-with-body', '--max-time', '30'],
+      ...['--header', 'content-type: application/json'],
+      ...['--data-raw', JSON.stringify({ sql: query })],
+      `${BASE}/cdn-cgi/explorer/api/d1/database/00000000-0000-0000-0000-000000000000/raw`,
+    ],
+    { encoding: 'utf8' },
+  )
+  const answer = JSON.parse(out) as {
+    result: { results: { columns: string[]; rows: unknown[][] } }[]
+  }
+  const { columns, rows } = must(answer.result.at(-1), 'a result of the statement').results
+  return rows.map((row) => Object.fromEntries(columns.map((column, i) => [column, row[i]])))
+}
+
+export const q = (v: string) => `'${v.replaceAll("'", "''")}'`
+
+export const csrfIn = (html: string) =>
+  must(/name="csrf" value="([^"]+)"/.exec(html)?.[1], 'a csrf value on the page')
+export const tokenIn = (html: string) => /name="form_token" value="([^"]*)"/.exec(html)?.[1] ?? ''
+
+export interface Otp {
+  signIn: string
+  password: string
+}
+
+/** The sign-in number (or email) and the one-time password a once-only page shows. */
+export function otpIn(html: string): Otp {
+  const text = (mark: string) =>
+    latinDigits(
+      must(new RegExp(`<dd[^>]*${mark}=""[^>]*>(.*?)</dd>`, 's').exec(html)?.[1], mark)
+        .replace(/<[^>]+>/g, '')
+        .trim(),
+    )
+  const signIn = text('data-otp-number')
+  return {
+    signIn: signIn.includes('@') ? signIn : signIn.replace(/\D/g, ''),
+    password: text('data-otp').replace(/\s/g, ''),
+  }
+}
+
+/** One client of the portal without a browser: its own cookies and address. */
+export class Actor {
+  private constructor(readonly http: APIRequestContext) {}
+
+  static async make(address = clientAddress()): Promise<Actor> {
+    const http = await playwrightRequest.newContext({
+      baseURL: BASE,
+      extraHTTPHeaders: { Origin: BASE, 'X-Forwarded-For': address },
+    })
+    return new Actor(http)
+  }
+
+  static async signedIn(user: string, password: string): Promise<Actor> {
+    const actor = await Actor.make()
+    const answer = await actor.signIn(user, password)
+    expect(answer.status(), `sign-in of ${user}`).toBe(303)
+    return actor
+  }
+
+  get(path: string): Promise<APIResponse> {
+    return this.http.get(path, { maxRedirects: 0 })
+  }
+
+  send(path: string, form: Record<string, string>): Promise<APIResponse> {
+    return this.http.post(path, { form, maxRedirects: 0 })
+  }
+
+  signIn(user: string, pass: string, path = '/sign-in/'): Promise<APIResponse> {
+    return this.send(path, { user, pass })
+  }
+
+  /** The session's csrf value, from a page every signed-in login may open. */
+  async csrf(): Promise<string> {
+    return csrfIn(await (await this.get('/password/')).text())
+  }
+
+  async post(path: string, form: Record<string, string> = {}): Promise<APIResponse> {
+    return this.send(path, { csrf: await this.csrf(), ...form })
+  }
+
+  close(): Promise<void> {
+    return this.http.dispose()
+  }
+}
+
+export const admin = () => Actor.signedIn(SEEDED.admin, SEED_PASSWORD)
+export const assistant = () => Actor.signedIn(SEEDED.assistant, SEED_PASSWORD)
+export const doctor = () => Actor.signedIn(SEEDED.doctor, SEED_PASSWORD)
+
+export const newPassword = () => `pw-${word()}-${word()}`
+
+export type StaffRole = 'admin' | 'doctor' | 'assistant'
+
+/** A new staff login made by the seeded admin (R56), still on its one-time password. */
+export async function newStaffOtp(role: StaffRole, extra: Record<string, string> = {}) {
+  const boss = await admin()
+  const email = `${word()}@example.com`
+  const name = `Sample ${word()}`
+  const answer = await boss.post('/staff/admin/users/new/', {
+    role,
+    name_fa: name,
+    name_en: name,
+    email,
+    ...extra,
+  })
+  expect(answer.status(), 'the new staff login page').toBe(200)
+  const otp = otpIn(await answer.text())
+  await boss.close()
+  return { email, name, password: otp.password }
+}
+
+/** Sets the own password of a login that holds a one-time password, and gives its client. */
+export async function firstSignIn(signIn: string, otp: string) {
+  const actor = await Actor.signedIn(signIn, otp)
+  const password = newPassword()
+  const answer = await actor.post('/password/', { new: password, again: password })
+  expect(answer.status(), 'the first password is saved').toBe(303)
+  return { actor, password }
+}
+
+export async function newStaff(role: StaffRole, extra: Record<string, string> = {}) {
+  const made = await newStaffOtp(role, extra)
+  const own = await firstSignIn(made.email, made.password)
+  return { email: made.email, name: made.name, password: own.password, actor: own.actor }
+}
+
+export interface Patient {
+  id: number
+  number: string
+  first: string
+  last: string
+  tel: string
+}
+
+export function patientByLast(last: string) {
+  return sql(
+    `SELECT p.id AS id, n.number AS number, p.* FROM patient p JOIN issued_number n ON n.patient_id = p.id WHERE p.last_name = ${q(last)} ORDER BY p.id DESC`,
+  )
+}
+
+/** A record made at the desk (R61 to R66); with `login: 'new'`, its login's one-time password. */
+export async function newPatient(
+  desk: Actor,
+  fields: Record<string, string> = {},
+): Promise<Patient & { otp: Otp | null }> {
+  const first = fields.first ?? 'Sample'
+  const last = fields.last ?? word()
+  const tel = fields.tel ?? mobile()
+  const answer = await desk.post('/staff/patients/new/', {
+    first,
+    last,
+    tel,
+    consent: 'on',
+    anyway: 'yes',
+    ...fields,
+  })
+  expect(answer.status(), 'the new record').toBe(fields.login === 'new' ? 200 : 303)
+  const otp = fields.login === 'new' ? otpIn(await answer.text()) : null
+  const made = must(patientByLast(last)[0], 'the new record in the database')
+  return { id: Number(made.id), number: String(made.number), first, last, tel, otp }
+}
+
+/** A patient with a login that already has its own password. */
+export async function patientWithLogin(desk: Actor) {
+  const p = await newPatient(desk, { login: 'new' })
+  const own = await firstSignIn(p.number, must(p.otp, 'a one-time password').password)
+  return { ...p, password: own.password, actor: own.actor }
+}
+
+export interface Booking {
+  id: number
+  date: string
+  time: string
+  name: string
+  tel: string
+}
+
+/** A Saturday that guestBooking() never books: the doctors' hours test books its times. */
+export const KEPT_DAY = '2027-01-23'
+
+/** One of the public booking page's free times, at random. */
+function freeSlot(page: string): string {
+  const free = [...page.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
+    .map((m) => m[0])
+    .filter((tag) => !tag.includes('disabled'))
+    .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
+    .filter((v) => v !== '' && !v.startsWith(KEPT_DAY))
+  return must(free[int(free.length)], 'a free time')
+}
+
+/** A booking made without an account, at a free time of the public page (Dr Ferdousi's). */
+export async function guestBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
+  const guest = await Actor.make()
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const page = await (await guest.get('/booking/')).text()
+    const slot = freeSlot(page)
+    const answer = await guest.send('/booking/', {
+      form_token: tokenIn(page),
+      slot,
+      name,
+      tel,
+      child: 'no',
+      reason: 'orbit',
+      consent: 'on',
+    })
+    if (answer.status() === 409) continue
+    expect(answer.status(), 'the public booking').toBe(303)
+    await guest.close()
+    const [row] = sql(`SELECT id FROM booking WHERE name = ${q(name)} ORDER BY id DESC LIMIT 1`)
+    const [date = '', time = ''] = slot.split('T')
+    return { id: Number(must(row, 'the booking').id), date, time, name, tel }
+  }
+  throw new Error('no free time after 12 tries')
+}
+
+/** Signs in on the page a person sees. */
+export async function uiSignIn(page: Page, user: string, password: string, prefix = '') {
+  await page.goto(`${prefix}/sign-in/`)
+  const en = prefix === '/en'
+  await page
+    .getByLabel(en ? 'Patient number or email' : 'شمارهٔ پرونده یا ایمیل', { exact: true })
+    .fill(user)
+  await page.getByLabel(en ? 'Password' : 'رمز', { exact: true }).fill(password)
+  await page.getByRole('button', { name: en ? 'Sign in' : 'ورود', exact: true }).click()
+}
+
+/** The person's own browser context settings: the portal server and its own client address. */
+export const visitor = () => ({
+  baseURL: BASE,
+  extraHTTPHeaders: { 'X-Forwarded-For': clientAddress() },
+})
+
+/** How far the page reaches past its window, in pixels (0: no sideways scroll). */
+export const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+/** A booking the office enters (R34) at a free time of Dr Ferdousi's. Unlike guestBooking() it
+ *  does not count towards the site's daily ceiling of web bookings (R26a), so any number of tests
+ *  may make one, and the server writes it, not the test. */
+export async function officeBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
+  const desk = await assistant()
+  const csrf = await desk.csrf()
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const slot = freeSlot(await (await desk.get('/booking/')).text())
+    const answer = await desk.send('/staff/bookings/', {
+      csrf,
+      slot,
+      name,
+      tel,
+      child: 'no',
+      reason: 'orbit',
+    })
+    if (answer.status() === 409) continue
+    expect(answer.status(), 'the office booking').toBe(303)
+    await desk.close()
+    const [row] = sql(`SELECT id FROM booking WHERE name = ${q(name)} ORDER BY id DESC LIMIT 1`)
+    const [date = '', time = ''] = slot.split('T')
+    return { id: Number(must(row, 'the booking').id), date, time, name, tel }
+  }
+  throw new Error('no free time after 12 tries')
+}
