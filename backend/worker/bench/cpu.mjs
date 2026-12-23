@@ -325,6 +325,7 @@ const routes = [
         { user: `nobody${String(serial)}@example.test`, pass: 'not-a-password' },
         { origin: 'http://localhost' },
       ),
+    expect: 401,
   },
   {
     name: 'POST /sign-up/ (password hash)',

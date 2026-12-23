@@ -86,7 +86,8 @@ section is the self-hosted target.
 
 To run the Worker on this computer, with a local database and the portal's test logins:
 `npm run dev:worker`, then open <http://localhost:8787/sign-in/>. The test logins are listed in
-`shared/src/fixtures/portal.ts`; their password is `SEED_PASSWORD` in `.dev.vars`.
+`shared/src/fixtures/portal.ts`; their password is `SEED_PASSWORD` in `.dev.vars`. The one login that must change its password
+takes it once; delete the `.wrangler` folder to start again from the seed.
 
 `deploy/` holds the container image, the compose file and the Caddy proxy file. `deploy/RUNNING.md`
 explains how to start the site, release a version, add staff accounts, and schedule the daily
