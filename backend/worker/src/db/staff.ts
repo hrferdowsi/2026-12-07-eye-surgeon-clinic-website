@@ -270,6 +270,14 @@ export interface SessionRow {
   must_change: number
   status: 'active' | 'disabled'
   acting_as: number | null
+  /** (cr-8-T16) While acting: when it started, and the acted-as login's columns (null otherwise). */
+  acting_since: number | null
+  a_role: Role | null
+  a_sign_in: string | null
+  a_email: string | null
+  a_name_fa: string | null
+  a_name_en: string | null
+  a_status: 'active' | 'disabled' | null
 }
 
 export function sessionInsertStatement(
@@ -287,10 +295,74 @@ export function sessionInsertStatement(
 export function sessionByHash(db: D1Database, hash: string): Promise<SessionRow | null> {
   return first<SessionRow>(
     db,
-    `SELECT s.id, s.account_id, s.csrf, s.created_at, s.last_seen_at, s.acting_as,
-       l.role, l.sign_in, l.email, l.name_fa, l.name_en, l.must_change, l.status
-     FROM session s JOIN login l ON l.id = s.account_id WHERE s.token_hash = ?1`,
+    `SELECT s.id, s.account_id, s.csrf, s.created_at, s.last_seen_at, s.acting_as, s.acting_since,
+       l.role, l.sign_in, l.email, l.name_fa, l.name_en, l.must_change, l.status,
+       a.role AS a_role, a.sign_in AS a_sign_in, a.email AS a_email, a.name_fa AS a_name_fa,
+       a.name_en AS a_name_en, a.status AS a_status
+     FROM session s JOIN login l ON l.id = s.account_id
+       LEFT JOIN login a ON a.id = s.acting_as
+     WHERE s.token_hash = ?1`,
     hash,
+  )
+}
+
+/** (cr-8-T16; R58, D41) The admin's session starts acting as `login`, with the reason: only when
+ *  it is not acting already and `login` is an active login that is not an admin's. */
+export function actStartStatement(
+  db: D1Database,
+  sessionId: number,
+  login: number,
+  reason: string,
+  at: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE session SET acting_as = ?2, acting_reason = ?3, acting_since = ?4
+       WHERE id = ?1 AND acting_as IS NULL
+         AND EXISTS (SELECT 1 FROM login WHERE id = ?2 AND role <> 'admin' AND status = 'active')`,
+    )
+    .bind(sessionId, login, reason, at)
+}
+
+/** (cr-8-T16) The act of the session ends; changes nothing when it is not acting. */
+export function actEndStatement(db: D1Database, sessionId: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE session SET acting_as = NULL, acting_reason = NULL, acting_since = NULL
+       WHERE id = ?1 AND acting_as IS NOT NULL`,
+    )
+    .bind(sessionId)
+}
+
+export interface ActableLoginRow {
+  id: number
+  sign_in: string
+  email: string | null
+  role: Role
+  name_fa: string
+  name_en: string
+  status: 'active' | 'disabled'
+  created_at: number
+  last_sign_in_at: number | null
+  title: 'doctor' | 'optometrist' | null
+  /** The patient numbers linked to the login, comma-separated, or null. */
+  linked: string | null
+}
+
+/** (cr-8-T16) The logins an admin may act as: active and not an admin's, staff first, then
+ *  patients by their last sign-in; at most `max` (P15). One read. */
+export function actableLogins(db: D1Database, max: number): Promise<ActableLoginRow[]> {
+  return all<ActableLoginRow>(
+    db,
+    `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
+       l.last_sign_in_at, d.title,
+       (SELECT group_concat(n.number) FROM login_patient lp
+          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
+     FROM login l LEFT JOIN doctor d ON d.login_id = l.id
+     WHERE l.role <> 'admin' AND l.status = 'active'
+     ORDER BY l.role = 'patient', l.last_sign_in_at IS NULL, l.last_sign_in_at DESC, l.id
+     LIMIT ?1`,
+    max,
   )
 }
 
