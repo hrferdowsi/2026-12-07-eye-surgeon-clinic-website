@@ -7,7 +7,6 @@ import {
   normaliseDigits,
   normalisePatientNumber,
   one,
-  readDate,
   signInKind,
   toInstant,
   type AuditRowVM,
@@ -16,11 +15,10 @@ import {
   type FormBody,
   type FormValues,
   type StaffRef,
-  instantOf,
 } from '@clinic/shared/core'
-import { addDays, seconds } from '@clinic/backend/pure'
 import type { D1Database } from '../bindings.js'
 import { all, first, loginBySignIn, loginsByIds, type PersonRow } from '../db/index.js'
+import { dateRange } from './filter.js'
 
 export const AUDIT_PER_PAGE = 50
 
@@ -55,26 +53,15 @@ export async function auditFilterForm(
   const loginText = cleanText(normaliseDigits(one(body, 'login')))
   const action = cleanText(one(body, 'action'))
   const patientText = cleanText(one(body, 'patient_no'))
-  // FieldName has no `action` or date-part names (change request audit-filter-fields): those
-  // values are not refilled. `action` is only ever a bound value: an unknown one matches nothing.
-  const values: FormValues = { login: loginText, patient_no: patientText }
+  // (1.12.0) Every filter field sent is refilled. `action` is only ever a bound value: an unknown
+  // one matches nothing.
+  const dates = dateRange(body, lang)
+  const values: FormValues = { login: loginText, action, patient_no: patientText, ...dates.values }
   const errors: FieldError[] = []
   const patientNo = patientText === '' ? null : normalisePatientNumber(patientText)
   if (patientText !== '' && patientNo === null)
     errors.push({ field: 'patient_no', code: 'invalid' })
-  const dates = (['from', 'to'] as const).map((side) => {
-    const read = readDate(
-      {
-        year: one(body, `${side}_year`),
-        month: one(body, `${side}_month`),
-        day: one(body, `${side}_day`),
-      },
-      lang,
-    )
-    if (!read.ok && !read.empty) errors.push({ field: side, code: 'invalid' })
-    if (!read.ok) return null
-    return seconds(instantOf(side === 'from' ? read.date : addDays(read.date, 1)))
-  })
+  errors.push(...dates.errors)
   if (errors.length > 0) return { ok: false, values, errors }
   let login: AuditFilter['login'] = null
   if (loginText !== '') {
@@ -87,8 +74,8 @@ export async function auditFilterForm(
       login,
       action: action || null,
       patientNo,
-      from: dates[0] ?? null,
-      to: dates[1] ?? null,
+      from: dates.range.from,
+      to: dates.range.to,
     },
     values,
   }

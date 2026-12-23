@@ -6,7 +6,7 @@ import type { HeardFrom, Lang } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { bookingInsert, type NewBooking } from './bookings.js'
 import type { NewClosure } from './closures.js'
-import { all, changes, first, insertedId, uniqueColumn, type Inserted } from './run.js'
+import { all, first, insertedId, uniqueColumn, type Inserted } from './run.js'
 
 /** (cr-8-sit3-pen-01; openapi 1.11.0 P13, P14) Statements run after a write in its batch: the
  *  write's audit line, guarded by `afterChange` so a write that changed nothing leaves none. */

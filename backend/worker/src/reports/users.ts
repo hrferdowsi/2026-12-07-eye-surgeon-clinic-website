@@ -27,6 +27,7 @@ import {
 import { subjectOf, PAUSE_SECONDS } from '../auth/sign-in.js'
 import type { D1Database } from '../bindings.js'
 import { all, first } from '../db/index.js'
+import { dateRange, type DateRange } from './filter.js'
 
 export const USERS_PER_PAGE = 50
 
@@ -37,20 +38,30 @@ export interface UsersFilter {
   role: Role | null
   status: LoginStatus | null
   q: string
+  /** (1.12.0) Created between two Tehran dates, inclusive (R84, P16): UTC seconds. */
+  created: DateRange
 }
 
-export const NO_FILTER: UsersFilter = { role: null, status: null, q: '' }
+export const NO_FILTER: UsersFilter = {
+  role: null,
+  status: null,
+  q: '',
+  created: { from: null, to: null },
+}
 
-/** UsersFilterForm (openapi): role and status from their enums, `q` up to 80 code points. */
+/** UsersFilterForm (openapi 1.12.0): role and status from their enums, `q` up to 80 code points,
+ *  created from and to as three fields each. Every field sent is refilled. */
 export function usersFilterForm(
   body: FormBody,
+  lang: CoreLang,
 ):
   | { ok: true; filter: UsersFilter; values: FormValues }
   | { ok: false; values: FormValues; errors: FieldError[] } {
   const roleText = one(body, 'role')
   const statusText = one(body, 'status')
   const q = cleanText(normaliseDigits(one(body, 'q')))
-  const values: FormValues = { role: roleText, status: statusText, q }
+  const dates = dateRange(body, lang)
+  const values: FormValues = { role: roleText, status: statusText, q, ...dates.values }
   const role = ROLES.find((r) => r === roleText) ?? null
   const status = STATUSES.find((s) => s === statusText) ?? null
   const errors: FieldError[] = [
@@ -61,9 +72,10 @@ export function usersFilterForm(
       ? [{ field: 'status' as const, code: 'invalid' as const }]
       : []),
     ...(Array.from(q).length > 80 ? [{ field: 'q' as const, code: 'too_long' as const }] : []),
+    ...dates.errors,
   ]
   if (errors.length > 0) return { ok: false, values, errors }
-  return { ok: true, filter: { role, status, q }, values }
+  return { ok: true, filter: { role, status, q, created: dates.range }, values }
 }
 
 /** The names of the filters set, for the export's audit line (never their values). */
@@ -72,6 +84,8 @@ export function filterNames(f: UsersFilter): string[] {
     ...(f.role === null ? [] : ['role']),
     ...(f.status === null ? [] : ['status']),
     ...(f.q === '' ? [] : ['q']),
+    ...(f.created.from === null ? [] : ['from']),
+    ...(f.created.to === null ? [] : ['to']),
   ]
 }
 
@@ -126,9 +140,12 @@ export async function lockedLoginIds(
 }
 
 /** The WHERE clause of a filter and its values, numbered in order. */
-function whereOf(f: UsersFilter, locked: readonly number[]): { sql: string; values: string[] } {
-  const values: string[] = []
-  const bind = (v: string) => {
+function whereOf(
+  f: UsersFilter,
+  locked: readonly number[],
+): { sql: string; values: (string | number)[] } {
+  const values: (string | number)[] = []
+  const bind = (v: string | number) => {
     values.push(v)
     return `?${String(values.length)}`
   }
@@ -148,6 +165,8 @@ function whereOf(f: UsersFilter, locked: readonly number[]): { sql: string; valu
     if (f.status === 'active') parts.push(`status = 'active' AND must_change = 0 AND NOT ${ids}`)
   }
   if (f.status === 'disabled') parts.push("status = 'disabled'")
+  if (f.created.from !== null) parts.push(`created_at >= ${bind(f.created.from)}`)
+  if (f.created.to !== null) parts.push(`created_at < ${bind(f.created.to)}`)
   return { sql: parts.length === 0 ? '' : `WHERE ${parts.join(' AND ')}`, values }
 }
 

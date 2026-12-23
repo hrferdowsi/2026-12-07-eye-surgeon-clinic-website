@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { count, encode, row, rows } from './helpers/forms.js'
 import { NOW, portalAs, vm } from './helpers/portal.js'
 import { addRequest, FORM, SAME } from './helpers/staff.js'
+import type { D1Database } from '../src/bindings.js'
+import { usersFilterForm } from '../src/reports/users.js'
 import { useLocalD1 } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -213,5 +215,165 @@ describe('cr-8-sit2-pen-02: disable and enable audit only a change (standards 13
     expect((await admin.post(url('enable'))).statusCode).toBe(303)
     expect(await notice()).toBeNull()
     expect(await lines()).toEqual([{ action: 'login_disable' }, { action: 'login_enable' }])
+  })
+})
+
+// (openapi 1.12.0, change requests admin-filters) Paging a filtered list by POST, every filter
+// field refilled, and the users table's created-between filter (R84, R88, P15, P16).
+describe('cr-8-T38 follow-up: the admin’s filters page, refill and filter by created date (R84, R88)', () => {
+  /** `n` patient logins named Sample Many, created at `at`. */
+  const addLogins = (t: { db: D1Database }, n: number, at: number, from = 2_800_000) =>
+    t.db.batch(
+      Array.from({ length: n }, (_, i) =>
+        t.db
+          .prepare(
+            `INSERT INTO login (sign_in, role, name_fa, name_en, password_hash, created_at)
+             VALUES (?1, 'patient', '', 'Sample Many', 'x', ?2)`,
+          )
+          .bind(String(from + i), at),
+      ),
+    )
+
+  it('R84/P15: a filtered users table pages by POST `page`; past the last page shows the last; absent or not a page, page 1; the export ignores it', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    await addLogins(admin, 55, NOW)
+    const filtered = { q: 'sample many' }
+    await admin.post('/en/staff/admin/users/', { ...filtered, page: '2' })
+    expect(vm(admin.calls, 'admin.users')).toMatchObject({ page: 2, pages: 2, total: 55 })
+    expect(vm(admin.calls, 'admin.users').rows).toHaveLength(5)
+    await admin.post('/en/staff/admin/users/', { ...filtered, page: '999999' })
+    expect(vm(admin.calls, 'admin.users')).toMatchObject({ page: 2, pages: 2 })
+    expect(vm(admin.calls, 'admin.users').rows).toHaveLength(5)
+    for (const page of [undefined, '0', 'two', '1000000']) {
+      const res = await admin.post('/en/staff/admin/users/', {
+        ...filtered,
+        ...(page === undefined ? {} : { page }),
+      })
+      expect(res.statusCode, String(page)).toBe(200)
+      expect(vm(admin.calls, 'admin.users').page, String(page)).toBe(1)
+      expect(vm(admin.calls, 'admin.users').rows, String(page)).toHaveLength(50)
+    }
+    // Nothing matches: one empty page, not a 404.
+    await admin.post('/en/staff/admin/users/', { q: 'nobody at all', page: '3' })
+    expect(vm(admin.calls, 'admin.users')).toMatchObject({ page: 1, pages: 1, total: 0 })
+
+    const exported = await admin.post('/en/staff/admin/users/export/', { ...filtered, page: '2' })
+    expect(exported.statusCode).toBe(200)
+    // The heading line and all 55 rows, not page 2's five.
+    expect(exported.body.trimEnd().split('\r\n')).toHaveLength(56)
+  })
+
+  it('R88/P15: a filtered audit log pages by POST `page`; past the last page shows the last', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    await admin.db.batch(
+      Array.from({ length: 55 }, () =>
+        admin.db
+          .prepare("INSERT INTO audit (at, actor, action) VALUES (?1, ?2, 'patient_verify')")
+          .bind(NOW, admin.loginId),
+      ),
+    )
+    const filtered = { action: 'patient_verify' }
+    await admin.post('/staff/admin/audit/', filtered)
+    expect(vm(admin.calls, 'admin.audit')).toMatchObject({ page: 1, pages: 2 })
+    expect(vm(admin.calls, 'admin.audit').rows).toHaveLength(50)
+    await admin.post('/staff/admin/audit/', { ...filtered, page: '2' })
+    expect(vm(admin.calls, 'admin.audit')).toMatchObject({ page: 2, pages: 2 })
+    expect(vm(admin.calls, 'admin.audit').rows).toHaveLength(5)
+    await admin.post('/staff/admin/audit/', { ...filtered, page: '40' })
+    expect(vm(admin.calls, 'admin.audit')).toMatchObject({ page: 2, pages: 2 })
+    // The GET pages are unchanged: past the last is still 404.
+    expect((await admin.get('/staff/admin/audit/page/40/')).statusCode).toBe(404)
+  })
+
+  it('R88: AdminAuditVM.filter and AdminUsersVM.filter echo every filter field sent, on 200 and on 422', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const dates = {
+      from_year: '2026',
+      from_month: '12',
+      from_day: '1',
+      to_year: '2026',
+      to_month: '12',
+      to_day: '12',
+    }
+    const auditFilter = {
+      login: admin.signIn,
+      action: 'open',
+      patient_no: '2900001',
+      ...dates,
+    }
+    expect((await admin.post('/en/staff/admin/audit/', auditFilter)).statusCode).toBe(200)
+    expect(vm(admin.calls, 'admin.audit').filter).toEqual(auditFilter)
+    const badAudit = { ...auditFilter, to_month: '13' }
+    expect((await admin.post('/en/staff/admin/audit/', badAudit)).statusCode).toBe(422)
+    expect(vm(admin.calls, 'admin.audit').filter).toEqual(badAudit)
+
+    const usersFilter = { role: 'patient', status: 'active', q: 'sample', ...dates }
+    expect((await admin.post('/en/staff/admin/users/', usersFilter)).statusCode).toBe(200)
+    expect(vm(admin.calls, 'admin.users').filter).toEqual(usersFilter)
+    const badUsers = { ...usersFilter, from_day: '32' }
+    expect((await admin.post('/en/staff/admin/users/', badUsers)).statusCode).toBe(422)
+    expect(vm(admin.calls, 'admin.users').filter).toEqual(badUsers)
+  })
+
+  it('R84/P16: created between two Tehran dates, inclusive, Gregorian on /en and Jalali on fa; a date that is not a date is 422 (from or to, invalid)', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    // Tehran is UTC+3:30: 00:00 and 23:59 Tehran on 2026-12-12, and the days either side.
+    const tehran = (day: number, h: number, m: number) =>
+      Date.UTC(2026, 11, day, h, m) / 1000 - 3.5 * 3600
+    await addLogins(admin, 1, tehran(11, 23, 59), 2_810_000)
+    await addLogins(admin, 1, tehran(12, 0, 0), 2_810_001)
+    await addLogins(admin, 1, tehran(12, 23, 59), 2_810_002)
+    await addLogins(admin, 1, tehran(13, 0, 0), 2_810_003)
+    const signIns = () => vm(admin.calls, 'admin.users').rows.map((r) => r.signIn)
+
+    const day = { year: '2026', month: '12', day: '12' }
+    await admin.post('/en/staff/admin/users/', {
+      q: 'sample many',
+      from_year: day.year,
+      from_month: day.month,
+      from_day: day.day,
+      to_year: day.year,
+      to_month: day.month,
+      to_day: day.day,
+    })
+    expect(signIns()).toEqual(['2810001', '2810002'])
+    // From only, and to only.
+    await admin.post('/en/staff/admin/users/', {
+      q: 'sample many',
+      from_year: '2026',
+      from_month: '12',
+      from_day: '13',
+    })
+    expect(signIns()).toEqual(['2810003'])
+    await admin.post('/en/staff/admin/users/', {
+      q: 'sample many',
+      to_year: '2026',
+      to_month: '12',
+      to_day: '11',
+    })
+    expect(signIns()).toEqual(['2810000'])
+    // 2026-12-12 is 21 Azar 1405, in Persian digits on the Persian page.
+    await admin.post('/staff/admin/users/', {
+      q: 'sample many',
+      from_year: '۱۴۰۵',
+      from_month: '۹',
+      from_day: '۲۱',
+      to_year: '1405',
+      to_month: '9',
+      to_day: '21',
+    })
+    expect(signIns()).toEqual(['2810001', '2810002'])
+
+    for (const [bad, field] of [
+      [{ from_year: '2026', from_month: '2', from_day: '30' }, 'from'],
+      [{ to_year: '2026', to_month: '', to_day: '1' }, 'to'],
+      [{ to_year: 'x', to_month: '1', to_day: '1' }, 'to'],
+    ] as const) {
+      const res = await admin.post('/en/staff/admin/users/', { q: 'sample many', ...bad })
+      expect(res.statusCode, JSON.stringify(bad)).toBe(422)
+      // AdminUsersVM carries no errors; the form's own answer names the field.
+      const form = usersFilterForm({ q: 'sample many', ...bad }, 'en')
+      expect(form.ok ? [] : form.errors).toEqual([{ field, code: 'invalid' }])
+    }
   })
 })
