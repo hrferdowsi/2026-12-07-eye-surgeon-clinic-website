@@ -18,6 +18,7 @@ import { requestByViewKey } from '../db/index.js'
 import { isViewKey, submitRequest, type RequestInput } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { freshToken } from './booking.js'
+import { withCr8Reasons } from './reasons.js'
 import { errorPage, html, seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
 
@@ -33,13 +34,13 @@ type Checked =
   | { ok: true; input: RequestInput; values: FormValues }
   | { ok: false; errors: FieldError[]; values: FormValues }
 
-/** Rule 16 step 4 for either form. */
+/** Rule 16 step 4 for either form. (cr-8-T17) `Reason` gains `routine` and `post-op`. */
 function check(config: SiteConfig, body: FormBody, kind: Kind): Checked {
   if (kind === 'call') {
-    const r = requestForm(config, body)
+    const r = withCr8Reasons(body, (b) => requestForm(config, b))
     return r.ok ? { ok: true, input: { kind, data: r.data }, values: r.values } : r
   }
-  const r = abroadForm(config, body)
+  const r = withCr8Reasons(body, (b) => abroadForm(config, b))
   return r.ok ? { ok: true, input: { kind, data: r.data }, values: r.values } : r
 }
 

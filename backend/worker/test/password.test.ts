@@ -1,17 +1,29 @@
-// cr-7-T2, staff passwords on the Worker (standards 13f): generated, HMAC-SHA-256 with a per-account
-// salt and STAFF_PASSWORD_KEY, constant-time, failing closed. Runs in Node 26 with Web Crypto.
-import { describe, expect, it } from 'vitest'
+// Passwords on the Worker (cr-7-T2, standards 13f; cr-8-T4, standards 13g and D34): PBKDF2 over a
+// peppered HMAC for every new hash, the cr-7 HMAC form still verified, one-time passwords without
+// modulo bias, constant-time, failing closed, and an unknown login costing one PBKDF2.
+import { OTP_ALPHABET } from '@clinic/shared/core'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  generateOneTimePassword,
   generatePassword,
+  hashCr7Password,
   hashPassword,
+  isCr7Hash,
   normalisePassword,
-  UNKNOWN_ACCOUNT_HASH,
+  PBKDF2_ITERATIONS,
+  UNKNOWN_LOGIN_HASH,
   verifyPassword,
 } from '../src/password.js'
 
 const KEY = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => i + 1)))
 const OTHER_KEY = btoa(String.fromCharCode(...Array.from({ length: 32 }, (_, i) => 200 - i)))
 const SHORT_KEY = btoa('only-twenty-four-bytes!!')
+const CHOSEN = 'Long enough Pa55word'
+const PBKDF2 = /^pbkdf2-sha256\$100000\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('cr-7-T2: generated passwords', () => {
   it('are 128 random bits as 26 base32 characters, grouped by five', () => {
@@ -22,91 +34,186 @@ describe('cr-7-T2: generated passwords', () => {
       seen.add(p)
     }
     expect(seen.size).toBe(50)
-    // 26 characters carry 130 bits; the last two are always zero for 16 bytes.
     expect(normalisePassword(generatePassword())).toHaveLength(26)
   })
 })
 
-describe('cr-7-T2: hashPassword and verifyPassword', () => {
-  it('a generated password round-trips, also in upper case, without dashes or with spaces', async () => {
-    const password = generatePassword()
-    const stored = await hashPassword(password, KEY)
-    expect(stored).toMatch(/^hmac-sha256\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/)
-    for (const typed of [
-      password,
-      password.toUpperCase(),
-      password.replace(/-/g, ''),
-      password.replace(/-/g, ' '),
-    ]) {
-      expect(await verifyPassword(typed, stored, KEY), typed).toBe(true)
+describe('cr-8-T4: one-time passwords (R51, standards 13g)', () => {
+  it('are 10 characters of the 31-symbol alphabet, without 0 o 1 l i', () => {
+    expect(OTP_ALPHABET).toHaveLength(31)
+    expect(OTP_ALPHABET).not.toMatch(/[0o1li]/)
+    const seen = new Set<string>()
+    for (let i = 0; i < 200; i++) {
+      const p = generateOneTimePassword()
+      expect(p).toMatch(/^[abcdefghjkmnpqrstuvwxyz23456789]{10}$/)
+      seen.add(p)
+    }
+    expect(seen.size).toBe(200)
+  })
+
+  it('draw every symbol about equally often (rejection sampling, no modulo bias)', () => {
+    const counts = new Map<string, number>()
+    const draws = 3000
+    for (let i = 0; i < draws; i++) {
+      for (const c of generateOneTimePassword()) counts.set(c, (counts.get(c) ?? 0) + 1)
+    }
+    expect(counts.size).toBe(31)
+    const expected = (draws * 10) / 31
+    for (const n of counts.values()) {
+      expect(Math.abs(n - expected) / expected).toBeLessThan(0.15)
     }
   })
 
-  it('two hashes of one password differ (a salt per account)', async () => {
-    const password = generatePassword()
-    const a = await hashPassword(password, KEY)
-    const b = await hashPassword(password, KEY)
-    expect(a).not.toBe(b)
-    expect(await verifyPassword(password, b, KEY)).toBe(true)
+  it('keeps only bytes below 248: a byte of 248 or more is never used', () => {
+    // 255 would be symbol 7 under a modulo; with rejection it is skipped.
+    const bytes = new Uint8Array(16).fill(255)
+    bytes.set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 6)
+    vi.spyOn(crypto, 'getRandomValues').mockImplementation(
+      <T extends ArrayBufferView | null>(array: T): T => {
+        if (array instanceof Uint8Array) array.set(bytes)
+        return array
+      },
+    )
+    expect(generateOneTimePassword()).toBe(OTP_ALPHABET.slice(0, 10))
+  })
+})
+
+describe('cr-8-T4: hashPassword and verifyPassword (D34)', () => {
+  it('a new hash is PBKDF2-SHA-256 at 100 000 iterations, and the chosen password round-trips as typed', async () => {
+    expect(PBKDF2_ITERATIONS).toBe(100_000)
+    const stored = await hashPassword(CHOSEN, KEY)
+    expect(stored).toMatch(PBKDF2)
+    expect(await verifyPassword(CHOSEN, stored, KEY)).toBe(true)
+    // A chosen password keeps its case and spaces (architecture 3.9).
+    expect(await verifyPassword(CHOSEN.toLowerCase(), stored, KEY)).toBe(false)
+    expect(await verifyPassword(CHOSEN.replace(/ /g, ''), stored, KEY)).toBe(false)
   })
 
-  it('a wrong password, another key, a missing key and a short key all fail', async () => {
-    const password = generatePassword()
-    const stored = await hashPassword(password, KEY)
-    expect(await verifyPassword(generatePassword(), stored, KEY)).toBe(false)
-    expect(await verifyPassword(`${password}a`, stored, KEY)).toBe(false)
-    expect(await verifyPassword(password, stored, OTHER_KEY)).toBe(false)
-    expect(await verifyPassword(password, stored, undefined)).toBe(false)
-    expect(await verifyPassword(password, stored, '')).toBe(false)
-    expect(await verifyPassword(password, stored, SHORT_KEY)).toBe(false)
-    expect(await verifyPassword(password, stored, 'not base64 at all!')).toBe(false)
+  it('two hashes of one password differ (a salt per hash)', async () => {
+    const a = await hashPassword(CHOSEN, KEY)
+    const b = await hashPassword(CHOSEN, KEY)
+    expect(a).not.toBe(b)
+    expect(await verifyPassword(CHOSEN, b, KEY)).toBe(true)
+  })
+
+  it('the key is a pepper: another, missing or short key fails', async () => {
+    const stored = await hashPassword(CHOSEN, KEY)
+    expect(await verifyPassword(`${CHOSEN}a`, stored, KEY)).toBe(false)
+    expect(await verifyPassword(CHOSEN, stored, OTHER_KEY)).toBe(false)
+    expect(await verifyPassword(CHOSEN, stored, undefined)).toBe(false)
+    expect(await verifyPassword(CHOSEN, stored, '')).toBe(false)
+    expect(await verifyPassword(CHOSEN, stored, SHORT_KEY)).toBe(false)
+    expect(await verifyPassword(CHOSEN, stored, 'not base64 at all!')).toBe(false)
   })
 
   it('hashPassword refuses a missing or short key', async () => {
-    await expect(hashPassword(generatePassword(), undefined)).rejects.toThrow(/STAFF_PASSWORD_KEY/)
-    await expect(hashPassword(generatePassword(), SHORT_KEY)).rejects.toThrow(/STAFF_PASSWORD_KEY/)
+    await expect(hashPassword(CHOSEN, undefined)).rejects.toThrow(/STAFF_PASSWORD_KEY/)
+    await expect(hashPassword(CHOSEN, SHORT_KEY)).rejects.toThrow(/STAFF_PASSWORD_KEY/)
   })
 
-  it('a malformed or foreign stored hash fails, and an unknown user (no record) fails', async () => {
+  it('a cr-7 hmac-sha256 hash still verifies, with case and dashes ignored as in cr-7', async () => {
     const password = generatePassword()
-    const stored = await hashPassword(password, KEY)
-    const [scheme, salt, mac] = stored.split('$')
+    const stored = await hashCr7Password(password, KEY)
+    expect(stored).toMatch(/^hmac-sha256\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/)
+    expect(isCr7Hash(stored)).toBe(true)
+    expect(isCr7Hash(await hashPassword(password, KEY))).toBe(false)
+    for (const typed of [password, password.toUpperCase(), password.replace(/-/g, '')]) {
+      expect(await verifyPassword(typed, stored, KEY), typed).toBe(true)
+    }
+    expect(await verifyPassword(generatePassword(), stored, KEY)).toBe(false)
+    expect(await verifyPassword(password, stored, OTHER_KEY)).toBe(false)
+  })
+
+  it('a malformed or foreign stored hash fails, and an unknown login (no record) fails', async () => {
+    const stored = await hashPassword(CHOSEN, KEY)
+    const [scheme, iterations, salt, hash] = stored.split('$')
+    const s = (x: string | undefined) => String(x)
     for (const bad of [
       '',
-      'hmac-sha256',
-      `${String(scheme)}$${String(salt)}`,
-      `${String(scheme)}$${String(salt)}$${String(mac)}$extra`,
-      `pbkdf2-sha256$${String(salt)}$${String(mac)}`,
-      `scrypt$32768$8$1$${String(salt)}$${String(mac)}`,
-      `${String(scheme)}$${String(salt).slice(1)}$${String(mac)}`,
-      `${String(scheme)}$${String(salt)}$${String(mac).slice(2)}`,
-      `${String(scheme)}$${String(salt)}$${'*'.repeat(43)}`,
+      'pbkdf2-sha256',
+      `${s(scheme)}$${s(iterations)}$${s(salt)}`,
+      `${s(scheme)}$${s(iterations)}$${s(salt)}$${s(hash)}$extra`,
+      `${s(scheme)}$0$${s(salt)}$${s(hash)}`,
+      `${s(scheme)}$100001$${s(salt)}$${s(hash)}`,
+      `${s(scheme)}$01000$${s(salt)}$${s(hash)}`,
+      `hmac-sha256$${s(salt)}$${s(hash)}$x`,
+      `scrypt$32768$8$1$${s(salt)}$${s(hash)}`,
+      `${s(scheme)}$${s(iterations)}$${s(salt).slice(1)}$${s(hash)}`,
+      `${s(scheme)}$${s(iterations)}$${s(salt)}$${s(hash).slice(2)}`,
+      `${s(scheme)}$${s(iterations)}$${s(salt)}$${'*'.repeat(43)}`,
     ]) {
-      expect(await verifyPassword(password, bad, KEY), bad).toBe(false)
+      expect(await verifyPassword(CHOSEN, bad, KEY), bad).toBe(false)
     }
-    expect(await verifyPassword(password, null, KEY)).toBe(false)
-    // The dummy record is well formed, so an unknown user costs the same one HMAC.
-    expect(UNKNOWN_ACCOUNT_HASH).toMatch(/^hmac-sha256\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/)
-    expect(await verifyPassword(password, UNKNOWN_ACCOUNT_HASH, KEY)).toBe(false)
+    expect(await verifyPassword(CHOSEN, null, KEY)).toBe(false)
+    expect(UNKNOWN_LOGIN_HASH).toMatch(PBKDF2)
+    expect(await verifyPassword(CHOSEN, UNKNOWN_LOGIN_HASH, KEY)).toBe(false)
   })
 
-  it('sign-in CPU: one verification costs well under the free plan 10 ms (measured)', async () => {
-    const password = generatePassword()
-    const stored = await hashPassword(password, KEY)
-    for (let i = 0; i < 30; i++) await verifyPassword(password, stored, KEY)
-    const runs = 200
-    const times: number[] = []
-    for (let i = 0; i < runs; i++) {
-      const before = process.cpuUsage()
-      await verifyPassword(password, stored, KEY)
-      const used = process.cpuUsage(before)
-      times.push((used.user + used.system) / 1000)
-    }
-    times.sort((a, b) => a - b)
-    const p95 = times[Math.floor(runs * 0.95)] ?? Infinity
-    process.stdout.write(
-      `sign-in verifyPassword CPU ms: median ${String(times[runs / 2])}, p95 ${String(p95)}\n`,
+  it('a stored iteration count below 100 000 still verifies (it is read from the string)', async () => {
+    const stored = await hashPassword(CHOSEN, KEY)
+    // Rebuild the hash at 1 000 iterations through Web Crypto, as the module does.
+    const [, , salt] = stored.split('$')
+    const key = await crypto.subtle.importKey(
+      'raw',
+      Uint8Array.from(atob(KEY), (c) => c.charCodeAt(0)),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['sign'],
     )
-    expect(p95).toBeLessThan(5)
+    const pepper = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(CHOSEN))
+    const base = await crypto.subtle.importKey('raw', pepper, 'PBKDF2', false, ['deriveBits'])
+    const saltBytes = Uint8Array.from(
+      atob(String(salt).replace(/-/g, '+').replace(/_/g, '/') + '=='),
+      (c) => c.charCodeAt(0),
+    )
+    const bits = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: 1000 },
+      base,
+      256,
+    )
+    const b64u = (b: ArrayBuffer) =>
+      btoa(String.fromCharCode(...new Uint8Array(b)))
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/, '')
+    const low = `pbkdf2-sha256$1000$${String(salt)}$${b64u(bits)}`
+    expect(await verifyPassword(CHOSEN, low, KEY)).toBe(true)
   })
+})
+
+describe('cr-8-T4: an unknown login costs one PBKDF2, as a known one does (timing)', () => {
+  it('both cases run PBKDF2 exactly once, at 100 000 iterations', async () => {
+    const stored = await hashPassword(CHOSEN, KEY)
+    const spy = vi.spyOn(crypto.subtle, 'deriveBits')
+    await verifyPassword('wrong password!!', stored, KEY)
+    await verifyPassword('wrong password!!', null, KEY)
+    await verifyPassword('wrong password!!', 'not a hash', KEY)
+    expect(spy).toHaveBeenCalledTimes(3)
+    for (const [params] of spy.mock.calls) {
+      expect(params).toMatchObject({ name: 'PBKDF2', iterations: PBKDF2_ITERATIONS })
+    }
+  })
+
+  it('the CPU time of a wrong password for an unknown login is within 25% of a known one (medians)', async () => {
+    const stored = await hashPassword(CHOSEN, KEY)
+    const cpu = async (stored: string | null): Promise<number> => {
+      const times: number[] = []
+      for (let i = 0; i < 15; i++) {
+        const before = process.cpuUsage()
+        await verifyPassword('wrong password!!', stored, KEY)
+        const used = process.cpuUsage(before)
+        times.push(used.user + used.system)
+      }
+      times.sort((a, b) => a - b)
+      return times[7] ?? Infinity
+    }
+    await cpu(stored)
+    const known = await cpu(stored)
+    const unknown = await cpu(null)
+    process.stdout.write(
+      `verifyPassword CPU us, median: known ${String(known)}, unknown ${String(unknown)}\n`,
+    )
+    expect(unknown / known).toBeGreaterThan(0.75)
+    expect(unknown / known).toBeLessThan(1.33)
+  }, 60_000)
 })

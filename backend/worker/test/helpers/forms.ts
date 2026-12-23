@@ -60,6 +60,10 @@ const COUNTS = {
   request: 'SELECT count(*) AS n FROM request',
   attempt: 'SELECT count(*) AS n FROM attempt',
   session: 'SELECT count(*) AS n FROM session',
+  // cr-8-T10 to T13
+  patient: 'SELECT count(*) AS n FROM patient',
+  login: 'SELECT count(*) AS n FROM login',
+  link: 'SELECT count(*) AS n FROM login_patient',
 } as const
 
 export async function count(db: D1Database, table: keyof typeof COUNTS): Promise<number> {

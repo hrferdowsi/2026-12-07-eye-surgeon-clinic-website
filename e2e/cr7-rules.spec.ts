@@ -120,7 +120,8 @@ test('contract rule 5 (bug cr-7-sit1-functional-2): unknown fields named like Ob
     ['/request/', 422],
     ['/abroad/request/', 422],
     ['/en/check/', 422],
-    ['/staff/sign-in/', 401],
+    // cr-8 (openapi 1.8.1): on the Worker staff sign in at /sign-in/; /staff/sign-in/ answers 308.
+    [process.env.E2E_TARGET === 'worker' ? '/sign-in/' : '/staff/sign-in/', 401],
   ] as const) {
     expect((await post(path, '')).status(), `${path}, empty form`).toBe(status)
     const res = await post(path, MEMBER_NAMES)

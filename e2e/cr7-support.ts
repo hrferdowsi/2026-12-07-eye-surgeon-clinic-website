@@ -93,10 +93,21 @@ function startWorker(scratch: string, port: number, inspector: number) {
       ['backend/worker/scripts/staff-sql.mjs', user, '--key', keyFile],
       { cwd: ROOT, encoding: 'utf8' },
     )
-    const password = must(/shown only now.*\n\s+(\S+)/.exec(out)?.[1], 'the generated password')
-    const file = must(/--remote --file (\S+)/.exec(out)?.[1], 'the SQL file')
+    // cr-8-T12: the one-time password is on its own indented line, in groups (R51).
+    const shown = must(/shown only now.*\n.*\n\s+(\S.*)/.exec(out)?.[1], 'the generated password')
+    const password = shown.replace(/\s/g, '')
+    const file = must(/--remote .*--file (\S+)/.exec(out)?.[1], 'the SQL file')
     d1(['execute', 'DB', '--file', file])
     rmSync(dirname(file), { recursive: true, force: true })
+    // cr-8-T12: staff:sql gives a one-time password that must be changed at the first sign-in
+    // (R51). The cr-7 specs test the staff pages, not that change, so the account keeps the
+    // password as its own; the forced change is tested by the backend and cr-8-T22.
+    d1([
+      'execute',
+      'DB',
+      '--command',
+      `UPDATE login SET must_change = 0, otp_expires_at = NULL WHERE sign_in = '${user}'`,
+    ])
     return { user, password }
   }
   const sql = (query: string) => {
