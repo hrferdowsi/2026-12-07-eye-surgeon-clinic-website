@@ -178,7 +178,12 @@ describe('cr-8-T17: a calendar per doctor (R68, BA-60)', () => {
     expect(saved.statusCode).toBe(303)
     expect((await s.get('/en/staff/doctors/')).statusCode).toBe(200)
     const list = s.calls.filter((c) => c.name === 'staffPortal.doctors').at(-1)?.vm as {
-      doctors: { doctor: { id: number }; configured: boolean; hours: unknown[]; slotMinutes: number }[]
+      doctors: {
+        doctor: { id: number }
+        configured: boolean
+        hours: unknown[]
+        slotMinutes: number
+      }[]
     }
     const lineOf = (id: number) => list.doctors.find((d) => d.doctor.id === id)
     expect(lineOf(second)).toMatchObject({
