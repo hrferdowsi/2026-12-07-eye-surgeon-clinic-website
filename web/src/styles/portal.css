@@ -238,6 +238,12 @@
   display: grid;
   gap: 12px;
 }
+/* (cr-8-T15a) At 200% text on a phone nothing inside the sheet is wider than the sheet: the
+   grid items may shrink below their longest word (the number and password then wrap). */
+.otp > *,
+.otp dl > * {
+  min-width: 0;
+}
 .otp dt {
   font-size: var(--t-small);
   color: var(--ink-2);
@@ -534,7 +540,8 @@ html[lang='en'] .signin bdi {
   min-width: 0;
 }
 .kv bdi,
-.staff .btn bdi {
+.staff .btn bdi,
+.otp dd bdi {
   white-space: normal;
 }
 .tblwrap,
@@ -680,8 +687,25 @@ html[lang='en'] .signin bdi {
   font-weight: 800;
 }
 .date3 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.4fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   max-width: 28rem;
+}
+.date3 > .field {
+  flex: 1 1 5.5rem;
+  min-width: 0;
+}
+.date3 > .field:nth-child(2) {
+  flex: 2 1 9rem;
+}
+/* (cr-8-T15a) A similar record (staff.fa.html#similar): its button under the details, never
+   beside them, so the name and the marks keep the row's width on a phone. */
+.row.row--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.row--stack .row__act {
+  grid-column: 1;
+  grid-row: auto;
+  margin-block-start: 8px;
 }

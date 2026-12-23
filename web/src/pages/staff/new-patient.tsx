@@ -523,7 +523,7 @@ function SimilarRow({ p, first }: { p: PatientRowVM; first: boolean }): ReactEle
   const r = s.t.record
   const t = s.t.patients
   return (
-    <li className="row row--plain">
+    <li className="row row--plain row--stack">
       <div className="row__main">
         <p className="row__name">
           <bdi className="name-wrap">

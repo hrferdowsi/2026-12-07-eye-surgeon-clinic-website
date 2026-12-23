@@ -59,3 +59,30 @@ test('cr-8-T15a, DS-62: the similar page puts focus on its heading; "create anyw
     await expect(page.getByRole('button', { name: anyway })).toBeFocused()
   }
 })
+
+for (const id of ['record-similar', 'portal-otp-desk', 'record-new-errors'])
+  test(`cr-8-T15a criterion 1 (${id}): at 200% text on 360 px with a wide fallback font, the details keep the width and nothing leaves its box`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 640 })
+    for (const lang of ['fa', 'en'] as const) {
+      await page.goto(gallery(lang, id))
+      const problems = await page.evaluate(async () => {
+        document.documentElement.style.fontSize = '200%'
+        const wide = document.createElement('style')
+        wide.textContent = '*{font-family:Verdana,"DejaVu Sans",Tahoma,sans-serif!important}'
+        document.head.append(wide)
+        await document.fonts.ready
+        const out: string[] = []
+        if (document.documentElement.scrollWidth > innerWidth + 1) out.push('sideways scroll')
+        const main = document.querySelector('main')?.getBoundingClientRect().width ?? 0
+        for (const m of document.querySelectorAll<HTMLElement>('.row__main'))
+          if (m.getBoundingClientRect().width < main * 0.6) out.push('a row squeezed')
+        for (const el of document.querySelectorAll<HTMLElement>('.otp > *, input, .tag'))
+          if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)
+            out.push(`cut: ${el.className || el.tagName}`)
+        return out
+      })
+      expect(problems, lang).toEqual([])
+    }
+  })
