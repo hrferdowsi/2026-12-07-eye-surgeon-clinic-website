@@ -89,6 +89,85 @@ export interface StaffDict {
     /** W9: the list's accessible name. */
     listLabel: (day: string) => string
   }
+  /** (cr-8-T19) The day list's visits (DS-67 to DS-69), check-in linking (DS-68) and the doctors'
+   *  hours (staff.fa.html#day, #checkin, #hours). Marked (proposal) where the mockup is silent. */
+  visit: {
+    status: {
+      booked: string
+      arrived: (time: string) => string
+      in_exam: string
+      seen: string
+      no_show: string
+    }
+    notLinked: string
+    possibleSurgery: string
+    stage: string
+    number: string
+    typedNumber: (n: string) => string
+    referral: string
+    doctor: string
+    payment: { paid: string; part: string; unpaid: string }
+    checkIn: string
+    toExam: string
+    seenDo: string
+    noShow: string
+    backToBooked: string
+    move: string
+    moveTo: string
+    moveDo: string
+    another: string
+    goDate: string
+    year: string
+    month: string
+    day: string
+    doctorField: string
+    allDoctors: string
+    show: string
+    problems: Record<'not_booked' | 'already' | 'not_linked' | 'order' | 'taken', string>
+    footnote: string
+    inOffice: (booked: string, here: string) => string
+    // the link page (DS-68)
+    linkBack: string
+    linkHeading: string
+    likely: string
+    likelyNone: string
+    matched: string
+    thisOne: string
+    openRecord: string
+    searchAgain: string
+    searchLabel: string
+    find: string
+    results: string
+    resultsNone: string
+    noneOfThese: string
+    noneLead: string
+    create: string
+    linkProblems: Record<'already_linked' | 'not_booked', string>
+    // the doctors' hours (staff.fa.html#hours)
+    hoursHeading: string
+    colDoctor: string
+    colDays: string
+    colHours: string
+    colSlot: string
+    colActs: string
+    noHours: string
+    fixed: string
+    setHours: string
+    editHours: string
+    opens: string
+    closes: string
+    slot: string
+    minutes: (n: string) => string
+    hoursTo: (a: string, b: string) => string
+    save: string
+    inactive: string
+    hoursNote: string
+    hoursErrors: Record<'hours' | 'slot_minutes', string>
+    // the booking form and the confirm page (openapi 1.9.0 problems)
+    routine: string
+    linked: string
+    patient: string
+  }
   row: {
     /** (cr-2, BA-5) The language a booking or request was made in, as the office reads it; a
      *  language other than Persian is shown in bold. */
@@ -418,6 +497,123 @@ export const staffFa: StaffDict = {
     footnote:
       '«تازه» یعنی هنوز کسی در مطب این نوبت را تأیید نکرده است. «تأیید» فقط نشانهٔ مطب است که نوبت دیده شده؛ پیامی برای بیمار فرستاده نمی‌شود.',
     listLabel: (day) => `ساعت‌های ${day}`,
+  },
+  visit: {
+    status: {
+      booked: 'ثبت شده',
+      arrived: (time) => `حاضر در مطب، از ${time}`,
+      in_exam: 'در حال معاینه',
+      seen: 'ویزیت شد',
+      no_show: 'مراجعه نکرد',
+    },
+    notLinked: 'به پرونده وصل نیست',
+    possibleSurgery: 'احتمال جراحی',
+    stage: 'مسیر جراحی',
+    number: 'شمارهٔ پرونده',
+    typedNumber: (n) => `شمارهٔ پرونده‌ای که بیمار نوشته: ${n} (بررسی نشده)`,
+    referral: 'معرف:',
+    // (proposal)
+    doctor: 'پزشک:',
+    payment: { paid: 'پرداخت شد', part: 'بخشی پرداخت شد', unpaid: 'پرداخت: ثبت نشده' },
+    checkIn: 'پذیرش',
+    toExam: 'رفت برای معاینه',
+    seenDo: 'ویزیت شد',
+    noShow: 'مراجعه نکرد',
+    backToBooked: 'برگرداندن به «ثبت شده»',
+    // (proposal)
+    move: 'دادن به پزشک دیگر',
+    // (proposal)
+    moveTo: 'پزشک تازه',
+    // (proposal)
+    moveDo: 'جابه‌جا کن',
+    another: 'تاریخ یا پزشک دیگر',
+    goDate: 'رفتن به تاریخ',
+    // (proposal)
+    year: 'سال',
+    // (proposal)
+    month: 'ماه',
+    // (proposal)
+    day: 'روز',
+    doctorField: 'پزشک',
+    allDoctors: 'همه',
+    show: 'نمایش',
+    problems: {
+      // (proposal)
+      not_booked: 'این نوبت لغو شده است؛ چیزی تغییر نکرد.',
+      // (proposal)
+      already: 'این بیمار پیش‌تر پذیرش شده است؛ چیزی تغییر نکرد.',
+      not_linked:
+        'این نوبت به پرونده‌ای وصل نیست. اول «پذیرش» را بزنید و پروندهٔ بیمار را انتخاب کنید.',
+      // (proposal)
+      order: 'اول «پذیرش» را بزنید؛ بیمار هنوز در مطب ثبت نشده است.',
+      // (proposal)
+      taken: 'این پزشک در آن ساعت نوبت دیگری دارد، یا آن ساعت کار نمی‌کند؛ نوبت جابه‌جا نشد.',
+    },
+    footnote:
+      'وضعیت هر نوبت با نوشته نشان داده می‌شود: ثبت شده، حاضر در مطب، در حال معاینه، ویزیت شد، مراجعه نکرد، لغو شده. نوبتی که به پرونده وصل نیست «ویزیت شد» نمی‌شود؛ اول «پذیرش» را بزنید. «تازه» و «تأیید» مثل قبل است.',
+    inOffice: (booked, here) => `${booked} نوبت، ${here} نفر در مطب`,
+    linkBack: 'بازگشت به نوبت‌های امروز',
+    linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
+    likely: 'پرونده‌های مشابه',
+    likelyNone: 'بیماری با این مشخصات پیدا نشد.',
+    matched: 'مشابه در:',
+    thisOne: 'همین بیمار است: پذیرش',
+    openRecord: 'دیدن پرونده',
+    searchAgain: 'جست‌وجوی دیگر',
+    searchLabel: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده',
+    find: 'یافتن',
+    // (proposal)
+    results: 'نتیجهٔ جست‌وجو',
+    // (proposal)
+    resultsNone: 'با این جست‌وجو بیماری پیدا نشد.',
+    noneOfThese: 'هیچ‌کدام نیست؟',
+    noneLead: 'برای این بیمار پروندهٔ تازه بسازید؛ نام و شمارهٔ تلفن از نوبت برداشته می‌شود.',
+    create: 'ساختن پروندهٔ تازه',
+    linkProblems: {
+      // (proposal)
+      already_linked: 'این نوبت پیش‌تر به پرونده‌ای وصل شده است.',
+      // (proposal)
+      not_booked: 'این نوبت لغو شده است و پذیرش نمی‌شود.',
+    },
+    hoursHeading: 'ساعت کار پزشکان',
+    colDoctor: 'پزشک',
+    colDays: 'روزها',
+    colHours: 'ساعت',
+    colSlot: 'هر نوبت',
+    colActs: 'کارها',
+    noHours: 'ساعتی ثبت نشده است؛ نوبتی برای او پیشنهاد نمی‌شود.',
+    // (proposal)
+    fixed: 'ساعت‌های تنظیم‌شدهٔ مطب؛ از این صفحه تغییر نمی‌کند.',
+    setHours: 'ثبت ساعت کار',
+    editHours: 'اصلاح',
+    // (proposal)
+    opens: 'از',
+    // (proposal)
+    closes: 'تا',
+    // (proposal)
+    slot: 'مدت هر نوبت (دقیقه)',
+    minutes: (n) => `${n} دقیقه`,
+    hoursTo: (a, b) => `${a} تا ${b}`,
+    // (proposal)
+    save: 'ثبت ساعت‌ها',
+    // (proposal)
+    inactive: 'غیرفعال',
+    hoursNote:
+      'علت «عینک، لنز تماسی یا معاینهٔ معمول چشم» فقط نوبت‌های بینایی‌سنج را پیشنهاد می‌کند؛ تا وقتی ساعتی برای او ثبت نشده، بیمار شمارهٔ مطب را می‌بیند. نوبتی را می‌توان در همان ساعت به پزشک دیگری داد، اگر آن ساعتِ او خالی باشد.',
+    hoursErrors: {
+      // (proposal)
+      hours: 'ساعت را به شکل ۱۶:۰۰ بنویسید؛ «از» و «تا» هر دو با هم.',
+      // (proposal)
+      slot_minutes:
+        'مدت هر نوبت باید ۱۰ تا ۱۲۰ دقیقه باشد و ۶۰ بر آن بخش‌پذیر باشد، یا مضربی از ۶۰.',
+    },
+    // (proposal)
+    routine:
+      'نوبت «عینک، لنز تماسی یا معاینهٔ معمول چشم» با دکتر فردوسی گرفته نمی‌شود؛ پزشک دیگری را انتخاب کنید.',
+    // (proposal)
+    linked: 'این نوبت به پرونده‌ای وصل است و پاک نمی‌شود؛ می‌توانید آن را لغو کنید.',
+    // (proposal)
+    patient: 'بیمار:',
   },
   row: {
     langs: { fa: 'فارسی', en: 'انگلیسی', ar: 'عربی', tg: 'تاجیکی' },
@@ -849,6 +1045,140 @@ export const staffEn: StaffDict = {
     footnote:
       '“New” means no one at the office has confirmed this booking yet. “Confirm” is only the office’s mark that the booking was seen; no message is sent to the patient.',
     listLabel: (day) => `Times on ${day}`,
+  },
+  visit: {
+    status: {
+      booked: 'Booked',
+      arrived: (time) => `Arrived, since ${time}`,
+      in_exam: 'In examination',
+      seen: 'Seen',
+      no_show: 'Did not attend',
+    },
+    notLinked: 'Not linked to a record',
+    possibleSurgery: 'Possible operation',
+    stage: 'Surgical pathway',
+    number: 'Patient number',
+    typedNumber: (n) => `Patient number the patient typed: ${n} (not checked)`,
+    referral: 'Referred by:',
+    // (proposal)
+    doctor: 'Doctor:',
+    payment: { paid: 'Paid', part: 'Part paid', unpaid: 'Payment: not recorded' },
+    checkIn: 'Check in',
+    toExam: 'Gone in for examination',
+    seenDo: 'Seen',
+    noShow: 'Did not attend',
+    backToBooked: 'Back to “Booked”',
+    // (proposal)
+    move: 'Give to another doctor',
+    // (proposal)
+    moveTo: 'New doctor',
+    // (proposal)
+    moveDo: 'Move',
+    another: 'Another date or doctor',
+    goDate: 'Go to date',
+    // (proposal)
+    year: 'Year',
+    // (proposal)
+    month: 'Month',
+    // (proposal)
+    day: 'Day',
+    doctorField: 'Doctor',
+    allDoctors: 'All',
+    show: 'Show',
+    problems: {
+      // (proposal)
+      not_booked: 'This booking is cancelled. Nothing was changed.',
+      // (proposal)
+      already: 'This patient has already been checked in. Nothing was changed.',
+      // (proposal) as the Persian (staff.fa.html#states8, S1)
+      not_linked:
+        'This booking is not linked to a record. Press “Check in” first and choose the patient’s record.',
+      // (proposal)
+      order: 'Press “Check in” first: the patient is not yet recorded as in the office.',
+      // (proposal)
+      taken:
+        'That doctor has another booking at this time, or does not work then. The booking was not moved.',
+    },
+    // (proposal) as the Persian
+    footnote:
+      'Each booking’s status is a word: Booked, Arrived, In examination, Seen, Did not attend, Cancelled. A booking not linked to a record cannot be marked “Seen”: press “Check in” first. “New” and “Confirm” work as before.',
+    inOffice: (booked, here) => `${booked} bookings, ${here} in the office`,
+    // (proposal)
+    linkBack: 'Back to today’s visits',
+    // (proposal)
+    linkHeading: 'Which patient’s record does this booking belong to?',
+    // (proposal)
+    likely: 'Similar records',
+    // (proposal)
+    likelyNone: 'No patient with these details was found.',
+    // (proposal)
+    matched: 'Similar in:',
+    // (proposal)
+    thisOne: 'It is this patient: check in',
+    // (proposal)
+    openRecord: 'Open the record',
+    // (proposal)
+    searchAgain: 'Search again',
+    searchLabel: 'Search by name, phone or patient number',
+    find: 'Find',
+    // (proposal)
+    results: 'Search results',
+    // (proposal)
+    resultsNone: 'No patient was found with this search.',
+    // (proposal)
+    noneOfThese: 'None of these?',
+    // (proposal)
+    noneLead:
+      'Create a new record for this patient. The name and phone are taken from the booking.',
+    create: 'Create a new record',
+    linkProblems: {
+      // (proposal)
+      already_linked: 'This booking is already linked to a record.',
+      // (proposal)
+      not_booked: 'This booking is cancelled and cannot be checked in.',
+    },
+    // (proposal)
+    hoursHeading: 'Doctors’ hours',
+    colDoctor: 'Doctor',
+    colDays: 'Days',
+    colHours: 'Hours',
+    colSlot: 'Each visit',
+    colActs: 'Actions',
+    // (proposal)
+    noHours: 'No hours recorded: patients are not shown times with them.',
+    // (proposal)
+    fixed: 'The office’s configured hours; not changed from this page.',
+    // (proposal)
+    setHours: 'Record working hours',
+    editHours: 'Correct',
+    // (proposal)
+    opens: 'From',
+    // (proposal)
+    closes: 'To',
+    // (proposal)
+    slot: 'Length of each visit (minutes)',
+    minutes: (n) => `${n} minutes`,
+    hoursTo: (a, b) => `${a} to ${b}`,
+    // (proposal)
+    save: 'Save the hours',
+    // (proposal)
+    inactive: 'Inactive',
+    // (proposal) as the Persian
+    hoursNote:
+      'The reason “glasses, contact lenses or a routine eye test” shows only the optometrist’s times. Until hours are recorded for them, the patient sees the office number. A booking can be given to another doctor at the same time, if that doctor has no booking then.',
+    hoursErrors: {
+      // (proposal)
+      hours: 'Write the time as 16:00, with both “From” and “To”.',
+      // (proposal)
+      slot_minutes: 'Each visit is 10 to 120 minutes, and divides 60 or is a multiple of it.',
+    },
+    // (proposal)
+    routine:
+      'A routine visit for glasses, contact lenses or an eye test is not booked with Dr Ferdousi. Choose another doctor.',
+    // (proposal)
+    linked: 'This booking is linked to a record and cannot be deleted. You can cancel it.',
+    // (proposal)
+    patient: 'Patient:',
   },
   row: {
     langs: { fa: 'Persian', en: 'English', ar: 'Arabic', tg: 'Tajik' }, // M (Persian)
