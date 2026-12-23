@@ -108,6 +108,17 @@ describe('cr-8-T14b, DS-61: the patient search under the sections on every staff
   })
 })
 
+describe('cr-8-T14b, staff.fa.html#day: one search on the day page', () => {
+  it('in the portal chrome the day has no find form of its own; the cr-7 day keeps it', () => {
+    for (const lang of LANGS)
+      for (const id of ['portal-staff-day', 'portal-doctor-day', 'portal-staff-day-empty']) {
+        const html = page(lang, id)
+        expect(html.match(/role="search"/g)?.length, `${lang}/${id}`).toBe(1)
+        expect(html, id).not.toContain(dict(lang).day.findLabel)
+      }
+  })
+})
+
 describe('cr-8-T14b criterion 2: searching never puts the term in the address', () => {
   it('every form that takes q, on every staff state, is POST to an address with no query', () => {
     for (const [key, html] of pages)
