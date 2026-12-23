@@ -3,7 +3,7 @@
 // never in an address, never in the log. (cr-8-T10, R62) It also finds patient records.
 // (cr-8-T18; R69; openapi /{plang}/staff/day/{date}/{doctor}/, /{plang}/staff/day/go/; P1) Any
 // date, for one doctor or all, in Persian and under /en/.
-import { bookingRowVM, requestRowVM, windowAt } from '@clinic/backend/pure'
+import { addDays, bookingRowVM, requestRowVM, windowAt } from '@clinic/backend/pure'
 import {
   normaliseDigits,
   one,
@@ -137,6 +137,13 @@ export async function dayPage(
   )
 }
 
+/** A day page's date: a real date whose next day is one too, since the page links to it
+ *  (cr-8-sit2-pen-01: 9999-12-31 is 404, as the contract's date parameter says). */
+function pageDateOf(text: string | undefined): TehranDate | null {
+  const date = dateOf(text)
+  return date === null || dateOf(addDays(date, 1)) === null ? null : date
+}
+
 function register(routes: RouteTable, lang: CoreLang): void {
   const L = (path: string) => inLang(lang, path)
   const today = (ctx: Ctx) => windowAt(ctx.config, ctx.now).today
@@ -169,21 +176,35 @@ function register(routes: RouteTable, lang: CoreLang): void {
 
   const dayPath = L(paths.staff.day(':date'))
   staffGet(routes, dayPath, 'calendar.view', async ({ ctx, params }) => {
-    const date = dateOf(params.date)
+    const date = pageDateOf(params.date)
     return date === null ? notFound(ctx, lang) : dayPage(ctx, lang, date)
   })
   onlyMethods(routes, dayPath, false)
 
   const doctorDay = `${dayPath}:doctor/`
   staffGet(routes, doctorDay, 'calendar.view', async ({ ctx, params }) => {
-    const date = dateOf(params.date)
+    const date = pageDateOf(params.date)
     const doctor = idOf(params.doctor)
     return date === null || doctor === null ? notFound(ctx, lang) : dayPage(ctx, lang, date, doctor)
   })
   onlyMethods(routes, doctorDay, false)
 
   const find = L(paths.staff.find())
-  getRedirect(routes, find, L(paths.staff.today()))
+  // (openapi 1.11.0, cr-8-sit3-accessibility-3) The "Patients" section: the search form with no
+  // search yet, for every staff role. Worker only; the Node server keeps its 303.
+  staffGet(routes, find, 'patients.search', async ({ ctx }) =>
+    page(
+      200,
+      ctx.renderer.staff.find({
+        chrome: await chrome(ctx, lang),
+        form: { token: '', values: {}, errors: [], problem: null },
+        searched: false,
+        bookings: [],
+        requests: [],
+        patients: [],
+      }),
+    ),
+  )
   staffPost(routes, find, 'patients.search', async ({ ctx, body }) => {
     const form = patientSearchForm(body)
     const vm: StaffFindVM = {

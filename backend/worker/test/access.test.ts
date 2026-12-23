@@ -138,6 +138,8 @@ const CASES: Case[] = [
     setup: () => Promise.resolve('/staff/find/'),
     body: { q: '12345678' },
   },
+  // (openapi 1.11.0, cr-8-sit3-accessibility-3) The Patients page.
+  { action: 'patients.search', method: 'GET', setup: () => Promise.resolve('/staff/find/') },
   {
     action: 'visits.check_in',
     method: 'POST',
@@ -672,10 +674,11 @@ describe('cr-8-T5: audit lines of sign-in, sign-out and password change (R88, P1
     }
   })
 
-  it('R88: a refused sign-in for a locked login is audited too, keyed by login', async () => {
+  it('R88: a refused sign-in for a locked login is audited too, keyed by login, once when the lock begins (cr-8-sit2-pen-05)', async () => {
     const t = await staffWorker(d1())
     const id = await insertAccount(t.db, '2000012', HASH, { role: 'patient' })
-    for (let i = 0; i < 6; i += 1) {
+    // cr-8-sit2-pen-05: three refused tries after the lock begins write one line, not three.
+    for (let i = 0; i < 8; i += 1) {
       await t.app.inject({
         method: 'POST',
         url: '/sign-in/',

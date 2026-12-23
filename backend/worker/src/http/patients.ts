@@ -162,7 +162,8 @@ export async function newRecord(
   }
   const d = form.data
   const fields = fieldsOf(d)
-  // P12: a new login's page sent again with its token shows no password.
+  // P12: a new login's page sent again with its token shows no password. (cr-8-sit3-functional-4)
+  // Every new-record POST takes its token, `anyway=yes` included: a repeat makes no second record.
   const reused = () =>
     newRecordPage(
       ctx,
@@ -171,7 +172,7 @@ export async function newRecord(
       { values: form.values, errors: [], problem: 'token_reused' },
       desk,
     )
-  if (d.login.kind === 'new' && d.token !== null && (await formTokenTaken(ctx.db, d.token))) {
+  if (d.token !== null && (await formTokenTaken(ctx.db, d.token))) {
     return reused()
   }
   // R61: the similar step, unless the person chose "someone else: create anyway".
@@ -198,9 +199,7 @@ export async function newRecord(
       return newRecordPage(ctx, lang, 422, { values: form.values, errors, problem: null }, desk)
     }
   }
-  if (d.login.kind === 'new' && d.token !== null) {
-    if (!(await takeFormToken(ctx.db, d.token, ctx.now))) return reused()
-  }
+  if (d.token !== null && !(await takeFormToken(ctx.db, d.token, ctx.now))) return reused()
   const actor = actorOf(session)
   const actingAdmin = actingAdminOf(session)
   const otp = d.login.kind === 'new' ? await newOneTime(ctx.now, ctx.staffKey) : null
@@ -232,7 +231,9 @@ export async function newRecord(
         more.push(
           newLoginWithOtp(ctx.db, otp, {
             signIn: number,
-            email: null,
+            // cr-8-sit3-functional-2 (R50): the record's email, when no other login holds it.
+            email: fields.email,
+            emailIfFree: true,
             role: 'patient',
             nameFa: '',
             nameEn: '',

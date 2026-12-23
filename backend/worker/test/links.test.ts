@@ -349,3 +349,63 @@ describe('cr-8-T11: links on the record (R65, R66, BA-47, BA-58)', () => {
     expect(await count(assistant.db, 'patient')).toBe(1)
   })
 })
+
+describe('cr-8-sit3-functional-2: a login made by staff takes the record’s email when it is free (R50)', () => {
+  it('R50: login=new stores the record’s email on the login; when another login holds it, the login gets none and the record is still made', async () => {
+    const assistant = await portalAs(d1(), 'assistant')
+    const body = {
+      first: 'Sample',
+      last: 'Slipmail',
+      email: 'slipmail.sample@example.com',
+      consent: 'on',
+      login: 'new',
+      form_token: 'desk-email-token-1',
+    }
+    expect((await assistant.post('/staff/patients/new/', body)).statusCode).toBe(200)
+    const made = vm(assistant.calls, 'staffPortal.oneTimePassword').signIn
+    expect(await row(assistant.db, `SELECT email FROM login WHERE sign_in = '${made}'`)).toEqual({
+      email: 'slipmail.sample@example.com',
+    })
+
+    // The same email on a second record (a parent's address): the first login keeps it.
+    const second = {
+      ...body,
+      first: 'Sample',
+      last: 'Child',
+      anyway: 'yes',
+      form_token: 'desk-email-token-2',
+    }
+    expect((await assistant.post('/staff/patients/new/', second)).statusCode).toBe(200)
+    const child = vm(assistant.calls, 'staffPortal.oneTimePassword').signIn
+    expect(await row(assistant.db, `SELECT email FROM login WHERE sign_in = '${child}'`)).toEqual({
+      email: null,
+    })
+    expect(await count(assistant.db, 'patient')).toBe(2)
+  })
+
+  it('R50: own_login and new_login store the record’s email on the new login', async () => {
+    const assistant = await portalAs(d1(), 'assistant')
+    for (const [op, number, email] of [
+      ['own_login', '2300011', 'own.sample@example.com'],
+      ['new_login', '2300012', 'new.sample@example.com'],
+    ] as const) {
+      const id = await insertPatient(assistant.db, {
+        number,
+        first: 'Sample',
+        last: 'Own',
+        key: `sampleown${number}`,
+        email,
+      })
+      const res = await assistant.post(`/staff/patients/${String(id)}/links/`, {
+        op,
+        form_token: `${op}-email-token`,
+      })
+      expect(res.statusCode, op).toBe(200)
+      expect(
+        await row(assistant.db, `SELECT email FROM login WHERE sign_in = '${number}'`),
+      ).toEqual({
+        email,
+      })
+    }
+  })
+})

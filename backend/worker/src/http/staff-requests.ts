@@ -11,6 +11,7 @@ import {
   requestCount,
   requestsPage,
 } from '../db/index.js'
+import { audit } from '../audit.js'
 import { promiseDays } from '../diary/index.js'
 import { seeOther } from './respond.js'
 import {
@@ -77,8 +78,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
     if (id === null || mark === null || (await requestById(ctx.db, id)) === null) {
       return notFound(ctx, lang)
     }
-    if (mark === 'called') await markRequestCalled(ctx.db, id)
-    else await markRequestClosed(ctx.db, id, ctx.now)
+    // (cr-8-sit3-pen-01, P14) A mark that changed nothing (a repeat) writes no line.
+    const line = [audit(ctx, 'request_mark', { fields: ['status'], afterChange: true })]
+    if (mark === 'called') await markRequestCalled(ctx.db, id, line)
+    else await markRequestClosed(ctx.db, id, ctx.now, line)
     return seeOther(inLang(lang, paths.staff.requests()))
   })
   onlyMethods(routes, markPath, true)

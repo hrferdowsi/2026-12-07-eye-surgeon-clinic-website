@@ -20,7 +20,7 @@ import {
   type StaffRef,
   type TehranDate,
 } from '@clinic/shared/core'
-import type { D1Database } from '../bindings.js'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import {
   bookedRowsOverlapping,
   closuresEndingAfter,
@@ -72,6 +72,7 @@ export function closeSpan(
   data: ClosureData,
   accountId: number,
   doctorId: number | null = null,
+  after: readonly D1PreparedStatement[] = [],
 ): Promise<number> {
   const dayStart = seconds(instantOf(data.date))
   const at = (hhmm: string) => {
@@ -83,16 +84,24 @@ export function closeSpan(
     data.hours === null
       ? { starts_at: dayStart, ends_at: seconds(instantOf(addDays(data.date, 1))) }
       : { starts_at: at(data.hours.from), ends_at: at(data.hours.to) }
-  return insertClosure(db, {
-    ...span,
-    note: data.note,
-    created_by: accountId,
-    created_at: now,
-    doctor_id: doctorId,
-  })
+  return insertClosure(
+    db,
+    {
+      ...span,
+      note: data.note,
+      created_by: accountId,
+      created_at: now,
+      doctor_id: doctorId,
+    },
+    after,
+  )
 }
 
 /** Reopening deletes the closure; false when there was none. */
-export function reopen(db: D1Database, id: number): Promise<boolean> {
-  return deleteClosure(db, id)
+export function reopen(
+  db: D1Database,
+  id: number,
+  after: readonly D1PreparedStatement[] = [],
+): Promise<boolean> {
+  return deleteClosure(db, id, after)
 }

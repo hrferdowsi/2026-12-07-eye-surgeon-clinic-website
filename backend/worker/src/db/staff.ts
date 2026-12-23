@@ -97,6 +97,22 @@ export async function takeSignInPlace(
   return insertedId(result)
 }
 
+/** (cr-8-sit2-pen-05) A refused sign-in marks the lock it met, once per client and window: the
+ *  insert changes a row only on the first refusal, so the caller's `sign_in_locked` audit line
+ *  (afterChange) is written when a lock begins, not on every refused request. */
+export function lockMarkStatement(
+  db: D1Database,
+  perClient: string,
+  window: { at: number; since: number },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?1, ?2
+       WHERE NOT EXISTS (SELECT 1 FROM attempt WHERE kind = 'sign-in' AND subject = ?1 AND at > ?3)`,
+    )
+    .bind(`locked|${perClient}`, window.at, window.since)
+}
+
 /** R55, after a wrong password: count it for the login as typed from all clients (`all`) and,
  *  when that makes `max` after `since`, write a pause row (takeSignInPlace reads it). For the
  *  caller's batch, beside its audit line. The same for a login that exists and one that does not. */
@@ -190,13 +206,20 @@ export function newLoginStatement(
     otpExpiresAt: number | null
     at: number
     by: number | null
+    /** (cr-8-sit3-functional-2, R50) The email is stored only when no other login holds it
+     *  (checked inside the insert); else the login gets none. */
+    emailIfFree?: boolean
   },
 ): D1PreparedStatement {
+  const email =
+    row.emailIfFree === true
+      ? '(SELECT ?2 WHERE NOT EXISTS (SELECT 1 FROM login WHERE email = ?2))'
+      : '?2'
   return db
     .prepare(
       `INSERT INTO login (sign_in, email, role, name_fa, name_en, password_hash, must_change,
          otp_expires_at, created_at, created_by)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+       VALUES (?1, ${email}, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
     )
     .bind(
       row.signIn,
@@ -350,21 +373,24 @@ export interface ActableLoginRow {
 }
 
 /** (cr-8-T16) The logins an admin may act as: active and not an admin's, staff first, then
- *  patients by their last sign-in; at most `max` (P15). One read. */
+ *  patients by their last sign-in; at most `max` (P15). One read. (cr-8-sit3-performance-1) The
+ *  `max` logins are chosen first; only those get their title and linked numbers. */
 export function actableLogins(db: D1Database, max: number): Promise<ActableLoginRow[]> {
-  return all<ActableLoginRow>(
-    db,
-    `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
-       l.last_sign_in_at, d.title,
-       (SELECT group_concat(n.number) FROM login_patient lp
-          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
-     FROM login l LEFT JOIN doctor d ON d.login_id = l.id
-     WHERE l.role <> 'admin' AND l.status = 'active'
-     ORDER BY l.role = 'patient', l.last_sign_in_at IS NULL, l.last_sign_in_at DESC, l.id
-     LIMIT ?1`,
-    max,
-  )
+  return all<ActableLoginRow>(db, ACTABLE_SQL, max)
 }
+
+/** Exported for the rows-read test only. */
+export const ACTABLE_SQL = `WITH chosen AS MATERIALIZED (
+       SELECT id, sign_in, email, role, name_fa, name_en, status, created_at, last_sign_in_at
+       FROM login WHERE role <> 'admin' AND status = 'active'
+       ORDER BY role = 'patient', last_sign_in_at IS NULL, last_sign_in_at DESC, id LIMIT ?1
+     )
+     SELECT c.id, c.sign_in, c.email, c.role, c.name_fa, c.name_en, c.status, c.created_at,
+       c.last_sign_in_at, d.title,
+       (SELECT group_concat(n.number) FROM login_patient lp
+          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = c.id) AS linked
+     FROM chosen c LEFT JOIN doctor d ON d.login_id = c.id
+     ORDER BY c.role = 'patient', c.last_sign_in_at IS NULL, c.last_sign_in_at DESC, c.id`
 
 export async function touchSession(db: D1Database, id: number, at: number): Promise<void> {
   await changes(db, 'UPDATE session SET last_seen_at = ?2 WHERE id = ?1', id, at)
