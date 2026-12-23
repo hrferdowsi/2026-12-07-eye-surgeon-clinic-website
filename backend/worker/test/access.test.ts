@@ -14,10 +14,12 @@ import { hashPassword } from '../src/password.js'
 import { encode, rows } from './helpers/forms.js'
 import { bookingRow } from './helpers/rows.js'
 import {
+  addRequest,
   cookieOf,
   FORM,
   insertAccount,
   insertBooking,
+  insertClosure,
   SAME,
   signedIn,
   STAFF_KEY,
@@ -117,6 +119,56 @@ const CASES: Case[] = [
     action: 'visits.check_in',
     method: 'GET',
     setup: () => Promise.resolve(`/staff/bookings/new/${SLOT.slice(0, 10)}/1615/`),
+  },
+  // openapi.yaml 1.8.1, x-action of the cr-1 to cr-7 staff paths: a doctor may not edit, delete,
+  // book from a request, mark a call request or reopen a closure.
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: async (t) =>
+      `/staff/bookings/${String(await insertBooking(t.db, bookingRow(tehran(SLOT))))}/edit/`,
+    body: { name: NAMES.fa2, tel: PHONES.landlineLocal, child: 'no', note: '' },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: async (t) =>
+      `/staff/bookings/${String(await insertBooking(t.db, bookingRow(tehran(SLOT))))}/delete/`,
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: async (t) => `/staff/requests/${String(await addRequest(t.db))}/edit/`,
+    body: { name: NAMES.fa2, tel: PHONES.mobile2, note: '' },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: async (t) => `/staff/requests/${String(await addRequest(t.db))}/delete/`,
+  },
+  {
+    action: 'visits.check_in',
+    method: 'GET',
+    setup: async (t) => `/staff/requests/${String(await addRequest(t.db))}/book/`,
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: async (t) => `/staff/requests/${String(await addRequest(t.db))}/called/`,
+  },
+  {
+    action: 'calendar.hours',
+    method: 'POST',
+    setup: async (t) =>
+      `/staff/closures/${String(
+        await insertClosure(t.db, {
+          starts_at: tehran(SLOT),
+          ends_at: tehran(SLOT) + 3600,
+          note: '',
+          created_by: null,
+          created_at: tehran(SLOT) - 86_400,
+        }),
+      )}/reopen/`,
   },
   { action: 'calendar.hours', method: 'GET', setup: () => Promise.resolve('/staff/closures/') },
   {
