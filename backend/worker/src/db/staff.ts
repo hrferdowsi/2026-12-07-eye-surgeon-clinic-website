@@ -64,48 +64,57 @@ export async function doctorTitle(
   return row?.title ?? null
 }
 
-/** R55, before the password is checked: takes one place for this login (or typed name) from this
- *  client (`subject`) while it has fewer than `max` wrong tries after `since` and the login is
- *  not paused at `at`. Returns the place's id, or null when locked (nothing counted). One
- *  statement, so concurrent tries cannot pass the limit together. */
+/** The subject of a pause row (R55): `all`'s keyed hash, marked, in `attempt`. */
+const pauseOf = (all: string): string => `pause|${all}`
+
+/** R55, before the password is checked: takes one place for the login as typed from this client
+ *  (`perClient`) while it has fewer than `max` wrong tries after `since`, and no pause row for the
+ *  login as typed from all clients (`all`) was written after `pausedSince`. Returns the place's
+ *  id, or null when locked (nothing counted). The pause is decided from `attempt` rows, never from
+ *  a `login` row, so a typed login that exists and one that does not are paused alike (bug
+ *  cr-8-sit1-pen-01). One statement, so concurrent tries cannot pass the limit together. */
 export async function takeSignInPlace(
   db: D1Database,
-  subject: string,
-  loginId: number | null,
-  at: number,
-  since: number,
-  max: number,
+  subjects: { perClient: string; all: string },
+  window: { at: number; since: number; max: number; pausedSince: number },
 ): Promise<number | null> {
   const result = await db
     .prepare(
       `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?1, ?3
        WHERE (SELECT count(*) FROM attempt WHERE kind = 'sign-in' AND subject = ?1 AND at > ?4) < ?5
-         AND NOT EXISTS (SELECT 1 FROM login WHERE id = ?2 AND paused_until > ?3)`,
+         AND NOT EXISTS (SELECT 1 FROM attempt
+           WHERE kind = 'sign-in' AND subject = ?2 AND at > ?6)`,
     )
-    .bind(subject, loginId, at, since, max)
+    .bind(
+      subjects.perClient,
+      pauseOf(subjects.all),
+      window.at,
+      window.since,
+      window.max,
+      window.pausedSince,
+    )
     .run()
   return insertedId(result)
 }
 
-/** R55, after a wrong password: count it for the login from all clients (`subject`) and pause the
- *  login until `until` when that makes `max` after `since`. For the caller's batch, beside its
- *  audit line; an unknown login pauses nothing. */
+/** R55, after a wrong password: count it for the login as typed from all clients (`all`) and,
+ *  when that makes `max` after `since`, write a pause row (takeSignInPlace reads it). For the
+ *  caller's batch, beside its audit line. The same for a login that exists and one that does not. */
 export function wrongSignInStatements(
   db: D1Database,
-  subject: string,
-  loginId: number | null,
-  window: { at: number; since: number; max: number; until: number },
+  all: string,
+  window: { at: number; since: number; max: number },
 ): D1PreparedStatement[] {
   return [
     db
       .prepare("INSERT INTO attempt (kind, subject, at) VALUES ('sign-in', ?1, ?2)")
-      .bind(subject, window.at),
+      .bind(all, window.at),
     db
       .prepare(
-        `UPDATE login SET paused_until = ?2 WHERE id = ?1
-         AND (SELECT count(*) FROM attempt WHERE kind = 'sign-in' AND subject = ?3 AND at > ?4) >= ?5`,
+        `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?2, ?3
+         WHERE (SELECT count(*) FROM attempt WHERE kind = 'sign-in' AND subject = ?1 AND at > ?4) >= ?5`,
       )
-      .bind(loginId, window.until, subject, window.since, window.max),
+      .bind(all, pauseOf(all), window.at, window.since, window.max),
   ]
 }
 

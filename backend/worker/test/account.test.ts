@@ -29,7 +29,7 @@ const MIN = 60_000
 const HOUR = 3_600_000
 
 const staffApp = (
-  options: { production?: boolean; staffKey?: string | null; account?: false } = {},
+  options: { production?: boolean; staffKey?: string | null; portal?: false } = {},
 ) => staffWorker(d1(), options)
 
 interface AccountVmOf {
@@ -373,8 +373,8 @@ describe('cr-8-T4: lockout for every login (R55, BA-44)', () => {
     const t = await staffApp()
     await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email: PORTAL_EMAILS.mother })
     for (let i = 0; i < 5; i += 1) {
-      // By number and by email alike: the lock is the login's.
-      const user = i % 2 === 0 ? PATIENT : PORTAL_EMAILS.mother
+      // Persian digits and spaces are the same login as typed: one lock.
+      const user = i % 2 === 0 ? PATIENT : PATIENT_NUMBERS.motherPersian.replace('۱۱', '۱۵')
       expect((await signIn(t, { user, pass: `wrong-${String(i)}` })).statusCode).toBe(401)
     }
     const locked = await signIn(t, { user: PATIENT, pass: PATIENT_PASS })
@@ -425,11 +425,67 @@ describe('cr-8-T4: lockout for every login (R55, BA-44)', () => {
         signIn(t, { user: USER, pass: 'wrong' }, `198.51.100.${String(i + 1)}`),
       ),
     )
-    expect(await row(t.db, 'SELECT paused_until FROM login')).toEqual({
-      paused_until: NOW + 15 * 60,
-    })
+    expect(await count(t.db, 'attempt')).toBeGreaterThanOrEqual(21)
     expect((await signIn(t, { user: USER, pass: PASS }, '203.0.113.9')).statusCode).toBe(429)
+    t.setNow(START + 15 * MIN + 1000)
+    expect((await signIn(t, { user: USER, pass: PASS }, '203.0.113.9')).statusCode).toBe(303)
   })
+
+  it('R55: the locks are the login’s as typed, so 5 wrong by number then the email from that client answer as for an unknown email (no link between them is shown)', async () => {
+    const t = await staffApp()
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email: PORTAL_EMAILS.mother })
+    for (let i = 0; i < 5; i += 1) await signIn(t, { user: PATIENT, pass: `wrong-${String(i)}` })
+    const known = await signIn(t, { user: PORTAL_EMAILS.mother, pass: 'wrong' })
+    const unknown = await signIn(t, { user: 'nobody.sample@example.com', pass: 'wrong' })
+    expect([known.statusCode, unknown.statusCode]).toEqual([401, 401])
+    expect(known.body).toBe(unknown.body)
+  })
+})
+
+// Bug cr-8-sit1-pen-01 (standards 13f, R50, R55): after 20 wrong tries from 4 clients, the 21st
+// from a fifth client answered 429 for a real login and 401 for an unknown one, because only an
+// existing login row could be paused. The pause is now decided from attempt rows for the login as
+// typed, so both answer alike, for every kind of login (cr-8-T4).
+describe('bug cr-8-sit1-pen-01: the all-clients pause reveals no login', () => {
+  const KINDS: [string, string, string, Parameters<typeof insertAccount>[3]][] = [
+    ['user name', 'penb', 'nobody-here', {}],
+    ['email', PORTAL_EMAILS.mother, 'nobody.sample@example.com', { role: 'patient' }],
+    ['patient number', PATIENT, '2000099', { role: 'patient' }],
+  ]
+  for (const [label, real, unknown, more] of KINDS) {
+    it(`${label}: 20 wrong from 4 clients, then one from a fifth, answer the same for an existing and an unknown login`, async () => {
+      const t = await staffApp()
+      await addLogin(
+        t,
+        label === 'email' ? PATIENT : real,
+        PATIENT_PASS,
+        label === 'email' ? { ...more, email: real } : more,
+      )
+      const answers: { status: number; problem: unknown; body: string }[] = []
+      for (const user of [real, unknown]) {
+        for (let c = 1; c <= 4; c += 1) {
+          for (let i = 0; i < 5; i += 1) {
+            const res = await signIn(t, { user, pass: `x${String(i)}` }, `10.6.${String(c)}.1`)
+            expect(res.statusCode, `${user} client ${String(c)} try ${String(i)}`).toBe(401)
+          }
+        }
+        const fifth = await signIn(t, { user, pass: 'x20' }, '10.6.9.9')
+        answers.push({
+          status: fifth.statusCode,
+          problem: vmOf(t.calls, 'account.signIn').problem,
+          body: fifth.body,
+        })
+      }
+      const [a, b] = answers
+      expect(a).toEqual(b)
+      expect(a?.status).toBe(429)
+      expect(a?.problem).toBe('locked')
+      // The real login is paused even with its right password; 15 minutes later it signs in.
+      expect((await signIn(t, { user: real, pass: PATIENT_PASS }, '10.6.8.8')).statusCode).toBe(429)
+      t.setNow(START + 15 * MIN + 1000)
+      expect((await signIn(t, { user: real, pass: PATIENT_PASS }, '10.6.8.8')).statusCode).toBe(303)
+    })
+  }
 })
 
 describe('cr-8-T4: sessions by role (R55, P5)', () => {
@@ -536,13 +592,46 @@ describe('cr-8-T4: one-time passwords and the forced change (R51, P7, BA-40)', (
     expect(out.headers.location).toBe('/sign-in/')
   })
 
-  it('BA-40: used twice it fails, with the same 401 as a wrong password', async () => {
+  it('BA-40: used twice it fails, 401 with problem `expired` (A4), counted as a wrong try', async () => {
     const t = await staffApp()
     const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
     expect((await signIn(t, { user: PATIENT, pass: otp })).statusCode).toBe(303)
+    const attempts = await count(t.db, 'attempt')
     const second = await signIn(t, { user: PATIENT, pass: otp })
     expect(second.statusCode).toBe(401)
-    expect(vmOf(t.calls, 'account.signIn').problem).toBe('wrong')
+    expect(vmOf(t.calls, 'account.signIn').problem).toBe('expired')
+    // The place stays and the all-clients row is added: a wrong try (R55).
+    expect(await count(t.db, 'attempt')).toBe(attempts + 2)
+    const actions = await rows<{ action: string }>(t.db, 'SELECT action FROM audit ORDER BY id')
+    expect(actions.at(-1)?.action).toBe('sign_in_wrong')
+  })
+
+  it('openapi.yaml 1.8.1: `expired` only for the one-time password itself; a wrong password on that login, an unknown login and a disabled one stay `wrong`', async () => {
+    const t = await staffApp()
+    const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
+    const off = await addOneTime(t, '2000016', { role: 'patient', status: 'disabled' })
+    t.setNow(START + 8 * 24 * HOUR)
+    const cases: [string, string, string][] = [
+      [PATIENT, 'not the one-time password', 'wrong'],
+      ['2000099', otp, 'wrong'],
+      ['2000016', off.otp, 'wrong'],
+      [PATIENT, otp, 'expired'],
+    ]
+    for (const [user, pass, problem] of cases) {
+      const res = await signIn(t, { user, pass })
+      expect(res.statusCode, `${user} ${problem}`).toBe(401)
+      expect(vmOf(t.calls, 'account.signIn').problem, `${user} ${problem}`).toBe(problem)
+    }
+  })
+
+  it('`expired` counts toward the lock: 5 tries of a spent one-time password from one client, then the 6th is 429', async () => {
+    const t = await staffApp()
+    const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
+    t.setNow(START + 8 * 24 * HOUR)
+    for (let i = 0; i < 5; i += 1) {
+      expect((await signIn(t, { user: PATIENT, pass: otp })).statusCode).toBe(401)
+    }
+    expect((await signIn(t, { user: PATIENT, pass: otp })).statusCode).toBe(429)
   })
 
   it('BA-40: two sign-ins with one one-time password at once: exactly one gets a session', async () => {
@@ -556,14 +645,14 @@ describe('cr-8-T4: one-time passwords and the forced change (R51, P7, BA-40)', (
     expect(await count(t.db, 'session')).toBe(1)
   })
 
-  it('BA-40: at 7 days and 1 minute it fails with the same 401 as a wrong password; at 7 days less a minute it works', async () => {
+  it('BA-40: at 7 days and 1 minute it fails with the same 401 as a wrong password (problem `expired`, A4); at 7 days less a minute it works', async () => {
     const t = await staffApp()
     const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
     t.setNow(START + 7 * 24 * HOUR + MIN)
     const late = await signIn(t, { user: PATIENT, pass: otp })
     expect(late.statusCode).toBe(401)
     expect(vmOf(t.calls, 'account.signIn')).toMatchObject({
-      problem: 'wrong',
+      problem: 'expired',
       user: PATIENT,
     })
     t.setNow(START + 7 * 24 * HOUR - MIN)
@@ -757,8 +846,8 @@ describe('cr-8-T4: failing closed (standards 13f and 13g)', () => {
     })
   }
 
-  it('until index.ts has web’s account renderer, the account pages are a fault (500), never a page made up here', async () => {
-    const t = await staffApp({ account: false })
+  it('without a portal renderer the account pages are a fault (500), never a page made up here', async () => {
+    const t = await staffApp({ portal: false })
     expect((await t.app.inject({ url: '/sign-in/' })).statusCode).toBe(500)
     expect((await t.app.inject({ url: '/booking/' })).statusCode).toBe(200)
   })

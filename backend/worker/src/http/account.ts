@@ -124,6 +124,7 @@ function registerSignIn(routes: RouteTable, lang: CoreLang): void {
       if (result.kind === 'wrong' || result.kind === 'no_key') {
         return signInPage(ctx, lang, 401, 'wrong', user)
       }
+      if (result.kind === 'expired') return signInPage(ctx, lang, 401, 'expired', user)
       if (result.kind === 'locked') return signInPage(ctx, lang, 429, 'locked', user)
 
       // A new session id on every sign-in; an earlier one from this browser ends. One batch: the
@@ -204,14 +205,12 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
         // The current password counts against R55's limits as a sign-in does.
         const subjects = await ctx.signInSubjects(`login:${String(login.id)}`)
         const window = limitWindows(ctx.config)['sign-in']
-        place = await takeSignInPlace(
-          ctx.db,
-          subjects.perClient,
-          login.id,
-          ctx.now,
-          ctx.now - window.seconds,
-          window.max,
-        )
+        place = await takeSignInPlace(ctx.db, subjects, {
+          at: ctx.now,
+          since: ctx.now - window.seconds,
+          max: window.max,
+          pausedSince: ctx.now - PAUSE_SECONDS,
+        })
         if (place === null) return again([], 429, 'locked')
         const right = await verifyPassword(
           form.data.current ?? '',
@@ -220,11 +219,10 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
         )
         if (!right) {
           await ctx.db.batch(
-            wrongSignInStatements(ctx.db, subjects.all, login.id, {
+            wrongSignInStatements(ctx.db, subjects.all, {
               at: ctx.now,
               since: ctx.now - SIGN_IN_PAUSE.seconds,
               max: SIGN_IN_PAUSE.max,
-              until: ctx.now + PAUSE_SECONDS,
             }),
           )
           return again([{ field: 'current', code: 'invalid' }])

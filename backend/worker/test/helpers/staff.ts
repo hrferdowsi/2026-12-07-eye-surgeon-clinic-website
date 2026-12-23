@@ -52,13 +52,14 @@ export async function insertAccount(
     email?: string | null
     mustChange?: boolean
     otpExpiresAt?: number | null
+    status?: 'active' | 'disabled'
   } = {},
 ): Promise<number> {
   const row = await db
     .prepare(
       `INSERT INTO login (sign_in, password_hash, created_at, role, email, name_fa, name_en,
-         must_change, otp_expires_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?1, ?6, ?7) RETURNING id`,
+         must_change, otp_expires_at, status)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?1, ?6, ?7, ?8) RETURNING id`,
     )
     .bind(
       signIn,
@@ -68,6 +69,7 @@ export async function insertAccount(
       more.email ?? null,
       more.mustChange === true ? 1 : 0,
       more.otpExpiresAt ?? null,
+      more.status ?? 'active',
     )
     .first<{ id: number }>()
   if (row === null) throw new Error('account not stored')
