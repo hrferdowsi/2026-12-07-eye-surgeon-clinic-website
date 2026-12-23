@@ -62,10 +62,18 @@ describe('cr-8-T6: every PortalRenderer function', () => {
   it('exists and renders a whole page with the chrome and its heading (placeholders included)', () => {
     const chrome = portalChrome('en', 'admin')
     const groups = ['portal', 'staffPortal', 'admin'] as const
+    // Pages built since take their whole view model and have their own tests (cr-8-T15a:
+    // staff-new-record.test.ts); each is still a function here.
+    const built = new Set(['newPatient', 'similar'])
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {
         if (name === 'oneTimePassword') continue
+        expect(typeof fn, name).toBe('function')
+        if (built.has(name)) {
+          count += 1
+          continue
+        }
         const html = (fn as (vm: unknown) => string)({ chrome })
         expect(html.startsWith('<!doctype html><html lang="en" dir="ltr">'), name).toBe(true)
         expect(html, name).toMatch(/<h1[^>]*>[^<]+<\/h1>/)

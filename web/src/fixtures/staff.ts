@@ -7,6 +7,7 @@ import {
   fromSlotValue,
   portalPaths,
   toInstant,
+  type BookingRowPortalFields,
   type BookingRowVM,
   type CoreLang,
   type DayRowVM,
@@ -17,6 +18,7 @@ import {
   type SiteConfig,
   type StaffChromeVM,
   type StaffDayVM,
+  type StaffNewPatientVM,
 } from '@clinic/shared/core'
 import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
 import type { WebRenderer } from '../renderer-core.js'
@@ -28,6 +30,12 @@ export interface StaffState {
   id: string
   label: string
   render: (r: Pick<WebRenderer, 'staff'>) => string
+}
+/** (cr-8-T15a) A portal staff state may use the cr-8 staff renderers too. */
+export interface PortalStaffState {
+  id: string
+  label: string
+  render: (r: Pick<WebRenderer, 'staff' | 'staffPortal'>) => string
 }
 
 /** What a state changes in the chrome (cr-7 names; the portal chrome maps them). */
@@ -768,6 +776,109 @@ export function portalStaffChromeOf(
 }
 const portalStaffChrome = (lang: CoreLang, who: Who): ChromeOf => portalStaffChromeOf(lang, who)
 
+/** (cr-8-T15a) The new-record form, the similar-patient page (S44, S45; DS-62), in `lang`, for
+ *  an assistant: empty, from a booking at check-in, sent back with errors, and the similar page
+ *  with two records (one archived) and what matched in each. */
+function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
+  const chrome = portalStaffChromeOf(lang, 'assistant')()
+  const lists = {
+    insurers: {
+      basic: config.portal.insurers.basic.map((i) => i.key),
+      supplementary: config.portal.insurers.supplementary.map((i) => i.key),
+    },
+    provinces: config.portal.provinces.map((p) => p.key),
+  }
+  const empty: StaffNewPatientVM = {
+    chrome,
+    booking: null,
+    ...lists,
+    form: { token: 'fixture-token-new-record', values: {}, errors: [], problem: null },
+  }
+  const startsAt = at(DAY, '16:45')
+  const desk: BookingRowVM & BookingRowPortalFields = {
+    ...booking(config, startsAt, { name: 'سارا نادری', phone: PHONES.mobile3 }),
+    doctor: { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' },
+    patient: null,
+    visitStatus: 'booked',
+    arrivedAt: null,
+    patientNumberHint: null,
+    surgeryHint: null,
+    referralName: '',
+    payment: null,
+    fee: null,
+    bookedBy: 'guest',
+  }
+  const sent = {
+    first: '',
+    last: 'نادری',
+    tel: '',
+    email: '',
+    nid: '0012345670',
+    birth_year: '1368',
+    birth_month: '12',
+    birth_day: '31',
+    login: 'new',
+  }
+  return [
+    {
+      id: 'record-new',
+      label: 'cr-8-T15a, S44 (R60): create a record, empty',
+      render: (r) => r.staffPortal.newPatient(empty),
+    },
+    {
+      id: 'record-new-desk',
+      label: 'cr-8-T15a, S44 (R70): create a record at check-in, from the booking',
+      render: (r) => r.staffPortal.newPatient({ ...empty, booking: desk }),
+    },
+    {
+      id: 'record-new-errors',
+      label: 'cr-8-T15a, S44: sent back: name, contact, national code, date and agreement',
+      render: (r) =>
+        r.staffPortal.newPatient({
+          ...empty,
+          form: {
+            token: 'fixture-token-new-record-2',
+            values: sent,
+            errors: [
+              { field: 'first', code: 'required' },
+              { field: 'tel', code: 'required' },
+              { field: 'email', code: 'required' },
+              { field: 'nid', code: 'checksum' },
+              { field: 'birth', code: 'invalid' },
+              { field: 'consent', code: 'required' },
+            ],
+            problem: null,
+          },
+        }),
+    },
+    {
+      id: 'record-similar',
+      label: 'cr-8-T15a, S45 (R61, DS-62): a similar patient exists',
+      render: (r) =>
+        r.staffPortal.similar({
+          chrome,
+          similar: PATIENT_ROWS.filter((p) => p.id === 11 || p.id === 16).map((p) => ({
+            ...p,
+            matched: p.id === 11 ? (['name', 'tel'] as const) : (['name'] as const),
+          })),
+          form: {
+            token: 'fixture-token-new-record-3',
+            values: {
+              first: PORTAL_NAMES.mother.first,
+              last: PORTAL_NAMES.mother.last,
+              tel: '0912 000 0011',
+              consent: 'on',
+              login: 'new',
+            },
+            errors: [],
+            problem: null,
+          },
+          bookingId: null,
+        }),
+    },
+  ]
+}
+
 /** The ids a doctor's chrome is shown with: the pages a doctor may open (calendar.view and
  *  patients.search), plus closures to show it holds no control. */
 const DOCTOR_PAGES = ['day', 'day-empty', 'requests', 'find', 'patients-none', 'week', 'closures']
@@ -775,7 +886,7 @@ const DOCTOR_PAGES = ['day', 'day-empty', 'requests', 'find', 'patients-none', '
 /** (cr-8-T14a) Every staff state in the portal chrome in `lang`: an assistant's (each state as
  *  `portal-staff-<id>`), a doctor's (`portal-doctor-<id>`, criterion 2) and the admin's requests
  *  page (`portal-admin-requests`, the admin's third requests tab). */
-export function portalStaffStates(config: SiteConfig, lang: CoreLang): StaffState[] {
+export function portalStaffStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
   const pick = (states: StaffState[], prefix: string, ids: string[]) =>
     states.filter((x) => ids.some((id) => x.id === `${prefix}-${id}`))
   return [
@@ -788,5 +899,6 @@ export function portalStaffStates(config: SiteConfig, lang: CoreLang): StaffStat
     ...pick(staffStates(config, portalStaffChrome(lang, 'admin'), 'portal-admin'), 'portal-admin', [
       'requests',
     ]),
+    ...recordStates(config, lang),
   ]
 }

@@ -8,6 +8,8 @@ import type {
   FieldErrorCode,
   HeardFrom,
   PathwayStage,
+  PatientRowVM,
+  Relationship,
   Weekday,
 } from '@clinic/shared/core'
 
@@ -126,6 +128,76 @@ export interface StaffDict {
     previous: string
     next: string
     ways: Record<'call' | 'whatsapp' | 'email', string>
+  }
+  /** (cr-8-T15a) Creating a record (S44, R60, R61; staff.fa.html#new, #similar; DS-62). */
+  record: {
+    heading: string
+    back: string
+    lead: string
+    first: string
+    last: string
+    tel: string
+    email: string
+    oneOf: string
+    optional: string
+    identity: string
+    father: string
+    nid: string
+    passport: string
+    passportNote: string
+    nationality: string
+    birth: string
+    birthHint: string
+    day: string
+    month: string
+    year: string
+    months: readonly string[]
+    choose: string
+    sex: string
+    female: string
+    male: string
+    contact: string
+    landline: string
+    lang: string
+    langs: Record<Lang, string>
+    province: string
+    city: string
+    address: string
+    postal: string
+    postalHint: string
+    emName: string
+    emRel: string
+    emTel: string
+    insurance: string
+    insurer: string
+    insuranceNo: string
+    supp: string
+    suppNo: string
+    insurerOther: string
+    insurerNone: string
+    source: string
+    refName: string
+    account: string
+    loginNew: string
+    loginGuardian: string
+    loginNone: string
+    guardian: string
+    guardianHint: string
+    rel: string
+    rels: Record<Exclude<Relationship, 'self'>, string>
+    consent: string
+    submit: string
+    cancel: string
+    tokenReused: string
+    errors: Partial<Record<string, Errors>>
+    similarHeading: string
+    similarWarning: string
+    creating: string
+    matched: string
+    matchedWhat: Record<PatientRowVM['matched'][number], string>
+    open: string
+    anyway: string
+    backToForm: string
   }
   /** (cr-8-T14b) The patients found (R62, DS-61; staff.fa.html#patients; F12). */
   patients: {
@@ -379,6 +451,126 @@ export const staffFa: StaffDict = {
     previous: 'صفحهٔ قبل',
     next: 'صفحهٔ بعد',
     ways: { call: 'تلفن', whatsapp: 'واتس‌اپ', email: 'ایمیل' },
+  },
+  record: {
+    heading: 'ساختن پروندهٔ تازه',
+    back: 'بازگشت',
+    lead: 'فقط نام، نام خانوادگی و یکی از شمارهٔ موبایل یا ایمیل لازم است. بقیه را هر وقت بیمار گفت کامل کنید.',
+    first: 'نام',
+    last: 'نام خانوادگی',
+    tel: 'شمارهٔ موبایل',
+    email: 'ایمیل',
+    oneOf: 'دست‌کم یکی از این دو.',
+    optional: '(اختیاری)',
+    identity: 'هویت',
+    father: 'نام پدر',
+    nid: 'کد ملی',
+    passport: 'شمارهٔ گذرنامه',
+    passportNote: '(بیمار خارجی)',
+    nationality: 'ملیت',
+    birth: 'تاریخ تولد',
+    birthHint: 'سال، ماه، روز',
+    day: 'روز',
+    month: 'ماه',
+    year: 'سال',
+    months: [
+      'فروردین',
+      'اردیبهشت',
+      'خرداد',
+      'تیر',
+      'مرداد',
+      'شهریور',
+      'مهر',
+      'آبان',
+      'آذر',
+      'دی',
+      'بهمن',
+      'اسفند',
+    ],
+    choose: 'انتخاب کنید',
+    sex: 'جنسیت',
+    female: 'زن',
+    male: 'مرد',
+    contact: 'تماس و نشانی',
+    landline: 'تلفن ثابت',
+    lang: 'زبان',
+    langs: { fa: 'فارسی', en: 'انگلیسی', ar: 'عربی', tg: 'تاجیکی' },
+    province: 'استان',
+    city: 'شهر',
+    address: 'نشانی',
+    postal: 'کد پستی',
+    postalHint: '۱۰ رقم',
+    emName: 'تماس ضروری: نام',
+    emRel: 'نسبت',
+    emTel: 'تماس ضروری: شماره',
+    insurance: 'بیمه و معرف',
+    insurer: 'بیمهٔ پایه',
+    insuranceNo: 'شمارهٔ بیمه',
+    supp: 'بیمهٔ تکمیلی',
+    suppNo: 'شمارهٔ بیمه‌نامهٔ تکمیلی',
+    insurerOther: 'بیمهٔ دیگر',
+    insurerNone: 'ندارد',
+    source: 'معرف',
+    refName: 'نام پزشک یا بینایی‌سنج',
+    account: 'حساب صفحهٔ بیمار',
+    loginNew: 'برای این بیمار حساب تازه ساخته شود (رمز یک‌بارمصرف را به او می‌دهید)',
+    loginGuardian: 'به حساب ولی یا همراه وصل شود (برای کودک)',
+    loginNone: 'فعلاً بدون حساب',
+    guardian: 'شمارهٔ پرونده یا ایمیل حساب ولی',
+    guardianHint: 'فقط وقتی «به حساب ولی وصل شود» انتخاب شده است.',
+    rel: 'نسبت ولی با بیمار',
+    rels: {
+      mother: 'مادر',
+      father: 'پدر',
+      guardian: 'سرپرست',
+      spouse: 'همسر',
+      child: 'فرزند',
+      other: 'دیگر',
+    },
+    consent: 'بیمار موافق است که مطب این مشخصات را در پرونده‌اش نگه دارد.', // W9, for marketing
+    submit: 'ساختن پرونده',
+    cancel: 'انصراف',
+    tokenReused: 'این فرم یک بار فرستاده شده است. پرونده را در جست‌وجو پیدا کنید.', // W9
+    errors: {
+      first: { required: 'نام را بنویسید.', too_long: 'نام بیش از ۶۰ حرف است.' },
+      last: { required: 'نام خانوادگی را بنویسید.', too_long: 'نام خانوادگی بیش از ۶۰ حرف است.' },
+      tel: {
+        required: 'شمارهٔ موبایل یا ایمیل را بنویسید؛ یکی کافی است.',
+        invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
+      },
+      email: {
+        required: 'شمارهٔ موبایل یا ایمیل را بنویسید؛ یکی کافی است.',
+        invalid: 'نشانی ایمیل را کامل بنویسید.',
+      },
+      nid: {
+        invalid: 'این کد ملی درست نیست. ۱۰ رقم را دوباره ببینید.',
+        checksum: 'این کد ملی درست نیست. ۱۰ رقم را دوباره ببینید.',
+      },
+      passport: { invalid: 'شمارهٔ گذرنامه فقط حرف لاتین و رقم دارد.' }, // W9
+      birth: { invalid: 'این تاریخ وجود ندارد. روز، ماه و سال را دوباره ببینید.' }, // W9
+      landline: { invalid: 'تلفن ثابت را با کد شهر بنویسید.' }, // W9
+      postal: { invalid: 'کد پستی ۱۰ رقم است.' }, // W9
+      em_tel: { invalid: 'شمارهٔ تماس ضروری را کامل بنویسید.' }, // W9
+      guardian: { required: 'شمارهٔ پرونده یا ایمیل حساب ولی را بنویسید.' }, // W9
+      consent: { required: 'برای ساختن پرونده، موافقت بیمار را تیک بزنید.' }, // W9
+    },
+    similarHeading: 'بیماری با مشخصات مشابه هست',
+    similarWarning:
+      'بیماری با مشخصات مشابه هست. پیش از ساختن پروندهٔ تازه، بررسی کنید که همین فرد نباشد.',
+    creating: 'پرونده‌ای که می‌خواهید بسازید:',
+    matched: 'مشابه در:',
+    matchedWhat: {
+      name: 'نام',
+      tel: 'شمارهٔ تلفن',
+      landline: 'تلفن ثابت',
+      email: 'ایمیل',
+      nid: 'کد ملی',
+      passport: 'شمارهٔ گذرنامه',
+      number_hint: 'شمارهٔ پرونده',
+    },
+    open: 'همین بیمار است: باز کردن پرونده',
+    anyway: 'فرد دیگری است: ساختن پروندهٔ تازه',
+    backToForm: 'بازگشت به فرم',
   },
   patients: {
     heading: 'بیماران',
@@ -689,6 +881,126 @@ export const staffEn: StaffDict = {
     previous: 'Previous page',
     next: 'Next page',
     ways: { call: 'Phone', whatsapp: 'WhatsApp', email: 'Email' },
+  },
+  record: {
+    heading: 'Create a new record', // M
+    back: 'Back',
+    lead: 'Only the first name, last name and a mobile number or email are needed. Fill in the rest whenever the patient tells you.',
+    first: 'First name',
+    last: 'Last name',
+    tel: 'Mobile number',
+    email: 'Email',
+    oneOf: 'At least one of these two.',
+    optional: '(optional)',
+    identity: 'Identity',
+    father: 'Father’s name',
+    nid: 'National code',
+    passport: 'Passport number',
+    passportNote: '(patient from abroad)',
+    nationality: 'Nationality',
+    birth: 'Date of birth',
+    birthHint: 'Day, month, year',
+    day: 'Day',
+    month: 'Month',
+    year: 'Year',
+    months: [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ],
+    choose: 'Choose',
+    sex: 'Sex',
+    female: 'Female',
+    male: 'Male',
+    contact: 'Contact and address',
+    landline: 'Landline',
+    lang: 'Language',
+    langs: { fa: 'Persian', en: 'English', ar: 'Arabic', tg: 'Tajik' },
+    province: 'Province',
+    city: 'City',
+    address: 'Address',
+    postal: 'Postal code',
+    postalHint: '10 digits',
+    emName: 'Emergency contact: name',
+    emRel: 'Relationship',
+    emTel: 'Emergency contact: number',
+    insurance: 'Insurance and referral',
+    insurer: 'Basic insurance',
+    insuranceNo: 'Insurance number',
+    supp: 'Supplementary insurance',
+    suppNo: 'Supplementary policy number',
+    insurerOther: 'Another insurer',
+    insurerNone: 'None',
+    source: 'Referred by',
+    refName: 'Name of the doctor or optometrist',
+    account: 'Patient page account',
+    loginNew: 'Create an account for this patient (you give them the one-time password)',
+    loginGuardian: 'Link to a guardian’s or companion’s account (for a child)',
+    loginNone: 'No account for now',
+    guardian: 'Patient number or email of the guardian’s account',
+    guardianHint: 'Only when “link to a guardian’s account” is chosen.',
+    rel: 'Guardian’s relationship to the patient',
+    rels: {
+      mother: 'Mother',
+      father: 'Father',
+      guardian: 'Guardian',
+      spouse: 'Spouse',
+      child: 'Child',
+      other: 'Other',
+    },
+    consent: 'The patient agrees to the office keeping these details in their record.',
+    submit: 'Create the record',
+    cancel: 'Cancel',
+    tokenReused: 'This form was already sent. Find the record with the search.',
+    errors: {
+      first: { required: 'Write the first name.', too_long: 'The first name is over 60 letters.' },
+      last: { required: 'Write the last name.', too_long: 'The last name is over 60 letters.' },
+      tel: {
+        required: 'Write a mobile number or an email; one is enough.',
+        invalid: 'Write the whole mobile number, like 0912 000 1234.',
+      },
+      email: {
+        required: 'Write a mobile number or an email; one is enough.',
+        invalid: 'Write the whole email address.',
+      },
+      nid: {
+        invalid: 'This national code is not right. Check the 10 digits again.',
+        checksum: 'This national code is not right. Check the 10 digits again.',
+      },
+      passport: { invalid: 'A passport number has only Latin letters and digits.' },
+      birth: { invalid: 'This date does not exist. Check the day, month and year again.' },
+      landline: { invalid: 'Write the landline with its area code.' },
+      postal: { invalid: 'A postal code has 10 digits.' },
+      em_tel: { invalid: 'Write the whole emergency contact number.' },
+      guardian: { required: 'Write the patient number or email of the guardian’s account.' },
+      consent: { required: 'To create the record, tick the patient’s agreement.' },
+    },
+    similarHeading: 'A patient with similar details already exists', // M
+    similarWarning:
+      'A patient with similar details already exists. Check that it is not the same person before you create a new record.', // M
+    creating: 'The record you want to create:',
+    matched: 'Similar:', // M
+    matchedWhat: {
+      name: 'name', // M
+      tel: 'phone', // M
+      landline: 'landline',
+      email: 'email', // M
+      nid: 'national code', // M
+      passport: 'passport number',
+      number_hint: 'patient number',
+    },
+    open: 'It is this patient: open the record', // M
+    anyway: 'It is someone else: create a new record', // M
+    backToForm: 'Back to the form',
   },
   patients: {
     heading: 'Patients', // M
