@@ -6,13 +6,15 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
-import type { CoreLang, PortalRenderer, Renderer } from '@clinic/shared'
+import { portalPaths, type CoreLang, type PortalRenderer, type Renderer } from '@clinic/shared'
 import { PATIENT_NUMBERS, PRODUCT_ROOT, portalScenario, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, type BuildResult } from '../src/build/build.js'
 import { minifyScript, readScript } from '../src/build/scripts.js'
 import { FIXTURE_OTP, PORTAL_CSRF, portalChrome, portalStates } from '../src/fixtures/portal.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { sectionsOf } from '../src/components/portal-chrome.js'
+import { portalDict } from '../src/i18n/portal.js'
 import { dict } from '../src/i18n/index.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -173,6 +175,30 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     expect(page('fa', 'chrome-optometrist')).toContain('بینایی‌سنج (اپتومتریست)')
   })
 
+  it('(cr-8 cycle 2) the Requests section opens the call requests; its count adds the call, change and admin requests, a missing count being 0', () => {
+    const requests = (chrome: ReturnType<typeof portalChrome>) =>
+      sectionsOf(chrome).find((s) => s.key === 'requests')
+    for (const lang of ['fa', 'en'] as const) {
+      const base = portalChrome(lang, 'assistant')
+      expect(requests(base)?.href).toBe(portalPaths.staff.requests(lang))
+      // The fixture leaves callRequests out: changeRequests 2 + adminRequests 0.
+      expect(requests(base)?.count).toBe(2)
+      const all = portalChrome(lang, 'admin', {
+        counts: {
+          unread: 0,
+          changeRequests: 2,
+          adminRequests: 1,
+          followUpsDue: 0,
+          callRequests: 4,
+        },
+      })
+      expect(requests(all)?.count).toBe(7)
+      expect(requests(portalChrome(lang, 'assistant', { counts: null }))?.count).toBe(0)
+    }
+    expect(page('en', 'chrome-assistant')).toContain('href="/en/staff/requests/"')
+    expect(page('fa', 'chrome-assistant')).not.toContain('href="/staff/admin-requests/"')
+  })
+
   it('the test line only while the switch is on; the one-shot notice with role="status" (A6)', () => {
     expect(page('fa', 'chrome-patient')).toContain('class="testline"')
     expect(page('fa', 'chrome-optometrist')).not.toContain('class="testline"')
@@ -265,6 +291,16 @@ describe('cr-8-T7: the account pages', () => {
     )
     expect(page('en', 'signin-ended')).toMatch(/role="status"[\s\S]*signed out after a while/)
     expect(page('fa', 'signin-expired')).toContain('این رمز یک‌بارمصرف دیگر کار نمی‌کند.')
+  })
+
+  it('A4 (openapi 1.8.1): the problem `expired` shows the one-time password message, in a role="alert" with the call link', () => {
+    for (const lang of ['fa', 'en'] as const) {
+      const vm = { lang, testNotice: true, problem: 'expired' as const, user: '' }
+      const html = renderer.account.signIn(vm)
+      expect(html).toContain(portalDict(lang).account.expired)
+      expect(html).toMatch(/role="alert"[\s\S]*?href="tel:/)
+      expect(html).not.toContain(portalDict(lang).account.wrong)
+    }
   })
 
   it('A7, A8: an email of another login; neither phone nor email is one sentence for the group', () => {
