@@ -17,7 +17,7 @@ export interface PatientDict {
   detailsHeading: (name: string) => string
   changeHeading: (name: string) => string
   addHeading: string
-  cancelHeading: (when: string) => string
+  cancelHeading: (when: string, name: string) => string
   /** The heading when the account has no person yet. */
   noPersonHeading: string
   people: string
@@ -92,7 +92,7 @@ const fa: PatientDict = {
   detailsHeading: (name) => `مشخصات ${name}`,
   changeHeading: (name) => `درخواست تغییر مشخصات ${name}`,
   addHeading: 'افزودن یک نفر به این حساب',
-  cancelHeading: (when) => `نوبت ${when} لغو شود؟`,
+  cancelHeading: (when, name) => `نوبت ${when} برای ${name} لغو شود؟`, // W9: the name added (DS-65)
   noPersonHeading: 'صفحهٔ بیمار',
   people: 'افراد این حساب',
   openHidden: '(این پرونده باز است)',
@@ -201,7 +201,7 @@ const en: PatientDict = {
   detailsHeading: (name) => `Details: ${name}`, // W9
   changeHeading: (name) => `Ask to change the details: ${name}`, // W9
   addHeading: 'Add a person to this account',
-  cancelHeading: (when) => `Cancel the visit on ${when}?`,
+  cancelHeading: (when, name) => `Cancel the visit for ${name} on ${when}?`, // W9
   noPersonHeading: 'Patient page',
   people: 'People on this account',
   openHidden: '(this record is open)',

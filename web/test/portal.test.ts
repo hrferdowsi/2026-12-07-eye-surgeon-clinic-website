@@ -65,6 +65,9 @@ describe('cr-8-T6: every PortalRenderer function', () => {
     // Pages built since take their whole view model and have their own tests (cr-8-T15a:
     // staff-new-record.test.ts); each is still a function here.
     const built = new Set(['newPatient', 'similar'])
+    // (cr-8-T27) The patient pages: portal-patient.test.ts.
+    for (const name of ['home', 'visits', 'cancel', 'details', 'change', 'addPerson'])
+      built.add(name)
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {

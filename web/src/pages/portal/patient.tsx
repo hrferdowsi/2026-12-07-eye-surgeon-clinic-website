@@ -237,7 +237,7 @@ export function PortalHomePage({
         <a href={portalPaths.portal.addPerson(lang)}>{t.addPerson}</a>
       </p>
       {open === null ? (
-        <p className="notice" role="status">
+        <p className="notice">
           <Icon name="info" />
           <span>{vm.allArchived === true ? t.allArchived : t.noPerson}</span>
         </p>
@@ -511,7 +511,7 @@ export function PortalCancelPage({
   return (
     <Frame p={p} vm={vm} section="visits" back="visits">
       <h1 tabIndex={-1} data-focus="heading">
-        {t.cancelHeading(v.when(vm.visit.startsAt))}
+        {t.cancelHeading(v.when(vm.visit.startsAt), vm.open === null ? '' : fullName(vm.open))}
       </h1>
       {vm.problem === 'too_late' || !vm.visit.cancellable ? (
         <>

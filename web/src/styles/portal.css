@@ -791,6 +791,13 @@ p.people__card {
 .pnext .small {
   display: block;
 }
+/* DS-52: a name wraps rather than push the page sideways at 200% text. */
+.pnext bdi,
+.people__card bdi,
+.portal-main h1 bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .kv dd.unset {
   font-weight: 400;
 }
