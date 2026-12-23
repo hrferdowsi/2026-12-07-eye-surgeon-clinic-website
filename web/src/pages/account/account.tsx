@@ -35,14 +35,22 @@ import { portalDict, type PortalDict } from '../../i18n/portal.js'
 function Say({
   danger = false,
   role,
+  focus = false,
   children,
 }: {
   danger?: boolean
   role?: 'alert' | 'status'
+  /** The page's one message after a refused send: account.js puts focus on it. */
+  focus?: boolean
   children: ReactNode
 }): ReactElement {
   return (
-    <div className={danger ? 'notice notice--danger' : 'notice'} role={role}>
+    <div
+      className={danger ? 'notice notice--danger' : 'notice'}
+      role={role}
+      tabIndex={focus ? -1 : undefined}
+      data-focus={focus ? 'summary' : undefined}
+    >
       <Icon name={danger ? 'alert' : 'info'} />
       <p>{children}</p>
     </div>
@@ -153,7 +161,9 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
               <span>{a.ended}</span>
             </p>
           ) : vm.problem === null ? null : (
-            <Say danger role="alert">
+            // (bug cr-8-sit2-accessibility-2) The refusal is the page's error summary: focus
+            // goes to it, as on sign-up.
+            <Say danger role="alert" focus>
               {vm.problem === 'locked'
                 ? a.locked
                 : vm.problem === 'expired' || vm.problem === 'token_reused'
@@ -476,6 +486,11 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
 export const groupOtp = (password: string): string =>
   password.length === 10 ? `${password.slice(0, 5)} ${password.slice(5)}` : password
 
+/** (bug cr-8-sit2-functional-2) A staff login's password: a new staff login (`staff`), or a
+ *  reissue (`reset`) whose sign-in is an email, not a seven-digit patient number (R50, R56). */
+export const isStaffLogin = (vm: Pick<OneTimePasswordVM, 'kind' | 'signIn'>): boolean =>
+  vm.kind === 'staff' || (vm.kind === 'reset' && !/^\d{7}$/.test(vm.signIn))
+
 function OtpSheet({
   ctx,
   vm,
@@ -487,20 +502,24 @@ function OtpSheet({
 }): ReactElement {
   const t = portalDict(ctx.lang)
   const a = t.account
-  const staffLogin = vm.kind === 'staff'
+  const staffLogin = isStaffLogin(vm)
   return (
     <div className="otp noprint" role="group" aria-labelledby="otp-h">
       <p id="otp-h" className="notice notice--key">
         <Icon name="alert" />
         <span>
-          <b>{a.once}</b> {staff ? a.giveIt : a.onceRest}
+          <b>{a.once}</b> {staff ? (staffLogin ? a.giveItStaff : a.giveIt) : a.onceRest}
         </span>
       </p>
       <dl>
         <div>
           <dt>{staffLogin ? a.signInName : a.number}</dt>
           <dd data-otp-number="">
-            {staffLogin ? vm.signIn : <PatientNo value={vm.signIn} lang={ctx.lang} />}
+            {staffLogin ? (
+              <bdi dir="ltr">{vm.signIn}</bdi>
+            ) : (
+              <PatientNo value={vm.signIn} lang={ctx.lang} />
+            )}
           </dd>
         </div>
         <div>
@@ -538,21 +557,22 @@ function OtpSheet({
  *  the office phone, in both languages, and no name. Only it prints. */
 function Slip({ ctx, vm }: { ctx: PortalCtx; vm: OneTimePasswordVM }): ReactElement {
   const host = new URL(ctx.config.site.url).host
+  const staffLogin = isStaffLogin(vm)
   const block = (lang: 'fa' | 'en') => {
     const s = portalDict(lang).account.slip
     return (
       <div lang={lang} dir={lang === 'fa' ? 'rtl' : 'ltr'} className="slip__lang">
         <p>
-          {s.page}{' '}
+          {staffLogin ? s.pageStaff : s.page}{' '}
           <bdi dir="ltr">
             {host}
             {portalPaths.signIn(lang)}
           </bdi>
         </p>
         <p>
-          {vm.kind === 'staff' ? `${portalDict(lang).account.signInName}:` : s.number}{' '}
+          {staffLogin ? `${portalDict(lang).account.signInName}:` : s.number}{' '}
           <bdi dir="ltr">
-            {vm.kind === 'staff' ? vm.signIn : <PatientNo value={vm.signIn} lang={lang} />}
+            {staffLogin ? vm.signIn : <PatientNo value={vm.signIn} lang={lang} />}
           </bdi>
         </p>
         <p>
