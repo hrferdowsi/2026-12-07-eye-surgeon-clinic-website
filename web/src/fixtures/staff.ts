@@ -1071,6 +1071,21 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
         ),
     },
     {
+      // (change request issue-password-which-login) The 422 names the account it was for.
+      id: 'record-links-tick-one',
+      label: 'cr-8-T15b, R54: the tick missing on the second account’s form: only that form open',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            linksBody(true, {
+              values: { login: String(parent.login.id) },
+              errors: [{ field: 'checked', code: 'required' }],
+            }),
+          ),
+        ),
+    },
+    {
       id: 'record-links-problem',
       label: 'cr-8-T15b: linking an account already linked',
       render: (r) =>

@@ -216,6 +216,15 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
       expect(text(m)).toContain(dict(lang).rec.issueError)
     }
   })
+  it('change request issue-password-which-login: with form.values.login only that account’s form opens', () => {
+    for (const lang of LANGS) {
+      const m = main(page(lang, 'record-links-tick-one'))
+      expect([...m.matchAll(/<details class="more issue" open="">/g)]).toHaveLength(1)
+      expect(m).toContain('aria-describedby="issue-42-e"')
+      expect(m).not.toContain('aria-describedby="issue-41-e"')
+      expect(text(m).split(dict(lang).rec.issueError)).toHaveLength(2)
+    }
+  })
   it('an account already linked: the problem as an alert; the link form open with what was typed', () => {
     for (const lang of LANGS) {
       const m = main(page(lang, 'record-links-problem'))

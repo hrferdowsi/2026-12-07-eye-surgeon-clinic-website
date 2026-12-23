@@ -375,6 +375,11 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
   const action = portalPaths.staff.section(lang, vm.patient.id, 'links')
   const errors = body.form.errors
   const tickRefused = errors.some((e) => e.field === 'checked')
+  // (change request issue-password-which-login, openapi 1.13.0) The refused form's login id:
+  // only that account's form opens; with none sent, every form does.
+  const sentFor = (body.form.values as Record<string, unknown>).login
+  const refusedFor = (id: number) =>
+    tickRefused && (typeof sentFor !== 'string' || sentFor === '' || sentFor === String(id))
   const f: StaffForm = {
     prefix: 'l',
     values: body.form.values,
@@ -411,7 +416,12 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
               {l.canIssuePassword || body.canEdit ? (
                 <div className="entry__act">
                   {l.canIssuePassword ? (
-                    <IssueForm link={l} csrf={csrf} token={body.form.token} refused={tickRefused} />
+                    <IssueForm
+                      link={l}
+                      csrf={csrf}
+                      token={body.form.token}
+                      refused={refusedFor(l.login.id)}
+                    />
                   ) : null}
                   {body.canEdit ? (
                     <ActionForm
