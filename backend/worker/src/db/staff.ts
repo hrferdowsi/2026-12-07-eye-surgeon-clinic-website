@@ -190,13 +190,20 @@ export function newLoginStatement(
     otpExpiresAt: number | null
     at: number
     by: number | null
+    /** (cr-8-sit3-functional-2, R50) The email is stored only when no other login holds it
+     *  (checked inside the insert); else the login gets none. */
+    emailIfFree?: boolean
   },
 ): D1PreparedStatement {
+  const email =
+    row.emailIfFree === true
+      ? '(SELECT ?2 WHERE NOT EXISTS (SELECT 1 FROM login WHERE email = ?2))'
+      : '?2'
   return db
     .prepare(
       `INSERT INTO login (sign_in, email, role, name_fa, name_en, password_hash, must_change,
          otp_expires_at, created_at, created_by)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+       VALUES (?1, ${email}, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
     )
     .bind(
       row.signIn,
