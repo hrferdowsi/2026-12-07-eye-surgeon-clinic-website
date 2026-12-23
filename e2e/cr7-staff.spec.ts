@@ -213,8 +213,8 @@ for (const size of SIZES) {
       await act(page, row(page, name).getByRole('button', { name: 'تأیید' }))
       await expect(row(page, name)).toContainText('تأیید شده')
 
-      await page.getByLabel('یافتن نوبت با کد پیگیری یا شمارهٔ موبایل').fill(reference)
-      await page.getByRole('button', { name: 'یافتن' }).click()
+      await page.getByRole('searchbox').fill(reference)
+      await page.getByRole('button', { name: 'یافتن', exact: true }).click()
       await expect(page).toHaveURL(/\/staff\/find\/$/)
       await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible()
       await visitor.context().close()

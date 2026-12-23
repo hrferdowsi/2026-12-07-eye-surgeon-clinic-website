@@ -147,7 +147,7 @@ describe('cr-8-T10: the similar-patient step (R61, BA-53)', () => {
       number: '2345678',
       first: 'علی',
       last: 'نمونه‌رضائی',
-      key: 'علینمونهرضائی',
+      key: 'علینمونهرضایی', // nameKey folds ئ to ی (BA-53)
       mobile: '+989120000002',
       archived: true,
     })

@@ -32,6 +32,8 @@ export type AuditAction =
   | 'visit_check_in'
   | 'visit_link'
   | 'visit_state'
+  // cr-8-T17b: a booking moved to another doctor at the same time (R68).
+  | 'booking_move'
 
 export interface AuditCtx {
   db: D1Database

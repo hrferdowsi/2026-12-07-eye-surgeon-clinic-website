@@ -72,3 +72,28 @@ export function visitStateStatement(
   }
   return db.prepare(sql[state]).bind(id, at)
 }
+
+/** (cr-8-T17b; R68, BA-60; openapi 1.9.0 /{plang}/staff/bookings/{id}/move/) A booked booking that
+ *  has not arrived moves to another active doctor at the same time, unless that doctor holds a
+ *  booked booking or a closure (its own or the whole office's) over the time. Whether the time is
+ *  on that doctor's grid is computed from its hours by the caller and passed as `onGrid`, so the
+ *  statement refuses a time off the grid too. The partial unique index
+ *  `booking_one_per_doctor_time` stays the last guard. */
+export function moveStatement(
+  db: D1Database,
+  id: number,
+  doctorId: number,
+  onGrid: boolean,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET doctor_id = ?2
+       WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND doctor_id <> ?2 AND ?3 = 1
+         AND EXISTS (SELECT 1 FROM doctor WHERE id = ?2 AND active = 1)
+         AND NOT EXISTS (SELECT 1 FROM booking o WHERE o.status = 'booked' AND o.doctor_id = ?2
+               AND o.id <> ?1 AND o.starts_at < booking.ends_at AND o.ends_at > booking.starts_at)
+         AND NOT EXISTS (SELECT 1 FROM closure c WHERE (c.doctor_id IS NULL OR c.doctor_id = ?2)
+               AND c.starts_at < booking.ends_at AND c.ends_at > booking.starts_at)`,
+    )
+    .bind(id, doctorId, onGrid ? 1 : 0)
+}
