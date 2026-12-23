@@ -254,12 +254,14 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
         const login = lid === null ? null : await loginById(ctx.db, lid)
         if (login === null) return notFoundIn(ctx, lang)
         if (session.actingAs !== null) return forbiddenIn(ctx, lang)
+        // (cr-8-sit2-pen-02; standards 13g, P14) The audit line and the notice only when the
+        // guarded change took effect; a repeat changes nothing and records nothing.
         if (op === 'enable') {
-          await ctx.db.batch([
+          const [enabled] = await ctx.db.batch([
             enableLoginStatement(ctx.db, login.id),
-            audit(ctx, 'login_enable', { login: login.id }),
-            noticeFor(ctx, 'login_enabled'),
+            audit(ctx, 'login_enable', { login: login.id, afterChange: true }),
           ])
+          if (enabled?.meta.changes === 1) await noticeFor(ctx, 'login_enabled').run()
           return seeOther(portalPaths.admin.home(lang))
         }
         // 409 `self` and `last_admin` (BA-45). The users page that names them is cr-8-T38's;
@@ -273,12 +275,18 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
           return home(ctx, lang, 409)
         }
         // The guarded statement keeps the last admin even against a concurrent disable.
-        await ctx.db.batch([
+        const [disabled] = await ctx.db.batch([
           disableLoginStatement(ctx.db, login.id),
+          audit(ctx, 'login_disable', { login: login.id, afterChange: true }),
           endSessionsIfDisabledStatement(ctx.db, login.id),
-          audit(ctx, 'login_disable', { login: login.id }),
-          noticeFor(ctx, 'login_disabled'),
         ])
+        if (disabled?.meta.changes !== 1) {
+          // Refused by the last-admin guard (a concurrent disable): 409; already disabled: done.
+          const now = await loginById(ctx.db, login.id)
+          if (now?.status === 'active') return home(ctx, lang, 409)
+          return seeOther(portalPaths.admin.home(lang))
+        }
+        await noticeFor(ctx, 'login_disabled').run()
         return seeOther(portalPaths.admin.home(lang))
       },
       'admin.staff_logins',

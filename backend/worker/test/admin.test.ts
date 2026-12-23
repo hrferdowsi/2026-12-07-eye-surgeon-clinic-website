@@ -184,3 +184,34 @@ describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
     }
   })
 })
+
+describe('cr-8-sit2-pen-02: disable and enable audit only a change (standards 13g, P14, BA-79)', () => {
+  it('R88: a second disable and a second enable write no audit line and no notice; enabling an active login writes none', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    const url = (op: string) => `/staff/admin/users/${String(assistant.loginId)}/${op}/`
+    const lines = () =>
+      rows(
+        admin.db,
+        `SELECT action FROM audit WHERE target_login = ${String(assistant.loginId)} AND action IN ('login_disable', 'login_enable') ORDER BY id`,
+      )
+    const notice = async () => {
+      await admin.get('/staff/admin/')
+      return vm(admin.calls, 'admin.home').chrome.notice
+    }
+
+    expect((await admin.post(url('enable'))).statusCode).toBe(303)
+    expect(await lines()).toEqual([])
+    expect(await notice()).toBeNull()
+
+    expect((await admin.post(url('disable'))).statusCode).toBe(303)
+    expect(await notice()).toBe('login_disabled')
+    expect((await admin.post(url('disable'))).statusCode).toBe(303)
+    expect(await notice()).toBeNull()
+    expect((await admin.post(url('enable'))).statusCode).toBe(303)
+    expect(await notice()).toBe('login_enabled')
+    expect((await admin.post(url('enable'))).statusCode).toBe(303)
+    expect(await notice()).toBeNull()
+    expect(await lines()).toEqual([{ action: 'login_disable' }, { action: 'login_enable' }])
+  })
+})
