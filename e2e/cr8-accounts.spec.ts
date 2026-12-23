@@ -72,6 +72,13 @@ test('BA-38, BA-39: every public page links to the sign-in page from its footer;
   expect(wrong).toEqual([])
 })
 
+test('BA-38: on the Worker the old staff sign-in address leads to the one sign-in page', async ({
+  request,
+}) => {
+  const res = await request.get('/staff/sign-in/', { maxRedirects: 0 })
+  expect([res.status(), res.headers().location]).toEqual([308, '/sign-in/'])
+})
+
 for (const view of VIEWS) {
   test.describe(view.name, () => {
     test.use({ viewport: view.viewport })

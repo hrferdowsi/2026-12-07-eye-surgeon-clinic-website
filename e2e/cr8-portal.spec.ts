@@ -5,6 +5,9 @@
 import { expect, test } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
+  Actor,
+  SEEDED,
+  SEED_PASSWORD,
   assistant,
   officeBooking,
   newPatient,
@@ -13,6 +16,8 @@ import {
   sql,
   word,
 } from './cr8-support.js'
+
+const GUARDIAN = SEEDED.guardianNumber
 
 const PAGES = ['/portal/', '/portal/visits/', '/portal/details/', '/portal/details/change/']
 const visit = (id: number) =>
@@ -65,6 +70,63 @@ test('BA-47: another patient’s booking is not found for cancel, and another re
   const details = await (await mine.actor.get('/portal/details/')).text()
   expect(details).not.toContain(theirs.last)
   await Promise.all([desk.close(), mine.actor.close()])
+})
+
+test('BA-47: a login with two records opens both and no third; a removed link closes that record', async () => {
+  const desk = await assistant()
+  const a = await patientWithLogin(desk)
+  const b = await newPatient(desk)
+  const c = await newPatient(desk)
+  const links = `/staff/patients/${String(b.id)}/links/`
+  const linked = await desk.post(links, { op: 'add', login: a.number, rel: 'child' })
+  expect(linked.status()).toBe(303)
+  const visits = {
+    a: await booked(a.id),
+    b: await booked(b.id),
+    c: await booked(c.id),
+  }
+  // The portal pages are placeholders (cr-8-T27), so "opens" is read from the two requests that
+  // name a record or its booking: the switcher, and the "cancel this visit?" question.
+  const switchTo = async (patient: number) =>
+    (await a.actor.post('/portal/switch/', { patient: String(patient) })).status()
+  const askCancel = async (id: number) =>
+    (await a.actor.post('/portal/visits/cancel/', { booking: String(id) })).status()
+
+  expect([await switchTo(a.id), await switchTo(b.id), await switchTo(c.id)]).toEqual([
+    303, 303, 404,
+  ])
+  expect([
+    await askCancel(visits.a.id),
+    await askCancel(visits.b.id),
+    await askCancel(visits.c.id),
+  ]).toEqual([200, 200, 404])
+
+  const [login] = sql(`SELECT id FROM login WHERE sign_in = ${q(a.number)}`)
+  const removed = await desk.post(links, { op: 'remove', login: String(login?.id) })
+  expect(removed.status()).toBe(303)
+  // The record that was open when the link went is closed too.
+  expect((await a.actor.get('/portal/visits/')).status()).toBe(200)
+  expect([await switchTo(a.id), await switchTo(b.id)]).toEqual([303, 404])
+  expect([await askCancel(visits.a.id), await askCancel(visits.b.id)]).toEqual([200, 404])
+  expect(visit(visits.b.id).status).toBe('booked')
+  await Promise.all([desk.close(), a.actor.close()])
+})
+
+test('BA-57: a guardian with no record of their own signs in and opens only the linked record', async () => {
+  // The seeded guardian-only login. Signing in and switching change nothing but its session.
+  const own = sql(
+    `SELECT l.sign_in AS signIn, x.patient_id AS patient, x.relationship AS rel FROM login l JOIN login_patient x ON x.login_id = l.id JOIN issued_number n ON n.number = l.sign_in WHERE l.sign_in = ${q(GUARDIAN)}`,
+  )
+  expect(own).toHaveLength(1)
+  expect(own[0]?.rel).toBe('guardian')
+  const desk = await assistant()
+  const other = await newPatient(desk)
+  const guardian = await Actor.signedIn(GUARDIAN, SEED_PASSWORD)
+  expect((await guardian.get('/portal/')).status()).toBe(200)
+  const switchTo = async (patient: number) =>
+    (await guardian.post('/portal/switch/', { patient: String(patient) })).status()
+  expect([await switchTo(Number(own[0]?.patient)), await switchTo(other.id)]).toEqual([303, 404])
+  await Promise.all([desk.close(), guardian.close()])
 })
 
 test('BA-65: a patient cancels their own visit after confirming; within 2 hours it is refused', async () => {

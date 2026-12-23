@@ -25,6 +25,8 @@ import {
   word,
 } from './cr8-support.js'
 
+const BASIC_INSURERS = ['social-security', 'iran-health', 'armed-forces', 'other', 'none']
+
 const form = (extra: Record<string, string> = {}) => ({
   first: 'Sample',
   last: word(),
@@ -78,6 +80,20 @@ test('BA-51: a wrong national code and a 9-digit postal code are refused; right 
     national_code: nid,
     postal_code: '1234567890',
   })
+  await desk.close()
+})
+
+test('BA-51: the basic insurer is one of the configured ones, "other" or "none"', async () => {
+  const desk = await assistant()
+  const unlisted = form({ insurer: 'no-such-insurer' })
+  expect((await desk.post('/staff/patients/new/', unlisted)).status()).toBe(422)
+  expect(patientByLast(unlisted.last)).toHaveLength(0)
+  // The keys of config/site.yaml `portal.insurers.basic`, then the two the form always adds.
+  for (const insurer of BASIC_INSURERS) {
+    const listed = form({ insurer })
+    expect((await desk.post('/staff/patients/new/', listed)).status(), insurer).toBe(303)
+    expect(patientByLast(listed.last)[0]?.insurer, insurer).toBe(insurer)
+  }
   await desk.close()
 })
 

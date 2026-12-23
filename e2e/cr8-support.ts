@@ -21,6 +21,8 @@ export const SEEDED = {
   doctor: 'doctor1@example.com',
   assistant: 'assistant@example.com',
   mother: 'mother@example.com',
+  /** A guardian who is not a patient: a sign-in number no record uses (R50). */
+  guardianNumber: '2000013',
 }
 
 export const PHONE_VIEW = { width: 360, height: 640 }

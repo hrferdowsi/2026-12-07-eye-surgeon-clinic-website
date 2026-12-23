@@ -218,12 +218,23 @@ test('BA-48: acting, the admin cannot open the password change page and no link 
 }) => {
   const staff = await newStaff('assistant')
   await adminOnScreen(page)
+  const link = (name: string) => page.getByRole('banner').getByRole('link', { name })
+  // Before acting the header has the link, so its absence below means something.
+  await expect(link('Change password')).toBeVisible()
   expect(await act(page, loginId(staff.email), 'Helping at the desk')).toBe(303)
-  await page.goto('/en/staff/day/')
-  await expect(banner(page)).toBeVisible()
-  await expect.soft(page.getByRole('link', { name: 'Change password' })).toHaveCount(0)
-  const res = await page.goto('/en/password/')
-  expect(res?.status()).toBe(403)
+  for (const [prefix, name] of [
+    ['/en', 'Change password'],
+    ['', 'تغییر رمز'],
+  ] as const) {
+    for (const path of ['/staff/day/', '/staff/week/']) {
+      await page.goto(`${prefix}${path}`)
+      await expect(page.locator('[data-acting]')).toBeVisible()
+      // The page is server-rendered and its banner is on screen: no need to wait long.
+      await expect.soft(link(name), `${prefix}${path}`).toHaveCount(0, { timeout: 2_000 })
+    }
+    const res = await page.goto(`${prefix}/password/`)
+    expect.soft(res?.status(), `${prefix}/password/`).toBe(403)
+  }
   await staff.actor.close()
 })
 
