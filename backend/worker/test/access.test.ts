@@ -453,6 +453,26 @@ const CASES: Case[] = [
     },
     body: { doctor: '2' },
   },
+  // cr-8-T25: payments (admin, assistant), fees (admin, doctor), the record's visits section.
+  {
+    action: 'payments.record',
+    method: 'POST',
+    // A booking not checked in: 409 for a role allowed; nothing written.
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/payment/`,
+    body: { paid: 'paid', amount: '1500000', pay_method: 'cash' },
+  },
+  {
+    action: 'payments.fee',
+    method: 'POST',
+    // The normal fee on a booking that has none: 303 for a role allowed; nothing changes.
+    setup: async (t) => `/en/staff/bookings/${String(await booking(t))}/fee/`,
+    body: { fee: 'normal' },
+  },
+  {
+    action: 'patients.open',
+    method: 'GET',
+    setup: async (t) => `/en/staff/patients/${String(await record(t))}/visits/`,
+  },
   // cr-8-T18, P1: the cr-7 staff paths under /en/.
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/week/') },

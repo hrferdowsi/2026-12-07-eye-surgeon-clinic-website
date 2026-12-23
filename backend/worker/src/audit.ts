@@ -50,6 +50,11 @@ export type AuditAction =
   | 'closure_reopen'
   | 'hours_set'
   | 'request_mark'
+  // cr-8-T25: a payment recorded or corrected (R79), a fee set or cleared (R80).
+  | 'payment_record'
+  | 'payment_correct'
+  | 'fee_set'
+  | 'fee_clear'
   // cr-8-T38: the users table exported (R84, R88); fields name the filters used.
   | 'users_export'
 

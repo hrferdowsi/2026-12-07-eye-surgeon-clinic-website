@@ -12,6 +12,7 @@ import type {
 import type { D1Database } from '../bindings.js'
 import { doctors, patientsByIds, type BookingRow } from '../db/index.js'
 import type { VisitStateValue } from '../db/visits.js'
+import { moneyOf, type FeeRow, type PaymentRow } from '../office/payments.js'
 import { rowVM } from '../records/index.js'
 import { doctorRef } from './doctors.js'
 
@@ -23,8 +24,8 @@ export function visitStatusOf(b: BookingRow): VisitStatus {
   return b.visit_state ?? 'booked'
 }
 
-/** The rows of `bookings` with their doctor and record: two reads, whatever the number of rows.
- *  The payment and fee are cr-8-T25's (no payment is recorded before it): null here. */
+/** The rows of `bookings` with their doctor, record, payment state and fee (cr-8-T25, R79, R80:
+ *  every staff role sees them on the day's row): four reads, whatever the number of rows. */
 export async function portalRows(
   db: D1Database,
   config: SiteConfig,
@@ -32,7 +33,14 @@ export async function portalRows(
   bookings: readonly BookingRow[],
 ): Promise<PortalBookingRow[]> {
   const ids = [...new Set(bookings.flatMap((b) => (b.patient_id === null ? [] : [b.patient_id])))]
-  const [cals, patients] = await Promise.all([doctors(db), patientsByIds(db, ids)])
+  const [cals, patients, money] = await Promise.all([
+    doctors(db),
+    patientsByIds(db, ids),
+    moneyOf(
+      db,
+      bookings.map((b) => b.id),
+    ),
+  ])
   const doctorOf = new Map<number, StaffRef>(cals.map((d) => [d.id, doctorRef(config, d, lang)]))
   const patientOf = new Map(patients.map((p) => [p.id, rowVM(p)]))
   return bookings.map((b) => ({
@@ -44,11 +52,17 @@ export async function portalRows(
     patientNumberHint: b.patient_number_hint,
     surgeryHint: b.surgery_hint,
     referralName: b.referral_name ?? '',
-    payment: null,
-    fee: null,
+    payment: paymentOnRow(money.payments.get(b.id)),
+    fee: feeOnRow(money.fees.get(b.id)),
     bookedBy: b.source === 'staff' ? 'staff' : b.booked_by !== null ? 'portal' : 'guest',
   }))
 }
+
+const paymentOnRow = (p: PaymentRow | undefined): BookingRowPortalFields['payment'] =>
+  p === undefined ? null : { state: p.state, amount: p.amount }
+
+const feeOnRow = (f: FeeRow | undefined): BookingRowPortalFields['fee'] =>
+  f === undefined ? null : { kind: f.kind, amount: f.amount, percent: f.percent }
 
 export type CheckInProblem = 'not_booked' | 'already' | 'not_linked'
 
