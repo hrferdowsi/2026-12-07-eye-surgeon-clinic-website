@@ -8,6 +8,7 @@
 // mode (standards 13f, "Testing"). The site is built into out/ (the Worker bundles out/'s JSON),
 // the D1 migrations are applied to a scratch --persist-to directory, and `wrangler dev --local`
 // serves on E2E_PORT with the same fixed clock. Nothing remote is run.
+import { randomBytes } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -34,7 +35,28 @@ const NODE_ONLY = [
 
 // cr-7: these need the Worker itself (the Cron Trigger, D1's concurrency), so the Node run leaves
 // them to the Worker run.
-const WORKER_ONLY = ['cr7-worker.spec.ts']
+const WORKER_ONLY = [
+  'cr7-worker.spec.ts',
+  // cr-8: the portal is served by the Worker only (architecture D40).
+  'cr8-accounts.spec.ts',
+  'cr8-calendars.spec.ts',
+  'cr8-records.spec.ts',
+  'cr8-signup-ceiling.spec.ts',
+  'cr8-sit1-retest.spec.ts',
+]
+
+// cr-8: the portal specs share a second Worker with its own database, seeded with the portal's test
+// logins (`seed:worker`, as `npm run dev:worker` does), so they neither change nor see the other
+// specs' diary. Ports: E2E_CR8_PORT (default E2E_PORT+21) and the next one for the inspector. The
+// secrets are made for this run and reach the test workers through the environment; this file is
+// read again in every test worker, so each value is made once (`??=`).
+const cr8Port = (process.env.E2E_CR8_PORT ??= String(Number(port) + 21))
+const cr8Persist = (process.env.E2E_CR8_PERSIST ??= join(scratch, 'd1-portal'))
+const cr8Env = {
+  WRANGLER_SEND_METRICS: 'false',
+  SEED_PASSWORD: (process.env.E2E_CR8_SEED_PASSWORD ??= randomBytes(18).toString('base64url')),
+  STAFF_PASSWORD_KEY: (process.env.E2E_CR8_KEY ??= randomBytes(32).toString('base64')),
+}
 
 // Wrangler's inspector would otherwise take port 9229; it stays next to E2E_PORT.
 const inspectorPort = String(Number(port) + 5)
@@ -58,6 +80,24 @@ const workerServer = {
   reuseExistingServer: false,
   timeout: 300_000,
   env: { WRANGLER_SEND_METRICS: 'false' },
+}
+
+// Started after workerServer is up, so the build and the compiled Worker are there.
+const portalServer = {
+  command: [
+    `npx --no-install wrangler d1 migrations apply DB --local --persist-to ${cr8Persist}`,
+    `node backend/worker/scripts/seed-portal.mjs --persist-to ${cr8Persist}`,
+    `npx --no-install wrangler dev --local --ip 127.0.0.1 --port ${cr8Port} --persist-to ${cr8Persist}` +
+      ` --inspector-port ${String(Number(cr8Port) + 1)}` +
+      ` --var ENVIRONMENT:development --var FAKE_NOW:${fakeNow}` +
+      ' --var DEV_CLIENT_HEADER:x-forwarded-for --var STAFF_PASSWORD_KEY:$STAFF_PASSWORD_KEY' +
+      ' --var LOG_LEVEL:warn',
+  ].join(' && '),
+  cwd: '..',
+  url: `http://127.0.0.1:${cr8Port}/healthz`,
+  reuseExistingServer: false,
+  timeout: 300_000,
+  env: cr8Env,
 }
 
 const nodeServer = {
@@ -91,5 +131,5 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, browserName: 'chromium', locale: 'fa' },
-  webServer: worker ? workerServer : nodeServer,
+  webServer: worker ? [workerServer, portalServer] : nodeServer,
 })
