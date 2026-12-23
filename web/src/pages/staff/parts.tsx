@@ -38,7 +38,7 @@ export interface StaffCtx {
 }
 
 /** (cr-8-T14b) `patients`: the search page in the portal chrome (the Patients section). */
-export type StaffTab = 'day' | 'requests' | 'closures' | 'week' | 'patients' | null
+export type StaffTab = 'day' | 'requests' | 'closures' | 'week' | 'patients' | 'hours' | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
 export const hhmm = (instant: Instant): string => timeLabel(instant, 'en')
@@ -171,6 +171,7 @@ const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   closures: 'hours',
   week: 'hours',
   patients: 'patients',
+  hours: 'hours',
 }
 
 interface SubLink {
@@ -213,7 +214,7 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
         count: role === 'admin' ? (c?.adminRequests ?? 0) : 0,
       },
     ]
-  } else if ((tab === 'closures' || tab === 'week') && role !== 'doctor') {
+  } else if ((tab === 'closures' || tab === 'week' || tab === 'hours') && role !== 'doctor') {
     label = t.hoursTabs.label
     links = [
       { key: 'hours', href: portalPaths.staff.doctors(lang), label: t.hoursTabs.hours, count: 0 },

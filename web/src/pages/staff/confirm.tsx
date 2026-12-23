@@ -100,6 +100,13 @@ export function StaffConfirmPage({
           ) : (
             <>
               <h1 id="dg-h">{t.confirm.deleteHeading(name)}</h1>
+              {/* (cr-8-T19; openapi 1.9.0) A booking linked to a record is not deleted (409). */}
+              {vm.form.problem === 'linked' ? (
+                <div className="notice notice--danger" role="alert">
+                  <Icon name="alert" />
+                  <p>{t.visit.linked}</p>
+                </div>
+              ) : null}
               <p>
                 {booking === null
                   ? t.confirm.deleteRequest
