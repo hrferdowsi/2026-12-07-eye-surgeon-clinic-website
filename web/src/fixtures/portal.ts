@@ -14,6 +14,7 @@ import {
   type SignUpVM,
 } from '@clinic/shared/core'
 import { PATIENT_NUMBERS, PORTAL_EMAILS, portalScenario } from '@clinic/shared/fixtures'
+import type { WebRenderer } from '../renderer-core.js'
 
 export const PORTAL_CSRF = 'fixture-csrf-0000000008'
 /** A fixture one-time password from the alphabet of R51 (no look-alike letters). */
@@ -103,7 +104,8 @@ const password = (
 export interface PortalState {
   id: string
   label: string
-  render: (r: PortalRenderer, lang: CoreLang) => string
+  /** `error`: the error page in the portal chrome (bug cr-8-sit4-accessibility-1). */
+  render: (r: PortalRenderer & Pick<WebRenderer, 'error'>, lang: CoreLang) => string
 }
 
 /** Every portal gallery state; each is written in Persian and in English. */
@@ -192,6 +194,32 @@ export function portalStates(): PortalState[] {
           ),
         ),
     },
+    // (bug cr-8-sit4-accessibility-1, DS-59; openapi 1.13.0 ErrorVM.chrome) A refused or missing
+    // page while the admin acts as the doctor keeps the banner, "Stop", sections and "Sign out".
+    ...([403, 404] as const).map((status) => ({
+      id: `error-acting-${String(status)}`,
+      label: `DS-59: a ${String(status)} while the admin acts as Dr Ferdousi`,
+      render: (r: Parameters<PortalState['render']>[0], lang: CoreLang) =>
+        r.error(
+          {
+            status,
+            chrome: portalChrome(
+              lang,
+              'drFerdousi',
+              {
+                acting: {
+                  admin: login('admin').name[lang],
+                  as: login('drFerdousi').name[lang],
+                  role: 'doctor',
+                  minutesLeft: 30,
+                },
+              },
+              portalPaths.staff.messages,
+            ),
+          },
+          lang,
+        ),
+    })),
     {
       id: 'chrome-idle',
       label: 'R55: a 150-second idle limit, so the warning comes after 30 s (session.js tests)',
