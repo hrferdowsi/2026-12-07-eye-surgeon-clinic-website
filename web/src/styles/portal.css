@@ -802,3 +802,11 @@ a.back {
     justify-content: flex-end;
   }
 }
+/* (cr-8-T19, DS-52) Below the wide layout a visit's controls take the whole row under the time and
+   the details: at 320 px and 200% text "Gone in for examination" is wider than the details
+   column, and a word is not broken. */
+@media (max-width: 63.99rem) {
+  .row__act--full {
+    grid-column: 1 / -1;
+  }
+}

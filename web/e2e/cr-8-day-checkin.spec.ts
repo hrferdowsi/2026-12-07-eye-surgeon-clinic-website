@@ -108,31 +108,35 @@ test('bug cr-8-sit2-mobile-2: the cancel dialog’s warning is padded and rounde
   }
 })
 
-test('cr-8-T19, DS-51: no sideways scroll at 320 px on the new states, fa and en', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 640 })
-  const wide: string[] = []
-  for (const lang of LANGS)
-    for (const id of [
-      'portal-staff-visits',
-      'portal-doctor-visits',
-      'portal-staff-visits-go-invalid',
-      'link',
-      'link-none',
-      'doctors',
-      'doctors-invalid',
-    ]) {
-      await page.goto(gallery(lang, id))
-      await page.evaluate(() => document.fonts.ready)
-      for (const d of await page.locator('details').all())
-        await d.evaluate((el) => {
-          el.setAttribute('open', '')
-        })
-      const over = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      )
-      if (over > 0) wide.push(`${lang}/${id}: ${String(over)} px`)
-    }
-  expect(wide).toEqual([])
-})
+for (const text of ['100%', '200%'] as const)
+  test(`cr-8-T19, DS-51, DS-52: no sideways scroll at 320 px and ${text} text on the new states, fa and en`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    const wide: string[] = []
+    for (const lang of LANGS)
+      for (const id of [
+        'portal-staff-visits',
+        'portal-doctor-visits',
+        'portal-staff-visits-go-invalid',
+        'link',
+        'link-none',
+        'doctors',
+        'doctors-invalid',
+      ]) {
+        await page.goto(gallery(lang, id))
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = size
+          return document.fonts.ready
+        }, text)
+        for (const d of await page.locator('details').all())
+          await d.evaluate((el) => {
+            el.setAttribute('open', '')
+          })
+        const over = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        )
+        if (over > 0) wide.push(`${lang}/${id}: ${String(over)} px`)
+      }
+    expect(wide).toEqual([])
+  })

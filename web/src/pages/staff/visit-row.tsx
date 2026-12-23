@@ -223,7 +223,7 @@ export function VisitRow({
         )}
       </div>
       {acts.length === 0 && !(status === 'booked' && s.acts && others.length > 0) ? null : (
-        <div className="row__act">
+        <div className="row__act row__act--full">
           {acts}
           {status === 'booked' && s.acts && others.length > 0 ? (
             <details className="more move">
