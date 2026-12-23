@@ -26,6 +26,17 @@ export interface BookingRow {
   heard_from: HeardFrom | null
   lang: Lang
   source: 'web' | 'staff'
+  /** (cr-8, D36, D39) The calendar, the linked record and the visit state with its times. */
+  doctor_id: number
+  patient_id: number | null
+  visit_state: 'arrived' | 'in_exam' | 'seen' | 'no_show' | null
+  arrived_at: number | null
+  in_exam_at: number | null
+  seen_at: number | null
+  patient_number_hint: string | null
+  surgery_hint: 'yes' | 'no' | 'unsure' | null
+  referral_name: string | null
+  booked_by: number | null
 }
 
 export interface RequestRow {
@@ -54,7 +65,9 @@ export const REQUESTS_PER_PAGE = 50
 export const FIND_LIMIT = 50
 
 const BOOKING = `SELECT id, reference, starts_at, ends_at, status, confirmed_at, cancelled_by, name,
-  phone, is_child, age, reason, note, heard_from, lang, source FROM booking`
+  phone, is_child, age, reason, note, heard_from, lang, source, doctor_id, patient_id, visit_state,
+  arrived_at, in_exam_at, seen_at, patient_number_hint, surgery_hint, referral_name, booked_by
+  FROM booking`
 const REQUEST = `SELECT id, reference, kind, status, cause, name, phone, email, country,
   country_other, reach_by, reason, preferred_days, note, lang, created_at, closed_at, booking_id
   FROM request`
@@ -79,13 +92,21 @@ export function bookingsByPhone(db: D1Database, phone: string): Promise<BookingR
   )
 }
 
-/** Bookings of every status starting in [from, to), in time order. */
-export function bookingsStarting(db: D1Database, from: number, to: number): Promise<BookingRow[]> {
+/** Bookings of every status starting in [from, to), in time order: of one doctor (doctor 1
+ *  unless named), or of every doctor with `null` (cr-8, R69). */
+export function bookingsStarting(
+  db: D1Database,
+  from: number,
+  to: number,
+  doctorId: number | null = 1,
+): Promise<BookingRow[]> {
   return all<BookingRow>(
     db,
-    `${BOOKING} WHERE starts_at >= ?1 AND starts_at < ?2 ORDER BY starts_at, id`,
+    `${BOOKING} WHERE starts_at >= ?1 AND starts_at < ?2 AND (?3 IS NULL OR doctor_id = ?3)
+     ORDER BY starts_at, id`,
     from,
     to,
+    doctorId,
   )
 }
 
@@ -181,8 +202,10 @@ export async function cancelByStaffBatch(
     statements.push(
       db
         .prepare(
-          `INSERT INTO closure (starts_at, ends_at, note, created_by, created_at)
-           SELECT ?1, ?2, ?3, ?4, ?5 WHERE changes() = 1`,
+          // (cr-8) The time stays closed for the booking's doctor only (R68).
+          `INSERT INTO closure (starts_at, ends_at, note, created_by, created_at, doctor_id)
+           SELECT ?1, ?2, ?3, ?4, ?5, (SELECT doctor_id FROM booking WHERE id = ?6)
+           WHERE changes() = 1`,
         )
         .bind(
           closure.starts_at,
@@ -190,6 +213,7 @@ export async function cancelByStaffBatch(
           closure.note,
           closure.created_by,
           closure.created_at,
+          booking.id,
         ),
     )
   }
@@ -218,9 +242,11 @@ export async function editBooking(
   )
 }
 
-/** R37: the row and the patient's details at once. A request made into it keeps no link. */
+/** R37: the row and the patient's details at once. A request made into it keeps no link.
+ *  (cr-8, R64) A booking linked to a record is a visit and is never deleted: the delete is
+ *  guarded, and false then. */
 export async function deleteBooking(db: D1Database, id: number): Promise<boolean> {
-  return (await changes(db, 'DELETE FROM booking WHERE id = ?1', id)) === 1
+  return (await changes(db, 'DELETE FROM booking WHERE id = ?1 AND patient_id IS NULL', id)) === 1
 }
 
 export function requestById(db: D1Database, id: number): Promise<RequestRow | null> {

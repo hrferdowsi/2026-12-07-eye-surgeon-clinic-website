@@ -1,0 +1,186 @@
+// cr-8-T12: the admin's home and staff logins (R56, BA-45; openapi.yaml /{plang}/staff/admin/,
+// /{plang}/staff/admin/users/new/, /{plang}/staff/admin/users/{lid}/{op}/; P8, P12; change
+// request admin-home-before-t38), and PortalChromeVM.counts.callRequests. Test data only.
+import { describe, expect, it } from 'vitest'
+import { count, encode, row, rows } from './helpers/forms.js'
+import { NOW, portalAs, vm } from './helpers/portal.js'
+import { addRequest, FORM, SAME } from './helpers/staff.js'
+import { useLocalD1 } from './helpers/worker.js'
+
+const d1 = useLocalD1()
+
+const OPTOMETRIST = {
+  role: 'doctor',
+  title: 'optometrist',
+  name_fa: 'بینایی‌سنج نمونه',
+  name_en: 'Sample Optometrist',
+  email: 'optometrist.sample@example.com',
+}
+
+describe('cr-8-T12: the admin’s home (AdminHomeVM)', () => {
+  it('an admin who signs in lands on /staff/admin/ (200) in fa and en, with open requests and counts per role', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    await portalAs(d1(), 'assistant', admin)
+    await admin.db
+      .prepare(
+        `INSERT INTO admin_request (kind, raised_by, reason, status, created_at)
+         VALUES ('general', ?1, 'Sample general request.', 'open', ?2),
+                ('general', ?1, 'Sample done request.', 'done', ?2)`,
+      )
+      .bind(admin.loginId, NOW)
+      .run()
+    for (const [url, lang] of [
+      ['/staff/', 'fa'],
+      ['/en/staff/', 'en'],
+    ] as const) {
+      const home = await admin.get(url)
+      expect(home.headers.location).toBe(url.replace('staff/', 'staff/admin/'))
+      const page = await admin.get(home.headers.location ?? '')
+      expect(page.statusCode).toBe(200)
+      const v = vm(admin.calls, 'admin.home')
+      expect(v.chrome.lang).toBe(lang)
+      expect(v.openRequests.map((r) => r.reason)).toEqual(['Sample general request.'])
+      expect(v.openRequests[0]?.raisedBy.login).toMatchObject({ id: admin.loginId, role: 'admin' })
+      // The account `maryam` of the test Worker is an admin too.
+      expect(v.counts).toMatchObject({ admin: 2, assistant: 1, doctor: 0 })
+    }
+    // The sign-in itself lands there through /staff/.
+    const signIn = await admin.app.inject({
+      method: 'POST',
+      url: '/en/sign-in/',
+      headers: { 'content-type': FORM, ...SAME },
+      payload: encode({ user: admin.signIn, pass: 'a sample password 1' }),
+    })
+    expect(signIn.headers.location).toBe('/en/staff/')
+  })
+
+  it('a non-admin gets the P8 redirect', async () => {
+    for (const role of ['doctor', 'assistant', 'patient'] as const) {
+      const s = await portalAs(d1(), role)
+      const home = role === 'patient' ? '/en/portal/' : '/en/staff/'
+      expect((await s.get('/en/staff/admin/')).headers.location).toBe(home)
+    }
+  })
+
+  it('PortalChromeVM.counts.callRequests: new call requests', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    await addRequest(admin.db)
+    await addRequest(admin.db)
+    await admin.get('/staff/admin/')
+    expect(vm(admin.calls, 'admin.home').chrome.counts?.callRequests).toBe(2)
+  })
+})
+
+describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
+  it('BA-45: the admin makes an optometrist doctor login with a one-time password and a calendar', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    await admin.get('/staff/admin/users/new/')
+    expect(vm(admin.calls, 'admin.newUser').calendarsWithoutLogin.map((c) => c.id)).toContain(1)
+    const res = await admin.post('/staff/admin/users/new/', {
+      ...OPTOMETRIST,
+      form_token: 'new-user-token-01',
+    })
+    expect(res.statusCode).toBe(200)
+    const page = vm(admin.calls, 'staffPortal.oneTimePassword')
+    expect(page).toMatchObject({ kind: 'staff', signIn: OPTOMETRIST.email })
+    expect(
+      await row(
+        admin.db,
+        `SELECT l.role, l.must_change, l.name_en, d.title FROM login l JOIN doctor d ON d.login_id = l.id
+         WHERE l.email = '${OPTOMETRIST.email}'`,
+      ),
+    ).toEqual({
+      role: 'doctor',
+      must_change: 1,
+      name_en: 'Sample Optometrist',
+      title: 'optometrist',
+    })
+    expect(await rows(admin.db, "SELECT actor FROM audit WHERE action = 'login_create'")).toEqual([
+      { actor: admin.loginId },
+    ])
+    // The same email again: 409 `email_taken`; the same token again: no password.
+    const again = await admin.post('/staff/admin/users/new/', OPTOMETRIST)
+    expect(again.statusCode).toBe(409)
+    expect(vm(admin.calls, 'admin.newUser').form.problem).toBe('email_taken')
+    const signIn = await admin.app.inject({
+      method: 'POST',
+      url: '/sign-in/',
+      headers: { 'content-type': FORM, ...SAME },
+      payload: encode({ user: OPTOMETRIST.email, pass: page.password }),
+    })
+    expect(signIn.headers.location).toBe('/password/')
+  })
+
+  it('BA-45: a disabled login cannot sign in and keeps its name; disabling the last admin or oneself is refused', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    const res = await admin.post(`/staff/admin/users/${String(assistant.loginId)}/disable/`)
+    expect(res.statusCode).toBe(303)
+    expect(
+      await row(
+        admin.db,
+        `SELECT status, name_fa FROM login WHERE id = ${String(assistant.loginId)}`,
+      ),
+    ).toEqual({
+      status: 'disabled',
+      name_fa: assistant.signIn,
+    })
+    // Its session ended; signing in again is the neutral 401.
+    expect((await assistant.get('/staff/day/')).headers.location).toBe('/sign-in/')
+    const signIn = await admin.app.inject({
+      method: 'POST',
+      url: '/sign-in/',
+      headers: { 'content-type': FORM, ...SAME },
+      payload: encode({ user: assistant.signIn, pass: 'a sample password 1' }),
+    })
+    expect(signIn.statusCode).toBe(401)
+    // Oneself, and the last active admin (the account `maryam` is an admin too: disable it first).
+    expect(
+      (await admin.post(`/staff/admin/users/${String(admin.loginId)}/disable/`)).statusCode,
+    ).toBe(409)
+    const maryam = await row<{ id: number }>(
+      admin.db,
+      "SELECT id FROM login WHERE sign_in = 'maryam'",
+    )
+    expect((await admin.post(`/staff/admin/users/${String(maryam?.id)}/disable/`)).statusCode).toBe(
+      303,
+    )
+    const other = await portalAs(d1(), 'admin', admin)
+    await admin.db
+      .prepare(`UPDATE login SET status = 'disabled' WHERE id = ${String(other.loginId)}`)
+      .run()
+    expect(
+      await row(
+        admin.db,
+        "SELECT count(*) AS n FROM login WHERE role = 'admin' AND status = 'active'",
+      ),
+    ).toEqual({ n: 1 })
+    expect(
+      (await admin.post(`/staff/admin/users/${String(admin.loginId)}/disable/`)).statusCode,
+    ).toBe(409)
+    // Enable brings it back.
+    expect(
+      (await admin.post(`/staff/admin/users/${String(assistant.loginId)}/enable/`)).statusCode,
+    ).toBe(303)
+    expect(
+      await row(admin.db, `SELECT status FROM login WHERE id = ${String(assistant.loginId)}`),
+    ).toEqual({ status: 'active' })
+    expect(
+      (await admin.get(`/staff/admin/users/${String(assistant.loginId)}/disable/`)).statusCode,
+    ).toBe(303)
+  })
+
+  it('BA-45: nobody else can create a staff login (P8: GET goes home, POST 403, nothing made)', async () => {
+    for (const role of ['doctor', 'assistant', 'patient'] as const) {
+      const s = await portalAs(d1(), role)
+      const before = await count(s.db, 'login')
+      const home = role === 'patient' ? '/portal/' : '/staff/'
+      expect((await s.get('/staff/admin/users/new/')).headers.location).toBe(home)
+      expect((await s.post('/staff/admin/users/new/', OPTOMETRIST)).statusCode).toBe(403)
+      expect((await s.post(`/staff/admin/users/${String(s.loginId)}/disable/`)).statusCode).toBe(
+        403,
+      )
+      expect(await count(s.db, 'login')).toBe(before)
+    }
+  })
+})

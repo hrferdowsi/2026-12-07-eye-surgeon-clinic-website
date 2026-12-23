@@ -1,26 +1,41 @@
-// Staff sessions on the Worker (R30; architecture section 7; standards 11.5 and 13f; ported from
-// backend/src/auth/sessions.ts): 256 random bits in the cookie, only their SHA-256 stored, a CSRF
-// value per session, ended after 8 idle hours.
+// Sessions for every role (R55; openapi.yaml P5; architecture 3.9 and section 7; standards 11.5,
+// 13f and 13g): 256 random bits in the cookie, only their SHA-256 stored, a CSRF value per
+// session. Idle limit by role (patient 30 minutes, staff 2 hours); every session ends 12 hours
+// after sign-in. A disabled login's sessions end too (R56).
+import type { Role } from '@clinic/shared/core'
 import { randomBytes, sameBytes, toBase64Url } from '../bytes.js'
-import { deleteSession, insertSession, sessionByHash, touchSession } from '../db/index.js'
-import type { D1Database } from '../bindings.js'
+import { deleteSession, sessionByHash, sessionInsertStatement, touchSession } from '../db/index.js'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
 
-export const IDLE_SECONDS = 8 * 3600
+export const PATIENT_IDLE_SECONDS = 30 * 60
+export const STAFF_IDLE_SECONDS = 2 * 3600
+export const MAX_SECONDS = 12 * 3600
 
-export interface StaffSession {
+export const idleSecondsOf = (role: Role): number =>
+  role === 'patient' ? PATIENT_IDLE_SECONDS : STAFF_IDLE_SECONDS
+
+export interface PortalSession {
   id: number
-  accountId: number
-  username: string
+  loginId: number
+  role: Role
+  signIn: string
+  email: string | null
+  nameFa: string
+  nameEn: string
   csrf: string
+  mustChange: boolean
+  createdAt: number
+  /** The login the admin acts as (R58, cr-8-T16); null when not acting. */
+  actingAs: number | null
 }
 
 export type SessionLookup =
   | { kind: 'none' }
-  /** A cookie was sent but names no live session: unknown, or idle too long (design F8). */
+  /** A cookie was sent but names no live session: unknown, idle, past 12 hours or disabled. */
   | { kind: 'ended' }
-  | { kind: 'ok'; session: StaffSession }
+  | { kind: 'ok'; session: PortalSession }
 
-/** SHA-256 of the cookie value, in hex, as the Node server stores it. */
+/** SHA-256 of the cookie value, in hex. */
 export async function tokenHash(token: string): Promise<string> {
   const digest = new Uint8Array(
     await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)),
@@ -28,23 +43,23 @@ export async function tokenHash(token: string): Promise<string> {
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-/** A new session; returns the cookie value, which is never stored. */
-export async function startSession(
+/** A new session for the caller's batch: the cookie value (never stored) and the insert. */
+export async function newSession(
   db: D1Database,
   now: number,
-  accountId: number,
-): Promise<string> {
+  loginId: number,
+): Promise<{ token: string; statement: D1PreparedStatement }> {
   const token = toBase64Url(randomBytes(32))
-  await insertSession(db, {
+  const statement = sessionInsertStatement(db, {
     hash: await tokenHash(token),
-    account: accountId,
+    login: loginId,
     csrf: toBase64Url(randomBytes(32)),
     at: now,
   })
-  return token
+  return { token, statement }
 }
 
-/** The session a cookie value names; a live one is marked seen now. */
+/** The session a cookie value names; a live one is marked seen now (the idle clock restarts). */
 export async function sessionOf(
   db: D1Database,
   now: number,
@@ -53,19 +68,29 @@ export async function sessionOf(
   if (token === null || token === '') return { kind: 'none' }
   const row = await sessionByHash(db, await tokenHash(token))
   if (row === null) return { kind: 'ended' }
-  if (row.last_seen_at + IDLE_SECONDS <= now) {
+  const idle = row.last_seen_at + idleSecondsOf(row.role) <= now
+  const old = row.created_at + MAX_SECONDS <= now
+  if (idle || old || row.status !== 'active') {
     await deleteSession(db, row.id)
     return { kind: 'ended' }
   }
   await touchSession(db, row.id, now)
   return {
     kind: 'ok',
-    session: { id: row.id, accountId: row.account_id, username: row.username, csrf: row.csrf },
+    session: {
+      id: row.id,
+      loginId: row.account_id,
+      role: row.role,
+      signIn: row.sign_in,
+      email: row.email,
+      nameFa: row.name_fa,
+      nameEn: row.name_en,
+      csrf: row.csrf,
+      mustChange: row.must_change === 1,
+      createdAt: row.created_at,
+      actingAs: row.acting_as,
+    },
   }
-}
-
-export function endSession(db: D1Database, id: number): Promise<void> {
-  return deleteSession(db, id)
 }
 
 /** The session's CSRF value against the one sent, in constant time over equal lengths. */

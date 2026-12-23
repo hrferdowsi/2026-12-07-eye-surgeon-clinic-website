@@ -1,109 +1,147 @@
 // A booking's actions and the booking taken by phone (openapi.yaml /staff/bookings/... and
 // /staff/requests/{id}/book/; R32, R34; criterion 7; ported from backend/src/http/staff-bookings.ts).
 // Rule 16 staff order: session, Origin, content type and size (app.ts), csrf (staffPost), the
-// record (404), fields (422), 409.
+// record (404), fields (422), 409. (cr-8-T17; R68, R91, R92; openapi "(cr-8) Changes to paths
+// that already exist") The form books one doctor's calendar: the third form of the new-booking
+// path names the doctor (the old one is doctor 1), the POST carries `doctor`; `patient` books for
+// a record, whose name and phone fill the form; `op`, `source` and `ref_name` as on the public
+// page; `routine` is refused on doctor 1. (cr-8-T18, P1) Every path also under /en/.
 import { bookingRowVM, instantAt } from '@clinic/backend/pure'
 import {
+  bookingCr8Fields,
   fromSlotValue,
   one,
+  parseId,
   paths,
   staffBookingForm,
   tehranDate,
+  type CoreLang,
   type FieldError,
+  type FormBody,
   type FormValues,
+  type HeardFrom,
+  type PatientRowVM,
   type StaffBookingFormVM,
 } from '@clinic/shared/core'
-import { bookingById, confirmBooking, requestById } from '../db/index.js'
-import { cancelByStaff, fixedSlot, staffBook, staffChoices } from '../diary/index.js'
+import { bookingById, confirmBooking, patientById, requestById } from '../db/index.js'
+import {
+  calendarOf,
+  cancelByStaff,
+  doctorRef,
+  fixedSlot,
+  staffBook,
+  staffChoices,
+  type DoctorCal,
+} from '../diary/index.js'
+import { rowVM } from '../records/index.js'
 import { tell } from './notify.js'
+import { withCr8Reasons } from './reasons.js'
 import { seeOther } from './respond.js'
 import {
   chrome,
   dateOf,
   getRedirect,
   idOf,
+  inLang,
   notFound,
   onlyMethods,
   page,
+  STAFF_LANGS,
   staffGet,
   staffPost,
   withId,
 } from './staff-kit.js'
 import type { Ctx, RouteTable } from './routes.js'
 
-const dayOf = (startsAt: number) => paths.staff.day(tehranDate(instantAt(startsAt)))
+const HEARD_FROM: readonly HeardFrom[] = [
+  'acquaintance',
+  'doctor',
+  'search',
+  'hospital',
+  'booking-site',
+  'instagram',
+  'map',
+  'other',
+]
 
-type FormInput = Omit<StaffBookingFormVM, 'chrome' | 'form'> & {
+type FormInput = Omit<StaffBookingFormVM, 'chrome' | 'form' | 'doctor' | 'patient'> & {
+  cal: DoctorCal
+  patient?: PatientRowVM | null
   values?: FormValues
   errors?: FieldError[]
   taken?: boolean
 }
 
-async function form(ctx: Ctx, status: number, vm: FormInput): Promise<Response> {
-  return page(
-    status,
-    ctx.renderer.staff.bookingForm({
-      chrome: await chrome(ctx),
-      fixedSlot: vm.fixedSlot,
-      choices: vm.choices,
-      requestId: vm.requestId,
-      form: {
-        token: '',
-        values: vm.values ?? {},
-        errors: vm.errors ?? [],
-        problem: vm.taken === true ? 'taken' : null,
-      },
-    }),
-  )
-}
+function register(routes: RouteTable, lang: CoreLang): void {
+  const L = (path: string) => inLang(lang, path)
+  const dayOf = (startsAt: number) => L(paths.staff.day(tehranDate(instantAt(startsAt))))
 
-/** R32: the cancel question as a page (D10). */
-async function question(
-  ctx: Ctx,
-  status: number,
-  id: number,
-  errors: FieldError[] = [],
-): Promise<Response> {
-  const booking = await bookingById(ctx.db, id)
-  if (booking === null) return notFound(ctx)
-  return page(
-    status,
-    ctx.renderer.staff.confirm({
-      chrome: await chrome(ctx),
-      action: 'cancel',
-      target: { kind: 'booking', booking: bookingRowVM(booking) },
-      form: { token: '', values: {}, errors, problem: null },
-    }),
-  )
-}
+  async function form(ctx: Ctx, status: number, vm: FormInput): Promise<Response> {
+    return page(
+      status,
+      ctx.renderer.staff.bookingForm({
+        chrome: await chrome(ctx, lang),
+        fixedSlot: vm.fixedSlot,
+        choices: vm.choices,
+        requestId: vm.requestId,
+        doctor: doctorRef(ctx.config, vm.cal.doctor, lang),
+        patient: vm.patient ?? null,
+        form: {
+          token: '',
+          values: vm.values ?? {},
+          errors: vm.errors ?? [],
+          problem: vm.taken === true ? 'taken' : null,
+        },
+      }),
+    )
+  }
 
-export function registerStaffBookings(routes: RouteTable): void {
+  /** R32: the cancel question as a page (D10). */
+  async function question(
+    ctx: Ctx,
+    status: number,
+    id: number,
+    errors: FieldError[] = [],
+  ): Promise<Response> {
+    const booking = await bookingById(ctx.db, id)
+    if (booking === null) return notFound(ctx, lang)
+    return page(
+      status,
+      ctx.renderer.staff.confirm({
+        chrome: await chrome(ctx, lang),
+        action: 'cancel',
+        target: { kind: 'booking', booking: bookingRowVM(booking) },
+        form: { token: '', values: {}, errors, problem: null },
+      }),
+    )
+  }
+
   // R32: confirmed once by any account, then for every account.
-  const confirmPath = withId(paths.staff.confirmBooking)
-  getRedirect(routes, confirmPath, paths.staff.today())
-  staffPost(routes, confirmPath, async ({ ctx, params }) => {
+  const confirmPath = withId((id) => L(paths.staff.confirmBooking(id)))
+  getRedirect(routes, confirmPath, L(paths.staff.today()))
+  staffPost(routes, confirmPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
     const booking = id === null ? null : await bookingById(ctx.db, id)
-    if (id === null || booking === null) return notFound(ctx)
+    if (id === null || booking === null) return notFound(ctx, lang)
     await confirmBooking(ctx.db, id, ctx.now)
     return seeOther(dayOf(booking.starts_at))
   })
   onlyMethods(routes, confirmPath, true)
 
-  const cancelPath = withId(paths.staff.cancelBooking)
-  staffGet(routes, cancelPath, async ({ ctx, params }) => {
+  const cancelPath = withId((id) => L(paths.staff.cancelBooking(id)))
+  staffGet(routes, cancelPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
-    return id === null ? notFound(ctx) : question(ctx, 200, id)
+    return id === null ? notFound(ctx, lang) : question(ctx, 200, id)
   })
-  staffPost(routes, cancelPath, async ({ ctx, params, body, session }) => {
+  staffPost(routes, cancelPath, 'visits.check_in', async ({ ctx, params, body, session }) => {
     const id = idOf(params.id)
-    if (id === null || (await bookingById(ctx.db, id)) === null) return notFound(ctx)
+    if (id === null || (await bookingById(ctx.db, id)) === null) return notFound(ctx, lang)
     const free = one(body, 'free')
     if (free !== 'open' && free !== 'closed') {
       return question(ctx, 422, id, [{ field: 'free', code: free === '' ? 'required' : 'invalid' }])
     }
-    const result = await cancelByStaff(ctx.db, ctx.now, id, free === 'closed', session.accountId)
-    if (result.kind === 'none') return notFound(ctx)
+    const result = await cancelByStaff(ctx.db, ctx.now, id, free === 'closed', session.loginId)
+    if (result.kind === 'none') return notFound(ctx, lang)
     const b = result.booking
     if (result.kind === 'cancelled') {
       tell(ctx.log, () => {
@@ -121,101 +159,181 @@ export function registerStaffBookings(routes: RouteTable): void {
 
   // R34: the form opened from a free row; a time booked or closed meanwhile shows that day's free
   // times instead. The builder drops the colon of a time, so the pattern is made from a sample.
-  const newPath = paths.staff.newBooking('date', '0000').replace('/date/0000/', '/:date/:time/')
-  staffGet(routes, newPath, async ({ ctx, params }) => {
+  // (cr-8) A third segment names the doctor; without it, doctor 1.
+  const newPath = L(paths.staff.newBooking('date', '0000')).replace('/date/0000/', '/:date/:time/')
+  const openForm = async (ctx: Ctx, params: Readonly<Record<string, string>>) => {
     const date = dateOf(params.date)
     const raw = params.time ?? ''
     const time = /^[0-2]\d[0-5]\d$/.test(raw) ? `${raw.slice(0, 2)}:${raw.slice(2)}` : null
-    if (date === null || time === null) return notFound(ctx)
-    const slot = await fixedSlot(ctx.db, ctx.config, ctx.now, date, time)
-    if (slot.kind === 'none') return notFound(ctx)
+    const doctorId = params.doctor === undefined ? 1 : idOf(params.doctor)
+    if (date === null || time === null || doctorId === null) return notFound(ctx, lang)
+    const cal = await calendarOf(ctx.db, ctx.config, doctorId)
+    if (cal === null) return notFound(ctx, lang)
+    const slot = await fixedSlot(ctx.db, ctx.config, ctx.now, date, time, cal)
+    if (slot.kind === 'none') return notFound(ctx, lang)
+    const doctor = String(cal.doctorId)
     if (slot.kind === 'taken') {
       return form(ctx, 200, {
+        cal,
         fixedSlot: null,
-        choices: await staffChoices(ctx.db, ctx.config, ctx.now, date),
+        choices: await staffChoices(ctx.db, ctx.config, ctx.now, date, cal),
         requestId: null,
+        values: { doctor },
         taken: true,
       })
     }
     return form(ctx, 200, {
+      cal,
       fixedSlot: slot.slot,
       choices: [],
       requestId: null,
-      values: { slot: slot.slot.value },
+      values: { slot: slot.slot.value, doctor },
     })
-  })
+  }
+  staffGet(routes, newPath, 'visits.check_in', ({ ctx, params }) => openForm(ctx, params))
   onlyMethods(routes, newPath, false)
+  const newDoctorPath = `${newPath}:doctor/`
+  staffGet(routes, newDoctorPath, 'visits.check_in', ({ ctx, params }) => openForm(ctx, params))
+  onlyMethods(routes, newDoctorPath, false)
 
   // R34: a request turned into a booking, its details filled in, the time chosen.
-  const bookRequestPath = withId(paths.staff.bookRequest)
-  staffGet(routes, bookRequestPath, async ({ ctx, params }) => {
+  const bookRequestPath = withId((id) => L(paths.staff.bookRequest(id)))
+  staffGet(routes, bookRequestPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
     const r = id === null ? null : await requestById(ctx.db, id)
-    if (r === null) return notFound(ctx)
+    const cal = await calendarOf(ctx.db, ctx.config, 1)
+    if (r === null || cal === null) return notFound(ctx, lang)
     return form(ctx, 200, {
+      cal,
       fixedSlot: null,
-      choices: await staffChoices(ctx.db, ctx.config, ctx.now),
+      choices: await staffChoices(ctx.db, ctx.config, ctx.now, null, cal),
       requestId: r.id,
       values: { name: r.name, tel: r.phone ?? '', reason: r.reason, note: r.note },
     })
   })
   onlyMethods(routes, bookRequestPath, false)
 
-  getRedirect(routes, paths.staff.bookings(), paths.staff.today())
-  staffPost(routes, paths.staff.bookings(), async ({ ctx, body }) => {
-    const parsed = staffBookingForm(ctx.config, body)
-    const requestId = idOf(one(body, 'request_id'))
-    if (requestId !== null && (await requestById(ctx.db, requestId)) === null) {
-      return notFound(ctx)
-    }
-    if (!parsed.ok) {
-      // The time stays set while it is still free; otherwise every free time is offered.
-      const value = typeof parsed.values.slot === 'string' ? parsed.values.slot : ''
-      const asked = fromSlotValue(value)
-      const slot =
-        asked === null
-          ? null
-          : await fixedSlot(ctx.db, ctx.config, ctx.now, tehranDate(asked), value.slice(11))
-      return form(ctx, 422, {
-        fixedSlot: slot?.kind === 'free' ? slot.slot : null,
-        choices: slot?.kind === 'free' ? [] : await staffChoices(ctx.db, ctx.config, ctx.now),
-        requestId,
-        values: parsed.values,
-        errors: parsed.errors,
-      })
-    }
-    const result = await staffBook(ctx.db, ctx.config, ctx.now, parsed.data)
-    switch (result.kind) {
-      case 'no_request':
-        return notFound(ctx)
-      case 'taken': {
-        const asked = fromSlotValue(parsed.data.slot)
-        return form(ctx, 409, {
-          fixedSlot: null,
-          choices: await staffChoices(
-            ctx.db,
-            ctx.config,
-            ctx.now,
-            asked === null ? null : tehranDate(asked),
-          ),
+  getRedirect(routes, L(paths.staff.bookings()), L(paths.staff.today()))
+  staffPost(
+    routes,
+    L(paths.staff.bookings()),
+    'visits.check_in',
+    async ({ ctx, body, session }) => {
+      const requestId = idOf(one(body, 'request_id'))
+      if (requestId !== null && (await requestById(ctx.db, requestId)) === null) {
+        return notFound(ctx, lang)
+      }
+      // (cr-8) The record booked for (P9: unknown, archived or merged is 404); its name and phone
+      // fill the form where the office left them empty.
+      const patientId = parseId(one(body, 'patient'))
+      const record = patientId === null ? null : await patientById(ctx.db, patientId)
+      if (patientId !== null && !(record?.archived_at === null && record.merged_into === null)) {
+        return notFound(ctx, lang)
+      }
+      const sent: FormBody =
+        record === null
+          ? body
+          : {
+              ...body,
+              name: one(body, 'name') || `${record.first_name} ${record.last_name}`,
+              tel: one(body, 'tel') || (record.mobile ?? record.landline ?? ''),
+            }
+      // (cr-8) The calendar: `doctor` names it, doctor 1 when empty; an unknown one is a field error.
+      const doctorText = one(body, 'doctor')
+      const doctorId = doctorText === '' ? 1 : parseId(doctorText)
+      const cal = doctorId === null ? null : await calendarOf(ctx.db, ctx.config, doctorId)
+      const main = cal ?? (await calendarOf(ctx.db, ctx.config, 1))
+      if (main === null) throw new Error('doctor 1 is missing')
+      const parsed = withCr8Reasons(sent, (b) => staffBookingForm(ctx.config, b))
+      const cr8 = bookingCr8Fields(sent)
+      const source = one(body, 'source')
+      const heardFrom = HEARD_FROM.find((h) => h === source) ?? null
+      const values: FormValues = {
+        ...cr8.values,
+        ...parsed.values,
+        doctor: doctorText,
+        ...(heardFrom === null ? {} : { source: heardFrom }),
+        ...(patientId === null ? {} : { patient: String(patientId) }),
+      }
+      const errors: FieldError[] = [
+        ...(parsed.ok ? [] : parsed.errors),
+        ...(cr8.ok ? [] : cr8.errors),
+        ...(cal === null ? [{ field: 'doctor' as const, code: 'invalid' as const }] : []),
+        // openapi: `routine` is refused on doctor 1 as on the public page.
+        ...(parsed.ok && parsed.data.reason === 'routine' && main.doctorId === 1
+          ? [{ field: 'reason' as const, code: 'invalid' as const }]
+          : []),
+      ]
+      const patient = record === null ? null : rowVM(record)
+      if (!parsed.ok || !cr8.ok || errors.length > 0) {
+        // The time stays set while it is still free; otherwise every free time is offered.
+        const value = typeof parsed.values.slot === 'string' ? parsed.values.slot : ''
+        const asked = fromSlotValue(value)
+        const slot =
+          asked === null
+            ? null
+            : await fixedSlot(ctx.db, ctx.config, ctx.now, tehranDate(asked), value.slice(11), main)
+        return form(ctx, 422, {
+          cal: main,
+          patient,
+          fixedSlot: slot?.kind === 'free' ? slot.slot : null,
+          choices:
+            slot?.kind === 'free'
+              ? []
+              : await staffChoices(ctx.db, ctx.config, ctx.now, null, main),
           requestId,
-          values: parsed.values,
-          taken: true,
+          values,
+          errors,
         })
       }
-      case 'booked': {
-        const made = await bookingById(ctx.db, result.id)
-        if (made) {
-          tell(ctx.log, () => {
-            ctx.notify.bookingCreated({
-              bookingId: made.id,
-              reference: made.reference,
-              startsAt: instantAt(made.starts_at),
-            })
+      const result = await staffBook(ctx.db, ctx.config, ctx.now, parsed.data, {
+        cal: main,
+        patientId,
+        surgeryHint: cr8.data.surgeryHint,
+        heardFrom,
+        referralName: cr8.data.referralName,
+        bookedBy: session.actingAs ?? session.loginId,
+      })
+      switch (result.kind) {
+        case 'no_request':
+          return notFound(ctx, lang)
+        case 'taken': {
+          // BA-60: another booking holds this doctor's time.
+          const asked = fromSlotValue(parsed.data.slot)
+          return form(ctx, 409, {
+            cal: main,
+            patient,
+            fixedSlot: null,
+            choices: await staffChoices(
+              ctx.db,
+              ctx.config,
+              ctx.now,
+              asked === null ? null : tehranDate(asked),
+              main,
+            ),
+            requestId,
+            values,
+            taken: true,
           })
         }
-        return seeOther(paths.staff.day(result.date))
+        case 'booked': {
+          const made = await bookingById(ctx.db, result.id)
+          if (made) {
+            tell(ctx.log, () => {
+              ctx.notify.bookingCreated({
+                bookingId: made.id,
+                reference: made.reference,
+                startsAt: instantAt(made.starts_at),
+              })
+            })
+          }
+          return seeOther(L(paths.staff.day(result.date)))
+        }
       }
-    }
-  })
+    },
+  )
+}
+
+export function registerStaffBookings(routes: RouteTable): void {
+  for (const lang of STAFF_LANGS) register(routes, lang)
 }

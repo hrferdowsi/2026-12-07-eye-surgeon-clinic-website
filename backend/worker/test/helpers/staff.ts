@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { seconds } from '@clinic/backend/pure'
 import {
   fromSlotValue,
+  type Role,
   type StaffBookingFormVM,
   type StaffClosuresVM,
   type StaffConfirmVM,
@@ -41,16 +42,35 @@ export const SAME = { origin: ORIGIN }
 /** SHA-256 of a cookie value, as the session table holds it. */
 export const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex')
 
+/** (cr-8) A login; staff made before cr-8 became admins (migration 0003), so `admin` by default. */
 export async function insertAccount(
   db: D1Database,
-  username: string,
+  signIn: string,
   hash: string = HASH,
+  more: {
+    role?: Role
+    email?: string | null
+    mustChange?: boolean
+    otpExpiresAt?: number | null
+    status?: 'active' | 'disabled'
+  } = {},
 ): Promise<number> {
   const row = await db
     .prepare(
-      'INSERT INTO staff_account (username, password_hash, created_at) VALUES (?1, ?2, ?3) RETURNING id',
+      `INSERT INTO login (sign_in, password_hash, created_at, role, email, name_fa, name_en,
+         must_change, otp_expires_at, status)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?1, ?1, ?6, ?7, ?8) RETURNING id`,
     )
-    .bind(username, hash, seconds(FIXED_NOW))
+    .bind(
+      signIn,
+      hash,
+      seconds(FIXED_NOW),
+      more.role ?? 'admin',
+      more.email ?? null,
+      more.mustChange === true ? 1 : 0,
+      more.otpExpiresAt ?? null,
+      more.status ?? 'active',
+    )
     .first<{ id: number }>()
   if (row === null) throw new Error('account not stored')
   return row.id
@@ -72,7 +92,7 @@ export async function staffWorker(
 /** The session cookie value a sign-in answer set. */
 export function cookieOf(res: Injected): string {
   const set = String(res.headers['set-cookie'])
-  const m = /^(?:__Host-)?staff=([^;]+)/.exec(set)
+  const m = /^(?:__Host-)?session=([^;]+)/.exec(set)
   if (!m?.[1]) throw new Error(`no session cookie: ${set}`)
   return m[1]
 }
@@ -92,7 +112,7 @@ export interface StaffTest extends TestWorker {
 export async function signedIn(t: TestWorker, user = USER, pass = PASS): Promise<StaffTest> {
   const res = await t.app.inject({
     method: 'POST',
-    url: '/staff/sign-in/',
+    url: '/sign-in/',
     headers: { 'content-type': FORM, ...SAME },
     payload: encode({ user, pass }),
   })
@@ -102,7 +122,7 @@ export async function signedIn(t: TestWorker, user = USER, pass = PASS): Promise
     .bind(hashOf(cookie))
     .first<{ csrf: string; account_id: number }>()
   if (row === null) throw new Error('session not stored')
-  const headers = { ...SAME, cookie: `staff=${cookie}` }
+  const headers = { ...SAME, cookie: `session=${cookie}` }
   return {
     ...t,
     accountId: row.account_id,
@@ -173,7 +193,9 @@ const BOOKING_COLUMNS = [
 export async function insertBooking(db: D1Database, row: NewBooking): Promise<number> {
   const marks = BOOKING_COLUMNS.map((_, i) => `?${String(i + 1)}`).join(', ')
   const made = await db
-    .prepare(`INSERT INTO booking (${BOOKING_COLUMNS.join(', ')}) VALUES (${marks}) RETURNING id`)
+    .prepare(
+      `INSERT INTO booking (${BOOKING_COLUMNS.join(', ')}, doctor_id) VALUES (${marks}, 1) RETURNING id`,
+    )
     .bind(...BOOKING_COLUMNS.map((c) => row[c]))
     .first<{ id: number }>()
   if (made === null) throw new Error('booking not stored')

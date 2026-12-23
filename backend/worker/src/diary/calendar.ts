@@ -1,13 +1,12 @@
 // Free times for the booking page (BookingPageVM weeks, nextFree, mode; R25d, R26a) and the
 // nearest free times for state 04 (ported from backend/src/diary/calendar.ts). Two range queries,
-// whatever the number of days.
+// whatever the number of days. (cr-8-T17, R68) Per calendar: doctor 1 with the configured hours
+// unless another is given.
 import {
   addDays,
-  gridOf,
   instantAt,
   overlaps,
   seconds,
-  slotSeconds,
   windowAt,
   windowDates,
   type Window,
@@ -24,6 +23,7 @@ import {
 } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
 import { bookedOverlapping, closuresOverlapping, webBookingsCreated } from '../db/index.js'
+import { gridFor, mainCal, slotSecondsOf, type Cal } from './hours.js'
 
 export type Calendar = Pick<BookingPageVM, 'mode' | 'requestFirstCause' | 'nextFree' | 'weeks'>
 
@@ -33,15 +33,20 @@ function slotVM(start: number, free: boolean): SlotVM {
 }
 
 /** The days of the window as DayVM, office days with a time still ahead only. */
-export async function daysOf(db: D1Database, config: SiteConfig, w: Window): Promise<DayVM[]> {
+export async function daysOf(
+  db: D1Database,
+  config: SiteConfig,
+  w: Window,
+  cal: Cal = mainCal(config),
+): Promise<DayVM[]> {
   const [booked, closed] = await Promise.all([
-    bookedOverlapping(db, w.from, w.to),
-    closuresOverlapping(db, w.from, w.to),
+    bookedOverlapping(db, w.from, w.to, cal.doctorId),
+    closuresOverlapping(db, w.from, w.to, cal.doctorId),
   ])
-  const length = slotSeconds(config)
+  const length = slotSecondsOf(cal.hours)
   const days: DayVM[] = []
   for (const date of windowDates(w)) {
-    const grid = gridOf(config, date)
+    const grid = gridFor(cal.hours, date)
     const ahead = grid.filter((t) => t >= w.earliest)
     if (ahead.length === 0) continue
     if (grid.every((t) => overlaps(t, t + length, closed))) {
@@ -96,9 +101,14 @@ export async function ceilingReached(
   return (await webBookingsCreated(db, from, to)) >= config.booking.daily_booking_ceiling
 }
 
-export async function calendar(db: D1Database, config: SiteConfig, now: number): Promise<Calendar> {
+export async function calendar(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  cal: Cal = mainCal(config),
+): Promise<Calendar> {
   const [days, paused] = await Promise.all([
-    daysOf(db, config, windowAt(config, now)),
+    daysOf(db, config, windowAt(config, now), cal),
     ceilingReached(db, config, now),
   ])
   const nextFree = freeSlots(days)[0] ?? null

@@ -1,6 +1,7 @@
 // cr-7-sit1-functional-2: a form field named like an Object member (`constructor`, `__proto__`,
 // `toString`, `valueOf`) is an ordinary unknown field (openapi.yaml rule 5), so the Worker answers
 // as the Node server does for that body, never 500. backend/test/http.test.ts holds the Node side.
+// (cr-8-T4) The sign-in case moved from /staff/sign-in/, now a 308, to /sign-in/ and /en/sign-in/.
 import { describe, expect, it } from 'vitest'
 import { parseForm } from '../src/http/body.js'
 import { FORM, SAME, staffWorker } from './helpers/staff.js'
@@ -38,7 +39,9 @@ describe('cr-7-sit1-functional-2: Object member names through the fetch handler'
     ['/booking/', 422],
     ['/request/', 422],
     ['/en/check/', 422],
-    ['/staff/sign-in/', 401],
+    // (cr-8-T4) /staff/sign-in/ is a 308 to /sign-in/ (openapi.yaml 1.8.1); sign-in is here now.
+    ['/sign-in/', 401],
+    ['/en/sign-in/', 401],
   ]
   for (const [url, status] of PATHS) {
     it(`${url}: each body answers ${String(status)}, as Node does, never 500`, async () => {
