@@ -5,3 +5,5 @@
 ENVIRONMENT=development
 CLIENT_HASH_KEY=bG9jYWwtb25seS1ub3QtYS1zZWNyZXQtMDAwMDAwMDA=
 STAFF_PASSWORD_KEY=bG9jYWwtb25seS1ub3QtYS1zZWNyZXQtMTExMTExMTE=
+# The password of every login in the local portal seed (standards 13g); local test data only.
+SEED_PASSWORD=bG9jYWwtb25seS1ub3QtYS1zZWNyZXQtc2VlZA==
