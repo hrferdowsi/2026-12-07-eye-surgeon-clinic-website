@@ -63,6 +63,16 @@ export function roleName(t: PortalDict, role: Role, title: PortalChromeVM['me'][
   return role === 'doctor' && title === 'optometrist' ? t.titles.optometrist : t.roles[role]
 }
 
+/** A count beside a section or tab name (DS-76), its meaning in hidden text. */
+export function Count({ n, lang }: { n: number; lang: CoreLang }): ReactElement {
+  return (
+    <span className="count">
+      {num(n, lang)}
+      <span className="vh"> {portalDict(lang).countHidden}</span>
+    </span>
+  )
+}
+
 interface SectionLink {
   key: PortalSection
   href: string
@@ -180,6 +190,8 @@ export function PortalFrame({
   chrome,
   section,
   minimal = false,
+  subnav = null,
+  staffMain = false,
   children,
 }: {
   ctx: PortalCtx
@@ -188,6 +200,10 @@ export function PortalFrame({
   section: PortalSection | null
   /** The first-password page (P7): no sections and no "change password" while it must be set. */
   minimal?: boolean
+  /** (cr-8-T14a) The tabs inside the section, under its row (staff.fa.html#requests, #hours). */
+  subnav?: ReactNode
+  /** (cr-8-T14a) A cr-7 staff page: forms.js puts its notices in this main region. */
+  staffMain?: boolean
   children: ReactNode
 }): ReactElement {
   const { config, lang } = ctx
@@ -234,17 +250,18 @@ export function PortalFrame({
           {sectionsOf(chrome).map((s) => (
             <a key={s.key} href={s.href} aria-current={s.key === section ? 'page' : undefined}>
               {t.sections[s.key]}
-              {s.count > 0 ? (
-                <span className="count">
-                  {num(s.count, lang)}
-                  <span className="vh"> {t.countHidden}</span>
-                </span>
-              ) : null}
+              {s.count > 0 ? <Count n={s.count} lang={lang} /> : null}
             </a>
           ))}
         </nav>
       )}
-      <main id="main" className="wrap portal-main" tabIndex={-1}>
+      {minimal ? null : subnav}
+      <main
+        id="main"
+        className={staffMain ? 'wrap staff-main' : 'wrap portal-main'}
+        tabIndex={-1}
+        data-staff-main={staffMain ? '' : undefined}
+      >
         <OneShot chrome={chrome} t={t} />
         {children}
       </main>
