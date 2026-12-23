@@ -8,6 +8,7 @@
 // The staff pages' `chrome` stays `StaffChromeVM` until web renders both chromes (cr-8-T14).
 import type {
   PatientRowVM,
+  PortalChromeVM,
   PortalFieldErrorCode,
   PortalFieldName,
   StaffRef,
@@ -129,7 +130,14 @@ export type CheckVM =
   /** `form.values` holds `ref` and `tel` for the hidden fields of the cancel form. */
   | { step: 'result' | 'confirm' | 'cancelled'; ticket: TicketVM; canCancel: boolean; form: FormState<never> }
 
-export interface ErrorVM { status: 400 | 403 | 404 | 405 | 413 | 415 | 429 | 500 | 503 }
+/** (1.13.0, bug cr-8-sit4-accessibility-1; DS-59, R58) `chrome`: set on a 403 or 404 answered to a
+ *  signed-in session on a portal path (`/{plang}/staff/...`, `/{plang}/portal/...`,
+ *  `/{plang}/password/`), so the error page keeps the acting banner with "Stop", the sections and
+ *  "Sign out". Absent otherwise: the public error page. */
+export interface ErrorVM {
+  status: 400 | 403 | 404 | 405 | 413 | 415 | 429 | 500 | 503
+  chrome?: PortalChromeVM
+}
 
 // ---------- Staff pages (Persian only) ----------
 
