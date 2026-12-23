@@ -67,20 +67,49 @@ export function stubRenderer(calls: Rendered[]): Renderer {
   }
 }
 
-/** (cr-8) The account pages (cr-8-T7), recorded as `account.<name>` with the page language. */
-export function stubAccount(calls: Rendered[]): PortalRenderer['account'] {
+/** (cr-8) The portal pages (web's PortalRenderer, cr-8-T6, T7), each recorded as `<group>.<name>`
+ *  (`account.signIn`, `admin.home`, ...) with the page language. */
+export function stubPortal(calls: Rendered[]): PortalRenderer {
   const record =
     (name: string) =>
     (vm: { lang?: Lang; chrome?: { lang: Lang } | null }): string => {
       const lang = vm.lang ?? vm.chrome?.lang ?? 'fa'
-      calls.push({ name: `account.${name}`, vm, lang })
-      return `<!doctype html><html lang="${lang}"><body>account.${name}</body></html>`
+      calls.push({ name, vm, lang })
+      return `<!doctype html><html lang="${lang}"><body>${name}</body></html>`
     }
+  const group = <K extends string>(prefix: string, names: readonly K[]) =>
+    Object.fromEntries(names.map((n) => [n, record(`${prefix}.${n}`)])) as Record<
+      K,
+      ReturnType<typeof record>
+    >
   return {
-    signIn: record('signIn'),
-    signUp: record('signUp'),
-    oneTimePassword: record('oneTimePassword'),
-    password: record('password'),
+    account: group('account', ['signIn', 'signUp', 'oneTimePassword', 'password']),
+    portal: group('portal', [
+      'home',
+      'visits',
+      'cancel',
+      'record',
+      'details',
+      'change',
+      'addPerson',
+      'book',
+      'bookDone',
+    ]),
+    staffPortal: group('staffPortal', [
+      'link',
+      'newPatient',
+      'similar',
+      'oneTimePassword',
+      'record',
+      'versions',
+      'messages',
+      'thread',
+      'followUps',
+      'doctors',
+      'adminRequests',
+      'changeRequests',
+    ]),
+    admin: group('admin', ['home', 'users', 'newUser', 'act', 'merge', 'audit', 'figures']),
   }
 }
 
@@ -213,8 +242,8 @@ export interface TestWorkerOptions {
   keepDb?: boolean
   extend?: (routes: RouteTable) => void
   env?: Partial<Env>
-  /** (cr-8) false: no account renderer, as index.ts until web's portal renderer is wired. */
-  account?: false
+  /** (cr-8) false: no portal renderer (a portal page is then a fault, 500). */
+  portal?: false
 }
 
 /** Registers one local D1 for the test file; testWorker() empties it for each Worker it makes. */
@@ -243,7 +272,7 @@ export async function testWorker(
   const clock = testClock(Date.parse(FIXED_NOW))
   const worker = createWorker({
     renderer: stubRenderer(calls),
-    ...(options.account === false ? {} : { account: stubAccount(calls) }),
+    ...(options.portal === false ? {} : { portal: stubPortal(calls) }),
     config,
     manifest: fixtureManifest(),
     clock,

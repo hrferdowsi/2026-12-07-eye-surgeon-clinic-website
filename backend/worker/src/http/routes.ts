@@ -15,8 +15,8 @@ export interface Ctx {
   db: D1Database
   config: SiteConfig
   renderer: Renderer
-  /** (cr-8) The account pages (cr-8-T7); null until index.ts is given web's portal renderer. */
-  account: PortalRenderer['account'] | null
+  /** (cr-8) The portal pages (web's PortalRenderer, cr-8-T6, T7); null only in tests without it. */
+  portal: PortalRenderer | null
   notify: Notify
   log: Log
   /** The request's time, UTC seconds (FAKE_NOW outside production). */

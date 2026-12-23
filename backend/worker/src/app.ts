@@ -61,9 +61,9 @@ import { isStaffPath, registerStaff } from './http/staff.js'
 
 export interface WorkerDeps {
   renderer: Renderer
-  /** (cr-8) The account pages, web/'s cr-8-T7 functions. Absent until index.ts is wired to a
-   *  renderer that has them; the account pages are then a fault (500), never improvised. */
-  account?: PortalRenderer['account']
+  /** (cr-8) The portal pages, web/'s PortalRenderer (cr-8-T6, T7). index.ts passes the built
+   *  renderer; without it a portal page is a fault (500), never improvised. */
+  portal?: PortalRenderer
   config: SiteConfig
   /** OUT_DIR/manifest.json, for the Content-Security-Policy hashes. */
   manifest: BuildManifest
@@ -256,7 +256,7 @@ export function createWorker(deps: WorkerDeps): Worker {
       now,
       production,
       staffKey: env.STAFF_PASSWORD_KEY,
-      account: deps.account ?? null,
+      portal: deps.portal ?? null,
       session,
       client: async () =>
         clientSubject(

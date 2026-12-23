@@ -77,12 +77,15 @@ export function langOfPath(ctx: Pick<Ctx, 'request'>): CoreLang {
 export const portalPage = (status: number, document: string): Response =>
   html(status, document, true)
 
-/** The account render functions (cr-8-T7). Until index.ts is given web's portal renderer they are
- *  missing, and a page that needs them is a fault (500), never a page made up here. */
-export function accountRenderer(ctx: Ctx): PortalRenderer['account'] {
-  if (ctx.account === null) throw new Error('account renderer: not wired')
-  return ctx.account
+/** The portal render functions (cr-8-T6, T7). Without them a page that needs them is a fault
+ *  (500), never a page made up here. */
+export function portalRenderer(ctx: Ctx): PortalRenderer {
+  if (ctx.portal === null) throw new Error('portal renderer: not wired')
+  return ctx.portal
 }
+
+/** The account render functions (cr-8-T7). */
+export const accountRenderer = (ctx: Ctx): PortalRenderer['account'] => portalRenderer(ctx).account
 
 const NOTICES: readonly PortalNotice[] = [
   'password_changed',
