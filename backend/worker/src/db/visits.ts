@@ -31,6 +31,26 @@ export function linkAndArriveStatement(
     .bind(id, patientId, at)
 }
 
+/** (cr-8-T29-regression-4, R92, BA-83) After linkAndArriveStatement in the same batch: the
+ *  booking's referral (heard_from and the referring name) goes onto the record it was just linked
+ *  to, only when the record has no referral yet. A booking with no referral changes nothing. */
+export function referralFromBookingStatement(
+  db: D1Database,
+  id: number,
+  patientId: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE patient
+       SET referral_source = (SELECT heard_from FROM booking WHERE id = ?1),
+         referral_name = coalesce((SELECT referral_name FROM booking WHERE id = ?1), '')
+       WHERE id = ?2 AND referral_source IS NULL AND referral_name = ''
+         AND EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND patient_id = ?2
+           AND heard_from IS NOT NULL)`,
+    )
+    .bind(id, patientId)
+}
+
 /** As linkAndArriveStatement, for the record made earlier in the same batch (its number). */
 export function linkNewAndArriveStatement(
   db: D1Database,
