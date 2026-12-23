@@ -14,11 +14,13 @@ import {
   Actor,
   assistant,
   clientAddress,
+  freeSlot,
   mobile,
   newPatient,
   newStaff,
   officeBooking,
   patientByLast,
+  patientWithLogin,
   q,
   sideways,
   sql,
@@ -45,6 +47,30 @@ const headOf = (page: Page, name: string) => rowOf(page, name).getByRole('paragr
 
 const visit = (id: number) =>
   sql(`SELECT visit_state, patient_id, arrived_at FROM booking WHERE id = ${String(id)}`)[0]
+
+/** A booking on the public page's address at a free time of Dr Ferdousi's, with `fields` added to
+ *  the form; gives its day. Each one counts towards the site's daily ceiling (R26a). */
+async function publicBooking(fields: Record<string, string>): Promise<string> {
+  const guest = await Actor.make()
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const html = await (await guest.get('/booking/')).text()
+    const slot = freeSlot(html)
+    const answer = await guest.send('/booking/', {
+      form_token: tokenIn(html),
+      slot,
+      child: 'no',
+      reason: 'orbit',
+      consent: 'on',
+      ...fields,
+    })
+    if (answer.status() === 409) continue
+    expect(answer.status(), 'the public booking').toBe(303)
+    expect(answer.headers().location, 'the ticket').toContain('/booking/done/')
+    await guest.close()
+    return slot.slice(0, 10)
+  }
+  throw new Error('no free time after 12 tries')
+}
 
 // ---------- BA-60 ----------
 
@@ -492,36 +518,10 @@ for (const prefix of ['', '/en']) {
 test('BA-83: a booking referred by "Dr Test" shows the referrer on its row, before and after check-in', async ({
   page,
 }) => {
-  // The public form's referrer field is cr-8-T20 (BA-81, part 2): the fields are sent as it will
-  // send them.
-  const guest = await Actor.make()
+  // The public form's referrer field is cr-8-T20: the fields are sent as it will send them.
   const name = `Sample ${word()}`
   const tel = mobile()
-  let date = ''
-  for (let attempt = 0; attempt < 12 && date === ''; attempt += 1) {
-    const html = await (await guest.get('/booking/')).text()
-    const free = [...html.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
-      .map((m) => m[0])
-      .filter((tag) => !tag.includes('disabled'))
-      .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
-      .filter((v) => v !== '' && v.slice(0, 10) !== KEPT_PHONE && v.slice(0, 10) !== KEPT_DESKTOP)
-    const slot = must(free[Math.floor(Math.random() * free.length)], 'a free time')
-    const answer = await guest.send('/booking/', {
-      form_token: tokenIn(html),
-      slot,
-      name,
-      tel,
-      child: 'no',
-      reason: 'orbit',
-      source: 'doctor',
-      ref_name: 'Dr Test',
-      consent: 'on',
-    })
-    if (answer.status() === 409) continue
-    expect(answer.status(), 'the public booking').toBe(303)
-    date = slot.slice(0, 10)
-  }
-  await guest.close()
+  const date = await publicBooking({ name, tel, source: 'doctor', ref_name: 'Dr Test' })
   const desk = await assistant()
   const p = await newPatient(desk, { tel })
   await desk.close()
@@ -538,6 +538,136 @@ test('BA-83: a booking referred by "Dr Test" shows the referrer on its row, befo
       'Referred by: Dr Test',
     )
   }
+})
+
+// ---------- BA-64 ----------
+
+/** A well-formed patient number that no record has. */
+function unknownNumber(): string {
+  for (;;) {
+    const n = String(1_000_000 + Math.floor(Math.random() * 9_000_000))
+    if (sql(`SELECT 1 AS x FROM issued_number WHERE number = ${q(n)}`).length === 0) return n
+  }
+}
+
+// The optional field itself and the sign-in offer are cr-8-T20's: the field is sent as it will
+// send it.
+test('BA-64, BA-81: a patient number typed on a booking without an account shows on the staff row as a hint and links nothing; "yes" or "not sure" to the operation question marks the row', async ({
+  page,
+}) => {
+  const desk = await assistant()
+  const record = await newPatient(desk)
+  await desk.close()
+  const unknown = unknownNumber()
+  // Another phone than the record's, so only the number could tie them.
+  const made = [
+    { name: `Sample ${word()}`, patient_no: record.number, op: 'yes' },
+    { name: `Sample ${word()}`, patient_no: unknown, op: 'unsure', reason: 'post-op' },
+  ]
+  const days: string[] = []
+  for (const fields of made) days.push(await publicBooking({ ...fields, tel: mobile() }))
+
+  await deskOnScreen(page)
+  for (const [i, { name, patient_no }] of made.entries()) {
+    for (const view of VIEWS) {
+      await page.setViewportSize(view.viewport)
+      // Doctor 1's list: the check-up after an operation is offered his times (R91).
+      await page.goto(`/en/staff/day/${must(days[i], 'the day')}/1/`)
+      const row = rowOf(page, name)
+      await expect(row, view.name).toContainText(
+        `Patient number the patient typed: ${patient_no} (not checked)`,
+      )
+      await expect(row, view.name).toContainText('Not linked to a record')
+      await expect(row, view.name).toContainText('Possible operation')
+      await expect(row.getByRole('link', { name })).toHaveCount(0)
+    }
+    expect(sql(`SELECT patient_id FROM booking WHERE name = ${q(name)}`)).toEqual([
+      { patient_id: null },
+    ])
+  }
+})
+
+// ---------- BA-81 ----------
+
+for (const [nth, view] of VIEWS.entries()) {
+  test(`BA-81 (${view.name}): a time booked on the routine page goes to the optometrist, not to Dr Ferdousi; "no" to the operation question leaves no mark`, async ({
+    page,
+  }) => {
+    const name = `Sample ${word()}`
+    await page.setViewportSize(view.viewport)
+    await page.goto('/en/booking/routine/')
+    const form = page.locator('[data-form-region="booking"]')
+    // The two widths run side by side: each takes its own time.
+    const time = form.locator('input[name="slot"]:enabled').nth(nth)
+    const [date = '', clock = ''] = must(await time.getAttribute('value'), 'a time').split('T')
+    // The optometrist's seeded hours: Sunday and Tuesday mornings.
+    expect([0, 2], date).toContain(new Date(`${date}T12:00:00Z`).getUTCDay())
+    expect(clock >= '10:00' && clock < '12:00', clock).toBe(true)
+    await form.locator(`label.slot:has(input[value="${date}T${clock}"])`).click()
+    const next = form.getByRole('link', { name: 'Continue' })
+    if (await next.isVisible()) await next.click()
+    await form.getByLabel('Name').fill(name)
+    await form.getByLabel(/^Mobile/).fill(mobile())
+    await form.getByRole('group', { name: /child/i }).getByLabel('No').check()
+    // The public page's own routine reason and question are cr-8-T20's: the server books the
+    // routine reason whatever is picked here.
+    await form.getByRole('radio', { name: /^Something else/ }).check()
+    await form.getByRole('checkbox').check()
+    await form.getByRole('button', { name: /send|book/i }).click()
+    await expect(page).toHaveURL(/\/en\/booking\/done\//)
+
+    await deskOnScreen(page)
+    await page.goto(`/en/staff/day/${date}/3/`)
+    await expect(rowOf(page, name)).toContainText(clock)
+    await expect(rowOf(page, name)).not.toContainText('Possible operation')
+    await page.goto(`/en/staff/day/${date}/1/`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(rowOf(page, name)).toHaveCount(0)
+  })
+}
+
+test('BA-81: a signed-in patient is routed by the reason: a routine check to the optometrist, a check-up after an operation to Dr Ferdousi; "yes" marks the staff row', async ({
+  page,
+}) => {
+  const desk = await assistant()
+  const patient = await patientWithLogin(desk)
+  await desk.close()
+  const who = { who: String(patient.id) }
+
+  // The portal's own pages are cr-8-T27's (placeholders): the steps are sent to the server, and
+  // the free times are read from the public pages, which show the same two calendars.
+  const book = async (from: string, fields: Record<string, string>) => {
+    const step = await patient.actor.post('/en/portal/book/', { ...who, ...fields })
+    expect(step.status(), 'the step with the times').toBe(200)
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      // Not the routine page's first week, whose first times the tests above take on screen.
+      const html = await (await patient.actor.get(from)).text()
+      const slot = freeSlot(html.replace(/<input[^>]*value="2026-12-1[0-9]T[^>]*>/g, ''))
+      const answer = await patient.actor.post('/en/portal/book/confirm/', {
+        ...who,
+        ...fields,
+        slot,
+      })
+      if (answer.status() === 409) continue
+      expect(answer.status(), 'the portal booking').toBe(303)
+      return slot.slice(0, 10)
+    }
+    throw new Error('no free time after 12 tries')
+  }
+  await book('/en/booking/routine/', { reason: 'routine' })
+  const date = await book('/booking/', { reason: 'post-op', op: 'yes' })
+  await patient.actor.close()
+  const rows = sql(
+    `SELECT doctor_id, reason, surgery_hint FROM booking WHERE patient_id = ${String(patient.id)} ORDER BY id`,
+  )
+  expect(rows).toEqual([
+    { doctor_id: 3, reason: 'routine', surgery_hint: null },
+    { doctor_id: 1, reason: 'post-op', surgery_hint: 'yes' },
+  ])
+
+  await deskOnScreen(page)
+  await page.goto(`/en/staff/day/${date}/1/`)
+  await expect(rowOf(page, `${patient.first} ${patient.last}`)).toContainText('Possible operation')
 })
 
 // ---------- Reflow ----------

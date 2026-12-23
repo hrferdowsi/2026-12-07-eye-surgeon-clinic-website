@@ -260,7 +260,7 @@ export const KEPT_DAYS = [
 export const [KEPT_DAY = '', KEPT_PHONE = '', KEPT_DESKTOP = ''] = KEPT_DAYS
 
 /** One of the public booking page's free times, at random. */
-function freeSlot(page: string): string {
+export function freeSlot(page: string): string {
   const free = [...page.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
     .map((m) => m[0])
     .filter((tag) => !tag.includes('disabled'))
