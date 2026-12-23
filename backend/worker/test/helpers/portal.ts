@@ -2,6 +2,8 @@
 // portal render function was given, and records written as they are, with their numbers.
 import type {
   AdminActVM,
+  AdminAuditVM,
+  AdminUsersVM,
   AdminHomeVM,
   AdminNewUserVM,
   OneTimePasswordVM,
@@ -38,6 +40,8 @@ interface VmOf {
   'admin.home': AdminHomeVM
   'admin.act': AdminActVM
   'admin.newUser': AdminNewUserVM
+  'admin.users': AdminUsersVM
+  'admin.audit': AdminAuditVM
   'portal.home': PortalHomeVM
   'portal.addPerson': PortalAddPersonVM
   'portal.visits': PortalVisitsVM

@@ -50,6 +50,8 @@ export type AuditAction =
   | 'closure_reopen'
   | 'hours_set'
   | 'request_mark'
+  // cr-8-T38: the users table exported (R84, R88); fields name the filters used.
+  | 'users_export'
 
 export interface AuditCtx {
   db: D1Database

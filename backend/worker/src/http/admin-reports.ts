@@ -1,0 +1,190 @@
+// The admin's users table, its export and the audit log view (cr-8-T38; R84, R88, BA-76, BA-79;
+// openapi.yaml /{plang}/staff/admin/users/, /users/page/{n}/, /users/export/, /audit/,
+// /audit/page/{n}/; P8, P12, P14, P15; architecture 3.9 "CSV export"). Filters travel only in a
+// POST body (P9), so nothing about a person is ever in an address; a filtered list shows its
+// first 50 rows (change request admin-filter-pages). Admin only (P8: the /staff/admin/ area).
+import {
+  portalPaths,
+  tehranDate,
+  toInstant,
+  type CoreLang,
+  type FormValues,
+} from '@clinic/shared/core'
+import { audit } from '../audit.js'
+import {
+  AUDIT_PER_PAGE,
+  auditFilterForm,
+  auditPage,
+  auditRowsVM,
+  NO_AUDIT_FILTER,
+  type AuditFilter,
+} from '../reports/audit.js'
+import { csv } from '../reports/csv.js'
+import {
+  filterNames,
+  lockedLoginIds,
+  NO_FILTER,
+  userRowVM,
+  usersCsvRows,
+  usersFilterForm,
+  usersPage,
+  USERS_PER_PAGE,
+  type UsersFilter,
+} from '../reports/users.js'
+import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
+import { LANGS, notFoundIn, sessionOf } from './portal-staff.js'
+import { answer, seeOther } from './respond.js'
+import type { Ctx, RouteTable } from './routes.js'
+import { onlyMethods } from './staff-kit.js'
+
+/** `/page/{n}/`: 1 to 999999, else not a page. */
+const pageOf = (text: string | undefined): number | null =>
+  /^[1-9]\d{0,5}$/.test(text ?? '') ? Number(text) : null
+
+const pagesOf = (total: number, per: number) => Math.max(1, Math.ceil(total / per))
+
+async function lockedOf(ctx: Ctx): Promise<number[]> {
+  return lockedLoginIds(ctx.db, ctx.now, async (s) => (await ctx.signInSubjects(s)).all)
+}
+
+async function usersView(
+  ctx: Ctx,
+  lang: CoreLang,
+  status: number,
+  page: number,
+  filter: UsersFilter,
+  values: FormValues,
+): Promise<Response> {
+  const locked = await lockedOf(ctx)
+  const [chrome, found] = await Promise.all([
+    portalChrome(ctx, sessionOf(ctx), lang),
+    usersPage(ctx.db, filter, locked, page),
+  ])
+  const pages = pagesOf(found.total, USERS_PER_PAGE)
+  if (page > pages) return notFoundIn(ctx, lang)
+  const set = new Set(locked)
+  return portalPage(
+    status,
+    portalRenderer(ctx).admin.users({
+      chrome,
+      rows: found.rows.map((r) => userRowVM(r, lang, set)),
+      page,
+      pages,
+      total: found.total,
+      filter: values,
+    }),
+  )
+}
+
+async function auditView(
+  ctx: Ctx,
+  lang: CoreLang,
+  status: number,
+  page: number,
+  filter: AuditFilter,
+  values: FormValues,
+): Promise<Response> {
+  const [chrome, found] = await Promise.all([
+    portalChrome(ctx, sessionOf(ctx), lang),
+    auditPage(ctx.db, filter, page),
+  ])
+  const pages = pagesOf(found.total, AUDIT_PER_PAGE)
+  if (page > pages) return notFoundIn(ctx, lang)
+  return portalPage(
+    status,
+    portalRenderer(ctx).admin.audit({
+      chrome,
+      rows: await auditRowsVM(ctx.db, found.lines, lang),
+      page,
+      pages,
+      filter: values,
+    }),
+  )
+}
+
+function registerUsers(routes: RouteTable, lang: CoreLang): void {
+  const users = portalPaths.admin.users(lang)
+  routes.get(users, ({ ctx }) => usersView(ctx, lang, 200, 1, NO_FILTER, {}), 'admin.users')
+  routes.post(
+    users,
+    async ({ ctx, body }) => {
+      const form = usersFilterForm(body)
+      if (!form.ok) return usersView(ctx, lang, 422, 1, NO_FILTER, form.values)
+      return usersView(ctx, lang, 200, 1, form.filter, form.values)
+    },
+    'admin.users',
+  )
+  onlyMethods(routes, users, true)
+
+  const pagePath = `${users}page/:n/`
+  routes.get(
+    pagePath,
+    ({ ctx, params }) => {
+      const n = pageOf(params.n)
+      return n === null
+        ? Promise.resolve(notFoundIn(ctx, lang))
+        : usersView(ctx, lang, 200, n, NO_FILTER, {})
+    },
+    'admin.users',
+  )
+  onlyMethods(routes, pagePath, false)
+
+  // P12: a once-only answer, the filtered rows as CSV; audited (R84, R88) with the names of the
+  // filters used, never their values. Opened by GET: the users page.
+  const exportPath = portalPaths.admin.export(lang)
+  routes.get(exportPath, () => Promise.resolve(seeOther(users)), 'signed-in')
+  routes.post(
+    exportPath,
+    async ({ ctx, body }) => {
+      const form = usersFilterForm(body)
+      if (!form.ok) return usersView(ctx, lang, 422, 1, NO_FILTER, form.values)
+      const locked = await lockedOf(ctx)
+      const found = await usersPage(ctx.db, form.filter, locked, null)
+      const set = new Set(locked)
+      const rows = found.rows.map((r) => userRowVM(r, lang, set))
+      await audit(ctx, 'users_export', { fields: filterNames(form.filter) }).run()
+      const day = tehranDate(toInstant(new Date(ctx.now * 1000)))
+      return answer(200, csv(usersCsvRows(rows, lang)), {
+        'content-type': 'text/csv; charset=utf-8',
+        'content-disposition': `attachment; filename="users-${day}.csv"`,
+      })
+    },
+    'admin.export',
+  )
+  onlyMethods(routes, exportPath, true)
+}
+
+function registerAudit(routes: RouteTable, lang: CoreLang): void {
+  const path = portalPaths.admin.audit(lang)
+  routes.get(path, ({ ctx }) => auditView(ctx, lang, 200, 1, NO_AUDIT_FILTER, {}), 'admin.audit')
+  routes.post(
+    path,
+    async ({ ctx, body }) => {
+      const form = await auditFilterForm(ctx.db, body, lang)
+      if (!form.ok) return auditView(ctx, lang, 422, 1, NO_AUDIT_FILTER, form.values)
+      return auditView(ctx, lang, 200, 1, form.filter, form.values)
+    },
+    'admin.audit',
+  )
+  onlyMethods(routes, path, true)
+
+  const pagePath = `${path}page/:n/`
+  routes.get(
+    pagePath,
+    ({ ctx, params }) => {
+      const n = pageOf(params.n)
+      return n === null
+        ? Promise.resolve(notFoundIn(ctx, lang))
+        : auditView(ctx, lang, 200, n, NO_AUDIT_FILTER, {})
+    },
+    'admin.audit',
+  )
+  onlyMethods(routes, pagePath, false)
+}
+
+export function registerAdminReports(routes: RouteTable): void {
+  for (const lang of LANGS) {
+    registerUsers(routes, lang)
+    registerAudit(routes, lang)
+  }
+}
