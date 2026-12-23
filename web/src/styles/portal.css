@@ -672,3 +672,16 @@ html[lang='en'] .signin bdi {
 .portal-main .notice bdi {
   white-space: normal;
 }
+
+/* (cr-8-T15a) The new-record form (staff.fa.html#new): each group's legend as a small heading;
+   the birth date as day, month, year (P16). */
+.group__legend {
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+.date3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.4fr);
+  gap: 8px;
+  max-width: 28rem;
+}
