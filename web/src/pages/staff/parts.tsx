@@ -755,7 +755,7 @@ export function NoteInput({ f, fallback }: { f: StaffForm; fallback?: string }):
  *  office sees at a glance that the patient may not speak Persian. */
 const BOLD: Record<Lang, boolean> = { fa: false, en: true, ar: true, tg: true }
 
-function LangName({ lang }: { lang: Lang }): ReactElement {
+export function LangName({ lang }: { lang: Lang }): ReactElement {
   const { t } = useStaff()
   const name = t.row.langs[lang]
   return BOLD[lang] ? <b>{name}</b> : <>{name}</>

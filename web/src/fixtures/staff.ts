@@ -989,7 +989,8 @@ function visitStates(
       note: SCRIPT_NOTE,
     }),
     { kind: 'free', slot: `${DAY}T17:00`, startsAt: at(DAY, '17:00'), bookable: true },
-    row('17:15', 'booked', { doctor: opt }),
+    // Confirmed, made at the desk, in Arabic: the row says all three (R31, R34 criterion 6, R35).
+    row('17:15', 'booked', { doctor: opt, confirmed: true, source: 'staff', lang: 'ar' }),
     row('17:30', 'no_show'),
     row('17:45', 'cancelled', { patient: null, name: 'علی موسوی', cancelledBy: 'staff' }),
   ]

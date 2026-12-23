@@ -5,6 +5,8 @@
 // at most one filled button, the next step for the status. Admin and assistant check in, mark a
 // no-show, confirm, cancel, correct and move to another doctor; a doctor only sends a patient in
 // for examination and marks them seen. Every control is a POST form that works without script.
+// As the cr-7 row did, it also shows "Confirmed" after Confirm (R31, DS F8), the booking's
+// language (R35, BA-5, BA-13, BA-18) and "By the office" for a desk booking (R34 criterion 6).
 import {
   paths,
   portalPaths,
@@ -15,7 +17,7 @@ import {
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { PatientNo } from '../../components/portal-chrome.js'
-import { ActionForm, Csrf, Tel, reasonName, type StaffCtx } from './parts.js'
+import { ActionForm, Csrf, LangName, Tel, reasonName, type StaffCtx } from './parts.js'
 import { useStaff } from './view.js'
 
 export type PortalBooking = BookingRowVM & BookingRowPortalFields
@@ -154,8 +156,15 @@ export function VisitRow({
             </a>
           )}
           <StatusTag b={b} />
-          {!cancelled && status === 'booked' && !b.confirmed ? (
-            <span className="tag tag--new">{t.day.newTag}</span>
+          {!cancelled && status === 'booked' ? (
+            b.confirmed ? (
+              <span className="tag">
+                <Icon name="check" />
+                {t.day.confirmed}
+              </span>
+            ) : (
+              <span className="tag tag--new">{t.day.newTag}</span>
+            )
           ) : null}
           {p === null && !cancelled ? <span className="tag tag--off">{v.notLinked}</span> : null}
           {b.surgeryHint === 'yes' || b.surgeryHint === 'unsure' ? (
@@ -187,6 +196,10 @@ export function VisitRow({
           <span>
             {b.child ? (b.age === null ? t.row.childNoAge : t.row.child(n(b.age))) : t.row.adult}
           </span>
+          <span>
+            <LangName lang={b.lang} />
+          </span>
+          {b.source === 'staff' ? <span>{t.row.byOffice}</span> : null}
           {p === null ? (
             <span>
               {t.row.reference('')}

@@ -112,6 +112,33 @@ describe('cr-8-T19 criterion 2, DS-67: every status is a word', () => {
   })
 })
 
+describe('cr-8-T19: what the cr-7 day row showed stays (R31, R34 criterion 6, R35, BA-13, BA-18)', () => {
+  const at1715 = (lang: CoreLang) =>
+    rows(page(lang, 'portal-staff-visits')).find((r) =>
+      text(r).includes(lang === 'fa' ? '۱۷:۱۵' : '17:15'),
+    ) ?? ''
+  it('a confirmed booking says "Confirmed", not "New"; an unconfirmed one says "New"', () => {
+    for (const lang of LANGS) {
+      const d = dict(lang).day
+      expect(text(at1715(lang))).toContain(d.confirmed)
+      expect(at1715(lang)).not.toContain('tag--new')
+      const loose = rows(page(lang, 'portal-staff-visits')).find((x) => x.includes('سارا نادری'))
+      expect(loose).toContain(`<span class="tag tag--new">${d.newTag}</span>`)
+      expect(text(loose ?? '')).not.toContain(d.confirmed)
+    }
+  })
+  it('the booking language, in bold when not Persian, and the desk source', () => {
+    for (const lang of LANGS) {
+      const r = dict(lang).row
+      expect(at1715(lang)).toContain(`<b>${r.langs.ar}</b>`)
+      expect(text(at1715(lang))).toContain(r.byOffice)
+      const loose = rows(page(lang, 'portal-staff-visits')).find((x) => x.includes('سارا نادری'))
+      expect(text(loose ?? '')).toContain(r.langs.fa)
+      expect(text(loose ?? '')).not.toContain(r.byOffice)
+    }
+  })
+})
+
 describe('cr-8-T19 criterion 4, DS-60: a doctor’s day', () => {
   it('no check-in, no-show, cancel, phone-booking, closing, move or edit control; in for examination and seen remain', () => {
     for (const lang of LANGS) {
