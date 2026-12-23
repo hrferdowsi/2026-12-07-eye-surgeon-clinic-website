@@ -1,27 +1,42 @@
 // The staff gallery (W9; standards section 8, S4): one typed view model per staff view and state
-// the design draws (mockups/staff.fa.html, design-spec F8 "States"). Persian only, so each is
-// written under /_gallery/ alone. Fixture data: names and numbers from the shared fixtures; a
-// note holding markup proves it renders as text.
+// the design draws (mockups/staff.fa.html, design-spec F8 "States"). With the cr-7 chrome each is
+// Persian, under /_gallery/ alone. (cr-8-T14a) portalStaffStates gives every state again in the
+// portal chrome, in Persian and English, for an assistant, a doctor and the admin. Fixture data:
+// names and numbers from the shared fixtures; a note holding markup proves it renders as text.
 import {
   fromSlotValue,
+  portalPaths,
   toInstant,
   type BookingRowVM,
+  type CoreLang,
   type DayRowVM,
   type FormState,
+  type PortalChromeVM,
   type RequestRowVM,
-  type Renderer,
   type SiteConfig,
   type StaffChromeVM,
   type StaffDayVM,
 } from '@clinic/shared/core'
 import { FIXED_NOW, NAMES, PHONES } from '@clinic/shared/fixtures'
+import type { WebRenderer } from '../renderer-core.js'
+import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
+import { portalChrome } from './portal.js'
 import { fixtureWeeks } from './weeks.js'
 
 export interface StaffState {
   id: string
   label: string
-  render: (r: Renderer) => string
+  render: (r: Pick<WebRenderer, 'staff'>) => string
 }
+
+/** What a state changes in the chrome (cr-7 names; the portal chrome maps them). */
+export interface ChromeExtra {
+  newRequests?: number
+  bookingsPaused?: boolean
+  requestsPaused?: boolean
+  done?: StaffChromeVM['done']
+}
+export type ChromeOf = (extra?: ChromeExtra) => AnyStaffChrome
 
 export const STAFF_CSRF = 'fixture-csrf-0000000001'
 /** A note with markup: it must show as these characters, never run (W9 criterion 1). */
@@ -30,7 +45,7 @@ export const SCRIPT_NOTE = '<script>document.title="x"</script> چشم چپ وق
 export const NOTE_80 = 'یادداشت آزمون '.repeat(6).slice(0, 80)
 
 const DAY = '2026-12-12'
-const chrome = (extra: Partial<StaffChromeVM> = {}): StaffChromeVM => ({
+const cr7Chrome: ChromeOf = (extra = {}): StaffChromeVM => ({
   username: 'office',
   csrf: STAFF_CSRF,
   newRequests: 2,
@@ -113,10 +128,14 @@ function request(extra: Partial<RequestRowVM>): RequestRowVM {
   }
 }
 
-function dayVM(config: SiteConfig, rows: DayRowVM[], extra: Partial<StaffDayVM> = {}): StaffDayVM {
+function dayVM(
+  chrome: AnyStaffChrome,
+  rows: DayRowVM[],
+  extra: Partial<WithChrome<StaffDayVM>> = {},
+): WithChrome<StaffDayVM> {
   const booked = rows.filter((r) => r.kind === 'booking' && r.booking.status === 'booked').length
   return {
-    chrome: chrome(),
+    chrome,
     date: DAY,
     today: DAY,
     previous: '2026-12-11',
@@ -134,7 +153,13 @@ function dayVM(config: SiteConfig, rows: DayRowVM[], extra: Partial<StaffDayVM> 
   }
 }
 
-export function staffStates(config: SiteConfig): StaffState[] {
+export function staffStates(
+  config: SiteConfig,
+  chrome: ChromeOf = cr7Chrome,
+  prefix = 'staff',
+): StaffState[] {
+  const day = (rows: DayRowVM[], extra: Partial<WithChrome<StaffDayVM>> = {}) =>
+    dayVM(chrome(), rows, extra)
   nextId = 1
   nextRequestId = FIRST_REQUEST
   const times = grid(config, DAY)
@@ -278,20 +303,19 @@ export function staffStates(config: SiteConfig): StaffState[] {
     {
       id: 'day',
       label: 'S14: the day, every row kind (R31)',
-      render: (r) => r.staff.day(dayVM(config, mixed)),
+      render: (r) => r.staff.day(day(mixed)),
     },
     {
       id: 'day-full',
       label: 'R36: twelve bookings with 80-character notes (print)',
-      render: (r) => r.staff.day(dayVM(config, full, { next: null })),
+      render: (r) => r.staff.day(day(full, { next: null })),
     },
     {
       id: 'day-empty',
       label: 'Empty: no bookings, every time free',
       render: (r) =>
         r.staff.day(
-          dayVM(
-            config,
+          day(
             times.map((_, i) => free(i)),
             { chrome: chrome({ newRequests: 0 }) },
           ),
@@ -300,26 +324,23 @@ export function staffStates(config: SiteConfig): StaffState[] {
     {
       id: 'day-off',
       label: 'Not an office day',
-      render: (r) =>
-        r.staff.day(dayVM(config, [], { date: '2026-12-18', officeDay: false, today: DAY })),
+      render: (r) => r.staff.day(day([], { date: '2026-12-18', officeDay: false, today: DAY })),
     },
     {
       id: 'day-paused',
       label: 'R26a: both daily ceilings reached',
       render: (r) =>
-        r.staff.day(
-          dayVM(config, mixed, { chrome: chrome({ bookingsPaused: true, requestsPaused: true }) }),
-        ),
+        r.staff.day(day(mixed, { chrome: chrome({ bookingsPaused: true, requestsPaused: true }) })),
     },
     {
       id: 'day-corrected',
       label: 'W13: after a correction',
-      render: (r) => r.staff.day(dayVM(config, mixed, { chrome: chrome({ done: 'corrected' }) })),
+      render: (r) => r.staff.day(day(mixed, { chrome: chrome({ done: 'corrected' }) })),
     },
     {
       id: 'day-deleted',
       label: 'W13: after a booking was deleted',
-      render: (r) => r.staff.day(dayVM(config, mixed, { chrome: chrome({ done: 'deleted' }) })),
+      render: (r) => r.staff.day(day(mixed, { chrome: chrome({ done: 'deleted' }) })),
     },
     {
       id: 'requests-deleted',
@@ -598,5 +619,48 @@ export function staffStates(config: SiteConfig): StaffState[] {
         }),
     },
   ]
-  return list.map((s) => ({ ...s, id: `staff-${s.id}` }))
+  return list
+    .filter((x) => prefix === 'staff' || !x.id.startsWith('signin'))
+    .map((x) => ({ ...x, id: `${prefix}-${x.id}` }))
+}
+
+type Who = 'assistant' | 'drFerdousi' | 'admin'
+
+/** (cr-8-T14a) The portal chrome of a staff page for `who`, with a state's changes: the call
+ *  request count, the ceilings, and the one-shot notice in place of cr-7's `done`. */
+function portalStaffChrome(lang: CoreLang, who: Who): ChromeOf {
+  return (extra = {}): PortalChromeVM => {
+    const base = portalChrome(lang, who, {}, portalPaths.staff.today)
+    return {
+      ...base,
+      counts:
+        base.counts === null ? null : { ...base.counts, callRequests: extra.newRequests ?? 2 },
+      bookingsPaused: extra.bookingsPaused ?? false,
+      requestsPaused: extra.requestsPaused ?? false,
+      notice: extra.done === 'corrected' ? 'saved' : extra.done === 'deleted' ? 'deleted' : null,
+    }
+  }
+}
+
+/** The ids a doctor's chrome is shown with: the pages a doctor may open (calendar.view and
+ *  patients.search), plus closures to show it holds no control. */
+const DOCTOR_PAGES = ['day', 'day-empty', 'requests', 'find', 'week', 'closures']
+
+/** (cr-8-T14a) Every staff state in the portal chrome in `lang`: an assistant's (each state as
+ *  `portal-staff-<id>`), a doctor's (`portal-doctor-<id>`, criterion 2) and the admin's requests
+ *  page (`portal-admin-requests`, the admin's third requests tab). */
+export function portalStaffStates(config: SiteConfig, lang: CoreLang): StaffState[] {
+  const pick = (states: StaffState[], prefix: string, ids: string[]) =>
+    states.filter((x) => ids.some((id) => x.id === `${prefix}-${id}`))
+  return [
+    ...staffStates(config, portalStaffChrome(lang, 'assistant'), 'portal-staff'),
+    ...pick(
+      staffStates(config, portalStaffChrome(lang, 'drFerdousi'), 'portal-doctor'),
+      'portal-doctor',
+      DOCTOR_PAGES,
+    ),
+    ...pick(staffStates(config, portalStaffChrome(lang, 'admin'), 'portal-admin'), 'portal-admin', [
+      'requests',
+    ]),
+  ]
 }
