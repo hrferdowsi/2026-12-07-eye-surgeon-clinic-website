@@ -59,7 +59,10 @@ async function visitsBody(
   ctx: Ctx,
   lang: CoreLang,
   p: PatientRow,
-  form: { values: FormValues; errors: FieldError[] } = { values: {}, errors: [] },
+  form: { values: FormValues; errors: FieldError[]; problem?: 'not_checked_in' } = {
+    values: {},
+    errors: [],
+  },
 ): Promise<RecordSection> {
   const bookings = await bookingsOfPatient(ctx.db, p.id)
   const [rows, money] = await Promise.all([
@@ -118,9 +121,13 @@ async function visitsBody(
   return {
     section: 'visits',
     visits,
-    form: { token: '', values: form.values, errors: form.errors, problem: null },
+    form: { token: '', values: form.values, errors: form.errors, problem: form.problem ?? null },
   }
 }
+
+/** The visits section of a 409 `not_checked_in` (1.13.0). */
+const notCheckedIn = (ctx: Ctx, lang: CoreLang, p: PatientRow) =>
+  visitsBody(ctx, lang, p, { values: {}, errors: [], problem: 'not_checked_in' })
 
 const writerOf = (ctx: Ctx): Writer => {
   const s = sessionOf(ctx)
@@ -151,13 +158,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const b = id === null ? null : await bookingById(ctx.db, id)
       if (b === null) return notFoundIn(ctx, lang)
       const p = await recordOfBooking(ctx, b)
-      // 409 `not_checked_in` (change request payment-not-checked-in: no view model names it yet):
-      // the record's visits section, or the booking's day when it has no record. Nothing written.
-      if (p === null || !checkedIn(b)) {
-        return p === null
-          ? dayPage(ctx, lang, dayOf(b), null, 409)
-          : recordPage(ctx, lang, p, await visitsBody(ctx, lang, p), 409)
-      }
+      // 409 (contract 1.13.0, change request payment-not-checked-in): the record's visits section
+      // with problem `not_checked_in`, or, with no record, the booking's day with `not_linked`.
+      // Nothing written.
+      if (p === null) return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_linked' })
+      if (!checkedIn(b)) return recordPage(ctx, lang, p, await notCheckedIn(ctx, lang, p), 409)
       const form = paymentForm(body)
       if (!form.ok) {
         return recordPage(ctx, lang, p, await visitsBody(ctx, lang, p, form), 422)
@@ -175,7 +180,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ])
       if (written?.meta.changes !== 1) {
         // The visit changed between the read and the write (cancelled or undone): nothing kept.
-        return recordPage(ctx, lang, p, await visitsBody(ctx, lang, p), 409)
+        return recordPage(ctx, lang, p, await notCheckedIn(ctx, lang, p), 409)
       }
       await noticeFor(ctx, 'payment_saved').run()
       return seeOther(portalPaths.staff.section(lang, p.id, 'visits'))
