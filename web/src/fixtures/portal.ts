@@ -131,16 +131,16 @@ export function portalStates(): PortalState[] {
     {
       id: 'chrome-optometrist',
       label: 'DS-60: a doctor (the optometrist title), four sections, no test line',
+      // (cr-8-T19) A page still drawn by the chrome alone: the doctors' page is now a staff page.
       render: (r, lang) =>
-        r.staffPortal.doctors({
+        r.staffPortal.followUps({
           chrome: portalChrome(
             lang,
             'optometrist',
             { testNotice: false },
-            portalPaths.staff.doctors,
+            portalPaths.staff.followUps,
           ),
-          doctors: [],
-          form: EMPTY_FORM,
+          items: [],
         }),
     },
     {
