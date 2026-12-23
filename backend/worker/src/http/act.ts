@@ -20,6 +20,7 @@ import { homeOf } from '../access.js'
 import { audit } from '../audit.js'
 import {
   actableLogins,
+  actReasonStatement,
   actEndStatement,
   actStartStatement,
   loginById,
@@ -33,9 +34,9 @@ import { onlyMethods } from './staff-kit.js'
 
 /** P15: the list shows at most this many logins. */
 const LIST_MAX = 50
-/** openapi: `reason` is 5 to 300 characters. */
+/** openapi 1.11.0 and R58: `reason` is 5 to 200 code points (cr-8-sit3-functional-3). */
 const REASON_MIN = 5
-const REASON_MAX = 300
+const REASON_MAX = 200
 
 const instant = (seconds: number) => toInstant(new Date(seconds * 1000))
 
@@ -109,6 +110,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const [started] = await ctx.db.batch([
         actStartStatement(ctx.db, session.id, login.id, reason, ctx.now),
         audit(ctx, 'act_start', { login: login.id, fields: ['reason'], afterChange: true }),
+        // The reason itself, with that line (change request act-reason-audit, migration 0004).
+        actReasonStatement(ctx.db, reason),
       ])
       if (started?.meta.changes !== 1) {
         // Disabled or made an admin between the read and the write.

@@ -2,7 +2,7 @@
 // list, find, a booking's actions and the one-shot notice, through the Worker on local D1.
 import { readFileSync } from 'node:fs'
 import { seconds } from '@clinic/backend/pure'
-import type { StaffDayVM } from '@clinic/shared/core'
+import type { PortalChromeVM, StaffDayVM } from '@clinic/shared/core'
 import { BODIES, FIXED_NOW, NAMES, PHONES, SLOT, testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it, vi } from 'vitest'
 import { addMinutes, dayTimes } from '../../test/helpers/hours.js'
@@ -11,6 +11,7 @@ import { newSession } from '../src/auth/sessions.js'
 import { isBookable } from '../src/diary/index.js'
 import type { Notify } from '../src/http/notify.js'
 import { count, lastVm, post, row, rows, run } from './helpers/forms.js'
+import { portalAs } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
 import {
   addRequest,
@@ -314,9 +315,25 @@ describe('staff find (R36)', () => {
       expect(log, v).not.toContain(v)
     }
     expect(log).toContain('"route":"/staff/find/"')
-    const get = await s.get('/staff/find/')
-    expect(get.statusCode).toBe(303)
-    expect(get.headers.location).toBe('/staff/day/')
+  })
+
+  it('cr-8-sit3-accessibility-3 (openapi 1.11.0): GET /staff/find/ is the Patients page for every staff role: searched false, no rows, the usual chrome', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    for (const role of ['admin', 'doctor', 'assistant'] as const) {
+      const who = role === 'admin' ? admin : await portalAs(d1(), role, admin)
+      for (const [url, lang] of [
+        ['/staff/find/', 'fa'],
+        ['/en/staff/find/', 'en'],
+      ] as const) {
+        const res = await who.get(url)
+        expect(res.statusCode, `${role} ${url}`).toBe(200)
+        const found = staffVm(who.calls, 'staff.find')
+        expect(found).toMatchObject({ searched: false, bookings: [], requests: [], patients: [] })
+        // The cr-7 staff pages carry the portal chrome (the section bar, the acting banner).
+        const chrome = found.chrome as unknown as PortalChromeVM
+        expect(chrome).toMatchObject({ lang, me: { role } })
+      }
+    }
   })
 })
 
@@ -627,5 +644,19 @@ describe('B15: the notice after a correction or deletion, and closing from the d
     expect(await rows(s.db, 'SELECT starts_at, ends_at FROM closure')).toEqual([
       { starts_at: at('16:00'), ends_at: at('17:00') },
     ])
+  })
+})
+
+describe('cr-8-sit2-pen-01: the day page at the end of the calendar (openapi components/parameters/date)', () => {
+  it('cr-8-T18: 9999-12-31 has no next day: 404 (not 500), also for one doctor and on /en; 9999-12-30 is 200', async () => {
+    const s = await portalAs(d1(), 'doctor')
+    expect((await s.get('/staff/day/9999-12-30/')).statusCode).toBe(200)
+    for (const url of [
+      '/staff/day/9999-12-31/',
+      '/staff/day/9999-12-31/1/',
+      '/en/staff/day/9999-12-31/',
+    ]) {
+      expect((await s.get(url)).statusCode, url).toBe(404)
+    }
   })
 })

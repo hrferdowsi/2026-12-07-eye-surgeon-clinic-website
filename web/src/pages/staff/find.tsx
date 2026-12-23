@@ -10,12 +10,14 @@ import { PatientNo } from '../../components/portal-chrome.js'
 import { portalDict } from '../../i18n/portal.js'
 import {
   BookingActions,
+  Born,
   BookingMain,
   Csrf,
   FieldErr,
   Notice,
   RequestRow,
   StaffFrame,
+  Summary,
   Tel,
   invalid,
   val,
@@ -56,7 +58,7 @@ function PatientRow({ p }: { p: PatientRowVM }): ReactElement {
           <span>
             {t.number} <PatientNo value={p.number} lang={s.lang} />
           </span>
-          {p.birthYear === null ? null : <span>{t.born(s.n(p.birthYear))}</span>}
+          <Born p={p} />
           {p.tel === null ? null : <Tel phone={p.tel} />}
         </p>
       </div>
@@ -84,15 +86,27 @@ export function PortalFindPage({
   const none =
     vm.searched && patients.length === 0 && vm.bookings.length === 0 && vm.requests.length === 0
   const err = invalid(f, 'q')
+  // (bug cr-8-sit3-accessibility-1) After a search the new page puts focus on its heading;
+  // a refused search (422) on its error summary instead (forms.js, as the account forms do).
+  // The Patients page before any search (openapi 1.11.0, `searched: false`) moves nothing.
+  const refused = vm.form.errors.length > 0
+  const focusHeading = vm.searched && !refused
   return (
     <StaffFrame chrome={vm.chrome} tab="patients" search={false}>
-      <h1>{t.patients.heading}</h1>
+      <h1
+        tabIndex={focusHeading ? -1 : undefined}
+        data-focus={focusHeading ? 'heading' : undefined}
+      >
+        {t.patients.heading}
+      </h1>
+      <Summary f={f} />
       <form
         className="filters"
         role="search"
         method="post"
         action={portalPaths.staff.find(lang)}
         aria-labelledby="f-q-label"
+        noValidate
       >
         <Csrf value={vm.chrome.csrf} />
         <div className="field find__q">

@@ -163,8 +163,11 @@ export function disableLoginStatement(db: D1Database, id: number): D1PreparedSta
     .bind(id)
 }
 
+/** (cr-8-sit2-pen-02) Guarded: enabling an active login changes nothing. */
 export function enableLoginStatement(db: D1Database, id: number): D1PreparedStatement {
-  return db.prepare("UPDATE login SET status = 'active' WHERE id = ?1").bind(id)
+  return db
+    .prepare("UPDATE login SET status = 'active' WHERE id = ?1 AND status = 'disabled'")
+    .bind(id)
 }
 
 /** R56: a disabled login's sessions end with it (only when the disable took effect). */

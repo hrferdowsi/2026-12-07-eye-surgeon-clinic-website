@@ -252,7 +252,8 @@ export function PortalFrame({
   chrome: PortalChromeVM
   /** The current section (aria-current), or null on a page of none. */
   section: PortalSection | null
-  /** The first-password page (P7): no sections and no "change password" while it must be set. */
+  /** The first-password page (P7): no sections and no "change password" while it must be set.
+   *  "Change password" is also left out while the admin acts as someone (P13). */
   minimal?: boolean
   /** (cr-8-T14a) The tabs inside the section, under its row (staff.fa.html#requests, #hours). */
   subnav?: ReactNode
@@ -293,7 +294,11 @@ export function PortalFrame({
             <a href={chrome.otherLangPath} lang={other} hrefLang={other}>
               {portalDict(other).langName}
             </a>
-            {minimal ? null : <a href={portalPaths.password(lang)}>{t.changePassword}</a>}
+            {/* (bug cr-8-sit3-regression-2; openapi 1.11.0 P13, BA-48) No password link while
+                acting: the page answers 403 then. */}
+            {minimal || chrome.acting !== null ? null : (
+              <a href={portalPaths.password(lang)}>{t.changePassword}</a>
+            )}
             <form method="post" action={portalPaths.signOut(lang)}>
               <Csrf value={chrome.csrf} />
               <button type="submit">{t.signOut}</button>

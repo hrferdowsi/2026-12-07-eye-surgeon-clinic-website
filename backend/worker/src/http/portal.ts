@@ -178,7 +178,8 @@ function registerSwitch(routes: RouteTable, lang: CoreLang): void {
       if (linked === null) return notFoundIn(ctx, lang)
       await setCurrentPatientStatement(ctx.db, session.id, linked.id).run()
       const back = one(body, 'back')
-      return seeOther(back in BACK ? BACK[back as keyof typeof BACK] : BACK.home)
+      // cr-8-sit2-pen-04: own keys only (`in` also finds what every object inherits).
+      return seeOther(Object.hasOwn(BACK, back) ? BACK[back as keyof typeof BACK] : BACK.home)
     },
     'portal.view',
   )

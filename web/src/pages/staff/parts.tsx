@@ -5,6 +5,7 @@
 // in the cr-7 frame or the portal chrome; a doctor gets no booking, cancel, edit, delete,
 // closure or call-request control.
 import {
+  jalaliOf,
   paths,
   portalPaths,
   type BookingRowVM,
@@ -13,6 +14,7 @@ import {
   type FieldName,
   type FormValues,
   type Instant,
+  type PatientRowVM,
   type Phone,
   type Reason,
   type RequestRowVM,
@@ -52,6 +54,25 @@ export function Tel({ phone }: { phone: Phone }): ReactElement {
       </bdi>
     </a>
   )
+}
+
+/** (bug cr-8-sit3-functional-1; R60, P16) A patient's birth year: Jalali on a Persian page,
+ *  Gregorian on an English one, from `birth` (openapi 1.10.0); `birthYear` only when the server
+ *  sends no `birth`. */
+export function birthYearOf(
+  p: Pick<PatientRowVM, 'birth' | 'birthYear'>,
+  lang: 'fa' | 'en',
+): number | null {
+  const birth = p.birth ?? null
+  if (birth === null) return p.birthYear
+  return lang === 'fa' ? jalaliOf(birth).year : Number(birth.slice(0, 4))
+}
+
+/** "Born 1367" / «متولد ۱۳۶۷» in the page's calendar and digits, or nothing. */
+export function Born({ p }: { p: Pick<PatientRowVM, 'birth' | 'birthYear'> }): ReactElement | null {
+  const s = useStaff()
+  const year = birthYearOf(p, s.lang)
+  return year === null ? null : <span>{s.t.patients.born(s.n(year))}</span>
 }
 
 export function reasonName(ctx: StaffCtx, t: StaffDict, reason: Reason): string {

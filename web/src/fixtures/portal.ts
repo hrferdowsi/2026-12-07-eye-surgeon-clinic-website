@@ -303,6 +303,19 @@ export function portalStates(): PortalState[] {
         ),
     },
     {
+      id: 'otp-staff-reset',
+      label: "bug cr-8-sit2-functional-2: a staff login's password issued again (kind reset)",
+      render: (r, lang) =>
+        r.staffPortal.oneTimePassword(
+          otp(lang, {
+            kind: 'reset',
+            signIn: PORTAL_EMAILS.doctor2,
+            chrome: portalChrome(lang, 'admin', {}, portalPaths.admin.users),
+            back: portalPaths.admin.users(lang),
+          }),
+        ),
+    },
+    {
       id: 'password-first',
       label: 'S38: first sign-in, a new password before anything else',
       render: (r, lang) => r.account.password(password(lang, 'mother', true)),
