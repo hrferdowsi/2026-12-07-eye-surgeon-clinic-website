@@ -67,10 +67,14 @@ export function phoneText(phone: Phone): string {
   return phone.startsWith('+98') ? formatPhone(phone, 'fa') : phone
 }
 
+/** The number keeps its digits in order (dir=ltr) and breaks between its groups only when it
+ *  cannot fit, at 200% text on a phone (staff.css .tel; bug cr-8-sit1-accessibility-3). */
 export function Tel({ phone }: { phone: Phone }): ReactElement {
   return (
     <a href={telHref(phone)}>
-      <bdi dir="ltr">{phoneText(phone)}</bdi>
+      <bdi dir="ltr" className="tel">
+        {phoneText(phone)}
+      </bdi>
     </a>
   )
 }

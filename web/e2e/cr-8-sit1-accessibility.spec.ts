@@ -82,6 +82,26 @@ for (const width of [320, 360]) {
     )
   })
 
+  // The Linux runner's fonts are wider than the Mac's: forcing a wide fallback font on the rows
+  // makes a phone number kept on one line reach past the screen on any machine (CI run
+  // 51228763115: the Tel link, "a spans -48 to 181").
+  test(`bug cr-8-sit1-accessibility-3: at ${String(width)} px with text at 200% in a wide fallback font the staff day rows' phone numbers stay on screen`, async ({
+    page,
+  }) => {
+    await big(page, gallery('staff-day'), width)
+    // Through the CSSOM: the page's policy refuses an injected style tag.
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll<HTMLElement>('.row, .row *'))
+        el.style.setProperty('font-family', 'monospace', 'important')
+      return document.fonts.ready
+    })
+    expect(await page.locator('.row a[href^="tel:"]').count()).toBeGreaterThan(0)
+    expect(await reachingPast(page)).toEqual([])
+    // The digits stay in order, left to right.
+    for (const bdi of await page.locator('.row a[href^="tel:"] bdi').all())
+      await expect(bdi).toHaveAttribute('dir', 'ltr')
+  })
+
   test(`bug cr-8-sit1-accessibility-3: at ${String(width)} px with text at 200% a name of one long word in the closures warning wraps`, async ({
     page,
   }) => {
@@ -93,6 +113,25 @@ for (const width of [320, 360]) {
     expect(await reachingPast(page)).toEqual([])
   })
 }
+
+test('bug cr-8-sit1-accessibility-3: at the default size every phone number in the staff day rows is one line', async ({
+  page,
+}) => {
+  for (const width of [320, 360, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto(gallery('staff-day'))
+    await page.evaluate(() => document.fonts.ready)
+    const tall = await page.evaluate(() =>
+      [...document.querySelectorAll('.row a[href^="tel:"] bdi')]
+        .filter((el) => {
+          const line = parseFloat(getComputedStyle(el).lineHeight)
+          return el.getBoundingClientRect().height > line * 1.5
+        })
+        .map((el) => el.textContent),
+    )
+    expect(tall, String(width)).toEqual([])
+  }
+})
 
 // ---------- 4: the about page's head ----------
 
