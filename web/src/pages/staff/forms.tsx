@@ -62,7 +62,29 @@ export function StaffBookingFormPage({
             <p>{t.bookingForm.taken}</p>
           </Notice>
         ) : null}
+        {/* (cr-8-T19; openapi 1.9.0) A routine visit is not booked with doctor 1. */}
+        {vm.form.problem === 'routine' ? (
+          <Notice danger role="alert">
+            <p>{t.visit.routine}</p>
+          </Notice>
+        ) : null}
         <Summary f={f} />
+        {/* (cr-8-T19) The calendar and the record booked for, from the page that opened the form. */}
+        {vm.doctor === undefined ? null : (
+          <p>
+            <input type="hidden" name="doctor" value={String(vm.doctor.id)} />
+            {t.visit.doctor} <bdi>{vm.doctor.name}</bdi>
+          </p>
+        )}
+        {vm.patient === undefined || vm.patient === null ? null : (
+          <p>
+            <input type="hidden" name="patient" value={String(vm.patient.id)} />
+            {t.visit.patient}{' '}
+            <bdi>
+              {vm.patient.first} {vm.patient.last}
+            </bdi>
+          </p>
+        )}
         {vm.fixedSlot === null ? (
           free.length === 0 ? (
             <Notice>
