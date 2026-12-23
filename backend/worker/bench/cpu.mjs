@@ -301,6 +301,18 @@ const routes = [
   },
   { name: 'GET /healthz', make: () => request('GET', '/healthz') },
   {
+    name: 'POST /staff/sign-in/ (staff, right password)',
+    setup: staffDiary,
+    make: (s) =>
+      request(
+        'POST',
+        '/staff/sign-in/',
+        { user: 'bench', pass: s.pass },
+        { origin: 'http://localhost' },
+      ),
+    expect: 303,
+  },
+  {
     name: 'GET /staff/day/{date}/ (staff, busy day)',
     setup: staffDiary,
     make: (s) => request('GET', `/staff/day/${s.day}/`, undefined, { cookie: s.cookie }),
@@ -309,62 +321,6 @@ const routes = [
     name: 'GET /staff/week/ (staff, current week)',
     setup: staffDiary,
     make: (s) => request('GET', '/staff/week/', undefined, { cookie: s.cookie }),
-  },
-  // (cr-8-T21) The portal. A name with "password hash" pays one PBKDF2, so it is read apart from
-  // the 5 ms page target; "(staff" keeps a signed-in route out of the public summary line.
-  { name: 'GET /sign-in/ (fa)', make: () => request('GET', '/sign-in/') },
-  { name: 'GET /en/sign-in/ (en)', make: () => request('GET', '/en/sign-in/') },
-  { name: 'GET /sign-up/', make: () => request('GET', '/sign-up/') },
-  {
-    name: 'POST /sign-in/ (password hash, unknown login)',
-    before: reset,
-    make: () =>
-      request(
-        'POST',
-        '/sign-in/',
-        { user: `nobody${String(serial)}@example.test`, pass: 'not-a-password' },
-        { origin: 'http://localhost' },
-      ),
-    expect: 401,
-  },
-  {
-    name: 'POST /sign-up/ (password hash)',
-    before: reset,
-    make: () =>
-      request(
-        'POST',
-        '/sign-up/',
-        {
-          first: 'سارا',
-          last: 'نمونه',
-          tel: `0912001${String(1000 + (serial % 9000))}`,
-          consent: 'on',
-          form_token: `bsignup${String(serial).padStart(12, '0')}`,
-        },
-        { origin: 'http://localhost' },
-      ),
-  },
-  {
-    name: 'POST /sign-in/ (staff, password hash, right password)',
-    setup: staffDiary,
-    make: (s) =>
-      request('POST', '/sign-in/', { user: 'bench', pass: s.pass }, { origin: 'http://localhost' }),
-    expect: 303,
-  },
-  {
-    name: 'GET /staff/admin/ (staff)',
-    setup: staffDiary,
-    make: (s) => request('GET', '/staff/admin/', undefined, { cookie: s.cookie }),
-  },
-  {
-    name: 'GET /staff/admin/users/new/ (staff)',
-    setup: staffDiary,
-    make: (s) => request('GET', '/staff/admin/users/new/', undefined, { cookie: s.cookie }),
-  },
-  {
-    name: 'GET /staff/patients/new/ (staff)',
-    setup: staffDiary,
-    make: (s) => request('GET', '/staff/patients/new/', undefined, { cookie: s.cookie }),
   },
 ]
 
