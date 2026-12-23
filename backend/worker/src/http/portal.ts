@@ -1,9 +1,9 @@
 // The patient portal's people (cr-8-T11; openapi.yaml /{plang}/portal/, /{plang}/portal/switch/,
 // /{plang}/portal/people/new/; P8, P9, P12; R65, R86; BA-57). Every query joins `login_patient`
 // on the acting login, so a record not linked to it is never read (P9: 404). The open record is
-// kept in the session (`session.current_patient`), never in an address. The home shows the people
-// and the next visit; its other parts (questions, next step, satisfaction) are cr-8-T23's and are
-// empty until then.
+// kept in the session (`session.current_patient`), never in an address. (cr-8-T23) The home also
+// shows the questions waiting, the next step and the satisfaction prompt; the visits and details
+// pages are in portal-pages.ts.
 import {
   addPersonForm,
   nameKey,
@@ -14,22 +14,28 @@ import {
   type CoreLang,
   type FieldError,
   type FormValues,
+  type PathwayStage,
   type PersonCardVM,
   type PortalBaseVM,
+  type PortalHomeVM,
   type PortalVisitRowVM,
   type Relationship,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import type { PortalSession } from '../auth/sessions.js'
 import {
+  allArchived,
   currentPatientOf,
+  doctors,
   first,
+  homeExtras,
   linkStatement,
   nextVisitOf,
   patientsOfLogin,
   setCurrentPatientStatement,
   takeFormToken,
 } from '../db/index.js'
+import { doctorRef } from '../diary/index.js'
 import { createPatient } from '../records/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -41,11 +47,12 @@ import {
   notFoundIn,
   sessionOf,
 } from './portal-staff.js'
+import { registerPortalPages, visitRowVM } from './portal-pages.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
 
-/** R72: a visit can be cancelled up to 2 hours before it starts. */
-const CANCEL_BEFORE = 2 * 3600
+/** R96: the satisfaction question is asked for a seen visit within this many days. */
+const SATISFACTION_DAYS = 14
 
 const instant = (seconds: number) => toInstant(new Date(seconds * 1000))
 
@@ -82,35 +89,57 @@ export async function portalBase(
 async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
   const session = sessionOf(ctx)
   const base = await portalBase(ctx, session, lang)
-  const visit = base.open === null ? null : await nextVisitOf(ctx.db, base.open.id, ctx.now)
+  const open = base.open
+  const [visit, extras, archived, cals] = await Promise.all([
+    open === null ? Promise.resolve(null) : nextVisitOf(ctx.db, open.id, ctx.now),
+    open === null
+      ? Promise.resolve(null)
+      : homeExtras(ctx.db, open.id, ctx.now - SATISFACTION_DAYS * 86_400),
+    open === null ? allArchived(ctx.db, actorOf(session)) : Promise.resolve(false),
+    doctors(ctx.db),
+  ])
   const next: PortalVisitRowVM | null =
     visit === null
       ? null
-      : {
-          bookingId: visit.id,
-          startsAt: instant(visit.starts_at),
-          endsAt: instant(visit.ends_at),
-          doctor: {
-            id: visit.doctor_id,
-            // Doctor 1's name is the configured one (R5); other calendars carry their own.
-            name:
-              (lang === 'fa' ? visit.name_fa : visit.name_en) ||
-              (visit.doctor_id === 1 ? ctx.config.doctor.name[lang] : ''),
-            role: 'doctor',
-            title: visit.title,
-          },
-          reason: visit.reason,
+      : visitRowVM(ctx, lang, {
+          ...visit,
+          patient_id: open?.id ?? 0,
           status: 'booked',
-          cancellable: visit.starts_at - ctx.now > CANCEL_BEFORE,
+          visit_state: null,
+        })
+  // R95: the open follow-up's due date and the stage, while either is set.
+  const stage = (extras?.stage ?? 'none') as PathwayStage
+  const nextStep: PortalHomeVM['nextStep'] =
+    extras === null || (extras.due_on === null && stage === 'none')
+      ? null
+      : {
+          dueOn: extras.due_on,
+          note: '',
+          stage,
+          surgery:
+            stage === 'surgery_booked' && extras.surgery_date !== null
+              ? { date: extras.surgery_date, place: extras.place_key ?? '' }
+              : null,
+        }
+  // R96: a seen visit within 14 days that has no answer.
+  const seenDoctor = cals.find((d) => d.id === extras?.seen_doctor)
+  const satisfaction: PortalHomeVM['satisfaction'] =
+    extras?.seen_id == null || extras.seen_at === null || seenDoctor === undefined
+      ? null
+      : {
+          bookingId: extras.seen_id,
+          startsAt: instant(extras.seen_at),
+          doctor: doctorRef(ctx.config, seenDoctor, lang),
         }
   return portalPage(
     200,
     portalRenderer(ctx).portal.home({
       ...base,
+      allArchived: archived,
       next,
-      questionsWaiting: 0,
-      nextStep: null,
-      satisfaction: null,
+      questionsWaiting: extras?.questions ?? 0,
+      nextStep,
+      satisfaction,
     }),
   )
 }
@@ -266,5 +295,7 @@ export function registerPortal(routes: RouteTable): void {
     registerHome(routes, lang)
     registerSwitch(routes, lang)
     registerAddPerson(routes, lang)
+    // cr-8-T23: visits, cancel, details and the change request.
+    registerPortalPages(routes, lang)
   }
 }

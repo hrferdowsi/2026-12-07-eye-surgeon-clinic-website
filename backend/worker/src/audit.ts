@@ -32,6 +32,14 @@ export type AuditAction =
   | 'visit_check_in'
   | 'visit_link'
   | 'visit_state'
+  // cr-8-T23: a patient cancels a visit (R72); a patient asks to change details (R82).
+  | 'booking_cancel'
+  | 'change_request'
+  // cr-8-T16: the admin starts and ends acting as another user (R58, P13).
+  | 'act_start'
+  | 'act_end'
+  // cr-8-T17b: a booking moved to another doctor at the same time (R68).
+  | 'booking_move'
 
 export interface AuditCtx {
   db: D1Database

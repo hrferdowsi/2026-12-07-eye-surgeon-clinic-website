@@ -13,6 +13,14 @@ import {
   type PortalRenderer,
   type Renderer,
   type SiteConfig,
+  type StaffBookingFormVM,
+  type StaffClosuresVM,
+  type StaffConfirmVM,
+  type StaffDayVM,
+  type StaffEditVM,
+  type StaffFindVM,
+  type StaffRequestsVM,
+  type StaffWeekVM,
 } from '@clinic/shared/core'
 import { createElement, type ReactElement } from 'react'
 import type { RenderData } from './render-data.js'
@@ -34,8 +42,15 @@ import { StaffDayPage } from './pages/staff/day.js'
 import { StaffBookingFormPage, StaffClosuresPage, StaffEditPage } from './pages/staff/forms.js'
 import { StaffFindPage, StaffRequestsPage, StaffSignInPage } from './pages/staff/lists.js'
 import type { StaffCtx } from './pages/staff/parts.js'
+import {
+  StaffViewProvider,
+  isPortalChrome,
+  staffView,
+  type AnyStaffChrome,
+  type WithChrome,
+} from './pages/staff/view.js'
 import { StaffWeekPage } from './pages/staff/week.js'
-import { staffFa } from './i18n/staff.js'
+import { staffFa, type StaffDict } from './i18n/staff.js'
 import { renderDocument } from './shell.js'
 import type { PortalCtx } from './components/portal-chrome.js'
 import { portalDict, type PortalPage, type PortalSection } from './i18n/portal.js'
@@ -46,9 +61,26 @@ import {
   SignUpPage,
 } from './pages/account/account.js'
 import { PlaceholderPage } from './pages/portal/placeholder.js'
+import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
+
+/** (cr-8-T14a) The cr-7 staff renderers: each takes the cr-7 `StaffChromeVM` (the Persian staff
+ *  frame) or the portal's `PortalChromeVM` (the portal chrome, in `chrome.lang`). */
+export interface StaffPagesRenderer {
+  signIn: Renderer['staff']['signIn']
+  day(vm: WithChrome<StaffDayVM>): string
+  find(vm: WithChrome<StaffFindVM>): string
+  requests(vm: WithChrome<StaffRequestsVM>): string
+  bookingForm(vm: WithChrome<StaffBookingFormVM>): string
+  confirm(vm: WithChrome<StaffConfirmVM>): string
+  edit(vm: WithChrome<StaffEditVM>): string
+  closures(vm: WithChrome<StaffClosuresVM>): string
+  week(vm: WithChrome<StaffWeekVM>): string
+}
+/** What web/ gives the server: the contract's renderers, the staff ones widened (above). */
+export type WebRenderer = Omit<Renderer, 'staff'> & PortalRenderer & { staff: StaffPagesRenderer }
 
 export interface RendererInputs {
   /** OUT_DIR/manifest.json, parsed: the served asset paths. */
@@ -63,7 +95,7 @@ export function createRendererFrom({
   manifest,
   config,
   renderData: data,
-}: RendererInputs): Renderer & PortalRenderer {
+}: RendererInputs): WebRenderer {
   // (cr-7-T14) The Tajik words made at build time: the Worker's Intl has none.
   installTgWords(data.locale?.tg)
   const asset = (name: string) => manifest.assets[name] ?? ''
@@ -122,9 +154,8 @@ export function createRendererFrom({
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
 
-  // Staff pages (W9): Persian only, the staff stylesheet, never indexed, forms.js for the
-  // dialogs and the 15 s rule; no site.js (no menu or scroll motion on the staff side).
-  const staffCtx: StaffCtx = { config, areas: data.areas.fa }
+  // Staff pages (W9): the staff stylesheet, never indexed, forms.js for the dialogs and the 15 s
+  // rule; no site.js (no menu or scroll motion on the staff side).
   const staffPage = (title: string, body: ReactElement): string =>
     renderDocument({
       lang: 'fa',
@@ -137,6 +168,35 @@ export function createRendererFrom({
       children: body,
     })
   const t = staffFa
+  /** (cr-8-T14a) A cr-7 staff page: with the cr-7 chrome, the Persian staff document; with the
+   *  portal's, the portal document in `chrome.lang` (P1, P2) with forms.js and session.js. The
+   *  page reads its language, dates, paths and role from the staff view. */
+  const staffDoc = (
+    chrome: AnyStaffChrome,
+    title: (t: StaffDict) => string,
+    page: (ctx: StaffCtx) => ReactElement,
+  ): string => {
+    const portal = isPortalChrome(chrome) ? chrome : null
+    const lang: CoreLang = portal?.lang ?? 'fa'
+    const view = staffView(config, lang, portal)
+    const body = createElement(
+      StaffViewProvider,
+      { value: view },
+      page({ config, areas: data.areas[lang] }),
+    )
+    if (portal === null) return staffPage(title(view.t), body)
+    return renderDocument({
+      lang,
+      title: `${title(view.t)} | ${config.doctor.name[lang]}`,
+      css: data.css.portal ?? data.css.staff,
+      font: asset(fontFor(lang).name),
+      formsScript: asset('forms.js'),
+      scripts: [asset('session.js')].filter((x) => x !== ''),
+      noindex: true,
+      bodyClass: 'staff portal',
+      children: body,
+    })
+  }
 
   // (cr-8-T6) Portal pages (P1, P2): Persian or English, the portal stylesheet, never indexed
   // (noindex here and X-Robots-Tag from the server), not in the sitemap or the service worker's
@@ -219,8 +279,18 @@ export function createRendererFrom({
     },
     staffPortal: {
       link: later('link', 'staffVisits'),
-      newPatient: later('newPatient', 'patients'),
-      similar: later('similar', 'patients'),
+      newPatient: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.record.heading,
+          () => createElement(StaffNewPatientPage, { vm }),
+        ),
+      similar: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.record.similarHeading,
+          () => createElement(StaffSimilarPage, { vm }),
+        ),
       oneTimePassword: otp,
       record: later('staffRecord', 'patients'),
       versions: later('versions', 'patients'),
@@ -320,29 +390,63 @@ export function createRendererFrom({
       ),
     error,
     staff: {
-      signIn: (vm) => staffPage(t.signIn.heading, createElement(StaffSignInPage, { config, vm })),
-      day: (vm) => staffPage(t.tabs.day, createElement(StaffDayPage, { ctx: staffCtx, vm })),
-      find: (vm) => staffPage(t.find.heading, createElement(StaffFindPage, { ctx: staffCtx, vm })),
-      requests: (vm) =>
-        staffPage(t.requests.heading, createElement(StaffRequestsPage, { ctx: staffCtx, vm })),
-      bookingForm: (vm) =>
+      signIn: (vm) =>
         staffPage(
-          vm.requestId === null ? t.bookingForm.heading : t.bookingForm.headingRequest,
-          createElement(StaffBookingFormPage, { ctx: staffCtx, vm }),
+          t.signIn.heading,
+          createElement(
+            StaffViewProvider,
+            { value: staffView(config, 'fa', null) },
+            createElement(StaffSignInPage, { config, vm }),
+          ),
+        ),
+      day: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.tabs.day,
+          (ctx) => createElement(StaffDayPage, { ctx, vm }),
+        ),
+      find: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.find.heading,
+          (ctx) => createElement(StaffFindPage, { ctx, vm }),
+        ),
+      requests: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.requests.heading,
+          (ctx) => createElement(StaffRequestsPage, { ctx, vm }),
+        ),
+      bookingForm: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => (vm.requestId === null ? d.bookingForm.heading : d.bookingForm.headingRequest),
+          (ctx) => createElement(StaffBookingFormPage, { ctx, vm }),
         ),
       confirm: (vm) =>
-        staffPage(
-          vm.action === 'cancel' ? t.confirm.cancelYes : t.edit.deleteHeading,
-          createElement(StaffConfirmPage, { ctx: staffCtx, vm }),
+        staffDoc(
+          vm.chrome,
+          (d) => (vm.action === 'cancel' ? d.confirm.cancelYes : d.edit.deleteHeading),
+          (ctx) => createElement(StaffConfirmPage, { ctx, vm }),
         ),
       edit: (vm) =>
-        staffPage(
-          vm.target.kind === 'booking' ? t.edit.booking : t.edit.request,
-          createElement(StaffEditPage, { ctx: staffCtx, vm }),
+        staffDoc(
+          vm.chrome,
+          (d) => (vm.target.kind === 'booking' ? d.edit.booking : d.edit.request),
+          (ctx) => createElement(StaffEditPage, { ctx, vm }),
         ),
       closures: (vm) =>
-        staffPage(t.closures.heading, createElement(StaffClosuresPage, { ctx: staffCtx, vm })),
-      week: (vm) => staffPage(t.tabs.week, createElement(StaffWeekPage, { ctx: staffCtx, vm })),
+        staffDoc(
+          vm.chrome,
+          (d) => d.closures.heading,
+          (ctx) => createElement(StaffClosuresPage, { ctx, vm }),
+        ),
+      week: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.tabs.week,
+          (ctx) => createElement(StaffWeekPage, { ctx, vm }),
+        ),
     },
   }
 }

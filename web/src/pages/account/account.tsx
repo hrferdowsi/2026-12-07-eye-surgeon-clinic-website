@@ -599,7 +599,7 @@ export function OneTimePasswordPage({
       </AccountFrame>
     )
   return (
-    <PortalFrame ctx={ctx} chrome={vm.chrome} section="patients">
+    <PortalFrame ctx={ctx} chrome={vm.chrome} section="patients" search={false}>
       <div className="stack-l">
         <h1 tabIndex={-1} data-focus="" className="noprint">
           {a.otpHeadingStaff}

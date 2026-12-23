@@ -25,15 +25,26 @@ export interface PortalSession {
   csrf: string
   mustChange: boolean
   createdAt: number
-  /** The login the admin acts as (R58, cr-8-T16); null when not acting. */
+  /** The login the admin acts as (R58, cr-8-T16); null when not acting. While acting, `role`,
+   *  `signIn`, `email`, `nameFa` and `nameEn` are the acted-as login's (every permission and
+   *  query uses it, P13) and `loginId` stays the admin's (written as `acting_admin`). */
   actingAs: number | null
+  /** (cr-8-T16) While acting: when it started (UTC seconds) and the admin's names; else null. */
+  actingSince: number | null
+  admin: { signIn: string; nameFa: string; nameEn: string } | null
 }
+
+/** P13: acting ends 30 minutes after it started, checked on every request. */
+export const ACT_SECONDS = 30 * 60
 
 export type SessionLookup =
   | { kind: 'none' }
   /** A cookie was sent but names no live session: unknown, idle, past 12 hours or disabled. */
   | { kind: 'ended' }
-  | { kind: 'ok'; session: PortalSession }
+  /** `endedAct`: the login the session was acting as when its 30 minutes are over, or that
+   *  login was disabled meanwhile; `session` is then the admin's own, and the guard ends the act
+   *  (P13). Null otherwise. */
+  | { kind: 'ok'; session: PortalSession; endedAct: number | null }
 
 /** SHA-256 of the cookie value, in hex. */
 export async function tokenHash(token: string): Promise<string> {
@@ -75,20 +86,44 @@ export async function sessionOf(
     return { kind: 'ended' }
   }
   await touchSession(db, row.id, now)
+  const own: PortalSession = {
+    id: row.id,
+    loginId: row.account_id,
+    role: row.role,
+    signIn: row.sign_in,
+    email: row.email,
+    nameFa: row.name_fa,
+    nameEn: row.name_en,
+    csrf: row.csrf,
+    mustChange: row.must_change === 1,
+    createdAt: row.created_at,
+    actingAs: null,
+    actingSince: null,
+    admin: null,
+  }
+  if (row.acting_as === null) return { kind: 'ok', session: own, endedAct: null }
+  // R58, P13: only an admin acts, never as an admin, for at most 30 minutes.
+  const live =
+    row.role === 'admin' &&
+    row.acting_since !== null &&
+    row.acting_since + ACT_SECONDS > now &&
+    row.a_status === 'active' &&
+    row.a_role !== null &&
+    row.a_role !== 'admin'
+  if (!live || row.a_role === null) return { kind: 'ok', session: own, endedAct: row.acting_as }
   return {
     kind: 'ok',
+    endedAct: null,
     session: {
-      id: row.id,
-      loginId: row.account_id,
-      role: row.role,
-      signIn: row.sign_in,
-      email: row.email,
-      nameFa: row.name_fa,
-      nameEn: row.name_en,
-      csrf: row.csrf,
-      mustChange: row.must_change === 1,
-      createdAt: row.created_at,
+      ...own,
+      role: row.a_role,
+      signIn: row.a_sign_in ?? '',
+      email: row.a_email,
+      nameFa: row.a_name_fa ?? '',
+      nameEn: row.a_name_en ?? '',
       actingAs: row.acting_as,
+      actingSince: row.acting_since,
+      admin: { signIn: row.sign_in, nameFa: row.name_fa, nameEn: row.name_en },
     },
   }
 }

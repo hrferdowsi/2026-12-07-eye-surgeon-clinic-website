@@ -1,13 +1,14 @@
-// S19, R35: the week's counts, Saturday to Friday.
+// S19, R35: the week's counts, Saturday to Friday. (cr-8-T14a) In the page's language.
 import { instantOf, paths, type HeardFrom, type StaffWeekVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { dayLabel } from '../../format-time.js'
-import { staffFa as t } from '../../i18n/staff.js'
-import { Notice, StaffFrame, n, reasonName, type StaffCtx } from './parts.js'
+import { Notice, StaffFrame, reasonName, type StaffCtx } from './parts.js'
+import { useStaff, type WithChrome } from './view.js'
 
 const SIX_DAYS = 6 * 86_400_000
 
 function Table({ rows }: { rows: [string, number][] }): ReactElement {
+  const { n } = useStaff()
   return (
     <table className="hours">
       <tbody>
@@ -22,39 +23,38 @@ function Table({ rows }: { rows: [string, number][] }): ReactElement {
   )
 }
 
-export function StaffWeekPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffWeekVM }): ReactElement {
+export function StaffWeekPage({
+  ctx,
+  vm,
+}: {
+  ctx: StaffCtx
+  vm: WithChrome<StaffWeekVM>
+}): ReactElement {
+  const s = useStaff()
+  const { t, n } = s
   const start = instantOf(vm.weekStart)
   const end = new Date(Date.parse(start) + SIX_DAYS).toISOString()
-  const range = `${dayLabel(start, 'fa')} تا ${dayLabel(end, 'fa')}`
+  const range = t.week.range(dayLabel(start, s.lang), dayLabel(end, s.lang))
   const share = vm.openTimes === 0 ? 0 : Math.round((vm.bookedTimes / vm.openTimes) * 100)
   const reasons = [...ctx.areas.map((a) => a.id), 'other']
     .filter((id) => (vm.byReason[id] ?? 0) > 0)
-    .map((id): [string, number] => [reasonName(ctx, id), vm.byReason[id] ?? 0])
+    .map((id): [string, number] => [reasonName(ctx, t, id), vm.byReason[id] ?? 0])
   const heard = [...(Object.keys(t.sources) as HeardFrom[]), 'none' as const]
     .filter((k) => (vm.byHeardFrom[k] ?? 0) > 0)
     .map((k): [string, number] => [
       k === 'none' ? t.week.notSaid : t.sources[k],
       vm.byHeardFrom[k] ?? 0,
     ])
-  const regions = new Intl.DisplayNames(['fa'], { type: 'region' })
-  const country = (c: string) => {
-    if (!/^[A-Z]{2}$/.test(c)) return c
-    try {
-      return regions.of(c) ?? c
-    } catch {
-      return c
-    }
-  }
   return (
     <StaffFrame chrome={vm.chrome} tab="week">
       <div className="daybar">
         <h1>{t.week.heading(range)}</h1>
         <div className="btn-row">
-          <a className="btn btn--line btn--s" href={paths.staff.weekOf(vm.previous)}>
+          <a className="btn btn--line btn--s" href={s.path(paths.staff.weekOf(vm.previous))}>
             {t.week.previous}
           </a>
           {vm.next === null ? null : (
-            <a className="btn btn--line btn--s" href={paths.staff.weekOf(vm.next)}>
+            <a className="btn btn--line btn--s" href={s.path(paths.staff.weekOf(vm.next))}>
               {t.week.next}
             </a>
           )}
@@ -67,7 +67,7 @@ export function StaffWeekPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffWeekVM }): 
         </div>
         <div>
           <dt>{t.week.ofOpen(n(vm.openTimes))}</dt>
-          <dd>{`${n(share)}٪`}</dd>
+          <dd>{t.week.percent(n(share))}</dd>
         </div>
         <div>
           <dt>{t.week.requests}</dt>
@@ -116,8 +116,8 @@ export function StaffWeekPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffWeekVM }): 
             <p className="small soft">
               {t.week.abroadLine}{' '}
               {vm.requestsAbroad
-                .map((r) => t.week.abroadItem(country(r.country), n(r.total), n(r.answered)))
-                .join('، ')}
+                .map((r) => t.week.abroadItem(s.country(r.country), n(r.total), n(r.answered)))
+                .join(t.sep)}
               .
             </p>
           )}

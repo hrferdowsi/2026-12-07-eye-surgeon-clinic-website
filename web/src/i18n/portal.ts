@@ -71,6 +71,8 @@ export interface PortalDict {
   sections: Record<PortalSection, string>
   /** "3 unread": the hidden words after a section's count. */
   countHidden: string
+  /** (cr-8-T14b) The patient search under the sections of every staff page (DS-61). */
+  search: { label: string; find: string }
   acting: {
     region: string
     text: (name: string, role: string) => [string, string, string]
@@ -185,6 +187,7 @@ const fa: PortalDict = {
   },
   // (proposal)
   countHidden: 'تازه',
+  search: { label: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده', find: 'یافتن' },
   acting: {
     region: 'کار به جای کاربر دیگر',
     text: (name, role) => [
@@ -402,6 +405,7 @@ const en: PortalDict = {
     admin: 'Admin',
   },
   countHidden: 'new',
+  search: { label: 'Search by name, phone or patient number', find: 'Find' },
   acting: {
     region: 'Acting as another user',
     text: (name, role) => [

@@ -167,6 +167,168 @@ describe('cr-8-T17: a calendar per doctor (R68, BA-60)', () => {
   })
 })
 
+describe('cr-8-T17b: a booking moves to another doctor at the same time (R68, BA-60; openapi 1.9.0)', () => {
+  /** An assistant, a second doctor working Saturday 16:00 to 17:00, and doctor 1's bookings. */
+  async function setUp() {
+    const s = await portalAs(d1(), 'assistant')
+    const second = await addDoctor(s, 'doctor')
+    await s.post(`/staff/doctors/${String(second)}/hours/`, {
+      sat_opens: '16:00',
+      sat_closes: '17:00',
+      slot_minutes: '15',
+    })
+    let phones = 20
+    const onDoctor = async (time: string, doctor = 1): Promise<number> => {
+      phones += 1
+      const res = await s.post(
+        '/staff/bookings/',
+        staffBooking(time, doctor, `0912 000 00${String(phones)}`),
+      )
+      expect(res.statusCode).toBe(303)
+      const made = await row<{ id: number }>(
+        s.db,
+        `SELECT id FROM booking WHERE doctor_id = ${String(doctor)} AND starts_at = ${String(tehran(`${SATURDAY}T${time}`))}`,
+      )
+      if (made === null) throw new Error('booking not stored')
+      return made.id
+    }
+    const moves = () => rows(s.db, "SELECT action, fields FROM audit WHERE action = 'booking_move'")
+    const doctorOf = async (id: number) =>
+      (
+        await row<{ doctor_id: number }>(
+          s.db,
+          `SELECT doctor_id FROM booking WHERE id = ${String(id)}`,
+        )
+      )?.doctor_id
+    return { s, second, onDoctor, moves, doctorOf }
+  }
+
+  it('R68/BA-60: a booking at 16:00 moved to a doctor free at 16:00 gets that doctor and writes booking_move; 303 saved to its day or to `back`', async () => {
+    const { s, second, onDoctor, moves, doctorOf } = await setUp()
+    const id = await onDoctor('16:00')
+    const res = await s.post(`/staff/bookings/${String(id)}/move/`, { doctor: String(second) })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe(`/staff/day/${SATURDAY}/`)
+    expect(await doctorOf(id)).toBe(second)
+    expect(await moves()).toEqual([{ action: 'booking_move', fields: 'doctor' }])
+    expect(await row(s.db, 'SELECT notice FROM staff_notice')).toEqual({ notice: 'saved' })
+    // Back to doctor 1, under /en/, returning to a day path; any other `back` is ignored.
+    const back = await s.post(`/en/staff/bookings/${String(id)}/move/`, {
+      doctor: '1',
+      back: `/en/staff/day/${SATURDAY}/1/`,
+    })
+    expect(back.headers.location).toBe(`/en/staff/day/${SATURDAY}/1/`)
+    expect(await doctorOf(id)).toBe(1)
+    const elsewhere = await s.post(`/staff/bookings/${String(id)}/move/`, {
+      doctor: String(second),
+      back: 'https://example.com/',
+    })
+    expect(elsewhere.headers.location).toBe(`/staff/day/${SATURDAY}/`)
+    // The same doctor as now: nothing changes, the same 303, no audit line.
+    const same = await s.post(`/staff/bookings/${String(id)}/move/`, { doctor: String(second) })
+    expect(same.statusCode).toBe(303)
+    expect(same.headers.location).toBe(`/staff/day/${SATURDAY}/`)
+    expect(await moves()).toHaveLength(3)
+  })
+
+  it('BA-60: to a doctor with a booked booking, a closure or no hours at that time answers 409 problem taken and changes nothing', async () => {
+    const { s, second, onDoctor, moves, doctorOf } = await setUp()
+    const none = await addDoctor(s, 'doctor', 'Empty')
+    await onDoctor('16:15', second)
+    const busy = await onDoctor('16:15')
+    const closed = await onDoctor('16:30')
+    const offGrid = await onDoctor('17:30')
+    expect(
+      (
+        await s.post('/staff/closures/', {
+          date: SATURDAY,
+          span: 'hours',
+          from: '16:30',
+          to: '16:45',
+          doctor: String(second),
+        })
+      ).statusCode,
+    ).toBe(303)
+    const cases: [number, number][] = [
+      [busy, second],
+      [closed, second],
+      [offGrid, second],
+      [busy, none],
+    ]
+    for (const [id, doctor] of cases) {
+      const res = await s.post(`/staff/bookings/${String(id)}/move/`, { doctor: String(doctor) })
+      expect(res.statusCode, `${String(id)} to ${String(doctor)}`).toBe(409)
+      const day = staffVm(s.calls, 'staff.day')
+      expect(day.problem).toBe('taken')
+      expect(day.date).toBe(SATURDAY)
+      expect(await doctorOf(id)).toBe(1)
+    }
+    // A whole-office closure closes every doctor.
+    const office = await onDoctor('16:45')
+    await s.post('/staff/closures/', { date: SATURDAY, span: 'hours', from: '16:45', to: '17:00' })
+    expect(
+      (await s.post(`/staff/bookings/${String(office)}/move/`, { doctor: String(second) }))
+        .statusCode,
+    ).toBe(409)
+    expect(await moves()).toEqual([])
+  })
+
+  it('BA-60: a cancelled booking is 409 not_booked, an arrived one 409 already; unknown booking or doctor and an inactive doctor 404; no doctor 422', async () => {
+    const { s, second, onDoctor, moves, doctorOf } = await setUp()
+    const cancelled = await onDoctor('16:00')
+    await s.db
+      .prepare("UPDATE booking SET status = 'cancelled' WHERE id = ?1")
+      .bind(cancelled)
+      .run()
+    const arrived = await onDoctor('16:15')
+    const p = await insertPatient(s.db, {
+      number: '2400001',
+      first: 'Sample',
+      last: 'Moved',
+      key: 'samplemoved',
+    })
+    await s.db
+      .prepare(
+        "UPDATE booking SET patient_id = ?1, visit_state = 'arrived', arrived_at = 1 WHERE id = ?2",
+      )
+      .bind(p, arrived)
+      .run()
+    const move = (id: number, body: Record<string, string>) =>
+      s.post(`/staff/bookings/${String(id)}/move/`, body)
+
+    expect((await move(cancelled, { doctor: String(second) })).statusCode).toBe(409)
+    expect(staffVm(s.calls, 'staff.day').problem).toBe('not_booked')
+    expect((await move(arrived, { doctor: String(second) })).statusCode).toBe(409)
+    expect(staffVm(s.calls, 'staff.day').problem).toBe('already')
+
+    const free = await onDoctor('16:30')
+    expect((await move(999_999, { doctor: String(second) })).statusCode).toBe(404)
+    expect((await move(free, { doctor: '999' })).statusCode).toBe(404)
+    const inactive = await addDoctor(s, 'doctor', 'Gone')
+    await s.db.prepare('UPDATE doctor SET active = 0 WHERE id = ?1').bind(inactive).run()
+    expect((await move(free, { doctor: String(inactive) })).statusCode).toBe(404)
+    expect((await move(free, {})).statusCode).toBe(422)
+    expect((await move(free, { doctor: 'two' })).statusCode).toBe(422)
+    expect(staffVm(s.calls, 'staff.day').problem).toBeNull()
+    expect(await doctorOf(free)).toBe(1)
+    expect(await moves()).toEqual([])
+    // GET of the path goes to the day.
+    expect((await s.get(`/staff/bookings/${String(free)}/move/`)).headers.location).toBe(
+      '/staff/day/',
+    )
+  })
+
+  it('openapi 1.9.0: routine on doctor 1 in the staff booking form answers 422 with problem routine, no field error, nothing stored', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const res = await s.post('/staff/bookings/', { ...staffBooking('16:00', 1), reason: 'routine' })
+    expect(res.statusCode).toBe(422)
+    const form = staffVm(s.calls, 'staff.bookingForm').form
+    expect(form.problem).toBe('routine')
+    expect(form.errors).toEqual([])
+    expect(await count(s.db, 'booking')).toBe(0)
+  })
+})
+
 describe('cr-8-T17: the public booking (R91/BA-81, R71/BA-64, R92/BA-83)', () => {
   const book = (t: TestWorker, url: string, over: Record<string, string> = {}) =>
     post(t.app, url, { ...BODIES.booking, ...over })
