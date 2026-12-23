@@ -191,10 +191,13 @@ Wrangler prints comes without it.
 ## 9. Manual export (your own copy)
 
 Time Travel is shorter than the 30 days the clinic's own backup kept. Take a copy now and then
-(for example weekly) and keep it off the Mac's synced folders; it holds patient data:
+(for example weekly); it holds patient data, so it goes outside the repository folder and
+outside the Mac's synced folders (Desktop, Documents, iCloud Drive). The first line makes the
+folder, readable by you only:
 
 ```
-npx wrangler d1 export clinic --remote -c deploy/d1-remote.toml --output=clinic-$(date +%F).sql
+mkdir -p "$HOME/clinic-backups" && chmod 700 "$HOME/clinic-backups"
+npx wrangler d1 export clinic --remote -c deploy/d1-remote.toml --output="$HOME/clinic-backups/clinic-$(date +%F).sql"
 ```
 
 The file is plain SQL. Treat it like the database: encrypt it or keep it on an encrypted disk,
