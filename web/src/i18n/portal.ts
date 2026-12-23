@@ -133,10 +133,14 @@ export interface PortalDict {
     copied: string
     written: string
     giveIt: string
+    /** (bug cr-8-sit2-functional-2) The same for a staff login. */
+    giveItStaff: string
     print: string
     back: string
     slip: {
       page: string
+      /** A staff login's slip: the sign-in page, not the patient page. */
+      pageStaff: string
       number: string
       otp: string
       first: string
@@ -294,11 +298,15 @@ const fa: PortalDict = {
     copied: 'رمز رونوشت شد.',
     written: 'یادداشت کردم؛ ورود',
     giveIt: 'آن را به بیمار بدهید یا برایش بنویسید.',
+    // (proposal)
+    giveItStaff: 'آن را به صاحب این ورود بدهید یا برایش بنویسید.',
     print: 'چاپ برگهٔ ورود',
     // (proposal)
     back: 'بازگشت',
     slip: {
       page: 'ورود به صفحهٔ بیمار:',
+      // (proposal)
+      pageStaff: 'صفحهٔ ورود:',
       number: 'شمارهٔ پرونده:',
       otp: 'رمز یک‌بارمصرف:',
       first: 'در اولین ورود، رمز تازه‌ای انتخاب کنید که فقط خودتان بدانید.',
@@ -516,10 +524,14 @@ const en: PortalDict = {
     copied: 'The password is copied.',
     written: 'I have written it down. Sign in',
     giveIt: 'Give it to the patient or write it down for them.',
+    // (proposal)
+    giveItStaff: 'Give it to the person this sign-in belongs to, or write it down for them.',
     print: 'Print the sign-in slip',
     back: 'Back',
     slip: {
       page: 'Patient page:',
+      // (proposal)
+      pageStaff: 'Sign-in page:',
       number: 'Patient number:',
       otp: 'One-time password:',
       first: 'At your first sign-in, choose a new password that only you know.',

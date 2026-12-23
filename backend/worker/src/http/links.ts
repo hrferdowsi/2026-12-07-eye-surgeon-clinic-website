@@ -120,7 +120,9 @@ async function newSelfLogin(
   await ctx.db.batch([
     newLoginWithOtp(ctx.db, otp, {
       signIn: p.number,
-      email: null,
+      // cr-8-sit3-functional-2 (R50): the record's email, when no other login holds it.
+      email: p.email,
+      emailIfFree: true,
       role: 'patient',
       nameFa: '',
       nameEn: '',

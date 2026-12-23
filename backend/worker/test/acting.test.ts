@@ -119,6 +119,9 @@ describe('cr-8-T16: what acting may not do, and how it ends (BA-48, P13)', () =>
       again: 'a long enough new password',
     })
     expect(pass.statusCode).toBe(403)
+    // cr-8-sit3-regression-2 (1.11.0 P13): the page is refused too, in both languages.
+    expect((await admin.get('/password/')).statusCode).toBe(403)
+    expect((await admin.get('/en/password/')).statusCode).toBe(403)
     expect((await admin.get('/staff/admin/')).statusCode).toBe(403)
     expect((await admin.get('/en/staff/admin/act/')).statusCode).toBe(403)
     expect((await act(disabled.loginId)).statusCode).toBe(403)

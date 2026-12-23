@@ -140,6 +140,25 @@ describe('cr-8-T4: the guard of every portal path (P2, P6, P11)', () => {
     expect(res.body).toBe('')
   })
 
+  it('cr-8-sit2-pen-03 (P2): the account paths without their slash answer 308 with no-store and noindex', async () => {
+    const t = await staffApp()
+    for (const path of [
+      '/sign-in',
+      '/sign-up',
+      '/sign-up/done',
+      '/password',
+      '/sign-out',
+      '/en/sign-in',
+      '/en/password',
+    ]) {
+      const res = await t.app.inject({ method: 'GET', url: path })
+      expect(res.statusCode, path).toBe(308)
+      expect(res.headers.location).toBe(`${path}/`)
+      expect(res.headers['cache-control'], path).toBe('no-store')
+      expect(res.headers['x-robots-tag'], path).toBe('noindex')
+    }
+  })
+
   it('/staff/sign-in/ and /staff/sign-out/ answer 308 to /sign-in/ and /sign-out/, GET and POST, session or not', async () => {
     const t = await staffApp()
     const s = await signedIn(t)

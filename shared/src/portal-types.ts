@@ -163,6 +163,15 @@ export type PortalFieldName =
   | 'request'
   | 'status'
   | 'follow_up'
+  // (1.12.0, change request admin-filters) the admin's filters, refilled (AdminAuditVM.filter,
+  // AdminUsersVM.filter):
+  | 'action'
+  | 'from_year'
+  | 'from_month'
+  | 'from_day'
+  | 'to_year'
+  | 'to_month'
+  | 'to_day'
 /** cr-8 codes, added to `FieldErrorCode`: `mismatch` (again), `weak` (new password equals the
  *  one-time password, sign-in number or email), `checksum` (national code), `taken` (email of
  *  another login). */

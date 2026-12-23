@@ -157,7 +157,7 @@ describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
     for (const lang of LANGS) {
       const t = dict(lang)
       const [a = '', b = '', c = ''] = rows(page(lang, 'portal-staff-patients'))
-      expect(text(a)).toContain(t.patients.born(lang === 'fa' ? '۱۹۸۹' : '1989'))
+      expect(text(a)).toContain(t.patients.born(lang === 'fa' ? '۱۳۶۷' : '1988'))
       expect(a).toContain('href="tel:+989120000011"')
       expect(text(a)).toContain(t.patients.verified)
       expect(text(a)).toContain(`${t.patients.stage}: ${t.patients.stages.surgery_booked}`)
