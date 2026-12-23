@@ -790,7 +790,13 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     const t = await staffApp()
     const s = await signedIn(t)
     const other = await addLogin(t, 'reza', 'reza password 1', { role: 'assistant' })
-    await t.db.prepare('UPDATE session SET acting_as = ?1').bind(other).run()
+    // (cr-8-T16, D41) An act has its reason and start time; one without a start has ended.
+    await t.db
+      .prepare(
+        "UPDATE session SET acting_as = ?1, acting_reason = 'Sample reason', acting_since = ?2",
+      )
+      .bind(other, NOW)
+      .run()
     const before = await row(t.db, 'SELECT password_hash FROM login WHERE id = 1')
     const res = await s.post('/password/', {
       current: PASS,

@@ -1,8 +1,12 @@
 // What every staff page shares (W9; design-spec F8; mockups/staff.fa.html): the frame with the
-// tabs and the sign-out form, the hidden CSRF field, the booking and request rows, Persian dates
-// and numbers, and the fields of the staff forms. Persian only; nothing here reads the clock.
+// tabs and the sign-out form, the hidden CSRF field, the booking and request rows, and the
+// fields of the staff forms. Nothing here reads the clock. (cr-8-T14a) Every part reads the
+// page's language, dates, paths and role from the staff view (view.tsx): Persian or English,
+// in the cr-7 frame or the portal chrome; a doctor gets no booking, cancel, edit, delete,
+// closure or call-request control.
 import {
   paths,
+  portalPaths,
   type BookingRowVM,
   type FieldError,
   type FieldErrorCode,
@@ -14,72 +18,43 @@ import {
   type RequestRowVM,
   type SiteConfig,
   type StaffChromeVM,
-  type TehranDate,
 } from '@clinic/shared/core'
-import { instantOf, type Lang } from '@clinic/shared/core'
+import type { Lang } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
-import { digits, formatPhone, telHref } from '../../format.js'
-import { dayLabel, referenceLabel, timeLabel } from '../../format-time.js'
-import { staffFa as t, staffRequired, type StaffDict } from '../../i18n/staff.js'
+import { Count, PortalFrame } from '../../components/portal-chrome.js'
+import type { PortalSection } from '../../i18n/portal.js'
+import { telHref } from '../../format.js'
+import { timeLabel } from '../../format-time.js'
+import type { StaffDict } from '../../i18n/staff.js'
+import { useStaff, type AnyStaffChrome } from './view.js'
 
 export interface StaffCtx {
   config: SiteConfig
   areas: readonly AreaSummary[]
 }
 
-export type StaffTab = 'day' | 'requests' | 'closures' | 'week' | null
+/** (cr-8-T14b) `patients`: the search page in the portal chrome (the Patients section). */
+export type StaffTab = 'day' | 'requests' | 'closures' | 'week' | 'patients' | null
 
-export const n = (value: number): string => digits(String(value), 'fa')
-
-/** "شنبه ۲۱ آذر ۱۴۰۵" for a Tehran day. */
-export function dayWithYear(date: TehranDate): string {
-  const parts = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-    timeZone: 'Asia/Tehran',
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).formatToParts(new Date(instantOf(date)))
-  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? ''
-  return `${get('weekday')} ${get('day')} ${get('month')} ${get('year')}`
-}
-
-export const dayOf = (date: TehranDate): string => dayLabel(instantOf(date), 'fa')
-const SHORT = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
-  timeZone: 'Asia/Tehran',
-  day: 'numeric',
-  month: 'long',
-})
-/** "۲۰ آذر": the day a request arrived, short enough for the time column. */
-export const shortDay = (instant: Instant): string => SHORT.format(new Date(instant))
-export const time = (instant: Instant): string => timeLabel(instant, 'fa')
-/** "شنبه ۲۱ آذر، ساعت ۱۶:۳۰". */
-export const when = (instant: Instant): string =>
-  `${dayLabel(instant, 'fa')}، ساعت ${time(instant)}`
 /** Latin "HH:mm" in Tehran, for a form value. */
 export const hhmm = (instant: Instant): string => timeLabel(instant, 'en')
-
-/** An Iranian number in the national form with Persian digits; any other as dialled, so the
- *  country code stays readable. */
-export function phoneText(phone: Phone): string {
-  return phone.startsWith('+98') ? formatPhone(phone, 'fa') : phone
-}
 
 /** The number keeps its digits in order (dir=ltr) and breaks between its groups only when it
  *  cannot fit, at 200% text on a phone (staff.css .tel; bug cr-8-sit1-accessibility-3). */
 export function Tel({ phone }: { phone: Phone }): ReactElement {
+  const s = useStaff()
   return (
     <a href={telHref(phone)}>
       <bdi dir="ltr" className="tel">
-        {phoneText(phone)}
+        {s.phone(phone)}
       </bdi>
     </a>
   )
 }
 
-export function reasonName(ctx: StaffCtx, reason: Reason): string {
+export function reasonName(ctx: StaffCtx, t: StaffDict, reason: Reason): string {
   return ctx.areas.find((a) => a.id === reason)?.name ?? t.row.other
 }
 
@@ -104,6 +79,7 @@ export function ActionForm({
   describedBy?: string
   hidden?: Record<string, string>
 }): ReactElement {
+  const { t } = useStaff()
   return (
     <form method="post" action={action} className="act" data-staff-action="">
       <Csrf value={csrf} />
@@ -142,6 +118,7 @@ export function Notice({
 }
 
 function Tabs({ chrome, tab }: { chrome: StaffChromeVM; tab: StaffTab }): ReactElement {
+  const { t, n } = useStaff()
   const items: { key: Exclude<StaffTab, null>; href: string; label: string }[] = [
     { key: 'day', href: paths.staff.today(), label: t.tabs.day },
     { key: 'requests', href: paths.staff.requests(), label: t.tabs.requests },
@@ -165,51 +142,98 @@ function Tabs({ chrome, tab }: { chrome: StaffChromeVM; tab: StaffTab }): ReactE
   )
 }
 
-/** The frame of a signed-in staff page. The two templates are the notices forms.js shows for
- *  an action with no answer (R32) and for a lost connection (design F8, "States"). */
-export function StaffFrame({
-  chrome,
-  tab,
-  children,
-}: {
-  chrome: StaffChromeVM
-  tab: StaffTab
-  children: ReactNode
-}): ReactElement {
+/** The portal section each cr-7 page belongs to (staff.fa.html: closures and the week count
+ *  sit under Office hours, the call requests under Requests). */
+const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
+  day: 'staffVisits',
+  requests: 'requests',
+  closures: 'hours',
+  week: 'hours',
+  patients: 'patients',
+}
+
+interface SubLink {
+  key: string
+  href: string
+  label: string
+  count: number
+}
+
+/** The tabs inside the Requests and Office hours sections (staff.fa.html#requests, #hours). A
+ *  doctor has no Office hours section and may not close times, so a doctor's week page has none. */
+function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
+  const s = useStaff()
+  const chrome = s.portal
+  if (chrome === null) return null
+  const { t, lang } = s
+  const role = chrome.me.role
+  const c = chrome.counts
+  let label: string
+  let links: SubLink[]
+  if (tab === 'requests') {
+    label = t.requestTabs.label
+    links = [
+      {
+        key: 'requests',
+        href: portalPaths.staff.requests(lang),
+        label: t.requestTabs.call,
+        count: c?.callRequests ?? 0,
+      },
+      {
+        key: 'change',
+        href: portalPaths.staff.changeRequests(lang),
+        label: t.requestTabs.change,
+        count: c?.changeRequests ?? 0,
+      },
+      {
+        key: 'admin',
+        href: portalPaths.staff.adminRequests(lang),
+        label: role === 'admin' ? t.requestTabs.admin : t.requestTabs.adminOwn,
+        count: role === 'admin' ? (c?.adminRequests ?? 0) : 0,
+      },
+    ]
+  } else if ((tab === 'closures' || tab === 'week') && role !== 'doctor') {
+    label = t.hoursTabs.label
+    links = [
+      { key: 'hours', href: portalPaths.staff.doctors(lang), label: t.hoursTabs.hours, count: 0 },
+      {
+        key: 'closures',
+        href: s.path(paths.staff.closures()),
+        label: t.hoursTabs.closures,
+        count: 0,
+      },
+      { key: 'week', href: s.path(paths.staff.week()), label: t.hoursTabs.week, count: 0 },
+    ]
+  } else return null
+  return (
+    <nav className="tabs tabs--wrap tabs--sub" aria-label={label}>
+      {links.map((l) => (
+        <a key={l.key} href={l.href} aria-current={l.key === tab ? 'page' : undefined}>
+          {l.label}
+          {l.count > 0 ? <Count n={l.count} lang={lang} /> : null}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+/** The ceilings reached today (R26a). */
+function Paused({ chrome }: { chrome: AnyStaffChrome }): ReactElement {
+  const { t } = useStaff()
   return (
     <>
-      <a className="skip" href="#main">
-        {t.skip}
-      </a>
-      <header className="staff-top on-dark">
-        <div className="wrap">
-          <b>{t.title}</b>
-          <span className="staff-who">
-            <span className="small">{chrome.username}</span>
-            <form method="post" action={paths.staff.signOut()}>
-              <Csrf value={chrome.csrf} />
-              <button type="submit">{t.signOut}</button>
-            </form>
-          </span>
-        </div>
-      </header>
-      <Tabs chrome={chrome} tab={tab} />
-      <main id="main" className="wrap staff-main" tabIndex={-1} data-staff-main="">
-        {chrome.bookingsPaused ? <Notice icon="info">{<p>{t.bookingsPaused}</p>}</Notice> : null}
-        {chrome.requestsPaused ? <Notice icon="info">{<p>{t.requestsPaused}</p>}</Notice> : null}
-        {chrome.done === null ? null : (
-          <Notice icon="check" role="status">
-            <p>
-              {chrome.done === 'corrected'
-                ? t.done.corrected
-                : tab === 'requests'
-                  ? t.done.requestDeleted
-                  : t.done.deleted}
-            </p>
-          </Notice>
-        )}
-        {children}
-      </main>
+      {chrome.bookingsPaused ? <Notice icon="info">{<p>{t.bookingsPaused}</p>}</Notice> : null}
+      {chrome.requestsPaused ? <Notice icon="info">{<p>{t.requestsPaused}</p>}</Notice> : null}
+    </>
+  )
+}
+
+/** The notices forms.js shows for an action with no answer (R32) and for a lost connection
+ *  (design F8, "States"). */
+function Templates(): ReactElement {
+  const { t } = useStaff()
+  return (
+    <>
       <template data-notice="staff-failed">
         <div className="notice notice--danger" role="alert">
           <Icon name="alert" />
@@ -230,6 +254,82 @@ export function StaffFrame({
   )
 }
 
+/** The frame of a signed-in staff page: the portal chrome when the server sends it (cr-8-T14a;
+ *  cr-7's `done` sentence, W13, in its one-shot notice), else the cr-7 staff frame. */
+export function StaffFrame({
+  chrome,
+  tab,
+  search = true,
+  children,
+}: {
+  chrome: AnyStaffChrome
+  tab: StaffTab
+  /** (cr-8-T14b) The patient search under the sections; false on the search page itself. */
+  search?: boolean
+  children: ReactNode
+}): ReactElement {
+  const s = useStaff()
+  const { t } = s
+  // The Worker sends the cr-7 pages a chrome of both types (cr-8-T18), so `done` comes with the
+  // portal chrome too: its W13 sentence takes the place of the portal's generic notice.
+  const done = 'done' in chrome ? chrome.done : null
+  const doneText =
+    done === null
+      ? null
+      : done === 'corrected'
+        ? t.done.corrected
+        : tab === 'requests'
+          ? t.done.requestDeleted
+          : t.done.deleted
+  if (s.portal !== null)
+    return (
+      <PortalFrame
+        ctx={{ config: s.config, lang: s.lang }}
+        chrome={s.portal}
+        section={tab === null ? null : SECTION[tab]}
+        subnav={<SubTabs tab={tab} />}
+        staffMain
+        notice={doneText}
+        search={search}
+      >
+        <Paused chrome={s.portal} />
+        {children}
+        <Templates />
+      </PortalFrame>
+    )
+  const cr7 = chrome as StaffChromeVM
+  return (
+    <>
+      <a className="skip" href="#main">
+        {t.skip}
+      </a>
+      <header className="staff-top on-dark">
+        <div className="wrap">
+          <b>{t.title}</b>
+          <span className="staff-who">
+            <span className="small">{cr7.username}</span>
+            <form method="post" action={paths.staff.signOut()}>
+              <Csrf value={cr7.csrf} />
+              <button type="submit">{t.signOut}</button>
+            </form>
+          </span>
+        </div>
+      </header>
+      <Tabs chrome={cr7} tab={tab} />
+      <main id="main" className="wrap staff-main" tabIndex={-1} data-staff-main="">
+        <Paused chrome={cr7} />
+        {doneText === null ? null : (
+          <Notice icon="check" role="status">
+            <p>{doneText}</p>
+          </Notice>
+        )}
+        {children}
+      </main>
+      <Templates />
+    </>
+  )
+}
+
 /** The tags and details of a booking row (R31). */
 export function BookingMain({
   ctx,
@@ -240,6 +340,8 @@ export function BookingMain({
   b: BookingRowVM
   withDay?: boolean
 }): ReactElement {
+  const s = useStaff()
+  const { t, n } = s
   const cancelled = b.status === 'cancelled'
   return (
     <div className="row__main">
@@ -260,9 +362,9 @@ export function BookingMain({
         {b.abroad ? <span className="tag">{t.row.abroad}</span> : null}
       </p>
       <p className="row__meta">
-        {withDay ? <span>{when(b.startsAt)}</span> : null}
+        {withDay ? <span>{s.when(b.startsAt)}</span> : null}
         <Tel phone={b.phone} />
-        <span>{reasonName(ctx, b.reason)}</span>
+        <span>{reasonName(ctx, t, b.reason)}</span>
         <span>
           {b.child ? (b.age === null ? t.row.childNoAge : t.row.child(n(b.age))) : t.row.adult}
         </span>
@@ -272,7 +374,7 @@ export function BookingMain({
         {b.source === 'staff' ? <span>{t.row.byOffice}</span> : null}
         <span>
           {t.row.reference('')}
-          <bdi>{referenceLabel(b.reference, 'fa')}</bdi>
+          <bdi>{s.reference(b.reference)}</bdi>
         </span>
       </p>
       {b.note === '' ? null : (
@@ -284,7 +386,8 @@ export function BookingMain({
   )
 }
 
-/** The actions on a booking row: confirm, cancel, correct (design F8). */
+/** The actions on a booking row: confirm, cancel, correct (design F8). None for a doctor
+ *  (change request cr7-staff-route-actions). */
 export function BookingActions({
   b,
   csrf,
@@ -292,12 +395,14 @@ export function BookingActions({
   b: BookingRowVM
   csrf: string
 }): ReactElement | null {
-  if (b.status === 'cancelled') return null
+  const s = useStaff()
+  const { t } = s
+  if (b.status === 'cancelled' || !s.acts) return null
   return (
     <div className="row__act">
       {b.confirmed ? null : (
         <ActionForm
-          action={paths.staff.confirmBooking(b.id)}
+          action={s.path(paths.staff.confirmBooking(b.id))}
           csrf={csrf}
           label={t.day.confirm}
           className="btn btn--s"
@@ -305,32 +410,25 @@ export function BookingActions({
       )}
       <a
         className="btn btn--line btn--s"
-        href={paths.staff.cancelBooking(b.id)}
+        href={s.path(paths.staff.cancelBooking(b.id))}
         data-dialog-link=""
       >
         {t.day.cancel}
       </a>
-      <a className="btn btn--quiet btn--s" href={paths.staff.edit('bookings', b.id)}>
+      <a className="btn btn--quiet btn--s" href={s.path(paths.staff.edit('bookings', b.id))}>
         {t.day.edit}
       </a>
     </div>
   )
 }
 
-function countryName(country: RequestRowVM['country']): string | null {
-  if (country === null) return null
-  if ('other' in country) return country.other
-  try {
-    return new Intl.DisplayNames(['fa'], { type: 'region' }).of(country.code) ?? country.code
-  } catch {
-    return country.code
-  }
-}
-
 /** A request row's details (R31): a request from abroad shows the country and the way to be
- *  reached in Persian and never a "call by" day. */
+ *  reached in the page's language and never a "call by" day. */
 export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): ReactElement {
-  const country = countryName(r.country)
+  const s = useStaff()
+  const { t } = s
+  const country =
+    r.country === null ? null : 'other' in r.country ? r.country.other : s.country(r.country.code)
   return (
     <div className="row__main">
       <p className="row__name">
@@ -360,10 +458,15 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
             {t.row.email} <bdi dir="ltr">{r.email}</bdi>
           </span>
         )}
-        <span>{reasonName(ctx, r.reason)}</span>
+        <span>{reasonName(ctx, t, r.reason)}</span>
         <span>
           <LangName lang={r.lang} />
-          {country === null ? null : <>، {country}</>}
+          {country === null ? null : (
+            <>
+              {t.sep}
+              {country}
+            </>
+          )}
         </span>
         {r.abroad ? (
           <span>
@@ -372,17 +475,17 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
         ) : null}
         {r.preferredDays.length === 0 ? null : (
           <span>
-            {t.requests.days} {r.preferredDays.map((d) => t.weekdays[d]).join('، ')}
+            {t.requests.days} {r.preferredDays.map((d) => t.weekdays[d]).join(t.sep)}
           </span>
         )}
         {r.promiseDay === null || r.abroad ? null : (
           <span>
-            {t.requests.callBy} {dayOf(r.promiseDay)}
+            {t.requests.callBy} {s.dayOf(r.promiseDay)}
           </span>
         )}
         <span>
           {t.row.reference('')}
-          <bdi>{referenceLabel(r.reference, 'fa')}</bdi>
+          <bdi>{s.reference(r.reference)}</bdi>
         </span>
       </p>
       {r.note === '' ? null : (
@@ -394,31 +497,42 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
   )
 }
 
-export function RequestActions({ r, csrf }: { r: RequestRowVM; csrf: string }): ReactElement {
+/** Mark called, turn into a booking, close, correct. None for a doctor (change request
+ *  cr7-staff-route-actions). */
+export function RequestActions({
+  r,
+  csrf,
+}: {
+  r: RequestRowVM
+  csrf: string
+}): ReactElement | null {
+  const s = useStaff()
+  const { t } = s
+  if (!s.acts) return null
   return (
     <div className="row__act">
       {r.status === 'new' ? (
         <ActionForm
-          action={paths.staff.markRequest(r.id, 'called')}
+          action={s.path(paths.staff.markRequest(r.id, 'called'))}
           csrf={csrf}
           label={t.requests.markCalled}
           className="btn btn--s"
         />
       ) : null}
       {r.status === 'closed' ? null : (
-        <a className="btn btn--line btn--s" href={paths.staff.bookRequest(r.id)}>
+        <a className="btn btn--line btn--s" href={s.path(paths.staff.bookRequest(r.id))}>
           {t.requests.toBooking}
         </a>
       )}
       {r.status === 'called' ? (
         <ActionForm
-          action={paths.staff.markRequest(r.id, 'closed')}
+          action={s.path(paths.staff.markRequest(r.id, 'closed'))}
           csrf={csrf}
           label={t.requests.close}
           className="btn btn--quiet btn--s"
         />
       ) : null}
-      <a className="btn btn--quiet btn--s" href={paths.staff.edit('requests', r.id)}>
+      <a className="btn btn--quiet btn--s" href={s.path(paths.staff.edit('requests', r.id))}>
         {t.day.edit}
       </a>
     </div>
@@ -434,12 +548,13 @@ export function RequestRow({
   r: RequestRowVM
   csrf: string
 }): ReactElement {
+  const s = useStaff()
   return (
     <li className="row">
       <span className="row__time small">
-        {shortDay(r.createdAt)}
+        {s.shortDay(r.createdAt)}
         <br />
-        {time(r.createdAt)}
+        {s.time(r.createdAt)}
       </span>
       <RequestMain ctx={ctx} r={r} />
       <RequestActions r={r} csrf={csrf} />
@@ -462,15 +577,16 @@ export const val = (f: StaffForm, field: FieldName, fallback = ''): string => {
   return typeof v === 'string' ? v : fallback
 }
 const errorFor = (f: StaffForm, field: FieldName) => f.errors.find((e) => e.field === field)
-export const message = (f: StaffForm, e: FieldError): string =>
-  f.messages[e.field]?.[e.code] ?? staffRequired
+export const message = (f: StaffForm, e: FieldError, t: StaffDict): string =>
+  f.messages[e.field]?.[e.code] ?? t.required
 
 export function FieldErr({ f, field }: { f: StaffForm; field: FieldName }): ReactElement | null {
+  const { t } = useStaff()
   const e = errorFor(f, field)
   return e === undefined ? null : (
     <p className="error" id={`${fid(f, field)}-e`}>
       <Icon name="alert" />
-      {message(f, e)}
+      {message(f, e, t)}
     </p>
   )
 }
@@ -484,15 +600,16 @@ export function invalid(f: StaffForm, field: FieldName) {
 }
 
 /** State 06's summary on a staff form: each problem a link to its field. */
-export function Summary({ f, dict }: { f: StaffForm; dict: StaffDict }): ReactElement | null {
+export function Summary({ f }: { f: StaffForm }): ReactElement | null {
+  const { t, n } = useStaff()
   if (f.errors.length === 0) return null
   return (
     <div className="errsum" role="alert" tabIndex={-1} data-focus="summary">
-      <h2>{dict.bookingForm.summary(n(f.errors.length))}</h2>
+      <h2>{t.bookingForm.summary(n(f.errors.length))}</h2>
       <ul>
         {f.errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${fid(f, e.field)}`}>{message(f, e)}</a>
+            <a href={`#${fid(f, e.field)}`}>{message(f, e, t)}</a>
           </li>
         ))}
       </ul>
@@ -560,6 +677,7 @@ export function YesNo({
   legend: string
   chosen: string
 }): ReactElement {
+  const { t } = useStaff()
   const e = errorFor(f, field) !== undefined
   return (
     <fieldset
@@ -592,6 +710,7 @@ export function YesNo({
 }
 
 export function NoteInput({ f, fallback }: { f: StaffForm; fallback?: string }): ReactElement {
+  const { t } = useStaff()
   return (
     <div className="field">
       <label className="label" htmlFor={fid(f, 'note')}>
@@ -615,6 +734,7 @@ export function NoteInput({ f, fallback }: { f: StaffForm; fallback?: string }):
 const BOLD: Record<Lang, boolean> = { fa: false, en: true, ar: true, tg: true }
 
 function LangName({ lang }: { lang: Lang }): ReactElement {
+  const { t } = useStaff()
   const name = t.row.langs[lang]
   return BOLD[lang] ? <b>{name}</b> : <>{name}</>
 }

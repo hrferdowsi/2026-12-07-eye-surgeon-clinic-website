@@ -63,6 +63,16 @@ export function roleName(t: PortalDict, role: Role, title: PortalChromeVM['me'][
   return role === 'doctor' && title === 'optometrist' ? t.titles.optometrist : t.roles[role]
 }
 
+/** A count beside a section or tab name (DS-76), its meaning in hidden text. */
+export function Count({ n, lang }: { n: number; lang: CoreLang }): ReactElement {
+  return (
+    <span className="count">
+      {num(n, lang)}
+      <span className="vh"> {portalDict(lang).countHidden}</span>
+    </span>
+  )
+}
+
 interface SectionLink {
   key: PortalSection
   href: string
@@ -164,14 +174,66 @@ function IdleTemplate({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }):
   )
 }
 
-/** The one-shot notice after a successful POST (P12, A6). */
-function OneShot({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): ReactElement | null {
-  if (chrome.notice === null) return null
+/** The one-shot notice after a successful POST (P12, A6); `text`, when given, is the page's own
+ *  sentence in place of the generic one (cr-7's W13 on a staff page). */
+function OneShot({
+  chrome,
+  t,
+  text,
+}: {
+  chrome: PortalChromeVM
+  t: PortalDict
+  text: string | null
+}): ReactElement | null {
+  const words = text ?? (chrome.notice === null ? null : t.notices[chrome.notice])
+  if (words === null) return null
   return (
     <p className="notice" role="status">
       <Icon name="check" />
-      <span>{t.notices[chrome.notice]}</span>
+      <span>{words}</span>
     </p>
+  )
+}
+
+/** (cr-8-T14b) The patient search under the sections of a staff page (R62, DS-61; staff.fa.html
+ *  .psearch): one labelled field, sent by POST so the term never reaches an address. */
+function PatientSearch({
+  lang,
+  csrf,
+  t,
+}: {
+  lang: CoreLang
+  csrf: string
+  t: PortalDict
+}): ReactElement {
+  return (
+    <form
+      className="psearch wrap"
+      role="search"
+      method="post"
+      action={portalPaths.staff.find(lang)}
+      aria-labelledby="ps-label"
+    >
+      <Csrf value={csrf} />
+      <label className="label small" htmlFor="ps-q" id="ps-label">
+        {t.search.label}
+      </label>
+      <div>
+        <input
+          className="input"
+          id="ps-q"
+          name="q"
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          maxLength={80}
+          required
+        />
+        <button className="btn btn--line" type="submit">
+          {t.search.find}
+        </button>
+      </div>
+    </form>
   )
 }
 
@@ -180,6 +242,10 @@ export function PortalFrame({
   chrome,
   section,
   minimal = false,
+  subnav = null,
+  staffMain = false,
+  notice = null,
+  search = null,
   children,
 }: {
   ctx: PortalCtx
@@ -188,6 +254,16 @@ export function PortalFrame({
   section: PortalSection | null
   /** The first-password page (P7): no sections and no "change password" while it must be set. */
   minimal?: boolean
+  /** (cr-8-T14a) The tabs inside the section, under its row (staff.fa.html#requests, #hours). */
+  subnav?: ReactNode
+  /** (cr-8-T14a) A cr-7 staff page: forms.js puts its notices in this main region. */
+  staffMain?: boolean
+  /** (cr-8-T14a) The page's own one-shot sentence, shown in place of the generic notice. */
+  notice?: string | null
+  /** (cr-8-T14b) The patient search under the sections (DS-61): on every staff page by default;
+   *  false where the page is itself the search or a form in progress (staff.fa.html#patients,
+   *  #new, #similar, #otp). */
+  search?: boolean | null
   children: ReactNode
 }): ReactElement {
   const { config, lang } = ctx
@@ -234,18 +310,22 @@ export function PortalFrame({
           {sectionsOf(chrome).map((s) => (
             <a key={s.key} href={s.href} aria-current={s.key === section ? 'page' : undefined}>
               {t.sections[s.key]}
-              {s.count > 0 ? (
-                <span className="count">
-                  {num(s.count, lang)}
-                  <span className="vh"> {t.countHidden}</span>
-                </span>
-              ) : null}
+              {s.count > 0 ? <Count n={s.count} lang={lang} /> : null}
             </a>
           ))}
         </nav>
       )}
-      <main id="main" className="wrap portal-main" tabIndex={-1}>
-        <OneShot chrome={chrome} t={t} />
+      {minimal ? null : subnav}
+      {(search ?? (!patient && !minimal)) ? (
+        <PatientSearch lang={lang} csrf={chrome.csrf} t={t} />
+      ) : null}
+      <main
+        id="main"
+        className={staffMain ? 'wrap staff-main' : 'wrap portal-main'}
+        tabIndex={-1}
+        data-staff-main={staffMain ? '' : undefined}
+      >
+        <OneShot chrome={chrome} t={t} text={notice} />
         {children}
       </main>
       <IdleTemplate chrome={chrome} t={t} />

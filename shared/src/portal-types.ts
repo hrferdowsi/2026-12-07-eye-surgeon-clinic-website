@@ -431,6 +431,9 @@ export interface PatientMarksVM {
 }
 export interface PatientRowVM extends PersonRef, PatientMarksVM {
   birthYear: number | null
+  /** (1.10.0, change request patient-row-birth-date) The birth date, so a Persian page shows the
+   *  Jalali year and an English page the Gregorian one (P16); `birthYear` stays. */
+  birth?: TehranDate | null
   tel: Phone | null
   /** What matched (similar page, link page): R61. */
   matched: ('tel' | 'landline' | 'email' | 'nid' | 'passport' | 'name' | 'number_hint')[]
@@ -690,6 +693,9 @@ export interface AuditRowVM {
   patient: PatientNumber | null
   targetLogin: string | null
   fields: string[]
+  /** (1.10.0, change request act-reason-audit) The admin's reason on an `act_start` line (R58,
+   *  BA-48); null on every other line. */
+  reason?: string | null
 }
 export interface AdminAuditVM {
   chrome: PortalChromeVM

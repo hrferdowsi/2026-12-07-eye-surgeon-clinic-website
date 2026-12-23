@@ -157,6 +157,9 @@ describe('R61 nameKey', () => {
     expect(key(PORTAL_NAMES.wardArabicLetters)).toBe(key(PORTAL_NAMES.ward))
     expect(key(PORTAL_NAMES.adultUpper)).toBe(key(PORTAL_NAMES.adult))
     expect(nameKey('نمونه‌زاده')).toBe('نمونهزاده')
+    // BA-53's own example and bug cr-8-sit2-functional-1: yeh with hamza.
+    expect(nameKey('عل\u064A رضائی')).toBe(nameKey('علی رضایی'))
+    expect(nameKey('کاشائی')).toBe(nameKey('کاشایی'))
   })
 })
 

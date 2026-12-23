@@ -88,7 +88,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         ]
         return closures(ctx, lang, 422, { ...form.values, doctor: doctorText }, errors)
       }
-      await closeSpan(ctx.db, ctx.now, form.data, session.loginId, doctorId)
+      await closeSpan(ctx.db, ctx.now, form.data, session.actingAs ?? session.loginId, doctorId)
       // `back` is an enum, never a path: only `day` changes the answer (no open redirect).
       const back =
         one(body, 'back') === 'day' ? inLang(lang, paths.staff.day(form.data.date)) : null
