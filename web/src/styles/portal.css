@@ -68,6 +68,11 @@
   flex-wrap: wrap;
   overflow: visible;
 }
+/* (cr-8-T14a) The tabs inside a section (staff.fa.html#requests, #hours): under the section row,
+   on the page's own background. */
+.tabs--sub {
+  background: none;
+}
 .psearch {
   display: grid;
   gap: 4px;

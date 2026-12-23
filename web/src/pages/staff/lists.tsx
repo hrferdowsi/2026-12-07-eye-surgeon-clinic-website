@@ -1,4 +1,5 @@
-// Sign-in (R30), requests (S17, R31) and find (R36).
+// Sign-in (R30), requests (S17, R31) and find (R36). (cr-8-T14a) Requests and find in the page's
+// language and chrome; the cr-7 sign-in stays Persian until the portal's sign-in replaces it.
 import {
   paths,
   type SiteConfig,
@@ -18,12 +19,11 @@ import {
   RequestRow,
   StaffFrame,
   invalid,
-  n,
-  time,
   val,
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
+import { useStaff, type WithChrome } from './view.js'
 
 export function StaffSignInPage({
   config,
@@ -104,9 +104,11 @@ export function StaffRequestsPage({
   vm,
 }: {
   ctx: StaffCtx
-  vm: StaffRequestsVM
+  vm: WithChrome<StaffRequestsVM>
 }): ReactElement {
-  const page = (p: number) => (p === 1 ? paths.staff.requests() : paths.staff.requestsPage(p))
+  const s = useStaff()
+  const { t, n } = s
+  const page = (p: number) => s.path(p === 1 ? paths.staff.requests() : paths.staff.requestsPage(p))
   return (
     <StaffFrame chrome={vm.chrome} tab="requests">
       <div className="daybar">
@@ -144,7 +146,15 @@ export function StaffRequestsPage({
   )
 }
 
-export function StaffFindPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffFindVM }): ReactElement {
+export function StaffFindPage({
+  ctx,
+  vm,
+}: {
+  ctx: StaffCtx
+  vm: WithChrome<StaffFindVM>
+}): ReactElement {
+  const s = useStaff()
+  const { t } = s
   const f: StaffForm = {
     prefix: 'f',
     values: vm.form.values,
@@ -157,7 +167,7 @@ export function StaffFindPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffFindVM }): 
       <div className="daybar">
         <h1>{t.find.heading}</h1>
       </div>
-      <form className="field find" role="search" method="post" action={paths.staff.find()}>
+      <form className="field find" role="search" method="post" action={s.path(paths.staff.find())}>
         <Csrf value={vm.chrome.csrf} />
         <label className="label small" htmlFor="f-q">
           {t.day.findLabel}
@@ -194,7 +204,7 @@ export function StaffFindPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffFindVM }): 
           <ol className="rows">
             {vm.bookings.map((b) => (
               <li key={b.id} className={b.status === 'cancelled' ? 'row row--cancelled' : 'row'}>
-                <span className="row__time">{time(b.startsAt)}</span>
+                <span className="row__time">{s.time(b.startsAt)}</span>
                 <BookingMain ctx={ctx} b={b} withDay />
                 <BookingActions b={b} csrf={vm.chrome.csrf} />
               </li>

@@ -3,8 +3,9 @@
 // visits", D36). The guard has checked the session, Origin, CSRF and the action (P11 steps 1 to
 // 6): check-in, link and no-show are admin and assistant (`visits.check_in`); in examination and
 // seen are every staff role (`visits.state`), and a doctor's `no_show` or `booked` is refused here
-// with 403. Every change is one guarded UPDATE with its audit line in the same batch, written
-// only when the update changed the row.
+// with 403. (cr-8-T17b) A booking moves to another doctor (`visits.check_in`), and each 409 names
+// its problem on the day page (openapi 1.9.0). Every change is one guarded UPDATE with its audit
+// line in the same batch, written only when the update changed the row.
 import { instantAt } from '@clinic/backend/pure'
 import {
   nameKey,
@@ -22,13 +23,23 @@ import {
   checkInStatement,
   likelyPatients,
   linkAndArriveStatement,
+  moveStatement,
   patientById,
   searchPatients,
   visitStateStatement,
+  uniqueColumn,
   type BookingRow,
   type VisitStateValue,
 } from '../db/index.js'
-import { checkInProblem, portalRows, stateProblem, type PortalBookingRow } from '../diary/index.js'
+import {
+  calendarOf,
+  checkInProblem,
+  gridFor,
+  moveProblem,
+  portalRows,
+  stateProblem,
+  type PortalBookingRow,
+} from '../diary/index.js'
 import { rowVM } from '../records/index.js'
 import { newRecord, newRecordPage } from './patients.js'
 import { forbiddenIn, LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
@@ -140,11 +151,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ])
       if (changed?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b
-        if (checkInProblem(now) === 'not_linked')
-          return seeOther(portalPaths.staff.link(lang, b.id))
-        // 409 `not_booked` or `already`: the day again (StaffDayVM has no problem field yet,
-        // change request staff-409-problems).
-        return dayPage(ctx, lang, dayOfBooking(b), null, 409)
+        const problem = checkInProblem(now)
+        if (problem === 'not_linked') return seeOther(portalPaths.staff.link(lang, b.id))
+        // 409 `not_booked` or `already`: the day again with its problem (openapi 1.9.0).
+        return dayPage(ctx, lang, dayOfBooking(b), null, 409, { problem })
       }
       await noticeFor(ctx, 'checked_in').run()
       return seeOther(backOf(lang, body, b))
@@ -259,11 +269,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ])
       if (changed?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b
-        // 409 `not_linked`, `not_booked` or `order`: the day again (change request
-        // staff-409-problems); the state it already has is no change and no error.
-        if (stateProblem(now, value) !== null) {
-          return dayPage(ctx, lang, dayOfBooking(b), null, 409)
-        }
+        // 409 `not_linked`, `not_booked` or `order`: the day again with its problem (openapi
+        // 1.9.0); the state it already has is no change and no error.
+        const problem = stateProblem(now, value)
+        if (problem !== null) return dayPage(ctx, lang, dayOfBooking(b), null, 409, { problem })
       }
       await noticeFor(ctx, 'state_set').run()
       return seeOther(backOf(lang, body, b))
@@ -271,6 +280,57 @@ function register(routes: RouteTable, lang: CoreLang): void {
     'visits.state',
   )
   onlyMethods(routes, state, true)
+
+  // R68, BA-60 (openapi 1.9.0, change request booking-move-path): a booked booking that has not
+  // arrived moves to another doctor at the same time when that doctor is free then.
+  const move = pattern(portalPaths.staff.checkIn).replace('/check-in/', '/move/')
+  getRedirect(routes, move, today)
+  routes.post(
+    move,
+    async ({ ctx, params, body }) => {
+      const b = await bookingOf(ctx, params.id)
+      if (b === null) return notFoundIn(ctx, lang)
+      const day = dayOfBooking(b)
+      const doctorId = parseId(one(body, 'doctor'))
+      if (doctorId === null) return dayPage(ctx, lang, day, null, 422)
+      const cal = await calendarOf(ctx.db, ctx.config, doctorId)
+      if (cal?.doctor.active !== 1) return notFoundIn(ctx, lang)
+      const refused = moveProblem(b)
+      if (refused !== null) return dayPage(ctx, lang, day, null, 409, { problem: refused })
+      // The same doctor as now: nothing changes, the same answer.
+      if (b.doctor_id === cal.doctorId) {
+        await noticeFor(ctx, 'saved').run()
+        return seeOther(backOf(lang, body, b))
+      }
+      const onGrid = gridFor(cal.hours, day).includes(b.starts_at)
+      let changed: number
+      try {
+        const [result] = await ctx.db.batch([
+          moveStatement(ctx.db, b.id, cal.doctorId, onGrid),
+          audit(ctx, 'booking_move', {
+            patient: b.patient_id,
+            fields: ['doctor'],
+            afterChange: true,
+          }),
+        ])
+        changed = result?.meta.changes ?? 0
+      } catch (err) {
+        // The unique index (doctor_id, starts_at) is the last guard: another booking took the
+        // time between the statement's check and its write.
+        if (uniqueColumn(err, 'booking') === null) throw err
+        changed = 0
+      }
+      if (changed !== 1) {
+        const now = (await bookingById(ctx.db, b.id)) ?? b
+        const problem = moveProblem(now) ?? 'taken'
+        return dayPage(ctx, lang, day, null, 409, { problem })
+      }
+      await noticeFor(ctx, 'saved').run()
+      return seeOther(backOf(lang, body, b))
+    },
+    'visits.check_in',
+  )
+  onlyMethods(routes, move, true)
 }
 
 export function registerCheckIn(routes: RouteTable): void {
