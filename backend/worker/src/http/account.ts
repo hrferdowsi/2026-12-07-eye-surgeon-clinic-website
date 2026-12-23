@@ -175,8 +175,12 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
 
   routes.get(
     path,
-    ({ ctx }) =>
-      passwordPage(ctx, sessionOfCtx(ctx), lang, 200, { values: {}, errors: [], problem: null }),
+    ({ ctx }) => {
+      const session = sessionOfCtx(ctx)
+      // P13 (1.11.0, BA-48; cr-8-sit3-regression-2): the admin cannot open it while acting.
+      if (session.actingAs !== null) return Promise.resolve(errorPage(ctx.renderer, lang, 403))
+      return passwordPage(ctx, session, lang, 200, { values: {}, errors: [], problem: null })
+    },
     'signed-in',
   )
 
