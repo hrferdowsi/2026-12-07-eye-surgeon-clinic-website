@@ -260,6 +260,16 @@ bdi,
   padding-inline: 16px;
   font-size: 1rem;
 }
+/* A button with a number (the not-found page's call button): with the text enlarged the words
+   wrap and the number (a bdi, one line) takes a line of its own, whole (bug
+   cr-8-sit1-accessibility-5). At the default size it is one line as before. */
+.btn--wrap {
+  flex-wrap: wrap;
+  max-width: 100%;
+  column-gap: 0.5em;
+  row-gap: 0;
+  text-align: center;
+}
 .btn-row {
   display: flex;
   flex-wrap: wrap;

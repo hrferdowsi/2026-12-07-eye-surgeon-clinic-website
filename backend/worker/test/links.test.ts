@@ -1,0 +1,351 @@
+// cr-8-T11: links between logins and records, staff-issued one-time passwords, a person added by a
+// patient login, the switch (R54, R65, R66, R86; BA-43, BA-47, BA-57, BA-58; openapi.yaml P9, P12,
+// P14). Through the fetch handler on local D1; test data only.
+import { describe, expect, it } from 'vitest'
+import { count, row, rows } from './helpers/forms.js'
+import { insertPatient, link, portalAs, vm } from './helpers/portal.js'
+import { FORM, SAME } from './helpers/staff.js'
+import { useLocalD1 } from './helpers/worker.js'
+import { encode } from './helpers/forms.js'
+
+const d1 = useLocalD1()
+
+const SON = {
+  first: 'علی',
+  last: 'نمونه‌زاده',
+  rel: 'mother',
+  birth_year: '2018',
+  birth_month: '9',
+  birth_day: '10',
+}
+
+describe('cr-8-T11: a patient login adds a person (R65, BA-57)', () => {
+  it('BA-57: a mother’s login adds her son: a new, unverified, numbered record in her switcher, opened', async () => {
+    const mother = await portalAs(d1(), 'patient')
+    const self = await insertPatient(mother.db, {
+      number: '2100001',
+      first: 'مریم',
+      last: 'نمونه‌زاده',
+      key: 'مریمنمونهزاده',
+    })
+    await link(mother.db, mother.loginId, self)
+    const res = await mother.post('/en/portal/people/new/', {
+      ...SON,
+      form_token: 'add-son-token-0001',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/en/portal/')
+    const son = await row<{ id: number; verified: number; number: string }>(
+      mother.db,
+      `SELECT p.id, p.verified, n.number FROM patient p JOIN issued_number n ON n.patient_id = p.id
+       WHERE p.first_name = 'علی'`,
+    )
+    expect(son?.verified).toBe(0)
+    expect(son?.number).toMatch(/^[1-9]\d{6}$/)
+    await mother.get('/en/portal/')
+    const home = vm(mother.calls, 'portal.home')
+    expect(home.people.map((p) => [p.id, p.relationship])).toEqual([
+      [self, 'self'],
+      [son?.id, 'mother'],
+    ])
+    expect(home.open?.id).toBe(son?.id)
+    expect(home.chrome.notice).toBe('person_added')
+    // The same form sent twice adds one person.
+    expect(
+      (await mother.post('/en/portal/people/new/', { ...SON, form_token: 'add-son-token-0001' }))
+        .statusCode,
+    ).toBe(409)
+    expect(await count(mother.db, 'patient')).toBe(2)
+  })
+
+  it('BA-57: a second self link is refused `self_exists`', async () => {
+    const s = await portalAs(d1(), 'patient')
+    const self = await insertPatient(s.db, {
+      number: '2100002',
+      first: 'Sample',
+      last: 'Self',
+      key: 'sampleself',
+    })
+    await link(s.db, s.loginId, self)
+    const res = await s.post('/en/portal/people/new/', { ...SON, rel: 'self' })
+    expect(res.statusCode).toBe(409)
+    expect(vm(s.calls, 'portal.addPerson').form.problem).toBe('self_exists')
+    expect(await count(s.db, 'patient')).toBe(1)
+  })
+
+  it('R86, P9: the switch opens only a linked record; another is 404 and nothing changes', async () => {
+    const s = await portalAs(d1(), 'patient')
+    const mine = await insertPatient(s.db, {
+      number: '2100003',
+      first: 'Sample',
+      last: 'Mine',
+      key: 'samplemine',
+    })
+    const ward = await insertPatient(s.db, {
+      number: '2100004',
+      first: 'Sample',
+      last: 'Ward',
+      key: 'sampleward',
+    })
+    const stranger = await insertPatient(s.db, {
+      number: '2100005',
+      first: 'Sample',
+      last: 'Other',
+      key: 'sampleother',
+    })
+    await link(s.db, s.loginId, mine)
+    await link(s.db, s.loginId, ward, 'guardian')
+    const res = await s.post('/portal/switch/', { patient: String(ward), back: 'home' })
+    expect(res.headers.location).toBe('/portal/')
+    await s.get('/portal/')
+    expect(vm(s.calls, 'portal.home').open?.id).toBe(ward)
+    expect((await s.post('/portal/switch/', { patient: String(stranger) })).statusCode).toBe(404)
+    await s.get('/portal/')
+    expect(vm(s.calls, 'portal.home').open?.id).toBe(ward)
+    expect((await s.get('/portal/switch/')).headers.location).toBe('/portal/')
+  })
+})
+
+describe('cr-8-T11: staff-issued one-time passwords (R54, BA-43)', () => {
+  async function patientLogin() {
+    const assistant = await portalAs(d1(), 'assistant')
+    const patient = await portalAs(d1(), 'patient', assistant)
+    const record = await insertPatient(assistant.db, {
+      number: '2200001',
+      first: 'Sample',
+      last: 'Reset',
+      key: 'samplereset',
+    })
+    await link(assistant.db, patient.loginId, record)
+    return { assistant, patient, record }
+  }
+
+  it('BA-43: an assistant issues one to a patient login only with checked=yes; every session ends; the audit line names the issuer', async () => {
+    const { assistant, patient, record } = await patientLogin()
+    const url = `/staff/logins/${String(patient.loginId)}/password/`
+    const unchecked = await assistant.post(url, { form_token: 'reset-token-00001' })
+    expect(unchecked.statusCode).toBe(422)
+    expect(vm(assistant.calls, 'staffPortal.record').body).toMatchObject({
+      section: 'links',
+      form: { errors: [{ field: 'checked', code: 'required' }] },
+    })
+    expect(await count(assistant.db, 'session')).toBe(2)
+
+    const res = await assistant.post(url, { checked: 'yes', form_token: 'reset-token-00002' })
+    expect(res.statusCode).toBe(200)
+    const page = vm(assistant.calls, 'staffPortal.oneTimePassword')
+    expect(page).toMatchObject({
+      kind: 'reset',
+      signIn: patient.signIn,
+      back: `/staff/patients/${String(record)}/links/`,
+    })
+    expect(page.password).toMatch(/^[a-hjkmnp-z2-9]{10}$/)
+    // The patient's session ended; the assistant's stays.
+    expect(await rows(assistant.db, 'SELECT account_id FROM session')).toEqual([
+      { account_id: assistant.loginId },
+    ])
+    expect(
+      await row(
+        assistant.db,
+        `SELECT must_change FROM login WHERE id = ${String(patient.loginId)}`,
+      ),
+    ).toEqual({ must_change: 1 })
+    expect(
+      await rows(assistant.db, "SELECT actor, target_login FROM audit WHERE action = 'otp_issue'"),
+    ).toEqual([{ actor: assistant.loginId, target_login: patient.loginId }])
+    // The new password signs in, to the password page (R51).
+    const signIn = await assistant.app.inject({
+      method: 'POST',
+      url: '/sign-in/',
+      headers: { 'content-type': FORM, ...SAME },
+      payload: encode({ user: patient.signIn, pass: page.password }),
+    })
+    expect(signIn.headers.location).toBe('/password/')
+  })
+
+  it('P12: sent again with the same token, no password is shown (409); a GET of the path shows nothing', async () => {
+    const { assistant, patient } = await patientLogin()
+    const url = `/staff/logins/${String(patient.loginId)}/password/`
+    expect(
+      (await assistant.post(url, { checked: 'yes', form_token: 'reset-token-once1' })).statusCode,
+    ).toBe(200)
+    const shown = assistant.calls.filter((c) => c.name === 'staffPortal.oneTimePassword').length
+    const again = await assistant.post(url, { checked: 'yes', form_token: 'reset-token-once1' })
+    expect(again.statusCode).toBe(409)
+    expect(assistant.calls.filter((c) => c.name === 'staffPortal.oneTimePassword')).toHaveLength(
+      shown,
+    )
+    const get = await assistant.get(url)
+    expect(get.statusCode).toBe(303)
+    expect(get.body).toBe('')
+  })
+
+  it('BA-43: to a staff login, an assistant gets 403 and nothing changes; the admin may', async () => {
+    const assistant = await portalAs(d1(), 'assistant')
+    const doctor = await portalAs(d1(), 'doctor', assistant)
+    const before = await row(
+      assistant.db,
+      `SELECT password_hash FROM login WHERE id = ${String(doctor.loginId)}`,
+    )
+    expect(
+      (
+        await assistant.post(`/staff/logins/${String(doctor.loginId)}/password/`, {
+          checked: 'yes',
+        })
+      ).statusCode,
+    ).toBe(403)
+    expect(
+      await row(
+        assistant.db,
+        `SELECT password_hash FROM login WHERE id = ${String(doctor.loginId)}`,
+      ),
+    ).toEqual(before)
+    // A doctor may not issue one at all (R87).
+    expect(
+      (
+        await doctor.post(`/staff/logins/${String(assistant.loginId)}/password/`, {
+          checked: 'yes',
+        })
+      ).statusCode,
+    ).toBe(403)
+    const admin = await portalAs(d1(), 'admin', assistant)
+    const res = await admin.post(`/staff/logins/${String(doctor.loginId)}/password/`, {
+      checked: 'yes',
+    })
+    expect(res.statusCode).toBe(200)
+    expect(vm(admin.calls, 'staffPortal.oneTimePassword').signIn).toBe(doctor.signIn)
+  })
+})
+
+describe('cr-8-T11: links on the record (R65, R66, BA-47, BA-58)', () => {
+  it('BA-58: own_login gives a sign-in number equal to the patient number; the mother still opens his record until her link is removed (BA-47)', async () => {
+    const assistant = await portalAs(d1(), 'assistant')
+    const mother = await portalAs(d1(), 'patient', assistant)
+    const son = await insertPatient(assistant.db, {
+      number: '2300001',
+      first: 'علی',
+      last: 'نمونه‌زاده',
+      key: 'علینمونهزاده',
+    })
+    await link(assistant.db, mother.loginId, son, 'mother')
+    const url = `/staff/patients/${String(son)}/links/`
+    await assistant.get(url)
+    const links = vm(assistant.calls, 'staffPortal.record').body
+    expect(links).toMatchObject({ section: 'links', canEdit: true, canGiveOwnLogin: true })
+
+    const res = await assistant.post(url, { op: 'own_login', form_token: 'own-login-token-01' })
+    expect(res.statusCode).toBe(200)
+    const page = vm(assistant.calls, 'staffPortal.oneTimePassword')
+    expect(page).toMatchObject({ kind: 'own', signIn: '2300001' })
+    expect(
+      await rows(
+        assistant.db,
+        `SELECT l.sign_in, lp.relationship FROM login_patient lp JOIN login l ON l.id = lp.login_id WHERE lp.patient_id = ${String(son)} ORDER BY lp.id`,
+      ),
+    ).toEqual([
+      { sign_in: mother.signIn, relationship: 'mother' },
+      { sign_in: '2300001', relationship: 'self' },
+    ])
+    // A second own login is refused.
+    expect((await assistant.post(url, { op: 'own_login' })).statusCode).toBe(409)
+    // The mother still opens him.
+    expect((await mother.post('/portal/switch/', { patient: String(son) })).statusCode).toBe(303)
+    // Until her link is removed.
+    expect(
+      (await assistant.post(url, { op: 'remove', login: String(mother.loginId) })).statusCode,
+    ).toBe(303)
+    expect((await mother.post('/portal/switch/', { patient: String(son) })).statusCode).toBe(404)
+    expect(
+      (await assistant.post(url, { op: 'remove', login: String(mother.loginId) })).statusCode,
+    ).toBe(404)
+    const actions = await rows<{ action: string }>(
+      assistant.db,
+      'SELECT action FROM audit ORDER BY id',
+    )
+    expect(actions.map((a) => a.action)).toEqual(
+      expect.arrayContaining(['open', 'login_create', 'link_add', 'link_remove']),
+    )
+  })
+
+  it('R65: add links an existing patient login by number or email; already linked 409; unknown login 404; a second self 409', async () => {
+    const assistant = await portalAs(d1(), 'assistant')
+    const guardian = await portalAs(d1(), 'patient', assistant)
+    const ward = await insertPatient(assistant.db, {
+      number: '2300002',
+      first: 'کیان',
+      last: 'نمونه‌پور',
+      key: 'کیاننمونهپور',
+    })
+    const url = `/staff/patients/${String(ward)}/links/`
+    expect(
+      (await assistant.post(url, { op: 'add', login: guardian.signIn, rel: 'guardian' }))
+        .statusCode,
+    ).toBe(303)
+    expect(
+      (await assistant.post(url, { op: 'add', login: guardian.signIn, rel: 'guardian' }))
+        .statusCode,
+    ).toBe(409)
+    expect(vm(assistant.calls, 'staffPortal.record').body).toMatchObject({
+      form: { problem: 'already_linked' },
+    })
+    expect(
+      (await assistant.post(url, { op: 'add', login: '9999999', rel: 'other' })).statusCode,
+    ).toBe(404)
+    const other = await portalAs(d1(), 'patient', assistant)
+    const own = await insertPatient(assistant.db, {
+      number: '2300003',
+      first: 'Sample',
+      last: 'Own',
+      key: 'sampleown',
+    })
+    await link(assistant.db, other.loginId, own)
+    expect(
+      (await assistant.post(url, { op: 'add', login: other.signIn, rel: 'self' })).statusCode,
+    ).toBe(409)
+    expect(await count(assistant.db, 'link')).toBe(2)
+  })
+
+  it('R87: a doctor opens the links page but may not change links', async () => {
+    const doctor = await portalAs(d1(), 'doctor')
+    const p = await insertPatient(doctor.db, {
+      number: '2300004',
+      first: 'Sample',
+      last: 'Doc',
+      key: 'sampledoc',
+    })
+    const url = `/staff/patients/${String(p)}/links/`
+    expect((await doctor.get(url)).statusCode).toBe(200)
+    expect(vm(doctor.calls, 'staffPortal.record').body).toMatchObject({
+      canEdit: false,
+      canGiveOwnLogin: false,
+    })
+    expect((await doctor.post(url, { op: 'own_login' })).statusCode).toBe(403)
+    expect(await count(doctor.db, 'link')).toBe(0)
+  })
+
+  it('P12: staff create a record with a new login (desk): the once-only page; sent again it shows no password', async () => {
+    const assistant = await portalAs(d1(), 'assistant')
+    const body = {
+      first: 'Sample',
+      last: 'Desk',
+      email: 'desk.sample@example.com',
+      consent: 'on',
+      login: 'new',
+      form_token: 'desk-login-token-1',
+    }
+    const res = await assistant.post('/staff/patients/new/', body)
+    expect(res.statusCode).toBe(200)
+    const page = vm(assistant.calls, 'staffPortal.oneTimePassword')
+    expect(page.kind).toBe('desk')
+    expect(
+      await row(
+        assistant.db,
+        `SELECT role, must_change FROM login WHERE sign_in = '${page.signIn}'`,
+      ),
+    ).toEqual({ role: 'patient', must_change: 1 })
+    const again = await assistant.post('/staff/patients/new/', body)
+    expect(again.statusCode).toBe(409)
+    expect(vm(assistant.calls, 'staffPortal.newPatient').form.problem).toBe('token_reused')
+    expect(await count(assistant.db, 'patient')).toBe(1)
+  })
+})

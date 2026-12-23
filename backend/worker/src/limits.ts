@@ -28,6 +28,8 @@ export function limitWindows(config: SiteConfig): Record<AttemptKind, LimitWindo
     request: perClient,
     check: { max: 5, seconds: 15 * 60 },
     'sign-in': { max: 5, seconds: 15 * 60 },
+    // (cr-8-T12, R52) Sign-up: "limits as R26", per client per hour.
+    signup: perClient,
   }
 }
 

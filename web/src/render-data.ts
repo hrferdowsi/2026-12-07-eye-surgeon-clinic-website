@@ -16,7 +16,9 @@ export const RENDER_DATA_FILE = 'web-render.json'
 
 export interface RenderData {
   version: 1
-  css: { public: string; staff: string }
+  /** (cr-8-T6) `portal`: the portal pages' stylesheet. Absent in a file written before cr-8 (and
+   *  in the backend's test fixture): the renderer then uses the staff one. */
+  css: { public: string; staff: string; portal?: string }
   areas: Record<Lang, AreaSummary[]>
   images: Record<string, ImageSet>
   /** Absent in a file written before cr-7-T14 (and in the backend's test fixture): the renderer

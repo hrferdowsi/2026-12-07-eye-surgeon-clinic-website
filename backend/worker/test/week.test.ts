@@ -142,7 +142,8 @@ describe('weekly counts (B11, R35)', () => {
       const earlier = await weekVm(s, `/staff/week/${date}/`)
       expect(earlier, date).toEqual({
         ...(await byHand(s, EARLIER)),
-        chrome: counts.chrome,
+        // (cr-8-T18) The chrome names the page's own other-language path (P1).
+        chrome: { ...counts.chrome, otherLangPath: `/en/staff/week/${date}/` },
         previous: '2026-11-28',
         next: TODAY,
       })
@@ -201,7 +202,7 @@ describe('weekly counts (B11, R35)', () => {
     const s = await seeded()
     const res = await s.app.inject({ url: '/staff/week/' })
     expect(res.statusCode).toBe(303)
-    expect(res.headers.location).toBe('/staff/sign-in/')
+    expect(res.headers.location).toBe('/sign-in/')
   })
 })
 

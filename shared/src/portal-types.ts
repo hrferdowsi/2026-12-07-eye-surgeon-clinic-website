@@ -1,0 +1,772 @@
+// (cr-8) The clinic portal: the view models and codes of contracts/shared-types.ts, block
+// "(cr-8) The clinic portal" (openapi.yaml rules P1 to P17), copied unchanged by cr-8-T1.
+// Owner: tech lead. Re-exported from the main entry and from `@clinic/shared/core`.
+import type {
+  AllLang,
+  BookingRowVM,
+  CoreLang,
+  FormState,
+  FormValues,
+  HeardFrom,
+  Instant,
+  Phone,
+  Reason,
+  Reference,
+  SlotValue,
+  TehranDate,
+  Weekday,
+  WeekVM,
+} from './types.js'
+
+export type Role = 'admin' | 'doctor' | 'assistant' | 'patient'
+export type StaffRole = Exclude<Role, 'patient'>
+export type DoctorTitle = 'doctor' | 'optometrist'
+/** 7 Latin digits, first not 0 (D38). web/ shows it in the page's digits, grouped 3+4. */
+export type PatientNumber = string
+export type Relationship = 'self' | 'mother' | 'father' | 'guardian' | 'spouse' | 'child' | 'other'
+/** R69's six words, from `booking.status` and `booking.visit_state` (D36). */
+export type VisitStatus = 'booked' | 'arrived' | 'in_exam' | 'seen' | 'no_show' | 'cancelled'
+export type PathwayStage =
+  'none' | 'consultation' | 'recommended' | 'surgery_booked' | 'operated' | 'follow_up_done'
+export type PaymentState = 'paid' | 'part' | 'unpaid'
+export type PayMethod = 'cash' | 'card_machine' | 'card_to_card' | 'other'
+export type SurgeryHint = 'yes' | 'no' | 'unsure'
+export type Satisfaction = 'good' | 'could_be_better' | 'poor'
+export type LoginStatus = 'active' | 'must_change' | 'locked' | 'disabled'
+export type AdminRequestKind = 'general' | 'archive' | 'delete' | 'merge' | 'detail_change'
+export type AdminRequestStatus = 'open' | 'done' | 'declined'
+
+/** The permission table of business-plan.md section 4, F, one value per row and column.
+ *  `access.ts` (backend) holds the table; every route in openapi.yaml names its `x-action`. */
+export type PortalAction =
+  | 'own.password'
+  | 'portal.view'
+  | 'portal.book'
+  | 'portal.reply'
+  | 'portal.change_request'
+  | 'portal.add_person'
+  | 'portal.satisfaction'
+  | 'calendar.view'
+  | 'calendar.hours'
+  | 'patients.search'
+  | 'patients.open'
+  | 'patients.create'
+  | 'patients.edit'
+  | 'links.edit'
+  | 'logins.issue_otp'
+  | 'visits.check_in'
+  | 'visits.state'
+  | 'payments.record'
+  | 'payments.fee'
+  | 'notes.write'
+  | 'notes.edit'
+  | 'notes.share'
+  | 'notes.versions'
+  | 'talk.write'
+  | 'talk.edit'
+  | 'messages.read'
+  | 'messages.send'
+  | 'messages.edit'
+  | 'pathway.set'
+  | 'requests.view'
+  | 'requests.raise'
+  | 'requests.decide_change'
+  | 'requests.decide'
+  | 'admin.view'
+  | 'admin.users'
+  | 'admin.export'
+  | 'admin.staff_logins'
+  | 'admin.act'
+  | 'admin.merge'
+  | 'admin.archive'
+  | 'admin.audit'
+  | 'admin.figures'
+
+/** cr-8 field names, added to `FieldName`. */
+export type PortalFieldName =
+  | 'pass'
+  | 'current'
+  | 'new'
+  | 'again'
+  | 'first'
+  | 'last'
+  | 'father'
+  | 'nid'
+  | 'passport'
+  | 'nationality'
+  | 'birth'
+  | 'sex'
+  | 'landline'
+  | 'province'
+  | 'city'
+  | 'address'
+  | 'postal'
+  | 'em_name'
+  | 'em_rel'
+  | 'em_tel'
+  | 'insurer'
+  | 'insurance_no'
+  | 'supp'
+  | 'supp_no'
+  | 'lang'
+  | 'ref_name'
+  | 'patient_no'
+  | 'op'
+  | 'who'
+  | 'text'
+  | 'heading'
+  | 'question'
+  | 'to'
+  | 'paid'
+  | 'amount'
+  | 'pay_method'
+  | 'receipt'
+  | 'fee'
+  | 'adj_amount'
+  | 'adj_percent'
+  | 'why'
+  | 'stage'
+  | 'place'
+  | 'procedure'
+  | 'kind'
+  | 'patient'
+  | 'other_patient'
+  | 'reply'
+  | 'decision'
+  | 'role'
+  | 'title'
+  | 'name_fa'
+  | 'name_en'
+  | 'login'
+  | 'guardian'
+  | 'rel'
+  | 'checked'
+  | 'sure'
+  | 'answer'
+  | 'comment'
+  | 'keep'
+  | 'other'
+  | 'hours'
+  | 'slot_minutes'
+  // (cr-8 cycle 1, tech lead) the three-field dates (P16) and the other refilled fields of the
+  // cr-8 forms that the list above missed:
+  | 'birth_year'
+  | 'birth_month'
+  | 'birth_day'
+  | 'year'
+  | 'month'
+  | 'day'
+  | 'calendar'
+  | 'anyway'
+  | 'thread'
+  | 'doctor'
+  | 'request'
+  | 'status'
+  | 'follow_up'
+/** cr-8 codes, added to `FieldErrorCode`: `mismatch` (again), `weak` (new password equals the
+ *  one-time password, sign-in number or email), `checksum` (national code), `taken` (email of
+ *  another login). */
+export type PortalFieldErrorCode = 'mismatch' | 'weak' | 'checksum' | 'taken'
+
+/** One-shot notice after a successful POST (P12), shown with role="status". */
+export type PortalNotice =
+  | 'password_changed'
+  | 'cancelled'
+  | 'sent'
+  | 'change_sent'
+  | 'person_added'
+  | 'booked'
+  | 'thanks'
+  | 'checked_in'
+  | 'state_set'
+  | 'payment_saved'
+  | 'fee_saved'
+  | 'saved'
+  | 'verified'
+  | 'linked'
+  | 'unlinked'
+  | 'request_sent'
+  | 'decided'
+  | 'merged'
+  | 'archived'
+  | 'restored'
+  | 'deleted'
+  | 'act_ended'
+  | 'login_disabled'
+  | 'login_enabled'
+  | 'hours_saved'
+
+export interface PersonRef {
+  id: number
+  number: PatientNumber
+  first: string
+  last: string
+}
+export interface StaffRef {
+  id: number
+  name: string
+  role: StaffRole
+  title: DoctorTitle | null
+}
+/** "[admin] as [user]" (R58): `actingAdmin` is set when an admin wrote it while acting. */
+export interface AuthorVM {
+  login: StaffRef | { id: number; patient: true; name: string }
+  actingAdmin: StaffRef | null
+}
+
+/** The chrome of every portal page (DS-53, DS-59). */
+export interface PortalChromeVM {
+  lang: CoreLang
+  /** The same page in the other language: the path only (P1). */
+  otherLangPath: string
+  /** Who is signed in, as the acted-as user while acting. A patient: the sign-in they used. */
+  me: { role: Role; name: string; title: DoctorTitle | null; signIn: string }
+  csrf: string
+  /** Seconds of the idle limit for session.js (R55): 1800 or 7200. */
+  idleSeconds: number
+  /** The admin's banner; null when not acting. On every page while set (DS-59). */
+  acting: { admin: string; as: string; role: Role; minutesLeft: number } | null
+  /** `portal.test_notice` (R90). */
+  testNotice: boolean
+  notice: PortalNotice | null
+  /** Staff only: counts beside the section names (DS-76), and the open request count for the admin. */
+  counts: {
+    unread: number
+    changeRequests: number
+    adminRequests: number
+    followUpsDue: number
+    /** (cr-8 cycle 2) New and waiting call requests. Optional until cr-8-T12 and cr-8-T14 both fill and show it. */
+    callRequests?: number
+  } | null
+  /** Staff only: the cr-7 daily ceilings. */
+  bookingsPaused: boolean
+  requestsPaused: boolean
+}
+
+/** `expired` (cr-8 cycle 2): sign-in with a one-time password past its 7 days or already spent (state A4). */
+export type AccountProblem = 'wrong' | 'locked' | 'ended' | 'failed' | 'token_reused' | 'expired'
+export interface SignInVM {
+  lang: CoreLang
+  testNotice: boolean
+  problem: AccountProblem | null
+  user: string
+}
+export interface SignUpVM {
+  lang: CoreLang
+  testNotice: boolean
+  form: FormState<'failed' | 'token_reused'>
+}
+/** A once-only page (P12). `kind` decides the words: sign-up, desk (new login at check-in or on
+ *  a record), reset (staff-issued), staff (new staff login), own (R66). */
+export interface OneTimePasswordVM {
+  chrome: PortalChromeVM | null
+  lang: CoreLang
+  kind: 'signup' | 'desk' | 'reset' | 'staff' | 'own'
+  /** The sign-in: a patient number, or a staff email. */
+  signIn: string
+  /** 10 characters; web/ shows it in two groups of five, left to right (DS-57). */
+  password: string
+  expiresAt: Instant
+  /** Staff pages: the record or account to go back to. */
+  back: string | null
+}
+export interface PasswordVM {
+  chrome: PortalChromeVM
+  first: boolean
+  staff: boolean
+  form: FormState<'locked'>
+}
+
+// ---------- Patient portal ----------
+
+export interface PersonCardVM extends PersonRef {
+  relationship: Relationship
+  open: boolean
+  verified: boolean
+}
+export interface PortalBaseVM {
+  chrome: PortalChromeVM
+  /** "People on this account" (DS-65): every linked, not archived record. */
+  people: PersonCardVM[]
+  open: PersonCardVM | null
+}
+export interface PortalVisitRowVM {
+  bookingId: number
+  startsAt: Instant
+  endsAt: Instant
+  doctor: StaffRef
+  reason: Reason
+  /** Upcoming: booked; past: arrived, in_exam or seen only (DS-87). */
+  status: VisitStatus
+  /** False within 2 hours of the start (R72). */
+  cancellable: boolean
+}
+export interface PortalHomeVM extends PortalBaseVM {
+  /** (cr-8 cycle 2) Every record on the account is archived (state A10, R64); `people: []` alone also means "none linked yet". Optional until cr-8-T23 and cr-8-T27. */
+  allArchived?: boolean
+  next: PortalVisitRowVM | null
+  questionsWaiting: number
+  /** R95: the open follow-up's due date, and the stage line key while a stage has one. */
+  nextStep: {
+    dueOn: TehranDate | null
+    note: string
+    stage: PathwayStage
+    surgery: { date: TehranDate; place: string } | null
+  } | null
+  /** R96: a seen visit within 14 days and not answered. */
+  satisfaction: { bookingId: number; startsAt: Instant; doctor: StaffRef } | null
+}
+export interface PortalVisitsVM extends PortalBaseVM {
+  upcoming: PortalVisitRowVM[]
+  past: PortalVisitRowVM[]
+}
+export interface PortalCancelVM extends PortalBaseVM {
+  visit: PortalVisitRowVM
+  problem: 'too_late' | null
+}
+export interface PatientMessageVM {
+  id: number
+  at: Instant
+  /** A patient-side author is shown as "you" when it is the session's login. */
+  author: AuthorVM
+  fromPatient: boolean
+  mine: boolean
+  isQuestion: boolean
+  answered: boolean
+  text: string
+  edited: boolean
+  withdrawn: boolean
+}
+export interface SharedNoteVM {
+  id: number
+  at: Instant
+  sharedAt: Instant
+  author: StaffRef
+  heading: string
+  text: string
+}
+export interface PortalRecordVM extends PortalBaseVM {
+  messages: PatientMessageVM[]
+  shared: SharedNoteVM[]
+  form: FormState<never>
+}
+/** R60's details as stored, for display and for the change form; dates as TehranDate. */
+export interface RecordDetailsVM {
+  first: string
+  last: string
+  father: string
+  nid: string
+  passport: string
+  nationality: string
+  birth: TehranDate | null
+  sex: '' | 'female' | 'male'
+  tel: Phone | null
+  landline: Phone | null
+  email: string
+  province: string
+  city: string
+  address: string
+  postal: string
+  emName: string
+  emRel: string
+  emTel: Phone | null
+  insurer: string
+  insuranceNo: string
+  supp: string
+  suppNo: string
+  lang: '' | AllLang
+  source: HeardFrom | null
+  refName: string
+}
+export interface ChangeRowVM {
+  field: PortalFieldName
+  old: string
+  new: string
+}
+export interface PortalDetailsVM extends PortalBaseVM {
+  details: RecordDetailsVM
+  /** The open change request, if any: its rows mark the lines (DS-78). */
+  waiting: { at: Instant; rows: ChangeRowVM[] } | null
+  /** The last declined one, with the office's reason, until a new one is sent. */
+  declined: { at: Instant; reply: string } | null
+}
+export interface PortalChangeVM extends PortalBaseVM {
+  details: RecordDetailsVM
+  form: FormState<'nothing_changed' | 'already_waiting'>
+}
+export interface PortalAddPersonVM extends PortalBaseVM {
+  form: FormState<'self_exists' | 'token_reused'>
+}
+export type PortalBookProblem =
+  'taken' | 'phone_limit' | 'routine' | 'routine_by_phone' | 'no_times' | 'token_reused'
+export interface PortalBookVM extends PortalBaseVM {
+  step: 'who' | 'time'
+  form: FormState<PortalBookProblem>
+  /** Step 2: the routed doctor and its free times (45 days), as the public page's weeks. */
+  doctor: StaffRef | null
+  weeks: WeekVM[]
+  /** Two or more people: the nearest adjacent free times of one doctor (DS-66, BA-59). */
+  pairs: { slots: SlotValue[]; startsAt: Instant }[]
+  /** `phone_limit`: whose limit was reached. */
+  limited: PersonRef | null
+}
+export interface PortalBookDoneVM extends PortalBaseVM {
+  visits: {
+    person: PersonRef
+    startsAt: Instant
+    endsAt: Instant
+    doctor: StaffRef
+    reference: Reference
+  }[]
+}
+
+// ---------- Staff pages ----------
+
+export interface PatientMarksVM {
+  verified: boolean
+  possibleDuplicate: boolean
+  archived: boolean
+  stage: PathwayStage
+  allergy: boolean
+}
+export interface PatientRowVM extends PersonRef, PatientMarksVM {
+  birthYear: number | null
+  tel: Phone | null
+  /** What matched (similar page, link page): R61. */
+  matched: ('tel' | 'landline' | 'email' | 'nid' | 'passport' | 'name' | 'number_hint')[]
+}
+/** (cr-8) BookingRowVM gains these fields (the cr-7 fields stay). */
+export interface BookingRowPortalFields {
+  doctor: StaffRef
+  patient: PatientRowVM | null
+  visitStatus: VisitStatus
+  arrivedAt: Instant | null
+  patientNumberHint: PatientNumber | null
+  surgeryHint: SurgeryHint | null
+  referralName: string
+  payment: { state: PaymentState; amount: number | null } | null
+  fee: { kind: 'free' | 'adjust'; amount: number | null; percent: number | null } | null
+  bookedBy: 'guest' | 'portal' | 'staff'
+}
+export interface StaffLinkVM {
+  chrome: PortalChromeVM
+  booking: BookingRowVM & BookingRowPortalFields
+  likely: PatientRowVM[]
+  results: PatientRowVM[] | null
+  form: FormState<'already_linked' | 'not_booked'>
+}
+export interface StaffNewPatientVM {
+  chrome: PortalChromeVM
+  /** Set when creating at check-in (R70): the form is prefilled from it. */
+  booking: (BookingRowVM & BookingRowPortalFields) | null
+  insurers: { basic: string[]; supplementary: string[] }
+  provinces: string[]
+  form: FormState<'token_reused'>
+}
+export interface StaffSimilarVM {
+  chrome: PortalChromeVM
+  similar: PatientRowVM[]
+  form: FormState<never>
+  bookingId: number | null
+}
+
+export interface EntryVM {
+  id: number
+  at: Instant
+  author: AuthorVM
+  heading: string
+  text: string
+  edited: boolean
+  withdrawn: boolean
+  /** Shared with the patient (general notes only, R78). */
+  shared: boolean
+  /** Controls the session may use (R75, R78): web shows only these. */
+  can: { edit: boolean; withdraw: boolean; share: boolean; versions: boolean }
+}
+export interface StaffMessageVM {
+  id: number
+  threadId: number
+  at: Instant
+  author: AuthorVM
+  /** null: all staff. */
+  to: StaffRef | null
+  patient: PersonRef | null
+  text: string
+  edited: boolean
+  withdrawn: boolean
+  unread: boolean
+  can: { edit: boolean; withdraw: boolean; versions: boolean }
+}
+export interface VisitWithMoneyVM {
+  booking: BookingRowVM & BookingRowPortalFields
+  payment: {
+    state: PaymentState
+    amount: number | null
+    method: PayMethod | null
+    receipt: string
+    note: string
+    at: Instant
+    by: AuthorVM
+    corrected: boolean
+  } | null
+  fee: {
+    kind: 'free' | 'adjust'
+    amount: number | null
+    percent: number | null
+    why: string
+    by: AuthorVM
+  } | null
+  can: { payment: boolean; fee: boolean; state: boolean }
+}
+export interface PathwayEventVM {
+  stage: PathwayStage
+  at: Instant
+  by: AuthorVM
+  surgeryDate: TehranDate | null
+  place: string | null
+  procedure: string
+}
+export interface FollowUpVM {
+  id: number
+  kind: 'post_op' | 'requested'
+  dueOn: TehranDate
+  note: string
+  booking: { id: number; startsAt: Instant } | null
+}
+export interface LinkVM {
+  login: { id: number; signIn: string; email: string; status: LoginStatus }
+  relationship: Relationship
+  canIssuePassword: boolean
+}
+export type RecordSection =
+  | {
+      section: 'details'
+      details: RecordDetailsVM
+      form: FormState<never>
+      canEdit: boolean
+      insurers: { basic: string[]; supplementary: string[] }
+      provinces: string[]
+    }
+  | { section: 'visits'; visits: VisitWithMoneyVM[]; form: FormState<never> }
+  | { section: 'care'; entries: EntryVM[]; headings: string[]; form: FormState<never> }
+  | { section: 'private'; entries: EntryVM[]; form: FormState<never> }
+  | { section: 'messages'; messages: StaffMessageVM[]; staff: StaffRef[]; form: FormState<never> }
+  | {
+      section: 'talk'
+      messages: PatientMessageVM[]
+      shared: SharedNoteVM[]
+      form: FormState<never>
+    }
+  | {
+      section: 'path'
+      events: PathwayEventVM[]
+      followUps: FollowUpVM[]
+      hospitals: string[]
+      canSet: boolean
+      form: FormState<never>
+    }
+  | {
+      section: 'links'
+      links: LinkVM[]
+      canEdit: boolean
+      canGiveOwnLogin: boolean
+      form: FormState<'self_exists' | 'already_linked' | 'token_reused'>
+    }
+export interface StaffRecordVM {
+  chrome: PortalChromeVM
+  /** The head on every section (DS-63). */
+  patient: PatientRowVM & { age: number | null; mergedNumbers: PatientNumber[] }
+  /** Sections the role may open, in order (DS-60). */
+  sections: RecordSection['section'][]
+  body: RecordSection
+  /** Admin controls (archive, restore, delete, merge) shown when true. */
+  admin: boolean
+}
+export interface StaffVersionsVM {
+  chrome: PortalChromeVM
+  kind: 'note' | 'staff_message' | 'patient_message' | 'payment'
+  versions: { version: number; at: Instant; editor: AuthorVM; text: string }[]
+  back: string
+}
+export interface StaffMessagesVM {
+  chrome: PortalChromeVM
+  patientReplies: (PatientMessageVM & { patient: PersonRef })[]
+  threads: StaffMessageVM[]
+  staff: StaffRef[]
+  form: FormState<never>
+}
+export interface StaffThreadVM {
+  chrome: PortalChromeVM
+  messages: StaffMessageVM[]
+  form: FormState<never>
+}
+export interface StaffFollowUpsVM {
+  chrome: PortalChromeVM
+  items: (FollowUpVM & { patient: PatientRowVM; doctor: StaffRef })[]
+}
+export interface StaffDoctorsVM {
+  chrome: PortalChromeVM
+  doctors: {
+    doctor: StaffRef
+    active: boolean
+    configured: boolean
+    hours: { day: Weekday; opens: string; closes: string }[]
+    slotMinutes: number
+  }[]
+  form: FormState<never>
+}
+export interface AdminRequestVM {
+  id: number
+  kind: AdminRequestKind
+  status: AdminRequestStatus
+  raisedBy: AuthorVM
+  at: Instant
+  patient: PersonRef | null
+  otherPatient: PersonRef | null
+  reason: string
+  rows: ChangeRowVM[]
+  reply: string
+  history: { at: Instant; by: AuthorVM; event: 'raised' | 'done' | 'declined' }[]
+  can: { decide: boolean }
+}
+export interface StaffAdminRequestsVM {
+  chrome: PortalChromeVM
+  items: AdminRequestVM[]
+  filter: { kind: string; status: string; raisedBy: string }
+  form: FormState<'closed' | 'stale'>
+}
+
+// ---------- Admin ----------
+
+export interface AdminHomeVM {
+  chrome: PortalChromeVM
+  openRequests: AdminRequestVM[]
+  counts: Record<Role, number>
+}
+export interface UserRowVM {
+  id: number
+  name: string
+  role: Role
+  title: DoctorTitle | null
+  signIn: string
+  email: string
+  status: LoginStatus
+  linked: PatientNumber[]
+  createdAt: Instant
+  lastSignInAt: Instant | null
+}
+export interface AdminUsersVM {
+  chrome: PortalChromeVM
+  rows: UserRowVM[]
+  page: number
+  pages: number
+  total: number
+  filter: FormValues
+}
+export interface AdminNewUserVM {
+  chrome: PortalChromeVM
+  calendarsWithoutLogin: StaffRef[]
+  form: FormState<'email_taken' | 'token_reused'>
+}
+export interface AdminActVM {
+  chrome: PortalChromeVM
+  users: UserRowVM[]
+  form: FormState<'admin' | 'disabled'>
+}
+export interface AdminMergeVM {
+  chrome: PortalChromeVM
+  step: 'choose' | 'compare'
+  keep: (PatientRowVM & { details: RecordDetailsVM }) | null
+  other: (PatientRowVM & { details: RecordDetailsVM }) | null
+  differing: PortalFieldName[]
+  moves: { visits: number; notes: number; messages: number; payments: number; links: number }
+  form: FormState<'same' | 'merged'>
+}
+export interface AuditRowVM {
+  at: Instant
+  actor: StaffRef | { id: number; patient: true; name: string } | null
+  actingAdmin: StaffRef | null
+  action: string
+  patient: PatientNumber | null
+  targetLogin: string | null
+  fields: string[]
+}
+export interface AdminAuditVM {
+  chrome: PortalChromeVM
+  rows: AuditRowVM[]
+  page: number
+  pages: number
+  filter: FormValues
+}
+export interface AdminFiguresVM {
+  chrome: PortalChromeVM
+  from: TehranDate
+  to: TehranDate
+  doctor: StaffRef | null
+  doctors: StaffRef[]
+  /** R85 (should). */
+  byStatus: { doctor: StaffRef; booked: number; seen: number; noShow: number; cancelled: number }[]
+  newPatients: number
+  paymentsByDay: { date: TehranDate; total: number; count: number }[]
+  paymentsByMethod: Record<PayMethod, number>
+  free: number
+  adjusted: number
+  /** R97 (should); marketing's K9 to K16. */
+  success: {
+    seenSurgical: number
+    seenRoutine: number
+    reachedRecommended: number
+    reachedBooked: number
+    bookedBySource: { source: HeardFrom | 'none'; referrer: string; count: number }[]
+    followUpsDue: number
+    followUpsBooked: number
+    satisfaction: Record<Satisfaction, number>
+    comments: { at: Instant; doctor: StaffRef; answer: Satisfaction; comment: string }[]
+    minutesArrivedToExam: number | null
+  }
+}
+
+/** (cr-8) The renderer gains, beside `staff`: */
+export interface PortalRenderer {
+  account: {
+    signIn(vm: SignInVM): string
+    signUp(vm: SignUpVM): string
+    oneTimePassword(vm: OneTimePasswordVM): string
+    password(vm: PasswordVM): string
+  }
+  portal: {
+    home(vm: PortalHomeVM): string
+    visits(vm: PortalVisitsVM): string
+    cancel(vm: PortalCancelVM): string
+    record(vm: PortalRecordVM): string
+    details(vm: PortalDetailsVM): string
+    change(vm: PortalChangeVM): string
+    addPerson(vm: PortalAddPersonVM): string
+    book(vm: PortalBookVM): string
+    bookDone(vm: PortalBookDoneVM): string
+  }
+  /** Added to `staff` (whose cr-7 functions now take PortalChromeVM and render fa or en). */
+  staffPortal: {
+    link(vm: StaffLinkVM): string
+    newPatient(vm: StaffNewPatientVM): string
+    similar(vm: StaffSimilarVM): string
+    oneTimePassword(vm: OneTimePasswordVM): string
+    record(vm: StaffRecordVM): string
+    versions(vm: StaffVersionsVM): string
+    messages(vm: StaffMessagesVM): string
+    thread(vm: StaffThreadVM): string
+    followUps(vm: StaffFollowUpsVM): string
+    doctors(vm: StaffDoctorsVM): string
+    adminRequests(vm: StaffAdminRequestsVM): string
+    changeRequests(vm: StaffAdminRequestsVM): string
+  }
+  admin: {
+    home(vm: AdminHomeVM): string
+    users(vm: AdminUsersVM): string
+    newUser(vm: AdminNewUserVM): string
+    act(vm: AdminActVM): string
+    merge(vm: AdminMergeVM): string
+    audit(vm: AdminAuditVM): string
+    figures(vm: AdminFiguresVM): string
+  }
+}

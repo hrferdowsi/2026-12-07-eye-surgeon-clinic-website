@@ -183,7 +183,9 @@ export function Footer({
             <ul>
               {links.site.map((item) => (
                 <li key={item.key}>
-                  <a href={item.href}>{item.label}</a>
+                  <a href={item.href} hrefLang={item.hrefLang}>
+                    {item.label}
+                  </a>
                 </li>
               ))}
             </ul>

@@ -174,6 +174,24 @@ describe('staff pages', () => {
     }
   })
 
+  it('bug cr-8-sit1-accessibility-2: when a choice question is the error, its radios carry aria-invalid and its fieldset points at the message', () => {
+    const radios = (html: string, name: string) =>
+      [...body(html).matchAll(new RegExp(`<input type="radio"[^>]*name="${name}"[^>]*>`, 'g'))].map(
+        (m) => m[0],
+      )
+    const child = radios(page('edit-child-invalid'), 'child')
+    expect(child).toHaveLength(2)
+    for (const r of child) expect(r).toContain('aria-invalid="true"')
+    expect(body(page('edit-child-invalid'))).toMatch(
+      /<fieldset class="field" id="[a-z]+-child" tabindex="-1" aria-describedby="[a-z]+-child-e"/,
+    )
+    // Not when another field is the error.
+    for (const r of radios(page('edit-invalid'), 'child')) expect(r).not.toContain('aria-invalid')
+    for (const r of radios(page('closures-invalid'), 'span'))
+      expect(r).not.toContain('aria-invalid')
+    expect(page('edit-child-invalid')).toContain('data-focus="summary"')
+  })
+
   it('no Arabic yeh or kaf in the staff words', () => {
     for (const [id, html] of pages) expect(body(html), id).not.toMatch(/[\u064A\u0643]/)
   })

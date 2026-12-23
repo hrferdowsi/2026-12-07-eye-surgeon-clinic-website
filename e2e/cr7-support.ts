@@ -4,8 +4,10 @@
 // use up the shared server's daily booking ceiling nor see other specs' records. The scratch folder
 // is removed and the server stopped when the worker ends. Passwords are made here, per account.
 //
-// Ports: E2E_PORT+6+2n (site) and E2E_PORT+7+2n (Wrangler's inspector), n = the worker's parallel
-// index, so seven workers use up to E2E_PORT+19.
+// Ports: E2E_PORT+7+2n (site) and E2E_PORT+8+2n (Wrangler's inspector), n = the worker's parallel
+// index, so seven workers use up to E2E_PORT+20. E2E_PORT+1 to +6 belong to the scratch sites of
+// cr4-scratch.ts and the specs beside it (+6 is cr5.spec.ts's): a shared port let one spec's server
+// answer for another's and then close under it.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -91,10 +93,21 @@ function startWorker(scratch: string, port: number, inspector: number) {
       ['backend/worker/scripts/staff-sql.mjs', user, '--key', keyFile],
       { cwd: ROOT, encoding: 'utf8' },
     )
-    const password = must(/shown only now.*\n\s+(\S+)/.exec(out)?.[1], 'the generated password')
-    const file = must(/--remote --file (\S+)/.exec(out)?.[1], 'the SQL file')
+    // cr-8-T12: the one-time password is on its own indented line, in groups (R51).
+    const shown = must(/shown only now.*\n.*\n\s+(\S.*)/.exec(out)?.[1], 'the generated password')
+    const password = shown.replace(/\s/g, '')
+    const file = must(/--remote .*--file (\S+)/.exec(out)?.[1], 'the SQL file')
     d1(['execute', 'DB', '--file', file])
     rmSync(dirname(file), { recursive: true, force: true })
+    // cr-8-T12: staff:sql gives a one-time password that must be changed at the first sign-in
+    // (R51). The cr-7 specs test the staff pages, not that change, so the account keeps the
+    // password as its own; the forced change is tested by the backend and cr-8-T22.
+    d1([
+      'execute',
+      'DB',
+      '--command',
+      `UPDATE login SET must_change = 0, otp_expires_at = NULL WHERE sign_in = '${user}'`,
+    ])
     return { user, password }
   }
   const sql = (query: string) => {
@@ -153,9 +166,11 @@ export const test = base.extend<object, { clinic: Clinic }>({
     // Playwright requires the first argument to be an object pattern.
     // eslint-disable-next-line no-empty-pattern
     async ({}, use, info) => {
-      const first = Number(process.env.E2E_PORT ?? '4120') + 6 + 2 * info.parallelIndex
+      const first = Number(process.env.E2E_PORT ?? '4120') + 7 + 2 * info.parallelIndex
       const scratch = mkdtempSync(join(tmpdir(), 'clinic-e2e-cr7-'))
       const url = `http://127.0.0.1:${String(first)}`
+      // Something already listening would pass the health check in this server's place.
+      await expect(fetch(url), `port ${String(first)} is free`).rejects.toThrow()
       const server = WORKER_TARGET
         ? startWorker(scratch, first, first + 1)
         : startNode(scratch, first)

@@ -1,9 +1,9 @@
 // The clean-up (R37; architecture sections 4 and 7; ported from backend/src/jobs/cleanup.ts), run by
 // the Cron Trigger: bookings `retention_months` after their end, requests that long after closing
 // (or after arrival when never closed), attempts older than a day and sessions idle past their
-// limit, in one batch (db/cleanup.ts). Counts only.
+// role's limit or older than 12 hours (R55), in one batch (db/cleanup.ts). Counts only.
 import type { SiteConfig } from '@clinic/shared/core'
-import { IDLE_SECONDS } from './auth/sessions.js'
+import { MAX_SECONDS, PATIENT_IDLE_SECONDS, STAFF_IDLE_SECONDS } from './auth/sessions.js'
 import type { D1Database } from './bindings.js'
 import { deleteExpired, type CleanupCounts } from './db/index.js'
 import { KEEP_SECONDS } from './limits.js'
@@ -26,6 +26,8 @@ export function cleanup(db: D1Database, config: SiteConfig, now: number): Promis
     booking: cutoff,
     request: cutoff,
     attempt: now - KEEP_SECONDS,
-    idle: now - IDLE_SECONDS,
+    staffIdle: now - STAFF_IDLE_SECONDS,
+    patientIdle: now - PATIENT_IDLE_SECONDS,
+    started: now - MAX_SECONDS,
   })
 }

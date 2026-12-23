@@ -1,0 +1,73 @@
+// Visits on the staff pages (cr-8-T18; R69, R70; D36): a booking row with its portal fields
+// (BookingRowPortalFields), and the problem a refused check-in or state change names.
+import { bookingRowVM, instantAt } from '@clinic/backend/pure'
+import type {
+  BookingRowPortalFields,
+  BookingRowVM,
+  CoreLang,
+  SiteConfig,
+  StaffRef,
+  VisitStatus,
+} from '@clinic/shared/core'
+import type { D1Database } from '../bindings.js'
+import { doctors, patientsByIds, type BookingRow } from '../db/index.js'
+import type { VisitStateValue } from '../db/visits.js'
+import { rowVM } from '../records/index.js'
+import { doctorRef } from './doctors.js'
+
+export type PortalBookingRow = BookingRowVM & BookingRowPortalFields
+
+/** R69's six words from `status` and `visit_state` (D36). */
+export function visitStatusOf(b: BookingRow): VisitStatus {
+  if (b.status === 'cancelled') return 'cancelled'
+  return b.visit_state ?? 'booked'
+}
+
+/** The rows of `bookings` with their doctor and record: two reads, whatever the number of rows.
+ *  The payment and fee are cr-8-T25's (no payment is recorded before it): null here. */
+export async function portalRows(
+  db: D1Database,
+  config: SiteConfig,
+  lang: CoreLang,
+  bookings: readonly BookingRow[],
+): Promise<PortalBookingRow[]> {
+  const ids = [...new Set(bookings.flatMap((b) => (b.patient_id === null ? [] : [b.patient_id])))]
+  const [cals, patients] = await Promise.all([doctors(db), patientsByIds(db, ids)])
+  const doctorOf = new Map<number, StaffRef>(cals.map((d) => [d.id, doctorRef(config, d, lang)]))
+  const patientOf = new Map(patients.map((p) => [p.id, rowVM(p)]))
+  return bookings.map((b) => ({
+    ...bookingRowVM(b),
+    doctor: doctorOf.get(b.doctor_id) ?? { id: b.doctor_id, name: '', role: 'doctor', title: null },
+    patient: b.patient_id === null ? null : (patientOf.get(b.patient_id) ?? null),
+    visitStatus: visitStatusOf(b),
+    arrivedAt: b.arrived_at === null ? null : instantAt(b.arrived_at),
+    patientNumberHint: b.patient_number_hint,
+    surgeryHint: b.surgery_hint,
+    referralName: b.referral_name ?? '',
+    payment: null,
+    fee: null,
+    bookedBy: b.source === 'staff' ? 'staff' : b.booked_by !== null ? 'portal' : 'guest',
+  }))
+}
+
+export type CheckInProblem = 'not_booked' | 'already' | 'not_linked'
+
+/** Why a check-in of `b` was refused (read after the guarded update changed nothing). */
+export function checkInProblem(b: BookingRow): CheckInProblem {
+  if (b.status !== 'booked') return 'not_booked'
+  if (b.patient_id === null) return 'not_linked'
+  return 'already'
+}
+
+export type StateProblem = 'not_linked' | 'not_booked' | 'order'
+
+/** Why a state change was refused, or null when the visit already has that state (nothing to
+ *  change, not an error). */
+export function stateProblem(b: BookingRow, state: VisitStateValue): StateProblem | null {
+  if (b.status !== 'booked') return 'not_booked'
+  const now = b.visit_state
+  if (state === 'booked') return now === null ? null : 'order'
+  if (now === state) return null
+  if ((state === 'in_exam' || state === 'seen') && b.patient_id === null) return 'not_linked'
+  return 'order'
+}

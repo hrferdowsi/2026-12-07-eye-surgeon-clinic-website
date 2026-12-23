@@ -29,7 +29,7 @@
     "smoke": "node tools/smoke.mjs",
     "test:preview": "node --test tools/preview/test/",
     "test:e2e": "playwright test -c e2e",
-    "dev:worker": "npm run build && wrangler dev --local",
+    "dev:worker": "npm run build && node tools/dev-worker.mjs",
     "test:e2e:worker": "E2E_TARGET=worker playwright test -c e2e",
     "test:perf": "npm run build && node tools/perf.mjs"
   },

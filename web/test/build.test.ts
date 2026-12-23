@@ -41,7 +41,8 @@ describe('static build', () => {
     }
     const hash = createHash('sha256').update(result.css.public).digest('base64')
     expect(result.manifest.csp.styleHashes).toContain(hash)
-    expect(result.manifest.csp.styleHashes).toHaveLength(2)
+    // public, staff and (cr-8-T6) portal
+    expect(result.manifest.csp.styleHashes).toHaveLength(3)
   })
 
   it('D1: the seen script is inlined on the home pages only and its hash is in the manifest', () => {
@@ -54,7 +55,7 @@ describe('static build', () => {
 
   it('contract BuildManifest.csp: every hash is the bare base64 SHA-256 the server accepts', () => {
     const hashes = [...result.manifest.csp.styleHashes, ...result.manifest.csp.scriptHashes]
-    expect(hashes).toHaveLength(3)
+    expect(hashes).toHaveLength(4)
     for (const h of hashes) expect(h).toMatch(/^[A-Za-z0-9+/]{43}=$/)
   })
 

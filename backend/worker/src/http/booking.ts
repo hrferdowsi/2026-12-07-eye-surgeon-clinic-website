@@ -1,26 +1,52 @@
 // /booking/, the ticket and the calendar file (openapi.yaml booking paths; rule 16; R20, R22,
 // R22a, R25, R26, R26a, R13; D4, D5; ported from backend/src/http/booking.ts). Each refusal
-// answers the page again with what was sent.
+// answers the page again with what was sent. (cr-8-T17; openapi "(cr-8) Changes to paths that
+// already exist"; R71, R91, R92) The page books doctor 1 (`calendar=main`); `/booking/routine/`
+// books the doctor `portal.routing.routine` names. `reason=routine` on the main page is refused
+// at step 4 (422 `routine`); with no routine doctor or no free time the routine page shows the
+// office number and its POST answers 409 `routine_by_phone`. `patient_no` is a hint only: it is
+// stored and never looked up, so no answer differs by whether the number exists.
 import {
   ALL_LANGS,
+  CORE_LANGS,
+  bookingCr8Fields,
   bookingForm,
   paths,
+  portalPaths,
   trapFilled,
+  type BookingCr8Data,
+  type BookingData,
   type BookingPageVM,
   type BookingProblem,
   type FieldError,
+  type FormBody,
   type FormState,
   type FormValues,
   type Lang,
+  type SiteConfig,
   type SlotVM,
 } from '@clinic/shared/core'
+import type { D1Database } from '../bindings.js'
 import { randomBytes, toBase64Url } from '../bytes.js'
 import { bookingByViewKey } from '../db/index.js'
-import { book, calendar, isViewKey, ticketOf } from '../diary/index.js'
+import {
+  book,
+  calendar,
+  freeSlots,
+  isViewKey,
+  mainCal,
+  routineCalendar,
+  ticketOf,
+  type Cal,
+  type Calendar,
+} from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { tell } from './notify.js'
+import { withCr8Reasons } from './reasons.js'
 import { errorPage, html, seeOther, answer } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
+
+type CalendarKind = 'main' | 'routine'
 
 interface Refill {
   values?: FormValues
@@ -37,10 +63,38 @@ export function emptyForm<P extends string>(token: string): FormState<P> {
   return { token, values: {}, errors: [], problem: null }
 }
 
+/** The routine calendar and its free times: null when there is no routine doctor with hours, or
+ *  none of its times is free in the days-ahead limit (DS-71). */
+async function routineTimes(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+): Promise<{ cal: Cal; times: Calendar } | null> {
+  const cal = await routineCalendar(db, config)
+  if (cal === null) return null
+  const times = await calendar(db, config, now, cal)
+  return freeSlots(times.weeks.flatMap((w) => w.days)).length > 0 ? { cal, times } : null
+}
+
+const NO_TIMES: Calendar = {
+  mode: 'request_first',
+  requestFirstCause: 'none_free',
+  nextFree: null,
+  weeks: [],
+}
+
 /** The booking page model: the diary now, a fresh token on each form (rule 12). */
-export async function bookingPage(ctx: Ctx, refill: Refill = {}): Promise<BookingPageVM> {
+export async function bookingPage(
+  ctx: Ctx,
+  refill: Refill = {},
+  kind: CalendarKind = 'main',
+): Promise<BookingPageVM> {
+  const [main, routine] = await Promise.all([
+    kind === 'main' ? calendar(ctx.db, ctx.config, ctx.now) : Promise.resolve(null),
+    routineTimes(ctx.db, ctx.config, ctx.now),
+  ])
   return {
-    ...(await calendar(ctx.db, ctx.config, ctx.now)),
+    ...(main ?? routine?.times ?? NO_TIMES),
     booking: {
       token: freshToken(),
       values: refill.values ?? {},
@@ -50,11 +104,19 @@ export async function bookingPage(ctx: Ctx, refill: Refill = {}): Promise<Bookin
       earlierViewKey: refill.earlierViewKey ?? null,
     },
     request: emptyForm(freshToken()),
+    calendar: kind,
+    routineBookable: routine !== null,
   }
 }
 
-async function page(ctx: Ctx, lang: Lang, status: number, refill?: Refill): Promise<Response> {
-  return html(status, ctx.renderer.booking(await bookingPage(ctx, refill), lang))
+async function page(
+  ctx: Ctx,
+  lang: Lang,
+  status: number,
+  refill?: Refill,
+  kind: CalendarKind = 'main',
+): Promise<Response> {
+  return html(status, ctx.renderer.booking(await bookingPage(ctx, refill, kind), lang))
 }
 
 /** The booking a ticket address names, or null (rule 4). */
@@ -62,56 +124,94 @@ async function ticketBooking(ctx: Ctx, key: string | undefined) {
   return key !== undefined && isViewKey(key) ? bookingByViewKey(ctx.db, key) : null
 }
 
+type Checked =
+  | { ok: true; data: BookingData; cr8: BookingCr8Data; values: FormValues }
+  | { ok: false; errors: FieldError[]; values: FormValues; routine: boolean }
+
+/** Step 4 of rule 16: the cr-7 fields, the cr-8 fields (R71, R91, R92) and, on the main page,
+ *  the `routine` refusal; on the routine page the reason is `routine` whatever was sent. */
+function fieldRules(config: SiteConfig, body: FormBody, kind: CalendarKind): Checked {
+  const sent: FormBody = kind === 'routine' ? { ...body, reason: 'routine' } : body
+  const base = withCr8Reasons(sent, (b) => bookingForm(config, b))
+  const cr8 = bookingCr8Fields(sent)
+  const values: FormValues = { ...cr8.values, ...base.values, calendar: kind }
+  if (!base.ok || !cr8.ok) {
+    const errors = [...(base.ok ? [] : base.errors), ...(cr8.ok ? [] : cr8.errors)]
+    return { ok: false, errors, values, routine: false }
+  }
+  if (kind === 'main' && base.data.reason === 'routine') {
+    return { ok: false, errors: [], values, routine: true }
+  }
+  return { ok: true, data: base.data, cr8: cr8.data, values }
+}
+
+async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): Promise<Response> {
+  const form = fieldRules(ctx.config, body, kind)
+  const values = form.values
+  const again = (status: number, refill: Refill) => page(ctx, lang, status, refill, kind)
+  // Rule 16: (2) per-client limit, (3) trap, (4) field rules, then the diary.
+  const window = limitWindows(ctx.config).booking
+  if (!(await takeAttempt(ctx.db, ctx.now, 'booking', await ctx.client(), window))) {
+    return again(429, { values, problem: 'failed' })
+  }
+  if (trapFilled(body)) return again(422, { values, problem: 'failed' })
+  if (!form.ok) {
+    return form.routine
+      ? again(422, { values, problem: 'routine' })
+      : again(422, { values, errors: form.errors })
+  }
+  let cal: Cal = mainCal(ctx.config)
+  if (kind === 'routine') {
+    const routine = await routineTimes(ctx.db, ctx.config, ctx.now)
+    if (routine === null) return again(409, { values, problem: 'routine_by_phone' })
+    cal = routine.cal
+  }
+  const result = await book(ctx.db, ctx.config, ctx.now, form.data, lang, { cal, cr8: form.cr8 })
+  switch (result.kind) {
+    case 'booked': {
+      if (!result.repeat) {
+        const made = await bookingByViewKey(ctx.db, result.viewKey)
+        if (made) {
+          const t = ticketOf(made)
+          tell(ctx.log, () => {
+            ctx.notify.bookingCreated({
+              bookingId: made.id,
+              reference: t.reference,
+              startsAt: t.startsAt,
+            })
+          })
+        }
+      }
+      return seeOther(paths.bookingDone(lang, result.viewKey))
+    }
+    case 'token_reused':
+      return again(409, { values, problem: 'token_reused', earlierViewKey: result.earlierViewKey })
+    case 'under_age':
+      return again(422, { values, problem: 'under_age' })
+    // R26a: the page leads with the request form (mode `request_first`, cause `paused`).
+    case 'paused':
+      return again(429, { values })
+    case 'phone_limit':
+      return again(422, { values, problem: 'phone_limit' })
+    case 'taken':
+      return again(409, { values, problem: 'taken', nearest: result.nearest })
+  }
+}
+
 export function registerBooking(routes: RouteTable): void {
+  // (cr-8) The routine page exists in Persian and English only; /ar/ and /tg/ answer 404 (rule 4).
+  for (const lang of CORE_LANGS) {
+    routes.get(portalPaths.bookingRoutine(lang), ({ ctx }) =>
+      page(ctx, lang, 200, { values: { reason: 'routine' } }, 'routine'),
+    )
+    routes.post(portalPaths.bookingRoutine(lang), ({ ctx, body }) =>
+      post(ctx, body, lang, 'routine'),
+    )
+  }
+
   for (const lang of ALL_LANGS) {
     routes.get(paths.booking(lang), ({ ctx }) => page(ctx, lang, 200))
-
-    routes.post(paths.booking(lang), async ({ ctx, body }) => {
-      const form = bookingForm(ctx.config, body)
-      const values = form.values
-      // Rule 16: (2) per-client limit, (3) trap, (4) field rules, then the diary.
-      const window = limitWindows(ctx.config).booking
-      if (!(await takeAttempt(ctx.db, ctx.now, 'booking', await ctx.client(), window))) {
-        return page(ctx, lang, 429, { values, problem: 'failed' })
-      }
-      if (trapFilled(body)) return page(ctx, lang, 422, { values, problem: 'failed' })
-      if (!form.ok) return page(ctx, lang, 422, { values, errors: form.errors })
-
-      const result = await book(ctx.db, ctx.config, ctx.now, form.data, lang)
-      switch (result.kind) {
-        case 'booked': {
-          if (!result.repeat) {
-            const made = await bookingByViewKey(ctx.db, result.viewKey)
-            if (made) {
-              const t = ticketOf(made)
-              tell(ctx.log, () => {
-                ctx.notify.bookingCreated({
-                  bookingId: made.id,
-                  reference: t.reference,
-                  startsAt: t.startsAt,
-                })
-              })
-            }
-          }
-          return seeOther(paths.bookingDone(lang, result.viewKey))
-        }
-        case 'token_reused':
-          return page(ctx, lang, 409, {
-            values,
-            problem: 'token_reused',
-            earlierViewKey: result.earlierViewKey,
-          })
-        case 'under_age':
-          return page(ctx, lang, 422, { values, problem: 'under_age' })
-        // R26a: the page leads with the request form (mode `request_first`, cause `paused`).
-        case 'paused':
-          return page(ctx, lang, 429, { values })
-        case 'phone_limit':
-          return page(ctx, lang, 422, { values, problem: 'phone_limit' })
-        case 'taken':
-          return page(ctx, lang, 409, { values, problem: 'taken', nearest: result.nearest })
-      }
-    })
+    routes.post(paths.booking(lang), ({ ctx, body }) => post(ctx, body, lang, 'main'))
 
     routes.get(paths.bookingDone(lang, ':viewKey'), async ({ ctx, params }) => {
       const b = await ticketBooking(ctx, params.viewKey)

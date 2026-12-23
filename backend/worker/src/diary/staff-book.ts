@@ -3,14 +3,16 @@
 // cancel that frees the time or keeps it closed. Each change that writes more than one row is one
 // batch whose dependent write is guarded in its own WHERE (db/staff-records.ts). Refusals are
 // values.
-import { addDays, gridOf, instantAt, seconds, slotSeconds, windowAt } from '@clinic/backend/pure'
+import { addDays, instantAt, seconds, windowAt } from '@clinic/backend/pure'
 import {
   fromSlotValue,
   instantOf,
   tehranDate,
   toSlotValue,
   type DayVM,
+  type HeardFrom,
   type SiteConfig,
+  type SurgeryHint,
   type SlotVM,
   type StaffBookingData,
   type TehranDate,
@@ -27,6 +29,7 @@ import {
 } from '../db/index.js'
 import { isBookable } from './book.js'
 import { daysOf } from './calendar.js'
+import { gridFor, mainCal, slotSecondsOf, type Cal } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
 
 /** The staff window: the web's, without the hours-before limit (openapi.yaml /staff/bookings/). */
@@ -34,24 +37,31 @@ function staffWindow(config: SiteConfig, now: number) {
   return { ...windowAt(config, now), earliest: now }
 }
 
-/** Free grid times for the staff, by day: every day of the window, or only `date`. */
+/** Free grid times for the staff, by day: every day of the window, or only `date`; of doctor 1
+ *  unless another calendar is given (cr-8, R68). */
 export async function staffChoices(
   db: D1Database,
   config: SiteConfig,
   now: number,
   date: TehranDate | null = null,
+  cal: Cal = mainCal(config),
 ): Promise<DayVM[]> {
   const w = staffWindow(config, now)
   const days =
     date === null
-      ? await daysOf(db, config, w)
-      : await daysOf(db, config, {
-          ...w,
-          today: date,
-          lastDate: date,
-          from: seconds(instantOf(date)),
-          to: seconds(instantOf(addDays(date, 1))),
-        })
+      ? await daysOf(db, config, w, cal)
+      : await daysOf(
+          db,
+          config,
+          {
+            ...w,
+            today: date,
+            lastDate: date,
+            from: seconds(instantOf(date)),
+            to: seconds(instantOf(addDays(date, 1))),
+          },
+          cal,
+        )
   return days
     .map((d) => ({ ...d, slots: d.slots.filter((s) => s.state === 'free') }))
     .filter((d) => d.slots.length > 0)
@@ -68,21 +78,32 @@ export async function fixedSlot(
   now: number,
   date: TehranDate,
   time: string,
+  cal: Cal = mainCal(config),
 ): Promise<FixedSlot> {
   const asked = fromSlotValue(`${date}T${time}`)
   if (asked === null) return { kind: 'none' }
   const start = seconds(asked)
   const w = staffWindow(config, now)
-  if (start < now || date > w.lastDate || !gridOf(config, date).includes(start)) {
+  if (start < now || date > w.lastDate || !gridFor(cal.hours, date).includes(start)) {
     return { kind: 'none' }
   }
-  if (!(await isBookable(db, config, now, start, now))) return { kind: 'taken', date }
+  if (!(await isBookable(db, config, now, start, now, cal))) return { kind: 'taken', date }
   const startsAt = instantAt(start)
   return { kind: 'free', slot: { value: toSlotValue(startsAt), startsAt, state: 'free' } }
 }
 
 export type StaffBookResult =
   { kind: 'booked'; id: number; date: TehranDate } | { kind: 'taken' } | { kind: 'no_request' }
+
+/** (cr-8-T17) The staff form's cr-8 fields: the calendar, the record booked for, the triage. */
+export interface StaffBookExtra {
+  cal: Cal
+  patientId: number | null
+  surgeryHint: SurgeryHint | null
+  heardFrom: HeardFrom | null
+  referralName: string
+  bookedBy: number
+}
 
 /** POST /staff/bookings/ (R34): no 2-hour rule, per-number limit, ceiling, minimum age or
  *  agreement; from a request, the request is closed and points to the booking in the same batch. */
@@ -91,12 +112,16 @@ export async function staffBook(
   config: SiteConfig,
   now: number,
   data: StaffBookingData,
+  extra: StaffBookExtra | null = null,
 ): Promise<StaffBookResult> {
+  const cal = extra?.cal ?? mainCal(config)
   const asked = fromSlotValue(data.slot)
   const start = asked === null ? null : seconds(asked)
   const request = data.requestId === null ? null : await requestById(db, data.requestId)
   if (data.requestId !== null && request === null) return { kind: 'no_request' }
-  if (start === null || !(await isBookable(db, config, now, start, now))) return { kind: 'taken' }
+  if (start === null || !(await isBookable(db, config, now, start, now, cal))) {
+    return { kind: 'taken' }
+  }
 
   for (let i = 0; i < KEY_TRIES; i++) {
     const row: NewBooking = {
@@ -104,18 +129,23 @@ export async function staffBook(
       view_key: newViewKey(),
       form_token: null,
       starts_at: start,
-      ends_at: start + slotSeconds(config),
+      ends_at: start + slotSecondsOf(cal.hours),
       name: data.name,
       phone: data.phone.e164,
       is_child: data.child ? 1 : 0,
       age: data.child ? data.age : null,
       reason: data.reason,
       note: data.note,
-      heard_from: null,
+      heard_from: extra?.heardFrom ?? null,
       // The language the patient wrote the request in; Persian for a call to the office.
       lang: request?.lang ?? 'fa',
       source: 'staff',
       created_at: now,
+      doctor_id: cal.doctorId,
+      patient_id: extra?.patientId ?? null,
+      surgery_hint: extra?.surgeryHint ?? null,
+      referral_name: extra?.heardFrom === 'doctor' ? extra.referralName : null,
+      booked_by: extra?.bookedBy ?? null,
     }
     const result = await insertStaffBooking(db, row, data.requestId)
     if (result.kind === 'inserted') {

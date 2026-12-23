@@ -94,3 +94,46 @@ test('contract rule 15: /healthz answers ok from the database', async ({ request
   expect(res.status()).toBe(200)
   expect(await res.text()).toBe('ok')
 })
+
+// Bug cr-7-sit1-functional-2: a field named like an Object member made the Worker answer 500.
+const MEMBER_NAMES = 'constructor=a&__proto__=b&toString=c&toString=d&valueOf=1&hasOwnProperty=e'
+
+test('contract rule 5 (bug cr-7-sit1-functional-2): unknown fields named like Object members are ignored', async ({
+  request,
+  baseURL,
+}) => {
+  // Each POST has its own client address, so no per-client limit answers for the parser.
+  let client = 0
+  const post = (path: string, data: string) =>
+    request.post(path, {
+      data,
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        'x-forwarded-for': `10.77.${String(test.info().workerIndex)}.${String(++client)}`,
+        origin: baseURL ?? '',
+      },
+      maxRedirects: 0,
+    })
+
+  for (const [path, status] of [
+    ['/booking/', 422],
+    ['/request/', 422],
+    ['/abroad/request/', 422],
+    ['/en/check/', 422],
+    // cr-8 (openapi 1.8.1): on the Worker staff sign in at /sign-in/; /staff/sign-in/ answers 308.
+    [process.env.E2E_TARGET === 'worker' ? '/sign-in/' : '/staff/sign-in/', 401],
+  ] as const) {
+    expect((await post(path, '')).status(), `${path}, empty form`).toBe(status)
+    const res = await post(path, MEMBER_NAMES)
+    expect(res.status(), path).toBe(status)
+    secured(res, path)
+  }
+
+  // Beside real fields too: the form is read as if the extra ones were not there.
+  const pair = 'ref=00000000&tel=09120000999'
+  const plain = await post('/check/', pair)
+  const extra = await post('/check/', `${pair}&${MEMBER_NAMES}`)
+  expect(plain.status()).toBeLessThan(500)
+  expect(extra.status()).toBe(plain.status())
+  expect(await extra.text()).toBe(await plain.text())
+})

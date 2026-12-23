@@ -14,3 +14,7 @@ playwright-report/
 .dev.vars
 .wrangler/
 backend/worker/.staff-key
+
+# A database export holds patient data (deploy/CLOUDFLARE.md section 9 writes it outside the
+# repository; this is for one made here by mistake).
+/clinic-*.sql

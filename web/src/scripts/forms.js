@@ -314,10 +314,12 @@
     // (W13), so the browser sends it natively: the page it lands on is the one GET that takes
     // the notice, as without script (bug cr-7-sit1-regression-1). No answer in 15 s stops the
     // navigation and shows the not-saved notice, as for the row actions.
+    // The form is ready again after the stop (suggestion on #60), as act() leaves it.
     const leave = (form) => {
-      busy(form)
+      const reset = busy(form)
       const timer = setTimeout(() => {
         stop()
+        reset()
         failed()
       }, WAIT)
       addEventListener('pagehide', () => clearTimeout(timer), { once: true })
@@ -352,8 +354,13 @@
         opener = a
         document.body.append(dialog)
         dialog.showModal()
-        const safe = $('[data-dialog-close]', dialog)
-        if (safe && !$('input:not([type=hidden])', dialog)) safe.focus()
+        // A question with choices opens on its first choice (the chosen radio, as Tab would
+        // reach it); one without opens on the safe answer (bug cr-8-sit1-accessibility-1).
+        const first = $('input:not([type=hidden])', dialog)
+        const choice =
+          first && first.type === 'radio' ? $('input[type=radio]:checked', dialog) : null
+        const target = choice || first || $('[data-dialog-close]', dialog)
+        if (target) target.focus()
       } catch {
         location.assign(a.href)
       }
@@ -387,6 +394,12 @@
       b.addEventListener('click', () => print())
     })
     $$('form', main).forEach(toggles)
+    // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:
+    // focus moves to its error summary, as on the public forms (design-spec "Accessibility";
+    // bug cr-8-sit1-accessibility-2). Not when the reader has already moved into the page.
+    const summary = $('[data-focus="summary"]', main)
+    if (summary && (document.activeElement === document.body || !document.activeElement))
+      focus(summary)
   }
 
   const main = $('[data-staff-main]')
