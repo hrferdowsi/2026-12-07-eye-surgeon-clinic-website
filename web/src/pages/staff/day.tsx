@@ -1,9 +1,9 @@
 // S14, R31, R36: one Tehran day, every grid time in order, and the find form (sent by POST, so
 // what is typed never reaches an address). Printing keeps only the list (staff.css, R36).
+// (cr-8-T14a) In the page's language; a doctor sees the rows without their actions.
 import { paths, type DayRowVM, type StaffDayVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
-import { staffFa as t } from '../../i18n/staff.js'
 import {
   ActionForm,
   BookingActions,
@@ -11,12 +11,12 @@ import {
   Csrf,
   Notice,
   StaffFrame,
-  dayWithYear,
   hhmm,
-  n,
-  time,
   type StaffCtx,
 } from './parts.js'
+import { useStaff, type WithChrome } from './view.js'
+
+type DayVM = WithChrome<StaffDayVM>
 
 /** The end of a free row's time, for the one-time closure its "close" button sends. */
 const plus = (instant: string, minutes: number) =>
@@ -29,16 +29,18 @@ function Row({
   spans,
 }: {
   ctx: StaffCtx
-  vm: StaffDayVM
+  vm: DayVM
   row: DayRowVM
   spans: ReadonlyMap<number, number>
 }): ReactElement {
+  const s = useStaff()
+  const { t } = s
   const csrf = vm.chrome.csrf
   if (row.kind === 'booking') {
     const b = row.booking
     return (
       <li className={b.status === 'cancelled' ? 'row row--cancelled' : 'row'}>
-        <span className="row__time">{time(b.startsAt)}</span>
+        <span className="row__time">{s.time(b.startsAt)}</span>
         <BookingMain ctx={ctx} b={b} />
         <BookingActions b={b} csrf={csrf} />
       </li>
@@ -48,21 +50,21 @@ function Row({
     const end = hhmm(plus(row.startsAt, ctx.config.booking.slot_minutes))
     return (
       <li className="row row--free">
-        <span className="row__time">{time(row.startsAt)}</span>
+        <span className="row__time">{s.time(row.startsAt)}</span>
         <div className="row__main">
           <p>{t.day.free}</p>
         </div>
-        {row.bookable ? (
+        {row.bookable && s.acts ? (
           <div className="row__act">
             <a
               className="btn btn--line btn--s"
-              href={paths.staff.newBooking(vm.date, hhmm(row.startsAt))}
+              href={s.path(paths.staff.newBooking(vm.date, hhmm(row.startsAt)))}
             >
               <Icon name="plus" />
               {t.day.add}
             </a>
             <ActionForm
-              action={paths.staff.closures()}
+              action={s.path(paths.staff.closures())}
               csrf={csrf}
               label={t.day.closeTime}
               className="btn btn--quiet btn--s"
@@ -82,7 +84,7 @@ function Row({
   const many = (spans.get(row.closureId) ?? 0) > 1
   return (
     <li className="row row--free">
-      <span className="row__time">{time(row.startsAt)}</span>
+      <span className="row__time">{s.time(row.startsAt)}</span>
       <div className="row__main">
         <p>
           <span className="tag tag--off">{t.day.closed}</span>
@@ -94,23 +96,27 @@ function Row({
           )}
         </p>
       </div>
-      <div className="row__act">
-        <ActionForm
-          action={paths.staff.reopenClosure(row.closureId)}
-          csrf={csrf}
-          label={many ? t.day.reopenSpan : t.day.reopenTime}
-          className="btn btn--quiet btn--s"
-        />
-      </div>
+      {s.acts ? (
+        <div className="row__act">
+          <ActionForm
+            action={s.path(paths.staff.reopenClosure(row.closureId))}
+            csrf={csrf}
+            label={many ? t.day.reopenSpan : t.day.reopenTime}
+            className="btn btn--quiet btn--s"
+          />
+        </div>
+      ) : null}
     </li>
   )
 }
 
-export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffDayVM }): ReactElement {
+export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactElement {
+  const s = useStaff()
+  const { t, n } = s
   const spans = new Map<number, number>()
   for (const r of vm.rows)
     if (r.kind === 'closed') spans.set(r.closureId, (spans.get(r.closureId) ?? 0) + 1)
-  const day = dayWithYear(vm.date)
+  const day = s.dayWithYear(vm.date)
   return (
     <StaffFrame chrome={vm.chrome} tab="day">
       <div className="daybar">
@@ -118,22 +124,24 @@ export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffDayVM }): Re
           {day}{' '}
           <span className="small soft daybar__counts">
             {t.day.counts(n(vm.counts.booked), n(vm.counts.free))}
-            {vm.counts.unconfirmed > 0 ? `، ${t.day.unconfirmed(n(vm.counts.unconfirmed))}` : ''}
+            {vm.counts.unconfirmed > 0
+              ? `${t.sep}${t.day.unconfirmed(n(vm.counts.unconfirmed))}`
+              : ''}
           </span>
         </h1>
         <div className="btn-row daybar__nav">
-          <a className="btn btn--line btn--s" href={paths.staff.day(vm.previous)}>
+          <a className="btn btn--line btn--s" href={s.path(paths.staff.day(vm.previous))}>
             {t.day.previous}
           </a>
           <a
             className="btn btn--line btn--s"
-            href={paths.staff.today()}
+            href={s.path(paths.staff.today())}
             aria-current={vm.date === vm.today ? 'date' : undefined}
           >
             {t.day.today}
           </a>
           {vm.next === null ? null : (
-            <a className="btn btn--line btn--s" href={paths.staff.day(vm.next)}>
+            <a className="btn btn--line btn--s" href={s.path(paths.staff.day(vm.next))}>
               {t.day.next}
             </a>
           )}
@@ -143,7 +151,7 @@ export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffDayVM }): Re
           </button>
         </div>
       </div>
-      <form className="field find" role="search" method="post" action={paths.staff.find()}>
+      <form className="field find" role="search" method="post" action={s.path(paths.staff.find())}>
         <Csrf value={vm.chrome.csrf} />
         <label className="label small" htmlFor="q">
           {t.day.findLabel}

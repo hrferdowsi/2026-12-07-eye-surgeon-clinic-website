@@ -1,6 +1,7 @@
 // (cr-8-T10 to T13) Portal test helpers: a login of any role signed in, the last view model a
 // portal render function was given, and records written as they are, with their numbers.
 import type {
+  AdminActVM,
   AdminHomeVM,
   AdminNewUserVM,
   OneTimePasswordVM,
@@ -35,6 +36,7 @@ interface VmOf {
   'account.oneTimePassword': OneTimePasswordVM
   'account.signUp': SignUpVM
   'admin.home': AdminHomeVM
+  'admin.act': AdminActVM
   'admin.newUser': AdminNewUserVM
   'portal.home': PortalHomeVM
   'portal.addPerson': PortalAddPersonVM

@@ -59,6 +59,16 @@ export function checkInProblem(b: BookingRow): CheckInProblem {
   return 'already'
 }
 
+export type MoveProblem = 'not_booked' | 'already'
+
+/** (cr-8-T17b, openapi 1.9.0) Why `b` cannot move to any doctor, or null when it can: cancelled is
+ *  `not_booked`; any visit state (arrived or later, or a no-show) is `already`. A doctor busy,
+ *  closed or not working at that time is `taken`, which only the guarded update can tell. */
+export function moveProblem(b: BookingRow): MoveProblem | null {
+  if (b.status !== 'booked') return 'not_booked'
+  return b.visit_state === null ? null : 'already'
+}
+
 export type StateProblem = 'not_linked' | 'not_booked' | 'order'
 
 /** Why a state change was refused, or null when the visit already has that state (nothing to

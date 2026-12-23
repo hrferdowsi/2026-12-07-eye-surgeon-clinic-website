@@ -110,12 +110,15 @@ export function nationalCodeValid(value: string): boolean {
  *  maksura (U+0649) to Persian yeh, Arabic kaf (U+0643) to Persian kaf, Arabic short vowels and tatweel removed, spaces and the zero-width (non-)joiner and
  *  direction marks removed, lower case. Search uses the same function on what is typed. */
 export function nameKey(value: string): string {
-  return normaliseDigits(value.normalize('NFC'))
-    .replace(/[\u064A\u0649]/g, '\u06CC')
-    .replace(/\u0643/g, '\u06A9')
-    .replace(/[\u064B-\u0652\u0640]/g, '')
-    .replace(/[\s\u200B-\u200F\u2066-\u2069]/g, '')
-    .toLowerCase()
+  return (
+    normaliseDigits(value.normalize('NFC'))
+      // BA-53: Arabic yeh, alef maksura and yeh with hamza (رضائی, رضایی) are one letter here.
+      .replace(/[\u064A\u0649\u0626]/g, '\u06CC')
+      .replace(/\u0643/g, '\u06A9')
+      .replace(/[\u064B-\u0652\u0640]/g, '')
+      .replace(/[\s\u200B-\u200F\u2066-\u2069]/g, '')
+      .toLowerCase()
+  )
 }
 
 /** D38, P17: 7 digits, first not 0, in any digit form; spaces and dashes ignored. */

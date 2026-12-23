@@ -1,11 +1,23 @@
-// The staff pages' words (W9; design-spec F8 and "Staff"; mockups/staff.fa.html). Persian only
-// (R38 withdrawn). Strings from the mockup and the design are kept as written; the ones the
-// design does not give are marked "W9" and listed in the cycle report for the designer.
-import type { Lang, FieldErrorCode, HeardFrom, Weekday } from '@clinic/shared/core'
+// The staff pages' words (W9; design-spec F8 and "Staff"; mockups/staff.fa.html). Strings from
+// the mockup and the design are kept as written; the ones the design does not give are marked
+// "W9" and listed in the cycle report for the designer. (cr-8-T14a) R38 is superseded: the staff
+// pages exist in English too (staffEn, below; mockups/staff.en.html).
+import type { CoreLang, Lang, FieldErrorCode, HeardFrom, Weekday } from '@clinic/shared/core'
 
 type Errors = Partial<Record<FieldErrorCode, string>>
 
 export interface StaffDict {
+  /** A field left empty, when its own message is missing. */
+  required: string
+  /** (cr-8-T14a) Between the items of a list in running text. */
+  sep: string
+  /** (cr-8-T14a) A day and a time. */
+  when: (day: string, time: string) => string
+  /** (cr-8-T14a) The tabs inside the Requests section (staff.fa.html#requests); `admin` is the
+   *  admin's own label for the requests staff send to the admin. */
+  requestTabs: { label: string; call: string; change: string; adminOwn: string; admin: string }
+  /** (cr-8-T14a) The tabs inside the Office hours section (staff.fa.html#hours). */
+  hoursTabs: { label: string; hours: string; closures: string; week: string }
   skip: string
   office: (doctor: string) => string
   staffPage: string
@@ -200,6 +212,10 @@ export interface StaffDict {
   }
   week: {
     heading: (range: string) => string
+    /** (cr-8-T14a) The week's first and last days. */
+    range: (from: string, to: string) => string
+    /** (cr-8-T14a) A share in per cent. */
+    percent: (n: string) => string
     previous: string
     next: string
     booked: string
@@ -227,6 +243,22 @@ export interface StaffDict {
 const required = 'این خانه را پر کنید.'
 
 export const staffFa: StaffDict = {
+  required,
+  sep: '، ',
+  when: (day, time) => `${day}، ساعت ${time}`,
+  requestTabs: {
+    label: 'درخواست‌ها',
+    call: 'درخواست‌های تماس',
+    change: 'تغییر مشخصات بیماران',
+    adminOwn: 'درخواست‌های من از مدیر',
+    admin: 'درخواست‌ها به مدیر',
+  },
+  hoursTabs: {
+    label: 'برنامهٔ مطب',
+    hours: 'ساعت کار پزشکان',
+    closures: 'بستن روز و ساعت',
+    week: 'شمار هفته',
+  },
   skip: 'رفتن به متن صفحه',
   office: (doctor) => `مطب ${doctor}`,
   staffPage: 'صفحهٔ کارکنان',
@@ -446,6 +478,8 @@ export const staffFa: StaffDict = {
   },
   week: {
     heading: (range) => `شمار هفتهٔ ${range}`,
+    range: (from, to) => `${from} تا ${to}`,
+    percent: (n) => `${n}٪`,
     previous: 'هفتهٔ قبل',
     next: 'هفتهٔ بعد',
     booked: 'نوبت‌های گرفته‌شده',
@@ -484,5 +518,302 @@ export const staffFa: StaffDict = {
     other: 'مورد دیگر',
   },
 }
+
+/** (cr-8-T14a) The English staff pages. Words from mockups/staff.en.html, design-spec "(cr-8)
+ *  The portal" and content/messages.md are used as written (marked M). Every other string is a
+ *  plain rendering of the Persian one beside it, for marketing to confirm or replace: they are
+ *  listed in build/cr-8/cycle-4-frontend-developer.md, "Words missing from content/messages.md". */
+export const staffEn: StaffDict = {
+  required: 'Fill in this field.',
+  sep: ', ',
+  when: (day, time) => `${day}, ${time}`,
+  requestTabs: {
+    label: 'Requests', // M
+    call: 'Call requests',
+    change: 'Patient details changes',
+    adminOwn: 'My requests to the admin',
+    admin: 'Requests to the admin',
+  },
+  hoursTabs: {
+    label: 'Office hours', // M
+    hours: 'Doctors’ hours',
+    closures: 'Close days and times',
+    week: 'Week count',
+  },
+  skip: 'Skip to the page content', // M
+  office: (doctor) => `Office of ${doctor}`, // M
+  staffPage: 'Staff page',
+  title: 'Office visits',
+  signOut: 'Sign out', // M
+  tabsLabel: 'Staff page sections', // M
+  tabs: {
+    day: 'Visits', // M
+    requests: 'Call requests',
+    closures: 'Close days and times',
+    week: 'Week count',
+  },
+  newCount: (n) => `${n} new`,
+  bookingsPaused:
+    'Today’s limit of online bookings has been reached; the site takes no more bookings until the end of today.',
+  requestsPaused:
+    'Today’s limit of call requests has been reached; no more requests come from the site until the end of today.',
+  // W13: plain renderings of the design's Persian sentences, for marketing to confirm or replace.
+  done: {
+    corrected: 'The correction is saved.', // for marketing (W13)
+    deleted: 'The booking and the patient’s details are deleted.', // for marketing (W13)
+    requestDeleted: 'The request and the patient’s details are deleted.', // for marketing (W13)
+  },
+  failed: 'Not saved.',
+  failedRest: 'Try again. If it still does not work, open the page again.',
+  offline: 'You are not connected to the internet.',
+  offlineRest: 'This list may not be up to date.',
+  sending: 'Saving…',
+  signIn: {
+    heading: 'Office staff sign-in',
+    user: 'Username',
+    pass: 'Password',
+    submit: 'Sign in',
+    wrong:
+      'The username or password is not right. After five wrong tries, sign-in is closed for 15 minutes.',
+    locked: 'Sign-in to this account is closed for 15 minutes. Try again after that.',
+    ended: 'Sign in again to continue.',
+    accounts: 'The site admin makes the accounts. If you have forgotten your password, tell them.',
+  },
+  day: {
+    counts: (booked, free) => `${booked} booked, ${free} open`,
+    unconfirmed: (n) => `${n} new`,
+    previous: 'Previous day', // M
+    today: 'Today', // M
+    next: 'Next day', // M
+    print: 'Print', // M
+    notOfficeDay: 'This day is not an office day and has no bookings.',
+    findLabel: 'Find a booking by reference or mobile number',
+    find: 'Find', // M
+    free: 'Open', // M (MK-35: not "Free")
+    confirmed: 'Confirmed',
+    newTag: 'New', // M
+    confirm: 'Confirm', // M
+    cancel: 'Cancel', // M
+    edit: 'Correct', // M
+    add: 'Enter a phone booking', // M
+    closeTime: 'Close this time', // M
+    closed: 'Closed',
+    reopenTime: 'Open this time again',
+    reopenSpan: 'Open this span again',
+    cancelled: 'Cancelled', // M
+    cancelledByPatient: 'Cancelled by the patient',
+    footnote:
+      '“New” means no one at the office has confirmed this booking yet. “Confirm” is only the office’s mark that the booking was seen; no message is sent to the patient.',
+    listLabel: (day) => `Times on ${day}`,
+  },
+  row: {
+    langs: { fa: 'Persian', en: 'English', ar: 'Arabic', tg: 'Tajik' }, // M (Persian)
+    abroad: 'From outside Iran',
+    adult: 'Adult', // M
+    child: (age) => `Child, ${age}`, // M
+    childNoAge: 'Child',
+    byOffice: 'Entered at the office',
+    reference: (ref) => `Ref. ${ref}`, // M
+    note: 'Patient’s note:',
+    closedNote: 'Note:',
+    booked: 'Turned into a booking',
+    email: 'Email:',
+    other: 'Something else',
+  },
+  requests: {
+    heading: 'Call requests',
+    days: 'Better days:',
+    via: 'Way to reach them:',
+    callBy: 'Call by:',
+    called: 'Called',
+    markCalled: 'Called',
+    toBooking: 'Turn into a booking',
+    close: 'Close the request',
+    closedTag: 'Closed',
+    noneFree: 'No time was open',
+    paused: 'Online booking was closed',
+    empty: (months) => `No new requests. Closed requests are kept for ${months} months.`,
+    page: (n, of) => `Page ${n} of ${of}`,
+    previous: 'Previous page',
+    next: 'Next page',
+    ways: { call: 'Phone', whatsapp: 'WhatsApp', email: 'Email' },
+  },
+  find: {
+    heading: 'Find a booking',
+    none: 'No booking was found with this reference or number.',
+    bookings: 'Bookings',
+    requests: 'Requests', // M
+    errors: {
+      required: 'Write the reference or the mobile number.',
+      invalid: 'The reference has eight digits; write the whole mobile number.',
+      too_long: 'The reference has eight digits; write the whole mobile number.',
+    },
+  },
+  bookingForm: {
+    heading: 'Enter a phone booking', // M
+    headingRequest: 'Turn the request into a booking',
+    when: 'Day and time',
+    whenTime: 'Time',
+    onlyFree: 'Only open times are in the list.',
+    noFree: 'No open time is left in the next 45 days.',
+    taken: 'This time was taken a moment ago. Choose another time.',
+    name: 'Patient’s full name',
+    tel: 'Phone number',
+    child: 'Is this booking for a child?',
+    yes: 'Yes', // M
+    no: 'No', // M
+    age: 'Child’s age',
+    reason: 'Reason for the visit',
+    note: 'Note',
+    optional: '(optional)',
+    submit: 'Save the booking',
+    cancel: 'Back',
+    errors: {
+      slot: { required: 'Choose an open time.', invalid: 'Choose an open time.' },
+      name: {
+        required: 'Write the patient’s name.',
+        too_short: 'Write the patient’s whole name.',
+        too_long: 'The name is longer than 80 characters.',
+      },
+      tel: { required: 'Write the phone number.', invalid: 'Write the whole phone number.' },
+      child: { required: 'Say whether this booking is for a child.' },
+      age: {
+        required: 'Write the child’s age in years.',
+        invalid: 'Write the child’s age in years.',
+      },
+      reason: {
+        required: 'Choose the reason for the visit.',
+        invalid: 'Choose the reason for the visit.',
+      },
+      note: { too_long: 'The note is longer than 300 characters.' },
+    },
+    summary: (n) => `Complete ${n} items`,
+  },
+  confirm: {
+    cancelHeading: (name) => `Cancel the booking of ${name}`,
+    noMessage: 'No message is sent to the patient.',
+    callYourself: 'Phone them yourself:',
+    abroadNumber: 'This number is outside Iran.',
+    freeLegend: 'What should happen to this time?',
+    freeOpen: 'Open it again for booking',
+    freeClosed: 'Keep it closed',
+    cancelYes: 'Cancel the booking',
+    cancelNo: 'Keep the booking',
+    deleteHeading: (name) => `Delete the details of ${name}?`,
+    deleteBooking: (when) =>
+      `The booking on ${when} is cancelled and the time opens again. This cannot be undone.`,
+    deleteRequest:
+      'The request and the patient’s details are deleted from every list. This cannot be undone.', // M (last sentence)
+    deleteYes: 'Delete',
+    deleteNo: 'Keep',
+  },
+  edit: {
+    booking: 'Correct the booking’s details',
+    request: 'Correct the request’s details',
+    fixed: 'The time and the reference do not change here.',
+    requestLine: (when, ref) => `Request of ${when}, ref. ${ref}.`,
+    submit: 'Save the correction',
+    cancel: 'Back',
+    deleteHeading: 'Delete the patient’s details',
+    deleteLead:
+      'When the patient wants their details deleted. The booking is cancelled, the time opens again for booking, and the patient’s name, number and note are deleted from every list and from “Check your booking”.',
+    deleteLeadRequest:
+      'When the patient wants their details deleted. The request and the patient’s name, number and note are deleted from every list.',
+    deleteBooking: 'Delete this booking and the patient’s details',
+    deleteRequest: 'Delete this request and the patient’s details',
+    telOptional: '(optional if the patient gave an email)',
+    errors: {
+      name: {
+        required: 'Write the patient’s name.',
+        too_short: 'Write the patient’s whole name.',
+        too_long: 'The name is longer than 80 characters.',
+      },
+      tel: { required: 'Write the phone number.', invalid: 'Write the whole phone number.' },
+      child: { required: 'Say whether this booking is for a child.' },
+      age: {
+        required: 'Write the child’s age in years.',
+        invalid: 'Write the child’s age in years.',
+      },
+      note: { too_long: 'The note is longer than 300 characters.' },
+    },
+  },
+  closures: {
+    heading: 'Close a day or hours',
+    day: 'Day',
+    span: 'For how long?',
+    whole: 'The whole day',
+    hours: 'Some hours',
+    from: 'From',
+    to: 'To',
+    note: 'Note',
+    noteOptional: '(optional; only staff see it)',
+    submit: 'Close this span',
+    list: 'Closed spans',
+    wholeDay: 'The whole day',
+    range: (from, to) => `${from} to ${to}`,
+    reopen: 'Open again',
+    held: (n) => `There are ${n} bookings in this span.`,
+    heldRest: 'Closing does not cancel them. Cancel each one on its own and phone the patient.',
+    empty: 'No day or time is closed.',
+    errors: {
+      date: { required: 'Choose the day.', invalid: 'Choose a day from today on.' },
+      span: { required: 'Say whether the whole day or some hours are closed.' },
+      from: {
+        required: 'Choose the start time.',
+        invalid: 'Choose a time within the office hours.',
+      },
+      to: {
+        required: 'Choose the end time.',
+        invalid: 'The end time must be after the start time and within the office hours.',
+      },
+      note: { too_long: 'The note is longer than 120 characters.' },
+    },
+  },
+  week: {
+    heading: (range) => `Week count, ${range}`,
+    range: (from, to) => `${from} to ${to}`,
+    percent: (n) => `${n}%`,
+    previous: 'Previous week',
+    next: 'Next week',
+    booked: 'Booked visits',
+    ofOpen: (n) => `of ${n} open times`,
+    requests: 'Call requests',
+    noneFree: 'Requests because no time was open',
+    cancelled: 'Cancelled', // M
+    abroad: 'Bookings from outside Iran',
+    reason: 'Reason for the visit',
+    heard: 'How they heard of the office',
+    notSaid: 'Did not say',
+    langLine: (l, child, adult) =>
+      `Language: Persian ${l.fa}, English ${l.en}, Arabic ${l.ar}, Tajik ${l.tg}. Child ${child}, adult ${adult}.`,
+    abroadLine: 'Requests from outside Iran:',
+    abroadItem: (country, total, answered) => `${country} ${total} (${answered} answered)`,
+    abroadNone: 'There were no requests from outside Iran.',
+    empty: 'No booking, request or cancellation was recorded this week.',
+  },
+  weekdays: {
+    sat: 'Saturday',
+    sun: 'Sunday',
+    mon: 'Monday',
+    tue: 'Tuesday',
+    wed: 'Wednesday',
+    thu: 'Thursday',
+    fri: 'Friday',
+  },
+  sources: {
+    acquaintance: 'Someone they know or a former patient',
+    doctor: 'Another doctor',
+    search: 'A Google search',
+    hospital: 'A hospital',
+    'booking-site': 'A booking site',
+    instagram: 'Instagram',
+    map: 'A map',
+    other: 'Something else',
+  },
+}
+
+const DICTS: Record<CoreLang, StaffDict> = { fa: staffFa, en: staffEn }
+/** (cr-8-T14a) The staff words in the page's language. */
+export const staffDict = (lang: CoreLang): StaffDict => DICTS[lang]
 
 export { required as staffRequired }

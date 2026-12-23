@@ -5,6 +5,7 @@ import { windowAt } from '@clinic/backend/pure'
 import type { CoreLang, PortalChromeVM, PortalNotice, PortalRenderer } from '@clinic/shared/core'
 import { splitLang } from '../access.js'
 import {
+  ACT_SECONDS,
   idleSecondsOf,
   sessionOf,
   type PortalSession,
@@ -116,19 +117,21 @@ const NOTICES: readonly PortalNotice[] = [
 ]
 
 /** The chrome of a portal page (DS-53). On a GET it takes the session's one-shot notice (P12).
- *  Acting (R58) is cr-8-T16's; until then `acting` is null. */
+ *  (cr-8-T16, R58, P13, DS-59) While acting, `me` is the acted-as user and `acting` is the
+ *  banner; the idle limit stays the admin's session's. */
 export async function portalChrome(
   ctx: Ctx,
   session: PortalSession,
   lang: CoreLang,
 ): Promise<PortalChromeVM> {
   const staff = session.role !== 'patient'
+  const login = session.actingAs ?? session.loginId
   const path = new URL(ctx.request.url).pathname
   const { rest } = splitLang(path)
   const [title, counts, bookingsPaused, requestsPaused, notice] = await Promise.all([
-    session.role === 'doctor' ? doctorTitle(ctx.db, session.loginId) : Promise.resolve(null),
+    session.role === 'doctor' ? doctorTitle(ctx.db, login) : Promise.resolve(null),
     staff
-      ? chromeCounts(ctx.db, session.loginId, windowAt(ctx.config, ctx.now).today)
+      ? chromeCounts(ctx.db, login, windowAt(ctx.config, ctx.now).today)
       : Promise.resolve(null),
     staff ? ceilingReached(ctx.db, ctx.config, ctx.now) : Promise.resolve(false),
     staff ? requestCeilingReached(ctx.db, ctx.config, ctx.now) : Promise.resolve(false),
@@ -140,8 +143,17 @@ export async function portalChrome(
     otherLangPath: lang === 'fa' ? `/en${rest}` : rest,
     me: { role: session.role, name, title, signIn: session.signIn },
     csrf: session.csrf,
-    idleSeconds: idleSecondsOf(session.role),
-    acting: null,
+    idleSeconds: idleSecondsOf(session.admin === null ? session.role : 'admin'),
+    acting:
+      session.admin === null || session.actingSince === null
+        ? null
+        : {
+            admin:
+              (lang === 'fa' ? session.admin.nameFa : session.admin.nameEn) || session.admin.signIn,
+            as: name,
+            role: session.role,
+            minutesLeft: Math.max(1, Math.ceil((session.actingSince + ACT_SECONDS - ctx.now) / 60)),
+          },
     testNotice: ctx.config.portal.test_notice,
     notice,
     counts,

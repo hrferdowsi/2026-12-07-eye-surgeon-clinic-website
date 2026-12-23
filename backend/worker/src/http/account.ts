@@ -156,9 +156,12 @@ function registerSignOut(routes: RouteTable, lang: CoreLang): void {
     path,
     async ({ ctx }) => {
       const session = sessionOfCtx(ctx)
+      // P13: an act in progress ends with the session, and is audited; the admin signs out.
+      const own = { ...ctx, session: { ...session, actingAs: null } }
       await ctx.db.batch([
+        ...(session.actingAs === null ? [] : [audit(own, 'act_end', { login: session.actingAs })]),
         deleteSessionStatement(ctx.db, session.id),
-        audit(ctx, 'sign_out', { login: session.loginId }),
+        audit(own, 'sign_out', { login: session.loginId }),
       ])
       const response = seeOther(portalPaths.signIn(lang))
       return withCookie(response, clearCookie(ctx.production))

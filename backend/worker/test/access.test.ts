@@ -402,6 +402,24 @@ const CASES: Case[] = [
     },
     body: { postal: '12' },
   },
+  // cr-8-T17b (openapi 1.9.0): a booking moved to another doctor; admin and assistant only.
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    // To doctor 1, where it is: the same 303 and nothing changes for a role allowed.
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/move/`,
+    body: { doctor: '1' },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    // To the second calendar (id 2), which has no hours: 409 taken for a role allowed.
+    setup: async (t) => {
+      await secondDoctor(t)
+      return `/en/staff/bookings/${String(await booking(t))}/move/`
+    },
+    body: { doctor: '2' },
+  },
   // cr-8-T18, P1: the cr-7 staff paths under /en/.
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/week/') },
@@ -414,38 +432,53 @@ const CASES: Case[] = [
   },
 ]
 
+/** P8: the area an action's routes are in. */
+const areaOfCase = (c: Case) =>
+  c.action.startsWith('portal.')
+    ? 'portal'
+    : c.action.startsWith('admin.')
+      ? 'admin'
+      : c.action === 'own.password'
+        ? 'account'
+        : 'staff'
+
+/** Runs `c` on the signed-in `s` whose pages are `role`'s: allowed, it is not refused and does not
+ *  go home; refused, a GET goes home (or, `getRefused` 403, is refused) and a POST is 403, and no
+ *  row changes. */
+async function check(
+  s: Awaited<ReturnType<typeof as>>,
+  c: Case,
+  role: Role,
+  allowed: boolean,
+  getRefused: 'home' | 403 = 'home',
+): Promise<void> {
+  const url = await c.setup(s)
+  const before = await snapshot(s)
+  const res = c.method === 'GET' ? await s.get(url) : await s.post(url, c.body ?? {})
+  const home = `${url.startsWith('/en/') ? '/en' : ''}${role === 'patient' ? '/portal/' : '/staff/'}`
+  if (allowed) {
+    expect(res.statusCode, url).not.toBe(403)
+    if (res.statusCode === 303) expect(res.headers.location).not.toBe(home)
+    expect(res.statusCode).toBeLessThan(500)
+    return
+  }
+  if (c.method === 'GET' && getRefused === 'home') {
+    expect(res.statusCode, url).toBe(303)
+    expect(res.headers.location).toBe(home)
+  } else {
+    expect(res.statusCode, url).toBe(403)
+  }
+  expect(await snapshot(s)).toBe(before)
+}
+
 describe('cr-8-T5: the permission table, through the fetch handler (R87, BA-46)', () => {
   for (const c of CASES) {
     for (const role of ROLES) {
       // P8: the table, inside the role's area (an admin reaches the portal's actions only while
       // acting as a patient, cr-8-T16).
-      const area = c.action.startsWith('portal.')
-        ? 'portal'
-        : c.action.startsWith('admin.')
-          ? 'admin'
-          : c.action === 'own.password'
-            ? 'account'
-            : 'staff'
-      const allowed = policyOf(role, c.action) !== 'no' && inArea(role, area)
+      const allowed = policyOf(role, c.action) !== 'no' && inArea(role, areaOfCase(c))
       it(`R87: ${c.action} ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
-        const s = await as(role)
-        const url = await c.setup(s)
-        const before = await snapshot(s)
-        const res = c.method === 'GET' ? await s.get(url) : await s.post(url, c.body ?? {})
-        const home = `${url.startsWith('/en/') ? '/en' : ''}${role === 'patient' ? '/portal/' : '/staff/'}`
-        if (allowed) {
-          expect(res.statusCode, url).not.toBe(403)
-          if (res.statusCode === 303) expect(res.headers.location).not.toBe(home)
-          expect(res.statusCode).toBeLessThan(500)
-          return
-        }
-        if (c.method === 'GET') {
-          expect(res.statusCode, url).toBe(303)
-          expect(res.headers.location).toBe(home)
-        } else {
-          expect(res.statusCode, url).toBe(403)
-        }
-        expect(await snapshot(s)).toBe(before)
+        await check(await as(role), c, role, allowed)
       })
     }
   }
@@ -471,6 +504,41 @@ describe('cr-8-T5: the permission table, through the fetch handler (R87, BA-46)'
     expect((await s.get('/staff/')).headers.location).toBe('/portal/')
     expect((await s.get('/en/staff/day/')).headers.location).toBe('/en/portal/')
   })
+})
+
+/** (cr-8-T16) An admin signed in and acting as a login of `role` (R58, P13). */
+async function actingAs(role: Exclude<Role, 'admin'>) {
+  const s = await as('admin')
+  const login = await insertAccount(
+    s.db,
+    role === 'patient' ? SIGN_IN.patient : `${role}-login`,
+    HASH,
+    {
+      role,
+      ...(role === 'patient' ? {} : { email: SIGN_IN[role] }),
+    },
+  )
+  const started = await s.post('/staff/admin/act/', {
+    login: String(login),
+    reason: 'Checking the access table',
+  })
+  expect(started.statusCode).toBe(303)
+  return s
+}
+
+describe('cr-8-T16: the permission table again, as an admin acting as each role (R58, P13)', () => {
+  for (const c of CASES) {
+    for (const role of ['doctor', 'assistant', 'patient'] as const) {
+      // The acted-as role's outcome, except what P13 refuses while acting: the own password and
+      // every /staff/admin/ path (403, GET included).
+      const area = areaOfCase(c)
+      const refusedWhileActing = c.action === 'own.password' || area === 'admin'
+      const allowed = !refusedWhileActing && policyOf(role, c.action) !== 'no' && inArea(role, area)
+      it(`R58: ${c.action} acting as ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
+        await check(await actingAs(role), c, role, allowed, area === 'admin' ? 403 : 'home')
+      })
+    }
+  }
 })
 
 describe('cr-8-T5: the table as data (user note 2, D35)', () => {
