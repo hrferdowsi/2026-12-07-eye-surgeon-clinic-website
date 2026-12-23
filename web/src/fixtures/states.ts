@@ -89,11 +89,6 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
   return [
     { id: 'booking', label: 'S8, S9, S11: times, details, request', render: book(booking()) },
     {
-      id: 'booking-routine',
-      label: 'bug cr-8-sit2-functional-3: /booking/routine/ posts to itself',
-      render: book(booking({}, { calendar: 'routine', routineBookable: true })),
-    },
-    {
       id: 'booking-chosen',
       label: 'S9: a time chosen, sent back with entries kept',
       render: book(booking({ values: filled })),

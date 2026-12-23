@@ -33,9 +33,17 @@ beforeAll(async () => {
   })
   const renderer = createRenderer(outDir)
   const config = testConfig('sample')
+  const main = galleryStates(config).find((s) => s.id === 'booking')
   for (const lang of LANGS) {
     for (const s of portalStaffStates(config, lang))
       pages.set(`${lang}/${s.id}`, s.render(renderer))
+    // The routine page: the booking state with `calendar: 'routine'` (not a gallery state: the
+    // preview has no rule for its form).
+    const routine = main?.render(
+      { ...renderer, booking: (vm, l) => renderer.booking({ ...vm, calendar: 'routine' }, l) },
+      lang,
+    )
+    if (routine !== undefined) pages.set(`${lang}/booking-routine`, routine)
     for (const s of portalStates()) pages.set(`${lang}/${s.id}`, s.render(renderer, lang))
     for (const s of galleryStates(config)) pages.set(`${lang}/${s.id}`, s.render(renderer, lang))
   }
