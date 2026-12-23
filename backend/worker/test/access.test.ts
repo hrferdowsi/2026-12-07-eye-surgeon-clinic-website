@@ -346,6 +346,24 @@ const CASES: Case[] = [
     setup: async (t) => `/staff/bookings/${String(await booking(t))}/state/`,
     body: { state: 'seen' },
   },
+  // cr-8-T17b (openapi 1.9.0): a booking moved to another doctor; admin and assistant only.
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    // To doctor 1, where it is: the same 303 and nothing changes for a role allowed.
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/move/`,
+    body: { doctor: '1' },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    // To the second calendar (id 2), which has no hours: 409 taken for a role allowed.
+    setup: async (t) => {
+      await secondDoctor(t)
+      return `/en/staff/bookings/${String(await booking(t))}/move/`
+    },
+    body: { doctor: '2' },
+  },
   // cr-8-T18, P1: the cr-7 staff paths under /en/.
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/week/') },

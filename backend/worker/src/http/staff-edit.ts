@@ -101,7 +101,8 @@ async function deletePage(ctx: Ctx, lang: CoreLang, found: Found, status = 200):
       chrome: c,
       action: 'delete',
       target,
-      form: { token: '', values: {}, errors: [], problem: null },
+      // (openapi 1.9.0) The 409 names why: a booking linked to a record is a visit.
+      form: { token: '', values: {}, errors: [], problem: status === 409 ? 'linked' : null },
     }),
   )
 }
@@ -150,8 +151,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (found === null) return notFound(ctx, lang)
       // (cr-8, R64; openapi "(cr-8) Changes to paths that already exist") A booking linked to a
       // record is a visit: 409 `linked`, the question again, nothing deleted (the delete is also
-      // guarded in its own WHERE). StaffConfirmVM has no problem field yet (change request
-      // staff-409-problems).
+      // guarded in its own WHERE).
       if (found.kind === 'booking' && found.row.patient_id !== null) {
         return deletePage(ctx, lang, found, 409)
       }
