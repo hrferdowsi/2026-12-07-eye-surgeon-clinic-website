@@ -100,6 +100,19 @@ const secondDoctor = async (t: TestWorker): Promise<number> => {
 /** (cr-8-T18) A booked booking on doctor 1, unlinked. */
 const booking = (t: TestWorker) => insertBooking(t.db, bookingRow(tehran(SLOT)))
 
+/** (cr-8-T23) A record linked to the patient login when there is one (its own record). */
+const ownRecord = async (t: TestWorker): Promise<number> => {
+  const id = await record(t)
+  await t.db
+    .prepare(
+      `INSERT INTO login_patient (login_id, patient_id, relationship, created_at)
+       SELECT id, ?1, 'self', 0 FROM login WHERE sign_in = ?2`,
+    )
+    .bind(id, SIGN_IN.patient)
+    .run()
+  return id
+}
+
 interface Case {
   action: PortalAction
   method: 'GET' | 'POST'
@@ -345,6 +358,49 @@ const CASES: Case[] = [
     // `seen` on an unlinked booking: 409 not_linked for every role allowed; nothing changes.
     setup: async (t) => `/staff/bookings/${String(await booking(t))}/state/`,
     body: { state: 'seen' },
+  },
+  // cr-8-T23: the patient portal's visits, cancel, details and change request.
+  { action: 'portal.view', method: 'GET', setup: () => Promise.resolve('/portal/visits/') },
+  {
+    action: 'portal.book',
+    method: 'POST',
+    // A booking of a record linked to the patient login: the question page (200) for it.
+    setup: async (t) => {
+      const id = await booking(t)
+      await t.db
+        .prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2')
+        .bind(await ownRecord(t), id)
+        .run()
+      return '/portal/visits/cancel/'
+    },
+    // The first booking of a fresh database.
+    body: { booking: '1' },
+  },
+  {
+    action: 'portal.view',
+    method: 'GET',
+    setup: async (t) => {
+      await ownRecord(t)
+      return '/en/portal/details/'
+    },
+  },
+  {
+    action: 'portal.change_request',
+    method: 'GET',
+    setup: async (t) => {
+      await ownRecord(t)
+      return '/portal/details/change/'
+    },
+  },
+  {
+    action: 'portal.change_request',
+    method: 'POST',
+    // An invalid postal code: 422 for the patient, nothing stored.
+    setup: async (t) => {
+      await ownRecord(t)
+      return '/portal/details/change/'
+    },
+    body: { postal: '12' },
   },
   // cr-8-T18, P1: the cr-7 staff paths under /en/.
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/day/') },

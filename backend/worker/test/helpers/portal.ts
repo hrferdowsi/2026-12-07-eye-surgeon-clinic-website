@@ -5,7 +5,11 @@ import type {
   AdminNewUserVM,
   OneTimePasswordVM,
   PortalAddPersonVM,
+  PortalCancelVM,
+  PortalChangeVM,
+  PortalDetailsVM,
   PortalHomeVM,
+  PortalVisitsVM,
   Role,
   SignUpVM,
   StaffNewPatientVM,
@@ -34,6 +38,10 @@ interface VmOf {
   'admin.newUser': AdminNewUserVM
   'portal.home': PortalHomeVM
   'portal.addPerson': PortalAddPersonVM
+  'portal.visits': PortalVisitsVM
+  'portal.cancel': PortalCancelVM
+  'portal.details': PortalDetailsVM
+  'portal.change': PortalChangeVM
 }
 
 /** The model of the last portal render named `name`. */

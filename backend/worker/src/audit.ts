@@ -32,6 +32,9 @@ export type AuditAction =
   | 'visit_check_in'
   | 'visit_link'
   | 'visit_state'
+  // cr-8-T23: a patient cancels a visit (R72); a patient asks to change details (R82).
+  | 'booking_cancel'
+  | 'change_request'
 
 export interface AuditCtx {
   db: D1Database
