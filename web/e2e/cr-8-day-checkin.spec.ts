@@ -126,7 +126,9 @@ test('cr-8-T19, DS-51: no sideways scroll at 320 px on the new states, fa and en
       await page.goto(gallery(lang, id))
       await page.evaluate(() => document.fonts.ready)
       for (const d of await page.locator('details').all())
-        await d.evaluate((el) => el.setAttribute('open', ''))
+        await d.evaluate((el) => {
+          el.setAttribute('open', '')
+        })
       const over = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       )
