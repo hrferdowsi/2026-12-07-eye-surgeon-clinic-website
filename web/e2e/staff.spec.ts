@@ -139,6 +139,7 @@ test('R32: a question left unanswered for 15 s stops the navigation, closes and 
   const started = Date.now()
   await page.getByRole('link', { name: 'پاک‌کردن این نوبت و مشخصات بیمار' }).click()
   // Kept so the form can be looked at after the dialog has let it go.
+  await expect(page.getByRole('alertdialog')).toBeVisible()
   await page.evaluate(() => {
     Reflect.set(window, 'sentForm', document.querySelector('dialog form'))
   })
