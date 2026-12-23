@@ -124,16 +124,23 @@ export async function auditPage(
   page: number,
 ): Promise<{ lines: AuditLine[]; total: number }> {
   const where = whereOf(f)
+  // (cr-8-sit4-performance-2, fix 1) The page's lines are chosen first, then given their reason,
+  // number and target. With the action filter they are read in order from audit_action
+  // (action, at): about the 50 shown, not every line of that action.
+  const order = f.action === null ? 'a.id DESC' : 'a.at DESC, a.id DESC'
   const [lines, count] = await Promise.all([
     all<AuditLine>(
       db,
-      `SELECT a.id, a.at, a.actor, a.acting_admin, a.action, a.patient_id, a.fields, r.reason,
+      `WITH chosen AS MATERIALIZED (
+         SELECT a.id FROM audit a ${where.sql}
+         ORDER BY ${order} LIMIT ${String(AUDIT_PER_PAGE)} OFFSET ${String((page - 1) * AUDIT_PER_PAGE)}
+       )
+       SELECT a.id, a.at, a.actor, a.acting_admin, a.action, a.patient_id, a.fields, r.reason,
          (SELECT n.number FROM issued_number n WHERE n.patient_id = a.patient_id
             ORDER BY n.issued_at, n.number LIMIT 1) AS number,
          (SELECT sign_in FROM login WHERE id = a.target_login) AS target
-       FROM audit a LEFT JOIN act_reason r ON r.audit_id = a.id
-       ${where.sql}
-       ORDER BY a.id DESC LIMIT ${String(AUDIT_PER_PAGE)} OFFSET ${String((page - 1) * AUDIT_PER_PAGE)}`,
+       FROM chosen c JOIN audit a ON a.id = c.id LEFT JOIN act_reason r ON r.audit_id = a.id
+       ORDER BY ${order}`,
       ...where.values,
     ),
     first<{ n: number }>(db, `SELECT count(*) AS n FROM audit a ${where.sql}`, ...where.values),
