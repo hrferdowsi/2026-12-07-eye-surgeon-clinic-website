@@ -18,7 +18,7 @@ import {
 } from '@clinic/shared/core'
 import { homeOf } from '../access.js'
 import { audit } from '../audit.js'
-import { changes, first, linkStatement, takeFormToken } from '../db/index.js'
+import { changes, first, linkStatement, takeFormToken, type PatientFields } from '../db/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { createPatient, similarTo } from '../records/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
@@ -105,11 +105,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
       }
       if (!(await takeCeilingPlace(ctx))) return page(ctx, lang, 429, { values, problem: 'failed' })
 
-      const key = nameKey(`${d.first}${d.last}`)
-      const similar = await similarTo(ctx.db, {
+      // The record's fields, built once: the similar check reads them and the record is made
+      // from them.
+      const fields: PatientFields = {
         first_name: d.first,
         last_name: d.last,
-        name_key: key,
+        name_key: nameKey(`${d.first}${d.last}`),
         father_name: '',
         national_code: null,
         passport_no: null,
@@ -130,40 +131,16 @@ function register(routes: RouteTable, lang: CoreLang): void {
         insurance_no: '',
         supp_insurer: '',
         supp_no: '',
-        lang: null,
+        lang,
         referral_source: null,
         referral_name: '',
-      })
+      }
+      const similar = await similarTo(ctx.db, fields)
       const otp = await newOneTime(ctx.now, ctx.staffKey)
       const made = await createPatient(
         ctx.db,
         {
-          first_name: d.first,
-          last_name: d.last,
-          name_key: key,
-          father_name: '',
-          national_code: null,
-          passport_no: null,
-          nationality: '',
-          birth_date: null,
-          sex: null,
-          mobile: d.phone?.e164 ?? null,
-          landline: null,
-          email: d.email,
-          province: '',
-          city: '',
-          address: '',
-          postal_code: '',
-          em_name: '',
-          em_rel: '',
-          em_tel: null,
-          insurer: '',
-          insurance_no: '',
-          supp_insurer: '',
-          supp_no: '',
-          lang: lang,
-          referral_source: null,
-          referral_name: '',
+          ...fields,
           verified: 0,
           possible_duplicate: similar.length > 0 ? 1 : 0,
           // R89, Art. 58: the agreement tick is the consent; the person consented for themselves.
