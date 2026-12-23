@@ -138,10 +138,21 @@ test('R32: a question left unanswered for 15 s stops the navigation, closes and 
   await page.goto(gallery('staff-edit-booking'))
   const started = Date.now()
   await page.getByRole('link', { name: 'پاک‌کردن این نوبت و مشخصات بیمار' }).click()
+  // Kept so the form can be looked at after the dialog has let it go.
+  await page.evaluate(() => {
+    Reflect.set(window, 'sentForm', document.querySelector('dialog form'))
+  })
   await page.getByRole('button', { name: 'پاک شود' }).click({ timeout: 30_000 })
   await expect(page.getByRole('alert')).toContainText('ثبت نشد. دوباره تلاش کنید.')
   expect(Date.now() - started).toBeGreaterThanOrEqual(14_000)
   await expect(page.locator('dialog')).toHaveCount(0)
+  // (suggestion on #60) After the stop the form is no longer busy, as after a row action.
+  expect(
+    await page.evaluate(() => {
+      const f = Reflect.get(window, 'sentForm') as HTMLFormElement | null
+      return f === null ? 'none' : (f.dataset.busy ?? 'clear')
+    }),
+  ).toBe('clear')
   await expect(page).toHaveURL(gallery('staff-edit-booking'))
 })
 
