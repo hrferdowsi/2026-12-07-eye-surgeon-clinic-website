@@ -189,6 +189,11 @@ export interface StaffDayVM {
    *  grid in their place, cancelled bookings after the row of their time. */
   rows: DayRowVM[]
   counts: { booked: number; free: number; unconfirmed: number }
+  /** (openapi 1.9.0, change request staff-409-problems; optional as every cr-8 addition to a cr-7
+   *  view model) Why a check-in, state change or move answered 409 with this page; null otherwise. */
+  problem?: 'not_booked' | 'already' | 'not_linked' | 'order' | 'taken' | null
+  /** (1.9.0) The "go to a date" form's errors (`year`, `month`, `day`: `invalid`) on its 422. */
+  form?: FormState<never>
 }
 export interface RequestRowVM {
   id: number
@@ -228,7 +233,8 @@ export interface StaffConfirmVM {
   chrome: StaffChromeVM
   action: 'cancel' | 'delete'
   target: { kind: 'booking'; booking: BookingRowVM } | { kind: 'request'; request: RequestRowVM }
-  form: FormState<never>
+  /** (1.9.0) `linked`: a booking linked to a record cannot be deleted (409). */
+  form: FormState<'linked'>
 }
 export interface StaffEditVM {
   chrome: StaffChromeVM
@@ -242,7 +248,8 @@ export interface StaffBookingFormVM {
   /** Free grid times, grouped by day, when no slot is fixed or the fixed one was taken. */
   choices: DayVM[]
   requestId: number | null
-  form: FormState<'taken'>
+  /** (1.9.0) `routine`: a routine visit cannot be booked with doctor 1 (422, as on the public page). */
+  form: FormState<'taken' | 'routine'>
   /** (cr-8, optional until cr-8-T17 and cr-8-T19) The calendar booked into, and the record booked for. */
   doctor?: StaffRef
   patient?: PatientRowVM | null
