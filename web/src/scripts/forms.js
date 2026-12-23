@@ -314,10 +314,12 @@
     // (W13), so the browser sends it natively: the page it lands on is the one GET that takes
     // the notice, as without script (bug cr-7-sit1-regression-1). No answer in 15 s stops the
     // navigation and shows the not-saved notice, as for the row actions.
+    // The form is ready again after the stop (suggestion on #60), as act() leaves it.
     const leave = (form) => {
-      busy(form)
+      const reset = busy(form)
       const timer = setTimeout(() => {
         stop()
+        reset()
         failed()
       }, WAIT)
       addEventListener('pagehide', () => clearTimeout(timer), { once: true })

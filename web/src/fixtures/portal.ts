@@ -218,9 +218,9 @@ export function portalStates(): PortalState[] {
     },
     {
       id: 'signin-expired',
-      label: 'A4: the one-time password expired or used (problem token_reused)',
+      label: 'A4: the one-time password expired or used (problem expired, openapi 1.8.1)',
       render: (r, lang) =>
-        r.account.signIn(signIn(lang, { problem: 'token_reused', user: PATIENT_NUMBERS.son })),
+        r.account.signIn(signIn(lang, { problem: 'expired', user: PATIENT_NUMBERS.son })),
     },
     {
       id: 'signup',
