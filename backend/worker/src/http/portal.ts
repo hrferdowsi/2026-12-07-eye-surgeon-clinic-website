@@ -47,6 +47,7 @@ import {
   notFoundIn,
   sessionOf,
 } from './portal-staff.js'
+import { registerPortalBook } from './portal-book.js'
 import { registerPortalPages, visitRowVM } from './portal-pages.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -298,4 +299,6 @@ export function registerPortal(routes: RouteTable): void {
     // cr-8-T23: visits, cancel, details and the change request.
     registerPortalPages(routes, lang)
   }
+  // cr-8-T24: booking for one or several linked people.
+  registerPortalBook(routes)
 }

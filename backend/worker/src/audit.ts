@@ -40,6 +40,8 @@ export type AuditAction =
   | 'act_end'
   // cr-8-T17b: a booking moved to another doctor at the same time (R68).
   | 'booking_move'
+  // cr-8-T24: a booking made in the portal (R67, R72), one line per person.
+  | 'booking_create'
 
 export interface AuditCtx {
   db: D1Database
@@ -57,6 +59,8 @@ export interface AuditTarget {
   fields?: readonly string[]
   /** Only when the statement before it in the batch changed one row (a guarded change). */
   afterChange?: boolean
+  /** (cr-8-T24) Only when the statement before it changed exactly this many rows. */
+  afterRows?: number
 }
 
 const FIELD_NAME = /^[a-z][a-z_]{0,39}$/
@@ -83,5 +87,6 @@ export function audit(
     targetLogin: target.login ?? null,
     fields: fields.join(','),
     afterChange: target.afterChange === true,
+    ...(target.afterRows === undefined ? {} : { afterRows: target.afterRows }),
   })
 }
