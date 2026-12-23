@@ -277,6 +277,37 @@ const CASES: Case[] = [
     body: { first: 'Sample', last: 'Child', rel: 'child' },
   },
   { action: 'admin.view', method: 'GET', setup: () => Promise.resolve('/staff/admin/') },
+  // cr-8-T38: the users table, its export and the audit log view.
+  { action: 'admin.users', method: 'GET', setup: () => Promise.resolve('/staff/admin/users/') },
+  {
+    action: 'admin.users',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/admin/users/'),
+    body: { role: 'doctor' },
+  },
+  {
+    action: 'admin.users',
+    method: 'GET',
+    setup: () => Promise.resolve('/en/staff/admin/users/page/1/'),
+  },
+  {
+    action: 'admin.export',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/admin/users/export/'),
+    body: { role: 'patient' },
+  },
+  { action: 'admin.audit', method: 'GET', setup: () => Promise.resolve('/staff/admin/audit/') },
+  {
+    action: 'admin.audit',
+    method: 'POST',
+    setup: () => Promise.resolve('/en/staff/admin/audit/'),
+    body: { action: 'sign_in' },
+  },
+  {
+    action: 'admin.audit',
+    method: 'GET',
+    setup: () => Promise.resolve('/staff/admin/audit/page/1/'),
+  },
   {
     action: 'admin.staff_logins',
     method: 'POST',
