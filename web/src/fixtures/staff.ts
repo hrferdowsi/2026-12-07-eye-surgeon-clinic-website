@@ -511,6 +511,19 @@ export function staffStates(config: SiteConfig): StaffState[] {
         }),
     },
     {
+      id: 'edit-child-invalid',
+      label: 'R32a: correction refused on the child question (bug cr-8-sit1-accessibility-2)',
+      render: (r) =>
+        r.staff.edit({
+          chrome: chrome(),
+          target: { kind: 'booking', booking: confirmed },
+          form: formState({
+            values: { name: confirmed.name, tel: confirmed.phone, note: '' },
+            errors: [{ field: 'child', code: 'required' }],
+          }),
+        }),
+    },
+    {
       id: 'closures',
       label: 'S18 (R33): closed spans, one holding a booking',
       render: (r) =>

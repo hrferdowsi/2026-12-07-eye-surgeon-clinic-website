@@ -67,10 +67,14 @@ export function phoneText(phone: Phone): string {
   return phone.startsWith('+98') ? formatPhone(phone, 'fa') : phone
 }
 
+/** The number keeps its digits in order (dir=ltr) and breaks between its groups only when it
+ *  cannot fit, at 200% text on a phone (staff.css .tel; bug cr-8-sit1-accessibility-3). */
 export function Tel({ phone }: { phone: Phone }): ReactElement {
   return (
     <a href={telHref(phone)}>
-      <bdi dir="ltr">{phoneText(phone)}</bdi>
+      <bdi dir="ltr" className="tel">
+        {phoneText(phone)}
+      </bdi>
     </a>
   )
 }
@@ -568,7 +572,16 @@ export function YesNo({
       <div className="choices choices--row">
         {(['yes', 'no'] as const).map((v) => (
           <label className="choice" key={v}>
-            <input type="radio" name={field} value={v} required defaultChecked={chosen === v} />
+            {/* aria-invalid on each radio, as on the public forms; axe accepts it */}
+            {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
+            <input
+              type="radio"
+              name={field}
+              value={v}
+              required
+              defaultChecked={chosen === v}
+              aria-invalid={e ? true : undefined}
+            />
             {v === 'yes' ? t.bookingForm.yes : t.bookingForm.no}
           </label>
         ))}

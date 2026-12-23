@@ -1050,6 +1050,14 @@ ul.facts > li > span {
 .prose {
   max-width: 38rem;
 }
+/* With the text enlarged a long medical word may be wider than a phone's column: on the reading
+   pages it breaks rather than widen the page (WCAG 1.4.4; bug cr-8-sit1-accessibility-7). Not on
+   DS-44's pages (the abroad page here; the office page's list is outside .article-grid), where
+   no word is split. break-word changes nothing while the word fits. */
+.article-grid:not(.article-grid--abroad) .prose {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
 .prose h2 {
   margin-block: 48px 12px;
   scroll-margin-top: 24px;

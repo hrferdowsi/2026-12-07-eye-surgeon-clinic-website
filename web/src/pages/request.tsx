@@ -232,11 +232,21 @@ export function RequestFormPage({
   )
 }
 
+/** The confirmation's heading. On the booking and request confirmations (pages of their own,
+ *  level 1) focus moves to it as the page loads, with or without script (design-spec
+ *  "Accessibility"; bug cr-8-sit1-accessibility-6). */
 export function DoneHead({ heading, level = 1 }: { heading: string; level?: 1 | 2 }): ReactElement {
   return (
     <div className="done-head">
       <Icon name="check" />
-      {level === 1 ? <h1 tabIndex={-1}>{heading}</h1> : <h2 tabIndex={-1}>{heading}</h2>}
+      {level === 1 ? (
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the design spec moves focus here
+        <h1 tabIndex={-1} autoFocus>
+          {heading}
+        </h1>
+      ) : (
+        <h2 tabIndex={-1}>{heading}</h2>
+      )}
     </div>
   )
 }
