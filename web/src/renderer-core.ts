@@ -61,6 +61,7 @@ import {
   SignUpPage,
 } from './pages/account/account.js'
 import { PlaceholderPage } from './pages/portal/placeholder.js'
+import { StaffRecordPage } from './pages/staff/record.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { fontFor } from './styles/fonts.js'
 
@@ -292,7 +293,12 @@ export function createRendererFrom({
           () => createElement(StaffSimilarPage, { vm }),
         ),
       oneTimePassword: otp,
-      record: later('staffRecord', 'patients'),
+      record: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.rec.title,
+          () => createElement(StaffRecordPage, { vm }),
+        ),
       versions: later('versions', 'patients'),
       messages: later('messages', 'messages'),
       thread: later('thread', 'messages'),

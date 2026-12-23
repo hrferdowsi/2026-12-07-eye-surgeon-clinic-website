@@ -738,3 +738,44 @@ a.back {
   white-space: normal;
   min-width: 0;
 }
+/* (cr-8-T15b) The record (staff.fa.html#rec-details, #issue): its sections as tabs flush with
+   the page; "Not recorded" in the ordinary weight; an account's password form, once open, takes
+   the whole width of its entry, and its controls line up with the entry's text. */
+.tabs--rec {
+  padding-inline: 0;
+  margin-block-end: 16px;
+}
+/* DS-63: the allergy alert in the danger colours on every section (the staff stylesheet's
+   .notice would otherwise paint it cream). */
+.rechead .notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.rechead .notice--danger .icon {
+  color: var(--danger);
+}
+.btn-row > .rec-edit[open] {
+  flex-basis: 100%;
+  order: 1;
+}
+.kv dd.unset {
+  font-weight: 400;
+}
+/* DS-52: an account's email or number breaks rather than push the page sideways at 200% text. */
+.entry__head bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entry__act > .issue[open] {
+  flex-basis: 100%;
+}
+.entry__act > .more > summary {
+  padding-inline: 12px;
+}
+.issue__form {
+  max-width: 36rem;
+  padding-inline-start: 12px;
+}
+.rec-edit[open] > .form {
+  margin-block-start: 8px;
+}
