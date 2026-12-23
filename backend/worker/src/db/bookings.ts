@@ -236,3 +236,148 @@ export async function cancelBookingFrom(
   )
   return n === 1
 }
+
+/** (cr-8-T24) One portal booking of the batch: its own time and record. */
+export interface PortalBookingRow {
+  reference: string
+  view_key: string
+  starts_at: number
+  ends_at: number
+  name: string
+  phone: string
+  is_child: 0 | 1
+  age: number | null
+  patient_id: number
+}
+
+/** What the portal bookings of one confirm share. */
+export interface PortalBookingShared {
+  form_token: string | null
+  reason: string
+  surgery_hint: 'yes' | 'no' | 'unsure' | null
+  lang: AllLang
+  created_at: number
+  doctor_id: number
+  booked_by: number
+  /** R26 per record (R67): upcoming booked visits of each record must stay under this. */
+  perRecord: number
+  now: number
+}
+
+/** (cr-8-T24; R67, R72; architecture 3.9) Every person's booking in ONE insert whose guard holds
+ *  for all of them or none: each time free of a booked visit and a closure of the doctor, each
+ *  record linked to the login, not archived or merged, under R26's per-record limit, and no
+ *  request holding a reference. The form token goes on the first row only (it is unique). The
+ *  partial unique index stays the last guard. At most 4 rows (PortalBookStep1Form), so at most
+ *  8 + 10 x 4 = 48 bound values (D1 allows 100). */
+export function portalBookingsInsert(
+  db: D1Database,
+  shared: PortalBookingShared,
+  rows: readonly PortalBookingRow[],
+): D1PreparedStatement {
+  if (rows.length === 0 || rows.length > 4) throw new Error('portal booking: 1 to 4 rows')
+  const values: (string | number | null)[] = [
+    shared.reason,
+    shared.surgery_hint,
+    shared.lang,
+    shared.created_at,
+    shared.doctor_id,
+    shared.booked_by,
+    shared.perRecord,
+    shared.now,
+  ]
+  const bind = (v: string | number | null) => {
+    values.push(v)
+    return `?${String(values.length)}`
+  }
+  const selects: string[] = []
+  const guards: string[] = []
+  rows.forEach((r, i) => {
+    const ref = bind(r.reference)
+    const start = bind(r.starts_at)
+    const end = bind(r.ends_at)
+    const patient = bind(r.patient_id)
+    const token = i === 0 ? bind(shared.form_token) : 'NULL'
+    selects.push(
+      `SELECT ${ref} AS reference, ${bind(r.view_key)} AS view_key, ${token} AS form_token,
+         ${start} AS starts_at, ${end} AS ends_at, ${bind(r.name)} AS name,
+         ${bind(r.phone)} AS phone, ${bind(r.is_child)} AS is_child, ${bind(r.age)} AS age,
+         ${patient} AS patient_id`,
+    )
+    guards.push(
+      `NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND doctor_id = ?5
+         AND starts_at < ${end} AND ends_at > ${start})
+       AND NOT EXISTS (SELECT 1 FROM closure WHERE (doctor_id IS NULL OR doctor_id = ?5)
+         AND starts_at < ${end} AND ends_at > ${start})
+       AND EXISTS (SELECT 1 FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
+         WHERE lp.login_id = ?6 AND lp.patient_id = ${patient}
+           AND p.archived_at IS NULL AND p.merged_into IS NULL)
+       AND (SELECT count(*) FROM booking WHERE patient_id = ${patient} AND status = 'booked'
+         AND ends_at > ?8) < ?7
+       AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ${ref})`,
+    )
+  })
+  return db
+    .prepare(
+      `INSERT INTO booking (reference, view_key, form_token, starts_at, ends_at, name, phone,
+         is_child, age, reason, note, heard_from, lang, source, created_at, doctor_id,
+         patient_number_hint, surgery_hint, referral_name, booked_by, patient_id)
+       SELECT n.reference, n.view_key, n.form_token, n.starts_at, n.ends_at, n.name, n.phone,
+         n.is_child, n.age, ?1, '', NULL, ?3, 'web', ?4, ?5, NULL, ?2, NULL, ?6, n.patient_id
+       FROM (${selects.join(' UNION ALL ')}) n
+       WHERE ${guards.join(' AND ')}`,
+    )
+    .bind(...values)
+}
+
+/** (cr-8-T24) Upcoming booked visits of each record, for R26's per-record limit (R67). */
+export function upcomingForPatients(
+  db: D1Database,
+  patientIds: readonly number[],
+  now: number,
+): Promise<{ patient_id: number; n: number }[]> {
+  return all(
+    db,
+    `SELECT patient_id, count(*) AS n FROM booking
+     WHERE patient_id IN (SELECT value FROM json_each(?1)) AND status = 'booked' AND ends_at > ?2
+     GROUP BY patient_id`,
+    JSON.stringify(patientIds),
+    now,
+  )
+}
+
+/** (cr-8-T24) The bookings a login made in its latest portal confirm (one batch shares
+ *  created_at), with each person's number and name: the done page (PortalBookDoneVM). */
+export function latestPortalBookings(
+  db: D1Database,
+  login: number,
+): Promise<
+  {
+    id: number
+    reference: string
+    starts_at: number
+    ends_at: number
+    doctor_id: number
+    patient_id: number
+    first_name: string
+    last_name: string
+    number: string
+  }[]
+> {
+  return all(
+    db,
+    `WITH mine AS (
+       SELECT b.id, b.reference, b.starts_at, b.ends_at, b.doctor_id, b.patient_id, b.status,
+         b.created_at
+       FROM login_patient lp JOIN booking b ON b.patient_id = lp.patient_id
+       WHERE lp.login_id = ?1 AND b.booked_by = ?1 AND b.source = 'web'
+     )
+     SELECT b.id, b.reference, b.starts_at, b.ends_at, b.doctor_id, b.patient_id, p.first_name,
+       p.last_name, (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
+         ORDER BY n.issued_at, n.number LIMIT 1) AS number
+     FROM mine b JOIN patient p ON p.id = b.patient_id
+     WHERE b.status = 'booked' AND b.created_at = (SELECT max(created_at) FROM mine)
+     ORDER BY b.starts_at, b.id`,
+    login,
+  )
+}
