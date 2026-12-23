@@ -136,6 +136,8 @@ export function rowVM(p: PatientRow, matched: Matched[] = []): PatientRowVM {
     stage: p.pathway_stage as PathwayStage,
     allergy: p.allergy === 1,
     birthYear: p.birth_date === null ? null : Number(p.birth_date.slice(0, 4)),
+    // cr-8-sit3-functional-1 (1.10.0, P16): the date itself, so a Persian page shows the Jalali year.
+    birth: p.birth_date,
     tel: p.mobile ?? p.landline,
     matched,
   }
