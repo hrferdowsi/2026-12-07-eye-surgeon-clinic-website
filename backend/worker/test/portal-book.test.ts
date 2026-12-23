@@ -1,0 +1,250 @@
+// cr-8-T24: booking in the portal for one or several linked people, through the fetch handler on
+// local D1 (R67/BA-59, R72/BA-65, R91, R26; openapi.yaml /{plang}/portal/book/, /confirm/,
+// /done/; P9, P12, P14). Test data only: names marked نمونه or Sample, 0912 000 00xx phones.
+import type { PortalBookVM } from '@clinic/shared/core'
+import { describe, expect, it } from 'vitest'
+import { count, rows } from './helpers/forms.js'
+import { insertPatient, link, portalAs, vm } from './helpers/portal.js'
+import { bookingRow } from './helpers/rows.js'
+import { insertBooking, tehran } from './helpers/staff.js'
+import { useLocalD1, type TestWorker } from './helpers/worker.js'
+
+const d1 = useLocalD1()
+let n = 0
+
+/** A patient login linked to a self record (with a mobile) and, when asked, a son. */
+async function family(on?: TestWorker, withSon = false) {
+  const login = await portalAs(d1(), 'patient', on)
+  n += 1
+  const self = await insertPatient(login.db, {
+    number: String(3_100_000 + n * 10),
+    first: 'مریم',
+    last: 'نمونه',
+    key: `مریمنمونه${String(n)}`,
+    mobile: '+989120000051',
+  })
+  await link(login.db, login.loginId, self)
+  let son: number | null = null
+  if (withSon) {
+    son = await insertPatient(login.db, {
+      number: String(3_100_001 + n * 10),
+      first: 'علی',
+      last: 'نمونه',
+      key: `علینمونه${String(n)}`,
+    })
+    await link(login.db, login.loginId, son, 'mother')
+  }
+  return { login, self, son }
+}
+
+const freeOf = (page: PortalBookVM): string[] =>
+  page.weeks
+    .flatMap((w) => w.days)
+    .flatMap((d) => d.slots)
+    .filter((s) => s.state === 'free')
+    .map((s) => s.value)
+
+describe('cr-8-T24: booking in the portal (R72, BA-65)', () => {
+  it('BA-65: a signed-in patient books without name or phone; the time is then taken for everyone; the done page shows date, time, doctor and the person once', async () => {
+    const { login, self } = await family()
+    expect((await login.get('/portal/book/')).statusCode).toBe(200)
+    const first = vm(login.calls, 'portal.book')
+    expect(first).toMatchObject({ step: 'who', form: { values: { who: [String(self)] } } })
+
+    const step2 = await login.post('/portal/book/', { who: [String(self)], reason: 'eyelids' })
+    expect(step2.statusCode).toBe(200)
+    const times = vm(login.calls, 'portal.book')
+    expect(times).toMatchObject({ step: 'time', doctor: { id: 1 }, pairs: [] })
+    const slot = freeOf(times)[0] ?? ''
+    expect(slot).not.toBe('')
+
+    const res = await login.post('/portal/book/confirm/', {
+      who: [String(self)],
+      reason: 'eyelids',
+      op: 'unsure',
+      slot: [slot],
+      form_token: 'portal-book-token-01',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/portal/book/done/')
+    expect(
+      await rows(
+        login.db,
+        'SELECT patient_id, booked_by, source, doctor_id, name, phone, surgery_hint, status FROM booking',
+      ),
+    ).toEqual([
+      {
+        patient_id: self,
+        booked_by: login.loginId,
+        source: 'web',
+        doctor_id: 1,
+        name: 'مریم نمونه',
+        phone: '+989120000051',
+        surgery_hint: 'unsure',
+        status: 'booked',
+      },
+    ])
+    expect(
+      await rows(login.db, "SELECT actor, patient_id FROM audit WHERE action = 'booking_create'"),
+    ).toEqual([{ actor: login.loginId, patient_id: self }])
+
+    expect((await login.get('/portal/book/done/')).statusCode).toBe(200)
+    const done = vm(login.calls, 'portal.bookDone')
+    expect(done.visits).toEqual([
+      expect.objectContaining({
+        person: expect.objectContaining({ id: self, first: 'مریم' }) as unknown,
+        doctor: expect.objectContaining({ id: 1 }) as unknown,
+      }),
+    ])
+    expect(done.visits[0]?.startsAt.slice(0, 16)).toBe(
+      new Date(tehran(slot) * 1000).toISOString().slice(0, 16),
+    )
+    // Once only (P12).
+    const again = await login.get('/portal/book/done/')
+    expect(again.statusCode).toBe(303)
+    expect(again.headers.location).toBe('/portal/visits/')
+
+    // The time is taken for everyone: another family is refused it (409 taken, nothing booked).
+    const other = await family(login)
+    const taken = await other.login.post('/portal/book/confirm/', {
+      who: [String(other.self)],
+      reason: 'eyelids',
+      slot: [slot],
+      form_token: 'portal-book-token-02',
+    })
+    expect(taken.statusCode).toBe(409)
+    expect(vm(other.login.calls, 'portal.book').form.problem).toBe('taken')
+    expect(await count(login.db, 'booking')).toBe(1)
+    // The same form again: token_reused.
+    const repeat = await login.post('/portal/book/confirm/', {
+      who: [String(self)],
+      reason: 'eyelids',
+      slot: [freeOf(times)[1] ?? ''],
+      form_token: 'portal-book-token-01',
+    })
+    expect(repeat.statusCode).toBe(409)
+    expect(vm(login.calls, 'portal.book').form.problem).toBe('token_reused')
+  })
+
+  it('R91: a routine check with no optometrist hours is 409 routine_by_phone; a who not linked is 404 at both steps and nothing is booked; two people at one time is 422', async () => {
+    const { login, self, son } = await family(undefined, true)
+    const stranger = await insertPatient(login.db, {
+      number: '3199999',
+      first: 'Sample',
+      last: 'Stranger',
+      key: 'samplestranger',
+    })
+    expect(
+      (await login.post('/portal/book/', { who: [String(self)], reason: 'routine' })).statusCode,
+    ).toBe(409)
+    expect(vm(login.calls, 'portal.book').form.problem).toBe('routine_by_phone')
+    expect(
+      (await login.post('/portal/book/', { who: [String(stranger)], reason: 'eyelids' }))
+        .statusCode,
+    ).toBe(404)
+    await login.post('/portal/book/', { who: [String(self)], reason: 'eyelids' })
+    const slot = freeOf(vm(login.calls, 'portal.book'))[0] ?? ''
+    const body = { reason: 'eyelids', form_token: 'portal-book-token-03' }
+    expect(
+      (
+        await login.post('/portal/book/confirm/', {
+          ...body,
+          who: [String(stranger)],
+          slot: [slot],
+        })
+      ).statusCode,
+    ).toBe(404)
+    expect(
+      (
+        await login.post('/portal/book/confirm/', {
+          ...body,
+          who: [String(self), String(son)],
+          slot: [slot, slot],
+        })
+      ).statusCode,
+    ).toBe(422)
+    expect((await login.post('/portal/book/', { who: [], reason: 'eyelids' })).statusCode).toBe(422)
+    expect(await count(login.db, 'booking')).toBe(0)
+    expect((await login.get('/portal/book/confirm/')).headers.location).toBe('/portal/book/')
+  })
+})
+
+describe('cr-8-T24: two people in one go (R67, BA-59)', () => {
+  it('BA-59: the mother books herself and her son: the first offered pair is adjacent with one doctor; two bookings, one per record; a third upcoming booking for the son is refused (phone_limit naming him) and nothing is booked', async () => {
+    const { login, self, son } = await family(undefined, true)
+    const who = [String(self), String(son)]
+    expect((await login.post('/portal/book/', { who, reason: 'strabismus' })).statusCode).toBe(200)
+    const page = vm(login.calls, 'portal.book')
+    const pair = page.pairs[0]
+    expect(pair?.slots).toHaveLength(2)
+    const [a, b] = pair?.slots ?? []
+    expect(tehran(b ?? '') - tehran(a ?? '')).toBe(15 * 60)
+
+    const res = await login.post('/portal/book/confirm/', {
+      who,
+      reason: 'strabismus',
+      slot: pair?.slots ?? [],
+      form_token: 'portal-pair-token-01',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(
+      await rows(login.db, 'SELECT patient_id, doctor_id FROM booking ORDER BY starts_at'),
+    ).toEqual([
+      { patient_id: self, doctor_id: 1 },
+      { patient_id: son, doctor_id: 1 },
+    ])
+    expect(
+      await rows(
+        login.db,
+        "SELECT patient_id FROM audit WHERE action = 'booking_create' ORDER BY id",
+      ),
+    ).toEqual([{ patient_id: self }, { patient_id: son }])
+    await login.get('/portal/book/done/')
+    expect(vm(login.calls, 'portal.bookDone').visits.map((v) => v.person.id)).toEqual([self, son])
+
+    // The son now has a second upcoming visit (booked by the office); a third is refused.
+    const office = await insertBooking(login.db, bookingRow(tehran('2026-12-21T16:00')))
+    await login.db
+      .prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2')
+      .bind(son, office)
+      .run()
+    await login.post('/portal/book/', { who, reason: 'strabismus' })
+    const next = vm(login.calls, 'portal.book').pairs[0]?.slots ?? []
+    const before = await count(login.db, 'booking')
+    const refused = await login.post('/portal/book/confirm/', {
+      who,
+      reason: 'strabismus',
+      slot: next,
+      form_token: 'portal-pair-token-02',
+    })
+    expect(refused.statusCode).toBe(409)
+    const again = vm(login.calls, 'portal.book')
+    expect(again.form.problem).toBe('phone_limit')
+    expect(again.limited).toMatchObject({ id: son, first: 'علی' })
+    expect(await count(login.db, 'booking')).toBe(before)
+  })
+
+  it('criterion 6: two concurrent confirms for one time: exactly one succeeds', async () => {
+    const one = await family()
+    const two = await family(one.login)
+    await one.login.post('/portal/book/', { who: [String(one.self)], reason: 'orbit' })
+    const slot = freeOf(vm(one.login.calls, 'portal.book'))[2] ?? ''
+    const answers = await Promise.all(
+      [one, two].map((f, i) =>
+        f.login.post('/portal/book/confirm/', {
+          who: [String(f.self)],
+          reason: 'orbit',
+          slot: [slot],
+          form_token: `portal-race-token-${String(i)}`,
+        }),
+      ),
+    )
+    expect(answers.map((r) => r.statusCode).sort()).toEqual([303, 409])
+    expect(
+      await rows(
+        one.login.db,
+        `SELECT count(*) AS n FROM booking WHERE starts_at = ${String(tehran(slot))}`,
+      ),
+    ).toEqual([{ n: 1 }])
+  })
+})
