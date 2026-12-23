@@ -5,7 +5,8 @@
 // that already exist") The form books one doctor's calendar: the third form of the new-booking
 // path names the doctor (the old one is doctor 1), the POST carries `doctor`; `patient` books for
 // a record, whose name and phone fill the form; `op`, `source` and `ref_name` as on the public
-// page; `routine` is refused on doctor 1. (cr-8-T18, P1) Every path also under /en/.
+// page; `routine` is refused on doctor 1 (422, problem `routine`, openapi 1.9.0). (cr-8-T18, P1)
+// Every path also under /en/.
 import { bookingRowVM, instantAt } from '@clinic/backend/pure'
 import {
   bookingCr8Fields,
@@ -69,7 +70,7 @@ type FormInput = Omit<StaffBookingFormVM, 'chrome' | 'form' | 'doctor' | 'patien
   patient?: PatientRowVM | null
   values?: FormValues
   errors?: FieldError[]
-  taken?: boolean
+  problem?: StaffBookingFormVM['form']['problem']
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
@@ -90,7 +91,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           token: '',
           values: vm.values ?? {},
           errors: vm.errors ?? [],
-          problem: vm.taken === true ? 'taken' : null,
+          problem: vm.problem ?? null,
         },
       }),
     )
@@ -179,7 +180,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         choices: await staffChoices(ctx.db, ctx.config, ctx.now, date, cal),
         requestId: null,
         values: { doctor },
-        taken: true,
+        problem: 'taken',
       })
     }
     return form(ctx, 200, {
@@ -259,13 +260,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
         ...(parsed.ok ? [] : parsed.errors),
         ...(cr8.ok ? [] : cr8.errors),
         ...(cal === null ? [{ field: 'doctor' as const, code: 'invalid' as const }] : []),
-        // openapi: `routine` is refused on doctor 1 as on the public page.
-        ...(parsed.ok && parsed.data.reason === 'routine' && main.doctorId === 1
-          ? [{ field: 'reason' as const, code: 'invalid' as const }]
-          : []),
       ]
+      // openapi 1.9.0: `routine` is refused on doctor 1 as on the public page, 422 problem `routine`.
+      const routine = parsed.ok && parsed.data.reason === 'routine' && main.doctorId === 1
       const patient = record === null ? null : rowVM(record)
-      if (!parsed.ok || !cr8.ok || errors.length > 0) {
+      if (!parsed.ok || !cr8.ok || errors.length > 0 || routine) {
         // The time stays set while it is still free; otherwise every free time is offered.
         const value = typeof parsed.values.slot === 'string' ? parsed.values.slot : ''
         const asked = fromSlotValue(value)
@@ -284,6 +283,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           requestId,
           values,
           errors,
+          problem: routine ? 'routine' : null,
         })
       }
       const result = await staffBook(ctx.db, ctx.config, ctx.now, parsed.data, {
@@ -313,7 +313,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
             ),
             requestId,
             values,
-            taken: true,
+            problem: 'taken',
           })
         }
         case 'booked': {
