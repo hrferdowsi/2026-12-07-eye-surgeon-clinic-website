@@ -568,7 +568,16 @@ export function YesNo({
       <div className="choices choices--row">
         {(['yes', 'no'] as const).map((v) => (
           <label className="choice" key={v}>
-            <input type="radio" name={field} value={v} required defaultChecked={chosen === v} />
+            {/* aria-invalid on each radio, as on the public forms; axe accepts it */}
+            {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
+            <input
+              type="radio"
+              name={field}
+              value={v}
+              required
+              defaultChecked={chosen === v}
+              aria-invalid={e ? true : undefined}
+            />
             {v === 'yes' ? t.bookingForm.yes : t.bookingForm.no}
           </label>
         ))}

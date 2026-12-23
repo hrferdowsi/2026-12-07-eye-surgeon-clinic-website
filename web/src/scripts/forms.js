@@ -352,8 +352,13 @@
         opener = a
         document.body.append(dialog)
         dialog.showModal()
-        const safe = $('[data-dialog-close]', dialog)
-        if (safe && !$('input:not([type=hidden])', dialog)) safe.focus()
+        // A question with choices opens on its first choice (the chosen radio, as Tab would
+        // reach it); one without opens on the safe answer (bug cr-8-sit1-accessibility-1).
+        const first = $('input:not([type=hidden])', dialog)
+        const choice =
+          first && first.type === 'radio' ? $('input[type=radio]:checked', dialog) : null
+        const target = choice || first || $('[data-dialog-close]', dialog)
+        if (target) target.focus()
       } catch {
         location.assign(a.href)
       }
@@ -387,6 +392,12 @@
       b.addEventListener('click', () => print())
     })
     $$('form', main).forEach(toggles)
+    // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:
+    // focus moves to its error summary, as on the public forms (design-spec "Accessibility";
+    // bug cr-8-sit1-accessibility-2). Not when the reader has already moved into the page.
+    const summary = $('[data-focus="summary"]', main)
+    if (summary && (document.activeElement === document.body || !document.activeElement))
+      focus(summary)
   }
 
   const main = $('[data-staff-main]')

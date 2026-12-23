@@ -360,12 +360,25 @@ export function StaffClosuresPage({
             </select>
             <FieldErr f={f} field="date" />
           </div>
-          <fieldset className="field" id={fid(f, 'span')}>
+          <fieldset
+            className="field"
+            id={fid(f, 'span')}
+            aria-describedby={invalid(f, 'span')['aria-describedby']}
+          >
             <legend className="label">{t.closures.span}</legend>
             <div className="choices choices--row">
               {(['day', 'hours'] as const).map((v) => (
                 <label className="choice" key={v}>
-                  <input type="radio" name="span" value={v} required defaultChecked={span === v} />
+                  {/* aria-invalid on each radio, as on the public forms; axe accepts it */}
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
+                  <input
+                    type="radio"
+                    name="span"
+                    value={v}
+                    required
+                    defaultChecked={span === v}
+                    aria-invalid={invalid(f, 'span')['aria-invalid']}
+                  />
                   {v === 'day' ? t.closures.whole : t.closures.hours}
                 </label>
               ))}
@@ -429,7 +442,8 @@ export function StaffClosuresPage({
                         <ul>
                           {c.bookings.map((b) => (
                             <li key={b.id}>
-                              {time(b.startsAt)}، <bdi>{b.name}</bdi>، <Tel phone={b.phone} />{' '}
+                              {time(b.startsAt)}، <bdi className="name-wrap">{b.name}</bdi>،{' '}
+                              <Tel phone={b.phone} />{' '}
                               <a href={paths.staff.cancelBooking(b.id)} data-dialog-link="">
                                 {t.day.cancel}
                               </a>
