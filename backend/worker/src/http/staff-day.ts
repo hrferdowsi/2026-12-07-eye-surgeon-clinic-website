@@ -5,14 +5,17 @@
 // date, for one doctor or all, in Persian and under /en/.
 import { bookingRowVM, requestRowVM, windowAt } from '@clinic/backend/pure'
 import {
+  normaliseDigits,
   one,
   paths,
   patientSearchForm,
   portalPaths,
   readDate,
   type CoreLang,
+  type FieldError,
   type PatientQuery,
   type PatientRowVM,
+  type StaffDayVM,
   type StaffFindVM,
   type TehranDate,
 } from '@clinic/shared/core'
@@ -86,6 +89,29 @@ async function found(
   }
 }
 
+/** (openapi 1.9.0, P16) Which of the three date fields the `go` form's 422 marks `invalid`: those
+ *  that are not 1 to 4 digits; else the month when it is not 1 to 12; else the day (a day the
+ *  month does not have). */
+function dateErrors(fields: { year: string; month: string; day: string }): FieldError[] {
+  const parts = {
+    year: normaliseDigits(fields.year).replace(/\s/g, ''),
+    month: normaliseDigits(fields.month).replace(/\s/g, ''),
+    day: normaliseDigits(fields.day).replace(/\s/g, ''),
+  }
+  const names = ['year', 'month', 'day'] as const
+  const bad = names.filter((f) => !/^\d{1,4}$/.test(parts[f]))
+  if (bad.length > 0) return bad.map((field) => ({ field, code: 'invalid' }))
+  const month = Number(parts.month)
+  return [{ field: month < 1 || month > 12 ? 'month' : 'day', code: 'invalid' }]
+}
+
+/** (openapi 1.9.0) What a refused change puts on the day page: the 409's problem, or the `go`
+ *  form's values and field errors on its 422. */
+export interface DayExtra {
+  problem?: NonNullable<StaffDayVM['problem']>
+  form?: StaffDayVM['form']
+}
+
 /** The day page of `date` for one doctor or all (`null`); 404 for an unknown doctor. */
 export async function dayPage(
   ctx: Ctx,
@@ -93,13 +119,22 @@ export async function dayPage(
   date: TehranDate,
   doctorId: number | null = null,
   status = 200,
+  extra: DayExtra = {},
 ): Promise<Response> {
   const [c, d] = await Promise.all([
     chrome(ctx, lang),
     staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang),
   ])
   if (d === null) return notFound(ctx, lang)
-  return page(status, ctx.renderer.staff.day({ chrome: c, ...d }))
+  return page(
+    status,
+    ctx.renderer.staff.day({
+      chrome: c,
+      ...d,
+      problem: extra.problem ?? null,
+      ...(extra.form === undefined ? {} : { form: extra.form }),
+    }),
+  )
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
@@ -113,17 +148,20 @@ function register(routes: RouteTable, lang: CoreLang): void {
   const go = portalPaths.staff.dayGo(lang)
   getRedirect(routes, go, portalPaths.staff.today(lang))
   staffPost(routes, go, 'calendar.view', async ({ ctx, body }) => {
-    const read = readDate(
-      { year: one(body, 'year'), month: one(body, 'month'), day: one(body, 'day') },
-      lang,
-    )
-    if (!read.ok && !read.empty) return dayPage(ctx, lang, today(ctx), null, 422)
-    const date = read.ok ? read.date : today(ctx)
+    const fields = { year: one(body, 'year'), month: one(body, 'month'), day: one(body, 'day') }
     const doctor = one(body, 'doctor')
+    // (openapi 1.9.0) The 422 gives the form back with its field errors (StaffDayVM.form).
+    const refused = (errors: FieldError[]) =>
+      dayPage(ctx, lang, today(ctx), null, 422, {
+        form: { token: '', values: { ...fields, doctor }, errors, problem: null },
+      })
+    const read = readDate(fields, lang)
+    if (!read.ok && !read.empty) return refused(dateErrors(fields))
+    const date = read.ok ? read.date : today(ctx)
     if (doctor === '' || doctor === 'all') return seeOther(portalPaths.staff.day(lang, date))
     const id = idOf(doctor)
     if (id === null || (await doctorById(ctx.db, id)) === null) {
-      return dayPage(ctx, lang, today(ctx), null, 422)
+      return refused([{ field: 'doctor', code: 'invalid' }])
     }
     return seeOther(portalPaths.staff.doctorDay(lang, date, id))
   })

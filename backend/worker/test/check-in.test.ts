@@ -167,6 +167,18 @@ describe('cr-8-T18: the day for any date and doctor (R69, BA-61)', () => {
     expect(
       (await s.post('/staff/day/go/', { year: '2027', month: '2', day: '30' })).statusCode,
     ).toBe(422)
+    // openapi 1.9.0: the 422 gives the form back with its field errors (StaffDayVM.form).
+    const refused: [Record<string, string>, string[]][] = [
+      [{ year: '2027', month: '2', day: '30' }, ['day']],
+      [{ year: '2027', month: '13', day: '1' }, ['month']],
+      [{ year: 'next', month: '1', day: '' }, ['year', 'day']],
+    ]
+    for (const [body, fields] of refused) {
+      expect((await s.post('/en/staff/day/go/', body)).statusCode).toBe(422)
+      const form = staffVm(s.calls, 'staff.day').form
+      expect(form?.errors).toEqual(fields.map((field) => ({ field, code: 'invalid' })))
+      expect(form?.values).toMatchObject(body)
+    }
     expect((await s.get('/en/staff/day/go/')).headers.location).toBe('/en/staff/day/')
   })
 })
@@ -195,6 +207,7 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
     // `seen` before linking: refused through the page (409) and by the statement itself.
     const seen = await s.post(`/staff/bookings/${String(id)}/state/`, { state: 'seen' })
     expect(seen.statusCode).toBe(409)
+    expect(staffVm(s.calls, 'staff.day').problem).toBe('not_linked')
     const direct = await visitStateStatement(s.db, id, 'seen', NOW).run()
     expect(direct.meta.changes).toBe(0)
     expect(await row(s.db, `SELECT visit_state FROM booking WHERE id = ${String(id)}`)).toEqual({
@@ -228,6 +241,7 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
     expect(again.statusCode).toBe(409)
     expect((last(s.calls, 'staffPortal.link') as StaffLinkVM).form.problem).toBe('already_linked')
     expect((await s.post(`/staff/bookings/${String(id)}/check-in/`)).statusCode).toBe(409)
+    expect(staffVm(s.calls, 'staff.day').problem).toBe('already')
     const other = await booking(s, '2026-12-14T16:30')
     expect(
       (await s.post(`/staff/bookings/${String(other)}/link/`, { patient: '999999' })).statusCode,
@@ -276,6 +290,7 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
         })
       ).statusCode,
     ).toBe(409)
+    expect(staffVm(s.calls, 'staff.day').problem).toBe('not_booked')
   })
 
   it('BA-63: no match: the record is made from the booking (prefilled, similar step), a login made in the same batch shows its password once, the booking arrives', async () => {
@@ -458,6 +473,7 @@ describe('cr-8-T18: who sets which state (permission table; openapi /staff/booki
     expect(
       (await s.post(`/staff/bookings/${String(arrived)}/state/`, { state: 'no_show' })).statusCode,
     ).toBe(409)
+    expect(staffVm(s.calls, 'staff.day').problem).toBe('order')
     expect(
       (await s.post(`/staff/bookings/${String(arrived)}/state/`, { state: 'late' })).statusCode,
     ).toBe(422)
@@ -473,6 +489,7 @@ describe('cr-8-T18: who sets which state (permission table; openapi /staff/booki
     })
     const id = await booking(s, '2026-12-14T16:00', { patient_id: p })
     expect((await s.post(`/staff/bookings/${String(id)}/delete/`)).statusCode).toBe(409)
+    expect(staffVm(s.calls, 'staff.confirm').form.problem).toBe('linked')
     expect(await count(s.db, 'booking')).toBe(1)
     const free = await booking(s, '2026-12-14T16:15')
     expect((await s.post(`/staff/bookings/${String(free)}/delete/`)).statusCode).toBe(303)
