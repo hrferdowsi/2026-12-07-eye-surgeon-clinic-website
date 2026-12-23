@@ -303,16 +303,27 @@ describe('cr-8-T38 follow-up: the admin’s filters page, refill and filter by c
     }
     expect((await admin.post('/en/staff/admin/audit/', auditFilter)).statusCode).toBe(200)
     expect(vm(admin.calls, 'admin.audit').filter).toEqual(auditFilter)
+    expect(vm(admin.calls, 'admin.audit').errors).toEqual([])
     const badAudit = { ...auditFilter, to_month: '13' }
     expect((await admin.post('/en/staff/admin/audit/', badAudit)).statusCode).toBe(422)
     expect(vm(admin.calls, 'admin.audit').filter).toEqual(badAudit)
+    // (1.13.0, change request admin-filter-errors) The 422 says which field.
+    expect(vm(admin.calls, 'admin.audit').errors).toEqual([{ field: 'to', code: 'invalid' }])
 
     const usersFilter = { role: 'patient', status: 'active', q: 'sample', ...dates }
     expect((await admin.post('/en/staff/admin/users/', usersFilter)).statusCode).toBe(200)
     expect(vm(admin.calls, 'admin.users').filter).toEqual(usersFilter)
+    expect(vm(admin.calls, 'admin.users').errors).toEqual([])
     const badUsers = { ...usersFilter, from_day: '32' }
     expect((await admin.post('/en/staff/admin/users/', badUsers)).statusCode).toBe(422)
     expect(vm(admin.calls, 'admin.users').filter).toEqual(badUsers)
+    expect(vm(admin.calls, 'admin.users').errors).toEqual([{ field: 'from', code: 'invalid' }])
+    // The export's 422 is the users page with the errors too; a GET page has none.
+    const tooLong = { q: 'x'.repeat(81) }
+    expect((await admin.post('/en/staff/admin/users/export/', tooLong)).statusCode).toBe(422)
+    expect(vm(admin.calls, 'admin.users').errors).toEqual([{ field: 'q', code: 'too_long' }])
+    await admin.get('/en/staff/admin/users/')
+    expect(vm(admin.calls, 'admin.users').errors).toEqual([])
   })
 
   it('R84/P16: created between two Tehran dates, inclusive, Gregorian on /en and Jalali on fa; a date that is not a date is 422 (from or to, invalid)', async () => {
