@@ -9,6 +9,7 @@ import {
   tehranDate,
   toInstant,
   type CoreLang,
+  type FieldError,
   type FormValues,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
@@ -46,7 +47,7 @@ const pageOf = (text: string | undefined): number | null =>
 const pagesOf = (total: number, per: number) => Math.max(1, Math.ceil(total / per))
 
 async function lockedOf(ctx: Ctx): Promise<number[]> {
-  return lockedLoginIds(ctx.db, ctx.now, async (s) => (await ctx.signInSubjects(s)).all)
+  return lockedLoginIds(ctx.db, ctx.now)
 }
 
 /** How a page past the last one answers: 404 on `/page/{n}/`, the last page on a filter POST. */
@@ -60,6 +61,7 @@ async function usersView(
   past: Past,
   filter: UsersFilter,
   values: FormValues,
+  errors: FieldError[] = [],
 ): Promise<Response> {
   const locked = await lockedOf(ctx)
   let page = wanted
@@ -84,6 +86,8 @@ async function usersView(
       pages,
       total: found.total,
       filter: values,
+      // (1.13.0, change request admin-filter-errors) [] unless the filter answered 422.
+      errors,
     }),
   )
 }
@@ -96,6 +100,7 @@ async function auditView(
   past: Past,
   filter: AuditFilter,
   values: FormValues,
+  errors: FieldError[] = [],
 ): Promise<Response> {
   let page = wanted
   const [chrome, firstFound] = await Promise.all([
@@ -117,6 +122,7 @@ async function auditView(
       page,
       pages,
       filter: values,
+      errors,
     }),
   )
 }
@@ -132,7 +138,7 @@ function registerUsers(routes: RouteTable, lang: CoreLang): void {
     users,
     async ({ ctx, body }) => {
       const form = usersFilterForm(body, lang)
-      if (!form.ok) return usersView(ctx, lang, 422, 1, 'last', NO_FILTER, form.values)
+      if (!form.ok) return usersView(ctx, lang, 422, 1, 'last', NO_FILTER, form.values, form.errors)
       return usersView(ctx, lang, 200, pageField(body), 'last', form.filter, form.values)
     },
     'admin.users',
@@ -161,7 +167,7 @@ function registerUsers(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, body }) => {
       // `page` is ignored: the export holds every filtered row (1.12.0).
       const form = usersFilterForm(body, lang)
-      if (!form.ok) return usersView(ctx, lang, 422, 1, 'last', NO_FILTER, form.values)
+      if (!form.ok) return usersView(ctx, lang, 422, 1, 'last', NO_FILTER, form.values, form.errors)
       const locked = await lockedOf(ctx)
       const found = await usersPage(ctx.db, form.filter, locked, null)
       const set = new Set(locked)
@@ -189,7 +195,8 @@ function registerAudit(routes: RouteTable, lang: CoreLang): void {
     path,
     async ({ ctx, body }) => {
       const form = await auditFilterForm(ctx.db, body, lang)
-      if (!form.ok) return auditView(ctx, lang, 422, 1, 'last', NO_AUDIT_FILTER, form.values)
+      if (!form.ok)
+        return auditView(ctx, lang, 422, 1, 'last', NO_AUDIT_FILTER, form.values, form.errors)
       return auditView(ctx, lang, 200, pageField(body), 'last', form.filter, form.values)
     },
     'admin.audit',
