@@ -4,7 +4,6 @@
 // and workers do not meet. The database is a scratch directory, gone with the run. The seeded
 // staff logins are only signed in to, never changed.
 import { execFileSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
 import {
   expect,
   request as playwrightRequest,
@@ -13,8 +12,6 @@ import {
   type Page,
 } from '@playwright/test'
 import { must } from './cr2-support.js'
-
-const ROOT = fileURLToPath(new URL('../', import.meta.url))
 
 export const BASE = `http://127.0.0.1:${process.env.E2E_CR8_PORT ?? ''}`
 export const SEED_PASSWORD = process.env.E2E_CR8_SEED_PASSWORD ?? ''
@@ -53,37 +50,27 @@ export function nationalCode(valid = true): string {
   return d.join('') + String(valid ? check : (check + 1) % 10)
 }
 
-/** Runs SQL on the portal server's local D1; gives the rows of the last statement. For what only
- *  time or the database can show: the clock-based limits, and rows no page of this build shows. */
+/** Runs one SQL statement on the portal server's local D1 and gives its rows. For what only time or
+ *  the database can show: the clock-based limits, and rows no page of this build shows. It goes
+ *  through the running server (Wrangler's local explorer), so it is queued behind the server's own
+ *  statements. Opening the database from outside (`wrangler d1 execute`, or the file itself) now
+ *  and then made the server answer another test's request with "database is locked". */
 export function sql(query: string): Record<string, unknown>[] {
-  const run = () =>
-    execFileSync(
-      'npx',
-      [
-        ...['--no-install', 'wrangler', 'd1', 'execute', 'DB', '--local', '--json'],
-        ...['--persist-to', process.env.E2E_CR8_PERSIST ?? '', '--command', query],
-      ],
-      {
-        cwd: ROOT,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
-      },
-    )
-  let out = ''
-  for (let attempt = 1; out === ''; attempt += 1) {
-    try {
-      out = run()
-    } catch (err) {
-      // The file is busy while the server writes to it.
-      if (attempt === 6) throw err
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250 * attempt)
-    }
+  const out = execFileSync(
+    'curl',
+    [
+      ...['--silent', '--show-error', '--fail-with-body', '--max-time', '30'],
+      ...['--header', 'content-type: application/json'],
+      ...['--data-raw', JSON.stringify({ sql: query })],
+      `${BASE}/cdn-cgi/explorer/api/d1/database/00000000-0000-0000-0000-000000000000/raw`,
+    ],
+    { encoding: 'utf8' },
+  )
+  const answer = JSON.parse(out) as {
+    result: { results: { columns: string[]; rows: unknown[][] } }[]
   }
-  const results = JSON.parse(out.slice(out.indexOf('['))) as {
-    results: Record<string, unknown>[]
-  }[]
-  return results.at(-1)?.results ?? []
+  const { columns, rows } = must(answer.result.at(-1), 'a result of the statement').results
+  return rows.map((row) => Object.fromEntries(columns.map((column, i) => [column, row[i]])))
 }
 
 export const q = (v: string) => `'${v.replaceAll("'", "''")}'`
@@ -252,17 +239,22 @@ export interface Booking {
 /** A Saturday that guestBooking() never books: the doctors' hours test books its times. */
 export const KEPT_DAY = '2027-01-23'
 
+/** One of the public booking page's free times, at random. */
+function freeSlot(page: string): string {
+  const free = [...page.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
+    .map((m) => m[0])
+    .filter((tag) => !tag.includes('disabled'))
+    .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
+    .filter((v) => v !== '' && !v.startsWith(KEPT_DAY))
+  return must(free[int(free.length)], 'a free time')
+}
+
 /** A booking made without an account, at a free time of the public page (Dr Ferdousi's). */
 export async function guestBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
   const guest = await Actor.make()
   for (let attempt = 0; attempt < 12; attempt += 1) {
     const page = await (await guest.get('/booking/')).text()
-    const free = [...page.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
-      .map((m) => m[0])
-      .filter((tag) => !tag.includes('disabled'))
-      .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
-      .filter((v) => v !== '' && !v.startsWith(KEPT_DAY))
-    const slot = must(free[int(free.length)], 'a free time')
+    const slot = freeSlot(page)
     const answer = await guest.send('/booking/', {
       form_token: tokenIn(page),
       slot,
@@ -302,3 +294,29 @@ export const visitor = () => ({
 /** How far the page reaches past its window, in pixels (0: no sideways scroll). */
 export const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+/** A booking the office enters (R34) at a free time of Dr Ferdousi's. Unlike guestBooking() it
+ *  does not count towards the site's daily ceiling of web bookings (R26a), so any number of tests
+ *  may make one, and the server writes it, not the test. */
+export async function officeBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
+  const desk = await assistant()
+  const csrf = await desk.csrf()
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    const slot = freeSlot(await (await desk.get('/booking/')).text())
+    const answer = await desk.send('/staff/bookings/', {
+      csrf,
+      slot,
+      name,
+      tel,
+      child: 'no',
+      reason: 'orbit',
+    })
+    if (answer.status() === 409) continue
+    expect(answer.status(), 'the office booking').toBe(303)
+    await desk.close()
+    const [row] = sql(`SELECT id FROM booking WHERE name = ${q(name)} ORDER BY id DESC LIMIT 1`)
+    const [date = '', time = ''] = slot.split('T')
+    return { id: Number(must(row, 'the booking').id), date, time, name, tel }
+  }
+  throw new Error('no free time after 12 tries')
+}

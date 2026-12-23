@@ -39,10 +39,16 @@ const WORKER_ONLY = [
   'cr7-worker.spec.ts',
   // cr-8: the portal is served by the Worker only (architecture D40).
   'cr8-accounts.spec.ts',
+  'cr8-acting.spec.ts',
   'cr8-calendars.spec.ts',
+  'cr8-move.spec.ts',
+  'cr8-new-record.spec.ts',
+  'cr8-portal.spec.ts',
   'cr8-records.spec.ts',
   'cr8-signup-ceiling.spec.ts',
   'cr8-sit1-retest.spec.ts',
+  'cr8-staff-frame.spec.ts',
+  'cr8-staff-search.spec.ts',
 ]
 
 // cr-8: the portal specs share a second Worker with its own database, seeded with the portal's test
