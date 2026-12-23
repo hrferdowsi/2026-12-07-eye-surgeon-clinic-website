@@ -109,7 +109,10 @@ async function notesBody(
   lang: CoreLang,
   p: PatientRow,
   kind: NoteKind,
-  form: { values: FormValues; errors: FieldError[] } = { values: {}, errors: [] },
+  form: { values: FormValues; errors: FieldError[]; problem?: 'withdrawn' } = {
+    values: {},
+    errors: [],
+  },
 ): Promise<RecordSection> {
   const r = readerOf(ctx)
   const notes = await notesOf(ctx.db, p.id, kind, r)
@@ -119,7 +122,12 @@ async function notesBody(
   )
   const role = sessionOf(ctx).role
   const entries = notes.map((n) => entryVM(n, r, role, people, lang))
-  const state = { token: '', values: form.values, errors: form.errors, problem: null }
+  const state = {
+    token: '',
+    values: form.values,
+    errors: form.errors,
+    problem: form.problem ?? null,
+  }
   return kind === 'general'
     ? { section: 'care', entries, headings: headingsOf(ctx), form: state }
     : { section: 'private', entries, form: state }
@@ -204,11 +212,17 @@ function registerOps(routes: RouteTable, lang: CoreLang): void {
         }
         const p = await recordOf(ctx, String(n.patient_id))
         if (p === null) return notFoundIn(ctx, lang)
-        // A withdrawn entry cannot be edited, withdrawn again or shared: 409 `withdrawn`
-        // (change request note-409-problem: no view model names it yet).
-        if (n.withdrawn_at !== null) {
-          return recordPage(ctx, lang, p, await notesBody(ctx, lang, p, n.kind), 409)
-        }
+        // A withdrawn entry cannot be edited, withdrawn again or shared: 409 with problem
+        // `withdrawn` on the care or private section (1.13.0, change request note-409-problem).
+        const refused = async () =>
+          recordPage(
+            ctx,
+            lang,
+            p,
+            await notesBody(ctx, lang, p, n.kind, { values: {}, errors: [], problem: 'withdrawn' }),
+            409,
+          )
+        if (n.withdrawn_at !== null) return refused()
         const w = writerOf(ctx)
         const target = { patient: n.patient_id, afterChange: true }
         let statements
@@ -241,9 +255,7 @@ function registerOps(routes: RouteTable, lang: CoreLang): void {
         const changed = results[isShare ? 0 : 1]?.meta.changes === 1
         // Withdrawn between the read and the write: the same 409. A share of a note already
         // shared (or an unshare of one not shared) changes nothing and is no error.
-        if (!changed && !isShare) {
-          return recordPage(ctx, lang, p, await notesBody(ctx, lang, p, n.kind), 409)
-        }
+        if (!changed && !isShare) return refused()
         await noticeFor(ctx, 'saved').run()
         return seeOther(backTo(lang, n))
       },
