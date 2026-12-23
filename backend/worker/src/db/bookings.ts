@@ -21,6 +21,18 @@ export interface NewBooking {
   lang: AllLang
   source: 'web' | 'staff'
   created_at: number
+  /** (cr-8) The calendar (D39); doctor 1 when absent. */
+  doctor_id?: number
+  /** (cr-8, R71) A typed patient number: a hint only, never looked up. */
+  patient_number_hint?: string | null
+  /** (cr-8, R91) "Has a doctor told you that you may need an operation?" */
+  surgery_hint?: 'yes' | 'no' | 'unsure' | null
+  /** (cr-8, R92) The referrer's name, kept only with heard_from `doctor`. */
+  referral_name?: string | null
+  /** (cr-8) The login that booked; null for a guest (public) booking. */
+  booked_by?: number | null
+  /** (cr-8) The record a staff booking is made for (StaffBookingForm `patient`). */
+  patient_id?: number | null
 }
 
 export interface TokenBooking {
@@ -56,10 +68,12 @@ export interface WebGuards {
 
 const RECORD = 'id, reference, view_key, starts_at, ends_at, status, phone, created_at'
 
-/** The guarded insert of a booking: it writes the row unless, at that instant, a booked booking or
- *  a closure overlaps its time, a request holds its reference, (web) the number or the day is at
- *  its limit, or (`requestId`, R34) that request no longer exists. The partial unique index
- *  `booking_one_per_time` stays the last guard of criterion 6. A statement, so a batch can hold it. */
+/** The guarded insert of a booking: it writes the row unless, at that instant, a booked booking of
+ *  the same doctor or a closure of the whole office or of that doctor overlaps its time (cr-8,
+ *  R68), a request holds its reference, (web) the number or the day is at its limit, or
+ *  (`requestId`, R34) that request no longer exists. The partial unique index
+ *  `booking_one_per_doctor_time` stays the last guard of criterion 6. A statement, so a batch can
+ *  hold it. */
 export function bookingInsert(
   db: D1Database,
   row: NewBooking,
@@ -69,10 +83,16 @@ export function bookingInsert(
   return db
     .prepare(
       `INSERT INTO booking (reference, view_key, form_token, starts_at, ends_at, name, phone,
-         is_child, age, reason, note, heard_from, lang, source, created_at, doctor_id)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 1
-       WHERE NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND starts_at < ?5 AND ends_at > ?4)
-         AND NOT EXISTS (SELECT 1 FROM closure WHERE starts_at < ?5 AND ends_at > ?4)
+         is_child, age, reason, note, heard_from, lang, source, created_at, doctor_id,
+         patient_number_hint, surgery_hint, referral_name, booked_by, patient_id)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?22,
+         ?23, ?24, ?25, ?26, ?27
+       WHERE NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND doctor_id = ?22
+               AND starts_at < ?5 AND ends_at > ?4)
+         AND NOT EXISTS (SELECT 1 FROM closure WHERE (doctor_id IS NULL OR doctor_id = ?22)
+               AND starts_at < ?5 AND ends_at > ?4)
+         AND (?27 IS NULL OR EXISTS (SELECT 1 FROM patient WHERE id = ?27 AND archived_at IS NULL
+               AND merged_into IS NULL))
          AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ?1)
          AND (?16 IS NULL OR (SELECT count(*) FROM booking
                WHERE phone = ?7 AND status = 'booked' AND ends_at > ?17) < ?16)
@@ -102,6 +122,12 @@ export function bookingInsert(
       web?.ceiling.from ?? null,
       web?.ceiling.to ?? null,
       requestId,
+      row.doctor_id ?? 1,
+      row.patient_number_hint ?? null,
+      row.surgery_hint ?? null,
+      row.referral_name ?? null,
+      row.booked_by ?? null,
+      row.patient_id ?? null,
     )
 }
 
@@ -144,14 +170,21 @@ export async function referenceUsed(db: D1Database, reference: string): Promise<
   return row?.used === 1
 }
 
-/** Booked bookings overlapping [from, to). */
-export function bookedOverlapping(db: D1Database, from: number, to: number): Promise<Span[]> {
+/** Booked bookings of one doctor (doctor 1 unless named, cr-8 R68) overlapping [from, to). */
+export function bookedOverlapping(
+  db: D1Database,
+  from: number,
+  to: number,
+  doctorId = 1,
+): Promise<Span[]> {
   return all<Span>(
     db,
     `SELECT starts_at, ends_at FROM booking
-     WHERE status = 'booked' AND starts_at < ?2 AND ends_at > ?1 ORDER BY starts_at`,
+     WHERE status = 'booked' AND doctor_id = ?3 AND starts_at < ?2 AND ends_at > ?1
+     ORDER BY starts_at`,
     from,
     to,
+    doctorId,
   )
 }
 

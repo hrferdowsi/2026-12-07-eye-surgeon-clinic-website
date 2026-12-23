@@ -35,7 +35,13 @@ export async function seedScenario(
             .bind(...columns.map((c) => row[c] ?? null))
         }),
     )
-    if (statements.length > 0) await d1.batch(statements)
+    // (cr-8) The Node rows have no calendar; migration 0003 gives every existing booking doctor 1.
+    if (statements.length > 0) {
+      await d1.batch([
+        ...statements,
+        d1.prepare('UPDATE booking SET doctor_id = 1 WHERE doctor_id IS NULL'),
+      ])
+    }
   } finally {
     closeDatabase(db)
     rmSync(dir, { recursive: true, force: true })
