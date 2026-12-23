@@ -76,6 +76,8 @@ export const ar: KeyDict = {
     office: 'العيادة والطريق إليها',
     abroad: 'المرضى من خارج إيران',
     check: 'متابعة الحجز',
+    // content/messages.md, cr-8, "Confirmed from the design" (native review: to-confirm item 96)
+    signIn: 'دخول المرضى (بالإنجليزية)',
     privacy: 'الخصوصية',
   },
   weekdays: {

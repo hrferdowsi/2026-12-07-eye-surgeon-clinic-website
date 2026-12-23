@@ -6,8 +6,11 @@
 import {
   paths,
   type BuildManifest,
+  type CoreLang,
   type ErrorVM,
   type Lang,
+  type PortalChromeVM,
+  type PortalRenderer,
   type Renderer,
   type SiteConfig,
 } from '@clinic/shared/core'
@@ -34,6 +37,15 @@ import type { StaffCtx } from './pages/staff/parts.js'
 import { StaffWeekPage } from './pages/staff/week.js'
 import { staffFa } from './i18n/staff.js'
 import { renderDocument } from './shell.js'
+import type { PortalCtx } from './components/portal-chrome.js'
+import { portalDict, type PortalPage, type PortalSection } from './i18n/portal.js'
+import {
+  OneTimePasswordPage,
+  PasswordPage,
+  SignInPage,
+  SignUpPage,
+} from './pages/account/account.js'
+import { PlaceholderPage } from './pages/portal/placeholder.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -51,7 +63,7 @@ export function createRendererFrom({
   manifest,
   config,
   renderData: data,
-}: RendererInputs): Renderer {
+}: RendererInputs): Renderer & PortalRenderer {
   // (cr-7-T14) The Tajik words made at build time: the Worker's Intl has none.
   installTgWords(data.locale?.tg)
   const asset = (name: string) => manifest.assets[name] ?? ''
@@ -126,7 +138,108 @@ export function createRendererFrom({
     })
   const t = staffFa
 
+  // (cr-8-T6) Portal pages (P1, P2): Persian or English, the portal stylesheet, never indexed
+  // (noindex here and X-Robots-Tag from the server), not in the sitemap or the service worker's
+  // list; no site.js or seen.js. A signed-in page loads session.js (the idle warning); the
+  // account pages load account.js (show the password, copy, print, sending, offline).
+  const portalPage = (
+    lang: CoreLang,
+    title: string,
+    body: (ctx: PortalCtx) => ReactElement,
+    opts: { session: boolean; account: boolean },
+  ): string =>
+    renderDocument({
+      lang,
+      title: `${title} | ${config.doctor.name[lang]}`,
+      css: data.css.portal ?? data.css.staff,
+      font: asset(fontFor(lang).name),
+      noindex: true,
+      bodyClass: 'staff portal',
+      scripts: [
+        ...(opts.session ? [asset('session.js')] : []),
+        ...(opts.account ? [asset('account.js')] : []),
+      ].filter((s) => s !== ''),
+      children: body({ config, lang }),
+    })
+  /** A page a later cr-8 task builds: the chrome, its heading and an empty main region. */
+  const later =
+    (page: PortalPage, section: PortalSection | null) =>
+    (vm: { chrome: PortalChromeVM }): string =>
+      portalPage(
+        vm.chrome.lang,
+        portalDict(vm.chrome.lang).pages[page],
+        (ctx) => createElement(PlaceholderPage, { ctx, chrome: vm.chrome, page, section }),
+        { session: true, account: false },
+      )
+  const otp: PortalRenderer['account']['oneTimePassword'] = (vm) =>
+    portalPage(
+      vm.lang,
+      portalDict(vm.lang).account.otpTitle,
+      (ctx) => createElement(OneTimePasswordPage, { ctx, vm }),
+      { session: vm.chrome !== null, account: true },
+    )
+
   return {
+    account: {
+      signIn: (vm) =>
+        portalPage(
+          vm.lang,
+          portalDict(vm.lang).account.signInTitle,
+          (ctx) => createElement(SignInPage, { ctx, vm }),
+          { session: false, account: true },
+        ),
+      signUp: (vm) =>
+        portalPage(
+          vm.lang,
+          portalDict(vm.lang).account.signUpTitle,
+          (ctx) => createElement(SignUpPage, { ctx, vm }),
+          { session: false, account: true },
+        ),
+      oneTimePassword: otp,
+      password: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          vm.first
+            ? portalDict(vm.chrome.lang).account.firstTitle
+            : portalDict(vm.chrome.lang).account.changeHeading,
+          (ctx) => createElement(PasswordPage, { ctx, vm }),
+          { session: true, account: true },
+        ),
+    },
+    portal: {
+      home: later('home', 'home'),
+      visits: later('visits', 'visits'),
+      cancel: later('cancel', 'visits'),
+      record: later('record', 'record'),
+      details: later('details', 'details'),
+      change: later('change', 'details'),
+      addPerson: later('addPerson', 'home'),
+      book: later('book', 'visits'),
+      bookDone: later('bookDone', 'visits'),
+    },
+    staffPortal: {
+      link: later('link', 'staffVisits'),
+      newPatient: later('newPatient', 'patients'),
+      similar: later('similar', 'patients'),
+      oneTimePassword: otp,
+      record: later('staffRecord', 'patients'),
+      versions: later('versions', 'patients'),
+      messages: later('messages', 'messages'),
+      thread: later('thread', 'messages'),
+      followUps: later('followUps', 'staffVisits'),
+      doctors: later('doctors', 'hours'),
+      adminRequests: later('adminRequests', 'requests'),
+      changeRequests: later('changeRequests', 'requests'),
+    },
+    admin: {
+      home: later('adminHome', 'admin'),
+      users: later('users', 'admin'),
+      newUser: later('newUser', 'admin'),
+      act: later('act', 'admin'),
+      merge: later('merge', 'admin'),
+      audit: later('audit', 'admin'),
+      figures: later('figures', 'admin'),
+    },
     booking: (vm, lang) =>
       page(
         lang,

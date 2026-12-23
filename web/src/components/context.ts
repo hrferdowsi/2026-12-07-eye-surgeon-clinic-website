@@ -1,6 +1,6 @@
 // What every page component reads: the configuration, the page language, the content the shared
 // layout needs, and the build's outputs (images, served asset paths).
-import { paths, type Lang, type SiteConfig } from '@clinic/shared/core'
+import { paths, portalPaths, type Lang, type SiteConfig } from '@clinic/shared/core'
 import type { Drawing } from './drawings.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreLang, isCoreLang } from '../i18n/langs.js'
@@ -42,6 +42,8 @@ export interface NavItem {
   key: string
   label: string
   href: string
+  /** (cr-8-T8) The language of the page the link leads to, when it is not the page's own. */
+  hrefLang?: Lang
 }
 
 /** (cr-4-2, DS-34) An area group of the menu: its head, then its topics. */
@@ -132,6 +134,11 @@ export function footerLinks(ctx: PageContext): { areas: NavItem[]; site: NavItem
       ? [{ key: 'articles', label: coreDict(lang).nav.articles, href: paths.articles(lang) }]
       : []),
     { key: 'check', label: t.check, href: paths.check(lang) },
+    // (cr-8-T8, R50, BA-38, BA-39, DS-56) The portal is Persian and English (P1): Arabic and
+    // Tajik pages lead to the English sign-in and their words say it is in English.
+    isCoreLang(lang)
+      ? { key: 'signin', label: t.signIn, href: portalPaths.signIn(lang) }
+      : { key: 'signin', label: t.signIn, href: portalPaths.signIn('en'), hrefLang: 'en' },
     { key: 'privacy', label: t.privacy, href: paths.privacy(lang) },
   ]
   return { areas, site }

@@ -37,6 +37,7 @@ export const fa: Dict = {
     articlesMenu: 'نوشته‌ها',
     abroad: 'بیماران خارج از ایران',
     check: 'پیگیری نوبت',
+    signIn: 'ورود بیماران',
     privacy: 'حریم خصوصی',
   },
   weekdays: {
