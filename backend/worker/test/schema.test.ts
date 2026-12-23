@@ -1,7 +1,8 @@
-// cr-7-T2, the divergence guard (plan "The Node server stays"): after `wrangler d1 migrations
-// apply DB --local`, the D1 schema equals, table by table, the one backend's openDatabase makes.
-// Only the Worker's own `staff_notice` (cr-7-T4, migrations/0002_staff_notice.sql) is excepted,
-// and it must be there.
+// cr-7-T2, the divergence guard (plan "The Node server stays"): the D1 schema of migrations 0001
+// and 0002 equals, table by table, the one backend's openDatabase makes. Only the Worker's own
+// `staff_notice` (cr-7-T4, migrations/0002_staff_notice.sql) is excepted, and it must be there.
+// (cr-8-T3, D40) From 0003 the Worker's schema is its own: the guard covers 0001 and 0002 only,
+// and `wrangler d1 migrations apply --local` must apply all three.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -57,6 +58,7 @@ async function listing(db: D1Database): Promise<Entry[]> {
 describe('cr-7-T2: the D1 schema equals the Node schema', () => {
   const dir = mkdtempSync(join(tmpdir(), 'clinic-worker-schema-'))
   let d1: LocalD1
+  let wrangler: LocalD1
   let applied: { status: number | null; output: string }
   let node: Entry[]
 
@@ -64,7 +66,9 @@ describe('cr-7-T2: the D1 schema equals the Node schema', () => {
     // The real migration path: wrangler's own `d1 migrations apply`, local only.
     applied = wranglerD1Local(['migrations', 'apply', 'DB'], dir)
     // --persist-to <dir> keeps its state under <dir>/v3, where getPlatformProxy's path points.
-    d1 = await localD1({ migrate: false, dir: join(dir, 'v3') })
+    wrangler = await localD1({ migrate: false, dir: join(dir, 'v3') })
+    // The guarded schema: 0001 and 0002 only (D40).
+    d1 = await localD1({ upTo: '0002_staff_notice.sql' })
     const nodeDir = mkdtempSync(join(tmpdir(), 'clinic-worker-node-'))
     const db = openDatabase(join(nodeDir, 'clinic.db'))
     node = db.prepare<[], Entry>(LISTING).all()
@@ -74,13 +78,15 @@ describe('cr-7-T2: the D1 schema equals the Node schema', () => {
 
   afterAll(async () => {
     await d1.dispose()
+    await wrangler.dispose()
     rmSync(dir, { recursive: true, force: true })
   })
 
-  it('wrangler d1 migrations apply --local applies 0001_schema.sql and 0002_staff_notice.sql', () => {
+  it('wrangler d1 migrations apply --local applies 0001, 0002 and 0003_portal.sql', () => {
     expect(applied.status, applied.output).toBe(0)
     expect(applied.output).toContain('0001_schema.sql')
     expect(applied.output).toContain('0002_staff_notice.sql')
+    expect(applied.output).toContain('0003_portal.sql')
   })
 
   it('cr-7-T4: the declared exception is exactly staff_notice, keyed by its session', async () => {
@@ -123,10 +129,18 @@ describe('cr-7-T2: the D1 schema equals the Node schema', () => {
     expect(differences(node, [...d1Schema, notice])).toEqual([])
   })
 
-  it('the tests apply the migrations the same way (helper batch path)', async () => {
+  it('the tests apply the migrations the same way as wrangler (helper batch path, 0001 to 0003)', async () => {
     const fresh = await localD1()
+    const all = (db: D1Database) =>
+      db
+        .prepare(
+          "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' AND name <> 'd1_migrations' ORDER BY name",
+        )
+        .all<Entry>()
     try {
-      expect(differences(node, await listing(fresh.db))).toEqual([])
+      const helper = (await all(fresh.db)).results
+      expect(helper.length).toBeGreaterThan(40)
+      expect(helper).toEqual((await all(wrangler.db)).results)
     } finally {
       await fresh.dispose()
     }

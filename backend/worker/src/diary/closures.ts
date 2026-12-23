@@ -17,6 +17,7 @@ import {
   type ClosureData,
   type ClosureVM,
   type SiteConfig,
+  type StaffRef,
   type TehranDate,
 } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
@@ -27,11 +28,14 @@ import {
   insertClosure,
 } from '../db/index.js'
 
-/** Closures from today on, each with the booked bookings inside it. */
+/** Closures from today on, each with the booked bookings inside it: (cr-8, R68) of every doctor
+ *  for a closure of the whole office, of its doctor for a doctor's closure. `doctorOf` names a
+ *  closure's doctor. */
 export async function closureList(
   db: D1Database,
   config: SiteConfig,
   now: number,
+  doctorOf: (id: number) => StaffRef | null = () => null,
 ): Promise<ClosureVM[]> {
   const { from } = windowAt(config, now)
   const closures = await closuresEndingAfter(db, from)
@@ -49,7 +53,9 @@ export async function closureList(
       note: c.note,
       bookings: booked
         .filter((b) => b.starts_at < c.ends_at && b.ends_at > c.starts_at)
+        .filter((b) => c.doctor_id === null || b.doctor_id === c.doctor_id)
         .map(bookingRowVM),
+      doctor: c.doctor_id === null ? null : doctorOf(c.doctor_id),
     }
   })
 }
@@ -65,6 +71,7 @@ export function closeSpan(
   now: number,
   data: ClosureData,
   accountId: number,
+  doctorId: number | null = null,
 ): Promise<number> {
   const dayStart = seconds(instantOf(data.date))
   const at = (hhmm: string) => {
@@ -76,7 +83,13 @@ export function closeSpan(
     data.hours === null
       ? { starts_at: dayStart, ends_at: seconds(instantOf(addDays(data.date, 1))) }
       : { starts_at: at(data.hours.from), ends_at: at(data.hours.to) }
-  return insertClosure(db, { ...span, note: data.note, created_by: accountId, created_at: now })
+  return insertClosure(db, {
+    ...span,
+    note: data.note,
+    created_by: accountId,
+    created_at: now,
+    doctor_id: doctorId,
+  })
 }
 
 /** Reopening deletes the closure; false when there was none. */

@@ -35,11 +35,19 @@ export function insertedId(result: D1Result): number | null {
 }
 
 /** The column a unique constraint refused, from D1's message
- *  "D1_ERROR: UNIQUE constraint failed: <table>.<column>: SQLITE_CONSTRAINT ...", or null. */
+ *  "D1_ERROR: UNIQUE constraint failed: <table>.<column>: SQLITE_CONSTRAINT ...", or null. For an
+ *  index on several columns ("booking.doctor_id, booking.starts_at", cr-8) the last one. */
 export function uniqueColumn(err: unknown, table: string): string | null {
   if (!(err instanceof Error)) return null
-  const m = new RegExp(`UNIQUE constraint failed: ${table}\\.([a-z_]+)`).exec(err.message)
-  return m?.[1] ?? null
+  const m = new RegExp(`UNIQUE constraint failed: ((?:${table}\\.[a-z_]+(?:, )?)+)`).exec(
+    err.message,
+  )
+  return (
+    m?.[1]
+      ?.split(', ')
+      .pop()
+      ?.slice(table.length + 1) ?? null
+  )
 }
 
 /** The outcome of a guarded insert: written, refused by its own guard, or refused by a unique

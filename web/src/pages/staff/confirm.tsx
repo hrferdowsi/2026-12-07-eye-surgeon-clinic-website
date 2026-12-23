@@ -59,6 +59,7 @@ export function StaffConfirmPage({ vm }: { ctx: StaffCtx; vm: StaffConfirmVM }):
                         value="open"
                         required
                         defaultChecked={chosen === 'open'}
+                        aria-invalid={vm.form.errors.length > 0 ? true : undefined}
                       />
                       {t.confirm.freeOpen}
                     </label>
@@ -69,6 +70,7 @@ export function StaffConfirmPage({ vm }: { ctx: StaffCtx; vm: StaffConfirmVM }):
                         value="closed"
                         required
                         defaultChecked={chosen === 'closed'}
+                        aria-invalid={vm.form.errors.length > 0 ? true : undefined}
                       />
                       {t.confirm.freeClosed}
                     </label>

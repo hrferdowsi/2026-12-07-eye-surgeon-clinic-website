@@ -1,0 +1,278 @@
+// Check-in and visit states (cr-8-T18; openapi.yaml /{plang}/staff/bookings/{id}/check-in/,
+// .../link/, .../new-patient/, .../state/; R69, R70; BA-62, BA-63; architecture 3.9 "Calendars and
+// visits", D36). The guard has checked the session, Origin, CSRF and the action (P11 steps 1 to
+// 6): check-in, link and no-show are admin and assistant (`visits.check_in`); in examination and
+// seen are every staff role (`visits.state`), and a doctor's `no_show` or `booked` is refused here
+// with 403. Every change is one guarded UPDATE with its audit line in the same batch, written
+// only when the update changed the row.
+import { instantAt } from '@clinic/backend/pure'
+import {
+  nameKey,
+  one,
+  parseId,
+  portalPaths,
+  tehranDate,
+  type CoreLang,
+  type FormValues,
+  type PatientRowVM,
+} from '@clinic/shared/core'
+import { audit } from '../audit.js'
+import {
+  bookingById,
+  checkInStatement,
+  likelyPatients,
+  linkAndArriveStatement,
+  patientById,
+  searchPatients,
+  visitStateStatement,
+  type BookingRow,
+  type VisitStateValue,
+} from '../db/index.js'
+import { checkInProblem, portalRows, stateProblem, type PortalBookingRow } from '../diary/index.js'
+import { rowVM } from '../records/index.js'
+import { newRecord, newRecordPage } from './patients.js'
+import { forbiddenIn, LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
+import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
+import { seeOther } from './respond.js'
+import type { Ctx, RouteTable } from './routes.js'
+import { dayPage } from './staff-day.js'
+import { getRedirect, idOf, onlyMethods } from './staff-kit.js'
+
+const STATES: readonly VisitStateValue[] = ['in_exam', 'seen', 'no_show', 'booked']
+
+/** The booking a path names, or null (404, P9). */
+async function bookingOf(ctx: Ctx, id: string | undefined): Promise<BookingRow | null> {
+  const n = idOf(id)
+  return n === null ? null : bookingById(ctx.db, n)
+}
+
+const dayOfBooking = (b: BookingRow): string => tehranDate(instantAt(b.starts_at))
+
+/** `back`: a day path of this language the 303 may return to; anything else is ignored (no open
+ *  redirect). */
+function backOf(lang: CoreLang, body: Readonly<Record<string, unknown>>, b: BookingRow): string {
+  const back = typeof body.back === 'string' ? body.back : ''
+  const prefix = portalPaths.staff.today(lang)
+  const ok = new RegExp(`^${prefix.replaceAll('/', '\\/')}\\d{4}-\\d{2}-\\d{2}\\/(\\d{1,15}\\/)?$`)
+  return ok.test(back) ? back : portalPaths.staff.day(lang, dayOfBooking(b))
+}
+
+async function rowOf(ctx: Ctx, lang: CoreLang, b: BookingRow): Promise<PortalBookingRow> {
+  const [row] = await portalRows(ctx.db, ctx.config, lang, [b])
+  if (row === undefined) throw new Error('portalRows: no row')
+  return row
+}
+
+/** R70: the same phone first, then the loose name, then the typed number hint. */
+async function likelyFor(ctx: Ctx, b: BookingRow): Promise<PatientRowVM[]> {
+  const rows = await likelyPatients(ctx.db, {
+    phone: b.phone,
+    nameKey: nameKey(b.name),
+    hint: b.patient_number_hint,
+  })
+  return rows.map((p) => {
+    const matched: PatientRowVM['matched'] = []
+    if (p.m_tel === 1) matched.push('tel')
+    if (p.m_name === 1) matched.push('name')
+    if (p.m_hint === 1) matched.push('number_hint')
+    return rowVM(p, matched)
+  })
+}
+
+async function linkPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  b: BookingRow,
+  status: number,
+  extra: {
+    results?: PatientRowVM[] | null
+    values?: FormValues
+    problem?: 'already_linked' | 'not_booked' | null
+  } = {},
+): Promise<Response> {
+  const [chrome, booking, likely] = await Promise.all([
+    portalChrome(ctx, sessionOf(ctx), lang),
+    rowOf(ctx, lang, b),
+    likelyFor(ctx, b),
+  ])
+  return portalPage(
+    status,
+    portalRenderer(ctx).staffPortal.link({
+      chrome,
+      booking,
+      likely,
+      results: extra.results ?? null,
+      form: { token: '', values: extra.values ?? {}, errors: [], problem: extra.problem ?? null },
+    }),
+  )
+}
+
+/** The new-record form at the desk: name split at the last space, the booking's phone (R70). */
+function prefill(b: BookingRow): FormValues {
+  const name = b.name.trim()
+  const at = name.lastIndexOf(' ')
+  return {
+    first: at === -1 ? name : name.slice(0, at),
+    last: at === -1 ? '' : name.slice(at + 1),
+    tel: b.phone,
+  }
+}
+
+function register(routes: RouteTable, lang: CoreLang): void {
+  const today = portalPaths.staff.today(lang)
+  const pattern = (build: (lang: CoreLang, id: number) => string) =>
+    build(lang, 1).replace('/1/', '/:id/')
+
+  // R70: check-in of a linked booking; an unlinked one goes to the link page.
+  const checkIn = pattern(portalPaths.staff.checkIn)
+  getRedirect(routes, checkIn, today)
+  routes.post(
+    checkIn,
+    async ({ ctx, params, body }) => {
+      const b = await bookingOf(ctx, params.id)
+      if (b === null) return notFoundIn(ctx, lang)
+      if (b.status === 'booked' && b.patient_id === null && b.visit_state === null) {
+        return seeOther(portalPaths.staff.link(lang, b.id))
+      }
+      const [changed] = await ctx.db.batch([
+        checkInStatement(ctx.db, b.id, ctx.now),
+        audit(ctx, 'visit_check_in', { patient: b.patient_id, afterChange: true }),
+      ])
+      if (changed?.meta.changes !== 1) {
+        const now = (await bookingById(ctx.db, b.id)) ?? b
+        if (checkInProblem(now) === 'not_linked')
+          return seeOther(portalPaths.staff.link(lang, b.id))
+        // 409 `not_booked` or `already`: the day again (StaffDayVM has no problem field yet,
+        // change request staff-409-problems).
+        return dayPage(ctx, lang, dayOfBooking(b), null, 409)
+      }
+      await noticeFor(ctx, 'checked_in').run()
+      return seeOther(backOf(lang, body, b))
+    },
+    'visits.check_in',
+  )
+  onlyMethods(routes, checkIn, true)
+
+  // R70, DS-68: "Which patient's record does this booking belong to?"
+  const link = pattern(portalPaths.staff.link)
+  routes.get(
+    link,
+    async ({ ctx, params }) => {
+      const b = await bookingOf(ctx, params.id)
+      return b === null ? notFoundIn(ctx, lang) : linkPage(ctx, lang, b, 200)
+    },
+    'visits.check_in',
+  )
+  routes.post(
+    link,
+    async ({ ctx, params, body }) => {
+      const b = await bookingOf(ctx, params.id)
+      if (b === null) return notFoundIn(ctx, lang)
+      const patientText = one(body, 'patient')
+      if (patientText === '') {
+        // Without `patient`: search again (R62's rules on `q`; at most 50, P15).
+        const q = one(body, 'q').trim().slice(0, 80)
+        const results =
+          q.length < 2
+            ? []
+            : (await searchPatients(ctx.db, { by: 'name', key: nameKey(q) }, false, 50)).map((p) =>
+                rowVM(p),
+              )
+        return linkPage(ctx, lang, b, 200, { results, values: { q } })
+      }
+      const patientId = parseId(patientText)
+      const p = patientId === null ? null : await patientById(ctx.db, patientId)
+      // P9: unknown, archived or merged is 404.
+      if (!(p?.archived_at === null && p.merged_into === null)) {
+        return notFoundIn(ctx, lang)
+      }
+      const [changed] = await ctx.db.batch([
+        linkAndArriveStatement(ctx.db, b.id, p.id, ctx.now),
+        audit(ctx, 'visit_link', { patient: p.id, afterChange: true }),
+      ])
+      if (changed?.meta.changes !== 1) {
+        const now = (await bookingById(ctx.db, b.id)) ?? b
+        const problem = now.status !== 'booked' ? 'not_booked' : 'already_linked'
+        return linkPage(ctx, lang, now, 409, { problem })
+      }
+      await noticeFor(ctx, 'checked_in').run()
+      return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
+    },
+    'visits.check_in',
+  )
+  onlyMethods(routes, link, true)
+
+  // R70, BA-63: a new record from the booking, with the similar step and the login choice.
+  const desk = pattern(portalPaths.staff.newPatientAtDesk)
+  const deskBooking = async (ctx: Ctx, b: BookingRow) => ({
+    booking: await rowOf(ctx, lang, b),
+  })
+  routes.get(
+    desk,
+    async ({ ctx, params }) => {
+      const b = await bookingOf(ctx, params.id)
+      if (b === null) return notFoundIn(ctx, lang)
+      return newRecordPage(
+        ctx,
+        lang,
+        200,
+        { values: prefill(b), errors: [], problem: null },
+        await deskBooking(ctx, b),
+      )
+    },
+    'patients.create',
+  )
+  routes.post(
+    desk,
+    async ({ ctx, params, body }) => {
+      const b = await bookingOf(ctx, params.id)
+      if (b === null) return notFoundIn(ctx, lang)
+      // Only a booked, unlinked booking that has not arrived is linked to a new record.
+      if (b.status !== 'booked' || b.patient_id !== null || b.visit_state !== null) {
+        const problem = b.status !== 'booked' ? 'not_booked' : 'already_linked'
+        return linkPage(ctx, lang, b, 409, { problem })
+      }
+      return newRecord(ctx, lang, body, await deskBooking(ctx, b))
+    },
+    'patients.create',
+  )
+  onlyMethods(routes, desk, true)
+
+  // R69: in examination and seen (every staff role); no-show and its undoing (admin, assistant).
+  const state = pattern(portalPaths.staff.visitState)
+  getRedirect(routes, state, today)
+  routes.post(
+    state,
+    async ({ ctx, params, body }) => {
+      const b = await bookingOf(ctx, params.id)
+      if (b === null) return notFoundIn(ctx, lang)
+      const value = STATES.find((s) => s === one(body, 'state'))
+      if (value === undefined) return dayPage(ctx, lang, dayOfBooking(b), null, 422)
+      // The permission table: check-in and no-show are admin and assistant (403 for a doctor).
+      const role = sessionOf(ctx).role
+      if ((value === 'no_show' || value === 'booked') && role === 'doctor') {
+        return forbiddenIn(ctx, lang)
+      }
+      const [changed] = await ctx.db.batch([
+        visitStateStatement(ctx.db, b.id, value, ctx.now),
+        audit(ctx, 'visit_state', { patient: b.patient_id, afterChange: true }),
+      ])
+      if (changed?.meta.changes !== 1) {
+        const now = (await bookingById(ctx.db, b.id)) ?? b
+        // 409 `not_linked`, `not_booked` or `order`: the day again (change request
+        // staff-409-problems); the state it already has is no change and no error.
+        if (stateProblem(now, value) !== null) {
+          return dayPage(ctx, lang, dayOfBooking(b), null, 409)
+        }
+      }
+      await noticeFor(ctx, 'state_set').run()
+      return seeOther(backOf(lang, body, b))
+    },
+    'visits.state',
+  )
+  onlyMethods(routes, state, true)
+}
+
+export function registerCheckIn(routes: RouteTable): void {
+  for (const lang of LANGS) register(routes, lang)
+}

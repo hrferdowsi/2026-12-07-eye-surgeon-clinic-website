@@ -156,7 +156,7 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
             <Say danger role="alert">
               {vm.problem === 'locked'
                 ? a.locked
-                : vm.problem === 'token_reused'
+                : vm.problem === 'expired' || vm.problem === 'token_reused'
                   ? a.expired
                   : a.wrong}{' '}
               <OfficeTel ctx={ctx} />

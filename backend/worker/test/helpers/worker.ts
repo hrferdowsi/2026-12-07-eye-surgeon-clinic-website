@@ -6,7 +6,13 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
-import type { BuildManifest, Lang, Renderer, RequestDoneVM } from '@clinic/shared/core'
+import type {
+  BuildManifest,
+  Lang,
+  PortalRenderer,
+  Renderer,
+  RequestDoneVM,
+} from '@clinic/shared/core'
 import { FIXED_NOW, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import { afterAll, beforeAll } from 'vitest'
 import { createWorker, type Worker } from '../../src/app.js'
@@ -29,7 +35,10 @@ export interface Rendered {
 export function stubRenderer(calls: Rendered[]): Renderer {
   const record =
     (name: string) =>
-    (vm: unknown, lang: Lang = 'fa'): string => {
+    (vm: unknown, given?: Lang): string => {
+      // (cr-8-T18, P1) A cr-7 staff page takes no language argument: its chrome carries it.
+      const chrome = (vm as { chrome?: { lang?: Lang } } | null)?.chrome
+      const lang = given ?? chrome?.lang ?? 'fa'
       calls.push({ name, vm, lang })
       return `<!doctype html><html lang="${lang}"><body>${name}</body></html>`
     }
@@ -58,6 +67,52 @@ export function stubRenderer(calls: Rendered[]): Renderer {
       closures: record('staff.closures'),
       week: record('staff.week'),
     },
+  }
+}
+
+/** (cr-8) The portal pages (web's PortalRenderer, cr-8-T6, T7), each recorded as `<group>.<name>`
+ *  (`account.signIn`, `admin.home`, ...) with the page language. */
+export function stubPortal(calls: Rendered[]): PortalRenderer {
+  const record =
+    (name: string) =>
+    (vm: { lang?: Lang; chrome?: { lang: Lang } | null }): string => {
+      const lang = vm.lang ?? vm.chrome?.lang ?? 'fa'
+      calls.push({ name, vm, lang })
+      return `<!doctype html><html lang="${lang}"><body>${name}</body></html>`
+    }
+  const group = <K extends string>(prefix: string, names: readonly K[]) =>
+    Object.fromEntries(names.map((n) => [n, record(`${prefix}.${n}`)])) as Record<
+      K,
+      ReturnType<typeof record>
+    >
+  return {
+    account: group('account', ['signIn', 'signUp', 'oneTimePassword', 'password']),
+    portal: group('portal', [
+      'home',
+      'visits',
+      'cancel',
+      'record',
+      'details',
+      'change',
+      'addPerson',
+      'book',
+      'bookDone',
+    ]),
+    staffPortal: group('staffPortal', [
+      'link',
+      'newPatient',
+      'similar',
+      'oneTimePassword',
+      'record',
+      'versions',
+      'messages',
+      'thread',
+      'followUps',
+      'doctors',
+      'adminRequests',
+      'changeRequests',
+    ]),
+    admin: group('admin', ['home', 'users', 'newUser', 'act', 'merge', 'audit', 'figures']),
   }
 }
 
@@ -190,6 +245,8 @@ export interface TestWorkerOptions {
   keepDb?: boolean
   extend?: (routes: RouteTable) => void
   env?: Partial<Env>
+  /** (cr-8) false: no portal renderer (a portal page is then a fault, 500). */
+  portal?: false
 }
 
 /** Registers one local D1 for the test file; testWorker() empties it for each Worker it makes. */
@@ -218,6 +275,7 @@ export async function testWorker(
   const clock = testClock(Date.parse(FIXED_NOW))
   const worker = createWorker({
     renderer: stubRenderer(calls),
+    ...(options.portal === false ? {} : { portal: stubPortal(calls) }),
     config,
     manifest: fixtureManifest(),
     clock,

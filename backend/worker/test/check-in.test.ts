@@ -1,0 +1,535 @@
+// cr-8-T18: the day for any date, check-in with linking or a new record, and visit states, through
+// the fetch handler on local D1 (R69/BA-61, R70/BA-62, BA-63; openapi.yaml
+// /{plang}/staff/day/{date}/{doctor}/, /{plang}/staff/day/go/, /{plang}/staff/bookings/{id}/...;
+// P1 for the cr-7 staff paths under /en/; D36). Test data only: names marked نمونه or Sample,
+// example.com emails, 0912 000 00xx phones.
+import type {
+  BookingRowPortalFields,
+  BookingRowVM,
+  StaffDayVM,
+  StaffLinkVM,
+} from '@clinic/shared/core'
+import { NAMES } from '@clinic/shared/fixtures'
+import { describe, expect, it } from 'vitest'
+import { visitStateStatement } from '../src/db/index.js'
+import { count, row, rows } from './helpers/forms.js'
+import { insertPatient, link, NOW, portalAs, PORTAL_HASH, vm } from './helpers/portal.js'
+import { bookingRow } from './helpers/rows.js'
+import { addRequest, insertAccount, insertBooking, staffVm, tehran } from './helpers/staff.js'
+import { useLocalD1, type Rendered, type TestWorker } from './helpers/worker.js'
+
+const d1 = useLocalD1()
+
+type Row = BookingRowVM & BookingRowPortalFields
+
+const bookingRows = (day: StaffDayVM): Row[] =>
+  day.rows.flatMap((r) => (r.kind === 'booking' ? [r.booking as Row] : []))
+
+/** The model of the last portal render `name`, for the views helpers/portal.ts does not list. */
+function last(calls: Rendered[], name: string): unknown {
+  const found = calls.filter((c) => c.name === name).at(-1)
+  if (found === undefined) throw new Error(`nothing rendered with ${name}`)
+  return found.vm
+}
+
+async function addDoctor(t: TestWorker): Promise<number> {
+  const made = await t.db
+    .prepare(
+      `INSERT INTO doctor (title, name_fa, name_en, active, created_at)
+       VALUES ('doctor', 'دکتر نمونه', 'Dr Sample', 1, 0) RETURNING id`,
+    )
+    .first<{ id: number }>()
+  if (made === null) throw new Error('doctor not stored')
+  return made.id
+}
+
+/** A booking at a Tehran time with any cr-8 columns set as they are. */
+async function booking(
+  t: TestWorker,
+  slot: string,
+  set: Record<string, string | number | null> = {},
+  phone = '+989120000011',
+): Promise<number> {
+  // A booking of another doctor at a time doctor 1 holds is written a few seconds off first, so
+  // the unique index (doctor_id, starts_at) holds while its doctor is set, then moved.
+  const start = tehran(slot)
+  const other = 'doctor_id' in set
+  const id = await insertBooking(t.db, bookingRow(other ? start + 7 : start, { phone }))
+  for (const [column, value] of Object.entries(set)) {
+    // Column names are this test's own literals; the value is bound.
+    await t.db.prepare(`UPDATE booking SET ${column} = ?1 WHERE id = ?2`).bind(value, id).run()
+  }
+  if (other) {
+    await t.db
+      .prepare('UPDATE booking SET starts_at = ?1, ends_at = ?2 WHERE id = ?3')
+      .bind(start, start + 900, id)
+      .run()
+  }
+  return id
+}
+
+describe('cr-8-T18: the day for any date and doctor (R69, BA-61)', () => {
+  it('BA-61: yesterday, today and next month list that day’s bookings, for one doctor or all, with the six statuses, record or not linked, triage, referral, stage and payment fields', async () => {
+    const s = await portalAs(d1(), 'doctor')
+    const second = await addDoctor(s)
+    const p = await insertPatient(s.db, {
+      number: '2100001',
+      first: 'سارا',
+      last: 'نمونه',
+      key: 'سارانمونه',
+    })
+    // Yesterday (a Friday, no office hours): a seen and a no-show visit.
+    await booking(s, '2026-12-11T10:00', {
+      patient_id: p,
+      visit_state: 'seen',
+      arrived_at: NOW - 90_000,
+    })
+    await booking(s, '2026-12-11T10:15', { visit_state: 'no_show' })
+    // Today: booked, arrived, in examination, and a cancelled one; one on the second doctor.
+    await booking(s, '2026-12-12T16:00', {
+      surgery_hint: 'yes',
+      referral_name: 'Dr Test',
+      heard_from: 'doctor',
+      patient_number_hint: '2100001',
+    })
+    await booking(s, '2026-12-12T16:15', { patient_id: p, visit_state: 'arrived', arrived_at: NOW })
+    await booking(s, '2026-12-12T16:30', { patient_id: p, visit_state: 'in_exam', arrived_at: NOW })
+    await booking(s, '2026-12-12T16:45', { status: 'cancelled', cancelled_by: 'staff' })
+    await booking(s, '2026-12-12T16:00', { doctor_id: second }, '+989120000012')
+    // Next month.
+    await booking(s, '2027-01-16T17:00')
+
+    expect((await s.get('/staff/day/2026-12-11/')).statusCode).toBe(200)
+    const yesterday = bookingRows(staffVm(s.calls, 'staff.day'))
+    expect(yesterday.map((r) => r.visitStatus)).toEqual(['seen', 'no_show'])
+    expect(yesterday[0]?.patient).toMatchObject({ number: '2100001', stage: 'none' })
+    expect(yesterday[1]?.patient).toBeNull()
+
+    expect((await s.get('/staff/day/')).statusCode).toBe(200)
+    const today = staffVm(s.calls, 'staff.day')
+    expect(today.doctor).toBeNull()
+    expect(today.doctors?.map((d) => d.id)).toEqual([1, second])
+    const all = bookingRows(today)
+    expect(all.map((r) => [r.doctor.id, r.visitStatus])).toEqual([
+      [1, 'booked'],
+      [second, 'booked'],
+      [1, 'arrived'],
+      [1, 'in_exam'],
+      [1, 'cancelled'],
+    ])
+    expect(all[0]).toMatchObject({
+      patient: null,
+      surgeryHint: 'yes',
+      referralName: 'Dr Test',
+      patientNumberHint: '2100001',
+      payment: null,
+      fee: null,
+      bookedBy: 'guest',
+    })
+    expect(all[2]?.arrivedAt).toBe(new Date(NOW * 1000).toISOString().replace('.000', ''))
+
+    // One doctor: the second doctor's bookings only.
+    expect((await s.get(`/staff/day/2026-12-12/${String(second)}/`)).statusCode).toBe(200)
+    const one = staffVm(s.calls, 'staff.day')
+    expect(one.doctor?.id).toBe(second)
+    expect(bookingRows(one).map((r) => r.doctor.id)).toEqual([second])
+
+    expect((await s.get('/en/staff/day/2027-01-16/1/')).statusCode).toBe(200)
+    const later = staffVm(s.calls, 'staff.day')
+    expect(bookingRows(later)).toHaveLength(1)
+    expect(later.next).toBe('2027-01-17')
+    expect(s.calls.at(-1)?.lang).toBe('en')
+
+    // An unknown doctor is 404; a malformed date too.
+    expect((await s.get('/staff/day/2026-12-12/999/')).statusCode).toBe(404)
+    expect((await s.get('/staff/day/2026-13-01/1/')).statusCode).toBe(404)
+  })
+
+  it('openapi /staff/day/go/: Jalali on a Persian page, Gregorian on an English one, a doctor or all; no date is today; an impossible date is 422', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const second = await addDoctor(s)
+    const fa = await s.post('/staff/day/go/', {
+      year: '۱۴۰۵',
+      month: '۱۰',
+      day: '۱',
+      doctor: 'all',
+    })
+    expect(fa.statusCode).toBe(303)
+    expect(fa.headers.location).toBe('/staff/day/2026-12-22/')
+    const en = await s.post('/en/staff/day/go/', {
+      year: '2027',
+      month: '1',
+      day: '16',
+      doctor: String(second),
+    })
+    expect(en.headers.location).toBe(`/en/staff/day/2027-01-16/${String(second)}/`)
+    expect((await s.post('/staff/day/go/', {})).headers.location).toBe('/staff/day/2026-12-12/')
+    expect(
+      (await s.post('/staff/day/go/', { year: '2027', month: '2', day: '30' })).statusCode,
+    ).toBe(422)
+    expect((await s.get('/en/staff/day/go/')).headers.location).toBe('/en/staff/day/')
+  })
+})
+
+describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
+  it('BA-62: checking in an unlinked booking made with 09120000001 lists that record first; linking sets arrived with the time; `seen` on an unlinked booking is refused, by page and directly', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const byName = await insertPatient(s.db, {
+      number: '2200001',
+      first: 'مریم',
+      last: 'نمونه',
+      key: 'مریمنمونه',
+    })
+    const byPhone = await insertPatient(s.db, {
+      number: '2200002',
+      first: 'زهرا',
+      last: 'نمونه‌پور',
+      key: 'زهرانمونهپور',
+      mobile: '+989120000001',
+    })
+    const id = await booking(s, '2026-12-14T16:15', {}, '+989120000001')
+    expect(await row(s.db, `SELECT name FROM booking WHERE id = ${String(id)}`)).toEqual({
+      name: NAMES.fa,
+    })
+
+    // `seen` before linking: refused through the page (409) and by the statement itself.
+    const seen = await s.post(`/staff/bookings/${String(id)}/state/`, { state: 'seen' })
+    expect(seen.statusCode).toBe(409)
+    const direct = await visitStateStatement(s.db, id, 'seen', NOW).run()
+    expect(direct.meta.changes).toBe(0)
+    expect(await row(s.db, `SELECT visit_state FROM booking WHERE id = ${String(id)}`)).toEqual({
+      visit_state: null,
+    })
+
+    const checkIn = await s.post(`/staff/bookings/${String(id)}/check-in/`)
+    expect(checkIn.statusCode).toBe(303)
+    expect(checkIn.headers.location).toBe(`/staff/bookings/${String(id)}/link/`)
+    expect((await s.get(String(checkIn.headers.location))).statusCode).toBe(200)
+    const page = last(s.calls, 'staffPortal.link') as StaffLinkVM
+    expect(page.likely.map((p) => p.id)).toEqual([byPhone, byName])
+    expect(page.likely[0]?.matched).toEqual(['tel'])
+    expect(page.likely[1]?.matched).toEqual(['name'])
+    expect(page.booking.visitStatus).toBe('booked')
+
+    const linked = await s.post(`/staff/bookings/${String(id)}/link/`, { patient: String(byPhone) })
+    expect(linked.statusCode).toBe(303)
+    expect(linked.headers.location).toBe('/staff/day/2026-12-14/')
+    expect(
+      await row(
+        s.db,
+        `SELECT patient_id, visit_state, arrived_at FROM booking WHERE id = ${String(id)}`,
+      ),
+    ).toEqual({ patient_id: byPhone, visit_state: 'arrived', arrived_at: NOW })
+    expect(
+      await rows(s.db, "SELECT action, patient_id FROM audit WHERE action LIKE 'visit_%'"),
+    ).toEqual([{ action: 'visit_link', patient_id: byPhone }])
+    // Linking again is 409 already_linked; checking in again 409; an unknown record 404.
+    const again = await s.post(`/staff/bookings/${String(id)}/link/`, { patient: String(byName) })
+    expect(again.statusCode).toBe(409)
+    expect((last(s.calls, 'staffPortal.link') as StaffLinkVM).form.problem).toBe('already_linked')
+    expect((await s.post(`/staff/bookings/${String(id)}/check-in/`)).statusCode).toBe(409)
+    const other = await booking(s, '2026-12-14T16:30')
+    expect(
+      (await s.post(`/staff/bookings/${String(other)}/link/`, { patient: '999999' })).statusCode,
+    ).toBe(404)
+    // Now seen is allowed: arrived, then in examination, then seen.
+    expect(
+      (await s.post(`/staff/bookings/${String(id)}/state/`, { state: 'in_exam' })).statusCode,
+    ).toBe(303)
+    expect(
+      (await s.post(`/staff/bookings/${String(id)}/state/`, { state: 'seen' })).statusCode,
+    ).toBe(303)
+    expect(
+      await row(s.db, `SELECT visit_state, seen_at FROM booking WHERE id = ${String(id)}`),
+    ).toEqual({
+      visit_state: 'seen',
+      seen_at: NOW,
+    })
+  })
+
+  it('R70: a linked booking checks in directly (arrived with the time); a cancelled one is 409', async () => {
+    const s = await portalAs(d1(), 'admin')
+    const p = await insertPatient(s.db, {
+      number: '2300001',
+      first: 'Sample',
+      last: 'Linked',
+      key: 'samplelinked',
+    })
+    const id = await booking(s, '2026-12-14T16:15', { patient_id: p })
+    const res = await s.post(`/en/staff/bookings/${String(id)}/check-in/`, {
+      back: '/en/staff/day/2026-12-14/1/',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/en/staff/day/2026-12-14/1/')
+    expect(
+      await row(s.db, `SELECT visit_state, arrived_at FROM booking WHERE id = ${String(id)}`),
+    ).toEqual({
+      visit_state: 'arrived',
+      arrived_at: NOW,
+    })
+    // `back` that is not a day path is ignored (no open redirect).
+    const cancelled = await booking(s, '2026-12-14T16:30', { patient_id: p, status: 'cancelled' })
+    expect(
+      (
+        await s.post(`/staff/bookings/${String(cancelled)}/check-in/`, {
+          back: 'https://example.com/',
+        })
+      ).statusCode,
+    ).toBe(409)
+  })
+
+  it('BA-63: no match: the record is made from the booking (prefilled, similar step), a login made in the same batch shows its password once, the booking arrives', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await booking(s, '2026-12-14T16:15', {}, '+989120000013')
+    expect((await s.get(`/staff/bookings/${String(id)}/new-patient/`)).statusCode).toBe(200)
+    const form = vm(s.calls, 'staffPortal.newPatient')
+    expect(form.form.values).toMatchObject({ first: 'مریم', last: 'نمونه', tel: '+989120000013' })
+    expect(form.booking?.id).toBe(id)
+
+    // A record with the same phone exists: the similar step first.
+    await insertPatient(s.db, {
+      number: '2400001',
+      first: 'Other',
+      last: 'Sample',
+      key: 'othersample',
+      mobile: '+989120000013',
+    })
+    const body = {
+      first: 'مریم',
+      last: 'نمونه',
+      tel: '0912 000 0013',
+      consent: 'on',
+      login: 'new',
+      form_token: 'desk-token-000000000001',
+    }
+    const similar = await s.post(`/staff/bookings/${String(id)}/new-patient/`, body)
+    expect(similar.statusCode).toBe(200)
+    expect(vm(s.calls, 'staffPortal.similar').bookingId).toBe(id)
+    expect(await count(s.db, 'patient')).toBe(1)
+
+    const made = await s.post(`/staff/bookings/${String(id)}/new-patient/`, {
+      ...body,
+      anyway: 'yes',
+    })
+    expect(made.statusCode).toBe(200)
+    const once = vm(s.calls, 'staffPortal.oneTimePassword')
+    expect(once.kind).toBe('desk')
+    expect(once.password).toMatch(/^[a-hjkmnp-z2-9]{10}$/)
+    const record = await row<{ id: number; number: string }>(
+      s.db,
+      "SELECT p.id, n.number FROM patient p JOIN issued_number n ON n.patient_id = p.id WHERE p.first_name = 'مریم'",
+    )
+    expect(once.signIn).toBe(record?.number)
+    expect(
+      await row(s.db, `SELECT patient_id, visit_state FROM booking WHERE id = ${String(id)}`),
+    ).toEqual({
+      patient_id: record?.id,
+      visit_state: 'arrived',
+    })
+    expect(
+      await row(
+        s.db,
+        `SELECT l.role, lp.relationship FROM login l JOIN login_patient lp ON lp.login_id = l.id WHERE l.sign_in = '${record?.number ?? ''}'`,
+      ),
+    ).toEqual({ role: 'patient', relationship: 'self' })
+    // P12: the same token again shows no password.
+    const reused = await s.post(`/staff/bookings/${String(id)}/new-patient/`, {
+      ...body,
+      anyway: 'yes',
+    })
+    expect(reused.statusCode).toBe(409)
+  })
+
+  it('BA-63: or the new record is linked to an existing guardian login; the booking arrives', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const guardian = await insertAccount(s.db, '2500001', PORTAL_HASH, { role: 'patient' })
+    const parent = await insertPatient(s.db, {
+      number: '2500001',
+      first: 'Sample',
+      last: 'Parent',
+      key: 'sampleparent',
+    })
+    await link(s.db, guardian, parent)
+    const id = await booking(s, '2026-12-14T16:15', {}, '+989120000014')
+    const res = await s.post(`/en/staff/bookings/${String(id)}/new-patient/`, {
+      first: 'Sample',
+      last: 'Child',
+      email: 'child.sample@example.com',
+      consent: 'on',
+      login: 'guardian',
+      guardian: '2500001',
+      rel: 'child',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(String(res.headers.location)).toMatch(/^\/en\/staff\/patients\/\d+\/details\/$/)
+    const child = await row<{ id: number }>(
+      s.db,
+      "SELECT id FROM patient WHERE first_name = 'Sample' AND last_name = 'Child'",
+    )
+    expect(
+      await row(
+        s.db,
+        `SELECT relationship FROM login_patient WHERE login_id = ${String(guardian)} AND patient_id = ${String(child?.id ?? 0)}`,
+      ),
+    ).toEqual({
+      relationship: 'child',
+    })
+    expect(
+      await row(s.db, `SELECT patient_id, visit_state FROM booking WHERE id = ${String(id)}`),
+    ).toEqual({
+      patient_id: child?.id,
+      visit_state: 'arrived',
+    })
+    // A booking already linked is not linked to another new record (409).
+    const twice = await s.post(`/staff/bookings/${String(id)}/new-patient/`, {
+      first: 'Sample',
+      last: 'Again',
+      email: 'again.sample@example.com',
+      consent: 'on',
+    })
+    expect(twice.statusCode).toBe(409)
+  })
+})
+
+describe('cr-8-T18: who sets which state (permission table; openapi /staff/bookings/{id}/state/)', () => {
+  it('a doctor cannot check in or mark no-show (403); a doctor can mark in_exam and seen', async () => {
+    const s = await portalAs(d1(), 'doctor')
+    const p = await insertPatient(s.db, {
+      number: '2600001',
+      first: 'Sample',
+      last: 'Visit',
+      key: 'samplevisit',
+    })
+    const unlinked = await booking(s, '2026-12-14T16:00')
+    const arrived = await booking(s, '2026-12-14T16:15', {
+      patient_id: p,
+      visit_state: 'arrived',
+      arrived_at: NOW,
+    })
+    expect((await s.post(`/staff/bookings/${String(unlinked)}/check-in/`)).statusCode).toBe(403)
+    expect(
+      (await s.post(`/staff/bookings/${String(unlinked)}/state/`, { state: 'no_show' })).statusCode,
+    ).toBe(403)
+    expect(
+      (await s.post(`/staff/bookings/${String(unlinked)}/state/`, { state: 'booked' })).statusCode,
+    ).toBe(403)
+    expect((await s.get(`/staff/bookings/${String(unlinked)}/link/`)).statusCode).toBe(303)
+    expect(
+      await row(s.db, `SELECT visit_state FROM booking WHERE id = ${String(unlinked)}`),
+    ).toEqual({ visit_state: null })
+
+    expect(
+      (await s.post(`/staff/bookings/${String(arrived)}/state/`, { state: 'in_exam' })).statusCode,
+    ).toBe(303)
+    expect(
+      (await s.post(`/staff/bookings/${String(arrived)}/state/`, { state: 'seen' })).statusCode,
+    ).toBe(303)
+    expect(
+      await row(s.db, `SELECT visit_state FROM booking WHERE id = ${String(arrived)}`),
+    ).toEqual({ visit_state: 'seen' })
+  })
+
+  it('an assistant marks no-show and clears it with booked; no-show after arrival is 409 order', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await booking(s, '2026-12-14T16:00')
+    expect(
+      (await s.post(`/staff/bookings/${String(id)}/state/`, { state: 'no_show' })).statusCode,
+    ).toBe(303)
+    expect(await row(s.db, `SELECT visit_state FROM booking WHERE id = ${String(id)}`)).toEqual({
+      visit_state: 'no_show',
+    })
+    expect(
+      (await s.post(`/staff/bookings/${String(id)}/state/`, { state: 'booked' })).statusCode,
+    ).toBe(303)
+    expect(await row(s.db, `SELECT visit_state FROM booking WHERE id = ${String(id)}`)).toEqual({
+      visit_state: null,
+    })
+    const p = await insertPatient(s.db, {
+      number: '2700001',
+      first: 'Sample',
+      last: 'Order',
+      key: 'sampleorder',
+    })
+    const arrived = await booking(s, '2026-12-14T16:15', {
+      patient_id: p,
+      visit_state: 'arrived',
+      arrived_at: NOW,
+    })
+    expect(
+      (await s.post(`/staff/bookings/${String(arrived)}/state/`, { state: 'no_show' })).statusCode,
+    ).toBe(409)
+    expect(
+      (await s.post(`/staff/bookings/${String(arrived)}/state/`, { state: 'late' })).statusCode,
+    ).toBe(422)
+  })
+
+  it('openapi /staff/{kind}/{id}/delete/: a booking linked to a record is refused (409 linked) and kept', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const p = await insertPatient(s.db, {
+      number: '2800001',
+      first: 'Sample',
+      last: 'Kept',
+      key: 'samplekept',
+    })
+    const id = await booking(s, '2026-12-14T16:00', { patient_id: p })
+    expect((await s.post(`/staff/bookings/${String(id)}/delete/`)).statusCode).toBe(409)
+    expect(await count(s.db, 'booking')).toBe(1)
+    const free = await booking(s, '2026-12-14T16:15')
+    expect((await s.post(`/staff/bookings/${String(free)}/delete/`)).statusCode).toBe(303)
+    expect(await count(s.db, 'booking')).toBe(1)
+  })
+})
+
+describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
+  it('P1: every cr-7 staff GET path answers under /en/ with lang en for each role allowed (route table); /en/staff/ lands on a 200 for a doctor and an assistant', async () => {
+    const t = await portalAs(d1(), 'assistant')
+    const request = await addRequest(t.db)
+    const id = await booking(t, '2026-12-14T16:30')
+    const desk = [
+      '/en/staff/closures/',
+      '/en/staff/bookings/new/2026-12-14/1615/',
+      '/en/staff/bookings/new/2026-12-14/1615/1/',
+      `/en/staff/requests/${String(request)}/book/`,
+      `/en/staff/bookings/${String(id)}/cancel/`,
+      `/en/staff/bookings/${String(id)}/edit/`,
+      `/en/staff/bookings/${String(id)}/delete/`,
+      `/en/staff/requests/${String(request)}/edit/`,
+      `/en/staff/requests/${String(request)}/delete/`,
+    ]
+    const everyone = [
+      '/en/staff/day/',
+      '/en/staff/day/2026-12-14/',
+      '/en/staff/week/',
+      '/en/staff/week/2026-12-12/',
+      '/en/staff/requests/',
+      '/en/staff/requests/page/1/',
+    ]
+    const doctor = await portalAs(d1(), 'doctor', t)
+    for (const [who, urls] of [
+      [t, [...everyone, ...desk]],
+      [doctor, everyone],
+    ] as const) {
+      for (const url of urls) {
+        const res = await who.get(url)
+        expect(res.statusCode, url).toBe(200)
+        const rendered = who.calls.at(-1)
+        expect(rendered?.lang, url).toBe('en')
+        expect((rendered?.vm as { chrome: { lang: string } }).chrome.lang, url).toBe('en')
+      }
+    }
+    // A doctor's desk path under /en/ goes to the doctor's English home (P8).
+    expect((await doctor.get('/en/staff/closures/')).headers.location).toBe('/en/staff/')
+    for (const who of [t, doctor]) {
+      const home = await who.get('/en/staff/')
+      expect(home.statusCode).toBe(303)
+      expect(home.headers.location).toBe('/en/staff/day/')
+      expect((await who.get('/en/staff/day/')).statusCode).toBe(200)
+    }
+    // A redirect after an English POST keeps the prefix (P1).
+    const confirmed = await t.post(`/en/staff/bookings/${String(id)}/confirm/`)
+    expect(confirmed.headers.location).toBe('/en/staff/day/2026-12-14/')
+    const find = await t.post('/en/staff/find/', { q: '09120000011' })
+    expect(find.statusCode).toBe(200)
+    expect(t.calls.at(-1)).toMatchObject({ name: 'staff.find', lang: 'en' })
+  })
+})

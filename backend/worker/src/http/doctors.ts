@@ -1,0 +1,75 @@
+// Doctors and their weekly hours (cr-8-T17; openapi.yaml /{plang}/staff/doctors/,
+// /{plang}/staff/doctors/{did}/hours/; R68, BA-60; D39). Doctor 1's hours are the configured
+// office hours (R20a), shown read-only; the path's `did` is 2 or more, so they are never written
+// here. Replacing a doctor's hours keeps every booking already made (the day list marks those now
+// outside the hours).
+import {
+  hoursForm,
+  portalPaths,
+  type CoreLang,
+  type FieldError,
+  type FormValues,
+} from '@clinic/shared/core'
+import { replaceHoursStatements } from '../db/index.js'
+import { allCalendars, calendarOf, doctorRef } from '../diary/index.js'
+import { LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
+import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
+import { seeOther } from './respond.js'
+import type { Ctx, RouteTable } from './routes.js'
+import { getRedirect, idOf, onlyMethods } from './staff-kit.js'
+
+async function page(
+  ctx: Ctx,
+  lang: CoreLang,
+  status: number,
+  form: { values: FormValues; errors: FieldError[] } = { values: {}, errors: [] },
+): Promise<Response> {
+  const [chrome, cals] = await Promise.all([
+    portalChrome(ctx, sessionOf(ctx), lang),
+    allCalendars(ctx.db, ctx.config),
+  ])
+  return portalPage(
+    status,
+    portalRenderer(ctx).staffPortal.doctors({
+      chrome,
+      doctors: cals.map((c) => ({
+        doctor: doctorRef(ctx.config, c.doctor, lang),
+        active: c.doctor.active === 1,
+        configured: c.doctorId === 1,
+        hours: c.hours.spans.map((s) => ({ day: s.day, opens: s.opens, closes: s.closes })),
+        slotMinutes: c.hours.slotMinutes,
+      })),
+      form: { token: '', values: form.values, errors: form.errors, problem: null },
+    }),
+  )
+}
+
+function register(routes: RouteTable, lang: CoreLang): void {
+  const list = portalPaths.staff.doctors(lang)
+  routes.get(list, ({ ctx }) => page(ctx, lang, 200), 'calendar.view')
+
+  const hours = portalPaths.staff.hours(lang, 2).replace('/2/', '/:did/')
+  getRedirect(routes, hours, list)
+  routes.post(
+    hours,
+    async ({ ctx, params, body }) => {
+      // `did` is 2 or more (openapi): doctor 1's hours are the configuration's.
+      const did = idOf(params.did)
+      const cal = did === null || did < 2 ? null : await calendarOf(ctx.db, ctx.config, did)
+      if (cal === null) return notFoundIn(ctx, lang)
+      const form = hoursForm(body)
+      if (!form.ok) return page(ctx, lang, 422, { values: form.values, errors: form.errors })
+      await ctx.db.batch([
+        ...replaceHoursStatements(ctx.db, cal.doctorId, form.data.hours, form.data.slotMinutes),
+        noticeFor(ctx, 'hours_saved'),
+      ])
+      return seeOther(list)
+    },
+    'calendar.hours',
+  )
+  onlyMethods(routes, hours, true)
+}
+
+export function registerDoctors(routes: RouteTable): void {
+  for (const lang of LANGS) register(routes, lang)
+}

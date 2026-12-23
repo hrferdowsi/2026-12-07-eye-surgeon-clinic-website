@@ -1,0 +1,79 @@
+// audit(ctx, action, target) (cr-8-T5; R88; openapi.yaml P13 and P14; architecture 3.9 and D37;
+// standards 13g "Audit"). It returns the line's insert for the caller's batch(), so the line and
+// the change it records are written together or not at all. A line holds who acted (the acted-as
+// login and the admin while acting, R58), the action, the record and login it concerns and the
+// names of the fields changed: never a value, a password, a phone or an email.
+import type { PortalSession } from './auth/sessions.js'
+import type { D1Database, D1PreparedStatement } from './bindings.js'
+import { auditStatement } from './db/index.js'
+
+/** The actions written so far; later tasks add theirs (P14). */
+export type AuditAction =
+  | 'sign_in'
+  | 'sign_in_wrong'
+  | 'sign_in_locked'
+  | 'sign_out'
+  | 'password_change'
+  // cr-8-T10: a staff record page read (P14 `open`), a record made, changed or verified.
+  | 'open'
+  | 'patient_create'
+  | 'patient_edit'
+  | 'patient_verify'
+  // cr-8-T11: links, one-time passwords, people added by a patient login.
+  | 'link_add'
+  | 'link_remove'
+  | 'login_create'
+  | 'otp_issue'
+  // cr-8-T12: self sign-up; staff logins by the admin.
+  | 'sign_up'
+  | 'login_disable'
+  | 'login_enable'
+  // cr-8-T18: check-in (R70), a booking linked to a record, a visit state set.
+  | 'visit_check_in'
+  | 'visit_link'
+  | 'visit_state'
+
+export interface AuditCtx {
+  db: D1Database
+  now: number
+  /** The session that acts; null on sign-in, where `target.actor` names the login. */
+  session: PortalSession | null
+}
+
+export interface AuditTarget {
+  /** Without a session: the login that acted, or null when the sign-in named none. */
+  actor?: number | null
+  patient?: number | { number: string } | null
+  login?: number | { signIn: string } | null
+  /** Names of the fields changed (lower case and `_`), never their values. */
+  fields?: readonly string[]
+  /** Only when the statement before it in the batch changed one row (a guarded change). */
+  afterChange?: boolean
+}
+
+const FIELD_NAME = /^[a-z][a-z_]{0,39}$/
+
+export function audit(
+  ctx: AuditCtx,
+  action: AuditAction,
+  target: AuditTarget = {},
+): D1PreparedStatement {
+  const fields = target.fields ?? []
+  for (const name of fields) {
+    // A value in place of a name would put personal data in the log; refuse it loudly.
+    if (!FIELD_NAME.test(name)) throw new Error('audit: a field name was expected')
+  }
+  const s = ctx.session
+  const actor = s === null ? (target.actor ?? null) : (s.actingAs ?? s.loginId)
+  const actingAdmin = s !== null && s.actingAs !== null ? s.loginId : null
+  return auditStatement(ctx.db, {
+    at: ctx.now,
+    actor,
+    actingAdmin,
+    action,
+    patient: target.patient ?? null,
+    targetLogin: target.login ?? null,
+    fields: fields.join(','),
+    afterChange: target.afterChange === true,
+  })
+}

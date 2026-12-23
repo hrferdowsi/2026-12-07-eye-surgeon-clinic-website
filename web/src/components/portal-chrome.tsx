@@ -85,10 +85,12 @@ export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
     { key: 'staffVisits', href: portalPaths.staff.today(lang), count: 0 },
     { key: 'patients', href: portalPaths.staff.find(lang), count: 0 },
     { key: 'messages', href: portalPaths.staff.messages(lang), count: c?.unread ?? 0 },
+    // (cr-8 cycle 2, change request portal-account-states 3) The section opens the call
+    // requests; its count is every request the role answers. A count the server leaves out is 0.
     {
       key: 'requests',
-      href: portalPaths.staff.adminRequests(lang),
-      count: (c?.changeRequests ?? 0) + (c?.adminRequests ?? 0),
+      href: portalPaths.staff.requests(lang),
+      count: (c?.callRequests ?? 0) + (c?.changeRequests ?? 0) + (c?.adminRequests ?? 0),
     },
   ]
   if (role !== 'doctor')
