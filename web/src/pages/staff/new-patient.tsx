@@ -19,6 +19,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { PatientNo } from '../../components/portal-chrome.js'
 import {
+  Born,
   Csrf,
   FieldErr,
   Input,
@@ -131,7 +132,10 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
     <StaffFrame chrome={vm.chrome} tab="patients" search={false}>
       <div className="stack">
         <p>
-          <a href={back}>{r.back}</a>
+          {/* (bug cr-8-sit3-accessibility-4, DS-54) at least 24 by 24 px, as the other back links */}
+          <a className="back" href={back}>
+            {r.back}
+          </a>
         </p>
         <h1>{r.heading}</h1>
       </div>
@@ -140,8 +144,10 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
           <p>{r.tokenReused}</p>
         </Notice>
       ) : null}
+      {/* (bug cr-8-sit3-mobile-3) The server's own errors, not the browser's bubble. */}
       <form
         className="form staff-form new-record"
+        noValidate
         method="post"
         action={
           b === null
@@ -543,7 +549,7 @@ function SimilarRow({ p, first }: { p: PatientRowVM; first: boolean }): ReactEle
           <span>
             {t.number} <PatientNo value={p.number} lang={s.lang} />
           </span>
-          {p.birthYear === null ? null : <span>{t.born(s.n(p.birthYear))}</span>}
+          <Born p={p} />
           {p.tel === null ? null : <Tel phone={p.tel} />}
           {p.matched.length === 0 ? null : (
             <span>
@@ -577,7 +583,9 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
     vm.bookingId === null
       ? portalPaths.staff.newPatient(lang)
       : portalPaths.staff.newPatientAtDesk(lang, vm.bookingId)
-  const contact = str('tel') || str('email')
+  const tel = str('tel')
+  // An email is shown as typed; a phone number in the page's digits.
+  const contact = tel === '' ? str('email') : s.digits(tel)
   return (
     <StaffFrame chrome={vm.chrome} tab="patients" search={false}>
       <h1 tabIndex={-1} data-focus="heading">
@@ -586,7 +594,9 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
       <Notice danger role="alert">
         <p>{r.similarWarning}</p>
       </Notice>
-      <p>
+      {/* (bug cr-8-sit3-mobile-1) A long name or email wraps: no sideways scroll at 320 px or
+          at 200% text. */}
+      <p className="creating">
         {r.creating}{' '}
         <b>
           <bdi>
@@ -596,7 +606,7 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
         {contact === '' ? null : (
           <>
             {' · '}
-            <bdi dir="ltr">{s.digits(contact)}</bdi>
+            <bdi dir="ltr">{contact}</bdi>
           </>
         )}
       </p>
