@@ -137,6 +137,15 @@ const FIXTURE_MOBILE = /^\+98912000\d{4}$/
 // No SQL in the Worker may change or remove their rows. REPLACE INTO counts: it deletes the row.
 const APPEND_ONLY =
   /\b(?:update(?:\s+or\s+[a-z]+)?|delete\s+from|replace\s+into)\s+(?:["'`[]?main["'`\]]?\s*\.\s*)?["'`[]?(?:audit|entry_version)\b/i
+// cr-8-sit1-pen-02: an upsert names the table after INSERT INTO and changes the row in its
+// ON CONFLICT ... DO UPDATE clause. No other INSERT may stand between, so a plain insert into one
+// of the two tables is not joined with another table's upsert further down the file.
+const APPEND_ONLY_UPSERT =
+  /\binsert\s+(?:or\s+[a-z]+\s+)?into\s+(?:["'`[]?main["'`\]]?\s*\.\s*)?["'`[]?(?:audit|entry_version)\b(?:(?!\binsert\b)[\s\S])*?\bon\s+conflict\b(?:(?!\binsert\b)[\s\S])*?\bdo\s+update\b/i
+// A migration must not remove what makes them append-only: dropping or altering either table, or
+// dropping one of their triggers (named audit_* and entry_version_*).
+const APPEND_ONLY_SCHEMA =
+  /\b(?:(?:drop|alter)\s+table\s+(?:if\s+exists\s+)?(?:["'`[]?main["'`\]]?\s*\.\s*)?["'`[]?(?:audit|entry_version)\b|drop\s+trigger\s+(?:if\s+exists\s+)?(?:["'`[]?main["'`\]]?\s*\.\s*)?["'`[]?(?:audit|entry_version)(?![a-z0-9]))/i
 
 // cr-8-T9 (MK-35; content/messages.md, "Refused in the portal and staff screens too"): list A and
 // the English list of the marketing plan, section 3, in the portal's and staff screens' words.
@@ -275,8 +284,16 @@ for (const { path, file } of files) {
       if (!origins.has(origin)) report(file, `URL of another origin: ${origin}`)
     }
   }
-  if (file.startsWith('backend/worker/src/') && APPEND_ONLY.test(text))
+  if (
+    file.startsWith('backend/worker/src/') &&
+    (APPEND_ONLY.test(text) || APPEND_ONLY_UPSERT.test(text))
+  )
     report(file, 'UPDATE or DELETE of an append-only table, audit or entry_version (D37)')
+  if (file.startsWith('backend/worker/migrations/') && APPEND_ONLY_SCHEMA.test(text))
+    report(
+      file,
+      'DROP or ALTER of an append-only table, audit or entry_version, or a trigger (D37)',
+    )
   if (
     file.startsWith('web/src/i18n/') &&
     file.endsWith('.ts') &&

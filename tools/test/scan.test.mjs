@@ -204,6 +204,67 @@ test('the scan passes on adding to them, reading them and changing other tables 
   assert.equal(result.status, 0, result.stderr)
 })
 
+// cr-8-sit1-pen-02: the upsert, and what a migration must not do.
+test('the scan fails on an upsert that updates an append-only row (cr-8-sit1-pen-02)', () => {
+  for (const sql of [
+    'INSERT INTO audit (id, at) VALUES (?1, ?2) ON CONFLICT (id) DO UPDATE SET at = excluded.at',
+    'insert into entry_version (id)\n  VALUES (?1)\n  on conflict (id)\n  do\n  update set id = 1',
+    "INSERT OR IGNORE INTO main.audit (id, note) VALUES (?1, 'a;b') ON CONFLICT DO UPDATE SET id = 1",
+    'INSERT INTO "audit" (id) SELECT id FROM booking WHERE true ON CONFLICT (id) DO UPDATE SET id = 1',
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /append-only table/, sql)
+  }
+})
+
+test('the scan passes on inserts that update no append-only row (cr-8-sit1-pen-02)', () => {
+  const upsert = 'INSERT INTO session (id) VALUES (?1) ON CONFLICT (id) DO UPDATE SET id = 1'
+  for (const sql of [
+    upsert,
+    'INSERT INTO audit (id) VALUES (?1) ON CONFLICT (id) DO NOTHING',
+    'INSERT INTO audit_export (id) VALUES (?1) ON CONFLICT (id) DO UPDATE SET id = 1',
+    // A plain insert into the audit table, then another table's upsert in the same file.
+    `INSERT INTO audit (id) VALUES (?1)\`\nexport const r = \`${upsert}`,
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 0, `${sql}: ${result.stderr}`)
+  }
+})
+
+const migration = (sql) => ({ 'backend/worker/migrations/0009_x.sql': `${sql};\n` })
+
+test('the scan fails on a migration that drops or alters an append-only table or trigger (cr-8-sit1-pen-02)', () => {
+  for (const sql of [
+    'DROP TRIGGER audit_no_update',
+    'drop trigger if exists main.entry_version_no_delete',
+    'DROP TABLE audit',
+    'DROP TABLE IF EXISTS "entry_version"',
+    'ALTER TABLE audit RENAME TO audit_old',
+    'ALTER\n  TABLE entry_version\n  DROP COLUMN body',
+  ]) {
+    const result = scanWith({ ...clean, ...migration(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /DROP or ALTER of an append-only table/, sql)
+  }
+})
+
+test('the scan passes on a migration that creates them or changes other tables (cr-8-sit1-pen-02)', () => {
+  for (const sql of [
+    'CREATE TABLE audit (id INTEGER PRIMARY KEY) STRICT',
+    'CREATE TABLE entry_version (id INTEGER PRIMARY KEY) STRICT',
+    "CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END",
+    "CREATE TRIGGER entry_version_no_delete BEFORE DELETE ON entry_version BEGIN SELECT RAISE(ABORT, 'no'); END",
+    'DROP TABLE attempt',
+    'DROP TABLE audit_export',
+    'ALTER TABLE staff_account RENAME TO login',
+    'DROP TRIGGER booking_check',
+  ]) {
+    const result = scanWith({ ...clean, ...migration(sql) })
+    assert.equal(result.status, 0, `${sql}: ${result.stderr}`)
+  }
+})
+
 const dictionary = (file, body) => ({ [`web/src/i18n/${file}`]: `export const d = ${body}\n` })
 
 test('the scan fails on a refused word in a portal or staff string (cr-8-T9)', () => {
