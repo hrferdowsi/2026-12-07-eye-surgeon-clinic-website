@@ -15,7 +15,8 @@ import { portalStaffStates, staffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { staffEn, staffFa } from '../src/i18n/staff.js'
-import { createRenderer, type WebRenderer } from '../src/renderer.js'
+import { createRenderer } from '../src/renderer.js'
+import type { WebRenderer } from '../src/renderer-core.js'
 import { fixtureContent } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-staff-frame-'))
@@ -232,7 +233,7 @@ describe('cr-8-T14a criterion 2: a doctor sees no book, cancel, edit, delete, cl
     expect(html).toContain('data-dialog-link')
     expect(actions(html).some((a) => a.startsWith('/en/staff/closures/'))).toBe(true)
     expect(hrefs(html).some((h) => h.startsWith('/en/staff/bookings/new/'))).toBe(true)
-    expect(actions(page('en', 'portal-staff-requests')).some((a) => /\/called\/$/.test(a))).toBe(
+    expect(actions(page('en', 'portal-staff-requests')).some((a) => a.endsWith('/called/'))).toBe(
       true,
     )
   })
