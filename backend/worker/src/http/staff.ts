@@ -1,6 +1,7 @@
 // The staff area (openapi.yaml staff paths; R31 to R36; ported from backend/src/http/staff.ts).
 // (cr-8) Sign-in and sign-out are the portal's (account.ts); the guard of every portal path, staff
 // paths included, is in app.ts (P5 to P11); /staff/ sends each role to its home (R50).
+import { registerAdmin } from './admin.js'
 import { registerLinks } from './links.js'
 import { registerPatients } from './patients.js'
 import { registerPortal } from './portal.js'
@@ -43,4 +44,5 @@ export function registerStaff(routes: RouteTable): void {
   registerPatients(routes)
   registerLinks(routes)
   registerPortal(routes)
+  registerAdmin(routes)
 }

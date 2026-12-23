@@ -173,4 +173,24 @@ describe('cleanup (R37)', () => {
     const toml = readFileSync(new URL('../../../wrangler.toml', import.meta.url), 'utf8')
     expect(toml).toMatch(/\[triggers\]\s*\ncrons = \["30 20 \* \* \*"\]/)
   })
+
+  it('R37 (cr-8-T12, R64): the clean-up deletes an old unlinked booking and keeps an old linked one (a visit)', async () => {
+    const t = await testApp()
+    const old = CUTOFF - DAY - 900
+    await insertBooking(t.db, bookingRow(old, { reference: '32000001' }))
+    const linked = await insertBooking(t.db, bookingRow(old + 1800, { reference: '32000002' }))
+    const patient = await t.db
+      .prepare(
+        "INSERT INTO patient (first_name, last_name, name_key, created_at) VALUES ('Sample', 'Visit', 'samplevisit', ?1) RETURNING id",
+      )
+      .bind(NOW)
+      .first<{ id: number }>()
+    await t.db
+      .prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2')
+      .bind(patient?.id ?? 0, linked)
+      .run()
+    await t.scheduled()
+    expect(cleanupLine(t.logs)).toMatchObject({ bookings: 1 })
+    expect(await rows(t.db, 'SELECT reference FROM booking')).toEqual([{ reference: '32000002' }])
+  })
 })

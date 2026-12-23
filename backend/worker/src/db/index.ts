@@ -1,4 +1,5 @@
 // The only modules that hold SQL (standards 13f, "D1 rules"): prepared and bound, async D1.
+export * from './admin.js'
 export * from './attempts.js'
 export * from './audit.js'
 export * from './bookings.js'

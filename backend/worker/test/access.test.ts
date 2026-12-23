@@ -8,7 +8,7 @@
 import type { PortalAction, Role } from '@clinic/shared/core'
 import { NAMES, PHONES, SLOT } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
-import { allows, isPortalPath, PERMISSIONS, policyOf } from '../src/access.js'
+import { allows, inArea, isPortalPath, PERMISSIONS, policyOf } from '../src/access.js'
 import type { RouteTable } from '../src/http/routes.js'
 import { hashPassword } from '../src/password.js'
 import { encode, rows } from './helpers/forms.js'
@@ -26,6 +26,7 @@ import {
   staffWorker,
   tehran,
 } from './helpers/staff.js'
+import { insertPatient } from './helpers/portal.js'
 import { useLocalD1, type TestWorker } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -51,6 +52,8 @@ const WATCHED = [
   'patient',
   'login_patient',
   'note',
+  'issued_number',
+  'doctor',
 ]
 
 async function snapshot(t: TestWorker): Promise<string> {
@@ -68,6 +71,18 @@ async function as(role: Role) {
     ...(role === 'patient' ? {} : { email: SIGN_IN[role] }),
   })
   return signedIn(t, SIGN_IN[role], PASSWORD)
+}
+
+let records = 0
+/** A record to open, with its own number. */
+const record = (t: TestWorker) => {
+  records += 1
+  return insertPatient(t.db, {
+    number: String(2_900_000 + records),
+    first: 'Sample',
+    last: 'Access',
+    key: 'sampleaccess',
+  })
 }
 
 interface Case {
@@ -171,6 +186,84 @@ const CASES: Case[] = [
       )}/reopen/`,
   },
   { action: 'calendar.hours', method: 'GET', setup: () => Promise.resolve('/staff/closures/') },
+  // cr-8-T10 to T12: records, links, one-time passwords, the portal's people, the admin.
+  {
+    action: 'patients.create',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/patients/new/'),
+    body: { first: 'Sample', last: 'Access', email: 'access.sample@example.com', consent: 'on' },
+  },
+  {
+    action: 'patients.create',
+    method: 'GET',
+    setup: () => Promise.resolve('/en/staff/patients/new/'),
+  },
+  {
+    action: 'patients.open',
+    method: 'GET',
+    setup: async (t) => `/staff/patients/${String(await record(t))}/details/`,
+  },
+  {
+    action: 'patients.open',
+    method: 'GET',
+    setup: async (t) => `/staff/patients/${String(await record(t))}/links/`,
+  },
+  {
+    action: 'patients.edit',
+    method: 'POST',
+    setup: async (t) => `/staff/patients/${String(await record(t))}/details/verify/`,
+  },
+  {
+    action: 'patients.edit',
+    method: 'POST',
+    setup: async (t) => `/staff/patients/${String(await record(t))}/details/`,
+    body: { first: 'Sample', last: 'Changed', email: 'changed.sample@example.com' },
+  },
+  {
+    action: 'links.edit',
+    method: 'POST',
+    setup: async (t) => `/staff/patients/${String(await record(t))}/links/`,
+    body: { op: 'own_login' },
+  },
+  {
+    action: 'logins.issue_otp',
+    method: 'POST',
+    setup: async (t) =>
+      `/staff/logins/${String(await insertAccount(t.db, '2000099', HASH, { role: 'patient' }))}/password/`,
+    body: { checked: 'yes' },
+  },
+  { action: 'portal.view', method: 'GET', setup: () => Promise.resolve('/portal/') },
+  {
+    action: 'portal.view',
+    method: 'POST',
+    setup: () => Promise.resolve('/portal/switch/'),
+    body: { patient: '999999' },
+  },
+  {
+    action: 'portal.add_person',
+    method: 'POST',
+    setup: () => Promise.resolve('/en/portal/people/new/'),
+    // No birth date: field errors (422), so an allowed role is told apart from home.
+    body: { first: 'Sample', last: 'Child', rel: 'child' },
+  },
+  { action: 'admin.view', method: 'GET', setup: () => Promise.resolve('/staff/admin/') },
+  {
+    action: 'admin.staff_logins',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/admin/users/new/'),
+    body: {
+      role: 'assistant',
+      name_fa: 'منشی نمونه',
+      name_en: 'Sample',
+      email: 'new.assistant@example.com',
+    },
+  },
+  {
+    action: 'admin.staff_logins',
+    method: 'POST',
+    setup: async (t) =>
+      `/staff/admin/users/${String(await insertAccount(t.db, 'staff.sample@example.com', HASH, { role: 'assistant', email: 'staff.sample@example.com' }))}/disable/`,
+  },
   {
     action: 'calendar.hours',
     method: 'POST',
@@ -182,13 +275,22 @@ const CASES: Case[] = [
 describe('cr-8-T5: the permission table, through the fetch handler (R87, BA-46)', () => {
   for (const c of CASES) {
     for (const role of ROLES) {
-      const allowed = policyOf(role, c.action) !== 'no'
+      // P8: the table, inside the role's area (an admin reaches the portal's actions only while
+      // acting as a patient, cr-8-T16).
+      const area = c.action.startsWith('portal.')
+        ? 'portal'
+        : c.action.startsWith('admin.')
+          ? 'admin'
+          : c.action === 'own.password'
+            ? 'account'
+            : 'staff'
+      const allowed = policyOf(role, c.action) !== 'no' && inArea(role, area)
       it(`R87: ${c.action} ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
         const s = await as(role)
         const url = await c.setup(s)
         const before = await snapshot(s)
         const res = c.method === 'GET' ? await s.get(url) : await s.post(url, c.body ?? {})
-        const home = role === 'patient' ? '/portal/' : '/staff/'
+        const home = `${url.startsWith('/en/') ? '/en' : ''}${role === 'patient' ? '/portal/' : '/staff/'}`
         if (allowed) {
           expect(res.statusCode, url).not.toBe(403)
           if (res.statusCode === 303) expect(res.headers.location).not.toBe(home)
@@ -218,8 +320,8 @@ describe('cr-8-T5: the permission table, through the fetch handler (R87, BA-46)'
     expect((await s.get('/staff/admin/')).headers.location).toBe('/staff/')
     expect((await s.post('/staff/admin/users/', {})).statusCode).toBe(403)
     const admin = await as('admin')
-    // No admin page exists yet (cr-8-T38): the guard lets the admin through to a 404.
-    expect((await admin.get('/staff/admin/')).statusCode).toBe(404)
+    // cr-8-T12: the admin's home (AdminHomeVM).
+    expect((await admin.get('/staff/admin/')).statusCode).toBe(200)
   })
 
   it('P8: a patient session GET of a staff page goes to /portal/, under /en to /en/portal/', async () => {

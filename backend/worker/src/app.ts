@@ -47,6 +47,7 @@ import { registerCheck } from './http/check.js'
 import { consoleSink, errorFields, logger, threshold, type Log, type Sink } from './http/log.js'
 import { silentNotify, type Notify } from './http/notify.js'
 import { registerRequests } from './http/request.js'
+import { registerSignUp } from './http/sign-up.js'
 import {
   answer,
   contentSecurityPolicy,
@@ -115,6 +116,7 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerRequests(routes)
   registerCheck(routes)
   registerAccount(routes)
+  registerSignUp(routes)
   registerStaff(routes)
   deps.extend?.(routes)
 

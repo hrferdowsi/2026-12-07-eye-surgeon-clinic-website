@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { normalisePassword } from '../src/password.js'
+import { normaliseOneTimePassword } from '@clinic/shared/core'
 import { localD1, wranglerD1Local, type LocalD1 } from './helpers/d1.js'
 import { count, encode, row, run } from './helpers/forms.js'
 import { FORM, SAME } from './helpers/staff.js'
@@ -18,9 +18,12 @@ import { testWorker, type TestWorker } from './helpers/worker.js'
 
 const backend = fileURLToPath(new URL('../../', import.meta.url))
 const SCRIPT = join(backend, 'worker', 'scripts', 'staff-sql.mjs')
-const PASSWORD_LINE = /^ {2}([a-z2-7]{5}(?:-[a-z2-7]{1,5}){5})$/m
-// The line the run guide (deploy/CLOUDFLARE.md section 5) tells the user to run.
-const SQL_LINE = /^ {2}npx wrangler d1 execute clinic --remote --file (\S+)$/m
+// (cr-8-T12) A one-time password: 10 characters of the R51 alphabet, shown in two groups of five.
+const PASSWORD_LINE = /^ {2}([a-hjkmnp-z2-9]{5} [a-hjkmnp-z2-9]{5})$/m
+// The line the run guide (deploy/CLOUDFLARE.md section 5) tells the user to run, with the
+// configuration that holds the live database (bug cr-7-sit1-functional-1 follow-up).
+const SQL_LINE =
+  /^ {2}npx wrangler d1 execute clinic --remote -c deploy\/d1-remote\.toml --file (\S+)$/m
 
 interface Ran {
   status: number | null
@@ -118,15 +121,23 @@ describe('cr-7-T4: staff:sql', () => {
     // cr-8 (D34): the PBKDF2 form, for an admin login.
     expect(sql).toMatch(/'pbkdf2-sha256\$100000\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}'/)
     expect(sql).toContain("'admin'")
-    for (const form of [password, normalisePassword(password), password.toUpperCase()]) {
+    // cr-8-T12: a one-time password the login must change, valid 7 days from applying.
+    expect(sql).toContain('must_change, otp_expires_at')
+    expect(sql).toContain('unixepoch() + 604800')
+    for (const form of [password, normaliseOneTimePassword(password), password.toUpperCase()]) {
       expect(sql).not.toContain(form)
     }
 
     const t = await apply(file)
     const res = await signIn(t, password)
     expect(res.statusCode).toBe(303)
-    expect(res.headers.location).toBe('/staff/')
+    // P7: the first sign-in goes to the password page, and every other page sends it there.
+    expect(res.headers.location).toBe('/password/')
     expect(await count(t.db, 'session')).toBe(1)
+    expect(await row(t.db, 'SELECT role, must_change FROM login')).toEqual({
+      role: 'admin',
+      must_change: 1,
+    })
   }, 120_000)
 
   it('criterion 4: a second run for the same name changes the password, lifts a pause and ends the sessions; the key is reused and its step not printed again', async () => {

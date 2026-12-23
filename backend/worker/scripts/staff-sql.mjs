@@ -4,13 +4,16 @@
 // agent or script touching the remote database: it writes a SQL file that the user applies with
 // `wrangler d1 execute`.
 //
-// - It asks for no password. It generates one (128 random bits, password.ts generatePassword) and
-//   prints it once. The password is never written to a file.
-// - The password is stored as `hmac-sha256$salt$mac` keyed by STAFF_PASSWORD_KEY, read from the key
+// - It asks for no password. (cr-8-T12) It generates a one-time password (R51: 10 characters,
+//   password.ts generateOneTimePassword), valid 7 days from when the SQL is applied, and prints it
+//   once. The login must change it at its first sign-in (P7). The password is never written to a
+//   file.
+// - The password is stored as `pbkdf2-sha256$...` (D34) keyed by STAFF_PASSWORD_KEY, read from the key
 //   file (default backend/worker/.staff-key, git-ignored). The first run creates that file: 32
 //   random bytes, base64, mode 0600, and prints once the command that stores it as the Worker
 //   secret through stdin.
-// - The SQL (upsert of the hash, pause lifted, the account's sessions deleted) goes to a mode-0600
+// - The SQL (upsert of an admin login with the hash, must_change and the expiry, pause lifted, the
+//   login's sessions deleted) goes to a mode-0600
 //   file in a new directory under the OS temporary directory. The hash is never printed.
 //
 // The script is run by `npm run staff:sql`, which first compiles the Worker to backend/worker/dist,
@@ -20,9 +23,9 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LIMITS, cleanText, lengthOf } from '@clinic/shared/core'
+import { LIMITS, cleanText, lengthOf, normaliseOneTimePassword } from '@clinic/shared/core'
 import { secretBytes } from '../dist/bytes.js'
-import { generatePassword, hashPassword } from '../dist/password.js'
+import { generateOneTimePassword, hashPassword } from '../dist/password.js'
 
 const USAGE = 'usage: npm run staff:sql -w backend -- <user> [--key <file>]'
 const DEFAULT_KEY = fileURLToPath(new URL('../.staff-key', import.meta.url))
@@ -70,13 +73,18 @@ function readOrCreateKey(path) {
 /** A SQL string literal. The values are a checked user name and a hash of base64url and `$`. */
 const literal = (text) => `'${text.replaceAll("'", "''")}'`
 
-/** The upsert: the hash, the pause lifted, every session of the account ended (R30). */
+/** R51: a one-time password lasts 7 days, counted from when the SQL is applied. */
+const OTP_SECONDS = 7 * 86400
+
+/** The upsert: an admin login holding the one-time password (must_change, its expiry), the pause
+ *  lifted, every session of the login ended (R30, R51, R56). */
 function upsertSql(user, hash) {
   const u = literal(user)
+  const expires = `unixepoch() + ${String(OTP_SECONDS)}`
   return [
-    '-- staff:sql (cr-7-T4; cr-8: an admin login): one login and its new password hash; no password.',
-    `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en) VALUES (${u}, ${literal(hash)}, unixepoch(), 'admin', ${u}, ${u})`,
-    '  ON CONFLICT (sign_in) DO UPDATE SET password_hash = excluded.password_hash, paused_until = NULL;',
+    '-- staff:sql (cr-7-T4; cr-8-T12): one admin login and its one-time password hash; no password.',
+    `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en, must_change, otp_expires_at) VALUES (${u}, ${literal(hash)}, unixepoch(), 'admin', ${u}, ${u}, 1, ${expires})`,
+    `  ON CONFLICT (sign_in) DO UPDATE SET password_hash = excluded.password_hash, must_change = 1, otp_expires_at = ${expires}, paused_until = NULL;`,
     `DELETE FROM session WHERE account_id = (SELECT id FROM login WHERE sign_in = ${u});`,
     '',
   ].join('\n')
@@ -90,8 +98,9 @@ async function main() {
   const keyShown = keyArg ?? DEFAULT_KEY_SHOWN
   const { key, created } = readOrCreateKey(keyPath)
 
-  const password = generatePassword()
-  const hash = await hashPassword(password, key)
+  const password = generateOneTimePassword()
+  const shown = (password.match(/.{1,5}/g) ?? []).join(' ')
+  const hash = await hashPassword(normaliseOneTimePassword(password), key)
   const dir = mkdtempSync(join(tmpdir(), 'clinic-staff-'))
   const file = join(dir, 'staff.sql')
   writeFileSync(file, upsertSql(user, hash), { mode: 0o600, flag: 'wx' })
@@ -106,11 +115,12 @@ async function main() {
     )
   }
   out.push(
-    `Password for ${user}, shown only now (dashes and capitals do not matter):`,
-    `  ${password}`,
+    `One-time password for ${user}, shown only now, valid 7 days (spaces and capitals do not matter);`,
+    'sign in at /sign-in/ and choose a new password of at least 12 characters:',
+    `  ${shown}`,
     '',
-    'Apply the account to the live database:',
-    `  npx wrangler d1 execute clinic --remote --file ${file}`,
+    'Apply the account to the live database (from product/):',
+    `  npx wrangler d1 execute clinic --remote -c deploy/d1-remote.toml --file ${file}`,
     `Then delete ${file}.`,
     '',
   )
