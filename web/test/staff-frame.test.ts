@@ -11,7 +11,12 @@ import { portalPaths, type CoreLang } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, type BuildResult } from '../src/build/build.js'
-import { portalStaffStates, staffStates } from '../src/fixtures/staff.js'
+import {
+  portalStaffChromeOf,
+  type ChromeOf,
+  portalStaffStates,
+  staffStates,
+} from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { staffEn, staffFa } from '../src/i18n/staff.js'
@@ -130,15 +135,61 @@ describe('cr-8-T14a: every cr-7 staff state in the portal chrome', () => {
       expect(href).toMatch(/^\/staff\//)
   })
 
-  it('the one-shot notice replaces cr-7 done, and the ceilings are shown', () => {
+  it('shows the ceilings', () => {
     for (const lang of LANGS) {
-      expect(page(lang, 'portal-staff-day-corrected')).toContain(portalDict(lang).notices.saved)
-      expect(page(lang, 'portal-staff-day-deleted')).toContain(portalDict(lang).notices.deleted)
       const paused = page(lang, 'portal-staff-day-paused')
       const t = lang === 'fa' ? staffFa : staffEn
       expect(paused).toContain(t.bookingsPaused)
       expect(paused).toContain(t.requestsPaused)
     }
+  })
+})
+
+describe('cr-8-T14a, W13 (design-spec "Staff", bug cr-7-sit1-regression-1): the cr-7 notice after an action under the portal chrome', () => {
+  /** The text of every role="status" element in main, outside templates. */
+  const statuses = (html: string) => {
+    const main = /<main\b[\s\S]*?<\/main>/.exec(html)?.[0] ?? ''
+    return [
+      ...main
+        .replace(/<template\b[\s\S]*?<\/template>/g, '')
+        .matchAll(/<(p|div)\b[^>]*role="status"[^>]*>([\s\S]*?)<\/\1>/g),
+    ].map((m) => (m[2] ?? '').replace(/<[^>]+>/g, '').trim())
+  }
+  it('the fixture chrome is as the backend sends it: both StaffChromeVM and PortalChromeVM, with done set', () => {
+    const chrome = portalStaffChromeOf('en', 'assistant')({ done: 'deleted' })
+    expect('me' in chrome && 'lang' in chrome).toBe(true)
+    expect('done' in chrome && chrome.done).toBe('deleted')
+  })
+  it('after a correction: the cr-7 sentence in one role=status notice, in the page language', () => {
+    for (const lang of LANGS) {
+      const t = lang === 'fa' ? staffFa : staffEn
+      expect(statuses(page(lang, 'portal-staff-day-corrected')), lang).toEqual([t.done.corrected])
+    }
+  })
+  it('after a booking is deleted: the booking sentence, never the generic portal one', () => {
+    for (const lang of LANGS) {
+      const t = lang === 'fa' ? staffFa : staffEn
+      expect(statuses(page(lang, 'portal-staff-day-deleted')), lang).toEqual([t.done.deleted])
+    }
+  })
+  it('after a request is deleted, on the requests tab: the request sentence', () => {
+    for (const lang of LANGS) {
+      const t = lang === 'fa' ? staffFa : staffEn
+      expect(statuses(page(lang, 'portal-staff-requests-deleted')), lang).toEqual([
+        t.done.requestDeleted,
+      ])
+    }
+  })
+  it('a portal notice that is not a cr-7 done still shows (the generic notice is kept for others)', () => {
+    const saved: ChromeOf = (extra) => ({
+      ...portalStaffChromeOf('fa', 'assistant')(extra),
+      notice: 'saved',
+    })
+    const state = staffStates(testConfig('sample'), saved, 'saved').find(
+      (x) => x.id === 'saved-day',
+    )
+    const html = state?.render(renderer) ?? ''
+    expect(statuses(html)).toEqual([portalDict('fa').notices.saved])
   })
 })
 

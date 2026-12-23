@@ -557,10 +557,11 @@ export const staffEn: StaffDict = {
     'Today’s limit of online bookings has been reached; the site takes no more bookings until the end of today.',
   requestsPaused:
     'Today’s limit of call requests has been reached; no more requests come from the site until the end of today.',
+  // W13: plain renderings of the design's Persian sentences, for marketing to confirm or replace.
   done: {
-    corrected: 'The correction is saved.',
-    deleted: 'The booking and the patient’s details are deleted.',
-    requestDeleted: 'The request and the patient’s details are deleted.',
+    corrected: 'The correction is saved.', // for marketing (W13)
+    deleted: 'The booking and the patient’s details are deleted.', // for marketing (W13)
+    requestDeleted: 'The request and the patient’s details are deleted.', // for marketing (W13)
   },
   failed: 'Not saved.',
   failedRest: 'Try again. If it still does not work, open the page again.',

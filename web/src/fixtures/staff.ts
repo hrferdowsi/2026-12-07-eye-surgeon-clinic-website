@@ -626,21 +626,32 @@ export function staffStates(
 
 type Who = 'assistant' | 'drFerdousi' | 'admin'
 
-/** (cr-8-T14a) The portal chrome of a staff page for `who`, with a state's changes: the call
- *  request count, the ceilings, and the one-shot notice in place of cr-7's `done`. */
-function portalStaffChrome(lang: CoreLang, who: Who): ChromeOf {
-  return (extra = {}): PortalChromeVM => {
+/** (cr-8-T14a) The chrome of a staff page for `who`, as the Worker sends it since cr-8-T18
+ *  (backend/worker/src/http/staff-kit.ts `chrome`): both the portal's `PortalChromeVM` and cr-7's
+ *  `StaffChromeVM`, with a state's changes: the call request count, the ceilings, and cr-7's
+ *  `done` (W13). A deletion also sets the portal notice `deleted`, as the session holds it; a
+ *  correction sets no portal notice. */
+export function portalStaffChromeOf(
+  lang: CoreLang,
+  who: Who,
+): (extra?: ChromeExtra) => PortalChromeVM & StaffChromeVM {
+  return (extra = {}) => {
     const base = portalChrome(lang, who, {}, portalPaths.staff.today)
+    const newRequests = extra.newRequests ?? 2
+    const done = extra.done ?? null
     return {
       ...base,
-      counts:
-        base.counts === null ? null : { ...base.counts, callRequests: extra.newRequests ?? 2 },
+      counts: base.counts === null ? null : { ...base.counts, callRequests: newRequests },
       bookingsPaused: extra.bookingsPaused ?? false,
       requestsPaused: extra.requestsPaused ?? false,
-      notice: extra.done === 'corrected' ? 'saved' : extra.done === 'deleted' ? 'deleted' : null,
+      notice: done === 'deleted' ? 'deleted' : null,
+      username: base.me.signIn,
+      newRequests,
+      done,
     }
   }
 }
+const portalStaffChrome = (lang: CoreLang, who: Who): ChromeOf => portalStaffChromeOf(lang, who)
 
 /** The ids a doctor's chrome is shown with: the pages a doctor may open (calendar.view and
  *  patients.search), plus closures to show it holds no control. */

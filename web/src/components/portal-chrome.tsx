@@ -174,13 +174,23 @@ function IdleTemplate({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }):
   )
 }
 
-/** The one-shot notice after a successful POST (P12, A6). */
-function OneShot({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): ReactElement | null {
-  if (chrome.notice === null) return null
+/** The one-shot notice after a successful POST (P12, A6); `text`, when given, is the page's own
+ *  sentence in place of the generic one (cr-7's W13 on a staff page). */
+function OneShot({
+  chrome,
+  t,
+  text,
+}: {
+  chrome: PortalChromeVM
+  t: PortalDict
+  text: string | null
+}): ReactElement | null {
+  const words = text ?? (chrome.notice === null ? null : t.notices[chrome.notice])
+  if (words === null) return null
   return (
     <p className="notice" role="status">
       <Icon name="check" />
-      <span>{t.notices[chrome.notice]}</span>
+      <span>{words}</span>
     </p>
   )
 }
@@ -192,6 +202,7 @@ export function PortalFrame({
   minimal = false,
   subnav = null,
   staffMain = false,
+  notice = null,
   children,
 }: {
   ctx: PortalCtx
@@ -204,6 +215,8 @@ export function PortalFrame({
   subnav?: ReactNode
   /** (cr-8-T14a) A cr-7 staff page: forms.js puts its notices in this main region. */
   staffMain?: boolean
+  /** (cr-8-T14a) The page's own one-shot sentence, shown in place of the generic notice. */
+  notice?: string | null
   children: ReactNode
 }): ReactElement {
   const { config, lang } = ctx
@@ -262,7 +275,7 @@ export function PortalFrame({
         tabIndex={-1}
         data-staff-main={staffMain ? '' : undefined}
       >
-        <OneShot chrome={chrome} t={t} />
+        <OneShot chrome={chrome} t={t} text={notice} />
         {children}
       </main>
       <IdleTemplate chrome={chrome} t={t} />

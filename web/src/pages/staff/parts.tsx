@@ -253,7 +253,7 @@ function Templates(): ReactElement {
 }
 
 /** The frame of a signed-in staff page: the portal chrome when the server sends it (cr-8-T14a;
- *  its one-shot notice replaces cr-7's `done`), else the cr-7 staff frame. */
+ *  cr-7's `done` sentence, W13, in its one-shot notice), else the cr-7 staff frame. */
 export function StaffFrame({
   chrome,
   tab,
@@ -265,6 +265,17 @@ export function StaffFrame({
 }): ReactElement {
   const s = useStaff()
   const { t } = s
+  // The Worker sends the cr-7 pages a chrome of both types (cr-8-T18), so `done` comes with the
+  // portal chrome too: its W13 sentence takes the place of the portal's generic notice.
+  const done = 'done' in chrome ? chrome.done : null
+  const doneText =
+    done === null
+      ? null
+      : done === 'corrected'
+        ? t.done.corrected
+        : tab === 'requests'
+          ? t.done.requestDeleted
+          : t.done.deleted
   if (s.portal !== null)
     return (
       <PortalFrame
@@ -273,6 +284,7 @@ export function StaffFrame({
         section={tab === null ? null : SECTION[tab]}
         subnav={<SubTabs tab={tab} />}
         staffMain
+        notice={doneText}
       >
         <Paused chrome={s.portal} />
         {children}
@@ -300,15 +312,9 @@ export function StaffFrame({
       <Tabs chrome={cr7} tab={tab} />
       <main id="main" className="wrap staff-main" tabIndex={-1} data-staff-main="">
         <Paused chrome={cr7} />
-        {cr7.done === null ? null : (
+        {doneText === null ? null : (
           <Notice icon="check" role="status">
-            <p>
-              {cr7.done === 'corrected'
-                ? t.done.corrected
-                : tab === 'requests'
-                  ? t.done.requestDeleted
-                  : t.done.deleted}
-            </p>
+            <p>{doneText}</p>
           </Notice>
         )}
         {children}
