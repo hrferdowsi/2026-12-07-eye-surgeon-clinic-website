@@ -4,6 +4,8 @@ import type {
   AdminActVM,
   AdminAuditVM,
   AdminUsersVM,
+  PortalBookDoneVM,
+  PortalBookVM,
   AdminHomeVM,
   AdminNewUserVM,
   OneTimePasswordVM,
@@ -42,6 +44,8 @@ interface VmOf {
   'admin.newUser': AdminNewUserVM
   'admin.users': AdminUsersVM
   'admin.audit': AdminAuditVM
+  'portal.book': PortalBookVM
+  'portal.bookDone': PortalBookDoneVM
   'portal.home': PortalHomeVM
   'portal.addPerson': PortalAddPersonVM
   'portal.visits': PortalVisitsVM

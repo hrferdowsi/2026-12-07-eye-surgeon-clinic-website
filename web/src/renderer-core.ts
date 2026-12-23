@@ -69,7 +69,11 @@ import {
   PortalVisitsPage,
 } from './pages/portal/patient.js'
 import { PlaceholderPage } from './pages/portal/placeholder.js'
+import { StaffRecordPage } from './pages/staff/record.js'
+import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
+import { StaffLinkPage } from './pages/staff/link.js'
+import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -155,12 +159,23 @@ export function createRendererFrom({
     })
   }
 
-  const error = (vm: ErrorVM, lang: Lang): string =>
-    page(
+  // (bug cr-8-sit4-accessibility-1, openapi 1.13.0) With `chrome`, the portal document in
+  // `chrome.lang` with the acting banner, sections and "Sign out"; else the public error page.
+  const error = (vm: ErrorVM, lang: Lang): string => {
+    const chrome = vm.chrome
+    if (chrome !== undefined)
+      return portalPage(
+        chrome.lang,
+        portalErrorHeading(vm, chrome.lang),
+        (ctx) => createElement(PortalErrorPage, { ctx, vm, chrome }),
+        { session: true, account: false },
+      )
+    return page(
       lang,
       { title: errorHeading(vm, lang), pageType: null, languages: keyAlternates(paths.home) },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
+  }
 
   // Staff pages (W9): the staff stylesheet, never indexed, forms.js for the dialogs and the 15 s
   // rule; no site.js (no menu or scroll motion on the staff side).
@@ -326,7 +341,12 @@ export function createRendererFrom({
       bookDone: later('bookDone', 'visits'),
     },
     staffPortal: {
-      link: later('link', 'staffVisits'),
+      link: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.linkHeading,
+          (ctx) => createElement(StaffLinkPage, { ctx, vm }),
+        ),
       newPatient: (vm) =>
         staffDoc(
           vm.chrome,
@@ -340,12 +360,22 @@ export function createRendererFrom({
           () => createElement(StaffSimilarPage, { vm }),
         ),
       oneTimePassword: otp,
-      record: later('staffRecord', 'patients'),
+      record: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.rec.title,
+          () => createElement(StaffRecordPage, { vm }),
+        ),
       versions: later('versions', 'patients'),
       messages: later('messages', 'messages'),
       thread: later('thread', 'messages'),
       followUps: later('followUps', 'staffVisits'),
-      doctors: later('doctors', 'hours'),
+      doctors: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.hoursHeading,
+          () => createElement(StaffDoctorsPage, { vm }),
+        ),
       adminRequests: later('adminRequests', 'requests'),
       changeRequests: later('changeRequests', 'requests'),
     },

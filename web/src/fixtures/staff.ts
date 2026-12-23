@@ -18,7 +18,12 @@ import {
   type SiteConfig,
   type StaffChromeVM,
   type StaffDayVM,
+  type StaffDoctorsVM,
+  type StaffLinkVM,
   type StaffNewPatientVM,
+  type StaffRecordVM,
+  type StaffRef,
+  type VisitStatus,
 } from '@clinic/shared/core'
 import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
 import type { WebRenderer } from '../renderer-core.js'
@@ -921,6 +926,411 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
   ]
 }
 
+/** (cr-8-T15b) A record (S46, S48; DS-60, DS-63; R54, R66; staff.fa.html#rec-details, #issue):
+ *  its details for an assistant (unchecked, with an allergy, a pathway stage and an earlier
+ *  number), the same for a doctor (no control), refused; its linked accounts for an assistant (a
+ *  self account and a mother's waiting for her first password), for a doctor, refused (the tick
+ *  missing, the account already linked) and with none (the patient's own account offered). */
+function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
+  const [mother] = PATIENT_ROWS
+  if (mother === undefined) return []
+  const patient: StaffRecordVM['patient'] = {
+    ...mother,
+    verified: false,
+    allergy: true,
+    age: 38,
+    mergedNumbers: [PATIENT_NUMBERS.mergedAlias],
+  }
+  const lists = {
+    insurers: {
+      basic: config.portal.insurers.basic.map((i) => i.key),
+      supplementary: config.portal.insurers.supplementary.map((i) => i.key),
+    },
+    provinces: config.portal.provinces.map((p) => p.key),
+  }
+  const details = {
+    first: mother.first,
+    last: mother.last,
+    father: lang === 'fa' ? 'محمود' : 'Mahmoud',
+    nid: '0012345679',
+    passport: '',
+    nationality: '',
+    birth: '1988-04-02',
+    sex: 'female',
+    tel: PHONES.mobile,
+    landline: null,
+    email: '',
+    province: config.portal.provinces[0]?.key ?? '',
+    city: lang === 'fa' ? 'تهران' : 'Tehran',
+    address: lang === 'fa' ? 'خیابان نمونه، پلاک ۷' : '7 Sample Street',
+    postal: '1234567890',
+    emName: lang === 'fa' ? 'زهرا نمونه' : 'Zahra Sample',
+    emRel: lang === 'fa' ? 'خواهر' : 'sister',
+    emTel: PHONES.mobile2,
+    insurer: config.portal.insurers.basic[0]?.key ?? '',
+    insuranceNo: '0012345678',
+    supp: '',
+    suppNo: '',
+    lang: 'fa',
+    source: 'doctor',
+    refName: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
+  } as const
+  const vm = (who: 'assistant' | 'drFerdousi', body: StaffRecordVM['body']): StaffRecordVM => ({
+    chrome: portalStaffChromeOf(lang, who)(),
+    patient,
+    sections: ['details', 'links'],
+    body,
+    admin: false,
+  })
+  const form = (extra: Partial<FormState<never>> = {}): FormState<never> => ({
+    token: '',
+    values: {},
+    errors: [],
+    problem: null,
+    ...extra,
+  })
+  const detailsBody = (canEdit: boolean, f = form()): StaffRecordVM['body'] => ({
+    section: 'details',
+    details,
+    form: f,
+    canEdit,
+    ...lists,
+  })
+  const self = {
+    login: { id: 41, signIn: PATIENT_NUMBERS.mother, email: '', status: 'active' as const },
+    relationship: 'self' as const,
+  }
+  const parent = {
+    login: {
+      id: 42,
+      signIn: 'parent.sample@example.com',
+      email: 'parent.sample@example.com',
+      status: 'must_change' as const,
+    },
+    relationship: 'mother' as const,
+  }
+  type LinksForm = Extract<StaffRecordVM['body'], { section: 'links' }>['form']
+  const linksBody = (
+    canEdit: boolean,
+    f: Partial<LinksForm> = {},
+    links = [self, parent],
+  ): StaffRecordVM['body'] => ({
+    section: 'links',
+    links: links.map((l) => ({ ...l, canIssuePassword: canEdit })),
+    canEdit,
+    canGiveOwnLogin: canEdit && !links.some((l) => l.relationship === 'self'),
+    form: { token: 'fixture-token-links', values: {}, errors: [], problem: null, ...f },
+  })
+  return [
+    {
+      id: 'record-details',
+      label: 'cr-8-T15b, S48, DS-63: a record’s head and details, for an assistant',
+      render: (r) => r.staffPortal.record(vm('assistant', detailsBody(true))),
+    },
+    {
+      id: 'record-details-doctor',
+      label: 'cr-8-T15b, DS-60: a record’s details for a doctor: no edit or check control',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', detailsBody(false))),
+    },
+    {
+      id: 'record-details-invalid',
+      label: 'cr-8-T15b, S48: the correction refused: the form open with its summary',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            detailsBody(
+              true,
+              form({
+                values: { first: '', last: details.last, nid: '0012345670' },
+                errors: [
+                  { field: 'first', code: 'required' },
+                  { field: 'nid', code: 'checksum' },
+                ],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-links',
+      label: 'cr-8-T15b, S48, R54: the linked accounts, for an assistant',
+      render: (r) => r.staffPortal.record(vm('assistant', linksBody(true))),
+    },
+    {
+      id: 'record-links-doctor',
+      label: 'cr-8-T15b, DS-60: the linked accounts for a doctor: no link or password control',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', linksBody(false))),
+    },
+    {
+      id: 'record-links-tick',
+      label: 'cr-8-T15b, S46, R54, BA-43: a password asked for without the tick',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', linksBody(true, { errors: [{ field: 'checked', code: 'required' }] })),
+        ),
+    },
+    {
+      // (change request issue-password-which-login) The 422 names the account it was for.
+      id: 'record-links-tick-one',
+      label: 'cr-8-T15b, R54: the tick missing on the second account’s form: only that form open',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            linksBody(true, {
+              values: { login: String(parent.login.id) },
+              errors: [{ field: 'checked', code: 'required' }],
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-links-problem',
+      label: 'cr-8-T15b: linking an account already linked',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            linksBody(true, { problem: 'already_linked', values: { login: parent.login.signIn } }),
+          ),
+        ),
+    },
+    {
+      id: 'record-links-none',
+      label: 'cr-8-T15b, R66: no account linked: the patient’s own account offered',
+      render: (r) => r.staffPortal.record(vm('assistant', linksBody(true, {}, []))),
+    },
+  ]
+}
+
+/** (cr-8-T19) The day list with the six statuses (DS-67), a booking not linked to a record, a
+ *  refused state change (1.9.0 problem), one doctor's day, a refused "go to date"; the check-in
+ *  link page (DS-68) with likely records, with none, after a search and refused; the doctors'
+ *  hours, and refused. `who` is the assistant or Dr Ferdousi (DS-60: no check-in, cancel,
+ *  booking, closing or payment control for a doctor). */
+function visitStates(
+  config: SiteConfig,
+  lang: CoreLang,
+  who: 'assistant' | 'drFerdousi',
+): PortalStaffState[] {
+  const chrome = portalStaffChromeOf(lang, who)()
+  const dr1: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const opt: StaffRef = {
+    id: 3,
+    name: lang === 'fa' ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+    role: 'doctor',
+    title: 'optometrist',
+  }
+  const [mother, loose, adult] = PATIENT_ROWS
+  const row = (
+    hhmm: string,
+    status: VisitStatus,
+    extra: Partial<BookingRowVM & BookingRowPortalFields> = {},
+  ): DayRowVM => ({
+    kind: 'booking',
+    booking: {
+      ...booking(config, at(DAY, hhmm), {
+        status: status === 'cancelled' ? 'cancelled' : 'booked',
+      }),
+      doctor: dr1,
+      patient: mother ?? null,
+      visitStatus: status,
+      arrivedAt:
+        status === 'booked' || status === 'no_show' || status === 'cancelled'
+          ? null
+          : at(DAY, '16:08'),
+      patientNumberHint: null,
+      surgeryHint: null,
+      referralName: '',
+      payment:
+        status === 'seen'
+          ? { state: 'paid', amount: 450_000 }
+          : status === 'arrived'
+            ? { state: 'unpaid', amount: null }
+            : null,
+      fee: null,
+      bookedBy: 'guest',
+      ...extra,
+    },
+  })
+  const rows: DayRowVM[] = [
+    row('16:00', 'seen'),
+    row('16:15', 'in_exam', { patient: loose ?? null }),
+    row('16:30', 'arrived', { patient: adult ?? null }),
+    row('16:45', 'booked', {
+      patient: null,
+      name: 'سارا نادری',
+      confirmed: false,
+      surgeryHint: 'unsure',
+      referralName: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
+      patientNumberHint: PATIENT_NUMBERS.adult,
+      note: SCRIPT_NOTE,
+    }),
+    { kind: 'free', slot: `${DAY}T17:00`, startsAt: at(DAY, '17:00'), bookable: true },
+    // Confirmed, made at the desk, in Arabic: the row says all three (R31, R34 criterion 6, R35).
+    row('17:15', 'booked', { doctor: opt, confirmed: true, source: 'staff', lang: 'ar' }),
+    row('17:30', 'no_show'),
+    row('17:45', 'cancelled', { patient: null, name: 'علی موسوی', cancelledBy: 'staff' }),
+  ]
+  const day: StaffDayVM = {
+    chrome,
+    doctor: null,
+    doctors: [dr1, opt],
+    date: DAY,
+    today: DAY,
+    previous: '2026-12-09',
+    next: '2026-12-14',
+    officeDay: true,
+    rows,
+    counts: { booked: 6, free: 1, unconfirmed: 1 },
+    problem: null,
+    form: { token: '', values: {}, errors: [], problem: null },
+  }
+  const unlinked =
+    rows[3]?.kind === 'booking' ? (rows[3].booking as BookingRowVM & BookingRowPortalFields) : null
+  if (unlinked === null || adult === undefined || loose === undefined)
+    throw new Error('fixture: the unlinked row and two patient rows')
+  const link = (extra: Partial<StaffLinkVM> = {}): StaffLinkVM => ({
+    chrome,
+    booking: unlinked,
+    likely: [
+      { ...adult, matched: ['name', 'tel', 'number_hint'] },
+      { ...loose, matched: ['name'] },
+    ],
+    results: null,
+    form: { token: '', values: {}, errors: [], problem: null },
+    ...extra,
+  })
+  const doctors = (form: StaffDoctorsVM['form']): StaffDoctorsVM => ({
+    chrome,
+    doctors: [
+      {
+        doctor: dr1,
+        active: true,
+        configured: true,
+        hours: (['sat', 'mon', 'wed'] as const).map((d) => ({
+          day: d,
+          opens: '16:00',
+          closes: '19:30',
+        })),
+        slotMinutes: 15,
+      },
+      { doctor: opt, active: true, configured: false, hours: [], slotMinutes: 20 },
+    ],
+    form,
+  })
+  const p = who === 'assistant' ? 'portal-staff' : 'portal-doctor'
+  const states: PortalStaffState[] = [
+    {
+      id: `${p}-visits`,
+      label: 'cr-8-T19, DS-67: the day with the six statuses',
+      render: (r) => r.staff.day(day),
+    },
+    {
+      id: `${p}-visits-problem`,
+      label: 'cr-8-T19 (1.9.0): "seen" refused, the booking not linked',
+      render: (r) => r.staff.day({ ...day, problem: 'not_linked' }),
+    },
+    {
+      id: `${p}-visits-doctor`,
+      label: 'cr-8-T19, DS-69: one doctor’s day',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          doctor: dr1,
+          rows: rows.filter(
+            (x) =>
+              x.kind !== 'booking' ||
+              x.booking.id !== (rows[5]?.kind === 'booking' ? rows[5].booking.id : 0),
+          ),
+        }),
+    },
+    {
+      // (bugs cr-8-T29-regression-2 and -3) The optometrist's own list: a routine eye check, a
+      // check-up after an operation, and a free time whose actions are the optometrist's.
+      id: `${p}-visits-optometrist`,
+      label: 'BA-60, BA-61: the optometrist’s day, the routine and post-operation reasons',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          doctor: opt,
+          rows: [
+            row('16:00', 'booked', { doctor: opt, reason: 'routine' }),
+            row('16:20', 'arrived', { doctor: opt, reason: 'post-op', patient: adult }),
+            { kind: 'free', slot: `${DAY}T16:40`, startsAt: at(DAY, '16:40'), bookable: true },
+          ],
+          counts: { booked: 2, free: 1, unconfirmed: 0 },
+        }),
+    },
+  ]
+  if (who === 'drFerdousi') return states
+  return [
+    ...states,
+    {
+      id: `${p}-visits-go-invalid`,
+      label: 'cr-8-T19 (1.9.0): "go to date" refused',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          form: {
+            token: '',
+            values: { year: '1405', month: '13', day: '40' },
+            errors: [{ field: 'month', code: 'invalid' }],
+            problem: null,
+          },
+        }),
+    },
+    {
+      id: 'link',
+      label: 'cr-8-T19, DS-68: which record is this booking?',
+      render: (r) => r.staffPortal.link(link()),
+    },
+    {
+      id: 'link-none',
+      label: 'cr-8-T19, DS-68: no likely record, nothing found by the search',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            likely: [],
+            results: [],
+            form: { token: '', values: { q: 'ناشناس' }, errors: [], problem: null },
+          }),
+        ),
+    },
+    {
+      id: 'link-problem',
+      label: 'cr-8-T19: the booking is already linked (409)',
+      render: (r) =>
+        r.staffPortal.link(
+          link({ form: { token: '', values: {}, errors: [], problem: 'already_linked' } }),
+        ),
+    },
+    {
+      id: 'doctors',
+      label: 'cr-8-T19, S43: the doctors’ hours',
+      render: (r) =>
+        r.staffPortal.doctors(doctors({ token: '', values: {}, errors: [], problem: null })),
+    },
+    {
+      id: 'doctors-invalid',
+      label: 'cr-8-T19: hours refused (422)',
+      render: (r) =>
+        r.staffPortal.doctors(
+          doctors({
+            token: '',
+            values: { slot_minutes: '7' },
+            errors: [
+              { field: 'hours', code: 'invalid' },
+              { field: 'slot_minutes', code: 'invalid' },
+            ],
+            problem: null,
+          }),
+        ),
+    },
+  ]
+}
+
 /** The ids a doctor's chrome is shown with: the pages a doctor may open (calendar.view and
  *  patients.search), plus closures to show it holds no control. */
 const DOCTOR_PAGES = ['day', 'day-empty', 'requests', 'find', 'patients-none', 'week', 'closures']
@@ -942,5 +1352,8 @@ export function portalStaffStates(config: SiteConfig, lang: CoreLang): PortalSta
       'requests',
     ]),
     ...recordStates(config, lang),
+    ...recordPageStates(config, lang),
+    ...visitStates(config, lang, 'assistant'),
+    ...visitStates(config, lang, 'drFerdousi'),
   ]
 }

@@ -595,6 +595,14 @@ html[lang='en'] .signin bdi {
   color: var(--leaf-700);
   flex: none;
 }
+/* the danger notice of parts.css, which the rule above would otherwise override */
+.notice.notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.notice.notice--danger .icon {
+  color: var(--danger);
+}
 /* focus moved by script to a page's main region or heading (a refused form, a once-only page) */
 .portal-main:focus,
 .portal-main h1:focus {
@@ -738,6 +746,111 @@ a.back {
   white-space: normal;
   min-width: 0;
 }
+/* (cr-8-T15b) The record (staff.fa.html#rec-details, #issue): its sections as tabs flush with
+   the page; "Not recorded" in the ordinary weight; an account's password form, once open, takes
+   the whole width of its entry, and its controls line up with the entry's text. */
+.tabs--rec {
+  padding-inline: 0;
+  margin-block-end: 16px;
+}
+/* DS-63: the allergy alert in the danger colours on every section (the staff stylesheet's
+   .notice would otherwise paint it cream). */
+.rechead .notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.rechead .notice--danger .icon {
+  color: var(--danger);
+}
+.btn-row > .rec-edit[open] {
+  flex-basis: 100%;
+  order: 1;
+}
+.kv dd.unset {
+  font-weight: 400;
+}
+/* DS-52: an account's email or number breaks rather than push the page sideways at 200% text. */
+.entry__head bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entry__act > .issue[open] {
+  flex-basis: 100%;
+}
+.entry__act > .more > summary {
+  padding-inline: 12px;
+}
+.issue__form {
+  max-width: 36rem;
+  padding-inline-start: 12px;
+}
+.rec-edit[open] > .form {
+  margin-block-start: 8px;
+}
+
+/* (cr-8-T19) The move control folded in a day row; the doctors' hours form, a weekday a line. */
+.move > summary {
+  min-height: 32px;
+  font-size: var(--t-small);
+}
+.move__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.move__form .label {
+  flex-basis: 100%;
+}
+.move__form .input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.hours__day {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.hours__pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hours__pair > .field {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+/* a summary's words wrap at 200% text (DS-52) */
+.more > summary > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.more > summary bdi {
+  white-space: normal;
+}
+/* (cr-8-T19) A booked row has up to four controls and the move: on a wide screen they wrap in
+   a column of their own rather than squeeze the visit's details. */
+@media (min-width: 64rem) {
+  .row__act {
+    max-width: 22rem;
+    justify-content: flex-end;
+  }
+  .move {
+    flex-basis: 100%;
+    text-align: end;
+  }
+  .move__form {
+    justify-content: flex-end;
+  }
+}
+/* (cr-8-T19, DS-52) Below the wide layout a visit's controls take the whole row under the time and
+   the details: at 320 px and 200% text "Gone in for examination" is wider than the details
+   column, and a word is not broken. */
+@media (max-width: 63.99rem) {
+  .row__act--full {
+    grid-column: 1 / -1;
+  }
+}
 /* (cr-8-T27) The patient page (patient.fa.html): a person card that switches is a button styled
    as the cards (DS-65); the next visit as the mockup's dark panel; "Not recorded" in the ordinary
    weight; the office phone beside "Book a visit". */
@@ -797,9 +910,6 @@ p.people__card {
 .portal-main h1 bdi {
   white-space: normal;
   overflow-wrap: anywhere;
-}
-.kv dd.unset {
-  font-weight: 400;
 }
 .sat__legend {
   font-size: 1.25rem;

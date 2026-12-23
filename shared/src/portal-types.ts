@@ -5,6 +5,7 @@ import type {
   AllLang,
   BookingRowVM,
   CoreLang,
+  FieldError,
   FormState,
   FormValues,
   HeardFrom,
@@ -559,9 +560,10 @@ export type RecordSection =
       insurers: { basic: string[]; supplementary: string[] }
       provinces: string[]
     }
-  | { section: 'visits'; visits: VisitWithMoneyVM[]; form: FormState<never> }
-  | { section: 'care'; entries: EntryVM[]; headings: string[]; form: FormState<never> }
-  | { section: 'private'; entries: EntryVM[]; form: FormState<never> }
+  // (1.13.0, change requests payment-not-checked-in, note-409-problem) the 409 problems.
+  | { section: 'visits'; visits: VisitWithMoneyVM[]; form: FormState<'not_checked_in'> }
+  | { section: 'care'; entries: EntryVM[]; headings: string[]; form: FormState<'withdrawn'> }
+  | { section: 'private'; entries: EntryVM[]; form: FormState<'withdrawn'> }
   | { section: 'messages'; messages: StaffMessageVM[]; staff: StaffRef[]; form: FormState<never> }
   | {
       section: 'talk'
@@ -674,6 +676,9 @@ export interface AdminUsersVM {
   pages: number
   total: number
   filter: FormValues
+  /** (1.13.0, change request admin-filter-errors) The filter's field errors on its 422; absent or
+   *  [] otherwise. Optional, as every cr-8 addition, until the backend sets it. */
+  errors?: FieldError[]
 }
 export interface AdminNewUserVM {
   chrome: PortalChromeVM
@@ -712,6 +717,8 @@ export interface AdminAuditVM {
   page: number
   pages: number
   filter: FormValues
+  /** (1.13.0) As AdminUsersVM.errors. */
+  errors?: FieldError[]
 }
 export interface AdminFiguresVM {
   chrome: PortalChromeVM
