@@ -27,7 +27,10 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* position: the count's visually hidden text is placed absolutely; without a positioned strip
+   it escapes the scrolling box and widens the page at 200% text (bug cr-8-sit1-accessibility-3). */
 .tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -48,6 +51,14 @@
   font-weight: 600;
   font-size: 1rem;
   border-block-end: 3px solid transparent;
+}
+/* A name or a note the office typed (bdi keeps one line by default) wraps rather than widen the
+   page at 200% text, even when it is one very long word (bug cr-8-sit1-accessibility-3). */
+.name-wrap,
+.row__name bdi,
+.row bdi[dir='auto'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .tabs a[aria-current] {
   color: var(--ink);
@@ -84,9 +95,12 @@
 .rows {
   border-block-start: 2px solid var(--leaf-700);
 }
+/* The time column is 3.75rem at the default size; with the text enlarged on a phone it gives way
+   to the time's own width, so the details keep room for a whole number (DS-30's technique;
+   bug cr-8-sit1-accessibility-3). */
 .row {
   display: grid;
-  grid-template-columns: 3.75rem minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, clamp(0px, 100vw - 16rem, 3.75rem)) minmax(0, 1fr);
   gap: 8px 12px;
   padding-block: 12px;
   border-block-end: 1px solid var(--rule);
