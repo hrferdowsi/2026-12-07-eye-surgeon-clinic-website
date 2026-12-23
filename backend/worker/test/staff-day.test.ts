@@ -646,3 +646,17 @@ describe('B15: the notice after a correction or deletion, and closing from the d
     ])
   })
 })
+
+describe('cr-8-sit2-pen-01: the day page at the end of the calendar (openapi components/parameters/date)', () => {
+  it('cr-8-T18: 9999-12-31 has no next day: 404 (not 500), also for one doctor and on /en; 9999-12-30 is 200', async () => {
+    const s = await portalAs(d1(), 'doctor')
+    expect((await s.get('/staff/day/9999-12-30/')).statusCode).toBe(200)
+    for (const url of [
+      '/staff/day/9999-12-31/',
+      '/staff/day/9999-12-31/1/',
+      '/en/staff/day/9999-12-31/',
+    ]) {
+      expect((await s.get(url)).statusCode, url).toBe(404)
+    }
+  })
+})
