@@ -24,6 +24,7 @@ import {
   type PatientRowVM,
   type StaffBookingFormVM,
 } from '@clinic/shared/core'
+import { audit } from '../audit.js'
 import { bookingById, confirmBooking, patientById, requestById } from '../db/index.js'
 import {
   calendarOf,
@@ -124,7 +125,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
     const id = idOf(params.id)
     const booking = id === null ? null : await bookingById(ctx.db, id)
     if (id === null || booking === null) return notFound(ctx, lang)
-    await confirmBooking(ctx.db, id, ctx.now)
+    // (cr-8-sit3-pen-01, P14) Audited only when this request confirmed it.
+    await confirmBooking(ctx.db, id, ctx.now, [
+      audit(ctx, 'booking_confirm', {
+        patient: booking.patient_id,
+        fields: ['confirmed_at'],
+        afterChange: true,
+      }),
+    ])
     return seeOther(dayOf(booking.starts_at))
   })
   onlyMethods(routes, confirmPath, true)
@@ -136,7 +144,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
   })
   staffPost(routes, cancelPath, 'visits.check_in', async ({ ctx, params, body, session }) => {
     const id = idOf(params.id)
-    if (id === null || (await bookingById(ctx.db, id)) === null) return notFound(ctx, lang)
+    const found = id === null ? null : await bookingById(ctx.db, id)
+    if (id === null || found === null) return notFound(ctx, lang)
     const free = one(body, 'free')
     if (free !== 'open' && free !== 'closed') {
       return question(ctx, 422, id, [{ field: 'free', code: free === '' ? 'required' : 'invalid' }])
@@ -147,6 +156,16 @@ function register(routes: RouteTable, lang: CoreLang): void {
       id,
       free === 'closed',
       session.actingAs ?? session.loginId,
+      // (cr-8-sit3-pen-01, P14) After the cancel (and its closure): one line each, only when the
+      // cancel changed the booking.
+      [
+        audit(ctx, 'booking_cancel', {
+          patient: found.patient_id,
+          fields: ['status'],
+          afterChange: true,
+        }),
+        ...(free === 'closed' ? [audit(ctx, 'closure_create', { afterChange: true })] : []),
+      ],
     )
     if (result.kind === 'none') return notFound(ctx, lang)
     const b = result.booking
@@ -299,6 +318,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         heardFrom,
         referralName: cr8.data.referralName,
         bookedBy: session.actingAs ?? session.loginId,
+        // (cr-8-sit3-pen-01, P14) Written with the booking, or not at all.
+        after: [audit(ctx, 'booking_create', { patient: patientId, afterChange: true })],
       })
       switch (result.kind) {
         case 'no_request':

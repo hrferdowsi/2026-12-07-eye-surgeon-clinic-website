@@ -10,6 +10,7 @@ import {
   type FormValues,
   type CoreLang,
 } from '@clinic/shared/core'
+import { audit } from '../audit.js'
 import { doctorById } from '../db/index.js'
 import {
   allCalendars,
@@ -88,7 +89,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
         ]
         return closures(ctx, lang, 422, { ...form.values, doctor: doctorText }, errors)
       }
-      await closeSpan(ctx.db, ctx.now, form.data, session.actingAs ?? session.loginId, doctorId)
+      // (cr-8-sit3-pen-01, P14) The audit line is written in the closure's batch.
+      await closeSpan(ctx.db, ctx.now, form.data, session.actingAs ?? session.loginId, doctorId, [
+        audit(ctx, 'closure_create', { afterChange: true }),
+      ])
       // `back` is an enum, never a path: only `day` changes the answer (no open redirect).
       const back =
         one(body, 'back') === 'day' ? inLang(lang, paths.staff.day(form.data.date)) : null
@@ -100,7 +104,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
   getRedirect(routes, reopenPath, inLang(lang, paths.staff.closures()))
   staffPost(routes, reopenPath, 'calendar.hours', async ({ ctx, params }) => {
     const id = idOf(params.id)
-    if (id === null || !(await reopen(ctx.db, id))) return notFound(ctx, lang)
+    const line = audit(ctx, 'closure_reopen', { afterChange: true })
+    if (id === null || !(await reopen(ctx.db, id, [line]))) return notFound(ctx, lang)
     return seeOther(inLang(lang, paths.staff.closures()))
   })
   onlyMethods(routes, reopenPath, true)

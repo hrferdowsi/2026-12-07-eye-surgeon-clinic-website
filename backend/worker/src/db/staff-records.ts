@@ -3,10 +3,24 @@
 // find capped at FIND_LIMIT. A change that writes more than one row is one batch, each dependent
 // write guarded in its own WHERE and its `changes` checked (standards 13f).
 import type { HeardFrom, Lang } from '@clinic/shared/core'
-import type { D1Database } from '../bindings.js'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { bookingInsert, type NewBooking } from './bookings.js'
 import type { NewClosure } from './closures.js'
 import { all, changes, first, insertedId, uniqueColumn, type Inserted } from './run.js'
+
+/** (cr-8-sit3-pen-01; openapi 1.11.0 P13, P14) Statements run after a write in its batch: the
+ *  write's audit line, guarded by `afterChange` so a write that changed nothing leaves none. */
+type After = readonly D1PreparedStatement[]
+
+/** One write and what follows it, in one batch; the rows the write changed. */
+async function changedWith(
+  db: D1Database,
+  write: D1PreparedStatement,
+  after: After,
+): Promise<number> {
+  const [result] = await db.batch([write, ...after])
+  return result?.meta.changes ?? 0
+}
 
 /** A booking as the staff see it: every column but the view key and the form token. */
 export interface BookingRow {
@@ -134,14 +148,16 @@ export async function anyBookingFrom(db: D1Database, at: number): Promise<boolea
 }
 
 /** R32: confirmed once, for every account. Returns false when it already was. */
-export async function confirmBooking(db: D1Database, id: number, at: number): Promise<boolean> {
-  const n = await changes(
-    db,
-    'UPDATE booking SET confirmed_at = ?2 WHERE id = ?1 AND confirmed_at IS NULL',
-    id,
-    at,
-  )
-  return n === 1
+export async function confirmBooking(
+  db: D1Database,
+  id: number,
+  at: number,
+  after: After = [],
+): Promise<boolean> {
+  const write = db
+    .prepare('UPDATE booking SET confirmed_at = ?2 WHERE id = ?1 AND confirmed_at IS NULL')
+    .bind(id, at)
+  return (await changedWith(db, write, after)) === 1
 }
 
 /** R34, a booking taken by the office, in one batch when it comes from a request: the guarded
@@ -151,6 +167,7 @@ export async function insertStaffBooking(
   db: D1Database,
   row: NewBooking,
   requestId: number | null,
+  after: After = [],
 ): Promise<Inserted> {
   const statements = [bookingInsert(db, row, null, requestId)]
   if (requestId !== null) {
@@ -166,7 +183,7 @@ export async function insertStaffBooking(
   }
   let results
   try {
-    results = await db.batch(statements)
+    results = await db.batch([...statements, ...after])
   } catch (err) {
     const column = uniqueColumn(err, 'booking')
     if (column === null) throw err
@@ -189,6 +206,7 @@ export async function cancelByStaffBatch(
   booking: { id: number; reference: string },
   at: number,
   closure: NewClosure | null,
+  after: After = [],
 ): Promise<boolean> {
   const statements = [
     db
@@ -217,7 +235,7 @@ export async function cancelByStaffBatch(
         ),
     )
   }
-  const [cancelled, closed] = await db.batch(statements)
+  const [cancelled, closed] = await db.batch([...statements, ...after])
   if (cancelled?.meta.changes !== 1) return false
   if (closure !== null && closed?.meta.changes !== 1) {
     throw new Error('closure: the booking was cancelled but its time was not closed')
@@ -229,24 +247,26 @@ export async function editBooking(
   db: D1Database,
   id: number,
   details: { name: string; phone: string; is_child: 0 | 1; age: number | null; note: string },
+  after: After = [],
 ): Promise<void> {
-  await changes(
-    db,
-    'UPDATE booking SET name = ?2, phone = ?3, is_child = ?4, age = ?5, note = ?6 WHERE id = ?1',
-    id,
-    details.name,
-    details.phone,
-    details.is_child,
-    details.age,
-    details.note,
-  )
+  const write = db
+    .prepare(
+      'UPDATE booking SET name = ?2, phone = ?3, is_child = ?4, age = ?5, note = ?6 WHERE id = ?1',
+    )
+    .bind(id, details.name, details.phone, details.is_child, details.age, details.note)
+  await changedWith(db, write, after)
 }
 
 /** R37: the row and the patient's details at once. A request made into it keeps no link.
  *  (cr-8, R64) A booking linked to a record is a visit and is never deleted: the delete is
  *  guarded, and false then. */
-export async function deleteBooking(db: D1Database, id: number): Promise<boolean> {
-  return (await changes(db, 'DELETE FROM booking WHERE id = ?1 AND patient_id IS NULL', id)) === 1
+export async function deleteBooking(
+  db: D1Database,
+  id: number,
+  after: After = [],
+): Promise<boolean> {
+  const write = db.prepare('DELETE FROM booking WHERE id = ?1 AND patient_id IS NULL').bind(id)
+  return (await changedWith(db, write, after)) === 1
 }
 
 export function requestById(db: D1Database, id: number): Promise<RequestRow | null> {
@@ -296,18 +316,32 @@ export async function newRequestCount(db: D1Database): Promise<number> {
 }
 
 /** `called` only from `new`: a closed request stays closed. */
-export async function markRequestCalled(db: D1Database, id: number): Promise<void> {
-  await changes(db, "UPDATE request SET status = 'called' WHERE id = ?1 AND status = 'new'", id)
+export async function markRequestCalled(
+  db: D1Database,
+  id: number,
+  after: After = [],
+): Promise<void> {
+  const write = db
+    .prepare("UPDATE request SET status = 'called' WHERE id = ?1 AND status = 'new'")
+    .bind(id)
+  await changedWith(db, write, after)
 }
 
-/** `closed_at` is set once and kept on a repeat. */
-export async function markRequestClosed(db: D1Database, id: number, at: number): Promise<void> {
-  await changes(
-    db,
-    "UPDATE request SET status = 'closed', closed_at = coalesce(closed_at, ?2) WHERE id = ?1",
-    id,
-    at,
-  )
+/** `closed_at` is set once and kept on a repeat; a repeat changes no row (cr-8-sit3-pen-01: so
+ *  it writes no audit line either). */
+export async function markRequestClosed(
+  db: D1Database,
+  id: number,
+  at: number,
+  after: After = [],
+): Promise<void> {
+  const write = db
+    .prepare(
+      `UPDATE request SET status = 'closed', closed_at = coalesce(closed_at, ?2)
+       WHERE id = ?1 AND status <> 'closed'`,
+    )
+    .bind(id, at)
+  await changedWith(db, write, after)
 }
 
 export async function editRequest(

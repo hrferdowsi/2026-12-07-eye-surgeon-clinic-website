@@ -46,3 +46,13 @@ export function auditStatement(db: D1Database, row: AuditRow): D1PreparedStateme
       row.fields,
     )
 }
+
+/** (change request act-reason-audit; migration 0004) The acting reason, kept with the `act_start`
+ *  line written just before it in the same batch: written only when that line was. */
+export function actReasonStatement(db: D1Database, reason: string): D1PreparedStatement {
+  return db
+    .prepare(
+      'INSERT INTO act_reason (audit_id, reason) SELECT last_insert_rowid(), ?1 WHERE changes() = 1',
+    )
+    .bind(reason)
+}

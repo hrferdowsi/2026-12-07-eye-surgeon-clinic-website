@@ -69,7 +69,7 @@ const TABLES = [
 
 describe('cr-8-T3: 0003 on an empty database', () => {
   it('makes every table of architecture section 4, doctor 1, the four triggers, and drops staff_account', async () => {
-    const { db } = await database()
+    const { db } = await database('0003_portal.sql')
     expect(await names(db, 'table')).toEqual(TABLES)
     expect(await names(db, 'trigger')).toEqual([
       'audit_no_delete',

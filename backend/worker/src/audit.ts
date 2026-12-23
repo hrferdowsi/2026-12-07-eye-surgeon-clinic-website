@@ -40,6 +40,18 @@ export type AuditAction =
   | 'act_end'
   // cr-8-T17b: a booking moved to another doctor at the same time (R68).
   | 'booking_move'
+  // cr-8-sit3-pen-01 (openapi 1.11.0 P13, P14): every staff write on the calendar and requests,
+  // so a write made while acting is traceable to the admin.
+  | 'booking_create'
+  | 'booking_edit'
+  | 'booking_delete'
+  | 'booking_confirm'
+  | 'closure_create'
+  | 'closure_reopen'
+  | 'hours_set'
+  | 'request_mark'
+  // cr-8-T38: the users table exported (R84, R88); fields name the filters used.
+  | 'users_export'
 
 export interface AuditCtx {
   db: D1Database

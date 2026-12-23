@@ -182,6 +182,44 @@ describe('cr-8-T10: the similar-patient step (R61, BA-53)', () => {
     expect((await s.post('/staff/patients/new/', { ...body, anyway: 'yes' })).statusCode).toBe(303)
     expect(await count(s.db, 'patient')).toBe(2)
   })
+
+  it('cr-8-sit3-functional-1 (P16, R60): a similar row carries the birth date as well as the year', async () => {
+    const { s, id } = await withArchived()
+    await s.db.prepare("UPDATE patient SET birth_date = '1988-04-02' WHERE id = ?1").bind(id).run()
+    const body = { ...BASE, first: 'Sample', last: 'Other', tel: '09120000002' }
+    expect((await s.post('/staff/patients/new/', body)).statusCode).toBe(200)
+    expect(vm(s.calls, 'staffPortal.similar').similar).toEqual([
+      expect.objectContaining({ id, birthYear: 1988, birth: '1988-04-02' }),
+    ])
+  })
+
+  it('cr-8-sit3-functional-4: the same anyway=yes form sent twice makes one record; the repeat is token_reused (409)', async () => {
+    const { s } = await withArchived()
+    const body = {
+      ...BASE,
+      first: 'Sample',
+      last: 'Twice',
+      tel: '09120000002',
+      anyway: 'yes',
+      form_token: 'anyway-token-0001',
+    }
+    expect((await s.post('/staff/patients/new/', body)).statusCode).toBe(303)
+    const again = await s.post('/staff/patients/new/', body)
+    expect(again.statusCode).toBe(409)
+    expect(vm(s.calls, 'staffPortal.newPatient').form.problem).toBe('token_reused')
+    expect(await count(s.db, 'patient')).toBe(2)
+    // Without login=new too: a plain form sent twice is one record.
+    const plain = {
+      ...BASE,
+      first: 'Sample',
+      last: 'Plain',
+      email: 'plain.sample@example.com',
+      form_token: 'plain-token-00001',
+    }
+    expect((await s.post('/staff/patients/new/', plain)).statusCode).toBe(303)
+    expect((await s.post('/staff/patients/new/', plain)).statusCode).toBe(409)
+    expect(await count(s.db, 'patient')).toBe(3)
+  })
 })
 
 describe('cr-8-T10: search (R62, BA-54)', () => {

@@ -108,14 +108,16 @@ export function splitLang(path: string): { lang: CoreLang; rest: string } {
 
 const OPEN = new Set(['/sign-in/', '/sign-up/', '/sign-up/done/'])
 
+/** The account paths, each also without its trailing slash (cr-8-sit2-pen-03: their 308 to the
+ *  slashed form is a portal answer too, so it carries `X-Robots-Tag: noindex`, P2). */
+const ACCOUNT = new Set([...OPEN, '/sign-out/', '/password/'].flatMap((p) => [p, p.slice(0, -1)]))
+
 /** A portal path (openapi.yaml, "(cr-8) The clinic portal"): sign-in, sign-up, password, session,
  *  portal and staff paths, in Persian and under /en. */
 export function isPortalPath(path: string): boolean {
   const { rest } = splitLang(path)
   return (
-    OPEN.has(rest) ||
-    rest === '/sign-out/' ||
-    rest === '/password/' ||
+    ACCOUNT.has(rest) ||
     ['/session/', '/portal/', '/staff/'].some((p) => rest.startsWith(p)) ||
     rest === '/portal' ||
     rest === '/staff'

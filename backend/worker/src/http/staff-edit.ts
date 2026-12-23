@@ -22,6 +22,7 @@ import {
   type BookingRow,
   type RequestRow,
 } from '../db/index.js'
+import { audit } from '../audit.js'
 import { promiseDays } from '../diary/index.js'
 import { seeOther } from './respond.js'
 import {
@@ -128,13 +129,25 @@ function register(routes: RouteTable, lang: CoreLang): void {
           note: d.note,
         })
       } else {
-        await editBooking(ctx.db, found.row.id, {
-          name: d.name,
-          phone: d.phone?.e164 ?? found.row.phone,
-          is_child: d.child?.child === true ? 1 : 0,
-          age: d.child?.child === true ? d.child.age : null,
-          note: d.note,
-        })
+        await editBooking(
+          ctx.db,
+          found.row.id,
+          {
+            name: d.name,
+            phone: d.phone?.e164 ?? found.row.phone,
+            is_child: d.child?.child === true ? 1 : 0,
+            age: d.child?.child === true ? d.child.age : null,
+            note: d.note,
+          },
+          // (cr-8-sit3-pen-01, P14) Field names only, never the values.
+          [
+            audit(ctx, 'booking_edit', {
+              patient: found.row.patient_id,
+              fields: ['name', 'phone', 'is_child', 'age', 'note'],
+              afterChange: true,
+            }),
+          ],
+        )
       }
       await done(ctx, 'corrected')
       return seeOther(backTo(lang, found))
@@ -157,7 +170,9 @@ function register(routes: RouteTable, lang: CoreLang): void {
       }
       const gone =
         found.kind === 'booking'
-          ? await deleteBooking(ctx.db, found.row.id)
+          ? await deleteBooking(ctx.db, found.row.id, [
+              audit(ctx, 'booking_delete', { afterChange: true }),
+            ])
           : await deleteRequest(ctx.db, found.row.id)
       if (!gone) {
         const now = found.kind === 'booking' ? await bookingById(ctx.db, found.row.id) : null

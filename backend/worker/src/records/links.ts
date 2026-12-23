@@ -51,6 +51,7 @@ export function newLoginWithOtp(
     nameEn: string
     at: number
     by: number | null
+    emailIfFree?: boolean
   },
 ): D1PreparedStatement {
   return newLoginStatement(db, { ...row, hash: otp.hash, otpExpiresAt: otp.expires })

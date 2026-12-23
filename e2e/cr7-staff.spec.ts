@@ -20,12 +20,14 @@ const latin = (s: string) => s.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0)
 const SIGN_IN = WORKER_TARGET
   ? {
       path: '/sign-in/',
-      at: /\/sign-in\/$/,
+      at: /^https?:\/\/[^/]+\/sign-in\/$/,
       user: 'شمارهٔ پرونده یا ایمیل',
       pass: 'رمز',
       wrong: 'شمارهٔ پرونده، ایمیل یا رمز درست نیست',
       locked: 'ورود برای مدتی بسته است',
-      home: /\/staff\/(admin\/)?$/,
+      // Every cr-7 account is an admin (staff:sql), and an admin's home is the admin section (R50).
+      home: /\/staff\/admin\/$/,
+      find: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده',
     }
   : {
       path: '/staff/sign-in/',
@@ -35,6 +37,7 @@ const SIGN_IN = WORKER_TARGET
       wrong: 'نام کاربری یا گذرواژه درست نیست',
       locked: 'ورود به این حساب ۱۵ دقیقه بسته است',
       home: /\/staff\/day\/$/,
+      find: 'یافتن نوبت با کد پیگیری یا شمارهٔ موبایل',
     }
 
 async function fillSignIn(page: Page, user: string, password: string) {
@@ -213,7 +216,7 @@ for (const size of SIZES) {
       await act(page, row(page, name).getByRole('button', { name: 'تأیید' }))
       await expect(row(page, name)).toContainText('تأیید شده')
 
-      await page.getByRole('searchbox').fill(reference)
+      await page.getByRole('searchbox', { name: SIGN_IN.find }).fill(reference)
       await page.getByRole('button', { name: 'یافتن', exact: true }).click()
       await expect(page).toHaveURL(/\/staff\/find\/$/)
       await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible()
