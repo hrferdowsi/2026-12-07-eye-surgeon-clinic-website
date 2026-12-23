@@ -183,7 +183,21 @@ function register(routes: RouteTable, lang: CoreLang): void {
   onlyMethods(routes, doctorDay, false)
 
   const find = L(paths.staff.find())
-  getRedirect(routes, find, L(paths.staff.today()))
+  // (openapi 1.11.0, cr-8-sit3-accessibility-3) The "Patients" section: the search form with no
+  // search yet, for every staff role. Worker only; the Node server keeps its 303.
+  staffGet(routes, find, 'patients.search', async ({ ctx }) =>
+    page(
+      200,
+      ctx.renderer.staff.find({
+        chrome: await chrome(ctx, lang),
+        form: { token: '', values: {}, errors: [], problem: null },
+        searched: false,
+        bookings: [],
+        requests: [],
+        patients: [],
+      }),
+    ),
+  )
   staffPost(routes, find, 'patients.search', async ({ ctx, body }) => {
     const form = patientSearchForm(body)
     const vm: StaffFindVM = {

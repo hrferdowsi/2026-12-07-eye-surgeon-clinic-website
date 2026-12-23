@@ -138,6 +138,8 @@ const CASES: Case[] = [
     setup: () => Promise.resolve('/staff/find/'),
     body: { q: '12345678' },
   },
+  // (openapi 1.11.0, cr-8-sit3-accessibility-3) The Patients page.
+  { action: 'patients.search', method: 'GET', setup: () => Promise.resolve('/staff/find/') },
   {
     action: 'visits.check_in',
     method: 'POST',
