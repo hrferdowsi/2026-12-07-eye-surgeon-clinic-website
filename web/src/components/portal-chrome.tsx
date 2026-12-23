@@ -195,6 +195,48 @@ function OneShot({
   )
 }
 
+/** (cr-8-T14b) The patient search under the sections of a staff page (R62, DS-61; staff.fa.html
+ *  .psearch): one labelled field, sent by POST so the term never reaches an address. */
+function PatientSearch({
+  lang,
+  csrf,
+  t,
+}: {
+  lang: CoreLang
+  csrf: string
+  t: PortalDict
+}): ReactElement {
+  return (
+    <form
+      className="psearch wrap"
+      role="search"
+      method="post"
+      action={portalPaths.staff.find(lang)}
+      aria-labelledby="ps-label"
+    >
+      <Csrf value={csrf} />
+      <label className="label small" htmlFor="ps-q" id="ps-label">
+        {t.search.label}
+      </label>
+      <div>
+        <input
+          className="input"
+          id="ps-q"
+          name="q"
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          maxLength={80}
+          required
+        />
+        <button className="btn btn--line" type="submit">
+          {t.search.find}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 export function PortalFrame({
   ctx,
   chrome,
@@ -203,6 +245,7 @@ export function PortalFrame({
   subnav = null,
   staffMain = false,
   notice = null,
+  search = null,
   children,
 }: {
   ctx: PortalCtx
@@ -217,6 +260,10 @@ export function PortalFrame({
   staffMain?: boolean
   /** (cr-8-T14a) The page's own one-shot sentence, shown in place of the generic notice. */
   notice?: string | null
+  /** (cr-8-T14b) The patient search under the sections (DS-61): on every staff page by default;
+   *  false where the page is itself the search or a form in progress (staff.fa.html#patients,
+   *  #new, #similar, #otp). */
+  search?: boolean | null
   children: ReactNode
 }): ReactElement {
   const { config, lang } = ctx
@@ -269,6 +316,9 @@ export function PortalFrame({
         </nav>
       )}
       {minimal ? null : subnav}
+      {(search ?? (!patient && !minimal)) ? (
+        <PatientSearch lang={lang} csrf={chrome.csrf} t={t} />
+      ) : null}
       <main
         id="main"
         className={staffMain ? 'wrap staff-main' : 'wrap portal-main'}

@@ -2,7 +2,14 @@
 // the mockup and the design are kept as written; the ones the design does not give are marked
 // "W9" and listed in the cycle report for the designer. (cr-8-T14a) R38 is superseded: the staff
 // pages exist in English too (staffEn, below; mockups/staff.en.html).
-import type { CoreLang, Lang, FieldErrorCode, HeardFrom, Weekday } from '@clinic/shared/core'
+import type {
+  CoreLang,
+  Lang,
+  FieldErrorCode,
+  HeardFrom,
+  PathwayStage,
+  Weekday,
+} from '@clinic/shared/core'
 
 type Errors = Partial<Record<FieldErrorCode, string>>
 
@@ -119,6 +126,24 @@ export interface StaffDict {
     previous: string
     next: string
     ways: Record<'call' | 'whatsapp' | 'email', string>
+  }
+  /** (cr-8-T14b) The patients found (R62, DS-61; staff.fa.html#patients; F12). */
+  patients: {
+    heading: string
+    hint: string
+    withArchived: string
+    create: string
+    found: (n: string) => string
+    none: string
+    number: string
+    born: (year: string) => string
+    verified: string
+    unverified: string
+    duplicate: string
+    archived: string
+    stage: string
+    stages: Record<Exclude<PathwayStage, 'none'>, string>
+    errors: Errors
   }
   find: {
     heading: string
@@ -354,6 +379,33 @@ export const staffFa: StaffDict = {
     previous: 'صفحهٔ قبل',
     next: 'صفحهٔ بعد',
     ways: { call: 'تلفن', whatsapp: 'واتس‌اپ', email: 'ایمیل' },
+  },
+  patients: {
+    heading: 'بیماران',
+    hint: 'ایمیل و کد ملی هم پیدا می‌شود.',
+    withArchived: 'بایگانی‌شده‌ها هم',
+    create: 'ساختن پروندهٔ تازه',
+    found: (n) => `${n} بیمار پیدا شد`,
+    none: 'بیماری با این مشخصات پیدا نشد.',
+    number: 'شمارهٔ پرونده',
+    born: (year) => `متولد ${year}`,
+    verified: 'مشخصات بررسی شده',
+    unverified: 'بررسی نشده',
+    duplicate: 'شاید تکراری',
+    archived: 'بایگانی شده',
+    stage: 'مسیر جراحی',
+    stages: {
+      consultation: 'مشاوره',
+      recommended: 'جراحی پیشنهاد شد',
+      surgery_booked: 'تاریخ جراحی تعیین شد',
+      operated: 'عمل انجام شد',
+      follow_up_done: 'پایان مسیر',
+    },
+    errors: {
+      required: 'نام، شمارهٔ تلفن یا شمارهٔ پرونده را بنویسید.', // W9
+      too_short: 'دست‌کم دو حرف یا رقم بنویسید.', // W9
+      too_long: 'این متن برای جست‌وجو بلند است.', // W9
+    },
   },
   find: {
     heading: 'یافتن نوبت',
@@ -637,6 +689,33 @@ export const staffEn: StaffDict = {
     previous: 'Previous page',
     next: 'Next page',
     ways: { call: 'Phone', whatsapp: 'WhatsApp', email: 'Email' },
+  },
+  patients: {
+    heading: 'Patients', // M
+    hint: 'Email and national code are found too.',
+    withArchived: 'Archived records too',
+    create: 'Create a new record', // M
+    found: (n) => (n === '1' ? '1 patient found' : `${n} patients found`),
+    none: 'No patient matches.', // M
+    number: 'Patient number', // M
+    born: (year) => `Born ${year}`,
+    verified: 'Details checked', // M
+    unverified: 'Not checked',
+    duplicate: 'Possible duplicate',
+    archived: 'Archived',
+    stage: 'Surgical pathway', // M
+    stages: {
+      consultation: 'Consultation', // M
+      recommended: 'Operation advised', // M
+      surgery_booked: 'Operation date set', // M
+      operated: 'Operated', // M
+      follow_up_done: 'Pathway closed', // M
+    },
+    errors: {
+      required: 'Write a name, phone number or patient number.',
+      too_short: 'Write at least two letters or digits.',
+      too_long: 'This is too long to search for.',
+    },
   },
   find: {
     heading: 'Find a booking',

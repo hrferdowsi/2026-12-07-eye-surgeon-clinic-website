@@ -23,6 +23,7 @@ import {
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
+import { PortalFindPage } from './find.js'
 import { useStaff, type WithChrome } from './view.js'
 
 export function StaffSignInPage({
@@ -155,6 +156,8 @@ export function StaffFindPage({
 }): ReactElement {
   const s = useStaff()
   const { t } = s
+  // (cr-8-T14b) In the portal chrome the search finds patients too (find.tsx).
+  if (s.portal !== null) return <PortalFindPage ctx={ctx} vm={vm} />
   const f: StaffForm = {
     prefix: 'f',
     values: vm.form.values,
