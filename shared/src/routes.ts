@@ -150,6 +150,9 @@ export const portalPaths = {
     decide: (lang: CoreLang, rid: number) =>
       `${plang(lang)}/staff/admin-requests/${id(rid)}/decide/`,
     changeRequests: (lang: CoreLang) => `${plang(lang)}/staff/change-requests/`,
+    /** (cr-8 cycle 2) The landing page of the "Requests" section: the call requests, with tabs to
+     *  the change requests and the requests to the admin (staff.fa.html#requests). */
+    requests: (lang: CoreLang) => `${plang(lang)}/staff/requests/`,
   },
 
   admin: {

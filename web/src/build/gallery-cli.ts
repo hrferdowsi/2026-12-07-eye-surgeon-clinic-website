@@ -2,7 +2,7 @@
 // after `npm run build`.
 import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BOOKING_BUDGET, writeGallery } from './gallery.js'
+import { BOOKING_BUDGET, writeGallery, writePortalGallery } from './gallery.js'
 
 const productRoot = fileURLToPath(new URL('../../../', import.meta.url))
 const raw = process.env.OUT_DIR
@@ -15,6 +15,7 @@ const outDir =
 
 try {
   const result = writeGallery(outDir)
+  result.pages.push(...writePortalGallery(outDir))
   const kb = (n: number) => `${(n / 1000).toFixed(1)} kB`
   process.stdout.write(
     `gallery: ${String(result.pages.length)} pages in ${outDir}/public/_gallery, /en/, /ar/ and /tg/_gallery\n` +

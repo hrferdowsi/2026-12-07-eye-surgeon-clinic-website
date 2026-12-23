@@ -5,7 +5,12 @@
 // createRendererFrom (renderer-core.ts, which a Worker imports without these file reads).
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { readBuiltConfig, type BuildManifest, type Renderer } from '@clinic/shared'
+import {
+  readBuiltConfig,
+  type BuildManifest,
+  type PortalRenderer,
+  type Renderer,
+} from '@clinic/shared'
 import { readRenderData } from './build/render-data.js'
 import { createRendererFrom } from './renderer-core.js'
 
@@ -14,7 +19,7 @@ function readManifest(outDir: string): BuildManifest {
   return JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8')) as BuildManifest
 }
 
-export function createRenderer(outDir: string): Renderer {
+export function createRenderer(outDir: string): Renderer & PortalRenderer {
   return createRendererFrom({
     manifest: readManifest(outDir),
     config: readBuiltConfig(outDir),

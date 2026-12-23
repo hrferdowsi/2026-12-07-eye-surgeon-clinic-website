@@ -1,0 +1,306 @@
+// (cr-8-T6) The chrome of every signed-in portal page (design-spec "Portal parts (cr-8)", F11;
+// DS-53, DS-59; mockups patient.*.html, staff.*.html, admin.fa.html#acting). In order: the skip
+// link; the acting banner while the admin acts as someone (first in the reading order, no close
+// control, its Stop a POST); the header with the office, who is signed in and their role, the
+// other language, change password and sign-out (a POST, so it works without script); the test
+// line (R90); the sections of the role; the page with the one-shot notice (P12, role="status");
+// the idle warning's template for session.js (R55, WCAG 2.2.1).
+import {
+  paths,
+  portalPaths,
+  type CoreLang,
+  type PortalChromeVM,
+  type Role,
+  type SiteConfig,
+} from '@clinic/shared/core'
+import type { ReactElement, ReactNode } from 'react'
+import { digits, formatPhone, telHref } from '../format.js'
+import { portalDict, type PortalDict, type PortalSection } from '../i18n/portal.js'
+import { Icon } from './icons.js'
+
+export interface PortalCtx {
+  config: SiteConfig
+  lang: CoreLang
+}
+
+const OTHER: Record<CoreLang, CoreLang> = { fa: 'en', en: 'fa' }
+export const otherLang = (lang: CoreLang): CoreLang => OTHER[lang]
+
+/** A number in the page's digits (Persian digits on Persian pages, R2). */
+export const num = (value: number | string, lang: CoreLang): string => digits(String(value), lang)
+
+/** A patient number as web/ shows it (P17): grouped 3+4, in the page's digits, read left to
+ *  right inside Persian text. */
+export function PatientNo({ value, lang }: { value: string; lang: CoreLang }): ReactElement {
+  const grouped = /^\d{7}$/.test(value) ? `${value.slice(0, 3)} ${value.slice(3)}` : value
+  return <bdi dir="ltr">{num(grouped, lang)}</bdi>
+}
+
+/** A sign-in as it was typed: a patient number (grouped) or an email (left to right). */
+export function SignInName({ value, lang }: { value: string; lang: CoreLang }): ReactElement {
+  return /^\d{7}$/.test(value) ? (
+    <PatientNo value={value} lang={lang} />
+  ) : (
+    <bdi dir="ltr">{value}</bdi>
+  )
+}
+
+/** The office number as a call link (BA-43): every account page that sends the reader to phone. */
+export function OfficeTel({ ctx }: { ctx: PortalCtx }): ReactElement {
+  return (
+    <a href={telHref(ctx.config.office.phone)}>
+      <bdi dir="ltr">{formatPhone(ctx.config.office.phone, ctx.lang)}</bdi>
+    </a>
+  )
+}
+
+/** The hidden CSRF field of every signed-in POST (P10). */
+export function Csrf({ value }: { value: string }): ReactElement {
+  return <input type="hidden" name="csrf" value={value} />
+}
+
+export function roleName(t: PortalDict, role: Role, title: PortalChromeVM['me']['title']): string {
+  return role === 'doctor' && title === 'optometrist' ? t.titles.optometrist : t.roles[role]
+}
+
+interface SectionLink {
+  key: PortalSection
+  href: string
+  count: number
+}
+
+/** The sections a role may open ("Who sees which control (cr-8)"; DS-60). */
+export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
+  const lang = chrome.lang
+  const c = chrome.counts
+  if (chrome.me.role === 'patient')
+    return [
+      { key: 'home', href: portalPaths.portal.home(lang), count: 0 },
+      { key: 'visits', href: portalPaths.portal.visits(lang), count: 0 },
+      { key: 'record', href: portalPaths.portal.record(lang), count: 0 },
+      { key: 'details', href: portalPaths.portal.details(lang), count: 0 },
+    ]
+  const role = chrome.me.role
+  const list: SectionLink[] = [
+    { key: 'staffVisits', href: portalPaths.staff.today(lang), count: 0 },
+    { key: 'patients', href: portalPaths.staff.find(lang), count: 0 },
+    { key: 'messages', href: portalPaths.staff.messages(lang), count: c?.unread ?? 0 },
+    {
+      key: 'requests',
+      href: portalPaths.staff.adminRequests(lang),
+      count: (c?.changeRequests ?? 0) + (c?.adminRequests ?? 0),
+    },
+  ]
+  if (role !== 'doctor')
+    list.push({ key: 'hours', href: portalPaths.staff.doctors(lang), count: 0 })
+  if (role === 'admin') list.push({ key: 'admin', href: portalPaths.admin.home(lang), count: 0 })
+  return list
+}
+
+function ActingBanner({
+  chrome,
+  t,
+}: {
+  chrome: PortalChromeVM
+  t: PortalDict
+}): ReactElement | null {
+  const a = chrome.acting
+  if (a === null) return null
+  const [before, who, after] = t.acting.text(a.as, t.roles[a.role])
+  return (
+    <div className="actas" role="region" aria-label={t.acting.region} data-acting="">
+      <div className="wrap">
+        <p>
+          <Icon name="user" />
+          <span>
+            {before}
+            <b>{who}</b>
+            {after} {t.acting.ends(num(a.minutesLeft, chrome.lang))}
+          </span>
+        </p>
+        <form method="post" action={portalPaths.actStop(chrome.lang)}>
+          <Csrf value={chrome.csrf} />
+          <button className="btn btn--s" type="submit">
+            {t.acting.stop}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+/** The idle warning (R55, F10 #idle) as a template: session.js shows it two minutes before the
+ *  limit. It holds every word, so the script holds none. */
+function IdleTemplate({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): ReactElement {
+  return (
+    <template
+      data-idle={String(chrome.idleSeconds)}
+      data-keep={portalPaths.sessionKeep()}
+      data-csrf={chrome.csrf}
+    >
+      <dialog
+        className="dialog"
+        role="alertdialog"
+        aria-labelledby="idle-h"
+        aria-describedby="idle-p"
+      >
+        <h2 id="idle-h">{t.idle.heading}</h2>
+        <p id="idle-p">{t.idle.text}</p>
+        <div className="btn-row">
+          <button className="btn" type="button" data-stay="">
+            {t.idle.stay}
+          </button>
+          <form method="post" action={portalPaths.signOut(chrome.lang)}>
+            <Csrf value={chrome.csrf} />
+            <button className="btn btn--line" type="submit">
+              {t.idle.signOut}
+            </button>
+          </form>
+        </div>
+      </dialog>
+    </template>
+  )
+}
+
+/** The one-shot notice after a successful POST (P12, A6). */
+function OneShot({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): ReactElement | null {
+  if (chrome.notice === null) return null
+  return (
+    <p className="notice" role="status">
+      <Icon name="check" />
+      <span>{t.notices[chrome.notice]}</span>
+    </p>
+  )
+}
+
+export function PortalFrame({
+  ctx,
+  chrome,
+  section,
+  minimal = false,
+  children,
+}: {
+  ctx: PortalCtx
+  chrome: PortalChromeVM
+  /** The current section (aria-current), or null on a page of none. */
+  section: PortalSection | null
+  /** The first-password page (P7): no sections and no "change password" while it must be set. */
+  minimal?: boolean
+  children: ReactNode
+}): ReactElement {
+  const { config, lang } = ctx
+  const t = portalDict(lang)
+  const other = otherLang(lang)
+  const me = chrome.me
+  const patient = me.role === 'patient'
+  return (
+    <>
+      <a className="skip" href="#main">
+        {t.skip}
+      </a>
+      <ActingBanner chrome={chrome} t={t} />
+      <header className="staff-top on-dark">
+        <div className="wrap">
+          <b>{t.office(config.doctor.name[lang])}</b>
+          <span className="staff-top__me">
+            {patient ? (
+              <span>
+                {t.signedInAs} <SignInName value={me.signIn} lang={lang} />
+              </span>
+            ) : (
+              <span>
+                <bdi>{me.name}</bdi> · {roleName(t, me.role, me.title)}
+              </span>
+            )}
+            <a href={chrome.otherLangPath} lang={other} hrefLang={other}>
+              {portalDict(other).langName}
+            </a>
+            {minimal ? null : <a href={portalPaths.password(lang)}>{t.changePassword}</a>}
+            <form method="post" action={portalPaths.signOut(lang)}>
+              <Csrf value={chrome.csrf} />
+              <button type="submit">{t.signOut}</button>
+            </form>
+          </span>
+        </div>
+      </header>
+      {chrome.testNotice ? <p className="testline">{config.portal.test_line[lang]}</p> : null}
+      {minimal ? null : (
+        <nav
+          className={patient ? 'tabs tabs--wrap' : 'tabs'}
+          aria-label={patient ? t.navPatient : t.navStaff}
+        >
+          {sectionsOf(chrome).map((s) => (
+            <a key={s.key} href={s.href} aria-current={s.key === section ? 'page' : undefined}>
+              {t.sections[s.key]}
+              {s.count > 0 ? (
+                <span className="count">
+                  {num(s.count, lang)}
+                  <span className="vh"> {t.countHidden}</span>
+                </span>
+              ) : null}
+            </a>
+          ))}
+        </nav>
+      )}
+      <main id="main" className="wrap portal-main" tabIndex={-1}>
+        <OneShot chrome={chrome} t={t} />
+        {children}
+      </main>
+      <IdleTemplate chrome={chrome} t={t} />
+    </>
+  )
+}
+
+/** The header of an account page with no session (sign-in, sign-up, the sign-up password):
+ *  the doctor's name to the home page and the same page in the other language. */
+export function AccountFrame({
+  ctx,
+  testNotice,
+  otherPath,
+  extra,
+  children,
+}: {
+  ctx: PortalCtx
+  testNotice: boolean
+  /** The same page in the other language; null on a once-only page (P12). */
+  otherPath: string | null
+  /** A link beside the language link (sign-up: back to sign-in). */
+  extra?: ReactNode
+  children: ReactNode
+}): ReactElement {
+  const { config, lang } = ctx
+  const t = portalDict(lang)
+  const other = otherLang(lang)
+  return (
+    <>
+      <a className="skip" href="#main">
+        {t.skip}
+      </a>
+      <header className="staff-top on-dark">
+        <div className="wrap">
+          {otherPath === null ? (
+            <b>{config.doctor.name[lang]}</b>
+          ) : (
+            <a className="staff-top__home" href={paths.home(lang)}>
+              {config.doctor.name[lang]}
+            </a>
+          )}
+          {otherPath === null && extra === undefined ? null : (
+            <span className="staff-top__me">
+              {extra}
+              {otherPath === null ? null : (
+                <a href={otherPath} lang={other} hrefLang={other}>
+                  {portalDict(other).langName}
+                </a>
+              )}
+            </span>
+          )}
+        </div>
+      </header>
+      {testNotice ? <p className="testline">{config.portal.test_line[lang]}</p> : null}
+      <main id="main" className="wrap portal-main" tabIndex={-1}>
+        {children}
+      </main>
+    </>
+  )
+}

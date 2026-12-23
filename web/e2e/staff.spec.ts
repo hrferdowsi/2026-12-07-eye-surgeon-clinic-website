@@ -102,6 +102,49 @@ test('R37, D10: the delete question opens on the safe choice and sends the delet
   expect(sent).toBe('csrf=fixture-csrf-0000000001')
 })
 
+test('B15 1, W13 (bug cr-7-sit1-regression-1): with script the delete lands in one navigation, so the page seen is the GET that takes the one-shot notice', async ({
+  page,
+}) => {
+  await questions(page)
+  await page.route('**/staff/bookings/*/delete/', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    await route.fulfill({ status: 303, headers: { location: '/_gallery/staff-day-deleted/' } })
+  })
+  // The server clears the notice on the first GET of the next page, so that GET must be the
+  // page the office sees: exactly one request for it, and it is the document.
+  const gets: string[] = []
+  page.on('request', (r) => {
+    if (r.url() === gallery('staff-day-deleted')) gets.push(r.resourceType())
+  })
+  await page.goto(gallery('staff-edit-booking'))
+  await page.getByRole('link', { name: 'پاک‌کردن این نوبت و مشخصات بیمار' }).click()
+  await page.getByRole('button', { name: 'پاک شود' }).click()
+  await expect(page).toHaveURL(gallery('staff-day-deleted'))
+  await expect(page.getByRole('status')).toContainText('نوبت و مشخصات بیمار پاک شد.')
+  await page.waitForLoadState('load')
+  expect(gets).toEqual(['document'])
+})
+
+test('R32: a question left unanswered for 15 s stops the navigation, closes and shows the not-saved notice on the same page', async ({
+  page,
+}) => {
+  // Real time: Playwright waits for the pending navigation, which only the script's 15 s stop
+  // ends, so the click returns once the stop has happened.
+  await questions(page)
+  await page.route('**/staff/bookings/*/delete/', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    // never answered
+  })
+  await page.goto(gallery('staff-edit-booking'))
+  const started = Date.now()
+  await page.getByRole('link', { name: 'پاک‌کردن این نوبت و مشخصات بیمار' }).click()
+  await page.getByRole('button', { name: 'پاک شود' }).click({ timeout: 30_000 })
+  await expect(page.getByRole('alert')).toContainText('ثبت نشد. دوباره تلاش کنید.')
+  expect(Date.now() - started).toBeGreaterThanOrEqual(14_000)
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await expect(page).toHaveURL(gallery('staff-edit-booking'))
+})
+
 test('R32: an action with no answer in 15 s shows the not-saved notice and leaves the row as it was', async ({
   page,
 }) => {

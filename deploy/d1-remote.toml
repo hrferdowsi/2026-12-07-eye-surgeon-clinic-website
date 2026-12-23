@@ -1,0 +1,9 @@
+# Wrangler configuration for your own commands against the live database (deploy/CLOUDFLARE.md,
+# steps 5, 8 and 9): `-c deploy/d1-remote.toml`.
+#
+# It deliberately has no [[d1_databases]] entry. The wrangler.toml at the root holds a placeholder
+# database_id, and Wrangler uses a configured id without asking Cloudflare, so a command run with
+# that file would look for a database that does not exist. With no entry here, Wrangler looks up
+# the database named on the command line (`clinic`) in your account. No id is committed or typed.
+# Never add a database_id here. It is not used to deploy.
+name = "clinic"

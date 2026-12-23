@@ -5,7 +5,8 @@
 // size with every week of times (standards section 10) and fails over that budget.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { ALL_LANGS, paths, readBuiltConfig, type Lang } from '@clinic/shared'
+import { ALL_LANGS, CORE_LANGS, paths, readBuiltConfig, type Lang } from '@clinic/shared'
+import { portalStates } from '../fixtures/portal.js'
 import { staffStates } from '../fixtures/staff.js'
 import { fixtureTicket, galleryStates } from '../fixtures/states.js'
 import { isCoreLang } from '../i18n/langs.js'
@@ -53,4 +54,22 @@ export function writeGallery(outDir: string): GalleryResult {
   }
   writeFileSync(join(outDir, 'gallery.json'), `${JSON.stringify(result, null, 2)}\n`)
   return result
+}
+
+/** (cr-8-T6, T7) The portal's chrome and account pages, Persian and English (P1), under the same
+ *  /_gallery/ and /en/_gallery/. Apart from writeGallery, so the client preview (tools/preview),
+ *  which has no rule yet for the portal's forms (cr-8-T9), does not take them in. */
+export function writePortalGallery(outDir: string): GalleryResult['pages'] {
+  const renderer = createRenderer(outDir)
+  const pages: GalleryResult['pages'] = []
+  for (const lang of CORE_LANGS) {
+    const base = `${paths.home(lang)}${GALLERY}/`
+    for (const state of portalStates()) {
+      const file = join(outDir, 'public', `${base}${state.id}/index.html`)
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, state.render(renderer, lang))
+      pages.push({ id: state.id, lang, path: `${base}${state.id}/`, label: state.label })
+    }
+  }
+  return pages
 }
