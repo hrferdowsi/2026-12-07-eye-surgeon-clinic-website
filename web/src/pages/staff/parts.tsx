@@ -75,7 +75,11 @@ export function Born({ p }: { p: Pick<PatientRowVM, 'birth' | 'birthYear'> }): R
   return year === null ? null : <span>{s.t.patients.born(s.n(year))}</span>
 }
 
+/** A booking's reason as the office reads it: an area's name, the routine check or the check-up
+ *  after an operation (cr-8, openapi Reason; bug cr-8-T29-regression-3), else "Something else". */
 export function reasonName(ctx: StaffCtx, t: StaffDict, reason: Reason): string {
+  if (reason === 'routine') return t.row.routine
+  if (reason === 'post-op') return t.row.postOp
   return ctx.areas.find((a) => a.id === reason)?.name ?? t.row.other
 }
 
@@ -123,15 +127,24 @@ export function Notice({
   danger = false,
   icon = danger ? 'alert' : 'info',
   role,
+  focus = false,
   children,
 }: {
   danger?: boolean
   icon?: 'alert' | 'info' | 'lock' | 'check'
   role?: 'alert' | 'status'
+  /** (bug cr-8-sit4-accessibility-2) A refusal the page comes back with: forms.js moves focus
+   *  to it, as to an error summary (design-spec "Accessibility"). */
+  focus?: boolean
   children: ReactNode
 }): ReactElement {
   return (
-    <div className={danger ? 'notice notice--danger' : 'notice'} role={role}>
+    <div
+      className={danger ? 'notice notice--danger' : 'notice'}
+      role={role}
+      tabIndex={focus ? -1 : undefined}
+      data-focus={focus ? 'summary' : undefined}
+    >
       <Icon name={icon} />
       <div className="stack-s">{children}</div>
     </div>
