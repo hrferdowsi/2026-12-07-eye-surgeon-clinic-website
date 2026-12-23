@@ -738,3 +738,78 @@ a.back {
   white-space: normal;
   min-width: 0;
 }
+/* (cr-8-T27) The patient page (patient.fa.html): a person card that switches is a button styled
+   as the cards (DS-65); the next visit as the mockup's dark panel; "Not recorded" in the ordinary
+   weight; the office phone beside "Book a visit". */
+.people__card {
+  display: grid;
+  align-content: center;
+  min-height: 56px;
+  padding: 6px 16px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  line-height: 1.5;
+  cursor: pointer;
+}
+p.people__card {
+  cursor: default;
+}
+.people__card[aria-current] {
+  border: 2px solid var(--crimson);
+  background: var(--rose-wash);
+  font-weight: 700;
+}
+.people__card[aria-current] small {
+  font-weight: 400;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.people__card:hover {
+    border-color: var(--crimson);
+  }
+}
+.pnext {
+  display: grid;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 20px;
+  background: var(--leaf-800);
+  justify-items: start;
+}
+.pnext p {
+  line-height: 1.6;
+}
+.pnext b {
+  display: block;
+  font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.625rem);
+  font-weight: 800;
+  margin-block: 4px;
+}
+.pnext .small {
+  display: block;
+}
+.kv dd.unset {
+  font-weight: 400;
+}
+.sat__legend {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.pphone {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+/* A problem on a patient page in the danger colours (the staff stylesheet's .notice would
+   otherwise paint it cream). */
+.portal-main .notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.portal-main .notice--danger .icon {
+  color: var(--danger);
+}
