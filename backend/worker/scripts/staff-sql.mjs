@@ -1,4 +1,4 @@
-// `npm run staff:sql -w backend -- <user> [--key <file>]` (cr-7-T4; standards 13f; the manager's
+// `npm run staff:sql -w backend -- [--new-key] <user> [--key <file>]` (cr-7-T4; standards 13f; the manager's
 // decision on staff passwords in changes/cr-7/request.md; deploy/CLOUDFLARE.md section 5).
 // Creates a staff account on the live site, or gives an existing one a new password, without any
 // agent or script touching the remote database: it writes a SQL file that the user applies with
@@ -9,9 +9,12 @@
 //   once. The login must change it at its first sign-in (P7). The password is never written to a
 //   file.
 // - The password is stored as `pbkdf2-sha256$...` (D34) keyed by STAFF_PASSWORD_KEY, read from the key
-//   file (default backend/worker/.staff-key, git-ignored). The first run creates that file: 32
-//   random bytes, base64, mode 0600, and prints once the command that stores it as the Worker
-//   secret through stdin.
+//   file (default backend/worker/.staff-key, git-ignored). (cr-8-T12, cycle 4) A new key is made
+//   only with --new-key, and never over an existing file: 32 random bytes, base64, mode 0600, and
+//   the command that stores it as the Worker secret through stdin is printed once. Without the key
+//   file and without --new-key the script refuses and writes nothing: the live site already has
+//   STAFF_PASSWORD_KEY, and a new key stored there would make every password fail (standards 13g;
+//   deploy/CLOUDFLARE.md section 5 says to copy the existing key file instead).
 // - The SQL (upsert of an admin login with the hash, must_change and the expiry, pause lifted, the
 //   login's sessions deleted) goes to a mode-0600
 //   file in a new directory under the OS temporary directory. The hash is never printed.
@@ -27,16 +30,20 @@ import { LIMITS, cleanText, lengthOf, normaliseOneTimePassword } from '@clinic/s
 import { secretBytes } from '../dist/bytes.js'
 import { generateOneTimePassword, hashPassword } from '../dist/password.js'
 
-const USAGE = 'usage: npm run staff:sql -w backend -- <user> [--key <file>]'
+const USAGE = 'usage: npm run staff:sql -w backend -- [--new-key] <user> [--key <file>]'
 const DEFAULT_KEY = fileURLToPath(new URL('../.staff-key', import.meta.url))
 /** How the default key file is named to the user, from product/ (deploy/CLOUDFLARE.md). */
 const DEFAULT_KEY_SHOWN = 'backend/worker/.staff-key'
 
 class Refused extends Error {}
 
-/** `<user>` and an optional `--key <file>`; nothing else (a password is never an argument). */
+/** `<user>`, an optional `--key <file>` and an optional `--new-key`, in any order; nothing else
+ *  (a password is never an argument). */
 function parseArgs(argv) {
   const rest = [...argv]
+  const flag = rest.indexOf('--new-key')
+  const newKey = flag !== -1
+  if (newKey) rest.splice(flag, 1)
   let key = null
   const at = rest.indexOf('--key')
   if (at !== -1) {
@@ -51,14 +58,25 @@ function parseArgs(argv) {
       `refused: a user name is 1 to ${String(LIMITS.userMax)} characters without spaces`,
     )
   }
-  return { user, key }
+  return { user, key, newKey }
 }
 
-/** The key, read from `path`, or made there on first use. */
-function readOrCreateKey(path) {
-  if (!existsSync(path)) {
+/** The key read from `path`; made there only with --new-key and only when no file is there. */
+function readOrCreateKey(path, shown, newKey) {
+  const exists = existsSync(path)
+  if (newKey) {
+    if (exists) {
+      throw new Refused(
+        `refused: ${shown} already exists and is never overwritten; run again without --new-key to use it`,
+      )
+    }
     writeFileSync(path, randomBytes(32).toString('base64'), { mode: 0o600, flag: 'wx' })
     return { key: readFileSync(path, 'utf8'), created: true }
+  }
+  if (!exists) {
+    throw new Refused(
+      `refused: no key file at ${shown}. The live site already has STAFF_PASSWORD_KEY: copy the existing key file here (deploy/CLOUDFLARE.md section 5). Only for a site without that secret, run again with --new-key.`,
+    )
   }
   if ((statSync(path).mode & 0o077) !== 0) {
     throw new Refused(`refused: ${path} must be readable by you only (chmod 600 ${path})`)
@@ -91,12 +109,12 @@ function upsertSql(user, hash) {
 }
 
 async function main() {
-  const { user, key: keyArg } = parseArgs(process.argv.slice(2))
+  const { user, key: keyArg, newKey } = parseArgs(process.argv.slice(2))
   // npm runs the script in backend/; a --key path is the user's, from where they typed it.
   const keyPath =
     keyArg === null ? DEFAULT_KEY : resolve(process.env.INIT_CWD ?? process.cwd(), keyArg)
   const keyShown = keyArg ?? DEFAULT_KEY_SHOWN
-  const { key, created } = readOrCreateKey(keyPath)
+  const { key, created } = readOrCreateKey(keyPath, keyShown, newKey)
 
   const password = generateOneTimePassword()
   const shown = (password.match(/.{1,5}/g) ?? []).join(' ')

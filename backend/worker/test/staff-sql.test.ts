@@ -4,7 +4,15 @@
 // user in with the printed password. The SQL holds no password, the output no hash, and the key
 // file is git-ignored.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -101,8 +109,33 @@ describe('cr-7-T4: staff:sql', () => {
       payload: encode({ user: 'maryam', pass }),
     })
 
-  it('criterion 4: the first run makes the key file, prints the secret step, the password once and the d1 line; the SQL lets that password sign in', async () => {
-    const ran = staffSql(['maryam', '--key', 'staff.key'], scratch)
+  /** The SQL directories staff:sql has made under the temporary folder. */
+  const sqlDirs = () =>
+    readdirSync(tmpdir()).filter(
+      (name) => name.startsWith('clinic-staff-') && !name.startsWith('clinic-staff-sql-test-'),
+    )
+
+  it('cr-8-T12 (cycle 4): without the key file and without --new-key it refuses, writes no key and no SQL, and names --new-key and guide section 5', () => {
+    const before = sqlDirs()
+    for (const args of [
+      ['maryam', '--key', 'staff.key'],
+      ['maryam', '--key', join(scratch, 'none', 'staff.key')],
+    ]) {
+      const ran = staffSql(args, scratch)
+      expect(ran.status, args.join(' ')).toBe(1)
+      expect(ran.out).toBe('')
+      expect(ran.err).toContain('--new-key')
+      expect(ran.err).toContain('deploy/CLOUDFLARE.md section 5')
+      expect(ran.err).toContain('copy the existing key file')
+      expect(ran.err).not.toContain('secret put')
+    }
+    expect(existsSync(keyFile)).toBe(false)
+    expect(existsSync(join(scratch, 'none'))).toBe(false)
+    expect(sqlDirs()).toEqual(before)
+  })
+
+  it('criterion 4 and cr-8-T12 (cycle 4): with --new-key (before or after the name) the first run makes the key file, prints the secret step, the password once and the d1 line; the SQL lets that password sign in', async () => {
+    const ran = staffSql(['--new-key', 'maryam', '--key', 'staff.key'], scratch)
     expect(ran.status, ran.err).toBe(0)
     const { password, file } = printed(ran)
     made.push(file)
@@ -111,6 +144,12 @@ describe('cr-7-T4: staff:sql', () => {
     expect(Buffer.from(readFileSync(keyFile, 'utf8'), 'base64')).toHaveLength(32)
     expect(statSync(keyFile).mode & 0o777).toBe(0o600)
     expect(ran.out).toContain('\n  npx wrangler secret put STAFF_PASSWORD_KEY < staff.key\n')
+    // The flag after the user name works the same.
+    const after = staffSql(['maryam', '--new-key', '--key', 'after.key'], scratch)
+    expect(after.status, after.err).toBe(0)
+    expect(after.out).toContain('secret put STAFF_PASSWORD_KEY < after.key')
+    made.push(printed(after).file)
+    expect(statSync(join(scratch, 'after.key')).mode & 0o777).toBe(0o600)
     // The password once, the hash never.
     expect(ran.out.split(password)).toHaveLength(2)
     expect(ran.out + ran.err).not.toMatch(/pbkdf2-sha256|hmac-sha256|\$[A-Za-z0-9_-]{22}\$/)
@@ -139,6 +178,22 @@ describe('cr-7-T4: staff:sql', () => {
       must_change: 1,
     })
   }, 120_000)
+
+  it('cr-8-T12 (cycle 4): --new-key with a key file present refuses and never overwrites the key', () => {
+    const before = readFileSync(keyFile, 'utf8')
+    const dirs = sqlDirs()
+    for (const args of [
+      ['maryam', '--key', 'staff.key', '--new-key'],
+      ['--new-key', 'maryam', '--key', keyFile],
+    ]) {
+      const ran = staffSql(args, scratch)
+      expect(ran.status, args.join(' ')).toBe(1)
+      expect(ran.out).toBe('')
+      expect(ran.err).toMatch(/^staff:sql: refused: .* already exists and is never overwritten/)
+    }
+    expect(readFileSync(keyFile, 'utf8')).toBe(before)
+    expect(sqlDirs()).toEqual(dirs)
+  })
 
   it('criterion 4: a second run for the same name changes the password, lifts a pause and ends the sessions; the key is reused and its step not printed again', async () => {
     const before = readFileSync(keyFile, 'utf8')
@@ -171,7 +226,16 @@ describe('cr-7-T4: staff:sql', () => {
   })
 
   it('refuses a missing, doubled or spaced user name, a password argument, a loose or short key', () => {
-    for (const args of [[], ['a', 'b'], ['a b'], ['u'.repeat(65)], ['--key'], ['a', '--key']]) {
+    for (const args of [
+      [],
+      ['a', 'b'],
+      ['a b'],
+      ['u'.repeat(65)],
+      ['--key'],
+      ['a', '--key'],
+      ['--new-key'],
+      ['--new-key', 'a', 'b'],
+    ]) {
       const ran = staffSql(args, scratch)
       expect(ran.status, args.join(' ')).toBe(1)
       expect(ran.out).toBe('')
