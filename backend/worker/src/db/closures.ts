@@ -1,7 +1,7 @@
 // Queries on `closure` (architecture section 4; R33; ported from backend/src/db/closures.ts).
-import type { D1Database } from '../bindings.js'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import type { Span } from './bookings.js'
-import { all, changes, insertedId } from './run.js'
+import { all, insertedId } from './run.js'
 
 export interface NewClosure {
   starts_at: number
@@ -23,8 +23,12 @@ export interface ClosureRow {
   doctor_id: number | null
 }
 
-export async function insertClosure(db: D1Database, row: NewClosure): Promise<number> {
-  const result = await db
+export async function insertClosure(
+  db: D1Database,
+  row: NewClosure,
+  after: readonly D1PreparedStatement[] = [],
+): Promise<number> {
+  const insert = db
     .prepare(
       `INSERT INTO closure (starts_at, ends_at, note, created_by, created_at, doctor_id)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6)`,
@@ -37,8 +41,9 @@ export async function insertClosure(db: D1Database, row: NewClosure): Promise<nu
       row.created_at,
       row.doctor_id ?? null,
     )
-    .run()
-  const id = insertedId(result)
+  // (cr-8-sit3-pen-01) The audit line goes in the same batch as the closure.
+  const [result] = await db.batch([insert, ...after])
+  const id = result === undefined ? null : insertedId(result)
   if (id === null) throw new Error('closure: the insert wrote no row')
   return id
 }
@@ -91,6 +96,14 @@ export function closuresEndingAfter(db: D1Database, at: number): Promise<Closure
 }
 
 /** Reopening (R33): returns false when there was no such closure. */
-export async function deleteClosure(db: D1Database, id: number): Promise<boolean> {
-  return (await changes(db, 'DELETE FROM closure WHERE id = ?1', id)) === 1
+export async function deleteClosure(
+  db: D1Database,
+  id: number,
+  after: readonly D1PreparedStatement[] = [],
+): Promise<boolean> {
+  const [result] = await db.batch([
+    db.prepare('DELETE FROM closure WHERE id = ?1').bind(id),
+    ...after,
+  ])
+  return result?.meta.changes === 1
 }
