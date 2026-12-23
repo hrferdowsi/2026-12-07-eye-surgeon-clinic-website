@@ -72,8 +72,9 @@ export interface LocalD1 {
   dispose(): Promise<void>
 }
 
-/** Every table, children before parents (cr-8: the portal's tables of 0003). */
+/** Every table, children before parents (cr-8: the portal's tables of 0003; act_reason of 0004). */
 const TABLES = [
+  'act_reason',
   'audit',
   'entry_version',
   'satisfaction',
