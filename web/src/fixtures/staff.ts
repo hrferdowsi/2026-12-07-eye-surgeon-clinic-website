@@ -1231,6 +1231,23 @@ function visitStates(
           ),
         }),
     },
+    {
+      // (bugs cr-8-T29-regression-2 and -3) The optometrist's own list: a routine eye check, a
+      // check-up after an operation, and a free time whose actions are the optometrist's.
+      id: `${p}-visits-optometrist`,
+      label: 'BA-60, BA-61: the optometrist’s day, the routine and post-operation reasons',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          doctor: opt,
+          rows: [
+            row('16:00', 'booked', { doctor: opt, reason: 'routine' }),
+            row('16:20', 'arrived', { doctor: opt, reason: 'post-op', patient: adult }),
+            { kind: 'free', slot: `${DAY}T16:40`, startsAt: at(DAY, '16:40'), bookable: true },
+          ],
+          counts: { booked: 2, free: 1, unconfirmed: 0 },
+        }),
+    },
   ]
   if (who === 'drFerdousi') return states
   return [

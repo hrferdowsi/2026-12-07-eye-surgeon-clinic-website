@@ -162,6 +162,8 @@ export interface PortalDict {
   }
   errors: Partial<Record<string, ErrorWords>>
   placeholder: string
+  /** (bug cr-8-sit4-accessibility-1, DS-59) The error page inside the portal chrome. W9. */
+  refused: { heading: string; lead: string; back: (section: string) => string }
   pages: Record<PortalPage, string>
 }
 
@@ -357,6 +359,12 @@ const fa: PortalDict = {
   },
   // (proposal)
   placeholder: 'این بخش هنوز ساخته نشده است.',
+  // W9
+  refused: {
+    heading: 'این صفحه برای این حساب باز نیست',
+    lead: 'اگر فکر می‌کنید باید آن را ببینید، از مدیر مطب بپرسید.',
+    back: (section) => `رفتن به ${section}`,
+  },
   pages: {
     home: 'خانه',
     visits: 'نوبت‌ها',
@@ -585,6 +593,12 @@ const en: PortalDict = {
     },
   },
   placeholder: 'This section is not built yet.',
+  // W9
+  refused: {
+    heading: 'This page is not open to this account',
+    lead: 'If you think you should see it, ask the office’s admin.',
+    back: (section) => `Go to ${section}`,
+  },
   pages: {
     home: 'Home',
     visits: 'Visits',
