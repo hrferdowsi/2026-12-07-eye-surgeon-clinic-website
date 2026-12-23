@@ -15,6 +15,7 @@ import { normaliseOneTimePassword, signInKind, type SiteConfig } from '@clinic/s
 import { audit } from '../audit.js'
 import type { D1Database } from '../bindings.js'
 import {
+  lockMarkStatement,
   loginBySignIn,
   spendOneTimePassword,
   takeSignInPlace,
@@ -74,7 +75,15 @@ export async function signIn(
     pausedSince: now - PAUSE_SECONDS,
   })
   if (place === null) {
-    await audit(ctx, 'sign_in_locked', { actor: login?.id ?? null, login: login?.id ?? null }).run()
+    // cr-8-sit2-pen-05: one line when the lock begins; later refused tries add none.
+    await db.batch([
+      lockMarkStatement(db, subjects.perClient, { at: now, since: now - window.seconds }),
+      audit(ctx, 'sign_in_locked', {
+        actor: login?.id ?? null,
+        login: login?.id ?? null,
+        afterChange: true,
+      }),
+    ])
     return { kind: 'locked' }
   }
 

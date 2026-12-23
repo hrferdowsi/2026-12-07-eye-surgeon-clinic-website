@@ -97,6 +97,22 @@ export async function takeSignInPlace(
   return insertedId(result)
 }
 
+/** (cr-8-sit2-pen-05) A refused sign-in marks the lock it met, once per client and window: the
+ *  insert changes a row only on the first refusal, so the caller's `sign_in_locked` audit line
+ *  (afterChange) is written when a lock begins, not on every refused request. */
+export function lockMarkStatement(
+  db: D1Database,
+  perClient: string,
+  window: { at: number; since: number },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?1, ?2
+       WHERE NOT EXISTS (SELECT 1 FROM attempt WHERE kind = 'sign-in' AND subject = ?1 AND at > ?3)`,
+    )
+    .bind(`locked|${perClient}`, window.at, window.since)
+}
+
 /** R55, after a wrong password: count it for the login as typed from all clients (`all`) and,
  *  when that makes `max` after `since`, write a pause row (takeSignInPlace reads it). For the
  *  caller's batch, beside its audit line. The same for a login that exists and one that does not. */
