@@ -1,0 +1,316 @@
+// cr-8-T17: a calendar per doctor and the public booking's cr-8 fields, through the fetch handler
+// on local D1 (R68/BA-60, R71/BA-64, R91/BA-81, R92/BA-83; openapi.yaml /{plang}/staff/doctors/,
+// /{plang}/staff/doctors/{did}/hours/, "(cr-8) Changes to paths that already exist"; D39). Test
+// data only: names marked نمونه or Sample, 0912 000 00xx phones.
+import type { StaffDayVM } from '@clinic/shared/core'
+import { BODIES, FIXED_NOW, NAMES } from '@clinic/shared/fixtures'
+import { describe, expect, it } from 'vitest'
+import { count, lastVm, post, row, rows } from './helpers/forms.js'
+import { insertPatient, portalAs } from './helpers/portal.js'
+import { staffVm, tehran } from './helpers/staff.js'
+import { testWorker, useLocalD1, type TestWorker } from './helpers/worker.js'
+
+const d1 = useLocalD1()
+
+/** The Saturday after FIXED_NOW (Saturday 12 December 2026): an office day of doctor 1. */
+const SATURDAY = '2026-12-19'
+
+async function addDoctor(
+  t: TestWorker,
+  title: 'doctor' | 'optometrist',
+  name = 'Sample',
+): Promise<number> {
+  const made = await t.db
+    .prepare(
+      `INSERT INTO doctor (title, name_fa, name_en, active, created_at)
+       VALUES (?1, ?2, ?3, 1, 0) RETURNING id`,
+    )
+    .bind(title, `${name} نمونه`, name)
+    .first<{ id: number }>()
+  if (made === null) throw new Error('doctor not stored')
+  return made.id
+}
+
+const freeTimes = (vm: StaffDayVM): string[] =>
+  vm.rows.flatMap((r) => (r.kind === 'free' ? [r.slot.slice(11)] : []))
+
+/** A staff booking at `time` on SATURDAY with `doctor`. */
+const staffBooking = (time: string, doctor: number, tel = '0912 000 0011') => ({
+  slot: `${SATURDAY}T${time}`,
+  name: NAMES.fa,
+  tel,
+  child: 'no',
+  reason: 'eyelids',
+  doctor: String(doctor),
+})
+
+describe('cr-8-T17: a calendar per doctor (R68, BA-60)', () => {
+  it('BA-60: a second doctor given Saturday 16:00 to 17:00 offers only those times; a doctor with no hours offers nothing', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const second = await addDoctor(s, 'doctor')
+    const none = await addDoctor(s, 'doctor', 'Empty')
+    const saved = await s.post(`/staff/doctors/${String(second)}/hours/`, {
+      sat_opens: '16:00',
+      sat_closes: '17:00',
+      slot_minutes: '15',
+    })
+    expect(saved.statusCode).toBe(303)
+    expect(saved.headers.location).toBe('/staff/doctors/')
+
+    expect((await s.get(`/staff/day/${SATURDAY}/${String(second)}/`)).statusCode).toBe(200)
+    expect(freeTimes(staffVm(s.calls, 'staff.day'))).toEqual(['16:00', '16:15', '16:30', '16:45'])
+    // Not a working day of the second doctor: nothing offered.
+    await s.get(`/staff/day/2026-12-21/${String(second)}/`)
+    expect(freeTimes(staffVm(s.calls, 'staff.day'))).toEqual([])
+
+    // A doctor with no hours: no time on its day list, and no booking form for any time.
+    await s.get(`/staff/day/${SATURDAY}/${String(none)}/`)
+    expect(staffVm(s.calls, 'staff.day').rows).toEqual([])
+    expect((await s.get(`/staff/bookings/new/${SATURDAY}/1600/${String(none)}/`)).statusCode).toBe(
+      404,
+    )
+    const refused = await s.post('/staff/bookings/', staffBooking('16:00', none))
+    expect(refused.statusCode).toBe(409)
+    expect(await count(s.db, 'booking')).toBe(0)
+
+    // Doctor 1's day keeps the configured hours (D39): 16:00 to 19:30 in 15 minutes.
+    await s.get(`/staff/day/${SATURDAY}/1/`)
+    expect(freeTimes(staffVm(s.calls, 'staff.day'))).toHaveLength(14)
+  })
+
+  it('BA-60: 16:00 with doctor 1 and 16:00 with the second doctor both succeed; a second booking at the same doctor and time is refused (409 taken)', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const second = await addDoctor(s, 'doctor')
+    await s.post(`/staff/doctors/${String(second)}/hours/`, {
+      sat_opens: '16:00',
+      sat_closes: '17:00',
+      slot_minutes: '15',
+    })
+    const first = await s.post('/staff/bookings/', staffBooking('16:00', 1))
+    expect(first.statusCode).toBe(303)
+    const other = await s.post('/staff/bookings/', staffBooking('16:00', second, '0912 000 0012'))
+    expect(other.statusCode).toBe(303)
+    expect(other.headers.location).toBe(`/staff/day/${SATURDAY}/`)
+    const again = await s.post('/staff/bookings/', staffBooking('16:00', second, '0912 000 0013'))
+    expect(again.statusCode).toBe(409)
+    expect(staffVm(s.calls, 'staff.bookingForm').form.problem).toBe('taken')
+    expect(await rows(s.db, 'SELECT doctor_id, starts_at FROM booking ORDER BY doctor_id')).toEqual(
+      [
+        { doctor_id: 1, starts_at: tehran(`${SATURDAY}T16:00`) },
+        { doctor_id: second, starts_at: tehran(`${SATURDAY}T16:00`) },
+      ],
+    )
+    // The all-doctors day lists both bookings, each naming its doctor.
+    await s.get(`/staff/day/${SATURDAY}/`)
+    const day = staffVm(s.calls, 'staff.day')
+    const doctors = day.rows.flatMap((r) =>
+      r.kind === 'booking' && 'doctor' in r.booking
+        ? [(r.booking as { doctor: { id: number } }).doctor.id]
+        : [],
+    )
+    expect(doctors.sort()).toEqual([1, second].sort())
+  })
+
+  it('R68: a closure of one doctor closes only that doctor; a whole-office closure closes every doctor', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const second = await addDoctor(s, 'doctor')
+    await s.post(`/staff/doctors/${String(second)}/hours/`, {
+      sat_opens: '16:00',
+      sat_closes: '17:00',
+      slot_minutes: '15',
+    })
+    const closed = await s.post('/staff/closures/', {
+      date: SATURDAY,
+      span: 'hours',
+      from: '16:00',
+      to: '16:30',
+      doctor: String(second),
+    })
+    expect(closed.statusCode).toBe(303)
+    await s.get(`/staff/day/${SATURDAY}/${String(second)}/`)
+    expect(freeTimes(staffVm(s.calls, 'staff.day'))).toEqual(['16:30', '16:45'])
+    await s.get(`/staff/day/${SATURDAY}/1/`)
+    expect(freeTimes(staffVm(s.calls, 'staff.day'))).toContain('16:00')
+    // An unknown doctor on the closure form is a field error; nothing is stored.
+    const bad = await s.post('/staff/closures/', {
+      date: SATURDAY,
+      span: 'day',
+      doctor: '999',
+    })
+    expect(bad.statusCode).toBe(422)
+    expect(await row(s.db, 'SELECT count(*) AS n FROM closure')).toEqual({ n: 1 })
+  })
+
+  it('openapi /staff/doctors/{did}/hours/: doctor 1’s hours are the configuration’s (404), bad hours are 422, an unknown doctor 404; the list marks doctor 1 configured', async () => {
+    const s = await portalAs(d1(), 'admin')
+    const second = await addDoctor(s, 'optometrist')
+    expect((await s.post('/staff/doctors/1/hours/', { slot_minutes: '15' })).statusCode).toBe(404)
+    expect((await s.post('/staff/doctors/999/hours/', { slot_minutes: '15' })).statusCode).toBe(404)
+    const bad = await s.post(`/staff/doctors/${String(second)}/hours/`, {
+      sat_opens: '17:00',
+      sat_closes: '16:00',
+      slot_minutes: '7',
+    })
+    expect(bad.statusCode).toBe(422)
+    expect(await row(s.db, 'SELECT count(*) AS n FROM doctor_hours')).toEqual({ n: 0 })
+    expect((await s.get('/en/staff/doctors/')).statusCode).toBe(200)
+    const list = s.calls.filter((c) => c.name === 'staffPortal.doctors').at(-1)?.vm as {
+      doctors: { doctor: { id: number }; configured: boolean; hours: unknown[] }[]
+      chrome: { lang: string }
+    }
+    expect(list.chrome.lang).toBe('en')
+    expect(list.doctors.map((d) => [d.doctor.id, d.configured])).toEqual([
+      [1, true],
+      [second, false],
+    ])
+    expect(list.doctors[0]?.hours).toHaveLength(3)
+  })
+})
+
+describe('cr-8-T17: the public booking (R91/BA-81, R71/BA-64, R92/BA-83)', () => {
+  const book = (t: TestWorker, url: string, over: Record<string, string> = {}) =>
+    post(t.app, url, { ...BODIES.booking, ...over })
+
+  it('BA-81: reason routine on /booking/ is 422 problem routine and stores nothing', async () => {
+    const t = await testWorker(d1())
+    const res = await book(t, '/booking/', { reason: 'routine' })
+    expect(res.statusCode).toBe(422)
+    expect(lastVm(t.calls, 'booking').booking.problem).toBe('routine')
+    expect(await count(t.db, 'booking')).toBe(0)
+    // post-op (R94) is a reason of the main calendar.
+    expect((await book(t, '/en/booking/', { reason: 'post-op' })).statusCode).toBe(303)
+    expect(await row(t.db, 'SELECT reason, doctor_id FROM booking')).toEqual({
+      reason: 'post-op',
+      doctor_id: 1,
+    })
+  })
+
+  it('BA-81: with optometrist hours /booking/routine/ offers only the optometrist’s times and books them; without, it shows the office number and POST is 409 routine_by_phone', async () => {
+    const t = await testWorker(d1())
+    // No optometrist yet: no times, routine not bookable, POST refused.
+    expect((await t.app.inject({ url: '/booking/routine/' })).statusCode).toBe(200)
+    const empty = lastVm(t.calls, 'booking')
+    expect(empty).toMatchObject({ calendar: 'routine', routineBookable: false, weeks: [] })
+    const byPhone = await book(t, '/booking/routine/', { slot: `${SATURDAY}T16:00` })
+    expect(byPhone.statusCode).toBe(409)
+    expect(lastVm(t.calls, 'booking').booking.problem).toBe('routine_by_phone')
+    expect(await count(t.db, 'booking')).toBe(0)
+    // /ar/ and /tg/ have no routine page.
+    expect((await t.app.inject({ url: '/ar/booking/routine/' })).statusCode).toBe(404)
+
+    const optometrist = await addDoctor(t, 'optometrist')
+    await t.db
+      .prepare(
+        `INSERT INTO doctor_hours (doctor_id, weekday, opens, closes, slot_minutes)
+         VALUES (?1, 'sun', '10:00', '11:00', 30)`,
+      )
+      .bind(optometrist)
+      .run()
+    await t.app.inject({ url: '/en/booking/routine/' })
+    const page = lastVm(t.calls, 'booking')
+    expect(page.routineBookable).toBe(true)
+    const times = page.weeks.flatMap((w) => w.days.flatMap((d) => d.slots.map((s) => s.value)))
+    expect(times.length).toBeGreaterThan(0)
+    expect(times.every((v) => /T1[01]:(00|30)$/.test(v))).toBe(true)
+    expect(times.every((v) => new Date(`${v.slice(0, 10)}T12:00:00Z`).getUTCDay() === 0)).toBe(true)
+    // The main page also says routine is bookable (DS-71) and keeps doctor 1's times.
+    await t.app.inject({ url: '/booking/' })
+    expect(lastVm(t.calls, 'booking')).toMatchObject({ calendar: 'main', routineBookable: true })
+
+    const slot = times[0] ?? ''
+    // The reason is routine whatever was sent.
+    const res = await book(t, '/en/booking/routine/', { slot, reason: 'eyelids' })
+    expect(res.statusCode).toBe(303)
+    expect(await row(t.db, 'SELECT reason, doctor_id, booked_by FROM booking')).toEqual({
+      reason: 'routine',
+      doctor_id: optometrist,
+      booked_by: null,
+    })
+    // Doctor 1's time on the routine page is not the optometrist's: taken (409).
+    const wrong = await book(t, '/booking/routine/', {
+      slot: `${SATURDAY}T16:00`,
+      form_token: 'fixture-token-0000000009',
+      tel: '0912 000 0012',
+    })
+    expect(wrong.statusCode).toBe(409)
+    expect(lastVm(t.calls, 'booking').booking.problem).toBe('taken')
+  })
+
+  it('BA-64: patient_no is stored as a hint and links nothing; the answer is the same for an existing and an unknown number; a malformed one is a field error', async () => {
+    const t = await testWorker(d1())
+    await insertPatient(t.db, {
+      number: '2345678',
+      first: 'Sample',
+      last: 'Hint',
+      key: 'samplehint',
+    })
+    const known = await book(t, '/booking/', { patient_no: '۲۳۴۵۶۷۸' })
+    const unknown = await book(t, '/booking/', {
+      patient_no: '8765432',
+      form_token: 'fixture-token-0000000003',
+      slot: '2026-12-14T16:30',
+      tel: '0912 000 0012',
+    })
+    expect([known.statusCode, unknown.statusCode]).toEqual([303, 303])
+    const strip = (h: Record<string, unknown>) =>
+      Object.fromEntries(
+        Object.entries(h).filter(([k]) => k !== 'location' && k !== 'content-length'),
+      )
+    expect(strip(known.headers)).toEqual(strip(unknown.headers))
+    expect(String(known.headers.location)).toMatch(/^\/booking\/done\/[^/]+\/$/)
+    expect(String(unknown.headers.location)).toMatch(/^\/booking\/done\/[^/]+\/$/)
+    expect(
+      await rows(t.db, 'SELECT patient_number_hint, patient_id FROM booking ORDER BY id'),
+    ).toEqual([
+      { patient_number_hint: '2345678', patient_id: null },
+      { patient_number_hint: '8765432', patient_id: null },
+    ])
+    const bad = await book(t, '/booking/', {
+      patient_no: '0123',
+      form_token: 'fixture-token-0000000004',
+    })
+    expect(bad.statusCode).toBe(422)
+    expect(lastVm(t.calls, 'booking').booking.errors).toContainEqual({
+      field: 'patient_no',
+      code: 'invalid',
+    })
+  })
+
+  it('BA-83: ref_name is stored with source doctor only; op is stored as the surgery hint (R91)', async () => {
+    const t = await testWorker(d1())
+    await book(t, '/booking/', { source: 'doctor', ref_name: 'Dr Test', op: 'yes' })
+    await book(t, '/booking/', {
+      source: 'search',
+      ref_name: 'Dr Ignored',
+      form_token: 'fixture-token-0000000005',
+      slot: '2026-12-14T16:30',
+      tel: '0912 000 0012',
+    })
+    expect(
+      await rows(t.db, 'SELECT heard_from, referral_name, surgery_hint FROM booking ORDER BY id'),
+    ).toEqual([
+      { heard_from: 'doctor', referral_name: 'Dr Test', surgery_hint: 'yes' },
+      { heard_from: 'search', referral_name: null, surgery_hint: null },
+    ])
+  })
+
+  it('openapi: /request/ and /abroad/request/ take the reasons routine and post-op', async () => {
+    const t = await testWorker(d1())
+    expect(
+      (await post(t.app, '/request/', { ...BODIES.request, reason: 'routine' })).statusCode,
+    ).toBe(303)
+    expect(
+      (
+        await post(t.app, '/en/abroad/request/', {
+          ...BODIES.abroad,
+          reason: 'post-op',
+        })
+      ).statusCode,
+    ).toBe(303)
+    expect(await rows(t.db, 'SELECT reason FROM request ORDER BY id')).toEqual([
+      { reason: 'routine' },
+      { reason: 'post-op' },
+    ])
+    expect(FIXED_NOW).toBe('2026-12-12T08:30:00Z')
+  })
+})

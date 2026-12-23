@@ -12,7 +12,9 @@
 // - It prints no password and no hash.
 // - Fixed ids and INSERT OR IGNORE: running it twice gives the same rows.
 // - This task seeds logins, calendars, records, numbers, links, bookings, notes and requests to the
-//   admin; each later backend task adds its own tables' rows here (cr-8-T13).
+//   admin; each later backend task adds its own tables' rows here (cr-8-T13). cr-8-T17 adds the
+//   weekly hours of every doctor but doctor 1 (D39) and the bookings' cr-8 columns (hint,
+//   referral); cr-8-T18 the visit times (arrived, in examination, seen).
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -33,6 +35,26 @@ const PATIENT_ID = 2001
 const BOOKING_ID = 3001
 const NOTE_ID = 4001
 const REQUEST_ID = 5001
+const HOURS_ID = 6001
+/** (cr-8-T17) Seeded weekly hours of the doctors other than doctor 1, whose hours are the
+ *  configuration's (D39): the second doctor on Saturday and Monday afternoons, the optometrist on
+ *  Sunday and Tuesday mornings, so the routine page (R91) has times. Test data only. */
+const SEED_HOURS = {
+  2: {
+    slot: 15,
+    spans: [
+      ['sat', '16:00', '18:00'],
+      ['mon', '16:00', '18:00'],
+    ],
+  },
+  3: {
+    slot: 30,
+    spans: [
+      ['sun', '10:00', '12:00'],
+      ['tue', '10:00', '12:00'],
+    ],
+  },
+}
 const SLOT_MINUTES = 15
 /** Tehran is UTC+3:30 all year (architecture section 4). */
 const TEHRAN = 210
@@ -108,6 +130,24 @@ export function seedSql(scenario, hashes) {
     }
   }
 
+  let hoursId = HOURS_ID
+  for (const d of scenario.doctors) {
+    const hours = SEED_HOURS[d.id]
+    if (d.id === 1 || hours === undefined) continue
+    for (const [day, opens, closes] of hours.spans) {
+      lines.push(
+        `INSERT OR IGNORE INTO doctor_hours (id, doctor_id, weekday, opens, closes, slot_minutes) VALUES (${[
+          hoursId,
+          d.id,
+          lit(day),
+          lit(opens),
+          lit(closes),
+          hours.slot,
+        ].join(', ')});`,
+      )
+      hoursId += 1
+    }
+  }
   for (const p of scenario.patients) {
     const id = patientId.get(p.key)
     const mobile = p.tel?.startsWith('+98') ? p.tel : null
@@ -160,8 +200,14 @@ export function seedSql(scenario, hashes) {
     const patient = b.patient === null ? null : scenario.patients.find((p) => p.key === b.patient)
     const linkOf = b.patient === null ? null : scenario.links.find((k) => k.patient === b.patient)
     const visit = ['arrived', 'in_exam', 'seen', 'no_show'].includes(b.status) ? b.status : null
+    // (cr-8-T18) The visit's times: arrival at the start, examination 5 minutes in, seen at 15.
+    const arrived = ['arrived', 'in_exam', 'seen'].includes(b.status) ? starts : 'NULL'
+    const inExam = ['in_exam', 'seen'].includes(b.status) ? `${starts} + 300` : 'NULL'
+    const seen = b.status === 'seen' ? `${starts} + 900` : 'NULL'
+    // (cr-8-T17, R71, R92) A guest booking carries a typed number hint and a referral.
+    const guest = b.patient === null && b.status === 'booked'
     lines.push(
-      `INSERT OR IGNORE INTO booking (id, reference, view_key, starts_at, ends_at, status, name, phone, is_child, reason, lang, source, created_at, doctor_id, patient_id, visit_state, surgery_hint, booked_by) VALUES (${[
+      `INSERT OR IGNORE INTO booking (id, reference, view_key, starts_at, ends_at, status, name, phone, is_child, reason, lang, source, created_at, doctor_id, patient_id, visit_state, surgery_hint, booked_by, arrived_at, in_exam_at, seen_at, patient_number_hint, heard_from, referral_name) VALUES (${[
         BOOKING_ID + i,
         lit(String(70_000_001 + i)),
         lit(`seed-view-key-${b.key}`),
@@ -184,6 +230,12 @@ export function seedSql(scenario, hashes) {
         lit(visit),
         lit(b.surgeryHint),
         b.bookedBy === 'portal' && linkOf ? String(loginId.get(linkOf.login)) : 'NULL',
+        arrived,
+        inExam,
+        seen,
+        lit(guest ? (scenario.patients[0]?.number ?? null) : null),
+        lit(guest ? 'doctor' : null),
+        lit(guest ? 'Dr Test' : null),
       ].join(', ')});`,
     )
   })

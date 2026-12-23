@@ -35,7 +35,10 @@ export interface Rendered {
 export function stubRenderer(calls: Rendered[]): Renderer {
   const record =
     (name: string) =>
-    (vm: unknown, lang: Lang = 'fa'): string => {
+    (vm: unknown, given?: Lang): string => {
+      // (cr-8-T18, P1) A cr-7 staff page takes no language argument: its chrome carries it.
+      const chrome = (vm as { chrome?: { lang?: Lang } } | null)?.chrome
+      const lang = given ?? chrome?.lang ?? 'fa'
       calls.push({ name, vm, lang })
       return `<!doctype html><html lang="${lang}"><body>${name}</body></html>`
     }

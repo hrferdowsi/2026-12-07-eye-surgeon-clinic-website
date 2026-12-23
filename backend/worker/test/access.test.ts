@@ -54,6 +54,7 @@ const WATCHED = [
   'note',
   'issued_number',
   'doctor',
+  'doctor_hours',
 ]
 
 async function snapshot(t: TestWorker): Promise<string> {
@@ -84,6 +85,20 @@ const record = (t: TestWorker) => {
     key: 'sampleaccess',
   })
 }
+
+/** (cr-8-T17) A second calendar, with no hours. */
+const secondDoctor = async (t: TestWorker): Promise<number> => {
+  const made = await t.db
+    .prepare(
+      "INSERT INTO doctor (title, name_fa, name_en, active, created_at) VALUES ('optometrist', 'نمونه', 'Sample', 1, 0) RETURNING id",
+    )
+    .first<{ id: number }>()
+  if (made === null) throw new Error('doctor not stored')
+  return made.id
+}
+
+/** (cr-8-T18) A booked booking on doctor 1, unlinked. */
+const booking = (t: TestWorker) => insertBooking(t.db, bookingRow(tehran(SLOT)))
 
 interface Case {
   action: PortalAction
@@ -269,6 +284,77 @@ const CASES: Case[] = [
     method: 'POST',
     setup: () => Promise.resolve('/staff/closures/'),
     body: { date: '2026-12-14', span: 'hours', from: '16:00', to: '17:00' },
+  },
+  // cr-8-T17: doctors and their hours; the staff booking form of a doctor.
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/doctors/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/doctors/') },
+  {
+    action: 'calendar.hours',
+    method: 'POST',
+    setup: async (t) => `/staff/doctors/${String(await secondDoctor(t))}/hours/`,
+    body: { sat_opens: '16:00', sat_closes: '17:00', slot_minutes: '15' },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'GET',
+    setup: async (t) => `/staff/bookings/new/2026-12-14/1615/${String(await secondDoctor(t))}/`,
+  },
+  // cr-8-T18: the day of any date and doctor, check-in, link, new record at the desk, states.
+  {
+    action: 'calendar.view',
+    method: 'GET',
+    setup: () => Promise.resolve('/en/staff/day/2027-03-01/1/'),
+  },
+  {
+    action: 'calendar.view',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/day/go/'),
+    body: { year: '1405', month: '10', day: '1', doctor: 'all' },
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/check-in/`,
+  },
+  {
+    action: 'visits.check_in',
+    method: 'GET',
+    setup: async (t) => `/en/staff/bookings/${String(await booking(t))}/link/`,
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/link/`,
+    body: { q: 'نمونه' },
+  },
+  {
+    action: 'patients.create',
+    method: 'GET',
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/new-patient/`,
+  },
+  {
+    action: 'patients.create',
+    method: 'POST',
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/new-patient/`,
+    // No consent: field errors (422), nothing stored for an allowed role.
+    body: { first: 'Sample', last: 'Desk', email: 'desk.sample@example.com' },
+  },
+  {
+    action: 'visits.state',
+    method: 'POST',
+    // `seen` on an unlinked booking: 409 not_linked for every role allowed; nothing changes.
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/state/`,
+    body: { state: 'seen' },
+  },
+  // cr-8-T18, P1: the cr-7 staff paths under /en/.
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/day/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/week/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/requests/') },
+  { action: 'calendar.hours', method: 'GET', setup: () => Promise.resolve('/en/staff/closures/') },
+  {
+    action: 'visits.check_in',
+    method: 'GET',
+    setup: async (t) => `/en/staff/bookings/${String(await booking(t))}/cancel/`,
   },
 ]
 

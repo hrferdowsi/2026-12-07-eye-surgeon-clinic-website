@@ -134,6 +134,7 @@ describe('cr-8-T13: seed:worker', () => {
     const tables = [
       'login',
       'doctor',
+      'doctor_hours',
       'patient',
       'issued_number',
       'login_patient',
@@ -154,6 +155,27 @@ describe('cr-8-T13: seed:worker', () => {
     expect(await dump()).toBe(before)
     expect(await rows(t.db, 'SELECT count(*) AS n FROM login')).toEqual([
       { n: portalScenario.logins.length },
+    ])
+    // cr-8-T17: the other doctors' hours; cr-8-T18: every arrived visit has its arrival time.
+    expect(
+      await rows(t.db, 'SELECT doctor_id, count(*) AS n FROM doctor_hours GROUP BY doctor_id'),
+    ).toEqual([
+      { doctor_id: 2, n: 2 },
+      { doctor_id: 3, n: 2 },
+    ])
+    expect(
+      await rows(
+        t.db,
+        "SELECT count(*) AS n FROM booking WHERE visit_state IN ('arrived', 'in_exam', 'seen') AND arrived_at IS NULL",
+      ),
+    ).toEqual([{ n: 0 }])
+    expect(
+      await rows(t.db, "SELECT count(*) AS n FROM booking WHERE referral_name = 'Dr Test'"),
+    ).toEqual([
+      {
+        n: portalScenario.bookings.filter((b) => b.patient === null && b.status === 'booked')
+          .length,
+      },
     ])
   }, 120_000)
 })
