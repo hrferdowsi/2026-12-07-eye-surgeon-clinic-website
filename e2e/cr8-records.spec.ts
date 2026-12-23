@@ -144,7 +144,12 @@ test('BA-53: a similar record (Arabic yeh, or the same mobile, or an archived on
   const gone = await newPatient(desk)
   sql(`UPDATE patient SET archived_at = 1797000000 WHERE id = ${String(gone.id)}`)
   const again = form({ tel: gone.tel, anyway: '' })
-  expect((await desk.post('/staff/patients/new/', again)).status()).toBe(200)
+  const similar = await desk.post('/staff/patients/new/', again)
+  expect(similar.status()).toBe(200)
+  // Listed with its name, and marked archived.
+  const listed = await similar.text()
+  expect(listed).toContain(gone.last)
+  expect(listed).toContain('بایگانی شده')
   expect(patientByLast(again.last)).toHaveLength(0)
   await desk.close()
 })
