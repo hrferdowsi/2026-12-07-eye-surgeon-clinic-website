@@ -294,14 +294,16 @@ describe('staff find (R36)', () => {
     expect(byLandline.requests[0]?.promiseDay).toBe('2026-12-16')
   })
 
-  it('R36: an empty or unreadable value answers 422; the typed value appears in no address and no log', async () => {
+  it('R36: an empty or one-letter value answers 422; the typed value appears in no address and no log', async () => {
     const s = await staffTest()
     await post(s.app, '/booking/', BODIES.booking)
     const ref = await row<{ reference: string }>(s.db, 'SELECT reference FROM booking')
     expect((await s.post('/staff/find/', { q: '' })).statusCode).toBe(422)
     expect(staffVm(s.calls, 'staff.find').form.errors).toEqual([{ field: 'q', code: 'required' }])
-    expect((await s.post('/staff/find/', { q: 'abc' })).statusCode).toBe(422)
-    expect(staffVm(s.calls, 'staff.find').form.errors).toEqual([{ field: 'q', code: 'invalid' }])
+    // cr-8 (R62, openapi.yaml /{plang}/staff/find/): any other text is a name; one letter is short.
+    expect((await s.post('/staff/find/', { q: 'a' })).statusCode).toBe(422)
+    expect(staffVm(s.calls, 'staff.find').form.errors).toEqual([{ field: 'q', code: 'too_short' }])
+    expect((await s.post('/staff/find/', { q: 'abc' })).statusCode).toBe(200)
     const found = await s.post('/staff/find/', { q: '0912 000 0011' })
     expect(found.headers.location).toBeUndefined()
     await s.post('/staff/find/', { q: ref?.reference ?? '' })

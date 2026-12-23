@@ -176,6 +176,84 @@ export function oneTimePasswordStatements(
   ]
 }
 
+/** (cr-8-T11, T12) A new login, for the caller's batch. Patient logins sign in with their number
+ *  (`signIn`), staff with their email (also their sign-in). */
+export function newLoginStatement(
+  db: D1Database,
+  row: {
+    signIn: string
+    email: string | null
+    role: Role
+    nameFa: string
+    nameEn: string
+    hash: string
+    otpExpiresAt: number | null
+    at: number
+    by: number | null
+  },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO login (sign_in, email, role, name_fa, name_en, password_hash, must_change,
+         otp_expires_at, created_at, created_by)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+    )
+    .bind(
+      row.signIn,
+      row.email,
+      row.role,
+      row.nameFa,
+      row.nameEn,
+      row.hash,
+      row.otpExpiresAt === null ? 0 : 1,
+      row.otpExpiresAt,
+      row.at,
+      row.by,
+    )
+}
+
+/** R65: a patient login by its sign-in number or its email (lower case); null for any other. */
+export function patientLoginBy(
+  db: D1Database,
+  by: { number: string } | { email: string },
+): Promise<LoginRow | null> {
+  return 'number' in by
+    ? first<LoginRow>(
+        db,
+        `SELECT ${LOGIN_COLUMNS} FROM login WHERE sign_in = ?1 AND role = 'patient'`,
+        by.number,
+      )
+    : first<LoginRow>(
+        db,
+        `SELECT ${LOGIN_COLUMNS} FROM login WHERE email = ?1 AND role = 'patient'`,
+        by.email,
+      )
+}
+
+/** P12: takes a once-only form's token; false when it was taken before (the answer is then
+ *  409 `token_reused`, no password shown). Kept a day, as every `attempt` row. */
+export async function takeFormToken(db: D1Database, token: string, at: number): Promise<boolean> {
+  const n = await changes(
+    db,
+    `INSERT INTO attempt (kind, subject, at) SELECT 'otp', ?1, ?2
+     WHERE NOT EXISTS (SELECT 1 FROM attempt WHERE kind = 'otp' AND subject = ?1)`,
+    `form|${token}`,
+    at,
+  )
+  return n === 1
+}
+
+/** Whether a once-only form's token was taken before (read only: a similar-patient step keeps the
+ *  token for the "create anyway" that follows). */
+export async function formTokenTaken(db: D1Database, token: string): Promise<boolean> {
+  const row = await first<{ n: number }>(
+    db,
+    "SELECT count(*) AS n FROM attempt WHERE kind = 'otp' AND subject = ?1",
+    `form|${token}`,
+  )
+  return (row?.n ?? 0) > 0
+}
+
 // ---------- Sessions ----------
 
 export interface SessionRow {
@@ -282,10 +360,12 @@ export interface ChromeCounts {
   changeRequests: number
   adminRequests: number
   followUpsDue: number
+  /** (cr-8-T12, decision on portal-account-states item 3) Call requests no one has acted on. */
+  callRequests: number
 }
 
 /** Staff messages to the login (or to all staff) not read by it, open change requests, open
- *  other requests, and follow-ups due by `today` with no booking. One read. */
+ *  other requests, follow-ups due by `today` with no booking, and new call requests. One read. */
 export async function chromeCounts(
   db: D1Database,
   loginId: number,
@@ -302,9 +382,10 @@ export async function chromeCounts(
          AS changeRequests,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change')
          AS adminRequests,
-       (SELECT count(*) FROM follow_up WHERE booking_id IS NULL AND due_on <= ?2) AS followUpsDue`,
+       (SELECT count(*) FROM follow_up WHERE booking_id IS NULL AND due_on <= ?2) AS followUpsDue,
+       (SELECT count(*) FROM request WHERE status = 'new') AS callRequests`,
     loginId,
     today,
   )
-  return row ?? { unread: 0, changeRequests: 0, adminRequests: 0, followUpsDue: 0 }
+  return row ?? { unread: 0, changeRequests: 0, adminRequests: 0, followUpsDue: 0, callRequests: 0 }
 }

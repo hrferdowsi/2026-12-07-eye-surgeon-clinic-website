@@ -8,18 +8,38 @@ export interface AuditRow {
   actor: number | null
   actingAdmin: number | null
   action: string
-  patient: number | null
-  targetLogin: number | null
+  /** A record id, or (cr-8-T10) the number of a record made earlier in the same batch. */
+  patient: number | { number: string } | null
+  /** A login id, or (cr-8-T11) the sign-in of a login made earlier in the same batch. */
+  targetLogin: number | { signIn: string } | null
   /** Names of the fields changed, comma-separated; never values. */
   fields: string
 }
 
 /** The insert, bound, for the caller's batch(). */
 export function auditStatement(db: D1Database, row: AuditRow): D1PreparedStatement {
+  const patient =
+    row.patient !== null && typeof row.patient === 'object'
+      ? '(SELECT patient_id FROM issued_number WHERE number = ?5)'
+      : '?5'
+  const login =
+    row.targetLogin !== null && typeof row.targetLogin === 'object'
+      ? '(SELECT id FROM login WHERE sign_in = ?6)'
+      : '?6'
   return db
     .prepare(
       `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+       VALUES (?1, ?2, ?3, ?4, ${patient}, ${login}, ?7)`,
     )
-    .bind(row.at, row.actor, row.actingAdmin, row.action, row.patient, row.targetLogin, row.fields)
+    .bind(
+      row.at,
+      row.actor,
+      row.actingAdmin,
+      row.action,
+      row.patient !== null && typeof row.patient === 'object' ? row.patient.number : row.patient,
+      row.targetLogin !== null && typeof row.targetLogin === 'object'
+        ? row.targetLogin.signIn
+        : row.targetLogin,
+      row.fields,
+    )
 }

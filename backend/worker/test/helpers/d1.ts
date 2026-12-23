@@ -111,8 +111,11 @@ async function emptyAll(db: D1Database): Promise<void> {
   ).results
   await db.batch([
     ...triggers.map((t) => db.prepare(`DROP TRIGGER ${t.name}`)),
-    ...TABLES.map((t) => db.prepare(`DELETE FROM ${t}`)),
+    ...TABLES.filter((t) => t !== 'login').map((t) => db.prepare(`DELETE FROM ${t}`)),
+    // (cr-8-T12) Calendars may name a login: freed and removed before the logins go.
+    db.prepare('UPDATE doctor SET login_id = NULL'),
     db.prepare('DELETE FROM doctor WHERE id <> 1'),
+    db.prepare('DELETE FROM login'),
     ...triggers.map((t) => db.prepare(t.sql)),
   ])
 }

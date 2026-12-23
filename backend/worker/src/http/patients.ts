@@ -1,0 +1,315 @@
+// Patient records on the staff pages (cr-8-T10; openapi.yaml /{plang}/staff/patients/new/,
+// /{plang}/staff/patients/{pid}/, .../details/, .../details/verify/; P8, P9, P11, P12, P14;
+// R59 to R61; BA-50 to BA-53). The guard has checked the session, Origin, CSRF and the action
+// before a handler runs (P11 steps 1 to 6). A record that does not exist is 404 (P9). Every GET
+// of a record page writes an `open` audit line with the page read (P14); every change writes its
+// line in the same batch. Nothing typed is put in an address or a log line.
+import { windowAt } from '@clinic/backend/pure'
+import {
+  newPatientForm,
+  portalPaths,
+  recordForm,
+  type CoreLang,
+  type FieldError,
+  type FormValues,
+  type RecordSection,
+  type StaffRecordVM,
+} from '@clinic/shared/core'
+import { allows } from '../access.js'
+import { audit } from '../audit.js'
+import {
+  aliasesOf,
+  formTokenTaken,
+  linkStatement,
+  patientById,
+  takeFormToken,
+  updatePatientStatement,
+  verifyPatientStatement,
+  type LoginRow,
+  type PatientRow,
+} from '../db/index.js'
+import {
+  ageOn,
+  changedFields,
+  createPatient,
+  detailsVM,
+  fieldsOf,
+  rowVM,
+  similarTo,
+} from '../records/index.js'
+import { newLoginWithOtp, newOneTime, patientLoginByTyped } from '../records/links.js'
+import {
+  actingAdminOf,
+  actorOf,
+  formLists,
+  freshToken,
+  LANGS,
+  noticeFor,
+  notFoundIn,
+  oneTimePage,
+  sessionOf,
+} from './portal-staff.js'
+import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
+import { seeOther } from './respond.js'
+import type { Ctx, RouteTable } from './routes.js'
+import { idOf, onlyMethods } from './staff-kit.js'
+
+/** The record sections built so far, in the design's order (DS-60); later tasks add theirs. */
+const SECTIONS: readonly RecordSection['section'][] = ['details', 'links']
+
+/** A record that exists and was not merged into another (R63). */
+export const isLive = (p: PatientRow | null): p is PatientRow =>
+  p !== null && p.merged_into === null
+
+/** P9: the record a path id names, or null (unknown or malformed). */
+export async function recordOf(ctx: Ctx, pid: string | undefined): Promise<PatientRow | null> {
+  const id = idOf(pid)
+  return id === null ? null : patientById(ctx.db, id)
+}
+
+/** A record page (StaffRecordVM). A GET writes its `open` audit line as the page is read (P14). */
+export async function recordPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  p: PatientRow,
+  body: RecordSection,
+  status = 200,
+): Promise<Response> {
+  const session = sessionOf(ctx)
+  const [chrome, aliases] = await Promise.all([
+    portalChrome(ctx, session, lang),
+    aliasesOf(ctx.db, p.id, p.number),
+    ctx.request.method === 'GET' ? audit(ctx, 'open', { patient: p.id }).run() : null,
+  ])
+  const vm: StaffRecordVM = {
+    chrome,
+    patient: {
+      ...rowVM(p),
+      age: ageOn(p.birth_date, windowAt(ctx.config, ctx.now).today),
+      mergedNumbers: aliases,
+    },
+    sections: [...SECTIONS],
+    body,
+    admin: session.actingAs === null && session.role === 'admin',
+  }
+  return portalPage(status, portalRenderer(ctx).staffPortal.record(vm))
+}
+
+function detailsBody(
+  ctx: Ctx,
+  p: PatientRow,
+  form: { values: FormValues; errors: FieldError[] } = { values: {}, errors: [] },
+): RecordSection {
+  return {
+    section: 'details',
+    details: detailsVM(p),
+    form: { token: '', values: form.values, errors: form.errors, problem: null },
+    canEdit: allows(sessionOf(ctx).role, 'patients.edit'),
+    ...formLists(ctx),
+  }
+}
+
+/** The path pattern of a record path builder: `/staff/patients/:pid/...`. */
+const withPid = (build: (pid: number) => string): string => build(0).replace('/0/', '/:pid/')
+
+function registerNew(routes: RouteTable, lang: CoreLang): void {
+  const path = portalPaths.staff.newPatient(lang)
+  const page = async (
+    ctx: Ctx,
+    status: number,
+    form: { values: FormValues; errors: FieldError[]; problem: 'token_reused' | null },
+  ) =>
+    portalPage(
+      status,
+      portalRenderer(ctx).staffPortal.newPatient({
+        chrome: await portalChrome(ctx, sessionOf(ctx), lang),
+        booking: null,
+        ...formLists(ctx),
+        form: { token: freshToken(), ...form },
+      }),
+    )
+
+  routes.get(
+    path,
+    ({ ctx }) => page(ctx, 200, { values: {}, errors: [], problem: null }),
+    'patients.create',
+  )
+
+  routes.post(
+    path,
+    async ({ ctx, body }) => {
+      const session = sessionOf(ctx)
+      const form = newPatientForm(ctx.config, body, lang)
+      if (!form.ok) {
+        return page(ctx, 422, { values: form.values, errors: form.errors, problem: null })
+      }
+      const d = form.data
+      const fields = fieldsOf(d)
+      // P12: a new login's page sent again with its token shows no password.
+      const reused = () =>
+        page(ctx, 409, { values: form.values, errors: [], problem: 'token_reused' })
+      if (d.login.kind === 'new' && d.token !== null && (await formTokenTaken(ctx.db, d.token))) {
+        return reused()
+      }
+      // R61: the similar step, unless the person chose "someone else: create anyway".
+      if (!d.anyway) {
+        const similar = await similarTo(ctx.db, fields)
+        if (similar.length > 0) {
+          return portalPage(
+            200,
+            portalRenderer(ctx).staffPortal.similar({
+              chrome: await portalChrome(ctx, session, lang),
+              similar,
+              form: { token: d.token ?? '', values: form.values, errors: [], problem: null },
+              bookingId: null,
+            }),
+          )
+        }
+      }
+      // A guardian's login is looked up first: a sign-in naming no patient login is refused.
+      let guardian: LoginRow | null = null
+      if (d.login.kind === 'guardian') {
+        guardian = await patientLoginByTyped(ctx.db, d.login.signIn)
+        if (guardian === null) {
+          const errors: FieldError[] = [{ field: 'guardian', code: 'invalid' }]
+          return page(ctx, 422, { values: form.values, errors, problem: null })
+        }
+      }
+      if (d.login.kind === 'new' && d.token !== null) {
+        if (!(await takeFormToken(ctx.db, d.token, ctx.now))) return reused()
+      }
+      const actor = actorOf(session)
+      const actingAdmin = actingAdminOf(session)
+      const otp = d.login.kind === 'new' ? await newOneTime(ctx.now, ctx.staffKey) : null
+      const link = (number: string, login: number | { signIn: string }, relationship: string) =>
+        linkStatement(ctx.db, {
+          login,
+          patient: { number },
+          relationship,
+          at: ctx.now,
+          by: actor,
+          actingAdmin,
+        })
+      const made = await createPatient(
+        ctx.db,
+        {
+          ...fields,
+          verified: 1,
+          possible_duplicate: 0,
+          consent_at: ctx.now,
+          consent_by: actor,
+          created_at: ctx.now,
+          created_by: actor,
+          acting_admin: actingAdmin,
+        },
+        (number) => {
+          const more = [audit(ctx, 'patient_create', { patient: { number } })]
+          // R70, R66: a new login whose sign-in is the record's number, with a self link.
+          if (otp !== null) {
+            more.push(
+              newLoginWithOtp(ctx.db, otp, {
+                signIn: number,
+                email: null,
+                role: 'patient',
+                nameFa: '',
+                nameEn: '',
+                at: ctx.now,
+                by: actor,
+              }),
+              link(number, { signIn: number }, 'self'),
+              audit(ctx, 'login_create', { patient: { number }, login: { signIn: number } }),
+            )
+          }
+          if (guardian !== null && d.login.kind === 'guardian') {
+            more.push(
+              link(number, guardian.id, d.login.rel),
+              audit(ctx, 'link_add', { patient: { number }, login: guardian.id }),
+            )
+          }
+          return more
+        },
+      )
+      const back = portalPaths.staff.section(lang, made.id, 'details')
+      if (otp !== null) return oneTimePage(ctx, lang, 'desk', made.number, otp, back)
+      return seeOther(back)
+    },
+    'patients.create',
+  )
+}
+
+function registerRecord(routes: RouteTable, lang: CoreLang): void {
+  const base = withPid((pid) => portalPaths.staff.patient(lang, pid))
+  routes.get(
+    base,
+    async ({ ctx, params }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (p === null) return notFoundIn(ctx, lang)
+      return seeOther(portalPaths.staff.section(lang, p.merged_into ?? p.id, 'details'))
+    },
+    'patients.open',
+  )
+  onlyMethods(routes, base, false)
+
+  const details = withPid((pid) => portalPaths.staff.section(lang, pid, 'details'))
+  routes.get(
+    details,
+    async ({ ctx, params }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (p === null) return notFoundIn(ctx, lang)
+      // R63: a merged record's pages are its kept record's.
+      if (p.merged_into !== null) {
+        return seeOther(portalPaths.staff.section(lang, p.merged_into, 'details'))
+      }
+      return recordPage(ctx, lang, p, detailsBody(ctx, p))
+    },
+    'patients.open',
+  )
+  routes.post(
+    details,
+    async ({ ctx, params, body }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (!isLive(p)) return notFoundIn(ctx, lang)
+      const form = recordForm(ctx.config, body, lang)
+      if (!form.ok) return recordPage(ctx, lang, p, detailsBody(ctx, p, form), 422)
+      const after = fieldsOf(form.data)
+      await ctx.db.batch([
+        updatePatientStatement(ctx.db, p.id, after),
+        audit(ctx, 'patient_edit', { patient: p.id, fields: changedFields(p, after) }),
+        noticeFor(ctx, 'saved'),
+      ])
+      return seeOther(portalPaths.staff.section(lang, p.id, 'details'))
+    },
+    'patients.edit',
+  )
+  onlyMethods(routes, details, true)
+
+  const verify = withPid((pid) => portalPaths.staff.verify(lang, pid))
+  routes.get(
+    verify,
+    ({ params }) =>
+      Promise.resolve(seeOther(portalPaths.staff.section(lang, idOf(params.pid) ?? 0, 'details'))),
+    'signed-in',
+  )
+  routes.post(
+    verify,
+    async ({ ctx, params }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (!isLive(p)) return notFoundIn(ctx, lang)
+      await ctx.db.batch([
+        verifyPatientStatement(ctx.db, p.id),
+        audit(ctx, 'patient_verify', { patient: p.id, fields: ['verified'] }),
+        noticeFor(ctx, 'verified'),
+      ])
+      return seeOther(portalPaths.staff.section(lang, p.id, 'details'))
+    },
+    'patients.edit',
+  )
+  onlyMethods(routes, verify, true)
+}
+
+export function registerPatients(routes: RouteTable): void {
+  for (const lang of LANGS) {
+    registerNew(routes, lang)
+    registerRecord(routes, lang)
+  }
+}

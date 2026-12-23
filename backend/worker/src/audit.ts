@@ -9,7 +9,25 @@ import { auditStatement } from './db/index.js'
 
 /** The actions written so far; later tasks add theirs (P14). */
 export type AuditAction =
-  'sign_in' | 'sign_in_wrong' | 'sign_in_locked' | 'sign_out' | 'password_change'
+  | 'sign_in'
+  | 'sign_in_wrong'
+  | 'sign_in_locked'
+  | 'sign_out'
+  | 'password_change'
+  // cr-8-T10: a staff record page read (P14 `open`), a record made, changed or verified.
+  | 'open'
+  | 'patient_create'
+  | 'patient_edit'
+  | 'patient_verify'
+  // cr-8-T11: links, one-time passwords, people added by a patient login.
+  | 'link_add'
+  | 'link_remove'
+  | 'login_create'
+  | 'otp_issue'
+  // cr-8-T12: self sign-up; staff logins by the admin.
+  | 'sign_up'
+  | 'login_disable'
+  | 'login_enable'
 
 export interface AuditCtx {
   db: D1Database
@@ -21,8 +39,8 @@ export interface AuditCtx {
 export interface AuditTarget {
   /** Without a session: the login that acted, or null when the sign-in named none. */
   actor?: number | null
-  patient?: number | null
-  login?: number | null
+  patient?: number | { number: string } | null
+  login?: number | { signIn: string } | null
   /** Names of the fields changed (lower case and `_`), never their values. */
   fields?: readonly string[]
 }
