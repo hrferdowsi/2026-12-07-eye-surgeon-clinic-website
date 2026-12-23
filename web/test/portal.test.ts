@@ -63,8 +63,8 @@ describe('cr-8-T6: every PortalRenderer function', () => {
     const chrome = portalChrome('en', 'admin')
     const groups = ['portal', 'staffPortal', 'admin'] as const
     // Pages built since take their whole view model and have their own tests (cr-8-T15a:
-    // staff-new-record.test.ts); each is still a function here.
-    const built = new Set(['newPatient', 'similar'])
+    // staff-new-record.test.ts; cr-8-T19: staff-day-checkin.test.ts); each is still a function here.
+    const built = new Set(['newPatient', 'similar', 'link', 'doctors'])
     // (cr-8-T15b) The record: staff-record.test.ts.
     built.add('record')
     let count = 0

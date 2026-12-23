@@ -63,6 +63,8 @@ import {
 import { PlaceholderPage } from './pages/portal/placeholder.js'
 import { StaffRecordPage } from './pages/staff/record.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
+import { StaffLinkPage } from './pages/staff/link.js'
+import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -279,7 +281,12 @@ export function createRendererFrom({
       bookDone: later('bookDone', 'visits'),
     },
     staffPortal: {
-      link: later('link', 'staffVisits'),
+      link: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.linkHeading,
+          (ctx) => createElement(StaffLinkPage, { ctx, vm }),
+        ),
       newPatient: (vm) =>
         staffDoc(
           vm.chrome,
@@ -303,7 +310,12 @@ export function createRendererFrom({
       messages: later('messages', 'messages'),
       thread: later('thread', 'messages'),
       followUps: later('followUps', 'staffVisits'),
-      doctors: later('doctors', 'hours'),
+      doctors: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.hoursHeading,
+          () => createElement(StaffDoctorsPage, { vm }),
+        ),
       adminRequests: later('adminRequests', 'requests'),
       changeRequests: later('changeRequests', 'requests'),
     },
