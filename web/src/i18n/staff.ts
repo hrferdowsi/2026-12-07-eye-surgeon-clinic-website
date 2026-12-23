@@ -1145,7 +1145,7 @@ export const staffEn: StaffDict = {
     colSlot: 'Each visit',
     colActs: 'Actions',
     // (proposal)
-    noHours: 'No hours recorded: no times are offered for them.',
+    noHours: 'No hours recorded: patients are not shown times with them.',
     // (proposal)
     fixed: 'The office’s configured hours; not changed from this page.',
     // (proposal)
@@ -1165,7 +1165,7 @@ export const staffEn: StaffDict = {
     inactive: 'Inactive',
     // (proposal) as the Persian
     hoursNote:
-      'The reason “glasses, contact lenses or a routine eye test” offers only the optometrist’s times. Until hours are recorded for them, the patient sees the office number. A booking can be given to another doctor at the same time, if that doctor is free then.',
+      'The reason “glasses, contact lenses or a routine eye test” shows only the optometrist’s times. Until hours are recorded for them, the patient sees the office number. A booking can be given to another doctor at the same time, if that doctor has no booking then.',
     hoursErrors: {
       // (proposal)
       hours: 'Write the time as 16:00, with both “From” and “To”.',
