@@ -17,6 +17,17 @@ export interface AuditRow {
   /** (cr-8-T18) Written only when the statement before it in the batch changed one row, so a
    *  guarded change that was refused leaves no line. */
   afterChange?: boolean
+  /** (cr-8-T24) Written only when the statement before it changed exactly this many rows (one
+   *  insert of several bookings, all or none). */
+  afterRows?: number
+}
+
+function guardOf(row: AuditRow): string {
+  if (row.afterRows !== undefined) {
+    if (!Number.isInteger(row.afterRows) || row.afterRows < 1) throw new Error('audit: afterRows')
+    return ` WHERE changes() = ${String(row.afterRows)}`
+  }
+  return row.afterChange === true ? ' WHERE changes() = 1' : ''
 }
 
 /** The insert, bound, for the caller's batch(). */
@@ -32,7 +43,7 @@ export function auditStatement(db: D1Database, row: AuditRow): D1PreparedStateme
   return db
     .prepare(
       `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields)
-       SELECT ?1, ?2, ?3, ?4, ${patient}, ${login}, ?7${row.afterChange === true ? ' WHERE changes() = 1' : ''}`,
+       SELECT ?1, ?2, ?3, ?4, ${patient}, ${login}, ?7${guardOf(row)}`,
     )
     .bind(
       row.at,

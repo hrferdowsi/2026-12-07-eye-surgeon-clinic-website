@@ -276,6 +276,21 @@ const CASES: Case[] = [
     // No birth date: field errors (422), so an allowed role is told apart from home.
     body: { first: 'Sample', last: 'Child', rel: 'child' },
   },
+  // cr-8-T24: booking in the portal.
+  { action: 'portal.book', method: 'GET', setup: () => Promise.resolve('/portal/book/') },
+  {
+    action: 'portal.book',
+    method: 'POST',
+    setup: () => Promise.resolve('/portal/book/'),
+    body: { who: '999999', reason: 'eyelids' },
+  },
+  {
+    action: 'portal.book',
+    method: 'POST',
+    setup: () => Promise.resolve('/en/portal/book/confirm/'),
+    body: { who: '999999', reason: 'eyelids', slot: '2026-12-19T16:00' },
+  },
+  { action: 'portal.view', method: 'GET', setup: () => Promise.resolve('/portal/book/done/') },
   { action: 'admin.view', method: 'GET', setup: () => Promise.resolve('/staff/admin/') },
   // cr-8-T38: the users table, its export and the audit log view.
   { action: 'admin.users', method: 'GET', setup: () => Promise.resolve('/staff/admin/users/') },

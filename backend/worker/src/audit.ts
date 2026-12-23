@@ -42,6 +42,7 @@ export type AuditAction =
   | 'booking_move'
   // cr-8-sit3-pen-01 (openapi 1.11.0 P13, P14): every staff write on the calendar and requests,
   // so a write made while acting is traceable to the admin.
+  // cr-8-T24 also writes booking_create from the portal (R67, R72), one line per person.
   | 'booking_create'
   | 'booking_edit'
   | 'booking_delete'
@@ -74,6 +75,8 @@ export interface AuditTarget {
   fields?: readonly string[]
   /** Only when the statement before it in the batch changed one row (a guarded change). */
   afterChange?: boolean
+  /** (cr-8-T24) Only when the statement before it changed exactly this many rows. */
+  afterRows?: number
 }
 
 const FIELD_NAME = /^[a-z][a-z_]{0,39}$/
@@ -100,5 +103,6 @@ export function audit(
     targetLogin: target.login ?? null,
     fields: fields.join(','),
     afterChange: target.afterChange === true,
+    ...(target.afterRows === undefined ? {} : { afterRows: target.afterRows }),
   })
 }
