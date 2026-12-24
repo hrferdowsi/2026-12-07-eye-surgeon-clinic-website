@@ -3,6 +3,7 @@
 // paths included, is in app.ts (P5 to P11); /staff/ sends each role to its home (R50).
 import { registerAct } from './act.js'
 import { registerAdmin } from './admin.js'
+import { registerAdminRecords } from './admin-records.js'
 import { registerAdminRequests } from './admin-requests.js'
 import { registerCheckIn } from './check-in.js'
 import { registerPayments } from './payments.js'
@@ -63,6 +64,7 @@ export function registerStaff(routes: RouteTable): void {
   registerAdmin(routes)
   // (cr-8-T33) Requests to the admin and patients' change requests.
   registerAdminRequests(routes)
+  registerAdminRecords(routes)
   // (cr-8-T16) Acting as another user: /staff/admin/act/ and /session/act/stop/.
   registerAct(routes)
 }
