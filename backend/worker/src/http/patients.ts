@@ -270,12 +270,7 @@ export async function newRecord(
       // cr-8-functional-p1-01) It checks in only on the booking's own date, as the link path.
       if (desk !== null) {
         more.push(
-          linkNewAndArriveStatement(
-            ctx.db,
-            desk.booking.id,
-            number,
-            desk.arrives ? ctx.now : null,
-          ),
+          linkNewAndArriveStatement(ctx.db, desk.booking.id, number, desk.arrives ? ctx.now : null),
           audit(ctx, desk.arrives ? 'visit_check_in' : 'visit_link', {
             patient: { number },
             afterChange: true,

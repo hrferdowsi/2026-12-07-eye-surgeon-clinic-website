@@ -443,7 +443,7 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
     expect(twice.statusCode).toBe(409)
   })
 
-  it('cr-8-functional-p1-01 (R70, BA-63): a desk new record for tomorrow\'s booking links it and leaves it booked with no arrival time, notice linked; today\'s booking arrives', async () => {
+  it("cr-8-functional-p1-01 (R70, BA-63): a desk new record for tomorrow's booking links it and leaves it booked with no arrival time, notice linked; today's booking arrives", async () => {
     const s = await portalAs(d1(), 'assistant')
     const state = (id: number) =>
       row(s.db, `SELECT patient_id, visit_state, arrived_at FROM booking WHERE id = ${String(id)}`)

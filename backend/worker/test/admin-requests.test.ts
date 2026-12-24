@@ -254,7 +254,10 @@ describe('bug cr-8-sit11-regression-1 (cr-8-regression-p1-1, cr-8-accessibility-
       decision: 'declined',
     })
     expect(notDone.statusCode).toBe(422)
-    expect(list(admin).form.values).toMatchObject({ request: String(archive), decision: 'declined' })
+    expect(list(admin).form.values).toMatchObject({
+      request: String(archive),
+      decision: 'declined',
+    })
     expect(list(admin).form.errors).toEqual([{ field: 'reply', code: 'required' }])
     expect(await status(archive)).toEqual({ status: 'open' })
   })

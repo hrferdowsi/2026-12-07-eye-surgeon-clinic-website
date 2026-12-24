@@ -306,8 +306,8 @@ describe('cr-8-T32: the next step (R95, BA-86)', () => {
   })
 })
 
-describe('bug cr-8-audience-2-p1-1 (R95, DS-85): the patient\'s next step', () => {
-  it('cr-8-audience-2-p1-1: after an operation two days ago (first automatic check-up already past), the doctor\'s next step in 15 days shows with its line; with no requested row and only past dates, no due date', async () => {
+describe("bug cr-8-audience-2-p1-1 (R95, DS-85): the patient's next step", () => {
+  it("cr-8-audience-2-p1-1: after an operation two days ago (first automatic check-up already past), the doctor's next step in 15 days shows with its line; with no requested row and only past dates, no due date", async () => {
     const { doctor, p } = await office()
     const patient = await portalAs(d1(), 'patient', doctor)
     await link(doctor.db, patient.loginId, p)
@@ -322,7 +322,10 @@ describe('bug cr-8-audience-2-p1-1 (R95, DS-85): the patient\'s next step', () =
       303,
     )
     expect(
-      await rows(doctor.db, `SELECT due_on FROM follow_up WHERE patient_id = ${String(p)} ORDER BY due_on`),
+      await rows(
+        doctor.db,
+        `SELECT due_on FROM follow_up WHERE patient_id = ${String(p)} ORDER BY due_on`,
+      ),
     ).toEqual([
       { due_on: '2026-12-11' },
       { due_on: '2026-12-17' },
@@ -334,9 +337,9 @@ describe('bug cr-8-audience-2-p1-1 (R95, DS-85): the patient\'s next step', () =
 
     const line = 'نمونه: بخیه‌ها را می‌بینیم. قطره را طبق دستور ادامه دهید.'
     const next = `/en/staff/patients/${String(p)}/path/next-step/`
-    expect((await doctor.post(next, { op: 'set', ...on('2026-12-27'), note: line })).statusCode).toBe(
-      303,
-    )
+    expect(
+      (await doctor.post(next, { op: 'set', ...on('2026-12-27'), note: line })).statusCode,
+    ).toBe(303)
     expect(await home()).toEqual({
       dueOn: '2026-12-27',
       note: line,

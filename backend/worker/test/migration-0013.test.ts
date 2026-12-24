@@ -43,7 +43,10 @@ afterAll(async () => {
 describe('migration 0013', () => {
   it('cr-8-sit11-functional-4: a number moved by an earlier merge names its first record; others stay null', async () => {
     expect(
-      await rows(db, 'SELECT number, patient_id, first_patient_id FROM issued_number ORDER BY number'),
+      await rows(
+        db,
+        'SELECT number, patient_id, first_patient_id FROM issued_number ORDER BY number',
+      ),
     ).toEqual([
       { number: '3900021', patient_id: 812, first_patient_id: null },
       { number: '3900027', patient_id: 812, first_patient_id: 811 },
@@ -52,7 +55,7 @@ describe('migration 0013', () => {
     ])
   })
 
-  it('the audit view reads a line\'s number through the new index', async () => {
+  it("the audit view reads a line's number through the new index", async () => {
     const plan = (
       await db
         .prepare(

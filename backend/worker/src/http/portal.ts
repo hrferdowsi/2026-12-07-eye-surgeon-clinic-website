@@ -109,7 +109,9 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
   const open = base.open
   const [visit, extras, archived, cals, shared] = await Promise.all([
     open === null ? Promise.resolve(null) : nextVisitOf(ctx.db, open.id, ctx.now),
-    open === null ? Promise.resolve(null) : homeExtras(ctx.db, open.id, satisfactionSince(ctx), tehranDate(instantAt(ctx.now))),
+    open === null
+      ? Promise.resolve(null)
+      : homeExtras(ctx.db, open.id, satisfactionSince(ctx), tehranDate(instantAt(ctx.now))),
     open === null ? allArchived(ctx.db, actorOf(session)) : Promise.resolve(false),
     doctors(ctx.db),
     open === null ? Promise.resolve(null) : latestSharedOf(ctx.db, open.id),
