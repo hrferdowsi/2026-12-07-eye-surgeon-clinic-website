@@ -3,6 +3,7 @@
 // /users/export/, /audit/, /audit/page/{n}/; P8, P12, P14, P15; architecture 3.9 "CSV export").
 // Test data only: names marked نمونه or Sample, example.com emails, 0912 000 00xx phones.
 import { describe, expect, it } from 'vitest'
+import { auditPage, NO_AUDIT_FILTER } from '../src/reports/audit.js'
 import { csv, csvCell } from '../src/reports/csv.js'
 import { encode, row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, PORTAL_HASH, portalAs, vm } from './helpers/portal.js'
@@ -510,5 +511,44 @@ describe('bug cr-8-sit11-functional-4 (BA-55, R88): the audit view after a merge
       ['patient_merge', '2000011'],
       ['open', '2000011'],
     ])
+  })
+})
+
+describe('bug cr-8-sit11-performance-1 (architecture section 8): the audit view by dates only', () => {
+  it('cr-8-sit11-performance-1: with dates only, 50 lines come back newest first, the same first page as ordered by id, read in order from audit_at', async () => {
+    const db = d1().db
+    // 300 lines over 30 days a year before FIXED_NOW (no other test writes then), one every 2.4
+    // hours; ids grow with time.
+    await db
+      .prepare(
+        `WITH RECURSIVE q(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM q WHERE i < 299)
+         INSERT INTO audit (at, actor, action, fields) SELECT ?1 + i * 8640, NULL,
+           'sign_in', '' FROM q`,
+      )
+      .bind(NOW - 365 * 86400)
+      .run()
+    const filter = { ...NO_AUDIT_FILTER, from: NOW - 360 * 86400, to: NOW - 340 * 86400 }
+    const { lines, total } = await auditPage(db, filter, 1)
+    expect(lines).toHaveLength(50)
+    expect(total).toBeGreaterThan(50)
+    const ats = lines.map((l) => l.at)
+    expect([...ats].sort((a, b) => b - a)).toEqual(ats)
+    const old = await rows<{ id: number }>(
+      db,
+      `SELECT id FROM audit a WHERE a.at >= ${String(filter.from)} AND a.at < ${String(filter.to)}
+       ORDER BY a.id DESC LIMIT 50`,
+    )
+    expect(lines.map((l) => l.id)).toEqual(old.map((r) => r.id))
+    const plan = (
+      await db
+        .prepare(
+          `EXPLAIN QUERY PLAN SELECT a.id FROM audit a WHERE a.at >= ?1 AND a.at < ?2
+           ORDER BY a.at DESC, a.id DESC LIMIT 50`,
+        )
+        .bind(filter.from, filter.to)
+        .all<{ detail: string }>()
+    ).results.map((r) => r.detail)
+    expect(plan.join('\n')).toContain('audit_at')
+    expect(plan.join('\n')).not.toContain('TEMP B-TREE')
   })
 })

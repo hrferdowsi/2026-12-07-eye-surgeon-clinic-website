@@ -131,8 +131,10 @@ export async function auditPage(
   const where = whereOf(f)
   // (cr-8-sit4-performance-2, fix 1) The page's lines are chosen first, then given their reason,
   // number and target. With the action filter they are read in order from audit_action
-  // (action, at): about the 50 shown, not every line of that action.
-  const order = f.action === null ? 'a.id DESC' : 'a.at DESC, a.id DESC'
+  // (action, at): about the 50 shown, not every line of that action. (Bug
+  // cr-8-sit11-performance-1) With dates, too: read in order from audit_at, not sorted.
+  const order =
+    f.action === null && f.from === null && f.to === null ? 'a.id DESC' : 'a.at DESC, a.id DESC'
   const [lines, count] = await Promise.all([
     all<AuditLine>(
       db,
