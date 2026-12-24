@@ -101,14 +101,15 @@ export function shareAlt(config: SiteConfig, lang: Lang): string {
 /** Titles and descriptions the content files do not give ("W8" where marketing gives none).
  *  The home descriptions are marketing's sentences (marketing-plan section 3, "Length";
  *  cr-2-seo-p1-1): no area list, and with the office line the build appends, 160 characters or
- *  less.
+ *  less, except fa and en since cr-9-5: the doctor's own words (strabismus subspecialist, LASIK
+ *  and cataract surgeon) are kept whole, and the length limit is relaxed for those two.
  *  Arabic and Tajik: in their dictionaries, under the review gate (content/messages.md, cr-2). */
 export const PAGE_TEXT: Record<Lang, PageText> = {
   fa: {
     about: (name, role) => `دربارهٔ ${name} | ${role}، تهران`,
     office: (name) => `مطب ${name} | نشانی، ساعت کار و مسیر، تهران`,
     homeDescription: (name, role) =>
-      `${name}، ${role}: جراحی چشم، پلک و حدقه. نوبت مطب را همین‌جا بگیرید.`,
+      `${name}، ${role}: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت مطب را همین‌جا بگیرید.`,
     aboutDescription: (name) => `آموزش، سمت‌ها و بیمارستان‌های ${name}.`,
     officeDescription: (name) => `نشانی، تلفن، روزها و ساعت‌ها، نقشه و مسیر مطب ${name}.`,
     clinicName: (name) => `مطب ${name}`,
@@ -117,7 +118,7 @@ export const PAGE_TEXT: Record<Lang, PageText> = {
     about: (name, role) => `About ${name} | ${role} in Tehran, Iran`,
     office: (name) => `Office address, hours and directions | ${name}, Tehran, Iran`,
     homeDescription: (name, role) =>
-      `${name}, ${role.toLowerCase()}: eye, eyelid and eye socket surgery. Book a visit here.`,
+      `${name}, ${role.toLowerCase()}: eye, eyelid and eye socket surgery; strabismus subspecialist; LASIK and cataract surgeon. Book a visit here.`,
     aboutDescription: (name) => `Training, posts and hospitals of ${name}.`,
     officeDescription: (name) =>
       `Address, phone numbers, days and hours, map and directions for the office of ${name}.`,

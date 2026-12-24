@@ -74,13 +74,14 @@ doctor:
     source: '01-scope.md change 5; changes/cr-1/request.md item cr-1-3 (fellowship entry)'
   fellowship_line:
     value:
-      fa: 'فلوشیپ اربیت و پلاستیک'
-      en: 'Orbit & Plastic Fellowship'
-      ar: 'زمالة في جراحة محجر العين والجراحة الترميمية للعين'
-      tg: 'Феллоушип дар ҷарроҳии орбита ва ҷарроҳии пластикии чашм'
+      fa: 'فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت · فلوشیپ اربیت و پلاستیک'
+      en: 'Strabismus subspecialist, LASIK and cataract surgeon · Orbit & Plastic Fellowship'
+      # ar and tg: machine-written, under the review gate (unit config:ar / config:tg, R48).
+      ar: 'اختصاصي دقيق في الحَوَل وجرّاح الليزك والساد (الماء الأبيض) · زمالة في جراحة محجر العين والجراحة الترميمية للعين'
+      tg: 'Мутахассиси олии страбизм ва ҷарроҳи LASIK ва катаракта · Феллоушип дар ҷарроҳии орбита ва ҷарроҳии пластикии чашм'
     class: 3
     confirmed: true
-    source: 'changes/cr-1/request.md item cr-1-3; business-plan.md section 9 item 2'
+    source: "changes/cr-1/request.md item cr-1-3; business-plan.md section 9 item 2; changes/cr-9/request.md cr-9-5, the doctor's own words: «فوق تخصص استرابیسم و جراح لیزیک و کاتاراکت»"
   council_number:
     value: null
     class: 3
