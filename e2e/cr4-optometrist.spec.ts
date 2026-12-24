@@ -15,6 +15,17 @@ const WORD: Record<CLang, RegExp> = {
   ar: /أخصائي البصريات|أخصائية البصريات/,
   tg: /оптометрист/i,
 }
+/** (cr-8; MK-46, DS-71) The only words of the booking page that may name the optometrist. */
+const CR8_BOOKING_WORDS = [
+  'این معاینه‌ها را بینایی‌سنج مطب انجام می‌دهد و اگر لازم باشد، دکتر فردوسی هم شما را می‌بیند.',
+  'انتخاب زمان با بینایی‌سنج',
+  'پزشک یا بینایی‌سنج دیگری مرا فرستاده است',
+  'These examinations are done by the office’s optometrist, and Dr Ferdousi also sees you if needed.',
+  'Choose a time with the optometrist',
+  'Another doctor or optometrist sent me',
+  'نام پزشک یا بینایی‌سنج',
+]
+
 const ANY = new RegExp(
   Object.values(WORD)
     .map((r) => r.source)
@@ -72,7 +83,10 @@ for (const lang of CLANGS) {
     }
     // The booking page and the request form's reasons.
     for (const path of [`${lp(lang)}/booking/`, `${lp(lang)}/abroad/`]) {
-      const html = await (await request.get(path)).text()
+      let html = await (await request.get(path)).text()
+      // (cr-8) MK-46 and DS-71 put the routine-visit line and the "who sent you" entry on the
+      // booking page, word for word; anything else naming the optometrist there still fails.
+      for (const words of CR8_BOOKING_WORDS) html = html.replaceAll(words, '')
       expect(html, path).not.toMatch(ANY)
     }
   })
