@@ -189,7 +189,14 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
           return linksPage(ctx, lang, p, 422, { values, errors })
         }
         const login = await patientLoginByTyped(ctx.db, typed)
-        if (login === null) return notFoundIn(ctx, lang)
+        // (1.15.0, bug cr-8-sit7-accessibility-4) No such patient login: the form again with the
+        // typed value and the error beside the field, not a 404 page.
+        if (login === null) {
+          return linksPage(ctx, lang, p, 422, {
+            values,
+            errors: [{ field: 'login', code: 'invalid' }],
+          })
+        }
         const links = await linksOfPatient(ctx.db, p.id)
         if (links.some((l) => l.login_id === login.id)) {
           return linksPage(ctx, lang, p, 409, { values, problem: 'already_linked' })

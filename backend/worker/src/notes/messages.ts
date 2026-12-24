@@ -285,6 +285,29 @@ export function withdrawStatement(
     .bind(id, w.at, w.author, admin ? 1 : 0)
 }
 
+export interface MessageVersionRow {
+  version: number
+  text: string
+  edited_at: number
+  editor: number
+  acting_admin: number | null
+}
+
+/** (R75) Every earlier version of a staff or patient message, oldest first. */
+export function messageVersions(
+  db: D1Database,
+  t: Table,
+  id: number,
+): Promise<MessageVersionRow[]> {
+  return all<MessageVersionRow>(
+    db,
+    `SELECT version, text, edited_at, editor, acting_admin FROM entry_version
+     WHERE entry_type = ?1 AND entry_id = ?2 ORDER BY version`,
+    t,
+    id,
+  )
+}
+
 /** Active staff logins, by name (the addressee list). */
 export function staffLogins(
   db: D1Database,

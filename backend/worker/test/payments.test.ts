@@ -351,15 +351,21 @@ describe('cr-8-T25: free visits and adjustments (R80, BA-73)', () => {
 
     await assistant.get('/staff/day/2026-12-13/')
     const day = dayRows(staffVm(assistant.calls, 'staff.day'))
-    expect(day.find((r) => r.id === free.booking)?.fee).toEqual({
+    // (1.15.0, change request row-fee-reason) The row carries the reason and who set it.
+    const by = { login: { id: doctor.loginId, role: 'doctor' }, actingAdmin: null }
+    expect(day.find((r) => r.id === free.booking)?.fee).toMatchObject({
       kind: 'free',
       amount: null,
       percent: null,
+      why: 'Sample colleague',
+      by,
     })
-    expect(day.find((r) => r.id === adjusted.booking)?.fee).toEqual({
+    expect(day.find((r) => r.id === adjusted.booking)?.fee).toMatchObject({
       kind: 'adjust',
       amount: null,
       percent: 30,
+      why: "Colleague's family (sample)",
+      by,
     })
     await assistant.get(`/staff/patients/${String(patient)}/visits/`)
     const visits = visitsOf(vm(assistant.calls, 'staffPortal.record'))

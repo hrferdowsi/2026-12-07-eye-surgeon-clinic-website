@@ -68,8 +68,12 @@ import {
   PortalHomePage,
   PortalVisitsPage,
 } from './pages/portal/patient.js'
+import { PortalBookDonePage, PortalBookPage } from './pages/portal/book.js'
 import { PlaceholderPage } from './pages/portal/placeholder.js'
+import { PortalRecordPage } from './pages/portal/record.js'
 import { StaffRecordPage } from './pages/staff/record.js'
+import { StaffVersionsPage } from './pages/staff/versions.js'
+import { notesDict } from './i18n/notes.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
@@ -315,7 +319,14 @@ export function createRendererFrom({
           (ctx) => createElement(PortalCancelPage, { ctx, vm, areas: data.areas[ctx.lang] }),
           { session: true, account: false },
         ),
-      record: later('record', 'record'),
+      // (cr-8-T28) messages and the medical record
+      record: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.record),
+          (ctx) => createElement(PortalRecordPage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
       details: (vm) =>
         portalPage(
           vm.chrome.lang,
@@ -337,8 +348,21 @@ export function createRendererFrom({
           (ctx) => createElement(PortalAddPersonPage, { ctx, vm, areas: data.areas[ctx.lang] }),
           { session: true, account: false },
         ),
-      book: later('book', 'visits'),
-      bookDone: later('bookDone', 'visits'),
+      // (cr-8-T28) booking from the patient page and its confirmation
+      book: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.book),
+          (ctx) => createElement(PortalBookPage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
+      bookDone: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.bookDone),
+          (ctx) => createElement(PortalBookDonePage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
     },
     staffPortal: {
       link: (vm) =>
@@ -366,7 +390,13 @@ export function createRendererFrom({
           (d) => d.rec.title,
           () => createElement(StaffRecordPage, { vm }),
         ),
-      versions: later('versions', 'patients'),
+      // (cr-8-T35) every earlier version of a note or message
+      versions: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => notesDict(vm.chrome.lang).versionsPage.title,
+          () => createElement(StaffVersionsPage, { vm }),
+        ),
       messages: later('messages', 'messages'),
       thread: later('thread', 'messages'),
       followUps: later('followUps', 'staffVisits'),

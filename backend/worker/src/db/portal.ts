@@ -122,6 +122,8 @@ export async function allArchived(db: D1Database, login: number): Promise<boolea
 export interface HomeExtrasRow {
   questions: number
   due_on: string | null
+  /** (cr-8-T32, R95) The line the doctor wrote with that follow-up. */
+  due_note: string | null
   stage: string
   surgery_date: string | null
   place_key: string | null
@@ -145,8 +147,10 @@ export function homeExtras(
           AND q.withdrawn_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM patient_message r JOIN login l ON l.id = r.author
             WHERE r.patient_id = p.id AND l.role = 'patient' AND r.id > q.id)) AS questions,
-       (SELECT min(f.due_on) FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL)
-         AS due_on,
+       (SELECT f.due_on FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL
+          AND f.cleared_at IS NULL ORDER BY f.due_on, f.id LIMIT 1) AS due_on,
+       (SELECT f.note FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL
+          AND f.cleared_at IS NULL ORDER BY f.due_on, f.id LIMIT 1) AS due_note,
        p.pathway_stage AS stage,
        (SELECT e.surgery_date FROM pathway_event e WHERE e.patient_id = p.id
           AND e.stage = 'surgery_booked' ORDER BY e.at DESC, e.id DESC LIMIT 1) AS surgery_date,
@@ -205,4 +209,55 @@ export function changeRequestStatement(
            AND kind = 'detail_change' AND status = 'open')`,
     )
     .bind(row.login, row.actingAdmin, row.patient, row.proposed, row.at)
+}
+
+export interface SeenVisitRow {
+  id: number
+  patient_id: number
+  answered: number
+}
+
+/** R96: a seen visit of a record linked to `login`, seen at or after `since`, and whether it has
+ *  an answer; null when it is none of these (404). */
+export function seenVisitOf(
+  db: D1Database,
+  login: number,
+  bookingId: number,
+  since: number,
+): Promise<SeenVisitRow | null> {
+  return first<SeenVisitRow>(
+    db,
+    `SELECT b.id, b.patient_id,
+       EXISTS (SELECT 1 FROM satisfaction a WHERE a.booking_id = b.id) AS answered
+     FROM booking b
+     WHERE b.id = ?1 AND b.status = 'booked' AND b.visit_state = 'seen' AND b.seen_at >= ?3
+       AND b.patient_id IN (${linked(2)})`,
+    bookingId,
+    login,
+    since,
+  )
+}
+
+/** R96: the one answer of a seen visit, guarded as seenVisitOf and by "not yet answered", so a
+ *  second send stores nothing. The doctor is the booking's. For one batch with its audit line. */
+export function satisfactionStatement(
+  db: D1Database,
+  row: {
+    login: number
+    booking: number
+    answer: string
+    comment: string
+    at: number
+    since: number
+  },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO satisfaction (booking_id, doctor_id, answer, comment, at)
+       SELECT b.id, b.doctor_id, ?3, ?4, ?5 FROM booking b
+       WHERE b.id = ?1 AND b.status = 'booked' AND b.visit_state = 'seen' AND b.seen_at >= ?6
+         AND b.patient_id IN (${linked(2)})
+         AND NOT EXISTS (SELECT 1 FROM satisfaction a WHERE a.booking_id = b.id)`,
+    )
+    .bind(row.booking, row.login, row.answer, row.comment, row.at, row.since)
 }

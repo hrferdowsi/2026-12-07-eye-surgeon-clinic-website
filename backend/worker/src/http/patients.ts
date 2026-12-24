@@ -65,6 +65,7 @@ const SECTIONS: readonly RecordSection['section'][] = [
   'private',
   'messages',
   'talk',
+  'path',
   'links',
 ]
 

@@ -238,6 +238,74 @@ test('BA-48: acting, the admin cannot open the password change page and no link 
   await staff.actor.close()
 })
 
+/** The reason kept with the start line, and how many end lines, of the acts as this login. */
+const actLines = (id: number) => ({
+  reasons: sql(
+    `SELECT r.reason AS reason FROM audit a JOIN act_reason r ON r.audit_id = a.id WHERE a.action = 'act_start' AND a.target_login = ${String(id)}`,
+  ).map((row) => row.reason),
+  ends: sql(`SELECT id FROM audit WHERE action = 'act_end' AND target_login = ${String(id)}`)
+    .length,
+})
+
+test('BA-48: a reason of more than 200 characters is refused and no act starts', async ({
+  page,
+}) => {
+  const staff = await newStaff('assistant')
+  await adminOnScreen(page)
+  const id = loginId(staff.email)
+  expect(await act(page, id, 'r'.repeat(201))).toBe(422)
+  await page.goto('/en/staff/day/')
+  await expect(banner(page)).toHaveCount(0)
+  expect(actLines(id).reasons).toEqual([])
+  await staff.actor.close()
+})
+
+for (const view of VIEWS) {
+  test(`BA-48: acting, the admin checks a booking in on the day list; the banner stays after a reload and the start and end lines hold the reason, ${view.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(view.viewport)
+    const staff = await newStaff('assistant')
+    const desk = await assistant()
+    const b = await officeBooking()
+    const p = await newPatient(desk, { tel: b.tel })
+    await desk.close()
+    await adminOnScreen(page)
+    const id = loginId(staff.email)
+    const reason = 'The desk asked for help with a check-in'
+    expect(await act(page, id, reason)).toBe(303)
+
+    await page.goto(`/en/staff/day/${b.date}/`)
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: b.name })
+      .getByRole('button', { name: 'Check in' })
+      .click()
+    await expect(banner(page)).toContainText(`You are acting as ${staff.name}`)
+    // R70 (1.14.0): before the booking's own day it is only linked; the check-in is its own step.
+    await page.getByRole('button', { name: 'It is this patient: link' }).click()
+    const row = page.getByRole('listitem').filter({ hasText: `${p.first} ${p.last}` })
+    await row.getByRole('button', { name: 'Check in' }).click()
+    await expect(row).toContainText(/Arrived, since/)
+    await page.reload()
+    await expect(banner(page)).toContainText(`admin as ${staff.name}`)
+    await expect(row).toContainText(/Arrived, since/)
+    expect(await sideways(page)).toBe(0)
+
+    // Both names on the line of the check-in (the record's page is a placeholder: cr-8-T37).
+    expect(
+      sql(
+        `SELECT actor, acting_admin FROM audit WHERE action = 'visit_link' AND patient_id = ${String(p.id)}`,
+      ),
+    ).toEqual([{ actor: id, acting_admin: loginId(SEEDED.admin) }])
+    expect(actLines(id)).toEqual({ reasons: [reason], ends: 0 })
+    await banner(page).getByRole('button', { name: 'Stop' }).click()
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    expect(actLines(id)).toEqual({ reasons: [reason], ends: 1 })
+    await staff.actor.close()
+  })
+}
+
 test('BA-48: an act ends by itself after 30 minutes and the admin is back in their own view', async ({
   page,
 }) => {
@@ -254,6 +322,7 @@ test('BA-48: an act ends by itself after 30 minutes and the admin is back in the
   await expect(banner(page)).toHaveCount(0)
   await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
   await expect(page.getByRole('main').getByRole('status')).toContainText(/ended/i)
+  expect(actLines(id)).toEqual({ reasons: ['Short visit'], ends: 1 })
   await expect(
     page.getByRole('navigation').getByRole('link', { name: 'Admin', exact: true }),
   ).toBeVisible()

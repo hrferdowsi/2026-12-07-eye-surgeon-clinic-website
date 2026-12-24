@@ -214,6 +214,31 @@ export interface SharedNoteRow {
   shared_at: number
 }
 
+export interface LatestSharedRow {
+  heading: string
+  shared_at: number
+  author: number
+  role: string
+  name_fa: string
+  name_en: string
+  sign_in: string
+  title: 'doctor' | 'optometrist' | null
+}
+
+/** (1.15.0, DS-82) The newest shared, not withdrawn general note of a record with its author, for
+ *  the portal home's record card; null when none. Reads no note text. */
+export function latestSharedOf(db: D1Database, patientId: number): Promise<LatestSharedRow | null> {
+  return first<LatestSharedRow>(
+    db,
+    `SELECT n.heading, n.shared_at, n.author, l.role, l.name_fa, l.name_en, l.sign_in, d.title
+     FROM note n JOIN login l ON l.id = n.author LEFT JOIN doctor d ON d.login_id = l.id
+     WHERE n.patient_id = ?1 AND n.kind = 'general' AND n.shared_at IS NOT NULL
+       AND n.withdrawn_at IS NULL
+     ORDER BY n.shared_at DESC, n.id DESC LIMIT 1`,
+    patientId,
+  )
+}
+
 /** R78, BA-71: what the patient sees of a record's notes: the shared general notes that are not
  *  withdrawn, most recently shared first, at most 50. Nothing else of `note` is ever read for
  *  the portal. */

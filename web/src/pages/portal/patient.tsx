@@ -33,6 +33,7 @@ import {
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
+import { formatPhone, telHref } from '../../format.js'
 import {
   Csrf,
   OfficeTel,
@@ -42,9 +43,10 @@ import {
 } from '../../components/portal-chrome.js'
 import { patientDict, type CardRel, type PatientDict } from '../../i18n/patient.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
+import { reasonName as staffReasonName } from '../staff/parts.js'
 import { staffView, type StaffView } from '../staff/view.js'
 
-type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
+export type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
 
 /** The card's word for a person, from the link's relationship: the account holder's relation to
  *  the person (as the staff forms set it), so "mother" on the link is "Child" on the card. */
@@ -73,16 +75,20 @@ const ADD_RELS: readonly (readonly [CardRel, Relationship])[] = [
   ['other', 'other'],
 ]
 
-const fullName = (p: { first: string; last: string }) => `${p.first} ${p.last}`
+export const fullName = (p: { first: string; last: string }) => `${p.first} ${p.last}`
 
-interface Page {
+export interface Page {
   ctx: PortalCtx
   t: PatientDict
   v: StaffView
   lang: CoreLang
   areas: readonly AreaSummary[]
 }
-function usePage(ctx: PortalCtx, chrome: PortalChromeVM, areas: readonly AreaSummary[]): Page {
+export function usePage(
+  ctx: PortalCtx,
+  chrome: PortalChromeVM,
+  areas: readonly AreaSummary[],
+): Page {
   return {
     ctx,
     t: patientDict(ctx.lang),
@@ -138,7 +144,7 @@ function People({ p, vm, back }: { p: Page; vm: PortalBaseVM; back: Back }): Rea
 }
 
 /** DS-83: beside every box where a patient writes, with the office number. */
-function Safety({ p, id }: { p: Page; id: string }): ReactElement {
+export function Safety({ p, id }: { p: Page; id: string }): ReactElement {
   return (
     <p className="safety" id={id}>
       {p.t.safety} <OfficeTel ctx={p.ctx} />
@@ -146,7 +152,7 @@ function Safety({ p, id }: { p: Page; id: string }): ReactElement {
   )
 }
 
-function Frame({
+export function Frame({
   p,
   vm,
   section,
@@ -170,11 +176,11 @@ function Frame({
 }
 
 /** The heading naming the open person (DS-65), or the page's plain name with nobody open. */
-const heading = (p: Page, vm: PortalBaseVM, named: (name: string) => string) =>
+export const heading = (p: Page, vm: PortalBaseVM, named: (name: string) => string) =>
   vm.open === null ? p.t.noPersonHeading : named(fullName(vm.open))
 
 /** A form's summary of problems, each a link to its field (state 06). */
-function Summary({
+export function Summary({
   p,
   errors,
   prefix,
@@ -199,7 +205,7 @@ function Summary({
 }
 const errorText = (p: Page, e: FieldError) => p.t.errors[e.field]?.[e.code] ?? p.v.t.required
 
-function Problem({ text }: { text: string }): ReactElement {
+export function Problem({ text }: { text: string }): ReactElement {
   return (
     <div className="notice notice--danger" role="alert">
       <Icon name="alert" />
@@ -212,9 +218,10 @@ function VisitWhen({ p, visit }: { p: Page; visit: PortalVisitRowVM }): ReactEle
   return <>{p.v.when(visit.startsAt)}</>
 }
 
-/** The reason as the booking forms name it (the area's name), "Other" otherwise. */
-const reasonName = (p: Page, visit: PortalVisitRowVM): string =>
-  p.areas.find((a) => a.id === visit.reason)?.name ?? p.v.t.row.other
+/** The reason in the staff pages' words (bug cr-8-sit7-functional-1, R91): an area's name, the
+ *  routine check or the check-up after an operation, else "Something else". */
+export const reasonName = (p: Page, visit: Pick<PortalVisitRowVM, 'reason'>): string =>
+  staffReasonName({ config: p.ctx.config, areas: p.areas }, p.v.t, visit.reason)
 
 // ---------- Home (DS-82) ----------
 
@@ -319,6 +326,18 @@ export function PortalHomePage({
             {vm.satisfaction === null ? null : <Satisfaction p={p} vm={vm} s={vm.satisfaction} />}
             <section className="pcard" aria-labelledby="h-rec">
               <h2 id="h-rec">{t.record}</h2>
+              {vm.latestShared == null ? null : (
+                <p>
+                  {t.latest}{' '}
+                  <b>
+                    <bdi dir="auto">{vm.latestShared.heading}</bdi>
+                  </b>
+                  {v.t.sep}
+                  <bdi>{vm.latestShared.author.name}</bdi>
+                  {v.t.sep}
+                  {v.dayWithYear(tehranDate(vm.latestShared.sharedAt))}
+                </p>
+              )}
               <p>
                 <a href={portalPaths.portal.record(lang)}>{t.recordLink}</a>
               </p>
@@ -333,9 +352,10 @@ export function PortalHomePage({
             {t.book}
           </a>
         )}
-        <span className="pphone">
-          {t.phone} <OfficeTel ctx={ctx} />
-        </span>
+        <a className="btn btn--line btn--wrap" href={telHref(ctx.config.office.phone)}>
+          <Icon name="phone" />
+          {t.phone} <bdi dir="ltr">{formatPhone(ctx.config.office.phone, lang)}</bdi>
+        </a>
       </div>
     </Frame>
   )
@@ -622,8 +642,20 @@ export function PortalDetailsPage({
           {fact(t.name, <bdi>{fullName(d)}</bdi>, 'first', 'last')}
           {fact(r.father, d.father, 'father')}
           {fact(r.nid, d.nid === '' ? null : <bdi dir="ltr">{v.digits(d.nid)}</bdi>, 'nid')}
-          {fact(r.birth, d.birth === null ? null : v.dayWithYear(d.birth), 'birth')}
+          {fact(
+            r.passport,
+            d.passport === '' ? null : <bdi dir="ltr">{d.passport}</bdi>,
+            'passport',
+          )}
+          {fact(
+            r.nationality,
+            d.nationality === '' ? null : v.country(d.nationality),
+            'nationality',
+          )}
+          {fact(r.birth, d.birth === null ? null : v.date(d.birth), 'birth')}
+          {fact(r.sex, d.sex === '' ? null : d.sex === 'female' ? r.female : r.male, 'sex')}
           {fact(r.tel, phone(d.tel), 'tel')}
+          {fact(r.landline, phone(d.landline), 'landline')}
           {fact(r.email, d.email === '' ? null : <bdi dir="ltr">{d.email}</bdi>, 'email')}
           {fact(
             r.address,

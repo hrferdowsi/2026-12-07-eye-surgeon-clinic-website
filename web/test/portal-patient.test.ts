@@ -252,7 +252,8 @@ describe('cr-8-T27, DS-78, R82, R65: details and forms', () => {
       const m = main(page(lang, 'details'))
       expect(m).toContain('role="status"')
       expect(text(m)).toContain(t.waiting)
-      expect([...m.matchAll(new RegExp(t.waitingTag, 'g'))].length).toBe(1)
+      // address and landline (bug cr-8-T37-regression-1)
+      expect([...m.matchAll(new RegExp(t.waitingTag, 'g'))].length).toBe(2)
       expect(text(m)).toContain(t.declined(''))
       expect(m).toContain(`href="${portalPaths.portal.change(lang)}"`)
     }

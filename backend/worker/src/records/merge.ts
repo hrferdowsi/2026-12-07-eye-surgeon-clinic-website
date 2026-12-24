@@ -1,0 +1,139 @@
+// Merge, archive and restore of patient records by the admin (cr-8-T34; R63, R64; BA-55, BA-56;
+// architecture 3.9 "Merge"; openapi.yaml /{plang}/staff/admin/merge/..., /staff/admin/patients/
+// {pid}/{op}/). A merge is one D1 batch, all or nothing: every row of the merged record moves to
+// the kept one, duplicate links are dropped, its numbers are re-pointed (they become aliases that
+// still find the kept record and sign in its logins), the chosen details are copied, and the
+// merged record stays as an archived tombstone with `merged_into` set. Every statement is guarded
+// by both records being live, so a merge that lost a race changes nothing.
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { first } from '../db/index.js'
+
+export interface MergeCounts {
+  visits: number
+  notes: number
+  messages: number
+  payments: number
+  links: number
+}
+
+/** What moves from `other` (R63, DS-64): one read. */
+export async function mergeCounts(db: D1Database, other: number): Promise<MergeCounts> {
+  const row = await first<MergeCounts>(
+    db,
+    `SELECT
+       (SELECT count(*) FROM booking WHERE patient_id = ?1) AS visits,
+       (SELECT count(*) FROM note WHERE patient_id = ?1) AS notes,
+       (SELECT count(*) FROM patient_message WHERE patient_id = ?1)
+         + (SELECT count(*) FROM staff_message WHERE patient_id = ?1) AS messages,
+       (SELECT count(*) FROM payment WHERE booking_id IN
+          (SELECT id FROM booking WHERE patient_id = ?1)) AS payments,
+       (SELECT count(*) FROM login_patient WHERE patient_id = ?1) AS links`,
+    other,
+  )
+  return row ?? { visits: 0, notes: 0, messages: 0, payments: 0, links: 0 }
+}
+
+/** Both records live (not merged) and different: the guard of every statement. */
+const LIVE = `EXISTS (SELECT 1 FROM patient k WHERE k.id = ?1 AND k.merged_into IS NULL)
+  AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ?2 AND o.merged_into IS NULL AND o.id <> ?1)`
+
+/** The merge's statements, in order; `columns` are the record columns whose value is taken from
+ *  `other` (each a fixed column name of COLUMN_OF, never typed by a user). The tombstone update
+ *  comes last but one; put the audit lines after it. */
+export function mergeStatements(
+  db: D1Database,
+  keep: number,
+  other: number,
+  columns: readonly string[],
+  at: number,
+): D1PreparedStatement[] {
+  // Only the tombstone update uses ?3 (D1 refuses a value bound to no parameter).
+  const s = (sql: string) =>
+    sql.includes('?3') ? db.prepare(sql).bind(keep, other, at) : db.prepare(sql).bind(keep, other)
+  const picks = columns.map((c) => `${c} = (SELECT o.${c} FROM patient o WHERE o.id = ?2)`)
+  const names = columns.some((c) => c === 'first_name' || c === 'last_name')
+    ? [`name_key = (SELECT o.name_key FROM patient o WHERE o.id = ?2)`]
+    : []
+  return [
+    ...(picks.length === 0
+      ? []
+      : [s(`UPDATE patient SET ${[...picks, ...names].join(', ')} WHERE id = ?1 AND ${LIVE}`)]),
+    s(`UPDATE booking SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE note SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE patient_message SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE staff_message SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE pathway_event SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE follow_up SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE admin_request SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE admin_request SET other_patient_id = ?1 WHERE other_patient_id = ?2 AND ${LIVE}`),
+    // Links: a login linked to both keeps its link to the kept record; a second self link of a
+    // login is impossible (one self link per login), so the rest move as they are.
+    s(`DELETE FROM login_patient WHERE patient_id = ?2 AND login_id IN
+         (SELECT login_id FROM login_patient WHERE patient_id = ?1) AND ${LIVE}`),
+    s(`UPDATE login_patient SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE issued_number SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    s(`UPDATE session SET current_patient = ?1 WHERE current_patient = ?2 AND ${LIVE}`),
+    // The kept record's stage is the later of the two records' last stage change.
+    s(`UPDATE patient SET pathway_stage = coalesce((SELECT e.stage FROM pathway_event e
+         WHERE e.patient_id = ?1 ORDER BY e.at DESC, e.id DESC LIMIT 1), pathway_stage)
+       WHERE id = ?1 AND ${LIVE}`),
+    // Last: the tombstone. After it the guard is false, so nothing above can run twice.
+    s(`UPDATE patient SET merged_into = ?1, archived_at = coalesce(archived_at, ?3)
+       WHERE id = ?2 AND ${LIVE}`),
+  ]
+}
+
+/** R64: archive (hidden from default search and from booking, everything kept) or restore; a
+ *  guarded update that changes nothing when the record is already so (409 `already`). */
+export function archiveStatement(
+  db: D1Database,
+  id: number,
+  op: 'archive' | 'restore',
+  at: number,
+): D1PreparedStatement {
+  return op === 'archive'
+    ? db
+        .prepare(
+          `UPDATE patient SET archived_at = ?2 WHERE id = ?1 AND merged_into IS NULL
+             AND archived_at IS NULL`,
+        )
+        .bind(id, at)
+    : db
+        .prepare(
+          `UPDATE patient SET archived_at = NULL WHERE id = ?1 AND merged_into IS NULL
+             AND archived_at IS NOT NULL`,
+        )
+        .bind(id)
+}
+
+/** The admin request this acts on, marked done with its event, only when the change it asked for
+ *  is in place (`merged`: the other record now points at the kept one; `archived`: the record's
+ *  archived_at is `at`, or null for a restore). Two statements, after the change. */
+export function requestDoneStatements(
+  db: D1Database,
+  requestId: number,
+  w: { at: number; author: number; actingAdmin: number | null },
+  done: { merged: { id: number; into: number } } | { archived: { id: number; at: number | null } },
+): D1PreparedStatement[] {
+  const [check, a, b] =
+    'merged' in done
+      ? ['merged_into = ?5', done.merged.id, done.merged.into]
+      : done.archived.at === null
+        ? ['archived_at IS NULL AND ?5 IS NULL', done.archived.id, null]
+        : ['archived_at = ?5', done.archived.id, done.archived.at]
+  return [
+    db
+      .prepare(
+        `UPDATE admin_request SET status = 'done', decided_at = ?2, decided_by = ?3
+         WHERE id = ?1 AND status = 'open'
+           AND EXISTS (SELECT 1 FROM patient WHERE id = ?4 AND ${check})`,
+      )
+      .bind(requestId, w.at, w.author, a, b),
+    db
+      .prepare(
+        `INSERT INTO admin_request_event (request_id, action, author, acting_admin, at)
+         SELECT ?1, 'done', ?2, ?3, ?4 WHERE changes() = 1`,
+      )
+      .bind(requestId, w.author, w.actingAdmin, w.at),
+  ]
+}

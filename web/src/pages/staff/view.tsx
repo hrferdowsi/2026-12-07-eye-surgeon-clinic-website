@@ -44,6 +44,8 @@ export interface StaffView {
   when: (instant: Instant) => string
   /** "شنبه ۲۱ آذر ۱۴۰۵", "Saturday 12 December 2026". */
   dayWithYear: (date: TehranDate) => string
+  /** (bug cr-8-sit7-mobile-4) "۱۹ شهریور ۱۳۹۷", "10 September 2018": a birth date, no weekday. */
+  date: (date: TehranDate) => string
   dayOf: (date: TehranDate) => string
   /** "۲۰ آذر", "20 December": the day a request arrived. */
   shortDay: (instant: Instant) => string
@@ -105,6 +107,7 @@ export function staffView(
     time,
     when: (instant) => t.when(dayLabel(instant, lang), time(instant)),
     dayWithYear: (date) => dayParts(instantOf(date), lang, true, true),
+    date: (date) => dayParts(instantOf(date), lang, true, false),
     dayOf: (date) => dayLabel(instantOf(date), lang),
     shortDay: (instant) => dayParts(instant, lang, false, false),
     reference: (ref) => referenceLabel(ref, lang),

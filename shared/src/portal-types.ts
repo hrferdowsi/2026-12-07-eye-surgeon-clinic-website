@@ -580,7 +580,8 @@ export type RecordSection =
   | {
       section: 'details'
       details: RecordDetailsVM
-      form: FormState<never>
+      /** (1.16.0, change request admin-delete-tombstone) the admin's 409 `already` or `not_empty`. */
+      form: FormState<'already' | 'not_empty'>
       canEdit: boolean
       insurers: { basic: string[]; supplementary: string[] }
       provinces: string[]
@@ -620,6 +621,10 @@ export interface StaffRecordVM {
   body: RecordSection
   /** Admin controls (archive, restore, delete, merge) shown when true. */
   admin: boolean
+  /** (1.16.0, change request record-section-counts; DS-76) counts beside the section names: `talk`,
+   *  the patient's replies on this record not yet read by staff; `messages`, the staff messages on
+   *  this record unread by the session. A section left out, or 0, shows none. */
+  counts?: Partial<Record<RecordSection['section'], number>>
 }
 export interface StaffVersionsVM {
   chrome: PortalChromeVM
