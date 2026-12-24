@@ -255,7 +255,9 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
     <>
       {/* (bugs cr-8-sit9-accessibility-4, -mobile-3) the step changed: focus on its heading,
           unless a problem or the summary takes it */}
-      <h1 tabIndex={-1} data-focus={refused ? undefined : 'heading'}>{b.timeHeading(names)}</h1>
+      <h1 tabIndex={-1} data-focus={refused ? undefined : 'heading'}>
+        {b.timeHeading(names)}
+      </h1>
       <Steps p={p} at={1} />
       <BookProblem p={p} vm={vm} />
       <Summary
