@@ -118,6 +118,8 @@ for (const lang of ['ar', 'tg'] as const) {
   test(`cr-2-5 R22 BA-17: a number outside Iran gets the ticket without the call-to-change sentence an Iranian number gets (${lang})`, async ({
     page,
   }) => {
+    // The lookups below must not share the wrong-try limit of every other test on this address.
+    await ownClient(page)
     const iranPhone = `0912 345 ${uniqueDigits().slice(0, 4)}`
     const iran = await bookAt(page, lang, { day: DAY[lang], time: '16:15', phone: iranPhone })
     const iranText = await page.locator('main').innerText()
