@@ -63,6 +63,7 @@ const WORKER_ONLY = [
   'cr8-sit7.spec.ts',
   'cr8-sit6-retest.spec.ts',
   'cr8-sit9.spec.ts',
+  'cr8-sit11.spec.ts',
   'cr8-staff-frame.spec.ts',
   'cr8-staff-search.spec.ts',
   'cr8-notes-routes.spec.ts',
