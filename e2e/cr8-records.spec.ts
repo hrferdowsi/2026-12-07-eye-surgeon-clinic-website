@@ -251,7 +251,9 @@ test('BA-57: a guardian login links a child with its own number; a second "self"
     login: SEEDED.doctor,
     rel: 'guardian',
   })
-  expect(staff.status()).toBe(404)
+  // 404 before contract 1.15.0's route change, 422 with it; either way nothing is linked.
+  expect([404, 422]).toContain(staff.status())
+  expect(linkedTo(SEEDED.doctor)).toEqual([])
   await Promise.all([desk.close(), mother.actor.close()])
 })
 

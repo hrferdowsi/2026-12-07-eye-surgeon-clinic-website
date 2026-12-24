@@ -33,7 +33,7 @@ const readBy = (message: number, login: number) =>
 
 // The one test of the suite that sends to all staff: its unread counts would not be its own
 // if another test did so at the same time.
-test('BA-69, R76: a message on a record is for its sender, addressee and the admin only; unread 1 then 0; a reply goes back; a message to all reaches every staff login', async ({
+test('BA-69, R76: a message on a record is for its sender, addressee and the admin only; unread until opened; a reply goes back; a message to all reaches every staff login', async ({
   page,
 }) => {
   const [desk, boss, one, two] = await Promise.all([
@@ -58,14 +58,16 @@ test('BA-69, R76: a message on a record is for its sender, addressee and the adm
   await uiSignIn(page, one.email, one.password, '/en')
   await expect(page).toHaveURL(/\/en\/staff\//)
   const link = page.getByRole('link', { name: /^Messages/ }).first()
+  // The badge also counts every patient's unread reply (R77), which other tests write: the exact
+  // number is not this test's own, so it is read for this message in the database.
   for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await page.goto('/en/staff/day/')
-    await expect(link, view.name).toHaveText(/^Messages\D*1\D*$/)
+    await expect(link, view.name).toHaveText(/^Messages\s*[1-9]\d* new$/)
   }
+  expect(readBy(id, oneId)).toBe(0)
   expect((await one.actor.get(thread)).status()).toBe(200)
-  await page.goto('/en/staff/day/')
-  await expect(link).toHaveText('Messages')
+  expect(readBy(id, oneId)).toBe(1)
 
   expect((await desk.get(thread)).status()).toBe(200)
   expect((await boss.get(thread)).status()).toBe(200)
