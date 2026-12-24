@@ -9,6 +9,7 @@ import {
   adminRequestForm,
   decideForm,
   nameKey,
+  one,
   portalPaths,
   type CoreLang,
   type FieldError,
@@ -159,8 +160,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (form.ok && session.role === 'doctor' && form.data.kind !== 'general') {
         return forbiddenIn(ctx, lang)
       }
-      if (!form.ok)
-        return listPage(ctx, lang, 422, NO_FILTER, { values: form.values, errors: form.errors })
+      // (1.18.0, cr-8-T43) A 422 is the requests page with the raise form open: every field as
+      // sent (kind, patient, other_patient, reason) and the errors.
+      const values: FormValues = { ...form.values }
+      for (const key of ['kind', 'patient', 'other_patient', 'reason'] as const) {
+        const sent = one(body, key).trim()
+        if (values[key] === undefined && sent !== '') values[key] = sent
+      }
+      if (!form.ok) return listPage(ctx, lang, 422, NO_FILTER, { values, errors: form.errors })
       const d = form.data
       let patient: number | null = null
       let other: number | null = null
@@ -177,7 +184,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       // own number or an alias.
       if (d.kind === 'merge' && other !== null && other === patient) {
         return listPage(ctx, lang, 422, NO_FILTER, {
-          values: form.values,
+          values,
           errors: [{ field: 'other_patient', code: 'invalid' }],
         })
       }

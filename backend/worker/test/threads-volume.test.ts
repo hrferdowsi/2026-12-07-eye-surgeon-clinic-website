@@ -4,6 +4,7 @@
 // threads, 9,000 replies, one long thread, older messages read. Test data only.
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { D1Database } from '../src/bindings.js'
+import { chromeCounts } from '../src/db/staff.js'
 import { MESSAGES_MAX, threadsFor, type Reader } from '../src/notes/messages.js'
 import { rows } from './helpers/forms.js'
 import { insertAccount } from './helpers/staff.js'
@@ -28,6 +29,11 @@ function counting(db: D1Database, read: number[]): D1Database {
             const result = await stmt.all<T>()
             read.push((result.meta as { rows_read?: number }).rows_read ?? NaN)
             return result
+          },
+          async first<T>() {
+            const result = await stmt.all<T>()
+            read.push((result.meta as { rows_read?: number }).rows_read ?? NaN)
+            return result.results[0] ?? null
           },
         }
       }
@@ -108,6 +114,14 @@ describe('bug cr-8-sit8-performance-1: threadsFor at 3,000 threads', () => {
          SELECT m.id, l.id, ?1 FROM staff_message m, login l WHERE m.created_at < ?1 - 86400 * 3`,
         )
         .bind(NOW),
+      // What migration 0012 writes for the messages already there (bug cr-8-sit10-performance-1).
+      db.prepare(
+        `INSERT OR IGNORE INTO staff_unread (login_id, message_id)
+         SELECT l.id, m.id FROM staff_message m
+         JOIN login l ON l.id = m.addressee OR (m.addressee IS NULL AND l.role <> 'patient')
+         WHERE l.id <> m.sender AND NOT EXISTS (SELECT 1 FROM message_read r
+           WHERE r.message_id = m.id AND r.login_id = l.id)`,
+      ),
     ])
     admin = { login: adminId, admin: true }
     assistant = { login: s, admin: false }
@@ -128,6 +142,31 @@ describe('bug cr-8-sit8-performance-1: threadsFor at 3,000 threads', () => {
       expect(got[0]?.unread).toBe(1)
       console.log(`threadsFor ${who}: rows_read ${String(read[0])} for ${String(got.length)} rows`)
       expect(read[0]).toBeLessThan(15_000)
+    })
+  }
+
+  // Bug cr-8-sit10-performance-1: the header counts read about the rows they count, and the
+  // staff count is the one the earlier rule gave.
+  for (const who of ['assistant', 'admin'] as const) {
+    it(`cr-8-sit10-performance-1 ${who}: chromeCounts reads rows in proportion to the badges`, async () => {
+      const rd = who === 'admin' ? admin : assistant
+      const old = await rows<{ n: number }>(
+        db,
+        `SELECT count(*) AS n FROM staff_message m WHERE m.withdrawn_at IS NULL
+           AND m.sender <> ${String(rd.login)}
+           AND (m.addressee = ${String(rd.login)} OR m.addressee IS NULL)
+           AND NOT EXISTS (SELECT 1 FROM message_read r WHERE r.message_id = m.id
+             AND r.login_id = ${String(rd.login)})`,
+      )
+      const read: number[] = []
+      const counts = await chromeCounts(counting(db, read), rd.login, '2027-01-01', who)
+      expect(counts.unread).toBe(old[0]?.n)
+      expect(counts.unread).toBeGreaterThan(0)
+      console.log(
+        `chromeCounts ${who}: rows_read ${String(read[0])}, unread ${String(counts.unread)}`,
+      )
+      // Before: every message to the login or to all staff (about 8 000 here).
+      expect(read[0]).toBeLessThan(4 * counts.unread + 100)
     })
   }
 })

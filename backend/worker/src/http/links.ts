@@ -35,6 +35,7 @@ import {
   patientLoginByTyped,
   reissueStatements,
 } from '../records/links.js'
+import { usersWithForm } from './admin-reports.js'
 import { isLive, recordOf, recordPage } from './patients.js'
 import {
   actingAdminOf,
@@ -266,6 +267,9 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
         login.id,
       )
       const record = firstRecord === null ? null : await recordOf(ctx, String(firstRecord.id))
+      // (1.18.0, bug cr-8-sit10-mobile-3) Sent from the users table (`from=users`, the admin's
+      // page): its 422 is the users page with that row's form open.
+      const fromUsers = one(body, 'from') === 'users' && session.role === 'admin'
       const again = async (status: number, form: Parameters<typeof linksPage>[4]) =>
         record === null
           ? seeOther(portalPaths.staff.home(lang))
@@ -275,7 +279,10 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
       const values = { login: String(login.id) }
       // BA-43: only with the "I checked who this is" tick.
       if (one(body, 'checked') !== 'yes') {
-        return again(422, { values, errors: [{ field: 'checked', code: 'required' }] })
+        const errors: FieldError[] = [{ field: 'checked', code: 'required' }]
+        if (fromUsers)
+          return usersWithForm(ctx, lang, 422, { token: '', values, errors, problem: null })
+        return again(422, { values, errors })
       }
       const token = formToken(body)
       if (token !== null && !(await takeFormToken(ctx.db, token, ctx.now))) {

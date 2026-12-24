@@ -15,6 +15,7 @@ import {
   type CoreLang,
   type FieldError,
   type FormBody,
+  type FormValues,
   type PatientMessageVM,
   type PersonRef,
   type StaffMessageVM,
@@ -39,6 +40,7 @@ import {
   newThreadStatement,
   patientMessageById,
   replyStatement,
+  unreadStatement,
   staffLogins,
   staffMessageById,
   talkInsertStatement,
@@ -131,7 +133,9 @@ async function staffMessageVMs(
       author: authorOf(people, lang, m.sender, m.acting_admin),
       to: m.addressee === null ? null : staffRef(people, lang, m.addressee),
       patient: m.patient_id === null ? null : (patients.get(m.patient_id) ?? null),
-      text: live ? m.text : '',
+      // (1.18.0, bug cr-8-sit10-functional-2) A withdrawn one keeps its text, struck through, for
+      // those who could read it (R75, DS-74).
+      text: m.text,
       edited: m.edited_at !== null,
       withdrawn: !live,
       unread: m.unread === 1,
@@ -146,7 +150,11 @@ async function patientMessageVMs(
   lang: CoreLang,
   rows: readonly PatientMessageRow[],
 ): Promise<PatientMessageVM[]> {
-  const me = actorOf(sessionOf(ctx))
+  const session = sessionOf(ctx)
+  const me = actorOf(session)
+  // (1.18.0, bug cr-8-sit10-functional-2) Staff keep a withdrawn message's text (R75, DS-74);
+  // the patient's own page shows only that it was withdrawn.
+  const staff = session.role !== 'patient'
   const people = await peopleOf(
     ctx,
     rows.flatMap((m) => [m.author, ...(m.acting_admin === null ? [] : [m.acting_admin])]),
@@ -160,7 +168,7 @@ async function patientMessageVMs(
     mine: m.author === me,
     isQuestion: m.is_question === 1,
     answered: answered.has(m.id),
-    text: m.withdrawn_at === null ? m.text : '',
+    text: m.withdrawn_at === null || staff ? m.text : '',
     edited: m.edited_at !== null,
     withdrawn: m.withdrawn_at !== null,
   }))
@@ -252,6 +260,7 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
         if (root?.thread_id !== null) return notFoundIn(ctx, lang)
         await ctx.db.batch([
           replyStatement(ctx.db, root, d.text, w),
+          unreadStatement(ctx.db, w),
           audit(ctx, 'message_send', { patient: root.patient_id, afterChange: true }),
           noticeFor(ctx, 'sent'),
         ])
@@ -264,6 +273,7 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       }
       const [made] = await ctx.db.batch([
         newThreadStatement(ctx.db, { to, patient: d.patient, text: d.text }, w),
+        unreadStatement(ctx.db, w),
         audit(ctx, 'message_send', { patient: d.patient, afterChange: true }),
         noticeFor(ctx, 'sent'),
       ])
@@ -280,26 +290,36 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
 
   // BA-69: one thread; opening it marks it read for the session's login.
   const thread = portalPaths.staff.thread(lang, 2).replace('/2/', '/:tid/')
+  /** The thread page; null when the session may not read it. (1.18.0) `form` holds a refused edit. */
+  const threadPage = async (
+    ctx: Ctx,
+    tid: number,
+    status: number,
+    form: { values: FormValues; errors: FieldError[] } = { values: {}, errors: [] },
+  ): Promise<Response | null> => {
+    const session = sessionOf(ctx)
+    const rows = await threadOf(ctx.db, tid, readerOf(session))
+    if (rows.length === 0) return null
+    const [chrome, messages] = await Promise.all([
+      portalChrome(ctx, session, lang),
+      staffMessageVMs(ctx, lang, rows),
+    ])
+    if (status === 200) await ctx.db.batch(markThreadRead(ctx.db, tid, actorOf(session), ctx.now))
+    return portalPage(
+      status,
+      portalRenderer(ctx).staffPortal.thread({
+        chrome,
+        messages,
+        form: { token: '', ...form, problem: null },
+      }),
+    )
+  }
   routes.get(
     thread,
     async ({ ctx, params }) => {
-      const session = sessionOf(ctx)
       const tid = idOf(params.tid)
-      const rows = tid === null ? [] : await threadOf(ctx.db, tid, readerOf(session))
-      if (tid === null || rows.length === 0) return notFoundIn(ctx, lang)
-      const [chrome, messages] = await Promise.all([
-        portalChrome(ctx, session, lang),
-        staffMessageVMs(ctx, lang, rows),
-      ])
-      await markThreadRead(ctx.db, tid, actorOf(session), ctx.now).run()
-      return portalPage(
-        200,
-        portalRenderer(ctx).staffPortal.thread({
-          chrome,
-          messages,
-          form: { token: '', values: {}, errors: [], problem: null },
-        }),
-      )
+      const res = tid === null ? null : await threadPage(ctx, tid, 200)
+      return res ?? notFoundIn(ctx, lang)
     },
     'messages.read',
   )
@@ -318,7 +338,26 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
         if (m === null) return notFoundIn(ctx, lang)
         const admin = session.role === 'admin'
         if (m.sender !== actorOf(session) && !admin) return forbiddenIn(ctx, lang)
-        const back = portalPaths.staff.thread(lang, m.thread_id ?? m.id)
+        const tid = m.thread_id ?? m.id
+        // (1.18.0, bug cr-8-sit10-functional-3) A blank or over-long edit is refused (422) with
+        // the entry's edit form and its error: on the record's messages section when the message
+        // is on a live record, else on its thread. Nothing is written.
+        if (op === 'edit') {
+          const form = entryEditForm(body)
+          // A withdrawn message stays 403 to edit, whatever is sent.
+          if (!form.ok && m.withdrawn_at !== null) return forbiddenIn(ctx, lang)
+          if (!form.ok) {
+            const values: FormValues = {
+              edit: String(m.id),
+              text: cleanText(one(body, 'text'), true),
+            }
+            const p = m.patient_id === null ? null : await recordOf(ctx, String(m.patient_id))
+            if (isLive(p)) return recordMessagesPage(ctx, lang, p, 422, form.errors, values)
+            const res = await threadPage(ctx, tid, 422, { values, errors: form.errors })
+            return res ?? notFoundIn(ctx, lang)
+          }
+        }
+        const back = portalPaths.staff.thread(lang, tid)
         return change(ctx, lang, 'staff_message', m.id, op, body, admin, back, m.patient_id)
       },
       'messages.edit',
@@ -369,7 +408,7 @@ async function recordMessagesPage(
   p: PatientRow,
   status: number,
   errors: FieldError[] = [],
-  values: Record<string, string> = {},
+  values: FormValues = {},
 ): Promise<Response> {
   const rows = await threadsFor(ctx.db, readerOf(sessionOf(ctx)), p.id)
   const [vms, staff] = await Promise.all([staffMessageVMs(ctx, lang, rows), staffList(ctx, lang)])
@@ -394,7 +433,7 @@ async function talkPage(
   p: PatientRow,
   status: number,
   errors: FieldError[] = [],
-  values: Record<string, string> = {},
+  values: FormValues = {},
 ): Promise<Response> {
   const [vms, shared] = await Promise.all([
     talkOf(ctx.db, p.id).then((rows) => patientMessageVMs(ctx, lang, rows)),
@@ -484,8 +523,10 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
           const form = entryEditForm(body)
           const p = form.ok ? null : await patientById(ctx.db, m.patient_id)
           if (!form.ok && p !== null) {
-            const values = { edit: String(m.id), text: cleanText(one(body, 'text'), true) }
-            return talkPage(ctx, lang, p, 422, form.errors, values)
+            return talkPage(ctx, lang, p, 422, form.errors, {
+              edit: String(m.id),
+              text: cleanText(one(body, 'text'), true),
+            })
           }
         }
         const back = portalPaths.staff.section(lang, m.patient_id, 'talk')
