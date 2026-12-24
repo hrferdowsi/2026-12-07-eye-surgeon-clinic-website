@@ -58,21 +58,42 @@ export function nationalCode(valid = true): string {
  *  statements. Opening the database from outside (`wrangler d1 execute`, or the file itself) now
  *  and then made the server answer another test's request with "database is locked". */
 export function sql(query: string): Record<string, unknown>[] {
-  const out = execFileSync(
-    'curl',
-    [
-      ...['--silent', '--show-error', '--fail-with-body', '--max-time', '30'],
-      ...['--header', 'content-type: application/json'],
-      ...['--data-raw', JSON.stringify({ sql: query })],
-      `${BASE}/cdn-cgi/explorer/api/d1/database/00000000-0000-0000-0000-000000000000/raw`,
-    ],
-    { encoding: 'utf8' },
-  )
-  const answer = JSON.parse(out) as {
+  const answer = JSON.parse(explorer(query)) as {
     result: { results: { columns: string[]; rows: unknown[][] } }[]
   }
   const { columns, rows } = must(answer.result.at(-1), 'a result of the statement').results
   return rows.map((row) => Object.fromEntries(columns.map((column, i) => [column, row[i]])))
+}
+
+/** Waits before each new try at a locked database: 6 tries, about 3 seconds in all. */
+const LOCKED_WAITS_MS = [100, 200, 400, 800, 1600]
+
+/** The local explorer's answer to one statement. The server can be writing at the same moment and
+ *  the explorer then answers 500 "database is locked" (CI run 51627741033): the statement was not
+ *  run, so it is sent again. Any other failure, and a lock that outlasts the tries, throws. */
+function explorer(query: string): string {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return execFileSync(
+        'curl',
+        [
+          ...['--silent', '--show-error', '--fail-with-body', '--max-time', '30'],
+          ...['--header', 'content-type: application/json'],
+          ...['--data-raw', JSON.stringify({ sql: query })],
+          `${BASE}/cdn-cgi/explorer/api/d1/database/00000000-0000-0000-0000-000000000000/raw`,
+        ],
+        { encoding: 'utf8', stdio: 'pipe' },
+      )
+    } catch (error) {
+      const { stdout, stderr } = error as { stdout?: string; stderr?: string }
+      const locked =
+        /error: 500\b/.test(stderr ?? '') && /database is locked|SQLITE_BUSY/.test(stdout ?? '')
+      const wait = LOCKED_WAITS_MS[attempt]
+      if (!locked || wait === undefined) throw error
+      // sql() is synchronous, so the pause is too.
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait)
+    }
+  }
 }
 
 export const q = (v: string) => `'${v.replaceAll("'", "''")}'`
