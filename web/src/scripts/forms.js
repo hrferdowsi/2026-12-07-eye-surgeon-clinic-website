@@ -197,6 +197,12 @@
     toggle('child', '[data-age]', (v) => v === 'yes')
     toggle('country', '[data-country-other]', (v) => v === 'other')
     toggle('span', '[data-hours]', (v) => v === 'hours')
+    // (cr-8-T20) R92: the referrer's name for "another doctor or optometrist sent me"; state 17:
+    // on the main booking page the routine reason puts the optometrist's notice in place of the
+    // button (DS-71); what was typed stays.
+    toggle('source', '[data-ref]', (v) => v === 'doctor')
+    toggle('reason', '[data-routine]', (v) => v === 'routine')
+    toggle('reason', '[data-submit]', (v) => v !== 'routine')
   }
 
   // Each region once: steps, conditional fields, counters, the empty token, the reason (R29).
@@ -325,15 +331,58 @@
       addEventListener('pagehide', () => clearTimeout(timer), { once: true })
     }
 
-    // A row action stays on the list: fetch, and on success follow the redirect.
+    // Puts the answer's page in place of this one's main region: the answer fetch already
+    // followed the redirect and holds the one-shot notice (bugs cr-8-sit5-accessibility-3,
+    // -mobile-3), or it is the page with the problem sentence (409; bug cr-8-sit5-regression-2).
+    // The place on the page is kept: focus goes back to the same row (or to the problem), and
+    // the status notice is written into its live region after the swap so it is announced.
+    const swap = (doc, url, row) => {
+      const fresh = $('[data-staff-main]', doc)
+      if (!fresh) return false
+      $$('script, style', fresh).forEach((n) => n.parentNode.removeChild(n))
+      const at = row ? $$('li.row', main).indexOf(row) : -1
+      const y = scrollY
+      main.replaceChildren(...document.importNode(fresh, true).childNodes)
+      if (url && url !== location.href) history.replaceState(null, '', url)
+      if (doc.title) document.title = doc.title
+      $$('[data-print]', main).forEach((b) => {
+        b.hidden = false
+      })
+      $$('form', main).forEach(toggles)
+      scrollTo(scrollX, y)
+      $$('[role=status]', main).forEach((n) => {
+        const kids = [...n.childNodes]
+        n.replaceChildren()
+        setTimeout(() => n.replaceChildren(...kids), 50)
+      })
+      const problem = $('[role=alert], [data-focus="summary"], [data-focus="problem"]', main)
+      if (problem) {
+        focus(problem)
+        return true
+      }
+      // The row's next step (its first button), else its first link.
+      const again = at >= 0 ? $$('li.row', main)[at] : null
+      const target = again && ($('button[type=submit]', again) || $('a[href]', again))
+      if (target) target.focus({ preventScroll: true })
+      return true
+    }
+
+    // A row action stays on the list: fetch, and show the answer in place. A redirect to
+    // another page (the link page of an unlinked booking) is followed.
     const act = async (form) => {
       const reset = busy(form)
+      const row = form.closest('li.row')
       try {
         const res = await get(form.action, {
           method: 'POST',
           body: new URLSearchParams(new FormData(form)),
         })
-        if (res.ok && res.redirected) return void location.assign(res.url)
+        if (res.ok && res.redirected && new URL(res.url).pathname !== location.pathname)
+          return void location.assign(res.url)
+        if (res.ok || res.status === 409) {
+          const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
+          if (swap(doc, res.redirected ? res.url : null, row)) return
+        }
       } catch {
         // No answer in time, or no connection: the same notice.
       }

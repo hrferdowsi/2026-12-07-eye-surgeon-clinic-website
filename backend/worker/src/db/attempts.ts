@@ -4,7 +4,7 @@
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { changes, first, insertedId } from './run.js'
 
-export type AttemptKind = 'check' | 'sign-in' | 'booking' | 'request' | 'signup'
+export type AttemptKind = 'check' | 'sign-in' | 'booking' | 'request' | 'signup' | 'add-person'
 
 export async function insertAttempt(
   db: D1Database,

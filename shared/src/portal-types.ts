@@ -329,6 +329,8 @@ export interface PortalHomeVM extends PortalBaseVM {
   } | null
   /** R96: a seen visit within 14 days and not answered. */
   satisfaction: { bookingId: number; startsAt: Instant; doctor: StaffRef } | null
+  /** (1.15.0, DS-82, bug cr-8-sit7-functional-5) The newest note shared with this person (R78). */
+  latestShared?: { heading: string; author: StaffRef; sharedAt: Instant } | null
 }
 export interface PortalVisitsVM extends PortalBaseVM {
   upcoming: PortalVisitRowVM[]
@@ -470,7 +472,14 @@ export interface BookingRowPortalFields {
   surgeryHint: SurgeryHint | null
   referralName: string
   payment: { state: PaymentState; amount: number | null } | null
-  fee: { kind: 'free' | 'adjust'; amount: number | null; percent: number | null } | null
+  /** (1.15.0, change request row-fee-reason) `why` and `by` as on the record's visits; optional. */
+  fee: {
+    kind: 'free' | 'adjust'
+    amount: number | null
+    percent: number | null
+    why?: string
+    by?: AuthorVM
+  } | null
   bookedBy: 'guest' | 'portal' | 'staff'
 }
 export interface StaffLinkVM {

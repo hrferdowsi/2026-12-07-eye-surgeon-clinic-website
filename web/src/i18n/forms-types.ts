@@ -6,7 +6,29 @@ import type { FieldErrorCode, FieldName, HeardFrom } from '@clinic/shared/core'
 
 export type FormName = 'booking' | 'request' | 'abroad' | 'check'
 
+/** (cr-8-T20; R71, R91, R92; F4's cr-8 note; state 17) The booking page's cr-8 words, Persian
+ *  and English only: the Arabic and Tajik pages are unchanged until their strings exist (design
+ *  "Decisions" cr-8, 13). Wording: content/messages.md (cr-8) and the mockups. */
+export interface Cr8BookingWords {
+  signIn: string
+  signInLink: string
+  newPatient: string
+  patientNo: string
+  reasonRoutine: string
+  reasonPostOp: string
+  op: string
+  opChoices: { yes: string; no: string; unsure: string }
+  refName: string
+  routineNote: string
+  routineTimes: string
+  routinePhone: string
+  /** Message 8 as revised for cr-8 (cr-8-11). */
+  privacy: (months: string) => string
+}
+
 export interface FormsDict {
+  /** (cr-8-T20) absent on the Arabic and Tajik pages */
+  cr8?: Cr8BookingWords
   booking: {
     title: string
     heading: string

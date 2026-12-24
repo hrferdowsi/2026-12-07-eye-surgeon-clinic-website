@@ -23,6 +23,7 @@ import {
   checkInStatement,
   likelyPatients,
   linkAndArriveStatement,
+  linkOnlyStatement,
   moveStatement,
   referralFromBookingStatement,
   patientById,
@@ -59,6 +60,10 @@ async function bookingOf(ctx: Ctx, id: string | undefined): Promise<BookingRow |
 }
 
 const dayOfBooking = (b: BookingRow): string => tehranDate(instantAt(b.starts_at))
+
+/** (1.14.0, R70) Linking checks in only on the booking's own Tehran date. */
+const arrivesOnLink = (ctx: Ctx, b: BookingRow): boolean =>
+  dayOfBooking(b) === tehranDate(instantAt(ctx.now))
 
 /** `back`: a day path of this language the 303 may return to; anything else is ignored (no open
  *  redirect). */
@@ -114,6 +119,7 @@ async function linkPage(
       booking,
       likely,
       results: extra.results ?? null,
+      arrives: arrivesOnLink(ctx, b),
       form: { token: '', values: extra.values ?? {}, errors: [], problem: extra.problem ?? null },
     }),
   )
@@ -203,8 +209,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!(p?.archived_at === null && p.merged_into === null)) {
         return notFoundIn(ctx, lang)
       }
+      const arrives = arrivesOnLink(ctx, b)
       const [changed] = await ctx.db.batch([
-        linkAndArriveStatement(ctx.db, b.id, p.id, ctx.now),
+        arrives
+          ? linkAndArriveStatement(ctx.db, b.id, p.id, ctx.now)
+          : linkOnlyStatement(ctx.db, b.id, p.id),
         audit(ctx, 'visit_link', { patient: p.id, afterChange: true }),
         // (cr-8-T29-regression-4, R92) The record keeps the booking's referral when it has none.
         referralFromBookingStatement(ctx.db, b.id, p.id),
@@ -214,7 +223,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         const problem = now.status !== 'booked' ? 'not_booked' : 'already_linked'
         return linkPage(ctx, lang, now, 409, { problem })
       }
-      await noticeFor(ctx, 'checked_in').run()
+      await noticeFor(ctx, arrives ? 'checked_in' : 'linked').run()
       return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
     },
     'visits.check_in',

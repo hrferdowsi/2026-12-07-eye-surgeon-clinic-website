@@ -152,6 +152,15 @@ describe('cr-8-T17: a calendar per doctor (R68, BA-60)', () => {
       slot_minutes: '7',
     })
     expect(bad.statusCode).toBe(422)
+    // (1.14.0, bug cr-8-sit5-accessibility-1) The 422 names the doctor whose form was sent.
+    const refused = s.calls.filter((c) => c.name === 'staffPortal.doctors').at(-1)?.vm as {
+      form: { values: Record<string, unknown> }
+    }
+    expect(refused.form.values).toMatchObject({
+      doctor: String(second),
+      sat_opens: '17:00',
+      slot_minutes: '7',
+    })
     expect(await row(s.db, 'SELECT count(*) AS n FROM doctor_hours')).toEqual({ n: 0 })
     expect((await s.get('/en/staff/doctors/')).statusCode).toBe(200)
     const list = s.calls.filter((c) => c.name === 'staffPortal.doctors').at(-1)?.vm as {

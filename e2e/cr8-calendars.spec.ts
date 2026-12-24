@@ -54,6 +54,7 @@ test('BA-62: a booking without a record is sent to the link page, cannot be "see
   const p = await newPatient(desk, { tel: b.tel })
   const linked = await desk.post(`/staff/bookings/${String(b.id)}/link/`, { patient: String(p.id) })
   expect([linked.status(), linked.headers().location]).toEqual([303, `/staff/day/${b.date}/`])
+  expect((await checkIn(desk, b.id)).status()).toBe(303) // R70 (1.14.0): linked off its day, so checked in here
   expect(visit(b.id)).toMatchObject({ visit_state: 'arrived', patient_id: p.id })
   expect(Number(visit(b.id)?.arrived_at)).toBeGreaterThan(0)
   // A second check-in changes nothing.

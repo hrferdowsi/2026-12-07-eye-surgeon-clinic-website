@@ -115,9 +115,12 @@ async function book(
  * would cut the request off.
  */
 async function act(page: Page, button: Locator) {
-  const loaded = page.waitForEvent('load')
+  // The answer is shown in place or the page moves on (bug cr-8-sit5-accessibility-3): wait for
+  // the POST's answer and every request it leads to.
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST')
   await button.click()
-  await loaded
+  await answered
+  await page.waitForLoadState('networkidle')
 }
 
 /** A row of the staff day list that holds `text`. */
