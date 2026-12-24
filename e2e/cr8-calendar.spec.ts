@@ -15,6 +15,7 @@ import {
   assistant,
   clientAddress,
   freeSlot,
+  handBackWebPlaces,
   mobile,
   newPatient,
   newStaff,
@@ -49,7 +50,7 @@ const visit = (id: number) =>
   sql(`SELECT visit_state, patient_id, arrived_at FROM booking WHERE id = ${String(id)}`)[0]
 
 /** A booking on the public page's address at a free time of Dr Ferdousi's, with `fields` added to
- *  the form; gives its day. Each one counts towards the site's daily ceiling (R26a). */
+ *  the form; gives its day. Its place under the daily ceiling (R26a) is given back. */
 async function publicBooking(fields: Record<string, string>): Promise<string> {
   const guest = await Actor.make()
   for (let attempt = 0; attempt < 12; attempt += 1) {
@@ -66,6 +67,7 @@ async function publicBooking(fields: Record<string, string>): Promise<string> {
     if (answer.status() === 409) continue
     expect(answer.status(), 'the public booking').toBe(303)
     expect(answer.headers().location, 'the ticket').toContain('/booking/done/')
+    handBackWebPlaces()
     await guest.close()
     return slot.slice(0, 10)
   }
@@ -659,6 +661,7 @@ test('BA-81: a signed-in patient is routed by the reason: a routine check to the
       })
       if (answer.status() === 409) continue
       expect(answer.status(), 'the portal booking').toBe(303)
+      handBackWebPlaces()
       return slot.slice(0, 10)
     }
     throw new Error('no free time after 12 tries')
