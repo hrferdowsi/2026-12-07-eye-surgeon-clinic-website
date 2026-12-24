@@ -115,7 +115,8 @@ export interface StaffDict {
     fee: {
       free: string
       adjust: string
-      by: (name: string) => string
+      /** (change request row-fee-reason) The doctor, and their reason when there is one. */
+      by: (name: string, why?: string) => string
       percent: (n: string) => string
       amount: (n: string) => string
     }
@@ -339,6 +340,8 @@ export interface StaffDict {
     linkRel: string
     linkDo: string
     linkError: string
+    /** (1.15.0, bug cr-8-sit7-accessibility-4) `add` named no patient login (422). */
+    linkUnknown: string
     ownLogin: string
     ownLoginHint: string
     problems: Record<'self_exists' | 'already_linked' | 'token_reused', string>
@@ -584,7 +587,7 @@ export const staffFa: StaffDict = {
     fee: {
       free: 'بدون هزینه',
       adjust: 'تغییر مبلغ ویزیت',
-      by: (name) => `(${name})`,
+      by: (name, why) => (why ? `(${name}: ${why})` : `(${name})`),
       percent: (n) => `${n}٪`,
       amount: (n) => `${n} تومان`,
     },
@@ -899,6 +902,7 @@ export const staffFa: StaffDict = {
     linkRel: 'نسبت صاحب حساب با بیمار', // W9
     linkDo: 'وصل کردن', // W9
     linkError: 'شمارهٔ پرونده یا ایمیل حساب را بنویسید.', // W9
+    linkUnknown: 'هیچ حساب بیماری این شمارهٔ پرونده یا ایمیل را ندارد.',
     ownLogin: 'ساختن حساب برای خود بیمار',
     ownLoginHint: 'شمارهٔ پرونده نام کاربری او می‌شود و رمز یک‌بارمصرف را به او می‌دهید.', // W9
     problems: {
@@ -1206,7 +1210,7 @@ export const staffEn: StaffDict = {
     fee: {
       free: 'No charge',
       adjust: 'Fee adjusted',
-      by: (name) => `(${name})`,
+      by: (name, why) => (why ? `(${name}: ${why})` : `(${name})`),
       percent: (n) => `${n}%`,
       amount: (n) => `${n} toman`,
     },
@@ -1537,6 +1541,7 @@ export const staffEn: StaffDict = {
     linkRel: 'How the account holder is related to the patient', // W9
     linkDo: 'Link', // W9
     linkError: 'Write the account’s patient number or email.', // W9
+    linkUnknown: 'No patient account has this number or email.',
     ownLogin: 'Make an account for the patient',
     ownLoginHint:
       'The patient number becomes the sign-in, and you give the patient the one-time password.', // W9

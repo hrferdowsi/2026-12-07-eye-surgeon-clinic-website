@@ -1097,6 +1097,22 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
         ),
     },
     {
+      // (1.15.0, bug cr-8-sit7-accessibility-4) The 422 for a login no patient account has: the
+      // add form open with what was typed and the error beside it.
+      id: 'record-links-unknown',
+      label: 'cr-8-T15b, WCAG 3.3.1: linking a number no patient account has',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            linksBody(true, {
+              values: { login: '9999999' },
+              errors: [{ field: 'login', code: 'invalid' }],
+            }),
+          ),
+        ),
+    },
+    {
       id: 'record-links-none',
       label: 'cr-8-T15b, R66: no account linked: the patient’s own account offered',
       render: (r) => r.staffPortal.record(vm('assistant', linksBody(true, {}, []))),
@@ -1160,7 +1176,14 @@ function visitStates(
     row('16:00', 'seen', { fee: { kind: 'adjust', amount: null, percent: 30 } }),
     row('16:15', 'in_exam', {
       patient: loose ?? null,
-      fee: { kind: 'free', amount: null, percent: null },
+      // (change request row-fee-reason, 1.15.0) the doctor's reason, and who set it.
+      fee: {
+        kind: 'free',
+        amount: null,
+        percent: null,
+        why: lang === 'fa' ? 'معاینهٔ پس از عمل' : 'check-up after an operation',
+        by: { login: dr1, actingAdmin: null },
+      },
     }),
     row('16:30', 'arrived', { patient: adult ?? null }),
     row('16:45', 'booked', {

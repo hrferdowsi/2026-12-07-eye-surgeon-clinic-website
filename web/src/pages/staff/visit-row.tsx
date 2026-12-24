@@ -236,7 +236,7 @@ export function VisitRow({
           {cancelled || b.fee === null ? null : (
             <span>
               <b>{b.fee.kind === 'free' ? v.fee.free : v.fee.adjust}</b>{' '}
-              <bdi>{v.fee.by(b.doctor.name)}</bdi>
+              <bdi>{v.fee.by(b.fee.by?.login.name ?? b.doctor.name, b.fee.why)}</bdi>
               {b.fee.kind === 'adjust' && (b.fee.percent !== null || b.fee.amount !== null) ? (
                 <>
                   {': '}
