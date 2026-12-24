@@ -81,7 +81,7 @@ export function patientRefsByIds(db: D1Database, ids: readonly number[]): Promis
   return all<PatientRefRow>(
     db,
     `SELECT p.id, p.first_name, p.last_name,
-       (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
+       (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id AND n.alias_since IS NULL
         ORDER BY n.issued_at, n.rowid LIMIT 1) AS number
      FROM patient p WHERE p.id IN (SELECT value FROM json_each(?1))`,
     JSON.stringify(ids),

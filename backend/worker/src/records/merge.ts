@@ -34,8 +34,8 @@ export async function mergeCounts(db: D1Database, other: number): Promise<MergeC
 }
 
 /** Both records live (not merged) and different: the guard of every statement. */
-const LIVE = `EXISTS (SELECT 1 FROM patient k WHERE k.id = ?1 AND k.merged_into IS NULL)
-  AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ?2 AND o.merged_into IS NULL AND o.id <> ?1)`
+const LIVE = `EXISTS (SELECT 1 FROM patient k WHERE k.id = ?1 AND k.merged_into IS NULL AND k.deleted_at IS NULL)
+  AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ?2 AND o.merged_into IS NULL AND o.deleted_at IS NULL AND o.id <> ?1)`
 
 /** The merge's statements, in order; `columns` are the record columns whose value is taken from
  *  `other` (each a fixed column name of COLUMN_OF, never typed by a user). The tombstone update
@@ -47,7 +47,7 @@ export function mergeStatements(
   columns: readonly string[],
   at: number,
 ): D1PreparedStatement[] {
-  // Only the tombstone update uses ?3 (D1 refuses a value bound to no parameter).
+  // Only the statements that use ?3 bind it (D1 refuses a value bound to no parameter).
   const s = (sql: string) =>
     sql.includes('?3') ? db.prepare(sql).bind(keep, other, at) : db.prepare(sql).bind(keep, other)
   const picks = columns.map((c) => `${c} = (SELECT o.${c} FROM patient o WHERE o.id = ?2)`)
@@ -71,7 +71,10 @@ export function mergeStatements(
     s(`DELETE FROM login_patient WHERE patient_id = ?2 AND login_id IN
          (SELECT login_id FROM login_patient WHERE patient_id = ?1) AND ${LIVE}`),
     s(`UPDATE login_patient SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
-    s(`UPDATE issued_number SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
+    // (change request merge-keeps-number) The moved numbers become aliases, so the kept
+    // record's own number stays its own even when the merged record is the older one.
+    s(`UPDATE issued_number SET patient_id = ?1, alias_since = coalesce(alias_since, ?3)
+       WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE session SET current_patient = ?1 WHERE current_patient = ?2 AND ${LIVE}`),
     // The kept record's stage is the later of the two records' last stage change.
     s(`UPDATE patient SET pathway_stage = coalesce((SELECT e.stage FROM pathway_event e
@@ -94,13 +97,13 @@ export function archiveStatement(
   return op === 'archive'
     ? db
         .prepare(
-          `UPDATE patient SET archived_at = ?2 WHERE id = ?1 AND merged_into IS NULL
+          `UPDATE patient SET archived_at = ?2 WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL
              AND archived_at IS NULL`,
         )
         .bind(id, at)
     : db
         .prepare(
-          `UPDATE patient SET archived_at = NULL WHERE id = ?1 AND merged_into IS NULL
+          `UPDATE patient SET archived_at = NULL WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL
              AND archived_at IS NOT NULL`,
         )
         .bind(id)
@@ -108,19 +111,25 @@ export function archiveStatement(
 
 /** The admin request this acts on, marked done with its event, only when the change it asked for
  *  is in place (`merged`: the other record now points at the kept one; `archived`: the record's
- *  archived_at is `at`, or null for a restore). Two statements, after the change. */
+ *  archived_at is `at`, or null for a restore; `deleted`: its deleted_at is `at`). Two
+ *  statements, after the change. */
 export function requestDoneStatements(
   db: D1Database,
   requestId: number,
   w: { at: number; author: number; actingAdmin: number | null },
-  done: { merged: { id: number; into: number } } | { archived: { id: number; at: number | null } },
+  done:
+    | { merged: { id: number; into: number } }
+    | { archived: { id: number; at: number | null } }
+    | { deleted: { id: number; at: number } },
 ): D1PreparedStatement[] {
   const [check, a, b] =
     'merged' in done
       ? ['merged_into = ?5', done.merged.id, done.merged.into]
-      : done.archived.at === null
-        ? ['archived_at IS NULL AND ?5 IS NULL', done.archived.id, null]
-        : ['archived_at = ?5', done.archived.id, done.archived.at]
+      : 'deleted' in done
+        ? ['deleted_at = ?5', done.deleted.id, done.deleted.at]
+        : done.archived.at === null
+          ? ['archived_at IS NULL AND ?5 IS NULL', done.archived.id, null]
+          : ['archived_at = ?5', done.archived.id, done.archived.at]
   return [
     db
       .prepare(
@@ -135,5 +144,62 @@ export function requestDoneStatements(
          SELECT ?1, 'done', ?2, ?3, ?4 WHERE changes() = 1`,
       )
       .bind(requestId, w.author, w.actingAdmin, w.at),
+  ]
+}
+
+/** The admin's reason for an archive, restore or delete (R64; change request
+ *  admin-delete-tombstone), written only when the guarded statement right before it changed its
+ *  row. Put it straight after that statement. */
+export function recordActionStatement(
+  db: D1Database,
+  id: number,
+  action: 'archive' | 'restore' | 'delete',
+  reason: string,
+  w: { at: number; author: number; actingAdmin: number | null },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO record_action (patient_id, action, reason, at, author, acting_admin)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE changes() = 1`,
+    )
+    .bind(id, action, reason, w.at, w.author, w.actingAdmin)
+}
+
+/** Nothing refers to the record that delete must keep: no checked-in visit, note, message or
+ *  payment (R64, BA-56). Binds ?1, the record. */
+const EMPTY = `NOT EXISTS (SELECT 1 FROM booking WHERE patient_id = ?1
+      AND (arrived_at IS NOT NULL OR visit_state IN ('arrived', 'in_exam', 'seen')))
+  AND NOT EXISTS (SELECT 1 FROM note WHERE patient_id = ?1)
+  AND NOT EXISTS (SELECT 1 FROM patient_message WHERE patient_id = ?1)
+  AND NOT EXISTS (SELECT 1 FROM staff_message WHERE patient_id = ?1)
+  AND NOT EXISTS (SELECT 1 FROM payment pa JOIN booking b ON b.id = pa.booking_id
+    WHERE b.patient_id = ?1)`
+
+/** True when the record may be deleted (else 409 `not_empty`). */
+export async function isEmptyRecord(db: D1Database, id: number): Promise<boolean> {
+  return (await first<{ ok: number }>(db, `SELECT (${EMPTY}) AS ok`, id))?.ok === 1
+}
+
+/** (Change request admin-delete-tombstone; contract 1.16.0) Delete erases the record in place:
+ *  one guarded statement empties every personal column and sets `deleted_at` and `archived_at`,
+ *  only when the record is live and empty. The statements after it run only when it did: its
+ *  links are removed, its bookings (never checked in, by the guard) are unlinked and kept (R37),
+ *  and no session keeps it open. Its numbers stay issued and point at the erased row. Put the
+ *  reason (recordActionStatement) straight after the first statement. */
+export function deleteStatements(db: D1Database, id: number, at: number): D1PreparedStatement[] {
+  const done = `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND deleted_at = ?2)`
+  const s = (sql: string) => db.prepare(sql).bind(id, at)
+  return [
+    s(`UPDATE patient SET first_name = '', last_name = '', name_key = '', father_name = '',
+         national_code = NULL, passport_no = NULL, nationality = '', birth_date = NULL, sex = NULL,
+         mobile = NULL, landline = NULL, email = NULL, province = '', city = '', address = '',
+         postal_code = '', em_name = '', em_rel = '', em_tel = NULL, insurer = '',
+         insurance_no = '', supp_insurer = '', supp_no = '', lang = NULL, referral_source = NULL,
+         referral_name = '', consent_at = NULL, consent_by = NULL, verified = 0,
+         possible_duplicate = 0, deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
+       WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${EMPTY}`),
+    s(`DELETE FROM login_patient WHERE patient_id = ?1 AND ${done}`),
+    s(`UPDATE booking SET patient_id = NULL WHERE patient_id = ?1 AND ${done}`),
+    s(`UPDATE session SET current_patient = NULL WHERE current_patient = ?1 AND ${done}`),
   ]
 }
