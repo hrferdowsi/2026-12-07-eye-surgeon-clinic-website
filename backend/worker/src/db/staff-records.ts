@@ -90,6 +90,15 @@ export function bookingById(db: D1Database, id: number): Promise<BookingRow | nu
   return first<BookingRow>(db, `${BOOKING} WHERE id = ?1`, id)
 }
 
+/** (cr-8-T25) A record's bookings, newest first, at most 50 (P15): its visits section. */
+export function bookingsOfPatient(db: D1Database, patientId: number): Promise<BookingRow[]> {
+  return all<BookingRow>(
+    db,
+    `${BOOKING} WHERE patient_id = ?1 ORDER BY starts_at DESC, id DESC LIMIT 50`,
+    patientId,
+  )
+}
+
 export function bookingRowByReference(
   db: D1Database,
   reference: string,
