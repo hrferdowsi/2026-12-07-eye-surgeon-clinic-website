@@ -303,3 +303,30 @@ describe('cr-8-T31 follow-ups: versions pages, the talk section’s shared notes
     for (const t of [admin, assistant, doctor1]) expect(await unreadOf(t)).toBe(0)
   })
 })
+
+describe('change request record-section-counts (DS-76) and bug cr-8-sit8-performance-3', () => {
+  it('the record’s section counts: talk counts the patient’s unread replies on this record, messages the staff messages on it unread by the session; a staff line is read by staff when written', async () => {
+    const { admin, assistant, doctor1, doctor2, p } = await office()
+    const patient = await portalAs(d1(), 'patient', admin)
+    await link(admin.db, patient.loginId, p)
+    await doctor1.post(`/staff/patients/${String(p)}/talk/`, { text: 'Sample: how are you?' })
+    expect(
+      await rows(admin.db, 'SELECT staff_read_at IS NOT NULL AS read FROM patient_message'),
+    ).toEqual([{ read: 1 }])
+    await patient.post('/portal/record/reply/', { text: 'Sample: fine' })
+    await assistant.post('/staff/messages/', {
+      to: String(doctor1.loginId),
+      patient: String(p),
+      text: 'Sample: please see the scan',
+    })
+    const countsOf = async (t: Session) => {
+      await t.get(`/staff/patients/${String(p)}/details/`)
+      return (last(t, 'staffPortal.record') as StaffRecordVM).counts
+    }
+    expect(await countsOf(doctor1)).toEqual({ talk: 1, messages: 1 })
+    expect(await countsOf(doctor2)).toEqual({ talk: 1, messages: 0 })
+    expect(await countsOf(assistant)).toEqual({ talk: 1, messages: 0 })
+    await doctor1.get(`/staff/patients/${String(p)}/talk/`)
+    expect(await countsOf(doctor1)).toEqual({ talk: 0, messages: 1 })
+  })
+})

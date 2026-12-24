@@ -214,7 +214,8 @@ export function unreadReplies(db: D1Database): Promise<PatientMessageRow[]> {
 }
 
 /** A message in a record's conversation, by staff (with the question mark) or by a patient
- *  login, on a live record. */
+ *  login, on a live record. (Bug cr-8-sit8-performance-3) A staff member's line is read by staff
+ *  when written, so only patients' replies wait in the unread index. */
 export function talkInsertStatement(
   db: D1Database,
   m: { patient: number; text: string; question: boolean },
@@ -222,8 +223,11 @@ export function talkInsertStatement(
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO patient_message (patient_id, author, acting_admin, is_question, text, created_at)
-       SELECT id, ?2, ?3, ?4, ?5, ?6 FROM patient WHERE id = ?1 AND merged_into IS NULL`,
+      `INSERT INTO patient_message (patient_id, author, acting_admin, is_question, text, created_at,
+         staff_read_at)
+       SELECT id, ?2, ?3, ?4, ?5, ?6,
+         CASE WHEN (SELECT role FROM login WHERE id = ?2) <> 'patient' THEN ?6 END
+       FROM patient WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
     )
     .bind(m.patient, w.author, w.actingAdmin, m.question ? 1 : 0, m.text, w.at)
 }
@@ -236,6 +240,28 @@ export function markRepliesRead(db: D1Database, patient: number, at: number): D1
          AND author IN (SELECT id FROM login WHERE role = 'patient')`,
     )
     .bind(patient, at)
+}
+
+/** (Change request record-section-counts; DS-76) The counts beside a record's section names:
+ *  `talk`, patients' replies on it not yet read by staff; `messages`, staff messages on it unread
+ *  by `login`. One read. */
+export async function recordCounts(
+  db: D1Database,
+  patient: number,
+  login: number,
+): Promise<{ talk: number; messages: number }> {
+  const row = await first<{ talk: number; messages: number }>(
+    db,
+    `SELECT
+       (SELECT count(*) FROM patient_message pm WHERE pm.patient_id = ?2
+          AND pm.staff_read_at IS NULL AND pm.withdrawn_at IS NULL
+          AND pm.author IN (SELECT id FROM login WHERE role = 'patient')) AS talk,
+       (SELECT count(*) FROM staff_message m WHERE m.patient_id = ?2 AND m.withdrawn_at IS NULL
+          AND ${UNREAD}) AS messages`,
+    login,
+    patient,
+  )
+  return row ?? { talk: 0, messages: 0 }
 }
 
 // ---------- Edit and withdraw (R75), for both tables ----------
