@@ -107,7 +107,7 @@ describe('cr-8-T35, BA-69: one thread', () => {
     for (const lang of LANGS) {
       const w = notesDict(lang)
       const m = main(page(lang, 'staff-thread'))
-      expect(m).toContain(`<h1>${w.inbox.thread}</h1>`)
+      expect(m).toContain(`<h1 tabindex="-1">${w.inbox.thread}</h1>`)
       expect(m.match(/<li class="entry/g)?.length).toBe(2)
       expect(m).toContain(`action="${portalPaths.staff.message(lang, 321, 'edit')}"`)
       expect(m).not.toContain(`action="${portalPaths.staff.message(lang, 322, 'edit')}"`)

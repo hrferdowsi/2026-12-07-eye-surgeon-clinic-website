@@ -89,6 +89,17 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
   return [
     { id: 'booking', label: 'S8, S9, S11: times, details, request', render: book(booking()) },
     {
+      // (bug cr-8-sit10-regression-2, DS-70) the longest English next free time: a Wednesday
+      id: 'booking-next-wednesday',
+      label: 'DS-70: the next free time on a Wednesday',
+      render: book(
+        booking(
+          {},
+          { nextFree: free.find((x) => new Date(x.startsAt).getUTCDay() === 3) ?? first },
+        ),
+      ),
+    },
+    {
       id: 'booking-chosen',
       label: 'S9: a time chosen, sent back with entries kept',
       render: book(booking({ values: filled })),

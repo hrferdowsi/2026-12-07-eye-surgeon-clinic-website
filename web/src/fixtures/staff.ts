@@ -1062,6 +1062,20 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
         ),
     },
     {
+      id: 'record-details-admin-archive-refused',
+      label: 'change request admin-action-op (1.18.0): an archive sent without a reason (422, op)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'admin',
+            adminDetails({
+              values: { op: 'archive', reason: '' },
+              errors: [{ field: 'reason', code: 'required' }],
+            }),
+          ),
+        ),
+    },
+    {
       id: 'record-details-admin-not-empty',
       label: 'cr-8-T40 part 2 (1.16.0): delete refused, the record is not empty (409 not_empty)',
       render: (r) => r.staffPortal.record(vm('admin', adminDetails({ problem: 'not_empty' }))),
@@ -1744,6 +1758,29 @@ function noteStates(
         }),
     },
     {
+      id: 'staff-thread-edit-refused',
+      label: 'bug cr-8-sit10-functional-3 (1.18.0): an edit of a staff message left blank (422)',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: chromeOf('assistant'),
+          form: formOf({
+            values: { edit: '321', text: '' },
+            errors: [{ field: 'text', code: 'required' }],
+          }),
+          messages: thread.map((m) => ({ ...m, patient })),
+        }),
+    },
+    {
+      id: 'staff-thread-sent',
+      label: 'bug cr-8-sit10-accessibility-2: a new message opens its conversation',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: { ...chromeOf('assistant'), notice: 'sent' },
+          form: empty,
+          messages: thread.map((m) => ({ ...m, patient })),
+        }),
+    },
+    {
       id: 'staff-thread-refused',
       label: 'cr-8-T35: a reply without text',
       render: (r) =>
@@ -1888,9 +1925,13 @@ function moneyStates(
       booking: null,
     },
   ]
-  const pathBody = (canSet: boolean, form: FormState<never> = formOf()): StaffRecordVM['body'] => ({
+  const pathBody = (
+    canSet: boolean,
+    form: FormState<never> = formOf(),
+    evs: PathwayEventVM[] = events,
+  ): StaffRecordVM['body'] => ({
     section: 'path',
-    events,
+    events: evs,
     followUps,
     hospitals: config.portal.hospitals.map((h) => h.key),
     canSet,
@@ -1974,6 +2015,27 @@ function moneyStates(
       id: 'record-path-assistant',
       label: 'cr-8-T36, DS-85: the assistant reads the pathway',
       render: (r) => r.staffPortal.record(vm('assistant', pathBody(false))),
+    },
+    {
+      id: 'record-path-operated',
+      label: 'bug cr-8-sit10-mobile-1 (1.18.0): "Operated" with its date, place and operation',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'drFerdousi',
+            pathBody(true, formOf(), [
+              {
+                stage: 'operated',
+                at: at('2026-12-19', '18:10'),
+                by: by(dr),
+                surgeryDate: '2026-12-19',
+                place: config.portal.hospitals[1]?.key ?? config.portal.hospitals[0]?.key ?? null,
+                procedure: fa ? 'جراحی افتادگی پلک راست' : 'Right eyelid drooping surgery',
+              },
+              ...events,
+            ]),
+          ),
+        ),
     },
     {
       id: 'record-path-refused',
@@ -2367,12 +2429,26 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
   const empty = { token: 'fixture-token-admin', values: {}, errors: [], problem: null }
   const users: UserRowVM[] = [
     {
+      // (1.18.0) the admin's own row: no close button, no "Work as them"
+      id: 1,
+      name: chrome.me.name,
+      role: 'admin',
+      title: null,
+      signIn: '90001',
+      email: chrome.me.signIn,
+      status: 'active',
+      linked: [],
+      createdAt: '2026-09-23T08:00:00Z',
+      lastSignInAt: '2026-12-12T08:00:00Z',
+    },
+    {
       id: 3,
       name: fa ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
       role: 'doctor',
       title: 'optometrist',
-      signIn: '90003',
-      email: 'optometrist@example.com',
+      // (bug cr-8-sit10-functional-4) a staff login signs in with its email, digits and all
+      signIn: 'optometrist2@example.com',
+      email: 'optometrist2@example.com',
       status: 'must_change',
       linked: [],
       createdAt: '2026-12-05T08:00:00Z',
@@ -2493,6 +2569,49 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
         ),
     },
     {
+      id: 'admin-users-password-refused',
+      label:
+        'bug cr-8-sit10-mobile-3 (1.18.0): "New password" from the users table without the tick (422)',
+      render: (r) =>
+        r.admin.users(
+          usersVM({
+            form: {
+              token: '',
+              values: { login: '5' },
+              errors: [{ field: 'checked', code: 'required' }],
+              problem: null,
+            },
+          }),
+        ),
+    },
+    {
+      id: 'admin-users-self',
+      label:
+        'bug cr-8-sit10-accessibility-1 (1.18.0): closing your own account is refused (409 self)',
+      render: (r) =>
+        r.admin.users(usersVM({ form: { token: '', values: {}, errors: [], problem: 'self' } })),
+    },
+    {
+      id: 'admin-users-last-admin',
+      label: 'bug cr-8-sit10-mobile-4 (1.18.0): the last active administrator (409 last_admin)',
+      render: (r) =>
+        r.admin.users(
+          usersVM({ form: { token: '', values: {}, errors: [], problem: 'last_admin' } }),
+        ),
+    },
+    {
+      id: 'admin-users-saved',
+      label:
+        'bug cr-8-sit10-regression-1 (1.18.0): back on the users page after closing an account',
+      render: (r) =>
+        r.admin.users(
+          usersVM({
+            chrome: { ...chrome, notice: 'saved' },
+            rows: users.map((u) => (u.id === 5 ? { ...u, status: 'disabled' } : u)),
+          }),
+        ),
+    },
+    {
       id: 'admin-new-user',
       label: 'cr-8-T40, S61, R56: a new staff account',
       render: (r) => r.admin.newUser({ chrome, calendarsWithoutLogin: [dr], form: empty }),
@@ -2538,6 +2657,17 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
       id: 'admin-act',
       label: 'cr-8-T40, R58: start acting as a user, with a reason',
       render: (r) => r.admin.act({ chrome, users, form: empty }),
+    },
+    {
+      id: 'admin-act-one',
+      label:
+        'bug cr-8-c15-regression-1 (1.18.0): "Work as them" from a users row, that login chosen',
+      render: (r) =>
+        r.admin.act({
+          chrome,
+          users: users.filter((u) => u.id === 41),
+          form: { ...empty, values: { login: '41' } },
+        }),
     },
     {
       id: 'admin-act-refused',
