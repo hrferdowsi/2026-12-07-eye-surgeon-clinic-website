@@ -432,7 +432,7 @@ export function BookingMain({
         {b.source === 'staff' ? <span>{t.row.byOffice}</span> : null}
         <span>
           {t.row.reference('')}
-          <bdi>{s.reference(b.reference)}</bdi>
+          <bdi dir="ltr">{s.reference(b.reference)}</bdi>
         </span>
       </p>
       {b.note === '' ? null : (
@@ -543,7 +543,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
         )}
         <span>
           {t.row.reference('')}
-          <bdi>{s.reference(r.reference)}</bdi>
+          <bdi dir="ltr">{s.reference(r.reference)}</bdi>
         </span>
       </p>
       {r.note === '' ? null : (

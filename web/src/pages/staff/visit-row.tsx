@@ -208,7 +208,7 @@ export function VisitRow({
           {p === null ? (
             <span>
               {t.row.reference('')}
-              <bdi>{s.reference(b.reference)}</bdi>
+              <bdi dir="ltr">{s.reference(b.reference)}</bdi>
             </span>
           ) : null}
           {b.referralName === '' ? null : (

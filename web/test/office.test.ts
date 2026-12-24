@@ -116,7 +116,7 @@ describe('office page', () => {
       const html = main(render(config, lang))
       expect(html).toContain(config.office.address[lang])
       expect(html).toContain(`href="${telHref(phone)}"`)
-      expect(html).toContain(`<bdi>${formatPhone(phone, lang)}</bdi>`)
+      expect(html).toContain(`<bdi dir="ltr">${formatPhone(phone, lang)}</bdi>`)
       // The block beside the map, and (cr-4-10, DS-43) the call link after the optometrist line.
       expect([...html.matchAll(/href="tel:/g)]).toHaveLength(2)
       expect(new Set([...html.matchAll(/href="(tel:[^"]+)"/g)].map((m) => m[1]))).toEqual(
@@ -127,8 +127,8 @@ describe('office page', () => {
         `<td>${places(lang).office.span(clock(opens, lang), clock(closes, lang))}</td>`,
       )
     }
-    expect(main(render(config, 'fa'))).toContain('<bdi>۳۵٫۷۶۳۴۲۲، ۵۱٫۴۴۴۹۶۲</bdi>')
-    expect(main(render(config, 'en'))).toContain('<bdi>35.763422, 51.444962</bdi>')
+    expect(main(render(config, 'fa'))).toContain('<bdi dir="ltr">۳۵٫۷۶۳۴۲۲، ۵۱٫۴۴۴۹۶۲</bdi>')
+    expect(main(render(config, 'en'))).toContain('<bdi dir="ltr">35.763422, 51.444962</bdi>')
   })
 
   it('R14, cr-1-5: one Directions block opens with the configured location line; no station block', () => {
@@ -305,7 +305,7 @@ describe('office page', () => {
       expect(html.slice(at), lang).toContain(`${esc(line)}</p><ul class="facts"><li>${phoneIcon}`)
       const call = html.slice(at, html.indexOf('</ul>', at + 1))
       expect(call, lang).toContain(
-        `<span><a href="${telHref(config.office.phone)}"><bdi>${formatPhone(config.office.phone, lang)}</bdi></a>`,
+        `<span><a href="${telHref(config.office.phone)}"><bdi dir="ltr">${formatPhone(config.office.phone, lang)}</bdi></a>`,
       )
       // DS-9: on Arabic and Tajik pages the office's language line follows the number.
       if (lang === 'ar' || lang === 'tg')

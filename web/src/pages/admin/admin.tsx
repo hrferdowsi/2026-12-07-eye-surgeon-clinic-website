@@ -459,9 +459,7 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                   <td>{roleName(s, w, r)}</td>
                   <td>
                     {/* (bug cr-8-sit10-functional-4) Page digits for a number, never in an email. */}
-                    <bdi dir={NUMBER.test(r.signIn) ? undefined : 'ltr'}>
-                      {NUMBER.test(r.signIn) ? s.digits(r.signIn) : r.signIn}
-                    </bdi>
+                    <bdi dir="ltr">{NUMBER.test(r.signIn) ? s.digits(r.signIn) : r.signIn}</bdi>
                     {r.email === '' || r.email === r.signIn ? null : (
                       <>
                         <br />

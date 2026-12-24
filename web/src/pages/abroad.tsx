@@ -80,7 +80,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
   const prose: ProseContext = { config, lang, international: true }
   const phone = (e164: string) => (
     <a href={telHref(e164)}>
-      <bdi>{formatPhoneIntl(e164, lang)}</bdi>
+      <bdi dir="ltr">{formatPhoneIntl(e164, lang)}</bdi>
     </a>
   )
   return (

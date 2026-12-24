@@ -108,7 +108,7 @@ function Map({ ctx }: { ctx: PageContext }): ReactElement {
         )}
         <p className="small soft">
           {`${o.coordinates} `}
-          <bdi>{coordinatesText(config, lang)}</bdi>
+          <bdi dir="ltr">{coordinatesText(config, lang)}</bdi>
         </p>
       </div>
     </div>

@@ -528,14 +528,24 @@
   white-space: normal;
   min-width: 0;
 }
+/* (cr-8-T45, bug cr-8-mobile-p1-2, DS-54) a patient link in a request's lines is a 24 px target
+   too, as in a table cell. */
 .rechead__meta a,
 .portal-main li > a:only-child,
 .tbl a:not(.btn),
 .portal-main h2 > a,
-.portal-main p > a:not(.btn) {
+.portal-main p > a:not(.btn),
+.staff-main .entry p > a:not(.btn) {
   display: inline-block;
   padding-block: 3px;
   min-width: 24px;
+  min-block-size: 24px;
+}
+/* (cr-8-T45, bug cr-8-sit11-mobile-2) a long value in the merge and change-request tables wraps
+   in its cell, an email or a number included; a phone number stays whole. */
+.tbl td bdi:not(.phone) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .rechead__meta a {
   color: var(--crimson-deep);
