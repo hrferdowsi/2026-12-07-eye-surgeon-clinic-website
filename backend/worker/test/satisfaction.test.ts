@@ -111,10 +111,7 @@ describe('cr-8-T39 part 1: the satisfaction answer (R96, BA-87; bug cr-8-sit7-fu
     const old = await seenVisit(s, a, '2026-11-20T16:00', 15)
     const notLinked = await seenVisit(s, other, '2026-12-05T16:30', 1)
     const notSeen = await insertBooking(s.db, bookingRow(tehran('2026-12-19T16:00')))
-    await s.db
-      .prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2')
-      .bind(a, notSeen)
-      .run()
+    await s.db.prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2').bind(a, notSeen).run()
     for (const id of [String(old), String(notLinked), String(notSeen), 'x', '']) {
       const r = await s.post('/portal/satisfaction/', { booking: id, answer: 'good' })
       expect(r.statusCode, id).toBe(404)

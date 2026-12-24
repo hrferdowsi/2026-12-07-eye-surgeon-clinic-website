@@ -238,7 +238,14 @@ export function seenVisitOf(
  *  second send stores nothing. The doctor is the booking's. For one batch with its audit line. */
 export function satisfactionStatement(
   db: D1Database,
-  row: { login: number; booking: number; answer: string; comment: string; at: number; since: number },
+  row: {
+    login: number
+    booking: number
+    answer: string
+    comment: string
+    at: number
+    since: number
+  },
 ): D1PreparedStatement {
   return db
     .prepare(

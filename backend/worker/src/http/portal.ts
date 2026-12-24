@@ -187,7 +187,11 @@ function registerHome(routes: RouteTable, lang: CoreLang): void {
  *  by the admin (cr-8-T39 part 2). */
 function registerSatisfaction(routes: RouteTable, lang: CoreLang): void {
   const path = portalPaths.portal.satisfaction(lang)
-  routes.get(path, () => Promise.resolve(seeOther(portalPaths.portal.home(lang))), 'portal.satisfaction')
+  routes.get(
+    path,
+    () => Promise.resolve(seeOther(portalPaths.portal.home(lang))),
+    'portal.satisfaction',
+  )
   routes.post(
     path,
     async ({ ctx, body }) => {
