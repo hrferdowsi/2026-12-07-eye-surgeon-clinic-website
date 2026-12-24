@@ -6,6 +6,11 @@ import {
   portalPaths,
   type CoreLang,
   type FieldError,
+  type PersonCardVM,
+  type PortalBaseVM,
+  type PortalVisitRowVM,
+  type RecordDetailsVM,
+  type StaffRef,
   type OneTimePasswordVM,
   type PasswordVM,
   type PortalChromeVM,
@@ -13,7 +18,14 @@ import {
   type SignInVM,
   type SignUpVM,
 } from '@clinic/shared/core'
-import { PATIENT_NUMBERS, PORTAL_EMAILS, portalScenario } from '@clinic/shared/fixtures'
+import {
+  PATIENT_NUMBERS,
+  PHONES,
+  PORTAL_EMAILS,
+  PORTAL_NAMES,
+  portalScenario,
+} from '@clinic/shared/fixtures'
+import type { WebRenderer } from '../renderer-core.js'
 
 export const PORTAL_CSRF = 'fixture-csrf-0000000008'
 /** A fixture one-time password from the alphabet of R51 (no look-alike letters). */
@@ -103,7 +115,8 @@ const password = (
 export interface PortalState {
   id: string
   label: string
-  render: (r: PortalRenderer, lang: CoreLang) => string
+  /** `error`: the error page in the portal chrome (bug cr-8-sit4-accessibility-1). */
+  render: (r: PortalRenderer & Pick<WebRenderer, 'error'>, lang: CoreLang) => string
 }
 
 /** Every portal gallery state; each is written in Persian and in English. */
@@ -192,6 +205,32 @@ export function portalStates(): PortalState[] {
           ),
         ),
     },
+    // (bug cr-8-sit4-accessibility-1, DS-59; openapi 1.13.0 ErrorVM.chrome) A refused or missing
+    // page while the admin acts as the doctor keeps the banner, "Stop", sections and "Sign out".
+    ...([403, 404] as const).map((status) => ({
+      id: `error-acting-${String(status)}`,
+      label: `DS-59: a ${String(status)} while the admin acts as Dr Ferdousi`,
+      render: (r: Parameters<PortalState['render']>[0], lang: CoreLang) =>
+        r.error(
+          {
+            status,
+            chrome: portalChrome(
+              lang,
+              'drFerdousi',
+              {
+                acting: {
+                  admin: login('admin').name[lang],
+                  as: login('drFerdousi').name[lang],
+                  role: 'doctor',
+                  minutesLeft: 30,
+                },
+              },
+              portalPaths.staff.messages,
+            ),
+          },
+          lang,
+        ),
+    })),
     {
       id: 'chrome-idle',
       label: 'R55: a 150-second idle limit, so the warning comes after 30 s (session.js tests)',
@@ -348,7 +387,7 @@ export function portalStates(): PortalState[] {
       render: (r, lang) => r.account.password(password(lang, 'mother', false, [], 'locked')),
     },
   ]
-  return list.map((s) => ({ ...s, id: `portal-${s.id}` }))
+  return [...list, ...patientStates()].map((s) => ({ ...s, id: `portal-${s.id}` }))
 }
 
 const EMPTY_FORM = { token: '', values: {}, errors: [], problem: null }
@@ -370,4 +409,265 @@ function homeVM(chrome: PortalChromeVM): Parameters<PortalRenderer['portal']['ho
     nextStep: null,
     satisfaction: null,
   }
+}
+
+/** (cr-8-T27) The patient page in the states of patient.fa.html (P1 to P12): the mother's account
+ *  with her own record open and her son's, unchecked, beside it. */
+function patientStates(): PortalState[] {
+  const people = (open: 'mother' | 'son' = 'mother'): PersonCardVM[] => [
+    {
+      id: 11,
+      number: PATIENT_NUMBERS.mother,
+      ...PORTAL_NAMES.mother,
+      relationship: 'self',
+      open: open === 'mother',
+      verified: true,
+    },
+    {
+      id: 12,
+      number: PATIENT_NUMBERS.son,
+      ...PORTAL_NAMES.son,
+      relationship: 'mother',
+      open: open === 'son',
+      verified: false,
+    },
+  ]
+  const base = (lang: CoreLang, path: (l: CoreLang) => string, over = {}): PortalBaseVM => {
+    const list = people()
+    return {
+      chrome: portalChrome(lang, 'mother', over, path),
+      people: list,
+      open: list.find((x) => x.open) ?? null,
+    }
+  }
+  const dr = (lang: CoreLang): StaffRef => ({
+    id: 1,
+    name: lang === 'fa' ? 'دکتر احمدعلی فردوسی' : 'Dr Ahmadali Ferdousi',
+    role: 'doctor',
+    title: 'doctor',
+  })
+  const visit = (
+    lang: CoreLang,
+    id: number,
+    startsAt: string,
+    status: PortalVisitRowVM['status'],
+    cancellable = true,
+  ): PortalVisitRowVM => ({
+    bookingId: id,
+    startsAt,
+    endsAt: startsAt.replace(
+      /T(\d\d):(\d\d)/,
+      (_, h: string, m: string) => `T${h}:${String(Number(m) + 15).padStart(2, '0')}`,
+    ),
+    doctor: dr(lang),
+    reason: 'eyelids',
+    status,
+    cancellable,
+  })
+  const details = (lang: CoreLang): RecordDetailsVM => ({
+    first: PORTAL_NAMES.mother.first,
+    last: PORTAL_NAMES.mother.last,
+    father: lang === 'fa' ? 'علی' : 'Ali',
+    nid: '0012345679',
+    passport: '',
+    nationality: '',
+    birth: '1985-05-04',
+    sex: 'female',
+    tel: PHONES.mobile,
+    landline: null,
+    email: PORTAL_EMAILS.mother,
+    province: 'tehran',
+    city: lang === 'fa' ? 'تهران' : 'Tehran',
+    address: lang === 'fa' ? 'خیابان نمونه، پلاک ۱۲' : '12 Sample Street',
+    postal: '',
+    emName: lang === 'fa' ? 'رضا نمونه‌زاده' : 'Reza Sample',
+    emRel: lang === 'fa' ? 'همسر' : 'husband',
+    emTel: PHONES.mobile2,
+    insurer: '',
+    insuranceNo: '0012345678',
+    supp: 'none',
+    suppNo: '',
+    lang: 'fa',
+    source: null,
+    refName: '',
+  })
+  const home = portalPaths.portal.home
+  const states: PortalState[] = [
+    {
+      id: 'home',
+      label:
+        'cr-8-T27, DS-82: the home with a next visit, a question, a next step and the question after a visit',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home),
+          next: visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'),
+          questionsWaiting: 1,
+          nextStep: { dueOn: '2026-12-26', note: '', stage: 'operated', surgery: null },
+          satisfaction: { bookingId: 190, startsAt: '2026-11-28T13:00:00Z', doctor: dr(lang) },
+        }),
+    },
+    {
+      id: 'home-empty',
+      label:
+        'cr-8-T27, P1, P2: no visit booked, no question waiting, no next step (the card absent)',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home),
+          next: null,
+          questionsWaiting: 0,
+          nextStep: null,
+          satisfaction: null,
+        }),
+    },
+    {
+      id: 'home-added',
+      label: 'cr-8-T27, P5: a person just added, open and not yet checked',
+      render: (r, lang) => {
+        const list = people('son')
+        return r.portal.home({
+          chrome: portalChrome(lang, 'mother', { notice: 'person_added' }),
+          people: list,
+          open: list[1] ?? null,
+          next: null,
+          questionsWaiting: 0,
+          nextStep: null,
+          satisfaction: null,
+        })
+      },
+    },
+    {
+      id: 'home-archived',
+      label: 'cr-8-T27, A10: every record on the account archived',
+      render: (r, lang) =>
+        r.portal.home({
+          chrome: portalChrome(lang, 'mother'),
+          people: [],
+          open: null,
+          allArchived: true,
+          next: null,
+          questionsWaiting: 0,
+          nextStep: null,
+          satisfaction: null,
+        }),
+    },
+    {
+      id: 'visits',
+      label:
+        'cr-8-T27, DS-87, P7: an upcoming visit, one less than 2 hours away, and past visits (checked-in only)',
+      render: (r, lang) =>
+        r.portal.visits({
+          ...base(lang, portalPaths.portal.visits),
+          upcoming: [
+            visit(lang, 202, '2026-12-12T09:30:00Z', 'booked', false),
+            visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'),
+          ],
+          past: [
+            visit(lang, 180, '2026-10-04T12:30:00Z', 'arrived', false),
+            visit(lang, 190, '2026-11-28T13:00:00Z', 'seen', false),
+            visit(lang, 185, '2026-11-01T12:30:00Z', 'no_show', false),
+          ],
+        }),
+    },
+    {
+      id: 'visits-empty',
+      label: 'cr-8-T27, DS-87: nothing booked and no visit yet',
+      render: (r, lang) =>
+        r.portal.visits({ ...base(lang, portalPaths.portal.visits), upcoming: [], past: [] }),
+    },
+    {
+      id: 'cancel',
+      label: 'cr-8-T27, P6: cancel a visit, asked once',
+      render: (r, lang) =>
+        r.portal.cancel({
+          ...base(lang, portalPaths.portal.visits),
+          visit: visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'),
+          problem: null,
+        }),
+    },
+    {
+      id: 'cancel-late',
+      label: 'cr-8-T27, P7: less than 2 hours before: phone the office',
+      render: (r, lang) =>
+        r.portal.cancel({
+          ...base(lang, portalPaths.portal.visits),
+          visit: visit(lang, 202, '2026-12-12T09:30:00Z', 'booked', false),
+          problem: 'too_late',
+        }),
+    },
+    {
+      id: 'details',
+      label: 'cr-8-T27, DS-78: details with a waiting change marked and the last declined reason',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: {
+            at: '2026-12-07T09:00:00Z',
+            rows: [{ field: 'address', old: '', new: '' }],
+          },
+          declined: {
+            at: '2026-10-24T09:00:00Z',
+            reply:
+              lang === 'fa'
+                ? 'کد ملی با کارت شناسایی یکی نبود؛ کارت را روز ویزیت همراه بیاورید.'
+                : 'The national code did not match the identity card; bring the card on the day of the visit.',
+          },
+        }),
+    },
+    {
+      id: 'change',
+      label: 'cr-8-T27, R82: ask to change the details, filled in from the record',
+      render: (r, lang) =>
+        r.portal.change({
+          ...base(lang, portalPaths.portal.change),
+          details: details(lang),
+          form: { token: '', values: {}, errors: [], problem: null },
+        }),
+    },
+    {
+      id: 'change-refused',
+      label: 'cr-8-T27: a change refused: errors beside the fields; one already waiting',
+      render: (r, lang) =>
+        r.portal.change({
+          ...base(lang, portalPaths.portal.change),
+          details: details(lang),
+          form: {
+            token: '',
+            values: { first: PORTAL_NAMES.mother.first, last: '', nid: '0012345670' },
+            errors: [
+              { field: 'last', code: 'required' },
+              { field: 'nid', code: 'checksum' },
+            ],
+            problem: 'already_waiting',
+          },
+        }),
+    },
+    {
+      id: 'add',
+      label: 'cr-8-T27, R65: add a person to this account',
+      render: (r, lang) =>
+        r.portal.addPerson({
+          ...base(lang, portalPaths.portal.addPerson),
+          form: { token: 'fixture-token-add', values: {}, errors: [], problem: null },
+        }),
+    },
+    {
+      id: 'add-refused',
+      label: 'cr-8-T27: adding refused: the name and date of birth',
+      render: (r, lang) =>
+        r.portal.addPerson({
+          ...base(lang, portalPaths.portal.addPerson),
+          form: {
+            token: 'fixture-token-add-2',
+            values: { first: '', last: PORTAL_NAMES.son.last, rel: 'guardian' },
+            errors: [
+              { field: 'first', code: 'required' },
+              { field: 'birth', code: 'required' },
+            ],
+            problem: null,
+          },
+        }),
+    },
+  ]
+  return states.map((x) => ({ ...x, id: `patient-${x.id}` }))
 }
