@@ -398,7 +398,7 @@ export const portalScenario: PortalScenario = {
       patient: 'mother',
       author: 'drFerdousi',
       kind: 'general',
-      heading: 'plan',
+      heading: 'visit',
       text: 'Sample plan: operation advised (test data).',
       shared: true,
     },
