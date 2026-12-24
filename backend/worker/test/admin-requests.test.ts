@@ -196,6 +196,70 @@ describe('cr-8-T33: requests to the admin (R81, R83, BA-74)', () => {
   })
 })
 
+describe('bug cr-8-sit11-regression-1 (cr-8-regression-p1-1, cr-8-accessibility-p1-1, cr-8-mobile-p1-3; BA-74, BA-75, WCAG 3.3.1): a refused decision names its request', () => {
+  it('cr-8-sit11-regression-1: a decline without a reason is 422 with form.values.request, the reply error, the request still open, on both pages; the 409s carry it too; a decline with a reason still works', async () => {
+    const { admin, assistant, p } = await office()
+    const patientLogin = await portalAs(d1(), 'patient', admin)
+    const status = async (id: number) =>
+      row(admin.db, `SELECT status FROM admin_request WHERE id = ${String(id)}`)
+
+    // The assistant on /staff/change-requests/ (detail_change).
+    const change = await detailChange(admin, patientLogin.loginId, p, [
+      { field: 'landline', old: '', new: '+982100000001' },
+    ])
+    const noReason = await assistant.post(`/staff/admin-requests/${String(change)}/decide/`, {
+      decision: 'declined',
+      reply: '',
+    })
+    expect(noReason.statusCode).toBe(422)
+    expect(changesVm(assistant).form.values).toMatchObject({
+      request: String(change),
+      decision: 'declined',
+    })
+    expect(changesVm(assistant).form.errors).toEqual([{ field: 'reply', code: 'required' }])
+    expect(changesVm(assistant).items.map((i) => i.id)).toContain(change)
+    expect(await status(change)).toEqual({ status: 'open' })
+    // A decline with a reason still works.
+    const declined = await assistant.post(`/staff/admin-requests/${String(change)}/decide/`, {
+      decision: 'declined',
+      reply: 'Sample: please phone the office',
+    })
+    expect(declined.statusCode).toBe(303)
+    expect(await status(change)).toEqual({ status: 'declined' })
+    // Deciding it again: 409 closed, with the request and the reply as typed.
+    const closed = await assistant.post(`/staff/admin-requests/${String(change)}/decide/`, {
+      decision: 'declined',
+      reply: 'Sample again',
+    })
+    expect(closed.statusCode).toBe(409)
+    expect(changesVm(assistant).form).toMatchObject({
+      problem: 'closed',
+      values: { request: String(change), decision: 'declined', reply: 'Sample again' },
+    })
+
+    // The admin on /staff/admin-requests/ (another kind).
+    expect(
+      (
+        await assistant.post('/staff/admin-requests/', {
+          kind: 'archive',
+          patient: String(p),
+          reason: 'Sample duplicate record',
+        })
+      ).statusCode,
+    ).toBe(303)
+    const archive =
+      (await row<{ id: number }>(admin.db, "SELECT id FROM admin_request WHERE kind = 'archive'"))
+        ?.id ?? 0
+    const notDone = await admin.post(`/en/staff/admin-requests/${String(archive)}/decide/`, {
+      decision: 'declined',
+    })
+    expect(notDone.statusCode).toBe(422)
+    expect(list(admin).form.values).toMatchObject({ request: String(archive), decision: 'declined' })
+    expect(list(admin).form.errors).toEqual([{ field: 'reply', code: 'required' }])
+    expect(await status(archive)).toEqual({ status: 'open' })
+  })
+})
+
 describe('cr-8-T33: patients’ change requests decided (R82, BA-75)', () => {
   it('BA-75: the assistant sees old and new side by side and approves; the record changes in the same batch; a stale one is 409 and changes nothing; a declined one keeps the reason for the patient', async () => {
     const { admin, assistant, p } = await office()
