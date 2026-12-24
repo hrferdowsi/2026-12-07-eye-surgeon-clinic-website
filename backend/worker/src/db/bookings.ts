@@ -262,6 +262,9 @@ export interface PortalBookingShared {
   /** R26 per record (R67): upcoming booked visits of each record must stay under this. */
   perRecord: number
   now: number
+  /** (bug cr-8-sit5-pen-01, R26a, R72) The daily web-booking ceiling: web bookings created in
+   *  [from, to) plus these rows must stay at or under max. */
+  ceiling: { from: number; to: number; max: number }
 }
 
 /** (cr-8-T24; R67, R72; architecture 3.9) Every person's booking in ONE insert whose guard holds
@@ -291,7 +294,10 @@ export function portalBookingsInsert(
     return `?${String(values.length)}`
   }
   const selects: string[] = []
-  const guards: string[] = []
+  const guards: string[] = [
+    `(SELECT count(*) FROM booking WHERE source = 'web' AND created_at >= ${bind(shared.ceiling.from)}
+       AND created_at < ${bind(shared.ceiling.to)}) + ${String(rows.length)} <= ${bind(shared.ceiling.max)}`,
+  ]
   rows.forEach((r, i) => {
     const ref = bind(r.reference)
     const start = bind(r.starts_at)

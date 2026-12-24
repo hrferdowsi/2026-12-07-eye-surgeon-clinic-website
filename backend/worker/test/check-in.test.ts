@@ -208,9 +208,9 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
     expect(linked.headers.location).toBe('/staff/day/2026-12-14/')
     const state = `SELECT patient_id, visit_state, arrived_at FROM booking WHERE id = ${String(id)}`
     expect(await row(s.db, state)).toEqual({ patient_id: p, visit_state: null, arrived_at: null })
-    expect(
-      await rows(s.db, 'SELECT notice FROM staff_notice ORDER BY rowid DESC LIMIT 1'),
-    ).toEqual([{ notice: 'linked' }])
+    expect(await rows(s.db, 'SELECT notice FROM staff_notice ORDER BY rowid DESC LIMIT 1')).toEqual(
+      [{ notice: 'linked' }],
+    )
     // On the day, the day list's ordinary check-in.
     await moveTo(s, Date.parse('2026-12-14T12:30:00Z'))
     expect((await s.post(`/staff/bookings/${String(id)}/check-in/`)).statusCode).toBe(303)

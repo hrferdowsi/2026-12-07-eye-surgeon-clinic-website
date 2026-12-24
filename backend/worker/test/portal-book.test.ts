@@ -5,9 +5,10 @@ import { isAbroad } from '@clinic/backend/pure'
 import type { PortalBookVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { count, rows } from './helpers/forms.js'
-import { insertPatient, link, portalAs, vm } from './helpers/portal.js'
+import { testConfig } from '@clinic/shared/fixtures'
+import { insertPatient, link, NOW, portalAs, vm } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
-import { insertBooking, tehran } from './helpers/staff.js'
+import { insertBooking, staffWorker, tehran } from './helpers/staff.js'
 import { useLocalD1, type TestWorker } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -279,5 +280,53 @@ describe('cr-8-T24: two people in one go (R67, BA-59)', () => {
         `SELECT count(*) AS n FROM booking WHERE starts_at = ${String(tehran(slot))}`,
       ),
     ).toEqual([{ n: 1 }])
+  })
+})
+
+describe('bug cr-8-sit5-pen-01: the portal confirm obeys R26 and R26a (R72)', () => {
+  it('R26: past the per-client limit of /booking/ the confirm answers 429 failed and books nothing', async () => {
+    const { login, self } = await family()
+    const limit = testConfig().booking.per_client_hour
+    for (let i = 0; i < limit; i += 1) {
+      expect((await login.post('/portal/book/confirm/', {})).statusCode).toBe(422)
+    }
+    await login.post('/portal/book/', { who: [String(self)], reason: 'eyelids' })
+    const slot = freeOf(vm(login.calls, 'portal.book'))[0] ?? ''
+    const res = await login.post('/portal/book/confirm/', {
+      who: [String(self)],
+      reason: 'eyelids',
+      slot: [slot],
+      form_token: 'portal-limit-token-01',
+    })
+    expect(res.statusCode).toBe(429)
+    expect(vm(login.calls, 'portal.book').form.problem).toBe('failed')
+    expect(await count(login.db, 'booking')).toBe(0)
+  })
+
+  it('R26a: portal bookings obey the daily web-booking ceiling, one per person', async () => {
+    const t = await staffWorker(d1(), { variant: 'ceiling2' })
+    const { login, self, son } = await family(t, true)
+    // One web booking made today: one place is left under the ceiling of 2.
+    await insertBooking(t.db, { ...bookingRow(tehran('2026-12-21T16:00')), created_at: NOW })
+    const who = [String(self), String(son)]
+    await login.post('/portal/book/', { who, reason: 'strabismus' })
+    const pair = vm(login.calls, 'portal.book').pairs[0]?.slots ?? []
+    const two = await login.post('/portal/book/confirm/', {
+      who,
+      reason: 'strabismus',
+      slot: pair,
+      form_token: 'portal-ceiling-token-01',
+    })
+    expect(two.statusCode).toBe(429)
+    expect(vm(login.calls, 'portal.book').form.problem).toBe('failed')
+    expect(await count(t.db, 'booking')).toBe(1)
+    const one = await login.post('/portal/book/confirm/', {
+      who: [String(self)],
+      reason: 'strabismus',
+      slot: [pair[0] ?? ''],
+      form_token: 'portal-ceiling-token-02',
+    })
+    expect(one.statusCode).toBe(303)
+    expect(await count(t.db, 'booking')).toBe(2)
   })
 })
