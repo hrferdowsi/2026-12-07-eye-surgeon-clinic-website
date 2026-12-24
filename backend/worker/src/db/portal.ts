@@ -206,3 +206,54 @@ export function changeRequestStatement(
     )
     .bind(row.login, row.actingAdmin, row.patient, row.proposed, row.at)
 }
+
+export interface SeenVisitRow {
+  id: number
+  patient_id: number
+  answered: number
+}
+
+/** R96: a seen visit of a record linked to `login`, seen at or after `since`, and whether it has
+ *  an answer; null when it is none of these (404). */
+export function seenVisitOf(
+  db: D1Database,
+  login: number,
+  bookingId: number,
+  since: number,
+): Promise<SeenVisitRow | null> {
+  return first<SeenVisitRow>(
+    db,
+    `SELECT b.id, b.patient_id,
+       EXISTS (SELECT 1 FROM satisfaction a WHERE a.booking_id = b.id) AS answered
+     FROM booking b
+     WHERE b.id = ?1 AND b.status = 'booked' AND b.visit_state = 'seen' AND b.seen_at >= ?3
+       AND b.patient_id IN (${linked(2)})`,
+    bookingId,
+    login,
+    since,
+  )
+}
+
+/** R96: the one answer of a seen visit, guarded as seenVisitOf and by "not yet answered", so a
+ *  second send stores nothing. The doctor is the booking's. For one batch with its audit line. */
+export function satisfactionStatement(
+  db: D1Database,
+  row: {
+    login: number
+    booking: number
+    answer: string
+    comment: string
+    at: number
+    since: number
+  },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO satisfaction (booking_id, doctor_id, answer, comment, at)
+       SELECT b.id, b.doctor_id, ?3, ?4, ?5 FROM booking b
+       WHERE b.id = ?1 AND b.status = 'booked' AND b.visit_state = 'seen' AND b.seen_at >= ?6
+         AND b.patient_id IN (${linked(2)})
+         AND NOT EXISTS (SELECT 1 FROM satisfaction a WHERE a.booking_id = b.id)`,
+    )
+    .bind(row.booking, row.login, row.answer, row.comment, row.at, row.since)
+}
