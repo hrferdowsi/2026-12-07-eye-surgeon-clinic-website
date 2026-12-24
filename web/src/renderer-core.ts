@@ -75,6 +75,13 @@ import { StaffRecordPage } from './pages/staff/record.js'
 import { StaffMessagesPage, StaffThreadPage } from './pages/staff/messages.js'
 import { StaffFollowUpsPage } from './pages/staff/follow-ups.js'
 import { visitsDict } from './i18n/visits.js'
+import {
+  AdminActPage,
+  AdminHomePage,
+  AdminNewUserPage,
+  AdminUsersPage,
+} from './pages/admin/admin.js'
+import { adminDict } from './i18n/admin.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
@@ -430,10 +437,31 @@ export function createRendererFrom({
       changeRequests: later('changeRequests', 'requests'),
     },
     admin: {
-      home: later('adminHome', 'admin'),
-      users: later('users', 'admin'),
-      newUser: later('newUser', 'admin'),
-      act: later('act', 'admin'),
+      // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
+      home: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => adminDict(vm.chrome.lang).home.title,
+          () => createElement(AdminHomePage, { vm }),
+        ),
+      users: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => adminDict(vm.chrome.lang).users.title,
+          () => createElement(AdminUsersPage, { vm }),
+        ),
+      newUser: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => adminDict(vm.chrome.lang).newUser.title,
+          () => createElement(AdminNewUserPage, { vm }),
+        ),
+      act: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => adminDict(vm.chrome.lang).act.title,
+          () => createElement(AdminActPage, { vm }),
+        ),
       merge: later('merge', 'admin'),
       audit: later('audit', 'admin'),
       figures: later('figures', 'admin'),

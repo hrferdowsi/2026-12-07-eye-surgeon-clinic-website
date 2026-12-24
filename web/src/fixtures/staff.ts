@@ -25,6 +25,9 @@ import {
   type StaffLinkVM,
   type StaffMessageVM,
   type VisitWithMoneyVM,
+  type AdminRequestVM,
+  type AdminUsersVM,
+  type UserRowVM,
   type StaffNewPatientVM,
   type StaffRecordVM,
   type StaffRef,
@@ -45,7 +48,7 @@ export interface StaffState {
 export interface PortalStaffState {
   id: string
   label: string
-  render: (r: Pick<WebRenderer, 'staff' | 'staffPortal'>) => string
+  render: (r: Pick<WebRenderer, 'staff' | 'staffPortal' | 'admin'>) => string
 }
 
 /** What a state changes in the chrome (cr-7 names; the portal chrome maps them). */
@@ -2208,5 +2211,213 @@ export function portalStaffStates(config: SiteConfig, lang: CoreLang): PortalSta
     ...recordPageStates(config, lang),
     ...visitStates(config, lang, 'assistant'),
     ...visitStates(config, lang, 'drFerdousi'),
+    ...adminStates(config, lang),
+  ]
+}
+
+/** (cr-8-T40 part 1) The admin's home, users (filtered, refused filter, empty), new staff
+ *  account (and refused, and 409), and acting (and refused). */
+function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
+  const chrome = portalStaffChromeOf(lang, 'admin')()
+  const fa = lang === 'fa'
+  const dr: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const sec: StaffRef = {
+    id: 5,
+    name: fa ? 'منشی نمونه' : 'Sample Assistant',
+    role: 'assistant',
+    title: null,
+  }
+  const empty = { token: 'fixture-token-admin', values: {}, errors: [], problem: null }
+  const users: UserRowVM[] = [
+    {
+      id: 3,
+      name: fa ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+      role: 'doctor',
+      title: 'optometrist',
+      signIn: '90003',
+      email: 'optometrist@example.com',
+      status: 'must_change',
+      linked: [],
+      createdAt: '2026-12-05T08:00:00Z',
+      lastSignInAt: null,
+    },
+    {
+      id: 5,
+      name: sec.name,
+      role: 'assistant',
+      title: null,
+      signIn: '90005',
+      email: 'assistant@example.com',
+      status: 'active',
+      linked: [],
+      createdAt: '2026-09-23T08:00:00Z',
+      lastSignInAt: '2026-12-12T12:00:00Z',
+    },
+    {
+      id: 41,
+      name: fa ? 'مریم نمونه' : 'Maryam Sample',
+      role: 'patient',
+      title: null,
+      signIn: PATIENT_NUMBERS.adult,
+      email: 'patient@example.com',
+      status: 'locked',
+      linked: [PATIENT_NUMBERS.adult],
+      createdAt: '2026-10-04T08:00:00Z',
+      lastSignInAt: '2026-11-21T08:00:00Z',
+    },
+    {
+      id: 6,
+      name: fa ? 'منشی پیشین' : 'Former Assistant',
+      role: 'assistant',
+      title: null,
+      signIn: '90006',
+      email: '',
+      status: 'disabled',
+      linked: [],
+      createdAt: '2026-09-23T08:00:00Z',
+      lastSignInAt: '2026-11-21T08:00:00Z',
+    },
+  ]
+  const request: AdminRequestVM = {
+    id: 11,
+    kind: 'archive',
+    status: 'open',
+    raisedBy: { login: sec, actingAdmin: null },
+    at: '2026-12-11T08:40:00Z',
+    patient: {
+      id: 42,
+      number: PATIENT_NUMBERS.adult,
+      first: fa ? 'سارا' : 'Sara',
+      last: fa ? 'نمونه' : 'Sample',
+    },
+    otherPatient: null,
+    reason: fa ? 'بیمار دو بار حساب ساخته است.' : 'The patient made two accounts.',
+    rows: [],
+    reply: '',
+    history: [],
+    can: { decide: true },
+  }
+  const usersVM = (extra: Partial<AdminUsersVM> = {}): AdminUsersVM => ({
+    chrome,
+    rows: users,
+    page: 1,
+    pages: 3,
+    total: 124,
+    filter: {},
+    ...extra,
+  })
+  return [
+    {
+      id: 'admin-home',
+      label: 'cr-8-T40, S59: the admin home, open requests and tasks',
+      render: (r) =>
+        r.admin.home({
+          chrome,
+          openRequests: [
+            request,
+            {
+              ...request,
+              id: 12,
+              kind: 'general',
+              raisedBy: { login: dr, actingAdmin: null },
+              patient: null,
+            },
+          ],
+          counts: { admin: 1, doctor: 3, assistant: 2, patient: 214 },
+        }),
+    },
+    {
+      id: 'admin-home-empty',
+      label: 'cr-8-T40: no open request',
+      render: (r) =>
+        r.admin.home({
+          chrome,
+          openRequests: [],
+          counts: { admin: 1, doctor: 1, assistant: 1, patient: 0 },
+        }),
+    },
+    {
+      id: 'admin-users',
+      label: 'cr-8-T40, S60, DS-80: the users table, page 2 of 3',
+      render: (r) => r.admin.users(usersVM({ page: 2, filter: { role: 'assistant', q: '900' } })),
+    },
+    {
+      id: 'admin-users-refused',
+      label: 'cr-8-T40 (1.13.0): a created-from date that is not a date',
+      render: (r) =>
+        r.admin.users(
+          usersVM({
+            rows: [],
+            pages: 1,
+            total: 0,
+            filter: { from_year: '1405', from_month: '13', from_day: '40' },
+            errors: [{ field: 'from', code: 'invalid' }],
+          }),
+        ),
+    },
+    {
+      id: 'admin-new-user',
+      label: 'cr-8-T40, S61, R56: a new staff account',
+      render: (r) => r.admin.newUser({ chrome, calendarsWithoutLogin: [dr], form: empty }),
+    },
+    {
+      id: 'admin-new-user-refused',
+      label: 'cr-8-T40: a new account without names, role or email',
+      render: (r) =>
+        r.admin.newUser({
+          chrome,
+          calendarsWithoutLogin: [],
+          form: {
+            ...empty,
+            errors: [
+              { field: 'name_fa', code: 'required' },
+              { field: 'name_en', code: 'required' },
+              { field: 'role', code: 'required' },
+              { field: 'email', code: 'required' },
+            ],
+          },
+        }),
+    },
+    {
+      id: 'admin-new-user-taken',
+      label: 'cr-8-T40 (409): the email belongs to another account',
+      render: (r) =>
+        r.admin.newUser({
+          chrome,
+          calendarsWithoutLogin: [],
+          form: {
+            ...empty,
+            values: {
+              name_fa: 'نمونه',
+              name_en: 'Sample',
+              role: 'assistant',
+              email: 'assistant@example.com',
+            },
+            problem: 'email_taken',
+          },
+        }),
+    },
+    {
+      id: 'admin-act',
+      label: 'cr-8-T40, R58: start acting as a user, with a reason',
+      render: (r) => r.admin.act({ chrome, users, form: empty }),
+    },
+    {
+      id: 'admin-act-refused',
+      label: 'cr-8-T40, R58: no user and a short reason',
+      render: (r) =>
+        r.admin.act({
+          chrome,
+          users,
+          form: {
+            ...empty,
+            values: { reason: 'abc' },
+            errors: [
+              { field: 'login', code: 'required' },
+              { field: 'reason', code: 'too_short' },
+            ],
+          },
+        }),
+    },
   ]
 }

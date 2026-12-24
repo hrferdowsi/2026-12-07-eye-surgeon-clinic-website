@@ -39,7 +39,7 @@ export interface StaffCtx {
 
 /** (cr-8-T14b) `patients`: the search page in the portal chrome (the Patients section). */
 export type StaffTab =
-  'day' | 'requests' | 'closures' | 'week' | 'patients' | 'hours' | 'messages' | null
+  'day' | 'requests' | 'closures' | 'week' | 'patients' | 'hours' | 'messages' | 'admin' | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
 export const hhmm = (instant: Instant): string => timeLabel(instant, 'en')
@@ -194,6 +194,7 @@ const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   patients: 'patients',
   hours: 'hours',
   messages: 'messages',
+  admin: 'admin',
 }
 
 interface SubLink {
