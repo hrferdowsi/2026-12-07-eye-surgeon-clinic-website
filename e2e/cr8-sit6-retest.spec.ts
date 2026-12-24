@@ -261,8 +261,10 @@ async function callRequest() {
 for (const acting of [false, true]) {
   test(`R88, BA-79: a call request corrected and then deleted writes one audit line each, with no value in it${acting ? ', naming the admin while acting' : ''}`, async () => {
     const r = await callRequest()
-    let who = await assistant()
-    const desks = Number(sql(`SELECT id FROM login WHERE sign_in = ${q(SEEDED.assistant)}`)[0]?.id)
+    // An assistant of the test's own: its audit lines are then this test's alone.
+    const own = await newStaff('assistant')
+    let who = own.actor
+    const desks = Number(sql(`SELECT id FROM login WHERE sign_in = ${q(own.email)}`)[0]?.id)
     let adminId: number | null = null
     if (acting) {
       await who.close()
