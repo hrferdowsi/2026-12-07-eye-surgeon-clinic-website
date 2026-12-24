@@ -180,6 +180,24 @@ describe('cr-8-T11: staff-issued one-time passwords (R54, BA-43)', () => {
     expect(get.body).toBe('')
   })
 
+  it('1.13.0 (change request issue-password-which-login): the 422 and the 409 token_reused name the login in form.values.login', async () => {
+    const { assistant, patient } = await patientLogin()
+    const url = `/staff/logins/${String(patient.loginId)}/password/`
+    const login = String(patient.loginId)
+    expect((await assistant.post(url, { form_token: 'reset-token-which1' })).statusCode).toBe(422)
+    expect(vm(assistant.calls, 'staffPortal.record').body).toMatchObject({
+      section: 'links',
+      form: { values: { login }, errors: [{ field: 'checked', code: 'required' }] },
+    })
+    await assistant.post(url, { checked: 'yes', form_token: 'reset-token-which2' })
+    const again = await assistant.post(url, { checked: 'yes', form_token: 'reset-token-which2' })
+    expect(again.statusCode).toBe(409)
+    expect(vm(assistant.calls, 'staffPortal.record').body).toMatchObject({
+      section: 'links',
+      form: { values: { login }, problem: 'token_reused' },
+    })
+  })
+
   it('BA-43: to a staff login, an assistant gets 403 and nothing changes; the admin may', async () => {
     const assistant = await portalAs(d1(), 'assistant')
     const doctor = await portalAs(d1(), 'doctor', assistant)

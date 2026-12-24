@@ -24,6 +24,7 @@ import {
   likelyPatients,
   linkAndArriveStatement,
   moveStatement,
+  referralFromBookingStatement,
   patientById,
   searchPatients,
   visitStateStatement,
@@ -118,15 +119,21 @@ async function linkPage(
   )
 }
 
-/** The new-record form at the desk: name split at the last space, the booking's phone (R70). */
+/** The new-record form at the desk: name split at the last space, the booking's phone (R70),
+ *  and its referral (cr-8-T29-regression-4, R92). */
 function prefill(b: BookingRow): FormValues {
   const name = b.name.trim()
   const at = name.lastIndexOf(' ')
-  return {
+  const values: FormValues = {
     first: at === -1 ? name : name.slice(0, at),
     last: at === -1 ? '' : name.slice(at + 1),
     tel: b.phone,
   }
+  if (b.heard_from !== null) {
+    values.source = b.heard_from
+    values.ref_name = b.referral_name ?? ''
+  }
+  return values
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
@@ -199,6 +206,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const [changed] = await ctx.db.batch([
         linkAndArriveStatement(ctx.db, b.id, p.id, ctx.now),
         audit(ctx, 'visit_link', { patient: p.id, afterChange: true }),
+        // (cr-8-T29-regression-4, R92) The record keeps the booking's referral when it has none.
+        referralFromBookingStatement(ctx.db, b.id, p.id),
       ])
       if (changed?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b
