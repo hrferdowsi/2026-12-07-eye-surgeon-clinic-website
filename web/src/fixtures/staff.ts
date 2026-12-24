@@ -19,8 +19,12 @@ import {
   type StaffChromeVM,
   type StaffDayVM,
   type StaffDoctorsVM,
+  type AuthorVM,
+  type FollowUpVM,
+  type PathwayEventVM,
   type StaffLinkVM,
   type StaffMessageVM,
+  type VisitWithMoneyVM,
   type StaffNewPatientVM,
   type StaffRecordVM,
   type StaffRef,
@@ -1634,6 +1638,255 @@ function noteStates(
           form: formOf({ errors: [{ field: 'text', code: 'required' }] }),
           messages: thread.map((m) => ({ ...m, patient })),
         }),
+    },
+    // (cr-8-T36, S53, S54, S58; DS-77, DS-85) the visits with their money, the pathway, and the
+    // check-ups due
+    ...moneyStates(config, lang, vm, by, dr, sec, admin, patient, formOf),
+  ]
+}
+
+/** (cr-8-T36) The record's visits section for the assistant and the doctor, refused and with
+ *  the 409; the pathway for the doctor and the assistant, refused; the check-ups due. */
+function moneyStates(
+  config: SiteConfig,
+  lang: CoreLang,
+  vm: (who: 'assistant' | 'drFerdousi', body: StaffRecordVM['body']) => StaffRecordVM,
+  by: (login: StaffRef, actingAdmin?: StaffRef | null) => AuthorVM,
+  dr: StaffRef,
+  sec: StaffRef,
+  admin: StaffRef,
+  patient: StaffRecordVM['patient'],
+  formOf: <P extends string = never>(extra?: Partial<FormState<P>>) => FormState<P>,
+): PortalStaffState[] {
+  const fa = lang === 'fa'
+  const visit = (
+    date: string,
+    hhmm: string,
+    status: VisitStatus,
+    extra: Partial<VisitWithMoneyVM> = {},
+    can: VisitWithMoneyVM['can'] = { payment: false, fee: false, state: false },
+  ): VisitWithMoneyVM => ({
+    booking: {
+      ...booking(config, at(date, hhmm), {
+        id: Number(date.replace(/-/g, '').slice(4)) * 100 + Number(hhmm.slice(0, 2)),
+        status: status === 'cancelled' ? 'cancelled' : 'booked',
+      }),
+      doctor: dr,
+      patient,
+      visitStatus: status,
+      arrivedAt: status === 'arrived' || status === 'in_exam' ? at(date, '16:05') : null,
+      patientNumberHint: null,
+      surgeryHint: null,
+      referralName: '',
+      payment: null,
+      fee: null,
+      bookedBy: 'staff',
+    },
+    payment: null,
+    fee: null,
+    can,
+    ...extra,
+  })
+  const visits = (who: 'assistant' | 'drFerdousi'): VisitWithMoneyVM[] => {
+    const assistant = who === 'assistant'
+    return [
+      visit('2026-12-26', '16:30', 'booked', {}, { payment: false, fee: !assistant, state: true }),
+      visit(
+        '2026-12-12',
+        '16:15',
+        'arrived',
+        {
+          fee: {
+            kind: 'adjust',
+            amount: null,
+            percent: 50,
+            why: fa ? 'بیمار بازنشسته' : 'retired patient',
+            by: by(dr),
+          },
+        },
+        { payment: assistant, fee: false, state: false },
+      ),
+      visit(
+        '2026-11-28',
+        '17:00',
+        'seen',
+        {
+          payment: {
+            state: 'paid',
+            amount: 450_000,
+            method: 'card_machine',
+            receipt: '881204',
+            note: '',
+            at: at('2026-11-28', '17:40'),
+            by: by(sec),
+            corrected: true,
+          },
+        },
+        { payment: assistant, fee: false, state: false },
+      ),
+      visit('2026-10-04', '16:00', 'seen', {
+        fee: {
+          kind: 'free',
+          amount: null,
+          percent: null,
+          why: fa ? 'همکار' : 'colleague',
+          by: by(dr),
+        },
+      }),
+    ]
+  }
+  const visitsBody = (
+    who: 'assistant' | 'drFerdousi',
+    form: FormState<'not_checked_in'> = formOf<'not_checked_in'>(),
+  ): StaffRecordVM['body'] => ({ section: 'visits', visits: visits(who), form })
+  const events: PathwayEventVM[] = [
+    {
+      stage: 'surgery_booked',
+      at: at('2026-12-09', '16:40'),
+      by: by(dr),
+      surgeryDate: '2026-12-19',
+      place: config.portal.hospitals[0]?.key ?? null,
+      procedure: fa ? 'جراحی افتادگی پلک راست' : 'Right eyelid drooping surgery',
+    },
+    {
+      stage: 'recommended',
+      at: at('2026-11-28', '17:20'),
+      by: by(dr),
+      surgeryDate: null,
+      place: null,
+      procedure: '',
+    },
+  ]
+  const followUps: [FollowUpVM, FollowUpVM, FollowUpVM] = [
+    {
+      id: 71,
+      kind: 'post_op',
+      dueOn: '2026-12-20',
+      note: '',
+      booking: { id: 990, startsAt: at('2026-12-20', '16:00') },
+    },
+    { id: 72, kind: 'post_op', dueOn: '2026-12-26', note: '', booking: null },
+    {
+      id: 73,
+      kind: 'requested',
+      dueOn: '2027-01-09',
+      note: fa ? 'قطره را تا آن روز ادامه دهید.' : 'Keep using the drops until then.',
+      booking: null,
+    },
+  ]
+  const pathBody = (canSet: boolean, form: FormState<never> = formOf()): StaffRecordVM['body'] => ({
+    section: 'path',
+    events,
+    followUps,
+    hospitals: config.portal.hospitals.map((h) => h.key),
+    canSet,
+    form,
+  })
+  const [mother, loose] = PATIENT_ROWS
+  const chrome = portalStaffChromeOf(lang, 'assistant')()
+  return [
+    {
+      id: 'record-visits',
+      label: 'cr-8-T36, S53, DS-77: visits with payment for the assistant',
+      render: (r) => r.staffPortal.record(vm('assistant', visitsBody('assistant'))),
+    },
+    {
+      id: 'record-visits-doctor',
+      label: 'cr-8-T36, DS-77: the doctor sees no payment form and sets the fee',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', visitsBody('drFerdousi'))),
+    },
+    {
+      id: 'record-visits-refused',
+      label: 'cr-8-T36: a payment without amount or method',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            visitsBody(
+              'assistant',
+              formOf<'not_checked_in'>({
+                values: { paid: 'paid', amount: '', pay_method: '', receipt: '', note: '' },
+                errors: [
+                  { field: 'amount', code: 'required' },
+                  { field: 'pay_method', code: 'required' },
+                ],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-visits-not-checked-in',
+      label: 'cr-8-T36 (1.13.0): a payment for a visit not checked in (409)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            visitsBody('assistant', formOf<'not_checked_in'>({ problem: 'not_checked_in' })),
+          ),
+        ),
+    },
+    {
+      id: 'record-path',
+      label: 'cr-8-T36, S54, DS-85: the pathway, check-ups and next step for the doctor',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', pathBody(true))),
+    },
+    {
+      id: 'record-path-assistant',
+      label: 'cr-8-T36, DS-85: the assistant reads the pathway',
+      render: (r) => r.staffPortal.record(vm('assistant', pathBody(false))),
+    },
+    {
+      id: 'record-path-refused',
+      label: 'cr-8-T36, BA-84: "operation date set" without date or place',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'drFerdousi',
+            pathBody(
+              true,
+              formOf({
+                values: {
+                  stage: 'surgery_booked',
+                  year: '',
+                  month: '',
+                  day: '',
+                  place: '',
+                  procedure: '',
+                },
+                errors: [
+                  { field: 'day', code: 'required' },
+                  { field: 'place', code: 'required' },
+                ],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'staff-follow-ups',
+      label: 'cr-8-T36, S58, R94: check-ups due, booked or not',
+      render: (r) =>
+        r.staffPortal.followUps({
+          chrome,
+          items: [
+            { ...followUps[1], patient, doctor: dr },
+            {
+              id: 74,
+              kind: 'post_op',
+              dueOn: '2026-12-28',
+              note: '',
+              booking: { id: 991, startsAt: at('2026-12-28', '16:15') },
+              patient: { ...(loose ?? mother ?? patient), tel: null },
+              doctor: dr,
+            },
+          ],
+        }),
+    },
+    {
+      id: 'staff-follow-ups-empty',
+      label: 'cr-8-T36: no check-up due',
+      render: (r) => r.staffPortal.followUps({ chrome, items: [] }),
     },
   ]
 }

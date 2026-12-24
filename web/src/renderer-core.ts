@@ -73,6 +73,8 @@ import { PlaceholderPage } from './pages/portal/placeholder.js'
 import { PortalRecordPage } from './pages/portal/record.js'
 import { StaffRecordPage } from './pages/staff/record.js'
 import { StaffMessagesPage, StaffThreadPage } from './pages/staff/messages.js'
+import { StaffFollowUpsPage } from './pages/staff/follow-ups.js'
+import { visitsDict } from './i18n/visits.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
@@ -411,7 +413,13 @@ export function createRendererFrom({
           () => notesDict(vm.chrome.lang).inbox.thread,
           () => createElement(StaffThreadPage, { vm }),
         ),
-      followUps: later('followUps', 'staffVisits'),
+      // (cr-8-T36, R94) check-ups due
+      followUps: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => visitsDict(vm.chrome.lang).followUpsPage.title,
+          () => createElement(StaffFollowUpsPage, { vm }),
+        ),
       doctors: (vm) =>
         staffDoc(
           vm.chrome,

@@ -36,6 +36,8 @@ import {
 } from './parts.js'
 import { RecordFields } from './record-fields.js'
 import { CareSection, MessagesSection, PrivateSection, TalkSection } from './record-notes.js'
+import { PathSection } from './record-path.js'
+import { VisitsSection } from './record-visits.js'
 import { useStaff, type StaffView } from './view.js'
 
 type Details = Extract<RecordSection, { section: 'details' }>
@@ -558,7 +560,11 @@ export function StaffRecordPage({ vm }: { vm: StaffRecordVM }): ReactElement {
         <MessagesSection vm={vm} body={body} />
       ) : body.section === 'talk' ? (
         <TalkSection vm={vm} body={body} />
-      ) : null}
+      ) : body.section === 'visits' ? (
+        <VisitsSection vm={vm} body={body} />
+      ) : (
+        <PathSection vm={vm} body={body} />
+      )}
     </StaffFrame>
   )
 }
