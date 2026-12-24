@@ -29,7 +29,7 @@ function counting(db: D1Database, read: number[]): D1Database {
       }
       return { ...db.prepare(sql), bind: bindWith }
     },
-  } as unknown as D1Database
+  }
 }
 
 describe('bug cr-8-sit5-performance-1: bookedOverlapping reads the window only', () => {
