@@ -67,6 +67,12 @@ export type AuditAction =
   | 'note_unshare'
   // cr-8-T38: the users table exported (R84, R88); fields name the filters used.
   | 'users_export'
+  // cr-8-T31: a staff message sent, edited or withdrawn (fields: the table), a message written in
+  // a record's conversation (R75 to R77).
+  | 'message_send'
+  | 'message_edit'
+  | 'message_withdraw'
+  | 'talk_write'
 
 export interface AuditCtx {
   db: D1Database
