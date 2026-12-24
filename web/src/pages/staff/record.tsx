@@ -35,6 +35,7 @@ import {
   type StaffForm,
 } from './parts.js'
 import { RecordFields } from './record-fields.js'
+import { CareSection, MessagesSection, PrivateSection, TalkSection } from './record-notes.js'
 import { useStaff, type StaffView } from './view.js'
 
 type Details = Extract<RecordSection, { section: 'details' }>
@@ -546,6 +547,14 @@ export function StaffRecordPage({ vm }: { vm: StaffRecordVM }): ReactElement {
         <DetailsSection vm={vm} body={body} />
       ) : body.section === 'links' ? (
         <LinksSection vm={vm} body={body} />
+      ) : body.section === 'care' ? (
+        <CareSection vm={vm} body={body} />
+      ) : body.section === 'private' ? (
+        <PrivateSection vm={vm} body={body} />
+      ) : body.section === 'messages' ? (
+        <MessagesSection vm={vm} body={body} />
+      ) : body.section === 'talk' ? (
+        <TalkSection vm={vm} body={body} />
       ) : null}
     </StaffFrame>
   )

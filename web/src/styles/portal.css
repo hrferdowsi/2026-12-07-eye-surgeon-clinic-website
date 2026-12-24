@@ -204,6 +204,21 @@
   text-decoration: line-through;
   color: var(--ink-2);
 }
+/* (cr-8-T35) a heading or addressee choice above a writing box (staff.fa.html #rec-care, #rec-msgs) */
+.field--narrow {
+  max-width: 20rem;
+}
+.entries {
+  max-width: 44rem;
+}
+/* what staff or a patient wrote, and a name, wraps in an entry (DS-52); line breaks are kept */
+.entries .entry bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entries .entry bdi[dir='auto'] {
+  white-space: pre-wrap;
+}
 .sees {
   display: flex;
   gap: 8px;
