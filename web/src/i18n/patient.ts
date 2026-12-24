@@ -43,6 +43,8 @@ export interface PatientDict {
   bookCheckup: string
   record: string
   recordLink: string
+  /** (DS-82, bug cr-8-sit7-functional-5) before the latest shared entry's heading. */
+  latest: string
   phone: string
   satisfaction: {
     heading: (date: string) => string
@@ -123,6 +125,7 @@ const fa: PatientDict = {
   bookCheckup: 'گرفتن نوبت این معاینه',
   record: 'پیام‌ها و پروندهٔ پزشکی',
   recordLink: 'دیدن همه و نوشتن پیام به مطب',
+  latest: 'تازه‌ترین:',
   phone: 'تماس با مطب',
   satisfaction: {
     heading: (date) => `ویزیت ${date} چطور بود؟`,
@@ -234,6 +237,7 @@ const en: PatientDict = {
   bookCheckup: 'Book this check-up',
   record: 'Messages and medical record',
   recordLink: 'See everything and write to the office',
+  latest: 'Latest:',
   phone: 'Phone the office',
   satisfaction: {
     heading: (date) => `How was your visit on ${date}?`,
@@ -265,7 +269,7 @@ const en: PatientDict = {
   declined: (reason) => `The office did not make this change: ${reason}`,
   numberStays: 'The patient number does not change.', // W9
   name: 'Name',
-  notSet: 'Not recorded',
+  notSet: 'Not given',
   sees: 'Who sees this: the office staff.',
   changeHint:
     'Change only what is different. Until the office approves, your details stay as they are.', // W9

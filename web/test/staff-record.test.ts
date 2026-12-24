@@ -135,7 +135,7 @@ describe('cr-8-T15b, S48: the details', () => {
         ]),
       )
       const m = main(html)
-      expect(m).toContain(`<summary>${t.rec.edit}</summary>`)
+      expect(m).toContain(`<summary class="btn btn--line btn--s">${t.rec.edit}</summary>`)
       expect(input(m, 'first')).toContain('value="مریم"')
       expect(input(m, 'birth_year')).toContain(lang === 'fa' ? 'value="1367"' : 'value="1988"')
       expect(m).toContain('name="csrf"')
@@ -212,7 +212,7 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
       expect(m).toContain('<details class="more issue" open="">')
       const tick = input(m, 'checked')
       expect(tick).toContain('aria-invalid="true"')
-      expect(tick).toContain('aria-describedby="issue-41-e"')
+      expect(tick).toContain('aria-describedby="issue-41-checked-e"')
       expect(text(m)).toContain(dict(lang).rec.issueError)
     }
   })
@@ -220,9 +220,10 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
     for (const lang of LANGS) {
       const m = main(page(lang, 'record-links-tick-one'))
       expect([...m.matchAll(/<details class="more issue" open="">/g)]).toHaveLength(1)
-      expect(m).toContain('aria-describedby="issue-42-e"')
-      expect(m).not.toContain('aria-describedby="issue-41-e"')
-      expect(text(m).split(dict(lang).rec.issueError)).toHaveLength(2)
+      expect(m).toContain('aria-describedby="issue-42-checked-e"')
+      expect(m).not.toContain('aria-describedby="issue-41-checked-e"')
+      // in the summary and beside the box (bug cr-8-sit7-accessibility-3), once each
+      expect(text(m).split(dict(lang).rec.issueError)).toHaveLength(3)
     }
   })
   it('an account already linked: the problem as an alert; the link form open with what was typed', () => {
@@ -232,7 +233,7 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
       expect(text(m)).toContain(dict(lang).rec.problems.already_linked)
       const typed = [...m.matchAll(/<input\b[^>]*>/g)].find((x) => x[0].includes('id="l-login"'))
       expect(typed?.[0]).toContain('value="parent.sample@example.com"')
-      expect(m).toMatch(/<details class="more" open="">\s*<summary>/)
+      expect(m).toMatch(/<details class="more" open="">\s*<summary[^>]*>/)
     }
   })
   it('R66: with no account, "Make an account for the patient"', () => {
