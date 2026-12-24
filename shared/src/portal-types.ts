@@ -712,6 +712,10 @@ export interface AdminUsersVM {
   /** (1.13.0, change request admin-filter-errors) The filter's field errors on its 422; absent or
    *  [] otherwise. Optional, as every cr-8 addition, until the backend sets it. */
   errors?: FieldError[]
+  /** (1.18.0, bugs cr-8-sit10-accessibility-1, -mobile-3) The 409 `self` / `last_admin` of a
+   *  users op (`problem`), and the 422 of a new password sent from the users table
+   *  (`values.login`, `errors`). Absent until the backend sets it. */
+  form?: FormState<'self' | 'last_admin'>
 }
 export interface AdminNewUserVM {
   chrome: PortalChromeVM
