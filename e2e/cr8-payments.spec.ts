@@ -315,10 +315,12 @@ test('BA-72, BA-48: a payment recorded while the admin acts as the assistant nam
   await Promise.all([desk.close(), boss.close()])
 })
 
-/** Takes away what a test of the delete and the clean-up may have left behind. */
-function forget(booking: number) {
-  sql(`DELETE FROM fee_adjustment WHERE booking_id = ${String(booking)}`)
-  sql(`DELETE FROM booking WHERE id = ${String(booking)}`)
+/** Takes away what a test of the delete and the clean-up may have left behind. By id and name: once
+ *  the booking is gone, SQLite gives its id to the next one, which is another test's. */
+function forget({ id, name }: { id: number; name: string }) {
+  const mine = `SELECT id FROM booking WHERE id = ${String(id)} AND name = ${q(name)}`
+  sql(`DELETE FROM fee_adjustment WHERE booking_id IN (${mine})`)
+  sql(`DELETE FROM booking WHERE id IN (${mine})`)
 }
 
 const still = (booking: number) => sql(`SELECT id FROM booking WHERE id = ${String(booking)}`)
@@ -333,7 +335,7 @@ test('R37 (bug cr-8-sit6-regression-4): the office can delete an unlinked bookin
     expect(gone.status()).toBe(303)
     expect(still(b.id)).toHaveLength(0)
   } finally {
-    forget(b.id)
+    forget(b)
     await Promise.all([desk.close(), doc.close()])
   }
 })
@@ -354,7 +356,7 @@ test('R37 (bug cr-8-sit6-regression-4): the clean-up still runs when an old unli
     expect(run.status()).toBe(200)
     await expect.poll(() => still(b.id)).toHaveLength(0)
   } finally {
-    forget(b.id)
+    forget(b)
     await doc.close()
   }
 })
