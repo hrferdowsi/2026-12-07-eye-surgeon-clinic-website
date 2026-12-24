@@ -216,7 +216,8 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     const staff = await newStaff('assistant')
     await adminOnScreen(page)
-    // Closing and reopening come back to the home, so the table is filtered again each time.
+    // Closing and reopening come back to the unfiltered users page (contract 1.18.0), so the
+    // table is filtered again each time.
     const find = async () => {
       await page.goto('/en/staff/admin/users/')
       await page.getByLabel('Name, number or email').fill(staff.email)
@@ -232,13 +233,13 @@ for (const view of VIEWS) {
     }
 
     await (await find()).getByRole('button', { name: 'Close account' }).click()
-    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/users\/$/)
     await expect(await find()).toContainText('Closed')
     expect(await signInStatus()).not.toBe(303)
     expect((await staff.actor.get('/en/staff/day/')).headers().location).toContain('/sign-in/')
 
     await (await find()).getByRole('button', { name: 'Reopen account' }).click()
-    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/users\/$/)
     await expect(await find()).toContainText('Active')
     expect(await signInStatus()).toBe(303)
     await staff.actor.close()
