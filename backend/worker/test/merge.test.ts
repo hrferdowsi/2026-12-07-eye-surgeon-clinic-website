@@ -4,7 +4,7 @@
 // example.com emails, 0912 000 00xx phones.
 import type { AdminMergeVM, PortalHomeVM, StaffRecordVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
-import { mergeStatements } from '../src/records/merge.js'
+import { mergeStatements, requestDoneStatements } from '../src/records/merge.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
@@ -423,5 +423,132 @@ describe('cr-8-T34: delete (R64, BA-56; change request admin-delete-tombstone)',
       { action: 'archive', reason: 'Sample duplicate' },
       { action: 'restore', reason: 'Sample back' },
     ])
+  })
+})
+
+describe('bug cr-8-sit9-pen-01: `request` must be the request this action answers', () => {
+  async function request(
+    t: TestWorker,
+    kind: string,
+    raisedBy: number,
+    patient: number | null,
+    other: number | null = null,
+  ): Promise<number> {
+    const made = await t.db
+      .prepare(
+        `INSERT INTO admin_request (kind, raised_by, patient_id, other_patient_id, reason, created_at)
+         VALUES (?1, ?2, ?3, ?4, 'Sample', ?5) RETURNING id`,
+      )
+      .bind(kind, raisedBy, patient, other, NOW)
+      .first<{ id: number }>()
+    return made?.id ?? 0
+  }
+  const statusOf = async (t: TestWorker, id: number) =>
+    (
+      await row<{ status: string }>(
+        t.db,
+        `SELECT status FROM admin_request WHERE id = ${String(id)}`,
+      )
+    )?.status
+
+  it('archive, restore and delete with a general request, a patient’s change request or a request about another record: 422 { request, invalid }, nothing written', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    const patient = await portalAs(d1(), 'patient', admin)
+    const { keep: p, other } = await twoRecords(admin)
+    await link(admin.db, patient.loginId, other)
+    const general = await request(admin, 'general', assistant.loginId, null)
+    const change = await request(admin, 'detail_change', patient.loginId, other)
+    const elsewhere = await request(admin, 'archive', assistant.loginId, other)
+    const deleteP = await request(admin, 'delete', assistant.loginId, p)
+    const before = await rows(admin.db, 'SELECT * FROM patient ORDER BY id')
+    for (const op of ['archive', 'delete'] as const) {
+      for (const id of [general, change, elsewhere, op === 'archive' ? deleteP : 999_999]) {
+        const res = await admin.post(`/staff/admin/patients/${String(p)}/${op}/`, {
+          sure: 'yes',
+          reason: 'Sample',
+          request: String(id),
+        })
+        expect(res.statusCode, `${op} ${String(id)}`).toBe(422)
+        const vm = last(admin, 'staffPortal.record') as StaffRecordVM
+        expect(vm.body.section === 'details' && vm.body.form.errors).toEqual([
+          { field: 'request', code: 'invalid' },
+        ])
+      }
+    }
+    // Restore: archive the record first (no request), then try with the wrong ones.
+    await admin.post(`/staff/admin/patients/${String(p)}/archive/`, {
+      sure: 'yes',
+      reason: 'Sample',
+    })
+    for (const id of [general, change, elsewhere, deleteP]) {
+      const res = await admin.post(`/staff/admin/patients/${String(p)}/restore/`, {
+        request: String(id),
+      })
+      expect(res.statusCode, `restore ${String(id)}`).toBe(422)
+    }
+    for (const id of [general, change, elsewhere, deleteP])
+      expect(await statusOf(admin, id)).toBe('open')
+    expect(await rows(admin.db, 'SELECT id FROM admin_request_event')).toEqual([])
+    expect(await rows(admin.db, 'SELECT action FROM record_action ORDER BY id')).toEqual([
+      { action: 'archive' },
+    ])
+    expect((await rows<{ id: number }>(admin.db, 'SELECT * FROM patient ORDER BY id')).length).toBe(
+      before.length,
+    )
+  })
+
+  it('merge with a request that is not a merge of these two records: 422 { request, invalid }, nothing merged; the right one is done', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const doctor = await portalAs(d1(), 'doctor', admin)
+    const { keep, other } = await twoRecords(admin)
+    const { keep: third } = await twoRecords(admin)
+    const general = await request(admin, 'general', doctor.loginId, null)
+    const archive = await request(admin, 'archive', doctor.loginId, other)
+    const wrongPair = await request(admin, 'merge', doctor.loginId, keep, third)
+    for (const id of [general, archive, wrongPair]) {
+      const res = await admin.post('/staff/admin/merge/confirm/', {
+        keep: String(keep),
+        other: String(other),
+        sure: 'yes',
+        request: String(id),
+      })
+      expect(res.statusCode, String(id)).toBe(422)
+      expect((last(admin, 'admin.merge') as AdminMergeVM).form.errors).toEqual([
+        { field: 'request', code: 'invalid' },
+      ])
+      expect(await statusOf(admin, id)).toBe('open')
+    }
+    expect(
+      await row(admin.db, `SELECT merged_into FROM patient WHERE id = ${String(other)}`),
+    ).toEqual({ merged_into: null })
+    // The merge request of the two records, named in the other order: done with the merge.
+    const right = await request(admin, 'merge', doctor.loginId, other, keep)
+    const done = await admin.post('/staff/admin/merge/confirm/', {
+      keep: String(keep),
+      other: String(other),
+      sure: 'yes',
+      request: String(right),
+    })
+    expect(done.statusCode).toBe(303)
+    expect(await statusOf(admin, right)).toBe('done')
+  })
+
+  it('requestDoneStatements alone leaves a request of another kind or record open (the guard in SQL)', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep: p, other } = await twoRecords(admin)
+    await admin.db.prepare('UPDATE patient SET archived_at = ?1 WHERE id = ?2').bind(NOW, p).run()
+    const general = await request(admin, 'general', admin.loginId, p)
+    const elsewhere = await request(admin, 'archive', admin.loginId, other)
+    const w = { at: NOW, author: admin.loginId, actingAdmin: null }
+    for (const id of [general, elsewhere]) {
+      await admin.db.batch(requestDoneStatements(admin.db, id, w, { archived: { id: p, at: NOW } }))
+      expect(await statusOf(admin, id)).toBe('open')
+    }
+    const right = await request(admin, 'archive', admin.loginId, p)
+    await admin.db.batch(
+      requestDoneStatements(admin.db, right, w, { archived: { id: p, at: NOW } }),
+    )
+    expect(await statusOf(admin, right)).toBe('done')
   })
 })
