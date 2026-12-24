@@ -37,6 +37,7 @@ import {
 import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
 import type { WebRenderer } from '../renderer-core.js'
 import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
+import { adminStates2 } from './admin-2.js'
 import { portalChrome } from './portal.js'
 import { fixtureWeeks } from './weeks.js'
 
@@ -984,12 +985,20 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     source: 'doctor',
     refName: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
   } as const
-  const vm = (who: 'assistant' | 'drFerdousi', body: StaffRecordVM['body']): StaffRecordVM => ({
+  const vm = (who: Who, body: StaffRecordVM['body']): StaffRecordVM => ({
     chrome: portalStaffChromeOf(lang, who)(),
     patient,
     sections: ['details', 'links'],
     body,
-    admin: false,
+    admin: who === 'admin',
+  })
+  type DetailsForm = Extract<StaffRecordVM['body'], { section: 'details' }>['form']
+  const adminDetails = (f: Partial<DetailsForm>): StaffRecordVM['body'] => ({
+    section: 'details',
+    details,
+    form: { token: '', values: {}, errors: [], problem: null, ...f },
+    canEdit: true,
+    ...lists,
   })
   const form = (extra: Partial<FormState<never>> = {}): FormState<never> => ({
     token: '',
@@ -1031,6 +1040,38 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     form: { token: 'fixture-token-links', values: {}, errors: [], problem: null, ...f },
   })
   return [
+    {
+      id: 'record-details-admin',
+      label: 'cr-8-T40 part 2, R64, BA-56: the admin’s archive and delete forms on the details',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({}))),
+    },
+    {
+      id: 'record-details-admin-refused',
+      label: 'cr-8-T40 part 2: a delete sent without reason or “I am sure” (422)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'admin',
+            adminDetails({
+              values: { op: 'delete', reason: '' },
+              errors: [
+                { field: 'reason', code: 'required' },
+                { field: 'sure', code: 'required' },
+              ],
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-details-admin-not-empty',
+      label: 'cr-8-T40 part 2 (1.16.0): delete refused, the record is not empty (409 not_empty)',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({ problem: 'not_empty' }))),
+    },
+    {
+      id: 'record-details-admin-already',
+      label: 'cr-8-T40 part 2 (1.16.0): already archived (409 already)',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({ problem: 'already' }))),
+    },
     {
       id: 'record-details',
       label: 'cr-8-T15b, S48, DS-63: a record’s head and details, for an assistant',
@@ -2308,6 +2349,7 @@ export function portalStaffStates(config: SiteConfig, lang: CoreLang): PortalSta
     ...visitStates(config, lang, 'assistant'),
     ...visitStates(config, lang, 'drFerdousi'),
     ...adminStates(config, lang),
+    ...adminStates2(config, lang),
   ]
 }
 

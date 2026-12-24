@@ -34,6 +34,7 @@ import {
   invalid,
   type StaffForm,
 } from './parts.js'
+import { RecordAdminForms } from '../admin/admin-2.js'
 import { RecordFields } from './record-fields.js'
 import { CareSection, MessagesSection, PrivateSection, TalkSection } from './record-notes.js'
 import { PathSection } from './record-path.js'
@@ -204,13 +205,21 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
         ? r.insurerNone
         : (list.find((i) => i.key === key)?.[lang] ?? key)
   const province = d.province === '' ? '' : listLabel(d.province, config.portal.provinces)
+  // (cr-8-T40 part 2) a refused archive or delete (its `op` sent) belongs to the admin's forms.
+  const adminSent =
+    typeof (body.form.values as Record<string, unknown>).op === 'string' ||
+    (body.form.errors.length > 0 &&
+      body.form.errors.every(
+        (e) => (e.field as string) === 'reason' || (e.field as string) === 'sure',
+      ))
   const f: StaffForm = {
     prefix: 'd',
-    values: Object.keys(body.form.values).length > 0 ? body.form.values : valuesOf(s, d),
-    errors: body.form.errors,
+    values:
+      Object.keys(body.form.values).length > 0 && !adminSent ? body.form.values : valuesOf(s, d),
+    errors: adminSent ? [] : body.form.errors,
     messages: r.errors,
   }
-  const refused = body.form.errors.length > 0
+  const refused = f.errors.length > 0
   const pid = vm.patient.id
   return (
     <section className="stack" aria-labelledby="rd-h">
@@ -549,7 +558,11 @@ export function StaffRecordPage({ vm }: { vm: StaffRecordVM }): ReactElement {
       <RecordHead p={vm.patient} />
       <Sections vm={vm} />
       {body.section === 'details' ? (
-        <DetailsSection vm={vm} body={body} />
+        <>
+          <DetailsSection vm={vm} body={body} />
+          {/* (cr-8-T40 part 2, R64, BA-56) the admin's archive, restore and delete */}
+          <RecordAdminForms vm={vm} form={body.form} />
+        </>
       ) : body.section === 'links' ? (
         <LinksSection vm={vm} body={body} />
       ) : body.section === 'care' ? (

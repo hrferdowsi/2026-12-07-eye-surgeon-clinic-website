@@ -80,6 +80,9 @@ describe('cr-8-T6: every PortalRenderer function', () => {
     // (cr-8-T40 part 1) The admin's users, new account and acting (admin.home shares the key
     // `home`): admin-pages.test.ts.
     for (const name of ['users', 'newUser', 'act']) built.add(name)
+    // (cr-8-T40 part 2) The requests pages, merge, history and figures: admin-pages-2.test.ts.
+    for (const name of ['adminRequests', 'changeRequests', 'merge', 'audit', 'figures'])
+      built.add(name)
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {
