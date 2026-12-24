@@ -45,13 +45,17 @@ const WORKER_ONLY = [
   'cr8-calendars.spec.ts',
   'cr8-move.spec.ts',
   'cr8-new-record.spec.ts',
+  'cr8-notes.spec.ts',
+  'cr8-payments.spec.ts',
   'cr8-portal.spec.ts',
   'cr8-records.spec.ts',
   'cr8-signup-ceiling.spec.ts',
   'cr8-sit1-retest.spec.ts',
   'cr8-sit4-retest.spec.ts',
+  'cr8-sit6-retest.spec.ts',
   'cr8-staff-frame.spec.ts',
   'cr8-staff-search.spec.ts',
+  'cr8-notes-routes.spec.ts',
 ]
 
 // cr-8: the portal specs share a second Worker with its own database, seeded with the portal's test

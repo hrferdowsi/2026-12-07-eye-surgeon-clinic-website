@@ -144,6 +144,48 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       label: 'D5: the form already booked another time',
       render: book(booking({ values: filled, problem: 'token_reused', earlierViewKey: VIEW_KEY })),
     },
+    // (cr-8-T20) state 17 and /booking/routine/ (DS-71), Persian and English only
+    {
+      id: 'booking-routine-refused',
+      label: '17 (R91): the routine reason on the main page; the optometrist has hours',
+      coreOnly: true,
+      render: book(
+        booking(
+          { values: { ...filled, reason: 'routine', op: 'unsure' }, problem: 'routine' },
+          { calendar: 'main', routineBookable: true },
+        ),
+      ),
+    },
+    {
+      id: 'booking-routine-refused-phone',
+      label: '17 (R91): the routine reason on the main page; nobody has routine hours',
+      coreOnly: true,
+      render: book(
+        booking(
+          { values: { ...filled, reason: 'routine' }, problem: 'routine' },
+          { calendar: 'main', routineBookable: false },
+        ),
+      ),
+    },
+    {
+      id: 'booking-routine',
+      label: '/booking/routine/ (R91): the optometrist’s times',
+      coreOnly: true,
+      render: book(
+        booking({ values: { reason: 'routine' } }, { calendar: 'routine', routineBookable: true }),
+      ),
+    },
+    {
+      id: 'booking-routine-phone',
+      label: '/booking/routine/ (DS-71): no routine hours, the office number',
+      coreOnly: true,
+      render: book(
+        booking(
+          { values: { reason: 'routine' } },
+          { calendar: 'routine', routineBookable: false, nextFree: null, weeks: [] },
+        ),
+      ),
+    },
     {
       id: 'ticket',
       label: 'S10, 15 (R22): the ticket',

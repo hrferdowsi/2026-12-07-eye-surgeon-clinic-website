@@ -319,10 +319,14 @@ for (const view of VIEWS) {
     await expect(likely.first()).toContainText('phone')
     await expect(likely.nth(1)).toContainText(shownNumber(byName.number))
     expect(await sideways(page)).toBe(0)
-    await likely.first().getByRole('button', { name: 'It is this patient: check in' }).click()
+    // R70 (1.14.0): before the booking's own day it is only linked and stays booked.
+    await likely.first().getByRole('button', { name: 'It is this patient: link' }).click()
 
     await expect(page).toHaveURL(new RegExp(`/en/staff/day/${b.date}/$`))
     const full = `${byPhone.first} ${byPhone.last}`
+    await expect(headOf(page, full)).not.toContainText(/Arrived/)
+    expect(visit(b.id)).toMatchObject({ visit_state: 'booked', patient_id: byPhone.id })
+    await rowOf(page, full).getByRole('button', { name: 'Check in' }).click()
     await expect(headOf(page, full)).toContainText(/Arrived, since \d{1,2}:\d{2}/)
     await expect(rowOf(page, full).getByRole('link', { name: full })).toHaveAttribute(
       'href',
@@ -532,7 +536,10 @@ test('BA-83: a booking referred by "Dr Test" shows the referrer on its row, befo
   await page.goto(`/en/staff/day/${date}/`)
   await expect(rowOf(page, name)).toContainText('Referred by: Dr Test')
   await rowOf(page, name).getByRole('button', { name: 'Check in' }).click()
-  await page.getByRole('button', { name: 'It is this patient: check in' }).click()
+  // R70 (1.14.0): before the booking's own day it is only linked; then checked in.
+  await page.getByRole('button', { name: 'It is this patient: link' }).click()
+  await expect(rowOf(page, `${p.first} ${p.last}`)).toContainText('Referred by: Dr Test')
+  await rowOf(page, `${p.first} ${p.last}`).getByRole('button', { name: 'Check in' }).click()
   for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await page.goto(`/en/staff/day/${date}/`)

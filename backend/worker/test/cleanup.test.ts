@@ -99,6 +99,27 @@ describe('cleanup (R37)', () => {
     expect(await rows(t.db, 'SELECT token_hash FROM session')).toEqual([{ token_hash: 'h2' }])
   })
 
+  it('R37 (bug cr-8-sit6-regression-4): an old booking with a fee mark is deleted, and the rest of the clean-up still runs', async () => {
+    const t = await testApp()
+    const old = await insertBooking(t.db, bookingRow(CUTOFF - DAY - 900, { reference: '31000011' }))
+    await insertBooking(t.db, bookingRow(CUTOFF + DAY - 900, { reference: '31000012' }))
+    const account = await insertAccount(t.db, 'a', 'x')
+    await run(
+      t.db,
+      `INSERT INTO fee_adjustment (booking_id, kind, reason, author, created_at)
+       VALUES (${String(old)}, 'free', 'x', ${String(account)}, ${String(NOW)})`,
+    )
+    await run(
+      t.db,
+      `INSERT INTO attempt (kind, subject, at) VALUES ('check', 'old', ${String(NOW - 2 * DAY)})`,
+    )
+    await t.scheduled()
+    expect(cleanupLine(t.logs)).toMatchObject({ bookings: 1, attempts: 1 })
+    expect(await rows(t.db, 'SELECT reference FROM booking')).toEqual([{ reference: '31000012' }])
+    expect(await count(t.db, 'fee_adjustment')).toBe(0)
+    expect(await count(t.db, 'attempt')).toBe(0)
+  })
+
   it('R37: a request made into a booking loses only its link when the booking goes', async () => {
     const t = await testApp()
     const booking = await insertBooking(t.db, bookingRow(CUTOFF - DAY - 900))

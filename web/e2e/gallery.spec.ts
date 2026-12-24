@@ -34,7 +34,9 @@ test.describe('page checks', () => {
         }) => {
           const url = `${baseUrl(variant)}${lang === 'en' ? '/en' : ''}/_gallery/${id}/`
           // Before a time is chosen the chosen-time bar is absent by design (F4, Motion 17).
-          const options = id === 'booking' ? { hiddenByDesign: '.sticky-next' } : {}
+          // (cr-8-T20) so is the routine page's, before a time is chosen.
+          const options =
+            id === 'booking' || id === 'booking-routine' ? { hiddenByDesign: '.sticky-next' } : {}
           expect(await checkPage(browser, url, options)).toEqual([])
         })
       }

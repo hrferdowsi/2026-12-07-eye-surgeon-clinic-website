@@ -48,9 +48,15 @@ export function StaffConfirmPage({
               <div className="notice notice--danger">
                 <Icon name="alert" />
                 <p>
-                  <b>{t.confirm.noMessage}</b> {t.confirm.callYourself}{' '}
-                  <Tel phone={booking.phone} />
-                  {booking.abroad ? <> {t.confirm.abroadNumber}</> : null}
+                  <b>{t.confirm.noMessage}</b>
+                  {/* (bug cr-8-sit5-functional-2) no phone sentence when no phone is recorded */}
+                  {booking.phone.trim() === '' ? null : (
+                    <>
+                      {' '}
+                      {t.confirm.callYourself} <Tel phone={booking.phone} />
+                      {booking.abroad ? <> {t.confirm.abroadNumber}</> : null}
+                    </>
+                  )}
                 </p>
               </div>
               <form className="stack" method="post" action={action} data-staff-action="">

@@ -9,6 +9,7 @@ import {
   type Db,
 } from '../db/index.js'
 import { instantAt } from './grid.js'
+import { isAbroad } from './rows.js'
 
 /** The ticket (R22): reference, time and status, nothing the patient typed. */
 export function ticketOf(b: BookingRecord): TicketVM {
@@ -19,7 +20,7 @@ export function ticketOf(b: BookingRecord): TicketVM {
     endsAt: instantAt(b.ends_at),
     status: b.status,
     createdAt: instantAt(b.created_at),
-    abroad: !b.phone.startsWith('+98'),
+    abroad: isAbroad(b.phone),
   }
 }
 

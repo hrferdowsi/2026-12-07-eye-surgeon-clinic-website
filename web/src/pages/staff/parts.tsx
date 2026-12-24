@@ -45,8 +45,11 @@ export const hhmm = (instant: Instant): string => timeLabel(instant, 'en')
 
 /** The number keeps its digits in order (dir=ltr) and breaks between its groups only when it
  *  cannot fit, at 200% text on a phone (staff.css .tel; bug cr-8-sit1-accessibility-3). */
-export function Tel({ phone }: { phone: Phone }): ReactElement {
+/** A phone as a tap-to-call link; nothing at all when no phone is recorded (bugs
+ *  cr-8-sit5-regression-1, -functional-2: never an empty `tel:` link). */
+export function Tel({ phone }: { phone: Phone }): ReactElement | null {
   const s = useStaff()
+  if (phone.trim() === '') return null
   return (
     <a href={telHref(phone)}>
       <bdi dir="ltr" className="tel">
@@ -241,7 +244,7 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
     ]
   } else return null
   return (
-    <nav className="tabs tabs--wrap tabs--sub" aria-label={label}>
+    <nav className="tabs tabs--sub" aria-label={label}>
       {links.map((l) => (
         <a key={l.key} href={l.href} aria-current={l.key === tab ? 'page' : undefined}>
           {l.label}
@@ -394,7 +397,7 @@ export function BookingMain({
         ) : (
           <span className="tag tag--new">{t.day.newTag}</span>
         )}
-        {b.abroad ? <span className="tag">{t.row.abroad}</span> : null}
+        {b.abroad && b.phone.trim() !== '' ? <span className="tag">{t.row.abroad}</span> : null}
       </p>
       <p className="row__meta">
         {withDay ? <span>{s.when(b.startsAt)}</span> : null}

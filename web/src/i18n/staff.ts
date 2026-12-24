@@ -109,6 +109,16 @@ export interface StaffDict {
     referral: string
     doctor: string
     payment: { paid: string; part: string; unpaid: string }
+    /** (bug cr-8-sit6-functional-2) a checked-in row with no payment recorded (the mockup). */
+    paymentNone: string
+    /** (bug cr-8-sit6-functional-1; R80, BA-73) the doctor's mark on the day row. */
+    fee: {
+      free: string
+      adjust: string
+      by: (name: string) => string
+      percent: (n: string) => string
+      amount: (n: string) => string
+    }
     checkIn: string
     toExam: string
     seenDo: string
@@ -135,6 +145,9 @@ export interface StaffDict {
     likelyNone: string
     matched: string
     thisOne: string
+    /** (bug cr-8-sit5-functional-1; R70, 1.14.0 StaffLinkVM.arrives false) before the day it
+     *  only links. */
+    thisOneLink: string
     openRecord: string
     searchAgain: string
     searchLabel: string
@@ -164,7 +177,16 @@ export interface StaffDict {
     save: string
     inactive: string
     hoursNote: string
-    hoursErrors: Record<'hours' | 'slot_minutes', string>
+    hoursErrors: {
+      hours: string
+      slot_minutes: string
+      /** (bug cr-8-sit5-accessibility-1, contract 1.14.0) one sentence per field, beside it. */
+      opens: (day: string) => string
+      closes: (day: string) => string
+      required: (day: string) => string
+      /** The summary names the doctor whose form was refused. */
+      of: (name: string) => string
+    }
     // the booking form and the confirm page (openapi 1.9.0 problems)
     routine: string
     linked: string
@@ -557,7 +579,15 @@ export const staffFa: StaffDict = {
     referral: 'معرف:',
     // (proposal)
     doctor: 'پزشک:',
-    payment: { paid: 'پرداخت شد', part: 'بخشی پرداخت شد', unpaid: 'پرداخت: ثبت نشده' },
+    payment: { paid: 'پرداخت شد', part: 'بخشی پرداخت شد', unpaid: 'پرداخت نشد' },
+    paymentNone: 'پرداخت: ثبت نشده',
+    fee: {
+      free: 'بدون هزینه',
+      adjust: 'تغییر مبلغ ویزیت',
+      by: (name) => `(${name})`,
+      percent: (n) => `${n}٪`,
+      amount: (n) => `${n} تومان`,
+    },
     checkIn: 'پذیرش',
     toExam: 'رفت برای معاینه',
     seenDo: 'ویزیت شد',
@@ -601,6 +631,8 @@ export const staffFa: StaffDict = {
     likelyNone: 'بیماری با این مشخصات پیدا نشد.',
     matched: 'مشابه در:',
     thisOne: 'همین بیمار است: پذیرش',
+    // (proposal)
+    thisOneLink: 'همین بیمار است: وصل به پرونده',
     openRecord: 'دیدن پرونده',
     searchAgain: 'جست‌وجوی دیگر',
     searchLabel: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده',
@@ -649,6 +681,14 @@ export const staffFa: StaffDict = {
       // (proposal)
       slot_minutes:
         'مدت هر نوبت باید ۱۰ تا ۱۲۰ دقیقه باشد و ۶۰ بر آن بخش‌پذیر باشد، یا مضربی از ۶۰.',
+      // (proposal)
+      opens: (day) => `${day}، «از»: ساعت را به شکل ۱۶:۰۰ بنویسید.`,
+      // (proposal)
+      closes: (day) => `${day}، «تا»: ساعت را به شکل ۱۶:۰۰ و دیرتر از «از» بنویسید.`,
+      // (proposal)
+      required: (day) => `${day}: «از» و «تا» را هر دو بنویسید، یا هر دو را خالی بگذارید.`,
+      // (proposal)
+      of: (name) => `ساعت کار ${name}`,
     },
     // (proposal)
     routine:
@@ -1161,7 +1201,15 @@ export const staffEn: StaffDict = {
     referral: 'Referred by:',
     // (proposal)
     doctor: 'Doctor:',
-    payment: { paid: 'Paid', part: 'Part paid', unpaid: 'Payment: not recorded' },
+    payment: { paid: 'Paid', part: 'Partly paid', unpaid: 'Not paid' },
+    paymentNone: 'Payment: not recorded',
+    fee: {
+      free: 'No charge',
+      adjust: 'Fee adjusted',
+      by: (name) => `(${name})`,
+      percent: (n) => `${n}%`,
+      amount: (n) => `${n} toman`,
+    },
     checkIn: 'Check in',
     toExam: 'Gone in for examination',
     seenDo: 'Seen',
@@ -1214,6 +1262,8 @@ export const staffEn: StaffDict = {
     matched: 'Similar in:',
     // (proposal)
     thisOne: 'It is this patient: check in',
+    // (proposal)
+    thisOneLink: 'It is this patient: link',
     // (proposal)
     openRecord: 'Open the record',
     // (proposal)
@@ -1270,6 +1320,14 @@ export const staffEn: StaffDict = {
       hours: 'Write the time as 16:00, with both “From” and “To”.',
       // (proposal)
       slot_minutes: 'Each visit is 10 to 120 minutes, and divides 60 or is a multiple of it.',
+      // (proposal)
+      opens: (day) => `${day}, “From”: write the time as 16:00.`,
+      // (proposal)
+      closes: (day) => `${day}, “To”: write the time as 16:00, later than “From”.`,
+      // (proposal)
+      required: (day) => `${day}: write both “From” and “To”, or leave both empty.`,
+      // (proposal)
+      of: (name) => `Hours of ${name}`,
     },
     // (proposal)
     routine:

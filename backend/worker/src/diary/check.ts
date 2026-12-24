@@ -1,6 +1,6 @@
 // Check or cancel by the patient (R27): the pair, the ticket it shows and the 2-hour rule (ported
 // from backend/src/diary/check.ts). The cancel holds the 2-hour rule inside its update.
-import { instantAt } from '@clinic/backend/pure'
+import { instantAt, isAbroad } from '@clinic/backend/pure'
 import type { Reference, SiteConfig, TicketVM } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
 import { bookingByReference, cancelBookingFrom, type BookingRecord } from '../db/index.js'
@@ -14,7 +14,7 @@ export function ticketOf(b: BookingRecord): TicketVM {
     endsAt: instantAt(b.ends_at),
     status: b.status,
     createdAt: instantAt(b.created_at),
-    abroad: !b.phone.startsWith('+98'),
+    abroad: isAbroad(b.phone),
   }
 }
 

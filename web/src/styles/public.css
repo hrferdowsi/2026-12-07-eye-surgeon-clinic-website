@@ -1469,3 +1469,49 @@ ul.facts > li > span {
   font-size: var(--t-small);
   color: var(--on-dark-2);
 }
+
+/* (cr-8-T20; R71, DS-70; booking.fa.html) The sign-in offer above the next free time, in a quiet
+   box, and the line for a new patient under it. An offer, never a step. */
+.known {
+  display: grid;
+  gap: 4px;
+  /* 12px, not the mockup's 14px: with the real English font the button needs it to end inside
+     a 360 by 640 px screen (DS-70) */
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--cream-2);
+  border: 1px solid var(--rule);
+  line-height: 1.8;
+}
+.known a {
+  font-weight: 700;
+  color: var(--crimson-deep);
+  display: inline-block;
+  padding-block: 3px;
+}
+.known + .next-free {
+  margin-block-start: 12px;
+}
+/* a notice's text may shrink and break a long number at 200% text (DS-52) */
+.routine > .stack-s {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.routine bdi {
+  white-space: normal;
+}
+.known--new {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  margin-block: 12px 0;
+}
+html:is([lang='en'], [lang='tg']) .known {
+  line-height: 1.6;
+}
+/* the optometrist's notice of state 17: its sentence and its button, one under the other */
+.routine .stack-s {
+  display: grid;
+  gap: 12px;
+}

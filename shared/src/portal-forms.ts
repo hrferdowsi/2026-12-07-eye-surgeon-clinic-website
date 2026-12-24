@@ -357,6 +357,7 @@ function recordFields(
   config: SiteConfig,
   body: FormBody,
   lang: CoreLang,
+  contactRule = true,
 ): () => RecordData {
   const first = f.str('first', PORTAL_LIMITS.nameMax, true)
   const last = f.str('last', PORTAL_LIMITS.nameMax, true)
@@ -378,7 +379,7 @@ function recordFields(
   const tel = f.phoneOf('tel', ['mobile', 'foreign'])
   const landline = f.phoneOf('landline', ['landline'])
   const email = f.email()
-  if (tel === undefined && email === undefined) {
+  if (contactRule && tel === undefined && email === undefined) {
     f.fail('tel', 'required')
     f.fail('email', 'required')
   }
@@ -509,7 +510,8 @@ export const CHANGEABLE_FIELDS = [
 
 export type ChangeData = Omit<RecordData, 'lang' | 'source' | 'refName'>
 
-/** POST /portal/details/change/ (ChangeRequestForm): the record's rules; `lang`, `source` and
+/** POST /portal/details/change/ (ChangeRequestForm): the record's rules but the mobile-or-email
+ *  one; `lang`, `source` and
  *  `ref_name` are not the patient's to change and are ignored. The server compares the result
  *  with the record to build the rows (and answers `nothing_changed`). */
 export function changeRequestForm(
@@ -521,7 +523,10 @@ export function changeRequestForm(
   delete kept.lang
   delete kept.source
   delete kept.ref_name
-  const r = recordForm(config, kept, lang)
+  // (1.15.0, bug cr-8-sit7-functional-3) Not the "a mobile number or an email" rule: a record
+  // added with "add a person" (R65) has neither, and its guardian may still ask for a change.
+  const f = new PortalFields(kept)
+  const r = f.result(recordFields(f, config, kept, lang, false))
   if (!r.ok) return r
   const data: ChangeData & Partial<Pick<RecordData, 'lang' | 'source' | 'refName'>> = { ...r.data }
   delete data.lang
