@@ -77,6 +77,10 @@ export function sql(query: string): Record<string, unknown>[] {
 
 export const q = (v: string) => `'${v.replaceAll("'", "''")}'`
 
+/** The id of the login with this sign-in number or email. */
+export const loginIdOf = (signIn: string) =>
+  Number(must(sql(`SELECT id FROM login WHERE sign_in = ${q(signIn)}`)[0], 'the login').id)
+
 export const csrfIn = (html: string) =>
   must(/name="csrf" value="([^"]+)"/.exec(html)?.[1], 'a csrf value on the page')
 export const tokenIn = (html: string) => /name="form_token" value="([^"]*)"/.exec(html)?.[1] ?? ''
