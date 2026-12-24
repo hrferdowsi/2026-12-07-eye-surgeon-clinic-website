@@ -238,7 +238,8 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
               details: detailsVM(p),
               form: {
                 token: '',
-                values: { sure: one(body, 'sure'), reason: one(body, 'reason') },
+                // (1.18.0, change request admin-action-op) `op` from the path names the form.
+                values: { op, sure: one(body, 'sure'), reason: one(body, 'reason') },
                 errors,
                 problem,
               },
