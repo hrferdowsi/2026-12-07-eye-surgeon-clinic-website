@@ -6,6 +6,8 @@
 // pages are in portal-pages.ts.
 import {
   addPersonForm,
+  cleanText,
+  lengthOf,
   nameKey,
   one,
   parseId,
@@ -20,6 +22,7 @@ import {
   type PortalHomeVM,
   type PortalVisitRowVM,
   type Relationship,
+  type StaffRef,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import type { PortalSession } from '../auth/sessions.js'
@@ -32,11 +35,14 @@ import {
   linkStatement,
   nextVisitOf,
   patientsOfLogin,
+  satisfactionStatement,
+  seenVisitOf,
   setCurrentPatientStatement,
   takeFormToken,
 } from '../db/index.js'
 import { doctorRef } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
+import { latestSharedOf } from '../notes/index.js'
 import { createPatient } from '../records/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -52,9 +58,15 @@ import { registerPortalBook } from './portal-book.js'
 import { registerPortalPages, visitRowVM } from './portal-pages.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
+import { onlyMethods } from './staff-kit.js'
 
-/** R96: the satisfaction question is asked for a seen visit within this many days. */
-const SATISFACTION_DAYS = 14
+/** R96: seen visits at or after this time are asked about (`portal.satisfaction_days`, 14). */
+const satisfactionSince = (ctx: Ctx): number =>
+  ctx.now - ctx.config.portal.satisfaction_days * 86_400
+
+/** R96: what one answer may hold. */
+const ANSWERS: readonly string[] = ['good', 'could_be_better', 'poor']
+const COMMENT_MAX = 300
 
 const instant = (seconds: number) => toInstant(new Date(seconds * 1000))
 
@@ -88,17 +100,17 @@ export async function portalBase(
   return { chrome, people, open: people.find((p) => p.open) ?? null }
 }
 
-async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
+/** The home (R86); `status` is 200, or 409 and 422 for a satisfaction answer not stored. */
+async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
   const session = sessionOf(ctx)
   const base = await portalBase(ctx, session, lang)
   const open = base.open
-  const [visit, extras, archived, cals] = await Promise.all([
+  const [visit, extras, archived, cals, shared] = await Promise.all([
     open === null ? Promise.resolve(null) : nextVisitOf(ctx.db, open.id, ctx.now),
-    open === null
-      ? Promise.resolve(null)
-      : homeExtras(ctx.db, open.id, ctx.now - SATISFACTION_DAYS * 86_400),
+    open === null ? Promise.resolve(null) : homeExtras(ctx.db, open.id, satisfactionSince(ctx)),
     open === null ? allArchived(ctx.db, actorOf(session)) : Promise.resolve(false),
     doctors(ctx.db),
+    open === null ? Promise.resolve(null) : latestSharedOf(ctx.db, open.id),
   ])
   const next: PortalVisitRowVM | null =
     visit === null
@@ -126,15 +138,32 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
   // R96: a seen visit within 14 days that has no answer.
   const seenDoctor = cals.find((d) => d.id === extras?.seen_doctor)
   const satisfaction: PortalHomeVM['satisfaction'] =
-    extras?.seen_id == null || extras.seen_at === null || seenDoctor === undefined
+    !ctx.config.portal.satisfaction ||
+    extras?.seen_id == null ||
+    extras.seen_at === null ||
+    seenDoctor === undefined
       ? null
       : {
           bookingId: extras.seen_id,
           startsAt: instant(extras.seen_at),
           doctor: doctorRef(ctx.config, seenDoctor, lang),
         }
+  // (1.15.0, DS-82, bug cr-8-sit7-functional-5) The newest shared note for the record card.
+  const latestShared: PortalHomeVM['latestShared'] =
+    shared === null
+      ? null
+      : {
+          heading: shared.heading,
+          author: {
+            id: shared.author,
+            name: (lang === 'fa' ? shared.name_fa : shared.name_en) || shared.sign_in,
+            role: shared.role === 'patient' ? 'doctor' : (shared.role as StaffRef['role']),
+            title: shared.title,
+          },
+          sharedAt: instant(shared.shared_at),
+        }
   return portalPage(
-    200,
+    status,
     portalRenderer(ctx).portal.home({
       ...base,
       allArchived: archived,
@@ -142,12 +171,57 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
       questionsWaiting: extras?.questions ?? 0,
       nextStep,
       satisfaction,
+      latestShared,
     }),
   )
 }
 
 function registerHome(routes: RouteTable, lang: CoreLang): void {
   routes.get(portalPaths.portal.home(lang), ({ ctx }) => home(ctx, lang), 'portal.view')
+}
+
+/** R96, BA-87 (cr-8-T39 part 1; bug cr-8-sit7-functional-2): one answer per seen visit of a
+ *  linked record within `satisfaction_days`. 404 for any other booking (or the question turned
+ *  off), 409 `already_answered`, 422 for no answer or a comment over 300 characters (the home
+ *  again); stored with the booking's doctor, audited, notice `thanks`, 303 to the home. Read only
+ *  by the admin (cr-8-T39 part 2). */
+function registerSatisfaction(routes: RouteTable, lang: CoreLang): void {
+  const path = portalPaths.portal.satisfaction(lang)
+  routes.get(path, () => Promise.resolve(seeOther(portalPaths.portal.home(lang))), 'portal.satisfaction')
+  routes.post(
+    path,
+    async ({ ctx, body }) => {
+      const login = actorOf(sessionOf(ctx))
+      const since = satisfactionSince(ctx)
+      const id = parseId(one(body, 'booking'))
+      const seen =
+        id === null || !ctx.config.portal.satisfaction
+          ? null
+          : await seenVisitOf(ctx.db, login, id, since)
+      if (seen === null) return notFoundIn(ctx, lang)
+      if (seen.answered === 1) return home(ctx, lang, 409)
+      const answer = one(body, 'answer')
+      const comment = cleanText(one(body, 'comment'), true)
+      if (!ANSWERS.includes(answer) || lengthOf(comment) > COMMENT_MAX) return home(ctx, lang, 422)
+      const [stored] = await ctx.db.batch([
+        satisfactionStatement(ctx.db, {
+          login,
+          booking: seen.id,
+          answer,
+          comment,
+          at: ctx.now,
+          since,
+        }),
+        audit(ctx, 'satisfaction_answer', { patient: seen.patient_id, afterChange: true }),
+      ])
+      // Answered meanwhile (two sends at once): the guard stored nothing.
+      if (stored?.meta.changes !== 1) return home(ctx, lang, 409)
+      await noticeFor(ctx, 'thanks').run()
+      return seeOther(portalPaths.portal.home(lang))
+    },
+    'portal.satisfaction',
+  )
+  onlyMethods(routes, path, true)
 }
 
 /** R86: the open record becomes one linked to the login; the same section is shown again. */
@@ -302,6 +376,7 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
 export function registerPortal(routes: RouteTable): void {
   for (const lang of LANGS) {
     registerHome(routes, lang)
+    registerSatisfaction(routes, lang)
     registerSwitch(routes, lang)
     registerAddPerson(routes, lang)
     // cr-8-T23: visits, cancel, details and the change request.

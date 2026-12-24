@@ -77,6 +77,8 @@ export type AuditAction =
   | 'message_edit'
   | 'message_withdraw'
   | 'talk_write'
+  // cr-8-T39 part 1: a patient's satisfaction answer stored (R96); no fields, never the answer.
+  | 'satisfaction_answer'
 
 export interface AuditCtx {
   db: D1Database
