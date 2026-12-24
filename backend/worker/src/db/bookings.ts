@@ -171,6 +171,11 @@ export async function referenceUsed(db: D1Database, reference: string): Promise<
 }
 
 /** Booked bookings of one doctor (doctor 1 unless named, cr-8 R68) overlapping [from, to). */
+/** (bug cr-8-sit5-performance-1) No visit is longer than one slot, and a slot is at most 120
+ *  minutes (config slot_minutes, hoursForm): a lower bound on starts_at lets the
+ *  (doctor_id, starts_at) index read only the window, not the doctor's whole history. */
+export const MAX_VISIT_SECONDS = 7200
+
 export function bookedOverlapping(
   db: D1Database,
   from: number,
@@ -181,6 +186,7 @@ export function bookedOverlapping(
     db,
     `SELECT starts_at, ends_at FROM booking
      WHERE status = 'booked' AND doctor_id = ?3 AND starts_at < ?2 AND ends_at > ?1
+       AND starts_at > ?1 - ${String(MAX_VISIT_SECONDS)}
      ORDER BY starts_at`,
     from,
     to,
@@ -312,7 +318,8 @@ export function portalBookingsInsert(
     )
     guards.push(
       `NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND doctor_id = ?5
-         AND starts_at < ${end} AND ends_at > ${start})
+         AND starts_at < ${end} AND ends_at > ${start}
+         AND starts_at > ${start} - ${String(MAX_VISIT_SECONDS)})
        AND NOT EXISTS (SELECT 1 FROM closure WHERE (doctor_id IS NULL OR doctor_id = ?5)
          AND starts_at < ${end} AND ends_at > ${start})
        AND EXISTS (SELECT 1 FROM login_patient lp JOIN patient p ON p.id = lp.patient_id

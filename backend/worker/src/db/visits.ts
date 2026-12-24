@@ -3,6 +3,7 @@
 // no_show with their times. Each change is one guarded UPDATE, so "arrived" without a linked
 // record, or "seen" before "arrived", cannot be written whatever the page sent.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { MAX_VISIT_SECONDS } from './bookings.js'
 
 /** R70: a linked, booked booking that has not arrived becomes arrived with the time. */
 export function checkInStatement(db: D1Database, id: number, at: number): D1PreparedStatement {
@@ -128,7 +129,8 @@ export function moveStatement(
        WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND doctor_id <> ?2 AND ?3 = 1
          AND EXISTS (SELECT 1 FROM doctor WHERE id = ?2 AND active = 1)
          AND NOT EXISTS (SELECT 1 FROM booking o WHERE o.status = 'booked' AND o.doctor_id = ?2
-               AND o.id <> ?1 AND o.starts_at < booking.ends_at AND o.ends_at > booking.starts_at)
+               AND o.id <> ?1 AND o.starts_at < booking.ends_at AND o.ends_at > booking.starts_at
+               AND o.starts_at > booking.starts_at - ${String(MAX_VISIT_SECONDS)})
          AND NOT EXISTS (SELECT 1 FROM closure c WHERE (c.doctor_id IS NULL OR c.doctor_id = ?2)
                AND c.starts_at < booking.ends_at AND c.ends_at > booking.starts_at)`,
     )
