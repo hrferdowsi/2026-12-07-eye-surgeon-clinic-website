@@ -579,6 +579,10 @@ html[lang='en'] .signin bdi {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* (tech lead, cr-8 cycle 16, merge-blocking) a long name in a section heading wraps at 200% text on 360 px (DS-52; CI test-web 2/4 on #130). */
+.staff h2 bdi {
+  overflow-wrap: anywhere;
+}
 /* (cr-8) the day list's date and doctor: folded away so the first visit is near the top of a phone screen. No script. */
 .more > summary {
   display: inline-flex;
