@@ -197,7 +197,9 @@ describe('bug cr-8-sit7-mobile-4: the differences from the mockups', () => {
       const s = dict(lang)
       const home = main(page(lang, 'portal-patient-home'))
       expect(home).toMatch(
-        new RegExp(`<a class="btn btn--line btn--wrap" href="tel:[^"]+"><svg[\\s\\S]*?</svg>${t.phone}`),
+        new RegExp(
+          `<a class="btn btn--line btn--wrap" href="tel:[^"]+"><svg[\\s\\S]*?</svg>${t.phone}`,
+        ),
       )
       const details = main(page(lang, 'portal-patient-details'))
       const birth =
