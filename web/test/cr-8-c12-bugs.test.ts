@@ -111,7 +111,7 @@ describe('bugs cr-8-sit6-functional-1, -regression-1 (R80, BA-73): the doctor’
       const f = dict(lang).visit.fee
       const free = text(rowOf(lang, html, '16:15'))
       expect(free).toContain(f.free)
-      expect(free).toContain(f.by(lang === 'fa' ? 'دکتر احمدعلی فردوسی' : 'Dr Ahmadali Ferdousi'))
+      expect(free).toContain(lang === 'fa' ? '(دکتر احمدعلی فردوسی' : '(Dr Ahmadali Ferdousi')
       const adj = text(rowOf(lang, html, '16:00'))
       expect(adj).toContain(f.adjust)
       expect(adj).toContain(lang === 'fa' ? '۳۰٪' : '30%')

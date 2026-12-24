@@ -99,6 +99,7 @@ export function ActionForm({
   className = 'btn btn--line btn--s',
   describedBy,
   hidden,
+  plain = false,
 }: {
   action: string
   csrf: string
@@ -106,10 +107,13 @@ export function ActionForm({
   className?: string
   describedBy?: string
   hidden?: Record<string, string>
+  /** (bug cr-8-sit7-accessibility-1) The answer is a page of its own (the one-time password),
+   *  not this page again: the browser sends it, as without script. */
+  plain?: boolean
 }): ReactElement {
   const { t } = useStaff()
   return (
-    <form method="post" action={action} className="act" data-staff-action="">
+    <form method="post" action={action} className="act" data-staff-action={plain ? undefined : ''}>
       <Csrf value={csrf} />
       {Object.entries(hidden ?? {}).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
