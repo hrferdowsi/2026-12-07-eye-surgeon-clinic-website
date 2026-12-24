@@ -149,6 +149,10 @@ export type PortalFieldName =
   | 'other'
   | 'hours'
   | 'slot_minutes'
+  // (1.14.0, bugs cr-8-sit5-accessibility-1, -regression-3) the hours form's own fields, refilled
+  // and named by their errors; `hours` is no longer sent as an error.
+  | `${Weekday}_opens`
+  | `${Weekday}_closes`
   // (cr-8 cycle 1, tech lead) the three-field dates (P16) and the other refilled fields of the
   // cr-8 forms that the list above missed:
   | 'birth_year'
@@ -405,10 +409,18 @@ export interface PortalChangeVM extends PortalBaseVM {
   form: FormState<'nothing_changed' | 'already_waiting'>
 }
 export interface PortalAddPersonVM extends PortalBaseVM {
-  form: FormState<'self_exists' | 'token_reused'>
+  /** (1.14.0, bug cr-8-sit5-pen-01) `failed`: the per-client limit (429). */
+  form: FormState<'self_exists' | 'token_reused' | 'failed'>
 }
 export type PortalBookProblem =
-  'taken' | 'phone_limit' | 'routine' | 'routine_by_phone' | 'no_times' | 'token_reused'
+  | 'taken'
+  | 'phone_limit'
+  | 'routine'
+  | 'routine_by_phone'
+  | 'no_times'
+  | 'token_reused'
+  /** (1.14.0, bug cr-8-sit5-pen-01) the per-client limit or the daily web-booking ceiling: 429. */
+  | 'failed'
 export interface PortalBookVM extends PortalBaseVM {
   step: 'who' | 'time'
   form: FormState<PortalBookProblem>
@@ -466,6 +478,10 @@ export interface StaffLinkVM {
   booking: BookingRowVM & BookingRowPortalFields
   likely: PatientRowVM[]
   results: PatientRowVM[] | null
+  /** (1.14.0, bug cr-8-sit5-functional-1, R70) True when the booking is on today's Tehran date:
+   *  linking also checks in. False before (or after) its day: linking only links, the visit stays
+   *  booked. Absent is read as true. */
+  arrives?: boolean
   form: FormState<'already_linked' | 'not_booked'>
 }
 export interface StaffNewPatientVM {

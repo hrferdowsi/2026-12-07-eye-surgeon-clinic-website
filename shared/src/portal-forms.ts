@@ -792,20 +792,40 @@ export interface HoursData {
   slotMinutes: number
 }
 
-/** POST /staff/doctors/{did}/hours/ (HoursForm). */
+/** A time as typed in the hours form: `HH:mm`, `H:mm`, or the same with `.` or `٫` for the colon,
+ *  or 3 or 4 digits with none (`1600`, `930`: a phone's number pad has no colon, bug
+ *  cr-8-sit5-mobile-2). Digits are normalised first. Returns `HH:mm`, or null. */
+export function hoursTime(text: string): string | null {
+  const m = /^(\d{1,2})[:.\u066B]?(\d{2})$/.exec(normaliseDigits(text))
+  if (m === null) return null
+  const h = Number(m[1])
+  const min = Number(m[2])
+  if (h > 23 || min > 59) return null
+  return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`
+}
+
+/** POST /staff/doctors/{did}/hours/ (HoursForm; 1.14.0, bugs cr-8-sit5-accessibility-1,
+ *  -regression-3): every field sent is refilled as typed; an error names its own field
+ *  (`<day>_opens` or `<day>_closes`: `required` when only the other one is given, `invalid` for a
+ *  time that is not one or a closing time not after the opening time). */
 export function hoursForm(body: FormBody): FormResult<HoursData> {
   const f = new PortalFields(body)
-  const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/
   const hours: HoursData['hours'] = []
-  let bad = false
   for (const day of WEEKDAYS) {
-    const opens = normaliseDigits(cleanText(one(body, `${day}_opens`)))
-    const closes = normaliseDigits(cleanText(one(body, `${day}_closes`)))
-    if (opens === '' && closes === '') continue
-    if (!hhmm.test(opens) || !hhmm.test(closes) || closes <= opens) bad = true
-    else hours.push({ day, opens, closes })
+    const opensField: FieldName = `${day}_opens`
+    const closesField: FieldName = `${day}_closes`
+    const opensText = f.text(opensField)
+    const closesText = f.text(closesField)
+    if (opensText === '' && closesText === '') continue
+    const opens = opensText === '' ? null : hoursTime(opensText)
+    const closes = closesText === '' ? null : hoursTime(closesText)
+    if (opensText === '') f.fail(opensField, 'required')
+    else if (opens === null) f.fail(opensField, 'invalid')
+    if (closesText === '') f.fail(closesField, 'required')
+    else if (closes === null) f.fail(closesField, 'invalid')
+    else if (opens !== null && closes <= opens) f.fail(closesField, 'invalid')
+    if (opens !== null && closes !== null && closes > opens) hours.push({ day, opens, closes })
   }
-  if (bad) f.fail('hours', 'invalid')
   const raw = f.digits('slot_minutes')
   const n = /^\d{1,3}$/.test(raw) ? Number(raw) : NaN
   const slotOk = n >= 10 && n <= 120 && (60 % n === 0 || n % 60 === 0)
