@@ -33,6 +33,7 @@ import {
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
+import { formatPhone, telHref } from '../../format.js'
 import {
   Csrf,
   OfficeTel,
@@ -42,6 +43,7 @@ import {
 } from '../../components/portal-chrome.js'
 import { patientDict, type CardRel, type PatientDict } from '../../i18n/patient.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
+import { reasonName as staffReasonName } from '../staff/parts.js'
 import { staffView, type StaffView } from '../staff/view.js'
 
 export type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
@@ -216,13 +218,10 @@ function VisitWhen({ p, visit }: { p: Page; visit: PortalVisitRowVM }): ReactEle
   return <>{p.v.when(visit.startsAt)}</>
 }
 
-/** The reason as the booking forms name it (the area's name; cr-8-T28: the routine and check-up
- *  reasons as the booking forms say them), "Other" otherwise. */
-export const reasonName = (p: Page, visit: Pick<PortalVisitRowVM, 'reason'>): string => {
-  if (visit.reason === 'routine') return p.t.booking.reasonRoutine
-  if (visit.reason === 'post-op') return p.t.booking.reasonPostOp
-  return p.areas.find((a) => a.id === visit.reason)?.name ?? p.v.t.row.other
-}
+/** The reason in the staff pages' words (bug cr-8-sit7-functional-1, R91): an area's name, the
+ *  routine check or the check-up after an operation, else "Something else". */
+export const reasonName = (p: Page, visit: Pick<PortalVisitRowVM, 'reason'>): string =>
+  staffReasonName({ config: p.ctx.config, areas: p.areas }, p.v.t, visit.reason)
 
 // ---------- Home (DS-82) ----------
 
@@ -327,6 +326,18 @@ export function PortalHomePage({
             {vm.satisfaction === null ? null : <Satisfaction p={p} vm={vm} s={vm.satisfaction} />}
             <section className="pcard" aria-labelledby="h-rec">
               <h2 id="h-rec">{t.record}</h2>
+              {vm.latestShared == null ? null : (
+                <p>
+                  {t.latest}{' '}
+                  <b>
+                    <bdi dir="auto">{vm.latestShared.heading}</bdi>
+                  </b>
+                  {v.t.sep}
+                  <bdi>{vm.latestShared.author.name}</bdi>
+                  {v.t.sep}
+                  {v.dayWithYear(tehranDate(vm.latestShared.sharedAt))}
+                </p>
+              )}
               <p>
                 <a href={portalPaths.portal.record(lang)}>{t.recordLink}</a>
               </p>
@@ -341,9 +352,10 @@ export function PortalHomePage({
             {t.book}
           </a>
         )}
-        <span className="pphone">
-          {t.phone} <OfficeTel ctx={ctx} />
-        </span>
+        <a className="btn btn--line btn--wrap" href={telHref(ctx.config.office.phone)}>
+          <Icon name="phone" />
+          {t.phone} <bdi dir="ltr">{formatPhone(ctx.config.office.phone, lang)}</bdi>
+        </a>
       </div>
     </Frame>
   )
@@ -630,8 +642,20 @@ export function PortalDetailsPage({
           {fact(t.name, <bdi>{fullName(d)}</bdi>, 'first', 'last')}
           {fact(r.father, d.father, 'father')}
           {fact(r.nid, d.nid === '' ? null : <bdi dir="ltr">{v.digits(d.nid)}</bdi>, 'nid')}
-          {fact(r.birth, d.birth === null ? null : v.dayWithYear(d.birth), 'birth')}
+          {fact(
+            r.passport,
+            d.passport === '' ? null : <bdi dir="ltr">{d.passport}</bdi>,
+            'passport',
+          )}
+          {fact(
+            r.nationality,
+            d.nationality === '' ? null : v.country(d.nationality),
+            'nationality',
+          )}
+          {fact(r.birth, d.birth === null ? null : v.date(d.birth), 'birth')}
+          {fact(r.sex, d.sex === '' ? null : d.sex === 'female' ? r.female : r.male, 'sex')}
           {fact(r.tel, phone(d.tel), 'tel')}
+          {fact(r.landline, phone(d.landline), 'landline')}
           {fact(r.email, d.email === '' ? null : <bdi dir="ltr">{d.email}</bdi>, 'email')}
           {fact(
             r.address,

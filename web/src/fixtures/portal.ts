@@ -457,6 +457,7 @@ function patientStates(): PortalState[] {
     startsAt: string,
     status: PortalVisitRowVM['status'],
     cancellable = true,
+    reason: PortalVisitRowVM['reason'] = 'eyelids',
   ): PortalVisitRowVM => ({
     bookingId: id,
     startsAt,
@@ -465,7 +466,7 @@ function patientStates(): PortalState[] {
       (_, h: string, m: string) => `T${h}:${String(Number(m) + 15).padStart(2, '0')}`,
     ),
     doctor: dr(lang),
-    reason: 'eyelids',
+    reason,
     status,
     cancellable,
   })
@@ -509,6 +510,12 @@ function patientStates(): PortalState[] {
           questionsWaiting: 1,
           nextStep: { dueOn: '2026-12-26', note: '', stage: 'operated', surgery: null },
           satisfaction: { bookingId: 190, startsAt: '2026-11-28T13:00:00Z', doctor: dr(lang) },
+          // (DS-82, bug cr-8-sit7-functional-5) the record card names the latest shared entry.
+          latestShared: {
+            heading: lang === 'fa' ? 'خلاصهٔ ویزیت ۷ آذر' : 'Summary of your visit on 28 November',
+            author: dr(lang),
+            sharedAt: '2026-11-28T15:00:00Z',
+          },
         }),
     },
     {
@@ -567,8 +574,10 @@ function patientStates(): PortalState[] {
             visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'),
           ],
           past: [
-            visit(lang, 180, '2026-10-04T12:30:00Z', 'arrived', false),
-            visit(lang, 190, '2026-11-28T13:00:00Z', 'seen', false),
+            // (bug cr-8-sit7-functional-1, R91) the routine check and the check-up after an
+            // operation are named as on the staff pages.
+            visit(lang, 180, '2026-10-04T12:30:00Z', 'arrived', false, 'routine'),
+            visit(lang, 190, '2026-11-28T13:00:00Z', 'seen', false, 'post-op'),
             visit(lang, 185, '2026-11-01T12:30:00Z', 'no_show', false),
           ],
         }),
@@ -608,7 +617,12 @@ function patientStates(): PortalState[] {
           details: details(lang),
           waiting: {
             at: '2026-12-07T09:00:00Z',
-            rows: [{ field: 'address', old: '', new: '' }],
+            // (bugs cr-8-T37-regression-1, cr-8-sit7-functional-4, -accessibility-7) a change
+            // to the empty landline is marked on its line.
+            rows: [
+              { field: 'address', old: '', new: '' },
+              { field: 'landline', old: '', new: '021 8800 0000' },
+            ],
           },
           declined: {
             at: '2026-10-24T09:00:00Z',
