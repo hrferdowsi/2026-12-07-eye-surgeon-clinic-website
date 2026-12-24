@@ -126,7 +126,7 @@ async function linkPage(
 }
 
 /** The new-record form at the desk: name split at the last space, the booking's phone (R70),
- *  and its referral (cr-8-T29-regression-4, R92). */
+ *  the new-account choice, and its referral (cr-8-T29-regression-4, R92). */
 function prefill(b: BookingRow): FormValues {
   const name = b.name.trim()
   const at = name.lastIndexOf(' ')
@@ -134,6 +134,8 @@ function prefill(b: BookingRow): FormValues {
     first: at === -1 ? name : name.slice(0, at),
     last: at === -1 ? '' : name.slice(at + 1),
     tel: b.phone,
+    // (1.19.0, bug cr-8-audience-1-p1-1, design F14) "make a new account" is chosen.
+    login: 'new',
   }
   if (b.heard_from !== null) {
     values.source = b.heard_from
@@ -234,6 +236,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
   const desk = pattern(portalPaths.staff.newPatientAtDesk)
   const deskBooking = async (ctx: Ctx, b: BookingRow) => ({
     booking: await rowOf(ctx, lang, b),
+    arrives: arrivesOnLink(ctx, b),
   })
   routes.get(
     desk,

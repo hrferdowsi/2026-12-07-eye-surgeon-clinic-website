@@ -69,16 +69,19 @@ export function referralFromBookingStatement(
     .bind(id, patientId)
 }
 
-/** As linkAndArriveStatement, for the record made earlier in the same batch (its number). */
+/** As linkAndArriveStatement, for the record made earlier in the same batch (its number).
+ *  (1.19.0, bug cr-8-functional-p1-01) `at` null: on another day than the booking's, the record
+ *  only, as linkOnlyStatement; the visit stays `booked` with no arrival time. */
 export function linkNewAndArriveStatement(
   db: D1Database,
   id: number,
   number: string,
-  at: number,
+  at: number | null,
 ): D1PreparedStatement {
   return db
     .prepare(
-      `UPDATE booking SET visit_state = 'arrived', arrived_at = ?3,
+      `UPDATE booking SET visit_state = CASE WHEN ?3 IS NULL THEN NULL ELSE 'arrived' END,
+         arrived_at = ?3,
          patient_id = (SELECT patient_id FROM issued_number WHERE number = ?2)
        WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL`,
     )
