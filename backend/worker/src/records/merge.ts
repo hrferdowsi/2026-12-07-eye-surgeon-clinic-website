@@ -73,7 +73,10 @@ export function mergeStatements(
     s(`UPDATE login_patient SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     // (change request merge-keeps-number) The moved numbers become aliases, so the kept
     // record's own number stays its own even when the merged record is the older one.
-    s(`UPDATE issued_number SET patient_id = ?1, alias_since = coalesce(alias_since, ?3)
+    // (Migration 0013, bug cr-8-sit11-functional-4) Each keeps the record it was first issued
+    // to, for the audit view (the right-hand side reads the row before this update).
+    s(`UPDATE issued_number SET patient_id = ?1, alias_since = coalesce(alias_since, ?3),
+         first_patient_id = coalesce(first_patient_id, patient_id)
        WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE session SET current_patient = ?1 WHERE current_patient = ?2 AND ${LIVE}`),
     // The kept record's stage is the later of the two records' last stage change.

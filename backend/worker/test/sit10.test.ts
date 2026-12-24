@@ -560,3 +560,30 @@ describe('cr-8-T43 (R81, contract 1.18.0): a refused raise answers the requests 
     expect(again.form.errors.map((e) => e.field)).toContain('kind')
   })
 })
+
+describe('bug cr-8-c16-regression-1 (WCAG 3.3.1): the users-page 422 lists the named row', () => {
+  it('cr-8-c16-regression-1: a new password without the tick for a login not on page 1 lists that row first, with the error', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    // 55 staff logins first, so a new one is past the first 50 rows (staff by id, then patients).
+    await admin.db
+      .prepare(
+        `WITH RECURSIVE q(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM q WHERE i < 54)
+         INSERT INTO login (sign_in, email, password_hash, created_at, role, name_fa, name_en)
+         SELECT 'assistant-c16-' || i || '@example.com', 'assistant-c16-' || i || '@example.com',
+           'x', 0, 'assistant', '', '' FROM q`,
+      )
+      .run()
+    const late = await portalAs(d1(), 'assistant', admin)
+    const res = await admin.post(`/en/staff/logins/${String(late.loginId)}/password/`, {
+      from: 'users',
+    })
+    expect(res.statusCode).toBe(422)
+    const users = last(admin, 'admin.users') as AdminUsersVM
+    expect(users.form?.values.login).toBe(String(late.loginId))
+    expect(users.form?.errors).toEqual([{ field: 'checked', code: 'required' }])
+    expect(users.rows[0]?.id).toBe(late.loginId)
+    expect(users.rows[0]?.role).toBe('assistant')
+    expect(users.rows).toHaveLength(51)
+    expect(users.page).toBe(1)
+  })
+})

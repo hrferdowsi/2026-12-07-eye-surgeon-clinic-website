@@ -332,7 +332,8 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
 
   it('BA-63: no match: the record is made from the booking (prefilled, similar step), a login made in the same batch shows its password once, the booking arrives', async () => {
     const s = await portalAs(d1(), 'assistant')
-    const id = await booking(s, '2026-12-14T16:15', {}, '+989120000013')
+    // Today (FIXED_NOW is Saturday 2026-12-12 in Tehran): the desk new record also checks in.
+    const id = await booking(s, '2026-12-12T16:15', {}, '+989120000013')
     expect((await s.get(`/staff/bookings/${String(id)}/new-patient/`)).statusCode).toBe(200)
     const form = vm(s.calls, 'staffPortal.newPatient')
     expect(form.form.values).toMatchObject({ first: 'مریم', last: 'نمونه', tel: '+989120000013' })
@@ -402,7 +403,7 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
       key: 'sampleparent',
     })
     await link(s.db, guardian, parent)
-    const id = await booking(s, '2026-12-14T16:15', {}, '+989120000014')
+    const id = await booking(s, '2026-12-12T16:15', {}, '+989120000014')
     const res = await s.post(`/en/staff/bookings/${String(id)}/new-patient/`, {
       first: 'Sample',
       last: 'Child',
@@ -440,6 +441,84 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
       consent: 'on',
     })
     expect(twice.statusCode).toBe(409)
+  })
+
+  it("cr-8-functional-p1-01 (R70, BA-63): a desk new record for tomorrow's booking links it and leaves it booked with no arrival time, notice linked; today's booking arrives", async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const state = (id: number) =>
+      row(s.db, `SELECT patient_id, visit_state, arrived_at FROM booking WHERE id = ${String(id)}`)
+    const recordOf = (first: string) =>
+      row<{ id: number }>(s.db, `SELECT id FROM patient WHERE first_name = '${first}'`)
+    const lastNotice = () =>
+      rows(s.db, 'SELECT notice FROM staff_notice ORDER BY rowid DESC LIMIT 1')
+
+    // Tomorrow (Sunday 2026-12-13), no new login: linked, still booked, notice `linked`.
+    const tomorrow = await booking(s, '2026-12-13T16:15', {}, '+989120000015')
+    const res = await s.post(`/en/staff/bookings/${String(tomorrow)}/new-patient/`, {
+      first: 'Sample',
+      last: 'Tomorrow',
+      email: 'tomorrow.sample@example.com',
+      consent: 'on',
+    })
+    expect(res.statusCode).toBe(303)
+    const later = await recordOf('Sample')
+    expect(await state(tomorrow)).toEqual({
+      patient_id: later?.id,
+      visit_state: null,
+      arrived_at: null,
+    })
+    expect(await lastNotice()).toEqual([{ notice: 'linked' }])
+    expect(
+      await rows(
+        s.db,
+        "SELECT action FROM audit WHERE action IN ('visit_link', 'visit_check_in') ORDER BY id",
+      ),
+    ).toEqual([{ action: 'visit_link' }])
+    // The day list's ordinary check-in still works on the day.
+    await moveTo(s, Date.parse('2026-12-13T12:30:00Z'))
+    expect((await s.post(`/staff/bookings/${String(tomorrow)}/check-in/`)).statusCode).toBe(303)
+    expect(await state(tomorrow)).toMatchObject({ visit_state: 'arrived' })
+
+    // The once-only page path (a new login) follows the same rule: two days ahead stays booked.
+    const ahead = await booking(s, '2026-12-15T10:00', {}, '+989120000016')
+    const once = await s.post(`/staff/bookings/${String(ahead)}/new-patient/`, {
+      first: 'نمونه‌آینده',
+      last: 'نمونه',
+      tel: '0912 000 0016',
+      consent: 'on',
+      login: 'new',
+      anyway: 'yes',
+    })
+    expect(once.statusCode).toBe(200)
+    expect(vm(s.calls, 'staffPortal.oneTimePassword').kind).toBe('desk')
+    const aheadRecord = await recordOf('نمونه‌آینده')
+    expect(await state(ahead)).toEqual({
+      patient_id: aheadRecord?.id,
+      visit_state: null,
+      arrived_at: null,
+    })
+
+    // Today's booking (2026-12-13 is now today) arrives, notice `checked_in`.
+    const today = await booking(s, '2026-12-13T17:00', {}, '+989120000017')
+    const now = await s.post(`/en/staff/bookings/${String(today)}/new-patient/`, {
+      first: 'Today',
+      last: 'Sample',
+      email: 'today.sample@example.com',
+      consent: 'on',
+    })
+    expect(now.statusCode).toBe(303)
+    expect(await state(today)).toMatchObject({ visit_state: 'arrived' })
+    expect((await state(today)) as { arrived_at: number | null }).not.toMatchObject({
+      arrived_at: null,
+    })
+    expect(await lastNotice()).toEqual([{ notice: 'checked_in' }])
+  })
+
+  it('cr-8-audience-1-p1-1 (R70, design F14): the desk new-record form opens with "make a new account" chosen', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await booking(s, '2026-12-12T16:15', {}, '+989120000013')
+    expect((await s.get(`/staff/bookings/${String(id)}/new-patient/`)).statusCode).toBe(200)
+    expect(vm(s.calls, 'staffPortal.newPatient').form.values.login).toBe('new')
   })
 
   it('cr-8-T29-regression-4 (BA-83, R92): linking a referred booking puts its referral on a record that has none, keeps one that has one; the new-record form is prefilled with it', async () => {

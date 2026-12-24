@@ -136,11 +136,16 @@ export interface HomeExtrasRow {
  *  question is answered by any later message of a patient login), R95's open follow-up and stage,
  *  R96's seen visit within `since` that has no answer. (Bug cr-8-sit9-performance-2) The latest
  *  patient reply is found once, not once per question: its subquery names the bound record, not
- *  the outer row, so SQLite runs it once. */
+ *  the outer row, so SQLite runs it once. (1.19.0, bug cr-8-audience-2-p1-1, R95, DS-85) The next
+ *  step is the open, unbooked follow-up of kind `requested` (the doctor's, with its line) when
+ *  there is one, else the earliest open, unbooked follow-up; only one due `today` (Tehran,
+ *  YYYY-MM-DD) or later, so a past date is never offered. `+f.due_on` keeps the plan on the
+ *  record's follow-ups (follow_up_patient), not on every open follow-up by date. */
 export function homeExtras(
   db: D1Database,
   patientId: number,
   since: number,
+  today: string,
 ): Promise<HomeExtrasRow | null> {
   return first<HomeExtrasRow>(
     db,
@@ -150,9 +155,11 @@ export function homeExtras(
           AND q.id > coalesce((SELECT max(r.id) FROM patient_message r JOIN login l
             ON l.id = r.author WHERE r.patient_id = ?1 AND l.role = 'patient'), 0)) AS questions,
        (SELECT f.due_on FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL
-          AND f.cleared_at IS NULL ORDER BY f.due_on, f.id LIMIT 1) AS due_on,
+          AND f.cleared_at IS NULL AND +f.due_on >= ?3
+          ORDER BY f.kind = 'requested' DESC, f.due_on, f.id LIMIT 1) AS due_on,
        (SELECT f.note FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL
-          AND f.cleared_at IS NULL ORDER BY f.due_on, f.id LIMIT 1) AS due_note,
+          AND f.cleared_at IS NULL AND +f.due_on >= ?3
+          ORDER BY f.kind = 'requested' DESC, f.due_on, f.id LIMIT 1) AS due_note,
        p.pathway_stage AS stage,
        (SELECT e.surgery_date FROM pathway_event e WHERE e.patient_id = p.id
           AND e.stage = 'surgery_booked' ORDER BY e.at DESC, e.id DESC LIMIT 1) AS surgery_date,
@@ -167,6 +174,7 @@ export function homeExtras(
      WHERE p.id = ?1`,
     patientId,
     since,
+    today,
   )
 }
 

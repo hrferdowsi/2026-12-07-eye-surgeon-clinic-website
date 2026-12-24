@@ -131,6 +131,9 @@ const withPid = (build: (pid: number) => string): string => build(0).replace('/0
  *  new-record page. */
 export interface DeskBooking {
   booking: StaffNewPatientVM['booking'] & { id: number }
+  /** (1.19.0, bug cr-8-functional-p1-01) Today is the booking's Tehran date: the link also
+   *  checks in. Otherwise the booking is linked and stays `booked`. */
+  arrives: boolean
 }
 
 /** The new-record form (StaffNewPatientVM), prefilled from the booking at the desk. */
@@ -262,12 +265,16 @@ export async function newRecord(
           audit(ctx, 'link_add', { patient: { number }, login: guardian.id }),
         )
       }
-      // (cr-8-T18, R70) At the desk: the booking is linked to the new record and arrives in the
-      // same batch (guarded: still booked and unlinked), with its audit line.
+      // (cr-8-T18, R70) At the desk: the booking is linked to the new record in the same batch
+      // (guarded: still booked and unlinked), with its audit line. (1.19.0, bug
+      // cr-8-functional-p1-01) It checks in only on the booking's own date, as the link path.
       if (desk !== null) {
         more.push(
-          linkNewAndArriveStatement(ctx.db, desk.booking.id, number, ctx.now),
-          audit(ctx, 'visit_check_in', { patient: { number }, afterChange: true }),
+          linkNewAndArriveStatement(ctx.db, desk.booking.id, number, desk.arrives ? ctx.now : null),
+          audit(ctx, desk.arrives ? 'visit_check_in' : 'visit_link', {
+            patient: { number },
+            afterChange: true,
+          }),
         )
       }
       return more
@@ -275,7 +282,7 @@ export async function newRecord(
   )
   const back = portalPaths.staff.section(lang, made.id, 'details')
   if (otp !== null) return oneTimePage(ctx, lang, 'desk', made.number, otp, back)
-  if (desk !== null) await noticeFor(ctx, 'checked_in').run()
+  if (desk !== null) await noticeFor(ctx, desk.arrives ? 'checked_in' : 'linked').run()
   return seeOther(back)
 }
 

@@ -226,21 +226,27 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (r === null) return notFoundIn(ctx, lang)
       if (r.kind !== 'detail_change' && session.role !== 'admin') return forbiddenIn(ctx, lang)
       const form = decideForm(body)
-      if (!form.ok) return pageOf(ctx, lang, r, 422, { values: form.values, errors: form.errors })
-      if (r.status !== 'open') return pageOf(ctx, lang, r, 409, { problem: 'closed' })
+      // (1.19.0, bug cr-8-sit11-regression-1, BA-74, BA-75, WCAG 3.3.1) The 422 and every 409
+      // name the request, with the decision and reply as typed, so the page draws the error
+      // beside that request's reply box.
+      const values: FormValues = { ...form.values, request: String(r.id) }
+      const again = (status: number, more: PageForm) =>
+        pageOf(ctx, lang, r, status, { values, ...more })
+      if (!form.ok) return again(422, { errors: form.errors })
+      if (r.status !== 'open') return again(409, { problem: 'closed' })
       const d = form.data
       let apply: Apply | null = null
       if (r.kind === 'detail_change' && d.decision === 'done') {
         const p = r.patient_id === null ? null : await patientById(ctx.db, r.patient_id)
         if (p?.merged_into !== null) return notFoundIn(ctx, lang)
         apply = applyOf(r, p)
-        if (!stillMatches(p, apply)) return pageOf(ctx, lang, r, 409, { problem: 'stale' })
+        if (!stillMatches(p, apply)) return again(409, { problem: 'stale' })
         // (R60, bug cr-8-sit8-functional-2) The record changed so that the request would leave
         // it with neither a mobile number nor an email.
         const next = (column: 'mobile' | 'email') =>
           apply?.changes.find((c) => c.column === column)?.new ?? p[column] ?? ''
         if (losesLastContact(p, { mobile: next('mobile'), email: next('email') })) {
-          return pageOf(ctx, lang, r, 409, { problem: 'stale' })
+          return again(409, { problem: 'stale' })
         }
       }
       const statements = decideStatements(ctx.db, r.id, d, writerOf(ctx), apply)
@@ -256,7 +262,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ])
       if (decided?.meta.changes !== 1) {
         const now = await requestById(ctx.db, r.id)
-        return pageOf(ctx, lang, r, 409, { problem: now?.status === 'open' ? 'stale' : 'closed' })
+        return again(409, { problem: now?.status === 'open' ? 'stale' : 'closed' })
       }
       await noticeFor(ctx, 'decided').run()
       return seeOther(r.kind === 'detail_change' ? changes : list)
