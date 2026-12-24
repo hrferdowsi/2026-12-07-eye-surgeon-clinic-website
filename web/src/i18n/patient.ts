@@ -81,7 +81,7 @@ export interface PatientDict {
   addHint: string
   relLegend: string
   add: string
-  addProblems: Record<'self_exists' | 'token_reused', string>
+  addProblems: Record<'self_exists' | 'token_reused' | 'failed', string>
   summary: (n: string) => string
   errors: Partial<Record<string, Errors>>
 }
@@ -171,6 +171,7 @@ const fa: PatientDict = {
   addProblems: {
     self_exists: 'پروندهٔ خود شما از پیش به این حساب وصل است.', // W9
     token_reused: 'این فرم یک بار فرستاده شده است. فهرست افراد این حساب را ببینید.', // W9
+    failed: 'فرستاده نشد. چند دقیقهٔ دیگر دوباره بفرستید یا با مطب تماس بگیرید.', // 1.14.0, cr-8-sit5-pen-01
   },
   summary: (n) => `${n} مورد را کامل کنید`,
   errors: {
@@ -282,6 +283,7 @@ const en: PatientDict = {
   addProblems: {
     self_exists: 'Your own record is already linked to this account.', // W9
     token_reused: 'This form was already sent. See the people on this account.', // W9
+    failed: 'This could not be sent. Try again in a few minutes, or phone the office.', // 1.14.0, cr-8-sit5-pen-01
   },
   summary: (n) => `${n} to complete`,
   errors: {
