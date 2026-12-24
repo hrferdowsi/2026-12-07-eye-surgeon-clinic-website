@@ -1026,7 +1026,8 @@ export function AdminFiguresPage({ vm }: { vm: AdminFiguresVM }): ReactElement {
   const f = formOf('ff', values, vm.errors ?? [], g.errors)
   const period = g.period(s.date(vm.from), s.date(vm.to))
   const x = vm.success
-  const seen = vm.byStatus.reduce((n, r) => n + r.seen, 0)
+  // The share of the visits seen in the period: surgical and routine together (mockup #figures).
+  const seen = vm.success.seenSurgical + vm.success.seenRoutine
   const pct = (n: number, of: number) =>
     of === 0
       ? s.n(n)
