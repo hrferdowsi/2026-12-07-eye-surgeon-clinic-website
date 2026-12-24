@@ -53,14 +53,24 @@ import { StaffWeekPage } from './pages/staff/week.js'
 import { staffFa, type StaffDict } from './i18n/staff.js'
 import { renderDocument } from './shell.js'
 import type { PortalCtx } from './components/portal-chrome.js'
-import { portalDict, type PortalPage, type PortalSection } from './i18n/portal.js'
+import { portalDict, type PortalDict, type PortalPage, type PortalSection } from './i18n/portal.js'
 import {
   OneTimePasswordPage,
   PasswordPage,
   SignInPage,
   SignUpPage,
 } from './pages/account/account.js'
+import {
+  PortalAddPersonPage,
+  PortalCancelPage,
+  PortalChangePage,
+  PortalDetailsPage,
+  PortalHomePage,
+  PortalVisitsPage,
+} from './pages/portal/patient.js'
 import { PlaceholderPage } from './pages/portal/placeholder.js'
+import { StaffRecordPage } from './pages/staff/record.js'
+import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
@@ -149,12 +159,23 @@ export function createRendererFrom({
     })
   }
 
-  const error = (vm: ErrorVM, lang: Lang): string =>
-    page(
+  // (bug cr-8-sit4-accessibility-1, openapi 1.13.0) With `chrome`, the portal document in
+  // `chrome.lang` with the acting banner, sections and "Sign out"; else the public error page.
+  const error = (vm: ErrorVM, lang: Lang): string => {
+    const chrome = vm.chrome
+    if (chrome !== undefined)
+      return portalPage(
+        chrome.lang,
+        portalErrorHeading(vm, chrome.lang),
+        (ctx) => createElement(PortalErrorPage, { ctx, vm, chrome }),
+        { session: true, account: false },
+      )
+    return page(
       lang,
       { title: errorHeading(vm, lang), pageType: null, languages: keyAlternates(paths.home) },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
+  }
 
   // Staff pages (W9): the staff stylesheet, never indexed, forms.js for the dialogs and the 15 s
   // rule; no site.js (no menu or scroll motion on the staff side).
@@ -223,6 +244,10 @@ export function createRendererFrom({
       ].filter((s) => s !== ''),
       children: body({ config, lang }),
     })
+  /** (cr-8-T27) A patient page's title: never a patient's name or number (content/messages.md,
+   *  "The patient page"). */
+  const portalTitle = (lang: CoreLang, pick: (t: PortalDict) => string): string =>
+    pick(portalDict(lang))
   /** A page a later cr-8 task builds: the chrome, its heading and an empty main region. */
   const later =
     (page: PortalPage, section: PortalSection | null) =>
@@ -269,13 +294,49 @@ export function createRendererFrom({
         ),
     },
     portal: {
-      home: later('home', 'home'),
-      visits: later('visits', 'visits'),
-      cancel: later('cancel', 'visits'),
+      home: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.siteTitle),
+          (ctx) => createElement(PortalHomePage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
+      visits: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.visits),
+          (ctx) => createElement(PortalVisitsPage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
+      cancel: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.cancel),
+          (ctx) => createElement(PortalCancelPage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
       record: later('record', 'record'),
-      details: later('details', 'details'),
-      change: later('change', 'details'),
-      addPerson: later('addPerson', 'home'),
+      details: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.details),
+          (ctx) => createElement(PortalDetailsPage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
+      change: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.change),
+          (ctx) => createElement(PortalChangePage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
+      addPerson: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.addPerson),
+          (ctx) => createElement(PortalAddPersonPage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
       book: later('book', 'visits'),
       bookDone: later('bookDone', 'visits'),
     },
@@ -299,7 +360,12 @@ export function createRendererFrom({
           () => createElement(StaffSimilarPage, { vm }),
         ),
       oneTimePassword: otp,
-      record: later('staffRecord', 'patients'),
+      record: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.rec.title,
+          () => createElement(StaffRecordPage, { vm }),
+        ),
       versions: later('versions', 'patients'),
       messages: later('messages', 'messages'),
       thread: later('thread', 'messages'),

@@ -196,6 +196,124 @@ describe('cr-8-T38: the users table and its export (R84, BA-76)', () => {
   })
 })
 
+describe('cr-8 sit 4: users search, names and locks (R84, R58, standards 13g)', () => {
+  it('cr-8-sit4-functional-1 / pen-01 (R84, UsersFilterForm.q maxLength 80): 80 Persian letters, 80 Latin letters and 25 of _ % \\ answer 200 on the page and the export; long names are found; wildcards are letters', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const long = 'محمدرضا سیدحسینی‌نژاد اصفهانی'
+    const odd = 'Sample a_b%c\\d'
+    for (const [i, name] of [long, odd].entries()) {
+      await admin.db
+        .prepare(
+          `INSERT INTO login (sign_in, role, name_fa, name_en, password_hash, created_at)
+           VALUES (?1, 'patient', ?2, ?2, 'x', ?3)`,
+        )
+        .bind(String(2_830_000 + i), name, NOW)
+        .run()
+    }
+    const qs = ['س'.repeat(80), 'a'.repeat(80), '_%\\'.repeat(8) + '_', long]
+    expect(Array.from(qs[2] ?? '')).toHaveLength(25)
+    for (const q of qs) {
+      for (const path of ['/en/staff/admin/users/', '/en/staff/admin/users/export/']) {
+        const res = await admin.post(path, { q })
+        expect(res.statusCode, `${path} ${String(Array.from(q).length)}`).toBe(200)
+      }
+    }
+    await admin.post('/en/staff/admin/users/', { q: long })
+    expect(vm(admin.calls, 'admin.users').rows.map((r) => r.signIn)).toEqual(['2830000'])
+    await admin.post('/en/staff/admin/users/', { q: 'B%C\\' })
+    expect(vm(admin.calls, 'admin.users').rows.map((r) => r.signIn)).toEqual(['2830001'])
+    // `_` and `%` match only themselves.
+    await admin.post('/en/staff/admin/users/', { q: 'a_c' })
+    expect(vm(admin.calls, 'admin.users').rows).toEqual([])
+    expect((await admin.post('/en/staff/admin/users/', { q: 'a'.repeat(81) })).statusCode).toBe(422)
+  })
+
+  it('cr-8-sit4-functional-2 / regression-1 (R84, R58): a login with no name of its own is named and found by its own record; a guardian-only login by its sign-in; in the table, the export, the act list and the banner', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const own = await insertAccount(admin.db, '2840001', PORTAL_HASH, { role: 'patient' })
+    const guardian = await insertAccount(admin.db, 'guardian.sample@example.com', PORTAL_HASH, {
+      role: 'patient',
+      email: 'guardian.sample@example.com',
+    })
+    await admin.db
+      .prepare("UPDATE login SET name_fa = '', name_en = '' WHERE id IN (?1, ?2)")
+      .bind(own, guardian)
+      .run()
+    const record = await insertPatient(admin.db, {
+      number: '2840001',
+      first: 'Sample',
+      last: 'Deskmade',
+      key: 'sampledeskmade',
+    })
+    await link(admin.db, own, record)
+    await link(admin.db, guardian, record, 'mother')
+
+    await admin.post('/en/staff/admin/users/', { q: 'deskmade' })
+    expect(vm(admin.calls, 'admin.users').rows.map((r) => [r.id, r.name])).toEqual([
+      [own, 'Sample Deskmade'],
+    ])
+    await admin.post('/en/staff/admin/users/', { q: 'guardian.sample' })
+    expect(vm(admin.calls, 'admin.users').rows.map((r) => r.name)).toEqual([
+      'guardian.sample@example.com',
+    ])
+    const exported = await admin.post('/en/staff/admin/users/export/', { q: 'Sample Deskmade' })
+    expect(exported.statusCode).toBe(200)
+    expect(exported.body).toContain('"Sample Deskmade","Patient"')
+
+    expect((await admin.get('/en/staff/admin/act/')).statusCode).toBe(200)
+    const listed = vm(admin.calls, 'admin.act').users
+    expect(listed.find((u) => u.id === own)?.name).toBe('Sample Deskmade')
+    expect(listed.find((u) => u.id === guardian)?.name).toBe('guardian.sample@example.com')
+
+    const started = await admin.post('/staff/admin/act/', {
+      login: String(own),
+      reason: 'Checking what the patient sees',
+    })
+    expect(started.statusCode).toBe(303)
+    expect((await admin.get('/en/portal/')).statusCode).toBe(200)
+    expect(vm(admin.calls, 'portal.home').chrome.acting).toMatchObject({ as: 'Sample Deskmade' })
+  })
+
+  it('cr-8-sit4-performance-1 (standards 13g): a pause writes a lock row with the login id when the typed sign-in is a login’s, none for a made-up name; the users page reads them with no hashing', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const id = await insertAccount(admin.db, 'paused.sample@example.com', PORTAL_HASH, {
+      role: 'assistant',
+      email: 'paused.sample@example.com',
+    })
+    const wrong = (user: string, i: number) =>
+      admin.app.inject({
+        method: 'POST',
+        url: '/sign-in/',
+        headers: { 'content-type': FORM, ...SAME },
+        remoteAddress: `10.0.1.${String(i + 1)}`,
+        payload: encode({ user, pass: `wrong ${String(i)}` }),
+      })
+    for (let i = 0; i < 20; i += 1) {
+      await wrong('paused.sample@example.com', i)
+      await wrong('nobody.sample@example.com', i)
+    }
+    expect(
+      await rows(
+        admin.db,
+        "SELECT DISTINCT subject FROM attempt WHERE subject >= 'lock|' AND subject < 'lock}'",
+      ),
+    ).toEqual([{ subject: `lock|${String(id)}` }])
+    // Two pauses are live (both typed sign-ins), one login is locked.
+    expect(
+      await row(
+        admin.db,
+        "SELECT count(DISTINCT subject) AS n FROM attempt WHERE subject LIKE 'pause|%'",
+      ),
+    ).toEqual({ n: 2 })
+    await admin.post('/staff/admin/users/', { status: 'locked' })
+    expect(vm(admin.calls, 'admin.users').rows.map((r) => r.id)).toEqual([id])
+    // 15 minutes on, the pause and the lock are over.
+    await admin.db.prepare('UPDATE attempt SET at = at - 901').run()
+    await admin.post('/staff/admin/users/', { status: 'locked' })
+    expect(vm(admin.calls, 'admin.users').rows).toEqual([])
+  })
+})
+
 describe('cr-8-T38: the audit log view (R88, BA-79, R58)', () => {
   it('BA-79: an assistant opens a record and changes its phone, the admin exports: the view shows the three lines with the field and not the number; sign-ins ok and wrong are listed', async () => {
     const admin = await portalAs(d1(), 'admin')

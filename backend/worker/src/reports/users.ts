@@ -4,15 +4,17 @@
 // name, sign-in or email (`q`), 50 a page.
 //
 // "Locked" (change request lockout-keyed-by-typed-login): R55's all-clients pause is a row in
-// `attempt` keyed by the keyed hash of the sign-in as typed, never by login id. A login is locked
-// while a pause row is live for one of the forms it signs in with: its sign-in, its email, and
-// `login:<id>` (the password change's form). The live pause rows are read first; with none (the
-// usual case) nobody is locked and nothing is hashed.
+// `attempt` keyed by the keyed hash of the sign-in as typed, never by login id. (cr-8-sit4-
+// performance-1) When a pause row is written for a typed sign-in that is a login's, a lock row
+// with that login's id is written beside it (db/staff.ts, wrongSignInStatements); a login is
+// locked while one of its lock rows is live. One indexed read, no hashing.
+//
+// (cr-8-sit4-functional-2) A login's name, shown and searched: its own name, else the name on its
+// own (self-linked) record, read when the page is built, else its sign-in.
 import {
   cleanText,
   normaliseDigits,
   one,
-  signInKind,
   toInstant,
   toSlotValue,
   type CoreLang,
@@ -24,9 +26,10 @@ import {
   type Role,
   type UserRowVM,
 } from '@clinic/shared/core'
-import { subjectOf, PAUSE_SECONDS } from '../auth/sign-in.js'
+import { PAUSE_SECONDS } from '../auth/sign-in.js'
 import type { D1Database } from '../bindings.js'
-import { all, first } from '../db/index.js'
+import { all, displayName, first, LOCK_PREFIX, selfNameSql } from '../db/index.js'
+import { dateRange, type DateRange } from './filter.js'
 
 export const USERS_PER_PAGE = 50
 
@@ -37,20 +40,30 @@ export interface UsersFilter {
   role: Role | null
   status: LoginStatus | null
   q: string
+  /** (1.12.0) Created between two Tehran dates, inclusive (R84, P16): UTC seconds. */
+  created: DateRange
 }
 
-export const NO_FILTER: UsersFilter = { role: null, status: null, q: '' }
+export const NO_FILTER: UsersFilter = {
+  role: null,
+  status: null,
+  q: '',
+  created: { from: null, to: null },
+}
 
-/** UsersFilterForm (openapi): role and status from their enums, `q` up to 80 code points. */
+/** UsersFilterForm (openapi 1.12.0): role and status from their enums, `q` up to 80 code points,
+ *  created from and to as three fields each. Every field sent is refilled. */
 export function usersFilterForm(
   body: FormBody,
+  lang: CoreLang,
 ):
   | { ok: true; filter: UsersFilter; values: FormValues }
   | { ok: false; values: FormValues; errors: FieldError[] } {
   const roleText = one(body, 'role')
   const statusText = one(body, 'status')
   const q = cleanText(normaliseDigits(one(body, 'q')))
-  const values: FormValues = { role: roleText, status: statusText, q }
+  const dates = dateRange(body, lang)
+  const values: FormValues = { role: roleText, status: statusText, q, ...dates.values }
   const role = ROLES.find((r) => r === roleText) ?? null
   const status = STATUSES.find((s) => s === statusText) ?? null
   const errors: FieldError[] = [
@@ -61,9 +74,10 @@ export function usersFilterForm(
       ? [{ field: 'status' as const, code: 'invalid' as const }]
       : []),
     ...(Array.from(q).length > 80 ? [{ field: 'q' as const, code: 'too_long' as const }] : []),
+    ...dates.errors,
   ]
   if (errors.length > 0) return { ok: false, values, errors }
-  return { ok: true, filter: { role, status, q }, values }
+  return { ok: true, filter: { role, status, q, created: dates.range }, values }
 }
 
 /** The names of the filters set, for the export's audit line (never their values). */
@@ -72,6 +86,8 @@ export function filterNames(f: UsersFilter): string[] {
     ...(f.role === null ? [] : ['role']),
     ...(f.status === null ? [] : ['status']),
     ...(f.q === '' ? [] : ['q']),
+    ...(f.created.from === null ? [] : ['from']),
+    ...(f.created.to === null ? [] : ['to']),
   ]
 }
 
@@ -88,57 +104,48 @@ interface UserRow {
   last_sign_in_at: number | null
   title: DoctorTitle | null
   linked: string | null
+  self_name: string
 }
 
-/** The ids of the logins whose all-clients pause is live now. */
-export async function lockedLoginIds(
-  db: D1Database,
-  now: number,
-  hashOf: (subject: string) => Promise<string>,
-): Promise<number[]> {
-  const live = await all<{ subject: string }>(
+/** The ids of the logins whose all-clients pause is live now: their lock rows, read by a range on
+ *  the index attempt_subject (`lock|` < subject < `lock}`). */
+export async function lockedLoginIds(db: D1Database, now: number): Promise<number[]> {
+  const live = await all<{ id: number }>(
     db,
-    `SELECT DISTINCT subject FROM attempt
-     WHERE kind = 'sign-in' AND subject LIKE 'pause|%' AND at > ?1`,
+    `SELECT DISTINCT CAST(substr(subject, ?3) AS INTEGER) AS id FROM attempt
+     WHERE kind = 'sign-in' AND subject > ?1 AND subject < ?2 AND at > ?4`,
+    LOCK_PREFIX,
+    `${LOCK_PREFIX.slice(0, -1)}}`,
+    LOCK_PREFIX.length + 1,
     now - PAUSE_SECONDS,
   )
-  if (live.length === 0) return []
-  const paused = new Set(live.map((r) => r.subject))
-  const logins = await all<{ id: number; sign_in: string; email: string | null }>(
-    db,
-    'SELECT id, sign_in, email FROM login',
-  )
-  const locked: number[] = []
-  for (const l of logins) {
-    const forms = [
-      subjectOf(signInKind(l.sign_in)),
-      ...(l.email === null ? [] : [subjectOf(signInKind(l.email))]),
-      `login:${String(l.id)}`,
-    ]
-    for (const form of forms) {
-      if (paused.has(`pause|${await hashOf(form)}`)) {
-        locked.push(l.id)
-        break
-      }
-    }
-  }
-  return locked
+  return live.map((r) => r.id)
 }
 
 /** The WHERE clause of a filter and its values, numbered in order. */
-function whereOf(f: UsersFilter, locked: readonly number[]): { sql: string; values: string[] } {
-  const values: string[] = []
-  const bind = (v: string) => {
+function whereOf(
+  f: UsersFilter,
+  locked: readonly number[],
+): { sql: string; values: (string | number)[] } {
+  const values: (string | number)[] = []
+  const bind = (v: string | number) => {
     values.push(v)
     return `?${String(values.length)}`
   }
   const parts: string[] = []
   if (f.role !== null) parts.push(`role = ${bind(f.role)}`)
   if (f.q !== '') {
-    const like = bind(`%${f.q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`)
-    parts.push(
-      `(${['name_fa', 'name_en', 'sign_in', 'email'].map((c) => `${c} LIKE ${like} ESCAPE '\\'`).join(' OR ')})`,
-    )
+    // (cr-8-sit4-functional-1) instr has no pattern limit (D1 refuses a LIKE pattern over 50
+    // bytes) and no wildcard: `%`, `_` and `\` are matched as typed.
+    const q = bind(f.q.toLowerCase())
+    const columns = [
+      'name_fa',
+      'name_en',
+      'sign_in',
+      "coalesce(email, '')",
+      selfNameSql('login.id'),
+    ]
+    parts.push(`(${columns.map((c) => `instr(lower(${c}), ${q}) > 0`).join(' OR ')})`)
   }
   if (f.status !== null && f.status !== 'disabled') {
     const ids = `id IN (SELECT value FROM json_each(${bind(JSON.stringify(locked))}))`
@@ -148,6 +155,8 @@ function whereOf(f: UsersFilter, locked: readonly number[]): { sql: string; valu
     if (f.status === 'active') parts.push(`status = 'active' AND must_change = 0 AND NOT ${ids}`)
   }
   if (f.status === 'disabled') parts.push("status = 'disabled'")
+  if (f.created.from !== null) parts.push(`created_at >= ${bind(f.created.from)}`)
+  if (f.created.to !== null) parts.push(`created_at < ${bind(f.created.to)}`)
   return { sql: parts.length === 0 ? '' : `WHERE ${parts.join(' AND ')}`, values }
 }
 
@@ -171,7 +180,7 @@ export async function usersPage(
            last_sign_in_at
          FROM login ${where.sql} ORDER BY role = 'patient', id ${limit}
        )
-       SELECT c.*, d.title,
+       SELECT c.*, d.title, ${selfNameSql('c.id')} AS self_name,
          (SELECT group_concat(n.number, ' ') FROM login_patient lp
             JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = c.id) AS linked
        FROM chosen c LEFT JOIN doctor d ON d.login_id = c.id
@@ -194,7 +203,7 @@ function statusOf(r: UserRow, locked: ReadonlySet<number>): LoginStatus {
 export function userRowVM(r: UserRow, lang: CoreLang, locked: ReadonlySet<number>): UserRowVM {
   return {
     id: r.id,
-    name: (lang === 'fa' ? r.name_fa : r.name_en) || r.sign_in,
+    name: displayName(r, lang),
     role: r.role,
     title: r.title,
     signIn: r.sign_in,

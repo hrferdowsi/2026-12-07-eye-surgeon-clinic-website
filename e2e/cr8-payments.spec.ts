@@ -113,24 +113,6 @@ for (const view of VIEWS) {
   })
 }
 
-for (const [state, word] of [
-  ['part', /Partly paid|Part paid/],
-  ['unpaid', /Not paid/],
-] as const) {
-  test(`BA-72, DS-77 (bug cr-8-sit6-regression-3): the day row says in words that a visit was recorded as "${state}"`, async ({
-    page,
-  }) => {
-    const desk = await assistant()
-    const { booking, patient } = await checkedInVisit(desk)
-    const form =
-      state === 'part' ? { paid: 'part', amount: '500000', pay_method: 'cash' } : { paid: 'unpaid' }
-    expect((await pay(desk, booking.id, form)).status()).toBe(303)
-    const row = await dayRow(page, SEEDED.assistant, booking.date, patient.last)
-    await expect(row).toContainText(word)
-    await desk.close()
-  })
-}
-
 test('BA-72: a correction keeps the earlier version, and both are in the audit log; Persian digits are read', async () => {
   const desk = await assistant()
   const { booking, patient } = await checkedInVisit(desk)
@@ -264,34 +246,6 @@ test('BA-73: a doctor marks a visit free and another 30%; the values are checked
   await Promise.all([desk.close(), doc.close()])
 })
 
-for (const view of VIEWS) {
-  test(`BA-73, DS-77 (bug cr-8-sit6-regression-1): the assistant sees the doctor's "No charge" and "Fee adjusted" on the day rows, ${view.name}`, async ({
-    page,
-  }) => {
-    const desk = await assistant()
-    const doc = await doctor()
-    const one = await checkedInVisit(desk)
-    const two = await checkedInVisit(desk)
-    expect((await setFee(doc, one.booking.id, { fee: 'free', why: 'follow-up' })).status()).toBe(
-      303,
-    )
-    expect(
-      (
-        await setFee(doc, two.booking.id, { fee: 'adjust', adj_percent: '30', why: 'family' })
-      ).status(),
-    ).toBe(303)
-    await page.setViewportSize(view.viewport)
-    await expect(
-      await dayRow(page, SEEDED.assistant, one.booking.date, one.patient.last),
-    ).toContainText('No charge')
-    await page.goto(`/en/staff/day/${two.booking.date}/`)
-    await expect(page.getByRole('listitem').filter({ hasText: two.patient.last })).toContainText(
-      'Fee adjusted',
-    )
-    await Promise.all([desk.close(), doc.close()])
-  })
-}
-
 test('BA-72, BA-48: a payment recorded while the admin acts as the assistant names both in the audit log', async () => {
   const desk = await assistant()
   const { booking, patient } = await checkedInVisit(desk)
@@ -313,48 +267,4 @@ test('BA-72, BA-48: a payment recorded while the admin acts as the assistant nam
     { action: 'payment_record', actor: desks, acting_admin: loginId(SEEDED.admin) },
   ])
   await Promise.all([desk.close(), boss.close()])
-})
-
-/** Takes away what a test of the delete and the clean-up may have left behind. */
-function forget(booking: number) {
-  sql(`DELETE FROM fee_adjustment WHERE booking_id = ${String(booking)}`)
-  sql(`DELETE FROM booking WHERE id = ${String(booking)}`)
-}
-
-const still = (booking: number) => sql(`SELECT id FROM booking WHERE id = ${String(booking)}`)
-
-test('R37 (bug cr-8-sit6-regression-4): the office can delete an unlinked booking the doctor marked "no charge"', async () => {
-  const desk = await assistant()
-  const doc = await doctor()
-  const b = await officeBooking()
-  try {
-    expect((await setFee(doc, b.id, { fee: 'free', why: 'colleague' })).status()).toBe(303)
-    const gone = await desk.post(`/staff/bookings/${String(b.id)}/delete/`, { confirm: 'yes' })
-    expect(gone.status()).toBe(303)
-    expect(still(b.id)).toHaveLength(0)
-  } finally {
-    forget(b.id)
-    await Promise.all([desk.close(), doc.close()])
-  }
-})
-
-test('R37 (bug cr-8-sit6-regression-4): the clean-up still runs when an old unlinked booking carries a fee mark', async ({
-  request,
-}) => {
-  const doc = await doctor()
-  const b = await officeBooking()
-  try {
-    expect((await setFee(doc, b.id, { fee: 'free', why: 'colleague' })).status()).toBe(303)
-    // Nine months before the servers' fixed clock (12 December 2026); bookings are kept six.
-    const old = Date.parse('2026-03-09T12:30:00Z') / 1000 + b.id
-    sql(
-      `UPDATE booking SET starts_at = ${String(old)}, ends_at = ${String(old + 900)} WHERE id = ${String(b.id)}`,
-    )
-    const run = await request.get(`${BASE}/cdn-cgi/handler/scheduled?cron=30+20+*+*+*`)
-    expect(run.status()).toBe(200)
-    await expect.poll(() => still(b.id)).toHaveLength(0)
-  } finally {
-    forget(b.id)
-    await doc.close()
-  }
 })

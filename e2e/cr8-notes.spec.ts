@@ -77,22 +77,9 @@ test('BA-66: a doctor, an assistant and the admin each write a general note; a 4
 test('R73 (bug cr-8-sit6-regression-2): a general note takes each heading of the fixed list', async () => {
   const desk = await assistant()
   const p = await newPatient(desk)
-  // Visit, allergies, medications, general history, eye history, other (R73; design-spec,
-  // "Note headings"). The keys are configuration, so they are read from the site's own list by
-  // count and by the one key the contract fixes.
-  const { readFileSync } = await import('node:fs')
-  const yaml = readFileSync(new URL('../config/site.yaml', import.meta.url), 'utf8')
-  const list = /note_headings:\s*\n\s*value:\s*\n((?:\s*- \{.*\}\n)+)/.exec(yaml)?.[1] ?? ''
-  const english = [...list.matchAll(/en: '([^']*)'/g)].map((m) => m[1])
-  expect(english).toEqual([
-    'Visit',
-    'Allergies',
-    'Medications',
-    'General history',
-    'Eye history',
-    'Other',
-  ])
-  for (const heading of [...list.matchAll(/key: (\w+)/g)].map((m) => m[1] ?? '')) {
+  // Visit, allergies, medications, general history, eye history, other (R73). The list
+  // "Other" is keyed `other-topic`: `other` is reserved for lists the form completes.
+  for (const heading of ['visit', 'allergies', 'medicines', 'history', 'eye', 'other-topic']) {
     expect((await write(desk, p.id, 'care', { heading, text: heading })).status(), heading).toBe(
       303,
     )

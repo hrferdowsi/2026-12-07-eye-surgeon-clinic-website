@@ -123,11 +123,13 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!form.ok) return editPage(ctx, lang, 422, found, form.values, form.errors)
       const d = form.data
       if (found.kind === 'request') {
-        await editRequest(ctx.db, found.row.id, {
-          name: d.name,
-          phone: d.phone?.e164 ?? null,
-          note: d.note,
-        })
+        await editRequest(
+          ctx.db,
+          found.row.id,
+          { name: d.name, phone: d.phone?.e164 ?? null, note: d.note },
+          // (1.12.0 P14, change request request-edit-delete-audit) Field names only.
+          [audit(ctx, 'request_edit', { fields: ['name', 'phone', 'note'], afterChange: true })],
+        )
       } else {
         await editBooking(
           ctx.db,
@@ -173,7 +175,9 @@ function register(routes: RouteTable, lang: CoreLang): void {
           ? await deleteBooking(ctx.db, found.row.id, [
               audit(ctx, 'booking_delete', { afterChange: true }),
             ])
-          : await deleteRequest(ctx.db, found.row.id)
+          : await deleteRequest(ctx.db, found.row.id, [
+              audit(ctx, 'request_delete', { afterChange: true }),
+            ])
       if (!gone) {
         const now = found.kind === 'booking' ? await bookingById(ctx.db, found.row.id) : null
         if (now !== null && now.patient_id !== null) return deletePage(ctx, lang, found, 409)

@@ -55,7 +55,8 @@ const CONTRACT: [RegExp, string[]][] = [
   [/^\/staff\/(bookings|requests)\/\d+\/edit\/$/, ['age', 'child', 'csrf', 'name', 'note', 'tel']],
   [/^\/staff\/(bookings|requests)\/\d+\/delete\/$/, ['csrf']],
   [/^\/staff\/requests\/\d+\/(called|closed)\/$/, ['csrf']],
-  [/^\/staff\/closures\/$/, ['back', 'csrf', 'date', 'from', 'note', 'span', 'to']],
+  // (cr-8) ClosureForm gains `doctor`: empty closes the whole office (bug cr-8-T29-regression-2).
+  [/^\/staff\/closures\/$/, ['back', 'csrf', 'date', 'doctor', 'from', 'note', 'span', 'to']],
   [/^\/staff\/closures\/\d+\/reopen\/$/, ['csrf']],
 ]
 

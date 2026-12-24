@@ -73,7 +73,7 @@ Shown on the site now; each needs the doctor to confirm it.
 | `portal.hospitals` | `[{"key":"negah","fa":"بیمارستان چشم‌پزشکی نگاه","en":"Negah Eye Hospital"}]` | R93 surgery place; business-plan.md section 9 items 5 and 27 (Negah, class 2; "other" is added by the form) |
 | `portal.follow_up_days` | `[1,7,30,90]` | R94; the doctor confirms the check-up days; business-plan.md section 9 item 27 |
 | `portal.stage_lines` | `{}` | R95; unset renders nothing until the doctor writes them; business-plan.md section 9 item 27 |
-| `portal.note_headings` | `[{"key":"allergies","fa":"حساسیت‌ها","en":"Allergies"},{"key":"history","fa":"سابقهٔ بیماری","en":"Medical history"},{"key":"medicines","fa":"داروها","en":"Medicines"},{"key":"examination","fa":"معاینه","en":"Examination"},{"key":"plan","fa":"برنامهٔ درمان","en":"Treatment plan"}]` | R73; `allergies` is required (the allergy mark) |
+| `portal.note_headings` | `[{"key":"visit","fa":"ویزیت","en":"Visit"},{"key":"allergies","fa":"حساسیت‌ها","en":"Allergies"},{"key":"medicines","fa":"داروها","en":"Medications"},{"key":"history","fa":"سابقهٔ عمومی","en":"General history"},{"key":"eye","fa":"سابقهٔ چشم","en":"Eye history"},{"key":"other-topic","fa":"دیگر","en":"Other"}]` | R73 and design-spec words table "Note headings (R73)", in that order (bug cr-8-sit6-regression-2); "Other" is keyed `other-topic` because `other` is reserved for lists the form completes; `allergies` is required (the allergy mark) |
 | `portal.satisfaction_days` | `14` | R96; the mockups win (changes/cr-8/request.md, manager decision 2) |
 | `portal.satisfaction` | `true` | R96; the doctor may turn the question off (content/to-confirm.md item 97); business-plan.md section 9 item 27 |
 | `portal.signup_daily_ceiling` | `40` | R52 |

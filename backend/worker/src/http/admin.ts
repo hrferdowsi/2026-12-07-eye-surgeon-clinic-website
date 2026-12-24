@@ -53,7 +53,7 @@ import { idOf, onlyMethods } from './staff-kit.js'
 
 const instant = (seconds: number) => toInstant(new Date(seconds * 1000))
 
-function authorOf(
+export function authorOf(
   people: ReadonlyMap<number, PersonRow>,
   lang: CoreLang,
   login: number,

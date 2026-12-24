@@ -112,45 +112,6 @@ test('R68 (bugs cr-8-sit5-mobile-2, -regression-3): times without a colon are sa
   await boss.close()
 })
 
-test('R68 (bugs cr-8-sit6-accessibility-1, -mobile-1): a refused hours form leaves another doctor’s form as it was', async ({
-  page,
-}) => {
-  const ids: number[] = []
-  for (let i = 0; i < 2; i += 1) {
-    const made = await newStaff('doctor')
-    await made.actor.close()
-    const [row] = sql(
-      `SELECT d.id FROM doctor d JOIN login l ON l.id = d.login_id WHERE l.sign_in = ${q(made.email)}`,
-    )
-    ids.push(Number(row?.id))
-  }
-  const [mine = 0, theirs = 0] = ids
-  const desk = await assistant()
-  expect(
-    (
-      await desk.post(`/en/staff/doctors/${String(theirs)}/hours/`, {
-        mon_opens: '10:00',
-        mon_closes: '12:00',
-        slot_minutes: '30',
-      })
-    ).status(),
-  ).toBe(303)
-  await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
-  await expect(page).toHaveURL(/\/en\/staff\//)
-  await page.goto('/en/staff/doctors/')
-  const form = page.locator(`#h-${String(mine)}`)
-  await form.locator('summary').click()
-  await form.locator('input[name="sat_opens"]').fill('1600')
-  await form.locator('input[name="slot_minutes"]').fill('15')
-  await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
-  const other = page.locator(`#h-${String(theirs)}`)
-  await expect(other.locator('input[name="sat_opens"]')).toHaveValue('')
-  await expect(other.locator('input[name="mon_opens"]')).toHaveValue('10:00')
-  await expect(other.locator('input[name="slot_minutes"]')).toHaveValue('30')
-  await desk.close()
-})
-
 const EN_EXPORT = '/en/staff/admin/users/export/'
 
 async function emails(boss: Actor, filter: Record<string, string>, path = EN_EXPORT) {

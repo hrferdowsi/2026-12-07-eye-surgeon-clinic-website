@@ -4,6 +4,8 @@
 import { registerAct } from './act.js'
 import { registerAdmin } from './admin.js'
 import { registerCheckIn } from './check-in.js'
+import { registerPayments } from './payments.js'
+import { registerNotes } from './notes.js'
 import { registerDoctors } from './doctors.js'
 import { registerLinks } from './links.js'
 import { registerPatients } from './patients.js'
@@ -41,6 +43,8 @@ export function registerStaff(routes: RouteTable): void {
   registerStaffDay(routes)
   // (cr-8-T18) Before the cr-7 booking routes: check-in, link, new record at the desk, state.
   registerCheckIn(routes)
+  // (cr-8-T25) Payments and fees, and the record's visits section.
+  registerPayments(routes)
   registerStaffBookings(routes)
   registerStaffEdit(routes)
   registerStaffRequests(routes)
@@ -48,6 +52,8 @@ export function registerStaff(routes: RouteTable): void {
   registerStaffWeek(routes)
   registerDoctors(routes)
   registerPatients(routes)
+  // (cr-8-T26) Notes on a record, and the shared notes on the portal's "my records".
+  registerNotes(routes)
   registerLinks(routes)
   registerPortal(routes)
   registerAdmin(routes)
