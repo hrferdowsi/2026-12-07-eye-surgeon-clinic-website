@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addPersonForm,
+  changeRequestForm,
   feeForm,
   fromJalali,
   hoursForm,
@@ -112,6 +113,16 @@ describe('R60 national code and postal code', () => {
     expect(nationalCodeValid(NATIONAL_CODES.wrongCheck)).toBe(false)
     expect(nationalCodeValid(NATIONAL_CODES.allSame)).toBe(false)
     expect(nationalCodeValid('123456789')).toBe(false)
+  })
+
+  it('a change request does not need a mobile number or an email (bug cr-8-sit7-functional-3); the record form does', () => {
+    const child = { first: 'a', last: 'b', city: 'Shiraz' }
+    expect(changeRequestForm(config, child, 'fa').ok).toBe(true)
+    const r = recordForm(config, child, 'fa')
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.errors).toContainEqual({ field: 'tel', code: 'required' })
+    const bad = changeRequestForm(config, { ...child, tel: '12' }, 'fa')
+    expect(bad.ok).toBe(false)
   })
 
   it('the record form says `checksum` for a wrong check digit and `invalid` for a 9-digit postal code', () => {
