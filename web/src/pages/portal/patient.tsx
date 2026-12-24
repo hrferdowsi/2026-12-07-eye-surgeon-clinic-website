@@ -348,7 +348,7 @@ export function PortalHomePage({
             {t.book}
           </a>
         )}
-        <a className="btn btn--line" href={telHref(ctx.config.office.phone)}>
+        <a className="btn btn--line btn--wrap" href={telHref(ctx.config.office.phone)}>
           <Icon name="phone" />
           {t.phone} <bdi dir="ltr">{formatPhone(ctx.config.office.phone, lang)}</bdi>
         </a>

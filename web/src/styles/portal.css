@@ -716,15 +716,23 @@ html[lang='en'] .signin bdi {
   font-size: 1.125rem;
   font-weight: 800;
 }
-/* (bug cr-8-sit7-mobile-4) Day, month and year on one row at 360 px, as patient.fa.html#add-person. */
+/* (bug cr-8-sit7-mobile-4) Day, month and year on one row at 360 px, as patient.fa.html#add-person;
+   with the text enlarged they wrap rather than cut a box. */
 .date3 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.4fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   max-width: 28rem;
 }
 .date3 > .field {
+  flex: 1 1 4rem;
   min-width: 0;
+}
+.date3 > .field:nth-child(2) {
+  flex: 2 1 8rem;
+}
+.date3 > .field:nth-child(3) {
+  flex: 1.4 1 5rem;
 }
 /* (cr-8-T15a) A similar record (staff.fa.html#similar): its button under the details, never
    beside them, so the name and the marks keep the row's width on a phone. */
@@ -921,6 +929,7 @@ p.people__card {
 /* DS-52: a name wraps rather than push the page sideways at 200% text. */
 .pnext bdi,
 .people__card bdi,
+.pcard bdi,
 .portal-main h1 bdi {
   white-space: normal;
   overflow-wrap: anywhere;
