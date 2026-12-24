@@ -28,14 +28,14 @@ type Talk = Extract<RecordSection, { section: 'talk' }>
 const TEXT_MAX = 4000
 
 /** An author as staff read them: "You", the name, or the acting admin for the name (R75). */
-function authorName(w: NotesDict, a: AuthorVM, me: string | null): string {
+export function authorName(w: NotesDict, a: AuthorVM, me: string | null): string {
   const name = a.login.name
   if (a.actingAdmin !== null) return w.actingFor(a.actingAdmin.name, name)
   return me !== null && name === me ? w.you : name
 }
 
 /** The form state of a section as the staff form parts read it. */
-function formOf(
+export function formOf(
   w: NotesDict,
   prefix: string,
   form: { values: StaffForm['values']; errors: readonly FieldError[] },
@@ -53,7 +53,7 @@ function formOf(
 }
 
 /** The writing box with its "who sees this" line above it (DS-73) and its length. */
-function Box({
+export function Box({
   f,
   label,
   sees,
@@ -111,7 +111,7 @@ function Box({
 }
 
 /** An entry's controls (R75, R78): only those the session may use. */
-function Controls({
+export function Controls({
   id,
   text,
   can,
@@ -189,7 +189,7 @@ function Controls({
 }
 
 /** One entry's text: a withdrawn one struck through, with the word in its head (DS-74). */
-function Text({ text, withdrawn }: { text: string; withdrawn: boolean }): ReactElement {
+export function Text({ text, withdrawn }: { text: string; withdrawn: boolean }): ReactElement {
   return (
     <p>
       <bdi dir="auto">{withdrawn ? <s>{text}</s> : text}</bdi>
@@ -197,7 +197,7 @@ function Text({ text, withdrawn }: { text: string; withdrawn: boolean }): ReactE
   )
 }
 
-function Head({ children }: { children: ReactNode }): ReactElement {
+export function Head({ children }: { children: ReactNode }): ReactElement {
   return <p className="entry__head">{children}</p>
 }
 

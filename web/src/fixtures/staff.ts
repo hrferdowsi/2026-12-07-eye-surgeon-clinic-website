@@ -20,6 +20,7 @@ import {
   type StaffDayVM,
   type StaffDoctorsVM,
   type StaffLinkVM,
+  type StaffMessageVM,
   type StaffNewPatientVM,
   type StaffRecordVM,
   type StaffRef,
@@ -1242,6 +1243,38 @@ function noteStates(
   })
   const msgCan = { edit: true, withdraw: true, versions: false }
   const msgNone = { edit: false, withdraw: false, versions: false }
+  const thread: [StaffMessageVM, StaffMessageVM] = [
+    {
+      id: 321,
+      threadId: 21,
+      at: '2026-12-09T07:50:00Z',
+      author: by(sec),
+      to: dr,
+      patient: null,
+      text: fa
+        ? 'بیمارستان برای ۲۸ آذر جا دارد. تأیید می‌کنید؟'
+        : 'The hospital has a place on 19 December. Do you agree?',
+      edited: false,
+      withdrawn: false,
+      unread: false,
+      can: msgCan,
+    },
+    {
+      id: 322,
+      threadId: 21,
+      at: '2026-12-09T16:15:00Z',
+      author: by(dr),
+      to: sec,
+      patient: null,
+      text: fa
+        ? 'بله. به بیمار بگویید آزمایش‌ها را تا ۲۵ آذر بیاورد.'
+        : 'Yes. Ask the patient to bring the tests by 16 December.',
+      edited: false,
+      withdrawn: false,
+      unread: true,
+      can: msgNone,
+    },
+  ]
   return [
     {
       id: 'record-care',
@@ -1466,6 +1499,140 @@ function noteStates(
                 : 'The patient answers the phone in the morning.',
             },
           ],
+        }),
+    },
+    // (cr-8-T35, S55, DS-76, change request record-section-counts) the counts on the
+    // record's section names, the Messages section and one thread
+    {
+      id: 'record-messages-counts',
+      label: 'cr-8-T35, DS-76 (1.16.0): counts on the section names',
+      render: (r) =>
+        r.staffPortal.record({
+          ...vm('assistant', {
+            section: 'messages',
+            form: empty,
+            staff: [dr, opt, admin],
+            messages: [thread[1]],
+          }),
+          counts: { messages: 1, talk: 2, care: 0 },
+        }),
+    },
+    {
+      id: 'staff-messages',
+      label: 'cr-8-T35, S55, DS-76: new replies from patients and messages from colleagues',
+      render: (r) =>
+        r.staffPortal.messages({
+          chrome: chromeOf('assistant'),
+          staff: [dr, opt, admin],
+          form: empty,
+          patientReplies: [
+            {
+              id: 332,
+              at: '2026-12-10T04:45:00Z',
+              author: {
+                login: { id: 41, patient: true, name: `${patient.first} ${patient.last}` },
+                actingAdmin: null,
+              },
+              fromPatient: true,
+              mine: false,
+              isQuestion: false,
+              answered: true,
+              text: fa ? 'بله، دوشنبه می‌آورم.' : 'Yes, I will bring them on Monday.',
+              edited: false,
+              withdrawn: false,
+              patient,
+            },
+            {
+              id: 333,
+              at: '2026-12-09T18:10:00Z',
+              author: {
+                login: { id: 42, patient: true, name: fa ? 'رضا نمونه' : 'Reza Sample' },
+                actingAdmin: null,
+              },
+              fromPatient: true,
+              mine: false,
+              isQuestion: false,
+              answered: false,
+              text: fa
+                ? 'نتیجهٔ آزمایش را روز ویزیت همراه بیاورم؟'
+                : 'Should I bring the test result on the day of the visit?',
+              edited: false,
+              withdrawn: false,
+              patient: {
+                id: 43,
+                number: '10482',
+                first: fa ? 'رضا' : 'Reza',
+                last: fa ? 'نمونه' : 'Sample',
+              },
+            },
+          ],
+          threads: [
+            { ...thread[1], patient },
+            {
+              id: 341,
+              threadId: 24,
+              at: '2026-12-08T06:35:00Z',
+              author: by(admin),
+              to: null,
+              patient: null,
+              text: fa
+                ? 'چهارشنبه ۲۵ آذر مطب بسته است.'
+                : 'The office is closed on Wednesday 16 December.',
+              edited: false,
+              withdrawn: false,
+              unread: false,
+              can: msgNone,
+            },
+          ],
+        }),
+    },
+    {
+      id: 'staff-messages-empty',
+      label: 'cr-8-T35, S55: no new message',
+      render: (r) =>
+        r.staffPortal.messages({
+          chrome: chromeOf('assistant'),
+          staff: [dr, opt, admin],
+          form: empty,
+          patientReplies: [],
+          threads: [],
+        }),
+    },
+    {
+      id: 'staff-messages-refused',
+      label: 'cr-8-T35, S55: a new message without addressee or text',
+      render: (r) =>
+        r.staffPortal.messages({
+          chrome: chromeOf('assistant'),
+          staff: [dr, opt, admin],
+          form: formOf({
+            errors: [
+              { field: 'to', code: 'required' },
+              { field: 'text', code: 'required' },
+            ],
+          }),
+          patientReplies: [],
+          threads: [],
+        }),
+    },
+    {
+      id: 'staff-thread',
+      label: 'cr-8-T35, BA-69: one thread with its reply box',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: chromeOf('assistant'),
+          form: empty,
+          messages: thread.map((m) => ({ ...m, patient })),
+        }),
+    },
+    {
+      id: 'staff-thread-refused',
+      label: 'cr-8-T35: a reply without text',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: chromeOf('assistant'),
+          form: formOf({ errors: [{ field: 'text', code: 'required' }] }),
+          messages: thread.map((m) => ({ ...m, patient })),
         }),
     },
   ]
