@@ -539,13 +539,8 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
             notice stands in place of the button. Shown by forms.js when the reason is chosen,
             and by the server's 422 without script. */}
         {routineHere ? (
-          <div role="status">
-            <div
-              data-routine=""
-              id="routine-notice"
-              tabIndex={-1}
-              hidden={routineRefused ? undefined : true}
-            >
+          <div role="status" id="routine-notice" tabIndex={-1}>
+            <div data-routine="" hidden={routineRefused ? undefined : true}>
               <RoutineNotice
                 ctx={ctx}
                 bookable={vm.routineBookable ?? false}
