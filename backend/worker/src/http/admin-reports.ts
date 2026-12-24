@@ -9,6 +9,7 @@ import {
   tehranDate,
   toInstant,
   type CoreLang,
+  type AdminUsersVM,
   type FieldError,
   type FormValues,
 } from '@clinic/shared/core'
@@ -62,6 +63,7 @@ async function usersView(
   filter: UsersFilter,
   values: FormValues,
   errors: FieldError[] = [],
+  form?: AdminUsersVM['form'],
 ): Promise<Response> {
   const locked = await lockedOf(ctx)
   let page = wanted
@@ -88,8 +90,20 @@ async function usersView(
       filter: values,
       // (1.13.0, change request admin-filter-errors) [] unless the filter answered 422.
       errors,
+      ...(form === undefined ? {} : { form }),
     }),
   )
+}
+
+/** (1.18.0, bugs cr-8-sit10-accessibility-1, -mobile-3) The users table's first page, unfiltered,
+ *  answering a row's form: a users op's 409 (`form.problem`) or a new password's 422. */
+export function usersWithForm(
+  ctx: Ctx,
+  lang: CoreLang,
+  status: number,
+  form: NonNullable<AdminUsersVM['form']>,
+): Promise<Response> {
+  return usersView(ctx, lang, status, 1, 'last', NO_FILTER, {}, [], form)
 }
 
 async function auditView(

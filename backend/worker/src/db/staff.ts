@@ -422,6 +422,24 @@ export async function actableLogins(db: D1Database, max: number): Promise<Actabl
   return [...staff, ...(await all<ActableLoginRow>(db, actableSql('patient'), max - staff.length))]
 }
 
+/** (1.18.0, bug cr-8-c15-regression-1) One login as the act page lists it, whatever its role and
+ *  status (the page names an admin or a closed one as a problem); null when there is none. */
+export async function actableLoginById(
+  db: D1Database,
+  id: number,
+): Promise<ActableLoginRow | null> {
+  return first<ActableLoginRow>(
+    db,
+    `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
+       l.last_sign_in_at, d.title, ${selfNameSql('l.id')} AS self_name,
+       (SELECT group_concat(n.number) FROM login_patient lp
+          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
+     FROM login l LEFT JOIN doctor d ON d.login_id = l.id
+     WHERE l.id = ?1`,
+    id,
+  )
+}
+
 /** Exported for the rows-read test only. In SQLite a NULL sorts last in DESC order. */
 export const actableSql = (who: 'staff' | 'patient'): string => `WITH chosen AS MATERIALIZED (
        SELECT id, sign_in, email, role, name_fa, name_en, status, created_at, last_sign_in_at
