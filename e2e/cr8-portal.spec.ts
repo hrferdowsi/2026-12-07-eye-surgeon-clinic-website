@@ -523,17 +523,27 @@ test('BA-47: by direct request, no session and a staff session reach no patient 
   await Promise.all([desk.close(), stranger.close(), p.actor.close()])
 })
 
-test('BA-75, DS-78 (bug cr-8-T37-regression-1): a waiting change of landline has its line on the details page, marked', async ({
+test('BA-75, DS-78 (bug cr-8-T37-regression-1): landline, passport number, nationality and sex each have a line, "Not given" when empty, and a waiting change is marked', async ({
   page,
 }) => {
   const desk = await assistant()
   const p = await patientWithLogin(desk)
+  await signedIn(page, p.number, p.password, '/en')
+  await page.goto('/en/portal/details/')
+  /** The value of a term: the definition that follows it. */
+  const line = (term: string) =>
+    page
+      .getByRole('term')
+      .filter({ hasText: new RegExp(`^${term}$`) })
+      .locator('xpath=following-sibling::*[1]')
+  for (const term of ['Landline', 'Passport number', 'Nationality', 'Sex']) {
+    await expect(line(term), term).toHaveText('Not given')
+  }
   expect(
     (await p.actor.post('/portal/details/change/', { landline: '02188000000' })).status(),
   ).toBe(303)
-  await signedIn(page, p.number, p.password, '/en')
-  await page.goto('/en/portal/details/')
-  await expect(page.getByRole('term').filter({ hasText: 'Landline' })).toHaveCount(1)
-  await expect(page.getByRole('main')).toContainText('Change waiting for approval')
+  await page.reload()
+  await expect(line('Landline')).toContainText('Change waiting for approval')
+  await expect(line('Sex')).toHaveText('Not given')
   await Promise.all([desk.close(), p.actor.close()])
 })
