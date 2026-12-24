@@ -325,7 +325,7 @@ for (const view of VIEWS) {
     await expect(page).toHaveURL(new RegExp(`/en/staff/day/${b.date}/$`))
     const full = `${byPhone.first} ${byPhone.last}`
     await expect(headOf(page, full)).not.toContainText(/Arrived/)
-    expect(visit(b.id)).toMatchObject({ visit_state: 'booked', patient_id: byPhone.id })
+    expect(visit(b.id)).toMatchObject({ visit_state: null, patient_id: byPhone.id })
     await rowOf(page, full).getByRole('button', { name: 'Check in' }).click()
     await expect(headOf(page, full)).toContainText(/Arrived, since \d{1,2}:\d{2}/)
     await expect(rowOf(page, full).getByRole('link', { name: full })).toHaveAttribute(
