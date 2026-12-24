@@ -322,9 +322,17 @@ describe('cr-8-T11: links on the record (R65, R66, BA-47, BA-58)', () => {
     expect(vm(assistant.calls, 'staffPortal.record').body).toMatchObject({
       form: { problem: 'already_linked' },
     })
+    // (1.15.0, bug cr-8-sit7-accessibility-4) A login no patient has: 422, the form again.
     expect(
       (await assistant.post(url, { op: 'add', login: '9999999', rel: 'other' })).statusCode,
-    ).toBe(404)
+    ).toBe(422)
+    expect(vm(assistant.calls, 'staffPortal.record').body).toMatchObject({
+      form: {
+        values: { login: '9999999', rel: 'other' },
+        errors: [{ field: 'login', code: 'invalid' }],
+        problem: null,
+      },
+    })
     const other = await portalAs(d1(), 'patient', assistant)
     const own = await insertPatient(assistant.db, {
       number: '2300003',
