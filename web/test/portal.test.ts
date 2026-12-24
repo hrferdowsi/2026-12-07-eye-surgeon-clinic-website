@@ -70,6 +70,8 @@ describe('cr-8-T6: every PortalRenderer function', () => {
     // (cr-8-T27) The patient pages: portal-patient.test.ts.
     for (const name of ['home', 'visits', 'cancel', 'details', 'change', 'addPerson'])
       built.add(name)
+    // (cr-8-T28) Booking and the confirmation: cr-8-t28-portal.test.ts. (`record` is above.)
+    for (const name of ['book', 'bookDone']) built.add(name)
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {

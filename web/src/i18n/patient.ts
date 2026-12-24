@@ -86,6 +86,71 @@ export interface PatientDict {
   addProblems: Record<'self_exists' | 'token_reused' | 'failed', string>
   summary: (n: string) => string
   errors: Partial<Record<string, Errors>>
+  /** (cr-8-T28) Booking from the patient page (patient.fa.html #book, #book-time, #book-done;
+   *  DS-66, DS-72; R67, R72, R91). Words from content/messages.md (cr-8) and the mockup; "W9"
+   *  where neither gives them. */
+  booking: {
+    heading: string
+    steps: string
+    stepLabels: readonly [string, string, string]
+    who: string
+    whoHint: string
+    addOther: string
+    reason: string
+    reasonRoutine: string
+    reasonPostOp: string
+    reasonOther: string
+    op: string
+    opChoices: { yes: string; no: string; unsure: string }
+    continue: string
+    timeHeading: (names: string) => string
+    change: string
+    nextFree: string
+    takeThis: string
+    chooseLegend: string
+    bookChosen: string
+    pairLead: string
+    takePair: string
+    separate: string
+    timeFor: (name: string) => string
+    choose: string
+    bookEach: string
+    routineNote: string
+    routinePhone: string
+    problems: {
+      taken: string
+      phone_limit: (name: string) => string
+      no_times: string
+      token_reused: string
+      failed: string
+    }
+    doneHeading: (names: string, many: boolean) => string
+    doneIn: (name: string) => string
+    noSms: string
+    reference: string
+    officePhone: string
+    seeVisits: string
+  }
+  /** (cr-8-T28) Messages and the medical record (patient.fa.html #record; R77, R78). */
+  rec: {
+    heading: (name: string) => string
+    talk: string
+    office: string
+    you: string
+    waiting: string
+    noMessages: string
+    withdrawn: string
+    edited: string
+    replyTo: (name: string) => string
+    write: string
+    sees: string
+    max: string
+    sendAnswer: string
+    sendMessage: string
+    shared: string
+    sharedNone: string
+    readOnly: string
+  }
 }
 
 const fa: PatientDict = {
@@ -177,6 +242,72 @@ const fa: PatientDict = {
     failed: 'فرستاده نشد. چند دقیقهٔ دیگر دوباره بفرستید یا با مطب تماس بگیرید.', // 1.14.0, cr-8-sit5-pen-01
   },
   summary: (n) => `${n} مورد را کامل کنید`,
+  booking: {
+    heading: 'گرفتن نوبت',
+    steps: 'مراحل گرفتن نوبت',
+    stepLabels: ['۱. برای چه کسی', '۲. زمان', '۳. ثبت نوبت'],
+    who: 'این نوبت برای کیست؟',
+    whoHint:
+      'برای هر نفر یک نوبت جدا ثبت می‌شود. اگر دو نفر را انتخاب کنید، دو زمان پشت سر هم پیشنهاد می‌شود.',
+    addOther: 'افزودن یک نفر دیگر',
+    reason: 'علت مراجعه',
+    reasonRoutine: 'عینک، لنز تماسی یا معاینهٔ معمول چشم',
+    reasonPostOp: 'معاینهٔ پس از عمل با دکتر فردوسی',
+    reasonOther: 'مورد دیگر یا مطمئن نیستم',
+    op: 'پزشکی گفته است که شاید به عمل نیاز باشد؟',
+    opChoices: { yes: 'بله', no: 'خیر', unsure: 'مطمئن نیستم' },
+    continue: 'ادامه: انتخاب زمان',
+    timeHeading: (names) => `زمان نوبت ${names}`,
+    change: 'تغییر',
+    nextFree: 'نزدیک‌ترین نوبت خالی',
+    takeThis: 'گرفتن این نوبت',
+    chooseLegend: 'یا زمان دیگری انتخاب کنید',
+    bookChosen: 'گرفتن نوبت در زمان انتخاب‌شده', // W9
+    pairLead: 'نزدیک‌ترین نوبت‌ها پشت سر هم',
+    takePair: 'گرفتن این نوبت‌ها',
+    separate: 'انتخاب زمان هر نفر، جدا',
+    timeFor: (name) => `زمان ${name}`,
+    choose: 'انتخاب کنید',
+    bookEach: 'گرفتن نوبت‌ها', // W9
+    routineNote:
+      'این معاینه‌ها را بینایی‌سنج مطب انجام می‌دهد و اگر لازم باشد، دکتر فردوسی هم شما را می‌بیند.',
+    routinePhone: 'برای این معاینه‌ها با مطب تماس بگیرید.',
+    problems: {
+      taken: 'این زمان چند لحظه پیش گرفته شد. زمان دیگری انتخاب کنید.',
+      phone_limit: (name) =>
+        `${name} دو نوبت در پیش دارد. برای نوبت دیگر، یکی را لغو کنید یا با مطب تماس بگیرید.`,
+      no_times: 'در ۴۵ روز آینده زمان خالی نیست. با مطب تماس بگیرید.', // W9
+      token_reused: 'این فرم یک بار فرستاده شده است. نوبت‌های خود را ببینید.', // W9
+      // (1.14.0, bug cr-8-sit5-pen-01) the per-client limit or the daily ceiling
+      failed: 'فرستاده نشد. چند دقیقهٔ دیگر دوباره بفرستید یا با مطب تماس بگیرید.',
+    },
+    doneHeading: (names, many) => (many ? `نوبت‌های ${names} ثبت شد` : `نوبت ${names} ثبت شد`),
+    doneIn: (name) => `این نوبت در پروندهٔ ${name} ثبت شد و در صفحهٔ بیمار دیده می‌شود.`,
+    noSms: 'پیامکی فرستاده نمی‌شود.',
+    reference: 'کد پیگیری',
+    officePhone: 'تلفن مطب:',
+    seeVisits: 'دیدن نوبت‌ها',
+  },
+  rec: {
+    heading: (name) => `پیام‌ها و پروندهٔ پزشکی ${name}`,
+    talk: 'پیام‌ها',
+    office: 'مطب',
+    you: 'شما',
+    waiting: 'پرسش: منتظر پاسخ شما',
+    noMessages: 'هنوز پیامی نیست. اگر پرسشی دارید، همین‌جا بنویسید.', // W9
+    withdrawn: 'این پیام پس گرفته شد.', // W9
+    edited: 'اصلاح شده',
+    replyTo: (name) => `پاسخ شما به ${name}`,
+    write: 'پیام شما به مطب', // W9
+    sees: 'چه کسی این را می‌بیند: کارکنان مطب.',
+    max: 'حداکثر ۱۰۰۰ حرف',
+    sendAnswer: 'فرستادن پاسخ',
+    sendMessage: 'فرستادن پیام', // W9
+    shared: 'پروندهٔ پزشکی: آنچه پزشک برای شما نوشته است',
+    sharedNone:
+      'هنوز چیزی از پرونده با شما به اشتراک گذاشته نشده است. پس از ویزیت، آنچه پزشک برای شما بنویسد اینجا دیده می‌شود.',
+    readOnly: 'این نوشته‌ها را فقط می‌توانید بخوانید. اگر چیزی نادرست است، در پیام به مطب بنویسید.',
+  },
   errors: {
     first: { required: 'نام را بنویسید.', too_long: 'نام بیش از ۶۰ حرف است.' },
     last: { required: 'نام خانوادگی را بنویسید.', too_long: 'نام خانوادگی بیش از ۶۰ حرف است.' },
@@ -196,6 +327,17 @@ const fa: PatientDict = {
     rel: { required: 'نسبت این فرد با خودتان را انتخاب کنید.' }, // W9
     answer: { required: 'یکی از سه پاسخ را انتخاب کنید.' }, // W9
     comment: { too_long: 'این متن بیش از ۳۰۰ حرف است.' }, // W9
+    // (cr-8-T28) W9
+    who: {
+      required: 'انتخاب کنید این نوبت برای کیست.',
+      invalid: 'انتخاب کنید این نوبت برای کیست.',
+    },
+    reason: { required: 'علت مراجعه را انتخاب کنید.', invalid: 'علت مراجعه را انتخاب کنید.' },
+    slot: {
+      required: 'برای هر نفر یک زمان انتخاب کنید.',
+      invalid: 'برای هر نفر یک زمان جدا انتخاب کنید؛ دو نفر در یک زمان نوبت نمی‌گیرند.',
+    },
+    text: { required: 'پیام را بنویسید.', too_long: 'پیام بیش از ۱۰۰۰ حرف است.' },
   },
 }
 
@@ -290,6 +432,74 @@ const en: PatientDict = {
     failed: 'This could not be sent. Try again in a few minutes, or phone the office.', // 1.14.0, cr-8-sit5-pen-01
   },
   summary: (n) => `${n} to complete`,
+  booking: {
+    heading: 'Book a visit',
+    steps: 'Steps of booking',
+    stepLabels: ['1. Who', '2. Time', '3. Booked'],
+    who: 'Who is this visit for?',
+    whoHint:
+      'Each person gets a visit of their own. If you choose two people, two times in a row are offered.',
+    addOther: 'Add another person',
+    reason: 'Reason for the visit',
+    reasonRoutine: 'Glasses, contact lenses or a routine eye check',
+    reasonPostOp: 'Check-up after an operation with Dr Ferdousi',
+    reasonOther: 'Something else, or not sure',
+    op: 'Has a doctor told you that you may need an operation?',
+    opChoices: { yes: 'Yes', no: 'No', unsure: 'Not sure' },
+    continue: 'Continue: choose a time',
+    timeHeading: (names) => `A time for ${names}`,
+    change: 'Change',
+    nextFree: 'The nearest open time',
+    takeThis: 'Book this time',
+    chooseLegend: 'Or choose another time',
+    bookChosen: 'Book the chosen time', // W9
+    pairLead: 'The nearest times in a row',
+    takePair: 'Book these times',
+    separate: 'Choose a time for each person',
+    timeFor: (name) => `Time for ${name}`,
+    choose: 'Choose',
+    bookEach: 'Book the visits', // W9
+    routineNote:
+      'These examinations are done by the office’s optometrist, and Dr Ferdousi also sees you if needed.',
+    routinePhone: 'For these examinations, phone the office.',
+    problems: {
+      taken: 'This time was taken a moment ago. Choose another time.',
+      phone_limit: (name) =>
+        `${name} already has two upcoming visits. To book another, cancel one or phone the office.`,
+      no_times: 'There is no open time in the next 45 days. Phone the office.', // W9
+      token_reused: 'This form was already sent. See your visits.', // W9
+      // (1.14.0, bug cr-8-sit5-pen-01) the per-client limit or the daily ceiling
+      failed: 'This could not be sent. Try again in a few minutes, or phone the office.',
+    },
+    doneHeading: (names, many) =>
+      many ? `The visits for ${names} are booked` : `The visit for ${names} is booked`,
+    doneIn: (name) => `This visit is in ${name}'s record and shows on the patient page.`,
+    noSms: 'No text message is sent.',
+    reference: 'Reference',
+    officePhone: 'Office phone:',
+    seeVisits: 'See the visits',
+  },
+  rec: {
+    heading: (name) => `Messages and medical record: ${name}`,
+    talk: 'Messages',
+    office: 'The office',
+    you: 'You',
+    waiting: 'Question: waiting for your answer',
+    noMessages: 'No messages yet. If you have a question, write it here.', // W9
+    withdrawn: 'This message was withdrawn.', // W9
+    edited: 'Edited',
+    replyTo: (name) => `Your answer to ${name}`,
+    write: 'Your message to the office', // W9
+    sees: 'Who sees this: the office staff.',
+    max: 'Up to 1000 characters',
+    sendAnswer: 'Send the answer',
+    sendMessage: 'Send the message', // W9
+    shared: 'Medical record: what the doctor wrote for you',
+    sharedNone:
+      'Nothing from your record has been shared with you yet. After a visit, what the doctor writes for you shows here.',
+    readOnly:
+      'You can only read these notes. If something is wrong, write to the office in a message.',
+  },
   errors: {
     first: { required: 'Write the first name.', too_long: 'The first name is over 60 letters.' },
     last: { required: 'Write the last name.', too_long: 'The last name is over 60 letters.' },
@@ -309,6 +519,20 @@ const en: PatientDict = {
     rel: { required: 'Choose how this person is related to you.' }, // W9
     answer: { required: 'Choose one of the three answers.' }, // W9
     comment: { too_long: 'This is over 300 characters.' }, // W9
+    // (cr-8-T28) W9
+    who: { required: 'Choose who the visit is for.', invalid: 'Choose who the visit is for.' },
+    reason: {
+      required: 'Choose the reason for the visit.',
+      invalid: 'Choose the reason for the visit.',
+    },
+    slot: {
+      required: 'Choose a time for each person.',
+      invalid: 'Choose a different time for each person; two people cannot have the same time.',
+    },
+    text: {
+      required: 'Write your message.',
+      too_long: 'The message is longer than 1000 characters.',
+    },
   },
 }
 

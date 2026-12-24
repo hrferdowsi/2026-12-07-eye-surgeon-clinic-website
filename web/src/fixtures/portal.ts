@@ -8,6 +8,9 @@ import {
   type FieldError,
   type PersonCardVM,
   type PortalBaseVM,
+  type PortalBookVM,
+  type PortalRecordVM,
+  type PatientMessageVM,
   type PortalVisitRowVM,
   type RecordDetailsVM,
   type StaffRef,
@@ -24,7 +27,9 @@ import {
   PORTAL_EMAILS,
   PORTAL_NAMES,
   portalScenario,
+  testConfig,
 } from '@clinic/shared/fixtures'
+import { fixtureWeeks, freeSlots } from './weeks.js'
 import type { WebRenderer } from '../renderer-core.js'
 
 export const PORTAL_CSRF = 'fixture-csrf-0000000008'
@@ -682,6 +687,226 @@ function patientStates(): PortalState[] {
           },
         }),
     },
+    ...bookStates(base, dr),
   ]
   return states.map((x) => ({ ...x, id: `patient-${x.id}` }))
+}
+
+/** (cr-8-T28) Booking from the patient page (#book, #book-time, #book-done; DS-66, DS-72) and
+ *  the messages and medical record page (#record; R77, R78), in each state the screens show. */
+function bookStates(
+  base: (lang: CoreLang, path: (l: CoreLang) => string, over?: object) => PortalBaseVM,
+  dr: (lang: CoreLang) => StaffRef,
+): PortalState[] {
+  const weeks = fixtureWeeks(testConfig('sample'), { days: 14, closed: [2] })
+  const free = freeSlots(weeks)
+  const s0 = free[0]?.value ?? ''
+  const s1 = free[1]?.value ?? ''
+  const pairAt = free[0]?.startsAt ?? '2026-12-12T12:30:00Z'
+  const book = portalPaths.portal.book
+  const form = (over: Partial<PortalBookVM['form']> = {}): PortalBookVM['form'] => ({
+    token: 'fixture-token-book',
+    values: {},
+    errors: [],
+    problem: null,
+    ...over,
+  })
+  const vm = (lang: CoreLang, over: Partial<PortalBookVM> = {}): PortalBookVM => ({
+    ...base(lang, book),
+    step: 'who',
+    form: form(),
+    doctor: null,
+    weeks: [],
+    pairs: [],
+    limited: null,
+    ...over,
+  })
+  const time = (lang: CoreLang, who: string[], over: Partial<PortalBookVM> = {}): PortalBookVM =>
+    vm(lang, {
+      step: 'time',
+      doctor: dr(lang),
+      weeks,
+      form: form({ values: { who, reason: 'strabismus', op: 'unsure' } }),
+      ...over,
+    })
+  const mother = PORTAL_NAMES.mother
+  const message = (id: number, at: string, over: Partial<PatientMessageVM>): PatientMessageVM => ({
+    id,
+    at,
+    author: {
+      login: { id: 7, name: 'Sample Assistant', role: 'assistant', title: null },
+      actingAdmin: null,
+    },
+    fromPatient: false,
+    mine: false,
+    isQuestion: false,
+    answered: false,
+    text: '',
+    edited: false,
+    withdrawn: false,
+    ...over,
+  })
+  const record = (lang: CoreLang, over: Partial<PortalRecordVM> = {}): PortalRecordVM => ({
+    ...base(lang, portalPaths.portal.record),
+    messages: [
+      message(301, '2026-12-15T13:50:00Z', {
+        author: { login: dr(lang), actingAdmin: null },
+        isQuestion: true,
+        text:
+          lang === 'fa'
+            ? 'قطره‌ای که هفتهٔ پیش نوشتم سوزش یا قرمزی ایجاد کرده است؟'
+            : 'Has the drop I prescribed last week caused any stinging or redness?',
+      }),
+      message(298, '2026-12-08T06:45:00Z', {
+        text:
+          lang === 'fa'
+            ? 'نوبت معاینهٔ بعدی شما را می‌توانید از همین صفحه بگیرید.'
+            : 'You can book your next examination on this page.',
+      }),
+      message(299, '2026-12-09T18:10:00Z', {
+        author: {
+          login: { id: 11, patient: true, name: `${mother.first} ${mother.last}` },
+          actingAdmin: null,
+        },
+        fromPatient: true,
+        mine: true,
+        edited: true,
+        text:
+          lang === 'fa'
+            ? 'ممنون. نتیجهٔ آزمایش را روز ویزیت همراه بیاورم؟'
+            : 'Thank you. Should I bring the test result on the day?',
+      }),
+      message(300, '2026-12-10T12:35:00Z', { withdrawn: true, text: '' }),
+    ],
+    shared: [
+      {
+        id: 401,
+        at: '2026-11-28T13:00:00Z',
+        sharedAt: '2026-11-28T14:00:00Z',
+        author: dr(lang),
+        heading: 'visit',
+        text:
+          lang === 'fa'
+            ? 'پلک بالای چشم راست معاینه شد. قطرهٔ اشک مصنوعی، روزی چهار بار، تا ویزیت بعد.'
+            : 'The upper lid of the right eye was examined. Artificial tears, four times a day, until the next visit.',
+      },
+    ],
+    form: { token: '', values: {}, errors: [], problem: null },
+    ...over,
+  })
+  return [
+    {
+      id: 'book',
+      label: 'cr-8-T28, #book (R67, R91): who, the reason and the optional question',
+      render: (r, lang) => r.portal.book(vm(lang)),
+    },
+    {
+      id: 'book-refused',
+      label: 'cr-8-T28: step 1 refused: nobody ticked, no reason',
+      render: (r, lang) =>
+        r.portal.book(
+          vm(lang, {
+            form: form({
+              values: { op: 'yes' },
+              errors: [
+                { field: 'who', code: 'required' },
+                { field: 'reason', code: 'required' },
+              ],
+            }),
+          }),
+        ),
+    },
+    {
+      id: 'book-routine-phone',
+      label: 'cr-8-T28, P9 (R91): routine reason and no optometrist hours: the office phone',
+      render: (r, lang) =>
+        r.portal.book(
+          vm(lang, {
+            form: form({ values: { who: ['11'], reason: 'routine' }, problem: 'routine_by_phone' }),
+          }),
+        ),
+    },
+    {
+      id: 'book-time',
+      label: 'cr-8-T28, #book-time: one person, the next free time and the other times',
+      render: (r, lang) => r.portal.book(time(lang, ['12'])),
+    },
+    {
+      id: 'book-time-two',
+      label: 'cr-8-T28, DS-66: two people, the nearest times in a row and a time for each',
+      render: (r, lang) =>
+        r.portal.book(time(lang, ['11', '12'], { pairs: [{ slots: [s0, s1], startsAt: pairAt }] })),
+    },
+    {
+      id: 'book-time-limit',
+      label: 'cr-8-T28, P8 (R67, R26): this person already has two upcoming visits',
+      render: (r, lang) =>
+        r.portal.book(
+          time(lang, ['12'], {
+            form: form({ values: { who: ['12'], reason: 'eyelids' }, problem: 'phone_limit' }),
+            limited: { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son },
+          }),
+        ),
+    },
+    {
+      id: 'book-time-failed',
+      label: 'cr-8-T28 (1.14.0, bug cr-8-sit5-pen-01): the per-client limit or the daily ceiling',
+      render: (r, lang) =>
+        r.portal.book(
+          time(lang, ['12'], {
+            form: form({ values: { who: ['12'], reason: 'eyelids', slot: s0 }, problem: 'failed' }),
+          }),
+        ),
+    },
+    {
+      id: 'book-done',
+      label: 'cr-8-T28, DS-72: two visits booked, each person named, no "keep this page"',
+      render: (r, lang) =>
+        r.portal.bookDone({
+          ...base(lang, portalPaths.portal.bookDone),
+          visits: [
+            {
+              person: { id: 11, number: PATIENT_NUMBERS.mother, ...PORTAL_NAMES.mother },
+              startsAt: free[0]?.startsAt ?? pairAt,
+              endsAt: free[1]?.startsAt ?? pairAt,
+              doctor: dr(lang),
+              reference: '48291736',
+            },
+            {
+              person: { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son },
+              startsAt: free[1]?.startsAt ?? pairAt,
+              endsAt: free[2]?.startsAt ?? pairAt,
+              doctor: dr(lang),
+              reference: '48291737',
+            },
+          ],
+        }),
+    },
+    {
+      id: 'record',
+      label:
+        'cr-8-T28, #record (R77, R78): a waiting question first, the reply form, the shared note',
+      render: (r, lang) => r.portal.record(record(lang)),
+    },
+    {
+      id: 'record-empty',
+      label: 'cr-8-T28, P3: no message, nothing shared yet',
+      render: (r, lang) => r.portal.record(record(lang, { messages: [], shared: [] })),
+    },
+    {
+      id: 'record-refused',
+      label: 'cr-8-T28: the reply refused (empty)',
+      render: (r, lang) =>
+        r.portal.record(
+          record(lang, {
+            form: {
+              token: '',
+              values: { text: '' },
+              errors: [{ field: 'text', code: 'required' }],
+              problem: null,
+            },
+          }),
+        ),
+    },
+  ]
 }

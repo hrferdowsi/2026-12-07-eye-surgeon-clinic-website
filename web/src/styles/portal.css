@@ -954,6 +954,46 @@ p.people__card {
   color: var(--danger);
 }
 
+/* (cr-8-T28) Text a patient or the office wrote wraps on the record page; names in the booking
+   steps and the done page wrap too; a time list is no wider than its column (DS-52). */
+.entry bdi,
+.chosen bdi,
+.pcard bdi,
+.pnext bdi,
+.portal-main .choice bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entry bdi[dir='auto'] {
+  white-space: pre-wrap;
+}
+.portal-main select.input {
+  max-width: 100%;
+  min-width: 0;
+}
+/* (cr-8-T28) the booking steps of the patient page, as on the public booking page
+   (patient.fa.html #book) */
+.portal-main .steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1rem;
+  color: var(--ink-2);
+}
+.portal-main .steps li {
+  flex: 1 1 0;
+  min-width: min-content;
+  padding-block-start: 10px;
+  border-block-start: 3px solid var(--rule);
+}
+.portal-main .steps [aria-current] {
+  border-color: var(--crimson);
+  color: var(--ink);
+  font-weight: 700;
+}
 /* (bug cr-8-sit5-mobile-4; staff.fa.html #hours, #checkin) the blocks of a staff page stand apart:
    a heading is not set against the table or box beside it */
 .staff-main > :is(section.stack, form.stack, .tblwrap):not(:first-child) {

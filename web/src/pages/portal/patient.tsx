@@ -46,7 +46,7 @@ import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { reasonName as staffReasonName } from '../staff/parts.js'
 import { staffView, type StaffView } from '../staff/view.js'
 
-type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
+export type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
 
 /** The card's word for a person, from the link's relationship: the account holder's relation to
  *  the person (as the staff forms set it), so "mother" on the link is "Child" on the card. */
@@ -75,16 +75,20 @@ const ADD_RELS: readonly (readonly [CardRel, Relationship])[] = [
   ['other', 'other'],
 ]
 
-const fullName = (p: { first: string; last: string }) => `${p.first} ${p.last}`
+export const fullName = (p: { first: string; last: string }) => `${p.first} ${p.last}`
 
-interface Page {
+export interface Page {
   ctx: PortalCtx
   t: PatientDict
   v: StaffView
   lang: CoreLang
   areas: readonly AreaSummary[]
 }
-function usePage(ctx: PortalCtx, chrome: PortalChromeVM, areas: readonly AreaSummary[]): Page {
+export function usePage(
+  ctx: PortalCtx,
+  chrome: PortalChromeVM,
+  areas: readonly AreaSummary[],
+): Page {
   return {
     ctx,
     t: patientDict(ctx.lang),
@@ -140,7 +144,7 @@ function People({ p, vm, back }: { p: Page; vm: PortalBaseVM; back: Back }): Rea
 }
 
 /** DS-83: beside every box where a patient writes, with the office number. */
-function Safety({ p, id }: { p: Page; id: string }): ReactElement {
+export function Safety({ p, id }: { p: Page; id: string }): ReactElement {
   return (
     <p className="safety" id={id}>
       {p.t.safety} <OfficeTel ctx={p.ctx} />
@@ -148,7 +152,7 @@ function Safety({ p, id }: { p: Page; id: string }): ReactElement {
   )
 }
 
-function Frame({
+export function Frame({
   p,
   vm,
   section,
@@ -172,11 +176,11 @@ function Frame({
 }
 
 /** The heading naming the open person (DS-65), or the page's plain name with nobody open. */
-const heading = (p: Page, vm: PortalBaseVM, named: (name: string) => string) =>
+export const heading = (p: Page, vm: PortalBaseVM, named: (name: string) => string) =>
   vm.open === null ? p.t.noPersonHeading : named(fullName(vm.open))
 
 /** A form's summary of problems, each a link to its field (state 06). */
-function Summary({
+export function Summary({
   p,
   errors,
   prefix,
@@ -201,7 +205,7 @@ function Summary({
 }
 const errorText = (p: Page, e: FieldError) => p.t.errors[e.field]?.[e.code] ?? p.v.t.required
 
-function Problem({ text }: { text: string }): ReactElement {
+export function Problem({ text }: { text: string }): ReactElement {
   return (
     <div className="notice notice--danger" role="alert">
       <Icon name="alert" />
@@ -216,7 +220,7 @@ function VisitWhen({ p, visit }: { p: Page; visit: PortalVisitRowVM }): ReactEle
 
 /** The reason in the staff pages' words (bug cr-8-sit7-functional-1, R91): an area's name, the
  *  routine check or the check-up after an operation, else "Something else". */
-const reasonName = (p: Page, visit: PortalVisitRowVM): string =>
+export const reasonName = (p: Page, visit: Pick<PortalVisitRowVM, 'reason'>): string =>
   staffReasonName({ config: p.ctx.config, areas: p.areas }, p.v.t, visit.reason)
 
 // ---------- Home (DS-82) ----------
