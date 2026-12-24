@@ -148,7 +148,9 @@ html:is([lang='en'], [lang='tg']) a {
 bdi {
   unicode-bidi: isolate;
 }
-bdi[dir='ltr'],
+/* :where() keeps it at the old weight of a bare `bdi`, so a class (.tel, .kv bdi) still lets a
+   long value wrap at 200% text. */
+:where(bdi[dir='ltr']),
 .ltr {
   direction: ltr;
   unicode-bidi: isolate;

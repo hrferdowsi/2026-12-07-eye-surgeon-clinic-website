@@ -129,7 +129,7 @@ describe('cr-8-accessibility-p1-4 (with cr-8-sit11-accessibility-3, -mobile-2): 
     const base = css('base.css')
     const bdi = rule(base, 'bdi')
     expect(bdi).not.toMatch(/direction|white-space/)
-    const ltr = rule(base, "bdi[dir='ltr'],\n.ltr")
+    const ltr = rule(base, ":where(bdi[dir='ltr']),\n.ltr")
     expect(ltr).toContain('direction: ltr')
     expect(ltr).toContain('white-space: nowrap')
   })
