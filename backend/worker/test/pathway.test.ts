@@ -306,6 +306,54 @@ describe('cr-8-T32: the next step (R95, BA-86)', () => {
   })
 })
 
+describe('bug cr-8-audience-2-p1-1 (R95, DS-85): the patient\'s next step', () => {
+  it('cr-8-audience-2-p1-1: after an operation two days ago (first automatic check-up already past), the doctor\'s next step in 15 days shows with its line; with no requested row and only past dates, no due date', async () => {
+    const { doctor, p } = await office()
+    const patient = await portalAs(d1(), 'patient', doctor)
+    await link(doctor.db, patient.loginId, p)
+    const url = `/en/staff/patients/${String(p)}/path/`
+    const home = async () => {
+      await patient.get('/portal/')
+      return (last(patient, 'portal.home') as PortalHomeVM).nextStep
+    }
+
+    // FIXED_NOW is 2026-12-12 (Tehran); operated on 2026-12-10: the 1-day one (12-11) is past.
+    expect((await doctor.post(url, { stage: 'operated', ...on('2026-12-10') })).statusCode).toBe(
+      303,
+    )
+    expect(
+      await rows(doctor.db, `SELECT due_on FROM follow_up WHERE patient_id = ${String(p)} ORDER BY due_on`),
+    ).toEqual([
+      { due_on: '2026-12-11' },
+      { due_on: '2026-12-17' },
+      { due_on: '2027-01-09' },
+      { due_on: '2027-03-10' },
+    ])
+    // Without the doctor's next step: the earliest automatic one still ahead, never the past one.
+    expect((await home())?.dueOn).toBe('2026-12-17')
+
+    const line = 'نمونه: بخیه‌ها را می‌بینیم. قطره را طبق دستور ادامه دهید.'
+    const next = `/en/staff/patients/${String(p)}/path/next-step/`
+    expect((await doctor.post(next, { op: 'set', ...on('2026-12-27'), note: line })).statusCode).toBe(
+      303,
+    )
+    expect(await home()).toEqual({
+      dueOn: '2026-12-27',
+      note: line,
+      stage: 'operated',
+      surgery: null,
+    })
+
+    // No requested row and every open date past: no due date (the stage still shows).
+    expect((await doctor.post(next, { op: 'clear' })).statusCode).toBe(303)
+    await doctor.db
+      .prepare("UPDATE follow_up SET due_on = '2026-12-11' WHERE patient_id = ?1")
+      .bind(p)
+      .run()
+    expect(await home()).toEqual({ dueOn: null, note: '', stage: 'operated', surgery: null })
+  })
+})
+
 describe('change request follow-up-book-link (contract 1.17.0): GET /{plang}/staff/follow-ups/{fid}/book/', () => {
   async function followUp(
     t: TestWorker,
