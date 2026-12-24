@@ -104,11 +104,12 @@ export interface FiguresRows {
   minutesArrivedToExam: number | null
 }
 
-/** Stages from "consultation" on: the surgical pathway (R93, R97). */
+/** The surgical pathway's stages, consultation and later (R93, R97). */
 const SURGICAL = `('consultation', 'recommended', 'surgery_booked', 'operated', 'follow_up_done')`
 
-/** Every figure of the period, one batch. `successDoctor` is the calendar whose seen visits are
- *  split surgical and routine (R97: Dr Ferdousi, calendar 1, unless another is chosen). */
+/** Every figure of the period, one batch. The seen visits split surgical and routine are those
+ *  of the chosen calendar, or of calendar 1 (R97: Dr Ferdousi) when all are shown. Payments by
+ *  day and by method are sums of the amounts paid (state paid or part), in toman. */
 export async function figuresOf(db: D1Database, p: FiguresPeriod): Promise<FiguresRows> {
   const from = seconds(instantOf(p.from))
   const to = seconds(instantOf(addDays(p.to, 1)))
