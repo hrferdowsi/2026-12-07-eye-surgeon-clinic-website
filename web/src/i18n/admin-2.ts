@@ -563,7 +563,7 @@ const en: Admin2Dict = {
     },
   },
   audit: {
-    title: 'History of access and changes',
+    title: 'Access and change history',
     patientNo: 'Record number',
     login: 'User (sign-in name or email)',
     action: 'Action',
