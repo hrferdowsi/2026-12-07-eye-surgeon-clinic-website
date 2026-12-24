@@ -519,7 +519,7 @@ test('bug cr-8-sit8-pen-01: approving a change request with nothing to apply is 
   const p = await patientWithLogin(desk)
   const login = Number(sql(`SELECT id FROM login WHERE sign_in = ${q(p.number)}`)[0]?.id)
   sql(
-    `INSERT INTO admin_request (kind, patient_id, raised_by, reason, proposed, status, created_at) VALUES ('detail_change', ${String(p.id)}, ${String(login)}, '', '[]', 'open', unixepoch('2026-12-12'))`,
+    `INSERT INTO admin_request (kind, patient_id, raised_by, reason, proposed, status, created_at) VALUES ('detail_change', ${String(p.id)}, ${String(login)}, '', '', 'open', unixepoch('2026-12-12'))`,
   )
   const id = sql(`SELECT max(id) AS id FROM admin_request WHERE patient_id = ${String(p.id)}`)[0]
     ?.id
