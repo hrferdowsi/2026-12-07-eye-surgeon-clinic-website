@@ -501,8 +501,10 @@ export interface ChromeCounts {
   callRequests: number
 }
 
-/** Staff messages to the login (or to all staff) not read by it, open change requests, open
- *  other requests, follow-ups due by `today` with no booking, and new call requests. One read. */
+/** Staff messages to the login (or to all staff) not read by it plus (cr-8-T31, R77) patients'
+ *  replies no staff member has read (index patient_message_unread, migration 0006), open change
+ *  requests, open other requests, follow-ups due by `today` with no booking, and new call
+ *  requests. One read. */
 export async function chromeCounts(
   db: D1Database,
   loginId: number,
@@ -514,12 +516,15 @@ export async function chromeCounts(
        (SELECT count(*) FROM staff_message m WHERE m.withdrawn_at IS NULL AND m.sender <> ?1
           AND (m.addressee = ?1 OR m.addressee IS NULL)
           AND NOT EXISTS (SELECT 1 FROM message_read r WHERE r.message_id = m.id AND r.login_id = ?1)
-       ) AS unread,
+       ) + (SELECT count(*) FROM patient_message pm WHERE pm.staff_read_at IS NULL
+          AND pm.withdrawn_at IS NULL
+          AND pm.author IN (SELECT id FROM login WHERE role = 'patient')) AS unread,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind = 'detail_change')
          AS changeRequests,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change')
          AS adminRequests,
-       (SELECT count(*) FROM follow_up WHERE booking_id IS NULL AND due_on <= ?2) AS followUpsDue,
+       (SELECT count(*) FROM follow_up WHERE booking_id IS NULL AND cleared_at IS NULL
+          AND due_on <= ?2) AS followUpsDue,
        (SELECT count(*) FROM request WHERE status = 'new') AS callRequests`,
     loginId,
     today,

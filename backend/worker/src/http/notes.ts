@@ -305,6 +305,32 @@ function registerOps(routes: RouteTable, lang: CoreLang): void {
   onlyMethods(routes, versions, false)
 }
 
+/** R78: what the patient sees of a record's notes, as SharedNoteVM (the portal's "my records"
+ *  and, cr-8-T31, the staff talk section). */
+export async function sharedVMs(
+  ctx: Ctx,
+  lang: CoreLang,
+  patientId: number,
+): Promise<SharedNoteVM[]> {
+  const notes = await sharedNotesOf(ctx.db, patientId)
+  const people = await peopleOf(
+    ctx,
+    notes.map((n) => n.author),
+  )
+  const ref = (id: number): StaffRef => {
+    const a = authorOf(people, lang, id, null).login
+    return 'patient' in a ? { id, name: a.name, role: 'doctor', title: null } : a
+  }
+  return notes.map((n) => ({
+    id: n.id,
+    at: instant(n.created_at),
+    sharedAt: instant(n.shared_at),
+    author: ref(n.author),
+    heading: n.heading,
+    text: n.text,
+  }))
+}
+
 /** R78, BA-71: the portal's "my records" for the open record: the shared notes and (cr-8-T31,
  *  R77) the conversation. Reads nothing else of `note`; opening it sets nothing read for staff. */
 function registerPortalRecord(routes: RouteTable, lang: CoreLang): void {
@@ -312,23 +338,7 @@ function registerPortalRecord(routes: RouteTable, lang: CoreLang): void {
     portalPaths.portal.record(lang),
     async ({ ctx }) => {
       const base = await portalBase(ctx, sessionOf(ctx), lang)
-      const notes = base.open === null ? [] : await sharedNotesOf(ctx.db, base.open.id)
-      const people = await peopleOf(
-        ctx,
-        notes.map((n) => n.author),
-      )
-      const ref = (id: number): StaffRef => {
-        const a = authorOf(people, lang, id, null).login
-        return 'patient' in a ? { id, name: a.name, role: 'doctor', title: null } : a
-      }
-      const shared: SharedNoteVM[] = notes.map((n) => ({
-        id: n.id,
-        at: instant(n.created_at),
-        sharedAt: instant(n.shared_at),
-        author: ref(n.author),
-        heading: n.heading,
-        text: n.text,
-      }))
+      const shared = base.open === null ? [] : await sharedVMs(ctx, lang, base.open.id)
       return portalPage(
         200,
         portalRenderer(ctx).portal.record({

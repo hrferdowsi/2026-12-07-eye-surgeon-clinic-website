@@ -40,7 +40,10 @@ const WORKER_ONLY = [
   // cr-8: the portal is served by the Worker only (architecture D40).
   'cr8-accounts.spec.ts',
   'cr8-acting.spec.ts',
+  'cr8-admin.spec.ts',
+  'cr8-messages.spec.ts',
   'cr8-admin-reports.spec.ts',
+  'cr8-calendar.spec.ts',
   'cr8-calendars.spec.ts',
   'cr8-move.spec.ts',
   'cr8-new-record.spec.ts',
@@ -51,6 +54,7 @@ const WORKER_ONLY = [
   'cr8-signup-ceiling.spec.ts',
   'cr8-sit1-retest.spec.ts',
   'cr8-sit4-retest.spec.ts',
+  'cr8-sit7.spec.ts',
   'cr8-sit6-retest.spec.ts',
   'cr8-staff-frame.spec.ts',
   'cr8-staff-search.spec.ts',

@@ -35,6 +35,7 @@ import {
   type StaffForm,
 } from './parts.js'
 import { RecordFields } from './record-fields.js'
+import { CareSection, MessagesSection, PrivateSection, TalkSection } from './record-notes.js'
 import { useStaff, type StaffView } from './view.js'
 
 type Details = Extract<RecordSection, { section: 'details' }>
@@ -218,7 +219,7 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
           </Fact>
         )}
         {d.nationality === '' ? null : <Fact term={r.nationality}>{s.country(d.nationality)}</Fact>}
-        <Fact term={r.birth}>{d.birth === null ? null : s.dayWithYear(d.birth)}</Fact>
+        <Fact term={r.birth}>{d.birth === null ? null : s.date(d.birth)}</Fact>
         <Fact term={r.sex}>{d.sex === '' ? null : d.sex === 'female' ? r.female : r.male}</Fact>
         <Fact term={r.tel}>{d.tel === null ? null : <Tel phone={d.tel} />}</Fact>
         {d.landline === null ? null : (
@@ -269,7 +270,7 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
       {body.canEdit ? (
         <div className="btn-row">
           <details className="more rec-edit" open={refused}>
-            <summary>{t.rec.edit}</summary>
+            <summary className="btn btn--line btn--s">{t.rec.edit}</summary>
             <form
               className="form staff-form"
               noValidate
@@ -309,15 +310,24 @@ function IssueForm({
   csrf,
   token,
   refused,
+  patient,
 }: {
   link: LinkVM
   csrf: string
   token: string
   refused: boolean
+  patient: number
 }): ReactElement {
   const { t, lang } = useStaff()
   const w = t.rec
   const id = `issue-${String(link.login.id)}`
+  // (bug cr-8-sit7-accessibility-3, WCAG 3.3.1) A refused form has its summary, which takes focus.
+  const f: StaffForm = {
+    prefix: id,
+    values: {},
+    errors: refused ? [{ field: 'checked', code: 'required' }] : [],
+    messages: { checked: { required: w.issueError } },
+  }
   return (
     <details className="more issue" open={refused}>
       <summary>{w.issue}</summary>
@@ -329,6 +339,7 @@ function IssueForm({
       >
         <Csrf value={csrf} />
         <input type="hidden" name="form_token" value={token} />
+        <Summary f={f} />
         <Notice>
           <p id={`${id}-note`}>{w.issueNote}</p>
         </Notice>
@@ -341,12 +352,12 @@ function IssueForm({
               id={`${id}-checked`}
               required
               aria-invalid={refused ? true : undefined}
-              aria-describedby={refused ? `${id}-e` : undefined}
+              aria-describedby={refused ? `${id}-checked-e` : undefined}
             />
             <span>{w.issueTick}</span>
           </label>
           {refused ? (
-            <p className="error" id={`${id}-e`} role="alert">
+            <p className="error" id={`${id}-checked-e`}>
               <Icon name="alert" />
               {w.issueError}
             </p>
@@ -361,6 +372,13 @@ function IssueForm({
           >
             {w.issueDo}
           </button>
+          {/* (bug cr-8-sit7-mobile-4) "Cancel", as #issue has: back to the closed section. */}
+          <a
+            className="btn btn--line btn--s"
+            href={portalPaths.staff.section(lang, patient, 'links')}
+          >
+            {t.record.cancel}
+          </a>
         </div>
       </form>
     </details>
@@ -384,7 +402,8 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
     prefix: 'l',
     values: body.form.values,
     errors: errors.filter((e) => e.field === 'login'),
-    messages: { login: { required: w.linkError, invalid: w.linkError } },
+    // (1.15.0, bug cr-8-sit7-accessibility-4) `invalid`: no patient login has what was typed.
+    messages: { login: { required: w.linkError, invalid: w.linkUnknown } },
   }
   const addRefused = f.errors.length > 0 || body.form.problem === 'already_linked'
   const problem = body.form.problem
@@ -421,6 +440,7 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
                       csrf={csrf}
                       token={body.form.token}
                       refused={refusedFor(l.login.id)}
+                      patient={vm.patient.id}
                     />
                   ) : null}
                   {body.canEdit ? (
@@ -441,11 +461,12 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
       {body.canEdit ? (
         <div className="stack">
           <details className="more" open={addRefused}>
-            <summary>{w.linkAnother}</summary>
+            <summary className="btn btn--line btn--s">{w.linkAnother}</summary>
             <form className="form" method="post" action={action} noValidate>
               <Csrf value={csrf} />
               <input type="hidden" name="form_token" value={body.form.token} />
               <input type="hidden" name="op" value="add" />
+              <Summary f={f} />
               <div className="field">
                 <label className="label" htmlFor={fid(f, 'login')}>
                   {w.linkLogin}
@@ -459,7 +480,11 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
                   dir="ltr"
                   required
                   defaultValue={
-                    typeof body.form.values.login === 'string' ? body.form.values.login : ''
+                    // Only this form's own refusal refills it; a refused password form's
+                    // `login` is a login id (issue-password-which-login), not what was typed.
+                    addRefused && typeof body.form.values.login === 'string'
+                      ? body.form.values.login
+                      : ''
                   }
                   aria-invalid={invalid(f, 'login')['aria-invalid']}
                   aria-describedby={['l-login-h', invalid(f, 'login')['aria-describedby']]
@@ -499,6 +524,7 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
                 className="btn btn--line btn--s"
                 describedBy="l-own-h"
                 hidden={{ op: 'own_login', form_token: body.form.token }}
+                plain
               />
               <p className="hint" id="l-own-h">
                 {w.ownLoginHint}
@@ -521,6 +547,14 @@ export function StaffRecordPage({ vm }: { vm: StaffRecordVM }): ReactElement {
         <DetailsSection vm={vm} body={body} />
       ) : body.section === 'links' ? (
         <LinksSection vm={vm} body={body} />
+      ) : body.section === 'care' ? (
+        <CareSection vm={vm} body={body} />
+      ) : body.section === 'private' ? (
+        <PrivateSection vm={vm} body={body} />
+      ) : body.section === 'messages' ? (
+        <MessagesSection vm={vm} body={body} />
+      ) : body.section === 'talk' ? (
+        <TalkSection vm={vm} body={body} />
       ) : null}
     </StaffFrame>
   )

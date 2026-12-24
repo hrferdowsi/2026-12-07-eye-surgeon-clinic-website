@@ -4,6 +4,24 @@
 // the keep-alive path and the csrf value. Two minutes before the limit the dialog opens with
 // focus on "I am continuing"; that, or Escape, POSTs the keep-alive and returns focus where it
 // was. At the limit the page reloads, and the server shows the sign-in page with A3.
+// (bugs cr-8-sit7-accessibility-2, -regression-1, -mobile-1; design-spec "Accessibility", WCAG
+// 3.3.1) Every signed-in portal page loads this script, so it also moves focus to what the page
+// marks with data-focus: a refused form's error summary, or the heading of a page that replaced
+// the one before (the cancel question). Not when the reader has already moved into the page.
+;(() => {
+  const active = document.activeElement
+  if (active && active !== document.body) return
+  const target = document.querySelector(
+    '[data-focus="summary"], [data-focus="problem"], [data-focus="heading"], [data-focus]',
+  )
+  if (!target) return
+  if (
+    !target.hasAttribute('tabindex') &&
+    !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(target.tagName)
+  )
+    target.setAttribute('tabindex', '-1')
+  target.focus()
+})()
 ;(() => {
   const tpl = document.querySelector('template[data-idle]')
   if (!tpl) return
