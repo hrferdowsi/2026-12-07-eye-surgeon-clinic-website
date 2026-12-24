@@ -412,24 +412,29 @@ export function displayName(
 }
 
 /** (cr-8-T16) The logins an admin may act as: active and not an admin's, staff first, then
- *  patients by their last sign-in; at most `max` (P15). One read. (cr-8-sit3-performance-1) The
- *  `max` logins are chosen first; only those get their title and linked numbers. */
-export function actableLogins(db: D1Database, max: number): Promise<ActableLoginRow[]> {
-  return all<ActableLoginRow>(db, ACTABLE_SQL, max)
+ *  patients by their last sign-in (never signed in last); at most `max` (P15). (Bug
+ *  cr-8-sit3-performance-1) Staff and patients are two reads: the patients are read in order from
+ *  `login_actable` (migration 0009), so the work stays near the rows shown; only the chosen get
+ *  their title and linked numbers. */
+export async function actableLogins(db: D1Database, max: number): Promise<ActableLoginRow[]> {
+  const staff = await all<ActableLoginRow>(db, actableSql('staff'), max)
+  if (staff.length >= max) return staff
+  return [...staff, ...(await all<ActableLoginRow>(db, actableSql('patient'), max - staff.length))]
 }
 
-/** Exported for the rows-read test only. */
-export const ACTABLE_SQL = `WITH chosen AS MATERIALIZED (
+/** Exported for the rows-read test only. In SQLite a NULL sorts last in DESC order. */
+export const actableSql = (who: 'staff' | 'patient'): string => `WITH chosen AS MATERIALIZED (
        SELECT id, sign_in, email, role, name_fa, name_en, status, created_at, last_sign_in_at
-       FROM login WHERE role <> 'admin' AND status = 'active'
-       ORDER BY role = 'patient', last_sign_in_at IS NULL, last_sign_in_at DESC, id LIMIT ?1
+       FROM login WHERE status = 'active'
+         AND ${who === 'staff' ? "role IN ('doctor', 'assistant')" : "role = 'patient'"}
+       ORDER BY last_sign_in_at DESC, id LIMIT ?1
      )
      SELECT c.id, c.sign_in, c.email, c.role, c.name_fa, c.name_en, c.status, c.created_at,
        c.last_sign_in_at, d.title, ${selfNameSql('c.id')} AS self_name,
        (SELECT group_concat(n.number) FROM login_patient lp
           JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = c.id) AS linked
      FROM chosen c LEFT JOIN doctor d ON d.login_id = c.id
-     ORDER BY c.role = 'patient', c.last_sign_in_at IS NULL, c.last_sign_in_at DESC, c.id`
+     ORDER BY c.last_sign_in_at DESC, c.id`
 
 export async function touchSession(db: D1Database, id: number, at: number): Promise<void> {
   await changes(db, 'UPDATE session SET last_seen_at = ?2 WHERE id = ?1', id, at)
