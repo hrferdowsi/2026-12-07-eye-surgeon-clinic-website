@@ -7,6 +7,7 @@ import { registerAdminRequests } from './admin-requests.js'
 import { registerCheckIn } from './check-in.js'
 import { registerPayments } from './payments.js'
 import { registerNotes } from './notes.js'
+import { registerMessages } from './messages.js'
 import { registerDoctors } from './doctors.js'
 import { registerLinks } from './links.js'
 import { registerPatients } from './patients.js'
@@ -55,6 +56,8 @@ export function registerStaff(routes: RouteTable): void {
   registerPatients(routes)
   // (cr-8-T26) Notes on a record, and the shared notes on the portal's "my records".
   registerNotes(routes)
+  // (cr-8-T31) Staff messages, the patient conversation and the portal's reply.
+  registerMessages(routes)
   registerLinks(routes)
   registerPortal(routes)
   registerAdmin(routes)

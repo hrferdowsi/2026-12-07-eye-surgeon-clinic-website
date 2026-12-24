@@ -63,6 +63,8 @@ const SECTIONS: readonly RecordSection['section'][] = [
   'visits',
   'care',
   'private',
+  'messages',
+  'talk',
   'links',
 ]
 
