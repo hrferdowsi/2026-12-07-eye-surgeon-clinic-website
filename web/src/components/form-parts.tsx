@@ -299,12 +299,15 @@ export function Consent({
   kind: 'booking' | 'request'
 }): ReactElement {
   const t = dict(f.lang).forms.privacy
+  // (cr-8-T20, cr-8-11) message 8 as revised on the booking form, Persian and English
+  const cr8 = dict(f.lang).forms.cr8
+  const line = kind === 'booking' && cr8 !== undefined ? cr8.privacy : t[kind]
   const id = fieldId(f, 'consent')
   const invalid = errorOf(f, 'consent') !== undefined
   return (
     <div className="stack-s">
       <p className="privacy-note">
-        {t[kind](digits(String(months), f.lang))} <a href={paths.privacy(f.lang)}>{t.full}</a>
+        {line(digits(String(months), f.lang))} <a href={paths.privacy(f.lang)}>{t.full}</a>
       </p>
       <label className="choice choice--plain">
         <input

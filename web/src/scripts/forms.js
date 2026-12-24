@@ -197,6 +197,12 @@
     toggle('child', '[data-age]', (v) => v === 'yes')
     toggle('country', '[data-country-other]', (v) => v === 'other')
     toggle('span', '[data-hours]', (v) => v === 'hours')
+    // (cr-8-T20) R92: the referrer's name for "another doctor or optometrist sent me"; state 17:
+    // on the main booking page the routine reason puts the optometrist's notice in place of the
+    // button (DS-71); what was typed stays.
+    toggle('source', '[data-ref]', (v) => v === 'doctor')
+    toggle('reason', '[data-routine]', (v) => v === 'routine')
+    toggle('reason', '[data-submit]', (v) => v !== 'routine')
   }
 
   // Each region once: steps, conditional fields, counters, the empty token, the reason (R29).
