@@ -32,6 +32,7 @@ import {
   openAdminRequests,
   patientRefsByIds,
   takeFormToken,
+  type AdminRequestRow,
   type PersonRow,
 } from '../db/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
@@ -80,7 +81,17 @@ function rowsOf(proposed: string): ChangeRowVM[] {
 }
 
 async function openRequests(ctx: Ctx, lang: CoreLang): Promise<AdminRequestVM[]> {
-  const rows = await openAdminRequests(ctx.db)
+  return requestVMs(ctx, lang, await openAdminRequests(ctx.db), () => true)
+}
+
+/** (cr-8-T33) Requests as the pages show them: raiser, people, rows and history, in four reads
+ *  whatever their number. `canDecide` sets `can.decide` of each open one. */
+export async function requestVMs(
+  ctx: Ctx,
+  lang: CoreLang,
+  rows: readonly AdminRequestRow[],
+  canDecide: (r: AdminRequestRow) => boolean,
+): Promise<AdminRequestVM[]> {
   if (rows.length === 0) return []
   const events = await eventsOfRequests(
     ctx.db,
@@ -127,7 +138,7 @@ async function openRequests(ctx: Ctx, lang: CoreLang): Promise<AdminRequestVM[]>
         by: authorOf(byLogin, lang, e.author, e.acting_admin),
         event: e.action === 'done' || e.action === 'declined' ? e.action : 'raised',
       })),
-    can: { decide: true },
+    can: { decide: r.status === 'open' && canDecide(r) },
   }))
 }
 

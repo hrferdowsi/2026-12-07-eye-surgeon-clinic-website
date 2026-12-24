@@ -67,6 +67,10 @@ export type AuditAction =
   | 'note_unshare'
   // cr-8-T38: the users table exported (R84, R88); fields name the filters used.
   | 'users_export'
+  // cr-8-T33: a request to the admin raised (fields: its kind) or decided (fields: the decision
+  // and the record's columns a done detail change wrote) (R81, R82).
+  | 'admin_request_raise'
+  | 'admin_request_decide'
 
 export interface AuditCtx {
   db: D1Database
