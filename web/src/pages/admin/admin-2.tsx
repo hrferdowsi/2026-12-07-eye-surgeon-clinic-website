@@ -1,0 +1,1272 @@
+// (cr-8-T40 part 2) The requests pages (S56, S57, S62; DS-78, DS-79; R81 to R83;
+// staff.fa.html #change-reqs, #my-reqs; admin.fa.html #requests), the merge (R63, BA-55;
+// admin.fa.html #merge), the admin's archive, restore and delete forms on the record's details
+// (R64, BA-56; admin.fa.html #archive), the history (R88, BA-79; admin.fa.html #history) and the
+// figures (R85, R97, DS-81; admin.fa.html #figures). Every control is a POST form or a link and
+// works without script; filters go by POST, so nothing typed reaches the address. A refused form
+// comes back with its summary, which takes focus; a 409 problem is said once above the form.
+import {
+  portalPaths,
+  tehranDate,
+  type AdminAuditVM,
+  type AdminFiguresVM,
+  type AdminMergeVM,
+  type AdminRequestVM,
+  type AuthorVM,
+  type FieldError,
+  type FormValues,
+  type RecordDetailsVM,
+  type StaffAdminRequestsVM,
+  type StaffRecordVM,
+} from '@clinic/shared/core'
+import type { ReactElement, ReactNode } from 'react'
+import { PatientNo } from '../../components/portal-chrome.js'
+import { adminDict } from '../../i18n/admin.js'
+import { admin2Dict, type Admin2Dict } from '../../i18n/admin-2.js'
+import { portalDict } from '../../i18n/portal.js'
+import {
+  Csrf,
+  FieldErr,
+  Notice,
+  StaffFrame,
+  Summary,
+  fid,
+  invalid,
+  val,
+  type StaffForm,
+} from '../staff/parts.js'
+import { useStaff, type StaffView } from '../staff/view.js'
+import { AdminNav, Date3, Kept } from './admin.js'
+
+const KINDS = ['general', 'archive', 'delete', 'merge', 'detail_change'] as const
+const STATUSES = ['open', 'done', 'declined'] as const
+
+const sees = (s: StaffView, a: AuthorVM): string => {
+  const roles = portalDict(s.lang).roles
+  const who = (x: AuthorVM['login']) =>
+    'role' in x ? `${x.name} (${roles[x.role]})` : `${x.name} (${roles.patient})`
+  return a.actingAdmin === null
+    ? who(a.login)
+    : adminDict(s.lang).from(a.actingAdmin.name, a.login.name)
+}
+
+const grouped = (s: StaffView, n: number) =>
+  new Intl.NumberFormat(s.lang === 'fa' ? 'fa-IR' : 'en-GB', { useGrouping: true }).format(n)
+
+/** A form's state as the staff form parts read it. */
+const formOf = (
+  prefix: string,
+  values: FormValues,
+  errors: readonly FieldError[],
+  messages: StaffForm['messages'],
+): StaffForm => ({ prefix, values, errors, messages })
+
+// ---------- Requests to the admin (DS-79) ----------
+
+/** One request: kind, status in words, who asked, the reason, the reply and the history. */
+function RequestHead({ r, w }: { r: AdminRequestVM; w: Admin2Dict }): ReactElement {
+  const s = useStaff()
+  return (
+    <>
+      <p className="entry__head">
+        <span
+          className={
+            r.status === 'open'
+              ? 'tag tag--new'
+              : r.status === 'done'
+                ? 'tag tag--on'
+                : 'tag tag--off'
+          }
+        >
+          {adminDict(s.lang).requestStatus[r.status]}
+        </span>
+        <b>{w.requests.kinds[r.kind]}</b>
+        <span>{s.when(r.at)}</span>
+      </p>
+      <p className="small">
+        <bdi>{sees(s, r.raisedBy)}</bdi>
+      </p>
+      {r.patient === null ? null : (
+        <p className="small">
+          {w.requests.patient}{' '}
+          <a href={portalPaths.staff.section(s.lang, r.patient.id, 'details')}>
+            <bdi>
+              {r.patient.first} {r.patient.last}
+            </bdi>
+            {s.lang === 'fa' ? '، ' : ', '}
+            <PatientNo value={r.patient.number} lang={s.lang} />
+          </a>
+        </p>
+      )}
+      {r.otherPatient === null ? null : (
+        <p className="small">
+          {w.requests.other}{' '}
+          <a href={portalPaths.staff.section(s.lang, r.otherPatient.id, 'details')}>
+            <bdi>
+              {r.otherPatient.first} {r.otherPatient.last}
+            </bdi>
+            {s.lang === 'fa' ? '، ' : ', '}
+            <PatientNo value={r.otherPatient.number} lang={s.lang} />
+          </a>
+        </p>
+      )}
+      {r.reason === '' ? null : (
+        <p>
+          {w.requests.reason} <bdi dir="auto">{r.reason}</bdi>
+        </p>
+      )}
+      {r.reply === '' ? null : (
+        <p className="small">
+          {w.requests.replyShown(
+            s.shortDay(r.history.find((h) => h.event !== 'raised')?.at ?? r.at),
+          )}{' '}
+          <bdi dir="auto">{r.reply}</bdi>
+        </p>
+      )}
+    </>
+  )
+}
+
+/** The admin's decision on an open request: reply (needed to decline), done, not done. */
+function Decide({
+  r,
+  vm,
+  w,
+}: {
+  r: AdminRequestVM
+  vm: StaffAdminRequestsVM
+  w: Admin2Dict
+}): ReactElement {
+  const s = useStaff()
+  const sent = vm.form.values as Readonly<Record<string, unknown>>
+  const mine = vm.form.errors.length > 0 && sent.request === String(r.id)
+  const f = formOf(
+    `rq-${String(r.id)}`,
+    mine ? vm.form.values : {},
+    mine ? vm.form.errors : [],
+    w.requests.errors,
+  )
+  const reply = invalid(f, 'reply')
+  return (
+    <form className="form" method="post" action={portalPaths.staff.decide(s.lang, r.id)} noValidate>
+      <Csrf value={vm.chrome.csrf} />
+      <input type="hidden" name="request" value={String(r.id)} />
+      <Summary f={f} />
+      <div className="field">
+        <label className="label" htmlFor={fid(f, 'reply')}>
+          {w.requests.reply}
+        </label>
+        <textarea
+          className="input"
+          id={fid(f, 'reply')}
+          name="reply"
+          maxLength={1000}
+          defaultValue={val(f, 'reply')}
+          aria-invalid={reply['aria-invalid']}
+          aria-describedby={[`${fid(f, 'reply')}-h`, reply['aria-describedby']]
+            .filter(Boolean)
+            .join(' ')}
+        />
+        <p className="hint" id={`${fid(f, 'reply')}-h`}>
+          {w.requests.replyHint}
+        </p>
+        <FieldErr f={f} field="reply" />
+      </div>
+      <div className="btn-row">
+        {r.kind === 'merge' ? (
+          <a className="btn btn--s" href={portalPaths.admin.merge(s.lang)}>
+            {w.requests.toMerge}
+          </a>
+        ) : null}
+        {(r.kind === 'archive' || r.kind === 'delete') && r.patient !== null ? (
+          <a
+            className="btn btn--s"
+            href={`${portalPaths.staff.section(s.lang, r.patient.id, 'details')}#ad-h`}
+          >
+            {w.requests.toRecord}
+          </a>
+        ) : null}
+        <button
+          className="btn btn--line btn--s"
+          type="submit"
+          name="decision"
+          value="done"
+          data-sending={s.t.sending}
+        >
+          {w.requests.done}
+        </button>
+        <button
+          className="btn btn--line btn--s"
+          type="submit"
+          name="decision"
+          value="declined"
+          data-sending={s.t.sending}
+        >
+          {w.requests.declined}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+/** S62, DS-79: the admin's list of every request with filters, or the session's own requests. */
+export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): ReactElement {
+  const s = useStaff()
+  const w = admin2Dict(s.lang)
+  const admin = s.portal?.me.role === 'admin'
+  const problem = vm.form.problem
+  // Who raised a request: patients as one choice, and each staff member on the list.
+  const raisers = new Map<string, string>()
+  for (const r of vm.items)
+    if ('role' in r.raisedBy.login) raisers.set(String(r.raisedBy.login.id), r.raisedBy.login.name)
+  const filtered = vm.filter.kind !== '' || vm.filter.status !== '' || vm.filter.raisedBy !== ''
+  const body = (
+    <>
+      {problem === null ? null : (
+        <Notice danger role="alert" focus>
+          <p>{w.requests.problems[problem]}</p>
+        </Notice>
+      )}
+      {admin ? (
+        <form
+          className="filters"
+          method="post"
+          action={portalPaths.staff.adminRequestsFilter(s.lang)}
+          noValidate
+          aria-label={w.requests.filterLabel}
+        >
+          <Csrf value={vm.chrome.csrf} />
+          <div className="field">
+            <label className="label small" htmlFor="rf-kind">
+              {w.requests.kind}
+            </label>
+            <select className="input" id="rf-kind" name="kind" defaultValue={vm.filter.kind}>
+              <option value="">{w.requests.all}</option>
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {w.requests.kinds[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label className="label small" htmlFor="rf-status">
+              {w.requests.status}
+            </label>
+            <select className="input" id="rf-status" name="status" defaultValue={vm.filter.status}>
+              <option value="">{w.requests.all}</option>
+              {STATUSES.map((k) => (
+                <option key={k} value={k}>
+                  {adminDict(s.lang).requestStatus[k]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label className="label small" htmlFor="rf-by">
+              {w.requests.raisedBy}
+            </label>
+            <select className="input" id="rf-by" name="raised_by" defaultValue={vm.filter.raisedBy}>
+              <option value="">{w.requests.all}</option>
+              <option value="patient">{w.requests.patients}</option>
+              {[...raisers].map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button className="btn btn--line" type="submit">
+            {w.requests.show}
+          </button>
+        </form>
+      ) : null}
+      {vm.items.length === 0 ? (
+        <p className="soft">{filtered ? w.requests.noMatch : w.requests.none}</p>
+      ) : (
+        <ol className="entries">
+          {vm.items.map((r) => (
+            <li className="entry" key={r.id}>
+              <section className="stack-s" aria-labelledby={`rq-${String(r.id)}-h`}>
+                <h2 className="vh" id={`rq-${String(r.id)}-h`}>
+                  {w.requests.kinds[r.kind]}, {adminDict(s.lang).requestStatus[r.status]}
+                </h2>
+                <RequestHead r={r} w={w} />
+                {r.history.length <= 1 ? null : (
+                  <details className="more">
+                    <summary className="btn btn--quiet btn--s">{w.requests.history}</summary>
+                    <ul className="small">
+                      {r.history.map((h, i) => (
+                        <li key={`${h.at}-${String(i)}`}>
+                          {s.when(h.at)} · {w.requests.events[h.event](sees(s, h.by))}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
+                {admin && r.status === 'open' && r.can.decide && r.kind !== 'detail_change' ? (
+                  <Decide r={r} vm={vm} w={w} />
+                ) : null}
+              </section>
+            </li>
+          ))}
+        </ol>
+      )}
+      {admin ? <p className="small soft narrow">{w.requests.note}</p> : null}
+    </>
+  )
+  return admin ? (
+    <StaffFrame chrome={vm.chrome} tab="admin">
+      <AdminNav at="requests" />
+      <h1>{w.requests.titleAll}</h1>
+      {body}
+    </StaffFrame>
+  ) : (
+    <StaffFrame chrome={vm.chrome} tab="adminRequests">
+      <h1>{w.requests.titleOwn}</h1>
+      {body}
+    </StaffFrame>
+  )
+}
+
+// ---------- Patients' changes of details (DS-78) ----------
+
+/** A detail's name in the page's language. */
+function fieldName(s: StaffView, w: Admin2Dict, field: string): string {
+  const r = s.t.record
+  const names: Partial<Record<string, string>> = {
+    first: r.first,
+    last: r.last,
+    father: r.father,
+    nid: r.nid,
+    passport: r.passport,
+    nationality: r.nationality,
+    birth: r.birth,
+    sex: r.sex,
+    landline: r.landline,
+    province: r.province,
+    city: r.city,
+    address: r.address,
+    postal: r.postal,
+    em_name: r.emName,
+    em_rel: r.emRel,
+    em_tel: r.emTel,
+    insurer: r.insurer,
+    insurance_no: r.insuranceNo,
+    supp: r.supp,
+    supp_no: r.suppNo,
+    lang: r.lang,
+    ref_name: r.refName,
+    ...w.change.fields,
+  }
+  return names[field] ?? field
+}
+
+/** A detail's value as a person reads it: a listed key in words, a date in the page's calendar. */
+function fieldValue(s: StaffView, w: Admin2Dict, field: string, value: string): ReactNode {
+  if (value === '') return <span className="soft">{w.change.notSet}</span>
+  const list = (items: readonly { key: string; fa: string; en: string }[]) =>
+    items.find((i) => i.key === value)?.[s.lang] ?? value
+  const p = s.config.portal
+  const text =
+    field === 'province'
+      ? list(p.provinces)
+      : field === 'insurer'
+        ? list(p.insurers.basic)
+        : field === 'supp'
+          ? list(p.insurers.supplementary)
+          : field === 'sex'
+            ? value === 'female'
+              ? s.t.record.female
+              : value === 'male'
+                ? s.t.record.male
+                : value
+            : field === 'lang' && value in s.t.record.langs
+              ? s.t.record.langs[value as keyof typeof s.t.record.langs]
+              : field === 'birth' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+                ? s.date(value)
+                : value
+  return <bdi dir="auto">{s.digits(text)}</bdi>
+}
+
+/** S57, DS-78: each open change of details, now and requested side by side, approve or decline. */
+export function StaffChangeRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): ReactElement {
+  const s = useStaff()
+  const w = admin2Dict(s.lang)
+  const problem = vm.form.problem
+  const sent = vm.form.values as Readonly<Record<string, unknown>>
+  return (
+    <StaffFrame chrome={vm.chrome} tab="change">
+      <h1>{w.change.title}</h1>
+      {problem === null ? null : (
+        <Notice danger role="alert" focus>
+          <p>{w.requests.problems[problem]}</p>
+        </Notice>
+      )}
+      {vm.items.length === 0 ? (
+        <p className="soft">{w.change.none}</p>
+      ) : (
+        vm.items.map((r) => {
+          const id = String(r.id)
+          const mine = vm.form.errors.length > 0 && sent.request === id
+          const f = formOf(
+            `cr-${id}`,
+            mine ? vm.form.values : {},
+            mine ? vm.form.errors : [],
+            w.requests.errors,
+          )
+          const reply = invalid(f, 'reply')
+          const name = r.patient === null ? '' : `${r.patient.first} ${r.patient.last}`
+          return (
+            <section className="stack" key={r.id} aria-labelledby={`cr-${id}-h`}>
+              <h2 id={`cr-${id}-h`}>
+                {r.patient === null ? (
+                  <bdi>{name}</bdi>
+                ) : (
+                  <a href={portalPaths.staff.section(s.lang, r.patient.id, 'details')}>
+                    <bdi>{name}</bdi>
+                  </a>
+                )}{' '}
+                <span className="small">
+                  {w.change
+                    .caption('', s.digits(r.patient?.number ?? ''), s.dayWithYear(tehranDate(r.at)))
+                    .replace(/^[،,] /, '')}
+                </span>
+              </h2>
+              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+              <div className="tblwrap" role="region" aria-labelledby={`cr-${id}-c`} tabIndex={0}>
+                <table className="tbl">
+                  <caption id={`cr-${id}-c`} className="vh">
+                    {w.change.caption(
+                      name,
+                      s.digits(r.patient?.number ?? ''),
+                      s.dayWithYear(tehranDate(r.at)),
+                    )}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">{w.change.detail}</th>
+                      <th scope="col">{w.change.now}</th>
+                      <th scope="col">{w.change.asked}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {r.rows.map((row) => (
+                      <tr key={row.field}>
+                        <th scope="row">{fieldName(s, w, row.field)}</th>
+                        <td>{fieldValue(s, w, row.field, row.old)}</td>
+                        <td>{fieldValue(s, w, row.field, row.new)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <form
+                className="form"
+                method="post"
+                action={portalPaths.staff.decide(s.lang, r.id)}
+                noValidate
+              >
+                <Csrf value={vm.chrome.csrf} />
+                <input type="hidden" name="request" value={id} />
+                <Summary f={f} />
+                <div className="field">
+                  <label className="label" htmlFor={fid(f, 'reply')}>
+                    {w.change.why}
+                  </label>
+                  <textarea
+                    className="input"
+                    id={fid(f, 'reply')}
+                    name="reply"
+                    maxLength={1000}
+                    defaultValue={val(f, 'reply')}
+                    {...reply}
+                  />
+                  <FieldErr f={f} field="reply" />
+                </div>
+                <div className="btn-row">
+                  <button
+                    className="btn"
+                    type="submit"
+                    name="decision"
+                    value="done"
+                    data-sending={s.t.sending}
+                  >
+                    {w.change.approve}
+                  </button>
+                  <button
+                    className="btn btn--line"
+                    type="submit"
+                    name="decision"
+                    value="declined"
+                    data-sending={s.t.sending}
+                  >
+                    {w.change.decline}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )
+        })
+      )}
+    </StaffFrame>
+  )
+}
+
+// ---------- Merge (R63, BA-55) ----------
+
+const DETAIL_OF: Partial<Record<string, keyof RecordDetailsVM>> = {
+  first: 'first',
+  last: 'last',
+  father: 'father',
+  nid: 'nid',
+  passport: 'passport',
+  nationality: 'nationality',
+  birth: 'birth',
+  sex: 'sex',
+  landline: 'landline',
+  province: 'province',
+  city: 'city',
+  address: 'address',
+  postal: 'postal',
+  em_name: 'emName',
+  em_rel: 'emRel',
+  em_tel: 'emTel',
+  insurer: 'insurer',
+  insurance_no: 'insuranceNo',
+  supp: 'supp',
+  supp_no: 'suppNo',
+  lang: 'lang',
+  ref_name: 'refName',
+}
+const detailText = (d: RecordDetailsVM, field: string): string => {
+  const k = DETAIL_OF[field]
+  const v = k === undefined ? '' : d[k]
+  return typeof v === 'string' ? v : ''
+}
+
+/** R63, BA-55: choose two records, then compare them with the counts that move, "cannot be
+ *  undone", a tick box and the confirmation. */
+export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
+  const s = useStaff()
+  const w = admin2Dict(s.lang)
+  const m = w.merge
+  const f = formOf('mg', vm.form.values, vm.form.errors, m.errors)
+  const keep = vm.keep
+  const other = vm.other
+  const compare = vm.step === 'compare' && keep !== null && other !== null
+  return (
+    <StaffFrame chrome={vm.chrome} tab="admin">
+      <p>
+        <a href={portalPaths.staff.adminRequests(s.lang)}>{m.back}</a>
+      </p>
+      <h1>{m.title}</h1>
+      {vm.form.problem === null ? null : (
+        <Notice danger role="alert" focus>
+          <p>{m.problems[vm.form.problem]}</p>
+        </Notice>
+      )}
+      {!compare ? (
+        <form
+          className="form"
+          method="post"
+          action={portalPaths.admin.mergeCompare(s.lang)}
+          noValidate
+        >
+          <Csrf value={vm.chrome.csrf} />
+          <Summary f={f} />
+          <p className="narrow">{m.lead}</p>
+          {(['keep', 'other'] as const).map((k) => (
+            <div className="field field--narrow" key={k}>
+              <label className="label" htmlFor={fid(f, k as never)}>
+                {m[k]}
+              </label>
+              <input
+                className="input input--tel"
+                id={fid(f, k as never)}
+                name={k}
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={12}
+                required
+                defaultValue={val(f, k as never)}
+                {...invalid(f, k as never)}
+              />
+              <FieldErr f={f} field={k as never} />
+            </div>
+          ))}
+          <div className="btn-row">
+            <button className="btn" type="submit" data-sending={s.t.sending}>
+              {m.compare}
+            </button>
+          </div>
+        </form>
+      ) : (
+        <form
+          className="form"
+          method="post"
+          action={portalPaths.admin.mergeConfirm(s.lang)}
+          noValidate
+        >
+          <Csrf value={vm.chrome.csrf} />
+          <input type="hidden" name="keep" value={String(keep.id)} />
+          <input type="hidden" name="other" value={String(other.id)} />
+          {typeof (vm.form.values as Readonly<Record<string, unknown>>).request === 'string' ? (
+            <input
+              type="hidden"
+              name="request"
+              value={String((vm.form.values as Readonly<Record<string, unknown>>).request)}
+            />
+          ) : null}
+          <Summary f={f} />
+          {vm.differing.length === 0 ? (
+            <p>{m.noDiff}</p>
+          ) : (
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+            <div className="tblwrap" role="region" aria-labelledby="mg-c" tabIndex={0}>
+              <table className="tbl">
+                <caption id="mg-c">{m.caption}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{m.detail}</th>
+                    <th scope="col">{m.keeps(s.digits(keep.number))}</th>
+                    <th scope="col">{s.digits(other.number)}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vm.differing.map((field) => {
+                    const name = `pick_${field}`
+                    const picked = (vm.form.values as Readonly<Record<string, unknown>>)[name]
+                    return (
+                      <tr key={field}>
+                        <th scope="row" id={`mg-${field}`}>
+                          {fieldName(s, w, field)}
+                        </th>
+                        {(['keep', 'other'] as const).map((side) => (
+                          <td key={side}>
+                            <label className="choice choice--plain">
+                              <input
+                                type="radio"
+                                name={name}
+                                value={side}
+                                defaultChecked={
+                                  picked === side || (picked === undefined && side === 'keep')
+                                }
+                                aria-describedby={`mg-${field}`}
+                              />
+                              {fieldValue(
+                                s,
+                                w,
+                                field,
+                                detailText(side === 'keep' ? keep.details : other.details, field),
+                              )}
+                            </label>
+                          </td>
+                        ))}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <Notice danger>
+            <p>{m.what(s.digits(keep.number), s.digits(other.number))}</p>
+            <p>
+              {m.moves(
+                s.n(vm.moves.visits),
+                s.n(vm.moves.notes),
+                s.n(vm.moves.messages),
+                s.n(vm.moves.payments),
+                s.n(vm.moves.links),
+                s.digits(other.number),
+                s.digits(keep.number),
+              )}
+            </p>
+            <p>
+              <b>{m.undo}</b>
+            </p>
+          </Notice>
+          <div className="field" id="mg-sure" tabIndex={-1}>
+            <label className="choice narrow">
+              <input
+                type="checkbox"
+                name="sure"
+                value="yes"
+                required
+                aria-invalid={
+                  f.errors.some((e) => e.field === ('sure' as never)) ? true : undefined
+                }
+                aria-describedby={
+                  f.errors.some((e) => e.field === ('sure' as never)) ? 'mg-sure-e' : undefined
+                }
+              />
+              <span>{m.sure}</span>
+            </label>
+            <FieldErr f={f} field={'sure'} />
+          </div>
+          <div className="btn-row">
+            <button className="btn btn--danger" type="submit" data-sending={s.t.sending}>
+              {m.confirm}
+            </button>
+            <a className="btn btn--line" href={portalPaths.staff.adminRequests(s.lang)}>
+              {m.cancel}
+            </a>
+          </div>
+        </form>
+      )}
+    </StaffFrame>
+  )
+}
+
+// ---------- The admin's forms on the record's details (R64, BA-56) ----------
+
+/** Archive (or restore) and delete, with a reason and "I am sure"; the 409 `already` and
+ *  `not_empty` said above them. Only for the admin (`vm.admin`). */
+export function RecordAdminForms({
+  vm,
+  form,
+}: {
+  vm: StaffRecordVM
+  form: {
+    values: FormValues
+    errors: readonly FieldError[]
+    problem: 'already' | 'not_empty' | null
+  }
+}): ReactElement | null {
+  const s = useStaff()
+  if (!vm.admin) return null
+  const w = admin2Dict(s.lang).record
+  const archived = vm.patient.archived
+  const sent = form.values as Readonly<Record<string, unknown>>
+  // A refused archive or delete comes back with its errors; `op` says which, else the archive.
+  const refused = form.errors.some(
+    (e) => e.field === ('reason' as never) || e.field === ('sure' as never),
+  )
+  const opSent = sent.op === 'delete' || archived ? 'delete' : 'archive'
+  const one = (op: 'archive' | 'restore' | 'delete') => {
+    const mine = refused && op === opSent
+    const f = formOf(`ad-${op}`, mine ? form.values : {}, mine ? form.errors : [], {
+      reason: { required: s.lang === 'fa' ? 'دلیل را بنویسید.' : 'Write the reason.' },
+      sure: { required: s.lang === 'fa' ? 'تأیید کنید که مطمئنید.' : 'Confirm that you are sure.' },
+    })
+    const needs = op !== 'restore'
+    const label = w[op]
+    const reasonErr = invalid(f, 'reason')
+    const sureErr = f.errors.some((e) => e.field === ('sure' as never))
+    return (
+      <form
+        className="form"
+        method="post"
+        action={portalPaths.admin.patient(s.lang, vm.patient.id, op)}
+        noValidate
+        aria-labelledby={`ad-${op}-h`}
+      >
+        <Csrf value={vm.chrome.csrf} />
+        <input type="hidden" name="op" value={op} />
+        <h3 id={`ad-${op}-h`}>{label}</h3>
+        <Summary f={f} />
+        {op === 'delete' ? (
+          <p className="small" id="ad-delete-n">
+            {w.deleteNote} <b>{w.undo}</b>
+          </p>
+        ) : null}
+        {needs ? (
+          <>
+            <div className="field">
+              <label className="label" htmlFor={fid(f, 'reason')}>
+                {w.reason}
+              </label>
+              <textarea
+                className="input"
+                id={fid(f, 'reason')}
+                name="reason"
+                maxLength={300}
+                required
+                defaultValue={val(f, 'reason')}
+                aria-invalid={reasonErr['aria-invalid']}
+                aria-describedby={[`${fid(f, 'reason')}-h`, reasonErr['aria-describedby']]
+                  .filter(Boolean)
+                  .join(' ')}
+              />
+              <p className="hint" id={`${fid(f, 'reason')}-h`}>
+                {w.reasonHint}
+              </p>
+              <FieldErr f={f} field={'reason'} />
+            </div>
+            <div className="field" id={fid(f, 'sure')} tabIndex={-1}>
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  name="sure"
+                  value="yes"
+                  required
+                  aria-invalid={sureErr ? true : undefined}
+                  aria-describedby={sureErr ? `${fid(f, 'sure')}-e` : undefined}
+                />
+                <span>{w.sure}</span>
+              </label>
+              <FieldErr f={f} field={'sure'} />
+            </div>
+          </>
+        ) : null}
+        <div className="btn-row">
+          <button
+            className={op === 'delete' ? 'btn btn--danger' : 'btn btn--line'}
+            type="submit"
+            data-sending={s.t.sending}
+          >
+            {label}
+          </button>
+        </div>
+      </form>
+    )
+  }
+  return (
+    <section className="stack" aria-labelledby="ad-h">
+      <h2 id="ad-h">{w.heading}</h2>
+      {form.problem === null ? null : (
+        <Notice danger role="alert" focus>
+          <p>{w.problems[form.problem]}</p>
+        </Notice>
+      )}
+      {archived ? one('restore') : one('archive')}
+      {one('delete')}
+    </section>
+  )
+}
+
+// ---------- History (R88, BA-79) ----------
+
+/** R88, BA-79: every line newest first, filtered by POST, 50 a page; nothing changes a line. */
+export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
+  const s = useStaff()
+  const w = admin2Dict(s.lang)
+  const a = w.audit
+  const roles = portalDict(s.lang).roles
+  const f = formOf('hf', vm.filter, vm.errors ?? [], a.errors)
+  const action = portalPaths.admin.audit(s.lang)
+  const who = (r: AdminAuditVM['rows'][number]): string => {
+    if (r.actor === null) return a.system
+    const name =
+      'role' in r.actor ? `${r.actor.name} (${roles[r.actor.role]})` : a.patientWho(r.actor.name)
+    return r.actingAdmin === null ? name : a.acting(r.actingAdmin.name, r.actor.name)
+  }
+  const pageForm = (n: number, label: string) => (
+    <form method="post" action={action}>
+      <Csrf value={vm.chrome.csrf} />
+      <Kept filter={vm.filter} />
+      <input type="hidden" name="page" value={String(n)} />
+      <button className="btn btn--line btn--s" type="submit">
+        {label}
+      </button>
+    </form>
+  )
+  const actions = Object.entries(a.actions)
+  return (
+    <StaffFrame chrome={vm.chrome} tab="admin">
+      <AdminNav at="history" />
+      <h1>{a.title}</h1>
+      <form className="filters" method="post" action={action} noValidate aria-label={a.title}>
+        <Csrf value={vm.chrome.csrf} />
+        <Summary f={f} />
+        <div className="field">
+          <label className="label small" htmlFor="hf-patient_no">
+            {a.patientNo}
+          </label>
+          <input
+            className="input input--tel"
+            id="hf-patient_no"
+            name="patient_no"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={12}
+            defaultValue={val(f, 'patient_no')}
+            {...invalid(f, 'patient_no')}
+          />
+          <FieldErr f={f} field="patient_no" />
+        </div>
+        <div className="field">
+          <label className="label small" htmlFor="hf-login">
+            {a.login}
+          </label>
+          <input
+            className="input"
+            id="hf-login"
+            name="login"
+            autoComplete="off"
+            autoCapitalize="none"
+            maxLength={254}
+            defaultValue={val(f, 'login')}
+            {...invalid(f, 'login')}
+          />
+          <FieldErr f={f} field={'login'} />
+        </div>
+        <div className="field">
+          <label className="label small" htmlFor="hf-action">
+            {a.action}
+          </label>
+          <select className="input" id="hf-action" name="action" defaultValue={val(f, 'action')}>
+            <option value="">{a.all}</option>
+            {actions.map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <Date3 f={f} name="from" legend={a.from} />
+        <Date3 f={f} name="to" legend={a.to} />
+        <button className="btn btn--line" type="submit">
+          {a.show}
+        </button>
+      </form>
+      {vm.rows.length === 0 ? (
+        <p className="soft">{a.none}</p>
+      ) : (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div className="tblwrap" role="region" aria-labelledby="hs-c" tabIndex={0}>
+          <table className="tbl">
+            <caption id="hs-c">{a.caption(s.n(vm.rows.length))}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{a.cols.at}</th>
+                <th scope="col">{a.cols.who}</th>
+                <th scope="col">{a.cols.what}</th>
+                <th scope="col">{a.cols.patient}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {vm.rows.map((r, i) => (
+                <tr key={`${r.at}-${String(i)}`}>
+                  <td>{s.when(r.at)}</td>
+                  <td>
+                    <bdi>{who(r)}</bdi>
+                  </td>
+                  <td>
+                    {a.actions[r.action] ?? r.action}
+                    {r.targetLogin === null ? null : (
+                      <>
+                        {' '}
+                        <bdi>{r.targetLogin}</bdi>
+                      </>
+                    )}
+                    {r.fields.length === 0 ? null : (
+                      <> {a.fields(r.fields.map((x) => fieldName(s, w, x)).join(w.sep))}</>
+                    )}
+                    {r.reason == null || r.reason === '' ? null : (
+                      <>
+                        {' '}
+                        <bdi dir="auto">{a.reasonLine(r.reason)}</bdi>
+                      </>
+                    )}
+                  </td>
+                  <td>
+                    {r.patient === null ? (
+                      a.noRecord
+                    ) : (
+                      <PatientNo value={r.patient} lang={s.lang} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {vm.pages > 1 ? (
+        <nav className="btn-row" aria-label={a.pager}>
+          {vm.page > 1 ? pageForm(vm.page - 1, a.prev) : null}
+          <span>{a.page(s.n(vm.page), s.n(vm.pages))}</span>
+          {vm.page < vm.pages ? pageForm(vm.page + 1, a.next) : null}
+        </nav>
+      ) : null}
+      <p className="small soft narrow">{a.note}</p>
+    </StaffFrame>
+  )
+}
+
+// ---------- Figures (R85, R97, DS-81) ----------
+
+/** A small table: a caption and one row per label. */
+function Pairs({
+  id,
+  caption,
+  rows,
+}: {
+  id: string
+  caption: string
+  rows: readonly [string, string][]
+}): ReactElement {
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div className="tblwrap" role="region" aria-labelledby={id} tabIndex={0}>
+      <table className="tbl">
+        <caption id={id}>{caption}</caption>
+        <tbody>
+          {rows.map(([k, v]) => (
+            <tr key={k}>
+              <th scope="row">{k}</th>
+              <td className="num">{v}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** R85, R97, DS-81: the period and doctor form (refilled from `filter`, its errors beside the
+ *  dates), then every figure as a table with a caption. */
+export function AdminFiguresPage({ vm }: { vm: AdminFiguresVM }): ReactElement {
+  const s = useStaff()
+  const w = admin2Dict(s.lang)
+  const g = w.figures
+  const values: FormValues = vm.filter ?? datesOf(vm.from, vm.to, vm.doctor?.id ?? null)
+  const f = formOf('ff', values, vm.errors ?? [], g.errors)
+  const period = g.period(s.date(vm.from), s.date(vm.to))
+  const x = vm.success
+  const seen = vm.byStatus.reduce((n, r) => n + r.seen, 0)
+  const pct = (n: number, of: number) =>
+    of === 0
+      ? s.n(n)
+      : `${s.n(n)} (${s.n(Math.round((n * 100) / of))}٪)`.replace('٪', s.lang === 'fa' ? '٪' : '%')
+  return (
+    <StaffFrame chrome={vm.chrome} tab="admin">
+      <AdminNav at="figures" />
+      <h1>{g.title}</h1>
+      <form
+        className="filters"
+        method="post"
+        action={portalPaths.admin.figures(s.lang)}
+        noValidate
+        aria-label={g.title}
+      >
+        <Csrf value={vm.chrome.csrf} />
+        <Summary f={f} />
+        <Date3 f={f} name="from" legend={g.from} />
+        <Date3 f={f} name="to" legend={g.to} />
+        <div className="field">
+          <label className="label small" htmlFor="ff-doctor">
+            {g.doctor}
+          </label>
+          <select
+            className="input"
+            id="ff-doctor"
+            name="doctor"
+            defaultValue={val(f, 'doctor')}
+            {...invalid(f, 'doctor')}
+          >
+            <option value="">{g.allDoctors}</option>
+            {vm.doctors.map((d) => (
+              <option key={d.id} value={String(d.id)}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+          <FieldErr f={f} field={'doctor'} />
+        </div>
+        <button className="btn btn--line" type="submit">
+          {g.show}
+        </button>
+      </form>
+      <p>
+        <b>{period}</b>
+        {vm.doctor === null ? null : (
+          <>
+            {w.sep}
+            <bdi>{vm.doctor.name}</bdi>
+          </>
+        )}
+      </p>
+      {vm.byStatus.length === 0 && vm.newPatients === 0 ? <p className="soft">{g.empty}</p> : null}
+      {vm.byStatus.length === 0 ? null : (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div className="tblwrap" role="region" aria-labelledby="fg-st" tabIndex={0}>
+          <table className="tbl">
+            <caption id="fg-st">
+              {g.status}, {period}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">{g.cols.doctor}</th>
+                <th scope="col" className="num">
+                  {g.cols.booked}
+                </th>
+                <th scope="col" className="num">
+                  {g.cols.seen}
+                </th>
+                <th scope="col" className="num">
+                  {g.cols.noShow}
+                </th>
+                <th scope="col" className="num">
+                  {g.cols.cancelled}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {vm.byStatus.map((r) => (
+                <tr key={r.doctor.id}>
+                  <th scope="row">
+                    <bdi>{r.doctor.name}</bdi>
+                  </th>
+                  <td className="num">{s.n(r.booked)}</td>
+                  <td className="num">{s.n(r.seen)}</td>
+                  <td className="num">{s.n(r.noShow)}</td>
+                  <td className="num">{s.n(r.cancelled)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pairs
+        id="fg-su"
+        caption={g.success}
+        rows={[
+          [g.seenSurgical, pct(x.seenSurgical, seen)],
+          [g.seenRoutine, pct(x.seenRoutine, seen)],
+          [g.reachedRecommended, s.n(x.reachedRecommended)],
+          [g.reachedBooked, s.n(x.reachedBooked)],
+          [g.newPatients, s.n(vm.newPatients)],
+          [
+            g.wait,
+            x.minutesArrivedToExam === null ? g.noWait : g.minutes(s.n(x.minutesArrivedToExam)),
+          ],
+        ]}
+      />
+      {x.bookedBySource.length === 0 ? null : (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div className="tblwrap" role="region" aria-labelledby="fg-so" tabIndex={0}>
+          <table className="tbl">
+            <caption id="fg-so">{g.bySource}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{g.source}</th>
+                <th scope="col" className="num">
+                  {g.count}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {x.bookedBySource.map((r, i) => (
+                <tr key={`${r.source}-${String(i)}`}>
+                  <th scope="row">
+                    {g.sources[r.source] ?? r.source}
+                    {r.source === 'doctor' ? (
+                      <>
+                        {s.lang === 'fa' ? ': ' : ': '}
+                        <bdi dir="auto">{r.referrer === '' ? g.noName : r.referrer}</bdi>
+                      </>
+                    ) : null}
+                  </th>
+                  <td className="num">{s.n(r.count)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pairs
+        id="fg-fu"
+        caption={g.followUps}
+        rows={[
+          [g.followUpsDue, s.n(x.followUpsDue)],
+          [g.followUpsBooked, pct(x.followUpsBooked, x.followUpsDue)],
+        ]}
+      />
+      <Pairs
+        id="fg-mo"
+        caption={g.money}
+        rows={[
+          ...(['card_machine', 'cash', 'card_to_card', 'other'] as const).map(
+            (k) => [g.methods[k], grouped(s, vm.paymentsByMethod[k])] as [string, string],
+          ),
+          [g.free, g.visits(s.n(vm.free))],
+          [g.adjusted, g.visits(s.n(vm.adjusted))],
+        ]}
+      />
+      {vm.paymentsByDay.length === 0 ? null : (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div className="tblwrap" role="region" aria-labelledby="fg-dy" tabIndex={0}>
+          <table className="tbl">
+            <caption id="fg-dy">{g.byDay}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{g.day}</th>
+                <th scope="col" className="num">
+                  {g.total}
+                </th>
+                <th scope="col" className="num">
+                  {g.paymentsCount}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {vm.paymentsByDay.map((r) => (
+                <tr key={r.date}>
+                  <th scope="row">{s.date(r.date)}</th>
+                  <td className="num">{grouped(s, r.total)}</td>
+                  <td className="num">{s.n(r.count)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pairs
+        id="fg-sa"
+        caption={g.satisfaction}
+        rows={(['good', 'could_be_better', 'poor'] as const).map(
+          (k) => [g.answers[k], s.n(x.satisfaction[k])] as [string, string],
+        )}
+      />
+      {x.comments.length === 0 ? null : (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <div className="tblwrap" role="region" aria-labelledby="fg-co" tabIndex={0}>
+          <table className="tbl">
+            <caption id="fg-co">{g.comments}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{g.commentCols.at}</th>
+                <th scope="col">{g.commentCols.doctor}</th>
+                <th scope="col">{g.commentCols.answer}</th>
+                <th scope="col">{g.commentCols.comment}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {x.comments.map((c, i) => (
+                <tr key={`${c.at}-${String(i)}`}>
+                  <td>{s.when(c.at)}</td>
+                  <td>
+                    <bdi>{c.doctor.name}</bdi>
+                  </td>
+                  <td>{g.answers[c.answer]}</td>
+                  <td>
+                    <bdi dir="auto">{c.comment}</bdi>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="small soft narrow">{g.note}</p>
+    </StaffFrame>
+  )
+}
+
+/** The period shown, as the form's fields, when the server sent no `filter` (before 1.17.0). */
+function datesOf(from: string, to: string, doctor: number | null): FormValues {
+  const [fy = '', fm = '', fd = ''] = from.split('-')
+  const [ty = '', tm = '', td = ''] = to.split('-')
+  return {
+    from_year: fy,
+    from_month: String(Number(fm)),
+    from_day: String(Number(fd)),
+    to_year: ty,
+    to_month: String(Number(tm)),
+    to_day: String(Number(td)),
+    ...(doctor === null ? {} : { doctor: String(doctor) }),
+  }
+}
