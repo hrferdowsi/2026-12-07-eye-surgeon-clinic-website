@@ -3,6 +3,7 @@
 // no_show with their times. Each change is one guarded UPDATE, so "arrived" without a linked
 // record, or "seen" before "arrived", cannot be written whatever the page sent.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { MAX_VISIT_SECONDS } from './bookings.js'
 
 /** R70: a linked, booked booking that has not arrived becomes arrived with the time. */
 export function checkInStatement(db: D1Database, id: number, at: number): D1PreparedStatement {
@@ -15,6 +16,23 @@ export function checkInStatement(db: D1Database, id: number, at: number): D1Prep
 }
 
 /** R70: an unlinked, booked booking is linked to a live record and arrives, in one statement. */
+/** (1.14.0, R70, bug cr-8-sit5-functional-1) A link before (or after) the booking's day: the
+ *  record only; the visit stays `booked` with no arrival time. */
+export function linkOnlyStatement(
+  db: D1Database,
+  id: number,
+  patientId: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET patient_id = ?2
+       WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL
+         AND EXISTS (SELECT 1 FROM patient WHERE id = ?2 AND archived_at IS NULL
+           AND merged_into IS NULL)`,
+    )
+    .bind(id, patientId)
+}
+
 export function linkAndArriveStatement(
   db: D1Database,
   id: number,
@@ -111,7 +129,8 @@ export function moveStatement(
        WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND doctor_id <> ?2 AND ?3 = 1
          AND EXISTS (SELECT 1 FROM doctor WHERE id = ?2 AND active = 1)
          AND NOT EXISTS (SELECT 1 FROM booking o WHERE o.status = 'booked' AND o.doctor_id = ?2
-               AND o.id <> ?1 AND o.starts_at < booking.ends_at AND o.ends_at > booking.starts_at)
+               AND o.id <> ?1 AND o.starts_at < booking.ends_at AND o.ends_at > booking.starts_at
+               AND o.starts_at > booking.starts_at - ${String(MAX_VISIT_SECONDS)})
          AND NOT EXISTS (SELECT 1 FROM closure c WHERE (c.doctor_id IS NULL OR c.doctor_id = ?2)
                AND c.starts_at < booking.ends_at AND c.ends_at > booking.starts_at)`,
     )

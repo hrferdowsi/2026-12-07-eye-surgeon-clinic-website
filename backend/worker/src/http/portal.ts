@@ -36,6 +36,7 @@ import {
   takeFormToken,
 } from '../db/index.js'
 import { doctorRef } from '../diary/index.js'
+import { limitWindows, takeAttempt } from '../limits.js'
 import { createPatient } from '../records/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -196,7 +197,7 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
     form: {
       values: FormValues
       errors: FieldError[]
-      problem: 'self_exists' | 'token_reused' | null
+      problem: 'self_exists' | 'token_reused' | 'failed' | null
     },
   ) =>
     portalPage(
@@ -217,6 +218,12 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
       const session = sessionOf(ctx)
       const login = actorOf(session)
       const form = addPersonForm(body, lang)
+      // (1.14.0, bug cr-8-sit5-pen-01) A per-client limit with the booking form's allowance,
+      // before the field rules.
+      const window = limitWindows(ctx.config)['add-person']
+      if (!(await takeAttempt(ctx.db, ctx.now, 'add-person', await ctx.client(), window))) {
+        return page(ctx, 429, { values: form.values, errors: [], problem: 'failed' })
+      }
       if (!form.ok)
         return page(ctx, 422, { values: form.values, errors: form.errors, problem: null })
       const d = form.data

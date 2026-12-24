@@ -1,0 +1,498 @@
+// Staff messages, the patient conversation and questions (cr-8-T31; R75 to R77; BA-69, BA-70;
+// openapi.yaml /{plang}/staff/messages/, .../{tid}/, .../{mid}/{op}/,
+// /{plang}/staff/patients/{pid}/messages/, .../talk/, /{plang}/staff/talk/{mid}/{op}/,
+// /{plang}/portal/record/reply/; P9, P13, P14). The guard has checked the session, Origin, CSRF
+// and the route's action. A thread the session may not read is 404 (P9); an edit or withdrawal
+// by anyone but the author or the admin is 403. Every write is one batch with its audit line.
+import {
+  cleanText,
+  entryEditForm,
+  lengthOf,
+  one,
+  portalPaths,
+  staffMessageForm,
+  toInstant,
+  type CoreLang,
+  type FieldError,
+  type FormBody,
+  type PatientMessageVM,
+  type PersonRef,
+  type StaffMessageVM,
+  type StaffRef,
+} from '@clinic/shared/core'
+import type { PortalSession } from '../auth/sessions.js'
+import { audit } from '../audit.js'
+import { loginsByIds, patientById, patientRefsByIds, type PersonRow } from '../db/index.js'
+import {
+  answeredIds,
+  editStatement,
+  isStaffLogin,
+  markRepliesRead,
+  markThreadRead,
+  newThreadStatement,
+  patientMessageById,
+  replyStatement,
+  staffLogins,
+  staffMessageById,
+  talkInsertStatement,
+  talkOf,
+  threadOf,
+  threadsFor,
+  unreadReplies,
+  versionStatement,
+  withdrawStatement,
+  type PatientMessageRow,
+  type Reader,
+  type StaffMessageRow,
+  type Writer,
+} from '../notes/messages.js'
+import { authorOf } from './admin.js'
+import { isLive, recordOf, recordPage } from './patients.js'
+import { portalBase } from './portal.js'
+import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
+import {
+  actingAdminOf,
+  actorOf,
+  forbiddenIn,
+  LANGS,
+  noticeFor,
+  notFoundIn,
+  sessionOf,
+} from './portal-staff.js'
+import { seeOther } from './respond.js'
+import type { Ctx, RouteTable } from './routes.js'
+import { getRedirect, idOf, onlyMethods } from './staff-kit.js'
+
+const instant = (seconds: number) => toInstant(new Date(seconds * 1000))
+
+/** R77: a patient's reply is at most 1 000 code points. */
+export const REPLY_MAX = 1000
+
+const readerOf = (s: PortalSession): Reader => ({ login: actorOf(s), admin: s.role === 'admin' })
+const writerOf = (ctx: Ctx): Writer => {
+  const s = sessionOf(ctx)
+  return { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
+}
+
+async function peopleOf(ctx: Ctx, ids: Iterable<number>): Promise<Map<number, PersonRow>> {
+  const list = [...new Set(ids)]
+  return new Map((list.length === 0 ? [] : await loginsByIds(ctx.db, list)).map((p) => [p.id, p]))
+}
+
+async function patientRefs(ctx: Ctx, ids: Iterable<number>): Promise<Map<number, PersonRef>> {
+  const list = [...new Set(ids)]
+  const rows = list.length === 0 ? [] : await patientRefsByIds(ctx.db, list)
+  return new Map(
+    rows.map((p) => [p.id, { id: p.id, number: p.number, first: p.first_name, last: p.last_name }]),
+  )
+}
+
+function staffRef(people: ReadonlyMap<number, PersonRow>, lang: CoreLang, id: number): StaffRef {
+  const ref = authorOf(people, lang, id, null).login
+  return 'patient' in ref ? { id, name: ref.name, role: 'assistant', title: null } : ref
+}
+
+/** StaffMessageVM rows with their people, in two reads. */
+async function staffMessageVMs(
+  ctx: Ctx,
+  lang: CoreLang,
+  rows: readonly StaffMessageRow[],
+): Promise<StaffMessageVM[]> {
+  const session = sessionOf(ctx)
+  const me = actorOf(session)
+  const admin = session.role === 'admin'
+  const logins = rows.flatMap((m) => [
+    m.sender,
+    ...(m.addressee === null ? [] : [m.addressee]),
+    ...(m.acting_admin === null ? [] : [m.acting_admin]),
+  ])
+  const [people, patients] = await Promise.all([
+    peopleOf(ctx, logins),
+    patientRefs(
+      ctx,
+      rows.flatMap((m) => (m.patient_id === null ? [] : [m.patient_id])),
+    ),
+  ])
+  return rows.map((m) => {
+    const mine = m.sender === me || admin
+    const live = m.withdrawn_at === null
+    return {
+      id: m.id,
+      threadId: m.thread_id ?? m.id,
+      at: instant(m.created_at),
+      author: authorOf(people, lang, m.sender, m.acting_admin),
+      to: m.addressee === null ? null : staffRef(people, lang, m.addressee),
+      patient: m.patient_id === null ? null : (patients.get(m.patient_id) ?? null),
+      text: live ? m.text : '',
+      edited: m.edited_at !== null,
+      withdrawn: !live,
+      unread: m.unread === 1,
+      can: { edit: mine && live, withdraw: mine && live, versions: mine },
+    }
+  })
+}
+
+/** PatientMessageVM rows of a conversation, for staff or for the patient's login. */
+async function patientMessageVMs(
+  ctx: Ctx,
+  lang: CoreLang,
+  rows: readonly PatientMessageRow[],
+): Promise<PatientMessageVM[]> {
+  const me = actorOf(sessionOf(ctx))
+  const people = await peopleOf(
+    ctx,
+    rows.flatMap((m) => [m.author, ...(m.acting_admin === null ? [] : [m.acting_admin])]),
+  )
+  const answered = answeredIds(rows)
+  return rows.map((m) => ({
+    id: m.id,
+    at: instant(m.created_at),
+    author: authorOf(people, lang, m.author, m.acting_admin),
+    fromPatient: m.from_patient === 1,
+    mine: m.author === me,
+    isQuestion: m.is_question === 1,
+    answered: answered.has(m.id),
+    text: m.withdrawn_at === null ? m.text : '',
+    edited: m.edited_at !== null,
+    withdrawn: m.withdrawn_at !== null,
+  }))
+}
+
+/** The portal's conversation of the open record (PortalRecordVM.messages). */
+export async function portalConversation(
+  ctx: Ctx,
+  lang: CoreLang,
+  patient: number,
+): Promise<PatientMessageVM[]> {
+  return patientMessageVMs(ctx, lang, await talkOf(ctx.db, patient))
+}
+
+async function staffList(ctx: Ctx, lang: CoreLang): Promise<StaffRef[]> {
+  const logins = await staffLogins(ctx.db)
+  const people = await peopleOf(
+    ctx,
+    logins.map((l) => l.id),
+  )
+  return logins.map((l) => staffRef(people, lang, l.id))
+}
+
+function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
+  const inbox = portalPaths.staff.messages(lang)
+  const page = async (ctx: Ctx, status: number, errors: FieldError[] = []) => {
+    const session = sessionOf(ctx)
+    const [chrome, threads, replies, staff] = await Promise.all([
+      portalChrome(ctx, session, lang),
+      threadsFor(ctx.db, readerOf(session)),
+      unreadReplies(ctx.db),
+      staffList(ctx, lang),
+    ])
+    const [threadVMs, replyVMs, patients] = await Promise.all([
+      staffMessageVMs(ctx, lang, threads),
+      patientMessageVMs(ctx, lang, replies),
+      patientRefs(
+        ctx,
+        replies.map((r) => r.patient_id),
+      ),
+    ])
+    const patientReplies = replyVMs.flatMap((vm, i) => {
+      const p = patients.get(replies[i]?.patient_id ?? 0)
+      return p === undefined ? [] : [{ ...vm, patient: p }]
+    })
+    return portalPage(
+      status,
+      portalRenderer(ctx).staffPortal.messages({
+        chrome,
+        patientReplies,
+        threads: threadVMs,
+        staff,
+        form: { token: '', values: {}, errors, problem: null },
+      }),
+    )
+  }
+  routes.get(inbox, ({ ctx }) => page(ctx, 200), 'messages.read')
+
+  // R76: a new thread (to one staff login or to all) or a reply in a thread the session reads.
+  routes.post(
+    inbox,
+    async ({ ctx, body }) => {
+      const session = sessionOf(ctx)
+      const form = staffMessageForm(body)
+      if (!form.ok) return page(ctx, 422, form.errors)
+      const d = form.data
+      const w = writerOf(ctx)
+      if (d.thread !== null) {
+        const root = await staffMessageById(ctx.db, d.thread, readerOf(session))
+        if (root?.thread_id !== null) return notFoundIn(ctx, lang)
+        await ctx.db.batch([
+          replyStatement(ctx.db, root, d.text, w),
+          audit(ctx, 'message_send', { patient: root.patient_id, afterChange: true }),
+          noticeFor(ctx, 'sent'),
+        ])
+        return seeOther(portalPaths.staff.thread(lang, root.id))
+      }
+      const to = d.to === 'all' ? null : d.to
+      if (to !== null && !(await isStaffLogin(ctx.db, to))) return notFoundIn(ctx, lang)
+      if (d.patient !== null && !isLive(await patientById(ctx.db, d.patient))) {
+        return notFoundIn(ctx, lang)
+      }
+      const [made] = await ctx.db.batch([
+        newThreadStatement(ctx.db, { to, patient: d.patient, text: d.text }, w),
+        audit(ctx, 'message_send', { patient: d.patient, afterChange: true }),
+        noticeFor(ctx, 'sent'),
+      ])
+      const id = (made?.results[0] as { id?: number } | undefined)?.id ?? 0
+      return seeOther(
+        d.patient === null
+          ? portalPaths.staff.thread(lang, id)
+          : portalPaths.staff.section(lang, d.patient, 'messages'),
+      )
+    },
+    'messages.send',
+  )
+  onlyMethods(routes, inbox, true)
+
+  // BA-69: one thread; opening it marks it read for the session's login.
+  const thread = portalPaths.staff.thread(lang, 2).replace('/2/', '/:tid/')
+  routes.get(
+    thread,
+    async ({ ctx, params }) => {
+      const session = sessionOf(ctx)
+      const tid = idOf(params.tid)
+      const rows = tid === null ? [] : await threadOf(ctx.db, tid, readerOf(session))
+      if (tid === null || rows.length === 0) return notFoundIn(ctx, lang)
+      const [chrome, messages] = await Promise.all([
+        portalChrome(ctx, session, lang),
+        staffMessageVMs(ctx, lang, rows),
+      ])
+      await markThreadRead(ctx.db, tid, actorOf(session), ctx.now).run()
+      return portalPage(
+        200,
+        portalRenderer(ctx).staffPortal.thread({
+          chrome,
+          messages,
+          form: { token: '', values: {}, errors: [], problem: null },
+        }),
+      )
+    },
+    'messages.read',
+  )
+  onlyMethods(routes, thread, false)
+
+  // R75: edit or withdraw, by the sender or the admin (403 otherwise).
+  for (const op of ['edit', 'withdraw'] as const) {
+    const path = portalPaths.staff.message(lang, 2, op).replace('/2/', '/:mid/')
+    getRedirect(routes, path, inbox)
+    routes.post(
+      path,
+      async ({ ctx, params, body }) => {
+        const session = sessionOf(ctx)
+        const mid = idOf(params.mid)
+        const m = mid === null ? null : await staffMessageById(ctx.db, mid, readerOf(session))
+        if (m === null) return notFoundIn(ctx, lang)
+        const admin = session.role === 'admin'
+        if (m.sender !== actorOf(session) && !admin) return forbiddenIn(ctx, lang)
+        const back = portalPaths.staff.thread(lang, m.thread_id ?? m.id)
+        return change(ctx, lang, 'staff_message', m.id, op, body, admin, back, m.patient_id)
+      },
+      'messages.edit',
+    )
+    onlyMethods(routes, path, true)
+  }
+}
+
+/** An edit or withdrawal: the earlier text kept, the change, its audit line; one batch. */
+async function change(
+  ctx: Ctx,
+  lang: CoreLang,
+  table: 'staff_message' | 'patient_message',
+  id: number,
+  op: 'edit' | 'withdraw',
+  body: FormBody,
+  admin: boolean,
+  back: string,
+  patient: number | null,
+): Promise<Response> {
+  const w = writerOf(ctx)
+  let write
+  if (op === 'edit') {
+    const form = entryEditForm(body)
+    if (!form.ok) return seeOther(back)
+    write = editStatement(ctx.db, table, id, form.data.text, w, admin)
+  } else {
+    write = withdrawStatement(ctx.db, table, id, w, admin)
+  }
+  const [kept] = await ctx.db.batch([
+    versionStatement(ctx.db, table, id, w, admin),
+    write,
+    audit(ctx, op === 'edit' ? 'message_edit' : 'message_withdraw', {
+      patient,
+      fields: [table],
+      afterChange: true,
+    }),
+  ])
+  if (kept?.meta.changes !== 1) return forbiddenIn(ctx, lang)
+  await noticeFor(ctx, 'saved').run()
+  return seeOther(back)
+}
+
+function registerTalk(routes: RouteTable, lang: CoreLang): void {
+  // The record's messages section (R76): the threads on it the session may read.
+  const messages = portalPaths.staff.section(lang, 0, 'messages').replace('/0/', '/:pid/')
+  routes.get(
+    messages,
+    async ({ ctx, params }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (p === null) return notFoundIn(ctx, lang)
+      if (p.merged_into !== null) {
+        return seeOther(portalPaths.staff.section(lang, p.merged_into, 'messages'))
+      }
+      const rows = await threadsFor(ctx.db, readerOf(sessionOf(ctx)), p.id)
+      const [vms, staff] = await Promise.all([
+        staffMessageVMs(ctx, lang, rows),
+        staffList(ctx, lang),
+      ])
+      return recordPage(ctx, lang, p, {
+        section: 'messages',
+        messages: vms,
+        staff,
+        form: { token: '', values: {}, errors: [], problem: null },
+      })
+    },
+    'patients.open',
+  )
+  onlyMethods(routes, messages, false)
+
+  // R77: the conversation; opening it marks the patients' replies read.
+  const talk = portalPaths.staff.section(lang, 0, 'talk').replace('/0/', '/:pid/')
+  const talkPage = async (
+    ctx: Ctx,
+    p: NonNullable<Awaited<ReturnType<typeof recordOf>>>,
+    status: number,
+    errors: FieldError[] = [],
+    values: Record<string, string> = {},
+  ) => {
+    const vms = await patientMessageVMs(ctx, lang, await talkOf(ctx.db, p.id))
+    return recordPage(
+      ctx,
+      lang,
+      p,
+      {
+        section: 'talk',
+        messages: vms,
+        shared: [],
+        form: { token: '', values, errors, problem: null },
+      },
+      status,
+    )
+  }
+  routes.get(
+    talk,
+    async ({ ctx, params }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (p === null) return notFoundIn(ctx, lang)
+      if (p.merged_into !== null) {
+        return seeOther(portalPaths.staff.section(lang, p.merged_into, 'talk'))
+      }
+      await markRepliesRead(ctx.db, p.id, ctx.now).run()
+      return talkPage(ctx, p, 200)
+    },
+    'patients.open',
+  )
+  routes.post(
+    talk,
+    async ({ ctx, params, body }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (!isLive(p)) return notFoundIn(ctx, lang)
+      const text = cleanText(one(body, 'text'), true)
+      const question = one(body, 'question') === 'yes'
+      const errors: FieldError[] =
+        text === ''
+          ? [{ field: 'text', code: 'required' }]
+          : lengthOf(text) > 4000
+            ? [{ field: 'text', code: 'too_long' }]
+            : []
+      if (errors.length > 0) return talkPage(ctx, p, 422, errors, { text })
+      await ctx.db.batch([
+        talkInsertStatement(ctx.db, { patient: p.id, text, question }, writerOf(ctx)),
+        audit(ctx, 'talk_write', { patient: p.id, afterChange: true }),
+        noticeFor(ctx, 'sent'),
+      ])
+      return seeOther(portalPaths.staff.section(lang, p.id, 'talk'))
+    },
+    'talk.write',
+  )
+  onlyMethods(routes, talk, true)
+
+  for (const op of ['edit', 'withdraw'] as const) {
+    const path = portalPaths.staff.talk(lang, 2, op).replace('/2/', '/:mid/')
+    getRedirect(routes, path, portalPaths.staff.messages(lang))
+    routes.post(
+      path,
+      async ({ ctx, params, body }) => {
+        const session = sessionOf(ctx)
+        const mid = idOf(params.mid)
+        const m = mid === null ? null : await patientMessageById(ctx.db, mid)
+        if (m === null) return notFoundIn(ctx, lang)
+        const admin = session.role === 'admin'
+        if (m.author !== actorOf(session) && !admin) return forbiddenIn(ctx, lang)
+        const back = portalPaths.staff.section(lang, m.patient_id, 'talk')
+        return change(ctx, lang, 'patient_message', m.id, op, body, admin, back, m.patient_id)
+      },
+      'talk.edit',
+    )
+    onlyMethods(routes, path, true)
+  }
+}
+
+function registerPortalReply(routes: RouteTable, lang: CoreLang): void {
+  const record = portalPaths.portal.record(lang)
+  const reply = portalPaths.portal.reply(lang)
+  getRedirect(routes, reply, record)
+  routes.post(
+    reply,
+    async ({ ctx, body }) => {
+      const session = sessionOf(ctx)
+      const base = await portalBase(ctx, session, lang)
+      if (base.open === null) return seeOther(portalPaths.portal.home(lang))
+      const text = cleanText(one(body, 'text'), true)
+      const errors: FieldError[] =
+        text === ''
+          ? [{ field: 'text', code: 'required' }]
+          : lengthOf(text) > REPLY_MAX
+            ? [{ field: 'text', code: 'too_long' }]
+            : []
+      if (errors.length > 0) {
+        const messages = await portalConversation(ctx, lang, base.open.id)
+        return portalPage(
+          422,
+          portalRenderer(ctx).portal.record({
+            ...base,
+            messages,
+            shared: [],
+            form: { token: '', values: { text }, errors, problem: null },
+          }),
+        )
+      }
+      await ctx.db.batch([
+        talkInsertStatement(
+          ctx.db,
+          { patient: base.open.id, text, question: false },
+          writerOf(ctx),
+        ),
+        audit(ctx, 'talk_write', { patient: base.open.id, afterChange: true }),
+        noticeFor(ctx, 'sent'),
+      ])
+      return seeOther(record)
+    },
+    'portal.reply',
+  )
+  onlyMethods(routes, reply, true)
+}
+
+export function registerMessages(routes: RouteTable): void {
+  for (const lang of LANGS) {
+    registerStaffMessages(routes, lang)
+    registerTalk(routes, lang)
+    registerPortalReply(routes, lang)
+  }
+}

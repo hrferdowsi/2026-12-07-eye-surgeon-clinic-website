@@ -30,6 +30,8 @@ export function limitWindows(config: SiteConfig): Record<AttemptKind, LimitWindo
     'sign-in': { max: 5, seconds: 15 * 60 },
     // (cr-8-T12, R52) Sign-up: "limits as R26", per client per hour.
     signup: perClient,
+    // (1.14.0, bug cr-8-sit5-pen-01) Adding a person in the portal: the booking form's allowance.
+    'add-person': perClient,
   }
 }
 

@@ -1,21 +1,30 @@
 // cr-8, design flow F15, the patient portal's pages on the server (cr-8-T23): BA-47, BA-65,
-// BA-75, BA-78, BA-80 (R57, R72, R82, R86, R90), DS-87. The pages' content is a placeholder in
-// this build (cr-8-T27), so these tests read the status of each page and form, the records, and
-// that no answer holds what a patient must not see. Each test makes its own patient and bookings.
-import { expect, test } from '@playwright/test'
+// BA-75, BA-78, BA-80 (R57, R72, R82, R86, R90), DS-65, DS-83, DS-87. The first tests read the
+// status of each page and form and the records; the tests from "on screen" down use the pages of
+// cr-8-T27. A test that changes something makes its own patient and bookings; the seeded logins
+// are only signed in to.
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test, type Page } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
   Actor,
+  BASE,
   SEEDED,
   SEED_PASSWORD,
+  VIEWS,
   assistant,
+  clientAddress,
   officeBooking,
   newPatient,
   patientWithLogin,
   q,
+  sideways,
   sql,
+  uiSignIn,
   word,
 } from './cr8-support.js'
+
+test.use({ baseURL: BASE })
 
 const GUARDIAN = SEEDED.guardianNumber
 
@@ -85,7 +94,7 @@ test('BA-47: a login with two records opens both and no third; a removed link cl
     b: await booked(b.id),
     c: await booked(c.id),
   }
-  // The portal pages are placeholders (cr-8-T27), so "opens" is read from the two requests that
+  // "Opens" is read from the two requests that
   // name a record or its booking: the switcher, and the "cancel this visit?" question.
   const switchTo = async (patient: number) =>
     (await a.actor.post('/portal/switch/', { patient: String(patient) })).status()
@@ -204,4 +213,312 @@ test('BA-57: a patient adds a person, who becomes the open record; a second "sel
   const self = await p.actor.post('/portal/people/new/', { ...form, last: word(), rel: 'self' })
   expect(self.status()).toBe(409)
   await Promise.all([desk.close(), p.actor.close()])
+})
+
+// ---------- On screen (cr-8-T27) ----------
+
+const WORDS = {
+  fa: {
+    prefix: '',
+    home: 'صفحهٔ بیمار:',
+    visits: 'نوبت‌های ',
+    details: 'مشخصات ',
+    change: 'درخواست تغییر مشخصات ',
+    addHeading: 'افزودن یک نفر به این حساب',
+    addPerson: 'افزودن فرزند یا عضو دیگر خانواده',
+    people: 'افراد این حساب',
+    open: '(این پرونده باز است)',
+    changeAsk: 'درخواست تغییر مشخصات',
+    send: 'فرستادن درخواست',
+    landline: 'تلفن ثابت',
+    email: 'ایمیل',
+    waiting: 'منتظر تأیید مطب:',
+    waitingTag: 'تغییر در انتظار تأیید',
+    alreadyWaiting: 'یک درخواست تغییر هنوز منتظر تأیید مطب است.',
+    nothing: 'چیزی تغییر نکرده است.',
+    badLandline: 'تلفن ثابت را با کد شهر بنویسید.',
+    safety: 'منتظر پاسخ نمانید',
+    cancel: 'لغو این نوبت',
+    cancelDo: 'لغو نوبت',
+    keep: 'نوبت بماند',
+    cancelled: 'نوبت لغو شد.',
+    noVisit: 'نوبتی ثبت نشده است.',
+    tooLate: 'کمتر از ۲ ساعت به این نوبت مانده است.',
+    visited: 'مراجعه کردید',
+    noPast: 'هنوز مراجعه‌ای ثبت نشده است.',
+    first: 'نام',
+    last: 'نام خانوادگی',
+    day: 'روز',
+    month: 'ماه',
+    year: 'سال',
+    birthYear: '1395',
+    child: 'فرزند',
+    add: 'افزودن',
+    unverified: 'مطب هنوز مشخصات را بررسی نکرده است',
+    firstRequired: 'نام را بنویسید.',
+  },
+  en: {
+    prefix: '/en',
+    home: 'Patient page:',
+    visits: 'Visits: ',
+    details: 'Details: ',
+    change: 'Ask to change the details: ',
+    addHeading: 'Add a person to this account',
+    addPerson: 'Add a child or another family member',
+    people: 'People on this account',
+    open: '(this record is open)',
+    changeAsk: 'Ask to change your details',
+    send: 'Send the request',
+    landline: 'Landline',
+    email: 'Email',
+    waiting: 'Waiting for the office:',
+    waitingTag: 'Change waiting for approval',
+    alreadyWaiting: 'A change request is still waiting for the office.',
+    nothing: 'Nothing has changed.',
+    badLandline: 'Write the landline with its area code.',
+    safety: 'do not wait for a reply',
+    cancel: 'Cancel this visit',
+    cancelDo: 'Cancel the visit',
+    keep: 'Keep the visit',
+    cancelled: 'The visit is cancelled.',
+    noVisit: 'No visit is booked.',
+    tooLate: 'The visit is less than 2 hours away.',
+    visited: 'Visited',
+    noPast: 'No visit to the office is recorded yet.',
+    first: 'First name',
+    last: 'Last name',
+    day: 'Day',
+    month: 'Month',
+    year: 'Year',
+    birthYear: '2016',
+    child: 'Child',
+    add: 'Add',
+    unverified: 'The office has not checked the details yet',
+    firstRequired: 'Write the first name.',
+  },
+} as const
+
+const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
+
+/** No axe violation and no sideways scroll on the page as it stands. */
+async function sound(page: Page, where: string) {
+  const found = await new AxeBuilder({ page }).withTags(WCAG).analyze()
+  expect(
+    found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
+    where,
+  ).toEqual([])
+  expect(await sideways(page), where).toBe(0)
+}
+
+const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
+
+async function signedIn(page: Page, user: string, password: string, prefix: string) {
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
+  await uiSignIn(page, user, password, prefix)
+  await expect(page).toHaveURL(new RegExp(`${prefix}/portal/$`))
+}
+
+for (const [lang, w] of Object.entries(WORDS)) {
+  for (const view of VIEWS) {
+    const where = `${lang}, ${view.name}`
+    test.describe(where, () => {
+      test.use({ viewport: view.viewport })
+
+      test(`BA-78, DS-65: the seeded mother's home, visits, details, change and add-person pages, and switching to her son keeps the page (${where})`, async ({
+        page,
+      }) => {
+        await signedIn(page, SEEDED.mother, SEED_PASSWORD, w.prefix)
+        const people = page.getByRole('navigation', { name: w.people })
+        const openCard = people.locator('[aria-current="true"]')
+        for (const [path, heading] of [
+          ['/portal/', w.home],
+          ['/portal/visits/', w.visits],
+          ['/portal/details/', w.details],
+          ['/portal/details/change/', w.change],
+          ['/portal/people/new/', w.addHeading],
+        ] as const) {
+          await page.goto(`${w.prefix}${path}`)
+          await expect(h1(page), path).toContainText(heading)
+          await expect(openCard, path).toContainText('مریم')
+          await expect(openCard, path).toContainText(w.open)
+          // BA-78: no payment, private note, staff message or unshared note.
+          await expect(page.getByRole('main'), path).not.toContainText(
+            /1,500,000|۱٬۵۰۰٬۰۰۰|private note of the second doctor|staff message about a record|یادداشت نمونهٔ منشی/,
+          )
+          await sound(page, path)
+        }
+
+        await page.goto(`${w.prefix}/portal/visits/`)
+        await people.getByRole('button', { name: /علی/ }).click()
+        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/visits/$`))
+        await expect(h1(page)).toContainText('علی')
+        await expect(openCard).toContainText('علی')
+        await expect(people.getByRole('button', { name: /مریم/ })).toBeVisible()
+      })
+
+      test(`BA-65: cancel a visit on screen: keep it, then cancel it; within 2 hours only the office can (${where})`, async ({
+        page,
+      }) => {
+        const desk = await assistant()
+        const p = await patientWithLogin(desk)
+        const b = await booked(p.id)
+        await signedIn(page, p.number, p.password, w.prefix)
+        await page.goto(`${w.prefix}/portal/visits/`)
+        await page.getByRole('button', { name: w.cancel }).click()
+        await expect(h1(page)).toContainText(p.last)
+        await sound(page, 'the question')
+        await page.getByRole('link', { name: w.keep }).click()
+        await expect(page.getByRole('button', { name: w.cancel })).toBeVisible()
+        expect(visit(b.id).status).toBe('booked')
+
+        await page.getByRole('button', { name: w.cancel }).click()
+        await page.getByRole('button', { name: w.cancelDo }).click()
+        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/visits/$`))
+        await expect(page.getByRole('main')).toContainText(w.noVisit)
+        await expect(page.getByText(w.cancelled)).toBeVisible()
+        expect(visit(b.id).status).toBe('cancelled')
+
+        const soon = await booked(p.id)
+        // The server's clock is fixed at 2026-12-12 08:00 Tehran: the visit is moved to 09:00.
+        const nine = Date.parse('2026-12-12T09:00:00+03:30') / 1000 + soon.id
+        sql(
+          `UPDATE booking SET starts_at = ${String(nine)}, ends_at = ${String(nine + 900)} WHERE id = ${String(soon.id)}`,
+        )
+        await page.goto(`${w.prefix}/portal/visits/`)
+        await expect(page.getByRole('main')).toContainText(w.tooLate)
+        await expect(page.getByRole('button', { name: w.cancel })).toHaveCount(0)
+        await desk.close()
+      })
+
+      test(`DS-87: past visits list only checked-in ones, marked as visited (${where})`, async ({
+        page,
+      }) => {
+        const desk = await assistant()
+        const p = await patientWithLogin(desk)
+        await signedIn(page, p.number, p.password, w.prefix)
+        await page.goto(`${w.prefix}/portal/visits/`)
+        await expect(page.getByRole('main')).toContainText(w.noPast)
+
+        // Two visits before the servers' fixed clock: one checked in, one not.
+        const seen = await booked(p.id)
+        const missed = await booked(p.id)
+        for (const [b, state] of [
+          [seen, "'seen'"],
+          [missed, 'NULL'],
+        ] as const) {
+          const then = Date.parse('2026-12-05T16:00:00+03:30') / 1000 + b.id
+          sql(
+            `UPDATE booking SET starts_at = ${String(then)}, ends_at = ${String(then + 900)}, visit_state = ${state} WHERE id = ${String(b.id)}`,
+          )
+        }
+        await page.reload()
+        await expect(page.getByRole('main')).not.toContainText(w.noPast)
+        await expect(
+          page.getByRole('listitem').filter({ has: page.getByText(w.visited, { exact: true }) }),
+        ).toHaveCount(1)
+        await sound(page, 'past visits')
+        await desk.close()
+      })
+
+      test(`BA-75, DS-78, DS-83: a change request on screen: refused, sent, shown as waiting, and no second one (${where})`, async ({
+        page,
+      }) => {
+        const desk = await assistant()
+        const p = await patientWithLogin(desk)
+        await signedIn(page, p.number, p.password, w.prefix)
+        await page.goto(`${w.prefix}/portal/details/`)
+        await page.getByRole('link', { name: w.changeAsk }).click()
+        await expect(h1(page)).toContainText(w.change)
+        await expect(page.getByRole('main')).toContainText(w.safety)
+        const send = page.getByRole('button', { name: w.send })
+        const landline = page.getByRole('textbox', { name: w.landline })
+
+        await send.click()
+        await expect(page.getByRole('alert')).toContainText(w.nothing)
+        await landline.fill('12')
+        await send.click()
+        await expect(page.getByRole('alert').getByRole('link')).toHaveText(w.badLandline)
+        await expect(landline).toHaveValue('12')
+        await expect(landline).toHaveAttribute('aria-invalid', 'true')
+        await sound(page, 'the refused form')
+        expect(requests(p.id)).toHaveLength(0)
+
+        await landline.fill('')
+        const email = page.getByRole('textbox', { name: w.email })
+        const address = `${word()}@example.com`
+        await email.fill(address)
+        await send.click()
+        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/details/$`))
+        await expect(page.getByRole('main')).toContainText(w.waiting)
+        await expect(page.getByRole('main')).toContainText(w.waitingTag)
+        await expect(page.getByRole('main')).not.toContainText(address)
+        await sound(page, 'waiting')
+        expect(requests(p.id)).toHaveLength(1)
+
+        await page.getByRole('link', { name: w.changeAsk }).click()
+        await email.fill(`${word()}@example.com`)
+        await send.click()
+        await expect(page.getByRole('alert')).toContainText(w.alreadyWaiting)
+        expect(requests(p.id)).toHaveLength(1)
+        await desk.close()
+      })
+
+      test(`BA-57: add a child on screen: an empty form names what is missing, and the new record opens (${where})`, async ({
+        page,
+      }) => {
+        const desk = await assistant()
+        const p = await patientWithLogin(desk)
+        await signedIn(page, p.number, p.password, w.prefix)
+        await page.getByRole('link', { name: w.addPerson }).click()
+        const add = page.getByRole('button', { name: w.add, exact: true })
+        await add.click()
+        await expect(page.getByRole('alert')).toContainText(w.firstRequired)
+        await sound(page, 'the empty form')
+
+        const last = word()
+        await page.getByRole('textbox', { name: w.first, exact: true }).fill('Sample')
+        await page.getByRole('textbox', { name: w.last, exact: true }).fill(last)
+        await page.getByRole('textbox', { name: w.day, exact: true }).fill('10')
+        await page.getByRole('combobox', { name: w.month, exact: true }).selectOption('2')
+        await page.getByRole('textbox', { name: w.year, exact: true }).fill(w.birthYear)
+        await page.getByRole('radio', { name: w.child, exact: true }).check()
+        await add.click()
+        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/$`))
+        await expect(h1(page)).toContainText(last)
+        await expect(page.getByRole('navigation', { name: w.people })).toContainText(w.unverified)
+        await sound(page, 'the new record’s home')
+        await desk.close()
+      })
+    })
+  }
+}
+
+test('BA-47: by direct request, no session and a staff session reach no patient form', async () => {
+  const desk = await assistant()
+  const p = await patientWithLogin(desk)
+  const b = await booked(p.id)
+  const stranger = await Actor.make()
+  for (const path of [...PAGES, '/portal/people/new/', '/portal/record/']) {
+    for (const prefix of ['', '/en']) {
+      const res = await stranger.get(`${prefix}${path}`)
+      expect([303, 401], `${prefix}${path}`).toContain(res.status())
+      expect(await res.text(), `${prefix}${path}`).not.toContain(p.last)
+    }
+  }
+  const forms: [string, Record<string, string>][] = [
+    ['/portal/visits/cancel/', { booking: String(b.id), confirm: 'yes' }],
+    ['/portal/details/change/', { landline: '02188000000' }],
+    ['/portal/people/new/', { first: 'Sample', last: word(), rel: 'other' }],
+    ['/portal/switch/', { patient: String(p.id) }],
+  ]
+  for (const [path, form] of forms) {
+    expect([303, 401, 403], `stranger ${path}`).toContain(
+      (await stranger.send(path, { csrf: 'x', ...form })).status(),
+    )
+    expect((await desk.post(path, form)).status(), `staff ${path}`).toBe(403)
+    expect((await p.actor.send(path, { csrf: 'x', ...form })).status(), `forged ${path}`).toBe(403)
+  }
+  expect(visit(b.id).status).toBe('booked')
+  expect(requests(p.id)).toHaveLength(0)
+  await Promise.all([desk.close(), stranger.close(), p.actor.close()])
 })

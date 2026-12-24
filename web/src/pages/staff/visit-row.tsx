@@ -139,6 +139,11 @@ export function VisitRow({
       </a>,
     )
   const moveId = `mv-${String(b.id)}`
+  /** An amount in tomans with grouped digits (٬ in Persian). */
+  const money = (x: number) => {
+    const g = s.digits(Math.round(x).toLocaleString('en-US'))
+    return lang === 'fa' ? g.replace(/,/g, '٬') : g
+  }
   return (
     <li
       className={cancelled ? 'row row--cancelled' : status === 'in_exam' ? 'row row--now' : 'row'}
@@ -178,7 +183,7 @@ export function VisitRow({
               {v.stage}: {t.patients.stages[p.stage]}
             </span>
           ) : null}
-          {b.abroad ? <span className="tag">{t.row.abroad}</span> : null}
+          {b.abroad && b.phone.trim() !== '' ? <span className="tag">{t.row.abroad}</span> : null}
         </p>
         <p className="row__meta">
           {p === null ? null : (
@@ -214,7 +219,36 @@ export function VisitRow({
           {p === null && b.patientNumberHint !== null ? (
             <span>{v.typedNumber(s.digits(b.patientNumberHint))}</span>
           ) : null}
-          {b.payment === null || cancelled ? null : <span>{v.payment[b.payment.state]}</span>}
+          {cancelled ? null : b.payment !== null ? (
+            <span>
+              {b.payment.amount === null || b.payment.state === 'unpaid' ? (
+                v.payment[b.payment.state]
+              ) : (
+                <>
+                  <b>{v.payment[b.payment.state]}:</b>{' '}
+                  <bdi>{v.fee.amount(money(b.payment.amount))}</bdi>
+                </>
+              )}
+            </span>
+          ) : status === 'arrived' || status === 'in_exam' || status === 'seen' ? (
+            <span>{v.paymentNone}</span>
+          ) : null}
+          {cancelled || b.fee === null ? null : (
+            <span>
+              <b>{b.fee.kind === 'free' ? v.fee.free : v.fee.adjust}</b>{' '}
+              <bdi>{v.fee.by(b.doctor.name)}</bdi>
+              {b.fee.kind === 'adjust' && (b.fee.percent !== null || b.fee.amount !== null) ? (
+                <>
+                  {': '}
+                  <bdi>
+                    {b.fee.percent !== null
+                      ? v.fee.percent(n(b.fee.percent))
+                      : v.fee.amount(money(b.fee.amount ?? 0))}
+                  </bdi>
+                </>
+              ) : null}
+            </span>
+          )}
         </p>
         {b.note === '' ? null : (
           <p className="row__note">

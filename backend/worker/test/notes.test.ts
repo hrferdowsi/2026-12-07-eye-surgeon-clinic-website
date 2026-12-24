@@ -5,7 +5,7 @@
 // Sample, example.com emails.
 import type { EntryVM, PortalRecordVM, StaffRecordVM, StaffVersionsVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
-import { noteForm } from '../src/notes/index.js'
+import { noteForm, noteTextForm } from '../src/notes/index.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, portalAs, vm } from './helpers/portal.js'
 import { useLocalD1, type Rendered, type TestWorker } from './helpers/worker.js'
@@ -72,6 +72,22 @@ describe('cr-8-T26: the note form (BA-66)', () => {
       ok: true,
       heading: 'allergies',
       text: 'Sample\nline two',
+    })
+  })
+
+  it('rule 6 (bug cr-8-sit6-pen-01): NUL, ESC, U+0085 and U+2028 are removed before the checks and from what is stored; 4 000 letters plus a NUL is accepted', () => {
+    expect(noteForm({ text: 'a\u0000b\u001bc\u0085d\u2028e\nf' }, [])).toMatchObject({
+      ok: true,
+      text: 'abcde\nf',
+    })
+    expect(noteTextForm({ text: 'edit\u0000x' })).toEqual({ ok: true, text: 'editx' })
+    expect(noteForm({ text: `${'a'.repeat(4000)}\u0000` }, [])).toMatchObject({
+      ok: true,
+      text: 'a'.repeat(4000),
+    })
+    expect(noteForm({ text: '\u0000\u2029' }, [])).toMatchObject({
+      ok: false,
+      errors: [{ field: 'text', code: 'required' }],
     })
   })
 })

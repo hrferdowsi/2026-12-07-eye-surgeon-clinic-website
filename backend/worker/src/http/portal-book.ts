@@ -28,6 +28,7 @@ import {
   weeksOf,
   type DoctorCal,
 } from '../diary/index.js'
+import { limitWindows, takeAttempt } from '../limits.js'
 import { freshToken } from './booking.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
 import { actorOf, LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
@@ -164,9 +165,6 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const session = sessionOf(ctx)
       const form = portalBookForm(ctx.config, body, 'time')
       const count = form.values.who?.length ?? 1
-      const who = form.ok ? form.data.who : []
-      const people = form.ok ? await peopleOf(ctx, session, who) : []
-      if (people === null) return notFoundIn(ctx, lang)
       const reason = (form.ok ? form.data.reason : form.values.reason) as Reason | undefined
       const cal = reason === undefined ? null : await routedCalendar(ctx.db, ctx.config, reason)
       const again = (status: number, s: Omit<StepInput, 'step' | 'values' | 'cal' | 'count'>) =>
@@ -177,6 +175,15 @@ function register(routes: RouteTable, lang: CoreLang): void {
           count,
           ...s,
         })
+      // (1.14.0, bug cr-8-sit5-pen-01; R72 with R26, rule 14) The per-client limit of /booking/,
+      // one attempt per confirm, before the field rules.
+      const window = limitWindows(ctx.config).booking
+      if (!(await takeAttempt(ctx.db, ctx.now, 'booking', await ctx.client(), window))) {
+        return again(429, { problem: 'failed' })
+      }
+      const who = form.ok ? form.data.who : []
+      const people = form.ok ? await peopleOf(ctx, session, who) : []
+      if (people === null) return notFoundIn(ctx, lang)
       if (!form.ok) return again(422, { errors: form.errors })
       const d = form.data
       // Two people at one time.
@@ -210,6 +217,9 @@ function register(routes: RouteTable, lang: CoreLang): void {
           return again(409, { problem: 'taken' })
         case 'token_reused':
           return again(409, { problem: 'token_reused' })
+        // (1.14.0, R26a) The daily web-booking ceiling.
+        case 'paused':
+          return again(429, { problem: 'failed' })
         case 'phone_limit': {
           const p = people.find((x) => x.id === result.patientId)
           return again(409, {

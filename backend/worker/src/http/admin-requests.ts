@@ -1,0 +1,248 @@
+// Requests to the admin and patients' change requests decided (cr-8-T33; R81 to R83; BA-74,
+// BA-75; DS-78, DS-79; openapi.yaml /{plang}/staff/admin-requests/, .../filter/,
+// .../{rid}/decide/, /{plang}/staff/change-requests/; P9, P13, P14, P15). The guard has checked
+// the session, Origin, CSRF and the route's action: every staff role lists its own requests and
+// raises one (a doctor only `general`, else 403); the admin lists every request with a filter;
+// the admin and the assistant decide a patient's change request, only the admin any other kind
+// (403). Each write is one batch with its audit line, naming both logins while acting (P13).
+import {
+  adminRequestForm,
+  decideForm,
+  nameKey,
+  portalPaths,
+  type CoreLang,
+  type FieldError,
+  type FormValues,
+  type StaffAdminRequestsVM,
+} from '@clinic/shared/core'
+import { audit } from '../audit.js'
+import { patientById, patientIdByNumber, type AdminRequestRow } from '../db/index.js'
+import {
+  changeRowsOf,
+  decideStatements,
+  filterOf,
+  raiseStatements,
+  requestById,
+  requestsFor,
+  stillMatches,
+  type Apply,
+  type RequestFilter,
+  type RequestWriter,
+} from '../office/requests.js'
+import { requestVMs } from './admin.js'
+import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
+import { COLUMN_OF } from './portal-pages.js'
+import {
+  actingAdminOf,
+  actorOf,
+  forbiddenIn,
+  LANGS,
+  noticeFor,
+  notFoundIn,
+  sessionOf,
+} from './portal-staff.js'
+import { seeOther } from './respond.js'
+import type { Ctx, RouteTable } from './routes.js'
+import { getRedirect, idOf, onlyMethods } from './staff-kit.js'
+
+const NO_FILTER: RequestFilter = { kind: '', status: '', raisedBy: '' }
+
+interface PageForm {
+  values?: FormValues
+  errors?: FieldError[]
+  problem?: StaffAdminRequestsVM['form']['problem']
+}
+
+const writerOf = (ctx: Ctx): RequestWriter => {
+  const s = sessionOf(ctx)
+  return { author: actorOf(s), actingAdmin: actingAdminOf(s), at: ctx.now }
+}
+
+/** "Requests to the admin": the admin's filtered list of every request, or the session's own. */
+async function listPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  status: number,
+  filter: RequestFilter = NO_FILTER,
+  form: PageForm = {},
+): Promise<Response> {
+  const session = sessionOf(ctx)
+  const admin = session.role === 'admin'
+  const rows = await requestsFor(ctx.db, admin ? { filter } : { own: actorOf(session) })
+  const [chrome, items] = await Promise.all([
+    portalChrome(ctx, session, lang),
+    requestVMs(ctx, lang, rows, () => admin),
+  ])
+  return portalPage(
+    status,
+    portalRenderer(ctx).staffPortal.adminRequests({
+      chrome,
+      items,
+      filter: { kind: filter.kind, status: filter.status, raisedBy: filter.raisedBy },
+      form: {
+        token: '',
+        values: form.values ?? {},
+        errors: form.errors ?? [],
+        problem: form.problem ?? null,
+      },
+    }),
+  )
+}
+
+/** "Patients' change requests": the open ones, old and new side by side (DS-78). */
+async function changesPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  status: number,
+  form: PageForm = {},
+): Promise<Response> {
+  const session = sessionOf(ctx)
+  const rows = await requestsFor(ctx.db, { changes: true })
+  const [chrome, items] = await Promise.all([
+    portalChrome(ctx, session, lang),
+    requestVMs(ctx, lang, rows, () => true),
+  ])
+  return portalPage(
+    status,
+    portalRenderer(ctx).staffPortal.changeRequests({
+      chrome,
+      items,
+      filter: { ...NO_FILTER, kind: 'detail_change', status: 'open' },
+      form: {
+        token: '',
+        values: form.values ?? {},
+        errors: form.errors ?? [],
+        problem: form.problem ?? null,
+      },
+    }),
+  )
+}
+
+/** The page a decision on `r` came from, again. */
+const pageOf = (ctx: Ctx, lang: CoreLang, r: AdminRequestRow, status: number, form: PageForm) =>
+  r.kind === 'detail_change'
+    ? changesPage(ctx, lang, status, form)
+    : listPage(ctx, lang, status, NO_FILTER, form)
+
+/** R82: the change to apply, from the request's rows and the record as it is. */
+function applyOf(
+  r: AdminRequestRow,
+  p: NonNullable<Awaited<ReturnType<typeof patientById>>>,
+): Apply {
+  const changes = changeRowsOf(r.proposed).flatMap((row) => {
+    const column = (COLUMN_OF as Record<string, keyof typeof p | undefined>)[row.field]
+    return column === undefined ? [] : [{ column, old: row.old, new: row.new }]
+  })
+  const newOf = (column: keyof typeof p, now: string) =>
+    changes.find((c) => c.column === column)?.new ?? now
+  const names = changes.some((c) => c.column === 'first_name' || c.column === 'last_name')
+  return {
+    patient: p.id,
+    changes,
+    nameKey: names
+      ? nameKey(`${newOf('first_name', p.first_name)}${newOf('last_name', p.last_name)}`)
+      : null,
+  }
+}
+
+function register(routes: RouteTable, lang: CoreLang): void {
+  const list = portalPaths.staff.adminRequests(lang)
+  routes.get(list, ({ ctx }) => listPage(ctx, lang, 200), 'requests.view')
+
+  // R81: raise. A doctor raises only a general request (403 otherwise).
+  routes.post(
+    list,
+    async ({ ctx, body }) => {
+      const session = sessionOf(ctx)
+      const form = adminRequestForm(body)
+      if (form.ok && session.role === 'doctor' && form.data.kind !== 'general') {
+        return forbiddenIn(ctx, lang)
+      }
+      if (!form.ok)
+        return listPage(ctx, lang, 422, NO_FILTER, { values: form.values, errors: form.errors })
+      const d = form.data
+      let patient: number | null = null
+      let other: number | null = null
+      if (d.patient !== null) {
+        const p = await patientById(ctx.db, d.patient)
+        if (p?.merged_into !== null) return notFoundIn(ctx, lang)
+        patient = p.id
+      }
+      if (d.otherPatient !== null) {
+        other = await patientIdByNumber(ctx.db, d.otherPatient)
+        if (other === null) return notFoundIn(ctx, lang)
+      }
+      await ctx.db.batch([
+        ...raiseStatements(
+          ctx.db,
+          { kind: d.kind, patient, otherPatient: other, reason: d.reason },
+          writerOf(ctx),
+        ),
+        audit(ctx, 'admin_request_raise', { patient, fields: [d.kind], afterChange: true }),
+        noticeFor(ctx, 'request_sent'),
+      ])
+      return seeOther(list)
+    },
+    'requests.raise',
+  )
+  onlyMethods(routes, list, true)
+
+  // R83, DS-79: the admin's filter; nothing in the address. Others see their own list.
+  const filter = portalPaths.staff.adminRequestsFilter(lang)
+  getRedirect(routes, filter, list)
+  routes.post(filter, ({ ctx, body }) => listPage(ctx, lang, 200, filterOf(body)), 'requests.view')
+  onlyMethods(routes, filter, true)
+
+  const changes = portalPaths.staff.changeRequests(lang)
+  routes.get(changes, ({ ctx }) => changesPage(ctx, lang, 200), 'requests.decide_change')
+  onlyMethods(routes, changes, false)
+
+  // R81, R82: decide. A detail change: the admin or the assistant (the route's action); any
+  // other kind: the admin only.
+  const decide = portalPaths.staff.decide(lang, 2).replace('/2/', '/:rid/')
+  getRedirect(routes, decide, list)
+  routes.post(
+    decide,
+    async ({ ctx, params, body }) => {
+      const session = sessionOf(ctx)
+      const rid = idOf(params.rid)
+      const r = rid === null ? null : await requestById(ctx.db, rid)
+      if (r === null) return notFoundIn(ctx, lang)
+      if (r.kind !== 'detail_change' && session.role !== 'admin') return forbiddenIn(ctx, lang)
+      const form = decideForm(body)
+      if (!form.ok) return pageOf(ctx, lang, r, 422, { values: form.values, errors: form.errors })
+      if (r.status !== 'open') return pageOf(ctx, lang, r, 409, { problem: 'closed' })
+      const d = form.data
+      let apply: Apply | null = null
+      if (r.kind === 'detail_change' && d.decision === 'done') {
+        const p = r.patient_id === null ? null : await patientById(ctx.db, r.patient_id)
+        if (p?.merged_into !== null) return notFoundIn(ctx, lang)
+        apply = applyOf(r, p)
+        if (!stillMatches(p, apply)) return pageOf(ctx, lang, r, 409, { problem: 'stale' })
+      }
+      const statements = decideStatements(ctx.db, r.id, d, writerOf(ctx), apply)
+      const [decided] = await ctx.db.batch([
+        ...statements.head,
+        // P13, P14: the decision with both names while acting; the fields of the record changed.
+        audit(ctx, 'admin_request_decide', {
+          patient: r.patient_id,
+          fields: [d.decision, ...(apply?.changes.map((c) => c.column) ?? [])],
+          afterChange: true,
+        }),
+        ...(statements.apply === null ? [] : [statements.apply]),
+      ])
+      if (decided?.meta.changes !== 1) {
+        const now = await requestById(ctx.db, r.id)
+        return pageOf(ctx, lang, r, 409, { problem: now?.status === 'open' ? 'stale' : 'closed' })
+      }
+      await noticeFor(ctx, 'decided').run()
+      return seeOther(r.kind === 'detail_change' ? changes : list)
+    },
+    'requests.decide_change',
+  )
+  onlyMethods(routes, decide, true)
+}
+
+export function registerAdminRequests(routes: RouteTable): void {
+  for (const lang of LANGS) register(routes, lang)
+}

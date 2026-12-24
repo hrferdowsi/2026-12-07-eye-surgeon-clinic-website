@@ -99,6 +99,7 @@ test('BA-60, BA-46: a doctor cannot move a booking; an arrived booking cannot be
   const desk = await assistant()
   const p = await newPatient(desk, { tel: b.tel })
   await desk.post(`/staff/bookings/${String(b.id)}/link/`, { patient: String(p.id) })
+  await desk.post(`/staff/bookings/${String(b.id)}/check-in/`) // R70 (1.14.0): linking off its day does not check in
   expect((await move(desk, b.id, free)).status()).toBe(409)
   expect(row(b.id).doctor_id).toBe(1)
   await Promise.all([desk.close(), doc.close()])

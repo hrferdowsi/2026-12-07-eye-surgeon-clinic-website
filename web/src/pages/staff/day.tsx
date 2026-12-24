@@ -19,6 +19,7 @@ import {
   FieldErr,
   Notice,
   StaffFrame,
+  Summary,
   hhmm,
   invalid,
   type StaffCtx,
@@ -196,9 +197,13 @@ function GoForm({ vm, doctors }: { vm: DayVM; doctors: readonly StaffRef[] }): R
     </div>
   )
   return (
-    <details className="more" open={sent ? true : undefined}>
+    // (bug cr-8-sit5-accessibility-6, R36) not printed with the list
+    <details className="more noprint" open={sent ? true : undefined}>
       <summary>{v.another}</summary>
       <form className="filters" method="post" action={portalPaths.staff.dayGo(lang)} noValidate>
+        {/* (bug cr-8-sit5-accessibility-4) a refused date: a summary that takes focus and links
+            to the field, as on every staff form */}
+        <Summary f={f} />
         <Csrf value={vm.chrome.csrf} />
         <fieldset className="field">
           <legend className="label small">{v.goDate}</legend>

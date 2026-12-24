@@ -171,6 +171,11 @@ export async function referenceUsed(db: D1Database, reference: string): Promise<
 }
 
 /** Booked bookings of one doctor (doctor 1 unless named, cr-8 R68) overlapping [from, to). */
+/** (bug cr-8-sit5-performance-1) No visit is longer than one slot, and a slot is at most 120
+ *  minutes (config slot_minutes, hoursForm): a lower bound on starts_at lets the
+ *  (doctor_id, starts_at) index read only the window, not the doctor's whole history. */
+export const MAX_VISIT_SECONDS = 7200
+
 export function bookedOverlapping(
   db: D1Database,
   from: number,
@@ -181,6 +186,7 @@ export function bookedOverlapping(
     db,
     `SELECT starts_at, ends_at FROM booking
      WHERE status = 'booked' AND doctor_id = ?3 AND starts_at < ?2 AND ends_at > ?1
+       AND starts_at > ?1 - ${String(MAX_VISIT_SECONDS)}
      ORDER BY starts_at`,
     from,
     to,
@@ -262,6 +268,9 @@ export interface PortalBookingShared {
   /** R26 per record (R67): upcoming booked visits of each record must stay under this. */
   perRecord: number
   now: number
+  /** (bug cr-8-sit5-pen-01, R26a, R72) The daily web-booking ceiling: web bookings created in
+   *  [from, to) plus these rows must stay at or under max. */
+  ceiling: { from: number; to: number; max: number }
 }
 
 /** (cr-8-T24; R67, R72; architecture 3.9) Every person's booking in ONE insert whose guard holds
@@ -291,7 +300,10 @@ export function portalBookingsInsert(
     return `?${String(values.length)}`
   }
   const selects: string[] = []
-  const guards: string[] = []
+  const guards: string[] = [
+    `(SELECT count(*) FROM booking WHERE source = 'web' AND created_at >= ${bind(shared.ceiling.from)}
+       AND created_at < ${bind(shared.ceiling.to)}) + ${String(rows.length)} <= ${bind(shared.ceiling.max)}`,
+  ]
   rows.forEach((r, i) => {
     const ref = bind(r.reference)
     const start = bind(r.starts_at)
@@ -306,7 +318,8 @@ export function portalBookingsInsert(
     )
     guards.push(
       `NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND doctor_id = ?5
-         AND starts_at < ${end} AND ends_at > ${start})
+         AND starts_at < ${end} AND ends_at > ${start}
+         AND starts_at > ${start} - ${String(MAX_VISIT_SECONDS)})
        AND NOT EXISTS (SELECT 1 FROM closure WHERE (doctor_id IS NULL OR doctor_id = ?5)
          AND starts_at < ${end} AND ends_at > ${start})
        AND EXISTS (SELECT 1 FROM login_patient lp JOIN patient p ON p.id = lp.patient_id

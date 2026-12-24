@@ -64,6 +64,7 @@ const COUNTS = {
   patient: 'SELECT count(*) AS n FROM patient',
   login: 'SELECT count(*) AS n FROM login',
   link: 'SELECT count(*) AS n FROM login_patient',
+  fee_adjustment: 'SELECT count(*) AS n FROM fee_adjustment',
 } as const
 
 export async function count(db: D1Database, table: keyof typeof COUNTS): Promise<number> {
