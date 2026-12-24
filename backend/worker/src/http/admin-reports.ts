@@ -39,7 +39,7 @@ import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { LANGS, notFoundIn, sessionOf } from './portal-staff.js'
 import { answer, seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
-import { onlyMethods } from './staff-kit.js'
+import { idOf, onlyMethods } from './staff-kit.js'
 
 /** `/page/{n}/`: 1 to 999999, else not a page. */
 const pageOf = (text: string | undefined): number | null =>
@@ -78,12 +78,21 @@ async function usersView(
     page = pages
     found = await usersPage(ctx.db, filter, locked, page)
   }
+  // (1.19.0, bug cr-8-c16-regression-1, WCAG 3.3.1) A form naming a login that is not on this
+  // page lists its row first, so its error shows beside it (as act.ts does with `chosen`).
+  const named = form === undefined ? undefined : form.values.login
+  const id = typeof named === 'string' ? idOf(named) : null
+  let rows = found.rows
+  if (id !== null && !rows.some((r) => r.id === id)) {
+    const one = await usersPage(ctx.db, { ...NO_FILTER, login: id }, locked, 1)
+    rows = [...one.rows, ...rows]
+  }
   const set = new Set(locked)
   return portalPage(
     status,
     portalRenderer(ctx).admin.users({
       chrome,
-      rows: found.rows.map((r) => userRowVM(r, lang, set)),
+      rows: rows.map((r) => userRowVM(r, lang, set)),
       page,
       pages,
       total: found.total,
@@ -96,7 +105,8 @@ async function usersView(
 }
 
 /** (1.18.0, bugs cr-8-sit10-accessibility-1, -mobile-3) The users table's first page, unfiltered,
- *  answering a row's form: a users op's 409 (`form.problem`) or a new password's 422. */
+ *  answering a row's form: a users op's 409 (`form.problem`) or a new password's 422. The login
+ *  `form.values.login` names is listed first when it is not on that page (1.19.0). */
 export function usersWithForm(
   ctx: Ctx,
   lang: CoreLang,
