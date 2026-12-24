@@ -264,7 +264,12 @@ export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactEl
           <p>{v.problems[problem]}</p>
         </div>
       )}
-      <div className="daybar">
+      {/* (bugs cr-8-sit5-accessibility-3, -mobile-3) The dated address of the day shown: a row
+          action redirected there stays on this page (forms.js), as on "Today"'s address. */}
+      <div
+        className="daybar"
+        data-page-path={portal ? dayPath(s.lang, vm) : s.path(paths.staff.day(vm.date))}
+      >
         <h1>
           {day}{' '}
           <span className="small soft daybar__counts">
