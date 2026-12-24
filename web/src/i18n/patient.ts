@@ -445,7 +445,7 @@ const en: PatientDict = {
     continue: 'Continue: choose a time',
     timeHeading: (names) => `A time for ${names}`,
     change: 'Change',
-    nextFree: 'Next free time',
+    nextFree: 'The nearest open time',
     takeThis: 'Book this time',
     chooseLegend: 'Or choose another time',
     bookChosen: 'Book the chosen time', // W9
@@ -462,7 +462,7 @@ const en: PatientDict = {
       taken: 'This time was taken a moment ago. Choose another time.',
       phone_limit: (name) =>
         `${name} already has two upcoming visits. To book another, cancel one or phone the office.`,
-      no_times: 'There is no free time in the next 45 days. Phone the office.', // W9
+      no_times: 'There is no open time in the next 45 days. Phone the office.', // W9
       token_reused: 'This form was already sent. See your visits.', // W9
       // (1.14.0, bug cr-8-sit5-pen-01) the per-client limit or the daily ceiling
       failed: 'This could not be sent. Try again in a few minutes, or phone the office.',
