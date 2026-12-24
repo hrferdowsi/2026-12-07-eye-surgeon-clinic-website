@@ -20,6 +20,8 @@ import {
   Input,
   Notice,
   Summary,
+  reasonName,
+  type StaffCtx,
   fid,
   invalid,
   val,
@@ -29,6 +31,11 @@ import { useStaff } from './view.js'
 
 type Visits = Extract<RecordSection, { section: 'visits' }>
 const METHODS: readonly PayMethod[] = ['cash', 'card_machine', 'card_to_card', 'other']
+
+/** (bug cr-8-sit10-mobile-7 item 3) An amount grouped as the page's locale writes it:
+ *  "۴۵۰٬۰۰۰", "450,000". */
+const amount = (s: ReturnType<typeof useStaff>, n: number) =>
+  new Intl.NumberFormat(s.lang === 'fa' ? 'fa-IR' : 'en-GB', { useGrouping: true }).format(n)
 
 /** The status of a visit in the staff words of the day list. */
 function statusOf(s: ReturnType<typeof useStaff>, v: VisitWithMoneyVM): string {
@@ -50,12 +57,18 @@ function FeeLine({ v }: { v: VisitWithMoneyVM }): ReactElement | null {
     fee.percent !== null
       ? f.percent(s.n(fee.percent))
       : fee.amount !== null
-        ? f.amount(s.n(fee.amount))
+        ? f.amount(amount(s, fee.amount))
         : ''
   return (
     <span>
       <b>{fee.kind === 'free' ? f.free : f.adjust}</b>{' '}
-      <bdi>{f.by(fee.by.login.name, [size, fee.why].filter((x) => x !== '').join('، '))}</bdi>
+      {/* (bug cr-8-sit10-mobile-7) in the page's direction: a <bdi> is set left to right */}
+      <span>
+        {f.by(
+          fee.by.login.name,
+          [size, fee.why].filter((x) => x !== '').join(s.lang === 'fa' ? '، ' : ', '),
+        )}
+      </span>
     </span>
   )
 }
@@ -66,7 +79,7 @@ function PaymentLine({ v, w }: { v: VisitWithMoneyVM; w: VisitsDict }): ReactEle
   const p = v.payment
   if (p === null) return v.can.payment ? <span>{s.t.visit.paymentNone}</span> : null
   const rest = [
-    p.amount === null ? '' : w.payment.toman(s.n(p.amount)),
+    p.amount === null ? '' : w.payment.toman(amount(s, p.amount)),
     p.method === null ? '' : w.payment.methods[p.method],
     p.receipt === '' ? '' : w.payment.receiptOf(s.digits(p.receipt)),
   ]
@@ -78,8 +91,8 @@ function PaymentLine({ v, w }: { v: VisitWithMoneyVM; w: VisitsDict }): ReactEle
         <b>{s.t.visit.payment[p.state]}</b>
         {rest === '' ? null : (
           <>
-            {s.lang === 'fa' ? ': ' : ': '}
-            <bdi>{rest}</bdi>
+            {': '}
+            <span>{rest}</span>
           </>
         )}
       </span>
@@ -161,6 +174,7 @@ function PaymentForm({
       method="post"
       action={portalPaths.staff.payment(s.lang, v.booking.id)}
       noValidate
+      data-staff-action=""
       aria-labelledby={`${f.prefix}-h`}
     >
       <Csrf value={csrf} />
@@ -258,6 +272,7 @@ function FeeForm({
       method="post"
       action={portalPaths.staff.fee(s.lang, v.booking.id)}
       noValidate
+      data-staff-action=""
       aria-labelledby={`${f.prefix}-h`}
     >
       <Csrf value={csrf} />
@@ -317,7 +332,8 @@ function FeeForm({
 /** Which visit a refused form belongs to: the booking the server names (change request
  *  visits-form-booking), else the first visit that allows that form. */
 function refusedAt(body: Visits): { kind: 'payment' | 'fee'; id: number } | null {
-  const values = body.form.values as Record<string, unknown>
+  // (change request field-names-booking-edit) `booking` is a FieldName since 1.18.0: no cast.
+  const values = body.form.values
   if (body.form.errors.length === 0) return null
   const kind = 'fee' in values ? 'fee' : 'payment'
   const named = typeof values.booking === 'string' ? Number(values.booking) : NaN
@@ -328,8 +344,17 @@ function refusedAt(body: Visits): { kind: 'payment' | 'fee'; id: number } | null
 }
 
 /** S53, DS-77: the visits, newest first as the server sends them, with their money. */
-export function VisitsSection({ vm, body }: { vm: StaffRecordVM; body: Visits }): ReactElement {
+export function VisitsSection({
+  vm,
+  body,
+  ctx,
+}: {
+  vm: StaffRecordVM
+  body: Visits
+  ctx?: StaffCtx | undefined
+}): ReactElement {
   const s = useStaff()
+  const areas: StaffCtx = ctx ?? { config: s.config, areas: [] }
   const w = visitsDict(s.lang)
   const refused = refusedAt(body)
   const formFor = (kind: 'payment' | 'fee', id: number): StaffForm => {
@@ -360,10 +385,19 @@ export function VisitsSection({ vm, body }: { vm: StaffRecordVM; body: Visits })
             const fee = formFor('fee', b.id)
             return (
               <li key={b.id} className={b.status === 'cancelled' ? 'row row--cancelled' : 'row'}>
-                <span className="row__time small">{s.when(b.startsAt)}</span>
+                {/* (bug cr-8-sit10-mobile-7 items 1, 3; mockup #rec-visits) a short date over the
+                    time; the doctor and the reason name the visit. */}
+                <span className="row__time small">
+                  {s.shortDay(b.startsAt)}
+                  <br />
+                  {s.time(b.startsAt)}
+                </span>
                 <div className="row__main">
                   <p className="row__name">
-                    <span>{statusOf(s, v)}</span>
+                    <span>
+                      <bdi>{b.doctor.name}</bdi> · {reasonName(areas, s.t, b.reason)}
+                    </span>
+                    <span className="tag">{statusOf(s, v)}</span>
                   </p>
                   <p className="row__meta">
                     <FeeLine v={v} />

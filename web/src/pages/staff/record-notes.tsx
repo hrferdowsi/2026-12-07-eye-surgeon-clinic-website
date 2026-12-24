@@ -60,8 +60,8 @@ export function splitEdit(
   prefix: string,
   form: { values: StaffForm['values']; errors: readonly FieldError[] },
 ): { box: StaffForm; editOf: (id: number) => StaffForm | undefined } {
-  // `edit` is contract text (1.17.0), not yet a shared FieldName.
-  const raw: unknown = (form.values as Readonly<Record<string, unknown>>).edit
+  // (change request field-names-booking-edit) `edit` is a FieldName since 1.18.0.
+  const raw = form.values.edit
   const edit = typeof raw === 'string' && raw !== '' ? raw : null
   return {
     box: formOf(w, prefix, edit === null ? form : { values: {}, errors: [] }),
