@@ -39,6 +39,22 @@ import { onlyMethods } from './staff-kit.js'
 
 const instant = (s: number) => toInstant(new Date(s * 1000))
 
+/** (Bug cr-8-sit9-functional-3) A time left at "Choose" is `slot` `required`, not `invalid`:
+ *  `invalid` is kept for a value that is not a grid time (and, after the field rules, for two
+ *  people at one time). */
+export function slotErrors(
+  errors: readonly FieldError[],
+  slot: string | readonly string[] | undefined,
+): FieldError[] {
+  const sent = typeof slot === 'string' ? [slot] : (slot ?? [])
+  const unchosen = sent.some((s) => s === '')
+  return errors.map((e) =>
+    e.field === 'slot' && e.code === 'invalid' && unchosen
+      ? { field: 'slot', code: 'required' }
+      : e,
+  )
+}
+
 interface StepInput {
   step: PortalBookVM['step']
   values: FormValues
@@ -184,7 +200,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const who = form.ok ? form.data.who : []
       const people = form.ok ? await peopleOf(ctx, session, who) : []
       if (people === null) return notFoundIn(ctx, lang)
-      if (!form.ok) return again(422, { errors: form.errors })
+      if (!form.ok) return again(422, { errors: slotErrors(form.errors, form.values.slot) })
       const d = form.data
       // Two people at one time.
       if (new Set(d.slots).size !== d.slots.length) {

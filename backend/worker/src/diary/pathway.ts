@@ -60,7 +60,9 @@ export function followUpsOf(db: D1Database, patientId: number): Promise<FollowUp
 }
 
 /** R94, BA-85: follow-ups due by `until` with no booking (overdue ones too), and those booked
- *  that are due from `today` on, on live records, soonest first, at most 50 (P15). */
+ *  that are due from `today` on, on live records, soonest first, at most 50 (P15). (Bug
+ *  cr-8-sit9-performance-1) Read in due order from follow_up_open_due (migration 0011), stopping
+ *  at 50; the `+` keeps the planner from an OR over follow_up_due, which reads every row due. */
 export function followUpsDue(
   db: D1Database,
   today: TehranDate,
@@ -70,7 +72,7 @@ export function followUpsDue(
     db,
     `${FOLLOW_UP} JOIN patient p ON p.id = f.patient_id
      WHERE f.cleared_at IS NULL AND f.due_on <= ?2
-       AND (f.booking_id IS NULL OR f.due_on >= ?1)
+       AND (+f.booking_id IS NULL OR f.due_on >= ?1)
        AND p.archived_at IS NULL AND p.merged_into IS NULL AND p.deleted_at IS NULL
      ORDER BY f.due_on, f.id LIMIT 50`,
     today,
@@ -168,6 +170,31 @@ export function nextStepStatements(
     )
   }
   return statements
+}
+
+/** (1.17.0, change request follow-up-book-link) A follow-up with no booking and not cleared, or
+ *  null. */
+export async function unbookedFollowUp(
+  db: D1Database,
+  id: number,
+): Promise<{
+  id: number
+  patient_id: number
+  kind: 'post_op' | 'requested'
+  due_on: TehranDate
+} | null> {
+  const [row] = await all<{
+    id: number
+    patient_id: number
+    kind: 'post_op' | 'requested'
+    due_on: TehranDate
+  }>(
+    db,
+    `SELECT id, patient_id, kind, due_on FROM follow_up WHERE id = ?1 AND booking_id IS NULL
+       AND cleared_at IS NULL`,
+    id,
+  )
+  return row ?? null
 }
 
 /** R94: an open follow-up of `patientId` with no booking, or null. */

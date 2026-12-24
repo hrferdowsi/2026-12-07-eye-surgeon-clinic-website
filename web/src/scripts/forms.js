@@ -395,11 +395,19 @@
     // -mobile-3), or it is the page with the problem sentence (409; bug cr-8-sit5-regression-2).
     // The place on the page is kept: focus goes back to the same row (or to the problem), and
     // the status notice is written into its live region after the swap so it is announced.
-    const swap = (doc, url, row) => {
+    // A row of a list, or (bug cr-8-sit9-accessibility-5) an entry of a record section.
+    const ROW = 'li.row, li.entry'
+    // An entry's controls a keyboard reaches: its edit disclosure, form buttons and links.
+    const reach = (li) =>
+      $$('summary, button[type=submit], a[href]', li).filter(
+        (el) => el.tagName === 'SUMMARY' || !el.closest('details:not([open])'),
+      )
+    const swap = (doc, url, row, sender) => {
       const fresh = $('[data-staff-main]', doc)
       if (!fresh) return false
       $$('script, style', fresh).forEach((n) => n.parentNode.removeChild(n))
-      const at = row ? $$('li.row', main).indexOf(row) : -1
+      const at = row ? $$(ROW, main).indexOf(row) : -1
+      const which = row && sender && row.matches('li.entry') ? reach(row).indexOf(sender) : -1
       const y = scrollY
       main.replaceChildren(...document.importNode(fresh, true).childNodes)
       if (url && url !== location.href) history.replaceState(null, '', url)
@@ -419,10 +427,19 @@
         focus(problem)
         return true
       }
-      // The row's next step (its first button), else its first link.
-      const again = at >= 0 ? $$('li.row', main)[at] : null
-      const target = again && ($('button[type=submit]', again) || $('a[href]', again))
+      // The row's next step (its first button), else its first link. An entry keeps the place
+      // of the control that was used: "Show to the patient" becomes "Take off" in its place.
+      const again = at >= 0 ? $$(ROW, main)[at] : null
+      const controls = again && which >= 0 ? reach(again) : []
+      const target =
+        controls[Math.min(which, controls.length - 1)] ||
+        (again && ($('button[type=submit]', again) || $('a[href]', again)))
       if (target) target.focus({ preventScroll: true })
+      // A withdrawn entry has no controls left: the entry itself holds the place.
+      else if (again && again.matches('li.entry')) {
+        again.setAttribute('tabindex', '-1')
+        again.focus({ preventScroll: true })
+      }
       return true
     }
 
@@ -436,7 +453,8 @@
     // another page (the link page of an unlinked booking) is followed.
     const act = async (form) => {
       const reset = busy(form)
-      const row = form.closest('li.row')
+      const row = form.closest(ROW)
+      const sender = $('button[type=submit]', form)
       try {
         const res = await get(form.action, {
           method: 'POST',
@@ -446,7 +464,7 @@
           return void location.assign(res.url)
         if (res.ok || res.status === 409) {
           const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
-          if (swap(doc, res.redirected ? res.url : null, row)) return
+          if (swap(doc, res.redirected ? res.url : null, row, sender)) return
         }
       } catch {
         // No answer in time, or no connection: the same notice.

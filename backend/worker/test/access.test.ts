@@ -181,6 +181,12 @@ const CASES: Case[] = [
     method: 'GET',
     setup: () => Promise.resolve(`/staff/bookings/new/${SLOT.slice(0, 10)}/1615/`),
   },
+  // (1.17.0, change request follow-up-book-link) An unknown follow-up: 404 for a role allowed.
+  {
+    action: 'visits.check_in',
+    method: 'GET',
+    setup: () => Promise.resolve('/staff/follow-ups/999999/book/'),
+  },
   // openapi.yaml 1.8.1, x-action of the cr-1 to cr-7 staff paths: a doctor may not edit, delete,
   // book from a request, mark a call request or reopen a closure.
   {

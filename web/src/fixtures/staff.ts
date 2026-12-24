@@ -12,6 +12,7 @@ import {
   type CoreLang,
   type DayRowVM,
   type FormState,
+  type FormValues,
   type PatientRowVM,
   type PortalChromeVM,
   type RequestRowVM,
@@ -1460,6 +1461,76 @@ function noteStates(
         ),
     },
     {
+      id: 'record-messages-refused-typed',
+      label:
+        'bugs cr-8-sit9-accessibility-1, -mobile-1 (1.17.0): a message from the record with no addressee: the record section again, the text kept',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('drFerdousi', {
+            section: 'messages',
+            form: formOf({
+              values: {
+                to: '',
+                text: fa ? 'لطفاً با بیمار تماس بگیرید.' : 'Please phone the patient.',
+              },
+              errors: [{ field: 'to', code: 'required' }],
+            }),
+            staff: [dr, opt, admin],
+            messages: [],
+          }),
+        ),
+    },
+    {
+      id: 'record-care-edit-refused',
+      label:
+        'bug cr-8-sit9-accessibility-2 (1.17.0): an edit of note 302 sent blank: its edit form open with the error, the new-note box clean',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            care(
+              true,
+              formOf<'withdrawn'>({
+                values: { edit: '302', text: '   ' } as FormValues,
+                errors: [{ field: 'text', code: 'required' }],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-talk-edit-refused',
+      label:
+        'bug cr-8-sit9-accessibility-2 (1.17.0): an edit of the office’s own message sent blank: its edit form open with the error',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: formOf({
+              values: { edit: '331', text: '' } as FormValues,
+              errors: [{ field: 'text', code: 'required' }],
+            }),
+            messages: [
+              {
+                id: 331,
+                at: '2026-12-09T16:30:00Z',
+                author: by(sec),
+                fromPatient: false,
+                mine: true,
+                isQuestion: false,
+                answered: false,
+                text: fa
+                  ? 'آزمایش‌ها را روز ویزیت بیاورید.'
+                  : 'Bring the tests on the day of the visit.',
+                edited: false,
+                withdrawn: false,
+              },
+            ],
+            shared: [],
+          }),
+        ),
+    },
+    {
       id: 'record-talk',
       label: 'cr-8-T35, S52, R77, R78: the conversation, a question waiting, what the patient sees',
       render: (r) =>
@@ -1854,6 +1925,31 @@ function moneyStates(
                   { field: 'amount', code: 'required' },
                   { field: 'pay_method', code: 'required' },
                 ],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-visits-refused-booking',
+      label:
+        'change request visits-form-booking (1.17.0): a refused payment opens the form of the visit the server names (28 November), not the first',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            visitsBody(
+              'assistant',
+              formOf<'not_checked_in'>({
+                values: {
+                  booking: '112817',
+                  paid: 'paid',
+                  amount: '',
+                  pay_method: '',
+                  receipt: '',
+                  note: '',
+                } as FormValues,
+                errors: [{ field: 'amount', code: 'required' }],
               }),
             ),
           ),

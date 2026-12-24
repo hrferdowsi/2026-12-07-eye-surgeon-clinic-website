@@ -67,6 +67,39 @@ export async function staffChoices(
     .filter((d) => d.slots.length > 0)
 }
 
+/** (1.17.0, change request follow-up-book-link) The first free grid time of `cal` on or after
+ *  `date` and `now`, within `days` days of `date` and the staff window, or null. */
+export async function firstFreeFrom(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  date: TehranDate,
+  cal: Cal,
+  days: number,
+): Promise<SlotVM | null> {
+  const w = staffWindow(config, now)
+  const start = date > w.today ? date : w.today
+  const end = addDays(start, days) < w.lastDate ? addDays(start, days) : w.lastDate
+  if (start > end) return null
+  const found = await daysOf(
+    db,
+    config,
+    {
+      ...w,
+      today: start,
+      lastDate: end,
+      from: seconds(instantOf(start)),
+      to: seconds(instantOf(addDays(end, 1))),
+    },
+    cal,
+  )
+  for (const d of found) {
+    const free = d.slots.find((s) => s.state === 'free')
+    if (free !== undefined) return free
+  }
+  return null
+}
+
 export type FixedSlot =
   { kind: 'none' } | { kind: 'free'; slot: SlotVM } | { kind: 'taken'; date: TehranDate }
 

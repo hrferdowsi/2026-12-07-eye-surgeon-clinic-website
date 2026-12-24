@@ -125,9 +125,33 @@ async function visitsBody(
   }
 }
 
-/** The visits section of a 409 `not_checked_in` (1.13.0). */
-const notCheckedIn = (ctx: Ctx, lang: CoreLang, p: PatientRow) =>
-  visitsBody(ctx, lang, p, { values: {}, errors: [], problem: 'not_checked_in' })
+/** `values` with `booking`, the path's id (1.17.0, change request visits-form-booking). `booking`
+ *  is not in shared FieldName yet (change request field-names-booking-edit), hence the assign. */
+const withBooking = (values: FormValues, b: BookingRow): FormValues =>
+  Object.assign({}, values, { booking: String(b.id) })
+
+/** The visits section of a 409 `not_checked_in` (1.13.0); (1.17.0, change request
+ *  visits-form-booking) `values.booking` names the visit sent. */
+const notCheckedIn = (ctx: Ctx, lang: CoreLang, p: PatientRow, b: BookingRow) =>
+  visitsBody(ctx, lang, p, {
+    values: withBooking({}, b),
+    errors: [],
+    problem: 'not_checked_in',
+  })
+
+/** The visits section of a refused payment or fee: the fields as sent and (1.17.0, change request
+ *  visits-form-booking) `booking`, the path's id, so the page reopens that visit's form. */
+const refusedForm = (
+  ctx: Ctx,
+  lang: CoreLang,
+  p: PatientRow,
+  b: BookingRow,
+  form: { values: FormValues; errors: FieldError[] },
+) =>
+  visitsBody(ctx, lang, p, {
+    values: withBooking(form.values, b),
+    errors: form.errors,
+  })
 
 const writerOf = (ctx: Ctx): Writer => {
   const s = sessionOf(ctx)
@@ -162,10 +186,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
       // with problem `not_checked_in`, or, with no record, the booking's day with `not_linked`.
       // Nothing written.
       if (p === null) return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_linked' })
-      if (!checkedIn(b)) return recordPage(ctx, lang, p, await notCheckedIn(ctx, lang, p), 409)
+      if (!checkedIn(b)) return recordPage(ctx, lang, p, await notCheckedIn(ctx, lang, p, b), 409)
       const form = paymentForm(body)
       if (!form.ok) {
-        return recordPage(ctx, lang, p, await visitsBody(ctx, lang, p, form), 422)
+        return recordPage(ctx, lang, p, await refusedForm(ctx, lang, p, b, form), 422)
       }
       const before = (await moneyOf(ctx.db, [b.id])).payments.get(b.id)
       const w = writerOf(ctx)
@@ -180,7 +204,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ])
       if (written?.meta.changes !== 1) {
         // The visit changed between the read and the write (cancelled or undone): nothing kept.
-        return recordPage(ctx, lang, p, await notCheckedIn(ctx, lang, p), 409)
+        return recordPage(ctx, lang, p, await notCheckedIn(ctx, lang, p, b), 409)
       }
       await noticeFor(ctx, 'payment_saved').run()
       return seeOther(portalPaths.staff.section(lang, p.id, 'visits'))
@@ -204,7 +228,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!form.ok) {
         return p === null
           ? dayPage(ctx, lang, dayOf(b), null, 422)
-          : recordPage(ctx, lang, p, await visitsBody(ctx, lang, p, form), 422)
+          : recordPage(ctx, lang, p, await refusedForm(ctx, lang, p, b, form), 422)
       }
       if (b.status !== 'booked') {
         return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_booked' })

@@ -213,3 +213,49 @@ describe('cr-8-T39 part 2: the figures (R85, R97, BA-77, BA-88)', () => {
     expect((await assistant.post('/staff/admin/figures/', DECEMBER)).statusCode).toBe(403)
   })
 })
+
+describe('change request figures-form (contract 1.17.0): filter and errors', () => {
+  it('the GET and a 200 carry the period shown as the form’s fields; a 422 the fields as sent and the errors', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    await admin.get('/staff/admin/figures/')
+    // 21 Azar 1405: Azar 1405 is shown, in Jalali fields on the Persian page.
+    expect(figures(admin).filter).toEqual({
+      doctor: '',
+      from_year: '1405',
+      from_month: '9',
+      from_day: '1',
+      to_year: '1405',
+      to_month: '9',
+      to_day: '30',
+    })
+    expect(figures(admin).errors).toEqual([])
+    await admin.get('/en/staff/admin/figures/')
+    expect(figures(admin).filter).toMatchObject({
+      from_year: '2026',
+      from_month: '11',
+      from_day: '22',
+    })
+
+    expect((await admin.post('/en/staff/admin/figures/', DECEMBER)).statusCode).toBe(200)
+    expect(figures(admin).filter).toEqual({ ...DECEMBER, doctor: '' })
+    expect(figures(admin).errors).toEqual([])
+
+    const cases: [Record<string, string>, { field: string; code: string }[]][] = [
+      [
+        { ...DECEMBER, from_year: '', from_month: '', from_day: '' },
+        [{ field: 'from', code: 'required' }],
+      ],
+      [{ ...DECEMBER, to_month: '13' }, [{ field: 'to', code: 'invalid' }]],
+      [{ ...DECEMBER, to_month: '11', to_day: '1' }, [{ field: 'to', code: 'invalid' }]],
+      [{ ...DECEMBER, from_year: '2025', from_day: '30' }, [{ field: 'to', code: 'invalid' }]],
+    ]
+    for (const [sent, errors] of cases) {
+      const res = await admin.post('/en/staff/admin/figures/', { ...sent, doctor: '7' })
+      expect(res.statusCode).toBe(422)
+      expect(figures(admin).filter).toEqual({ ...sent, doctor: '7' })
+      expect(figures(admin).errors).toEqual(errors)
+      // The current month's figures, as before.
+      expect([figures(admin).from, figures(admin).to]).toEqual(['2026-11-22', '2026-12-21'])
+    }
+  })
+})

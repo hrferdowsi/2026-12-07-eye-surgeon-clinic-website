@@ -370,3 +370,35 @@ describe('cr-8-T26: sharing with the patient (R78, BA-71)', () => {
     ])
   })
 })
+
+describe('bug cr-8-sit9-accessibility-2: a refused note edit names the entry (contract 1.17.0)', () => {
+  it('only spaces or over 4 000 on /staff/notes/{nid}/edit/: 422, the note’s section, form.values { edit, text }, the error on text; nothing changes', async () => {
+    const doctor = await portalAs(d1(), 'doctor')
+    const sections: ['care' | 'private', 'care' | 'private'][] = [
+      ['care', 'care'],
+      ['private', 'private'],
+    ]
+    for (const [path, section] of sections) {
+      const p = await record(doctor)
+      await doctor.post(`/staff/patients/${String(p)}/${path}/`, { text: 'Sample note' })
+      const nid = await newestNote(doctor)
+      const cases: [string, string, string][] = [
+        ['   ', 'required', ''],
+        ['ن'.repeat(4001), 'too_long', 'ن'.repeat(4001)],
+      ]
+      for (const [text, code, kept] of cases) {
+        const res = await doctor.post(`/staff/notes/${String(nid)}/edit/`, { text })
+        expect(res.statusCode).toBe(422)
+        const page = vm(doctor.calls, 'staffPortal.record')
+        expect(page.body.section).toBe(section)
+        if (page.body.section !== 'care' && page.body.section !== 'private') continue
+        expect(page.body.form.values).toEqual({ edit: String(nid), text: kept })
+        expect(page.body.form.errors).toEqual([{ field: 'text', code }])
+      }
+      expect(
+        await row(doctor.db, `SELECT text, edited_at FROM note WHERE id = ${String(nid)}`),
+      ).toEqual({ text: 'Sample note', edited_at: null })
+    }
+    expect(await rows(doctor.db, 'SELECT id FROM entry_version')).toEqual([])
+  })
+})

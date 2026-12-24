@@ -511,11 +511,31 @@ function patientStates(): PortalState[] {
           nextStep: { dueOn: '2026-12-26', note: '', stage: 'operated', surgery: null },
           satisfaction: { bookingId: 190, startsAt: '2026-11-28T13:00:00Z', doctor: dr(lang) },
           // (DS-82, bug cr-8-sit7-functional-5) the record card names the latest shared entry.
+          // (bugs cr-8-sit9-functional-1, -mobile-2) the heading is a key of portal.note_headings.
           latestShared: {
-            heading: lang === 'fa' ? 'خلاصهٔ ویزیت ۷ آذر' : 'Summary of your visit on 28 November',
+            heading: 'medicines',
             author: dr(lang),
             sharedAt: '2026-11-28T15:00:00Z',
           },
+        }),
+    },
+    {
+      id: 'home-surgery',
+      label:
+        'BA-86, bugs cr-8-sit9-functional-2, -regression-1, -functional-1: surgery booked (date and place, no check-up), latest shared entry without a heading',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home),
+          next: null,
+          questionsWaiting: 0,
+          nextStep: {
+            dueOn: null,
+            note: '',
+            stage: 'surgery_booked',
+            surgery: { date: '2027-01-20', place: 'negah' },
+          },
+          satisfaction: null,
+          latestShared: { heading: '', author: dr(lang), sharedAt: '2026-11-28T15:00:00Z' },
         }),
     },
     {
@@ -843,6 +863,20 @@ function bookStates(
       id: 'book-time',
       label: 'cr-8-T28, #book-time: one person, the next free time and the other times',
       render: (r, lang) => r.portal.book(time(lang, ['12'])),
+    },
+    {
+      id: 'book-time-refused',
+      label:
+        'bug cr-8-sit9-accessibility-3: one person, sent with no time: the summary leads to the times, the error beside them',
+      render: (r, lang) =>
+        r.portal.book(
+          time(lang, ['12'], {
+            form: form({
+              values: { who: ['12'], reason: 'eyelids' },
+              errors: [{ field: 'slot', code: 'required' }],
+            }),
+          }),
+        ),
     },
     {
       id: 'book-time-two',

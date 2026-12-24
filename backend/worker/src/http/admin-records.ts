@@ -12,6 +12,7 @@ import {
   portalPaths,
   type CoreLang,
   type FieldError,
+  type FormBody,
   type AdminMergeVM,
   type PortalFieldName,
 } from '@clinic/shared/core'
@@ -25,8 +26,10 @@ import {
   mergeCounts,
   mergeStatements,
   recordActionStatement,
+  requestAnswers,
   requestDoneStatements,
 } from '../records/merge.js'
+import { requestById } from '../office/requests.js'
 import { isLive, recordPage } from './patients.js'
 import { COLUMN_OF } from './portal-pages.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
@@ -171,7 +174,16 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
           errors: [{ field: 'sure', code: 'required' }],
         })
       }
-      const requestId = parseId(one(body, 'request'))
+      // (Bug cr-8-sit9-pen-01) `request` must be an open merge request for these two records.
+      const requestId = await requestOf(ctx, body, { merge: { keep: keep.id, other: other.id } })
+      if (requestId === undefined) {
+        return mergePage(ctx, lang, 422, {
+          keep,
+          other,
+          values: { ...values, sure: 'yes', request: one(body, 'request').trim() },
+          errors: [{ field: 'request', code: 'invalid' }],
+        })
+      }
       const s = sessionOf(ctx)
       const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
       await ctx.db.batch([
@@ -246,7 +258,9 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
         if (op === 'delete' && !(await isEmptyRecord(ctx.db, p.id))) {
           return again(409, [], 'not_empty')
         }
-        const requestId = parseId(one(body, 'request'))
+        // (Bug cr-8-sit9-pen-01) `request` must be an open request for this action and record.
+        const requestId = await requestOf(ctx, body, { op, id: p.id })
+        if (requestId === undefined) return again(422, [{ field: 'request', code: 'invalid' }])
         const s = sessionOf(ctx)
         const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
         const [head, ...rest] =
@@ -285,6 +299,20 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
     )
     onlyMethods(routes, path, true)
   }
+}
+
+/** The `request` a merge, archive, restore or delete acts on: null when none was sent, its id
+ *  when it is an open request for exactly this action (requestAnswers), else undefined (422). */
+async function requestOf(
+  ctx: Ctx,
+  body: FormBody,
+  action: Parameters<typeof requestAnswers>[1],
+): Promise<number | null | undefined> {
+  const raw = one(body, 'request').trim()
+  if (raw === '') return null
+  const id = parseId(raw)
+  const req = id === null ? null : await requestById(ctx.db, id)
+  return id !== null && requestAnswers(req, action) ? id : undefined
 }
 
 const AUDIT_OF = {

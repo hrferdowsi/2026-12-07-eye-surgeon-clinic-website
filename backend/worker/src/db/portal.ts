@@ -134,7 +134,9 @@ export interface HomeExtrasRow {
 
 /** The home's other parts for the open record, one read: R77's questions still waiting (a
  *  question is answered by any later message of a patient login), R95's open follow-up and stage,
- *  R96's seen visit within `since` that has no answer. */
+ *  R96's seen visit within `since` that has no answer. (Bug cr-8-sit9-performance-2) The latest
+ *  patient reply is found once, not once per question: its subquery names the bound record, not
+ *  the outer row, so SQLite runs it once. */
 export function homeExtras(
   db: D1Database,
   patientId: number,
@@ -143,10 +145,10 @@ export function homeExtras(
   return first<HomeExtrasRow>(
     db,
     `SELECT
-       (SELECT count(*) FROM patient_message q WHERE q.patient_id = p.id AND q.is_question = 1
+       (SELECT count(*) FROM patient_message q WHERE q.patient_id = ?1 AND q.is_question = 1
           AND q.withdrawn_at IS NULL
-          AND NOT EXISTS (SELECT 1 FROM patient_message r JOIN login l ON l.id = r.author
-            WHERE r.patient_id = p.id AND l.role = 'patient' AND r.id > q.id)) AS questions,
+          AND q.id > coalesce((SELECT max(r.id) FROM patient_message r JOIN login l
+            ON l.id = r.author WHERE r.patient_id = ?1 AND l.role = 'patient'), 0)) AS questions,
        (SELECT f.due_on FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL
           AND f.cleared_at IS NULL ORDER BY f.due_on, f.id LIMIT 1) AS due_on,
        (SELECT f.note FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL

@@ -40,6 +40,8 @@ export interface PatientDict {
   answer: string
   nextStep: string
   checkup: (date: string) => string
+  /** (R95, BA-86) before the operation's date and place on the next-step card. */
+  surgery: string
   bookCheckup: string
   record: string
   recordLink: string
@@ -107,6 +109,8 @@ export interface PatientDict {
     change: string
     nextFree: string
     takeThis: string
+    /** (bug cr-8-sit9-accessibility-3) the time step's error with one person. */
+    slotOne: string
     chooseLegend: string
     bookChosen: string
     pairLead: string
@@ -187,6 +191,7 @@ const fa: PatientDict = {
   answer: 'نوشتن پاسخ',
   nextStep: 'قدم بعدی',
   checkup: (date) => `دکتر فردوسی خواسته است حدود ${date} برای معاینهٔ پس از عمل مراجعه کنید.`,
+  surgery: 'عمل شما:',
   bookCheckup: 'گرفتن نوبت این معاینه',
   record: 'پیام‌ها و پروندهٔ پزشکی',
   recordLink: 'دیدن همه و نوشتن پیام به مطب',
@@ -261,6 +266,7 @@ const fa: PatientDict = {
     change: 'تغییر',
     nextFree: 'نزدیک‌ترین نوبت خالی',
     takeThis: 'گرفتن این نوبت',
+    slotOne: 'یک زمان انتخاب کنید.',
     chooseLegend: 'یا زمان دیگری انتخاب کنید',
     bookChosen: 'گرفتن نوبت در زمان انتخاب‌شده', // W9
     pairLead: 'نزدیک‌ترین نوبت‌ها پشت سر هم',
@@ -376,6 +382,7 @@ const en: PatientDict = {
   nextStep: 'Next step',
   checkup: (date) =>
     `Dr Ferdousi has asked you to come for a check-up after your operation around ${date}.`,
+  surgery: 'Your operation:',
   bookCheckup: 'Book this check-up',
   record: 'Messages and medical record',
   recordLink: 'See everything and write to the office',
@@ -451,6 +458,7 @@ const en: PatientDict = {
     change: 'Change',
     nextFree: 'The nearest open time',
     takeThis: 'Book this time',
+    slotOne: 'Choose a time.',
     chooseLegend: 'Or choose another time',
     bookChosen: 'Book the chosen time', // W9
     pairLead: 'The nearest times in a row',
