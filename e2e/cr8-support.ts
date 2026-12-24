@@ -277,6 +277,15 @@ export function freeSlot(page: string): string {
   return must(free[int(free.length)], 'a free time')
 }
 
+/** R26a: the portal server's daily ceiling of web bookings (24) is one limit for every spec, and
+ *  its day never ends, because the clock is fixed. So a test that books online gives the place back
+ *  at once: the bookings stay, dated two days before. Office bookings never count. */
+export function handBackWebPlaces(): void {
+  sql(
+    `UPDATE booking SET created_at = created_at - 172800 WHERE source = 'web' AND created_at >= unixepoch('2026-12-11 20:30:00')`,
+  )
+}
+
 /** A booking made without an account, at a free time of the public page (Dr Ferdousi's). */
 export async function guestBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
   const guest = await Actor.make()
@@ -294,6 +303,7 @@ export async function guestBooking(name = `Sample ${word()}`, tel = mobile()): P
     })
     if (answer.status() === 409) continue
     expect(answer.status(), 'the public booking').toBe(303)
+    handBackWebPlaces()
     await guest.close()
     const [row] = sql(`SELECT id FROM booking WHERE name = ${q(name)} ORDER BY id DESC LIMIT 1`)
     const [date = '', time = ''] = slot.split('T')

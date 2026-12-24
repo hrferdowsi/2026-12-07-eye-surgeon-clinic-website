@@ -15,6 +15,7 @@ import {
   VIEWS,
   admin,
   assistant,
+  handBackWebPlaces,
   mobile,
   newPatient,
   newStaff,
@@ -72,6 +73,7 @@ async function webBooking(extra: Record<string, string>, path = '/en/booking/') 
       ...extra,
     })
     if (answer.status() === 409) continue
+    if (answer.status() === 303) handBackWebPlaces()
     await guest.close()
     return { name, answer }
   }
@@ -180,6 +182,7 @@ test('BA-81: the check-up reason is booked with Dr Ferdousi; /booking/routine/ o
       expect(sent.status(), path).toBe(409)
       expect(bookingRow(name)).toBeUndefined()
     } else if (sent.status() === 303) {
+      handBackWebPlaces()
       expect(bookingRow(name)?.doctor_id).not.toBe(1)
       expect(bookingRow(name)?.reason).toBe('routine')
     }
@@ -491,6 +494,7 @@ test('bugs cr-8-sit5-functional-2, -regression-1: a portal booking for a person 
     const made = await p.actor.post('/portal/book/confirm/', { who, slot, reason: 'strabismus' })
     if (made.status() === 409) continue
     expect(made.status()).toBe(303)
+    handBackWebPlaces()
     date = slot.slice(0, 10)
   }
   const [row] = sql(`SELECT phone FROM booking WHERE patient_id = ${who}`)
@@ -506,20 +510,24 @@ test('bugs cr-8-sit5-functional-2, -regression-1: a portal booking for a person 
 test('R26 via R72 (bug cr-8-sit5-pen-01): the 31st portal confirm in an hour from one client answers 429', async () => {
   const desk = await assistant()
   const p = await patientWithLogin(desk)
+  // The limit is per client address. These two have addresses of their own, so the 31 confirms
+  // spend no other test's allowance.
+  const flood = await Actor.signedIn(p.number, p.password)
+  const another = await Actor.signedIn(p.number, p.password)
+  const csrf = await flood.csrf()
+  // No such person: the request is counted and nothing is booked, so no time and no place under
+  // the daily ceiling is used.
+  const form = { who: '999999999', slot: '2027-01-02T16:00', reason: 'strabismus' }
   const statuses: number[] = []
-  const csrf = await p.actor.csrf()
   for (let i = 0; i < 31; i += 1) {
-    // No such person: the request is counted and nothing is booked, so no other test's times go.
-    const answer = await p.actor.send('/portal/book/confirm/', {
-      csrf,
-      who: '999999999',
-      slot: '2027-01-02T16:00',
-      reason: 'strabismus',
-    })
-    statuses.push(answer.status())
+    statuses.push((await flood.send('/portal/book/confirm/', { csrf, ...form })).status())
   }
+  expect(statuses.slice(0, 30), statuses.join(' ')).not.toContain(429)
   expect(statuses[30], statuses.join(' ')).toBe(429)
-  await Promise.all([desk.close(), p.actor.close()])
+  expect((await another.post('/portal/book/confirm/', form)).status(), 'another client').not.toBe(
+    429,
+  )
+  await Promise.all([desk, p.actor, flood, another].map((a) => a.close()))
 })
 
 for (const view of VIEWS) {
