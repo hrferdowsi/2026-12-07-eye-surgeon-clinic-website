@@ -18,6 +18,7 @@ const ABROAD_KEY = 'CCCCCCCCCCCCCCCCCCCCCC'
 /** An address only the server answers, and the fixture it shows in the preview. */
 export const ROUTES = [
   [/^\/booking\/$/, state('booking')],
+  [/^\/booking\/routine\/$/, state('booking-routine')],
   [/^\/booking\/done\/[\w-]{22}\/$/, state('ticket')],
   [/^\/booking\/done\/[\w-]{22}\/visit\.ics$/, `/${STATES}/visit.ics`],
   [new RegExp(`^/request/done/${REQUEST_KEY}/$`), state('request-done')],
@@ -71,6 +72,7 @@ export const MOVED = [['/cataract-lasik-glaucoma/lasik-prk/', '/laser-vision/las
  *  the answer when the answer has no address of its own). */
 export const NEXT = [
   [/^\/booking\/$/, () => `/booking/done/${VIEW_KEY}/`],
+  [/^\/booking\/routine\/$/, () => `/booking/done/${VIEW_KEY}/`],
   [/^\/request\/$/, () => `/request/done/${REQUEST_KEY}/`],
   [/^\/abroad\/request\/$/, () => `/request/done/${ABROAD_KEY}/`],
   [/^\/check\/$/, () => state('check-result')],

@@ -64,7 +64,7 @@ function Candidate({
             type="submit"
             data-sending={s.t.sending}
           >
-            {v.thisOne}
+            {vm.arrives === false ? v.thisOneLink : v.thisOne}
           </button>
         </form>
         <a className="btn btn--quiet btn--s" href={portalPaths.staff.patient(lang, p.id)}>
@@ -105,12 +105,16 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
           <Icon name="calendar" />
           <span>
             <b>
-              <bdi>{b.name}</bdi>
+              <bdi className="name-wrap">{b.name}</bdi>
             </b>
-            {t.sep}
-            <bdi dir="ltr" className="tel">
-              {s.phone(b.phone)}
-            </bdi>
+            {b.phone.trim() === '' ? null : (
+              <>
+                {t.sep}
+                <bdi dir="ltr" className="tel">
+                  {s.phone(b.phone)}
+                </bdi>
+              </>
+            )}
             {t.sep}
             {s.when(b.startsAt)}
             {t.sep}

@@ -162,7 +162,7 @@ describe('cr-8-T19: the day page around the list', () => {
   it('DS-69: "another date or doctor" is folded, a POST to /staff/day/go/ with three date fields and the doctor', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'portal-staff-visits'))
-      const more = /<details class="more">[\s\S]*?<\/details>/.exec(html)?.[0] ?? ''
+      const more = /<details class="more noprint">[\s\S]*?<\/details>/.exec(html)?.[0] ?? ''
       expect(more).toContain(`<summary>${dict(lang).visit.another}</summary>`)
       expect(more).toContain(`action="${portalPaths.staff.dayGo(lang)}"`)
       for (const n of ['year', 'month', 'day', 'doctor']) expect(more).toContain(`name="${n}"`)
@@ -173,7 +173,7 @@ describe('cr-8-T19: the day page around the list', () => {
   })
   it('a refused date opens the form, with the field invalid and described', () => {
     const html = body(page('en', 'portal-staff-visits-go-invalid'))
-    expect(html).toContain('<details class="more" open="">')
+    expect(html).toContain('<details class="more noprint" open="">')
     expect(html).toMatch(/id="g-month"[^>]*aria-invalid="true"/)
     expect(html).toContain('value="13"')
   })

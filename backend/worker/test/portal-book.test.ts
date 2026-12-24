@@ -1,12 +1,14 @@
 // cr-8-T24: booking in the portal for one or several linked people, through the fetch handler on
 // local D1 (R67/BA-59, R72/BA-65, R91, R26; openapi.yaml /{plang}/portal/book/, /confirm/,
 // /done/; P9, P12, P14). Test data only: names marked نمونه or Sample, 0912 000 00xx phones.
+import { isAbroad } from '@clinic/backend/pure'
 import type { PortalBookVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { count, rows } from './helpers/forms.js'
-import { insertPatient, link, portalAs, vm } from './helpers/portal.js'
+import { testConfig } from '@clinic/shared/fixtures'
+import { insertPatient, link, NOW, portalAs, vm } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
-import { insertBooking, tehran } from './helpers/staff.js'
+import { insertBooking, staffWorker, tehran } from './helpers/staff.js'
 import { useLocalD1, type TestWorker } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -169,6 +171,36 @@ describe('cr-8-T24: booking in the portal (R72, BA-65)', () => {
   })
 })
 
+describe('bug cr-8-sit5-functional-2: an empty phone is never outside Iran (R31)', () => {
+  it('isAbroad: an Iranian number is not abroad, another country is, and no number is not', () => {
+    expect(isAbroad('+989120000051')).toBe(false)
+    expect(isAbroad('+96890000011')).toBe(true)
+    expect(isAbroad('')).toBe(false)
+  })
+
+  it('a person with no phone on a login with no own record books with an empty phone', async () => {
+    const login = await portalAs(d1(), 'patient')
+    n += 1
+    const child = await insertPatient(login.db, {
+      number: String(3_100_000 + n * 10),
+      first: 'علی',
+      last: 'نمونه',
+      key: `علینمونه${String(n)}`,
+    })
+    await link(login.db, login.loginId, child, 'mother')
+    await login.post('/portal/book/', { who: [String(child)], reason: 'strabismus' })
+    const slot = freeOf(vm(login.calls, 'portal.book'))[0] ?? ''
+    const res = await login.post('/portal/book/confirm/', {
+      who: [String(child)],
+      reason: 'strabismus',
+      slot: [slot],
+      form_token: 'portal-nophone-token-01',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(await rows(login.db, 'SELECT phone FROM booking')).toEqual([{ phone: '' }])
+  })
+})
+
 describe('cr-8-T24: two people in one go (R67, BA-59)', () => {
   it('BA-59: the mother books herself and her son: the first offered pair is adjacent with one doctor; two bookings, one per record; a third upcoming booking for the son is refused (phone_limit naming him) and nothing is booked', async () => {
     const { login, self, son } = await family(undefined, true)
@@ -187,11 +219,13 @@ describe('cr-8-T24: two people in one go (R67, BA-59)', () => {
       form_token: 'portal-pair-token-01',
     })
     expect(res.statusCode).toBe(303)
+    // (bug cr-8-sit5-functional-2, R31, R32) The son has no phone: his booking carries the
+    // phone of the login's own record, so the office can reach the family.
     expect(
-      await rows(login.db, 'SELECT patient_id, doctor_id FROM booking ORDER BY starts_at'),
+      await rows(login.db, 'SELECT patient_id, doctor_id, phone FROM booking ORDER BY starts_at'),
     ).toEqual([
-      { patient_id: self, doctor_id: 1 },
-      { patient_id: son, doctor_id: 1 },
+      { patient_id: self, doctor_id: 1, phone: '+989120000051' },
+      { patient_id: son, doctor_id: 1, phone: '+989120000051' },
     ])
     expect(
       await rows(
@@ -246,5 +280,53 @@ describe('cr-8-T24: two people in one go (R67, BA-59)', () => {
         `SELECT count(*) AS n FROM booking WHERE starts_at = ${String(tehran(slot))}`,
       ),
     ).toEqual([{ n: 1 }])
+  })
+})
+
+describe('bug cr-8-sit5-pen-01: the portal confirm obeys R26 and R26a (R72)', () => {
+  it('R26: past the per-client limit of /booking/ the confirm answers 429 failed and books nothing', async () => {
+    const { login, self } = await family()
+    const limit = testConfig().booking.per_client_hour
+    for (let i = 0; i < limit; i += 1) {
+      expect((await login.post('/portal/book/confirm/', {})).statusCode).toBe(422)
+    }
+    await login.post('/portal/book/', { who: [String(self)], reason: 'eyelids' })
+    const slot = freeOf(vm(login.calls, 'portal.book'))[0] ?? ''
+    const res = await login.post('/portal/book/confirm/', {
+      who: [String(self)],
+      reason: 'eyelids',
+      slot: [slot],
+      form_token: 'portal-limit-token-01',
+    })
+    expect(res.statusCode).toBe(429)
+    expect(vm(login.calls, 'portal.book').form.problem).toBe('failed')
+    expect(await count(login.db, 'booking')).toBe(0)
+  })
+
+  it('R26a: portal bookings obey the daily web-booking ceiling, one per person', async () => {
+    const t = await staffWorker(d1(), { variant: 'ceiling2' })
+    const { login, self, son } = await family(t, true)
+    // One web booking made today: one place is left under the ceiling of 2.
+    await insertBooking(t.db, { ...bookingRow(tehran('2026-12-21T16:00')), created_at: NOW })
+    const who = [String(self), String(son)]
+    await login.post('/portal/book/', { who, reason: 'strabismus' })
+    const pair = vm(login.calls, 'portal.book').pairs[0]?.slots ?? []
+    const two = await login.post('/portal/book/confirm/', {
+      who,
+      reason: 'strabismus',
+      slot: pair,
+      form_token: 'portal-ceiling-token-01',
+    })
+    expect(two.statusCode).toBe(429)
+    expect(vm(login.calls, 'portal.book').form.problem).toBe('failed')
+    expect(await count(t.db, 'booking')).toBe(1)
+    const one = await login.post('/portal/book/confirm/', {
+      who: [String(self)],
+      reason: 'strabismus',
+      slot: [pair[0] ?? ''],
+      form_token: 'portal-ceiling-token-02',
+    })
+    expect(one.statusCode).toBe(303)
+    expect(await count(t.db, 'booking')).toBe(2)
   })
 })

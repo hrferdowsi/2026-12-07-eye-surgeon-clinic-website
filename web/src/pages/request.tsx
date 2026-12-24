@@ -26,6 +26,7 @@ import type { DynamicContext } from './dynamic-context.js'
 
 /** The areas from the configuration and content, then "other" (contract: `name` is the reason). */
 export function reasonChoices(ctx: DynamicContext, prefix = 'b'): Choice[] {
+  const cr8 = dict(ctx.lang).forms.cr8
   return [
     ...ctx.areas.map((a) => ({
       value: a.id,
@@ -33,6 +34,14 @@ export function reasonChoices(ctx: DynamicContext, prefix = 'b'): Choice[] {
       after:
         a.drawing === null ? undefined : <Sketch drawing={a.drawing} id={`${prefix}-${a.id}-`} />,
     })),
+    // (cr-8-T20, R91, DS-84) the routine and check-up reasons, before "other"; Persian and
+    // English only until the Arabic and Tajik strings exist. Not areas (BA-82).
+    ...(cr8 === undefined
+      ? []
+      : [
+          { value: 'routine', label: cr8.reasonRoutine },
+          { value: 'post-op', label: cr8.reasonPostOp },
+        ]),
     { value: 'other', label: dict(ctx.lang).forms.booking.reasonOther },
   ]
 }

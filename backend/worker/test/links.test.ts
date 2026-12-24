@@ -1,6 +1,7 @@
 // cr-8-T11: links between logins and records, staff-issued one-time passwords, a person added by a
 // patient login, the switch (R54, R65, R66, R86; BA-43, BA-47, BA-57, BA-58; openapi.yaml P9, P12,
 // P14). Through the fetch handler on local D1; test data only.
+import { testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { count, row, rows } from './helpers/forms.js'
 import { insertPatient, link, portalAs, vm } from './helpers/portal.js'
@@ -20,6 +21,21 @@ const SON = {
 }
 
 describe('cr-8-T11: a patient login adds a person (R65, BA-57)', () => {
+  it('bug cr-8-sit5-pen-01: past the per-client limit, adding a person answers 429 failed and adds no one', async () => {
+    const mother = await portalAs(d1(), 'patient')
+    const limit = testConfig().booking.per_client_hour
+    for (let i = 0; i < limit; i += 1) {
+      expect((await mother.post('/en/portal/people/new/', {})).statusCode).toBe(422)
+    }
+    const res = await mother.post('/en/portal/people/new/', {
+      ...SON,
+      form_token: 'add-son-limit-token-1',
+    })
+    expect(res.statusCode).toBe(429)
+    expect(vm(mother.calls, 'portal.addPerson').form.problem).toBe('failed')
+    expect(await count(mother.db, 'patient')).toBe(0)
+  })
+
   it('BA-57: a mother’s login adds her son: a new, unverified, numbered record in her switcher, opened', async () => {
     const mother = await portalAs(d1(), 'patient')
     const self = await insertPatient(mother.db, {

@@ -149,7 +149,7 @@ describe('cr-8-T16: what acting may not do, and how it ends (BA-48, P13)', () =>
       ['/password/', 403, 'fa'],
       ['/en/password/', 403, 'en'],
       ['/staff/admin/', 403, 'fa'],
-      ['/en/staff/messages/', 404, 'en'],
+      ['/en/staff/messages/999999/', 404, 'en'],
       ['/staff/patients/999999/', 404, 'fa'],
     ] as const) {
       expect((await admin.get(url)).statusCode, url).toBe(status)
@@ -166,7 +166,7 @@ describe('cr-8-T16: what acting may not do, and how it ends (BA-48, P13)', () =>
     expect((await admin.get('/en/no-such-page/')).statusCode).toBe(404)
     expect(errorVm()).toEqual({ status: 404 })
     // The doctor's own session (not acting): chrome with no banner.
-    expect((await other.get('/staff/messages/')).statusCode).toBe(404)
+    expect((await other.get('/staff/messages/999999/')).statusCode).toBe(404)
     const own = other.calls.at(-1)?.vm as { chrome?: PortalChromeVM }
     expect(own.chrome?.acting).toBeNull()
   })
