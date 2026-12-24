@@ -32,6 +32,7 @@ import {
   type PatientRow,
   type PortalVisitRow,
 } from '../db/index.js'
+import { losesLastContact } from '../office/requests.js'
 import { detailsVM, fieldsOf } from '../records/index.js'
 import { portalBase } from './portal.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
@@ -309,6 +310,15 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
         return old === wanted ? [] : [{ field: field as PortalFieldName, old, new: wanted }]
       })
       const values = form.values
+      // (R60; contract 1.16.0, bug cr-8-sit8-functional-2) A record with a mobile number or an
+      // email keeps at least one; `tel` is the mobile number's field.
+      if (losesLastContact(p, { mobile: shown(asked.mobile), email: shown(asked.email) })) {
+        return page(ctx, 422, open, {
+          values,
+          errors: [{ field: 'tel', code: 'required' }],
+          problem: null,
+        })
+      }
       if ((await changeRequestsOf(ctx.db, p.id)).open !== null) {
         return page(ctx, 409, open, { values, errors: [], problem: 'already_waiting' })
       }

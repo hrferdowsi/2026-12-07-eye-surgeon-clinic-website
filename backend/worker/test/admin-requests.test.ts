@@ -147,6 +147,44 @@ describe('cr-8-T33: requests to the admin (R81, R83, BA-74)', () => {
     ])
   })
 
+  it('bug cr-8-sit8-functional-4: a merge request naming the same record (its own number or an alias) is 422 on other_patient and stores nothing', async () => {
+    const { admin, assistant, p } = await office()
+    await admin.db
+      .prepare('INSERT INTO issued_number (number, patient_id, issued_at) VALUES (?1, ?2, 1)')
+      .bind('2700099', p)
+      .run()
+    for (const number of ['2700001', '2700099']) {
+      const res = await assistant.post('/staff/admin-requests/', {
+        kind: 'merge',
+        patient: String(p),
+        other_patient: number,
+        reason: 'Sample self',
+      })
+      expect(res.statusCode).toBe(422)
+      expect(list(assistant).form.errors).toEqual([{ field: 'other_patient', code: 'invalid' }])
+    }
+    expect(await rows(admin.db, 'SELECT id FROM admin_request')).toEqual([])
+  })
+
+  it('bug cr-8-sit8-functional-3 (R81, R83): the header counts requests as the role sees them: a doctor their own, the assistant their own and the change requests, the admin every open one', async () => {
+    const { admin, assistant, doctor, p } = await office()
+    const patientLogin = await portalAs(d1(), 'patient', admin)
+    await detailChange(admin, patientLogin.loginId, p, [{ field: 'city', old: '', new: 'Sample' }])
+    for (const t of [assistant, assistant, doctor]) {
+      expect(
+        (await t.post('/staff/admin-requests/', { kind: 'general', reason: 'Sample' })).statusCode,
+      ).toBe(303)
+    }
+    const counts = async (t: typeof admin) => {
+      await t.get('/staff/admin-requests/')
+      const c = list(t).chrome.counts
+      return [c?.changeRequests, c?.adminRequests]
+    }
+    expect(await counts(doctor)).toEqual([0, 1])
+    expect(await counts(assistant)).toEqual([1, 2])
+    expect(await counts(admin)).toEqual([1, 3])
+  })
+
   it('a doctor cannot open the change requests (P8: a GET goes home); an unknown request is 404', async () => {
     const { admin, doctor } = await office()
     const denied = await doctor.get('/staff/change-requests/')
@@ -232,6 +270,62 @@ describe('cr-8-T33: patients’ change requests decided (R82, BA-75)', () => {
     expect(
       await row(admin.db, `SELECT status, reply FROM admin_request WHERE id = ${String(stale)}`),
     ).toEqual({ status: 'declined', reply: 'Please phone the office' })
+  })
+
+  it('bug cr-8-sit8-functional-2 (R60): approving a change that would leave the record with neither a mobile number nor an email is 409 stale and changes nothing', async () => {
+    const { admin, assistant, p } = await office()
+    const patientLogin = await portalAs(d1(), 'patient', admin)
+    // Sent while the record also had an email; the office cleared the email meanwhile.
+    await admin.db
+      .prepare("UPDATE patient SET email = 'sample@example.com' WHERE id = ?1")
+      .bind(p)
+      .run()
+    const rid = await detailChange(admin, patientLogin.loginId, p, [
+      { field: 'tel', old: '+989120000061', new: '' },
+    ])
+    await admin.db.prepare('UPDATE patient SET email = NULL WHERE id = ?1').bind(p).run()
+    const refused = await assistant.post(`/staff/admin-requests/${String(rid)}/decide/`, {
+      decision: 'done',
+    })
+    expect(refused.statusCode).toBe(409)
+    expect(changesVm(assistant).form.problem).toBe('stale')
+    expect(await row(admin.db, `SELECT mobile FROM patient WHERE id = ${String(p)}`)).toEqual({
+      mobile: '+989120000061',
+    })
+    expect(
+      await row(admin.db, `SELECT status FROM admin_request WHERE id = ${String(rid)}`),
+    ).toEqual({ status: 'open' })
+  })
+
+  it('bug cr-8-sit8-pen-01: approving a change whose rows map to no column marks it done (303) and changes nothing, never a 500', async () => {
+    const { admin, assistant, p } = await office()
+    const patientLogin = await portalAs(d1(), 'patient', admin)
+    for (const proposed of [[], [{ field: 'number', old: '', new: '2999999' }]]) {
+      const rid = await detailChange(admin, patientLogin.loginId, p, proposed)
+      const ok = await assistant.post(`/staff/admin-requests/${String(rid)}/decide/`, {
+        decision: 'done',
+      })
+      expect(ok.statusCode).toBe(303)
+      expect(
+        await row(admin.db, `SELECT status FROM admin_request WHERE id = ${String(rid)}`),
+      ).toEqual({ status: 'done' })
+    }
+    const empty = await admin.db
+      .prepare(
+        "INSERT INTO admin_request (kind, raised_by, patient_id, created_at) VALUES ('detail_change', ?1, ?2, 1797064200) RETURNING id",
+      )
+      .bind(patientLogin.loginId, p)
+      .first<{ id: number }>()
+    expect(
+      (
+        await assistant.post(`/staff/admin-requests/${String(empty?.id)}/decide/`, {
+          decision: 'done',
+        })
+      ).statusCode,
+    ).toBe(303)
+    expect(await row(admin.db, `SELECT mobile FROM patient WHERE id = ${String(p)}`)).toEqual({
+      mobile: '+989120000061',
+    })
   })
 
   it('P13: a decision while acting as the assistant records both logins', async () => {
