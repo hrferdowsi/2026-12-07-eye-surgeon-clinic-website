@@ -6,7 +6,7 @@
 // merged record stays as an archived tombstone with `merged_into` set. Every statement is guarded
 // by both records being live, so a merge that lost a race changes nothing.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
-import { first } from '../db/index.js'
+import { first, type AdminRequestRow } from '../db/index.js'
 
 export interface MergeCounts {
   visits: number
@@ -130,11 +130,19 @@ export function requestDoneStatements(
         : done.archived.at === null
           ? ['archived_at IS NULL AND ?5 IS NULL', done.archived.id, null]
           : ['archived_at = ?5', done.archived.id, done.archived.at]
+  // (bug cr-8-sit9-pen-01) Only a request that asked for this action on this record. After the
+  // merge's own statements a merge request of the two records names the kept one twice.
+  const asked =
+    'merged' in done
+      ? `kind = 'merge' AND patient_id = ?5 AND other_patient_id = ?5`
+      : 'deleted' in done
+        ? `kind = 'delete' AND patient_id = ?4`
+        : `kind = 'archive' AND patient_id = ?4`
   return [
     db
       .prepare(
         `UPDATE admin_request SET status = 'done', decided_at = ?2, decided_by = ?3
-         WHERE id = ?1 AND status = 'open'
+         WHERE id = ?1 AND status = 'open' AND ${asked}
            AND EXISTS (SELECT 1 FROM patient WHERE id = ?4 AND ${check})`,
       )
       .bind(requestId, w.at, w.author, a, b),
@@ -145,6 +153,29 @@ export function requestDoneStatements(
       )
       .bind(requestId, w.author, w.actingAdmin, w.at),
   ]
+}
+
+/** (Bug cr-8-sit9-pen-01) True when `req` is an open request that asked for this action on
+ *  these records: archive and restore an `archive` request, delete a `delete` request, both for
+ *  the record; merge a `merge` request naming the two records in either order. */
+export function requestAnswers(
+  req: AdminRequestRow | null,
+  action:
+    | { merge: { keep: number; other: number } }
+    | { op: 'archive' | 'restore' | 'delete'; id: number },
+): boolean {
+  if (req?.status !== 'open') return false
+  if ('merge' in action) {
+    const { keep, other } = action.merge
+    return (
+      req.kind === 'merge' &&
+      ((req.patient_id === keep && req.other_patient_id === other) ||
+        (req.patient_id === other && req.other_patient_id === keep))
+    )
+  }
+  return (
+    req.kind === (action.op === 'delete' ? 'delete' : 'archive') && req.patient_id === action.id
+  )
 }
 
 /** The admin's reason for an archive, restore or delete (R64; change request

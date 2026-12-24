@@ -330,3 +330,69 @@ describe('change request record-section-counts (DS-76) and bug cr-8-sit8-perform
     expect(await countsOf(doctor1)).toEqual({ talk: 0, messages: 1 })
   })
 })
+
+describe('bugs cr-8-sit9-accessibility-1, -mobile-1 and -accessibility-2 (contract 1.17.0)', () => {
+  it('a refused send from a record answers that record’s messages section with the fields as sent and the errors; nothing is sent', async () => {
+    const { assistant, doctor1, p } = await office()
+    const cases: [Record<string, string>, { field: string; code: string }[]][] = [
+      [
+        { patient: String(p), text: 'Sample: please see the scan' },
+        [{ field: 'to', code: 'required' }],
+      ],
+      [{ patient: String(p), to: String(doctor1.loginId) }, [{ field: 'text', code: 'required' }]],
+      [
+        { patient: String(p) },
+        [
+          { field: 'to', code: 'required' },
+          { field: 'text', code: 'required' },
+        ],
+      ],
+    ]
+    for (const [sent, errors] of cases) {
+      const res = await assistant.post('/en/staff/messages/', sent)
+      expect(res.statusCode).toBe(422)
+      const vm = last(assistant, 'staffPortal.record') as StaffRecordVM
+      expect(vm.patient.id).toBe(p)
+      expect(vm.body.section).toBe('messages')
+      if (vm.body.section !== 'messages') continue
+      expect(vm.body.form.values).toEqual(sent)
+      expect(vm.body.form.errors).toEqual(errors)
+      expect(vm.body.staff.length).toBeGreaterThan(0)
+    }
+    expect(await rows(assistant.db, 'SELECT id FROM staff_message')).toEqual([])
+  })
+
+  it('without `patient` a refused send stays on the messages page with the fields as sent', async () => {
+    const { assistant } = await office()
+    const res = await assistant.post('/staff/messages/', { text: 'Sample text' })
+    expect(res.statusCode).toBe(422)
+    const vm = last(assistant, 'staffPortal.messages') as StaffMessagesVM
+    expect(vm.form.values).toEqual({ text: 'Sample text' })
+    expect(vm.form.errors).toEqual([{ field: 'to', code: 'required' }])
+  })
+
+  it('a talk edit with only spaces or over 4 000 is 422 on the talk section with `edit` and the text; never a silent 303; nothing changes', async () => {
+    const { admin, doctor1, p } = await office()
+    await doctor1.post(`/staff/patients/${String(p)}/talk/`, { text: 'Sample message' })
+    const mid = (await row<{ id: number }>(admin.db, 'SELECT id FROM patient_message'))?.id ?? 0
+    const cases: [string, string, string][] = [
+      ['   ', 'required', ''],
+      ['a'.repeat(4001), 'too_long', 'a'.repeat(4001)],
+    ]
+    for (const [text, code, kept] of cases) {
+      const res = await doctor1.post(`/staff/talk/${String(mid)}/edit/`, { text })
+      expect(res.statusCode).toBe(422)
+      const vm = last(doctor1, 'staffPortal.record') as StaffRecordVM
+      expect(vm.patient.id).toBe(p)
+      expect(vm.body.section).toBe('talk')
+      if (vm.body.section !== 'talk') continue
+      expect(vm.body.form.values).toEqual({ edit: String(mid), text: kept })
+      expect(vm.body.form.errors).toEqual([{ field: 'text', code }])
+    }
+    expect(await row(admin.db, 'SELECT text, edited_at FROM patient_message')).toEqual({
+      text: 'Sample message',
+      edited_at: null,
+    })
+    expect(await rows(admin.db, 'SELECT id FROM entry_version')).toEqual([])
+  })
+})

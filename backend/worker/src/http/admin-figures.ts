@@ -7,6 +7,8 @@ import {
   toInstant,
   type AdminFiguresVM,
   type CoreLang,
+  type FieldError,
+  type FormValues,
   type HeardFrom,
   type PayMethod,
   type Satisfaction,
@@ -14,7 +16,13 @@ import {
 import { windowAt } from '@clinic/backend/pure'
 import { doctors, type DoctorRow } from '../db/index.js'
 import { doctorRef } from '../diary/doctors.js'
-import { currentMonth, figuresForm, figuresOf, type FiguresPeriod } from '../reports/figures.js'
+import {
+  currentMonth,
+  figuresForm,
+  figuresOf,
+  periodFields,
+  type FiguresPeriod,
+} from '../reports/figures.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { LANGS, sessionOf } from './portal-staff.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -29,6 +37,10 @@ async function figuresPage(
   status: number,
   period: FiguresPeriod,
   list: DoctorRow[],
+  form: { filter: FormValues; errors: FieldError[] } = {
+    filter: periodFields(period, lang),
+    errors: [],
+  },
 ): Promise<Response> {
   const [chrome, f] = await Promise.all([
     portalChrome(ctx, sessionOf(ctx), lang),
@@ -38,6 +50,8 @@ async function figuresPage(
   const ref = (id: number) => refs.get(id) ?? { id, name: '', role: 'doctor' as const, title: null }
   const vm: AdminFiguresVM = {
     chrome,
+    filter: form.filter,
+    errors: form.errors,
     from: period.from,
     to: period.to,
     doctor: period.doctor === null ? null : ref(period.doctor),
@@ -100,9 +114,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
         lang,
         list.map((d) => d.id),
       )
-      // 422 (`from` or `to`): AdminFiguresVM has no form yet (change request figures-form), so
-      // the current month is shown again with the status.
-      if (!form.ok) return figuresPage(ctx, lang, 422, month(ctx), list)
+      // 422 (`from` or `to`; 1.17.0, change request figures-form): the current month's figures
+      // with the fields as sent and their errors, as on the audit filter.
+      if (!form.ok) {
+        const refused = { filter: form.values, errors: form.errors }
+        return figuresPage(ctx, lang, 422, month(ctx), list, refused)
+      }
       return figuresPage(ctx, lang, 200, form.period, list)
     },
     'admin.figures',

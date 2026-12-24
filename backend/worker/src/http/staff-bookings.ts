@@ -7,13 +7,14 @@
 // a record, whose name and phone fill the form; `op`, `source` and `ref_name` as on the public
 // page; `routine` is refused on doctor 1 (422, problem `routine`, openapi 1.9.0). (cr-8-T18, P1)
 // Every path also under /en/.
-import { bookingRowVM, instantAt } from '@clinic/backend/pure'
+import { bookingRowVM, instantAt, windowAt } from '@clinic/backend/pure'
 import {
   bookingCr8Fields,
   fromSlotValue,
   one,
   parseId,
   paths,
+  portalPaths,
   staffBookingForm,
   tehranDate,
   type CoreLang,
@@ -25,12 +26,13 @@ import {
   type StaffBookingFormVM,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
-import { bookFollowUpStatement, openFollowUp } from '../diary/pathway.js'
+import { bookFollowUpStatement, openFollowUp, unbookedFollowUp } from '../diary/pathway.js'
 import { bookingById, confirmBooking, patientById, requestById } from '../db/index.js'
 import {
   calendarOf,
   cancelByStaff,
   doctorRef,
+  firstFreeFrom,
   fixedSlot,
   staffBook,
   staffChoices,
@@ -55,6 +57,9 @@ import {
   withId,
 } from './staff-kit.js'
 import type { Ctx, RouteTable } from './routes.js'
+
+/** (1.17.0, change request follow-up-book-link) How far on the first free time is looked for. */
+const FOLLOW_UP_SEARCH_DAYS = 45
 
 const HEARD_FROM: readonly HeardFrom[] = [
   'acquaintance',
@@ -222,6 +227,55 @@ function register(routes: RouteTable, lang: CoreLang): void {
   const newDoctorPath = `${newPath}:doctor/`
   staffGet(routes, newDoctorPath, 'visits.check_in', ({ ctx, params }) => openForm(ctx, params))
   onlyMethods(routes, newDoctorPath, false)
+
+  // (1.17.0, change request follow-up-book-link; R94, BA-85) "Book" on the follow-ups list: the
+  // booking form of the follow-up's doctor (doctor 1 before a booking, as the list shows) at the
+  // first free time on or after the due date and now, within 45 days, with the follow-up and the
+  // record filled in. No free time: that doctor's day at the due date (or today). An unknown,
+  // cleared or booked follow-up, or a record merged, deleted or archived: 404 (P9).
+  const followUpBook = `${portalPaths.staff.followUps(lang)}:fid/book/`
+  staffGet(routes, followUpBook, 'visits.check_in', async ({ ctx, params }) => {
+    const fid = idOf(params.fid)
+    const f = fid === null ? null : await unbookedFollowUp(ctx.db, fid)
+    const record = f === null ? null : await patientById(ctx.db, f.patient_id)
+    // patientById reads no deleted record.
+    if (f === null || record?.merged_into !== null || record.archived_at !== null) {
+      return notFound(ctx, lang)
+    }
+    const cal = await calendarOf(ctx.db, ctx.config, 1)
+    if (cal === null) return notFound(ctx, lang)
+    const slot = await firstFreeFrom(
+      ctx.db,
+      ctx.config,
+      ctx.now,
+      f.due_on,
+      cal,
+      FOLLOW_UP_SEARCH_DAYS,
+    )
+    if (slot === null) {
+      const today = windowAt(ctx.config, ctx.now).today
+      return seeOther(L(paths.staff.day(f.due_on > today ? f.due_on : today)))
+    }
+    // P14: the form shows the record's name and phone.
+    await audit(ctx, 'open', { patient: record.id }).run()
+    return form(ctx, 200, {
+      cal,
+      patient: rowVM(record),
+      fixedSlot: slot,
+      choices: [],
+      requestId: null,
+      values: {
+        slot: slot.value,
+        doctor: String(cal.doctorId),
+        follow_up: String(f.id),
+        patient: String(record.id),
+        name: `${record.first_name} ${record.last_name}`.trim(),
+        tel: record.mobile ?? record.landline ?? '',
+        reason: f.kind === 'post_op' ? 'post-op' : '',
+      },
+    })
+  })
+  onlyMethods(routes, followUpBook, false)
 
   // R34: a request turned into a booking, its details filled in, the time chosen.
   const bookRequestPath = withId((id) => L(paths.staff.bookRequest(id)))

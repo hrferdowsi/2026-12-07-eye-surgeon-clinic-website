@@ -418,3 +418,42 @@ describe('cr-8-T25: free visits and adjustments (R80, BA-73)', () => {
     expect(await countOf(doctor, 'fee_adjustment')).toBe(1)
   })
 })
+
+describe('change request visits-form-booking (contract 1.17.0): form.values.booking', () => {
+  it('the 422 of /payment/ and /fee/ and the 409 not_checked_in carry the path’s booking id as a string', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const first = await visit(admin, '2026-12-12T16:00', 'seen')
+    const second = await visit(admin, '2026-12-12T16:30', 'arrived', first.patient)
+    const later = await visit(admin, '2026-12-14T16:00', null, first.patient)
+
+    const pay = await admin.post(`/staff/bookings/${String(second.booking)}/payment/`, {
+      paid: 'paid',
+    })
+    expect(pay.statusCode).toBe(422)
+    let form = (() => {
+      const b = vm(admin.calls, 'staffPortal.record').body
+      return b.section === 'visits' ? b.form : null
+    })()
+    expect(form?.values).toMatchObject({ paid: 'paid', booking: String(second.booking) })
+    expect(form?.errors.map((e) => e.field)).toEqual(['amount', 'pay_method'])
+
+    const fee = await admin.post(`/staff/bookings/${String(later.booking)}/fee/`, { fee: 'free' })
+    expect(fee.statusCode).toBe(422)
+    form = (() => {
+      const b = vm(admin.calls, 'staffPortal.record').body
+      return b.section === 'visits' ? b.form : null
+    })()
+    expect(form?.values).toMatchObject({ fee: 'free', booking: String(later.booking) })
+    expect(form?.errors).toEqual([{ field: 'why', code: 'required' }])
+
+    const early = await admin.post(`/staff/bookings/${String(later.booking)}/payment/`, PAID)
+    expect(early.statusCode).toBe(409)
+    form = (() => {
+      const b = vm(admin.calls, 'staffPortal.record').body
+      return b.section === 'visits' ? b.form : null
+    })()
+    expect(form?.problem).toBe('not_checked_in')
+    expect(form?.values).toEqual({ booking: String(later.booking) })
+    expect(await countOf(admin, 'payment')).toBe(0)
+  })
+})

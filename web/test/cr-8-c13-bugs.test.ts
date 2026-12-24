@@ -178,9 +178,8 @@ describe('bug cr-8-sit7-functional-5 (DS-82): the latest shared entry on the hom
       expect(card).toBeDefined()
       const words = text(card ?? '')
       expect(words).toContain(t.latest)
-      expect(words).toContain(
-        lang === 'fa' ? 'خلاصهٔ ویزیت ۷ آذر' : 'Summary of your visit on 28 November',
-      )
+      // (bugs cr-8-sit9-functional-1, -mobile-2) the heading is a key, drawn as its word.
+      expect(words).toContain(lang === 'fa' ? 'داروها' : 'Medications')
       expect(words).toContain(lang === 'fa' ? 'دکتر احمدعلی فردوسی' : 'Dr Ahmadali Ferdousi')
       expect(words).toMatch(lang === 'fa' ? /۱۴۰۵/ : /2026/)
       // Without one, the card has only its link.
