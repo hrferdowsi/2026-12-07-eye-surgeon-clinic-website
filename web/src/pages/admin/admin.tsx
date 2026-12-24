@@ -37,7 +37,11 @@ import { useStaff, type StaffView } from '../staff/view.js'
 const ROLES: readonly Role[] = ['admin', 'doctor', 'assistant', 'patient']
 
 /** The admin's own tabs (admin.fa.html): home, users, requests, figures, history. */
-function AdminNav({ at }: { at: 'home' | 'users' | 'other' }): ReactElement {
+export function AdminNav({
+  at,
+}: {
+  at: 'home' | 'users' | 'requests' | 'figures' | 'history' | 'other'
+}): ReactElement {
   const s = useStaff()
   const w = adminDict(s.lang)
   const links = [
@@ -161,7 +165,7 @@ export function AdminHomePage({ vm }: { vm: AdminHomeVM }): ReactElement {
 }
 
 /** The filter's hidden copy, for the pager's and the export's small forms. */
-function Kept({ filter }: { filter: FormValues }): ReactElement {
+export function Kept({ filter }: { filter: FormValues }): ReactElement {
   return (
     <>
       {Object.entries(filter).map(([k, v]) =>
@@ -174,7 +178,7 @@ function Kept({ filter }: { filter: FormValues }): ReactElement {
 }
 
 /** Three date fields, `{prefix}_year`, `_month`, `_day`, in the page's calendar (P16). */
-function Date3({
+export function Date3({
   f,
   name,
   legend,

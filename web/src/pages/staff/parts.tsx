@@ -39,7 +39,17 @@ export interface StaffCtx {
 
 /** (cr-8-T14b) `patients`: the search page in the portal chrome (the Patients section). */
 export type StaffTab =
-  'day' | 'requests' | 'closures' | 'week' | 'patients' | 'hours' | 'messages' | 'admin' | null
+  | 'day'
+  | 'requests'
+  | 'change'
+  | 'adminRequests'
+  | 'closures'
+  | 'week'
+  | 'patients'
+  | 'hours'
+  | 'messages'
+  | 'admin'
+  | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
 export const hhmm = (instant: Instant): string => timeLabel(instant, 'en')
@@ -189,6 +199,9 @@ function Tabs({ chrome, tab }: { chrome: StaffChromeVM; tab: StaffTab }): ReactE
 const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   day: 'staffVisits',
   requests: 'requests',
+  // (cr-8-T40 part 2) the patients' changes of details and the requests to the admin
+  change: 'requests',
+  adminRequests: 'requests',
   closures: 'hours',
   week: 'hours',
   patients: 'patients',
@@ -215,7 +228,7 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
   const c = chrome.counts
   let label: string
   let links: SubLink[]
-  if (tab === 'requests') {
+  if (tab === 'requests' || tab === 'change' || tab === 'adminRequests') {
     label = t.requestTabs.label
     links = [
       {
@@ -231,7 +244,7 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
         count: c?.changeRequests ?? 0,
       },
       {
-        key: 'admin',
+        key: 'adminRequests',
         href: portalPaths.staff.adminRequests(lang),
         label: role === 'admin' ? t.requestTabs.admin : t.requestTabs.adminOwn,
         count: role === 'admin' ? (c?.adminRequests ?? 0) : 0,

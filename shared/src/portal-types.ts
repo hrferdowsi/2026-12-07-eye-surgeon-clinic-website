@@ -113,6 +113,9 @@ export type PortalFieldName =
   | 'ref_name'
   | 'patient_no'
   | 'op'
+  // (1.18.0, change request field-names-booking-edit) form.values keys of contract 1.17.0
+  | 'booking'
+  | 'edit'
   | 'who'
   | 'text'
   | 'heading'

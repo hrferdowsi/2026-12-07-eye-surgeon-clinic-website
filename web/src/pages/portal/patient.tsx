@@ -184,10 +184,13 @@ export function Summary({
   p,
   errors,
   prefix,
+  words,
 }: {
   p: Page
   errors: readonly FieldError[]
   prefix: string
+  /** A field's sentence where the page asks it differently (one person: "Choose a time."). */
+  words?: Partial<Record<string, string>> | undefined
 }): ReactElement | null {
   if (errors.length === 0) return null
   return (
@@ -196,7 +199,7 @@ export function Summary({
       <ul>
         {errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${prefix}-${e.field}`}>{errorText(p, e)}</a>
+            <a href={`#${prefix}-${e.field}`}>{words?.[e.field] ?? errorText(p, e)}</a>
           </li>
         ))}
       </ul>
@@ -225,6 +228,24 @@ export const reasonName = (p: Page, visit: Pick<PortalVisitRowVM, 'reason'>): st
 
 // ---------- Home (DS-82) ----------
 
+/** R73: a note heading in words, from `portal.note_headings`, as the record page shows it. */
+function headingOf(p: Page, key: string): string {
+  return p.ctx.config.portal.note_headings.find((h) => h.key === key)?.[p.lang] ?? key
+}
+
+/** R95, BA-86: what the next-step card draws; null when there is nothing to show. */
+function nextStepOf(p: Page, n: PortalHomeVM['nextStep']) {
+  if (n === null) return null
+  const cfg = p.ctx.config.portal
+  const line = n.stage === 'none' ? '' : (cfg.stage_lines[n.stage]?.[p.lang] ?? '')
+  const place =
+    n.surgery === null
+      ? ''
+      : (cfg.hospitals.find((h) => h.key === n.surgery?.place)?.[p.lang] ?? '')
+  if (n.dueOn === null && n.note === '' && n.surgery === null && line === '') return null
+  return { dueOn: n.dueOn, note: n.note, surgery: n.surgery, place, line }
+}
+
 export function PortalHomePage({
   ctx,
   vm,
@@ -237,6 +258,7 @@ export function PortalHomePage({
   const p = usePage(ctx, vm.chrome, areas)
   const { t, v, lang } = p
   const open = vm.open
+  const step = nextStepOf(p, vm.nextStep)
   return (
     <Frame p={p} vm={vm} section="home" back="home">
       <h1>{heading(p, vm, t.homeHeading)}</h1>
@@ -299,19 +321,28 @@ export function PortalHomePage({
                 <p className="soft">{t.noQuestions}</p>
               )}
             </section>
-            {vm.nextStep === null ||
-            (vm.nextStep.dueOn === null && vm.nextStep.note === '') ? null : (
+            {step === null ? null : (
               <section className="pcard" aria-labelledby="h-step">
                 <h2 id="h-step">{t.nextStep}</h2>
-                {vm.nextStep.dueOn === null ? null : (
-                  <p>{t.checkup(v.dayWithYear(vm.nextStep.dueOn))}</p>
-                )}
-                {vm.nextStep.note === '' ? null : (
+                {step.surgery === null ? null : (
                   <p>
-                    <bdi dir="auto">{vm.nextStep.note}</bdi>
+                    {t.surgery} <b>{v.dayWithYear(step.surgery.date)}</b>
+                    {step.place === '' ? null : (
+                      <>
+                        {v.t.sep}
+                        <bdi>{step.place}</bdi>
+                      </>
+                    )}
                   </p>
                 )}
-                {vm.nextStep.dueOn === null ? null : (
+                {step.line === '' ? null : <p>{step.line}</p>}
+                {step.dueOn === null ? null : <p>{t.checkup(v.dayWithYear(step.dueOn))}</p>}
+                {step.note === '' ? null : (
+                  <p>
+                    <bdi dir="auto">{step.note}</bdi>
+                  </p>
+                )}
+                {step.dueOn === null ? null : (
                   <div className="btn-row">
                     <a className="btn btn--s" href={portalPaths.portal.book(lang)}>
                       <Icon name="calendar" />
@@ -329,10 +360,14 @@ export function PortalHomePage({
               {vm.latestShared == null ? null : (
                 <p>
                   {t.latest}{' '}
-                  <b>
-                    <bdi dir="auto">{vm.latestShared.heading}</bdi>
-                  </b>
-                  {v.t.sep}
+                  {vm.latestShared.heading === '' ? null : (
+                    <>
+                      <b>
+                        <bdi dir="auto">{headingOf(p, vm.latestShared.heading)}</bdi>
+                      </b>
+                      {v.t.sep}
+                    </>
+                  )}
                   <bdi>{vm.latestShared.author.name}</bdi>
                   {v.t.sep}
                   {v.dayWithYear(tehranDate(vm.latestShared.sharedAt))}

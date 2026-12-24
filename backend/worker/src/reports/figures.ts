@@ -46,6 +46,28 @@ const days = (from: TehranDate, to: TehranDate): number =>
 
 const DATE_FIELDS = ['from_year', 'from_month', 'from_day', 'to_year', 'to_month', 'to_day']
 
+/** (1.17.0, change request figures-form) The period shown, as the form's fields: the dates in
+ *  the page's calendar (Jalali on a Persian page, Gregorian on an English one, P16) and the
+ *  doctor's id or ''. */
+export function periodFields(period: FiguresPeriod, lang: CoreLang): FormValues {
+  const values: FormValues = { doctor: period.doctor === null ? '' : String(period.doctor) }
+  for (const side of ['from', 'to'] as const) {
+    const date = period[side]
+    const parts =
+      lang === 'fa'
+        ? jalaliOf(date)
+        : {
+            year: Number(date.slice(0, 4)),
+            month: Number(date.slice(5, 7)),
+            day: Number(date.slice(8, 10)),
+          }
+    values[`${side}_year`] = String(parts.year)
+    values[`${side}_month`] = String(parts.month)
+    values[`${side}_day`] = String(parts.day)
+  }
+  return values
+}
+
 /** The POST: both dates (Jalali on a Persian page, Gregorian on an English one, P16), `to` not
  *  before `from` and at most 366 days on (else `to` invalid), and a doctor of the list or ''. */
 export function figuresForm(
@@ -57,6 +79,7 @@ export function figuresForm(
   | { ok: false; errors: FieldError[]; values: FormValues } {
   const values: FormValues = {}
   for (const name of DATE_FIELDS) values[name as keyof FormValues] = one(body, name).trim()
+  values.doctor = one(body, 'doctor').trim()
   const errors: FieldError[] = []
   const [from, to] = (['from', 'to'] as const).map((side) => {
     const read = readDate(

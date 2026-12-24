@@ -9,7 +9,6 @@ import {
   type CoreLang,
   type ErrorVM,
   type Lang,
-  type PortalChromeVM,
   type PortalRenderer,
   type Renderer,
   type SiteConfig,
@@ -53,7 +52,7 @@ import { StaffWeekPage } from './pages/staff/week.js'
 import { staffFa, type StaffDict } from './i18n/staff.js'
 import { renderDocument } from './shell.js'
 import type { PortalCtx } from './components/portal-chrome.js'
-import { portalDict, type PortalDict, type PortalPage, type PortalSection } from './i18n/portal.js'
+import { portalDict, type PortalDict } from './i18n/portal.js'
 import {
   OneTimePasswordPage,
   PasswordPage,
@@ -69,7 +68,6 @@ import {
   PortalVisitsPage,
 } from './pages/portal/patient.js'
 import { PortalBookDonePage, PortalBookPage } from './pages/portal/book.js'
-import { PlaceholderPage } from './pages/portal/placeholder.js'
 import { PortalRecordPage } from './pages/portal/record.js'
 import { StaffRecordPage } from './pages/staff/record.js'
 import { StaffMessagesPage, StaffThreadPage } from './pages/staff/messages.js'
@@ -81,7 +79,15 @@ import {
   AdminNewUserPage,
   AdminUsersPage,
 } from './pages/admin/admin.js'
+import {
+  AdminAuditPage,
+  AdminFiguresPage,
+  AdminMergePage,
+  StaffAdminRequestsPage,
+  StaffChangeRequestsPage,
+} from './pages/admin/admin-2.js'
 import { adminDict } from './i18n/admin.js'
+import { admin2Dict } from './i18n/admin-2.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
@@ -263,15 +269,6 @@ export function createRendererFrom({
   const portalTitle = (lang: CoreLang, pick: (t: PortalDict) => string): string =>
     pick(portalDict(lang))
   /** A page a later cr-8 task builds: the chrome, its heading and an empty main region. */
-  const later =
-    (page: PortalPage, section: PortalSection | null) =>
-    (vm: { chrome: PortalChromeVM }): string =>
-      portalPage(
-        vm.chrome.lang,
-        portalDict(vm.chrome.lang).pages[page],
-        (ctx) => createElement(PlaceholderPage, { ctx, chrome: vm.chrome, page, section }),
-        { session: true, account: false },
-      )
   const otp: PortalRenderer['account']['oneTimePassword'] = (vm) =>
     portalPage(
       vm.lang,
@@ -433,8 +430,22 @@ export function createRendererFrom({
           (d) => d.visit.hoursHeading,
           () => createElement(StaffDoctorsPage, { vm }),
         ),
-      adminRequests: later('adminRequests', 'requests'),
-      changeRequests: later('changeRequests', 'requests'),
+      // (cr-8-T40 part 2, DS-79, DS-78) the requests to the admin and the changes of details
+      adminRequests: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () =>
+            vm.chrome.me.role === 'admin'
+              ? admin2Dict(vm.chrome.lang).requests.titleAll
+              : admin2Dict(vm.chrome.lang).requests.titleOwn,
+          () => createElement(StaffAdminRequestsPage, { vm }),
+        ),
+      changeRequests: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => admin2Dict(vm.chrome.lang).change.title,
+          () => createElement(StaffChangeRequestsPage, { vm }),
+        ),
     },
     admin: {
       // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
@@ -462,9 +473,25 @@ export function createRendererFrom({
           () => adminDict(vm.chrome.lang).act.title,
           () => createElement(AdminActPage, { vm }),
         ),
-      merge: later('merge', 'admin'),
-      audit: later('audit', 'admin'),
-      figures: later('figures', 'admin'),
+      // (cr-8-T40 part 2) merge (BA-55), history (R88), figures (DS-81)
+      merge: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => admin2Dict(vm.chrome.lang).merge.title,
+          () => createElement(AdminMergePage, { vm }),
+        ),
+      audit: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => admin2Dict(vm.chrome.lang).audit.title,
+          () => createElement(AdminAuditPage, { vm }),
+        ),
+      figures: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => admin2Dict(vm.chrome.lang).figures.title,
+          () => createElement(AdminFiguresPage, { vm }),
+        ),
     },
     booking: (vm, lang) =>
       page(

@@ -22,7 +22,13 @@ import {
 } from '@clinic/shared/core'
 import type { PortalSession } from '../auth/sessions.js'
 import { audit } from '../audit.js'
-import { loginsByIds, patientById, patientRefsByIds, type PersonRow } from '../db/index.js'
+import {
+  loginsByIds,
+  patientById,
+  patientRefsByIds,
+  type PatientRow,
+  type PersonRow,
+} from '../db/index.js'
 import {
   answeredIds,
   editStatement,
@@ -180,7 +186,12 @@ async function staffList(ctx: Ctx, lang: CoreLang): Promise<StaffRef[]> {
 
 function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
   const inbox = portalPaths.staff.messages(lang)
-  const page = async (ctx: Ctx, status: number, errors: FieldError[] = []) => {
+  const page = async (
+    ctx: Ctx,
+    status: number,
+    errors: FieldError[] = [],
+    values: Record<string, string> = {},
+  ) => {
     const session = sessionOf(ctx)
     const [chrome, threads, replies, staff] = await Promise.all([
       portalChrome(ctx, session, lang),
@@ -207,11 +218,25 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
         patientReplies,
         threads: threadVMs,
         staff,
-        form: { token: '', values: {}, errors, problem: null },
+        form: { token: '', values, errors, problem: null },
       }),
     )
   }
   routes.get(inbox, ({ ctx }) => page(ctx, 200), 'messages.read')
+
+  /** (1.17.0, bugs cr-8-sit9-accessibility-1, -mobile-1) A refused send: from a record (`patient`
+   *  names a live record) its messages section, else the messages page; the fields as sent. */
+  const refused = async (ctx: Ctx, body: FormBody, errors: FieldError[]) => {
+    const values: Record<string, string> = {}
+    for (const key of ['to', 'thread', 'patient', 'text']) {
+      const v = one(body, key)
+      if (v !== '') values[key] = key === 'text' ? cleanText(v, true) : v.trim()
+    }
+    const pid = values.patient
+    const p = pid === undefined ? null : await recordOf(ctx, pid)
+    if (!isLive(p)) return page(ctx, 422, errors, values)
+    return recordMessagesPage(ctx, lang, p, 422, errors, values)
+  }
 
   // R76: a new thread (to one staff login or to all) or a reply in a thread the session reads.
   routes.post(
@@ -219,7 +244,7 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, body }) => {
       const session = sessionOf(ctx)
       const form = staffMessageForm(body)
-      if (!form.ok) return page(ctx, 422, form.errors)
+      if (!form.ok) return refused(ctx, body, form.errors)
       const d = form.data
       const w = writerOf(ctx)
       if (d.thread !== null) {
@@ -337,6 +362,53 @@ async function change(
   return seeOther(back)
 }
 
+/** The record's messages section (R76): the threads on it the session may read. */
+async function recordMessagesPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  p: PatientRow,
+  status: number,
+  errors: FieldError[] = [],
+  values: Record<string, string> = {},
+): Promise<Response> {
+  const rows = await threadsFor(ctx.db, readerOf(sessionOf(ctx)), p.id)
+  const [vms, staff] = await Promise.all([staffMessageVMs(ctx, lang, rows), staffList(ctx, lang)])
+  return recordPage(
+    ctx,
+    lang,
+    p,
+    {
+      section: 'messages',
+      messages: vms,
+      staff,
+      form: { token: '', values, errors, problem: null },
+    },
+    status,
+  )
+}
+
+/** The record's conversation section (R77), with the patient's and staff's messages. */
+async function talkPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  p: PatientRow,
+  status: number,
+  errors: FieldError[] = [],
+  values: Record<string, string> = {},
+): Promise<Response> {
+  const [vms, shared] = await Promise.all([
+    talkOf(ctx.db, p.id).then((rows) => patientMessageVMs(ctx, lang, rows)),
+    sharedVMs(ctx, lang, p.id),
+  ])
+  return recordPage(
+    ctx,
+    lang,
+    p,
+    { section: 'talk', messages: vms, shared, form: { token: '', values, errors, problem: null } },
+    status,
+  )
+}
+
 function registerTalk(routes: RouteTable, lang: CoreLang): void {
   // The record's messages section (R76): the threads on it the session may read.
   const messages = portalPaths.staff.section(lang, 0, 'messages').replace('/0/', '/:pid/')
@@ -348,17 +420,7 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
       if (p.merged_into !== null) {
         return seeOther(portalPaths.staff.section(lang, p.merged_into, 'messages'))
       }
-      const rows = await threadsFor(ctx.db, readerOf(sessionOf(ctx)), p.id)
-      const [vms, staff] = await Promise.all([
-        staffMessageVMs(ctx, lang, rows),
-        staffList(ctx, lang),
-      ])
-      return recordPage(ctx, lang, p, {
-        section: 'messages',
-        messages: vms,
-        staff,
-        form: { token: '', values: {}, errors: [], problem: null },
-      })
+      return recordMessagesPage(ctx, lang, p, 200)
     },
     'patients.open',
   )
@@ -366,30 +428,6 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
 
   // R77: the conversation; opening it marks the patients' replies read.
   const talk = portalPaths.staff.section(lang, 0, 'talk').replace('/0/', '/:pid/')
-  const talkPage = async (
-    ctx: Ctx,
-    p: NonNullable<Awaited<ReturnType<typeof recordOf>>>,
-    status: number,
-    errors: FieldError[] = [],
-    values: Record<string, string> = {},
-  ) => {
-    const [vms, shared] = await Promise.all([
-      talkOf(ctx.db, p.id).then((rows) => patientMessageVMs(ctx, lang, rows)),
-      sharedVMs(ctx, lang, p.id),
-    ])
-    return recordPage(
-      ctx,
-      lang,
-      p,
-      {
-        section: 'talk',
-        messages: vms,
-        shared,
-        form: { token: '', values, errors, problem: null },
-      },
-      status,
-    )
-  }
   routes.get(
     talk,
     async ({ ctx, params }) => {
@@ -399,7 +437,7 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
         return seeOther(portalPaths.staff.section(lang, p.merged_into, 'talk'))
       }
       await markRepliesRead(ctx.db, p.id, ctx.now).run()
-      return talkPage(ctx, p, 200)
+      return talkPage(ctx, lang, p, 200)
     },
     'patients.open',
   )
@@ -416,7 +454,7 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
           : lengthOf(text) > 4000
             ? [{ field: 'text', code: 'too_long' }]
             : []
-      if (errors.length > 0) return talkPage(ctx, p, 422, errors, { text })
+      if (errors.length > 0) return talkPage(ctx, lang, p, 422, errors, { text })
       await ctx.db.batch([
         talkInsertStatement(ctx.db, { patient: p.id, text, question }, writerOf(ctx)),
         audit(ctx, 'talk_write', { patient: p.id, afterChange: true }),
@@ -440,6 +478,16 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
         if (m === null) return notFoundIn(ctx, lang)
         const admin = session.role === 'admin'
         if (m.author !== actorOf(session) && !admin) return forbiddenIn(ctx, lang)
+        // (1.17.0, bug cr-8-sit9-accessibility-2) A refused edit is the talk section again with
+        // the entry's edit form and its error; nothing changes. Never a silent 303.
+        if (op === 'edit') {
+          const form = entryEditForm(body)
+          const p = form.ok ? null : await patientById(ctx.db, m.patient_id)
+          if (!form.ok && p !== null) {
+            const values = { edit: String(m.id), text: cleanText(one(body, 'text'), true) }
+            return talkPage(ctx, lang, p, 422, form.errors, values)
+          }
+        }
         const back = portalPaths.staff.section(lang, m.patient_id, 'talk')
         return change(ctx, lang, 'patient_message', m.id, op, body, admin, back, m.patient_id)
       },

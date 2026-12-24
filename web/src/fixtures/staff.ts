@@ -36,6 +36,7 @@ import {
 import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
 import type { WebRenderer } from '../renderer-core.js'
 import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
+import { adminStates2 } from './admin-2.js'
 import { portalChrome } from './portal.js'
 import { fixtureWeeks } from './weeks.js'
 
@@ -983,12 +984,20 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     source: 'doctor',
     refName: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
   } as const
-  const vm = (who: 'assistant' | 'drFerdousi', body: StaffRecordVM['body']): StaffRecordVM => ({
+  const vm = (who: Who, body: StaffRecordVM['body']): StaffRecordVM => ({
     chrome: portalStaffChromeOf(lang, who)(),
     patient,
     sections: ['details', 'links'],
     body,
-    admin: false,
+    admin: who === 'admin',
+  })
+  type DetailsForm = Extract<StaffRecordVM['body'], { section: 'details' }>['form']
+  const adminDetails = (f: Partial<DetailsForm>): StaffRecordVM['body'] => ({
+    section: 'details',
+    details,
+    form: { token: '', values: {}, errors: [], problem: null, ...f },
+    canEdit: true,
+    ...lists,
   })
   const form = (extra: Partial<FormState<never>> = {}): FormState<never> => ({
     token: '',
@@ -1030,6 +1039,38 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     form: { token: 'fixture-token-links', values: {}, errors: [], problem: null, ...f },
   })
   return [
+    {
+      id: 'record-details-admin',
+      label: 'cr-8-T40 part 2, R64, BA-56: the admin’s archive and delete forms on the details',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({}))),
+    },
+    {
+      id: 'record-details-admin-refused',
+      label: 'cr-8-T40 part 2: a delete sent without reason or “I am sure” (422)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'admin',
+            adminDetails({
+              values: { op: 'delete', reason: '' },
+              errors: [
+                { field: 'reason', code: 'required' },
+                { field: 'sure', code: 'required' },
+              ],
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-details-admin-not-empty',
+      label: 'cr-8-T40 part 2 (1.16.0): delete refused, the record is not empty (409 not_empty)',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({ problem: 'not_empty' }))),
+    },
+    {
+      id: 'record-details-admin-already',
+      label: 'cr-8-T40 part 2 (1.16.0): already archived (409 already)',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({ problem: 'already' }))),
+    },
     {
       id: 'record-details',
       label: 'cr-8-T15b, S48, DS-63: a record’s head and details, for an assistant',
@@ -1415,6 +1456,76 @@ function noteStates(
             }),
             staff: [dr, opt, admin],
             messages: [],
+          }),
+        ),
+    },
+    {
+      id: 'record-messages-refused-typed',
+      label:
+        'bugs cr-8-sit9-accessibility-1, -mobile-1 (1.17.0): a message from the record with no addressee: the record section again, the text kept',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('drFerdousi', {
+            section: 'messages',
+            form: formOf({
+              values: {
+                to: '',
+                text: fa ? 'لطفاً با بیمار تماس بگیرید.' : 'Please phone the patient.',
+              },
+              errors: [{ field: 'to', code: 'required' }],
+            }),
+            staff: [dr, opt, admin],
+            messages: [],
+          }),
+        ),
+    },
+    {
+      id: 'record-care-edit-refused',
+      label:
+        'bug cr-8-sit9-accessibility-2 (1.17.0): an edit of note 302 sent blank: its edit form open with the error, the new-note box clean',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            care(
+              true,
+              formOf<'withdrawn'>({
+                values: { edit: '302', text: '   ' },
+                errors: [{ field: 'text', code: 'required' }],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-talk-edit-refused',
+      label:
+        'bug cr-8-sit9-accessibility-2 (1.17.0): an edit of the office’s own message sent blank: its edit form open with the error',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: formOf({
+              values: { edit: '331', text: '' },
+              errors: [{ field: 'text', code: 'required' }],
+            }),
+            messages: [
+              {
+                id: 331,
+                at: '2026-12-09T16:30:00Z',
+                author: by(sec),
+                fromPatient: false,
+                mine: true,
+                isQuestion: false,
+                answered: false,
+                text: fa
+                  ? 'آزمایش‌ها را روز ویزیت بیاورید.'
+                  : 'Bring the tests on the day of the visit.',
+                edited: false,
+                withdrawn: false,
+              },
+            ],
+            shared: [],
           }),
         ),
     },
@@ -1819,6 +1930,31 @@ function moneyStates(
         ),
     },
     {
+      id: 'record-visits-refused-booking',
+      label:
+        'change request visits-form-booking (1.17.0): a refused payment opens the form of the visit the server names (28 November), not the first',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            visitsBody(
+              'assistant',
+              formOf<'not_checked_in'>({
+                values: {
+                  booking: '112817',
+                  paid: 'paid',
+                  amount: '',
+                  pay_method: '',
+                  receipt: '',
+                  note: '',
+                },
+                errors: [{ field: 'amount', code: 'required' }],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
       id: 'record-visits-not-checked-in',
       label: 'cr-8-T36 (1.13.0): a payment for a visit not checked in (409)',
       render: (r) =>
@@ -2212,6 +2348,7 @@ export function portalStaffStates(config: SiteConfig, lang: CoreLang): PortalSta
     ...visitStates(config, lang, 'assistant'),
     ...visitStates(config, lang, 'drFerdousi'),
     ...adminStates(config, lang),
+    ...adminStates2(config, lang),
   ]
 }
 

@@ -1,0 +1,536 @@
+// (cr-8-T40 part 2) Gallery states of the requests pages (DS-78, DS-79), the merge (BA-55), the
+// history (R88) and the figures (DS-81): each page as it opens, refused, with its 409 problem
+// and empty, for the admin and (requests) for an assistant. Test data only (example.com).
+import type {
+  AdminAuditVM,
+  AdminFiguresVM,
+  AdminMergeVM,
+  AdminRequestVM,
+  CoreLang,
+  FieldError,
+  FormValues,
+  PatientRowVM,
+  PersonRef,
+  RecordDetailsVM,
+  SiteConfig,
+  StaffAdminRequestsVM,
+  StaffRef,
+} from '@clinic/shared/core'
+import { PATIENT_NUMBERS, PORTAL_NAMES } from '@clinic/shared/fixtures'
+import { portalStaffChromeOf, type PortalStaffState } from './staff.js'
+
+export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
+  const fa = lang === 'fa'
+  const admin = portalStaffChromeOf(lang, 'admin')()
+  const assistant = portalStaffChromeOf(lang, 'assistant')()
+  const dr: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const sec: StaffRef = {
+    id: 5,
+    name: fa ? 'منشی نمونه' : 'Sample Assistant',
+    role: 'assistant',
+    title: null,
+  }
+  const boss: StaffRef = {
+    id: 2,
+    name: fa ? 'مدیر نمونه' : 'Sample Admin',
+    role: 'admin',
+    title: null,
+  }
+  const mother = { id: 11, number: PATIENT_NUMBERS.mother, ...PORTAL_NAMES.mother }
+  const son = { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son }
+  const by = (login: StaffRef) => ({ login, actingAdmin: null })
+  const patientBy = {
+    login: { id: 41, patient: true as const, name: `${mother.first} ${mother.last}` },
+    actingAdmin: null,
+  }
+  const req = (
+    extra: Partial<AdminRequestVM> & Pick<AdminRequestVM, 'id' | 'kind'>,
+  ): AdminRequestVM => ({
+    status: 'open',
+    raisedBy: by(sec),
+    at: '2026-12-10T08:40:00Z',
+    patient: mother,
+    otherPatient: null,
+    reason: '',
+    rows: [],
+    reply: '',
+    history: [{ at: '2026-12-10T08:40:00Z', by: by(sec), event: 'raised' }],
+    can: { decide: true },
+    ...extra,
+  })
+  const items: AdminRequestVM[] = [
+    req({
+      id: 31,
+      kind: 'delete',
+      reason: fa ? 'بیمار دو بار حساب ساخته است.' : 'The patient made two accounts.',
+    }),
+    req({
+      id: 32,
+      kind: 'merge',
+      otherPatient: son,
+      reason: fa ? 'نام و شماره یکی است.' : 'The name and number are the same.',
+    }),
+    req({
+      id: 33,
+      kind: 'general',
+      status: 'done',
+      raisedBy: by(dr),
+      patient: null,
+      at: '2026-12-04T09:00:00Z',
+      reason: fa
+        ? 'ساعت کار بینایی‌سنج برای دوشنبه‌ها ثبت شود.'
+        : 'Please set the optometrist’s Monday hours.',
+      reply: fa ? 'ثبت شد.' : 'Done.',
+      history: [
+        { at: '2026-12-04T09:00:00Z', by: by(dr), event: 'raised' },
+        { at: '2026-12-05T10:00:00Z', by: by(boss), event: 'done' },
+      ],
+      can: { decide: false },
+    }),
+  ]
+  const form = (
+    extra: Partial<StaffAdminRequestsVM['form']> = {},
+  ): StaffAdminRequestsVM['form'] => ({
+    token: '',
+    values: {},
+    errors: [],
+    problem: null,
+    ...extra,
+  })
+  const noFilter = { kind: '', status: '', raisedBy: '' }
+  const change = req({
+    id: 41,
+    kind: 'detail_change',
+    raisedBy: patientBy,
+    at: '2026-12-07T06:30:00Z',
+    rows: [
+      {
+        field: 'address',
+        old: fa ? 'تهران، خیابان نمونه، پلاک ۱۲' : '12 Sample Street, Tehran',
+        new: fa
+          ? 'تهران، خیابان نمونه، کوچهٔ دوم، پلاک ۴۰'
+          : '40 Second Lane, Sample Street, Tehran',
+      },
+      { field: 'postal', old: '', new: '1234567890' },
+      {
+        field: 'province',
+        old: config.portal.provinces[0]?.key ?? '',
+        new: config.portal.provinces[1]?.key ?? '',
+      },
+    ],
+  })
+  const details = (
+    first: string,
+    last: string,
+    extra: Partial<RecordDetailsVM> = {},
+  ): RecordDetailsVM => ({
+    first,
+    last,
+    father: '',
+    nid: '',
+    passport: '',
+    nationality: '',
+    birth: '1989-07-03',
+    sex: 'female',
+    tel: '+989120000000',
+    landline: null,
+    email: '',
+    province: '',
+    city: '',
+    address: '',
+    postal: '',
+    emName: '',
+    emRel: '',
+    emTel: null,
+    insurer: '',
+    insuranceNo: '',
+    supp: '',
+    suppNo: '',
+    lang: 'fa',
+    source: null,
+    refName: '',
+    ...extra,
+  })
+  const row = (p: PersonRef, verified: boolean): PatientRowVM => ({
+    ...p,
+    verified,
+    allergy: false,
+    archived: false,
+    birthYear: 1989,
+    birth: '1989-07-03' as const,
+    tel: '+989120000000',
+    matched: [],
+    possibleDuplicate: false,
+    stage: 'none',
+  })
+  const mform = (extra: Partial<AdminMergeVM['form']> = {}): AdminMergeVM['form'] => ({
+    token: '',
+    values: {},
+    errors: [],
+    problem: null,
+    ...extra,
+  })
+  const mergeBase: Omit<AdminMergeVM, 'step' | 'keep' | 'other' | 'form'> = {
+    chrome: admin,
+    differing: [],
+    moves: { visits: 0, notes: 0, messages: 0, payments: 0, links: 0 },
+  }
+  const compare: AdminMergeVM = {
+    ...mergeBase,
+    step: 'compare',
+    keep: { ...row(mother, true), details: details(mother.first, mother.last) },
+    other: {
+      ...row(son, false),
+      details: details(mother.first, `${mother.last}${fa ? '‌فر' : 'far'}`, {
+        landline: '+982122000000',
+      }),
+    },
+    differing: ['last', 'landline'],
+    moves: { visits: 1, notes: 0, messages: 2, payments: 0, links: 1 },
+    form: mform({ values: { keep: String(mother.id), other: String(son.id) } }),
+  }
+  const auditRows: AdminAuditVM['rows'] = [
+    {
+      at: '2026-12-12T15:10:00Z',
+      actor: dr,
+      actingAdmin: boss,
+      action: 'note_edit',
+      patient: PATIENT_NUMBERS.mother,
+      targetLogin: null,
+      fields: ['text'],
+      reason: null,
+    },
+    {
+      at: '2026-12-12T15:06:00Z',
+      actor: dr,
+      actingAdmin: boss,
+      action: 'act_start',
+      patient: null,
+      targetLogin: null,
+      fields: ['reason'],
+      reason: fa ? 'دکتر می‌گوید یادداشت ثبت نمی‌شود.' : 'The doctor says the note will not save.',
+    },
+    {
+      at: '2026-12-12T12:55:00Z',
+      actor: sec,
+      actingAdmin: null,
+      action: 'patient_edit',
+      patient: PATIENT_NUMBERS.mother,
+      targetLogin: null,
+      fields: ['address', 'postal'],
+      reason: null,
+    },
+    {
+      at: '2026-12-12T12:32:00Z',
+      actor: { id: 41, patient: true, name: `${mother.first} ${mother.last}` },
+      actingAdmin: null,
+      action: 'sign_in',
+      patient: null,
+      targetLogin: null,
+      fields: [],
+      reason: null,
+    },
+  ]
+  const audit = (extra: Partial<AdminAuditVM> = {}): AdminAuditVM => ({
+    chrome: admin,
+    rows: auditRows,
+    page: 1,
+    pages: 3,
+    filter: {},
+    errors: [],
+    ...extra,
+  })
+  const opt: StaffRef = {
+    id: 3,
+    name: fa ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+    role: 'doctor',
+    title: 'optometrist',
+  }
+  const figures = (extra: Partial<AdminFiguresVM> = {}): AdminFiguresVM => ({
+    chrome: admin,
+    filter: {
+      from_year: '2026',
+      from_month: '11',
+      from_day: '22',
+      to_year: '2026',
+      to_month: '12',
+      to_day: '21',
+      doctor: '',
+    },
+    errors: [],
+    from: '2026-11-22',
+    to: '2026-12-21',
+    doctor: null,
+    doctors: [dr, opt],
+    byStatus: [
+      { doctor: dr, booked: 74, seen: 62, noShow: 5, cancelled: 7 },
+      { doctor: opt, booked: 31, seen: 28, noShow: 1, cancelled: 2 },
+    ],
+    newPatients: 18,
+    paymentsByDay: [
+      { date: '2026-12-19', total: 4_500_000, count: 10 },
+      { date: '2026-12-21', total: 3_150_000, count: 7 },
+    ],
+    paymentsByMethod: {
+      card_machine: 18_450_000,
+      cash: 4_050_000,
+      card_to_card: 2_250_000,
+      other: 0,
+    },
+    free: 4,
+    adjusted: 3,
+    success: {
+      seenSurgical: 23,
+      seenRoutine: 39,
+      reachedRecommended: 9,
+      reachedBooked: 6,
+      bookedBySource: [
+        { source: 'doctor', referrer: fa ? 'دکتر نمونه' : 'Dr Sample', count: 2 },
+        { source: 'doctor', referrer: '', count: 1 },
+        { source: 'acquaintance', referrer: '', count: 2 },
+        { source: 'none', referrer: '', count: 1 },
+      ],
+      followUpsDue: 20,
+      followUpsBooked: 18,
+      satisfaction: { good: 21, could_be_better: 4, poor: 1 },
+      comments: [
+        {
+          at: '2026-12-15T14:00:00Z',
+          doctor: dr,
+          answer: 'could_be_better',
+          comment: fa ? 'انتظار طولانی بود.' : 'The wait was long.',
+        },
+      ],
+      minutesArrivedToExam: 14,
+    },
+    ...extra,
+  })
+  const reqErr: FieldError[] = [{ field: 'reply', code: 'required' }]
+  return [
+    {
+      id: 'admin-requests',
+      label: 'cr-8-T40 part 2, S62, DS-79: every request with filters and the admin’s decision',
+      render: (r) =>
+        r.staffPortal.adminRequests({ chrome: admin, items, filter: noFilter, form: form() }),
+    },
+    {
+      id: 'admin-requests-refused',
+      label: 'cr-8-T40 part 2, DS-79: “Not done” without a reply (422)',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: admin,
+          items,
+          filter: noFilter,
+          form: form({
+            values: { request: '31', decision: 'declined', reply: '' },
+            errors: reqErr,
+          }),
+        }),
+    },
+    {
+      id: 'admin-requests-closed',
+      label: 'cr-8-T40 part 2: a request already decided (409 closed)',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: admin,
+          items,
+          filter: noFilter,
+          form: form({ problem: 'closed' }),
+        }),
+    },
+    {
+      id: 'admin-requests-filtered-none',
+      label: 'cr-8-T40 part 2, M5: the filter matches nothing',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: admin,
+          items: [],
+          filter: { kind: 'merge', status: 'declined', raisedBy: '' },
+          form: form(),
+        }),
+    },
+    {
+      id: 'own-requests',
+      label:
+        'cr-8-T40 part 2, S56, DS-79: an assistant’s own requests, status in words and the reply',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: assistant,
+          items: items.map((x) => ({ ...x, can: { decide: false } })),
+          filter: noFilter,
+          form: form(),
+        }),
+    },
+    {
+      id: 'own-requests-empty',
+      label: 'cr-8-T40 part 2: no request yet',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: assistant,
+          items: [],
+          filter: noFilter,
+          form: form(),
+        }),
+    },
+    {
+      id: 'change-requests',
+      label: 'cr-8-T40 part 2, S57, DS-78: a change of details, now and requested side by side',
+      render: (r) =>
+        r.staffPortal.changeRequests({
+          chrome: assistant,
+          items: [change],
+          filter: { kind: 'detail_change', status: 'open', raisedBy: '' },
+          form: form(),
+        }),
+    },
+    {
+      id: 'change-requests-refused',
+      label: 'cr-8-T40 part 2, DS-78: declined without a reason (422)',
+      render: (r) =>
+        r.staffPortal.changeRequests({
+          chrome: assistant,
+          items: [change],
+          filter: { kind: 'detail_change', status: 'open', raisedBy: '' },
+          form: form({
+            values: { request: '41', decision: 'declined', reply: '' },
+            errors: reqErr,
+          }),
+        }),
+    },
+    {
+      id: 'change-requests-stale',
+      label: 'cr-8-T40 part 2: the record changed since the request (409 stale)',
+      render: (r) =>
+        r.staffPortal.changeRequests({
+          chrome: assistant,
+          items: [change],
+          filter: { kind: 'detail_change', status: 'open', raisedBy: '' },
+          form: form({ problem: 'stale' }),
+        }),
+    },
+    {
+      id: 'change-requests-empty',
+      label: 'cr-8-T40 part 2: no change of details waiting',
+      render: (r) =>
+        r.staffPortal.changeRequests({
+          chrome: assistant,
+          items: [],
+          filter: { kind: 'detail_change', status: 'open', raisedBy: '' },
+          form: form(),
+        }),
+    },
+    {
+      id: 'admin-merge',
+      label: 'cr-8-T40 part 2, R63: choose the two records',
+      render: (r) =>
+        r.admin.merge({ ...mergeBase, step: 'choose', keep: null, other: null, form: mform() }),
+    },
+    {
+      id: 'admin-merge-same',
+      label: 'cr-8-T40 part 2: both numbers are one record (409 same)',
+      render: (r) =>
+        r.admin.merge({
+          ...mergeBase,
+          step: 'choose',
+          keep: null,
+          other: null,
+          form: mform({
+            values: { keep: PATIENT_NUMBERS.mother, other: PATIENT_NUMBERS.mother },
+            problem: 'same',
+          }),
+        }),
+    },
+    {
+      id: 'admin-merge-compare',
+      label: 'cr-8-T40 part 2, BA-55: side by side, the counts that move and “cannot be undone”',
+      render: (r) => r.admin.merge(compare),
+    },
+    {
+      id: 'admin-merge-refused',
+      label: 'cr-8-T40 part 2, BA-55: confirmed without the tick (422 sure)',
+      render: (r) =>
+        r.admin.merge({
+          ...compare,
+          form: mform({
+            values: {
+              keep: String(mother.id),
+              other: String(son.id),
+              pick_last: 'other',
+            } as FormValues,
+            errors: [{ field: 'sure', code: 'required' }],
+          }),
+        }),
+    },
+    {
+      id: 'admin-audit',
+      label: 'cr-8-T40 part 2, R88: the history, acting lines with both names, a pager',
+      render: (r) => r.admin.audit(audit()),
+    },
+    {
+      id: 'admin-audit-refused',
+      label: 'cr-8-T40 part 2 (1.13.0): a filter with a wrong date and an unknown user',
+      render: (r) =>
+        r.admin.audit(
+          audit({
+            rows: [],
+            pages: 1,
+            filter: {
+              login: 'nobody@example.com',
+              from_year: '1405',
+              from_month: '13',
+              from_day: '1',
+            },
+            errors: [
+              { field: 'login', code: 'invalid' },
+              { field: 'from', code: 'invalid' },
+            ],
+          }),
+        ),
+    },
+    {
+      id: 'admin-audit-empty',
+      label: 'cr-8-T40 part 2, M5: nothing in the history matches',
+      render: (r) => r.admin.audit(audit({ rows: [], pages: 1 })),
+    },
+    {
+      id: 'admin-figures',
+      label: 'cr-8-T40 part 2, DS-81, R85, R97: every figure as a table with a caption',
+      render: (r) => r.admin.figures(figures()),
+    },
+    {
+      id: 'admin-figures-refused',
+      label:
+        'cr-8-T40 part 2 (1.17.0, figures-form): “to” before “from”: the form refilled, the error beside it',
+      render: (r) =>
+        r.admin.figures(
+          figures({
+            filter: {
+              from_year: '2026',
+              from_month: '12',
+              from_day: '21',
+              to_year: '2026',
+              to_month: '11',
+              to_day: '22',
+              doctor: '1',
+            },
+            errors: [{ field: 'to', code: 'invalid' }],
+          }),
+        ),
+    },
+    {
+      id: 'admin-figures-empty',
+      label: 'cr-8-T40 part 2, M5: no visit in the period',
+      render: (r) =>
+        r.admin.figures(
+          figures({
+            byStatus: [],
+            newPatients: 0,
+            paymentsByDay: [],
+            paymentsByMethod: { card_machine: 0, cash: 0, card_to_card: 0, other: 0 },
+            free: 0,
+            adjusted: 0,
+          }),
+        ),
+    },
+  ]
+}
