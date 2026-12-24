@@ -334,8 +334,12 @@ test('BA-67: a private note is not found by the record search and is on no page 
   expect(await (await author.actor.get(path)).text()).toContain(secret)
   expect(await (await boss.get(path)).text()).toContain(secret)
   for (const who of [desk, second.actor]) {
-    const found = await who.post('/en/staff/patients/', { q: secret })
-    expect(await found.text()).not.toContain(p.last)
+    const record = `/en/staff/patients/${String(p.id)}/"`
+    // The search does find the record by name, so its silence about the note means something.
+    expect(await (await who.post('/en/staff/find/', { q: p.last })).text()).toContain(record)
+    const found = await who.post('/en/staff/find/', { q: secret })
+    expect(found.status()).toBe(200)
+    expect(await found.text()).not.toContain(record)
     for (const page of ['', 'private/', 'care/']) {
       const answer = await who.get(`/en/staff/patients/${String(p.id)}/${page}`)
       expect(await answer.text(), page).not.toContain(secret)
