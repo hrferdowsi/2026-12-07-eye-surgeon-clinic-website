@@ -76,6 +76,10 @@ export function StaffBookingFormPage({
             {t.visit.doctor} <bdi>{vm.doctor.name}</bdi>
           </p>
         )}
+        {/* (cr-8-T36, R94) A check-up booked from the follow-ups list keeps its follow-up. */}
+        {val(f, 'follow_up') === '' ? null : (
+          <input type="hidden" name="follow_up" value={val(f, 'follow_up')} />
+        )}
         {vm.patient === undefined || vm.patient === null ? null : (
           <p>
             <input type="hidden" name="patient" value={String(vm.patient.id)} />
