@@ -50,6 +50,7 @@ const WORKER_ONLY = [
   'cr8-notes.spec.ts',
   'cr8-payments.spec.ts',
   'cr8-portal.spec.ts',
+  'cr8-portal-book.spec.ts',
   'cr8-records.spec.ts',
   'cr8-signup-ceiling.spec.ts',
   'cr8-sit1-retest.spec.ts',
