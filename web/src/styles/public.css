@@ -1505,7 +1505,8 @@ ul.facts > li > span {
   padding: 0;
   border: 0;
   background: none;
-  margin-block: 12px 0;
+  /* space under the line before "Patient details" or the week (bug cr-8-sit8-mobile-3) */
+  margin-block: 12px var(--s4);
 }
 html:is([lang='en'], [lang='tg']) .known {
   line-height: 1.6;

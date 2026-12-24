@@ -108,10 +108,14 @@
     }
     const showWeek = (week, anchor) =>
       keep(anchor, () => weeks.forEach((w) => (w.hidden = w !== week)))
+    // Step 2 shows the step indicator, the chosen time and the fields: the sign-in lines and
+    // the next free time are step 1's (mockup booking.*.html#details; bug cr-8-sit8-mobile-3).
+    const firstOnly = $$('.known, .next-free')
     const showStep = (n, anchor) =>
       keep(anchor, () => {
         time.hidden = n !== 1
         details.hidden = n !== 2
+        firstOnly.forEach((el) => (el.hidden = n !== 1))
         steps.forEach((s) =>
           s.dataset.stepLabel === String(n)
             ? s.setAttribute('aria-current', 'step')
@@ -132,6 +136,7 @@
       say()
     }
     $$('[data-week] h2', form).forEach((h) => h.setAttribute('tabindex', '-1'))
+    carry(form)
 
     form.addEventListener('click', (e) => {
       const a = e.target.closest('a')
@@ -179,9 +184,56 @@
     })
   }
 
+  // (DS-71 "what was typed stays"; bug cr-8-sit8-mobile-1) State 17's "Choose a time with the
+  // optometrist" takes the name, mobile and patient number to /booking/routine/ for this tab
+  // only; they are put back there into empty fields and dropped from storage at once. Without
+  // script the link is a plain link.
+  const CARRY = 'booking-carry'
+  const CARRIED = ['name', 'tel', 'patient_no']
+  const store = () => {
+    try {
+      return sessionStorage
+    } catch {
+      return null
+    }
+  }
+  const carry = (form) => {
+    const s = store()
+    if (!s) return
+    const link = $('a[data-carry]', form)
+    if (link)
+      link.addEventListener('click', () => {
+        const kept = {}
+        CARRIED.forEach((n) => {
+          const i = $(`input[name=${n}]`, form)
+          if (i && i.value !== '') kept[n] = i.value
+        })
+        try {
+          s.setItem(CARRY, JSON.stringify(kept))
+        } catch {
+          // Storage full or refused: the link still opens the page.
+        }
+      })
+    const cal = $('input[name=calendar]', form)
+    if (!cal || cal.value !== 'routine') return
+    let kept = null
+    try {
+      kept = JSON.parse(s.getItem(CARRY) || 'null')
+      s.removeItem(CARRY)
+    } catch {
+      return
+    }
+    if (!kept || typeof kept !== 'object') return
+    CARRIED.forEach((n) => {
+      const i = $(`input[name=${n}]`, form)
+      if (i && i.value === '' && typeof kept[n] === 'string') i.value = kept[n].slice(0, 200)
+    })
+  }
+
   // Fields shown only for one answer: the age for a child, the other country, the hours of a
   // closure. At start a field already on screen stays until the reader answers (late script).
   const toggles = (region) => {
+    const syncs = []
     const toggle = (name, box, show) => {
       const field = $(box, region)
       if (!field) return
@@ -190,6 +242,7 @@
         const visible = show(v ? v.value : '')
         if (field.hidden === visible) keep(document.activeElement, () => (field.hidden = !visible))
       }
+      syncs.push(sync)
       const rect = field.getBoundingClientRect()
       if (rect.bottom < 0 || rect.top > innerHeight || field.closest('[hidden]')) sync()
       region.addEventListener('change', (e) => e.target.name === name && sync())
@@ -203,6 +256,12 @@
     toggle('source', '[data-ref]', (v) => v === 'doctor')
     toggle('reason', '[data-routine]', (v) => v === 'routine')
     toggle('reason', '[data-submit]', (v) => v !== 'routine')
+    // The browser may put earlier answers back after this ran (Back to the page, Android
+    // Chromium): show the fields for the answers it put back (bug cr-8-sit8-mobile-2).
+    if (syncs.length > 0)
+      addEventListener('pageshow', () => {
+        if (region.isConnected) syncs.forEach((sync) => sync())
+      })
   }
 
   // Each region once: steps, conditional fields, counters, the empty token, the reason (R29).
@@ -367,6 +426,12 @@
       return true
     }
 
+    // This page's address, or the dated address of the day it shows: "Today" (/staff/day/) is
+    // answered with a redirect to /staff/day/{today}/, the same list (bugs
+    // cr-8-sit5-accessibility-3, -mobile-3).
+    const samePage = (path) =>
+      path === location.pathname ||
+      $$('[data-page-path]', main).some((el) => el.dataset.pagePath === path)
     // A row action stays on the list: fetch, and show the answer in place. A redirect to
     // another page (the link page of an unlinked booking) is followed.
     const act = async (form) => {
@@ -377,7 +442,7 @@
           method: 'POST',
           body: new URLSearchParams(new FormData(form)),
         })
-        if (res.ok && res.redirected && new URL(res.url).pathname !== location.pathname)
+        if (res.ok && res.redirected && !samePage(new URL(res.url).pathname))
           return void location.assign(res.url)
         if (res.ok || res.status === 409) {
           const doc = new DOMParser().parseFromString(await res.text(), 'text/html')

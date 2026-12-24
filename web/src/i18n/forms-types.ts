@@ -22,6 +22,10 @@ export interface Cr8BookingWords {
   routineNote: string
   routineTimes: string
   routinePhone: string
+  /** (bug cr-8-sit8-accessibility-1) State 17 without script: the error summary heading and its
+   *  link to the notice. */
+  routineNotBooked: string
+  routineWhat: string
   /** Message 8 as revised for cr-8 (cr-8-11). */
   privacy: (months: string) => string
 }

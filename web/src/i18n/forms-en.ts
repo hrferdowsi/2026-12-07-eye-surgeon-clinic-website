@@ -36,6 +36,8 @@ export const formsEn: FormsDict = {
       'These examinations are done by the office’s optometrist, and Dr Ferdousi also sees you if needed.',
     routineTimes: 'Choose a time with the optometrist',
     routinePhone: 'For these examinations, phone the office.',
+    routineNotBooked: 'This time was not booked',
+    routineWhat: 'What to do for this examination',
     privacy: (m) =>
       `What you write is used only by the office for your visit and your care, and is not shared. If you do not come, it is deleted ${m} months after the date of the visit; if you come, it stays in your patient record at the office. To have it deleted sooner, phone the office.`,
   },

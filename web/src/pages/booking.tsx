@@ -199,7 +199,7 @@ function RoutineNotice({
         <p>{w.routineNote}</p>
         {here ? null : (
           <div className="btn-row">
-            <a className="btn btn--s" href={portalPaths.bookingRoutine(lang)}>
+            <a className="btn btn--s" href={portalPaths.bookingRoutine(lang)} data-carry="">
               {w.routineTimes}
             </a>
           </div>
@@ -402,6 +402,19 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
       <Token token={b.token} />
       <input type="hidden" name="calendar" value={calendar} />
       <ErrorSummary f={f} />
+      {/* (bug cr-8-sit8-accessibility-1; design-spec Accessibility, WCAG 3.3.1) State 17 sent
+          without script: a summary at the top of the form, taking focus, that leads to the
+          notice where the button stood. */}
+      {routineRefused && routineHere && b.errors.length === 0 ? (
+        <div className="errsum enter" role="alert" tabIndex={-1} data-focus="summary">
+          <h2>{w.routineNotBooked}</h2>
+          <ul>
+            <li>
+              <a href="#routine-notice">{w.routineWhat}</a>
+            </li>
+          </ul>
+        </div>
+      ) : null}
       <Problem ctx={ctx} vm={vm} f={f} />
       <section className="step" id="time" aria-labelledby="week-1-h" data-step="1">
         {vm.weeks.map((w, i) => (
@@ -527,7 +540,12 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
             and by the server's 422 without script. */}
         {routineHere ? (
           <div role="status">
-            <div data-routine="" hidden={routineRefused ? undefined : true}>
+            <div
+              data-routine=""
+              id="routine-notice"
+              tabIndex={-1}
+              hidden={routineRefused ? undefined : true}
+            >
               <RoutineNotice
                 ctx={ctx}
                 bookable={vm.routineBookable ?? false}
@@ -589,6 +607,11 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
       <AgeLine ctx={ctx} />
       {first ? (
         <>
+          {/* (MK-46, bug cr-8-sit8-functional-5) On /booking/routine/ the routine-visit line, and
+              the office's call link when nobody has routine hours, come before anything else. */}
+          {routinePage ? (
+            <RoutineNotice ctx={ctx} bookable={vm.routineBookable ?? true} here />
+          ) : null}
           <div className="notice notice--key" role="status">
             <Icon name="info" />
             <p>
