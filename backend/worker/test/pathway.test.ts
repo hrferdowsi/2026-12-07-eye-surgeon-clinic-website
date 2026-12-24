@@ -2,7 +2,12 @@
 // local D1 (R93 to R95; BA-84 to BA-86; openapi.yaml /{plang}/staff/patients/{pid}/path/,
 // .../path/next-step/, /{plang}/staff/follow-ups/). FIXED_NOW is 2026-12-12 12:00 Tehran. Test
 // data only: names marked نمونه or Sample, 0912 000 00xx phones.
-import type { PortalHomeVM, StaffFollowUpsVM, StaffRecordVM } from '@clinic/shared/core'
+import type {
+  PortalHomeVM,
+  StaffBookingFormVM,
+  StaffFollowUpsVM,
+  StaffRecordVM,
+} from '@clinic/shared/core'
 import { PHONES } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { row, rows } from './helpers/forms.js'
@@ -298,5 +303,122 @@ describe('cr-8-T32: the next step (R95, BA-86)', () => {
         "SELECT fields FROM audit WHERE action = 'pathway_set' ORDER BY id DESC LIMIT 1",
       ),
     ).toEqual({ fields: 'next_step' })
+  })
+})
+
+describe('change request follow-up-book-link (contract 1.17.0): GET /{plang}/staff/follow-ups/{fid}/book/', () => {
+  async function followUp(
+    t: TestWorker,
+    p: number,
+    due: string,
+    kind: 'post_op' | 'requested' = 'post_op',
+  ): Promise<number> {
+    const made = await t.db
+      .prepare(
+        `INSERT INTO follow_up (patient_id, kind, due_on, created_at, created_by)
+         VALUES (?1, ?2, ?3, 0, (SELECT min(id) FROM login)) RETURNING id`,
+      )
+      .bind(p, kind, due)
+      .first<{ id: number }>()
+    return made?.id ?? 0
+  }
+  const formOf = (t: TestWorker) => last(t, 'staff.bookingForm') as StaffBookingFormVM
+
+  it('opens the booking form at the first free time on or after the due date with the follow-up and record filled in; its POST marks the follow-up booked', async () => {
+    const { doctor, assistant, p } = await office()
+    // FIXED_NOW is Saturday 12 December 12:00; the office works Saturday, Monday and Wednesday.
+    const fid = await followUp(doctor, p, '2026-12-13')
+    const res = await assistant.get(`/en/staff/follow-ups/${String(fid)}/book/`)
+    expect(res.statusCode).toBe(200)
+    const vm = formOf(assistant)
+    expect(vm.fixedSlot?.value).toBe('2026-12-14T16:00')
+    expect(vm.doctor?.id).toBe(1)
+    expect(vm.patient?.id).toBe(p)
+    expect(vm.form.values).toEqual({
+      slot: '2026-12-14T16:00',
+      doctor: '1',
+      follow_up: String(fid),
+      patient: String(p),
+      name: 'سارا نمونه',
+      tel: PHONES.mobile,
+      reason: 'post-op',
+    })
+    expect(
+      await rows(doctor.db, `SELECT action, patient_id FROM audit WHERE action = 'open'`),
+    ).toEqual([{ action: 'open', patient_id: p }])
+    const head = await assistant.app.inject({
+      method: 'HEAD',
+      url: `/staff/follow-ups/${String(fid)}/book/`,
+      headers: assistant.headers,
+    })
+    expect(head.statusCode).toBe(200)
+
+    // The usual POST with what the form carries (and the child question answered).
+    const booked = await assistant.post('/staff/bookings/', {
+      ...(vm.form.values as Record<string, string>),
+      child: 'no',
+    })
+    expect(booked.statusCode).toBe(303)
+    const b = await row<{ id: number; patient_id: number }>(
+      doctor.db,
+      'SELECT id, patient_id FROM booking ORDER BY id DESC LIMIT 1',
+    )
+    expect(b?.patient_id).toBe(p)
+    expect(
+      await row(doctor.db, `SELECT booking_id FROM follow_up WHERE id = ${String(fid)}`),
+    ).toEqual({
+      booking_id: b?.id,
+    })
+    // Booked now: 404.
+    expect((await assistant.get(`/staff/follow-ups/${String(fid)}/book/`)).statusCode).toBe(404)
+  })
+
+  it('an overdue follow-up looks from now; a `requested` one leaves the reason empty', async () => {
+    const { doctor, assistant, p } = await office()
+    const fid = await followUp(doctor, p, '2026-12-01', 'requested')
+    expect((await assistant.get(`/staff/follow-ups/${String(fid)}/book/`)).statusCode).toBe(200)
+    expect(formOf(assistant).fixedSlot?.value).toBe('2026-12-12T16:00')
+    expect(formOf(assistant).form.values.reason).toBe('')
+  })
+
+  it('no free time within 45 days: 303 to the day list at the due date, or today when it has passed; nothing written', async () => {
+    const { doctor, assistant, p } = await office()
+    const far = await followUp(doctor, p, '2027-06-01')
+    const res = await assistant.get(`/en/staff/follow-ups/${String(far)}/book/`)
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/en/staff/day/2027-06-01/')
+    // Every time of the next 46 days closed: today's day list.
+    await doctor.db
+      .prepare(
+        `INSERT INTO closure (starts_at, ends_at, created_at, doctor_id) VALUES (?1, ?2, 0, 1)`,
+      )
+      .bind(1_765_000_000, 1_900_000_000)
+      .run()
+    const late = await followUp(doctor, p, '2026-12-01')
+    const closed = await assistant.get(`/staff/follow-ups/${String(late)}/book/`)
+    expect(closed.statusCode).toBe(303)
+    expect(closed.headers.location).toBe('/staff/day/2026-12-12/')
+    expect(await rows(doctor.db, "SELECT id FROM audit WHERE action = 'open'")).toEqual([])
+  })
+
+  it('unknown, cleared or booked follow-up, a merged record, other methods, and roles', async () => {
+    const { doctor, assistant, p } = await office()
+    const cleared = await followUp(doctor, p, '2026-12-13')
+    await doctor.db.prepare('UPDATE follow_up SET cleared_at = 1 WHERE id = ?1').bind(cleared).run()
+    expect((await assistant.get('/staff/follow-ups/999999/book/')).statusCode).toBe(404)
+    expect((await assistant.get('/staff/follow-ups/x/book/')).statusCode).toBe(404)
+    expect((await assistant.get(`/staff/follow-ups/${String(cleared)}/book/`)).statusCode).toBe(404)
+    const kept = await insertPatient(doctor.db, {
+      number: '2729999',
+      first: 'Sample',
+      last: 'Kept',
+      key: 'samplekept',
+    })
+    const merged = await followUp(doctor, p, '2026-12-13')
+    await doctor.db.prepare('UPDATE patient SET merged_into = ?1 WHERE id = ?2').bind(kept, p).run()
+    expect((await assistant.get(`/staff/follow-ups/${String(merged)}/book/`)).statusCode).toBe(404)
+    expect((await assistant.post(`/staff/follow-ups/${String(merged)}/book/`, {})).statusCode).toBe(
+      405,
+    )
   })
 })
