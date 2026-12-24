@@ -198,8 +198,8 @@ describe('cr-8-sit2-pen-02: disable and enable audit only a change (standards 13
         `SELECT action FROM audit WHERE target_login = ${String(assistant.loginId)} AND action IN ('login_disable', 'login_enable') ORDER BY id`,
       )
     const notice = async () => {
-      await admin.get('/staff/admin/')
-      return vm(admin.calls, 'admin.home').chrome.notice
+      await admin.get('/staff/admin/users/')
+      return vm(admin.calls, 'admin.users').chrome.notice
     }
 
     expect((await admin.post(url('enable'))).statusCode).toBe(303)
@@ -207,11 +207,11 @@ describe('cr-8-sit2-pen-02: disable and enable audit only a change (standards 13
     expect(await notice()).toBeNull()
 
     expect((await admin.post(url('disable'))).statusCode).toBe(303)
-    expect(await notice()).toBe('login_disabled')
+    expect(await notice()).toBe('saved')
     expect((await admin.post(url('disable'))).statusCode).toBe(303)
     expect(await notice()).toBeNull()
     expect((await admin.post(url('enable'))).statusCode).toBe(303)
-    expect(await notice()).toBe('login_enabled')
+    expect(await notice()).toBe('saved')
     expect((await admin.post(url('enable'))).statusCode).toBe(303)
     expect(await notice()).toBeNull()
     expect(await lines()).toEqual([{ action: 'login_disable' }, { action: 'login_enable' }])

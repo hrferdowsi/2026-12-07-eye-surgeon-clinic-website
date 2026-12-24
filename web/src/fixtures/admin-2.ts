@@ -362,6 +362,35 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
         }),
     },
     {
+      id: 'own-requests-raise-refused',
+      label:
+        'cr-8-T43 (1.18.0): a merge asked with the record’s own number and no reason (422), the form open',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: assistant,
+          items: items.map((x) => ({ ...x, can: { decide: false } })),
+          filter: noFilter,
+          form: form({
+            values: { kind: 'merge', patient: '42', other_patient: '10482', reason: '' },
+            errors: [
+              { field: 'other_patient', code: 'invalid' },
+              { field: 'reason', code: 'required' },
+            ],
+          }),
+        }),
+    },
+    {
+      id: 'own-requests-doctor',
+      label: 'cr-8-T43, BA-74: a doctor’s own requests, the general kind only',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: portalStaffChromeOf(lang, 'drFerdousi')(),
+          items: [],
+          filter: noFilter,
+          form: form(),
+        }),
+    },
+    {
       id: 'own-requests-empty',
       label: 'cr-8-T40 part 2: no request yet',
       render: (r) =>

@@ -70,6 +70,13 @@ export interface AdminDict {
     next: string
     pager: string
     errors: Partial<Record<'q' | 'from' | 'to', Codes>>
+    /** (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1; admin.fa.html#users) the row actions */
+    actAs: string
+    password: string
+    passwordNote: string
+    staffTick: string
+    /** (1.18.0) the 409 of a users op */
+    problems: Record<'self' | 'last_admin', string>
   }
   newUser: {
     title: string
@@ -179,6 +186,15 @@ const fa: AdminDict = {
       q: { too_long: 'حداکثر ۸۰ حرف.' },
       from: { invalid: 'این تاریخ وجود ندارد.' },
       to: { invalid: 'این تاریخ وجود ندارد.' },
+    },
+    actAs: 'کار به جای او',
+    password: 'رمز تازه',
+    passwordNote:
+      'رمز فعلی این حساب از کار می‌افتد و هر جا باز مانده باشد بسته می‌شود. پیامک یا ایمیلی فرستاده نمی‌شود؛ رمز را خودتان به او می‌دهید.',
+    staffTick: 'بررسی کردم که درخواست‌کننده خود صاحب این حساب است.',
+    problems: {
+      self: 'حساب خودتان را نمی‌توانید ببندید.',
+      last_admin: 'آخرین مدیر فعال را نمی‌توان بست.',
     },
   },
   newUser: {
@@ -314,6 +330,15 @@ const en: AdminDict = {
       q: { too_long: 'Up to 80 characters.' },
       from: { invalid: 'This date does not exist.' },
       to: { invalid: 'This date does not exist.' },
+    },
+    actAs: 'Work as them',
+    password: 'New password',
+    passwordNote:
+      'The account’s current password stops working, and it is signed out wherever it is open. No text or email is sent: you give the password to them yourself.',
+    staffTick: 'I have checked that the person asking owns this account.',
+    problems: {
+      self: 'You cannot close your own account.',
+      last_admin: 'The last active administrator cannot be closed.',
     },
   },
   newUser: {

@@ -194,7 +194,8 @@ describe('bug cr-8-sit9-mobile-4 items 1 and 2: the booking steps as the mockup'
 describe('bug cr-8-sit9-accessibility-5: forms.js keeps the place of a record entry', () => {
   it('swap() restores focus for a record li.entry as for a li.row', () => {
     const js = readFileSync(join(import.meta.dirname, '../src/scripts/forms.js'), 'utf8')
-    expect(js).toContain("const ROW = 'li.row, li.entry'")
+    // (cr-8 cycle 16) and a table row or a form named by `data-row`
+    expect(js).toContain("const ROW = 'li.row, li.entry, [data-row]'")
     expect(js).toContain('form.closest(ROW)')
   })
 })

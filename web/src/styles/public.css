@@ -1171,9 +1171,12 @@ ul.facts > li > span {
 .next-free p {
   line-height: 1.5;
 }
+/* (bug cr-8-sit10-regression-2, DS-70) 22.6 px at 360 px, so the longest English date
+   ("Wednesday 16 December, 16:00 Tehran time") takes two lines and the button stays in the
+   first screen. */
 .next-free b {
   display: block;
-  font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2rem);
+  font-size: clamp(1.375rem, 1.1rem + 1.4vw, 2rem);
   font-weight: 800;
   margin-block-start: 4px;
 }

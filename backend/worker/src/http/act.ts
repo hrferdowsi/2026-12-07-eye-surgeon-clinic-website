@@ -19,19 +19,19 @@ import {
 import { homeOf } from '../access.js'
 import { audit } from '../audit.js'
 import {
+  actableLoginById,
   actableLogins,
   actReasonStatement,
   actEndStatement,
   actStartStatement,
   displayName,
-  loginById,
   type ActableLoginRow,
 } from '../db/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { LANGS, notFoundIn, sessionOf } from './portal-staff.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
-import { onlyMethods } from './staff-kit.js'
+import { idOf, onlyMethods } from './staff-kit.js'
 
 /** P15: the list shows at most this many logins. */
 const LIST_MAX = 50
@@ -57,16 +57,24 @@ function userRow(r: ActableLoginRow, lang: CoreLang): UserRowVM {
   }
 }
 
+type ActForm = { values: FormValues; errors: FieldError[]; problem: AdminActVM['form']['problem'] }
+
+/** The act page. `chosen` (1.18.0, bug cr-8-c15-regression-1): the login named, listed even when
+ *  it is not among the first P15 logins; `only` lists it alone ("Work as them", GET by id). */
 async function actPage(
   ctx: Ctx,
   lang: CoreLang,
   status: number,
-  form: { values: FormValues; errors: FieldError[]; problem: AdminActVM['form']['problem'] },
+  form: ActForm,
+  chosen: ActableLoginRow | null = null,
+  only = false,
 ): Promise<Response> {
-  const [chrome, rows] = await Promise.all([
+  const [chrome, listed] = await Promise.all([
     portalChrome(ctx, sessionOf(ctx), lang),
-    actableLogins(ctx.db, LIST_MAX),
+    only ? Promise.resolve([]) : actableLogins(ctx.db, LIST_MAX),
   ])
+  const rows =
+    chosen === null || listed.some((r) => r.id === chosen.id) ? listed : [chosen, ...listed]
   const vm: AdminActVM = {
     chrome,
     users: rows.map((r) => userRow(r, lang)),
@@ -74,6 +82,10 @@ async function actPage(
   }
   return portalPage(status, portalRenderer(ctx).admin.act(vm))
 }
+
+/** R58: never as an admin (the admin's own login included); never as a disabled login. */
+const problemOf = (login: { role: string; status: string }): ActForm['problem'] =>
+  login.role === 'admin' ? 'admin' : login.status !== 'active' ? 'disabled' : null
 
 function reasonErrors(reason: string): FieldError[] {
   const length = lengthOf(reason)
@@ -97,18 +109,20 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const loginText = one(body, 'login')
       const reason = cleanText(one(body, 'reason'))
       const values: FormValues = { login: loginText, reason }
-      // P11 step 7: the login named must exist (404, P9); then the field rules (422).
+      // (1.18.0, bug cr-8-sit10-mobile-5) No login chosen (empty or not a number) is a field
+      // error with the reason kept, never 404. P11 step 7: a login id named must exist (404, P9).
       const id = parseId(loginText)
-      const login = id === null ? null : await loginById(ctx.db, id)
+      if (id === null) {
+        const errors = [{ field: 'login', code: 'required' } as const, ...reasonErrors(reason)]
+        return actPage(ctx, lang, 422, { values, errors, problem: null })
+      }
+      const login = await actableLoginById(ctx.db, id)
       if (login === null) return notFoundIn(ctx, lang)
       const errors = reasonErrors(reason)
-      if (errors.length > 0) return actPage(ctx, lang, 422, { values, errors, problem: null })
-      // R58: never as an admin (the admin's own login included); never as a disabled login.
-      if (login.role === 'admin')
-        return actPage(ctx, lang, 409, { values, errors, problem: 'admin' })
-      if (login.status !== 'active') {
-        return actPage(ctx, lang, 409, { values, errors, problem: 'disabled' })
-      }
+      if (errors.length > 0)
+        return actPage(ctx, lang, 422, { values, errors, problem: null }, login)
+      const problem = problemOf(login)
+      if (problem !== null) return actPage(ctx, lang, 409, { values, errors, problem }, login)
       const [started] = await ctx.db.batch([
         actStartStatement(ctx.db, session.id, login.id, reason, ctx.now),
         audit(ctx, 'act_start', { login: login.id, fields: ['reason'], afterChange: true }),
@@ -117,13 +131,29 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ])
       if (started?.meta.changes !== 1) {
         // Disabled or made an admin between the read and the write.
-        return actPage(ctx, lang, 409, { values, errors, problem: 'disabled' })
+        return actPage(ctx, lang, 409, { values, errors, problem: 'disabled' }, login)
       }
       return seeOther(homeOf(login.role, lang))
     },
     'admin.act',
   )
   onlyMethods(routes, path, true)
+
+  // (1.18.0, bugs cr-8-c15-regression-1, cr-8-sit10-mobile-3) "Work as them" from a row of the
+  // users table: the act page with only that login chosen; the reason and start POST to `path`.
+  const byId = `${path}:lid/`
+  routes.get(
+    byId,
+    async ({ ctx, params }) => {
+      const id = idOf(params.lid)
+      const login = id === null ? null : await actableLoginById(ctx.db, id)
+      if (login === null) return notFoundIn(ctx, lang)
+      const values: FormValues = { login: String(login.id) }
+      return actPage(ctx, lang, 200, { values, errors: [], problem: problemOf(login) }, login, true)
+    },
+    'admin.act',
+  )
+  onlyMethods(routes, byId, false)
 
   // P13: "stop" ends the act, audited; without an act it changes nothing. Either way the admin's
   // home (/staff/ sends a non-admin to its own home).

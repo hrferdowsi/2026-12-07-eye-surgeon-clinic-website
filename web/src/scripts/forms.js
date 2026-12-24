@@ -395,8 +395,9 @@
     // -mobile-3), or it is the page with the problem sentence (409; bug cr-8-sit5-regression-2).
     // The place on the page is kept: focus goes back to the same row (or to the problem), and
     // the status notice is written into its live region after the swap so it is announced.
-    // A row of a list, or (bug cr-8-sit9-accessibility-5) an entry of a record section.
-    const ROW = 'li.row, li.entry'
+    // A row of a list, (bug cr-8-sit9-accessibility-5) an entry of a record section, or (bugs
+    // cr-8-sit10-accessibility-1, -2) a table row or a form found again by its `data-row` name.
+    const ROW = 'li.row, li.entry, [data-row]'
     // An entry's controls a keyboard reaches: its edit disclosure, form buttons and links.
     const reach = (li) =>
       $$('summary, button[type=submit], a[href]', li).filter(
@@ -405,8 +406,9 @@
     const swap = (doc, url, row, sender) => {
       const fresh = $('[data-staff-main]', doc)
       if (!fresh) return false
-      $$('script, style', fresh).forEach((n) => n.parentNode.removeChild(n))
+      $$('script, style', fresh).forEach((n) => n.remove())
       const at = row ? $$(ROW, main).indexOf(row) : -1
+      const id = row && row.dataset.row
       const which = row && sender && row.matches('li.entry') ? reach(row).indexOf(sender) : -1
       const y = scrollY
       main.replaceChildren(...document.importNode(fresh, true).childNodes)
@@ -427,18 +429,21 @@
         focus(problem)
         return true
       }
-      // The row's next step (its first button), else its first link. An entry keeps the place
-      // of the control that was used: "Show to the patient" becomes "Take off" in its place.
-      const again = at >= 0 ? $$(ROW, main)[at] : null
-      const controls = again && which >= 0 ? reach(again) : []
+      // The row's next step (the first button it can reach), else its first control. An entry
+      // keeps the place of the control that was used: "Show to the patient" becomes "Take off".
+      const again = id ? $(`[data-row="${id}"]`, main) : at >= 0 ? $$(ROW, main)[at] : null
+      const open = again ? reach(again) : []
+      // A withdrawn entry has no controls left: the entry itself holds the place; a row no
+      // longer listed leaves it to the status notice.
       const target =
-        controls[Math.min(which, controls.length - 1)] ||
-        (again && ($('button[type=submit]', again) || $('a[href]', again)))
-      if (target) target.focus({ preventScroll: true })
-      // A withdrawn entry has no controls left: the entry itself holds the place.
-      else if (again && again.matches('li.entry')) {
-        again.setAttribute('tabindex', '-1')
-        again.focus({ preventScroll: true })
+        open[Math.min(which, open.length - 1)] ||
+        open.find((el) => el.matches('button')) ||
+        open[0] ||
+        again ||
+        $('[role=status]', main)
+      if (target) {
+        if (!open.includes(target)) target.tabIndex = -1
+        target.focus({ preventScroll: true })
       }
       return true
     }
@@ -462,7 +467,9 @@
         })
         if (res.ok && res.redirected && !samePage(new URL(res.url).pathname))
           return void location.assign(res.url)
-        if (res.ok || res.status === 409) {
+        // A 409 says its problem; (bug cr-8-sit10-accessibility-2) a 422 is the page with the
+        // form open, its summary and what was typed.
+        if (res.ok || /^4(09|22)$/.test(res.status)) {
           const doc = new DOMParser().parseFromString(await res.text(), 'text/html')
           if (swap(doc, res.redirected ? res.url : null, row, sender)) return
         }

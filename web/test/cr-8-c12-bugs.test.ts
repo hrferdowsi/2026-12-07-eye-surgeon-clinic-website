@@ -200,6 +200,7 @@ describe('suggestions of SIT round 5', () => {
     const act = /const act = async[\s\S]*?\n {4}\}\n/.exec(js)?.[0] ?? ''
     // The page is not fetched a second time when it is the same page, and a 409 is shown.
     expect(act).toContain('swap(')
-    expect(act).toContain('res.status === 409')
+    // (cr-8 cycle 16, bug cr-8-sit10-accessibility-2) a 422 is shown in place too
+    expect(act).toContain('/^4(09|22)$/.test(res.status)')
   })
 })
