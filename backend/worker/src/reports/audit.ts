@@ -7,7 +7,6 @@ import {
   normaliseDigits,
   normalisePatientNumber,
   one,
-  readDate,
   signInKind,
   toInstant,
   type AuditRowVM,
@@ -16,11 +15,10 @@ import {
   type FormBody,
   type FormValues,
   type StaffRef,
-  instantOf,
 } from '@clinic/shared/core'
-import { addDays, seconds } from '@clinic/backend/pure'
 import type { D1Database } from '../bindings.js'
 import { all, first, loginBySignIn, loginsByIds, type PersonRow } from '../db/index.js'
+import { dateRange } from './filter.js'
 
 export const AUDIT_PER_PAGE = 50
 
@@ -55,26 +53,15 @@ export async function auditFilterForm(
   const loginText = cleanText(normaliseDigits(one(body, 'login')))
   const action = cleanText(one(body, 'action'))
   const patientText = cleanText(one(body, 'patient_no'))
-  // FieldName has no `action` or date-part names (change request audit-filter-fields): those
-  // values are not refilled. `action` is only ever a bound value: an unknown one matches nothing.
-  const values: FormValues = { login: loginText, patient_no: patientText }
+  // (1.12.0) Every filter field sent is refilled. `action` is only ever a bound value: an unknown
+  // one matches nothing.
+  const dates = dateRange(body, lang)
+  const values: FormValues = { login: loginText, action, patient_no: patientText, ...dates.values }
   const errors: FieldError[] = []
   const patientNo = patientText === '' ? null : normalisePatientNumber(patientText)
   if (patientText !== '' && patientNo === null)
     errors.push({ field: 'patient_no', code: 'invalid' })
-  const dates = (['from', 'to'] as const).map((side) => {
-    const read = readDate(
-      {
-        year: one(body, `${side}_year`),
-        month: one(body, `${side}_month`),
-        day: one(body, `${side}_day`),
-      },
-      lang,
-    )
-    if (!read.ok && !read.empty) errors.push({ field: side, code: 'invalid' })
-    if (!read.ok) return null
-    return seconds(instantOf(side === 'from' ? read.date : addDays(read.date, 1)))
-  })
+  errors.push(...dates.errors)
   if (errors.length > 0) return { ok: false, values, errors }
   let login: AuditFilter['login'] = null
   if (loginText !== '') {
@@ -87,8 +74,8 @@ export async function auditFilterForm(
       login,
       action: action || null,
       patientNo,
-      from: dates[0] ?? null,
-      to: dates[1] ?? null,
+      from: dates.range.from,
+      to: dates.range.to,
     },
     values,
   }
@@ -137,16 +124,23 @@ export async function auditPage(
   page: number,
 ): Promise<{ lines: AuditLine[]; total: number }> {
   const where = whereOf(f)
+  // (cr-8-sit4-performance-2, fix 1) The page's lines are chosen first, then given their reason,
+  // number and target. With the action filter they are read in order from audit_action
+  // (action, at): about the 50 shown, not every line of that action.
+  const order = f.action === null ? 'a.id DESC' : 'a.at DESC, a.id DESC'
   const [lines, count] = await Promise.all([
     all<AuditLine>(
       db,
-      `SELECT a.id, a.at, a.actor, a.acting_admin, a.action, a.patient_id, a.fields, r.reason,
+      `WITH chosen AS MATERIALIZED (
+         SELECT a.id FROM audit a ${where.sql}
+         ORDER BY ${order} LIMIT ${String(AUDIT_PER_PAGE)} OFFSET ${String((page - 1) * AUDIT_PER_PAGE)}
+       )
+       SELECT a.id, a.at, a.actor, a.acting_admin, a.action, a.patient_id, a.fields, r.reason,
          (SELECT n.number FROM issued_number n WHERE n.patient_id = a.patient_id
             ORDER BY n.issued_at, n.number LIMIT 1) AS number,
          (SELECT sign_in FROM login WHERE id = a.target_login) AS target
-       FROM audit a LEFT JOIN act_reason r ON r.audit_id = a.id
-       ${where.sql}
-       ORDER BY a.id DESC LIMIT ${String(AUDIT_PER_PAGE)} OFFSET ${String((page - 1) * AUDIT_PER_PAGE)}`,
+       FROM chosen c JOIN audit a ON a.id = c.id LEFT JOIN act_reason r ON r.audit_id = a.id
+       ORDER BY ${order}`,
       ...where.values,
     ),
     first<{ n: number }>(db, `SELECT count(*) AS n FROM audit a ${where.sql}`, ...where.values),

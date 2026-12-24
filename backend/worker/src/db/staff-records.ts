@@ -6,7 +6,7 @@ import type { HeardFrom, Lang } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { bookingInsert, type NewBooking } from './bookings.js'
 import type { NewClosure } from './closures.js'
-import { all, changes, first, insertedId, uniqueColumn, type Inserted } from './run.js'
+import { all, first, insertedId, uniqueColumn, type Inserted } from './run.js'
 
 /** (cr-8-sit3-pen-01; openapi 1.11.0 P13, P14) Statements run after a write in its batch: the
  *  write's audit line, guarded by `afterChange` so a write that changed nothing leaves none. */
@@ -344,21 +344,24 @@ export async function markRequestClosed(
   await changedWith(db, write, after)
 }
 
+/** (1.12.0 P14) `after`: the audit line, written in the same batch only when the row changed. */
 export async function editRequest(
   db: D1Database,
   id: number,
   details: { name: string; phone: string | null; note: string },
+  after: After = [],
 ): Promise<void> {
-  await changes(
-    db,
-    'UPDATE request SET name = ?2, phone = ?3, note = ?4 WHERE id = ?1',
-    id,
-    details.name,
-    details.phone,
-    details.note,
-  )
+  const write = db
+    .prepare('UPDATE request SET name = ?2, phone = ?3, note = ?4 WHERE id = ?1')
+    .bind(id, details.name, details.phone, details.note)
+  await changedWith(db, write, after)
 }
 
-export async function deleteRequest(db: D1Database, id: number): Promise<boolean> {
-  return (await changes(db, 'DELETE FROM request WHERE id = ?1', id)) === 1
+export async function deleteRequest(
+  db: D1Database,
+  id: number,
+  after: After = [],
+): Promise<boolean> {
+  const write = db.prepare('DELETE FROM request WHERE id = ?1').bind(id)
+  return (await changedWith(db, write, after)) === 1
 }

@@ -1,13 +1,15 @@
 // The admin's users table, its export and the audit log view (cr-8-T38; R84, R88, BA-76, BA-79;
 // openapi.yaml /{plang}/staff/admin/users/, /users/page/{n}/, /users/export/, /audit/,
 // /audit/page/{n}/; P8, P12, P14, P15; architecture 3.9 "CSV export"). Filters travel only in a
-// POST body (P9), so nothing about a person is ever in an address; a filtered list shows its
-// first 50 rows (change request admin-filter-pages). Admin only (P8: the /staff/admin/ area).
+// POST body (P9), so nothing about a person is ever in an address; a filtered list pages by POST
+// with `page` (1.12.0, change request admin-filters): past the last page, the last page. Admin
+// only (P8: the /staff/admin/ area).
 import {
   portalPaths,
   tehranDate,
   toInstant,
   type CoreLang,
+  type FieldError,
   type FormValues,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
@@ -20,6 +22,7 @@ import {
   type AuditFilter,
 } from '../reports/audit.js'
 import { csv } from '../reports/csv.js'
+import { pageField } from '../reports/filter.js'
 import {
   filterNames,
   lockedLoginIds,
@@ -44,24 +47,35 @@ const pageOf = (text: string | undefined): number | null =>
 const pagesOf = (total: number, per: number) => Math.max(1, Math.ceil(total / per))
 
 async function lockedOf(ctx: Ctx): Promise<number[]> {
-  return lockedLoginIds(ctx.db, ctx.now, async (s) => (await ctx.signInSubjects(s)).all)
+  return lockedLoginIds(ctx.db, ctx.now)
 }
+
+/** How a page past the last one answers: 404 on `/page/{n}/`, the last page on a filter POST. */
+type Past = 'not_found' | 'last'
 
 async function usersView(
   ctx: Ctx,
   lang: CoreLang,
   status: number,
-  page: number,
+  wanted: number,
+  past: Past,
   filter: UsersFilter,
   values: FormValues,
+  errors: FieldError[] = [],
 ): Promise<Response> {
   const locked = await lockedOf(ctx)
-  const [chrome, found] = await Promise.all([
+  let page = wanted
+  const [chrome, firstFound] = await Promise.all([
     portalChrome(ctx, sessionOf(ctx), lang),
     usersPage(ctx.db, filter, locked, page),
   ])
+  let found = firstFound
   const pages = pagesOf(found.total, USERS_PER_PAGE)
-  if (page > pages) return notFoundIn(ctx, lang)
+  if (page > pages) {
+    if (past === 'not_found') return notFoundIn(ctx, lang)
+    page = pages
+    found = await usersPage(ctx.db, filter, locked, page)
+  }
   const set = new Set(locked)
   return portalPage(
     status,
@@ -72,6 +86,8 @@ async function usersView(
       pages,
       total: found.total,
       filter: values,
+      // (1.13.0, change request admin-filter-errors) [] unless the filter answered 422.
+      errors,
     }),
   )
 }
@@ -80,16 +96,24 @@ async function auditView(
   ctx: Ctx,
   lang: CoreLang,
   status: number,
-  page: number,
+  wanted: number,
+  past: Past,
   filter: AuditFilter,
   values: FormValues,
+  errors: FieldError[] = [],
 ): Promise<Response> {
-  const [chrome, found] = await Promise.all([
+  let page = wanted
+  const [chrome, firstFound] = await Promise.all([
     portalChrome(ctx, sessionOf(ctx), lang),
     auditPage(ctx.db, filter, page),
   ])
+  let found = firstFound
   const pages = pagesOf(found.total, AUDIT_PER_PAGE)
-  if (page > pages) return notFoundIn(ctx, lang)
+  if (page > pages) {
+    if (past === 'not_found') return notFoundIn(ctx, lang)
+    page = pages
+    found = await auditPage(ctx.db, filter, page)
+  }
   return portalPage(
     status,
     portalRenderer(ctx).admin.audit({
@@ -98,19 +122,24 @@ async function auditView(
       page,
       pages,
       filter: values,
+      errors,
     }),
   )
 }
 
 function registerUsers(routes: RouteTable, lang: CoreLang): void {
   const users = portalPaths.admin.users(lang)
-  routes.get(users, ({ ctx }) => usersView(ctx, lang, 200, 1, NO_FILTER, {}), 'admin.users')
+  routes.get(
+    users,
+    ({ ctx }) => usersView(ctx, lang, 200, 1, 'not_found', NO_FILTER, {}),
+    'admin.users',
+  )
   routes.post(
     users,
     async ({ ctx, body }) => {
-      const form = usersFilterForm(body)
-      if (!form.ok) return usersView(ctx, lang, 422, 1, NO_FILTER, form.values)
-      return usersView(ctx, lang, 200, 1, form.filter, form.values)
+      const form = usersFilterForm(body, lang)
+      if (!form.ok) return usersView(ctx, lang, 422, 1, 'last', NO_FILTER, form.values, form.errors)
+      return usersView(ctx, lang, 200, pageField(body), 'last', form.filter, form.values)
     },
     'admin.users',
   )
@@ -123,7 +152,7 @@ function registerUsers(routes: RouteTable, lang: CoreLang): void {
       const n = pageOf(params.n)
       return n === null
         ? Promise.resolve(notFoundIn(ctx, lang))
-        : usersView(ctx, lang, 200, n, NO_FILTER, {})
+        : usersView(ctx, lang, 200, n, 'not_found', NO_FILTER, {})
     },
     'admin.users',
   )
@@ -136,8 +165,9 @@ function registerUsers(routes: RouteTable, lang: CoreLang): void {
   routes.post(
     exportPath,
     async ({ ctx, body }) => {
-      const form = usersFilterForm(body)
-      if (!form.ok) return usersView(ctx, lang, 422, 1, NO_FILTER, form.values)
+      // `page` is ignored: the export holds every filtered row (1.12.0).
+      const form = usersFilterForm(body, lang)
+      if (!form.ok) return usersView(ctx, lang, 422, 1, 'last', NO_FILTER, form.values, form.errors)
       const locked = await lockedOf(ctx)
       const found = await usersPage(ctx.db, form.filter, locked, null)
       const set = new Set(locked)
@@ -156,13 +186,18 @@ function registerUsers(routes: RouteTable, lang: CoreLang): void {
 
 function registerAudit(routes: RouteTable, lang: CoreLang): void {
   const path = portalPaths.admin.audit(lang)
-  routes.get(path, ({ ctx }) => auditView(ctx, lang, 200, 1, NO_AUDIT_FILTER, {}), 'admin.audit')
+  routes.get(
+    path,
+    ({ ctx }) => auditView(ctx, lang, 200, 1, 'not_found', NO_AUDIT_FILTER, {}),
+    'admin.audit',
+  )
   routes.post(
     path,
     async ({ ctx, body }) => {
       const form = await auditFilterForm(ctx.db, body, lang)
-      if (!form.ok) return auditView(ctx, lang, 422, 1, NO_AUDIT_FILTER, form.values)
-      return auditView(ctx, lang, 200, 1, form.filter, form.values)
+      if (!form.ok)
+        return auditView(ctx, lang, 422, 1, 'last', NO_AUDIT_FILTER, form.values, form.errors)
+      return auditView(ctx, lang, 200, pageField(body), 'last', form.filter, form.values)
     },
     'admin.audit',
   )
@@ -175,7 +210,7 @@ function registerAudit(routes: RouteTable, lang: CoreLang): void {
       const n = pageOf(params.n)
       return n === null
         ? Promise.resolve(notFoundIn(ctx, lang))
-        : auditView(ctx, lang, 200, n, NO_AUDIT_FILTER, {})
+        : auditView(ctx, lang, 200, n, 'not_found', NO_AUDIT_FILTER, {})
     },
     'admin.audit',
   )

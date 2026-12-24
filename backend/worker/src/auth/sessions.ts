@@ -119,8 +119,10 @@ export async function sessionOf(
       role: row.a_role,
       signIn: row.a_sign_in ?? '',
       email: row.a_email,
-      nameFa: row.a_name_fa ?? '',
-      nameEn: row.a_name_en ?? '',
+      // (cr-8-sit4-functional-2, R58) The banner names the person: the login's own name, else
+      // the name on its own record (signIn stays the last fallback, in portalChrome).
+      nameFa: row.a_name_fa || row.a_self_name,
+      nameEn: row.a_name_en || row.a_self_name,
       actingAs: row.acting_as,
       actingSince: row.acting_since,
       admin: { signIn: row.sign_in, nameFa: row.name_fa, nameEn: row.name_en },

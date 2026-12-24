@@ -51,6 +51,9 @@ export type AuditAction =
   | 'closure_reopen'
   | 'hours_set'
   | 'request_mark'
+  // (1.12.0, change request request-edit-delete-audit) a request corrected or deleted by staff.
+  | 'request_edit'
+  | 'request_delete'
   // cr-8-T38: the users table exported (R84, R88); fields name the filters used.
   | 'users_export'
 
