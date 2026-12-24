@@ -1,6 +1,7 @@
 // The clean-up deletes (R37; architecture section 4; ported from backend/src/db/cleanup.ts), as
 // one batch: all or none. Counts only; never a row's content.
 import type { D1Database } from '../bindings.js'
+import { BOOKING_DEPENDENTS, bookingDependents } from './staff-records.js'
 
 export interface CleanupCounts {
   bookings: number
@@ -24,7 +25,11 @@ export async function deleteExpired(
     started: number
   },
 ): Promise<CleanupCounts> {
-  const [requests, bookings, attempts, sessions] = await db.batch([
+  const expired = 'SELECT id FROM booking WHERE ends_at < ?1 AND patient_id IS NULL'
+  const results = await db.batch([
+    // (bug cr-8-sit6-regression-4) What references an expired booking goes first, in the
+    // same batch, or one fee mark would stop the whole clean-up.
+    ...bookingDependents(db, expired, cutoffs.booking),
     db
       .prepare(
         `DELETE FROM request
@@ -43,6 +48,7 @@ export async function deleteExpired(
       )
       .bind(cutoffs.staffIdle, cutoffs.patientIdle, cutoffs.started),
   ])
+  const [requests, bookings, attempts, sessions] = results.slice(BOOKING_DEPENDENTS)
   return {
     bookings: bookings?.meta.changes ?? 0,
     requests: requests?.meta.changes ?? 0,
