@@ -413,6 +413,12 @@ const routes = [
       ),
   },
   {
+    // cr-8-T39 part 2: the current month's figures over the diary above (SQL aggregates only).
+    name: 'GET /staff/admin/figures/ (staff)',
+    setup: staffDiary,
+    make: (s) => request('GET', '/staff/admin/figures/', undefined, { cookie: s.cookie }),
+  },
+  {
     name: 'GET /staff/patients/new/ (staff)',
     setup: staffDiary,
     make: (s) => request('GET', '/staff/patients/new/', undefined, { cookie: s.cookie }),
