@@ -12,7 +12,6 @@ import {
   type CoreLang,
   type DayRowVM,
   type FormState,
-  type FormValues,
   type PatientRowVM,
   type PortalChromeVM,
   type RequestRowVM,
@@ -1491,7 +1490,7 @@ function noteStates(
             care(
               true,
               formOf<'withdrawn'>({
-                values: { edit: '302', text: '   ' } as FormValues,
+                values: { edit: '302', text: '   ' },
                 errors: [{ field: 'text', code: 'required' }],
               }),
             ),
@@ -1507,7 +1506,7 @@ function noteStates(
           vm('assistant', {
             section: 'talk',
             form: formOf({
-              values: { edit: '331', text: '' } as FormValues,
+              values: { edit: '331', text: '' },
               errors: [{ field: 'text', code: 'required' }],
             }),
             messages: [
@@ -1948,7 +1947,7 @@ function moneyStates(
                   pay_method: '',
                   receipt: '',
                   note: '',
-                } as FormValues,
+                },
                 errors: [{ field: 'amount', code: 'required' }],
               }),
             ),
