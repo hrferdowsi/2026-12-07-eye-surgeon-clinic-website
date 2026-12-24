@@ -17,6 +17,7 @@ import {
   mobile,
   newPatient,
   newStaff,
+  onToday,
   otpIn,
   patientByLast,
   q,
@@ -70,7 +71,7 @@ test('BA-62: a booking without a record is sent to the link page, cannot be "see
 test('BA-63: the record made at check-in is linked, checked in and given a login shown once; a similar record is offered first', async () => {
   const desk = await assistant()
   const old = await newPatient(desk)
-  const b = await guestBooking(`Sample ${word()}`, old.tel)
+  const b = onToday(await guestBooking(`Sample ${word()}`, old.tel))
   const path = `/staff/bookings/${String(b.id)}/new-patient/`
   const last = b.name.split(' ')[1] ?? ''
   const fields = { first: 'Sample', last, tel: b.tel, consent: 'on', login: 'new' }
@@ -97,7 +98,7 @@ test('BA-63: the record made at check-in is linked, checked in and given a login
 test('BA-63: for a child, the record made at check-in is linked to the guardian\u2019s login', async () => {
   const desk = await assistant()
   const parent = await newPatient(desk, { login: 'new' })
-  const b = await guestBooking()
+  const b = onToday(await guestBooking())
   const last = b.name.split(' ')[1] ?? ''
   const made = await desk.post(`/staff/bookings/${String(b.id)}/new-patient/`, {
     first: 'Sample',

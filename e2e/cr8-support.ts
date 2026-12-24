@@ -379,3 +379,14 @@ export async function officeBooking(name = `Sample ${word()}`, tel = mobile()): 
   }
   throw new Error('no free time after 12 tries')
 }
+
+/** The booking moved to the server's "today", early in the morning, at a time made from its id so
+ *  no two tests share it. A record made at check-in checks a booking in only on its own day (R70,
+ *  contract 1.19.0; bug cr-8-functional-p1-01). */
+export function onToday(b: Booking): Booking {
+  const at = Date.parse(`${SERVER_TODAY}T05:00:00+03:30`) / 1000 + b.id
+  sql(
+    `UPDATE booking SET starts_at = ${String(at)}, ends_at = ${String(at + 1)} WHERE id = ${String(b.id)}`,
+  )
+  return { ...b, date: SERVER_TODAY, time: '05:00' }
+}
