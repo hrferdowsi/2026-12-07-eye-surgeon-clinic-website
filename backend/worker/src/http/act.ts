@@ -23,6 +23,7 @@ import {
   actReasonStatement,
   actEndStatement,
   actStartStatement,
+  displayName,
   loginById,
   type ActableLoginRow,
 } from '../db/index.js'
@@ -43,7 +44,8 @@ const instant = (seconds: number) => toInstant(new Date(seconds * 1000))
 function userRow(r: ActableLoginRow, lang: CoreLang): UserRowVM {
   return {
     id: r.id,
-    name: (lang === 'fa' ? r.name_fa : r.name_en) || r.sign_in,
+    // (cr-8-sit4-functional-2) Own name, else its own record's, else its sign-in.
+    name: displayName(r, lang),
     role: r.role,
     title: r.title,
     signIn: r.sign_in,

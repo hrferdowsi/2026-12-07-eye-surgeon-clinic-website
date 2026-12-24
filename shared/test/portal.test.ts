@@ -6,6 +6,7 @@ import {
   feeForm,
   fromJalali,
   hoursForm,
+  hoursTime,
   isJalaliLeapYear,
   jalaliOf,
   mergeForm,
@@ -383,5 +384,55 @@ describe('portal configuration', () => {
     expect(config.portal.follow_up_days).toEqual([1, 7, 30, 90])
     expect(config.portal.urgent_line.fa).toContain('{phone}')
     expect(LIMITS.portalBodyBytes).toBe(65_536)
+  })
+})
+
+describe('hoursForm (1.14.0: bugs cr-8-sit5-accessibility-1, -regression-3, -mobile-2)', () => {
+  it('reads a time typed with a number pad, a dot or Persian digits', () => {
+    expect(hoursTime('16:00')).toBe('16:00')
+    expect(hoursTime('1600')).toBe('16:00')
+    expect(hoursTime('930')).toBe('09:30')
+    expect(hoursTime('9:30')).toBe('09:30')
+    expect(hoursTime('۱۶۰۰')).toBe('16:00')
+    expect(hoursTime('16.30')).toBe('16:30')
+    expect(hoursTime('25:99')).toBeNull()
+    expect(hoursTime('2460')).toBeNull()
+    expect(hoursTime('x')).toBeNull()
+  })
+
+  it('saves hours typed without a colon', () => {
+    const r = hoursForm({ sat_opens: '1600', sat_closes: '۱۹۰۰', slot_minutes: '15' })
+    expect(r.ok && r.data).toEqual({
+      hours: [{ day: 'sat', opens: '16:00', closes: '19:00' }],
+      slotMinutes: 15,
+    })
+  })
+
+  it('refills every field as typed and names the field in error', () => {
+    const r = hoursForm({
+      sat_opens: '25:99',
+      sat_closes: '19:00',
+      sun_opens: '16:00',
+      mon_opens: '18:00',
+      mon_closes: '17:00',
+      slot_minutes: 'x',
+    })
+    expect(r.ok).toBe(false)
+    if (r.ok) return
+    expect(r.values).toMatchObject({
+      sat_opens: '25:99',
+      sat_closes: '19:00',
+      sun_opens: '16:00',
+      sun_closes: '',
+      mon_opens: '18:00',
+      mon_closes: '17:00',
+      slot_minutes: 'x',
+    })
+    expect(r.errors).toEqual([
+      { field: 'sat_opens', code: 'invalid' },
+      { field: 'sun_closes', code: 'required' },
+      { field: 'mon_closes', code: 'invalid' },
+      { field: 'slot_minutes', code: 'invalid' },
+    ])
   })
 })

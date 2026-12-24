@@ -113,24 +113,42 @@ export function lockMarkStatement(
     .bind(`locked|${perClient}`, window.at, window.since)
 }
 
+/** (cr-8-sit4-performance-1) The subject of a lock row: the id of the login a pause row's typed
+ *  sign-in named, so the users table reads who is locked with no hashing. Ids sort between
+ *  `lock|` and `lock}`, so the read is a range on the index attempt_subject. */
+export const LOCK_PREFIX = 'lock|'
+const lockOf = (loginId: number): string => `${LOCK_PREFIX}${String(loginId)}`
+
 /** R55, after a wrong password: count it for the login as typed from all clients (`all`) and,
  *  when that makes `max` after `since`, write a pause row (takeSignInPlace reads it). For the
- *  caller's batch, beside its audit line. The same for a login that exists and one that does not. */
+ *  caller's batch, beside its audit line. The same for a login that exists and one that does not.
+ *  (cr-8-sit4-performance-1) When the typed sign-in is a login's (`loginId`, already read by the
+ *  caller), a lock row with its id is written under the same condition; nothing reads it to
+ *  decide a sign-in, so every answer stays the same whether or not the login exists. */
 export function wrongSignInStatements(
   db: D1Database,
   all: string,
   window: { at: number; since: number; max: number },
+  loginId: number | null,
 ): D1PreparedStatement[] {
+  const whenPaused = `WHERE (SELECT count(*) FROM attempt
+           WHERE kind = 'sign-in' AND subject = ?1 AND at > ?4) >= ?5`
   return [
     db
       .prepare("INSERT INTO attempt (kind, subject, at) VALUES ('sign-in', ?1, ?2)")
       .bind(all, window.at),
     db
-      .prepare(
-        `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?2, ?3
-         WHERE (SELECT count(*) FROM attempt WHERE kind = 'sign-in' AND subject = ?1 AND at > ?4) >= ?5`,
-      )
+      .prepare(`INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?2, ?3 ${whenPaused}`)
       .bind(all, pauseOf(all), window.at, window.since, window.max),
+    ...(loginId === null
+      ? []
+      : [
+          db
+            .prepare(
+              `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?2, ?3 ${whenPaused}`,
+            )
+            .bind(all, lockOf(loginId), window.at, window.since, window.max),
+        ]),
   ]
 }
 
@@ -301,6 +319,8 @@ export interface SessionRow {
   a_name_fa: string | null
   a_name_en: string | null
   a_status: 'active' | 'disabled' | null
+  /** (cr-8-sit4-functional-2) While acting: the name on the acted-as login's own record, or ''. */
+  a_self_name: string
 }
 
 export function sessionInsertStatement(
@@ -321,7 +341,7 @@ export function sessionByHash(db: D1Database, hash: string): Promise<SessionRow 
     `SELECT s.id, s.account_id, s.csrf, s.created_at, s.last_seen_at, s.acting_as, s.acting_since,
        l.role, l.sign_in, l.email, l.name_fa, l.name_en, l.must_change, l.status,
        a.role AS a_role, a.sign_in AS a_sign_in, a.email AS a_email, a.name_fa AS a_name_fa,
-       a.name_en AS a_name_en, a.status AS a_status
+       a.name_en AS a_name_en, a.status AS a_status, ${selfNameSql('s.acting_as')} AS a_self_name
      FROM session s JOIN login l ON l.id = s.account_id
        LEFT JOIN login a ON a.id = s.acting_as
      WHERE s.token_hash = ?1`,
@@ -370,6 +390,25 @@ export interface ActableLoginRow {
   title: 'doctor' | 'optometrist' | null
   /** The patient numbers linked to the login, comma-separated, or null. */
   linked: string | null
+  /** (cr-8-sit4-functional-2) The name on its own record, or ''. */
+  self_name: string
+}
+
+/** (cr-8-sit4-functional-2, R84, R58) The name on a login's own (self-linked) record, '' when it
+ *  has none (a staff login, or a guardian-only login). `login` is the SQL of the login's id. Read
+ *  through the unique index login_patient_one_self. */
+export const selfNameSql = (login: string): string =>
+  `coalesce((SELECT trim(p.first_name || ' ' || p.last_name) FROM login_patient lp
+     JOIN patient p ON p.id = lp.patient_id
+     WHERE lp.login_id = ${login} AND lp.relationship = 'self'), '')`
+
+/** A login's display name (tech lead's decision, cr-8 cycle 10): its own name in the page's
+ *  language, else the name on its own record, else its sign-in. */
+export function displayName(
+  r: { name_fa: string; name_en: string; self_name: string; sign_in: string },
+  lang: 'fa' | 'en',
+): string {
+  return (lang === 'fa' ? r.name_fa : r.name_en) || r.self_name || r.sign_in
 }
 
 /** (cr-8-T16) The logins an admin may act as: active and not an admin's, staff first, then
@@ -386,7 +425,7 @@ export const ACTABLE_SQL = `WITH chosen AS MATERIALIZED (
        ORDER BY role = 'patient', last_sign_in_at IS NULL, last_sign_in_at DESC, id LIMIT ?1
      )
      SELECT c.id, c.sign_in, c.email, c.role, c.name_fa, c.name_en, c.status, c.created_at,
-       c.last_sign_in_at, d.title,
+       c.last_sign_in_at, d.title, ${selfNameSql('c.id')} AS self_name,
        (SELECT group_concat(n.number) FROM login_patient lp
           JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = c.id) AS linked
      FROM chosen c LEFT JOIN doctor d ON d.login_id = c.id

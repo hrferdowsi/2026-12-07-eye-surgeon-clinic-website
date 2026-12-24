@@ -143,4 +143,34 @@ describe('cr-8-sit3-pen-01: staff writes on the calendar and requests are audite
       { action: 'request_mark', ...who, fields: 'status' },
     ])
   })
+
+  it('P14 (1.12.0): acting as the assistant, correcting a request writes request_edit with the field names only and deleting it writes request_delete; both name the assistant and the admin', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    const request = await addRequest(admin.db)
+    const act = await admin.post('/staff/admin/act/', {
+      login: String(assistant.loginId),
+      reason: 'Checking the request list',
+    })
+    expect(act.statusCode).toBe(303)
+    const start = await lastAuditId(admin)
+    const edited = await admin.post(`/staff/requests/${String(request)}/edit/`, {
+      name: 'Sample Corrected',
+      tel: '0912 000 0013',
+      note: 'Sample note',
+    })
+    expect(edited.statusCode).toBe(303)
+    expect((await admin.post(`/staff/requests/${String(request)}/delete/`)).statusCode).toBe(303)
+    // A second delete finds nothing and writes nothing.
+    expect((await admin.post(`/staff/requests/${String(request)}/delete/`)).statusCode).toBe(404)
+
+    const who = { actor: assistant.loginId, acting_admin: admin.loginId }
+    const lines = await linesAfter(admin, start)
+    expect(lines).toEqual([
+      { action: 'request_edit', ...who, fields: 'name,phone,note' },
+      { action: 'request_delete', ...who, fields: '' },
+    ])
+    expect(JSON.stringify(lines)).not.toContain('Sample')
+    expect(JSON.stringify(lines)).not.toContain('0013')
+  })
 })

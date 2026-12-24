@@ -273,6 +273,38 @@ async function staffDiary() {
   return { cookie: `session=${token}`, day, pass }
 }
 
+/** (cr-8-sit4-performance-1) The staff diary's admin, 3 000 patient logins, and a live R55 pause:
+ *  one for a made-up name and one for a login's email, with its lock row (db/staff.ts). Before the
+ *  fix, any live pause row made the users page hash every login's sign-in forms. */
+async function usersWithPause() {
+  const state = await staffDiary()
+  const now = Math.floor(NOW_MS / 1000)
+  const made = await db
+    .prepare("SELECT count(*) AS n FROM login WHERE email LIKE 'many%@example.test'")
+    .first()
+  for (let start = 0; made.n === 0 && start < 3000; start += 100) {
+    await db.batch(
+      Array.from({ length: 100 }, (_, i) =>
+        db
+          .prepare(
+            `INSERT INTO login (sign_in, role, email, name_fa, name_en, password_hash, created_at)
+             VALUES (?1, 'patient', ?2, '', 'Sample Many', 'x', ?3)`,
+          )
+          .bind(String(3_900_000 + start + i), `many${String(start + i)}@example.test`, now),
+      ),
+    )
+  }
+  const locked = await db.prepare("SELECT id FROM login WHERE email = 'many7@example.test'").first()
+  await db.batch(
+    ['pause|bench-nobody', 'pause|bench-many7', `lock|${String(locked.id)}`].map((subject) =>
+      db
+        .prepare("INSERT INTO attempt (kind, subject, at) VALUES ('sign-in', ?1, ?2)")
+        .bind(subject, now - 60),
+    ),
+  )
+  return state
+}
+
 const routes = [
   { name: 'GET / (static passthrough)', make: () => request('GET', '/') },
   { name: 'GET /booking/ (fa, 45 days)', make: () => request('GET', '/booking/') },
@@ -363,6 +395,22 @@ const routes = [
     name: 'GET /staff/admin/users/new/ (staff)',
     setup: staffDiary,
     make: (s) => request('GET', '/staff/admin/users/new/', undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'GET /staff/admin/users/ (staff, 3000 logins, pause)',
+    setup: usersWithPause,
+    make: (s) => request('GET', '/staff/admin/users/', undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'POST /staff/admin/users/export/ (staff, pause)',
+    setup: usersWithPause,
+    make: (s) =>
+      request(
+        'POST',
+        '/staff/admin/users/export/',
+        { csrf: 'bench-csrf' },
+        { cookie: s.cookie, origin: 'http://localhost' },
+      ),
   },
   {
     name: 'GET /staff/patients/new/ (staff)',

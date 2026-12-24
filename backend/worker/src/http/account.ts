@@ -226,11 +226,12 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
         )
         if (!right) {
           await ctx.db.batch(
-            wrongSignInStatements(ctx.db, subjects.all, {
-              at: ctx.now,
-              since: ctx.now - SIGN_IN_PAUSE.seconds,
-              max: SIGN_IN_PAUSE.max,
-            }),
+            wrongSignInStatements(
+              ctx.db,
+              subjects.all,
+              { at: ctx.now, since: ctx.now - SIGN_IN_PAUSE.seconds, max: SIGN_IN_PAUSE.max },
+              login.id,
+            ),
           )
           return again([{ field: 'current', code: 'invalid' }])
         }
