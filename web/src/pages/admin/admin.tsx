@@ -225,6 +225,108 @@ export function Date3({
   )
 }
 
+/** A sign-in that is a number (a patient number): written in the page's digits. */
+const NUMBER = /^[0-9]+$/
+
+/** The users row's own login: the admin's row has no close button (1.18.0, mockup #users). */
+const isMe = (s: StaffView, r: UserRowVM) => {
+  const me = s.portal?.me.signIn ?? ''
+  return me !== '' && (r.signIn === me || r.email === me)
+}
+
+/** (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1; R54, R58; admin.fa.html#users) A row's
+ *  actions: "Work as them" opens the act page with this login chosen (open non-admin rows);
+ *  "New password" is the one-time password form with its tick, sent with `from=users` so its
+ *  422 is this page with only this row's form open; close or reopen, never on the own row. */
+function RowActions({ vm, r }: { vm: AdminUsersVM; r: UserRowVM }): ReactElement | null {
+  const s = useStaff()
+  const u = adminDict(s.lang).users
+  const csrf = vm.chrome.csrf
+  const open = r.status !== 'disabled'
+  const me = isMe(s, r)
+  const id = `pw-${String(r.id)}`
+  const refused = vm.form?.values.login === String(r.id)
+  const f: StaffForm = {
+    prefix: id,
+    values: {},
+    errors: refused ? (vm.form?.errors.filter((e) => e.field === 'checked') ?? []) : [],
+    messages: { checked: { required: s.t.rec.issueError } },
+  }
+  const tickErr = f.errors.length > 0
+  const name = `u-${String(r.id)}`
+  if (!open && me) return null
+  return (
+    <div className="btn-row uacts">
+      {open && r.role !== 'admin' && !me ? (
+        <a
+          className="btn btn--quiet btn--s"
+          href={`${portalPaths.admin.act(s.lang)}${String(r.id)}/`}
+          aria-describedby={name}
+        >
+          {u.actAs}
+        </a>
+      ) : null}
+      {open && !me ? (
+        <details className="more issue" open={refused ? true : undefined}>
+          <summary className="btn btn--quiet btn--s" aria-describedby={name}>
+            {u.password}
+          </summary>
+          <form
+            className="form issue__form"
+            method="post"
+            action={portalPaths.staff.loginPassword(s.lang, r.id)}
+            noValidate
+          >
+            <Csrf value={csrf} />
+            <input type="hidden" name="from" value="users" />
+            {vm.form === undefined || vm.form.token === '' ? null : (
+              <input type="hidden" name="form_token" value={vm.form.token} />
+            )}
+            {refused ? <Summary f={f} /> : null}
+            <p className="small" id={`${id}-note`}>
+              {u.passwordNote}
+            </p>
+            <div className="field">
+              <label className="choice choice--plain">
+                <input
+                  type="checkbox"
+                  name="checked"
+                  value="yes"
+                  id={`${id}-checked`}
+                  required
+                  aria-invalid={tickErr ? true : undefined}
+                  aria-describedby={tickErr ? `${id}-checked-e` : undefined}
+                />
+                <span>{r.role === 'patient' ? s.t.rec.issueTick : u.staffTick}</span>
+              </label>
+              <FieldErr f={f} field="checked" />
+            </div>
+            <div className="btn-row">
+              <button
+                className="btn btn--s"
+                type="submit"
+                data-sending={s.t.sending}
+                aria-describedby={`${id}-note`}
+              >
+                {s.t.rec.issueDo}
+              </button>
+            </div>
+          </form>
+        </details>
+      ) : null}
+      {me ? null : (
+        <ActionForm
+          action={portalPaths.admin.user(s.lang, r.id, open ? 'disable' : 'enable')}
+          csrf={csrf}
+          label={open ? u.disable : u.enable}
+          className="btn btn--quiet btn--s"
+          describedBy={name}
+        />
+      )}
+    </div>
+  )
+}
+
 /** S60, DS-80: the users table with its filters, export and pages. */
 export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
   const s = useStaff()
@@ -260,6 +362,11 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
           {u.newUser}
         </a>
       </div>
+      {vm.form?.problem == null ? null : (
+        <Notice danger role="alert" focus>
+          <p>{u.problems[vm.form.problem]}</p>
+        </Notice>
+      )}
       <form className="filters" method="post" action={action} noValidate aria-label={u.title}>
         <Csrf value={csrf} />
         <Summary f={f} />
@@ -311,7 +418,7 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
           {u.show}
         </button>
       </form>
-      <form method="post" action={portalPaths.admin.export(s.lang)}>
+      <form className="export" method="post" action={portalPaths.admin.export(s.lang)}>
         <Csrf value={csrf} />
         <Kept filter={vm.filter} />
         <button className="btn btn--line btn--s" type="submit">
@@ -345,17 +452,20 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
             </thead>
             <tbody>
               {vm.rows.map((r) => (
-                <tr key={r.id}>
-                  <th scope="row">
+                <tr key={r.id} data-row={r.id}>
+                  <th scope="row" id={`u-${String(r.id)}`}>
                     <bdi>{r.name}</bdi>
                   </th>
                   <td>{roleName(s, w, r)}</td>
                   <td>
-                    <bdi>{s.digits(r.signIn)}</bdi>
-                    {r.email === '' ? null : (
+                    {/* (bug cr-8-sit10-functional-4) Page digits for a number, never in an email. */}
+                    <bdi dir={NUMBER.test(r.signIn) ? undefined : 'ltr'}>
+                      {NUMBER.test(r.signIn) ? s.digits(r.signIn) : r.signIn}
+                    </bdi>
+                    {r.email === '' || r.email === r.signIn ? null : (
                       <>
                         <br />
-                        <bdi>{r.email}</bdi>
+                        <bdi dir="ltr">{r.email}</bdi>
                       </>
                     )}
                   </td>
@@ -386,16 +496,7 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                   <td>{day(r.createdAt)}</td>
                   <td>{r.lastSignInAt === null ? u.never : day(r.lastSignInAt)}</td>
                   <td>
-                    <ActionForm
-                      action={portalPaths.admin.user(
-                        s.lang,
-                        r.id,
-                        r.status === 'disabled' ? 'enable' : 'disable',
-                      )}
-                      csrf={csrf}
-                      label={r.status === 'disabled' ? u.enable : u.disable}
-                      className="btn btn--quiet btn--s"
-                    />
+                    <RowActions vm={vm} r={r} />
                   </td>
                 </tr>
               ))}

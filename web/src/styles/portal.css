@@ -584,6 +584,13 @@ html[lang='en'] .signin bdi {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* (cr-8 cycle 16) the same for a name in a row's title (a visit's doctor) and in an h3: a <bdi>
+   is nowrap site-wide, so a long name wraps at 200% text on 360 px (DS-52). */
+.staff .row__name bdi,
+.staff h3 bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* (cr-8) the day list's date and doctor: folded away so the first visit is near the top of a phone screen. No script. */
 .more > summary {
   display: inline-flex;
@@ -1020,4 +1027,38 @@ p.people__card {
    a heading is not set against the table or box beside it */
 .staff-main > :is(section.stack, form.stack, .tblwrap):not(:first-child) {
   margin-block-start: 24px;
+}
+/* (bug cr-8-sit10-mobile-6) In the users filters each date keeps day, month and year together
+   from 360 to 412 px: a date group takes a row of its own on a phone, never half of one. */
+.filters > fieldset.field {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+}
+.filters + .export {
+  margin-block-start: 12px;
+}
+/* (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1) a users row's actions; the opened
+   "New password" form takes the cell's whole width. */
+.uacts {
+  gap: 4px 8px;
+}
+.tbl .uacts > a,
+.tbl .uacts summary,
+.tbl .uacts > .act .btn {
+  white-space: nowrap;
+}
+.uacts > .issue[open] {
+  flex-basis: 100%;
+}
+.uacts .issue__form {
+  min-width: min(20rem, 70vw);
+  white-space: normal;
+}
+/* (cr-8-T43) the requests to the admin behind their disclosures (staff.fa.html#ask-admin) */
+.raise[open] {
+  flex-basis: 100%;
+}
+.raise > .form {
+  margin-block-start: 8px;
+  max-width: 36rem;
 }

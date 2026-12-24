@@ -20,6 +20,7 @@ import {
   type StaffRecordVM,
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
+import { Icon } from '../../components/icons.js'
 import { PatientNo } from '../../components/portal-chrome.js'
 import { adminDict } from '../../i18n/admin.js'
 import { admin2Dict, type Admin2Dict } from '../../i18n/admin-2.js'
@@ -60,6 +61,205 @@ const formOf = (
   errors: readonly FieldError[],
   messages: StaffForm['messages'],
 ): StaffForm => ({ prefix, values, errors, messages })
+
+// ---------- Raising a request to the admin (cr-8-T43; S48, S57; R81) ----------
+
+type RaiseKind = 'general' | 'archive' | 'delete' | 'merge'
+
+/** (cr-8-T43; staff.fa.html#ask-admin, #my-reqs; R81, BA-74) One request to the admin behind
+ *  its disclosure: "delete" (archive or delete this record), "merge" (with the other number) or
+ *  a general request, each with a reason. It posts to /staff/admin-requests/; a 422 is the
+ *  requests page with this form open, its summary and what was typed (contract 1.18.0). */
+export function RaiseForm({
+  prefix,
+  label,
+  kinds,
+  patient,
+  csrf,
+  values = {},
+  errors = [],
+}: {
+  prefix: string
+  label: string
+  /** `['archive', 'delete']` is one form with the choice; any other is one kind, sent hidden. */
+  kinds: readonly RaiseKind[]
+  /** The record's id, for every kind but general. */
+  patient: string | null
+  csrf: string
+  values?: FormValues
+  errors?: readonly FieldError[]
+}): ReactElement {
+  const s = useStaff()
+  const w = admin2Dict(s.lang)
+  const r = w.raise
+  const f = formOf(prefix, values, errors, r.errors)
+  const refused = errors.length > 0
+  const sentKind = typeof values.kind === 'string' ? values.kind : ''
+  const chosen = kinds.includes(sentKind as RaiseKind) ? sentKind : kinds[0]
+  const kindErr = errors.some((e) => e.field === 'kind')
+  const reasonErr = invalid(f, 'reason')
+  const otherErr = invalid(f, 'other_patient')
+  return (
+    <details className="more raise" open={refused ? true : undefined}>
+      <summary className="btn btn--line btn--s">{label}</summary>
+      <form
+        className="form"
+        method="post"
+        action={portalPaths.staff.adminRequests(s.lang)}
+        noValidate
+        aria-label={label}
+      >
+        <Csrf value={csrf} />
+        {patient === null ? null : <input type="hidden" name="patient" value={patient} />}
+        <Summary f={f} />
+        {kinds.length > 1 ? (
+          <fieldset
+            className="field"
+            id={fid(f, 'kind')}
+            tabIndex={kindErr ? -1 : undefined}
+            aria-describedby={kindErr ? `${fid(f, 'kind')}-e` : undefined}
+          >
+            <legend className="label">{r.which}</legend>
+            <div className="choices">
+              {kinds.map((k) => (
+                <label className="choice" key={k}>
+                  {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
+                  <input
+                    type="radio"
+                    name="kind"
+                    value={k}
+                    defaultChecked={chosen === k}
+                    aria-invalid={kindErr ? true : undefined}
+                  />
+                  {w.requests.kinds[k]}
+                </label>
+              ))}
+            </div>
+            <FieldErr f={f} field="kind" />
+          </fieldset>
+        ) : (
+          <input type="hidden" name="kind" value={chosen} />
+        )}
+        {chosen === 'merge' ? (
+          <div className="field">
+            <label className="label" htmlFor={fid(f, 'other_patient')}>
+              {r.other}
+            </label>
+            <input
+              className="input input--tel input--short"
+              id={fid(f, 'other_patient')}
+              name="other_patient"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={20}
+              required
+              defaultValue={val(f, 'other_patient')}
+              aria-invalid={otherErr['aria-invalid']}
+              aria-describedby={[`${fid(f, 'other_patient')}-h`, otherErr['aria-describedby']]
+                .filter(Boolean)
+                .join(' ')}
+            />
+            <p className="hint" id={`${fid(f, 'other_patient')}-h`}>
+              {r.otherHint}
+            </p>
+            <FieldErr f={f} field="other_patient" />
+          </div>
+        ) : null}
+        <div className="field">
+          <label className="label" htmlFor={fid(f, 'reason')}>
+            {r.reason}
+          </label>
+          <p className="sees" id={`${prefix}-sees`}>
+            <Icon name="user" />
+            {r.sees}
+          </p>
+          <textarea
+            className="input"
+            id={fid(f, 'reason')}
+            name="reason"
+            maxLength={1000}
+            required
+            defaultValue={val(f, 'reason')}
+            aria-invalid={reasonErr['aria-invalid']}
+            aria-describedby={[`${prefix}-sees`, reasonErr['aria-describedby']]
+              .filter(Boolean)
+              .join(' ')}
+          />
+          <FieldErr f={f} field="reason" />
+        </div>
+        {errors.some((e) => e.field === 'patient') ? <FieldErr f={f} field="patient" /> : null}
+        <div className="btn-row">
+          <button className="btn" type="submit" data-sending={s.t.sending}>
+            {r.send}
+          </button>
+        </div>
+      </form>
+    </details>
+  )
+}
+
+/** (cr-8-T43, S48) An assistant's requests on the record's details: delete (or archive) this
+ *  record, or merge it with another number. */
+export function RecordRaiseForms({ vm }: { vm: StaffRecordVM }): ReactElement | null {
+  const s = useStaff()
+  if (s.portal?.me.role !== 'assistant') return null
+  const r = admin2Dict(s.lang).raise
+  const pid = String(vm.patient.id)
+  return (
+    <div className="btn-row raise-row">
+      <RaiseForm
+        prefix="rq-del"
+        label={r.askDelete}
+        kinds={['archive', 'delete']}
+        patient={pid}
+        csrf={vm.chrome.csrf}
+      />
+      <RaiseForm
+        prefix="rq-mrg"
+        label={r.askMerge}
+        kinds={['merge']}
+        patient={pid}
+        csrf={vm.chrome.csrf}
+      />
+    </div>
+  )
+}
+
+/** The refused raise on the requests page (1.18.0): its kind's form, open, with what was sent. */
+function OwnRaise({ vm }: { vm: StaffAdminRequestsVM }): ReactElement {
+  const s = useStaff()
+  const w = admin2Dict(s.lang)
+  const v = vm.form.values
+  const errors = vm.form.errors.filter((e) =>
+    ['kind', 'reason', 'other_patient', 'patient'].includes(e.field),
+  )
+  const kind = typeof v.kind === 'string' ? v.kind : 'general'
+  const patient = typeof v.patient === 'string' && v.patient !== '' ? v.patient : null
+  const sent = errors.length > 0
+  const kinds: readonly RaiseKind[] =
+    !sent || patient === null || kind === 'general'
+      ? ['general']
+      : kind === 'merge'
+        ? ['merge']
+        : ['archive', 'delete']
+  const label =
+    kinds[0] === 'general'
+      ? w.raise.newRequest
+      : kinds[0] === 'merge'
+        ? w.raise.askMerge
+        : w.raise.askDelete
+  return (
+    <RaiseForm
+      prefix="rq-new"
+      label={label}
+      kinds={kinds}
+      patient={kinds[0] === 'general' ? null : patient}
+      csrf={vm.chrome.csrf}
+      values={sent ? v : {}}
+      errors={errors}
+    />
+  )
+}
 
 // ---------- Requests to the admin (DS-79) ----------
 
@@ -324,6 +524,8 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
   ) : (
     <StaffFrame chrome={vm.chrome} tab="adminRequests">
       <h1>{w.requests.titleOwn}</h1>
+      {/* (cr-8-T43, staff.fa.html#my-reqs) "New request"; a doctor raises only this kind. */}
+      <OwnRaise vm={vm} />
       {body}
     </StaffFrame>
   )
@@ -738,12 +940,13 @@ export function RecordAdminForms({
   if (!vm.admin) return null
   const w = admin2Dict(s.lang).record
   const archived = vm.patient.archived
-  const sent = form.values as Readonly<Record<string, unknown>>
-  // A refused archive or delete comes back with its errors; `op` says which, else the archive.
-  const refused = form.errors.some(
-    (e) => e.field === ('reason' as never) || e.field === ('sure' as never),
-  )
-  const opSent = sent.op === 'delete' || archived ? 'delete' : 'archive'
+  // A refused archive, restore or delete comes back with its errors and (change request
+  // admin-action-op, 1.18.0) `op`, the form it came from. Without `op` (an older answer) the
+  // guess stays: delete when the record is archived, else archive.
+  const refused = form.errors.some((e) => e.field === 'reason' || e.field === 'sure')
+  const op = form.values.op
+  const opSent =
+    op === 'archive' || op === 'restore' || op === 'delete' ? op : archived ? 'delete' : 'archive'
   const one = (op: 'archive' | 'restore' | 'delete') => {
     const mine = refused && op === opSent
     const f = formOf(`ad-${op}`, mine ? form.values : {}, mine ? form.errors : [], {
@@ -753,7 +956,7 @@ export function RecordAdminForms({
     const needs = op !== 'restore'
     const label = w[op]
     const reasonErr = invalid(f, 'reason')
-    const sureErr = f.errors.some((e) => e.field === ('sure' as never))
+    const sureErr = f.errors.some((e) => e.field === 'sure')
     return (
       <form
         className="form"

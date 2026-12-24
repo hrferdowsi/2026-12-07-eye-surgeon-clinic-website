@@ -66,7 +66,8 @@ describe('cr-8-T40, S60, DS-80: the users table', () => {
         /<div class="tblwrap" role="region" aria-labelledby="ut-c" tabindex="0"><table class="tbl"><caption id="ut-c">/,
       )
       expect(m.match(/<th scope="col">/g)?.length).toBe(8)
-      expect(m.match(/<th scope="row">/g)?.length).toBe(4)
+      // (cr-8 cycle 16) the admin's own row too; each row header is named by the row's actions
+      expect(m.match(/<th scope="row" id="u-\d+">/g)?.length).toBe(5)
     }
   })
   it('filters labelled above, sent by POST; "Export for Excel" is a button carrying the filter; the pager is small POST forms', () => {
@@ -81,7 +82,7 @@ describe('cr-8-T40, S60, DS-80: the users table', () => {
       for (const id of ['uf-q', 'uf-role', 'uf-status'])
         expect(m).toMatch(new RegExp(`<label class="label small" for="${id}">`))
       const exp = new RegExp(
-        `<form action="${portalPaths.admin.export(lang)}" method="post">(?:(?!</form>)[\\s\\S])*</form>`,
+        `<form class="export" action="${portalPaths.admin.export(lang)}" method="post">(?:(?!</form>)[\\s\\S])*</form>`,
       ).exec(m)?.[0]
       expect(exp).toContain(
         `<button class="btn btn--line btn--s" type="submit">${w.users.export}</button>`,

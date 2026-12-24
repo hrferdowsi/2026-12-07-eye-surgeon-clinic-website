@@ -15,8 +15,17 @@ import type { ReactElement } from 'react'
 import { Count } from '../../components/portal-chrome.js'
 import { Icon } from '../../components/icons.js'
 import { notesDict } from '../../i18n/notes.js'
-import { Csrf, StaffFrame, Summary } from './parts.js'
-import { Box, Controls, Head, Text, authorName, formOf, messageVersions } from './record-notes.js'
+import { Csrf, StaffFrame, Summary, type StaffForm } from './parts.js'
+import {
+  Box,
+  Controls,
+  Head,
+  Text,
+  authorName,
+  formOf,
+  messageVersions,
+  splitEdit,
+} from './record-notes.js'
 import { useStaff } from './view.js'
 
 const fullName = (p: PersonRef) => `${p.first} ${p.last}`
@@ -26,11 +35,14 @@ function Message({
   m,
   open,
   sees,
+  f,
 }: {
   m: StaffMessageVM
   /** On the Messages page, a link to the thread; in the thread, none. */
   open: boolean
   sees: string
+  /** (bug cr-8-sit10-functional-3) This message's refused edit: opens with its error. */
+  f?: StaffForm | undefined
 }): ReactElement {
   const s = useStaff()
   const { lang } = s
@@ -71,13 +83,15 @@ function Message({
       ) : null}
       {m.withdrawn ? null : (
         <Controls
-          id={`m-${String(m.id)}`}
+          // In the thread, the id splitEdit gives the refused edit's summary links.
+          id={`${open ? 'm' : 'th'}-${String(m.id)}`}
           text={m.text}
           can={m.can}
           edit={portalPaths.staff.message(lang, m.id, 'edit')}
           withdraw={portalPaths.staff.message(lang, m.id, 'withdraw')}
           versions={messageVersions(lang, m.id)}
           sees={sees}
+          f={f}
         />
       )}
     </li>
@@ -207,20 +221,26 @@ export function StaffThreadPage({ vm }: { vm: StaffThreadVM }): ReactElement {
   const s = useStaff()
   const { lang } = s
   const w = notesDict(lang)
-  const f = formOf(w, 'th', vm.form)
+  // (bug cr-8-sit10-functional-3, 1.18.0) A refused edit carries `form.values.edit`: its error
+  // opens that message's edit form, and the reply box stays clean.
+  const { box: f, editOf } = splitEdit(w, 'th', vm.form)
   const first = vm.messages[0]
   return (
     <StaffFrame chrome={vm.chrome} tab="messages">
       <p className="small">
         <a href={portalPaths.staff.messages(lang)}>{w.inbox.back}</a>
       </p>
-      <h1>{w.inbox.thread}</h1>
+      {/* (bug cr-8-sit10-accessibility-2) A new message opens its conversation: the page
+          changed, so focus goes to its heading (design-spec "Keyboard order"). */}
+      <h1 tabIndex={-1} data-focus={vm.chrome.notice === null ? undefined : 'heading'}>
+        {w.inbox.thread}
+      </h1>
       {vm.messages.length === 0 ? (
         <p className="soft">{w.inbox.none}</p>
       ) : (
         <ol className="entries">
           {vm.messages.map((m) => (
-            <Message key={m.id} m={m} open={false} sees="th-sees" />
+            <Message key={m.id} m={m} open={false} sees="th-sees" f={editOf(m.id)} />
           ))}
         </ol>
       )}
@@ -231,6 +251,8 @@ export function StaffThreadPage({ vm }: { vm: StaffThreadVM }): ReactElement {
           action={portalPaths.staff.messages(lang)}
           noValidate
           aria-labelledby="th-h"
+          data-staff-action=""
+          data-row="reply"
         >
           <Csrf value={vm.chrome.csrf} />
           <input type="hidden" name="thread" value={String(first.threadId)} />

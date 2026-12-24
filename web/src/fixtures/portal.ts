@@ -941,6 +941,19 @@ function bookStates(
       render: (r, lang) => r.portal.record(record(lang, { messages: [], shared: [] })),
     },
     {
+      id: 'record-withdrawn-question',
+      label:
+        'bug cr-8-sit10-functional-1 (R77, DS-74): a question the office withdrew waits for nothing',
+      render: (r, lang) =>
+        r.portal.record(
+          record(lang, {
+            messages: record(lang).messages.map((m) =>
+              m.isQuestion ? { ...m, withdrawn: true, text: '' } : m,
+            ),
+          }),
+        ),
+    },
+    {
       id: 'record-refused',
       label: 'cr-8-T28: the reply refused (empty)',
       render: (r, lang) =>
