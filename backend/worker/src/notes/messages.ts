@@ -50,7 +50,10 @@ const MESSAGE = `SELECT m.id, m.thread_id, m.patient_id, m.sender, m.acting_admi
   FROM staff_message m JOIN staff_message r ON r.id = coalesce(m.thread_id, m.id)`
 
 /** The threads `rd` may read (each as its first message, `unread` when any message in it is),
- *  latest activity first; only those on `patient` when given. */
+ *  latest activity first; only those on `patient` when given. One query (cr-8-sit8-performance-1):
+ *  the 50 threads are chosen first, each by one seek of `staff_message_root` (migration 0008),
+ *  and `unread` is worked out for those 50 only. `+r.id` keeps SQLite on that index: with a bare
+ *  `r.id` (the rowid) it scans the table instead. */
 export function threadsFor(
   db: D1Database,
   rd: Reader,
@@ -58,15 +61,19 @@ export function threadsFor(
 ): Promise<StaffMessageRow[]> {
   return all<StaffMessageRow>(
     db,
-    `SELECT r.id, r.thread_id, r.patient_id, r.sender, r.acting_admin, r.addressee, r.text,
+    `WITH t AS (
+       SELECT r.id, (SELECT max(m.created_at) FROM staff_message m
+           WHERE coalesce(m.thread_id, m.id) = +r.id) AS last_at
+       FROM staff_message r
+       WHERE r.thread_id IS NULL AND ${READABLE_ROOT} AND (?3 IS NULL OR r.patient_id = ?3)
+       ORDER BY last_at DESC, r.id DESC
+       LIMIT ${String(MESSAGES_MAX)})
+     SELECT r.id, r.thread_id, r.patient_id, r.sender, r.acting_admin, r.addressee, r.text,
        r.created_at, r.edited_at, r.withdrawn_at,
-       EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = r.id
+       EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = +r.id
          AND m.withdrawn_at IS NULL AND ${UNREAD}) AS unread
-     FROM staff_message r
-     WHERE r.thread_id IS NULL AND ${READABLE_ROOT} AND (?3 IS NULL OR r.patient_id = ?3)
-     ORDER BY (SELECT max(m.created_at) FROM staff_message m
-       WHERE coalesce(m.thread_id, m.id) = r.id) DESC, r.id DESC
-     LIMIT ${String(MESSAGES_MAX)}`,
+     FROM t JOIN staff_message r ON r.id = t.id
+     ORDER BY t.last_at DESC, t.id DESC`,
     rd.login,
     rd.admin ? 1 : 0,
     patient,
@@ -77,7 +84,8 @@ export function threadsFor(
 export function threadOf(db: D1Database, tid: number, rd: Reader): Promise<StaffMessageRow[]> {
   return all<StaffMessageRow>(
     db,
-    `${MESSAGE} WHERE r.id = ?3 AND r.thread_id IS NULL AND ${READABLE_ROOT}
+    `${MESSAGE} WHERE r.id = ?3 AND coalesce(m.thread_id, m.id) = ?3 AND r.thread_id IS NULL
+       AND ${READABLE_ROOT}
      ORDER BY m.created_at, m.id LIMIT ${String(MESSAGES_MAX)}`,
     rd.login,
     rd.admin ? 1 : 0,

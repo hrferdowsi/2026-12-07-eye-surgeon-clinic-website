@@ -21,6 +21,7 @@ import {
   changeRowsOf,
   decideStatements,
   filterOf,
+  losesLastContact,
   raiseStatements,
   requestById,
   requestsFor,
@@ -172,6 +173,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
         other = await patientIdByNumber(ctx.db, d.otherPatient)
         if (other === null) return notFoundIn(ctx, lang)
       }
+      // (contract 1.16.0, bug cr-8-sit8-functional-4) A record is not merged with itself, by its
+      // own number or an alias.
+      if (d.kind === 'merge' && other !== null && other === patient) {
+        return listPage(ctx, lang, 422, NO_FILTER, {
+          values: form.values,
+          errors: [{ field: 'other_patient', code: 'invalid' }],
+        })
+      }
       await ctx.db.batch([
         ...raiseStatements(
           ctx.db,
@@ -219,6 +228,13 @@ function register(routes: RouteTable, lang: CoreLang): void {
         if (p?.merged_into !== null) return notFoundIn(ctx, lang)
         apply = applyOf(r, p)
         if (!stillMatches(p, apply)) return pageOf(ctx, lang, r, 409, { problem: 'stale' })
+        // (R60, bug cr-8-sit8-functional-2) The record changed so that the request would leave
+        // it with neither a mobile number nor an email.
+        const next = (column: 'mobile' | 'email') =>
+          apply?.changes.find((c) => c.column === column)?.new ?? p[column] ?? ''
+        if (losesLastContact(p, { mobile: next('mobile'), email: next('email') })) {
+          return pageOf(ctx, lang, r, 409, { problem: 'stale' })
+        }
       }
       const statements = decideStatements(ctx.db, r.id, d, writerOf(ctx), apply)
       const [decided] = await ctx.db.batch([

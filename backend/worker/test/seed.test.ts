@@ -177,5 +177,16 @@ describe('cr-8-T13: seed:worker', () => {
           .length,
       },
     ])
+    // Bug cr-8-sit8-pen-01: the seeded change request holds a difference from the record as it
+    // is, so the office can approve it (BA-75).
+    const change = await rows<{ proposed: string; landline: string | null }>(
+      t.db,
+      `SELECT r.proposed, p.landline FROM admin_request r JOIN patient p ON p.id = r.patient_id
+       WHERE r.kind = 'detail_change' AND r.status = 'open'`,
+    )
+    expect(change).toHaveLength(1)
+    const proposed = JSON.parse(change[0]?.proposed ?? '[]') as { old: string; new: string }[]
+    expect(proposed).toEqual([{ field: 'landline', old: '', new: '+982100000012' }])
+    expect(change[0]?.landline ?? '').toBe(proposed[0]?.old)
   }, 120_000)
 })

@@ -256,16 +256,20 @@ export function seedSql(scenario, hashes) {
     )
   })
 
+  // (bug cr-8-sit8-pen-01) A detail change holds a real difference the office can approve
+  // (BA-75): a landline for a record seeded with none.
+  const proposed = JSON.stringify([{ field: 'landline', old: '', new: '+982100000012' }])
   scenario.requests.forEach((r, i) => {
     const decided = r.status === 'open' ? 'NULL' : 'unixepoch()'
     lines.push(
-      `INSERT OR IGNORE INTO admin_request (id, kind, raised_by, patient_id, other_patient_id, reason, status, created_at, decided_at, decided_by) VALUES (${[
+      `INSERT OR IGNORE INTO admin_request (id, kind, raised_by, patient_id, other_patient_id, reason, proposed, status, created_at, decided_at, decided_by) VALUES (${[
         REQUEST_ID + i,
         lit(r.kind),
         loginId.get(r.raisedBy),
         r.patient === null ? 'NULL' : String(patientId.get(r.patient)),
         r.otherPatient === null ? 'NULL' : String(patientId.get(r.otherPatient)),
         lit(r.reason),
+        lit(r.kind === 'detail_change' ? proposed : ''),
         lit(r.status),
         'unixepoch()',
         decided,

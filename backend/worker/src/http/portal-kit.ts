@@ -131,7 +131,7 @@ export async function portalChrome(
   const [title, counts, bookingsPaused, requestsPaused, notice] = await Promise.all([
     session.role === 'doctor' ? doctorTitle(ctx.db, login) : Promise.resolve(null),
     staff
-      ? chromeCounts(ctx.db, login, windowAt(ctx.config, ctx.now).today)
+      ? chromeCounts(ctx.db, login, windowAt(ctx.config, ctx.now).today, session.role)
       : Promise.resolve(null),
     staff ? ceilingReached(ctx.db, ctx.config, ctx.now) : Promise.resolve(false),
     staff ? requestCeilingReached(ctx.db, ctx.config, ctx.now) : Promise.resolve(false),

@@ -249,6 +249,32 @@ describe('cr-8-T23: details and the change request (R82/BA-75, DS-78)', () => {
   })
 })
 
+describe('bug cr-8-sit8-functional-2: a change request keeps a mobile number or an email (R60)', () => {
+  it('a record with a mobile number may not ask to clear both (422 on tel, nothing stored); clearing the mobile while adding an email is sent; a record that never had either may still send a change', async () => {
+    const s = await portalAs(d1(), 'patient')
+    const a = await person(s, 'مهسا')
+    await link(s.db, s.loginId, a)
+    const both = await s.post('/en/portal/details/change/', { tel: '', email: '' })
+    expect(both.statusCode).toBe(422)
+    expect(vm(s.calls, 'portal.change').form.errors).toEqual([{ field: 'tel', code: 'required' }])
+    expect(await rows(s.db, 'SELECT id FROM admin_request')).toEqual([])
+
+    const swap = await s.post('/en/portal/details/change/', {
+      tel: '',
+      email: 'sample@example.com',
+    })
+    expect(swap.statusCode).toBe(303)
+    expect(await rows(s.db, 'SELECT id FROM admin_request')).toHaveLength(1)
+
+    // A child added with "add a person": neither, before and after.
+    const g = await portalAs(d1(), 'patient', s)
+    const child = await person(g, 'نیما', { mobile: '' })
+    await g.db.prepare('UPDATE patient SET mobile = NULL WHERE id = ?1').bind(child).run()
+    await link(g.db, g.loginId, child)
+    expect((await g.post('/en/portal/details/change/', { city: 'Sample' })).statusCode).toBe(303)
+  })
+})
+
 describe('cr-8-T23: what a portal answer never holds (view models)', () => {
   it('no portal answer holds a payment, a private note or a staff message', async () => {
     const s = await portalAs(d1(), 'patient')
