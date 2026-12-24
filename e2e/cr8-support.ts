@@ -259,13 +259,17 @@ export const KEPT_DAYS = [
   .slice(0, 3)
 export const [KEPT_DAY = '', KEPT_PHONE = '', KEPT_DESKTOP = ''] = KEPT_DAYS
 
-/** One of the public booking page's free times, at random. */
+/** The server's fixed "today" (FAKE_NOW). A booking on it is checked in as it is linked (R70), so
+ *  the random times leave it out. */
+export const SERVER_TODAY = '2026-12-12'
+
+/** One of the public booking page's free times after today, at random. */
 export function freeSlot(page: string): string {
   const free = [...page.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
     .map((m) => m[0])
     .filter((tag) => !tag.includes('disabled'))
     .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
-    .filter((v) => v !== '' && !KEPT_DAYS.includes(v.slice(0, 10)))
+    .filter((v) => v !== '' && ![SERVER_TODAY, ...KEPT_DAYS].includes(v.slice(0, 10)))
   return must(free[int(free.length)], 'a free time')
 }
 
