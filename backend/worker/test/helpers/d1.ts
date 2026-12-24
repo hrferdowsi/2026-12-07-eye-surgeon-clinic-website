@@ -75,6 +75,7 @@ export interface LocalD1 {
 /** Every table, children before parents (cr-8: the portal's tables of 0003; act_reason of 0004). */
 const TABLES = [
   'act_reason',
+  'record_action',
   'audit',
   'entry_version',
   'satisfaction',

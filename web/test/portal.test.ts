@@ -67,13 +67,19 @@ describe('cr-8-T6: every PortalRenderer function', () => {
     const built = new Set(['newPatient', 'similar', 'link', 'doctors'])
     // (cr-8-T15b) The record: staff-record.test.ts.
     built.add('record')
-    // (cr-8-T35) The versions page: staff-notes.test.ts.
-    built.add('versions')
+    // (cr-8-T35) The versions page: staff-notes.test.ts. The Messages section and one thread:
+    // staff-messages.test.ts.
+    for (const name of ['versions', 'messages', 'thread']) built.add(name)
     // (cr-8-T27) The patient pages: portal-patient.test.ts.
     for (const name of ['home', 'visits', 'cancel', 'details', 'change', 'addPerson'])
       built.add(name)
     // (cr-8-T28) Booking and the confirmation: cr-8-t28-portal.test.ts. (`record` is above.)
     for (const name of ['book', 'bookDone']) built.add(name)
+    // (cr-8-T36) Check-ups due: staff-visits.test.ts.
+    built.add('followUps')
+    // (cr-8-T40 part 1) The admin's users, new account and acting (admin.home shares the key
+    // `home`): admin-pages.test.ts.
+    for (const name of ['users', 'newUser', 'act']) built.add(name)
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {
@@ -103,7 +109,10 @@ describe('cr-8-T6: the portal pages', () => {
     expect(build.manifest.csp.styleHashes).toHaveLength(3)
     for (const [id, html] of pages) {
       expect(html, id).toContain('<meta name="robots" content="noindex"/>')
-      expect(html, id).not.toMatch(/site\.[0-9a-f]+\.js|forms\.[0-9a-f]+\.js/)
+      expect(html, id).not.toMatch(/site\.[0-9a-f]+\.js/)
+      // A staff page (cr-8-T35 on) uses the staff form script (W9); a patient or account page
+      // does not.
+      if (!html.includes('data-staff-main')) expect(html, id).not.toMatch(/forms\.[0-9a-f]+\.js/)
       expect(html, id).not.toContain('sessionStorage')
       expect(html, id).toContain(portalCss)
     }

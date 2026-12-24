@@ -3,7 +3,7 @@
 // finds a visit of the longest slot (120 minutes) that overlaps. Test data only.
 import { describe, expect, it } from 'vitest'
 import type { D1Database } from '../src/bindings.js'
-import { bookedOverlapping, MAX_VISIT_SECONDS } from '../src/db/index.js'
+import { bookedOverlapping, bookingInsert, MAX_VISIT_SECONDS } from '../src/db/index.js'
 import { bookingRow } from './helpers/rows.js'
 import { insertBooking } from './helpers/staff.js'
 import { testWorker, useLocalD1 } from './helpers/worker.js'
@@ -48,5 +48,37 @@ describe('bug cr-8-sit5-performance-1: bookedOverlapping reads the window only',
     const found = await bookedOverlapping(counting(t.db, read), at, at + 900)
     expect(found).toEqual([{ starts_at: at - MAX_VISIT_SECONDS + 60, ends_at: at + 60 }])
     expect(read[0]).toBeLessThan(5)
+  })
+})
+
+describe('bug cr-8-sit8-performance-2: bookingInsert reads the window only', () => {
+  it('200 past visits of the doctor are not read to insert one; an overlapping 120-minute visit still refuses it', async () => {
+    const t = await testWorker(d1())
+    const at = 1_900_000_000
+    await t.db
+      .prepare(
+        `WITH RECURSIVE q(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM q WHERE i < 200)
+         INSERT INTO booking (reference, view_key, starts_at, ends_at, name, phone, is_child,
+           reason, lang, source, created_at, doctor_id)
+         SELECT CAST(41000000 + i AS TEXT), 'k' || i, ?1 - i * 86400, ?1 - i * 86400 + 900,
+           'Sample', '+989120000011', 0, 'strabismus', 'fa', 'staff', ?1 - 400 * 86400, 1 FROM q`,
+      )
+      .bind(at)
+      .run()
+    const fresh = bookingInsert(t.db, bookingRow(at, { reference: '41999998' }), null)
+    const done = await fresh.run()
+    expect(done.meta.changes).toBe(1)
+    expect((done.meta as { rows_read?: number }).rows_read ?? NaN).toBeLessThan(50)
+
+    await insertBooking(t.db, {
+      ...bookingRow(at + 86_400 - MAX_VISIT_SECONDS + 60, { reference: '41999997' }),
+      ends_at: at + 86_400 + 60,
+    })
+    const refused = await bookingInsert(
+      t.db,
+      bookingRow(at + 86_400, { reference: '41999996' }),
+      null,
+    ).run()
+    expect(refused.meta.changes).toBe(0)
   })
 })

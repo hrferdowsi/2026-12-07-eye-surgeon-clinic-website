@@ -28,7 +28,7 @@ export function linkOnlyStatement(
       `UPDATE booking SET patient_id = ?2
        WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL
          AND EXISTS (SELECT 1 FROM patient WHERE id = ?2 AND archived_at IS NULL
-           AND merged_into IS NULL)`,
+           AND merged_into IS NULL AND deleted_at IS NULL)`,
     )
     .bind(id, patientId)
 }
@@ -44,7 +44,7 @@ export function linkAndArriveStatement(
       `UPDATE booking SET patient_id = ?2, visit_state = 'arrived', arrived_at = ?3
        WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL
          AND EXISTS (SELECT 1 FROM patient WHERE id = ?2 AND archived_at IS NULL
-           AND merged_into IS NULL)`,
+           AND merged_into IS NULL AND deleted_at IS NULL)`,
     )
     .bind(id, patientId, at)
 }

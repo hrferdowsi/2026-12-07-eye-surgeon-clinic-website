@@ -71,7 +71,7 @@ export function followUpsDue(
     `${FOLLOW_UP} JOIN patient p ON p.id = f.patient_id
      WHERE f.cleared_at IS NULL AND f.due_on <= ?2
        AND (f.booking_id IS NULL OR f.due_on >= ?1)
-       AND p.archived_at IS NULL AND p.merged_into IS NULL
+       AND p.archived_at IS NULL AND p.merged_into IS NULL AND p.deleted_at IS NULL
      ORDER BY f.due_on, f.id LIMIT 50`,
     today,
     until,
@@ -99,7 +99,7 @@ export function pathwayStatements(
         `INSERT INTO pathway_event (patient_id, stage, surgery_date, place_key, procedure, at,
            author, acting_admin)
          SELECT id, ?2, ?3, ?4, ?5, ?6, ?7, ?8 FROM patient
-         WHERE id = ?1 AND merged_into IS NULL AND archived_at IS NULL`,
+         WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND archived_at IS NULL`,
       )
       .bind(
         patientId,
@@ -114,7 +114,7 @@ export function pathwayStatements(
     db
       .prepare(
         `UPDATE patient SET pathway_stage = ?2
-         WHERE id = ?1 AND merged_into IS NULL AND archived_at IS NULL`,
+         WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND archived_at IS NULL`,
       )
       .bind(patientId, change.stage),
   ]
@@ -131,7 +131,7 @@ export function pathwayStatements(
           `INSERT INTO follow_up (patient_id, kind, due_on, created_at, created_by, acting_admin)
            SELECT ?1, 'post_op', date(?2, '+' || j.value || ' days'), ?3, ?4, ?5
            FROM json_each(?6) j WHERE EXISTS (SELECT 1 FROM patient WHERE id = ?1
-             AND merged_into IS NULL AND archived_at IS NULL)`,
+             AND merged_into IS NULL AND deleted_at IS NULL AND archived_at IS NULL)`,
         )
         .bind(patientId, change.date, w.at, w.author, w.actingAdmin, JSON.stringify(followUpDays)),
     )
@@ -162,7 +162,7 @@ export function nextStepStatements(
           `INSERT INTO follow_up (patient_id, kind, due_on, note, created_at, created_by,
              acting_admin)
            SELECT id, 'requested', ?2, ?3, ?4, ?5, ?6 FROM patient
-           WHERE id = ?1 AND merged_into IS NULL AND archived_at IS NULL`,
+           WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND archived_at IS NULL`,
         )
         .bind(patientId, set.dueOn, set.note, w.at, w.author, w.actingAdmin),
     )

@@ -9,8 +9,11 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { addDays, seconds } from '@clinic/backend/pure'
+import { instantOf, tehranDate, toInstant } from '@clinic/shared/core'
 import { portalScenario } from '@clinic/shared/fixtures'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { figuresOf } from '../src/reports/figures.js'
 import { localD1, wranglerD1Local, type LocalD1 } from './helpers/d1.js'
 import { encode, rows } from './helpers/forms.js'
 import { FORM, SAME, STAFF_KEY } from './helpers/staff.js'
@@ -176,6 +179,87 @@ describe('cr-8-T13: seed:worker', () => {
         n: portalScenario.bookings.filter((b) => b.patient === null && b.status === 'booked')
           .length,
       },
+    ])
+    // Bug cr-8-sit8-pen-01: the seeded change request holds a difference from the record as it
+    // is, so the office can approve it (BA-75).
+    const change = await rows<{ proposed: string; landline: string | null }>(
+      t.db,
+      `SELECT r.proposed, p.landline FROM admin_request r JOIN patient p ON p.id = r.patient_id
+       WHERE r.kind = 'detail_change' AND r.status = 'open'`,
+    )
+    expect(change).toHaveLength(1)
+    const proposed = JSON.parse(change[0]?.proposed ?? '[]') as { old: string; new: string }[]
+    expect(proposed).toEqual([{ field: 'landline', old: '', new: '+982100000012' }])
+    expect(change[0]?.landline ?? '').toBe(proposed[0]?.old)
+  }, 120_000)
+
+  it('cr-8-T39 part 2 (BA-77, BA-88): on the seed, the figures of the period of its bookings equal the seeded rows', async () => {
+    const t = await worker()
+    const bookings = await rows<{
+      starts_at: number
+      status: string
+      visit_state: string | null
+      doctor_id: number | null
+      arrived_at: number | null
+      in_exam_at: number | null
+    }>(
+      t.db,
+      'SELECT starts_at, status, visit_state, doctor_id, arrived_at, in_exam_at FROM booking',
+    )
+    expect(bookings.length).toBeGreaterThan(0)
+    const dayOf = (s: number) => tehranDate(toInstant(new Date(s * 1000)))
+    const starts = bookings.map((b) => b.starts_at).sort((a, b) => a - b)
+    const period = {
+      from: dayOf(starts[0] ?? 0),
+      to: dayOf(starts.at(-1) ?? 0),
+      doctor: null,
+    }
+    const f = await figuresOf(t.db, period)
+    const byDoctor = new Map<number, number[]>()
+    for (const b of bookings) {
+      const d = b.doctor_id ?? 1
+      const row = byDoctor.get(d) ?? [0, 0, 0, 0]
+      if (b.status === 'booked') row[0] = (row[0] ?? 0) + 1
+      if (b.status === 'booked' && b.visit_state === 'seen') row[1] = (row[1] ?? 0) + 1
+      if (b.status === 'booked' && b.visit_state === 'no_show') row[2] = (row[2] ?? 0) + 1
+      if (b.status === 'cancelled') row[3] = (row[3] ?? 0) + 1
+      byDoctor.set(d, row)
+    }
+    expect(f.byStatus.map((s) => [s.doctor_id, s.booked, s.seen, s.no_show, s.cancelled])).toEqual(
+      [...byDoctor.entries()].sort((a, b) => a[0] - b[0]).map(([d, r]) => [d, ...r]),
+    )
+    const from = seconds(instantOf(period.from))
+    const to = seconds(instantOf(addDays(period.to, 1)))
+    const patients = await rows<{ n: number }>(
+      t.db,
+      `SELECT count(*) AS n FROM patient WHERE created_at >= ${String(from)}
+         AND created_at < ${String(to)} AND merged_into IS NULL AND deleted_at IS NULL`,
+    )
+    expect(f.newPatients).toBe(patients[0]?.n)
+    const waits = bookings
+      .filter((b) => b.arrived_at !== null && b.in_exam_at !== null && b.in_exam_at >= b.arrived_at)
+      .map((b) => ((b.in_exam_at ?? 0) - (b.arrived_at ?? 0)) / 60)
+    expect(f.minutesArrivedToExam).toBe(
+      waits.length === 0
+        ? null
+        : Math.round((waits.reduce((a, b) => a + b, 0) / waits.length) * 10) / 10,
+    )
+    // The seed holds no payments, adjustments, pathway events, follow-ups or answers.
+    for (const table of [
+      'payment',
+      'fee_adjustment',
+      'pathway_event',
+      'follow_up',
+      'satisfaction',
+    ]) {
+      expect(await rows(t.db, `SELECT id FROM ${table}`), table).toEqual([])
+    }
+    expect([f.paymentsByDay, f.free, f.adjusted, f.reachedBooked, f.followUpsDue]).toEqual([
+      [],
+      0,
+      0,
+      0,
+      0,
     ])
   }, 120_000)
 })

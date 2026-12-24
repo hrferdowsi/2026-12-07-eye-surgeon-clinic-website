@@ -36,7 +36,8 @@ release. The site is already live, so do these in this order:
    ```
 
 3. **Extend the rate-limit rule** with the portal's paths (step 6).
-4. **Run the deploy workflow** (step 4). It applies migration 0003 and deploys the portal.
+4. **Run the deploy workflow** (step 4). It applies every migration the live database does not have yet (0003 onwards)
+   and deploys the portal.
    Staff accounts you already have become admins and keep their user name and password.
 5. **Make the first admin**, if you have none yet (step 5).
 

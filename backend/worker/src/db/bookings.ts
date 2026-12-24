@@ -73,7 +73,8 @@ const RECORD = 'id, reference, view_key, starts_at, ends_at, status, phone, crea
  *  R68), a request holds its reference, (web) the number or the day is at its limit, or
  *  (`requestId`, R34) that request no longer exists. The partial unique index
  *  `booking_one_per_doctor_time` stays the last guard of criterion 6. A statement, so a batch can
- *  hold it. */
+ *  hold it. The staff booking (db/staff-records.ts) uses it too. (Bug cr-8-sit8-performance-2)
+ *  The overlap reads only bookings that start within the longest visit before this one. */
 export function bookingInsert(
   db: D1Database,
   row: NewBooking,
@@ -88,11 +89,12 @@ export function bookingInsert(
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?22,
          ?23, ?24, ?25, ?26, ?27
        WHERE NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND doctor_id = ?22
-               AND starts_at < ?5 AND ends_at > ?4)
+               AND starts_at < ?5 AND ends_at > ?4
+               AND starts_at > ?4 - ${String(MAX_VISIT_SECONDS)})
          AND NOT EXISTS (SELECT 1 FROM closure WHERE (doctor_id IS NULL OR doctor_id = ?22)
                AND starts_at < ?5 AND ends_at > ?4)
          AND (?27 IS NULL OR EXISTS (SELECT 1 FROM patient WHERE id = ?27 AND archived_at IS NULL
-               AND merged_into IS NULL))
+               AND merged_into IS NULL AND deleted_at IS NULL))
          AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ?1)
          AND (?16 IS NULL OR (SELECT count(*) FROM booking
                WHERE phone = ?7 AND status = 'booked' AND ends_at > ?17) < ?16)
@@ -324,7 +326,7 @@ export function portalBookingsInsert(
          AND starts_at < ${end} AND ends_at > ${start})
        AND EXISTS (SELECT 1 FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
          WHERE lp.login_id = ?6 AND lp.patient_id = ${patient}
-           AND p.archived_at IS NULL AND p.merged_into IS NULL)
+           AND p.archived_at IS NULL AND p.merged_into IS NULL AND p.deleted_at IS NULL)
        AND (SELECT count(*) FROM booking WHERE patient_id = ${patient} AND status = 'booked'
          AND ends_at > ?8) < ?7
        AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ${ref})`,
@@ -387,7 +389,7 @@ export function latestPortalBookings(
      )
      SELECT b.id, b.reference, b.starts_at, b.ends_at, b.doctor_id, b.patient_id, p.first_name,
        p.last_name, (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
-         ORDER BY n.issued_at, n.number LIMIT 1) AS number
+         AND n.alias_since IS NULL ORDER BY n.issued_at, n.number LIMIT 1) AS number
      FROM mine b JOIN patient p ON p.id = b.patient_id
      WHERE b.status = 'booked' AND b.created_at = (SELECT max(created_at) FROM mine)
      ORDER BY b.starts_at, b.id`,

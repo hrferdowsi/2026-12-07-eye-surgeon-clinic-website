@@ -8,7 +8,7 @@ import { all, first } from './run.js'
 
 /** Linked, live records of `login` (the join every portal read uses). */
 const LINKED = `SELECT lp.patient_id FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
-  WHERE lp.login_id = ?LOGIN AND p.archived_at IS NULL AND p.merged_into IS NULL`
+  WHERE lp.login_id = ?LOGIN AND p.archived_at IS NULL AND p.merged_into IS NULL AND p.deleted_at IS NULL`
 
 const linked = (n: number) => LINKED.replace('?LOGIN', `?${String(n)}`)
 
@@ -112,7 +112,7 @@ export async function allArchived(db: D1Database, login: number): Promise<boolea
   const row = await first<{ total: number; live: number }>(
     db,
     `SELECT count(*) AS total,
-       coalesce(sum(p.archived_at IS NULL AND p.merged_into IS NULL), 0) AS live
+       coalesce(sum(p.archived_at IS NULL AND p.merged_into IS NULL AND p.deleted_at IS NULL), 0) AS live
      FROM login_patient lp JOIN patient p ON p.id = lp.patient_id WHERE lp.login_id = ?1`,
     login,
   )

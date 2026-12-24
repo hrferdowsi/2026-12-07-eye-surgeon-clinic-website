@@ -137,7 +137,7 @@ export async function auditPage(
        )
        SELECT a.id, a.at, a.actor, a.acting_admin, a.action, a.patient_id, a.fields, r.reason,
          (SELECT n.number FROM issued_number n WHERE n.patient_id = a.patient_id
-            ORDER BY n.issued_at, n.number LIMIT 1) AS number,
+            AND n.alias_since IS NULL ORDER BY n.issued_at, n.number LIMIT 1) AS number,
          (SELECT sign_in FROM login WHERE id = a.target_login) AS target
        FROM chosen c JOIN audit a ON a.id = c.id LEFT JOIN act_reason r ON r.audit_id = a.id
        ORDER BY ${order}`,

@@ -50,7 +50,10 @@ const MESSAGE = `SELECT m.id, m.thread_id, m.patient_id, m.sender, m.acting_admi
   FROM staff_message m JOIN staff_message r ON r.id = coalesce(m.thread_id, m.id)`
 
 /** The threads `rd` may read (each as its first message, `unread` when any message in it is),
- *  latest activity first; only those on `patient` when given. */
+ *  latest activity first; only those on `patient` when given. One query (cr-8-sit8-performance-1):
+ *  the 50 threads are chosen first, each by one seek of `staff_message_root` (migration 0008),
+ *  and `unread` is worked out for those 50 only. `+r.id` keeps SQLite on that index: with a bare
+ *  `r.id` (the rowid) it scans the table instead. */
 export function threadsFor(
   db: D1Database,
   rd: Reader,
@@ -58,15 +61,19 @@ export function threadsFor(
 ): Promise<StaffMessageRow[]> {
   return all<StaffMessageRow>(
     db,
-    `SELECT r.id, r.thread_id, r.patient_id, r.sender, r.acting_admin, r.addressee, r.text,
+    `WITH t AS (
+       SELECT r.id, (SELECT max(m.created_at) FROM staff_message m
+           WHERE coalesce(m.thread_id, m.id) = +r.id) AS last_at
+       FROM staff_message r
+       WHERE r.thread_id IS NULL AND ${READABLE_ROOT} AND (?3 IS NULL OR r.patient_id = ?3)
+       ORDER BY last_at DESC, r.id DESC
+       LIMIT ${String(MESSAGES_MAX)})
+     SELECT r.id, r.thread_id, r.patient_id, r.sender, r.acting_admin, r.addressee, r.text,
        r.created_at, r.edited_at, r.withdrawn_at,
-       EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = r.id
+       EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = +r.id
          AND m.withdrawn_at IS NULL AND ${UNREAD}) AS unread
-     FROM staff_message r
-     WHERE r.thread_id IS NULL AND ${READABLE_ROOT} AND (?3 IS NULL OR r.patient_id = ?3)
-     ORDER BY (SELECT max(m.created_at) FROM staff_message m
-       WHERE coalesce(m.thread_id, m.id) = r.id) DESC, r.id DESC
-     LIMIT ${String(MESSAGES_MAX)}`,
+     FROM t JOIN staff_message r ON r.id = t.id
+     ORDER BY t.last_at DESC, t.id DESC`,
     rd.login,
     rd.admin ? 1 : 0,
     patient,
@@ -77,7 +84,8 @@ export function threadsFor(
 export function threadOf(db: D1Database, tid: number, rd: Reader): Promise<StaffMessageRow[]> {
   return all<StaffMessageRow>(
     db,
-    `${MESSAGE} WHERE r.id = ?3 AND r.thread_id IS NULL AND ${READABLE_ROOT}
+    `${MESSAGE} WHERE r.id = ?3 AND coalesce(m.thread_id, m.id) = ?3 AND r.thread_id IS NULL
+       AND ${READABLE_ROOT}
      ORDER BY m.created_at, m.id LIMIT ${String(MESSAGES_MAX)}`,
     rd.login,
     rd.admin ? 1 : 0,
@@ -206,7 +214,8 @@ export function unreadReplies(db: D1Database): Promise<PatientMessageRow[]> {
 }
 
 /** A message in a record's conversation, by staff (with the question mark) or by a patient
- *  login, on a live record. */
+ *  login, on a live record. (Bug cr-8-sit8-performance-3) A staff member's line is read by staff
+ *  when written, so only patients' replies wait in the unread index. */
 export function talkInsertStatement(
   db: D1Database,
   m: { patient: number; text: string; question: boolean },
@@ -214,8 +223,11 @@ export function talkInsertStatement(
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO patient_message (patient_id, author, acting_admin, is_question, text, created_at)
-       SELECT id, ?2, ?3, ?4, ?5, ?6 FROM patient WHERE id = ?1 AND merged_into IS NULL`,
+      `INSERT INTO patient_message (patient_id, author, acting_admin, is_question, text, created_at,
+         staff_read_at)
+       SELECT id, ?2, ?3, ?4, ?5, ?6,
+         CASE WHEN (SELECT role FROM login WHERE id = ?2) <> 'patient' THEN ?6 END
+       FROM patient WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
     )
     .bind(m.patient, w.author, w.actingAdmin, m.question ? 1 : 0, m.text, w.at)
 }
@@ -228,6 +240,28 @@ export function markRepliesRead(db: D1Database, patient: number, at: number): D1
          AND author IN (SELECT id FROM login WHERE role = 'patient')`,
     )
     .bind(patient, at)
+}
+
+/** (Change request record-section-counts; DS-76) The counts beside a record's section names:
+ *  `talk`, patients' replies on it not yet read by staff; `messages`, staff messages on it unread
+ *  by `login`. One read. */
+export async function recordCounts(
+  db: D1Database,
+  patient: number,
+  login: number,
+): Promise<{ talk: number; messages: number }> {
+  const row = await first<{ talk: number; messages: number }>(
+    db,
+    `SELECT
+       (SELECT count(*) FROM patient_message pm WHERE pm.patient_id = ?2
+          AND pm.staff_read_at IS NULL AND pm.withdrawn_at IS NULL
+          AND pm.author IN (SELECT id FROM login WHERE role = 'patient')) AS talk,
+       (SELECT count(*) FROM staff_message m WHERE m.patient_id = ?2 AND m.withdrawn_at IS NULL
+          AND ${UNREAD}) AS messages`,
+    login,
+    patient,
+  )
+  return row ?? { talk: 0, messages: 0 }
 }
 
 // ---------- Edit and withdraw (R75), for both tables ----------

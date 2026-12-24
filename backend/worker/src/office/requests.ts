@@ -162,6 +162,17 @@ export function stillMatches(p: PatientRow, a: Apply): boolean {
   })
 }
 
+/** (R60; contract 1.16.0, bug cr-8-sit8-functional-2) True when the record has a mobile number
+ *  or an email now and would have neither with `next` (the values after the change). A record
+ *  that never had either (added with "add a person", R65) is not held to the rule. */
+export function losesLastContact(
+  now: { mobile: string | null; email: string | null },
+  next: { mobile: string; email: string },
+): boolean {
+  const had = (now.mobile ?? '') !== '' || (now.email ?? '') !== ''
+  return had && next.mobile === '' && next.email === ''
+}
+
 /** R81, R82: `head` is the decision and its event; `apply`, for a done detail change, the
  *  record's new values. The decision is guarded by status `open` and, for a detail change, by
  *  every old value still on the record; the event and the values are written only when it
@@ -181,7 +192,7 @@ export function decideStatements(
   const matches =
     apply === null
       ? ''
-      : `AND EXISTS (SELECT 1 FROM patient p WHERE p.id = patient_id AND p.merged_into IS NULL
+      : `AND EXISTS (SELECT 1 FROM patient p WHERE p.id = patient_id AND p.merged_into IS NULL AND p.deleted_at IS NULL
            ${guard.map((g) => `AND ${g}`).join(' ')})`
   const head = [
     db
@@ -197,7 +208,10 @@ export function decideStatements(
       )
       .bind(id, d.decision, w.author, w.actingAdmin, w.at),
   ]
+  // (bug cr-8-sit8-pen-01) Nothing to apply: the request is only marked done, never with an
+  // `UPDATE patient SET` of no columns.
   if (apply === null || d.decision !== 'done') return { head, apply: null }
+  if (apply.changes.length === 0 && apply.nameKey === null) return { head, apply: null }
   {
     const values: D1Value[] = [apply.patient, id, w.at, w.author]
     const sets = apply.changes.map((c) => {
@@ -211,7 +225,7 @@ export function decideStatements(
     }
     const write = db
       .prepare(
-        `UPDATE patient SET ${sets.join(', ')} WHERE id = ?1 AND merged_into IS NULL
+        `UPDATE patient SET ${sets.join(', ')} WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL
          AND EXISTS (SELECT 1 FROM admin_request WHERE id = ?2 AND status = 'done'
            AND decided_at = ?3 AND decided_by = ?4)`,
       )

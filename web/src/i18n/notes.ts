@@ -71,6 +71,23 @@ export interface NotesDict {
     sharedNone: string
     sharedNote: string
   }
+  /** (cr-8-T35, S55, DS-76) The Messages section and one thread. */
+  inbox: {
+    title: string
+    patients: string
+    colleagues: string
+    none: string
+    answer: string
+    about: string
+    noPatient: string
+    new: string
+    newNote: string
+    thread: string
+    back: string
+    replyHeading: string
+    threadSees: string
+    send: string
+  }
   versionsPage: {
     title: string
     kinds: Record<'note' | 'staff_message' | 'patient_message' | 'payment', string>
@@ -147,6 +164,24 @@ const fa: NotesDict = {
     sharedNone: 'هنوز یادداشتی به بیمار نشان داده نشده است.',
     sharedNote:
       'فقط پزشک یادداشت خودش را به بیمار نشان می‌دهد یا برمی‌دارد (از «یادداشت کادر درمان»). یادداشت خصوصی هرگز نشان داده نمی‌شود.',
+  },
+  inbox: {
+    title: 'پیام‌ها',
+    patients: 'پاسخ‌های تازهٔ بیماران',
+    colleagues: 'پیام‌های همکاران',
+    none: 'پیام تازه‌ای نیست.',
+    answer: 'پاسخ به پرسش',
+    about: 'دربارهٔ',
+    noPatient: 'بدون بیمار',
+    new: 'پیام تازه به همکار',
+    newNote:
+      'پیام تازه از این‌جا بیمار ندارد (مثلاً پزشک به پزشک)؛ برای پیام دربارهٔ یک بیمار، از پروندهٔ او بنویسید.',
+    thread: 'گفت‌وگو با همکاران',
+    back: 'بازگشت به پیام‌ها',
+    replyHeading: 'پاسخ در همین گفت‌وگو',
+    threadSees:
+      'چه کسی این را می‌بیند: کسانی که در این گفت‌وگو هستند، و مدیر سایت. بیمار نمی‌بیند.',
+    send: 'فرستادن پاسخ',
   },
   versionsPage: {
     title: 'نسخه‌های قبلی',
@@ -229,6 +264,24 @@ const en: NotesDict = {
     sharedNone: 'No note has been shown to the patient yet.',
     sharedNote:
       'Only a doctor shows their own note to the patient or takes it off (from “Care team notes”). A private note is never shown.',
+  },
+  inbox: {
+    title: 'Messages',
+    patients: 'New replies from patients',
+    colleagues: 'Messages from colleagues',
+    none: 'No new messages.',
+    answer: 'Answer to a question',
+    about: 'About',
+    noPatient: 'No patient',
+    new: 'New message to a colleague',
+    newNote:
+      'A new message from here is about no patient (doctor to doctor, for example); to write about a patient, write from their record.',
+    thread: 'Messages with colleagues',
+    back: 'Back to messages',
+    replyHeading: 'Reply in this conversation',
+    threadSees:
+      'Who sees this: the people in this conversation, and the site administrator. The patient does not.',
+    send: 'Send reply',
   },
   versionsPage: {
     title: 'Earlier versions',

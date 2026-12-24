@@ -1,7 +1,7 @@
 // Merge, archive and restore by the admin (cr-8-T34; R63, R64; BA-55, BA-56; openapi.yaml
 // /{plang}/staff/admin/merge/, .../compare/, .../confirm/, /{plang}/staff/admin/patients/{pid}/
 // {op}/; P13, P14). Admin only (`admin.merge`, `admin.archive`; refused while acting, P13).
-// `delete` is not served yet: see change request admin-delete-tombstone.
+// Delete erases the record in place (change request admin-delete-tombstone, contract 1.16.0).
 import {
   CHANGEABLE_FIELDS,
   cleanText,
@@ -12,7 +12,6 @@ import {
   portalPaths,
   type CoreLang,
   type FieldError,
-  type FormBody,
   type AdminMergeVM,
   type PortalFieldName,
 } from '@clinic/shared/core'
@@ -21,8 +20,11 @@ import { patientById, patientIdByNumber, type PatientRow } from '../db/index.js'
 import { detailsVM, rowVM } from '../records/index.js'
 import {
   archiveStatement,
+  deleteStatements,
+  isEmptyRecord,
   mergeCounts,
   mergeStatements,
+  recordActionStatement,
   requestDoneStatements,
 } from '../records/merge.js'
 import { isLive, recordPage } from './patients.js'
@@ -197,9 +199,11 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
   onlyMethods(routes, confirm, true)
 }
 
-/** R64, BA-56: archive (needs `sure=yes` and a reason) and restore. */
+/** R64, BA-56: archive and delete (each needs `sure=yes` and a reason) and restore (a reason
+ *  optional). The reason goes to record_action in the same batch (change request
+ *  admin-delete-tombstone). Delete erases the record in place and goes to the admin's home. */
 function registerArchive(routes: RouteTable, lang: CoreLang): void {
-  for (const op of ['archive', 'restore'] as const) {
+  for (const op of ['archive', 'restore', 'delete'] as const) {
     const path = portalPaths.admin.patient(lang, 2, op).replace('/2/', '/:pid/')
     getRedirect(routes, path, portalPaths.admin.home(lang))
     routes.post(
@@ -208,7 +212,11 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
         const id = idOf(params.pid)
         const p = id === null ? null : await patientById(ctx.db, id)
         if (!isLive(p)) return notFoundIn(ctx, lang)
-        const again = (status: number, errors: FieldError[], form: FormBody = {}) =>
+        const again = (
+          status: number,
+          errors: FieldError[],
+          problem: 'already' | 'not_empty' | null = null,
+        ) =>
           recordPage(
             ctx,
             lang,
@@ -218,48 +226,73 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
               details: detailsVM(p),
               form: {
                 token: '',
-                values: { sure: one(form, 'sure'), reason: one(form, 'reason') },
+                values: { sure: one(body, 'sure'), reason: one(body, 'reason') },
                 errors,
-                problem: null,
+                problem,
               },
               canEdit: allows(sessionOf(ctx).role, 'patients.edit'),
               ...formLists(ctx),
             },
             status,
           )
-        if (op === 'archive') {
-          const reason = cleanText(one(body, 'reason'))
-          const errors: FieldError[] = []
+        const reason = cleanText(one(body, 'reason'))
+        const errors: FieldError[] = []
+        if (op !== 'restore') {
           if (one(body, 'sure') !== 'yes') errors.push({ field: 'sure', code: 'required' })
           if (reason === '') errors.push({ field: 'reason', code: 'required' })
-          else if (lengthOf(reason) > REASON_MAX) errors.push({ field: 'reason', code: 'too_long' })
-          if (errors.length > 0) return again(422, errors, body)
+        }
+        if (lengthOf(reason) > REASON_MAX) errors.push({ field: 'reason', code: 'too_long' })
+        if (errors.length > 0) return again(422, errors)
+        if (op === 'delete' && !(await isEmptyRecord(ctx.db, p.id))) {
+          return again(409, [], 'not_empty')
         }
         const requestId = parseId(one(body, 'request'))
         const s = sessionOf(ctx)
         const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
+        const [head, ...rest] =
+          op === 'delete'
+            ? deleteStatements(ctx.db, p.id, ctx.now)
+            : [archiveStatement(ctx.db, p.id, op, ctx.now)]
+        if (head === undefined) throw new Error('no statement')
         const [changed] = await ctx.db.batch([
-          archiveStatement(ctx.db, p.id, op, ctx.now),
-          audit(ctx, op === 'archive' ? 'patient_archive' : 'patient_restore', {
-            patient: p.id,
-            afterChange: true,
-          }),
+          head,
+          // Each of these two runs only when the one before it wrote its row.
+          recordActionStatement(ctx.db, p.id, op, reason, w),
+          audit(ctx, AUDIT_OF[op], { patient: p.id, afterChange: true }),
+          ...rest,
           ...(requestId === null
             ? []
-            : requestDoneStatements(ctx.db, requestId, w, {
-                archived: { id: p.id, at: op === 'archive' ? ctx.now : null },
-              })),
+            : requestDoneStatements(
+                ctx.db,
+                requestId,
+                w,
+                op === 'delete'
+                  ? { deleted: { id: p.id, at: ctx.now } }
+                  : { archived: { id: p.id, at: op === 'archive' ? ctx.now : null } },
+              )),
         ])
-        // Already archived (or already restored): 409 `already`, nothing written.
-        if (changed?.meta.changes !== 1) return again(409, [])
-        await noticeFor(ctx, op === 'archive' ? 'archived' : 'restored').run()
-        return seeOther(portalPaths.staff.patient(lang, p.id))
+        // Nothing written: already archived or restored (409 `already`), or (delete) the record
+        // gained a visit, note, message or payment meanwhile (409 `not_empty`).
+        if (changed?.meta.changes !== 1) {
+          return again(409, [], op === 'delete' ? 'not_empty' : 'already')
+        }
+        await noticeFor(ctx, NOTICE_OF[op]).run()
+        return seeOther(
+          op === 'delete' ? portalPaths.admin.home(lang) : portalPaths.staff.patient(lang, p.id),
+        )
       },
       'admin.archive',
     )
     onlyMethods(routes, path, true)
   }
 }
+
+const AUDIT_OF = {
+  archive: 'patient_archive',
+  restore: 'patient_restore',
+  delete: 'patient_delete',
+} as const
+const NOTICE_OF = { archive: 'archived', restore: 'restored', delete: 'deleted' } as const
 
 export function registerAdminRecords(routes: RouteTable): void {
   for (const lang of LANGS) {

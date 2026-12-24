@@ -752,6 +752,10 @@ export interface AdminAuditVM {
 }
 export interface AdminFiguresVM {
   chrome: PortalChromeVM
+  /** (1.17.0, change request figures-form) The period form as sent and its errors, as on
+   *  AdminAuditVM; on the GET and a 200, `filter` holds the period shown and `errors` is empty. */
+  filter?: FormValues
+  errors?: FieldError[]
   from: TehranDate
   to: TehranDate
   doctor: StaffRef | null

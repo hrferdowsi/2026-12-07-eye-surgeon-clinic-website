@@ -187,6 +187,25 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       ),
     },
     {
+      id: 'booking-routine-none',
+      label:
+        '/booking/routine/ (MK-46, bug cr-8-sit8-functional-5): no routine hours and nothing free, the routine line and the office number first',
+      coreOnly: true,
+      render: book(
+        booking(
+          { values: { reason: 'routine' } },
+          {
+            calendar: 'routine',
+            routineBookable: false,
+            mode: 'request_first',
+            requestFirstCause: 'none_free',
+            nextFree: null,
+            weeks: [],
+          },
+        ),
+      ),
+    },
+    {
       id: 'ticket',
       label: 'S10, 15 (R22): the ticket',
       render: (r, lang) => r.ticket(ticket, lang),

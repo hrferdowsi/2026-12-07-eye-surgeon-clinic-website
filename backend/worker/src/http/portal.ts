@@ -251,7 +251,7 @@ function registerSwitch(routes: RouteTable, lang: CoreLang): void {
               ctx.db,
               `SELECT p.id FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
                WHERE lp.login_id = ?1 AND lp.patient_id = ?2 AND p.archived_at IS NULL
-                 AND p.merged_into IS NULL`,
+                 AND p.merged_into IS NULL AND p.deleted_at IS NULL`,
               actorOf(session),
               id,
             )
