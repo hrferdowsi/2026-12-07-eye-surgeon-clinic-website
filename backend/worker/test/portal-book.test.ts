@@ -1,6 +1,7 @@
 // cr-8-T24: booking in the portal for one or several linked people, through the fetch handler on
 // local D1 (R67/BA-59, R72/BA-65, R91, R26; openapi.yaml /{plang}/portal/book/, /confirm/,
 // /done/; P9, P12, P14). Test data only: names marked نمونه or Sample, 0912 000 00xx phones.
+import { isAbroad } from '@clinic/backend/pure'
 import type { PortalBookVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { count, rows } from './helpers/forms.js'
@@ -169,6 +170,36 @@ describe('cr-8-T24: booking in the portal (R72, BA-65)', () => {
   })
 })
 
+describe('bug cr-8-sit5-functional-2: an empty phone is never outside Iran (R31)', () => {
+  it('isAbroad: an Iranian number is not abroad, another country is, and no number is not', () => {
+    expect(isAbroad('+989120000051')).toBe(false)
+    expect(isAbroad('+96890000011')).toBe(true)
+    expect(isAbroad('')).toBe(false)
+  })
+
+  it('a person with no phone on a login with no own record books with an empty phone', async () => {
+    const login = await portalAs(d1(), 'patient')
+    n += 1
+    const child = await insertPatient(login.db, {
+      number: String(3_100_000 + n * 10),
+      first: 'علی',
+      last: 'نمونه',
+      key: `علینمونه${String(n)}`,
+    })
+    await link(login.db, login.loginId, child, 'mother')
+    await login.post('/portal/book/', { who: [String(child)], reason: 'strabismus' })
+    const slot = freeOf(vm(login.calls, 'portal.book'))[0] ?? ''
+    const res = await login.post('/portal/book/confirm/', {
+      who: [String(child)],
+      reason: 'strabismus',
+      slot: [slot],
+      form_token: 'portal-nophone-token-01',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(await rows(login.db, 'SELECT phone FROM booking')).toEqual([{ phone: '' }])
+  })
+})
+
 describe('cr-8-T24: two people in one go (R67, BA-59)', () => {
   it('BA-59: the mother books herself and her son: the first offered pair is adjacent with one doctor; two bookings, one per record; a third upcoming booking for the son is refused (phone_limit naming him) and nothing is booked', async () => {
     const { login, self, son } = await family(undefined, true)
@@ -187,11 +218,13 @@ describe('cr-8-T24: two people in one go (R67, BA-59)', () => {
       form_token: 'portal-pair-token-01',
     })
     expect(res.statusCode).toBe(303)
+    // (bug cr-8-sit5-functional-2, R31, R32) The son has no phone: his booking carries the
+    // phone of the login's own record, so the office can reach the family.
     expect(
-      await rows(login.db, 'SELECT patient_id, doctor_id FROM booking ORDER BY starts_at'),
+      await rows(login.db, 'SELECT patient_id, doctor_id, phone FROM booking ORDER BY starts_at'),
     ).toEqual([
-      { patient_id: self, doctor_id: 1 },
-      { patient_id: son, doctor_id: 1 },
+      { patient_id: self, doctor_id: 1, phone: '+989120000051' },
+      { patient_id: son, doctor_id: 1, phone: '+989120000051' },
     ])
     expect(
       await rows(

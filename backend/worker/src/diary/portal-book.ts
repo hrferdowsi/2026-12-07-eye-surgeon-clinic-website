@@ -22,6 +22,7 @@ import {
   bookingByToken,
   portalBookingsInsert,
   referenceUsed,
+  selfPhone,
   upcomingForPatients,
   type PatientRow,
   type PortalBookingRow,
@@ -142,6 +143,10 @@ export async function portalBook(
     }
   }
   const length = slotSecondsOf(input.cal.hours)
+  // (bug cr-8-sit5-functional-2, R31, R32) The person's mobile, else their landline, else the
+  // phone of the login's own record, so the office can reach the family; else empty.
+  const needsFallback = input.people.some((p) => (p.mobile ?? p.landline) === null)
+  const fallback = needsFallback ? await selfPhone(db, input.login) : ''
   for (let i = 0; i < KEY_TRIES; i += 1) {
     const rows: PortalBookingRow[] = input.people.map((p, k) => {
       const start = starts[k] ?? 0
@@ -152,7 +157,7 @@ export async function portalBook(
         starts_at: start,
         ends_at: start + length,
         name: `${p.first_name} ${p.last_name}`.trim(),
-        phone: p.mobile ?? p.landline ?? '',
+        phone: p.mobile ?? p.landline ?? fallback,
         is_child: age !== null && age < 18 ? 1 : 0,
         age: age !== null && age < 18 ? age : null,
         patient_id: p.id,
