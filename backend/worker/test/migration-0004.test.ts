@@ -5,7 +5,7 @@
 // the act page reads the 50 logins it shows before their numbers. Test data only.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { D1Database } from '../src/bindings.js'
-import { ACTABLE_SQL } from '../src/db/index.js'
+import { actableLogins, actableSql } from '../src/db/index.js'
 import { localD1, type LocalD1 } from './helpers/d1.js'
 import { row, rows } from './helpers/forms.js'
 import { portalAs, vm } from './helpers/portal.js'
@@ -176,11 +176,7 @@ describe('cr-8-sit3-functional-3 and act-reason-audit: the acting reason (R58)',
       )?.n ?? 0
     expect(staff).toBeGreaterThan(0)
 
-    const result = await db
-      .prepare(ACTABLE_SQL)
-      .bind(50)
-      .all<{ role: string; linked: string | null }>()
-    const got = result.results
+    const got = await actableLogins(db, 50)
     expect(got).toHaveLength(50)
     // Staff first, then patients by their last sign-in, newest first.
     expect(got.slice(0, staff).every((r) => r.role !== 'patient')).toBe(true)
@@ -188,10 +184,12 @@ describe('cr-8-sit3-functional-3 and act-reason-audit: the acting reason (R58)',
       Array.from({ length: 50 - staff }, (_, i) => String(4_100_079 - i)),
     )
     // The numbers are looked up only for the 50 chosen: the correlated lookup runs over the
-    // materialised `chosen` rows, after the sort and the limit (the old query ran it for every
-    // login before sorting them).
-    const steps = (await plan(db, ACTABLE_SQL, 50)).split('\n')
+    // materialised `chosen` rows, after the limit. (Bug cr-8-sit3-performance-1, migration 0009)
+    // The patients are read in order from login_actable, with no sort of every login.
+    const steps = (await plan(db, actableSql('patient'), 50)).split('\n')
     expect(steps[0]).toBe('MATERIALIZE chosen')
+    expect(steps.some((l) => l.includes('USING INDEX login_actable'))).toBe(true)
+    expect(steps.filter((l) => l.includes('TEMP B-TREE')).length).toBeLessThan(2)
     expect(steps).toContain('SCAN c')
     expect(steps.indexOf('SCAN c')).toBeLessThan(
       steps.findIndex((l) => l.startsWith('CORRELATED SCALAR SUBQUERY')),

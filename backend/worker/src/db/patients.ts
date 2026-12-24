@@ -43,9 +43,10 @@ export interface PatientRow {
   allergy: number
 }
 
-/** The record's own number: the first issued to it (a merge re-points the other's as aliases). */
+/** The record's own number: the first issued to it that is not an alias (a merge re-points the
+ *  other's numbers and marks them `alias_since`, change request merge-keeps-number). */
 const NUMBER = `(SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
-  ORDER BY n.issued_at, n.rowid LIMIT 1)`
+  AND n.alias_since IS NULL ORDER BY n.issued_at, n.rowid LIMIT 1)`
 const ALLERGY = `EXISTS (SELECT 1 FROM note a WHERE a.patient_id = p.id AND a.kind = 'general'
   AND a.heading = 'allergies' AND a.withdrawn_at IS NULL)`
 const COLUMNS = `p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.name_key, p.father_name,
@@ -156,13 +157,19 @@ export function newPatientStatements(
 }
 
 export function patientById(db: D1Database, id: number): Promise<PatientRow | null> {
-  return first<PatientRow>(db, `SELECT ${COLUMNS} FROM patient p WHERE p.id = ?1`, id)
+  // (change request admin-delete-tombstone) A deleted record is not found (404).
+  return first<PatientRow>(
+    db,
+    `SELECT ${COLUMNS} FROM patient p WHERE p.id = ?1 AND p.deleted_at IS NULL`,
+    id,
+  )
 }
 
 export async function patientIdByNumber(db: D1Database, number: string): Promise<number | null> {
   const row = await first<{ id: number }>(
     db,
-    'SELECT patient_id AS id FROM issued_number WHERE number = ?1 AND patient_id IS NOT NULL',
+    `SELECT n.patient_id AS id FROM issued_number n JOIN patient p ON p.id = n.patient_id
+     WHERE n.number = ?1 AND p.deleted_at IS NULL`,
     number,
   )
   return row?.id ?? null
@@ -209,7 +216,7 @@ export function similarPatients(
        (p.mobile = ?1) AS m_tel, (p.landline = ?2) AS m_landline, (p.email = ?3) AS m_email,
        (p.national_code = ?4) AS m_nid, (p.passport_no = ?5) AS m_passport, (p.name_key = ?6) AS m_name
      FROM patient p
-     WHERE p.merged_into IS NULL AND (p.mobile = ?1 OR p.landline = ?2 OR p.email = ?3
+     WHERE p.merged_into IS NULL AND p.deleted_at IS NULL AND (p.mobile = ?1 OR p.landline = ?2 OR p.email = ?3
        OR p.national_code = ?4 OR p.passport_no = ?5 OR p.name_key = ?6)
      ORDER BY p.id DESC LIMIT 50`,
     like.mobile,
@@ -261,7 +268,7 @@ export function searchPatients(
   return all<PatientRow>(
     db,
     `SELECT ${COLUMNS} FROM patient p
-     WHERE ${where[q.by]} AND p.merged_into IS NULL AND (?2 = 1 OR p.archived_at IS NULL)
+     WHERE ${where[q.by]} AND p.merged_into IS NULL AND p.deleted_at IS NULL AND (?2 = 1 OR p.archived_at IS NULL)
      ORDER BY p.id DESC LIMIT ?3`,
     value,
     archived ? 1 : 0,
@@ -277,7 +284,9 @@ export function updatePatientStatement(
 ): D1PreparedStatement {
   const sets = FIELD_COLUMNS.map((c, i) => `${c} = ?${String(i + 2)}`).join(', ')
   return db
-    .prepare(`UPDATE patient SET ${sets} WHERE id = ?1 AND merged_into IS NULL`)
+    .prepare(
+      `UPDATE patient SET ${sets} WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
+    )
     .bind(id, ...FIELD_COLUMNS.map((c) => fields[c]))
 }
 
@@ -286,7 +295,7 @@ export function verifyPatientStatement(db: D1Database, id: number): D1PreparedSt
   return db
     .prepare(
       `UPDATE patient SET verified = 1, possible_duplicate = 0
-       WHERE id = ?1 AND merged_into IS NULL`,
+       WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
     )
     .bind(id)
 }
@@ -365,7 +374,7 @@ export function patientsOfLogin(
   return all(
     db,
     `SELECT ${COLUMNS}, lp.relationship FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
-     WHERE lp.login_id = ?1 AND p.archived_at IS NULL AND p.merged_into IS NULL ORDER BY lp.id`,
+     WHERE lp.login_id = ?1 AND p.archived_at IS NULL AND p.merged_into IS NULL AND p.deleted_at IS NULL ORDER BY lp.id`,
     loginId,
   )
 }
@@ -436,7 +445,7 @@ export function patientsByIds(db: D1Database, ids: readonly number[]): Promise<P
   const marks = ids.map((_, i) => `?${String(i + 1)}`).join(', ')
   return all<PatientRow>(
     db,
-    `SELECT ${COLUMNS} FROM patient p WHERE p.id IN (${marks}) AND p.merged_into IS NULL`,
+    `SELECT ${COLUMNS} FROM patient p WHERE p.id IN (${marks}) AND p.merged_into IS NULL AND p.deleted_at IS NULL`,
     ...ids,
   )
 }
@@ -453,7 +462,7 @@ export function likelyPatients(
     `SELECT ${COLUMNS}, (p.mobile = ?1 OR p.landline = ?1) AS m_tel, (p.name_key = ?2) AS m_name,
        coalesce(p.id = (SELECT patient_id FROM issued_number WHERE number = ?3), 0) AS m_hint
      FROM patient p
-     WHERE p.merged_into IS NULL AND p.archived_at IS NULL AND (p.mobile = ?1 OR p.landline = ?1
+     WHERE p.merged_into IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND (p.mobile = ?1 OR p.landline = ?1
        OR p.name_key = ?2 OR p.id = (SELECT patient_id FROM issued_number WHERE number = ?3))
      ORDER BY m_tel DESC, m_name DESC, p.id DESC LIMIT 50`,
     like.phone,

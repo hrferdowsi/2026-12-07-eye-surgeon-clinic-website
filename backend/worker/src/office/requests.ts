@@ -192,7 +192,7 @@ export function decideStatements(
   const matches =
     apply === null
       ? ''
-      : `AND EXISTS (SELECT 1 FROM patient p WHERE p.id = patient_id AND p.merged_into IS NULL
+      : `AND EXISTS (SELECT 1 FROM patient p WHERE p.id = patient_id AND p.merged_into IS NULL AND p.deleted_at IS NULL
            ${guard.map((g) => `AND ${g}`).join(' ')})`
   const head = [
     db
@@ -225,7 +225,7 @@ export function decideStatements(
     }
     const write = db
       .prepare(
-        `UPDATE patient SET ${sets.join(', ')} WHERE id = ?1 AND merged_into IS NULL
+        `UPDATE patient SET ${sets.join(', ')} WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL
          AND EXISTS (SELECT 1 FROM admin_request WHERE id = ?2 AND status = 'done'
            AND decided_at = ?3 AND decided_by = ?4)`,
       )

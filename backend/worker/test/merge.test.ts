@@ -281,3 +281,147 @@ describe('cr-8-T34: archive and restore (R64, BA-56)', () => {
     ).toEqual([{ action: 'done' }])
   })
 })
+
+describe('cr-8-T34 (change request merge-keeps-number): the kept record keeps its number', () => {
+  it('merging an older record into a newer one: the kept number is still the kept record’s own, the older one is an alias that finds it', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep, other, keepNo, otherNo } = await twoRecords(admin)
+    // The record to be merged away was given its number first.
+    await admin.db
+      .prepare('UPDATE issued_number SET issued_at = ?1 WHERE number = ?2')
+      .bind(NOW - 86_400, otherNo)
+      .run()
+    const done = await admin.post('/staff/admin/merge/confirm/', {
+      keep: String(keep),
+      other: String(other),
+      sure: 'yes',
+    })
+    expect(done.statusCode).toBe(303)
+    expect((await admin.get(`/staff/patients/${String(keep)}/details/`)).statusCode).toBe(200)
+    const vm = last(admin, 'staffPortal.record') as StaffRecordVM
+    expect(vm.patient.number).toBe(keepNo)
+    expect(vm.patient.mergedNumbers).toEqual([otherNo])
+    expect(
+      await rows(
+        admin.db,
+        `SELECT number, alias_since IS NOT NULL AS alias FROM issued_number
+         WHERE patient_id = ${String(keep)} ORDER BY number`,
+      ),
+    ).toEqual([
+      { number: keepNo, alias: 0 },
+      { number: otherNo, alias: 1 },
+    ])
+  })
+})
+
+describe('cr-8-T34: delete (R64, BA-56; change request admin-delete-tombstone)', () => {
+  it('BA-56: delete on a record with a checked-in visit, note, message or payment is 409 not_empty on the details form; nothing changes', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    const { keep: p } = await twoRecords(admin)
+    await history(admin, p, assistant.loginId, '2026-12-08T16:00')
+    const url = `/staff/admin/patients/${String(p)}/delete/`
+    expect((await assistant.post(url, { sure: 'yes', reason: 'Sample' })).statusCode).toBe(403)
+    expect((await admin.post(url, {})).statusCode).toBe(422)
+    const refused = await admin.post(url, { sure: 'yes', reason: 'Sample mistake' })
+    expect(refused.statusCode).toBe(409)
+    const vm = last(admin, 'staffPortal.record') as StaffRecordVM
+    expect(vm.body.section === 'details' && vm.body.form.problem).toBe('not_empty')
+    expect(
+      await row(admin.db, `SELECT deleted_at, first_name FROM patient WHERE id = ${String(p)}`),
+    ).toEqual({ deleted_at: null, first_name: 'سارا' })
+    expect(await rows(admin.db, 'SELECT id FROM record_action')).toEqual([])
+  })
+
+  it('an empty record is erased in place: personal columns emptied, links removed, a never-checked-in booking unlinked and kept, the request done, the reason in record_action; its number stays issued; it is 404 and leaves search', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    const patient = await portalAs(d1(), 'patient', admin)
+    const { keep: p, keepNo } = await twoRecords(admin)
+    await link(admin.db, patient.loginId, p)
+    const b = await insertBooking(admin.db, bookingRow(tehran('2026-12-20T16:00')))
+    await admin.db.prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2').bind(p, b).run()
+    const req = await admin.db
+      .prepare(
+        `INSERT INTO admin_request (kind, raised_by, patient_id, reason, created_at)
+         VALUES ('delete', ?1, ?2, 'Sample', ?3) RETURNING id`,
+      )
+      .bind(assistant.loginId, p, NOW)
+      .first<{ id: number }>()
+    const rid = String(req?.id)
+    const done = await admin.post(`/staff/admin/patients/${String(p)}/delete/`, {
+      sure: 'yes',
+      reason: 'Sample made by mistake',
+      request: rid,
+    })
+    expect(done.statusCode).toBe(303)
+    expect(done.headers.location).toBe('/staff/admin/')
+    expect(
+      await row(
+        admin.db,
+        `SELECT first_name, last_name, name_key, mobile, email, deleted_at IS NOT NULL AS deleted,
+           archived_at IS NOT NULL AS archived FROM patient WHERE id = ${String(p)}`,
+      ),
+    ).toEqual({
+      first_name: '',
+      last_name: '',
+      name_key: '',
+      mobile: null,
+      email: null,
+      deleted: 1,
+      archived: 1,
+    })
+    expect(
+      await rows(admin.db, `SELECT id FROM login_patient WHERE patient_id = ${String(p)}`),
+    ).toEqual([])
+    expect(
+      await row(admin.db, `SELECT patient_id, status FROM booking WHERE id = ${String(b)}`),
+    ).toEqual({ patient_id: null, status: 'booked' })
+    expect(await row(admin.db, `SELECT status FROM admin_request WHERE id = ${rid}`)).toEqual({
+      status: 'done',
+    })
+    expect(
+      await rows(
+        admin.db,
+        'SELECT patient_id, action, reason, author, acting_admin FROM record_action',
+      ),
+    ).toEqual([
+      {
+        patient_id: p,
+        action: 'delete',
+        reason: 'Sample made by mistake',
+        author: admin.loginId,
+        acting_admin: null,
+      },
+    ])
+    expect(
+      await row(admin.db, "SELECT count(*) AS n FROM audit WHERE action = 'patient_delete'"),
+    ).toEqual({ n: 1 })
+    expect(
+      await row(admin.db, `SELECT patient_id FROM issued_number WHERE number = '${keepNo}'`),
+    ).toEqual({ patient_id: p })
+    expect((await assistant.get(`/staff/patients/${String(p)}/details/`)).statusCode).toBe(404)
+    expect((await admin.post(`/staff/admin/patients/${String(p)}/restore/`, {})).statusCode).toBe(
+      404,
+    )
+    await assistant.post('/staff/find/', { q: keepNo, archived: 'on' })
+    expect((assistant.calls.at(-1)?.vm as { patients: unknown[] }).patients).toEqual([])
+  })
+
+  it('archive and restore keep their reason in record_action; a second archive is 409 already on the details form', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep: p } = await twoRecords(admin)
+    const base = `/staff/admin/patients/${String(p)}`
+    const archive = (reason: string) => admin.post(`${base}/archive/`, { sure: 'yes', reason })
+    expect((await archive('Sample duplicate')).statusCode).toBe(303)
+    expect((await archive('Again')).statusCode).toBe(409)
+    const vm = last(admin, 'staffPortal.record') as StaffRecordVM
+    expect(vm.body.section === 'details' && vm.body.form.problem).toBe('already')
+    expect((await admin.post(`${base}/restore/`, { reason: 'Sample back' })).statusCode).toBe(303)
+    expect((await admin.post(`${base}/restore/`, {})).statusCode).toBe(409)
+    expect(await rows(admin.db, 'SELECT action, reason FROM record_action ORDER BY id')).toEqual([
+      { action: 'archive', reason: 'Sample duplicate' },
+      { action: 'restore', reason: 'Sample back' },
+    ])
+  })
+})

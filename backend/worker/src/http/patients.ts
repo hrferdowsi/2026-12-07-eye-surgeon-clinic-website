@@ -40,6 +40,7 @@ import {
   rowVM,
   similarTo,
 } from '../records/index.js'
+import { recordCounts } from '../notes/messages.js'
 import { newLoginWithOtp, newOneTime, patientLoginByTyped } from '../records/links.js'
 import {
   actingAdminOf,
@@ -88,9 +89,10 @@ export async function recordPage(
   status = 200,
 ): Promise<Response> {
   const session = sessionOf(ctx)
-  const [chrome, aliases] = await Promise.all([
+  const [chrome, aliases, counts] = await Promise.all([
     portalChrome(ctx, session, lang),
     aliasesOf(ctx.db, p.id, p.number),
+    recordCounts(ctx.db, p.id, session.actingAs ?? session.loginId),
     ctx.request.method === 'GET' ? audit(ctx, 'open', { patient: p.id }).run() : null,
   ])
   const vm: StaffRecordVM = {
@@ -101,6 +103,7 @@ export async function recordPage(
       mergedNumbers: aliases,
     },
     sections: [...SECTIONS],
+    counts,
     body,
     admin: session.actingAs === null && session.role === 'admin',
   }

@@ -119,7 +119,7 @@ export function noteInsertStatement(
   return db
     .prepare(
       `INSERT INTO note (patient_id, kind, heading, text, author, acting_admin, created_at)
-       SELECT id, ?2, ?3, ?4, ?5, ?6, ?7 FROM patient WHERE id = ?1 AND merged_into IS NULL`,
+       SELECT id, ?2, ?3, ?4, ?5, ?6, ?7 FROM patient WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
     )
     .bind(n.patient, n.kind, n.heading, n.text, w.author, w.actingAdmin, w.at)
 }
