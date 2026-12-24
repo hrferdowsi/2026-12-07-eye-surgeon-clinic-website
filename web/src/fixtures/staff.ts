@@ -1101,6 +1101,357 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
       label: 'cr-8-T15b, R66: no account linked: the patient’s own account offered',
       render: (r) => r.staffPortal.record(vm('assistant', linksBody(true, {}, []))),
     },
+    ...noteStates(config, lang, patient),
+  ]
+}
+
+/** (cr-8-T35) The record's four writing sections and the versions page (staff.fa.html
+ *  #rec-care, #rec-private, #rec-msgs, #rec-talk; DS-73 to DS-76), for the assistant and for
+ *  Dr Ferdousi: entries edited, withdrawn and shared; controls only as `can` allows; a refused
+ *  form; the empty sections. */
+function noteStates(
+  config: SiteConfig,
+  lang: CoreLang,
+  patient: StaffRecordVM['patient'],
+): PortalStaffState[] {
+  const SECTIONS: StaffRecordVM['sections'] = [
+    'details',
+    'care',
+    'private',
+    'messages',
+    'talk',
+    'visits',
+    'path',
+    'links',
+  ]
+  const chromeOf = (who: 'assistant' | 'drFerdousi') => portalStaffChromeOf(lang, who)()
+  const me = chromeOf('assistant').me.name
+  const dr: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const sec: StaffRef = { id: 5, name: me, role: 'assistant', title: null }
+  const opt: StaffRef = {
+    id: 3,
+    name: lang === 'fa' ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+    role: 'doctor',
+    title: 'optometrist',
+  }
+  const admin: StaffRef = {
+    id: 9,
+    name: lang === 'fa' ? 'مدیر نمونه' : 'Sample Administrator',
+    role: 'admin',
+    title: null,
+  }
+  const by = (login: StaffRef, actingAdmin: StaffRef | null = null) => ({ login, actingAdmin })
+  const none = { edit: false, withdraw: false, share: false, versions: false }
+  const fa = lang === 'fa'
+  const formOf = <P extends string = never>(extra: Partial<FormState<P>> = {}): FormState<P> => ({
+    token: 'fixture-token-notes',
+    values: {},
+    errors: [],
+    problem: null,
+    ...extra,
+  })
+  const empty = formOf()
+  const vm = (who: 'assistant' | 'drFerdousi', body: StaffRecordVM['body']): StaffRecordVM => ({
+    chrome: chromeOf(who),
+    patient,
+    sections: SECTIONS,
+    body,
+    admin: false,
+  })
+  const care = (forAssistant: boolean, form = formOf<'withdrawn'>()): StaffRecordVM['body'] => ({
+    section: 'care',
+    headings: config.portal.note_headings.map((h) => h.key),
+    form,
+    entries: [
+      {
+        id: 301,
+        at: '2026-11-28T13:40:00Z',
+        author: by(dr),
+        heading: config.portal.note_headings[0]?.key ?? '',
+        text: fa
+          ? 'افتادگی پلک بالای راست. جراحی پیشنهاد شد؛ بیمار موافق است.'
+          : 'Drooping right upper eyelid. Surgery suggested; the patient agrees.',
+        edited: false,
+        withdrawn: false,
+        shared: true,
+        can: forAssistant ? none : { edit: true, withdraw: true, share: true, versions: false },
+      },
+      {
+        id: 302,
+        at: '2026-11-28T13:10:00Z',
+        author: by(sec),
+        heading: '',
+        text: fa
+          ? 'بیمار گفت صبح‌ها فقط تا ساعت ۱۰ می‌تواند تلفن جواب بدهد.'
+          : 'The patient said they can answer the phone only until 10 in the morning.',
+        edited: true,
+        withdrawn: false,
+        shared: false,
+        can: forAssistant ? { edit: true, withdraw: true, share: false, versions: true } : none,
+      },
+      {
+        id: 303,
+        at: '2026-10-04T13:25:00Z',
+        author: by(dr),
+        heading: 'allergies',
+        text: fa ? 'پنی‌سیلین (کهیر).' : 'Penicillin (hives).',
+        edited: false,
+        withdrawn: false,
+        shared: false,
+        can: none,
+      },
+      {
+        id: 304,
+        at: '2026-10-04T12:50:00Z',
+        author: by(opt),
+        heading: '',
+        text: fa ? 'قطرهٔ نمونه، روزی دو بار.' : 'Sample drops, twice a day.',
+        edited: false,
+        withdrawn: true,
+        shared: false,
+        can: none,
+      },
+      {
+        id: 305,
+        at: '2026-10-04T12:30:00Z',
+        author: by(dr, admin),
+        heading: '',
+        text: fa ? 'فشار خون، با دارو کنترل شده.' : 'Blood pressure, controlled with medicine.',
+        edited: false,
+        withdrawn: false,
+        shared: false,
+        can: none,
+      },
+    ],
+  })
+  const msgCan = { edit: true, withdraw: true, versions: false }
+  const msgNone = { edit: false, withdraw: false, versions: false }
+  return [
+    {
+      id: 'record-care',
+      label: 'cr-8-T35, S49, DS-73, DS-74: care team notes for the assistant',
+      render: (r) => r.staffPortal.record(vm('assistant', care(true))),
+    },
+    {
+      id: 'record-care-doctor',
+      label: 'cr-8-T35, R78: care team notes for Dr Ferdousi: share and take off his own note',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', care(false))),
+    },
+    {
+      id: 'record-care-refused',
+      label: 'cr-8-T35, BA-66: a note sent empty: the summary and the error beside the box',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', care(true, formOf({ errors: [{ field: 'text', code: 'required' }] }))),
+        ),
+    },
+    {
+      id: 'record-care-withdrawn',
+      label: 'cr-8-T35, 1.13.0: a change to a withdrawn note: the problem, nothing changed',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', care(true, formOf<'withdrawn'>({ problem: 'withdrawn' }))),
+        ),
+    },
+    {
+      id: 'record-private',
+      label: 'cr-8-T35, S50, R74: the assistant’s own private notes',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'private',
+            form: empty,
+            entries: [
+              {
+                id: 311,
+                at: '2026-11-28T13:15:00Z',
+                author: by(sec),
+                heading: '',
+                text: fa
+                  ? 'برای هماهنگی عمل، با همسرش تماس بگیرم؛ خودش سخت جواب می‌دهد.'
+                  : 'For the operation, phone the spouse; the patient rarely answers.',
+                edited: false,
+                withdrawn: false,
+                shared: false,
+                can: { edit: true, withdraw: true, share: false, versions: false },
+              },
+            ],
+          }),
+        ),
+    },
+    {
+      id: 'record-private-empty',
+      label: 'cr-8-T35, BA-67: no private note yet',
+      render: (r) =>
+        r.staffPortal.record(vm('assistant', { section: 'private', form: empty, entries: [] })),
+    },
+    {
+      id: 'record-messages',
+      label: 'cr-8-T35, S51, R76: messages to colleagues about this record',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'messages',
+            form: empty,
+            staff: [dr, opt, admin],
+            messages: [
+              {
+                id: 321,
+                threadId: 21,
+                at: '2026-12-09T07:50:00Z',
+                author: by(sec),
+                to: dr,
+                patient: null,
+                text: fa
+                  ? 'بیمارستان برای ۲۸ آذر جا دارد. تأیید می‌کنید؟'
+                  : 'The hospital has a place on 19 December. Do you agree?',
+                edited: false,
+                withdrawn: false,
+                unread: false,
+                can: msgCan,
+              },
+              {
+                id: 322,
+                threadId: 21,
+                at: '2026-12-09T16:15:00Z',
+                author: by(dr),
+                to: sec,
+                patient: null,
+                text: fa
+                  ? 'بله. به بیمار بگویید آزمایش‌ها را تا ۲۵ آذر بیاورد.'
+                  : 'Yes. Ask the patient to bring the tests by 16 December.',
+                edited: false,
+                withdrawn: false,
+                unread: true,
+                can: msgNone,
+              },
+              {
+                id: 323,
+                threadId: 22,
+                at: '2026-11-28T12:00:00Z',
+                author: by(opt),
+                to: null,
+                patient: null,
+                text: fa
+                  ? 'عینک فعلی بیمار دو سال پیش نوشته شده است.'
+                  : 'The patient’s glasses were prescribed two years ago.',
+                edited: false,
+                withdrawn: false,
+                unread: false,
+                can: msgNone,
+              },
+            ],
+          }),
+        ),
+    },
+    {
+      id: 'record-messages-refused',
+      label: 'cr-8-T35: a message without addressee or text',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'messages',
+            form: formOf({
+              errors: [
+                { field: 'to', code: 'required' },
+                { field: 'text', code: 'required' },
+              ],
+            }),
+            staff: [dr, opt, admin],
+            messages: [],
+          }),
+        ),
+    },
+    {
+      id: 'record-talk',
+      label: 'cr-8-T35, S52, R77, R78: the conversation, a question waiting, what the patient sees',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: empty,
+            messages: [
+              {
+                id: 331,
+                at: '2026-12-09T16:30:00Z',
+                author: by(sec),
+                fromPatient: false,
+                mine: true,
+                isQuestion: true,
+                answered: true,
+                text: fa
+                  ? 'آزمایش‌های پیش از عمل را انجام داده‌اید؟ اگر بله، چه روزی می‌آورید؟'
+                  : 'Have you had the tests before the operation? If so, which day will you bring them?',
+                edited: false,
+                withdrawn: false,
+              },
+              {
+                id: 332,
+                at: '2026-12-10T04:45:00Z',
+                author: {
+                  login: { id: 41, patient: true, name: `${patient.first} ${patient.last}` },
+                  actingAdmin: null,
+                },
+                fromPatient: true,
+                mine: false,
+                isQuestion: false,
+                answered: false,
+                text: fa ? 'بله، دوشنبه می‌آورم.' : 'Yes, I will bring them on Monday.',
+                edited: false,
+                withdrawn: false,
+              },
+            ],
+            shared: [
+              {
+                id: 301,
+                at: '2026-11-28T13:40:00Z',
+                sharedAt: '2026-11-28T14:00:00Z',
+                author: dr,
+                heading: config.portal.note_headings[0]?.key ?? '',
+                text: fa
+                  ? 'افتادگی پلک بالای راست. جراحی پیشنهاد شد؛ بیمار موافق است.'
+                  : 'Drooping right upper eyelid. Surgery suggested; the patient agrees.',
+              },
+            ],
+          }),
+        ),
+    },
+    {
+      id: 'record-talk-empty',
+      label: 'cr-8-T35: nothing said and nothing shared yet',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', { section: 'talk', form: empty, messages: [], shared: [] }),
+        ),
+    },
+    {
+      id: 'record-versions',
+      label: 'cr-8-T35, R75, BA-68: the earlier versions of a note',
+      render: (r) =>
+        r.staffPortal.versions({
+          chrome: chromeOf('assistant'),
+          kind: 'note',
+          back: portalPaths.staff.section(lang, patient.id, 'care'),
+          versions: [
+            {
+              version: 2,
+              at: '2026-11-28T13:20:00Z',
+              editor: by(sec),
+              text: fa
+                ? 'بیمار گفت صبح‌ها تا ساعت ۱۱ تلفن جواب می‌دهد.'
+                : 'The patient said they answer the phone until 11 in the morning.',
+            },
+            {
+              version: 1,
+              at: '2026-11-28T13:10:00Z',
+              editor: by(sec),
+              text: fa
+                ? 'بیمار صبح‌ها تلفن جواب می‌دهد.'
+                : 'The patient answers the phone in the morning.',
+            },
+          ],
+        }),
+    },
   ]
 }
 

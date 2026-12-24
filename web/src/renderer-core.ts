@@ -70,6 +70,8 @@ import {
 } from './pages/portal/patient.js'
 import { PlaceholderPage } from './pages/portal/placeholder.js'
 import { StaffRecordPage } from './pages/staff/record.js'
+import { StaffVersionsPage } from './pages/staff/versions.js'
+import { notesDict } from './i18n/notes.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
@@ -366,7 +368,13 @@ export function createRendererFrom({
           (d) => d.rec.title,
           () => createElement(StaffRecordPage, { vm }),
         ),
-      versions: later('versions', 'patients'),
+      // (cr-8-T35) every earlier version of a note or message
+      versions: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => notesDict(vm.chrome.lang).versionsPage.title,
+          () => createElement(StaffVersionsPage, { vm }),
+        ),
       messages: later('messages', 'messages'),
       thread: later('thread', 'messages'),
       followUps: later('followUps', 'staffVisits'),
