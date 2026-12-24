@@ -39,13 +39,15 @@ export function noteForm(
   | { ok: true; heading: string; text: string; values: FormValues }
   | { ok: false; values: FormValues; errors: FieldError[] } {
   const heading = one(body, 'heading').trim()
-  const text = one(body, 'text').replace(/\r\n?/g, '\n').trim()
+  // (rule 6, bug cr-8-sit6-pen-01) Control characters out and NFC before every check; line
+  // breaks kept as \n. The cleaned text is what is checked and stored.
+  const text = cleanText(one(body, 'text'), true)
   const values: FormValues = { heading, text }
   const errors: FieldError[] = []
   if (heading !== '' && !headings.includes(heading)) {
     errors.push({ field: 'heading', code: 'invalid' })
   }
-  if (cleanText(text) === '') errors.push({ field: 'text', code: 'required' })
+  if (text === '') errors.push({ field: 'text', code: 'required' })
   else if (Array.from(text).length > NOTE_MAX) errors.push({ field: 'text', code: 'too_long' })
   if (errors.length > 0) return { ok: false, values, errors }
   return { ok: true, heading, text, values }
