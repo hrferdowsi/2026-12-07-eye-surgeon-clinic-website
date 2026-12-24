@@ -29,6 +29,7 @@ import {
   isStaffLogin,
   markRepliesRead,
   markThreadRead,
+  messageVersions,
   newThreadStatement,
   patientMessageById,
   replyStatement,
@@ -47,6 +48,7 @@ import {
   type Writer,
 } from '../notes/messages.js'
 import { authorOf } from './admin.js'
+import { sharedVMs } from './notes.js'
 import { isLive, recordOf, recordPage } from './patients.js'
 import { portalBase } from './portal.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
@@ -371,7 +373,10 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
     errors: FieldError[] = [],
     values: Record<string, string> = {},
   ) => {
-    const vms = await patientMessageVMs(ctx, lang, await talkOf(ctx.db, p.id))
+    const [vms, shared] = await Promise.all([
+      talkOf(ctx.db, p.id).then((rows) => patientMessageVMs(ctx, lang, rows)),
+      sharedVMs(ctx, lang, p.id),
+    ])
     return recordPage(
       ctx,
       lang,
@@ -379,7 +384,7 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
       {
         section: 'talk',
         messages: vms,
-        shared: [],
+        shared,
         form: { token: '', values, errors, problem: null },
       },
       status,
@@ -462,13 +467,16 @@ function registerPortalReply(routes: RouteTable, lang: CoreLang): void {
             ? [{ field: 'text', code: 'too_long' }]
             : []
       if (errors.length > 0) {
-        const messages = await portalConversation(ctx, lang, base.open.id)
+        const [messages, shared] = await Promise.all([
+          portalConversation(ctx, lang, base.open.id),
+          sharedVMs(ctx, lang, base.open.id),
+        ])
         return portalPage(
           422,
           portalRenderer(ctx).portal.record({
             ...base,
             messages,
-            shared: [],
+            shared,
             form: { token: '', values: { text }, errors, problem: null },
           }),
         )
@@ -489,8 +497,80 @@ function registerPortalReply(routes: RouteTable, lang: CoreLang): void {
   onlyMethods(routes, reply, true)
 }
 
+/** R75, BA-68: every earlier version of a staff message (`/staff/messages/{mid}/versions/`) or a
+ *  patient message (`/staff/talk/{mid}/versions/`): the author and the admin only (403), a
+ *  message the session may not read 404 (P9). Reading one on a record is audited (`open`). */
+function registerMessageVersions(routes: RouteTable, lang: CoreLang): void {
+  const pages = [
+    {
+      table: 'staff_message',
+      path: portalPaths.staff.message(lang, 2, 'edit').replace('/2/edit/', '/:mid/versions/'),
+    },
+    {
+      table: 'patient_message',
+      path: portalPaths.staff.talk(lang, 2, 'edit').replace('/2/edit/', '/:mid/versions/'),
+    },
+  ] as const
+  for (const { table, path } of pages) {
+    routes.get(
+      path,
+      async ({ ctx, params }) => {
+        const session = sessionOf(ctx)
+        const mid = idOf(params.mid)
+        let found: { id: number; author: number; patient: number | null; back: string } | null =
+          null
+        if (mid !== null && table === 'staff_message') {
+          const m = await staffMessageById(ctx.db, mid, readerOf(session))
+          if (m !== null) {
+            const back = portalPaths.staff.thread(lang, m.thread_id ?? m.id)
+            found = { id: m.id, author: m.sender, patient: m.patient_id, back }
+          }
+        } else if (mid !== null) {
+          const m = await patientMessageById(ctx.db, mid)
+          if (m !== null) {
+            const back = portalPaths.staff.section(lang, m.patient_id, 'talk')
+            found = { id: m.id, author: m.author, patient: m.patient_id, back }
+          }
+        }
+        if (found === null) return notFoundIn(ctx, lang)
+        if (found.author !== actorOf(session) && session.role !== 'admin') {
+          return forbiddenIn(ctx, lang)
+        }
+        const [chrome, rows] = await Promise.all([
+          portalChrome(ctx, session, lang),
+          messageVersions(ctx.db, table, found.id),
+          found.patient === null
+            ? Promise.resolve(null)
+            : audit(ctx, 'open', { patient: found.patient }).run(),
+        ])
+        const people = await peopleOf(
+          ctx,
+          rows.flatMap((v) => (v.acting_admin === null ? [v.editor] : [v.editor, v.acting_admin])),
+        )
+        return portalPage(
+          200,
+          portalRenderer(ctx).staffPortal.versions({
+            chrome,
+            kind: table,
+            versions: rows.map((v) => ({
+              version: v.version,
+              at: instant(v.edited_at),
+              editor: authorOf(people, lang, v.editor, v.acting_admin),
+              text: v.text,
+            })),
+            back: found.back,
+          }),
+        )
+      },
+      'notes.versions',
+    )
+    onlyMethods(routes, path, false)
+  }
+}
+
 export function registerMessages(routes: RouteTable): void {
   for (const lang of LANGS) {
+    registerMessageVersions(routes, lang)
     registerStaffMessages(routes, lang)
     registerTalk(routes, lang)
     registerPortalReply(routes, lang)

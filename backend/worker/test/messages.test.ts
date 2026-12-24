@@ -216,3 +216,90 @@ describe('cr-8-T31: the patient conversation and questions (R77, BA-70)', () => 
     ).toEqual({ text: 'Sample message' })
   })
 })
+
+describe('cr-8-T31 follow-ups: versions pages, the talk section’s shared notes, unread replies in the chrome', () => {
+  it('R75, BA-68: /staff/messages/{mid}/versions/ and /staff/talk/{mid}/versions/ for the author and the admin; 403 for others; 404 for a message not readable or unknown; a withdrawn one stays 403 to edit', async () => {
+    const { admin, assistant, doctor1, doctor2, p } = await office()
+    await assistant.post('/staff/messages/', { to: String(doctor1.loginId), text: 'Sample one' })
+    const mid = (await row<{ id: number }>(admin.db, 'SELECT id FROM staff_message'))?.id ?? 0
+    await assistant.post(`/staff/messages/${String(mid)}/edit/`, { text: 'Sample two' })
+    const url = `/staff/messages/${String(mid)}/versions/`
+    for (const t of [assistant, admin]) {
+      expect((await t.get(url)).statusCode).toBe(200)
+      expect(last(t, 'staffPortal.versions')).toMatchObject({
+        kind: 'staff_message',
+        versions: [
+          { version: 1, text: 'Sample one', editor: { login: { id: assistant.loginId } } },
+        ],
+        back: `/staff/messages/${String(mid)}/`,
+      })
+    }
+    expect((await doctor1.get(url)).statusCode).toBe(403)
+    expect((await doctor2.get(url)).statusCode).toBe(404)
+    expect((await admin.get('/staff/messages/99999/versions/')).statusCode).toBe(404)
+    // Withdrawn: editing it again is 403, its versions still open.
+    await assistant.post(`/staff/messages/${String(mid)}/withdraw/`, {})
+    expect(
+      (await assistant.post(`/staff/messages/${String(mid)}/edit/`, { text: 'Again' })).statusCode,
+    ).toBe(403)
+    expect((await assistant.get(url)).statusCode).toBe(200)
+
+    await doctor1.post(`/staff/patients/${String(p)}/talk/`, { text: 'Sample talk one' })
+    const tm = (await row<{ id: number }>(admin.db, 'SELECT id FROM patient_message'))?.id ?? 0
+    await doctor1.post(`/staff/talk/${String(tm)}/edit/`, { text: 'Sample talk two' })
+    const talkUrl = `/en/staff/talk/${String(tm)}/versions/`
+    expect((await doctor1.get(talkUrl)).statusCode).toBe(200)
+    expect(last(doctor1, 'staffPortal.versions')).toMatchObject({
+      kind: 'patient_message',
+      versions: [{ version: 1, text: 'Sample talk one' }],
+      back: `/en/staff/patients/${String(p)}/talk/`,
+    })
+    expect((await assistant.get(talkUrl)).statusCode).toBe(403)
+    expect((await admin.get(talkUrl)).statusCode).toBe(200)
+    // Reading the versions of a message on a record is audited (`open`).
+    expect(
+      await row(
+        admin.db,
+        `SELECT count(*) AS n FROM audit WHERE action = 'open' AND patient_id = ${String(p)}`,
+      ),
+    ).toEqual({ n: 2 })
+  })
+
+  it('R78: the talk section holds the notes shared with the patient (not private, not withdrawn)', async () => {
+    const { admin, doctor1, p } = await office()
+    const note = (kind: string, heading: string, shared: boolean) =>
+      admin.db
+        .prepare(
+          `INSERT INTO note (patient_id, kind, heading, text, author, created_at, shared_at, shared_by)
+           VALUES (?1, ?2, ?3, 'Sample text', ?4, 1000, ?5, ?6)`,
+        )
+        .bind(
+          p,
+          kind,
+          heading,
+          doctor1.loginId,
+          shared ? 2000 : null,
+          shared ? doctor1.loginId : null,
+        )
+        .run()
+    await note('general', 'visit', true)
+    await note('general', 'eye', false)
+    await note('private', 'other-topic', false)
+    await doctor1.get(`/staff/patients/${String(p)}/talk/`)
+    const body = (last(doctor1, 'staffPortal.record') as StaffRecordVM).body
+    expect(
+      body.section === 'talk' ? body.shared.map((n) => [n.heading, n.author.id]) : null,
+    ).toEqual([['visit', doctor1.loginId]])
+  })
+
+  it('R77: a patient’s unread reply counts in chrome.counts.unread for every staff role until the conversation is opened', async () => {
+    const { admin, assistant, doctor1, p } = await office()
+    const patient = await portalAs(d1(), 'patient', admin)
+    await link(admin.db, patient.loginId, p)
+    for (const t of [admin, assistant, doctor1]) expect(await unreadOf(t)).toBe(0)
+    await patient.post('/portal/record/reply/', { text: 'Sample reply' })
+    for (const t of [admin, assistant, doctor1]) expect(await unreadOf(t)).toBe(1)
+    await assistant.get(`/staff/patients/${String(p)}/talk/`)
+    for (const t of [admin, assistant, doctor1]) expect(await unreadOf(t)).toBe(0)
+  })
+})
