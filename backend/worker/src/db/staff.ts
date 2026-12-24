@@ -523,7 +523,8 @@ export async function chromeCounts(
          AS changeRequests,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change')
          AS adminRequests,
-       (SELECT count(*) FROM follow_up WHERE booking_id IS NULL AND due_on <= ?2) AS followUpsDue,
+       (SELECT count(*) FROM follow_up WHERE booking_id IS NULL AND cleared_at IS NULL
+          AND due_on <= ?2) AS followUpsDue,
        (SELECT count(*) FROM request WHERE status = 'new') AS callRequests`,
     loginId,
     today,

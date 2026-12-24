@@ -79,6 +79,8 @@ export type AuditAction =
   | 'talk_write'
   // cr-8-T39 part 1: a patient's satisfaction answer stored (R96); no fields, never the answer.
   | 'satisfaction_answer'
+  // cr-8-T32: a pathway stage set (fields: stage) or the next step set or cleared (next_step).
+  | 'pathway_set'
 
 export interface AuditCtx {
   db: D1Database

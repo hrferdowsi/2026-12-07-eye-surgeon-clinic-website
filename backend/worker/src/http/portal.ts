@@ -128,7 +128,7 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
       ? null
       : {
           dueOn: extras.due_on,
-          note: '',
+          note: extras.due_note ?? '',
           stage,
           surgery:
             stage === 'surgery_booked' && extras.surgery_date !== null

@@ -10,6 +10,7 @@ import { registerNotes } from './notes.js'
 import { registerMessages } from './messages.js'
 import { registerDoctors } from './doctors.js'
 import { registerLinks } from './links.js'
+import { registerPathway } from './pathway.js'
 import { registerPatients } from './patients.js'
 import { registerPortal } from './portal.js'
 import { portalPaths, type CoreLang } from '@clinic/shared/core'
@@ -59,6 +60,7 @@ export function registerStaff(routes: RouteTable): void {
   // (cr-8-T31) Staff messages, the patient conversation and the portal's reply.
   registerMessages(routes)
   registerLinks(routes)
+  registerPathway(routes)
   registerPortal(routes)
   registerAdmin(routes)
   // (cr-8-T33) Requests to the admin and patients' change requests.
