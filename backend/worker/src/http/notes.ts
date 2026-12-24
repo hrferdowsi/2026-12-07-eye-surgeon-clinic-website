@@ -230,7 +230,11 @@ function registerOps(routes: RouteTable, lang: CoreLang): void {
         if (op === 'edit') {
           const form = noteTextForm(body)
           if (!form.ok) {
-            return recordPage(ctx, lang, p, await notesBody(ctx, lang, p, n.kind, form), 422)
+            // (1.17.0, bug cr-8-sit9-accessibility-2) `edit` names the entry, so the page opens
+            // its edit form with the error, not the new-note box.
+            const values = { edit: String(n.id), text: form.values.text ?? '' }
+            const refusedEdit = { values, errors: form.errors }
+            return recordPage(ctx, lang, p, await notesBody(ctx, lang, p, n.kind, refusedEdit), 422)
           }
           statements = [
             noteVersionStatement(ctx.db, n.id, w, r.admin),
