@@ -225,15 +225,14 @@ export async function figuresOf(db: D1Database, p: FiguresPeriod): Promise<Figur
     ),
   ])
   const r = <T>(i: number): T[] => (results[i]?.results ?? []) as T[]
-  const one1 = <T>(i: number): T | undefined => r<T>(i)[0]
-  const split = one1<{ surgical: number; routine: number }>(5)
-  const reached = one1<{ recommended: number; booked: number }>(6)
-  const follow = one1<{ due: number; booked: number }>(8)
-  const fee = one1<{ free: number; adjusted: number }>(4)
-  const minutes = one1<{ minutes: number | null }>(11)?.minutes ?? null
+  const split = r<{ surgical: number; routine: number }>(5)[0]
+  const reached = r<{ recommended: number; booked: number }>(6)[0]
+  const follow = r<{ due: number; booked: number }>(8)[0]
+  const fee = r<{ free: number; adjusted: number }>(4)[0]
+  const minutes = r<{ minutes: number | null }>(11)[0]?.minutes ?? null
   return {
     byStatus: r(0),
-    newPatients: one1<{ n: number }>(1)?.n ?? 0,
+    newPatients: r<{ n: number }>(1)[0]?.n ?? 0,
     paymentsByDay: r(2),
     paymentsByMethod: r(3),
     free: fee?.free ?? 0,
