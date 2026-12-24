@@ -90,7 +90,7 @@ function Hero({ ctx }: { ctx: PageContext }): ReactElement {
                 <Icon name="phone" />
               </span>
               <span>{t.call}</span>
-              <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+              <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
             </a>
           </div>
         </div>

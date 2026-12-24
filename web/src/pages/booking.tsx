@@ -217,7 +217,7 @@ function RoutineNotice({
         <p>
           {w.routineNote} {w.routinePhone}{' '}
           <a href={telHref(config.office.phone)}>
-            <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+            <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
           </a>
         </p>
         <div className="btn-row">
@@ -280,7 +280,7 @@ function Problem({
           <p>
             <b>{t.booking.phoneLimit}</b> {t.notice.failed}{' '}
             <a href={telHref(config.office.phone)}>
-              <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+              <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
             </a>
           </p>
         </DangerNotice>
@@ -305,7 +305,7 @@ function Problem({
           <p>
             {t.notice.failed}{' '}
             <a href={telHref(config.office.phone)}>
-              <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+              <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
             </a>
           </p>
         </DangerNotice>
@@ -361,7 +361,7 @@ function AgeField({
             ) : null}
             <a className="btn btn--line" href={telHref(config.office.phone)}>
               <Icon name="phone" />
-              <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+              <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
             </a>
           </div>
         </>

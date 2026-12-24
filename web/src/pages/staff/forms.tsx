@@ -47,6 +47,7 @@ export function StaffBookingFormPage({
   }
   const slot = val(f, 'slot', vm.fixedSlot?.value ?? '')
   const reason = val(f, 'reason')
+  const op = val(f, 'op')
   const free = vm.choices.flatMap((d) => d.slots.filter((s) => s.state === 'free'))
   const back = s.path(vm.requestId === null ? paths.staff.today() : paths.staff.requests())
   return (
@@ -171,15 +172,30 @@ export function StaffBookingFormPage({
             defaultValue={reason === '' ? (ctx.areas[0]?.id ?? 'other') : reason}
             {...invalid(f, 'reason')}
           >
-            {ctx.areas.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
+            {/* (cr-8-T45, DS-84, bugs cr-8-sit11-mobile-3, -functional-3) the areas, the routine
+                reason, the check-up reason and "other", as on the public and patient forms, so
+                "Book" on a check-up keeps `post-op` chosen. */}
+            {[...ctx.areas.map((a) => a.id), 'routine', 'post-op', 'other'].map((id) => (
+              <option key={id} value={id}>
+                {reasonName(ctx, t, id)}
               </option>
             ))}
-            <option value="other">{t.row.other}</option>
           </select>
           <FieldErr f={f} field="reason" />
         </div>
+        <fieldset className="field">
+          <legend className="label">
+            {t.bookingForm.op} <span className="optional">{t.bookingForm.optional}</span>
+          </legend>
+          <div className="choices choices--row">
+            {(['yes', 'no', 'unsure'] as const).map((k) => (
+              <label className="choice" key={k}>
+                <input type="radio" name="op" value={k} defaultChecked={op === k} />
+                {t.bookingForm.opChoices[k]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <NoteInput f={f} />
         <div className="btn-row">
           <button
@@ -241,7 +257,7 @@ export function StaffEditPage({
                 {reasonName(ctx, t, target.booking.reason)}
                 {t.sep}
                 {t.row.reference('')}
-                <bdi>{s.reference(target.booking.reference)}</bdi>. {t.edit.fixed}
+                <bdi dir="ltr">{s.reference(target.booking.reference)}</bdi>. {t.edit.fixed}
               </>
             ) : (
               <>

@@ -184,6 +184,33 @@ describe('BA-55: the merge', () => {
       expect(m).toContain('name="other" value="12"')
     }
   })
+  it('cr-8-sit11-functional-1: each side shows its own mobile and email, never "Not recorded"', () => {
+    for (const lang of LANGS) {
+      const m = main(lang, 'admin-merge-contact')
+      const notSet = admin2Dict(lang).change.notSet
+      const row = (field: string) => {
+        const at = m.indexOf(`id="mg-${field}"`)
+        expect(at, field).toBeGreaterThan(-1)
+        return m.slice(at, m.indexOf('</tr>', at))
+      }
+      const tel = row('tel')
+      expect(text(tel)).toContain(lang === 'fa' ? '۹۱۲ ۰۰۰ ۰۰۱۱' : '912 000 0011')
+      expect(text(tel)).toContain(lang === 'fa' ? '۹۱۲ ۰۰۰ ۰۰۷۷' : '912 000 0077')
+      expect(text(tel)).not.toContain(notSet)
+      expect(tel.match(/<bdi dir="ltr"/g)?.length).toBe(2)
+      const email = row('email')
+      expect(email).toContain('mother@example.com')
+      expect(email).toContain('a.very.long.second.address.for.the.same.person@example.com')
+      expect(text(email)).not.toContain(notSet)
+      // Two different values in every row: the admin can tell the two choices apart.
+      for (const field of ['birth', 'tel', 'email', 'address']) {
+        const cells = row(field).split('<td').slice(1).map(text)
+        expect(cells.length, field).toBe(2)
+        expect(cells[0], field).not.toBe(cells[1])
+        expect(cells[0]?.trim(), field).not.toBe(notSet)
+      }
+    }
+  })
   it('confirmed without the tick: the summary leads to it, the choice made is kept', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'admin-merge-refused')
