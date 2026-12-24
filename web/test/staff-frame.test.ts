@@ -195,8 +195,7 @@ describe('cr-8-T14a, W13 (design-spec "Staff", bug cr-7-sit1-regression-1): the 
 
 describe('cr-8-T14a criterion 3: the requests page has three tabs', () => {
   const tabs = (html: string) => {
-    const nav =
-      /<nav class="tabs tabs--wrap tabs--sub" aria-label="([^"]+)">([\s\S]*?)<\/nav>/.exec(html)
+    const nav = /<nav class="tabs tabs--sub" aria-label="([^"]+)">([\s\S]*?)<\/nav>/.exec(html)
     return {
       label: nav?.[1] ?? '',
       links: [...(nav?.[2] ?? '').matchAll(/<a href="([^"]+)"([^>]*)>([\s\S]*?)<\/a>/g)].map(
