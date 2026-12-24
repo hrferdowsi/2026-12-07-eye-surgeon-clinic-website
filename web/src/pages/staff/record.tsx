@@ -21,7 +21,7 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
-import { PatientNo, SignInName } from '../../components/portal-chrome.js'
+import { Count, PatientNo, SignInName } from '../../components/portal-chrome.js'
 import {
   ActionForm,
   Csrf,
@@ -101,7 +101,9 @@ function RecordHead({ p }: { p: Patient }): ReactElement {
   )
 }
 
-/** The record's sections the role may open (DS-60), the open one marked. */
+/** The record's sections the role may open (DS-60), the open one marked. (1.16.0, DS-76) A
+ *  section's count of unread items beside its name, with the header's hidden word; none when the
+ *  server sends none or 0. */
 function Sections({ vm }: { vm: StaffRecordVM }): ReactElement {
   const { t, lang } = useStaff()
   return (
@@ -113,6 +115,7 @@ function Sections({ vm }: { vm: StaffRecordVM }): ReactElement {
           aria-current={k === vm.body.section ? 'page' : undefined}
         >
           {t.rec.sections[k]}
+          {(vm.counts?.[k] ?? 0) > 0 ? <Count n={vm.counts?.[k] ?? 0} lang={lang} /> : null}
         </a>
       ))}
     </nav>
