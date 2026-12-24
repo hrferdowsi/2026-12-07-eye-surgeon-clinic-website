@@ -51,6 +51,20 @@ export type AuditAction =
   | 'closure_reopen'
   | 'hours_set'
   | 'request_mark'
+  // (1.12.0, change request request-edit-delete-audit) a request corrected or deleted by staff.
+  | 'request_edit'
+  | 'request_delete'
+  // cr-8-T25: a payment recorded or corrected (R79), a fee set or cleared (R80).
+  | 'payment_record'
+  | 'payment_correct'
+  | 'fee_set'
+  | 'fee_clear'
+  // cr-8-T26: a note written, edited, withdrawn, shared or unshared (R73 to R75, R78).
+  | 'note_create'
+  | 'note_edit'
+  | 'note_withdraw'
+  | 'note_share'
+  | 'note_unshare'
   // cr-8-T38: the users table exported (R84, R88); fields name the filters used.
   | 'users_export'
 

@@ -137,6 +137,40 @@ describe('cr-8-T16: what acting may not do, and how it ends (BA-48, P13)', () =>
     })
   })
 
+  it('cr-8-sit4-accessibility-1 (DS-59, R58; 1.13.0 ErrorVM.chrome): while acting, a 403 or 404 on staff and password paths keeps the chrome with the acting banner; a public 404 has none; the doctor’s own session has no banner', async () => {
+    const { admin, other, act } = await adminAnd('doctor')
+    expect((await act(other.loginId)).statusCode).toBe(303)
+    const errorVm = () => {
+      const found = admin.calls.at(-1)
+      expect(found?.name).toBe('error')
+      return found?.vm as { status: number; chrome?: PortalChromeVM }
+    }
+    for (const [url, status, lang] of [
+      ['/password/', 403, 'fa'],
+      ['/en/password/', 403, 'en'],
+      ['/staff/admin/', 403, 'fa'],
+      ['/en/staff/messages/', 404, 'en'],
+      ['/staff/patients/999999/', 404, 'fa'],
+    ] as const) {
+      expect((await admin.get(url)).statusCode, url).toBe(status)
+      const page = errorVm()
+      expect(page.status, url).toBe(status)
+      expect(page.chrome?.lang, url).toBe(lang)
+      expect(page.chrome?.acting, url).toMatchObject({ role: 'doctor', minutesLeft: 30 })
+      expect(page.chrome?.me.signIn, url).toBe(other.signIn)
+    }
+    // A refused POST keeps it too.
+    expect((await admin.post('/password/', {})).statusCode).toBe(403)
+    expect(errorVm().chrome?.acting).not.toBeNull()
+    // Not a portal path: the public error page, with no chrome.
+    expect((await admin.get('/en/no-such-page/')).statusCode).toBe(404)
+    expect(errorVm()).toEqual({ status: 404 })
+    // The doctor's own session (not acting): chrome with no banner.
+    expect((await other.get('/staff/messages/')).statusCode).toBe(404)
+    const own = other.calls.at(-1)?.vm as { chrome?: PortalChromeVM }
+    expect(own.chrome?.acting).toBeNull()
+  })
+
   it('BA-48: acting ends at 30 minutes (FAKE_NOW): the next page is the admin’s home with notice act_ended, audited', async () => {
     const { admin, other, act } = await adminAnd('assistant')
     expect((await act(other.loginId)).statusCode).toBe(303)

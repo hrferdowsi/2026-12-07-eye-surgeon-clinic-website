@@ -377,6 +377,8 @@ for (const view of VIEWS) {
     await expect(shown.first()).toContainText(shownNumber(String(record?.number)))
     const password = (await shown.nth(1).innerText()).replace(/\s/g, '')
     expect(password.length).toBeGreaterThanOrEqual(8)
+    // The slip's mark, so that its absence below means something.
+    await expect(page.locator('[data-otp]')).toHaveCount(1)
     expect(visit(b.id)).toMatchObject({ visit_state: 'arrived', patient_id: record?.id })
 
     await page.goto(`/en/staff/day/${b.date}/`)
@@ -388,7 +390,7 @@ for (const view of VIEWS) {
     ]) {
       await page.goto(path)
       await expect(page.getByText(password), path).toHaveCount(0)
-      await expect(page.getByRole('definition'), path).toHaveCount(0)
+      await expect(page.locator('[data-otp]'), path).toHaveCount(0)
     }
     expect(patientByLast(last)).toHaveLength(1)
   })
@@ -429,7 +431,7 @@ test('BA-63: for a child, the new record is linked to the guardian’s login', a
   await create(page)
 
   await expect(page).not.toHaveURL(/new-patient/)
-  await expect(page.getByRole('definition')).toHaveCount(0)
+  await expect(page.locator('[data-otp]')).toHaveCount(0)
   const record = patientByLast(last)[0]
   expect(visit(b.id)).toMatchObject({ visit_state: 'arrived', patient_id: record?.id })
   expect(

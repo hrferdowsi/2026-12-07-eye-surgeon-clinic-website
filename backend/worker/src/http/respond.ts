@@ -1,6 +1,6 @@
 // Answers and the headers every response carries (openapi.yaml rules 3, 8, 9 and 15; plan
 // section 1, "Security headers"; ported from backend/src/http/app.ts, errors.ts and manifest.ts).
-import type { BuildManifest, ErrorVM, Lang, Renderer } from '@clinic/shared/core'
+import type { BuildManifest, ErrorVM, Lang, PortalChromeVM, Renderer } from '@clinic/shared/core'
 
 export type ErrorStatus = ErrorVM['status']
 
@@ -65,9 +65,11 @@ export function errorPage(
   lang: Lang,
   status: ErrorStatus,
   headers: Record<string, string> = {},
+  chrome?: PortalChromeVM,
 ): Response {
   const pageLang: Lang = lang === 'ar' || lang === 'tg' ? 'en' : lang
-  return answer(status, renderer.error({ status }, pageLang), { 'content-type': HTML, ...headers })
+  const vm: ErrorVM = chrome === undefined ? { status } : { status, chrome }
+  return answer(status, renderer.error(vm, pageLang), { 'content-type': HTML, ...headers })
 }
 
 /** Rule 8 (and HSTS in production) on a response, copied so its headers can be changed. */

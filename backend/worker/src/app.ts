@@ -20,6 +20,7 @@ import {
 import {
   allows,
   areaOf,
+  hasErrorChrome,
   homeOf,
   inArea,
   isOpenPortalPath,
@@ -57,7 +58,7 @@ import {
   seeOther,
   withCommonHeaders,
 } from './http/respond.js'
-import { sameOrigin, sessionFor } from './http/portal-kit.js'
+import { portalChrome, sameOrigin, sessionFor } from './http/portal-kit.js'
 import { RouteTable, type Ctx, type Match } from './http/routes.js'
 import { isStaffPath, registerStaff } from './http/staff.js'
 
@@ -151,6 +152,7 @@ export function createWorker(deps: WorkerDeps): Worker {
     log: Log,
     production: boolean,
     clock: Clock,
+    seen: { session: PortalSession | null; now: number },
   ): Promise<{ response: Response; route: string }> {
     const url = new URL(request.url)
     const path = pathOf(url.pathname)
@@ -192,6 +194,8 @@ export function createWorker(deps: WorkerDeps): Worker {
         return { response: seeOther(portalPaths.signIn(plang)), route }
       }
       session = found.session
+      seen.session = session
+      seen.now = now
       // P13: acting ends 30 minutes after it started, checked on every request; the next page is
       // the admin's home with notice `act_ended`. Ending it is audited.
       if (found.endedAct !== null) {
@@ -314,7 +318,27 @@ export function createWorker(deps: WorkerDeps): Worker {
           }
         }
         const clock = deps.clock ?? clockFromEnv(env.FAKE_NOW, production)
-        ;({ response, route } = await dispatch(request, env, log, production, clock))
+        const seen: { session: PortalSession | null; now: number } = { session: null, now: 0 }
+        ;({ response, route } = await dispatch(request, env, log, production, clock, seen))
+        // (cr-8-sit4-accessibility-1, DS-59, R58; contract 1.13.0) A 403 or 404 answered to a
+        // signed-in session on a staff, portal or password path keeps the portal chrome, acting
+        // banner included. Every such answer is the error page, so it is drawn again with chrome.
+        const status = response.status
+        const decodedPath = decodedPathOf(pathOf(new URL(request.url).pathname))
+        if (
+          seen.session !== null &&
+          (status === 403 || status === 404) &&
+          decodedPath !== null &&
+          hasErrorChrome(decodedPath)
+        ) {
+          const { lang: chromeLang } = splitLang(decodedPath)
+          const chrome = await portalChrome(
+            { request, db: env.DB, config: deps.config, now: seen.now },
+            seen.session,
+            chromeLang,
+          )
+          response = errorPage(deps.renderer, chromeLang, status, {}, chrome)
+        }
       } catch (err) {
         // Rule 15: the error page; the fault is logged, never sent.
         log.error({ err: errorFields(err) }, 'fault')

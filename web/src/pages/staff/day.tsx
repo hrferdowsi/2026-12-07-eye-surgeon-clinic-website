@@ -71,6 +71,13 @@ function Row({
   }
   if (row.kind === 'free') {
     const end = hhmm(plus(row.startsAt, ctx.config.booking.slot_minutes))
+    // (bug cr-8-T29-regression-2, BA-60, R68) On one doctor's list the phone booking and the
+    // closure are that doctor's; only the all-doctors list books doctor 1 and closes the office.
+    const doctor = vm.doctor ?? null
+    const add =
+      doctor === null
+        ? s.path(paths.staff.newBooking(vm.date, hhmm(row.startsAt)))
+        : portalPaths.staff.newBooking(s.lang, vm.date, hhmm(row.startsAt), doctor.id)
     return (
       <li className="row row--free">
         <span className="row__time">{s.time(row.startsAt)}</span>
@@ -79,10 +86,7 @@ function Row({
         </div>
         {row.bookable && s.acts ? (
           <div className="row__act">
-            <a
-              className="btn btn--line btn--s"
-              href={s.path(paths.staff.newBooking(vm.date, hhmm(row.startsAt)))}
-            >
+            <a className="btn btn--line btn--s" href={add}>
               <Icon name="plus" />
               {t.day.add}
             </a>
@@ -96,6 +100,7 @@ function Row({
                 span: 'hours',
                 from: hhmm(row.startsAt),
                 to: end,
+                doctor: doctor === null ? '' : String(doctor.id),
                 back: 'day',
               }}
             />

@@ -404,6 +404,54 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
     })
     expect(twice.statusCode).toBe(409)
   })
+
+  it('cr-8-T29-regression-4 (BA-83, R92): linking a referred booking puts its referral on a record that has none, keeps one that has one; the new-record form is prefilled with it', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const referred = { heard_from: 'doctor', referral_name: 'Dr Test' }
+    const empty = await insertPatient(s.db, {
+      number: '2600001',
+      first: 'Sample',
+      last: 'Empty',
+      key: 'sampleempty',
+    })
+    const kept = await insertPatient(s.db, {
+      number: '2600002',
+      first: 'Sample',
+      last: 'Kept',
+      key: 'samplekept',
+    })
+    await s.db
+      .prepare("UPDATE patient SET referral_source = 'search' WHERE id = ?1")
+      .bind(kept)
+      .run()
+    const first = await booking(s, '2026-12-14T16:15', referred)
+    const second = await booking(s, '2026-12-14T16:30', referred, '+989120000012')
+    const plain = await booking(s, '2026-12-14T16:45', {}, '+989120000013')
+
+    expect(
+      (await s.post(`/staff/bookings/${String(first)}/link/`, { patient: String(empty) }))
+        .statusCode,
+    ).toBe(303)
+    expect(
+      (await s.post(`/staff/bookings/${String(second)}/link/`, { patient: String(kept) }))
+        .statusCode,
+    ).toBe(303)
+    expect(
+      await rows(s.db, 'SELECT id, referral_source, referral_name FROM patient ORDER BY id'),
+    ).toEqual([
+      { id: empty, referral_source: 'doctor', referral_name: 'Dr Test' },
+      { id: kept, referral_source: 'search', referral_name: '' },
+    ])
+
+    // The new-record form at the desk carries the referral; a booking without one carries none.
+    await s.get(`/staff/bookings/${String(first)}/new-patient/`)
+    expect(vm(s.calls, 'staffPortal.newPatient').form.values).toMatchObject({
+      source: 'doctor',
+      ref_name: 'Dr Test',
+    })
+    await s.get(`/staff/bookings/${String(plain)}/new-patient/`)
+    expect(vm(s.calls, 'staffPortal.newPatient').form.values).not.toHaveProperty('source')
+  })
 })
 
 describe('cr-8-T18: who sets which state (permission table; openapi /staff/bookings/{id}/state/)', () => {

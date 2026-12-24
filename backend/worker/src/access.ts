@@ -124,6 +124,13 @@ export function isPortalPath(path: string): boolean {
   )
 }
 
+/** (cr-8-sit4-accessibility-1, DS-59, R58; contract 1.13.0 ErrorVM.chrome) The paths whose 403
+ *  and 404, answered to a signed-in session, keep the portal chrome: staff, portal and password. */
+export function hasErrorChrome(path: string): boolean {
+  const { rest } = splitLang(path)
+  return rest.startsWith('/staff/') || rest.startsWith('/portal/') || rest === '/password/'
+}
+
 /** P6: the portal paths that need no session. */
 export const isOpenPortalPath = (path: string): boolean => OPEN.has(splitLang(path).rest)
 
