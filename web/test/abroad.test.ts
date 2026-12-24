@@ -28,7 +28,9 @@ beforeAll(async () => {
     })
     builds[variant] = { dir, result }
   }
-})
+  // Three whole builds: the 60 s default timed out in CI (develop 9aa3719), as for the other
+  // files that build the site.
+}, 300_000)
 
 const page = (variant: (typeof VARIANTS)[number], path: string) =>
   readFileSync(join(builds[variant].dir, 'public', path, 'index.html'), 'utf8')
