@@ -125,10 +125,11 @@ async function visitsBody(
   }
 }
 
-/** `values` with `booking`, the path's id (1.17.0, change request visits-form-booking). `booking`
- *  is not in shared FieldName yet (change request field-names-booking-edit), hence the assign. */
-const withBooking = (values: FormValues, b: BookingRow): FormValues =>
-  Object.assign({}, values, { booking: String(b.id) })
+/** `values` with `booking`, the path's id (1.17.0, change request visits-form-booking). */
+const withBooking = (values: FormValues, b: BookingRow): FormValues => ({
+  ...values,
+  booking: String(b.id),
+})
 
 /** The visits section of a 409 `not_checked_in` (1.13.0); (1.17.0, change request
  *  visits-form-booking) `values.booking` names the visit sent. */

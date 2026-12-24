@@ -87,6 +87,7 @@ const TABLES = [
   'payment',
   'patient_message',
   'message_read',
+  'staff_unread',
   'staff_message',
   'note',
   'staff_notice',
