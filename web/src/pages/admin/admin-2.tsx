@@ -8,6 +8,7 @@
 import {
   portalPaths,
   tehranDate,
+  type CHANGEABLE_FIELDS,
   type AdminAuditVM,
   type AdminFiguresVM,
   type AdminMergeVM,
@@ -564,9 +565,34 @@ function fieldName(s: StaffView, w: Admin2Dict, field: string): string {
   return names[field] ?? field
 }
 
+/** (cr-8-T45, bug cr-8-sit11-mobile-2) Details that are always Latin or digits: left to right.
+ *  The rest (names, address, a date in words) take their own direction. */
+const PHONE_FIELDS: ReadonlySet<string> = new Set(['tel', 'landline', 'em_tel'])
+const LTR_FIELDS: ReadonlySet<string> = new Set([
+  ...PHONE_FIELDS,
+  'email',
+  'nid',
+  'passport',
+  'postal',
+  'insurance_no',
+  'supp_no',
+])
+
 /** A detail's value as a person reads it: a listed key in words, a date in the page's calendar. */
 function fieldValue(s: StaffView, w: Admin2Dict, field: string, value: string): ReactNode {
   if (value === '') return <span className="soft">{w.change.notSet}</span>
+  if (PHONE_FIELDS.has(field)) {
+    return (
+      <bdi dir="ltr" className="phone">
+        {s.phone(value)}
+      </bdi>
+    )
+  }
+  if (LTR_FIELDS.has(field)) {
+    return (
+      <bdi dir="ltr">{field === 'email' || field === 'passport' ? value : s.digits(value)}</bdi>
+    )
+  }
   const list = (items: readonly { key: string; fa: string; en: string }[]) =>
     items.find((i) => i.key === value)?.[s.lang] ?? value
   const p = s.config.portal
@@ -717,7 +743,13 @@ export function StaffChangeRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): R
 
 // ---------- Merge (R63, BA-55) ----------
 
-const DETAIL_OF: Partial<Record<string, keyof RecordDetailsVM>> = {
+/** (cr-8-T45, bug cr-8-sit11-functional-1) Every field `differing` can hold (the server's
+ *  CHANGEABLE_FIELDS) must have its key here, or its value reads "Not recorded" on both sides:
+ *  the type makes a missing one a type error. */
+const DETAIL_OF: Record<
+  (typeof CHANGEABLE_FIELDS)[number] | 'lang' | 'ref_name',
+  keyof RecordDetailsVM
+> = {
   first: 'first',
   last: 'last',
   father: 'father',
@@ -726,7 +758,9 @@ const DETAIL_OF: Partial<Record<string, keyof RecordDetailsVM>> = {
   nationality: 'nationality',
   birth: 'birth',
   sex: 'sex',
+  tel: 'tel',
   landline: 'landline',
+  email: 'email',
   province: 'province',
   city: 'city',
   address: 'address',
@@ -742,7 +776,7 @@ const DETAIL_OF: Partial<Record<string, keyof RecordDetailsVM>> = {
   ref_name: 'refName',
 }
 const detailText = (d: RecordDetailsVM, field: string): string => {
-  const k = DETAIL_OF[field]
+  const k = (DETAIL_OF as Partial<Record<string, keyof RecordDetailsVM>>)[field]
   const v = k === undefined ? '' : d[k]
   return typeof v === 'string' ? v : ''
 }
@@ -1151,7 +1185,7 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
                     {r.targetLogin === null ? null : (
                       <>
                         {' '}
-                        <bdi>{r.targetLogin}</bdi>
+                        <bdi dir="ltr">{r.targetLogin}</bdi>
                       </>
                     )}
                     {r.fields.length === 0 ? null : (

@@ -11,6 +11,7 @@ import type {
   FormValues,
   PatientRowVM,
   PersonRef,
+  PortalFieldName,
   RecordDetailsVM,
   SiteConfig,
   StaffAdminRequestsVM,
@@ -98,6 +99,32 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
     ...extra,
   })
   const noFilter = { kind: '', status: '', raisedBy: '' }
+  // (cr-8-T45, bug cr-8-sit11-mobile-2) A birth day, a mobile, an email and a long address in
+  // Persian with a Latin word: the date keeps its order, the long values wrap in their cells.
+  const changeLong = req({
+    id: 43,
+    kind: 'detail_change',
+    raisedBy: patientBy,
+    at: '2026-12-07T06:30:00Z',
+    rows: [
+      { field: 'birth', old: '1988-04-02', new: '1988-04-03' },
+      // `tel` and `email` are sent although the shared type lists neither (FieldName, not
+      // PortalFieldName): the backend casts them the same way (admin-records.ts).
+      { field: 'tel' as PortalFieldName, old: '+989120000011', new: '+989120000077' },
+      {
+        field: 'email' as PortalFieldName,
+        old: 'mother@example.com',
+        new: 'a.very.long.second.address.for.the.same.person@example.com',
+      },
+      {
+        field: 'address',
+        old: fa ? 'تهران، خیابان نمونه، پلاک ۱۲' : '12 Sample Street, Tehran',
+        new: fa
+          ? 'تهران، خیابان نمونهٔ بسیار بلند شمالی، کوچهٔ دوم غربی، ساختمان Sample، پلاک ۴۰، واحد ۱۲'
+          : '40 Second West Lane, Long Northern Sample Street, Sample Building, Unit 12, Tehran',
+      },
+    ],
+  })
   const change = req({
     id: 41,
     kind: 'detail_change',
@@ -187,6 +214,35 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
     },
     differing: ['last', 'landline'],
     moves: { visits: 1, notes: 0, messages: 2, payments: 0, links: 1 },
+    form: mform({ values: { keep: String(mother.id), other: String(son.id) } }),
+  }
+  // (cr-8-T45, bug cr-8-sit11-functional-1) Both records hold a mobile and an email, and they
+  // differ; with a long address and a birth date, so the table's wrapping and the Persian date
+  // order (cr-8-sit11-mobile-2) show at 320 and 360 px.
+  const longAddress = fa
+    ? 'تهران، خیابان نمونهٔ بسیار بلند شمالی، کوچهٔ دوم غربی، ساختمان Sample، پلاک ۴۰، واحد ۱۲'
+    : '40 Second West Lane, Long Northern Sample Street, Sample Building, Unit 12, Tehran'
+  const compareContact: AdminMergeVM = {
+    ...mergeBase,
+    step: 'compare',
+    keep: {
+      ...row(mother, true),
+      details: details(mother.first, mother.last, {
+        tel: '+989120000011',
+        email: 'mother@example.com',
+        address: longAddress,
+      }),
+    },
+    other: {
+      ...row(son, false),
+      details: details(mother.first, mother.last, {
+        tel: '+989120000077',
+        email: 'a.very.long.second.address.for.the.same.person@example.com',
+        birth: '1989-04-03',
+      }),
+    },
+    differing: ['birth', 'tel', 'email', 'address'] as PortalFieldName[],
+    moves: { visits: 1, notes: 0, messages: 0, payments: 0, links: 0 },
     form: mform({ values: { keep: String(mother.id), other: String(son.id) } }),
   }
   const auditRows: AdminAuditVM['rows'] = [
@@ -413,6 +469,18 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
         }),
     },
     {
+      id: 'change-requests-long',
+      label:
+        'cr-8-T45 (bug cr-8-sit11-mobile-2): a birth date, mobile, email and a long address, wrapped',
+      render: (r) =>
+        r.staffPortal.changeRequests({
+          chrome: assistant,
+          items: [changeLong],
+          filter: { kind: 'detail_change', status: 'open', raisedBy: '' },
+          form: form(),
+        }),
+    },
+    {
       id: 'change-requests-refused',
       label: 'cr-8-T40 part 2, DS-78: declined without a reason (422)',
       render: (r) =>
@@ -473,6 +541,12 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
       id: 'admin-merge-compare',
       label: 'cr-8-T40 part 2, BA-55: side by side, the counts that move and “cannot be undone”',
       render: (r) => r.admin.merge(compare),
+    },
+    {
+      id: 'admin-merge-contact',
+      label:
+        'cr-8-T45 (bug cr-8-sit11-functional-1): both records differ in mobile and email; a long address wraps',
+      render: (r) => r.admin.merge(compareContact),
     },
     {
       id: 'admin-merge-refused',
