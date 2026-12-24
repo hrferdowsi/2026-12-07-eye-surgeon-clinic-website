@@ -1155,8 +1155,13 @@ function visitStates(
     },
   })
   const rows: DayRowVM[] = [
-    row('16:00', 'seen'),
-    row('16:15', 'in_exam', { patient: loose ?? null }),
+    // (bugs cr-8-sit6-functional-1, -2) the doctor's "no charge" and "fee adjusted" on the row;
+    // "not paid" as recorded; a checked-in row with no payment says so.
+    row('16:00', 'seen', { fee: { kind: 'adjust', amount: null, percent: 30 } }),
+    row('16:15', 'in_exam', {
+      patient: loose ?? null,
+      fee: { kind: 'free', amount: null, percent: null },
+    }),
     row('16:30', 'arrived', { patient: adult ?? null }),
     row('16:45', 'booked', {
       patient: null,
@@ -1170,7 +1175,9 @@ function visitStates(
     { kind: 'free', slot: `${DAY}T17:00`, startsAt: at(DAY, '17:00'), bookable: true },
     // Confirmed, made at the desk, in Arabic: the row says all three (R31, R34 criterion 6, R35).
     row('17:15', 'booked', { doctor: opt, confirmed: true, source: 'staff', lang: 'ar' }),
-    row('17:30', 'no_show'),
+    // (bugs cr-8-sit5-regression-1, -functional-2) a person with no phone: no phone link, no
+    // "From outside Iran"
+    row('17:30', 'no_show', { phone: '', abroad: true }),
     row('17:45', 'cancelled', { patient: null, name: 'علی موسوی', cancelledBy: 'staff' }),
   ]
   const day: StaffDayVM = {
@@ -1216,6 +1223,20 @@ function visitStates(
         })),
         slotMinutes: 15,
       },
+      // (bug cr-8-sit6-accessibility-1) a second doctor whose saved hours a refusal of the
+      // optometrist's form must leave alone.
+      {
+        doctor: {
+          id: 2,
+          name: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
+          role: 'doctor',
+          title: 'doctor',
+        },
+        active: true,
+        configured: true,
+        hours: [{ day: 'sat', opens: '16:00', closes: '19:00' }],
+        slotMinutes: 15,
+      },
       { doctor: opt, active: true, configured: false, hours: [], slotMinutes: 20 },
     ],
     form,
@@ -1226,6 +1247,12 @@ function visitStates(
       id: `${p}-visits`,
       label: 'cr-8-T19, DS-67: the day with the six statuses',
       render: (r) => r.staff.day(day),
+    },
+    {
+      // (bugs cr-8-sit5-accessibility-3, -mobile-3) the day list after a row action (P12)
+      id: `${p}-visits-saved`,
+      label: 'cr-8-T19: the day after a state change, with its one-shot notice',
+      render: (r) => r.staff.day({ ...day, chrome: { ...chrome, notice: 'state_set' } }),
     },
     {
       id: `${p}-visits-problem`,
@@ -1299,6 +1326,30 @@ function visitStates(
         ),
     },
     {
+      // (bug cr-8-sit5-functional-1, 1.14.0) before the booking's day the button only links
+      id: 'link-before-day',
+      label: 'R70: link a booking before its day (not checked in)',
+      render: (r) => r.staffPortal.link(link({ arrives: false })),
+    },
+    {
+      // (bug cr-8-sit5-regression-4, DS-52) a name with one long word, and no phone
+      id: 'link-long-name',
+      label: 'DS-52: a long one-word name on the link page',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            booking: {
+              ...unlinked,
+              name:
+                lang === 'fa'
+                  ? 'سارا محمدحسینی‌نژادعبدالرحمانی'
+                  : 'Sample Mohammadzadehabdurakhmanov',
+              phone: '',
+            },
+          }),
+        ),
+    },
+    {
       id: 'link-problem',
       label: 'cr-8-T19: the booking is already linked (409)',
       render: (r) =>
@@ -1319,9 +1370,17 @@ function visitStates(
         r.staffPortal.doctors(
           doctors({
             token: '',
-            values: { slot_minutes: '7' },
+            // (contract 1.14.0) every field as typed, and the doctor the form was for.
+            values: {
+              doctor: '3',
+              sat_opens: '25:99',
+              sat_closes: '19:00',
+              fri_opens: '1600',
+              slot_minutes: '7',
+            },
             errors: [
-              { field: 'hours', code: 'invalid' },
+              { field: 'sat_opens', code: 'invalid' },
+              { field: 'fri_closes', code: 'required' },
               { field: 'slot_minutes', code: 'invalid' },
             ],
             problem: null,

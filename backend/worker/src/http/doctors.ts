@@ -60,7 +60,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const cal = did === null || did < 2 ? null : await calendarOf(ctx.db, ctx.config, did)
       if (cal === null) return notFoundIn(ctx, lang)
       const form = hoursForm(body)
-      if (!form.ok) return page(ctx, lang, 422, { values: form.values, errors: form.errors })
+      if (!form.ok) {
+        // (1.14.0, bug cr-8-sit5-accessibility-1) `doctor` names the form that was sent, so
+        // only that doctor's form is opened and refilled.
+        const values = { ...form.values, doctor: String(cal.doctorId) }
+        return page(ctx, lang, 422, { values, errors: form.errors })
+      }
       await ctx.db.batch([
         ...replaceHoursStatements(ctx.db, cal.doctorId, form.data.hours, form.data.slotMinutes),
         noticeFor(ctx, 'hours_saved'),

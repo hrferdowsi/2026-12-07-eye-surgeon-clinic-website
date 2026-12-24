@@ -38,6 +38,7 @@ import {
   type Writer,
 } from '../notes/index.js'
 import { authorOf } from './admin.js'
+import { portalConversation } from './messages.js'
 import { recordOf, recordPage } from './patients.js'
 import { portalBase } from './portal.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
@@ -304,8 +305,8 @@ function registerOps(routes: RouteTable, lang: CoreLang): void {
   onlyMethods(routes, versions, false)
 }
 
-/** R78, BA-71: the portal's "my records" for the open record: the shared notes. The conversation
- *  is cr-8-T31's: no message is read here yet. Reads nothing else of `note`. */
+/** R78, BA-71: the portal's "my records" for the open record: the shared notes and (cr-8-T31,
+ *  R77) the conversation. Reads nothing else of `note`; opening it sets nothing read for staff. */
 function registerPortalRecord(routes: RouteTable, lang: CoreLang): void {
   routes.get(
     portalPaths.portal.record(lang),
@@ -332,7 +333,7 @@ function registerPortalRecord(routes: RouteTable, lang: CoreLang): void {
         200,
         portalRenderer(ctx).portal.record({
           ...base,
-          messages: [],
+          messages: base.open === null ? [] : await portalConversation(ctx, lang, base.open.id),
           shared,
           form: { token: freshToken(), values: {}, errors: [], problem: null },
         }),

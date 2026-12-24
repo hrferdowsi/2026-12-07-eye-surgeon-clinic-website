@@ -22,13 +22,15 @@ import {
   bookingByToken,
   portalBookingsInsert,
   referenceUsed,
+  selfPhone,
   upcomingForPatients,
+  webBookingsCreated,
   type PatientRow,
   type PortalBookingRow,
 } from '../db/index.js'
 import { uniqueColumn } from '../db/run.js'
 import { isBookable } from './book.js'
-import { daysOf } from './calendar.js'
+import { dayOf, daysOf } from './calendar.js'
 import { calendarOf, routineCalendar, type DoctorCal } from './doctors.js'
 import { slotSecondsOf } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
@@ -87,6 +89,8 @@ export type PortalBookResult =
   | { kind: 'taken' }
   | { kind: 'phone_limit'; patientId: number }
   | { kind: 'token_reused' }
+  /** (bug cr-8-sit5-pen-01, R26a) The daily web-booking ceiling: each person is one booking. */
+  | { kind: 'paused' }
 
 export interface PortalBookInput {
   login: number
@@ -130,6 +134,12 @@ export async function portalBook(
   if (input.token !== null && (await bookingByToken(db, input.token)) !== null) {
     return { kind: 'token_reused' }
   }
+  // (bug cr-8-sit5-pen-01, R72 with R26a) Portal bookings count toward the daily ceiling, so
+  // they obey it too, one per person.
+  const ceiling = { ...dayOf(config, now), max: config.booking.daily_booking_ceiling }
+  const overCeiling = async () =>
+    (await webBookingsCreated(db, ceiling.from, ceiling.to)) + input.people.length > ceiling.max
+  if (await overCeiling()) return { kind: 'paused' }
   const early = await limited()
   if (early !== null) return early
   const starts = input.slots.map((s) => {
@@ -142,6 +152,10 @@ export async function portalBook(
     }
   }
   const length = slotSecondsOf(input.cal.hours)
+  // (bug cr-8-sit5-functional-2, R31, R32) The person's mobile, else their landline, else the
+  // phone of the login's own record, so the office can reach the family; else empty.
+  const needsFallback = input.people.some((p) => (p.mobile ?? p.landline) === null)
+  const fallback = needsFallback ? await selfPhone(db, input.login) : ''
   for (let i = 0; i < KEY_TRIES; i += 1) {
     const rows: PortalBookingRow[] = input.people.map((p, k) => {
       const start = starts[k] ?? 0
@@ -152,7 +166,7 @@ export async function portalBook(
         starts_at: start,
         ends_at: start + length,
         name: `${p.first_name} ${p.last_name}`.trim(),
-        phone: p.mobile ?? p.landline ?? '',
+        phone: p.mobile ?? p.landline ?? fallback,
         is_child: age !== null && age < 18 ? 1 : 0,
         age: age !== null && age < 18 ? age : null,
         patient_id: p.id,
@@ -173,6 +187,7 @@ export async function portalBook(
             booked_by: input.login,
             perRecord,
             now,
+            ceiling,
           },
           rows,
         ),
@@ -193,6 +208,7 @@ export async function portalBook(
     }
     // Refused by its own guard (all or none): name the first rule that holds now.
     if ((await Promise.all(rows.map((r) => referenceUsed(db, r.reference)))).some(Boolean)) continue
+    if (await overCeiling()) return { kind: 'paused' }
     const late = await limited()
     if (late !== null) return late
     return { kind: 'taken' }

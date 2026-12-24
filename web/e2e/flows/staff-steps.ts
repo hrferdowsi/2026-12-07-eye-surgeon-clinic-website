@@ -32,12 +32,12 @@ export async function signIn(
  * rather than for a URL, because an action may land on the address it was sent from.
  */
 export async function submitAndLand(page: Page, control: Locator): Promise<void> {
-  const landed = page.waitForEvent('framenavigated', {
-    predicate: (frame) => frame === page.mainFrame(),
-  })
+  // A row action shows its answer in place, a full form moves on (bug cr-8-sit5-accessibility-3):
+  // wait for the POST's answer and every request it leads to.
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST')
   await control.click()
-  await landed
-  await page.waitForLoadState('load')
+  await answered
+  await page.waitForLoadState('networkidle')
 }
 
 /** "YYYY-MM-DDTHH:mm" of a slot value to the staff day path and its "HH:mm". */

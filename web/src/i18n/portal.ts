@@ -219,7 +219,8 @@ const fa: PortalDict = {
     fee_saved: 'ثبت شد.',
     saved: 'ثبت شد.',
     verified: 'ثبت شد.',
-    linked: 'ثبت شد.',
+    // (bug cr-8-sit5-functional-1, R70) linked before the day: not checked in
+    linked: 'نوبت به پرونده وصل شد. تا آمدن بیمار «ثبت شده» می‌ماند.',
     unlinked: 'ثبت شد.',
     request_sent: 'درخواست شما فرستاده شد.',
     decided: 'ثبت شد.',
@@ -447,7 +448,8 @@ const en: PortalDict = {
     fee_saved: 'Saved.',
     saved: 'Saved.',
     verified: 'Saved.',
-    linked: 'Saved.',
+    // (bug cr-8-sit5-functional-1, R70) linked before the day: not checked in
+    linked: 'The booking is linked to the record. It stays “Booked” until the patient arrives.',
     unlinked: 'Saved.',
     request_sent: 'Your request was sent.',
     decided: 'Saved.',

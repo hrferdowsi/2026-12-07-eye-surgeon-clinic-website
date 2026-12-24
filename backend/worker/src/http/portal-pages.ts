@@ -144,7 +144,7 @@ function rowsOf(proposed: string): ChangeRowVM[] {
 
 /** The stored column of each field a patient may ask to change (BA-75: never the patient number,
  *  notes, language or referral). */
-const COLUMN_OF: Record<
+export const COLUMN_OF: Record<
   (typeof CHANGEABLE_FIELDS)[number],
   keyof ReturnType<typeof fieldsOf> & keyof PatientRow
 > = {

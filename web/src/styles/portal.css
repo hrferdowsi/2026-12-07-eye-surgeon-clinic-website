@@ -590,6 +590,13 @@ html[lang='en'] .signin bdi {
   border: 1px solid var(--rule);
   line-height: 1.7;
 }
+/* (bug cr-8-sit5-regression-4; DS-52, WCAG 1.4.10) the text of a notice may shrink and break a
+   long word (a name) rather than push the page sideways */
+.notice > span,
+.notice > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .notice .icon {
   margin-block-start: 0.25em;
   color: var(--leaf-700);
@@ -790,7 +797,8 @@ a.back {
 
 /* (cr-8-T19) The move control folded in a day row; the doctors' hours form, a weekday a line. */
 .move > summary {
-  min-height: 32px;
+  /* (bug cr-8-sit5-accessibility-5, DS-54) as high as the other row actions */
+  min-height: 44px;
   font-size: var(--t-small);
 }
 .move__form {
@@ -970,4 +978,9 @@ p.people__card {
   border-color: var(--crimson);
   color: var(--ink);
   font-weight: 700;
+}
+/* (bug cr-8-sit5-mobile-4; staff.fa.html #hours, #checkin) the blocks of a staff page stand apart:
+   a heading is not set against the table or box beside it */
+.staff-main > :is(section.stack, form.stack, .tblwrap):not(:first-child) {
+  margin-block-start: 24px;
 }

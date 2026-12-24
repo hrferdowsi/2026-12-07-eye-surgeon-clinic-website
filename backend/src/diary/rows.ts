@@ -5,8 +5,9 @@ import { instantAt } from './grid.js'
 
 const WEEKDAYS: readonly Weekday[] = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']
 
-/** A number outside Iran marks a patient abroad, as on the ticket. */
-export const isAbroad = (e164: string): boolean => !e164.startsWith('+98')
+/** A number outside Iran marks a patient abroad, as on the ticket; no number is not abroad
+ *  (bug cr-8-sit5-functional-2). */
+export const isAbroad = (e164: string): boolean => e164 !== '' && !e164.startsWith('+98')
 
 export function bookingRowVM(b: BookingRow): BookingRowVM {
   return {
