@@ -1,0 +1,727 @@
+// (cr-8-T40 part 2) The words of the requests pages (DS-78, DS-79), the merge (BA-55), the
+// record's archive, restore and delete forms (R64, BA-56), the history (R88) and the figures
+// (DS-81; R85, R97), in Persian and English. Persian from admin.fa.html and staff.fa.html; the
+// English is ours where the mockups have none (new words for marketing: the build report lists them).
+import type { AdminRequestKind, CoreLang, PayMethod, Satisfaction } from '@clinic/shared/core'
+
+type Codes = Partial<Record<string, string>>
+
+export interface Admin2Dict {
+  sep: string
+  requests: {
+    titleAll: string
+    titleOwn: string
+    filterLabel: string
+    kind: string
+    status: string
+    raisedBy: string
+    all: string
+    patients: string
+    show: string
+    none: string
+    noMatch: string
+    reason: string
+    patient: string
+    other: string
+    replyShown: (date: string) => string
+    history: string
+    events: Record<'raised' | 'done' | 'declined', (name: string) => string>
+    reply: string
+    replyHint: string
+    done: string
+    declined: string
+    toMerge: string
+    toRecord: string
+    problems: Record<'closed' | 'stale', string>
+    errors: Partial<Record<string, Codes>>
+    note: string
+    kinds: Record<AdminRequestKind, string>
+  }
+  change: {
+    title: string
+    none: string
+    caption: (name: string, no: string, date: string) => string
+    detail: string
+    now: string
+    asked: string
+    notSet: string
+    why: string
+    approve: string
+    decline: string
+    fields: Partial<Record<string, string>>
+  }
+  merge: {
+    title: string
+    back: string
+    lead: string
+    keep: string
+    other: string
+    compare: string
+    caption: string
+    detail: string
+    keeps: (no: string) => string
+    same: string
+    noDiff: string
+    what: (keep: string, other: string) => string
+    moves: (
+      visits: string,
+      notes: string,
+      messages: string,
+      payments: string,
+      links: string,
+      other: string,
+      keep: string,
+    ) => string
+    undo: string
+    sure: string
+    confirm: string
+    cancel: string
+    problems: Record<'same' | 'merged', string>
+    errors: Partial<Record<string, Codes>>
+  }
+  record: {
+    heading: string
+    archive: string
+    restore: string
+    delete: string
+    reason: string
+    reasonHint: string
+    sure: string
+    deleteNote: string
+    undo: string
+    problems: Record<'already' | 'not_empty', string>
+  }
+  audit: {
+    title: string
+    patientNo: string
+    login: string
+    action: string
+    all: string
+    from: string
+    to: string
+    show: string
+    caption: (shown: string) => string
+    cols: { at: string; who: string; what: string; patient: string }
+    acting: (admin: string, user: string) => string
+    patientWho: (name: string) => string
+    reasonLine: (reason: string) => string
+    fields: (list: string) => string
+    none: string
+    noRecord: string
+    system: string
+    note: string
+    pager: string
+    prev: string
+    next: string
+    page: (n: string, of: string) => string
+    errors: Partial<Record<string, Codes>>
+    actions: Partial<Record<string, string>>
+  }
+  figures: {
+    title: string
+    from: string
+    to: string
+    doctor: string
+    allDoctors: string
+    show: string
+    period: (from: string, to: string) => string
+    status: string
+    cols: { doctor: string; booked: string; seen: string; noShow: string; cancelled: string }
+    success: string
+    seenSurgical: string
+    seenRoutine: string
+    reachedRecommended: string
+    reachedBooked: string
+    newPatients: string
+    wait: string
+    minutes: (n: string) => string
+    noWait: string
+    bySource: string
+    source: string
+    count: string
+    sources: Record<string, string>
+    noName: string
+    followUps: string
+    followUpsDue: string
+    followUpsBooked: string
+    money: string
+    methods: Record<PayMethod, string>
+    free: string
+    adjusted: string
+    visits: (n: string) => string
+    byDay: string
+    day: string
+    total: string
+    paymentsCount: string
+    satisfaction: string
+    answers: Record<Satisfaction, string>
+    comments: string
+    commentCols: { at: string; doctor: string; answer: string; comment: string }
+    empty: string
+    note: string
+    errors: Partial<Record<string, Codes>>
+  }
+}
+
+const fa: Admin2Dict = {
+  sep: '، ',
+  requests: {
+    titleAll: 'همهٔ درخواست‌ها',
+    titleOwn: 'درخواست‌های من از مدیر',
+    filterLabel: 'پالایش درخواست‌ها',
+    kind: 'نوع',
+    status: 'وضعیت',
+    raisedBy: 'از طرف',
+    all: 'همه',
+    patients: 'بیماران',
+    show: 'نمایش',
+    none: 'درخواستی نیست.',
+    noMatch: 'با این مشخصات درخواستی نیست.',
+    reason: 'دلیل:',
+    patient: 'پرونده:',
+    other: 'پروندهٔ دیگر:',
+    replyShown: (date) => `پاسخ مدیر (${date}):`,
+    history: 'تاریخچه',
+    events: {
+      raised: (name) => `${name} درخواست را فرستاد.`,
+      done: (name) => `${name}: انجام شد.`,
+      declined: (name) => `${name}: انجام نشد.`,
+    },
+    reply: 'پاسخ مدیر',
+    replyHint: 'برای «انجام نشد» لازم است. فرستندهٔ درخواست آن را می‌بیند.',
+    done: 'انجام شد',
+    declined: 'انجام نشد',
+    toMerge: 'یکی کردن دو پرونده',
+    toRecord: 'بایگانی یا حذف',
+    problems: {
+      closed: 'این درخواست پیش‌تر پاسخ گرفته است.',
+      stale:
+        'مشخصات این پرونده پس از این درخواست تغییر کرده است. پرونده را ببینید و دوباره تصمیم بگیرید.',
+    },
+    errors: {
+      reply: {
+        required: 'برای «انجام نشد» پاسخی بنویسید.',
+        too_long: 'پاسخ بیش از ۱۰۰۰ حرف است.',
+      },
+      decision: { required: 'یکی از دو دکمه را بزنید.', invalid: 'یکی از دو دکمه را بزنید.' },
+      kind: { invalid: 'نوع را از فهرست انتخاب کنید.' },
+      status: { invalid: 'وضعیت را از فهرست انتخاب کنید.' },
+      raised_by: { invalid: 'فرستنده را از فهرست انتخاب کنید.' },
+    },
+    note: 'تغییر مشخصات بیماران را مدیر از همان صفحهٔ منشی تأیید یا رد می‌کند؛ این‌جا همه با هم فهرست می‌شوند.',
+    kinds: {
+      general: 'درخواست دیگر',
+      archive: 'بایگانی پرونده',
+      delete: 'حذف پرونده',
+      merge: 'یکی کردن دو پرونده',
+      detail_change: 'تغییر مشخصات (از بیمار)',
+    },
+  },
+  change: {
+    title: 'تغییر مشخصات بیماران',
+    none: 'درخواست تغییر مشخصاتی منتظر نیست.',
+    caption: (name, no, date) => `${name}، شمارهٔ پرونده ${no} · ${date}`,
+    detail: 'مشخصه',
+    now: 'اکنون',
+    asked: 'درخواست بیمار',
+    notSet: 'ثبت نشده',
+    why: 'اگر انجام نمی‌دهید، دلیل (بیمار آن را می‌بیند)',
+    approve: 'تأیید: مشخصات تغییر کند',
+    decline: 'انجام نشود',
+    fields: { tel: 'شمارهٔ موبایل', email: 'ایمیل' },
+  },
+  merge: {
+    title: 'یکی کردن دو پرونده',
+    back: 'بازگشت به درخواست‌ها',
+    lead: 'شمارهٔ دو پرونده‌ای را که یک نفرند بنویسید. ابتدا دو پرونده کنار هم نشان داده می‌شوند.',
+    keep: 'پرونده‌ای که می‌ماند (شمارهٔ پرونده)',
+    other: 'پرونده‌ای که در آن یکی می‌شود (شمارهٔ پرونده)',
+    compare: 'کنار هم دیدن',
+    caption: 'برای هر مشخصه‌ای که فرق دارد، یکی را انتخاب کنید',
+    detail: 'مشخصه',
+    keeps: (no) => `${no} (می‌ماند)`,
+    same: 'یکی است',
+    noDiff: 'مشخصات دو پرونده فرقی ندارند.',
+    what: (keep, other) =>
+      `دو پرونده یکی می‌شوند: نوبت‌ها، یادداشت‌ها و پرداخت‌های ${other} به ${keep} منتقل می‌شود و ${other} دیگر به کار نمی‌رود.`,
+    moves: (visits, notes, messages, payments, links, other, keep) =>
+      `آنچه منتقل می‌شود: ${visits} نوبت، ${notes} یادداشت، ${messages} پیام، ${payments} پرداخت، ${links} حساب. جست‌وجو و ورود با ${other} از این پس به ${keep} می‌رسد.`,
+    undo: 'این کار برگشت ندارد.',
+    sure: 'هر دو پرونده را دیده‌ام و مطمئنم یک نفرند.',
+    confirm: 'یکی شوند',
+    cancel: 'انصراف',
+    problems: {
+      same: 'هر دو شماره به یک پرونده می‌رسند. دو پروندهٔ جدا بنویسید.',
+      merged: 'یکی از این دو پرونده پیش‌تر در پروندهٔ دیگری یکی شده است.',
+    },
+    errors: {
+      keep: { required: 'شمارهٔ پرونده‌ای را که می‌ماند بنویسید.', invalid: 'این شماره پیدا نشد.' },
+      other: { required: 'شمارهٔ پروندهٔ دوم را بنویسید.', invalid: 'این شماره پیدا نشد.' },
+      sure: { required: 'برای یکی کردن، تأیید کنید که هر دو پرونده را دیده‌اید.' },
+    },
+  },
+  record: {
+    heading: 'کارهای مدیر روی این پرونده',
+    archive: 'بایگانی پرونده',
+    restore: 'بیرون آوردن از بایگانی',
+    delete: 'حذف پرونده',
+    reason: 'دلیل',
+    reasonHint: 'تا ۳۰۰ حرف. فقط مدیر آن را می‌بیند.',
+    sure: 'مطمئنم.',
+    deleteNote:
+      'حذف فقط برای پرونده‌ای است که هیچ ویزیت انجام‌شده، یادداشت، پیام یا پرداختی ندارد. مشخصات پاک می‌شود و شمارهٔ پرونده دوباره به کار نمی‌رود.',
+    undo: 'حذف برگشت ندارد.',
+    problems: {
+      already: 'این کار پیش‌تر روی این پرونده انجام شده است.',
+      not_empty:
+        'این پرونده ویزیت انجام‌شده، یادداشت، پیام یا پرداخت دارد و حذف نمی‌شود. به جای آن بایگانی کنید.',
+    },
+  },
+  audit: {
+    title: 'سابقهٔ دسترسی و تغییرات',
+    patientNo: 'شمارهٔ پرونده',
+    login: 'کاربر (نام ورود یا ایمیل)',
+    action: 'کار',
+    all: 'همه',
+    from: 'از',
+    to: 'تا',
+    show: 'نمایش',
+    caption: (shown) => `چه کسی، چه زمانی، چه کاری · ${shown} خط`,
+    cols: { at: 'زمان', who: 'چه کسی', what: 'چه کاری', patient: 'پرونده' },
+    acting: (admin, user) => `${admin} (مدیر) به جای ${user}`,
+    patientWho: (name) => `${name} (بیمار)`,
+    reasonLine: (reason) => `دلیل: ${reason}`,
+    fields: (list) => `(${list})`,
+    none: 'با این مشخصات چیزی در سابقه نیست.',
+    noRecord: 'ندارد',
+    system: 'سامانه',
+    note: 'این فهرست را کسی نمی‌تواند تغییر دهد یا پاک کند. مقدار مشخصات در آن نوشته نمی‌شود؛ فقط نام مشخصه‌ای که عوض شده است.',
+    pager: 'صفحه‌های سابقه',
+    prev: 'صفحهٔ قبل',
+    next: 'صفحهٔ بعد',
+    page: (n, of) => `صفحهٔ ${n} از ${of}`,
+    errors: {
+      patient_no: { invalid: 'شمارهٔ پرونده را درست بنویسید.' },
+      login: { invalid: 'کاربری با این نام ورود یا ایمیل نیست.' },
+      from: { invalid: 'تاریخ را درست بنویسید.' },
+      to: { invalid: 'تاریخ «تا» را درست و پس از «از» بنویسید.' },
+    },
+    actions: {
+      sign_in: 'ورود',
+      sign_in_wrong: 'ورود ناموفق',
+      sign_in_locked: 'قفل شدن حساب',
+      sign_out: 'خروج',
+      password_change: 'تغییر رمز',
+      open: 'باز کردن پرونده',
+      patient_create: 'ساختن پرونده',
+      patient_edit: 'تغییر مشخصات',
+      patient_verify: 'بررسی مشخصات',
+      link_add: 'وصل کردن حساب',
+      link_remove: 'جدا کردن حساب',
+      login_create: 'ساختن حساب',
+      otp_issue: 'رمز یک‌بارمصرف',
+      sign_up: 'ساختن حساب بیمار',
+      login_disable: 'بستن حساب',
+      login_enable: 'باز کردن حساب',
+      visit_check_in: 'رسیدن بیمار',
+      visit_link: 'وصل کردن نوبت به پرونده',
+      visit_state: 'وضعیت ویزیت',
+      booking_cancel: 'لغو نوبت',
+      change_request: 'درخواست تغییر مشخصات',
+      act_start: 'شروع کار به جای کاربر',
+      act_end: 'پایان کار به جای کاربر',
+      booking_move: 'جابه‌جا کردن نوبت',
+      booking_create: 'ثبت نوبت',
+      booking_edit: 'تغییر نوبت',
+      booking_delete: 'حذف نوبت',
+      booking_confirm: 'تأیید نوبت',
+      closure_create: 'بستن روز یا ساعت',
+      closure_reopen: 'باز کردن روز یا ساعت',
+      hours_set: 'ساعت کار',
+      request_mark: 'درخواست تماس',
+      request_edit: 'تغییر درخواست تماس',
+      request_delete: 'حذف درخواست تماس',
+      payment_record: 'ثبت پرداخت',
+      payment_correct: 'اصلاح پرداخت',
+      fee_set: 'هزینهٔ ویزیت',
+      fee_clear: 'برداشتن تغییر هزینه',
+      note_create: 'نوشتن یادداشت',
+      note_edit: 'اصلاح یادداشت',
+      note_withdraw: 'پس گرفتن یادداشت',
+      note_share: 'نشان دادن یادداشت به بیمار',
+      note_unshare: 'برداشتن یادداشت از صفحهٔ بیمار',
+      users_export: 'خروجی کاربران',
+      admin_request_raise: 'درخواست به مدیر',
+      admin_request_decide: 'پاسخ به درخواست',
+      message_send: 'فرستادن پیام',
+      message_edit: 'اصلاح پیام',
+      message_withdraw: 'پس گرفتن پیام',
+      talk_write: 'پیام با بیمار',
+      satisfaction_answer: 'نظر پس از ویزیت',
+      pathway_set: 'مسیر جراحی',
+      patient_merge: 'یکی کردن پرونده‌ها',
+      patient_archive: 'بایگانی پرونده',
+      patient_restore: 'بیرون آوردن از بایگانی',
+      patient_delete: 'حذف پرونده',
+    },
+  },
+  figures: {
+    title: 'آمار مطب',
+    from: 'از',
+    to: 'تا',
+    doctor: 'پزشک',
+    allDoctors: 'همه',
+    show: 'نمایش',
+    period: (from, to) => `${from} تا ${to}`,
+    status: 'نوبت‌ها بر اساس وضعیت',
+    cols: {
+      doctor: 'پزشک',
+      booked: 'نوبت',
+      seen: 'ویزیت شد',
+      noShow: 'مراجعه نکرد',
+      cancelled: 'لغو شد',
+    },
+    success: 'ویزیت‌ها و مسیر جراحی',
+    seenSurgical: 'ویزیت شد، در مسیر جراحی',
+    seenRoutine: 'ویزیت شد، ویزیت معمول',
+    reachedRecommended: 'به پیشنهاد جراحی رسید',
+    reachedBooked: 'تاریخ جراحی تعیین شد',
+    newPatients: 'بیمار تازه',
+    wait: 'میانگین انتظار، از رسیدن تا معاینه',
+    minutes: (n) => `${n} دقیقه`,
+    noWait: 'ثبت نشده',
+    bySource: 'نوبت‌های جراحی بر اساس معرف',
+    source: 'معرف',
+    count: 'تعداد',
+    sources: {
+      acquaintance: 'آشنا یا بیمار قبلی',
+      doctor: 'پزشک یا بینایی‌سنج دیگر',
+      search: 'جست‌وجو در گوگل',
+      hospital: 'بیمارستان',
+      'booking-site': 'سایت نوبت‌دهی',
+      instagram: 'اینستاگرام',
+      map: 'نقشه',
+      other: 'مورد دیگر',
+      none: 'ثبت نشده',
+    },
+    noName: 'بدون نام',
+    followUps: 'معاینه‌های پس از عمل',
+    followUpsDue: 'موعد در این دوره',
+    followUpsBooked: 'نوبت گرفته شد',
+    money: 'پرداخت‌ها بر اساس روش (تومان)',
+    methods: {
+      card_machine: 'کارت‌خوان',
+      cash: 'نقد',
+      card_to_card: 'کارت به کارت',
+      other: 'دیگر',
+    },
+    free: 'بدون هزینه',
+    adjusted: 'تغییر مبلغ ویزیت',
+    visits: (n) => `${n} ویزیت`,
+    byDay: 'پرداخت‌های هر روز (تومان)',
+    day: 'روز',
+    total: 'جمع',
+    paymentsCount: 'تعداد پرداخت',
+    satisfaction: 'نظر بیماران پس از ویزیت (هرگز منتشر نمی‌شود)',
+    answers: { good: 'خوب', could_be_better: 'می‌توانست بهتر باشد', poor: 'بد' },
+    comments: 'نوشته‌های بیماران',
+    commentCols: { at: 'زمان', doctor: 'پزشک', answer: 'نظر', comment: 'نوشته' },
+    empty: 'در این دوره ویزیتی ثبت نشده است.',
+    note: 'هیچ عددی هدف شمار عمل نیست.',
+    errors: {
+      from: { required: 'تاریخ «از» را بنویسید.', invalid: 'تاریخ «از» را درست بنویسید.' },
+      to: {
+        required: 'تاریخ «تا» را بنویسید.',
+        invalid: 'تاریخ «تا» را درست، پس از «از» و در یک سال بنویسید.',
+      },
+      doctor: { invalid: 'پزشک را از فهرست انتخاب کنید.' },
+    },
+  },
+}
+
+const en: Admin2Dict = {
+  sep: ', ',
+  requests: {
+    titleAll: 'All requests',
+    titleOwn: 'My requests to the admin',
+    filterLabel: 'Filter the requests',
+    kind: 'Kind',
+    status: 'Status',
+    raisedBy: 'From',
+    all: 'All',
+    patients: 'Patients',
+    show: 'Show',
+    none: 'No requests.',
+    noMatch: 'No request matches.',
+    reason: 'Reason:',
+    patient: 'Record:',
+    other: 'Other record:',
+    replyShown: (date) => `Admin's reply (${date}):`,
+    history: 'History',
+    events: {
+      raised: (name) => `${name} sent the request.`,
+      done: (name) => `${name}: done.`,
+      declined: (name) => `${name}: not done.`,
+    },
+    reply: "Admin's reply",
+    replyHint: 'Needed for "Not done". The person who asked sees it.',
+    done: 'Done',
+    declined: 'Not done',
+    toMerge: 'Merge two records',
+    toRecord: 'Archive or delete',
+    problems: {
+      closed: 'This request has already been answered.',
+      stale:
+        "This record's details changed after the request. Look at the record and decide again.",
+    },
+    errors: {
+      reply: {
+        required: 'Write a reply to say why it is not done.',
+        too_long: 'The reply is longer than 1000 characters.',
+      },
+      decision: {
+        required: 'Press one of the two buttons.',
+        invalid: 'Press one of the two buttons.',
+      },
+      kind: { invalid: 'Choose a kind from the list.' },
+      status: { invalid: 'Choose a status from the list.' },
+      raised_by: { invalid: 'Choose who raised it from the list.' },
+    },
+    note: "The admin approves or declines patients' changes of details on the assistant's page; here they are all listed together.",
+    kinds: {
+      general: 'Other request',
+      archive: 'Archive a record',
+      delete: 'Delete a record',
+      merge: 'Merge two records',
+      detail_change: 'Change of details (from the patient)',
+    },
+  },
+  change: {
+    title: "Patients' changes of details",
+    none: 'No change of details is waiting.',
+    caption: (name, no, date) => `${name}, record number ${no} · ${date}`,
+    detail: 'Detail',
+    now: 'Now',
+    asked: 'Patient asks for',
+    notSet: 'Not recorded',
+    why: 'If you decline, the reason (the patient sees it)',
+    approve: 'Approve: change the details',
+    decline: 'Decline',
+    fields: { tel: 'Mobile number', email: 'Email' },
+  },
+  merge: {
+    title: 'Merge two records',
+    back: 'Back to the requests',
+    lead: 'Write the numbers of two records that are the same person. The two are shown side by side first.',
+    keep: 'Record that stays (record number)',
+    other: 'Record merged into it (record number)',
+    compare: 'Show side by side',
+    caption: 'For each detail that differs, choose one',
+    detail: 'Detail',
+    keeps: (no) => `${no} (stays)`,
+    same: 'the same',
+    noDiff: 'The two records have the same details.',
+    what: (keep, other) =>
+      `The two records become one: the visits, notes and payments of ${other} move to ${keep}, and ${other} is no longer used.`,
+    moves: (visits, notes, messages, payments, links, other, keep) =>
+      `What moves: ${visits} visits, ${notes} notes, ${messages} messages, ${payments} payments, ${links} accounts. A search or sign-in with ${other} reaches ${keep} from now on.`,
+    undo: 'This cannot be undone.',
+    sure: 'I have looked at both records and I am sure they are one person.',
+    confirm: 'Merge them',
+    cancel: 'Cancel',
+    problems: {
+      same: 'Both numbers lead to the same record. Write two different records.',
+      merged: 'One of these records has already been merged into another.',
+    },
+    errors: {
+      keep: {
+        required: 'Write the number of the record that stays.',
+        invalid: 'This number was not found.',
+      },
+      other: {
+        required: 'Write the number of the second record.',
+        invalid: 'This number was not found.',
+      },
+      sure: { required: 'To merge, confirm that you have looked at both records.' },
+    },
+  },
+  record: {
+    heading: "The admin's actions on this record",
+    archive: 'Archive the record',
+    restore: 'Take it out of the archive',
+    delete: 'Delete the record',
+    reason: 'Reason',
+    reasonHint: 'Up to 300 characters. Only the admin sees it.',
+    sure: 'I am sure.',
+    deleteNote:
+      'Delete is only for a record with no checked-in visit, note, message or payment. The details are erased and the record number is never used again.',
+    undo: 'A deletion cannot be undone.',
+    problems: {
+      already: 'This has already been done to this record.',
+      not_empty:
+        'This record has a checked-in visit, a note, a message or a payment, so it cannot be deleted. Archive it instead.',
+    },
+  },
+  audit: {
+    title: 'History of access and changes',
+    patientNo: 'Record number',
+    login: 'User (sign-in name or email)',
+    action: 'Action',
+    all: 'All',
+    from: 'From',
+    to: 'To',
+    show: 'Show',
+    caption: (shown) => `Who did what, and when · ${shown} lines`,
+    cols: { at: 'When', who: 'Who', what: 'What', patient: 'Record' },
+    acting: (admin, user) => `${admin} (admin) for ${user}`,
+    patientWho: (name) => `${name} (patient)`,
+    reasonLine: (reason) => `Reason: ${reason}`,
+    fields: (list) => `(${list})`,
+    none: 'Nothing in the history matches.',
+    noRecord: 'None',
+    system: 'The system',
+    note: 'Nobody can change or delete this list. It holds no values of the details, only the name of the detail that changed.',
+    pager: 'Pages of the history',
+    prev: 'Previous page',
+    next: 'Next page',
+    page: (n, of) => `Page ${n} of ${of}`,
+    errors: {
+      patient_no: { invalid: 'Write the record number correctly.' },
+      login: { invalid: 'No user has this sign-in name or email.' },
+      from: { invalid: 'Write the date correctly.' },
+      to: { invalid: 'Write the "To" date correctly, after "From".' },
+    },
+    actions: {
+      sign_in: 'Signed in',
+      sign_in_wrong: 'Sign-in failed',
+      sign_in_locked: 'Account locked',
+      sign_out: 'Signed out',
+      password_change: 'Password changed',
+      open: 'Opened the record',
+      patient_create: 'Record created',
+      patient_edit: 'Details changed',
+      patient_verify: 'Details checked',
+      link_add: 'Account linked',
+      link_remove: 'Account unlinked',
+      login_create: 'Account created',
+      otp_issue: 'One-time password',
+      sign_up: 'Patient account created',
+      login_disable: 'Account closed',
+      login_enable: 'Account opened',
+      visit_check_in: 'Patient arrived',
+      visit_link: 'Visit linked to the record',
+      visit_state: 'Visit status',
+      booking_cancel: 'Booking cancelled',
+      change_request: 'Change of details requested',
+      act_start: 'Started acting for a user',
+      act_end: 'Stopped acting for a user',
+      booking_move: 'Booking moved',
+      booking_create: 'Booking made',
+      booking_edit: 'Booking changed',
+      booking_delete: 'Booking deleted',
+      booking_confirm: 'Booking confirmed',
+      closure_create: 'Day or hours closed',
+      closure_reopen: 'Day or hours opened',
+      hours_set: 'Working hours',
+      request_mark: 'Call request',
+      request_edit: 'Call request changed',
+      request_delete: 'Call request deleted',
+      payment_record: 'Payment recorded',
+      payment_correct: 'Payment corrected',
+      fee_set: 'Visit fee',
+      fee_clear: 'Fee change removed',
+      note_create: 'Note written',
+      note_edit: 'Note corrected',
+      note_withdraw: 'Note withdrawn',
+      note_share: 'Note shown to the patient',
+      note_unshare: 'Note taken off the patient page',
+      users_export: 'Users exported',
+      admin_request_raise: 'Request to the admin',
+      admin_request_decide: 'Request answered',
+      message_send: 'Message sent',
+      message_edit: 'Message corrected',
+      message_withdraw: 'Message withdrawn',
+      talk_write: 'Message with the patient',
+      satisfaction_answer: 'Answer after a visit',
+      pathway_set: 'Surgical pathway',
+      patient_merge: 'Records merged',
+      patient_archive: 'Record archived',
+      patient_restore: 'Record taken out of the archive',
+      patient_delete: 'Record deleted',
+    },
+  },
+  figures: {
+    title: 'Office figures',
+    from: 'From',
+    to: 'To',
+    doctor: 'Doctor',
+    allDoctors: 'All',
+    show: 'Show',
+    period: (from, to) => `${from} to ${to}`,
+    status: 'Bookings by status',
+    cols: {
+      doctor: 'Doctor',
+      booked: 'Booked',
+      seen: 'Seen',
+      noShow: 'Did not come',
+      cancelled: 'Cancelled',
+    },
+    success: 'Visits and the surgical pathway',
+    seenSurgical: 'Seen, on the surgical pathway',
+    seenRoutine: 'Seen, routine visit',
+    reachedRecommended: 'Reached a surgery recommendation',
+    reachedBooked: 'Surgery date set',
+    newPatients: 'New patients',
+    wait: 'Average wait, from arrival to exam',
+    minutes: (n) => `${n} minutes`,
+    noWait: 'Not recorded',
+    bySource: 'Surgery bookings by who referred them',
+    source: 'Referred by',
+    count: 'Number',
+    sources: {
+      acquaintance: 'Someone they know or a past patient',
+      doctor: 'Another doctor or optometrist',
+      search: 'A Google search',
+      hospital: 'A hospital',
+      'booking-site': 'A booking website',
+      instagram: 'Instagram',
+      map: 'A map',
+      other: 'Something else',
+      none: 'Not recorded',
+    },
+    noName: 'no name',
+    followUps: 'Check-ups after an operation',
+    followUpsDue: 'Due in this period',
+    followUpsBooked: 'Booked',
+    money: 'Payments by method (toman)',
+    methods: {
+      card_machine: 'Card machine',
+      cash: 'Cash',
+      card_to_card: 'Card to card',
+      other: 'Other',
+    },
+    free: 'Free of charge',
+    adjusted: 'Fee changed',
+    visits: (n) => `${n} visits`,
+    byDay: 'Payments each day (toman)',
+    day: 'Day',
+    total: 'Total',
+    paymentsCount: 'Payments',
+    satisfaction: "Patients' answers after a visit (never published)",
+    answers: { good: 'Good', could_be_better: 'Could have been better', poor: 'Poor' },
+    comments: "Patients' comments",
+    commentCols: { at: 'When', doctor: 'Doctor', answer: 'Answer', comment: 'Comment' },
+    empty: 'No visit was recorded in this period.',
+    note: 'No figure is a target for the number of operations.',
+    errors: {
+      from: { required: 'Write the "From" date.', invalid: 'Write the "From" date correctly.' },
+      to: {
+        required: 'Write the "To" date.',
+        invalid: 'Write the "To" date correctly, after "From" and within a year.',
+      },
+      doctor: { invalid: 'Choose a doctor from the list.' },
+    },
+  },
+}
+
+export const admin2Dict = (lang: CoreLang): Admin2Dict => (lang === 'fa' ? fa : en)
