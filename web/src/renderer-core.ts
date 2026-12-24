@@ -68,7 +68,9 @@ import {
   PortalHomePage,
   PortalVisitsPage,
 } from './pages/portal/patient.js'
+import { PortalBookDonePage, PortalBookPage } from './pages/portal/book.js'
 import { PlaceholderPage } from './pages/portal/placeholder.js'
+import { PortalRecordPage } from './pages/portal/record.js'
 import { StaffRecordPage } from './pages/staff/record.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
@@ -315,7 +317,14 @@ export function createRendererFrom({
           (ctx) => createElement(PortalCancelPage, { ctx, vm, areas: data.areas[ctx.lang] }),
           { session: true, account: false },
         ),
-      record: later('record', 'record'),
+      // (cr-8-T28) messages and the medical record
+      record: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.record),
+          (ctx) => createElement(PortalRecordPage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
       details: (vm) =>
         portalPage(
           vm.chrome.lang,
@@ -337,8 +346,21 @@ export function createRendererFrom({
           (ctx) => createElement(PortalAddPersonPage, { ctx, vm, areas: data.areas[ctx.lang] }),
           { session: true, account: false },
         ),
-      book: later('book', 'visits'),
-      bookDone: later('bookDone', 'visits'),
+      // (cr-8-T28) booking from the patient page and its confirmation
+      book: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.book),
+          (ctx) => createElement(PortalBookPage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
+      bookDone: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          portalTitle(vm.chrome.lang, (t) => t.pages.bookDone),
+          (ctx) => createElement(PortalBookDonePage, { ctx, vm, areas: data.areas[ctx.lang] }),
+          { session: true, account: false },
+        ),
     },
     staffPortal: {
       link: (vm) =>
