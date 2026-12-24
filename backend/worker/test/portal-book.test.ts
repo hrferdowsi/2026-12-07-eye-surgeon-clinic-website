@@ -330,3 +330,28 @@ describe('bug cr-8-sit5-pen-01: the portal confirm obeys R26 and R26a (R72)', ()
     expect(await count(t.db, 'booking')).toBe(2)
   })
 })
+
+describe('bug cr-8-sit9-functional-3: a time left at "Choose" is required, not invalid', () => {
+  it('two people, no time chosen (or one): 422 { slot, required }; two equal times stay { slot, invalid }; nothing booked', async () => {
+    const { login, self, son } = await family(undefined, true)
+    await login.post('/portal/book/', { who: [String(self), String(son)], reason: 'eyelids' })
+    const slot = freeOf(vm(login.calls, 'portal.book'))[0] ?? ''
+    expect(slot).not.toBe('')
+    const body = { who: [String(self), String(son)], reason: 'eyelids', op: 'unsure' }
+    const cases: [string[], string][] = [
+      [['', ''], 'required'],
+      [[slot, ''], 'required'],
+      [[slot, slot], 'invalid'],
+    ]
+    for (const [slots, code] of cases) {
+      const res = await login.post('/portal/book/confirm/', {
+        ...body,
+        slot: slots,
+        form_token: `portal-book-token-s9-${code}-${String(slots.indexOf(''))}`,
+      })
+      expect(res.statusCode, slots.join('|')).toBe(422)
+      expect(vm(login.calls, 'portal.book').form.errors).toEqual([{ field: 'slot', code }])
+    }
+    expect(await count(login.db, 'booking')).toBe(0)
+  })
+})
