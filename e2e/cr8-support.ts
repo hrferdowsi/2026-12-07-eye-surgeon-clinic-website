@@ -242,23 +242,38 @@ export interface Booking {
   tel: string
 }
 
-/**
- * A Saturday that guestBooking() never books: the doctors' hours test books its times. Not the
- * day the seed books "in 30 days" from the real Tehran date (bug cr-8-sit4-functional-3).
- */
-export const KEPT_DAY = new Date(Date.now() + (30 * 24 + 3.5) * 3_600_000)
-  .toISOString()
-  .startsWith('2027-01-23')
-  ? '2027-01-09'
-  : '2027-01-23'
+/** The Tehran date `offset` days from the real one: the seed puts its bookings by the database's
+ *  own clock (yesterday, today, today + 30), not by the server's fixed one. */
+const realDay = (offset: number) =>
+  new Date(Date.now() + (210 * 60 + offset * 86_400) * 1000).toISOString().slice(0, 10)
+/** With a day either side, for a run that passes midnight. */
+const SEEDED_DAYS = new Set([-2, -1, 0, 1, 29, 30, 31].map(realDay))
 
-/** One of the public booking page's free times, at random. */
-function freeSlot(page: string): string {
+/** Saturdays inside the staff's 45 days that guestBooking() and officeBooking() never book and the
+ *  seed does not use: the tests of the doctors' hours book their times. */
+export const KEPT_DAYS = [
+  '2027-01-23',
+  '2027-01-16',
+  '2027-01-09',
+  '2027-01-02',
+  '2026-12-26',
+  '2026-12-19',
+]
+  .filter((date) => !SEEDED_DAYS.has(date))
+  .slice(0, 3)
+export const [KEPT_DAY = '', KEPT_PHONE = '', KEPT_DESKTOP = ''] = KEPT_DAYS
+
+/** The server's fixed "today" (FAKE_NOW). A booking on it is checked in as it is linked (R70), so
+ *  the random times leave it out. */
+export const SERVER_TODAY = '2026-12-12'
+
+/** One of the public booking page's free times after today, at random. */
+export function freeSlot(page: string): string {
   const free = [...page.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
     .map((m) => m[0])
     .filter((tag) => !tag.includes('disabled'))
     .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
-    .filter((v) => v !== '' && !v.startsWith(KEPT_DAY))
+    .filter((v) => v !== '' && ![SERVER_TODAY, ...KEPT_DAYS].includes(v.slice(0, 10)))
   return must(free[int(free.length)], 'a free time')
 }
 

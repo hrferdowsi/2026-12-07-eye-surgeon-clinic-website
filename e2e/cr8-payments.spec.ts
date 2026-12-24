@@ -315,13 +315,18 @@ test('BA-72, BA-48: a payment recorded while the admin acts as the assistant nam
   await Promise.all([desk.close(), boss.close()])
 })
 
+// SQLite gives a deleted booking's id to the next one, which another test may own by now: these
+// two tests name their booking by id and name.
+const own = (b: { id: number; name: string }) =>
+  `SELECT id FROM booking WHERE id = ${String(b.id)} AND name = ${q(b.name)}`
+
 /** Takes away what a test of the delete and the clean-up may have left behind. */
-function forget(booking: number) {
-  sql(`DELETE FROM fee_adjustment WHERE booking_id = ${String(booking)}`)
-  sql(`DELETE FROM booking WHERE id = ${String(booking)}`)
+function forget(b: { id: number; name: string }) {
+  sql(`DELETE FROM fee_adjustment WHERE booking_id IN (${own(b)})`)
+  sql(`DELETE FROM booking WHERE id IN (${own(b)})`)
 }
 
-const still = (booking: number) => sql(`SELECT id FROM booking WHERE id = ${String(booking)}`)
+const still = (b: { id: number; name: string }) => sql(own(b))
 
 test('R37 (bug cr-8-sit6-regression-4): the office can delete an unlinked booking the doctor marked "no charge"', async () => {
   const desk = await assistant()
@@ -331,9 +336,9 @@ test('R37 (bug cr-8-sit6-regression-4): the office can delete an unlinked bookin
     expect((await setFee(doc, b.id, { fee: 'free', why: 'colleague' })).status()).toBe(303)
     const gone = await desk.post(`/staff/bookings/${String(b.id)}/delete/`, { confirm: 'yes' })
     expect(gone.status()).toBe(303)
-    expect(still(b.id)).toHaveLength(0)
+    expect(still(b)).toHaveLength(0)
   } finally {
-    forget(b.id)
+    forget(b)
     await Promise.all([desk.close(), doc.close()])
   }
 })
@@ -352,9 +357,9 @@ test('R37 (bug cr-8-sit6-regression-4): the clean-up still runs when an old unli
     )
     const run = await request.get(`${BASE}/cdn-cgi/handler/scheduled?cron=30+20+*+*+*`)
     expect(run.status()).toBe(200)
-    await expect.poll(() => still(b.id)).toHaveLength(0)
+    await expect.poll(() => still(b)).toHaveLength(0)
   } finally {
-    forget(b.id)
+    forget(b)
     await doc.close()
   }
 })
