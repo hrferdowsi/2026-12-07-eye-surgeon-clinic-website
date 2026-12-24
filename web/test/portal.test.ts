@@ -74,6 +74,9 @@ describe('cr-8-T6: every PortalRenderer function', () => {
       built.add(name)
     // (cr-8-T28) Booking and the confirmation: cr-8-t28-portal.test.ts. (`record` is above.)
     for (const name of ['book', 'bookDone']) built.add(name)
+    // (cr-8-T40 part 1) The admin's users, new account and acting (admin.home shares the key
+    // `home`): admin-pages.test.ts.
+    for (const name of ['users', 'newUser', 'act']) built.add(name)
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {
@@ -103,7 +106,10 @@ describe('cr-8-T6: the portal pages', () => {
     expect(build.manifest.csp.styleHashes).toHaveLength(3)
     for (const [id, html] of pages) {
       expect(html, id).toContain('<meta name="robots" content="noindex"/>')
-      expect(html, id).not.toMatch(/site\.[0-9a-f]+\.js|forms\.[0-9a-f]+\.js/)
+      expect(html, id).not.toMatch(/site\.[0-9a-f]+\.js/)
+      // A staff page (cr-8-T35 on) uses the staff form script (W9); a patient or account page
+      // does not.
+      if (!html.includes('data-staff-main')) expect(html, id).not.toMatch(/forms\.[0-9a-f]+\.js/)
       expect(html, id).not.toContain('sessionStorage')
       expect(html, id).toContain(portalCss)
     }
