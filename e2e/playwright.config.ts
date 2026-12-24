@@ -43,6 +43,7 @@ const WORKER_ONLY = [
   'cr8-admin.spec.ts',
   'cr8-admin-pages.spec.ts',
   'cr8-admin-records.spec.ts',
+  'cr8-c16.spec.ts',
   'cr8-messages.spec.ts',
   'cr8-admin-reports.spec.ts',
   'cr8-calendar.spec.ts',

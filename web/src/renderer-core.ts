@@ -395,7 +395,7 @@ export function createRendererFrom({
         staffDoc(
           vm.chrome,
           (d) => d.rec.title,
-          () => createElement(StaffRecordPage, { vm }),
+          (ctx) => createElement(StaffRecordPage, { vm, ctx }),
         ),
       // (cr-8-T35) every earlier version of a note or message
       versions: (vm) =>

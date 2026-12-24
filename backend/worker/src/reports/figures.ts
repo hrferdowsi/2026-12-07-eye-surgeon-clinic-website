@@ -203,9 +203,11 @@ export async function figuresOf(db: D1Database, p: FiguresPeriod): Promise<Figur
       p.doctor ?? 1,
     ),
     q(
-      `SELECT count(DISTINCT CASE WHEN stage = 'recommended' THEN patient_id END) AS recommended,
-         count(DISTINCT CASE WHEN stage = 'surgery_booked' THEN patient_id END) AS booked
-       FROM pathway_event WHERE stage IN ('recommended', 'surgery_booked') AND ${inRange('at')}`,
+      `SELECT count(DISTINCT CASE WHEN e.stage = 'recommended' THEN e.patient_id END) AS recommended,
+         count(DISTINCT CASE WHEN e.stage = 'surgery_booked' THEN e.patient_id END) AS booked
+       FROM pathway_event e JOIN patient p ON p.id = e.patient_id
+       WHERE e.stage IN ('recommended', 'surgery_booked') AND ${inRange('e.at')}
+         AND p.deleted_at IS NULL`,
       from,
       to,
     ),
@@ -213,14 +215,16 @@ export async function figuresOf(db: D1Database, p: FiguresPeriod): Promise<Figur
       `SELECT coalesce(p.referral_source, 'none') AS source, p.referral_name AS referrer,
          count(DISTINCT e.patient_id) AS count
        FROM pathway_event e JOIN patient p ON p.id = e.patient_id
-       WHERE e.stage = 'surgery_booked' AND ${inRange('e.at')}
+       WHERE e.stage = 'surgery_booked' AND ${inRange('e.at')} AND p.deleted_at IS NULL
        GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2 LIMIT ${String(SOURCES_MAX)}`,
       from,
       to,
     ),
     q(
-      `SELECT count(*) AS due, coalesce(sum(booking_id IS NOT NULL), 0) AS booked FROM follow_up
-       WHERE due_on >= ?1 AND due_on <= ?2 AND cleared_at IS NULL`,
+      `SELECT count(*) AS due, coalesce(sum(f.booking_id IS NOT NULL), 0) AS booked
+       FROM follow_up f JOIN patient p ON p.id = f.patient_id
+       WHERE f.due_on >= ?1 AND f.due_on <= ?2 AND f.cleared_at IS NULL
+         AND p.deleted_at IS NULL`,
       p.from,
       p.to,
     ),

@@ -422,6 +422,24 @@ export async function actableLogins(db: D1Database, max: number): Promise<Actabl
   return [...staff, ...(await all<ActableLoginRow>(db, actableSql('patient'), max - staff.length))]
 }
 
+/** (1.18.0, bug cr-8-c15-regression-1) One login as the act page lists it, whatever its role and
+ *  status (the page names an admin or a closed one as a problem); null when there is none. */
+export async function actableLoginById(
+  db: D1Database,
+  id: number,
+): Promise<ActableLoginRow | null> {
+  return first<ActableLoginRow>(
+    db,
+    `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
+       l.last_sign_in_at, d.title, ${selfNameSql('l.id')} AS self_name,
+       (SELECT group_concat(n.number) FROM login_patient lp
+          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
+     FROM login l LEFT JOIN doctor d ON d.login_id = l.id
+     WHERE l.id = ?1`,
+    id,
+  )
+}
+
 /** Exported for the rows-read test only. In SQLite a NULL sorts last in DESC order. */
 export const actableSql = (who: 'staff' | 'patient'): string => `WITH chosen AS MATERIALIZED (
        SELECT id, sign_in, email, role, name_fa, name_en, status, created_at, last_sign_in_at
@@ -509,8 +527,10 @@ export interface ChromeCounts {
 /** Staff messages to the login (or to all staff) not read by it plus (cr-8-T31, R77) patients'
  *  replies no staff member has read (index patient_message_unread, migration 0006), open change
  *  requests, open other requests, follow-ups due by `today` with no booking, and new call
- *  requests. One read. (Bug cr-8-sit8-functional-3; portal-account-states decision 3, R81, R83)
- *  Requests as `role` may see them: the admin every open one; the assistant change requests and
+ *  requests. One read. (Bug cr-8-sit10-performance-1, migration 0012) Each count reads about the
+ *  rows it counts: the login's `staff_unread` rows; the partial index of unread patients' replies
+ *  (a staff line is read when written, so only patients' replies wait); `follow_up_badge`.
+ *  (Bug cr-8-sit8-functional-3; portal-account-states decision 3, R81, R83) Requests as `role` may see them: the admin every open one; the assistant change requests and
  *  their own other requests; a doctor their own. */
 export async function chromeCounts(
   db: D1Database,
@@ -521,18 +541,16 @@ export async function chromeCounts(
   const row = await first<ChromeCounts>(
     db,
     `SELECT
-       (SELECT count(*) FROM staff_message m WHERE m.withdrawn_at IS NULL AND m.sender <> ?1
-          AND (m.addressee = ?1 OR m.addressee IS NULL)
-          AND NOT EXISTS (SELECT 1 FROM message_read r WHERE r.message_id = m.id AND r.login_id = ?1)
+       (SELECT count(*) FROM staff_unread u JOIN staff_message m ON m.id = u.message_id
+          WHERE u.login_id = ?1 AND m.withdrawn_at IS NULL
        ) + (SELECT count(*) FROM patient_message pm WHERE pm.staff_read_at IS NULL
-          AND pm.withdrawn_at IS NULL
-          AND pm.author IN (SELECT id FROM login WHERE role = 'patient')) AS unread,
+          AND pm.withdrawn_at IS NULL) AS unread,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind = 'detail_change'
           AND ?3 IN ('admin', 'assistant')) AS changeRequests,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change'
           AND (?3 = 'admin' OR raised_by = ?1)) AS adminRequests,
-       (SELECT count(*) FROM follow_up WHERE booking_id IS NULL AND cleared_at IS NULL
-          AND due_on <= ?2) AS followUpsDue,
+       (SELECT count(*) FROM follow_up INDEXED BY follow_up_badge WHERE booking_id IS NULL
+          AND cleared_at IS NULL AND due_on <= ?2) AS followUpsDue,
        (SELECT count(*) FROM request WHERE status = 'new') AS callRequests`,
     loginId,
     today,

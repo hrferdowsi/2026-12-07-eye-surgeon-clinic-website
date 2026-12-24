@@ -42,8 +42,10 @@ export interface StaffMessageRow {
  *  admin; `r` is the thread's first message. Binds ?1 login, ?2 admin (1 or 0). */
 const READABLE_ROOT = `(?2 = 1 OR r.sender = ?1 OR r.addressee = ?1 OR r.addressee IS NULL)`
 
-const UNREAD = `(m.sender <> ?1 AND (m.addressee = ?1 OR m.addressee IS NULL)
-  AND NOT EXISTS (SELECT 1 FROM message_read x WHERE x.message_id = m.id AND x.login_id = ?1))`
+/** (Bug cr-8-sit10-performance-1, migration 0012) Unread by ?1: a `staff_unread` row, written
+ *  with the message for its addressee (every staff login when to all; never its sender) and
+ *  deleted when the login opens the thread. */
+const UNREAD = `EXISTS (SELECT 1 FROM staff_unread x WHERE x.login_id = ?1 AND x.message_id = m.id)`
 
 const MESSAGE = `SELECT m.id, m.thread_id, m.patient_id, m.sender, m.acting_admin, m.addressee,
   m.text, m.created_at, m.edited_at, m.withdrawn_at, ${UNREAD} AS unread
@@ -108,19 +110,42 @@ export function staffMessageById(
   )
 }
 
-/** BA-69: opening a thread marks its messages read for the login. */
+/** BA-69: opening a thread marks its messages read for the login (two statements, one batch). */
 export function markThreadRead(
   db: D1Database,
   tid: number,
   login: number,
   at: number,
-): D1PreparedStatement {
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO message_read (message_id, login_id, read_at)
+         SELECT id, ?2, ?3 FROM staff_message WHERE coalesce(thread_id, id) = ?1`,
+      )
+      .bind(tid, login, at),
+    db
+      .prepare(
+        `DELETE FROM staff_unread WHERE login_id = ?2
+           AND message_id IN (SELECT id FROM staff_message WHERE coalesce(thread_id, id) = ?1)`,
+      )
+      .bind(tid, login),
+  ]
+}
+
+/** (Bug cr-8-sit10-performance-1) The message the writer `w` has just written, in the same
+ *  batch, waits to be read by its addressee, or by every staff login but its sender when it is to
+ *  all staff. Put it straight after newThreadStatement or replyStatement. */
+export function unreadStatement(db: D1Database, w: Writer): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT OR IGNORE INTO message_read (message_id, login_id, read_at)
-       SELECT id, ?2, ?3 FROM staff_message WHERE coalesce(thread_id, id) = ?1`,
+      `INSERT OR IGNORE INTO staff_unread (login_id, message_id)
+       SELECT l.id, m.id FROM staff_message m
+       JOIN login l ON l.id = m.addressee OR (m.addressee IS NULL AND l.role <> 'patient')
+       WHERE m.id = (SELECT max(id) FROM staff_message WHERE sender = ?1 AND created_at = ?2)
+         AND l.id <> m.sender`,
     )
-    .bind(tid, login, at)
+    .bind(w.author, w.at)
 }
 
 /** A new thread to one staff login or to all (null). */

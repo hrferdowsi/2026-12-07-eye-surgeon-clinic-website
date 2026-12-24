@@ -32,9 +32,10 @@ import {
   Tel,
   fid,
   invalid,
+  type StaffCtx,
   type StaffForm,
 } from './parts.js'
-import { RecordAdminForms } from '../admin/admin-2.js'
+import { RecordAdminForms, RecordRaiseForms } from '../admin/admin-2.js'
 import { RecordFields } from './record-fields.js'
 import { CareSection, MessagesSection, PrivateSection, TalkSection } from './record-notes.js'
 import { PathSection } from './record-path.js'
@@ -207,11 +208,9 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
   const province = d.province === '' ? '' : listLabel(d.province, config.portal.provinces)
   // (cr-8-T40 part 2) a refused archive or delete (its `op` sent) belongs to the admin's forms.
   const adminSent =
-    typeof (body.form.values as Record<string, unknown>).op === 'string' ||
+    typeof body.form.values.op === 'string' ||
     (body.form.errors.length > 0 &&
-      body.form.errors.every(
-        (e) => (e.field as string) === 'reason' || (e.field as string) === 'sure',
-      ))
+      body.form.errors.every((e) => e.field === 'reason' || e.field === 'sure'))
   const f: StaffForm = {
     prefix: 'd',
     values:
@@ -551,7 +550,14 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
   )
 }
 
-export function StaffRecordPage({ vm }: { vm: StaffRecordVM }): ReactElement {
+export function StaffRecordPage({
+  vm,
+  ctx,
+}: {
+  vm: StaffRecordVM
+  /** The areas, for a visit's reason (bug cr-8-sit10-mobile-7). */
+  ctx?: StaffCtx
+}): ReactElement {
   const body = vm.body
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
@@ -562,6 +568,8 @@ export function StaffRecordPage({ vm }: { vm: StaffRecordVM }): ReactElement {
           <DetailsSection vm={vm} body={body} />
           {/* (cr-8-T40 part 2, R64, BA-56) the admin's archive, restore and delete */}
           <RecordAdminForms vm={vm} form={body.form} />
+          {/* (cr-8-T43, S48, R81) an assistant asks the admin to delete or merge it */}
+          <RecordRaiseForms vm={vm} />
         </>
       ) : body.section === 'links' ? (
         <LinksSection vm={vm} body={body} />
@@ -574,7 +582,7 @@ export function StaffRecordPage({ vm }: { vm: StaffRecordVM }): ReactElement {
       ) : body.section === 'talk' ? (
         <TalkSection vm={vm} body={body} />
       ) : body.section === 'visits' ? (
-        <VisitsSection vm={vm} body={body} />
+        <VisitsSection vm={vm} body={body} ctx={ctx} />
       ) : (
         <PathSection vm={vm} body={body} />
       )}

@@ -70,7 +70,14 @@ const followUpVM = (f: FollowUpRow): FollowUpVM => ({
       : { id: f.booking_id, startsAt: instantAt(f.starts_at) },
 })
 
-/** Field errors of the three date fields: required when all are empty, else invalid. */
+const DATE_FIELDS = ['year', 'month', 'day'] as const
+/** The highest value a box may hold (any calendar): month 12, day 31. */
+const BOX_MAX = { year: 9999, month: 12, day: 31 } as const
+
+/** Field errors of the three date fields. (1.18.0, bug cr-8-sit10-accessibility-3) All empty: no
+ *  date, no error (the caller decides whether one is needed). Some empty: each empty box is
+ *  `required` ("write the whole date"), and a filled box that is not a number in its range is
+ *  `invalid`. All filled: `invalid` only for a date that does not exist. */
 function dateRead(
   body: FormBody,
   lang: CoreLang,
@@ -79,16 +86,15 @@ function dateRead(
   const read = readDate(fields, lang)
   if (read.ok) return { date: read.date, errors: [] }
   if (read.empty) return { date: null, errors: [] }
-  const bad = (['year', 'month', 'day'] as const).filter(
-    (f) => !/^\d{1,4}$/.test(normaliseDigits(fields[f]).replace(/\s/g, '')),
-  )
-  return {
-    date: null,
-    errors: (bad.length > 0 ? bad : (['day'] as const)).map((field) => ({
-      field,
-      code: 'invalid',
-    })),
+  const errors: FieldError[] = []
+  for (const field of DATE_FIELDS) {
+    const v = normaliseDigits(fields[field]).replace(/\s/g, '')
+    if (v === '') errors.push({ field, code: 'required' })
+    else if (!/^\d{1,4}$/.test(v) || Number(v) < 1 || Number(v) > BOX_MAX[field]) {
+      errors.push({ field, code: 'invalid' })
+    }
   }
+  return { date: null, errors: errors.length > 0 ? errors : [{ field: 'day', code: 'invalid' }] }
 }
 
 async function pathBody(
@@ -159,10 +165,14 @@ function registerPath(routes: RouteTable, lang: CoreLang): void {
       if (needsDate && date === null && errors.length === 0) {
         errors.push({ field: 'day', code: 'required' })
       }
+      // R93: `surgery_booked` needs a place; (1.18.0, bug cr-8-sit10-mobile-1) `operated` keeps
+      // the place and operation when they are sent.
+      const withPlace = stage === 'surgery_booked' || stage === 'operated'
       let place: string | null = null
-      if (stage === 'surgery_booked') {
-        if (placeText === '') errors.push({ field: 'place', code: 'required' })
-        else if (placeText !== 'other' && !places.includes(placeText)) {
+      if (withPlace) {
+        if (placeText === '') {
+          if (stage === 'surgery_booked') errors.push({ field: 'place', code: 'required' })
+        } else if (placeText !== 'other' && !places.includes(placeText)) {
           errors.push({ field: 'place', code: 'invalid' })
         } else place = placeText
       }
@@ -188,7 +198,7 @@ function registerPath(routes: RouteTable, lang: CoreLang): void {
             stage,
             date: needsDate ? date : null,
             place,
-            procedure: stage === 'surgery_booked' ? procedure : '',
+            procedure: withPlace ? procedure : '',
           },
           writerOf(ctx),
           ctx.config.portal.follow_up_days,

@@ -37,7 +37,7 @@ import {
 } from '../db/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { registerAdminFigures } from './admin-figures.js'
-import { registerAdminReports } from './admin-reports.js'
+import { registerAdminReports, usersWithForm } from './admin-reports.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actorOf,
@@ -143,7 +143,7 @@ export async function requestVMs(
   }))
 }
 
-async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
+async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
   const session = sessionOf(ctx)
   const [chrome, openRequestsVM, counts] = await Promise.all([
     portalChrome(ctx, session, lang),
@@ -151,7 +151,7 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
     activeLoginsPerRole(ctx.db),
   ])
   return portalPage(
-    status,
+    200,
     portalRenderer(ctx).admin.home({ chrome, openRequests: openRequestsVM, counts }),
   )
 }
@@ -256,9 +256,14 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
 /** R56, BA-45: disable (never the last active admin, never one's own login) or enable a login.
  *  Disabling ends its sessions; its entries keep its name (rows are never deleted). */
 function registerUserOps(routes: RouteTable, lang: CoreLang): void {
+  const users = portalPaths.admin.users(lang)
+  // (1.18.0, bugs cr-8-sit10-accessibility-1, -mobile-4, -regression-1) Done: back to the users
+  // table with notice `saved` (P12); refused: the users table with `form.problem` (409).
+  const refused = (ctx: Ctx, problem: 'self' | 'last_admin') =>
+    usersWithForm(ctx, lang, 409, { token: '', values: {}, errors: [], problem })
   for (const op of ['disable', 'enable'] as const) {
     const path = portalPaths.admin.user(lang, 0, op).replace('/0/', '/:lid/')
-    routes.get(path, () => Promise.resolve(seeOther(portalPaths.admin.home(lang))), 'signed-in')
+    routes.get(path, () => Promise.resolve(seeOther(users)), 'signed-in')
     routes.post(
       path,
       async ({ ctx, params }) => {
@@ -274,18 +279,17 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
             enableLoginStatement(ctx.db, login.id),
             audit(ctx, 'login_enable', { login: login.id, afterChange: true }),
           ])
-          if (enabled?.meta.changes === 1) await noticeFor(ctx, 'login_enabled').run()
-          return seeOther(portalPaths.admin.home(lang))
+          if (enabled?.meta.changes === 1) await noticeFor(ctx, 'saved').run()
+          return seeOther(users)
         }
-        // 409 `self` and `last_admin` (BA-45). The users page that names them is cr-8-T38's;
-        // until then the admin's home answers with the status.
-        if (login.id === session.loginId) return home(ctx, lang, 409)
+        // 409 `self` and `last_admin` (BA-45).
+        if (login.id === session.loginId) return refused(ctx, 'self')
         const admins = await first<{ n: number }>(
           ctx.db,
           "SELECT count(*) AS n FROM login WHERE role = 'admin' AND status = 'active'",
         )
         if (login.role === 'admin' && login.status === 'active' && (admins?.n ?? 0) <= 1) {
-          return home(ctx, lang, 409)
+          return refused(ctx, 'last_admin')
         }
         // The guarded statement keeps the last admin even against a concurrent disable.
         const [disabled] = await ctx.db.batch([
@@ -296,11 +300,11 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
         if (disabled?.meta.changes !== 1) {
           // Refused by the last-admin guard (a concurrent disable): 409; already disabled: done.
           const now = await loginById(ctx.db, login.id)
-          if (now?.status === 'active') return home(ctx, lang, 409)
-          return seeOther(portalPaths.admin.home(lang))
+          if (now?.status === 'active') return refused(ctx, 'last_admin')
+          return seeOther(users)
         }
-        await noticeFor(ctx, 'login_disabled').run()
-        return seeOther(portalPaths.admin.home(lang))
+        await noticeFor(ctx, 'saved').run()
+        return seeOther(users)
       },
       'admin.staff_logins',
     )

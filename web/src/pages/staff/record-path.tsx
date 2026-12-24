@@ -112,6 +112,8 @@ function StageForm({
       method="post"
       action={portalPaths.staff.section(s.lang, vm.patient.id, 'path')}
       noValidate
+      data-staff-action=""
+      data-row="stage"
       aria-labelledby="sp-f"
     >
       <Csrf value={vm.chrome.csrf} />
@@ -191,10 +193,17 @@ function NextStep({ vm, body, w }: { vm: StaffRecordVM; body: Path; w: VisitsDic
   const open = body.followUps.find((x) => x.kind === 'requested' && x.booking === null)
   const action = portalPaths.staff.nextStep(s.lang, vm.patient.id)
   return (
-    <section className="stack" aria-labelledby="ns-h">
+    <section className="stack" aria-labelledby="ns-h" data-row="next">
       <h2 id="ns-h">{w.path.next}</h2>
       {open === undefined ? null : <p>{w.path.nextNow(s.dayWithYear(open.dueOn))}</p>}
-      <form className="write" method="post" action={action} noValidate aria-labelledby="ns-h">
+      <form
+        className="write"
+        method="post"
+        action={action}
+        noValidate
+        aria-labelledby="ns-h"
+        data-staff-action=""
+      >
         <Csrf value={vm.chrome.csrf} />
         <input type="hidden" name="op" value="set" />
         <Summary f={f} />
@@ -225,7 +234,7 @@ function NextStep({ vm, body, w }: { vm: StaffRecordVM; body: Path; w: VisitsDic
         </div>
       </form>
       {open === undefined ? null : (
-        <form method="post" action={action}>
+        <form method="post" action={action} data-staff-action="">
           <Csrf value={vm.chrome.csrf} />
           <input type="hidden" name="op" value="clear" />
           <button className="btn btn--quiet btn--s" type="submit" data-sending={s.t.sending}>

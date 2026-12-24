@@ -244,22 +244,40 @@ describe('cr-8-T13: seed:worker', () => {
         ? null
         : Math.round((waits.reduce((a, b) => a + b, 0) / waits.length) * 10) / 10,
     )
-    // The seed holds no payments, adjustments, pathway events, follow-ups or answers.
-    for (const table of [
-      'payment',
-      'fee_adjustment',
-      'pathway_event',
-      'follow_up',
-      'satisfaction',
-    ]) {
+    // The seed holds no payments, adjustments, follow-ups or answers.
+    for (const table of ['payment', 'fee_adjustment', 'follow_up', 'satisfaction']) {
       expect(await rows(t.db, `SELECT id FROM ${table}`), table).toEqual([])
     }
-    expect([f.paymentsByDay, f.free, f.adjusted, f.reachedBooked, f.followUpsDue]).toEqual([
-      [],
-      0,
-      0,
-      0,
-      0,
-    ])
+    expect([f.paymentsByDay, f.free, f.adjusted, f.followUpsDue]).toEqual([[], 0, 0, 0])
+    // (Bug cr-8-sit10-mobile-2) Its pathway events count as any other.
+    const booked = await rows<{ n: number }>(
+      t.db,
+      `SELECT count(DISTINCT patient_id) AS n FROM pathway_event WHERE stage = 'surgery_booked'
+         AND at >= ${String(from)} AND at < ${String(to)}`,
+    )
+    expect(f.reachedBooked).toBe(booked[0]?.n)
+  }, 120_000)
+
+  it('cr-8-sit10-mobile-2 (DS-85, cr-8-T13): every seeded stage has its pathway history entry, so the head and the section agree', async () => {
+    const t = await worker()
+    const mismatched = await rows(
+      t.db,
+      `SELECT p.id, p.pathway_stage, (SELECT e.stage FROM pathway_event e WHERE e.patient_id = p.id
+         ORDER BY e.at DESC, e.id DESC LIMIT 1) AS latest
+       FROM patient p WHERE p.pathway_stage <> coalesce((SELECT e.stage FROM pathway_event e
+         WHERE e.patient_id = p.id ORDER BY e.at DESC, e.id DESC LIMIT 1), 'none')`,
+    )
+    expect(mismatched).toEqual([])
+    const staged = portalScenario.patients.filter((p) => p.stage !== 'none').length
+    expect(staged).toBeGreaterThan(0)
+    expect(await rows(t.db, 'SELECT count(*) AS n FROM pathway_event')).toEqual([{ n: staged }])
+    // A booked operation has its date and place, an operation its date (R93, BA-84).
+    expect(
+      await rows(
+        t.db,
+        `SELECT stage FROM pathway_event WHERE (stage = 'surgery_booked' AND (surgery_date IS NULL
+           OR place_key IS NULL)) OR (stage = 'operated' AND surgery_date IS NULL)`,
+      ),
+    ).toEqual([])
   }, 120_000)
 })

@@ -32,7 +32,10 @@ export function PortalRecordPage({
   const p = usePage(ctx, vm.chrome, areas)
   const { t, v, lang } = p
   const r = t.rec
-  const waiting = vm.messages.find((m) => m.isQuestion && !m.answered && !m.fromPatient)
+  // (bug cr-8-sit10-functional-1, R77, DS-74) A question the office withdrew waits for nothing.
+  const asks = (m: PatientMessageVM) =>
+    m.isQuestion && !m.answered && !m.fromPatient && !m.withdrawn
+  const waiting = vm.messages.find(asks)
   const errors = vm.form.errors
   const textError = errors.find((e) => e.field === 'text')
   const typed = vm.form.values.text
@@ -48,7 +51,7 @@ export function PortalRecordPage({
         ) : (
           <ol className="entries">
             {vm.messages.map((m) => {
-              const ask = m.isQuestion && !m.answered && !m.fromPatient
+              const ask = asks(m)
               return (
                 <li
                   key={m.id}
