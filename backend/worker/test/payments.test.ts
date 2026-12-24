@@ -231,10 +231,18 @@ describe('cr-8-T25: payments on a visit (R79, BA-72)', () => {
       assistant.db,
       bookingRow(tehran('2026-12-12T16:45'), { phone: '+989120000052' }),
     )
-    for (const id of [booked.booking, noShow.booking, unlinked]) {
+    for (const id of [booked.booking, noShow.booking]) {
       const res = await assistant.post(`/staff/bookings/${String(id)}/payment/`, PAID)
       expect(res.statusCode, String(id)).toBe(409)
+      // (1.13.0, change request payment-not-checked-in) The visits section names the problem.
+      const page = vm(assistant.calls, 'staffPortal.record')
+      expect(page.body.section).toBe('visits')
+      expect(page.body.form.problem).toBe('not_checked_in')
     }
+    // With no record: the booking's day with `not_linked`.
+    const noRecord = await assistant.post(`/staff/bookings/${String(unlinked)}/payment/`, PAID)
+    expect(noRecord.statusCode).toBe(409)
+    expect(staffVm(assistant.calls, 'staff.day').problem).toBe('not_linked')
     expect(await countOf(assistant, 'payment')).toBe(1)
     expect(await countOf(assistant, 'entry_version')).toBe(1)
     expect((await assistant.post('/staff/bookings/999999/payment/', PAID)).statusCode).toBe(404)
