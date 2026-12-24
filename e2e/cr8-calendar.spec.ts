@@ -20,6 +20,7 @@ import {
   newPatient,
   newStaff,
   officeBooking,
+  onToday,
   patientByLast,
   patientWithLogin,
   q,
@@ -362,7 +363,7 @@ for (const view of VIEWS) {
   }) => {
     await page.setViewportSize(view.viewport)
     const last = word()
-    const b = await officeBooking(`Sample ${last}`)
+    const b = onToday(await officeBooking(`Sample ${last}`))
     await deskOnScreen(page)
     await createFromCheckIn(page, b)
 
@@ -427,7 +428,7 @@ test('BA-63: for a child, the new record is linked to the guardian’s login', a
   const parent = await newPatient(desk, { login: 'new' })
   await desk.close()
   const last = word()
-  const b = await officeBooking(`Sample ${last}`)
+  const b = onToday(await officeBooking(`Sample ${last}`))
   await deskOnScreen(page)
   await createFromCheckIn(page, b)
   await page.getByLabel('Link to a guardian’s or companion’s account').check()
