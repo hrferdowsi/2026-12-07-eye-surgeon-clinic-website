@@ -15,6 +15,23 @@ export function checkInStatement(db: D1Database, id: number, at: number): D1Prep
 }
 
 /** R70: an unlinked, booked booking is linked to a live record and arrives, in one statement. */
+/** (1.14.0, R70, bug cr-8-sit5-functional-1) A link before (or after) the booking's day: the
+ *  record only; the visit stays `booked` with no arrival time. */
+export function linkOnlyStatement(
+  db: D1Database,
+  id: number,
+  patientId: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET patient_id = ?2
+       WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL
+         AND EXISTS (SELECT 1 FROM patient WHERE id = ?2 AND archived_at IS NULL
+           AND merged_into IS NULL)`,
+    )
+    .bind(id, patientId)
+}
+
 export function linkAndArriveStatement(
   db: D1Database,
   id: number,

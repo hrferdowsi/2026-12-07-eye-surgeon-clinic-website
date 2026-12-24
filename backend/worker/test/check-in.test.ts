@@ -43,6 +43,13 @@ async function addDoctor(t: TestWorker): Promise<number> {
   return made.id
 }
 
+/** Moves the clock to `ms` with the session still fresh (R55 ends it after 12 hours). */
+async function moveTo(t: TestWorker, ms: number): Promise<void> {
+  t.setNow(ms)
+  const at = Math.floor(ms / 1000)
+  await t.db.prepare('UPDATE session SET created_at = ?1, last_seen_at = ?1').bind(at).run()
+}
+
 /** A booking at a Tehran time with any cr-8 columns set as they are. */
 async function booking(
   t: TestWorker,
@@ -184,6 +191,32 @@ describe('cr-8-T18: the day for any date and doctor (R69, BA-61)', () => {
 })
 
 describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
+  it('R70 (bug cr-8-sit5-functional-1): a booking linked before its day stays booked with no arrival time, notice linked; on the day the ordinary check-in marks it arrived', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const p = await insertPatient(s.db, {
+      number: '2200009',
+      first: 'سارا',
+      last: 'نمونه',
+      key: 'سارانمونه',
+    })
+    // FIXED_NOW is Saturday 2026-12-12 in Tehran; the booking is on Monday 2026-12-14.
+    const id = await booking(s, '2026-12-14T16:15')
+    expect((await s.get(`/staff/bookings/${String(id)}/link/`)).statusCode).toBe(200)
+    expect((last(s.calls, 'staffPortal.link') as StaffLinkVM).arrives).toBe(false)
+    const linked = await s.post(`/staff/bookings/${String(id)}/link/`, { patient: String(p) })
+    expect(linked.statusCode).toBe(303)
+    expect(linked.headers.location).toBe('/staff/day/2026-12-14/')
+    const state = `SELECT patient_id, visit_state, arrived_at FROM booking WHERE id = ${String(id)}`
+    expect(await row(s.db, state)).toEqual({ patient_id: p, visit_state: null, arrived_at: null })
+    expect(
+      await rows(s.db, 'SELECT notice FROM staff_notice ORDER BY rowid DESC LIMIT 1'),
+    ).toEqual([{ notice: 'linked' }])
+    // On the day, the day list's ordinary check-in.
+    await moveTo(s, Date.parse('2026-12-14T12:30:00Z'))
+    expect((await s.post(`/staff/bookings/${String(id)}/check-in/`)).statusCode).toBe(303)
+    expect(await row(s.db, state)).toMatchObject({ patient_id: p, visit_state: 'arrived' })
+  })
+
   it('BA-62: checking in an unlinked booking made with 09120000001 lists that record first; linking sets arrived with the time; `seen` on an unlinked booking is refused, by page and directly', async () => {
     const s = await portalAs(d1(), 'assistant')
     const byName = await insertPatient(s.db, {
@@ -214,11 +247,15 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
       visit_state: null,
     })
 
+    // (1.14.0, R70) On the booking's own day, linking also checks in.
+    const onTheDay = Date.parse('2026-12-14T12:30:00Z')
+    await moveTo(s, onTheDay)
     const checkIn = await s.post(`/staff/bookings/${String(id)}/check-in/`)
     expect(checkIn.statusCode).toBe(303)
     expect(checkIn.headers.location).toBe(`/staff/bookings/${String(id)}/link/`)
     expect((await s.get(String(checkIn.headers.location))).statusCode).toBe(200)
     const page = last(s.calls, 'staffPortal.link') as StaffLinkVM
+    expect(page.arrives).toBe(true)
     expect(page.likely.map((p) => p.id)).toEqual([byPhone, byName])
     expect(page.likely[0]?.matched).toEqual(['tel'])
     expect(page.likely[1]?.matched).toEqual(['name'])
@@ -232,7 +269,7 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
         s.db,
         `SELECT patient_id, visit_state, arrived_at FROM booking WHERE id = ${String(id)}`,
       ),
-    ).toEqual({ patient_id: byPhone, visit_state: 'arrived', arrived_at: NOW })
+    ).toEqual({ patient_id: byPhone, visit_state: 'arrived', arrived_at: onTheDay / 1000 })
     expect(
       await rows(s.db, "SELECT action, patient_id FROM audit WHERE action LIKE 'visit_%'"),
     ).toEqual([{ action: 'visit_link', patient_id: byPhone }])
@@ -257,7 +294,7 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
       await row(s.db, `SELECT visit_state, seen_at FROM booking WHERE id = ${String(id)}`),
     ).toEqual({
       visit_state: 'seen',
-      seen_at: NOW,
+      seen_at: onTheDay / 1000,
     })
   })
 
