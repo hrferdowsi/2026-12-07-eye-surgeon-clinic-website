@@ -519,6 +519,19 @@ function patientStates(): PortalState[] {
         }),
     },
     {
+      id: 'home-thanks',
+      label:
+        'cr-8-T40 part 2, DS-86: the question after a visit sent: the thanks message, and the card gone',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home, { notice: 'thanks' }),
+          next: visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'),
+          questionsWaiting: 0,
+          nextStep: null,
+          satisfaction: null,
+        }),
+    },
+    {
       id: 'home-empty',
       label:
         'cr-8-T27, P1, P2: no visit booked, no question waiting, no next step (the card absent)',
