@@ -615,7 +615,7 @@ for (const [nth, view] of VIEWS.entries()) {
     await form.locator(`label.slot:has(input[value="${date}T${clock}"])`).click()
     const next = form.getByRole('link', { name: 'Continue' })
     if (await next.isVisible()) await next.click()
-    await form.getByLabel('Name').fill(name)
+    await form.getByLabel("Patient's full name").fill(name)
     await form.getByLabel(/^Mobile/).fill(mobile())
     await form.getByRole('group', { name: /child/i }).getByLabel('No').check()
     // The public page's own routine reason and question are cr-8-T20's: the server books the
