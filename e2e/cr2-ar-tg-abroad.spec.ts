@@ -131,6 +131,9 @@ for (const lang of XLANGS) {
 
     await fill(page, '0770 123 4567', COUNTRY[lang])
     await submitAndSettle(page, submit)
+    // The empty form's errors include the telephone's, so wait for this answer to be drawn (the
+    // name's error goes) before typing again.
+    await expect(page.locator('#a-name-e')).toBeHidden()
     await expect(page.locator('#a-tel-e')).toBeVisible()
     await fill(page, NUMBER[lang], COUNTRY[lang])
     await submitAndSettle(page, submit)
