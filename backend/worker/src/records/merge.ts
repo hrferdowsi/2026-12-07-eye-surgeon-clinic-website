@@ -215,7 +215,7 @@ export async function isEmptyRecord(db: D1Database, id: number): Promise<boolean
  *  one guarded statement empties every personal column and sets `deleted_at` and `archived_at`,
  *  only when the record is live and empty. The statements after it run only when it did: its
  *  links are removed, its bookings (never checked in, by the guard) are unlinked and kept (R37),
- *  and no session keeps it open. Its numbers stay issued and point at the erased row. Put the
+ *  no session keeps it open, and its pathway events and follow-ups are deleted. Its numbers stay issued and point at the erased row. Put the
  *  reason (recordActionStatement) straight after the first statement. */
 export function deleteStatements(db: D1Database, id: number, at: number): D1PreparedStatement[] {
   const done = `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND deleted_at = ?2)`
@@ -227,10 +227,13 @@ export function deleteStatements(db: D1Database, id: number, at: number): D1Prep
          postal_code = '', em_name = '', em_rel = '', em_tel = NULL, insurer = '',
          insurance_no = '', supp_insurer = '', supp_no = '', lang = NULL, referral_source = NULL,
          referral_name = '', consent_at = NULL, consent_by = NULL, verified = 0,
-         possible_duplicate = 0, deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
+         possible_duplicate = 0, pathway_stage = 'none', deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
        WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${EMPTY}`),
     s(`DELETE FROM login_patient WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE booking SET patient_id = NULL WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE session SET current_patient = NULL WHERE current_patient = ?1 AND ${done}`),
+    // (1.18.0, bug cr-8-sit10-pen-01) R64 "for good": its pathway and follow-ups, free text included.
+    s(`DELETE FROM follow_up WHERE patient_id = ?1 AND ${done}`),
+    s(`DELETE FROM pathway_event WHERE patient_id = ?1 AND ${done}`),
   ]
 }
