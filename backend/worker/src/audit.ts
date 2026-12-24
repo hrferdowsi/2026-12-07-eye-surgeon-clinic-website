@@ -81,6 +81,11 @@ export type AuditAction =
   | 'satisfaction_answer'
   // cr-8-T32: a pathway stage set (fields: stage) or the next step set or cleared (next_step).
   | 'pathway_set'
+  // cr-8-T34: records merged (one line on each record; fields: details taken from the merged
+  // one), archived or restored by the admin (R63, R64).
+  | 'patient_merge'
+  | 'patient_archive'
+  | 'patient_restore'
 
 export interface AuditCtx {
   db: D1Database
