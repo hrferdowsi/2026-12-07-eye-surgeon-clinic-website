@@ -8,6 +8,19 @@ type Codes = Partial<Record<string, string>>
 
 export interface Admin2Dict {
   sep: string
+  /** (cr-8-T43) the raise form of a request to the admin (staff.fa.html#ask-admin, #my-reqs) */
+  raise: {
+    newRequest: string
+    askDelete: string
+    askMerge: string
+    which: string
+    other: string
+    otherHint: string
+    reason: string
+    sees: string
+    send: string
+    errors: Partial<Record<'kind' | 'reason' | 'other_patient' | 'patient', Codes>>
+  }
   requests: {
     titleAll: string
     titleOwn: string
@@ -165,6 +178,26 @@ export interface Admin2Dict {
 
 const fa: Admin2Dict = {
   sep: '، ',
+  raise: {
+    newRequest: 'درخواست تازه',
+    askDelete: 'درخواست حذف از مدیر',
+    askMerge: 'درخواست یکی کردن دو پرونده',
+    which: 'چه درخواستی؟',
+    other: 'شمارهٔ پروندهٔ دیگر',
+    otherHint: 'شمارهٔ پرونده‌ای که باید با این پرونده یکی شود.',
+    reason: 'دلیل (لازم)',
+    sees: 'چه کسی این را می‌بیند: شما، و مدیر سایت.',
+    send: 'فرستادن برای مدیر',
+    errors: {
+      kind: { required: 'نوع درخواست را انتخاب کنید.', invalid: 'نوع درخواست را انتخاب کنید.' },
+      reason: { required: 'دلیل را بنویسید.', too_long: 'دلیل حداکثر ۱۰۰۰ حرف است.' },
+      other_patient: {
+        required: 'شمارهٔ پروندهٔ دیگر را بنویسید.',
+        invalid: 'شمارهٔ پرونده‌ای دیگر را بنویسید، نه شمارهٔ همین پرونده.',
+      },
+      patient: { required: 'پرونده پیدا نشد.', invalid: 'پرونده پیدا نشد.' },
+    },
+  },
   requests: {
     titleAll: 'همهٔ درخواست‌ها',
     titleOwn: 'درخواست‌های من از مدیر',
@@ -441,6 +474,26 @@ const fa: Admin2Dict = {
 
 const en: Admin2Dict = {
   sep: ', ',
+  raise: {
+    newRequest: 'New request',
+    askDelete: 'Ask the admin to delete',
+    askMerge: 'Ask to merge with another record',
+    which: 'What should be done?',
+    other: 'The other record’s number',
+    otherHint: 'The number of the record to merge with this one.',
+    reason: 'Reason (required)',
+    sees: 'Who sees this: you and the site admin.',
+    send: 'Send to the admin',
+    errors: {
+      kind: { required: 'Choose what should be done.', invalid: 'Choose what should be done.' },
+      reason: { required: 'Write the reason.', too_long: 'The reason is up to 1000 characters.' },
+      other_patient: {
+        required: 'Write the other record’s number.',
+        invalid: 'Write the number of another record, not this one.',
+      },
+      patient: { required: 'The record was not found.', invalid: 'The record was not found.' },
+    },
+  },
   requests: {
     titleAll: 'All requests',
     titleOwn: 'My requests to the admin',
