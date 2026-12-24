@@ -156,3 +156,26 @@ test('bug cr-8-sit8-mobile-3: step 2 hides the sign-in lines and the next free t
     await expect(page.locator('.next-free')).toBeVisible()
   }
 })
+
+test('cr-8 cycle 14, DS-52: no sideways scroll at 360 px with 200% text on the changed booking states and the day list', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  const wide: string[] = []
+  for (const lang of LANGS)
+    for (const id of [
+      'booking-routine-none',
+      'booking-routine-refused',
+      'booking-routine-refused-phone',
+      'portal-staff-visits-saved',
+    ]) {
+      await page.goto(gallery(lang, id))
+      const px = await page.evaluate(async () => {
+        document.documentElement.style.fontSize = '200%'
+        await document.fonts.ready
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth
+      })
+      if (px > 0) wide.push(`${lang}/${id}: ${String(px)} px`)
+    }
+  expect(wide).toEqual([])
+})
