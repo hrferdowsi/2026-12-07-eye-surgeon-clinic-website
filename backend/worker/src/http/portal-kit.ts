@@ -120,7 +120,7 @@ const NOTICES: readonly PortalNotice[] = [
  *  (cr-8-T16, R58, P13, DS-59) While acting, `me` is the acted-as user and `acting` is the
  *  banner; the idle limit stays the admin's session's. */
 export async function portalChrome(
-  ctx: Ctx,
+  ctx: Pick<Ctx, 'request' | 'db' | 'config' | 'now'>,
   session: PortalSession,
   lang: CoreLang,
 ): Promise<PortalChromeVM> {

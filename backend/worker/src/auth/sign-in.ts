@@ -98,11 +98,13 @@ export async function signIn(
   if (ok && login !== null) return { kind: 'ok', login, place, oneTime }
 
   await db.batch([
-    ...wrongSignInStatements(db, subjects.all, {
-      at: now,
-      since: now - SIGN_IN_PAUSE.seconds,
-      max: SIGN_IN_PAUSE.max,
-    }),
+    // (cr-8-sit4-performance-1) The login the typed sign-in named, read above, for the lock row.
+    ...wrongSignInStatements(
+      db,
+      subjects.all,
+      { at: now, since: now - SIGN_IN_PAUSE.seconds, max: SIGN_IN_PAUSE.max },
+      login?.id ?? null,
+    ),
     audit(ctx, 'sign_in_wrong', { actor: login?.id ?? null, login: login?.id ?? null }),
   ])
   // openapi.yaml 1.8.1: `expired` only for the one-time password itself, past its time or spent;

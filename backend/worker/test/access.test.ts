@@ -86,6 +86,22 @@ const record = (t: TestWorker) => {
   })
 }
 
+/** (cr-8-T26) A general note on a new record by the login that acts: the acted-as login while
+ *  acting (the one that is not the admin), else the admin. */
+const ownNote = async (t: TestWorker): Promise<number> => {
+  const pid = await record(t)
+  const made = await t.db
+    .prepare(
+      `INSERT INTO note (patient_id, kind, text, author, created_at)
+       SELECT ?1, 'general', 'Sample note', id, 0 FROM login ORDER BY role = 'admin', id LIMIT 1
+       RETURNING id`,
+    )
+    .bind(pid)
+    .first<{ id: number }>()
+  if (made === null) throw new Error('note not stored')
+  return made.id
+}
+
 /** (cr-8-T17) A second calendar, with no hours. */
 const secondDoctor = async (t: TestWorker): Promise<number> => {
   const made = await t.db
@@ -468,6 +484,69 @@ const CASES: Case[] = [
     },
     body: { doctor: '2' },
   },
+  // cr-8-T25: payments (admin, assistant), fees (admin, doctor), the record's visits section.
+  {
+    action: 'payments.record',
+    method: 'POST',
+    // A booking not checked in: 409 for a role allowed; nothing written.
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/payment/`,
+    body: { paid: 'paid', amount: '1500000', pay_method: 'cash' },
+  },
+  {
+    action: 'payments.fee',
+    method: 'POST',
+    // The normal fee on a booking that has none: 303 for a role allowed; nothing changes.
+    setup: async (t) => `/en/staff/bookings/${String(await booking(t))}/fee/`,
+    body: { fee: 'normal' },
+  },
+  {
+    action: 'patients.open',
+    method: 'GET',
+    setup: async (t) => `/en/staff/patients/${String(await record(t))}/visits/`,
+  },
+  // cr-8-T26: notes on a record (write: all staff; edit, versions: author or admin; share: a
+  // doctor's own general note or the admin), and the portal's "my records".
+  {
+    action: 'patients.open',
+    method: 'GET',
+    setup: async (t) => `/staff/patients/${String(await record(t))}/care/`,
+  },
+  {
+    action: 'patients.open',
+    method: 'GET',
+    setup: async (t) => `/en/staff/patients/${String(await record(t))}/private/`,
+  },
+  {
+    action: 'notes.write',
+    method: 'POST',
+    // No text: 422 for a role allowed; nothing stored.
+    setup: async (t) => `/staff/patients/${String(await record(t))}/care/`,
+    body: { text: '' },
+  },
+  {
+    action: 'notes.write',
+    method: 'POST',
+    setup: async (t) => `/staff/patients/${String(await record(t))}/private/`,
+    body: { text: '' },
+  },
+  {
+    action: 'notes.edit',
+    method: 'POST',
+    setup: async (t) => `/staff/notes/${String(await ownNote(t))}/edit/`,
+    body: { text: '' },
+  },
+  {
+    action: 'notes.share',
+    method: 'POST',
+    // Unshare a note not shared: 303 for a role allowed; nothing changes.
+    setup: async (t) => `/staff/notes/${String(await ownNote(t))}/unshare/`,
+  },
+  {
+    action: 'notes.versions',
+    method: 'GET',
+    setup: async (t) => `/staff/notes/${String(await ownNote(t))}/versions/`,
+  },
+  { action: 'portal.view', method: 'GET', setup: () => Promise.resolve('/portal/record/') },
   // cr-8-T18, P1: the cr-7 staff paths under /en/.
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/week/') },

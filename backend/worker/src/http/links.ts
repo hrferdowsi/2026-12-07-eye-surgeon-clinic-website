@@ -263,13 +263,16 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
         record === null
           ? seeOther(portalPaths.staff.home(lang))
           : linksPage(ctx, lang, record, status, form)
+      // (1.13.0, change request issue-password-which-login) Both answers name the login the form
+      // was for, so the page opens only that account's form.
+      const values = { login: String(login.id) }
       // BA-43: only with the "I checked who this is" tick.
       if (one(body, 'checked') !== 'yes') {
-        return again(422, { errors: [{ field: 'checked', code: 'required' }] })
+        return again(422, { values, errors: [{ field: 'checked', code: 'required' }] })
       }
       const token = formToken(body)
       if (token !== null && !(await takeFormToken(ctx.db, token, ctx.now))) {
-        return again(409, { problem: 'token_reused' })
+        return again(409, { values, problem: 'token_reused' })
       }
       const otp = await newOneTime(ctx.now, ctx.staffKey)
       // One batch: the new hash, every session of the login ended, the audit line naming the issuer.
