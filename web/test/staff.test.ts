@@ -46,9 +46,10 @@ const CONTRACT: [RegExp, string[]][] = [
   [/^\/staff\/sign-in\/$/, ['pass', 'user']],
   [/^\/staff\/sign-out\/$/, ['csrf']],
   [/^\/staff\/find\/$/, ['csrf', 'q']],
+  // (cr-8, openapi "Staff paths of cr-1 to cr-7") StaffBookingForm gains `op` (cr-8-T45, DS-84).
   [
     /^\/staff\/bookings\/$/,
-    ['age', 'child', 'csrf', 'name', 'note', 'reason', 'request_id', 'slot', 'tel'],
+    ['age', 'child', 'csrf', 'name', 'note', 'op', 'reason', 'request_id', 'slot', 'tel'],
   ],
   [/^\/staff\/bookings\/\d+\/confirm\/$/, ['csrf']],
   [/^\/staff\/bookings\/\d+\/cancel\/$/, ['csrf', 'free']],

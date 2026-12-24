@@ -2089,6 +2089,37 @@ function moneyStates(
       label: 'cr-8-T36: no check-up due',
       render: (r) => r.staffPortal.followUps({ chrome, items: [] }),
     },
+    {
+      id: 'staff-follow-up-book',
+      label:
+        'cr-8-T45 (bug cr-8-sit11-mobile-3, DS-84): "Book" on a check-up, the check-up reason chosen',
+      // As GET /staff/follow-ups/{fid}/book/ sends it (staff-bookings.ts): the time, the
+      // doctor, the record and `reason` = `post-op`.
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome,
+          fixedSlot: {
+            value: '2026-12-28T16:30',
+            startsAt: at('2026-12-28', '16:30'),
+            state: 'free',
+          },
+          choices: [],
+          requestId: null,
+          doctor: dr,
+          patient,
+          form: formOf({
+            values: {
+              slot: '2026-12-28T16:30',
+              doctor: String(dr.id),
+              follow_up: '73',
+              patient: String(patient.id),
+              name: `${patient.first} ${patient.last}`,
+              tel: patient.tel ?? '',
+              reason: 'post-op',
+            },
+          }),
+        }),
+    },
   ]
 }
 

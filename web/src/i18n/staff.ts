@@ -388,6 +388,9 @@ export interface StaffDict {
     no: string
     age: string
     reason: string
+    /** (cr-8-T45, DS-84) The optional operation question, as on the public form. */
+    op: string
+    opChoices: { yes: string; no: string; unsure: string }
     note: string
     optional: string
     submit: string
@@ -540,8 +543,8 @@ export const staffFa: StaffDict = {
     accounts: 'حساب کاربری را مدیر سایت می‌سازد. اگر گذرواژه را فراموش کرده‌اید، به او بگویید.',
   },
   day: {
-    counts: (booked, free) => `${booked} نوبت گرفته‌شده، ${free} نوبت خالی`,
-    unconfirmed: (n) => `${n} تازه`,
+    counts: (booked, free) => `${booked}\u00a0نوبت گرفته‌شده، ${free}\u00a0نوبت خالی`,
+    unconfirmed: (n) => `${n}\u00a0تازه`,
     previous: 'روز قبل',
     today: 'امروز',
     next: 'روز بعد',
@@ -964,6 +967,8 @@ export const staffFa: StaffDict = {
     no: 'خیر',
     age: 'سن کودک',
     reason: 'علت مراجعه',
+    op: 'پزشکی گفته است که شاید به عمل نیاز باشد؟',
+    opChoices: { yes: 'بله', no: 'خیر', unsure: 'مطمئن نیستم' },
     note: 'یادداشت',
     optional: '(اختیاری)',
     submit: 'ثبت نوبت',
@@ -1163,8 +1168,8 @@ export const staffEn: StaffDict = {
     accounts: 'The site admin makes the accounts. If you have forgotten your password, tell them.',
   },
   day: {
-    counts: (booked, free) => `${booked} booked, ${free} open`,
-    unconfirmed: (n) => `${n} new`,
+    counts: (booked, free) => `${booked}\u00a0booked, ${free}\u00a0open`,
+    unconfirmed: (n) => `${n}\u00a0new`,
     previous: 'Previous day', // M
     today: 'Today', // M
     next: 'Next day', // M
@@ -1604,6 +1609,8 @@ export const staffEn: StaffDict = {
     no: 'No', // M
     age: 'Child’s age',
     reason: 'Reason for the visit',
+    op: 'Has a doctor told you that you may need an operation?',
+    opChoices: { yes: 'Yes', no: 'No', unsure: 'Not sure' },
     note: 'Note',
     optional: '(optional)',
     submit: 'Save the booking',
@@ -1627,7 +1634,7 @@ export const staffEn: StaffDict = {
       },
       note: { too_long: 'The note is longer than 300 characters.' },
     },
-    summary: (n) => `Complete ${n} items`,
+    summary: (n) => `Complete ${n} ${n === '1' ? 'item' : 'items'}`,
   },
   confirm: {
     cancelHeading: (name) => `Cancel the booking of ${name}`,
