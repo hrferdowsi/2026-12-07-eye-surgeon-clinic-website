@@ -50,7 +50,7 @@ export function OfficePhone({ ctx }: { ctx: DynamicContext }): ReactElement {
   const phone = ctx.config.office.phone
   return (
     <a href={telHref(phone)}>
-      <bdi>{formatPhone(phone, ctx.lang)}</bdi>
+      <bdi dir="ltr">{formatPhone(phone, ctx.lang)}</bdi>
     </a>
   )
 }

@@ -303,9 +303,11 @@ describe('cr-8-T14a: StaffChromeVM keeps the cr-7 Persian frame until the type s
 })
 
 describe('cr-8-T14a: budgets (standards section 10; a portal page)', () => {
+  // (cr-8-T45) Brotli at the highest level on every state takes about 17 s alone and passed 30 s
+  // when the whole suite ran in parallel: the time limit is the test's, the budget is unchanged.
   it('HTML with its inlined stylesheet under 25 kB Brotli on every state', () => {
     for (const [id, html] of pages) expect(br(html), id).toBeLessThan(25_000)
-  })
+  }, 120_000)
   it('forms.js and session.js together under 5 kB Brotli', () => {
     const js = (name: string) => {
       const served = build.manifest.assets[name]

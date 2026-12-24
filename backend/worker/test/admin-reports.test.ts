@@ -3,6 +3,7 @@
 // /users/export/, /audit/, /audit/page/{n}/; P8, P12, P14, P15; architecture 3.9 "CSV export").
 // Test data only: names marked نمونه or Sample, example.com emails, 0912 000 00xx phones.
 import { describe, expect, it } from 'vitest'
+import { auditPage, NO_AUDIT_FILTER } from '../src/reports/audit.js'
 import { csv, csvCell } from '../src/reports/csv.js'
 import { encode, row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, PORTAL_HASH, portalAs, vm } from './helpers/portal.js'
@@ -446,5 +447,108 @@ describe('cr-8-T38: the audit log view (R88, BA-79, R58)', () => {
     expect(await rows(admin.db, 'SELECT * FROM audit ORDER BY id')).toEqual(before)
     expect((await admin.get('/staff/admin/audit/page/1/')).statusCode).toBe(200)
     expect((await admin.get('/staff/admin/audit/page/2/')).statusCode).toBe(404)
+  })
+})
+
+describe('bug cr-8-sit11-functional-4 (BA-55, R88): the audit view after a merge (migration 0013)', () => {
+  it('cr-8-sit11-functional-4: after merging 2000017 into 2000011, the merge lines show both numbers, a line about 2000017 from before keeps 200 0017, and the filter by 2000017 finds it', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    const keep = await insertPatient(admin.db, {
+      number: '2000011',
+      first: 'سارا',
+      last: 'نمونه',
+      key: 'سارانمونه',
+      mobile: '+989120000051',
+    })
+    const other = await insertPatient(admin.db, {
+      number: '2000017',
+      first: 'سارة',
+      last: 'نمونه',
+      key: 'سارةنمونه',
+      mobile: '+989120000052',
+    })
+    // A line about each record before the merge.
+    expect((await assistant.get(`/staff/patients/${String(other)}/details/`)).statusCode).toBe(200)
+    expect((await assistant.get(`/staff/patients/${String(keep)}/details/`)).statusCode).toBe(200)
+    const merged = await admin.post('/staff/admin/merge/confirm/', {
+      keep: String(keep),
+      other: String(other),
+      sure: 'yes',
+    })
+    expect(merged.statusCode).toBe(303)
+    expect(
+      await rows(
+        admin.db,
+        "SELECT number, patient_id, first_patient_id FROM issued_number WHERE number IN ('2000011', '2000017') ORDER BY number",
+      ),
+    ).toEqual([
+      { number: '2000011', patient_id: keep, first_patient_id: null },
+      { number: '2000017', patient_id: keep, first_patient_id: other },
+    ])
+
+    // 1. and 2. The "Records merged" lines: one per record, each with its own number.
+    await admin.post('/staff/admin/audit/', { action: 'patient_merge' })
+    expect(vm(admin.calls, 'admin.audit').rows.map((r) => r.patient)).toEqual([
+      '2000017',
+      '2000011',
+    ])
+    // A line about 2000017 from before the merge keeps its number.
+    await admin.post('/staff/admin/audit/', { action: 'open' })
+    expect(vm(admin.calls, 'admin.audit').rows.map((r) => r.patient)).toEqual([
+      '2000011',
+      '2000017',
+    ])
+    // 3. The filter by the old number finds the merged record's lines; by the kept, the kept's.
+    await admin.post('/staff/admin/audit/', { patient_no: '2000017' })
+    const byOld = vm(admin.calls, 'admin.audit').rows
+    expect(byOld.map((r) => [r.action, r.patient])).toEqual([
+      ['patient_merge', '2000017'],
+      ['open', '2000017'],
+    ])
+    await admin.post('/staff/admin/audit/', { patient_no: '2000011' })
+    expect(vm(admin.calls, 'admin.audit').rows.map((r) => [r.action, r.patient])).toEqual([
+      ['patient_merge', '2000011'],
+      ['open', '2000011'],
+    ])
+  })
+})
+
+describe('bug cr-8-sit11-performance-1 (architecture section 8): the audit view by dates only', () => {
+  it('cr-8-sit11-performance-1: with dates only, 50 lines come back newest first, the same first page as ordered by id, read in order from audit_at', async () => {
+    const db = d1().db
+    // 300 lines over 30 days a year before FIXED_NOW (no other test writes then), one every 2.4
+    // hours; ids grow with time.
+    await db
+      .prepare(
+        `WITH RECURSIVE q(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM q WHERE i < 299)
+         INSERT INTO audit (at, actor, action, fields) SELECT ?1 + i * 8640, NULL,
+           'sign_in', '' FROM q`,
+      )
+      .bind(NOW - 365 * 86400)
+      .run()
+    const filter = { ...NO_AUDIT_FILTER, from: NOW - 360 * 86400, to: NOW - 340 * 86400 }
+    const { lines, total } = await auditPage(db, filter, 1)
+    expect(lines).toHaveLength(50)
+    expect(total).toBeGreaterThan(50)
+    const ats = lines.map((l) => l.at)
+    expect([...ats].sort((a, b) => b - a)).toEqual(ats)
+    const old = await rows<{ id: number }>(
+      db,
+      `SELECT id FROM audit a WHERE a.at >= ${String(filter.from)} AND a.at < ${String(filter.to)}
+       ORDER BY a.id DESC LIMIT 50`,
+    )
+    expect(lines.map((l) => l.id)).toEqual(old.map((r) => r.id))
+    const plan = (
+      await db
+        .prepare(
+          `EXPLAIN QUERY PLAN SELECT a.id FROM audit a WHERE a.at >= ?1 AND a.at < ?2
+           ORDER BY a.at DESC, a.id DESC LIMIT 50`,
+        )
+        .bind(filter.from, filter.to)
+        .all<{ detail: string }>()
+    ).results.map((r) => r.detail)
+    expect(plan.join('\n')).toContain('audit_at')
+    expect(plan.join('\n')).not.toContain('TEMP B-TREE')
   })
 })

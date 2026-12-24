@@ -42,6 +42,8 @@ export interface UsersFilter {
   q: string
   /** (1.12.0) Created between two Tehran dates, inclusive (R84, P16): UTC seconds. */
   created: DateRange
+  /** (1.19.0, bug cr-8-c16-regression-1) Only this login: the row a form names. Never typed. */
+  login?: number
 }
 
 export const NO_FILTER: UsersFilter = {
@@ -157,6 +159,7 @@ function whereOf(
   if (f.status === 'disabled') parts.push("status = 'disabled'")
   if (f.created.from !== null) parts.push(`created_at >= ${bind(f.created.from)}`)
   if (f.created.to !== null) parts.push(`created_at < ${bind(f.created.to)}`)
+  if (f.login !== undefined) parts.push(`id = ${bind(f.login)}`)
   return { sql: parts.length === 0 ? '' : `WHERE ${parts.join(' AND ')}`, values }
 }
 

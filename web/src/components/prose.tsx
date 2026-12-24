@@ -70,7 +70,7 @@ export function InlineText({ c, p }: { c: readonly Inline[]; p: ProseContext }):
             : formatPhone(value.e164, p.lang)
         return (
           <a key={i} href={telHref(value.e164)}>
-            <bdi>{shown}</bdi>
+            <bdi dir="ltr">{shown}</bdi>
           </a>
         )
       }

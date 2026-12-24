@@ -33,7 +33,7 @@ export function Phone({ ctx }: { ctx: PageContext }): ReactElement {
   const number = ctx.config.office.phone
   return (
     <a href={telHref(number)}>
-      <bdi>{formatPhone(number, ctx.lang)}</bdi>
+      <bdi dir="ltr">{formatPhone(number, ctx.lang)}</bdi>
     </a>
   )
 }

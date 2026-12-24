@@ -135,7 +135,7 @@ export function StaffMessagesPage({ vm }: { vm: StaffMessagesVM }): ReactElement
                   {r.edited ? <span>{w.edited}</span> : null}
                 </Head>
                 <p className="small soft">
-                  {s.t.visit.number} <bdi>{s.digits(r.patient.number)}</bdi>
+                  {s.t.visit.number} <bdi dir="ltr">{s.digits(r.patient.number)}</bdi>
                 </p>
                 <Text text={r.text} withdrawn={r.withdrawn} />
               </li>

@@ -42,7 +42,7 @@ export function StaffFollowUpsPage({ vm }: { vm: StaffFollowUpsVM }): ReactEleme
                 </p>
                 <p className="row__meta">
                   <span>
-                    {s.t.visit.number} <bdi>{s.digits(x.patient.number)}</bdi>
+                    {s.t.visit.number} <bdi dir="ltr">{s.digits(x.patient.number)}</bdi>
                   </span>
                   <span>{w.path.kinds[x.kind]}</span>
                   <span>

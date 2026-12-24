@@ -157,7 +157,7 @@ describe('bug cr-8-sit9-performance-2: the portal home at 300 messages on one re
     const before: number[] = []
     const old = await counting(db, before).prepare(OLD).bind(record).first<{ questions: number }>()
     const after: number[] = []
-    const now = await homeExtras(counting(db, after), record, 0)
+    const now = await homeExtras(counting(db, after), record, 0, '2026-12-12')
     expect(old?.questions).toBe(3)
     expect(now?.questions).toBe(3)
     console.log(

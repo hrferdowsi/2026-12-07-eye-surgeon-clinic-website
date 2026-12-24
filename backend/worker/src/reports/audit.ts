@@ -1,7 +1,8 @@
 // The audit log view (cr-8-T38; R88, BA-79, R58; openapi.yaml /{plang}/staff/admin/audit/,
 // /page/{n}/; P14, P15; change request act-reason-audit). Newest first, 50 a page, filtered by
 // who (a sign-in or email: the lines it wrote, or wrote as an acting admin), action, a patient
-// number and Tehran dates. Read only: nothing here writes `audit` or `act_reason`.
+// number and Tehran dates. Read only: nothing here writes `audit` or `act_reason`. (BA-55,
+// migration 0013) A line shows the number of the record it was written about, a merged one too.
 import {
   cleanText,
   normaliseDigits,
@@ -26,7 +27,8 @@ export interface AuditFilter {
   /** The login typed, resolved; null: anyone. `missing`: typed but no such login (no rows). */
   login: number | 'missing' | null
   action: string | null
-  /** A patient number; matched through issued_number (an alias after a merge included). */
+  /** A patient number; matched through issued_number to the record it was issued to, so a
+   *  merged record's old number finds the merged record's lines (migration 0013). */
   patientNo: string | null
   /** UTC seconds: from the start of `from`, before the start of the day after `to`. */
   from: number | null
@@ -108,8 +110,11 @@ function whereOf(f: AuditFilter): { sql: string; values: (string | number)[] } {
   }
   if (f.action !== null) parts.push(`a.action = ${bind(f.action)}`)
   if (f.patientNo !== null) {
+    // (Migration 0013, bug cr-8-sit11-functional-4, BA-55) The record the number was issued to:
+    // a merged record's old number finds the lines written about the merged record.
     parts.push(
-      `a.patient_id = (SELECT patient_id FROM issued_number WHERE number = ${bind(f.patientNo)})`,
+      `a.patient_id = (SELECT coalesce(first_patient_id, patient_id) FROM issued_number
+         WHERE number = ${bind(f.patientNo)})`,
     )
   }
   if (f.from !== null) parts.push(`a.at >= ${bind(f.from)}`)
@@ -126,8 +131,10 @@ export async function auditPage(
   const where = whereOf(f)
   // (cr-8-sit4-performance-2, fix 1) The page's lines are chosen first, then given their reason,
   // number and target. With the action filter they are read in order from audit_action
-  // (action, at): about the 50 shown, not every line of that action.
-  const order = f.action === null ? 'a.id DESC' : 'a.at DESC, a.id DESC'
+  // (action, at): about the 50 shown, not every line of that action. (Bug
+  // cr-8-sit11-performance-1) With dates, too: read in order from audit_at, not sorted.
+  const order =
+    f.action === null && f.from === null && f.to === null ? 'a.id DESC' : 'a.at DESC, a.id DESC'
   const [lines, count] = await Promise.all([
     all<AuditLine>(
       db,
@@ -136,8 +143,9 @@ export async function auditPage(
          ORDER BY ${order} LIMIT ${String(AUDIT_PER_PAGE)} OFFSET ${String((page - 1) * AUDIT_PER_PAGE)}
        )
        SELECT a.id, a.at, a.actor, a.acting_admin, a.action, a.patient_id, a.fields, r.reason,
-         (SELECT n.number FROM issued_number n WHERE n.patient_id = a.patient_id
-            AND n.alias_since IS NULL ORDER BY n.issued_at, n.number LIMIT 1) AS number,
+         (SELECT n.number FROM issued_number n
+            WHERE coalesce(n.first_patient_id, n.patient_id) = a.patient_id
+            ORDER BY n.alias_since IS NOT NULL, n.issued_at, n.number LIMIT 1) AS number,
          (SELECT sign_in FROM login WHERE id = a.target_login) AS target
        FROM chosen c JOIN audit a ON a.id = c.id LEFT JOIN act_reason r ON r.audit_id = a.id
        ORDER BY ${order}`,

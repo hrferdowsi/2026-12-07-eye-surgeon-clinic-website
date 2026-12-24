@@ -45,7 +45,7 @@ describe('home page and layout', () => {
     for (const lang of ['fa', 'en'] as const) {
       const html = render('sample', lang)
       expect(html).toContain(`href="${telHref(phone)}"`)
-      expect(html).toContain(`<bdi>${formatPhone(phone, lang)}</bdi>`)
+      expect(html).toContain(`<bdi dir="ltr">${formatPhone(phone, lang)}</bdi>`)
       expect(new Set([...html.matchAll(/href="tel:([^"]+)"/g)].map((m) => m[1]))).toEqual(
         new Set([phone]),
       )
