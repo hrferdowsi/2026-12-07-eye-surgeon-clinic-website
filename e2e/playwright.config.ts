@@ -51,6 +51,7 @@ const WORKER_ONLY = [
   'cr8-signup-ceiling.spec.ts',
   'cr8-sit1-retest.spec.ts',
   'cr8-sit4-retest.spec.ts',
+  'cr8-sit7.spec.ts',
   'cr8-sit6-retest.spec.ts',
   'cr8-staff-frame.spec.ts',
   'cr8-staff-search.spec.ts',
