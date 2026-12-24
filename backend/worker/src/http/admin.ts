@@ -36,6 +36,7 @@ import {
   type PersonRow,
 } from '../db/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
+import { registerAdminFigures } from './admin-figures.js'
 import { registerAdminReports } from './admin-reports.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -315,4 +316,6 @@ export function registerAdmin(routes: RouteTable): void {
   }
   // cr-8-T38: the users table, its export and the audit log view.
   registerAdminReports(routes)
+  // cr-8-T39 part 2: the clinic and success figures.
+  registerAdminFigures(routes)
 }
