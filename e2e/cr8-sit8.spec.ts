@@ -396,7 +396,10 @@ test('BA-69, R75: a message about a patient is read by its sender, its doctor an
   expect((await boss.post(`${thread}withdraw/`)).status()).toBe(303)
   const [after] = sql(`SELECT withdrawn_at FROM staff_message WHERE id = ${id}`)
   expect(after?.withdrawn_at).not.toBeNull()
-  expect(await (await one.actor.get(thread)).text()).not.toContain(edited)
+  // Contract 1.18.0: who could read a withdrawn staff message still sees it, struck through.
+  const withdrawn = await (await one.actor.get(thread)).text()
+  expect(withdrawn).toMatch(new RegExp(`<s>${edited}</s>`))
+  expect(withdrawn).toContain('Withdrawn')
   await Promise.all([desk, boss, one.actor, two.actor, p.actor].map((a) => a.close()))
 })
 
