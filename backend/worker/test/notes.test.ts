@@ -176,6 +176,14 @@ describe('cr-8-T26: private notes (R74, BA-67)', () => {
       withdrawn_at: null,
       shared_at: null,
     })
+    // (1.13.0, change request note-409-problem) A withdrawn private note: 409 on the private
+    // section with problem `withdrawn`, for its author.
+    expect((await one.post(`/staff/notes/${String(nid)}/withdraw/`)).statusCode).toBe(303)
+    expect(
+      (await one.post(`/staff/notes/${String(nid)}/edit/`, { text: 'Sample' })).statusCode,
+    ).toBe(409)
+    const refused = vm(one.calls, 'staffPortal.record')
+    expect([refused.body.section, refused.body.form.problem]).toEqual(['private', 'withdrawn'])
   })
 })
 
@@ -226,6 +234,10 @@ describe('cr-8-T26: edits, versions and withdrawal (R75, BA-68)', () => {
     // A withdrawn entry cannot be edited, withdrawn again or shared: 409, nothing changes.
     for (const op of ['edit', 'withdraw', 'share']) {
       expect((await one.post(note(op), { text: 'Sample' })).statusCode, op).toBe(409)
+      // (1.13.0, change request note-409-problem) The care section names the problem.
+      const page = vm(one.calls, 'staffPortal.record')
+      expect(page.body.section, op).toBe('care')
+      expect(page.body.form.problem, op).toBe('withdrawn')
     }
     expect(await rows(one.db, 'SELECT version, text FROM entry_version ORDER BY version')).toEqual([
       { version: 1, text: 'Sample first text' },
