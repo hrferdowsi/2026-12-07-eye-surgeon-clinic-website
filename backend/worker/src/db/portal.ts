@@ -122,6 +122,8 @@ export async function allArchived(db: D1Database, login: number): Promise<boolea
 export interface HomeExtrasRow {
   questions: number
   due_on: string | null
+  /** (cr-8-T32, R95) The line the doctor wrote with that follow-up. */
+  due_note: string | null
   stage: string
   surgery_date: string | null
   place_key: string | null
@@ -145,8 +147,10 @@ export function homeExtras(
           AND q.withdrawn_at IS NULL
           AND NOT EXISTS (SELECT 1 FROM patient_message r JOIN login l ON l.id = r.author
             WHERE r.patient_id = p.id AND l.role = 'patient' AND r.id > q.id)) AS questions,
-       (SELECT min(f.due_on) FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL)
-         AS due_on,
+       (SELECT f.due_on FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL
+          AND f.cleared_at IS NULL ORDER BY f.due_on, f.id LIMIT 1) AS due_on,
+       (SELECT f.note FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL
+          AND f.cleared_at IS NULL ORDER BY f.due_on, f.id LIMIT 1) AS due_note,
        p.pathway_stage AS stage,
        (SELECT e.surgery_date FROM pathway_event e WHERE e.patient_id = p.id
           AND e.stage = 'surgery_booked' ORDER BY e.at DESC, e.id DESC LIMIT 1) AS surgery_date,

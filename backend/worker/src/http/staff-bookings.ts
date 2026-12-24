@@ -25,6 +25,7 @@ import {
   type StaffBookingFormVM,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
+import { bookFollowUpStatement, openFollowUp } from '../diary/pathway.js'
 import { bookingById, confirmBooking, patientById, requestById } from '../db/index.js'
 import {
   calendarOf,
@@ -256,6 +257,17 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (patientId !== null && !(record?.archived_at === null && record.merged_into === null)) {
         return notFound(ctx, lang)
       }
+      // (cr-8-T32, R94) Booking a follow-up from the list: an open one of this record, else 404.
+      const followUpText = one(body, 'follow_up')
+      const followUp = followUpText === '' ? null : parseId(followUpText)
+      if (
+        followUpText !== '' &&
+        (followUp === null ||
+          patientId === null ||
+          !(await openFollowUp(ctx.db, followUp, patientId)))
+      ) {
+        return notFound(ctx, lang)
+      }
       const sent: FormBody =
         record === null
           ? body
@@ -280,6 +292,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         doctor: doctorText,
         ...(heardFrom === null ? {} : { source: heardFrom }),
         ...(patientId === null ? {} : { patient: String(patientId) }),
+        ...(followUp === null ? {} : { follow_up: String(followUp) }),
       }
       const errors: FieldError[] = [
         ...(parsed.ok ? [] : parsed.errors),
@@ -344,6 +357,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
           })
         }
         case 'booked': {
+          // R94: the follow-up is booked ("booking one marks it booked"), still guarded.
+          if (followUp !== null && patientId !== null) {
+            await bookFollowUpStatement(ctx.db, followUp, patientId, result.id).run()
+          }
           const made = await bookingById(ctx.db, result.id)
           if (made) {
             tell(ctx.log, () => {
