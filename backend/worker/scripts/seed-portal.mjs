@@ -36,6 +36,7 @@ const BOOKING_ID = 3001
 const NOTE_ID = 4001
 const REQUEST_ID = 5001
 const HOURS_ID = 6001
+const PATHWAY_ID = 7001
 /** (cr-8-T17) Seeded weekly hours of the doctors other than doctor 1, whose hours are the
  *  configuration's (D39): the second doctor on Saturday and Monday afternoons, the optometrist on
  *  Sunday and Tuesday mornings, so the routine page (R91) has times. Test data only. */
@@ -172,6 +173,26 @@ export function seedSql(scenario, hashes) {
       `INSERT OR IGNORE INTO issued_number (number, patient_id, issued_at) VALUES (${lit(p.number)}, ${String(id)}, unixepoch());`,
     )
   }
+  // (Bug cr-8-sit10-mobile-2) Each seeded stage has its history entry (`scenario.pathway`), as the
+  // form writes it, so the record's head and its pathway section agree: a week ago; a booked
+  // operation in a month at place `other`, an operation a week ago.
+  scenario.pathway.forEach((e, i) => {
+    if (e.stage === 'none') return
+    const when = { surgery_booked: '+30 days', operated: '-7 days' }[e.stage]
+    lines.push(
+      `INSERT OR IGNORE INTO pathway_event (id, patient_id, stage, surgery_date, place_key, procedure, at, author) VALUES (${[
+        PATHWAY_ID + i,
+        patientId.get(e.patient),
+        lit(e.stage),
+        when === undefined ? 'NULL' : `date('now', '+${String(TEHRAN)} minutes', '${when}')`,
+        lit(e.stage === 'surgery_booked' ? 'other' : null),
+        lit(''),
+        'unixepoch() - 7 * 86400',
+        loginId.get(e.by),
+      ].join(', ')});`,
+    )
+  })
+
   // A login's number with no record of its own (R50: a guardian-only login).
   const recordNumbers = new Set(scenario.patients.map((p) => p.number))
   for (const l of scenario.logins) {
