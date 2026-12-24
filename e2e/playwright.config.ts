@@ -47,6 +47,7 @@ const WORKER_ONLY = [
   'cr8-messages.spec.ts',
   'cr8-admin-reports.spec.ts',
   'cr8-calendar.spec.ts',
+  'cr8-fix-r1.spec.ts',
   'cr8-calendars.spec.ts',
   'cr8-move.spec.ts',
   'cr8-new-record.spec.ts',
