@@ -238,7 +238,7 @@ for (const view of VIEWS) {
     await main.getByLabel('Amount (toman)').fill('450000')
     await main.getByRole('radio', { name: 'Card machine' }).check()
     await main.getByRole('button', { name: 'Save payment' }).click()
-    await expect(main).toContainText('450000 toman')
+    await expect(main).toContainText('450,000 toman')
     await expect(main).toContainText('Card machine')
     await sound(a.page, 'visits, assistant')
 
