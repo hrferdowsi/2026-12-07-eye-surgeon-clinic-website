@@ -562,13 +562,14 @@ portal:
     source: 'R95; unset renders nothing until the doctor writes them; business-plan.md section 9 item 27'
   note_headings:
     value:
+      - { key: visit, fa: 'ویزیت', en: 'Visit' }
       - { key: allergies, fa: 'حساسیت‌ها', en: 'Allergies' }
-      - { key: history, fa: 'سابقهٔ بیماری', en: 'Medical history' }
-      - { key: medicines, fa: 'داروها', en: 'Medicines' }
-      - { key: examination, fa: 'معاینه', en: 'Examination' }
-      - { key: plan, fa: 'برنامهٔ درمان', en: 'Treatment plan' }
+      - { key: medicines, fa: 'داروها', en: 'Medications' }
+      - { key: history, fa: 'سابقهٔ عمومی', en: 'General history' }
+      - { key: eye, fa: 'سابقهٔ چشم', en: 'Eye history' }
+      - { key: other-topic, fa: 'دیگر', en: 'Other' }
     class: 1
-    source: 'R73; `allergies` is required (the allergy mark)'
+    source: 'R73 and design-spec words table "Note headings (R73)", in that order (bug cr-8-sit6-regression-2); "Other" is keyed `other-topic` because `other` is reserved for lists the form completes; `allergies` is required (the allergy mark)'
   satisfaction_days:
     value: 14
     class: 1
