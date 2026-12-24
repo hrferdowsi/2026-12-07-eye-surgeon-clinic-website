@@ -522,3 +522,18 @@ test('BA-47: by direct request, no session and a staff session reach no patient 
   expect(requests(p.id)).toHaveLength(0)
   await Promise.all([desk.close(), stranger.close(), p.actor.close()])
 })
+
+test('BA-75, DS-78 (bug cr-8-T37-regression-1): a waiting change of landline has its line on the details page, marked', async ({
+  page,
+}) => {
+  const desk = await assistant()
+  const p = await patientWithLogin(desk)
+  expect(
+    (await p.actor.post('/portal/details/change/', { landline: '02188000000' })).status(),
+  ).toBe(303)
+  await signedIn(page, p.number, p.password, '/en')
+  await page.goto('/en/portal/details/')
+  await expect(page.getByRole('term').filter({ hasText: 'Landline' })).toHaveCount(1)
+  await expect(page.getByRole('main')).toContainText('Change waiting for approval')
+  await Promise.all([desk.close(), p.actor.close()])
+})
