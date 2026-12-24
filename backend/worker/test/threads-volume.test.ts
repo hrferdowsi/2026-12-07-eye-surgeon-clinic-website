@@ -53,7 +53,9 @@ function expected(all: Msg[], rd: Reader): number[] {
   }
   return all
     .filter((r) => r.thread_id === null)
-    .filter((r) => rd.admin || r.sender === rd.login || r.addressee === rd.login || r.addressee === null)
+    .filter(
+      (r) => rd.admin || r.sender === rd.login || r.addressee === rd.login || r.addressee === null,
+    )
     .sort((a, b) => (last.get(b.id) ?? 0) - (last.get(a.id) ?? 0) || b.id - a.id)
     .slice(0, MESSAGES_MAX)
     .map((r) => r.id)
@@ -70,30 +72,42 @@ describe('bug cr-8-sit8-performance-1: threadsFor at 3,000 threads', () => {
     const adminId = await insertAccount(db, 'admin-v@example.com', undefined, { role: 'admin' })
     const staff: number[] = []
     for (const role of ['assistant', 'doctor', 'doctor', 'doctor'] as const) {
-      staff.push(await insertAccount(db, `${role}${String(staff.length)}-v@example.com`, undefined, { role }))
+      staff.push(
+        await insertAccount(db, `${role}${String(staff.length)}-v@example.com`, undefined, {
+          role,
+        }),
+      )
     }
     const s = staff[0] ?? 0
     expect(staff).toEqual([s, s + 1, s + 2, s + 3])
     await db.batch([
-      db.prepare(
-        `${seq(3000)} INSERT INTO staff_message (id, sender, addressee, text, created_at)
+      db
+        .prepare(
+          `${seq(3000)} INSERT INTO staff_message (id, sender, addressee, text, created_at)
          SELECT 100000 + i, ?1 + i % 4, CASE i % 3 WHEN 0 THEN NULL ELSE ?1 + (i + 1) % 4 END,
            'Sample message ' || i, ?2 - (3000 - i) * 10000 FROM q`,
-      ).bind(s, NOW),
-      db.prepare(
-        `${seq(9000)} INSERT INTO staff_message (id, thread_id, sender, addressee, text, created_at)
+        )
+        .bind(s, NOW),
+      db
+        .prepare(
+          `${seq(9000)} INSERT INTO staff_message (id, thread_id, sender, addressee, text, created_at)
          SELECT 110000 + i, r.id, CASE WHEN r.addressee IS NULL THEN ?1 + i % 4 ELSE r.sender END,
            r.addressee, 'Sample reply', r.created_at + 60 + i % 500
          FROM q JOIN staff_message r ON r.id = 100000 + i % 3000`,
-      ).bind(s),
-      db.prepare(
-        `${seq(49)} INSERT INTO staff_message (id, thread_id, sender, addressee, text, created_at)
+        )
+        .bind(s),
+      db
+        .prepare(
+          `${seq(49)} INSERT INTO staff_message (id, thread_id, sender, addressee, text, created_at)
          SELECT 120000 + i, 102999, ?1 + i % 4, NULL, 'Sample long', ?2 - 1000 + i FROM q`,
-      ).bind(s, NOW),
-      db.prepare(
-        `INSERT INTO message_read (message_id, login_id, read_at)
+        )
+        .bind(s, NOW),
+      db
+        .prepare(
+          `INSERT INTO message_read (message_id, login_id, read_at)
          SELECT m.id, l.id, ?1 FROM staff_message m, login l WHERE m.created_at < ?1 - 86400 * 3`,
-      ).bind(NOW),
+        )
+        .bind(NOW),
     ])
     admin = { login: adminId, admin: true }
     assistant = { login: s, admin: false }
