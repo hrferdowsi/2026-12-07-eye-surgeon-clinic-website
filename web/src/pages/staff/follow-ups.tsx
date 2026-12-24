@@ -1,8 +1,9 @@
 // (cr-8-T36) Check-ups due (S58, R94, BA-85; staff.fa.html #followups; openapi
 // /staff/follow-ups/): due in the next 14 days or overdue, each with the patient, phone, doctor and
-// "booked" or "no booking". "Book" opens that doctor's day at the due date, where a free time is
-// booked (change request follow-up-book-link asks for the first free time's form with the
-// follow-up filled in). In the Visits section of the staff pages.
+// "booked" or "no booking". "Book" opens the staff booking form at the doctor's first free time
+// with the follow-up and patient filled in (1.17.0, change request follow-up-book-link:
+// /staff/follow-ups/{fid}/book/; no free time is answered with the doctor's day). In the Visits
+// section of the staff pages.
 import { portalPaths, type StaffFollowUpsVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { visitsDict } from '../../i18n/visits.js'
@@ -59,7 +60,7 @@ export function StaffFollowUpsPage({ vm }: { vm: StaffFollowUpsVM }): ReactEleme
                 <div className="row__act">
                   <a
                     className="btn btn--line btn--s"
-                    href={portalPaths.staff.doctorDay(s.lang, x.dueOn, x.doctor.id)}
+                    href={`${portalPaths.staff.followUps(s.lang)}${String(x.id)}/book/`}
                   >
                     {p.book}
                   </a>
