@@ -52,6 +52,23 @@ export function formOf(
   }
 }
 
+/** (1.17.0, bug cr-8-sit9-accessibility-2) A refused edit comes back with `form.values.edit`, the
+ *  entry's id: its errors and typed text belong to that entry's edit form, and the new-entry box
+ *  stays clean. Returns the new box's form and, for the entry being edited, its own form. */
+export function splitEdit(
+  w: NotesDict,
+  prefix: string,
+  form: { values: StaffForm['values']; errors: readonly FieldError[] },
+): { box: StaffForm; editOf: (id: number) => StaffForm | undefined } {
+  // `edit` is contract text (1.17.0), not yet a shared FieldName.
+  const raw: unknown = (form.values as Readonly<Record<string, unknown>>).edit
+  const edit = typeof raw === 'string' && raw !== '' ? raw : null
+  return {
+    box: formOf(w, prefix, edit === null ? form : { values: {}, errors: [] }),
+    editOf: (id) => (String(id) === edit ? formOf(w, `${prefix}-${String(id)}`, form) : undefined),
+  }
+}
+
 /** The writing box with its "who sees this" line above it (DS-73) and its length. */
 export function Box({
   f,
@@ -120,6 +137,7 @@ export function Controls({
   share,
   versions,
   sees,
+  f,
 }: {
   id: string
   text: string
@@ -129,31 +147,44 @@ export function Controls({
   share?: { action: string; shared: boolean }
   versions: string
   sees: string
+  /** The refused edit of this entry (bug cr-8-sit9-accessibility-2): opens with its error. */
+  f?: StaffForm | undefined
 }): ReactElement | null {
   const s = useStaff()
   const w = notesDict(s.lang)
   const csrf = s.portal?.csrf ?? ''
   if (!can.edit && !can.withdraw && can.share !== true && !can.versions) return null
+  const e = f?.errors.find((x) => x.field === 'text')
+  const typed = f?.values.text
+  const boxId = `${id}-text`
   return (
     <div className="entry__act">
       {can.edit ? (
-        <details className="more">
+        <details className="more" open={f === undefined ? undefined : true}>
           <summary className="btn btn--quiet btn--s">{w.edit}</summary>
           <form className="form" method="post" action={edit} noValidate>
             <Csrf value={csrf} />
+            {f === undefined ? null : <Summary f={f} />}
             <div className="field">
-              <label className="label" htmlFor={`${id}-edit`}>
+              <label className="label" htmlFor={boxId}>
                 {w.edit}
               </label>
               <textarea
                 className="input"
-                id={`${id}-edit`}
+                id={boxId}
                 name="text"
                 maxLength={TEXT_MAX}
                 required
-                defaultValue={text}
-                aria-describedby={sees}
+                defaultValue={typeof typed === 'string' ? typed : text}
+                aria-invalid={e === undefined ? undefined : true}
+                aria-describedby={e === undefined ? sees : `${sees} ${boxId}-e`}
               />
+              {e === undefined || f === undefined ? null : (
+                <p className="error" id={`${boxId}-e`}>
+                  <Icon name="alert" />
+                  {f.messages.text?.[e.code] ?? w.text.required}
+                </p>
+              )}
             </div>
             <div className="btn-row">
               <button className="btn btn--s" type="submit" data-sending={s.t.sending}>
@@ -214,7 +245,7 @@ export function CareSection({ vm, body }: { vm: StaffRecordVM; body: Care }): Re
   const s = useStaff()
   const { lang } = s
   const w = notesDict(lang)
-  const f = formOf(w, 'cn', body.form)
+  const { box: f, editOf } = splitEdit(w, 'cn', body.form)
   const headingOf = (key: string) =>
     s.config.portal.note_headings.find((h) => h.key === key)?.[lang] ?? key
   const sent = typeof body.form.values.heading === 'string' ? body.form.values.heading : ''
@@ -290,6 +321,7 @@ export function CareSection({ vm, body }: { vm: StaffRecordVM; body: Care }): Re
                     }}
                     versions={portalPaths.staff.noteVersions(lang, e.id)}
                     sees="cn-sees"
+                    f={editOf(e.id)}
                   />
                 )}
               </li>
@@ -306,7 +338,7 @@ export function PrivateSection({ vm, body }: { vm: StaffRecordVM; body: Private 
   const s = useStaff()
   const { lang } = s
   const w = notesDict(lang)
-  const f = formOf(w, 'pn', body.form)
+  const { box: f, editOf } = splitEdit(w, 'pn', body.form)
   const admin = s.portal?.me.role === 'admin'
   const me = s.portal?.me.name ?? null
   return (
@@ -353,6 +385,7 @@ export function PrivateSection({ vm, body }: { vm: StaffRecordVM; body: Private 
                     withdraw={portalPaths.staff.note(lang, e.id, 'withdraw')}
                     versions={portalPaths.staff.noteVersions(lang, e.id)}
                     sees="pn-sees"
+                    f={editOf(e.id)}
                   />
                 )}
               </li>
@@ -375,7 +408,7 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
   const s = useStaff()
   const { lang } = s
   const w = notesDict(lang)
-  const f = formOf(w, 'sm', body.form)
+  const { box: f, editOf } = splitEdit(w, 'sm', body.form)
   const me = s.portal?.me.name ?? null
   const sentTo = typeof body.form.values.to === 'string' ? body.form.values.to : ''
   const toErr = f.errors.find((e) => e.field === 'to')
@@ -472,6 +505,7 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
                       withdraw={portalPaths.staff.message(lang, m.id, 'withdraw')}
                       versions={messageVersions(lang, m.id)}
                       sees="sm-sees"
+                      f={editOf(m.id)}
                     />
                   )}
                 </li>
@@ -489,7 +523,7 @@ export function TalkSection({ vm, body }: { vm: StaffRecordVM; body: Talk }): Re
   const s = useStaff()
   const { lang } = s
   const w = notesDict(lang)
-  const f = formOf(w, 'tk', body.form)
+  const { box: f, editOf } = splitEdit(w, 'tk', body.form)
   const me = s.portal?.me.name ?? null
   const asked = body.form.values.question === 'yes'
   const headingOf = (key: string) =>
@@ -536,6 +570,7 @@ export function TalkSection({ vm, body }: { vm: StaffRecordVM; body: Talk }): Re
                     withdraw={portalPaths.staff.talk(lang, m.id, 'withdraw')}
                     versions={talkVersions(lang, m.id)}
                     sees="tk-sees"
+                    f={editOf(m.id)}
                   />
                 )}
               </li>

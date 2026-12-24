@@ -992,7 +992,9 @@ p.people__card {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0;
+  /* the page's stack keeps its space above, under the heading (bug cr-8-sit9-mobile-4 item 2) */
+  margin-inline: 0;
+  margin-block-end: 0;
   padding: 0;
   list-style: none;
   font-size: 1rem;
