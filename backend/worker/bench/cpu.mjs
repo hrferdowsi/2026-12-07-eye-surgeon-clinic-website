@@ -240,7 +240,7 @@ async function staffDiary() {
         ['new', 'called', 'closed'][i % 3],
         BODIES.booking.name,
         i % 4 === 0 ? null : `+98912000${String(5000 + i).slice(-4)}`,
-        i % 4 === 0 ? `p${String(i)}@example.test` : null,
+        i % 4 === 0 ? `p${String(i)}@example.com` : null,
         i % 4 === 0 ? 'OM' : null,
         i % 4 === 0 ? 'email' : 'call',
         now - (i % 7) * 86_400,
@@ -280,7 +280,7 @@ async function usersWithPause() {
   const state = await staffDiary()
   const now = Math.floor(NOW_MS / 1000)
   const made = await db
-    .prepare("SELECT count(*) AS n FROM login WHERE email LIKE 'many%@example.test'")
+    .prepare("SELECT count(*) AS n FROM login WHERE email LIKE 'many%@example.com'")
     .first()
   for (let start = 0; made.n === 0 && start < 3000; start += 100) {
     await db.batch(
@@ -290,11 +290,11 @@ async function usersWithPause() {
             `INSERT INTO login (sign_in, role, email, name_fa, name_en, password_hash, created_at)
              VALUES (?1, 'patient', ?2, '', 'Sample Many', 'x', ?3)`,
           )
-          .bind(String(3_900_000 + start + i), `many${String(start + i)}@example.test`, now),
+          .bind(String(3_900_000 + start + i), `many${String(start + i)}@example.com`, now),
       ),
     )
   }
-  const locked = await db.prepare("SELECT id FROM login WHERE email = 'many7@example.test'").first()
+  const locked = await db.prepare("SELECT id FROM login WHERE email = 'many7@example.com'").first()
   await db.batch(
     ['pause|bench-nobody', 'pause|bench-many7', `lock|${String(locked.id)}`].map((subject) =>
       db
@@ -357,7 +357,7 @@ const routes = [
       request(
         'POST',
         '/sign-in/',
-        { user: `nobody${String(serial)}@example.test`, pass: 'not-a-password' },
+        { user: `nobody${String(serial)}@example.com`, pass: 'not-a-password' },
         { origin: 'http://localhost' },
       ),
     expect: 401,

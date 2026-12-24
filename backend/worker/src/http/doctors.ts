@@ -36,7 +36,8 @@ async function page(
       doctors: cals.map((c) => ({
         doctor: doctorRef(ctx.config, c.doctor, lang),
         active: c.doctor.active === 1,
-        configured: c.doctorId === 1,
+        // (cr-8-T29-regression-1, BA-60) Every doctor with weekly hours, not only doctor 1.
+        configured: c.doctorId === 1 || c.hours.spans.length > 0,
         hours: c.hours.spans.map((s) => ({ day: s.day, opens: s.opens, closes: s.closes })),
         slotMinutes: c.hours.slotMinutes,
       })),

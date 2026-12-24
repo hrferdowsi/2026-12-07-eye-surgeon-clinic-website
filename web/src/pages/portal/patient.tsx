@@ -1,0 +1,1108 @@
+// (cr-8-T27) The patient page (F13, F17; S41, S66 to S70; mockups/patient.fa.html, patient.en.html;
+// states P1 to P12): home, visits, cancel, details, the change request and adding a person.
+//
+// Every page starts with "People on this account" (DS-65): one card per person; the open one has
+// a tick, a heavier border and "(this record is open)" for a screen reader; another is a button
+// that POSTs /portal/switch/ with `back`, so the switch keeps the page. Every heading names the
+// open person. The home follows DS-82's order. Past visits list only checked-in ones, marked
+// "Visited" (DS-87). Beside every box where a patient writes, the safety line with the office
+// number (DS-83). No payment, private note, colleague message or pathway word (DS-82, MK-47).
+// Every control is a plain form or link; nothing needs script.
+import {
+  portalPaths,
+  type CoreLang,
+  type FieldError,
+  type FormValues,
+  type PersonCardVM,
+  type Phone,
+  type PortalAddPersonVM,
+  type PortalBaseVM,
+  type PortalCancelVM,
+  type PortalChangeVM,
+  type PortalChromeVM,
+  type PortalDetailsVM,
+  type PortalHomeVM,
+  type PortalVisitRowVM,
+  type PortalVisitsVM,
+  type RecordDetailsVM,
+  type Relationship,
+  jalaliOf,
+  tehranDate,
+  paths,
+} from '@clinic/shared/core'
+import type { ReactElement, ReactNode } from 'react'
+import type { AreaSummary } from '../../components/context.js'
+import { Icon } from '../../components/icons.js'
+import {
+  Csrf,
+  OfficeTel,
+  PatientNo,
+  PortalFrame,
+  type PortalCtx,
+} from '../../components/portal-chrome.js'
+import { patientDict, type CardRel, type PatientDict } from '../../i18n/patient.js'
+import { portalDict, type PortalSection } from '../../i18n/portal.js'
+import { staffView, type StaffView } from '../staff/view.js'
+
+type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
+
+/** The card's word for a person, from the link's relationship: the account holder's relation to
+ *  the person (as the staff forms set it), so "mother" on the link is "Child" on the card. */
+export function cardRel(r: Relationship): CardRel {
+  switch (r) {
+    case 'self':
+      return 'self'
+    case 'mother':
+    case 'father':
+    case 'guardian':
+      return 'child'
+    case 'spouse':
+      return 'spouse'
+    case 'child':
+      return 'parent'
+    default:
+      return 'other'
+  }
+}
+
+/** The relationship sent for each choice of the add-person form, in the same sense. */
+const ADD_RELS: readonly (readonly [CardRel, Relationship])[] = [
+  ['child', 'guardian'],
+  ['spouse', 'spouse'],
+  ['parent', 'child'],
+  ['other', 'other'],
+]
+
+const fullName = (p: { first: string; last: string }) => `${p.first} ${p.last}`
+
+interface Page {
+  ctx: PortalCtx
+  t: PatientDict
+  v: StaffView
+  lang: CoreLang
+  areas: readonly AreaSummary[]
+}
+function usePage(ctx: PortalCtx, chrome: PortalChromeVM, areas: readonly AreaSummary[]): Page {
+  return {
+    ctx,
+    t: patientDict(ctx.lang),
+    v: staffView(ctx.config, ctx.lang, chrome),
+    lang: ctx.lang,
+    areas,
+  }
+}
+
+/** DS-65: the people on this account; the open one marked, each other one a switch. */
+function People({ p, vm, back }: { p: Page; vm: PortalBaseVM; back: Back }): ReactElement | null {
+  const { t, lang } = p
+  if (vm.people.length === 0) return null
+  const line = (c: PersonCardVM) => (
+    <small>
+      {t.rels[cardRel(c.relationship)]} · {t.number} <PatientNo value={c.number} lang={lang} />
+      {c.verified ? null : <> · {t.unverified}</>}
+    </small>
+  )
+  return (
+    <nav aria-label={t.people}>
+      <ul className="people">
+        {vm.people.map((c) =>
+          c.open ? (
+            <li key={c.id}>
+              <p className="people__card" aria-current="true">
+                <b>
+                  <Icon name="check" />
+                  <bdi>{fullName(c)}</bdi> <span className="vh">{t.openHidden}</span>
+                </b>
+                {line(c)}
+              </p>
+            </li>
+          ) : (
+            <li key={c.id}>
+              <form method="post" action={portalPaths.portal.switchPerson(lang)}>
+                <Csrf value={vm.chrome.csrf} />
+                <input type="hidden" name="patient" value={String(c.id)} />
+                <input type="hidden" name="back" value={back} />
+                <button type="submit" className="people__card">
+                  <b>
+                    <bdi>{fullName(c)}</bdi>
+                  </b>
+                  {line(c)}
+                </button>
+              </form>
+            </li>
+          ),
+        )}
+      </ul>
+    </nav>
+  )
+}
+
+/** DS-83: beside every box where a patient writes, with the office number. */
+function Safety({ p, id }: { p: Page; id: string }): ReactElement {
+  return (
+    <p className="safety" id={id}>
+      {p.t.safety} <OfficeTel ctx={p.ctx} />
+    </p>
+  )
+}
+
+function Frame({
+  p,
+  vm,
+  section,
+  back,
+  children,
+}: {
+  p: Page
+  vm: PortalBaseVM
+  section: PortalSection
+  back: Back
+  children: ReactNode
+}): ReactElement {
+  return (
+    <PortalFrame ctx={p.ctx} chrome={vm.chrome} section={section}>
+      <div className="stack">
+        <People p={p} vm={vm} back={back} />
+        {children}
+      </div>
+    </PortalFrame>
+  )
+}
+
+/** The heading naming the open person (DS-65), or the page's plain name with nobody open. */
+const heading = (p: Page, vm: PortalBaseVM, named: (name: string) => string) =>
+  vm.open === null ? p.t.noPersonHeading : named(fullName(vm.open))
+
+/** A form's summary of problems, each a link to its field (state 06). */
+function Summary({
+  p,
+  errors,
+  prefix,
+}: {
+  p: Page
+  errors: readonly FieldError[]
+  prefix: string
+}): ReactElement | null {
+  if (errors.length === 0) return null
+  return (
+    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary">
+      <h2>{p.t.summary(p.v.n(errors.length))}</h2>
+      <ul>
+        {errors.map((e) => (
+          <li key={e.field}>
+            <a href={`#${prefix}-${e.field}`}>{errorText(p, e)}</a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+const errorText = (p: Page, e: FieldError) => p.t.errors[e.field]?.[e.code] ?? p.v.t.required
+
+function Problem({ text }: { text: string }): ReactElement {
+  return (
+    <div className="notice notice--danger" role="alert">
+      <Icon name="alert" />
+      <p>{text}</p>
+    </div>
+  )
+}
+
+function VisitWhen({ p, visit }: { p: Page; visit: PortalVisitRowVM }): ReactElement {
+  return <>{p.v.when(visit.startsAt)}</>
+}
+
+/** The reason as the booking forms name it (the area's name), "Other" otherwise. */
+const reasonName = (p: Page, visit: PortalVisitRowVM): string =>
+  p.areas.find((a) => a.id === visit.reason)?.name ?? p.v.t.row.other
+
+// ---------- Home (DS-82) ----------
+
+export function PortalHomePage({
+  ctx,
+  vm,
+  areas,
+}: {
+  ctx: PortalCtx
+  vm: PortalHomeVM
+  areas: readonly AreaSummary[]
+}): ReactElement {
+  const p = usePage(ctx, vm.chrome, areas)
+  const { t, v, lang } = p
+  const open = vm.open
+  return (
+    <Frame p={p} vm={vm} section="home" back="home">
+      <h1>{heading(p, vm, t.homeHeading)}</h1>
+      <p>
+        <a href={portalPaths.portal.addPerson(lang)}>{t.addPerson}</a>
+      </p>
+      {open === null ? (
+        <p className="notice">
+          <Icon name="info" />
+          <span>{vm.allArchived === true ? t.allArchived : t.noPerson}</span>
+        </p>
+      ) : (
+        <div className="pgrid">
+          <div className="stack">
+            {vm.next === null ? (
+              <section className="pcard" aria-labelledby="h-next">
+                <h2 id="h-next">{t.next}</h2>
+                <p>{t.noVisit}</p>
+                <div className="btn-row">
+                  <a className="btn btn--s" href={portalPaths.portal.book(lang)}>
+                    <Icon name="calendar" />
+                    {t.book}
+                  </a>
+                </div>
+              </section>
+            ) : (
+              <section className="pnext on-dark" aria-labelledby="h-next">
+                <h2 id="h-next" className="vh">
+                  {t.next}
+                </h2>
+                <p>
+                  <bdi>{t.nextOf(fullName(open))}</bdi>
+                  <b>
+                    <VisitWhen p={p} visit={vm.next} />
+                  </b>
+                  <span className="small">
+                    {t.withDoctor(vm.next.doctor.name)} · {reasonName(p, vm.next)}
+                  </span>
+                </p>
+                <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>
+                  {t.seeOrCancel}
+                </a>
+              </section>
+            )}
+            <section
+              className={vm.questionsWaiting > 0 ? 'pcard pcard--key' : 'pcard'}
+              aria-labelledby="h-q"
+            >
+              <h2 id="h-q">{t.questions}</h2>
+              {vm.questionsWaiting > 0 ? (
+                <>
+                  <p>{t.questionsWaiting(v.n(vm.questionsWaiting))}</p>
+                  <div className="btn-row">
+                    <a className="btn btn--s" href={portalPaths.portal.record(lang)}>
+                      {t.answer}
+                    </a>
+                  </div>
+                </>
+              ) : (
+                <p className="soft">{t.noQuestions}</p>
+              )}
+            </section>
+            {vm.nextStep === null ||
+            (vm.nextStep.dueOn === null && vm.nextStep.note === '') ? null : (
+              <section className="pcard" aria-labelledby="h-step">
+                <h2 id="h-step">{t.nextStep}</h2>
+                {vm.nextStep.dueOn === null ? null : (
+                  <p>{t.checkup(v.dayWithYear(vm.nextStep.dueOn))}</p>
+                )}
+                {vm.nextStep.note === '' ? null : (
+                  <p>
+                    <bdi dir="auto">{vm.nextStep.note}</bdi>
+                  </p>
+                )}
+                {vm.nextStep.dueOn === null ? null : (
+                  <div className="btn-row">
+                    <a className="btn btn--s" href={portalPaths.portal.book(lang)}>
+                      <Icon name="calendar" />
+                      {t.bookCheckup}
+                    </a>
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+          <div className="stack">
+            {vm.satisfaction === null ? null : <Satisfaction p={p} vm={vm} s={vm.satisfaction} />}
+            <section className="pcard" aria-labelledby="h-rec">
+              <h2 id="h-rec">{t.record}</h2>
+              <p>
+                <a href={portalPaths.portal.record(lang)}>{t.recordLink}</a>
+              </p>
+            </section>
+          </div>
+        </div>
+      )}
+      <div className="btn-row">
+        {open === null ? null : (
+          <a className="btn" href={portalPaths.portal.book(lang)}>
+            <Icon name="calendar" />
+            {t.book}
+          </a>
+        )}
+        <span className="pphone">
+          {t.phone} <OfficeTel ctx={ctx} />
+        </span>
+      </div>
+    </Frame>
+  )
+}
+
+/** R96, DS-86: one question after a seen visit, three answers in words, an optional box. */
+function Satisfaction({
+  p,
+  vm,
+  s,
+}: {
+  p: Page
+  vm: PortalHomeVM
+  s: NonNullable<PortalHomeVM['satisfaction']>
+}): ReactElement {
+  const { t, v, lang } = p
+  const w = t.satisfaction
+  return (
+    <form className="pcard" method="post" action={portalPaths.portal.satisfaction(lang)}>
+      <Csrf value={vm.chrome.csrf} />
+      <input type="hidden" name="booking" value={String(s.bookingId)} />
+      <fieldset className="field">
+        <legend className="label sat__legend">{w.heading(v.shortDay(s.startsAt))}</legend>
+        <div className="choices">
+          {(['good', 'could_be_better', 'poor'] as const).map((a) => (
+            <label className="choice" key={a}>
+              <input type="radio" name="answer" value={a} required />
+              {w[a]}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <div className="field">
+        <label className="label" htmlFor="sat-c">
+          {w.box} <span className="optional">{w.optional}</span>
+        </label>
+        <textarea
+          className="input"
+          id="sat-c"
+          name="comment"
+          maxLength={300}
+          aria-describedby="sat-n sat-s"
+        />
+        <p className="hint" id="sat-n">
+          {w.private}
+        </p>
+      </div>
+      <Safety p={p} id="sat-s" />
+      <div className="btn-row">
+        <button className="btn btn--line btn--s" type="submit">
+          {w.send}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+// ---------- Visits (DS-87) ----------
+
+export function PortalVisitsPage({
+  ctx,
+  vm,
+  areas,
+}: {
+  ctx: PortalCtx
+  vm: PortalVisitsVM
+  areas: readonly AreaSummary[]
+}): ReactElement {
+  const p = usePage(ctx, vm.chrome, areas)
+  const { t, v, lang } = p
+  const past = [...vm.past]
+    .filter((x) => x.status === 'arrived' || x.status === 'in_exam' || x.status === 'seen')
+    .sort((a, b) => (a.startsAt < b.startsAt ? 1 : -1))
+  return (
+    <Frame p={p} vm={vm} section="visits" back="visits">
+      <h1>{heading(p, vm, t.visitsHeading)}</h1>
+      <section className="stack" aria-labelledby="v-up">
+        <h2 id="v-up">{t.upcoming}</h2>
+        {vm.upcoming.length === 0 ? (
+          <p>{t.noVisit}</p>
+        ) : (
+          <ol className="rows">
+            {vm.upcoming.map((x) => (
+              <li className="row" key={x.bookingId}>
+                <span className="row__time">{v.time(x.startsAt)}</span>
+                <div className="row__main">
+                  <p className="row__name">
+                    <span>{v.dayWithYear(tehranDate(x.startsAt))}</span>
+                  </p>
+                  <p className="row__meta">
+                    <span>{t.withDoctor(x.doctor.name)}</span>
+                    <span>{reasonName(p, x)}</span>
+                  </p>
+                  {x.cancellable ? null : (
+                    <p className="notice">
+                      <Icon name="info" />
+                      <span>
+                        {t.tooLate} <OfficeTel ctx={ctx} />
+                      </span>
+                    </p>
+                  )}
+                </div>
+                <div className="row__act">
+                  {x.cancellable ? (
+                    <form method="post" action={portalPaths.portal.cancel(lang)}>
+                      <Csrf value={vm.chrome.csrf} />
+                      <input type="hidden" name="booking" value={String(x.bookingId)} />
+                      <button className="btn btn--line btn--s" type="submit">
+                        {t.cancel}
+                      </button>
+                    </form>
+                  ) : null}
+                  <a className="btn btn--quiet btn--s" href={paths.office(lang)}>
+                    {t.directions}
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+        <p className="small soft">{t.cancelRule}</p>
+        <div className="btn-row">
+          <a className="btn" href={portalPaths.portal.book(lang)}>
+            <Icon name="calendar" />
+            {t.book}
+          </a>
+        </div>
+      </section>
+      <section className="stack" aria-labelledby="v-past">
+        <h2 id="v-past">{t.past}</h2>
+        {past.length === 0 ? (
+          <p className="soft">{t.noPast}</p>
+        ) : (
+          <ol className="rows">
+            {past.map((x) => (
+              <li className="row" key={x.bookingId}>
+                <span className="row__time">{v.time(x.startsAt)}</span>
+                <div className="row__main">
+                  <p className="row__name">
+                    <span>{v.dayWithYear(tehranDate(x.startsAt))}</span>
+                    <span className="tag">
+                      <Icon name="check" />
+                      {t.visited}
+                    </span>
+                  </p>
+                  <p className="row__meta">
+                    <span>{t.withDoctor(x.doctor.name)}</span>
+                    <span>{reasonName(p, x)}</span>
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+    </Frame>
+  )
+}
+
+// ---------- Cancel (P6, P7) ----------
+
+export function PortalCancelPage({
+  ctx,
+  vm,
+  areas,
+}: {
+  ctx: PortalCtx
+  vm: PortalCancelVM
+  areas: readonly AreaSummary[]
+}): ReactElement {
+  const p = usePage(ctx, vm.chrome, areas)
+  const { t, v, lang } = p
+  return (
+    <Frame p={p} vm={vm} section="visits" back="visits">
+      <h1 tabIndex={-1} data-focus="heading">
+        {t.cancelHeading(v.when(vm.visit.startsAt), vm.open === null ? '' : fullName(vm.open))}
+      </h1>
+      {vm.problem === 'too_late' || !vm.visit.cancellable ? (
+        <>
+          <p className="notice" role="alert">
+            <Icon name="info" />
+            <span>
+              {t.tooLate} <OfficeTel ctx={ctx} />
+            </span>
+          </p>
+          <div className="btn-row">
+            <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>
+              {t.keep}
+            </a>
+          </div>
+        </>
+      ) : (
+        <form className="stack" method="post" action={portalPaths.portal.cancel(lang)}>
+          <Csrf value={vm.chrome.csrf} />
+          <input type="hidden" name="booking" value={String(vm.visit.bookingId)} />
+          <input type="hidden" name="confirm" value="yes" />
+          <p>
+            {t.withDoctor(vm.visit.doctor.name)} · {reasonName(p, vm.visit)}
+          </p>
+          <p>{t.cancelOpens}</p>
+          <div className="btn-row">
+            <button className="btn btn--danger" type="submit">
+              {t.cancelDo}
+            </button>
+            <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>
+              {t.keep}
+            </a>
+          </div>
+        </form>
+      )}
+    </Frame>
+  )
+}
+
+// ---------- Details (DS-78) ----------
+
+function listName(p: Page, key: string, list: readonly { key: string; fa: string; en: string }[]) {
+  const r = p.v.t.record
+  if (key === 'other') return r.insurerOther
+  if (key === 'none') return r.insurerNone
+  return list.find((i) => i.key === key)?.[p.lang] ?? key
+}
+
+export function PortalDetailsPage({
+  ctx,
+  vm,
+  areas,
+}: {
+  ctx: PortalCtx
+  vm: PortalDetailsVM
+  areas: readonly AreaSummary[]
+}): ReactElement {
+  const p = usePage(ctx, vm.chrome, areas)
+  const { t, v, lang } = p
+  const r = v.t.record
+  const d = vm.details
+  const cfg = ctx.config.portal
+  const changed = new Set<string>((vm.waiting?.rows ?? []).map((x) => x.field))
+  const mark = (...fields: string[]) =>
+    fields.some((f) => changed.has(f)) ? (
+      <>
+        {' '}
+        <span className="tag tag--new">{t.waitingTag}</span>
+      </>
+    ) : null
+  const phone = (x: Phone | null) =>
+    x === null ? null : (
+      <bdi dir="ltr" className="tel">
+        {v.phone(x)}
+      </bdi>
+    )
+  const fact = (term: string, value: ReactNode, ...fields: string[]) => (
+    <>
+      <dt>{term}</dt>
+      {value === null || value === '' ? (
+        <dd className="soft unset">
+          {t.notSet}
+          {mark(...fields)}
+        </dd>
+      ) : (
+        <dd>
+          {value}
+          {mark(...fields)}
+        </dd>
+      )}
+    </>
+  )
+  const join = (...xs: (string | null)[]) => xs.filter((x) => x !== null && x !== '').join(v.t.sep)
+  return (
+    <Frame p={p} vm={vm} section="details" back="details">
+      <h1>{heading(p, vm, t.detailsHeading)}</h1>
+      {vm.waiting === null ? null : (
+        <p className="notice" role="status">
+          <Icon name="info" />
+          <span>
+            <b>{t.waiting}</b> {v.dayWithYear(tehranDate(vm.waiting.at))}.{' '}
+            {portalDict(lang).notices.change_sent}
+          </span>
+        </p>
+      )}
+      {vm.open === null ? null : (
+        <dl className="kv narrow">
+          {fact(t.number, <PatientNo value={vm.open.number} lang={lang} />)}
+          {fact(t.name, <bdi>{fullName(d)}</bdi>, 'first', 'last')}
+          {fact(r.father, d.father, 'father')}
+          {fact(r.nid, d.nid === '' ? null : <bdi dir="ltr">{v.digits(d.nid)}</bdi>, 'nid')}
+          {fact(r.birth, d.birth === null ? null : v.dayWithYear(d.birth), 'birth')}
+          {fact(r.tel, phone(d.tel), 'tel')}
+          {fact(r.email, d.email === '' ? null : <bdi dir="ltr">{d.email}</bdi>, 'email')}
+          {fact(
+            r.address,
+            join(
+              d.province === '' ? null : listName(p, d.province, cfg.provinces),
+              d.city,
+              d.address,
+              d.postal === '' ? null : v.digits(d.postal),
+            ),
+            'province',
+            'city',
+            'address',
+            'postal',
+          )}
+          {fact(
+            r.insurer,
+            join(
+              d.insurer === '' ? null : listName(p, d.insurer, cfg.insurers.basic),
+              d.insuranceNo === '' ? null : v.digits(d.insuranceNo),
+            ),
+            'insurer',
+            'insurance_no',
+          )}
+          {fact(
+            r.supp,
+            join(
+              d.supp === '' ? null : listName(p, d.supp, cfg.insurers.supplementary),
+              d.suppNo === '' ? null : v.digits(d.suppNo),
+            ),
+            'supp',
+            'supp_no',
+          )}
+          {fact(
+            r.emName.replace(/:.*$/, ''),
+            join(d.emName, d.emRel, d.emTel === null ? null : v.phone(d.emTel)),
+            'em_name',
+            'em_rel',
+            'em_tel',
+          )}
+        </dl>
+      )}
+      <div className="btn-row">
+        {vm.open === null ? null : (
+          <a className="btn btn--line" href={portalPaths.portal.change(lang)}>
+            {t.changeAsk}
+          </a>
+        )}
+        {vm.chrome.acting === null ? (
+          <a className="btn btn--quiet" href={portalPaths.password(lang)}>
+            {portalDict(lang).changePassword}
+          </a>
+        ) : null}
+      </div>
+      <p className="small soft narrow">
+        {t.numberStays}
+        {vm.declined === null ? null : (
+          <>
+            {' '}
+            {t.declined(vm.declined.reply)} ({v.dayWithYear(tehranDate(vm.declined.at))})
+          </>
+        )}
+      </p>
+    </Frame>
+  )
+}
+// ---------- Change request (R82) and adding a person (R65) ----------
+
+interface F {
+  prefix: string
+  values: FormValues
+  errors: readonly FieldError[]
+}
+const valOf = (f: F, name: string, fallback = '') => {
+  const x = f.values[name as keyof FormValues]
+  return typeof x === 'string' ? x : fallback
+}
+const errOf = (f: F, name: string) => f.errors.find((e) => e.field === name)
+
+function Field({
+  p,
+  f,
+  name,
+  label,
+  kind = 'text',
+  optional = false,
+  hint,
+  max,
+  auto,
+}: {
+  p: Page
+  f: F
+  name: string
+  label: string
+  kind?: 'text' | 'tel' | 'email' | 'numeric' | 'area'
+  optional?: boolean
+  hint?: string
+  max?: number
+  auto?: string
+}): ReactElement {
+  const id = `${f.prefix}-${name}`
+  const e = errOf(f, name)
+  const described = [hint === undefined ? null : `${id}-h`, e === undefined ? null : `${id}-e`]
+    .filter(Boolean)
+    .join(' ')
+  const common = {
+    className: kind === 'text' || kind === 'area' ? 'input' : 'input input--tel',
+    id,
+    name,
+    maxLength: max,
+    autoComplete: auto ?? 'off',
+    defaultValue: valOf(f, name),
+    'aria-invalid': e === undefined ? undefined : true,
+    'aria-describedby': described === '' ? undefined : described,
+  }
+  return (
+    <div className="field">
+      <label className="label" htmlFor={id}>
+        {label}
+        {optional ? (
+          <>
+            {' '}
+            <span className="optional">{p.t.satisfaction.optional}</span>
+          </>
+        ) : null}
+      </label>
+      {kind === 'area' ? (
+        <textarea {...common} />
+      ) : (
+        <input
+          {...common}
+          type={kind === 'tel' ? 'tel' : kind === 'email' ? 'email' : 'text'}
+          inputMode={kind === 'tel' ? 'tel' : kind === 'numeric' ? 'numeric' : undefined}
+        />
+      )}
+      {hint === undefined ? null : (
+        <p className="hint" id={`${id}-h`}>
+          {hint}
+        </p>
+      )}
+      {e === undefined ? null : (
+        <p className="error" id={`${id}-e`}>
+          <Icon name="alert" />
+          {errorText(p, e)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function Choose({
+  p,
+  f,
+  name,
+  label,
+  options,
+}: {
+  p: Page
+  f: F
+  name: string
+  label: string
+  options: readonly (readonly [string, string])[]
+}): ReactElement {
+  const id = `${f.prefix}-${name}`
+  return (
+    <div className="field">
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      <select className="input" id={id} name={name} defaultValue={valOf(f, name)}>
+        <option value="">{p.v.t.record.choose}</option>
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </div>
+  )
+}
+
+/** Three date fields (P16): Jalali on a Persian page, Gregorian on an English one. */
+function Birth({ p, f, required }: { p: Page; f: F; required: boolean }): ReactElement {
+  const r = p.v.t.record
+  const e = errOf(f, 'birth')
+  const id = `${f.prefix}-birth`
+  return (
+    <fieldset
+      className="field"
+      id={id}
+      tabIndex={e === undefined ? undefined : -1}
+      aria-describedby={e === undefined ? undefined : `${id}-e`}
+    >
+      <legend className="label">
+        {r.birth}
+        {required ? null : (
+          <>
+            {' '}
+            <span className="optional">{p.t.satisfaction.optional}</span>
+          </>
+        )}
+      </legend>
+      <div className="date3">
+        <div className="field">
+          <label className="label small" htmlFor={`${id}_day`}>
+            {r.day}
+          </label>
+          <input
+            className="input"
+            id={`${id}_day`}
+            name="birth_day"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={2}
+            defaultValue={valOf(f, 'birth_day')}
+            aria-invalid={e === undefined ? undefined : true}
+          />
+        </div>
+        <div className="field">
+          <label className="label small" htmlFor={`${id}_month`}>
+            {r.month}
+          </label>
+          <select
+            className="input"
+            id={`${id}_month`}
+            name="birth_month"
+            defaultValue={valOf(f, 'birth_month')}
+            aria-invalid={e === undefined ? undefined : true}
+          >
+            <option value="">{r.choose}</option>
+            {r.months.map((m, i) => (
+              <option key={m} value={String(i + 1)}>
+                {m}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label className="label small" htmlFor={`${id}_year`}>
+            {r.year}
+          </label>
+          <input
+            className="input"
+            id={`${id}_year`}
+            name="birth_year"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={4}
+            defaultValue={valOf(f, 'birth_year')}
+            aria-invalid={e === undefined ? undefined : true}
+          />
+        </div>
+      </div>
+      {e === undefined ? null : (
+        <p className="error" id={`${id}-e`}>
+          <Icon name="alert" />
+          {errorText(p, e)}
+        </p>
+      )}
+    </fieldset>
+  )
+}
+
+/** The change form's starting values: the stored details, the date in the page's calendar. */
+function valuesOf(v: StaffView, d: RecordDetailsVM): FormValues {
+  const phone = (x: Phone | null) => (x === null ? '' : v.phone(x))
+  const date =
+    d.birth === null
+      ? null
+      : v.lang === 'fa'
+        ? jalaliOf(d.birth)
+        : {
+            year: Number(d.birth.slice(0, 4)),
+            month: Number(d.birth.slice(5, 7)),
+            day: Number(d.birth.slice(8, 10)),
+          }
+  return {
+    first: d.first,
+    last: d.last,
+    father: d.father,
+    nid: d.nid,
+    birth_year: date === null ? '' : String(date.year),
+    birth_month: date === null ? '' : String(date.month),
+    birth_day: date === null ? '' : String(date.day),
+    tel: phone(d.tel),
+    email: d.email,
+    landline: phone(d.landline),
+    province: d.province,
+    city: d.city,
+    address: d.address,
+    postal: d.postal,
+    em_name: d.emName,
+    em_rel: d.emRel,
+    em_tel: phone(d.emTel),
+    insurer: d.insurer,
+    insurance_no: d.insuranceNo,
+    supp: d.supp,
+    supp_no: d.suppNo,
+  }
+}
+
+export function PortalChangePage({
+  ctx,
+  vm,
+  areas,
+}: {
+  ctx: PortalCtx
+  vm: PortalChangeVM
+  areas: readonly AreaSummary[]
+}): ReactElement {
+  const p = usePage(ctx, vm.chrome, areas)
+  const { t, v, lang } = p
+  const r = v.t.record
+  const cfg = ctx.config.portal
+  const sent = Object.keys(vm.form.values).length > 0
+  const f: F = {
+    prefix: 'c',
+    // A refused form keeps what was sent; a field it did not send shows the stored value.
+    values: sent ? { ...valuesOf(v, vm.details), ...vm.form.values } : valuesOf(v, vm.details),
+    errors: vm.form.errors,
+  }
+  const insurers = (list: readonly { key: string; fa: string; en: string }[]) =>
+    [
+      ...list.map((i) => [i.key, i[lang]] as const),
+      ['other', r.insurerOther] as const,
+      ['none', r.insurerNone] as const,
+    ] as const
+  return (
+    <Frame p={p} vm={vm} section="details" back="details">
+      <h1>{heading(p, vm, t.changeHeading)}</h1>
+      {vm.form.problem === null ? null : <Problem text={t.changeProblems[vm.form.problem]} />}
+      <form className="form" method="post" action={portalPaths.portal.change(lang)} noValidate>
+        <Csrf value={vm.chrome.csrf} />
+        <Summary p={p} errors={vm.form.errors} prefix="c" />
+        <p className="sees">
+          <Icon name="user" />
+          {t.sees}
+        </p>
+        <p className="hint">{t.changeHint}</p>
+        <div className="pairs">
+          <Field p={p} f={f} name="first" label={r.first} max={60} auto="given-name" />
+          <Field p={p} f={f} name="last" label={r.last} max={60} auto="family-name" />
+        </div>
+        <div className="pairs">
+          <Field p={p} f={f} name="tel" label={r.tel} kind="tel" auto="tel" />
+          <Field p={p} f={f} name="email" label={r.email} kind="email" max={254} auto="email" />
+        </div>
+        <div className="pairs">
+          <Field p={p} f={f} name="father" label={r.father} max={60} optional />
+          <Field p={p} f={f} name="nid" label={r.nid} kind="numeric" max={12} optional />
+        </div>
+        <Birth p={p} f={f} required={false} />
+        <div className="pairs">
+          <Field p={p} f={f} name="landline" label={r.landline} kind="tel" optional />
+          <Choose
+            p={p}
+            f={f}
+            name="province"
+            label={r.province}
+            options={cfg.provinces.map((x) => [x.key, x[lang]] as const)}
+          />
+          <Field p={p} f={f} name="city" label={r.city} max={60} auto="address-level2" />
+        </div>
+        <Field
+          p={p}
+          f={f}
+          name="address"
+          label={r.address}
+          kind="area"
+          max={300}
+          auto="street-address"
+        />
+        <Field
+          p={p}
+          f={f}
+          name="postal"
+          label={r.postal}
+          kind="numeric"
+          max={12}
+          optional
+          hint={r.postalHint}
+          auto="postal-code"
+        />
+        <div className="pairs">
+          <Choose
+            p={p}
+            f={f}
+            name="insurer"
+            label={r.insurer}
+            options={insurers(cfg.insurers.basic)}
+          />
+          <Field p={p} f={f} name="insurance_no" label={r.insuranceNo} kind="numeric" max={30} />
+          <Choose
+            p={p}
+            f={f}
+            name="supp"
+            label={r.supp}
+            options={insurers(cfg.insurers.supplementary)}
+          />
+          <Field p={p} f={f} name="supp_no" label={r.suppNo} kind="numeric" max={30} />
+        </div>
+        <div className="pairs">
+          <Field p={p} f={f} name="em_name" label={r.emName} max={80} optional />
+          <Field p={p} f={f} name="em_rel" label={r.emRel} max={40} optional />
+          <Field p={p} f={f} name="em_tel" label={r.emTel} kind="tel" optional />
+        </div>
+        <Safety p={p} id="c-safety" />
+        <div className="btn-row">
+          <button className="btn" type="submit" data-sending={v.t.sending}>
+            {t.send}
+          </button>
+          <a className="btn btn--line" href={portalPaths.portal.details(lang)}>
+            {t.cancelForm}
+          </a>
+        </div>
+      </form>
+    </Frame>
+  )
+}
+
+export function PortalAddPersonPage({
+  ctx,
+  vm,
+  areas,
+}: {
+  ctx: PortalCtx
+  vm: PortalAddPersonVM
+  areas: readonly AreaSummary[]
+}): ReactElement {
+  const p = usePage(ctx, vm.chrome, areas)
+  const { t, v, lang } = p
+  const r = v.t.record
+  const f: F = { prefix: 'a', values: vm.form.values, errors: vm.form.errors }
+  const chosen = valOf(f, 'rel', 'guardian')
+  const relErr = errOf(f, 'rel')
+  return (
+    <Frame p={p} vm={vm} section="home" back="home">
+      <h1>{t.addHeading}</h1>
+      {vm.form.problem === null ? null : <Problem text={t.addProblems[vm.form.problem]} />}
+      <form className="form" method="post" action={portalPaths.portal.addPerson(lang)} noValidate>
+        <Csrf value={vm.chrome.csrf} />
+        <input type="hidden" name="form_token" value={vm.form.token} />
+        <Summary p={p} errors={vm.form.errors} prefix="a" />
+        <p className="hint">{t.addHint}</p>
+        <div className="pairs">
+          <Field p={p} f={f} name="first" label={r.first} max={60} />
+          <Field p={p} f={f} name="last" label={r.last} max={60} />
+        </div>
+        <Birth p={p} f={f} required />
+        <fieldset
+          className="field"
+          id="a-rel"
+          tabIndex={relErr === undefined ? undefined : -1}
+          aria-describedby={relErr === undefined ? undefined : 'a-rel-e'}
+        >
+          <legend className="label">{t.relLegend}</legend>
+          <div className="choices choices--row">
+            {ADD_RELS.map(([card, rel]) => (
+              <label className="choice" key={rel}>
+                <input type="radio" name="rel" value={rel} defaultChecked={chosen === rel} />
+                {t.rels[card]}
+              </label>
+            ))}
+          </div>
+          {relErr === undefined ? null : (
+            <p className="error" id="a-rel-e">
+              <Icon name="alert" />
+              {errorText(p, relErr)}
+            </p>
+          )}
+        </fieldset>
+        <div className="btn-row">
+          <button className="btn" type="submit" data-sending={v.t.sending}>
+            {t.add}
+          </button>
+          <a className="btn btn--line" href={portalPaths.portal.home(lang)}>
+            {t.cancelForm}
+          </a>
+        </div>
+      </form>
+    </Frame>
+  )
+}

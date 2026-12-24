@@ -7,8 +7,10 @@ import type {
   Lang,
   FieldErrorCode,
   HeardFrom,
+  LoginStatus,
   PathwayStage,
   PatientRowVM,
+  RecordSection,
   Relationship,
   Weekday,
 } from '@clinic/shared/core'
@@ -186,6 +188,9 @@ export interface StaffDict {
     /** W9. */
     email: string
     other: string
+    /** (bug cr-8-T29-regression-3; messages.md "Reasons", R91, R94) */
+    routine: string
+    postOp: string
   }
   requests: {
     heading: string
@@ -277,6 +282,44 @@ export interface StaffDict {
     open: string
     anyway: string
     backToForm: string
+  }
+  /** (cr-8-T15b) A record's head, sections, details and linked accounts (S46, S48; DS-60, DS-63;
+   *  R54, R59 to R61, R65, R66; staff.fa.html#rec-details, #issue). */
+  rec: {
+    title: string
+    sectionsLabel: string
+    sections: Record<RecordSection['section'], string>
+    number: string
+    age: (n: string) => string
+    merged: string
+    allergy: string
+    allergyText: string
+    notSet: string
+    emergency: string
+    referral: string
+    edit: string
+    save: string
+    verify: string
+    linksHeading: string
+    noLinks: string
+    signInWith: string
+    self: string
+    status: Record<Exclude<LoginStatus, 'active'>, string>
+    issue: string
+    issueNote: string
+    issueTick: string
+    issueDo: string
+    issueError: string
+    unlink: string
+    linkAnother: string
+    linkLogin: string
+    linkLoginHint: string
+    linkRel: string
+    linkDo: string
+    linkError: string
+    ownLogin: string
+    ownLoginHint: string
+    problems: Record<'self_exists' | 'already_linked' | 'token_reused', string>
   }
   /** (cr-8-T14b) The patients found (R62, DS-61; staff.fa.html#patients; F12). */
   patients: {
@@ -628,6 +671,8 @@ export const staffFa: StaffDict = {
     booked: 'به نوبت تبدیل شد',
     email: 'ایمیل:',
     other: 'مورد دیگر',
+    routine: 'عینک، لنز تماسی یا معاینهٔ معمول چشم',
+    postOp: 'معاینهٔ پس از عمل با دکتر فردوسی',
   },
   requests: {
     heading: 'درخواست‌های تماس',
@@ -767,6 +812,60 @@ export const staffFa: StaffDict = {
     open: 'همین بیمار است: باز کردن پرونده',
     anyway: 'فرد دیگری است: ساختن پروندهٔ تازه',
     backToForm: 'بازگشت به فرم',
+  },
+  rec: {
+    title: 'پرونده',
+    sectionsLabel: 'بخش‌های پرونده',
+    sections: {
+      details: 'مشخصات',
+      care: 'یادداشت کادر درمان',
+      private: 'یادداشت خصوصی',
+      messages: 'پیام به همکار',
+      talk: 'برای بیمار',
+      visits: 'نوبت‌ها و پرداخت',
+      path: 'مسیر جراحی',
+      links: 'حساب‌ها', // W9
+    },
+    number: 'شمارهٔ پرونده',
+    age: (n) => `${n} ساله`,
+    merged: 'شمارهٔ پیشین:', // W9
+    allergy: 'حساسیت:',
+    allergyText: 'در یادداشت‌های کادر درمان ثبت شده است.', // W9
+    notSet: 'ثبت نشده',
+    emergency: 'تماس ضروری',
+    referral: 'معرف',
+    edit: 'اصلاح مشخصات',
+    save: 'ثبت اصلاح',
+    verify: 'مشخصات بررسی شد',
+    linksHeading: 'حساب‌های وصل به این پرونده',
+    noLinks: 'هیچ حسابی به این پرونده وصل نیست.', // W9
+    signInWith: 'ورود با',
+    self: 'خودش',
+    status: {
+      must_change: 'باید رمز را عوض کند',
+      locked: 'بسته موقت (رمز نادرست)',
+      disabled: 'بسته شده',
+    },
+    issue: 'رمز یک‌بارمصرف تازه',
+    issueNote:
+      'رمز فعلی این حساب از کار می‌افتد و هر جا باز مانده باشد بسته می‌شود. پیامک یا ایمیلی فرستاده نمی‌شود؛ رمز را خودتان به بیمار می‌دهید.',
+    issueTick: 'بررسی کردم که درخواست‌کننده خود بیمار یا ولی اوست.',
+    issueDo: 'ساختن رمز یک‌بارمصرف',
+    issueError: 'پیش از ساختن رمز، بررسی کنید چه کسی درخواست کرده و تیک را بزنید.', // W9
+    unlink: 'جدا کردن',
+    linkAnother: 'وصل کردن به حسابی دیگر',
+    linkLogin: 'شمارهٔ پرونده یا ایمیل آن حساب', // W9
+    linkLoginHint: 'همان که صاحب حساب با آن وارد می‌شود.', // W9
+    linkRel: 'نسبت صاحب حساب با بیمار', // W9
+    linkDo: 'وصل کردن', // W9
+    linkError: 'شمارهٔ پرونده یا ایمیل حساب را بنویسید.', // W9
+    ownLogin: 'ساختن حساب برای خود بیمار',
+    ownLoginHint: 'شمارهٔ پرونده نام کاربری او می‌شود و رمز یک‌بارمصرف را به او می‌دهید.', // W9
+    problems: {
+      self_exists: 'این پرونده یا این حساب از پیش حساب خود بیمار را دارد.', // W9
+      already_linked: 'این حساب از پیش به این پرونده وصل است.', // W9
+      token_reused: 'این فرم یک بار فرستاده شده است. فهرست زیر را ببینید.', // W9
+    },
   },
   patients: {
     heading: 'بیماران',
@@ -1193,6 +1292,8 @@ export const staffEn: StaffDict = {
     booked: 'Turned into a booking',
     email: 'Email:',
     other: 'Something else',
+    routine: 'Glasses, contact lenses or a routine eye check',
+    postOp: 'Check-up after an operation with Dr Ferdousi',
   },
   requests: {
     heading: 'Call requests',
@@ -1331,6 +1432,61 @@ export const staffEn: StaffDict = {
     open: 'It is this patient: open the record', // M
     anyway: 'It is someone else: create a new record', // M
     backToForm: 'Back to the form',
+  },
+  rec: {
+    title: 'Patient record',
+    sectionsLabel: 'Record sections',
+    sections: {
+      details: 'Details',
+      care: 'Care team notes',
+      private: 'Private notes',
+      messages: 'Messages to colleagues',
+      talk: 'Shared with the patient',
+      visits: 'Visits and payment',
+      path: 'Surgical pathway',
+      links: 'Accounts', // W9
+    },
+    number: 'Patient number',
+    age: (n) => `${n} years old`,
+    merged: 'Earlier number:', // W9
+    allergy: 'Allergy:',
+    allergyText: 'recorded in the care team notes.', // W9
+    notSet: 'Not recorded',
+    emergency: 'Emergency contact',
+    referral: 'Referred by',
+    edit: 'Correct the details',
+    save: 'Save the correction',
+    verify: 'Details checked',
+    linksHeading: 'Accounts linked to this record',
+    noLinks: 'No account is linked to this record.', // W9
+    signInWith: 'Signs in with',
+    self: 'Self',
+    status: {
+      must_change: 'Must change password',
+      locked: 'Locked (wrong password)',
+      disabled: 'Disabled',
+    },
+    issue: 'New one-time password',
+    issueNote:
+      'The account’s current password stops working, and it is signed out wherever it is open. No text or email is sent: you give the password to the patient yourself.',
+    issueTick: 'I have checked that the person asking is the patient or their guardian.',
+    issueDo: 'Make a one-time password',
+    issueError: 'Before making a password, check who is asking and tick the box.', // W9
+    unlink: 'Unlink',
+    linkAnother: 'Link to another account',
+    linkLogin: 'That account’s patient number or email', // W9
+    linkLoginHint: 'The one its holder signs in with.', // W9
+    linkRel: 'How the account holder is related to the patient', // W9
+    linkDo: 'Link', // W9
+    linkError: 'Write the account’s patient number or email.', // W9
+    ownLogin: 'Make an account for the patient',
+    ownLoginHint:
+      'The patient number becomes the sign-in, and you give the patient the one-time password.', // W9
+    problems: {
+      self_exists: 'This record or that account already has the patient’s own account.', // W9
+      already_linked: 'That account is already linked to this record.', // W9
+      token_reused: 'This form was already sent. See the list below.', // W9
+    },
   },
   patients: {
     heading: 'Patients', // M

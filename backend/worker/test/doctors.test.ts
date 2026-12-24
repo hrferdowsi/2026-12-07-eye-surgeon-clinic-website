@@ -165,6 +165,35 @@ describe('cr-8-T17: a calendar per doctor (R68, BA-60)', () => {
     ])
     expect(list.doctors[0]?.hours).toHaveLength(3)
   })
+
+  it('cr-8-T29-regression-1 (BA-60): a second doctor whose hours were just saved is listed configured, with those hours', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const second = await addDoctor(s, 'doctor')
+    const none = await addDoctor(s, 'doctor', 'Empty')
+    const saved = await s.post(`/en/staff/doctors/${String(second)}/hours/`, {
+      sat_opens: '16:00',
+      sat_closes: '17:00',
+      slot_minutes: '15',
+    })
+    expect(saved.statusCode).toBe(303)
+    expect((await s.get('/en/staff/doctors/')).statusCode).toBe(200)
+    const list = s.calls.filter((c) => c.name === 'staffPortal.doctors').at(-1)?.vm as {
+      doctors: {
+        doctor: { id: number }
+        configured: boolean
+        hours: unknown[]
+        slotMinutes: number
+      }[]
+    }
+    const lineOf = (id: number) => list.doctors.find((d) => d.doctor.id === id)
+    expect(lineOf(second)).toMatchObject({
+      configured: true,
+      hours: [{ day: 'sat', opens: '16:00', closes: '17:00' }],
+      slotMinutes: 15,
+    })
+    expect(lineOf(none)?.configured).toBe(false)
+    expect(lineOf(1)?.configured).toBe(true)
+  })
 })
 
 describe('cr-8-T17b: a booking moves to another doctor at the same time (R68, BA-60; openapi 1.9.0)', () => {
