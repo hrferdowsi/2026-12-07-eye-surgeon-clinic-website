@@ -82,13 +82,23 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
   )
 }
 
-function FieldErr({ p, vm, field }: { p: Page; vm: PortalBookVM; field: string }) {
+function FieldErr({
+  p,
+  vm,
+  field,
+  text,
+}: {
+  p: Page
+  vm: PortalBookVM
+  field: string
+  text?: string | undefined
+}) {
   const e = vm.form.errors.find((x) => x.field === field)
   if (e === undefined) return null
   return (
     <p className="error" id={`bk-${field}-e`}>
       <Icon name="alert" />
-      {p.t.errors[e.field]?.[e.code] ?? p.v.t.required}
+      {text ?? p.t.errors[e.field]?.[e.code] ?? p.v.t.required}
     </p>
   )
 }
@@ -236,12 +246,24 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
   const reason = reasonName(p, { reason: one(vm.form.values.reason) })
   const chosen = many(vm.form.values.slot)
   const pair = vm.pairs[0]
+  const alone = people.length <= 1
+  // (bug cr-8-sit9-accessibility-3) one person is asked for one time, not "a time for each".
+  const slotErr = vm.form.errors.find((e) => e.field === 'slot')
+  const slotText = alone && slotErr !== undefined ? b.slotOne : undefined
+  const refused = vm.form.errors.length > 0 || vm.form.problem !== null
   return (
     <>
-      <h1>{b.timeHeading(names)}</h1>
+      {/* (bugs cr-8-sit9-accessibility-4, -mobile-3) the step changed: focus on its heading,
+          unless a problem or the summary takes it */}
+      <h1 tabIndex={-1} data-focus={refused ? undefined : 'heading'}>{b.timeHeading(names)}</h1>
       <Steps p={p} at={1} />
       <BookProblem p={p} vm={vm} />
-      <Summary p={p} errors={vm.form.errors} prefix="bk" />
+      <Summary
+        p={p}
+        errors={vm.form.errors}
+        prefix="bk"
+        words={slotText === undefined ? undefined : { slot: slotText }}
+      />
       <p className="chosen">
         <span>
           <bdi>{names}</bdi> · {reason}
@@ -254,7 +276,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
         </span>
         <a href={portalPaths.portal.book(lang)}>{b.change}</a>
       </p>
-      {people.length <= 1 ? (
+      {alone ? (
         <>
           {first === undefined ? null : (
             <form className="pnext on-dark" method="post" action={confirm}>
@@ -264,7 +286,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
                 <b>{slotLabel(first.startsAt, lang)}</b>
               </p>
               <button
-                className="btn btn--line"
+                className="btn"
                 type="submit"
                 name="slot"
                 value={first.value}
@@ -277,34 +299,44 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
           {free.length === 0 ? null : (
             <form className="form" method="post" action={confirm} noValidate>
               <Carried vm={vm} who={who} />
-              <h2>{b.chooseLegend}</h2>
-              {vm.weeks.flatMap((w) =>
-                w.days
-                  .filter((d) => d.slots.some((s) => s.state === 'free'))
-                  .map((d) => (
-                    <fieldset className="field" key={d.date}>
-                      <legend className="label">
-                        {dayLabel(d.slots[0]?.startsAt ?? `${d.date}T12:00:00Z`, lang)}
-                      </legend>
-                      <div className="choices choices--row">
-                        {d.slots
-                          .filter((s) => s.state === 'free')
-                          .map((s) => (
-                            <label className="choice" key={s.value}>
-                              <input
-                                type="radio"
-                                name="slot"
-                                value={s.value}
-                                required
-                                defaultChecked={chosen.includes(s.value)}
-                              />
-                              <span>{timeLabel(s.startsAt, lang)}</span>
-                            </label>
-                          ))}
-                      </div>
-                    </fieldset>
-                  )),
-              )}
+              <h2 id="bk-slot-h">{b.chooseLegend}</h2>
+              <div
+                role="group"
+                id="bk-slot"
+                tabIndex={-1}
+                aria-labelledby="bk-slot-h"
+                aria-describedby={slotErr === undefined ? undefined : 'bk-slot-e'}
+                className="stack"
+              >
+                <FieldErr p={p} vm={vm} field="slot" text={slotText} />
+                {vm.weeks.flatMap((w) =>
+                  w.days
+                    .filter((d) => d.slots.some((s) => s.state === 'free'))
+                    .map((d) => (
+                      <fieldset className="field" key={d.date}>
+                        <legend className="label">
+                          {dayLabel(d.slots[0]?.startsAt ?? `${d.date}T12:00:00Z`, lang)}
+                        </legend>
+                        <div className="choices choices--row">
+                          {d.slots
+                            .filter((s) => s.state === 'free')
+                            .map((s) => (
+                              <label className="choice" key={s.value}>
+                                <input
+                                  type="radio"
+                                  name="slot"
+                                  value={s.value}
+                                  required
+                                  defaultChecked={chosen.includes(s.value)}
+                                />
+                                <span>{timeLabel(s.startsAt, lang)}</span>
+                              </label>
+                            ))}
+                        </div>
+                      </fieldset>
+                    )),
+                )}
+              </div>
               <div className="btn-row">
                 <button className="btn btn--wide" type="submit" data-sending={v.t.sending}>
                   {b.bookChosen}
@@ -333,7 +365,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
                     .join(v.t.sep)}
                 </span>
               </p>
-              <button className="btn btn--line" type="submit" data-sending={v.t.sending}>
+              <button className="btn" type="submit" data-sending={v.t.sending}>
                 {b.takePair}
               </button>
             </form>
@@ -364,7 +396,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
             ))}
             <FieldErr p={p} vm={vm} field="slot" />
             <div className="btn-row">
-              <button className="btn btn--wide" type="submit" data-sending={v.t.sending}>
+              <button className="btn btn--line btn--wide" type="submit" data-sending={v.t.sending}>
                 {b.bookEach}
               </button>
             </div>
