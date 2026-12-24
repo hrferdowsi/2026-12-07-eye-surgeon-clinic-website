@@ -58,7 +58,13 @@ import type { Ctx, RouteTable } from './routes.js'
 import { idOf, onlyMethods } from './staff-kit.js'
 
 /** The record sections built so far, in the design's order (DS-60); later tasks add theirs. */
-const SECTIONS: readonly RecordSection['section'][] = ['details', 'visits', 'links']
+const SECTIONS: readonly RecordSection['section'][] = [
+  'details',
+  'visits',
+  'care',
+  'private',
+  'links',
+]
 
 /** A record that exists and was not merged into another (R63). */
 export const isLive = (p: PatientRow | null): p is PatientRow =>

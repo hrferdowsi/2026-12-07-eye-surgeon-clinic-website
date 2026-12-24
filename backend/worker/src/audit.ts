@@ -59,6 +59,12 @@ export type AuditAction =
   | 'payment_correct'
   | 'fee_set'
   | 'fee_clear'
+  // cr-8-T26: a note written, edited, withdrawn, shared or unshared (R73 to R75, R78).
+  | 'note_create'
+  | 'note_edit'
+  | 'note_withdraw'
+  | 'note_share'
+  | 'note_unshare'
   // cr-8-T38: the users table exported (R84, R88); fields name the filters used.
   | 'users_export'
 
