@@ -509,6 +509,22 @@ describe('staff edit and delete (R32a, R37)', () => {
     expect(again.statusCode).toBe(303)
   })
 
+  it('R37 (bug cr-8-sit6-regression-4): a booking with a fee mark is deleted (303), and the mark with it', async () => {
+    const s = await staffTest()
+    expect((await post(s.app, '/booking/', BODIES.booking)).statusCode).toBe(303)
+    const id = (await row<{ id: number }>(s.db, 'SELECT id FROM booking'))?.id ?? 0
+    await run(
+      s.db,
+      `INSERT INTO fee_adjustment (booking_id, kind, reason, author, created_at)
+       SELECT ${String(id)}, 'free', 'x', id, ${String(NOW)} FROM login LIMIT 1`,
+    )
+    expect(await count(s.db, 'fee_adjustment')).toBe(1)
+    const res = await s.post(`/staff/bookings/${String(id)}/delete/`)
+    expect(res.statusCode).toBe(303)
+    expect(await count(s.db, 'booking')).toBe(0)
+    expect(await count(s.db, 'fee_adjustment')).toBe(0)
+  })
+
   it('R37: a deleted request is gone; a request made into a booking keeps the booking', async () => {
     const s = await staffTest()
     const id = await addRequest(s.db)

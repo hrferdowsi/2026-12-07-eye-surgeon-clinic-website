@@ -94,6 +94,19 @@ export function portalCancelStatement(
     .bind(bookingId, at, latestStart, login)
 }
 
+/** (bug cr-8-sit5-functional-2) The phone of `login`'s own record: its mobile, else its
+ *  landline, else ''. */
+export async function selfPhone(db: D1Database, login: number): Promise<string> {
+  const row = await first<{ phone: string | null }>(
+    db,
+    `SELECT coalesce(p.mobile, p.landline) AS phone
+     FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
+     WHERE lp.login_id = ?1 AND lp.relationship = 'self'`,
+    login,
+  )
+  return row?.phone ?? ''
+}
+
 /** Whether `login` has linked records and every one is archived (state A10, R64). */
 export async function allArchived(db: D1Database, login: number): Promise<boolean> {
   const row = await first<{ total: number; live: number }>(

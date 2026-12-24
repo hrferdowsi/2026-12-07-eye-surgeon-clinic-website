@@ -3,7 +3,7 @@
 // find capped at FIND_LIMIT. A change that writes more than one row is one batch, each dependent
 // write guarded in its own WHERE and its `changes` checked (standards 13f).
 import type { HeardFrom, Lang } from '@clinic/shared/core'
-import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import { bookingInsert, type NewBooking } from './bookings.js'
 import type { NewClosure } from './closures.js'
 import { all, first, insertedId, uniqueColumn, type Inserted } from './run.js'
@@ -274,8 +274,35 @@ export async function deleteBooking(
   id: number,
   after: After = [],
 ): Promise<boolean> {
-  const write = db.prepare('DELETE FROM booking WHERE id = ?1 AND patient_id IS NULL').bind(id)
-  return (await changedWith(db, write, after)) === 1
+  const unlinked = 'SELECT id FROM booking WHERE id = ?1 AND patient_id IS NULL'
+  const results = await db.batch([
+    ...bookingDependents(db, unlinked, id),
+    db.prepare('DELETE FROM booking WHERE id = ?1 AND patient_id IS NULL').bind(id),
+    ...after,
+  ])
+  return (results[BOOKING_DEPENDENTS]?.meta.changes ?? 0) === 1
+}
+
+/** How many statements `bookingDependents` gives. */
+export const BOOKING_DEPENDENTS = 4
+
+/** (bug cr-8-sit6-regression-4, R37) The rows that reference the bookings `select` names
+ *  (`select` is a SELECT of booking ids taking `bind`), removed or unlinked so that deleting
+ *  those bookings does not fail its foreign keys. Run them in the same batch, before the
+ *  booking. A follow-up belongs to a record, so it stays and loses only the booking. */
+export function bookingDependents(
+  db: D1Database,
+  select: string,
+  ...bind: D1Value[]
+): D1PreparedStatement[] {
+  return [
+    db.prepare(`DELETE FROM fee_adjustment WHERE booking_id IN (${select})`).bind(...bind),
+    db.prepare(`DELETE FROM payment WHERE booking_id IN (${select})`).bind(...bind),
+    db.prepare(`DELETE FROM satisfaction WHERE booking_id IN (${select})`).bind(...bind),
+    db
+      .prepare(`UPDATE follow_up SET booking_id = NULL WHERE booking_id IN (${select})`)
+      .bind(...bind),
+  ]
 }
 
 export function requestById(db: D1Database, id: number): Promise<RequestRow | null> {
