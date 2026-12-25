@@ -655,3 +655,30 @@ it('bug cr-8-audience-2-p1-3 (1.20.0 notice account_linked): linking an account 
     expect(html).toMatch(new RegExp(`role="status"[^>]*>[\\s\\S]{0,300}${n.account_linked}`))
   }
 })
+
+describe('bug cr-9-functional-1 (MK-50, DS-90; StaffFollowUpsVM.today): the operation’s year against today', () => {
+  const rowOf = (m: string, n: number) =>
+    text((m.match(/<li class="row"[\s\S]*?<\/li>/g) ?? [])[n] ?? '')
+  it('this year’s operation has no year, last year’s has it, and the two calendars can differ', () => {
+    const want = {
+      fa: [
+        'یک هفته پس از عمل\u0650 ۴ دی ',
+        'یک روز پس از عمل\u0650 ۲۰ اسفند ۱۴۰۳',
+        'یک ماه پس از عمل\u0650 ۲۴ اسفند ۱۴۰۴',
+      ],
+      en: [
+        'One week after the operation of 25 December ',
+        'One day after the operation of 10 March 2025',
+        'One month after the operation of 15 March ',
+      ],
+    }
+    for (const lang of LANGS) {
+      const m = page(lang, 'staff-follow-ups-today')
+      want[lang].forEach((name, i) => {
+        expect(`${rowOf(m, i)} `, `${lang} ${String(i)}`).toContain(name)
+      })
+      expect(rowOf(m, 0)).not.toMatch(/2026|۱۴۰۵/)
+      if (lang === 'en') expect(rowOf(m, 2)).not.toContain('March 2026')
+    }
+  })
+})

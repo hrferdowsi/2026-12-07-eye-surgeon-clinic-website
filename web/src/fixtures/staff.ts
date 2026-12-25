@@ -2307,6 +2307,41 @@ function moneyStates(
       },
     },
     {
+      id: 'staff-follow-ups-today',
+      label:
+        'cr-9-T8, bug cr-9-functional-1 (MK-50, DS-90): the operation’s year compared with today (25 December 2026, 4 Dey 1405)',
+      render: (r) => {
+        const row = (
+          id: number,
+          dueOn: string,
+          interval: 'day_1' | 'week_1' | 'month_1',
+          operatedOn: string,
+        ) => ({
+          id,
+          kind: 'post_op' as const,
+          dueOn,
+          note: '',
+          booking: null,
+          interval,
+          operatedOn,
+          patient,
+          doctor: dr,
+        })
+        return r.staffPortal.followUps({
+          chrome,
+          today: '2026-12-25',
+          items: [
+            // operated today, the check-up next year: this year's operation, no year
+            row(91, '2027-01-01', 'week_1', '2026-12-25'),
+            // last year's operation, overdue: the year on both pages (2025, 1403)
+            row(92, '2025-03-11', 'day_1', '2025-03-10'),
+            // 15 March 2026 is 24 Esfand 1404: this year in English, last year in Persian
+            row(93, '2026-04-14', 'month_1', '2026-03-15'),
+          ],
+        })
+      },
+    },
+    {
       id: 'staff-follow-ups-empty',
       label: 'cr-8-T36: no check-up due',
       render: (r) => r.staffPortal.followUps({ chrome, items: [] }),

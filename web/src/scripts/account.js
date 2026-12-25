@@ -94,6 +94,10 @@
       const week = weeks[weeks.indexOf(at(a)) + (a.dataset.pager === 'next' ? 1 : -1)]
       if (!week) return
       show(week)
+      // (cr-9-T8, bug cr-9-accessibility-1; WCAG 2.1.1) with no time chosen Chromium keeps the
+      // last time that had focus as the group's Tab stop, so a hidden one would leave the shown
+      // week with none: a time of the shown week takes its place, then focus goes to the heading
+      week.querySelector('input[name=slot]').focus()
       const h = week.querySelector('h3')
       h.tabIndex = -1
       h.focus()

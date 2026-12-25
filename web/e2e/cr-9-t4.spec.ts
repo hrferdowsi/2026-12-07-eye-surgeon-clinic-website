@@ -376,3 +376,62 @@ test('DS-89: the record tab carries the waiting count on every patient page', as
       ).toBeVisible()
     }
 })
+
+/** (cr-9-T8) Looks at a week's times by keyboard without choosing one, goes back to "Later
+ *  week", presses it and tabs on: the shown week's times are in the Tab order (WCAG 2.1.1). */
+async function pagerByKeyboard(page: Page, week: string, heading: string) {
+  await page.locator(`${week}:not([hidden]) a[data-pager=next]`).focus()
+  let guard = 0
+  while (
+    !(await page.evaluate(() => (document.activeElement as HTMLInputElement).name === 'slot'))
+  ) {
+    await page.keyboard.press('Tab')
+    if (++guard > 10) throw new Error('no time reached from the pager')
+  }
+  expect(await page.locator('input[name=slot]:checked').count()).toBe(0)
+  while ((await page.evaluate(() => document.activeElement?.getAttribute('data-pager'))) !== 'next')
+    await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.locator(`${week}:not([hidden]) ${heading}`)).toBeFocused()
+  const where: string[] = []
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab')
+    where.push(
+      await page.evaluate(() => {
+        const a = document.activeElement as HTMLInputElement
+        return a.name === 'slot' ? `slot ${a.closest('[hidden]') ? 'hidden' : 'shown'}` : a.tagName
+      }),
+    )
+  }
+  expect(where, where.join(', ')).toContain('slot shown')
+  expect(where).not.toContain('slot hidden')
+}
+
+test('bug cr-9-accessibility-1 (WCAG 2.1.1, DS-66): after a time of week 1 had focus, Tab reaches the next week’s times', async ({
+  page,
+}) => {
+  for (const lang of LANGS) {
+    await page.goto(gallery(lang, 'portal-patient-book-time'))
+    await pagerByKeyboard(page, 'form[data-weeks] [data-pweek]', 'h3')
+    // a time chosen in another week is still sent
+    await page
+      .locator('form[data-weeks] [data-pweek]:not([hidden]) input[name=slot]')
+      .first()
+      .check()
+    await page.locator('form[data-weeks] [data-pweek]:not([hidden]) a[data-pager=prev]').click()
+    const sent = await page
+      .locator('form[data-weeks]')
+      .evaluate((f) => new FormData(f as HTMLFormElement).getAll('slot').length)
+    expect(sent).toBe(1)
+  }
+})
+
+test('bug cr-9-accessibility-2 (WCAG 2.1.1): the public booking week pager, the same keyboard path', async ({
+  page,
+}) => {
+  for (const lang of LANGS) {
+    await page.goto(gallery(lang, 'booking'))
+    await settle(page)
+    await pagerByKeyboard(page, 'form[data-form-region=booking] [data-week]', 'h2')
+  }
+})
