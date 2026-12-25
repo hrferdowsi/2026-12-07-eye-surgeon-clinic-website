@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test'
 import { allSitemapPaths } from './cr3-support.js'
 import { CLANGS, lp, must, type CLang } from './cr4-support.js'
+import { profileLinks } from './profile-links.js'
 
 /** `content/messages.md` cr-1-14 (cr-4) and the cr-4 table: the accessible names of the profile links. */
 const NAMES: Record<CLang, { instagram: string; linkedin: string }> = {
@@ -62,23 +63,28 @@ for (const lang of CLANGS) {
     // Each line's icon comes before its text and the line holds what it should.
     await expect(facts.nth(2).locator('a[href^="tel:"]')).toBeVisible()
     await expect(facts.nth(3).locator('a')).toHaveAttribute('href', `${lp(lang)}/abroad/`)
-    // The profile links.
-    for (const [kind, name] of Object.entries(NAMES[lang])) {
+    // The profile links: those the configuration renders; a sample one is nowhere on the page.
+    await expect(page.locator('a[href*="REPLACE-ME"]')).toHaveCount(0)
+    for (const { kind, host, href } of profileLinks()) {
+      const name = NAMES[lang][kind]
       const link = page.locator('footer .social').getByRole('link', { name, exact: true })
+      // The about page's "where he sees patients" line carries the same glyph links (DS-36, DS-27).
+      const inMain = page.locator('main').getByRole('link', { name, exact: true })
+      if (href === null) {
+        await expect(page.getByRole('link', { name, exact: true }), kind).toHaveCount(0)
+        await expect(page.locator(`a[href*="${host}"]`), kind).toHaveCount(0)
+        continue
+      }
       await expect(link, kind).toHaveCount(1)
+      await expect(link, kind).toHaveAttribute('href', href)
       const box = must(await link.boundingBox(), `${kind} box`)
       expect(Math.round(box.width), `${kind} width`).toBeGreaterThanOrEqual(44)
       expect(Math.round(box.height), `${kind} height`).toBeGreaterThanOrEqual(44)
       expect(Math.round(box.width), `${kind} width`).toBeLessThanOrEqual(46)
       expect((await link.innerText()).trim(), `${kind} has no visible word`).toBe('')
       await expect(link).toHaveAttribute('rel', /noopener/)
-    }
-    // The about page's "where he sees patients" line carries the same glyph links (DS-36, DS-27).
-    const inMain = page
-      .locator('main')
-      .getByRole('link', { name: NAMES[lang].instagram, exact: true })
-    if ((await inMain.count()) > 0) {
-      const b = must(await inMain.first().boundingBox(), 'about page glyph')
+      await expect(inMain, `${kind} on the about page`).toHaveAttribute('href', href)
+      const b = must(await inMain.boundingBox(), `about page ${kind} glyph`)
       expect(Math.round(b.width)).toBeGreaterThanOrEqual(44)
       expect(Math.round(b.height)).toBeGreaterThanOrEqual(44)
     }

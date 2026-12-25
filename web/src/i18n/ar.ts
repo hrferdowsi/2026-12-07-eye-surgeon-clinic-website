@@ -174,6 +174,7 @@ export const placesAr: PlacesDict = {
   office: {
     address: 'العنوان',
     persianAddress: 'العنوان بالفارسية، لإظهاره لسائق سيارة الأجرة:',
+    postalCode: (code) => `الرمز البريدي: ${code}`,
     phones: 'هاتف العيادة',
     hours: 'أيام العيادة وساعاتها',
     span: (opens, closes) => `من ${opens} إلى ${closes}`,

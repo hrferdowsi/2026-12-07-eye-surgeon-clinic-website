@@ -56,7 +56,8 @@ for (const lang of LANGS) {
     }) => {
       await page.setViewportSize({ width, height: 900 })
       for (const [path, selector, count] of [
-        ['about/', 'main .social a', 2],
+        // cr-9-2: Instagram only; the LinkedIn placeholder (sample: true) is never rendered
+        ['about/', 'main .social a', 1],
         ['abroad/', 'main .prose a[href$="/privacy/"]', 1],
       ] as const) {
         await page.goto(`${baseUrl('sample')}${prefix(lang)}/${path}`)

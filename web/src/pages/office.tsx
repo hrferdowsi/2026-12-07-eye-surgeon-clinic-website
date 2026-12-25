@@ -8,7 +8,7 @@
 import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import type { PageContext } from '../components/context.js'
-import { LanguagesLine, mapApps, Phone } from '../components/footer.js'
+import { LanguagesLine, mapApps, Phone, postalCodeLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { coordinatesText, OfficeMap } from '../components/map.js'
@@ -26,6 +26,7 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
   const t = dict(lang)
   const o = places(lang).office
   const span = o.span(clock(config.hours.opens, lang), clock(config.hours.closes, lang))
+  const postal = postalCodeLine(ctx)
   return (
     <div className="stack-l">
       <dl className="facts">
@@ -35,6 +36,7 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
             {o.address}
           </dt>
           <dd>{config.office.address[lang]}</dd>
+          {postal === null ? null : <dd className="postal-code">{postal}</dd>}
           {/* DS-19, MK-12: on Arabic and Tajik pages the same address in Persian, for a driver;
               the one exception to "the address once" (BA-2). */}
           {o.persianAddress === null ? null : (
