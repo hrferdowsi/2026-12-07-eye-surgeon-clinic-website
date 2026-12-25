@@ -106,15 +106,8 @@
       const out = $('[data-chosen-time]', form)
       if (c && out) out.textContent = c.dataset.say || ''
     }
-    // (cr-9-T8, bug cr-9-accessibility-2) a hidden week's unchosen times leave the radio group
-    // (no name), so a time that had focus there no longer holds the group's Tab stop
     const showWeek = (week, anchor) =>
-      keep(anchor, () =>
-        weeks.forEach((w) => {
-          w.hidden = w !== week
-          $$('[type=radio]', w).forEach((r) => (r.name = w.hidden && !r.checked ? '' : 'slot'))
-        }),
-      )
+      keep(anchor, () => weeks.forEach((w) => (w.hidden = w !== week)))
     // Step 2 shows the step indicator, the chosen time and the fields: the sign-in lines and
     // the next free time are step 1's (mockup booking.*.html#details; bug cr-8-sit8-mobile-3).
     const firstOnly = $$('.known, .next-free')
@@ -153,6 +146,10 @@
         const week =
           weeks[weeks.indexOf(a.closest('[data-week]')) + (a.dataset.pager === 'next' ? 1 : -1)]
         showWeek(week)
+        // (cr-9-T8, bug cr-9-accessibility-2; WCAG 2.1.1) with no time chosen Chromium keeps the
+        // last time that had focus as the group's Tab stop: one in the week now shown takes its
+        // place before focus goes to the week's heading
+        focus($('[name=slot]', week))
         focus($('h2', week))
       } else if (a.hasAttribute('data-continue')) {
         e.preventDefault()
