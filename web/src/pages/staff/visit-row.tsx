@@ -18,6 +18,7 @@ import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { PatientNo } from '../../components/portal-chrome.js'
 import { ActionForm, Csrf, LangName, Tel, reasonName, type StaffCtx } from './parts.js'
+import { visitsDict } from '../../i18n/visits.js'
 import { useStaff } from './view.js'
 
 export type PortalBooking = BookingRowVM & BookingRowPortalFields
@@ -77,6 +78,7 @@ export function VisitRow({
   const s = useStaff()
   const { t, lang, n } = s
   const v = t.visit
+  const vd = visitsDict(lang)
   const p = b.patient
   const status = b.visitStatus
   const cancelled = status === 'cancelled'
@@ -128,6 +130,19 @@ export function VisitRow({
   if (status === 'in_exam') acts.push(<span key="sn">{state('seen', v.seenDo, 'btn btn--s')}</span>)
   if (status === 'no_show' && s.acts)
     acts.push(<span key="bk">{state('booked', v.backToBooked, 'btn btn--quiet btn--s')}</span>)
+  // (cr-9-T4, bug cr-8-audience-1-p1-2; design-spec "Row buttons", "Who sees which control":
+  // the assistant and the admin, not a doctor; staff.fa.html#day) a checked-in visit's payment
+  // form on its record, by a link to the visits section (no new route)
+  if (s.acts && p !== null && (status === 'arrived' || status === 'in_exam' || status === 'seen'))
+    acts.push(
+      <a
+        key="pay"
+        className="btn btn--line btn--s"
+        href={`${portalPaths.staff.section(lang, p.id, 'visits')}#pay-${String(b.id)}`}
+      >
+        {b.payment === null ? vd.payment.record : vd.payment.correct}
+      </a>,
+    )
   if (!cancelled && s.acts && status !== 'no_show')
     acts.push(
       <a

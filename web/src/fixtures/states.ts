@@ -15,7 +15,7 @@ import type {
   SiteConfig,
   TicketVM,
 } from '@clinic/shared/core'
-import { toInstant } from '@clinic/shared/core'
+import { fromSlotValue, toInstant } from '@clinic/shared/core'
 import { BODIES, FIXED_NOW, NAMES, PHONES, TOKEN, TOKEN_2 } from '@clinic/shared/fixtures'
 import { fixtureWeeks, freeSlots } from './weeks.js'
 
@@ -96,6 +96,24 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
         booking(
           {},
           { nextFree: free.find((x) => new Date(x.startsAt).getUTCDay() === 3) ?? first },
+        ),
+      ),
+    },
+    {
+      // (cr-9-T4, bug cr-8-regression-p2-8; DS-70, MK-41) the longest English date the clock of
+      // the bug gives: Wednesday 29 September, at the latest time of the day
+      id: 'booking-next-long',
+      label: 'DS-70: the next free time on Wednesday 29 September (the longest English date)',
+      render: book(
+        booking(
+          {},
+          {
+            nextFree: {
+              value: '2027-09-29T17:45',
+              startsAt: fromSlotValue('2027-09-29T17:45') ?? '2027-09-29T14:15:00Z',
+              state: 'free',
+            },
+          },
         ),
       ),
     },

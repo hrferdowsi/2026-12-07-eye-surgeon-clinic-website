@@ -7,6 +7,7 @@
 // (R75, R78). Every control is a POST form or a link and works without script; a refused form
 // comes back with its summary (which takes focus) and its error beside the box.
 import {
+  jalaliOf,
   portalPaths,
   tehranDate,
   type AuthorVM,
@@ -18,7 +19,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { notesDict, type NotesDict } from '../../i18n/notes.js'
 import { ActionForm, Csrf, Notice, Summary, type StaffForm } from './parts.js'
-import { useStaff } from './view.js'
+import { useStaff, type StaffView } from './view.js'
 
 type Care = Extract<RecordSection, { section: 'care' }>
 type Private = Extract<RecordSection, { section: 'private' }>
@@ -256,7 +257,7 @@ export function CareSection({ vm, body }: { vm: StaffRecordVM; body: Care }): Re
       <form
         className="write"
         method="post"
-        action={portalPaths.staff.section(lang, vm.patient.id, 'care')}
+        action={`${portalPaths.staff.section(lang, vm.patient.id, 'care')}#done`}
         noValidate
         aria-labelledby="cn-new"
       >
@@ -347,7 +348,7 @@ export function PrivateSection({ vm, body }: { vm: StaffRecordVM; body: Private 
       <form
         className="write"
         method="post"
-        action={portalPaths.staff.section(lang, vm.patient.id, 'private')}
+        action={`${portalPaths.staff.section(lang, vm.patient.id, 'private')}#done`}
         noValidate
       >
         <Csrf value={vm.chrome.csrf} />
@@ -518,6 +519,26 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
   )
 }
 
+/** (cr-9-T4, DS-92; contract 1.20.0 GET .../talk/before/{mid}/) The earlier page before line
+ *  `mid`. Web-local until the tech lead adds it to `shared/src/routes.ts`. */
+export const talkBefore = (lang: StaffRecordVM['chrome']['lang'], pid: number, mid: number) =>
+  `${portalPaths.staff.section(lang, pid, 'talk')}before/${String(mid)}/`
+
+/** (DS-92, MK-50 string 8) The dates of an earlier page's first and last line: one date when
+ *  they are of one day; the year once at the end, or on both when the years differ. */
+function talkRange(s: StaffView, w: NotesDict, lines: Talk['messages']): string {
+  const first = lines[0]
+  const last = lines.at(-1)
+  if (first === undefined || last === undefined) return ''
+  const a = tehranDate(first.at)
+  const b = tehranDate(last.at)
+  if (a === b) return w.talk.oneDay(s.date(a))
+  const yearOf = (d: string) => (s.lang === 'fa' ? jalaliOf(d).year : Number(d.slice(0, 4)))
+  return yearOf(a) === yearOf(b)
+    ? w.talk.range(s.shortDay(first.at), s.date(b))
+    : w.talk.range(s.date(a), s.date(b))
+}
+
 /** S52, R77, R78: the conversation with the patient, its form, and what the patient sees. */
 export function TalkSection({ vm, body }: { vm: StaffRecordVM; body: Talk }): ReactElement {
   const s = useStaff()
@@ -532,10 +553,31 @@ export function TalkSection({ vm, body }: { vm: StaffRecordVM; body: Talk }): Re
     m.fromPatient
       ? `${m.author.login.name} (${w.talk.patient})`
       : `${authorName(w, m.author, me)} (${w.talk.office})`
+  // (cr-9-T4, DS-92, architecture D43) The 50 newest lines; an earlier page is a served page of
+  // up to 50 older ones with no writing box. Both links end at the conversation heading, which
+  // takes focus.
+  const earlier = body.earlier ?? null
+  const older = body.older === true
+  const latestHref = `${portalPaths.staff.section(lang, vm.patient.id, 'talk')}#tk-h`
+  const earlierHref = earlier === null ? null : `${talkBefore(lang, vm.patient.id, earlier)}#tk-h`
+  const earlierLink = earlierHref === null ? null : <a href={earlierHref}>{w.talk.earlier}</a>
+  const backLink = <a href={latestHref}>{w.talk.back}</a>
   return (
     <>
       <section className="stack" aria-labelledby="tk-h">
-        <h2 id="tk-h">{w.talk.heading}</h2>
+        <h2 id="tk-h" tabIndex={-1} data-focus={older ? 'heading' : undefined}>
+          {older ? w.talk.olderHeading : w.talk.heading}
+        </h2>
+        {older ? (
+          <p className="small talkpage">
+            {talkRange(s, w, body.messages)}
+            {earlierLink === null ? null : <> {earlierLink} ·</>} {backLink}
+          </p>
+        ) : earlierLink === null ? null : (
+          <p className="small talkpage">
+            {w.talk.latest} {earlierLink}
+          </p>
+        )}
         {body.messages.length === 0 ? (
           <p className="soft">{w.talk.none}</p>
         ) : (
@@ -577,34 +619,42 @@ export function TalkSection({ vm, body }: { vm: StaffRecordVM; body: Talk }): Re
             ))}
           </ol>
         )}
-        <form
-          className="write"
-          method="post"
-          action={portalPaths.staff.section(lang, vm.patient.id, 'talk')}
-          noValidate
-        >
-          <Csrf value={vm.chrome.csrf} />
-          <Summary f={f} />
-          <Box f={f} label={w.talk.label} sees={w.talk.sees} extra="tk-n" />
-          <label className="choice choice--plain">
-            <input
-              type="checkbox"
-              name="question"
-              value="yes"
-              defaultChecked={asked}
-              aria-describedby="tk-n"
-            />
-            <span>{w.talk.question}</span>
-          </label>
-          <p className="hint" id="tk-n">
-            {w.talk.questionNote}
+        {older ? (
+          <p className="talkpage">
+            <a className="btn btn--line btn--s" href={latestHref}>
+              {w.talk.back}
+            </a>
           </p>
-          <div className="btn-row">
-            <button className="btn" type="submit" data-sending={s.t.sending}>
-              {w.talk.send}
-            </button>
-          </div>
-        </form>
+        ) : (
+          <form
+            className="write"
+            method="post"
+            action={`${portalPaths.staff.section(lang, vm.patient.id, 'talk')}#done`}
+            noValidate
+          >
+            <Csrf value={vm.chrome.csrf} />
+            <Summary f={f} />
+            <Box f={f} label={w.talk.label} sees={w.talk.sees} extra="tk-n" />
+            <label className="choice choice--plain">
+              <input
+                type="checkbox"
+                name="question"
+                value="yes"
+                defaultChecked={asked}
+                aria-describedby="tk-n"
+              />
+              <span>{w.talk.question}</span>
+            </label>
+            <p className="hint" id="tk-n">
+              {w.talk.questionNote}
+            </p>
+            <div className="btn-row">
+              <button className="btn" type="submit" data-sending={s.t.sending}>
+                {w.talk.send}
+              </button>
+            </div>
+          </form>
+        )}
       </section>
       <section className="stack" aria-labelledby="ts-h">
         <h2 id="ts-h">{w.talk.shared}</h2>

@@ -87,7 +87,8 @@ export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
     return [
       { key: 'home', href: portalPaths.portal.home(lang), count: 0 },
       { key: 'visits', href: portalPaths.portal.visits(lang), count: 0 },
-      { key: 'record', href: portalPaths.portal.record(lang), count: 0 },
+      // (cr-9-T4, DS-89, BA-70) the questions waiting on the open record, on every patient page
+      { key: 'record', href: portalPaths.portal.record(lang), count: chrome.questionsWaiting ?? 0 },
       { key: 'details', href: portalPaths.portal.details(lang), count: 0 },
     ]
   const role = chrome.me.role
@@ -187,8 +188,11 @@ function OneShot({
 }): ReactElement | null {
   const words = text ?? (chrome.notice === null ? null : t.notices[chrome.notice])
   if (words === null) return null
+  // (cr-9-T4, bug cr-8-accessibility-p2-1; design-spec "Keyboard order") A form whose page does
+  // not change posts to its address with #done: the 303 keeps the fragment, so the answer lands
+  // here with focus (tabindex -1) instead of on the body.
   return (
-    <p className="notice" role="status">
+    <p className="notice" role="status" id="done" tabIndex={-1}>
       <Icon name="check" />
       <span>{words}</span>
     </p>

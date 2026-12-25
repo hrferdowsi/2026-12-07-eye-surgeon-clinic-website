@@ -135,7 +135,9 @@ describe('cr-8-accessibility-p1-4 (with cr-8-sit11-accessibility-3, -mobile-2): 
   })
   it('long values wrap in the merge and change-request tables; the h2, h3 and row-name rules stay', () => {
     const portal = css('portal.css')
-    expect(rule(portal, '.tbl td bdi:not(.phone)')).toContain('overflow-wrap: anywhere')
+    // (cr-9-T4, bug cr-8-mobile-p3-1) between words only: break-word, never anywhere
+    expect(rule(portal, '.tbl td bdi:not(.phone)')).toContain('overflow-wrap: break-word')
+    expect(rule(portal, '.tbl td bdi:not(.phone)')).not.toContain('anywhere')
     expect(portal).toContain('.staff h2 bdi {')
     expect(portal).toContain('.staff .row__name bdi,\n.staff h3 bdi {')
   })

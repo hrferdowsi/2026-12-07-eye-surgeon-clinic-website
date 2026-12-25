@@ -838,7 +838,12 @@ export const staffFa: StaffDict = {
       landline: { invalid: 'تلفن ثابت را با کد شهر بنویسید.' }, // W9
       postal: { invalid: 'کد پستی ۱۰ رقم است.' }, // W9
       em_tel: { invalid: 'شمارهٔ تماس ضروری را کامل بنویسید.' }, // W9
-      guardian: { required: 'شمارهٔ پرونده یا ایمیل حساب ولی را بنویسید.' }, // W9
+      guardian: {
+        required: 'شمارهٔ پرونده یا ایمیل حساب ولی را بنویسید.', // W9
+        // (cr-9-T4, bug cr-8-audience-1-p3-1; WCAG 3.3.1, 3.3.3) names the field and what to do
+        invalid:
+          'حساب ولی: هیچ حساب بیماری با این شمارهٔ پرونده یا ایمیل نیست. آن را دوباره ببینید، یا برای بیمار حساب تازه بسازید.',
+      },
       consent: { required: 'برای ساختن پرونده، موافقت بیمار را تیک بزنید.' }, // W9
     },
     similarHeading: 'بیماری با مشخصات مشابه هست',
@@ -1479,7 +1484,11 @@ export const staffEn: StaffDict = {
       landline: { invalid: 'Write the landline with its area code.' },
       postal: { invalid: 'A postal code has 10 digits.' },
       em_tel: { invalid: 'Write the whole emergency contact number.' },
-      guardian: { required: 'Write the patient number or email of the guardian’s account.' },
+      guardian: {
+        required: 'Write the patient number or email of the guardian’s account.',
+        invalid:
+          'Guardian’s account: no patient account has this patient number or email. Check it, or create a new account for the patient instead.',
+      },
       consent: { required: 'To create the record, tick the patient’s agreement.' },
     },
     similarHeading: 'A patient with similar details already exists', // M

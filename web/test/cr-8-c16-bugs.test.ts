@@ -171,7 +171,8 @@ describe('cr-8-T43 (R81, BA-74; staff.fa.html#ask-admin, #my-reqs): raising a re
       const action = portalPaths.staff.adminRequests(lang)
       const del = /<details class="more raise">[\s\S]*?<\/details>/.exec(m)?.[0] ?? ''
       expect(del).toContain(r.askDelete)
-      expect(del).toContain(`action="${action}"`)
+      // (cr-9-T4, bug cr-8-accessibility-p2-1) the answer lands on its notice: #done
+      expect(del).toContain(`action="${action}#done"`)
       expect(del).toMatch(/<input type="hidden" name="patient" value="\d+"\/>/)
       expect(del).toContain('<input type="radio" name="kind" checked="" value="archive"/>')
       expect(del).toContain('<input type="radio" name="kind" value="delete"/>')
