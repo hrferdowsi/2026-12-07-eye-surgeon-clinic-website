@@ -40,7 +40,11 @@
       if (form.dataset.busy) return void e.preventDefault()
       if (!navigator.onLine) {
         e.preventDefault()
-        const t = form.querySelector('template[data-notice=offline]')
+        // (cr-9-T4, bug cr-8-audience-2-p1-4) a patient page holds one P11 template for all
+        // its forms
+        const t =
+          form.querySelector('template[data-notice=offline]') ||
+          document.querySelector('template[data-notice=offline]')
         if (!t) return
         const n = t.content.firstElementChild.cloneNode(true)
         n.setAttribute('data-js-notice', '')
@@ -70,8 +74,38 @@
     if (e.persisted) restore.splice(0).forEach((f) => f())
   })
 
+  // (cr-9-T4, bug cr-8-audience-2-p1-6; DS-66) The patient's time step one week at a time, as
+  // on the public booking page, with `hidden`, so what is hidden leaves the tab order. The week
+  // shown is the one holding the chosen time, else the reader's place, else the first.
+  $$('form[data-weeks]').forEach((form) => {
+    const weeks = $$('[data-pweek]', form)
+    if (weeks.length < 2) return
+    const show = (week) => weeks.forEach((w) => (w.hidden = w !== week))
+    const at = (el) => el && el.closest('[data-pweek]')
+    show(
+      at(form.querySelector('input[name=slot]:checked')) ||
+        at(form.contains(document.activeElement) ? document.activeElement : null) ||
+        weeks[0],
+    )
+    form.addEventListener('click', (e) => {
+      const a = e.target.closest('a[data-pager]')
+      if (!a) return
+      e.preventDefault()
+      const week = weeks[weeks.indexOf(at(a)) + (a.dataset.pager === 'next' ? 1 : -1)]
+      if (!week) return
+      show(week)
+      const h = week.querySelector('h3')
+      h.tabIndex = -1
+      h.focus()
+    })
+  })
+
   const active = document.activeElement
   if (active && active !== document.body) return
-  const target = document.querySelector('[data-focus], [aria-invalid=true]')
+  // (cr-9-T4, DS-88) A field the page names first (the first choice of a group in error) comes
+  // before the summary.
+  const target =
+    document.querySelector('[data-focus="field"]') ||
+    document.querySelector('[data-focus], [aria-invalid=true]')
   if (target) target.focus()
 })()
