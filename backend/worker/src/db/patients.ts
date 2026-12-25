@@ -432,7 +432,7 @@ export function nextVisitOf(
     db,
     `SELECT b.id, b.starts_at, b.ends_at, b.reason, b.doctor_id, d.title, d.name_fa, d.name_en
      FROM booking b JOIN doctor d ON d.id = b.doctor_id
-     WHERE b.patient_id = ?1 AND b.status = 'booked' AND b.starts_at > ?2
+     WHERE b.patient_id = ?1 AND b.status = 'booked' AND b.visit_state IS NULL AND b.starts_at > ?2
      ORDER BY b.starts_at LIMIT 1`,
     patientId,
     now,

@@ -107,6 +107,15 @@ describe('cr-8-T4: the guard of every portal path (P2, P6, P11)', () => {
     '/session/act/stop/',
   ]
 
+  const GET_ONLY = [
+    '/staff/',
+    '/staff/day/',
+    '/staff/day/2026-12-14/',
+    '/en/staff/',
+    '/portal/',
+    '/en/portal/visits/',
+  ]
+
   it('P6: without a live session every portal GET and POST answers 303 to sign-in in its language, no body, no-store, noindex', async () => {
     const t = await staffApp()
     for (const cookie of [undefined, 'session=unknown-value', `staff=anything`]) {
@@ -118,6 +127,11 @@ describe('cr-8-T4: the guard of every portal path (P2, P6, P11)', () => {
             headers: { ...SAME, 'content-type': FORM, ...(cookie ? { cookie } : {}) },
             ...(method === 'POST' ? { payload: 'csrf=x' } : {}),
           })
+          // (1.20.0, P2) A path that takes no POST answers 405 before the session is looked at.
+          if (method === 'POST' && GET_ONLY.includes(url)) {
+            expect(res.statusCode, `${method} ${url}`).toBe(405)
+            continue
+          }
           expect(res.statusCode, `${method} ${url}`).toBe(303)
           expect(res.headers.location).toBe(url.startsWith('/en/') ? '/en/sign-in/' : '/sign-in/')
           expect(res.body).toBe('')

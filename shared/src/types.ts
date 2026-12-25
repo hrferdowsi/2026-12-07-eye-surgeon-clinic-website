@@ -11,6 +11,7 @@ import type {
   PortalChromeVM,
   PortalFieldErrorCode,
   PortalFieldName,
+  PortalNotice,
   StaffRef,
 } from './portal-types.js'
 
@@ -152,6 +153,8 @@ export interface StaffChromeVM {
   /** Set on the first page after a correction or a deletion only (one-shot, held in the session,
    *  never in an address); web shows the design's notice with role="status". */
   done: 'corrected' | 'deleted' | null
+  /** (1.20.0, bug cr-8-accessibility-p3-1) On a staff page answered with a portal session (the day list after a staff booking, a check-in or a desk new record): the one-shot notice, drawn with role="status". Absent on cr-1 to cr-7 answers. */
+  notice?: PortalNotice | null
 }
 export interface StaffSignInVM { problem: 'wrong' | 'locked' | 'ended' | null; user: string }
 

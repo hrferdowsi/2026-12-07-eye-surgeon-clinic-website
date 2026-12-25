@@ -404,8 +404,11 @@ export function VisitsSection({
                     <PaymentLine v={v} w={w} />
                   </p>
                   {v.can.payment ? (
+                    // (cr-9-T4, bug cr-8-audience-1-p1-2) the day list's "Record payment" links
+                    // to its summary (#pay-{booking}): the browser opens the disclosure and puts
+                    // focus there; session.js does the same where a browser does not
                     <details className="more" open={pay.errors.length > 0 ? true : undefined}>
-                      <summary className="btn btn--quiet btn--s">
+                      <summary className="btn btn--quiet btn--s" id={`pay-${String(b.id)}`}>
                         {v.payment === null ? w.payment.record : w.payment.correct}
                       </summary>
                       <PaymentForm v={v} f={pay} w={w} csrf={vm.chrome.csrf} day={day} />

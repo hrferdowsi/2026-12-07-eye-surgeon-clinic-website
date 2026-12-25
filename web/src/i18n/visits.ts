@@ -72,6 +72,10 @@ export interface VisitsDict {
     followUpsNote: string
     followUpsNone: string
     kinds: { post_op: string; requested: string }
+    /** (cr-9-T4, DS-90, MK-50) Which check-up it is, and in "Check-ups due" with the operation's
+     *  date (only the four interval names take a date). */
+    intervals: Record<'day_1' | 'week_1' | 'month_1' | 'month_3', string>
+    ofOperation: (name: string, date: string) => string
     booked: (when: string) => string
     notBooked: string
     next: string
@@ -165,7 +169,15 @@ const fa: VisitsDict = {
     followUps: 'معاینه‌های پس از عمل',
     followUpsNote: 'پس از ثبت «عمل انجام شد»، این تاریخ‌ها پیشنهاد می‌شود.',
     followUpsNone: 'معاینه‌ای پیشنهاد نشده است.',
-    kinds: { post_op: 'پس از عمل', requested: 'قدم بعدی' },
+    kinds: { post_op: 'پس از عمل', requested: 'به درخواست پزشک' },
+    intervals: {
+      day_1: 'یک روز پس از عمل',
+      week_1: 'یک هفته پس از عمل',
+      month_1: 'یک ماه پس از عمل',
+      month_3: 'سه ماه پس از عمل',
+    },
+    // the kasra joins «عمل» with no space before it (marketing cr-9, row 3a)
+    ofOperation: (name, date) => `${name}\u0650 ${date}`,
     booked: (when) => `نوبت دارد: ${when}`,
     notBooked: 'نوبت ندارد',
     next: '«قدم بعدی» در صفحهٔ بیمار',
@@ -270,7 +282,14 @@ const en: VisitsDict = {
     followUps: 'Check-ups after the operation',
     followUpsNote: 'Once “Operated” is saved, these dates are proposed.',
     followUpsNone: 'No check-up is proposed.',
-    kinds: { post_op: 'After the operation', requested: 'Next step' },
+    kinds: { post_op: 'After the operation', requested: 'Asked for by the doctor' },
+    intervals: {
+      day_1: 'One day after the operation',
+      week_1: 'One week after the operation',
+      month_1: 'One month after the operation',
+      month_3: 'Three months after the operation',
+    },
+    ofOperation: (name, date) => `${name} of ${date}`,
     booked: (when) => `Booked: ${when}`,
     notBooked: 'No booking',
     next: '“Next step” on the patient’s page',

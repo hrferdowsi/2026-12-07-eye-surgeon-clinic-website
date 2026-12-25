@@ -305,6 +305,72 @@ async function usersWithPause() {
   return state
 }
 
+/** (D43, cr-8-performance-p1-1) The heaviest record sections at their worst case: a record with
+ *  100 conversation lines of about 300 characters (half by a patient login, some questions) and 50
+ *  general notes (the most the care section shows), read by the admin. */
+async function longRecord() {
+  // Lines name the bench login, which staffDiary makes anew: they go first.
+  await db.batch([db.prepare('DELETE FROM patient_message'), db.prepare('DELETE FROM note')])
+  const state = await staffDiary()
+  const now = Math.floor(NOW_MS / 1000)
+  let record = await db.prepare("SELECT id FROM patient WHERE name_key = 'benchlong'").first()
+  if (record === null) {
+    record = await db
+      .prepare(
+        `INSERT INTO patient (first_name, last_name, name_key, created_at)
+         VALUES ('سارا', 'نمونه', 'benchlong', ?1) RETURNING id`,
+      )
+      .bind(now)
+      .first()
+    const login = await db
+      .prepare(
+        `INSERT INTO login (sign_in, role, name_fa, name_en, password_hash, created_at)
+         VALUES ('3999999', 'patient', '', '', 'x', ?1) RETURNING id`,
+      )
+      .bind(now)
+      .first()
+    await db.batch([
+      db
+        .prepare('INSERT INTO issued_number (number, patient_id, issued_at) VALUES (?1, ?2, ?3)')
+        .bind('3999999', record.id, now),
+      db
+        .prepare(
+          `INSERT INTO login_patient (login_id, patient_id, relationship, created_at)
+           VALUES (?1, ?2, 'self', ?3)`,
+        )
+        .bind(login.id, record.id, now),
+    ])
+  }
+  const staff = await db.prepare("SELECT id FROM login WHERE sign_in = 'bench'").first()
+  const patient = await db.prepare("SELECT id FROM login WHERE sign_in = '3999999'").first()
+  const text = 'این یک پیام نمونه برای سنجش است و داده واقعی نیست. '.repeat(6).slice(0, 300)
+  await db.batch([
+    ...Array.from({ length: 100 }, (_, i) =>
+      db
+        .prepare(
+          `INSERT INTO patient_message (patient_id, author, is_question, text, created_at,
+             staff_read_at) VALUES (?1, ?2, ?3, ?4, ?5, ?5)`,
+        )
+        .bind(
+          record.id,
+          i % 2 === 0 ? staff.id : patient.id,
+          i % 10 === 0 ? 1 : 0,
+          text,
+          now - (100 - i) * 600,
+        ),
+    ),
+    ...Array.from({ length: 50 }, (_, i) =>
+      db
+        .prepare(
+          `INSERT INTO note (patient_id, kind, heading, text, author, created_at)
+           VALUES (?1, 'general', '', ?2, ?3, ?4)`,
+        )
+        .bind(record.id, text, staff.id, now - (50 - i) * 600),
+    ),
+  ])
+  return { ...state, pid: record.id }
+}
+
 const routes = [
   { name: 'GET / (static passthrough)', make: () => request('GET', '/') },
   { name: 'GET /booking/ (fa, 45 days)', make: () => request('GET', '/booking/') },
@@ -419,6 +485,18 @@ const routes = [
     make: (s) => request('GET', '/staff/admin/figures/', undefined, { cookie: s.cookie }),
   },
   {
+    name: 'GET record talk, long (staff)',
+    setup: longRecord,
+    make: (s) =>
+      request('GET', `/staff/patients/${String(s.pid)}/talk/`, undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'GET record care, 50 notes (staff)',
+    setup: longRecord,
+    make: (s) =>
+      request('GET', `/staff/patients/${String(s.pid)}/care/`, undefined, { cookie: s.cookie }),
+  },
+  {
     name: 'GET /staff/patients/new/ (staff)',
     setup: staffDiary,
     make: (s) => request('GET', '/staff/patients/new/', undefined, { cookie: s.cookie }),
@@ -428,7 +506,9 @@ const routes = [
 const at = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))]
 
 const results = []
-for (const route of routes) {
+// BENCH_ONLY=text measures only the routes whose name holds it.
+const only = process.env.BENCH_ONLY ?? ''
+for (const route of routes.filter((r) => r.name.includes(only))) {
   const state = route.setup ? await route.setup() : undefined
   const times = []
   const totals = []

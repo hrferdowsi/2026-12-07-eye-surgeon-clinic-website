@@ -35,7 +35,7 @@ import {
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
-import { RecordAdminForms, RecordRaiseForms } from '../admin/admin-2.js'
+import { RecordAdminForms, RecordArchived, RecordRaiseForms } from '../admin/admin-2.js'
 import { RecordFields } from './record-fields.js'
 import { CareSection, MessagesSection, PrivateSection, TalkSection } from './record-notes.js'
 import { PathSection } from './record-path.js'
@@ -562,6 +562,11 @@ export function StaffRecordPage({
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
       <RecordHead p={vm.patient} />
+      {/* (cr-9-T4, DS-64) an archived record says so in its head, with restore for the admin */}
+      <RecordArchived
+        vm={vm}
+        form={body.section === 'details' ? body.form : { values: {}, errors: [] }}
+      />
       <Sections vm={vm} />
       {body.section === 'details' ? (
         <>

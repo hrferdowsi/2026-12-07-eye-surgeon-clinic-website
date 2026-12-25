@@ -8,12 +8,57 @@
 // 3.3.1) Every signed-in portal page loads this script, so it also moves focus to what the page
 // marks with data-focus: a refused form's error summary, or the heading of a page that replaced
 // the one before (the cancel question). Not when the reader has already moved into the page.
+// (cr-9-T4, DS-64, bug cr-8-sit11-mobile-5) The admin's archive and delete ask once more in a
+// modal dialog: the question's form moves into it and back. "Keep it" or Escape closes it, with
+// focus back on the button. A refused one opens again at once. Without script the button opens
+// the same question in place.
+;(() => {
+  document.querySelectorAll('details[data-ask]').forEach((d) => {
+    const sum = d.querySelector('summary')
+    const form = d.querySelector('form')
+    const keep = form.querySelector('[data-ask-close]')
+    const dialog = document.createElement('dialog')
+    dialog.className = 'dialog'
+    dialog.setAttribute('role', 'alertdialog')
+    dialog.setAttribute('aria-labelledby', form.getAttribute('aria-labelledby'))
+    keep.hidden = false
+    keep.addEventListener('click', () => dialog.close())
+    dialog.addEventListener('close', () => {
+      d.append(form)
+      dialog.remove()
+      sum.focus()
+    })
+    const open = () => {
+      d.open = false
+      dialog.append(form)
+      document.body.append(dialog)
+      dialog.showModal()
+      form.querySelector('.errsum, textarea').focus()
+    }
+    sum.addEventListener('click', (e) => {
+      e.preventDefault()
+      open()
+    })
+    if (d.open) open()
+  })
+})()
+// (cr-9-T4, DS-88) A field the page names (the first choice of a group in error) comes first.
+// (bug cr-8-audience-1-p1-2) The day list's "Record payment" lands on the summary of the visit's
+// payment disclosure, #pay-{booking}: it opens, with focus there.
 ;(() => {
   const active = document.activeElement
   if (active && active !== document.body) return
-  const target = document.querySelector(
-    '[data-focus="summary"], [data-focus="problem"], [data-focus="heading"], [data-focus]',
-  )
+  const $ = (sel) => document.querySelector(sel)
+  const pay = /^#pay-\d+$/.test(location.hash) && $(`summary${location.hash}`)
+  if (pay && !$('[data-focus]')) {
+    pay.parentElement.open = true
+    return void pay.focus()
+  }
+  // (bug cr-8-accessibility-p2-1) a send that kept the page lands on its notice, #done
+  const target =
+    (location.hash === '#done' && $('#done')) ||
+    $('[data-focus="field"]') ||
+    $('[data-focus="summary"], [data-focus="problem"], [data-focus="heading"], [data-focus]')
   if (!target) return
   if (
     !target.hasAttribute('tabindex') &&

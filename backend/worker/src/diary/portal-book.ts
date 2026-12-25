@@ -34,6 +34,7 @@ import { dayOf, daysOf } from './calendar.js'
 import { calendarOf, routineCalendar, type DoctorCal } from './doctors.js'
 import { slotSecondsOf } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
+import { bookNextFollowUpStatement } from './pathway.js'
 
 /** R91: the calendar a reason books, or null (routine with no optometrist hours: phone). */
 export async function routedCalendar(
@@ -192,6 +193,10 @@ export async function portalBook(
           rows,
         ),
         ...input.after(rows.length),
+        // R94 (1.20.0): a check-up booking takes the person's open follow-up.
+        ...(input.reason === 'post-op'
+          ? rows.map((r) => bookNextFollowUpStatement(db, r.patient_id, r.view_key))
+          : []),
       ])
       made = inserted?.meta.changes ?? 0
     } catch (err) {

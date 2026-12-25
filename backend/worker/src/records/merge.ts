@@ -114,25 +114,25 @@ export function archiveStatement(
 
 /** The admin request this acts on, marked done with its event, only when the change it asked for
  *  is in place (`merged`: the other record now points at the kept one; `archived`: the record's
- *  archived_at is `at`, or null for a restore; `deleted`: its deleted_at is `at`). Two
- *  statements, after the change. */
+ *  archived_at is `at`; `deleted`: its deleted_at is `at`). Two statements, after the change.
+ *  (1.20.0, bug cr-8-sit11-pen-01) With `guarded`, the statement right before them must have
+ *  written its row, so a change that lost (409) marks nothing done. */
 export function requestDoneStatements(
   db: D1Database,
   requestId: number,
   w: { at: number; author: number; actingAdmin: number | null },
   done:
     | { merged: { id: number; into: number } }
-    | { archived: { id: number; at: number | null } }
+    | { archived: { id: number; at: number } }
     | { deleted: { id: number; at: number } },
+  guarded = false,
 ): D1PreparedStatement[] {
   const [check, a, b] =
     'merged' in done
       ? ['merged_into = ?5', done.merged.id, done.merged.into]
       : 'deleted' in done
         ? ['deleted_at = ?5', done.deleted.id, done.deleted.at]
-        : done.archived.at === null
-          ? ['archived_at IS NULL AND ?5 IS NULL', done.archived.id, null]
-          : ['archived_at = ?5', done.archived.id, done.archived.at]
+        : ['archived_at = ?5', done.archived.id, done.archived.at]
   // (bug cr-8-sit9-pen-01) Only a request that asked for this action on this record. After the
   // merge's own statements a merge request of the two records names the kept one twice.
   const asked =
@@ -146,7 +146,8 @@ export function requestDoneStatements(
       .prepare(
         `UPDATE admin_request SET status = 'done', decided_at = ?2, decided_by = ?3
          WHERE id = ?1 AND status = 'open' AND ${asked}
-           AND EXISTS (SELECT 1 FROM patient WHERE id = ?4 AND ${check})`,
+           AND EXISTS (SELECT 1 FROM patient WHERE id = ?4 AND ${check})
+           ${guarded ? 'AND changes() = 1' : ''}`,
       )
       .bind(requestId, w.at, w.author, a, b),
     db
@@ -159,8 +160,9 @@ export function requestDoneStatements(
 }
 
 /** (Bug cr-8-sit9-pen-01) True when `req` is an open request that asked for this action on
- *  these records: archive and restore an `archive` request, delete a `delete` request, both for
- *  the record; merge a `merge` request naming the two records in either order. */
+ *  these records: archive an `archive` request, delete a `delete` request, both for the record;
+ *  merge a `merge` request naming the two records in either order. (1.20.0, bug
+ *  cr-8-sit11-pen-01) No request asks for a restore. */
 export function requestAnswers(
   req: AdminRequestRow | null,
   action:
@@ -176,9 +178,7 @@ export function requestAnswers(
         (req.patient_id === other && req.other_patient_id === keep))
     )
   }
-  return (
-    req.kind === (action.op === 'delete' ? 'delete' : 'archive') && req.patient_id === action.id
-  )
+  return action.op !== 'restore' && req.kind === action.op && req.patient_id === action.id
 }
 
 /** The admin's reason for an archive, restore or delete (R64; change request

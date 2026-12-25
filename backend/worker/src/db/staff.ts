@@ -530,8 +530,8 @@ export interface ChromeCounts {
  *  requests. One read. (Bug cr-8-sit10-performance-1, migration 0012) Each count reads about the
  *  rows it counts: the login's `staff_unread` rows; the partial index of unread patients' replies
  *  (a staff line is read when written, so only patients' replies wait); `follow_up_badge`.
- *  (Bug cr-8-sit8-functional-3; portal-account-states decision 3, R81, R83) Requests as `role` may see them: the admin every open one; the assistant change requests and
- *  their own other requests; a doctor their own. */
+ *  (Bug cr-8-sit8-functional-3; portal-account-states decision 3, R81, R83) Requests as `role` may see them: the admin every open one; the assistant change requests only.
+ *  (1.20.0, bug cr-8-audience-1-p1-6) `adminRequests` is the admin's only, 0 for other roles. */
 export async function chromeCounts(
   db: D1Database,
   loginId: number,
@@ -548,7 +548,7 @@ export async function chromeCounts(
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind = 'detail_change'
           AND ?3 IN ('admin', 'assistant')) AS changeRequests,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change'
-          AND (?3 = 'admin' OR raised_by = ?1)) AS adminRequests,
+          AND ?3 = 'admin') AS adminRequests,
        (SELECT count(*) FROM follow_up INDEXED BY follow_up_badge WHERE booking_id IS NULL
           AND cleared_at IS NULL AND due_on <= ?2) AS followUpsDue,
        (SELECT count(*) FROM request WHERE status = 'new') AS callRequests`,

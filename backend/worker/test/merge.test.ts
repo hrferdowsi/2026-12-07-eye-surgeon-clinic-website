@@ -97,7 +97,7 @@ describe('cr-8-T34: merge (R63, BA-55)', () => {
     expect(
       (await admin.post('/staff/admin/merge/compare/', { keep: keepNo, other: '9999999' }))
         .statusCode,
-    ).toBe(404)
+    ).toBe(422)
     expect(
       (await admin.post('/staff/admin/merge/compare/', { keep: keepNo, other: keepNo })).statusCode,
     ).toBe(409)

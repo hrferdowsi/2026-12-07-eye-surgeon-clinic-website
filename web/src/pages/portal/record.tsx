@@ -78,7 +78,13 @@ export function PortalRecordPage({
           </ol>
         )}
         <Summary p={p} errors={errors} prefix="r" />
-        <form className="write" method="post" action={portalPaths.portal.reply(lang)} noValidate>
+        <form
+          data-account=""
+          className="write"
+          method="post"
+          action={`${portalPaths.portal.reply(lang)}#done`}
+          noValidate
+        >
           <Csrf value={vm.chrome.csrf} />
           <div className="field">
             <label className="label" htmlFor="r-text">

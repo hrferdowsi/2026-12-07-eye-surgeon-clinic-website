@@ -26,6 +26,7 @@ import {
   type PortalVisitsVM,
   type RecordDetailsVM,
   type Relationship,
+  type StaffRef,
   jalaliOf,
   tehranDate,
   paths,
@@ -35,6 +36,7 @@ import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
 import { formatPhone, telHref } from '../../format.js'
 import {
+  Count,
   Csrf,
   OfficeTel,
   PatientNo,
@@ -124,7 +126,7 @@ function People({ p, vm, back }: { p: Page; vm: PortalBaseVM; back: Back }): Rea
             </li>
           ) : (
             <li key={c.id}>
-              <form method="post" action={portalPaths.portal.switchPerson(lang)}>
+              <form data-account="" method="post" action={portalPaths.portal.switchPerson(lang)}>
                 <Csrf value={vm.chrome.csrf} />
                 <input type="hidden" name="patient" value={String(c.id)} />
                 <input type="hidden" name="back" value={back} />
@@ -171,6 +173,14 @@ export function Frame({
         <People p={p} vm={vm} back={back} />
         {children}
       </div>
+      {/* (cr-9-T4, bug cr-8-audience-2-p1-4) P11: account.js puts this at the top of a form
+          sent while offline, on the same page, so what was typed stays */}
+      <template data-notice="offline">
+        <div className="notice notice--danger" role="alert">
+          <Icon name="alert" />
+          <p>{p.t.offline}</p>
+        </div>
+      </template>
     </PortalFrame>
   )
 }
@@ -246,6 +256,21 @@ function nextStepOf(p: Page, n: PortalHomeVM['nextStep']) {
   return { dueOn: n.dueOn, note: n.note, surgery: n.surgery, place, line }
 }
 
+/** (cr-9-T4, DS-89; marketing cr-9 MK-50) Who asked, as the patient reads it: a doctor by title
+ *  and surname, anyone else by name with the office. */
+export function askedBy(p: Page, who: StaffRef): string {
+  if (who.role === 'doctor' && who.title !== 'optometrist') {
+    const bare = who.name.replace(/^(دکتر|Dr\.?)\s+/u, '').trim()
+    return p.t.drShort(bare.split(/\s+/u).at(-1) ?? bare)
+  }
+  return p.t.officeWho(who.name)
+}
+/** (DS-89) The quoted question: whole up to 200 characters, else its first 200 and "…". */
+export const quote = (text: string): string => {
+  const chars = Array.from(text)
+  return chars.length <= 200 ? text : `${chars.slice(0, 200).join('')}…`
+}
+
 export function PortalHomePage({
   ctx,
   vm,
@@ -307,10 +332,32 @@ export function PortalHomePage({
               className={vm.questionsWaiting > 0 ? 'pcard pcard--key' : 'pcard'}
               aria-labelledby="h-q"
             >
-              <h2 id="h-q">{t.questions}</h2>
+              <h2 id="h-q">
+                {t.questions}
+                {vm.questionsWaiting > 0 ? (
+                  <>
+                    {' '}
+                    <Count n={vm.questionsWaiting} lang={lang} />
+                  </>
+                ) : null}
+              </h2>
               {vm.questionsWaiting > 0 ? (
                 <>
-                  <p>{t.questionsWaiting(v.n(vm.questionsWaiting))}</p>
+                  {/* (cr-9-T4, DS-89, BA-70, BA-89; state P14) the oldest question quoted,
+                      who asked it, and how many more; its text only here and on the record */}
+                  {vm.question == null ? (
+                    <p>{t.questionsWaiting(v.n(vm.questionsWaiting))}</p>
+                  ) : (
+                    <p>
+                      <b>
+                        <bdi>{t.asked(askedBy(p, vm.question.author))}</bdi>
+                      </b>{' '}
+                      <bdi dir="auto">{quote(vm.question.text)}</bdi>
+                    </p>
+                  )}
+                  {vm.question != null && vm.questionsWaiting > 1 ? (
+                    <p className="small soft">{t.andMore(v.n(vm.questionsWaiting - 1))}</p>
+                  ) : null}
                   <div className="btn-row">
                     <a className="btn btn--s" href={portalPaths.portal.record(lang)}>
                       {t.answer}
@@ -409,7 +456,12 @@ function Satisfaction({
   const { t, v, lang } = p
   const w = t.satisfaction
   return (
-    <form className="pcard" method="post" action={portalPaths.portal.satisfaction(lang)}>
+    <form
+      data-account=""
+      className="pcard"
+      method="post"
+      action={portalPaths.portal.satisfaction(lang)}
+    >
       <Csrf value={vm.chrome.csrf} />
       <input type="hidden" name="booking" value={String(s.bookingId)} />
       <fieldset className="field">
@@ -495,7 +547,7 @@ export function PortalVisitsPage({
                 </div>
                 <div className="row__act">
                   {x.cancellable ? (
-                    <form method="post" action={portalPaths.portal.cancel(lang)}>
+                    <form data-account="" method="post" action={portalPaths.portal.cancel(lang)}>
                       <Csrf value={vm.chrome.csrf} />
                       <input type="hidden" name="booking" value={String(x.bookingId)} />
                       <button className="btn btn--line btn--s" type="submit">
@@ -583,7 +635,12 @@ export function PortalCancelPage({
           </div>
         </>
       ) : (
-        <form className="stack" method="post" action={portalPaths.portal.cancel(lang)}>
+        <form
+          data-account=""
+          className="stack"
+          method="post"
+          action={portalPaths.portal.cancel(lang)}
+        >
           <Csrf value={vm.chrome.csrf} />
           <input type="hidden" name="booking" value={String(vm.visit.bookingId)} />
           <input type="hidden" name="confirm" value="yes" />
@@ -1021,7 +1078,13 @@ export function PortalChangePage({
     <Frame p={p} vm={vm} section="details" back="details">
       <h1>{heading(p, vm, t.changeHeading)}</h1>
       {vm.form.problem === null ? null : <Problem text={t.changeProblems[vm.form.problem]} />}
-      <form className="form" method="post" action={portalPaths.portal.change(lang)} noValidate>
+      <form
+        data-account=""
+        className="form"
+        method="post"
+        action={portalPaths.portal.change(lang)}
+        noValidate
+      >
         <Csrf value={vm.chrome.csrf} />
         <Summary p={p} errors={vm.form.errors} prefix="c" />
         <p className="sees">
@@ -1123,13 +1186,22 @@ export function PortalAddPersonPage({
   const { t, v, lang } = p
   const r = v.t.record
   const f: F = { prefix: 'a', values: vm.form.values, errors: vm.form.errors }
-  const chosen = valOf(f, 'rel', 'guardian')
+  // (cr-9-T4, DS-88, BA-57; bug cr-8-audience-2-p2-1) no relationship is chosen when the form
+  // opens; one must be (state P13)
+  const chosen = valOf(f, 'rel', '')
   const relErr = errOf(f, 'rel')
+  const onlyRel = relErr !== undefined && vm.form.errors.length === 1
   return (
     <Frame p={p} vm={vm} section="home" back="home">
       <h1>{t.addHeading}</h1>
       {vm.form.problem === null ? null : <Problem text={t.addProblems[vm.form.problem]} />}
-      <form className="form" method="post" action={portalPaths.portal.addPerson(lang)} noValidate>
+      <form
+        data-account=""
+        className="form"
+        method="post"
+        action={portalPaths.portal.addPerson(lang)}
+        noValidate
+      >
         <Csrf value={vm.chrome.csrf} />
         <input type="hidden" name="form_token" value={vm.form.token} />
         <Summary p={p} errors={vm.form.errors} prefix="a" />
@@ -1141,15 +1213,25 @@ export function PortalAddPersonPage({
         <Birth p={p} f={f} required />
         <fieldset
           className="field"
-          id="a-rel"
-          tabIndex={relErr === undefined ? undefined : -1}
+          id="a-rel-g"
           aria-describedby={relErr === undefined ? undefined : 'a-rel-e'}
         >
           <legend className="label">{t.relLegend}</legend>
           <div className="choices choices--row">
-            {ADD_RELS.map(([card, rel]) => (
+            {ADD_RELS.map(([card, rel], i) => (
               <label className="choice" key={rel}>
-                <input type="radio" name="rel" value={rel} defaultChecked={chosen === rel} />
+                {/* the summary's link and the page's focus land on the first choice (P13) */}
+                {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
+                <input
+                  type="radio"
+                  name="rel"
+                  value={rel}
+                  id={i === 0 ? 'a-rel' : undefined}
+                  required
+                  defaultChecked={chosen === rel}
+                  aria-invalid={relErr === undefined ? undefined : true}
+                  data-focus={i === 0 && onlyRel ? 'field' : undefined}
+                />
                 {t.rels[card]}
               </label>
             ))}

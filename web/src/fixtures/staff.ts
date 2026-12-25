@@ -14,6 +14,7 @@ import {
   type FormState,
   type PatientRowVM,
   type PortalChromeVM,
+  type PortalNotice,
   type RequestRowVM,
   type SiteConfig,
   type StaffChromeVM,
@@ -58,6 +59,8 @@ export interface ChromeExtra {
   bookingsPaused?: boolean
   requestsPaused?: boolean
   done?: StaffChromeVM['done']
+  /** (cr-9-T4, 1.20.0) the one-shot notice of a staff page (a staff booking: `booked`) */
+  notice?: PortalNotice | null
 }
 export type ChromeOf = (extra?: ChromeExtra) => AnyStaffChrome
 
@@ -137,6 +140,7 @@ const cr7Chrome: ChromeOf = (extra = {}): StaffChromeVM => ({
   requestsPaused: false,
   done: null,
   ...extra,
+  notice: extra.notice ?? null,
 })
 
 const at = (date: string, hhmm: string) => {
@@ -420,6 +424,12 @@ export function staffStates(
       id: 'day-corrected',
       label: 'W13: after a correction',
       render: (r) => r.staff.day(day(mixed, { chrome: chrome({ done: 'corrected' }) })),
+    },
+    {
+      id: 'day-booked',
+      label:
+        'cr-9-T4, bug cr-8-accessibility-p3-1 (1.20.0): the day list after a staff booking, notice booked, focus on the h1',
+      render: (r) => r.staff.day(day(mixed, { chrome: chrome({ notice: 'booked' }) })),
     },
     {
       id: 'day-deleted',
@@ -798,7 +808,7 @@ export function portalStaffChromeOf(
       counts: base.counts === null ? null : { ...base.counts, callRequests: newRequests },
       bookingsPaused: extra.bookingsPaused ?? false,
       requestsPaused: extra.requestsPaused ?? false,
-      notice: done === 'deleted' ? 'deleted' : null,
+      notice: extra.notice ?? (done === 'deleted' ? 'deleted' : null),
       username: base.me.signIn,
       newRequests,
       done,
@@ -855,6 +865,28 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
       id: 'record-new',
       label: 'cr-8-T15a, S44 (R60): create a record, empty',
       render: (r) => r.staffPortal.newPatient(empty),
+    },
+    {
+      id: 'record-new-guardian-invalid',
+      label:
+        'cr-9-T4, bug cr-8-audience-1-p3-1: a guardian account that is not found (invalid), the text kept',
+      render: (r) =>
+        r.staffPortal.newPatient({
+          ...empty,
+          form: {
+            token: 'fixture-token-new-record-3',
+            values: {
+              first: 'کیان',
+              last: 'نادری',
+              tel: '09120001234',
+              login: 'guardian',
+              guardian: 'Maryam',
+              consent: 'yes',
+            },
+            errors: [{ field: 'guardian', code: 'invalid' }],
+            problem: null,
+          },
+        }),
     },
     {
       id: 'record-new-desk',
@@ -1044,6 +1076,41 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
       label: 'cr-8-T40 part 2, R64, BA-56: the admin’s archive and delete forms on the details',
       render: (r) => r.staffPortal.record(vm('admin', adminDetails({}))),
     },
+    // (cr-9-T4, DS-64; bugs cr-8-sit11-mobile-5, -functional-2) the head of an archived record,
+    // and a refused `request` drawn on its own action
+    {
+      id: 'record-details-admin-archived',
+      label: 'cr-9-T4, DS-64: an archived record, its head with "Bring the record back" (admin)',
+      render: (r) =>
+        r.staffPortal.record({
+          ...vm('admin', adminDetails({})),
+          patient: { ...patient, archived: true },
+        }),
+    },
+    {
+      id: 'record-details-archived',
+      label: 'cr-9-T4, DS-64: an archived record as the assistant sees it: the notice, no restore',
+      render: (r) =>
+        r.staffPortal.record({
+          ...vm('assistant', adminDetails({})),
+          patient: { ...patient, archived: true },
+        }),
+    },
+    {
+      id: 'record-details-admin-request-refused',
+      label:
+        'cr-9-T4, bug cr-8-sit11-functional-2 (1.20.0): an archive citing a request already answered (422 request invalid, op)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'admin',
+            adminDetails({
+              values: { op: 'archive', reason: 'x y', sure: 'yes', request: '7' },
+              errors: [{ field: 'request', code: 'invalid' }],
+            }),
+          ),
+        ),
+    },
     {
       id: 'record-details-admin-refused',
       label: 'cr-8-T40 part 2: a delete sent without reason or “I am sure” (422)',
@@ -1230,6 +1297,31 @@ function noteStates(
     ...extra,
   })
   const empty = formOf()
+  /** (cr-9-T4, DS-92) `count` conversation lines from id `first`, oldest first, from `start`
+   *  every `hours` hours, the patient and the office in turn. */
+  const talkLines = (first: number, count: number, start: string, hours: number) =>
+    Array.from({ length: count }, (_, i) => {
+      const fromPatient = i % 2 === 1
+      return {
+        id: first + i,
+        at: new Date(new Date(start).getTime() + i * hours * 3_600_000)
+          .toISOString()
+          .replace(/\.000Z$/, 'Z'),
+        author: fromPatient
+          ? {
+              login: { id: 41, patient: true as const, name: `${patient.first} ${patient.last}` },
+              actingAdmin: null,
+            }
+          : by(sec),
+        fromPatient,
+        mine: !fromPatient,
+        isQuestion: false,
+        answered: false,
+        text: `${fa ? 'پیام' : 'Line'} ${String(first + i)}`,
+        edited: false,
+        withdrawn: false,
+      }
+    })
   const vm = (who: 'assistant' | 'drFerdousi', body: StaffRecordVM['body']): StaffRecordVM => ({
     chrome: chromeOf(who),
     patient,
@@ -1597,6 +1689,68 @@ function noteStates(
           }),
         ),
     },
+    // (cr-9-T4, DS-92, D43; 1.20.0 body.earlier, body.older) the newest 50 lines with older
+    // ones before them, and the earlier pages
+    {
+      id: 'record-talk-more',
+      label: 'cr-9-T4, DS-92: the 50 newest lines, older ones exist: "Earlier messages"',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: empty,
+            messages: talkLines(400, 50, '2026-10-01T06:00:00Z', 26),
+            shared: [],
+            earlier: 400,
+          }),
+        ),
+    },
+    {
+      id: 'record-talk-older',
+      label:
+        'cr-9-T4, DS-92 state S13: an earlier page across the Persian new year (both dates with a year on the Persian page), more before it',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: empty,
+            messages: talkLines(350, 50, '2026-02-01T06:00:00Z', 24),
+            shared: [],
+            earlier: 350,
+            older: true,
+          }),
+        ),
+    },
+    {
+      id: 'record-talk-oldest',
+      label: 'cr-9-T4, DS-92 state S13: the earliest page, all lines of one day, nothing before it',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: empty,
+            messages: talkLines(300, 3, '2026-09-25T05:00:00Z', 1),
+            shared: [],
+            earlier: null,
+            older: true,
+          }),
+        ),
+    },
+    {
+      id: 'record-talk-older-year',
+      label: 'cr-9-T4, DS-92: an earlier page within one year (the year once, at the end)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: empty,
+            messages: talkLines(320, 4, '2026-09-25T05:00:00Z', 24 * 20),
+            shared: [],
+            earlier: 300,
+            older: true,
+          }),
+        ),
+    },
     {
       id: 'record-talk-empty',
       label: 'cr-8-T35: nothing said and nothing shared yet',
@@ -1790,6 +1944,20 @@ function noteStates(
           messages: thread.map((m) => ({ ...m, patient })),
         }),
     },
+    {
+      id: 'staff-thread-refused-typed',
+      label:
+        'cr-9-T4, bug cr-8-accessibility-p1-5 (1.20.0): a refused reply is the thread again, the text kept beside its error',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: chromeOf('assistant'),
+          form: formOf({
+            values: { thread: '1', text: 'REPLY-KEPT ' + 'ب'.repeat(40) },
+            errors: [{ field: 'text', code: 'too_long' }],
+          }),
+          messages: thread.map((m) => ({ ...m, patient })),
+        }),
+    },
     // (cr-8-T36, S53, S54, S58; DS-77, DS-85) the visits with their money, the pathway, and the
     // check-ups due
     ...moneyStates(config, lang, vm, by, dr, sec, admin, patient, formOf),
@@ -1909,20 +2077,33 @@ function moneyStates(
     },
   ]
   const followUps: [FollowUpVM, FollowUpVM, FollowUpVM] = [
+    // (cr-9-T4, DS-90; 1.20.0) which check-up, counted from the operation of 19 December 2026
     {
       id: 71,
       kind: 'post_op',
       dueOn: '2026-12-20',
       note: '',
       booking: { id: 990, startsAt: at('2026-12-20', '16:00') },
+      interval: 'day_1',
+      operatedOn: '2026-12-19',
     },
-    { id: 72, kind: 'post_op', dueOn: '2026-12-26', note: '', booking: null },
+    {
+      id: 72,
+      kind: 'post_op',
+      dueOn: '2026-12-26',
+      note: '',
+      booking: null,
+      interval: 'week_1',
+      operatedOn: '2026-12-19',
+    },
     {
       id: 73,
       kind: 'requested',
       dueOn: '2027-01-09',
       note: fa ? 'قطره را تا آن روز ادامه دهید.' : 'Keep using the drops until then.',
       booking: null,
+      interval: null,
+      operatedOn: null,
     },
   ]
   const pathBody = (
@@ -2083,6 +2264,47 @@ function moneyStates(
             },
           ],
         }),
+    },
+    {
+      id: 'staff-follow-ups-names',
+      label:
+        'cr-9-T4, DS-90 (MK-50 row 3a): each check-up named, with the operation’s date and its year only in another year of the page’s calendar',
+      render: (r) => {
+        const row = (
+          id: number,
+          dueOn: string,
+          interval: NonNullable<FollowUpVM['interval']> | null,
+          operatedOn: string | null,
+          kind: FollowUpVM['kind'] = 'post_op',
+        ) => ({
+          id,
+          kind,
+          dueOn,
+          note: '',
+          booking: null,
+          interval,
+          operatedOn,
+          patient,
+          doctor: dr,
+        })
+        return r.staffPortal.followUps({
+          chrome,
+          items: [
+            // the same year in both calendars: no year
+            row(81, '2026-12-26', 'week_1', '2026-12-19'),
+            // another Gregorian year, the same Jalali year (1404): the year on the English page only
+            row(82, '2026-01-04', 'week_1', '2025-12-28'),
+            // another Jalali year (1404, 1405), the same Gregorian year: the year on the Persian page only
+            row(83, '2026-04-14', 'month_1', '2026-03-15'),
+            // no interval: the plain label, never a date
+            row(84, '2026-12-27', null, '2026-12-01'),
+            // the operation's date unknown: the interval name alone
+            row(85, '2026-12-27', 'month_3', null),
+            // asked for by the doctor: never a date
+            row(86, '2026-12-29', null, null, 'requested'),
+          ],
+        })
+      },
     },
     {
       id: 'staff-follow-ups-empty',

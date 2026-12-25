@@ -60,11 +60,16 @@ export function authorOf(
   lang: CoreLang,
   login: number,
   actingAdmin: number | null,
+  record = '',
 ): AuthorVM {
   const ref = (id: number): StaffRef | { id: number; patient: true; name: string } => {
     const p = people.get(id)
-    const name = p === undefined ? '' : (lang === 'fa' ? p.name_fa : p.name_en) || p.sign_in
-    if (p === undefined || p.role === 'patient') return { id, patient: true, name }
+    // (1.20.0, bug cr-8-audience-2-p1-5, DS-74) A patient is a person: the login's own record,
+    // else `record`, the one the line was written on; never the sign-in number.
+    if (p === undefined || p.role === 'patient') {
+      return { id, patient: true, name: p?.person ?? record }
+    }
+    const name = (lang === 'fa' ? p.name_fa : p.name_en) || p.sign_in
     return { id, name, role: p.role, title: p.title }
   }
   const admin = actingAdmin === null ? null : ref(actingAdmin)
@@ -121,11 +126,15 @@ export async function requestVMs(
       { id: p.id, number: p.number, first: p.first_name, last: p.last_name },
     ]),
   )
+  const recordName = (id: number | null) => {
+    const p = id === null ? undefined : byPatient.get(id)
+    return p === undefined ? '' : `${p.first} ${p.last}`.trim()
+  }
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind,
     status: r.status,
-    raisedBy: authorOf(byLogin, lang, r.raised_by, r.acting_admin),
+    raisedBy: authorOf(byLogin, lang, r.raised_by, r.acting_admin, recordName(r.patient_id)),
     at: instant(r.created_at),
     patient: r.patient_id === null ? null : (byPatient.get(r.patient_id) ?? null),
     otherPatient: r.other_patient_id === null ? null : (byPatient.get(r.other_patient_id) ?? null),
@@ -136,7 +145,7 @@ export async function requestVMs(
       .filter((e) => e.request_id === r.id)
       .map((e) => ({
         at: instant(e.at),
-        by: authorOf(byLogin, lang, e.author, e.acting_admin),
+        by: authorOf(byLogin, lang, e.author, e.acting_admin, recordName(r.patient_id)),
         event: e.action === 'done' || e.action === 'declined' ? e.action : 'raised',
       })),
     can: { decide: r.status === 'open' && canDecide(r) },

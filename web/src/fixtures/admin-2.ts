@@ -40,6 +40,19 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
   const mother = { id: 11, number: PATIENT_NUMBERS.mother, ...PORTAL_NAMES.mother }
   const son = { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son }
   const by = (login: StaffRef) => ({ login, actingAdmin: null })
+  /** (cr-9-T4) The record 42 a refused raise form names (1.20.0 `subject`). */
+  const subject42: PatientRowVM = {
+    ...mother,
+    id: 42,
+    birthYear: 1982,
+    tel: null,
+    matched: [],
+    verified: true,
+    possibleDuplicate: false,
+    archived: false,
+    stage: 'none',
+    allergy: false,
+  }
   const patientBy = {
     login: { id: 41, patient: true as const, name: `${mother.first} ${mother.last}` },
     actingAdmin: null,
@@ -276,6 +289,37 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
       fields: ['address', 'postal'],
       reason: null,
     },
+    // (cr-9-T4, bug cr-8-sit11-mobile-6) decision and kind values are words, never the stored code
+    {
+      at: '2026-12-12T12:50:00Z',
+      actor: boss,
+      actingAdmin: null,
+      action: 'admin_request_decide',
+      patient: PATIENT_NUMBERS.mother,
+      targetLogin: null,
+      fields: ['declined'],
+      reason: null,
+    },
+    {
+      at: '2026-12-12T12:45:00Z',
+      actor: boss,
+      actingAdmin: null,
+      action: 'admin_request_decide',
+      patient: PATIENT_NUMBERS.mother,
+      targetLogin: null,
+      fields: ['done', 'address'],
+      reason: null,
+    },
+    {
+      at: '2026-12-12T12:40:00Z',
+      actor: sec,
+      actingAdmin: null,
+      action: 'admin_request_raise',
+      patient: PATIENT_NUMBERS.mother,
+      targetLogin: null,
+      fields: ['delete'],
+      reason: null,
+    },
     {
       at: '2026-12-12T12:32:00Z',
       actor: { id: 41, patient: true, name: `${mother.first} ${mother.last}` },
@@ -433,6 +477,24 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
               { field: 'reason', code: 'required' },
             ],
           }),
+          // (cr-9-T4, bug cr-8-audience-1-p2-2; 1.20.0) the record the form is about
+          subject: subject42,
+        }),
+    },
+    {
+      id: 'own-requests-delete-refused',
+      label:
+        'cr-9-T4, bug cr-8-audience-1-p2-2 (1.20.0 subject): a delete asked with no reason (422), the form names the record',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: assistant,
+          items: items.map((x) => ({ ...x, can: { decide: false } })),
+          filter: noFilter,
+          form: form({
+            values: { kind: 'delete', patient: '42', reason: '' },
+            errors: [{ field: 'reason', code: 'required' }],
+          }),
+          subject: subject42,
         }),
     },
     {
@@ -521,6 +583,25 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
       label: 'cr-8-T40 part 2, R63: choose the two records',
       render: (r) =>
         r.admin.merge({ ...mergeBase, step: 'choose', keep: null, other: null, form: mform() }),
+    },
+    {
+      id: 'admin-merge-choose-refused',
+      label:
+        'cr-9-T4, bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2 (1.20.0 422): one number empty, one unknown, kept',
+      render: (r) =>
+        r.admin.merge({
+          ...mergeBase,
+          step: 'choose',
+          keep: null,
+          other: null,
+          form: mform({
+            values: { keep: '', other: '9999999' },
+            errors: [
+              { field: 'keep', code: 'required' },
+              { field: 'other', code: 'invalid' },
+            ],
+          }),
+        }),
     },
     {
       id: 'admin-merge-same',

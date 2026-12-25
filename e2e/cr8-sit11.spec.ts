@@ -65,6 +65,11 @@ async function seenVisit(patient: number) {
   return b
 }
 
+/** DS-64: the one button of the record's page that asks "archive" or "delete" once more (a
+ *  disclosure's summary, so it has no button role in every browser). */
+const askButton = (page: Page, name: string) =>
+  page.locator('summary').filter({ hasText: new RegExp(`^${name}$`) })
+
 const requestBy = (reason: string) =>
   sql(`SELECT id, status FROM admin_request WHERE reason = ${q(reason)}`)[0]
 
@@ -94,13 +99,21 @@ for (const view of VIEWS) {
     expect(await sideways(page)).toBe(0)
 
     await entry.getByRole('link', { name: 'Archive or delete' }).click()
-    const form = page.getByRole('form', { name: 'Archive the record' })
-    await form.getByRole('button', { name: 'Archive the record' }).click()
+    await expect(page).toHaveURL(/\/details\//)
+    // DS-64: one button, which asks once more in a dialog (the page's script, so wait for it)
+    await page.waitForLoadState('load')
+    await askButton(page, 'Archive the record').click()
+    const dialog = page.getByRole('alertdialog')
+    await dialog.getByRole('button', { name: 'Archive it' }).click()
     await expect(page.getByRole('alert')).toContainText('Write the reason.')
-    await form.getByLabel('Reason').fill('Sample: asked by the office')
-    await form.getByLabel('I am sure.').check()
-    await form.getByRole('button', { name: 'Archive the record' }).click()
-    await expect(page.getByRole('form', { name: 'Take it out of the archive' })).toBeVisible()
+    await dialog.getByLabel('Reason').fill('Sample: asked by the office')
+    await dialog.getByLabel('I am sure.').check()
+    await dialog.getByRole('button', { name: 'Archive it' }).click()
+    await expect(page.getByRole('button', { name: 'Bring the record back' })).toBeVisible()
+    await expect(askButton(page, 'Archive the record')).toHaveCount(0)
+    expect(
+      sql(`SELECT archived_at IS NOT NULL AS archived FROM patient WHERE id = ${String(p.id)}`),
+    ).toEqual([{ archived: 1 }])
     expect(await sideways(page)).toBe(0)
 
     await page.goto('/en/staff/admin-requests/')
@@ -184,21 +197,29 @@ for (const view of VIEWS) {
     expect(archived.status()).toBe(303)
     const seenByDesk = await (await desk.get(`/en/staff/patients/${String(p.id)}/details/`)).text()
     expect(seenByDesk).not.toContain('Delete the record')
+    expect(seenByDesk).not.toContain('Bring the record back')
     await Promise.all([desk.close(), boss.close()])
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto(`/en/staff/patients/${String(p.id)}/details/`)
-    await page.getByRole('button', { name: 'Take it out of the archive' }).click()
-    const form = page.getByRole('form', { name: 'Delete the record' })
-    await expect(page.getByRole('form', { name: 'Archive the record' })).toBeVisible()
-    await expect(form).toContainText('A deletion cannot be undone.')
+    await page.getByRole('button', { name: 'Bring the record back' }).click()
+    await expect(askButton(page, 'Archive the record')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Bring the record back' })).toHaveCount(0)
+    expect(sql(`SELECT archived_at FROM patient WHERE id = ${String(p.id)}`)).toEqual([
+      { archived_at: null },
+    ])
     expect(await sideways(page)).toBe(0)
-    await form.getByRole('button', { name: 'Delete the record' }).click()
+    await page.waitForLoadState('load')
+    await askButton(page, 'Delete the record').click()
+    const dialog = page.getByRole('alertdialog')
+    await expect(dialog).toContainText('A deletion cannot be undone.')
+    expect(await sideways(page)).toBe(0)
+    await dialog.getByRole('button', { name: 'Delete it' }).click()
     await expect(page.getByRole('alert')).toContainText('Confirm that you are sure.')
     await expect(page.getByRole('alert')).toBeFocused()
-    await form.getByLabel('Reason').fill('Sample: made by mistake')
-    await form.getByLabel('I am sure.').check()
-    await form.getByRole('button', { name: 'Delete the record' }).click()
+    await dialog.getByLabel('Reason').fill('Sample: made by mistake')
+    await dialog.getByLabel('I am sure.').check()
+    await dialog.getByRole('button', { name: 'Delete it' }).click()
     await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
     const gone = await page.goto(`/en/staff/patients/${String(p.id)}/details/`)
     expect(gone?.status()).toBe(404)
