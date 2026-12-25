@@ -4,7 +4,7 @@ import { paths, type CoreLang, type Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
-import { Branch, Sketch, Strings } from '../components/drawings.js'
+import { Branch, Sketch } from '../components/drawings.js'
 import { DushanbePanel } from '../components/dushanbe.js'
 import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
@@ -155,14 +155,12 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
                 <Icon name="chev" />
               </a>
             </div>
-            {/* DS-18: Arabic and Tajik pages offer no call request (R43, manager decision 5), so
-                their band is one column with the privacy line under the button. */}
-            {isCoreLang(lang) ? null : <p className="small soft">{t.home.privacyLine}</p>}
           </div>
+          {/* DS-18: Arabic and Tajik pages offer no call request (R43, manager decision 5), so
+              their band is one column. */}
           {isCoreLang(lang) ? (
             <div className="band__side stack">
               <RequestRoute lang={lang} />
-              <p className="small soft">{t.home.privacyLine}</p>
             </div>
           ) : null}
         </div>
@@ -196,7 +194,6 @@ function About({ ctx }: { ctx: PageContext }): ReactElement {
         {theatre === undefined ? null : (
           <figure className="snap">
             <Picture image={theatre} alt={t.theatreAlt(config.doctor.name[lang])} />
-            <figcaption>{t.theatreCaption}</figcaption>
           </figure>
         )}
         <div className="stack">
@@ -215,10 +212,6 @@ function About({ ctx }: { ctx: PageContext }): ReactElement {
           {also === '' || config.doctor.other_spellings.length === 0 ? null : (
             <p className="small soft">{also}</p>
           )}
-          <div className="note">
-            {config.identity.strings ? <Strings /> : null}
-            <p>{config.doctor.personal_note[lang]}</p>
-          </div>
           <p>
             <a href={paths.about(lang)}>{t.aboutLink}</a>
           </p>

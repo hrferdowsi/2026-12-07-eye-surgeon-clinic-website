@@ -53,7 +53,7 @@ for (const [lang, paths] of Object.entries(PAGES))
     for (const width of WIDTHS) {
       const where = `${path} at ${String(width)} px`
 
-      test(`DS-35 (a, d, e) ${lang}, JavaScript off: a tap outside the panel or a second press closes the menu; a scrim covers the page; no language panel (${where})`, async ({
+      test(`DS-35 (a, d, e) ${lang}, JavaScript off: a tap outside the panel or a second press closes the menu; a scrim covers the page; the language panel stays closed (${where})`, async ({
         browser,
       }) => {
         const context = await browser.newContext({ javaScriptEnabled: false })
@@ -91,11 +91,8 @@ for (const [lang, paths] of Object.entries(PAGES))
             position: 'fixed',
             background: 'rgba(8, 20, 15, 0.5)',
           })
-          expect(
-            await page
-              .locator('header details:not(.menu), .langbar details, .langs summary')
-              .count(),
-          ).toBe(0)
+          // (cr-10-1, DS-94) The language panel is closed while the menu is open.
+          await expect(page.locator('details.lang')).toHaveJSProperty('open', false)
         } finally {
           await context.close()
         }
@@ -160,6 +157,28 @@ for (const [lang, paths] of Object.entries(PAGES))
         await page.locator(LINKS).nth(1).click()
         expect(await isOpen(page), 'a followed link').toBe(false)
       })
+
+      if (path !== '/' && path !== '/en/')
+        test(`cr-10-accessibility-3, DS-35 (a) ${lang}: a click on the strip above the header closes the open menu, with JavaScript on and off (${where})`, async ({
+          browser,
+        }) => {
+          for (const js of [true, false]) {
+            const context = await browser.newContext({ javaScriptEnabled: js })
+            const page = await context.newPage()
+            await load(page, path, width)
+            const url = page.url()
+            const signIn = await page.locator('.top__signin').boundingBox()
+            // An empty part of the strip, and the sign-in link in it.
+            for (const x of [width / 2, (signIn?.x ?? 0) + (signIn?.width ?? 0) / 2]) {
+              await page.locator(BUTTON).click()
+              expect(await isOpen(page)).toBe(true)
+              await page.mouse.click(x, 20)
+              expect(await isOpen(page), `x ${String(x)}`).toBe(false)
+              expect(page.url()).toBe(url)
+            }
+            await context.close()
+          }
+        })
 
       test(`DS-35 (f) ${lang}: links in the closed menu are not Tab stops, with JavaScript on and off (${where})`, async ({
         browser,

@@ -66,7 +66,7 @@ export async function readerText(page: Page): Promise<string> {
   return page.evaluate(() => {
     const clone = document.body.cloneNode(true) as HTMLElement
     for (const el of clone.querySelectorAll(
-      '.langs, [lang="fa"], [lang="en"], script, style, noscript',
+      '.lang, [lang="fa"], [lang="en"], script, style, noscript',
     ))
       el.remove()
     return clone.innerText || clone.textContent || ''

@@ -124,7 +124,8 @@ test.describe('BA-28: the remembered choice', () => {
   }) => {
     const first = await open(browser, '/', { locale: 'en-GB' })
     expect(pathOf(first.page)).toBe('/en/')
-    await first.page.locator('.langs a[hreflang="fa"]').click()
+    await first.page.locator('.lang > summary').click()
+    await first.page.locator('.lang__panel a[hreflang="fa"]').click()
     await first.page.waitForURL(`${base}/`)
     await expect(first.page.locator('html')).toHaveAttribute('lang', 'fa')
     const kept = await first.page.evaluate(() => localStorage.getItem('lang'))
@@ -141,7 +142,8 @@ test.describe('BA-28: the remembered choice', () => {
     await expect(again.page.locator('html')).toHaveAttribute('lang', 'fa')
     await expect(again.page.locator('#langnote')).toHaveCount(0)
     // Choose Arabic, then open /: the Arabic home.
-    await again.page.locator('.langs a[hreflang="ar"]').click()
+    await again.page.locator('.lang > summary').click()
+    await again.page.locator('.lang__panel a[hreflang="ar"]').click()
     await again.page.waitForURL(`${base}/ar/`)
     await again.page.goto(`${base}/`)
     await again.page.waitForURL(`${base}/ar/`)
@@ -228,7 +230,7 @@ test.describe('DS-33: the note', () => {
     ['ar-IQ', 'ar'],
     ['tg', 'tg'],
   ] as const)
-    test(`${lang}: shown in its language under the list after the browser choice, with a 44 px named close button; it moves nothing`, async ({
+    test(`${lang}: shown in its language under the language control after the browser choice, with a 44 px named close button; it moves nothing`, async ({
       browser,
     }) => {
       for (const width of [360, 1280]) {
@@ -244,8 +246,8 @@ test.describe('DS-33: the note', () => {
         const box = await close.boundingBox()
         expect(box?.width).toBeGreaterThanOrEqual(44)
         expect(box?.height).toBeGreaterThanOrEqual(44)
-        // Under the language list, inside the screen.
-        const list = await auto.page.locator('header .langs').boundingBox()
+        // Under the language control, inside the screen.
+        const list = await auto.page.locator('header .lang > summary').boundingBox()
         const noteBox = await note.boundingBox()
         expect(noteBox?.y).toBeGreaterThanOrEqual((list?.y ?? 0) + (list?.height ?? 0) - 1)
         expect((noteBox?.x ?? -1) >= 0 && (noteBox?.x ?? 0) + (noteBox?.width ?? 0) <= width).toBe(
@@ -266,14 +268,14 @@ test.describe('DS-33: the note', () => {
       }
     })
 
-  test('closing it keeps the language: the note goes, focus is on the current language, and / opens the same page without a note', async ({
+  test('closing it keeps the language: the note goes, focus is on the language control, and / opens the same page without a note', async ({
     browser,
   }) => {
     const { page, close } = await open(browser, '/', { locale: 'en-GB' })
     await page.getByRole('button', { name: 'Keep English' }).focus()
     await page.keyboard.press('Enter')
     await expect(page.locator('#langnote')).toBeHidden()
-    await expect(page.locator('.langs a[aria-current]')).toBeFocused()
+    await expect(page.locator('.lang > summary')).toBeFocused()
     expect(
       JSON.parse((await page.evaluate(() => localStorage.getItem('lang'))) ?? '{}'),
     ).toMatchObject({
@@ -297,7 +299,8 @@ test.describe('DS-33: the note', () => {
 
     const second = await open(browser, '/', { locale: 'tg' })
     await expect(second.page.locator('#langnote')).toBeVisible()
-    await second.page.locator('.langs a[hreflang="en"]').click()
+    await second.page.locator('.lang > summary').click()
+    await second.page.locator('.lang__panel a[hreflang="en"]').click()
     await second.page.waitForURL(`${base}/en/`)
     await expect(second.page.locator('#langnote')).toBeHidden()
     expect(await second.page.evaluate(() => sessionStorage.getItem('autoLang'))).toBeNull()

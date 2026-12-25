@@ -6,7 +6,7 @@ import { must } from './cr2-support.js'
 export { CLANGS, lp, must }
 export type { CLang }
 
-/** DS-32: the names of the four languages, each in its own script, in this order. */
+/** DS-94: the names of the four languages, each in its own script, in this order. */
 export const LANG_NAMES: Record<CLang, string> = {
   fa: 'فارسی',
   en: 'English',
@@ -15,8 +15,8 @@ export const LANG_NAMES: Record<CLang, string> = {
 }
 export const LANG_DIR: Record<CLang, 'rtl' | 'ltr'> = { fa: 'rtl', en: 'ltr', ar: 'rtl', tg: 'ltr' }
 
-/** The viewports DS-32 names. */
-export const LIST_WIDTHS = [320, 360, 768, 1280] as const
+/** The viewports DS-94 names. */
+export const LIST_WIDTHS = [320, 375, 768, 1024, 1280, 1920] as const
 
 /** The menu button of the header. */
 export const menuButton = (page: Page) => page.locator('header details.menu > summary')
@@ -32,8 +32,18 @@ export async function openMenu(page: Page) {
   await expect(menuPanel(page)).toBeVisible()
 }
 
-/** The language links of the page, in the order the page lists them. */
-export const langLinks = (page: Page) => page.locator('nav.langs a')
+/** cr-10-1 (DS-94): the language control, its panel's links in the order the page lists them. */
+export const langControl = (page: Page) => page.locator('details.lang > summary')
+export const langLinks = (page: Page) => page.locator('details.lang .lang__panel a')
+
+export async function openLangs(page: Page) {
+  await langControl(page).click()
+  await expect(langLinks(page).first()).toBeVisible()
+  // The panel's 140 ms entrance moves it by fractions of a pixel: measure it at rest.
+  await page.locator('.lang__panel').evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((a) => a.finished))
+  })
+}
 
 /** The languages a page says it exists in (its `hreflang` alternates, without x-default), mapped to paths. */
 export async function alternates(page: Page): Promise<Partial<Record<CLang, string>>> {

@@ -1,9 +1,9 @@
 // The public header of an inner page is one row at 320 and 360 px in all four languages. Until
 // cr-4 the other-language word sat in this row in the visitor's system font, whose width differs
-// by machine, and these tests widened it to prove the row held. (cr-4-5, DS-32) The languages are
-// now in the strip above the header, so the header row holds the name, the role and the menu
-// button only, all in the page's own font; the home page's row, which does hold the language
-// list, is tested in languages.spec.ts with the names at a fixed reference width.
+// by machine, and these tests widened it to prove the row held. (cr-10, DS-94, DS-97) The
+// language control and the sign-in link are in the strip above the header, so the header row holds
+// the name, the role and the menu button only; the home page's row, which holds both, and the fit
+// of every header item are tested in languages.spec.ts.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -85,7 +85,7 @@ for (const { path } of PAGES)
 // the English role line makes it 55 px in the design's stand-in font ("Measurements", cr-4).
 for (const variant of ['sample', 'filled'] as const) {
   for (const width of WIDTHS)
-    test(`R12a, cr-1-3, DS-32: the English header row under the strip is at most 60 px at ${String(width)} px with the longer role (${variant})`, async ({
+    test(`R12a, cr-1-3, DS-94: the English header row under the strip is at most 60 px at ${String(width)} px with the longer role (${variant})`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 640 })

@@ -138,10 +138,9 @@ for (const lang of XLANGS) {
       const { nodeIds } = await cdp.send('DOM.querySelectorAll', {
         nodeId: root.nodeId,
         selector:
-          // (cr-4 stopgap, change request language-list-fonts-ba-12) The language list's names
-          // of other languages are written in their own script on purpose (DS-32, MK-5) and are
-          // left out, as readerText leaves them out; cr-4-T16 replaces this.
-          'main h1, main h2, main h3, main p, main a, main label, main legend, main li, header a:not(.langs a:not([aria-current])), footer p, footer a',
+          // The language panel's names of other languages are written in their own script on
+          // purpose (DS-94, MK-5) and are left out, as readerText leaves them out.
+          'main h1, main h2, main h3, main p, main a, main label, main legend, main li, header a:not(.lang__panel a:not([aria-current])), .lang > summary, footer p, footer a',
       })
       const system = new Set<string>()
       for (const nodeId of nodeIds) {
@@ -233,11 +232,16 @@ for (const lang of XLANGS) {
     }
     for (const p of ALL_PAGES) {
       await page.goto(url(lang, p))
-      const out = await page.locator('a[href^="/"]:not(.langs a)').evaluateAll((els) =>
+      const out = await page.locator('a[href^="/"]:not(.lang__panel a)').evaluateAll((els) =>
         els
           .map((e) => ({
             href: e.getAttribute('href') ?? '',
-            text: e.textContent.trim(),
+            // (cr-10-8) without the header link's "EN" tag, which is hidden from its name
+            text: [...e.childNodes]
+              .filter((n) => !(n instanceof Element && n.ariaHidden === 'true'))
+              .map((n) => n.textContent)
+              .join('')
+              .trim(),
           }))
           .filter((l) => !l.href.startsWith('/ar/') && !l.href.startsWith('/tg/')),
       )

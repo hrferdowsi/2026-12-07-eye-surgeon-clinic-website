@@ -157,7 +157,6 @@ export function AboutPage({ ctx }: { ctx: PageContext }): ReactElement {
           {theatre === undefined ? null : (
             <figure className="snap">
               <Picture image={theatre} alt={t.home.theatreAlt(d.name[lang])} />
-              <figcaption>{t.home.theatreCaption}</figcaption>
             </figure>
           )}
           <VisitPanel ctx={ctx} />

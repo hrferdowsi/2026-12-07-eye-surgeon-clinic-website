@@ -140,7 +140,6 @@
   isolation: isolate;
   background: var(--leaf-900);
   overflow: clip;
-  padding-block-end: var(--r-l);
 }
 .hero__photo {
   position: relative;
@@ -240,7 +239,7 @@ html:is([lang='en'], [lang='tg']) .hero__name {
     --gut: 32px;
   }
   .hero {
-    padding-block-end: calc(var(--r-l) + 24px);
+    padding-block-end: 24px;
   }
   .hero__in {
     display: flex;
@@ -301,13 +300,11 @@ html:is([lang='en'], [lang='tg']) .hero__name {
   }
 }
 
-/* ---------- the sheet that slides over the hero ---------- */
+/* ---------- the cream sheet under the first screen ---------- */
+/* (cr-10-2) It meets the green in a straight edge at every width: no radius, no overlap. */
 .sheet {
-  position: relative;
-  z-index: 3;
+  isolation: isolate;
   background: var(--cream);
-  border-radius: var(--r-l) var(--r-l) 0 0;
-  margin-block-start: calc(-1 * var(--r-l));
 }
 .sec {
   padding-block: 56px;
@@ -619,12 +616,6 @@ p > a:only-child {
   box-shadow:
     var(--shadow-1),
     0 30px 40px -24px rgb(27 34 51 / 0.45);
-}
-.snap figcaption {
-  margin-block-start: 10px;
-  text-align: center;
-  font-size: var(--t-small);
-  color: var(--ink-2);
 }
 .facts {
   display: grid;
@@ -940,7 +931,7 @@ ul.facts > li > span {
 /* ---------- topic page ---------- */
 .phead {
   background: var(--leaf-900);
-  padding-block: 8px calc(var(--r-l) + 32px);
+  padding-block: 8px 32px;
   overflow: clip;
 }
 .phead__in {
@@ -981,7 +972,7 @@ ul.facts > li > span {
 }
 @media (min-width: 60rem) {
   .phead {
-    padding-block: 24px calc(var(--r-l) + 64px);
+    padding-block: 24px 64px;
   }
   .phead__in {
     grid-template-columns: 1fr 26rem;
