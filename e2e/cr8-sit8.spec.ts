@@ -413,13 +413,23 @@ test('BA-70: a question shows as waiting on the patient home; a reply of 1,001 c
   const none = 'No question is waiting for your answer.'
   expect(await home()).toContain(none)
   expect((await doc.actor.post(talk, { text, question: 'yes' })).status()).toBe(303)
-  expect(await home()).toContain('1 waiting for your answer.')
+  // DS-89: who asked and the question's own text on the home, the count on the record tab
+  const waiting = async () => {
+    const page = await home()
+    expect(page).toContain(`Dr ${doc.name.split(' ')[1] ?? ''} has asked you:`)
+    expect(page).toContain(text)
+    expect(page).toMatch(/Messages and medical record<span class="count">1</)
+  }
+  await waiting()
   const long = await p.actor.post('/en/portal/record/reply/', { text: 'a'.repeat(1001) })
   expect(long.status()).toBe(422)
-  expect(await home()).toContain('1 waiting for your answer.')
+  await waiting()
   const reply = `Answer ${word()}`
   expect((await p.actor.post('/en/portal/record/reply/', { text: reply })).status()).toBe(303)
-  expect(await home()).toContain(none)
+  const answered = await home()
+  expect(answered).toContain(none)
+  expect(answered).not.toContain(text)
+  expect(answered).not.toContain('class="count"')
   expect(
     sql(`SELECT count(*) AS n FROM patient_message WHERE patient_id = ${String(p.id)}`)[0]?.n,
   ).toBe(2)
