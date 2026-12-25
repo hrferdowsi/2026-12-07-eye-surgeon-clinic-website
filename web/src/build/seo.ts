@@ -49,6 +49,13 @@ export interface PageNode {
   dateModified?: string | null
 }
 
+/** (cr-9-3) An area of practice as a service: its configured id and its name in the page's
+ *  language (the area file's `name`). */
+export interface ServiceArea {
+  id: string
+  name: string
+}
+
 /** The head data of a built page at `path` that exists at `alternates` (every language it is
  *  built in, itself included). `jsonLd`: the doctor and the office (home, about, office);
  *  `portrait`: the served portrait for their `image`. */
@@ -67,11 +74,18 @@ export function seoFor(
     portrait?: string | null
     page?: PageNode
     ogType?: 'website' | 'article'
+    /** (cr-9-3) The areas, for the doctor's and the office's `availableService`. */
+    services?: readonly ServiceArea[]
+    /** (cr-9-3) On an area page: the one service the page is about. */
+    service?: ServiceArea
   },
 ): Seo {
   const graph: Record<string, unknown>[] = [
-    ...(opts.jsonLd === true ? structuredData(config, lang, opts.portrait ?? null) : []),
+    ...(opts.jsonLd === true
+      ? structuredData(config, lang, opts.portrait ?? null, opts.services ?? [])
+      : []),
     ...(opts.page === undefined ? [] : [pageNode(config, lang, path, opts.page)]),
+    ...(opts.service === undefined ? [] : [serviceNode(config, lang, opts.service)]),
   ]
   return {
     canonical: absolute(config, path),
@@ -170,6 +184,24 @@ function pageNode(
   }
 }
 
+/** (cr-9-3) An area as a `MedicalProcedure` (schema.org: a MedicalEntity, so `relevantSpecialty`
+ *  applies; `availableService` of Physician and MedicalClinic takes it). One `@id` per area for
+ *  every language, on the Persian area page's address, like the doctor's and the office's;
+ *  `name` and `url` in the page's language. No offer, price or rating. */
+export function serviceNode(
+  config: SiteConfig,
+  lang: Lang,
+  area: ServiceArea,
+): Record<string, unknown> {
+  return {
+    '@type': 'MedicalProcedure',
+    '@id': `${absolute(config, paths.area('fa', area.id))}#service`,
+    name: area.name,
+    url: absolute(config, paths.area(lang, area.id)),
+    relevantSpecialty: 'https://schema.org/Ophthalmology',
+  }
+}
+
 /** `Physician` and `MedicalClinic` (R18, seo-1, seo-2): the address in its parts, hours, the one
  *  office number, the configured coordinates and Google map link, the other spellings, the
  *  portrait, and `sameAs` exactly as configured. No rating, review, offer or price markup. */
@@ -177,15 +209,23 @@ export function structuredData(
   config: SiteConfig,
   lang: Lang,
   portrait: string | null = null,
+  services: readonly ServiceArea[] = [],
 ): Record<string, unknown>[] {
   const o = config.office
   const d = config.doctor
+  // (cr-9-1) the region and the postal code only when configured
   const address = {
     '@type': 'PostalAddress',
     streetAddress: o.postal.street[lang],
     addressLocality: o.postal.locality[lang],
+    ...(o.postal.region === undefined ? {} : { addressRegion: o.postal.region[lang] }),
+    ...(o.postal.postal_code === undefined ? {} : { postalCode: o.postal.postal_code }),
     addressCountry: o.postal.country,
   }
+  const available =
+    services.length === 0
+      ? {}
+      : { availableService: services.map((s) => serviceNode(config, lang, s)) }
   const geo = {
     '@type': 'GeoCoordinates',
     latitude: o.coordinates.lat,
@@ -218,6 +258,7 @@ export function structuredData(
       geo,
       openingHoursSpecification: hours,
       location: { '@id': ids.office },
+      ...available,
       ...(portrait === null ? {} : { image: absolute(config, portrait) }),
       ...(config.sameAs.length === 0 ? {} : { sameAs: config.sameAs }),
     },
@@ -231,6 +272,7 @@ export function structuredData(
       geo,
       openingHoursSpecification: hours,
       hasMap: o.map_links.google,
+      ...available,
     },
   ]
 }

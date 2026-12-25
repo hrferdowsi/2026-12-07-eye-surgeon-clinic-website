@@ -82,6 +82,21 @@ function optional<T extends z.ZodType>(value: T) {
   return wrapper(3).pipe(value.nullable())
 }
 
+/** A placeholder the release check refuses and the structured data never carries (D15). */
+export const PLACEHOLDER = 'REPLACE-ME'
+
+/** (cr-9-2) A profile link: null, so rendered nowhere (footer, sameAs, any page), while its entry
+ *  is marked sample or its address holds the placeholder. The release check still reads the raw
+ *  entry and refuses it. */
+function profileLink() {
+  return z
+    .strictObject({ value: z.unknown(), class: z.literal(3), ...meta })
+    .transform((e) =>
+      e.sample || (typeof e.value === 'string' && e.value.includes(PLACEHOLDER)) ? null : e.value,
+    )
+    .pipe(httpsUrl.nullable())
+}
+
 /** (cr-8) A configured list item: a stable key and its Persian and English names. */
 const keyed = z.strictObject({ key: areaId, fa: line, en: line })
 const keyedList = z
@@ -136,9 +151,20 @@ const fields = z.strictObject({
     map_links: entry(2, z.strictObject({ google: httpsUrl, neshan: httpsUrl, balad: httpsUrl })),
     map_links_on: entry(2, z.boolean()),
     location_line: entry(2, text),
+    // (cr-9-1) `postal_code` and `region` are optional: the markup's postalCode and
+    // addressRegion, and the postal code line where the address is written out.
     postal: entry(
       1,
-      z.strictObject({ street: text, locality: text, country: z.string().regex(/^[A-Z]{2}$/) }),
+      z.strictObject({
+        street: text,
+        locality: text,
+        country: z.string().regex(/^[A-Z]{2}$/),
+        postal_code: z
+          .string()
+          .regex(/^\d{4,10}$/, 'expected the postal code in Latin digits')
+          .optional(),
+        region: text.optional(),
+      }),
     ),
     services: entry(
       2,
@@ -239,9 +265,9 @@ const fields = z.strictObject({
   }),
   links: z.strictObject({
     whatsapp: optional(httpsUrl),
-    instagram: optional(httpsUrl),
-    linkedin: optional(httpsUrl),
-    hospital: optional(httpsUrl),
+    instagram: profileLink(),
+    linkedin: profileLink(),
+    hospital: profileLink(),
   }),
   licence: z.strictObject({
     box: optional(
@@ -290,9 +316,6 @@ const fields = z.strictObject({
     signup_daily_ceiling: entry(1, z.int().min(1)),
   }),
 })
-
-/** A placeholder the release check refuses and the structured data never carries (D15). */
-export const PLACEHOLDER = 'REPLACE-ME'
 
 /** The profile links that may go into structured data `sameAs`: set, confirmed, not sample and
  *  not a placeholder (contracts/content-and-config.md, Change request cr-1; architecture D15). */

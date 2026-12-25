@@ -56,6 +56,7 @@ import {
   seoFor,
   sitemap,
   type PageNode,
+  type ServiceArea,
 } from './seo.js'
 
 /** The committed sharing images (D9; `npm run share-images -w web` writes them). */
@@ -209,7 +210,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       alternates: Alternates,
       sentence: string,
       jsonLd = false,
-      extra: { page?: PageNode; ogType?: 'website' | 'article' } = {},
+      extra: { page?: PageNode; ogType?: 'website' | 'article'; service?: ServiceArea } = {},
     ) =>
       seoFor(config, lang, path, alternates, {
         description: describe(sentence),
@@ -217,6 +218,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         imageLang: share[lang] === null ? 'en' : lang,
         jsonLd,
         portrait: hero?.src ?? null,
+        // (cr-9-3) the areas from the content, in the configured order
+        services: ctx.areas.map(({ id, name }) => ({ id, name })),
         ...extra,
       })
 

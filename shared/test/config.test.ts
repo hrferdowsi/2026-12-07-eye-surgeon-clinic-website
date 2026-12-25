@@ -76,8 +76,44 @@ describe('loadConfig', () => {
     const c = loadConfig(SAMPLE_CONFIG_PATH)
     expect(c.links.instagram).not.toBeNull()
     expect(c.sameAs).toEqual([c.links.instagram])
-    expect(c.links.linkedin).toContain('REPLACE-ME')
+    // cr-9-2: a sample or placeholder link resolves to null, so nothing can render it
+    expect(c.links.linkedin).toBeNull()
     expect(c.sameAs.join(' ')).not.toContain('REPLACE-ME')
+  })
+
+  it('cr-9-2: a link marked sample, or holding the placeholder, resolves to null', () => {
+    const tree = readYaml(SAMPLE_CONFIG_PATH) as { links: Record<string, Record<string, unknown>> }
+    Object.assign(tree.links.instagram ?? {}, { sample: true })
+    Object.assign(tree.links.hospital ?? {}, { value: 'https://hospital.example/REPLACE-ME' })
+    Object.assign(tree.links.linkedin ?? {}, {
+      value: 'https://www.linkedin.com/in/someone',
+      sample: false,
+    })
+    const c = parseConfig(tree, 'x')
+    expect(c.links.instagram).toBeNull()
+    expect(c.links.hospital).toBeNull()
+    expect(c.links.linkedin).toBe('https://www.linkedin.com/in/someone')
+  })
+
+  it('cr-9-1: the postal code and region are optional; a postal code must be digits', () => {
+    const tree = readYaml(SAMPLE_CONFIG_PATH) as {
+      office: { postal: { value: Record<string, unknown> } }
+    }
+    delete tree.office.postal.value.postal_code
+    delete tree.office.postal.value.region
+    expect(parseConfig(tree, 'x').office.postal.postal_code).toBeUndefined()
+    tree.office.postal.value.postal_code = '1948845615'
+    tree.office.postal.value.region = {
+      fa: 'استان تهران',
+      en: 'Tehran Province',
+      ar: 'محافظة طهران',
+      tg: 'Вилояти Теҳрон',
+    }
+    const c = parseConfig(tree, 'x')
+    expect(c.office.postal.postal_code).toBe('1948845615')
+    expect(c.office.postal.region?.en).toBe('Tehran Province')
+    tree.office.postal.value.postal_code = '۱۹۴۸۸۴۵۶۱۵'
+    expect(() => parseConfig(tree, 'x')).toThrow(/office\.postal/)
   })
 
   it('cr-1: sameAs leaves out a link that is unconfirmed or sample', () => {
