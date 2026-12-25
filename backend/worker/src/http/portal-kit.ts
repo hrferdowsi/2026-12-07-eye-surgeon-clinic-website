@@ -11,7 +11,7 @@ import {
   type PortalSession,
   type SessionLookup,
 } from '../auth/sessions.js'
-import { chromeCounts, doctorTitle, takeNotice } from '../db/index.js'
+import { chromeCounts, doctorTitle, questionsWaitingFor, takeNotice } from '../db/index.js'
 import { ceilingReached, requestCeilingReached } from '../diary/index.js'
 import { html } from './respond.js'
 import type { Ctx } from './routes.js'
@@ -128,7 +128,7 @@ export async function portalChrome(
   const login = session.actingAs ?? session.loginId
   const path = new URL(ctx.request.url).pathname
   const { rest } = splitLang(path)
-  const [title, counts, bookingsPaused, requestsPaused, notice] = await Promise.all([
+  const [title, counts, bookingsPaused, requestsPaused, notice, waiting] = await Promise.all([
     session.role === 'doctor' ? doctorTitle(ctx.db, login) : Promise.resolve(null),
     staff
       ? chromeCounts(ctx.db, login, windowAt(ctx.config, ctx.now).today, session.role)
@@ -136,6 +136,8 @@ export async function portalChrome(
     staff ? ceilingReached(ctx.db, ctx.config, ctx.now) : Promise.resolve(false),
     staff ? requestCeilingReached(ctx.db, ctx.config, ctx.now) : Promise.resolve(false),
     ctx.request.method === 'GET' ? takeNotice(ctx.db, session.id, NOTICES) : Promise.resolve(null),
+    // (1.20.0, DS-89) On every patient page: the open record's questions.
+    staff ? Promise.resolve(null) : questionsWaitingFor(ctx.db, login, session.id),
   ])
   const name = (lang === 'fa' ? session.nameFa : session.nameEn) || session.signIn
   return {
@@ -157,6 +159,7 @@ export async function portalChrome(
     testNotice: ctx.config.portal.test_notice,
     notice,
     counts,
+    ...(waiting === null ? {} : { questionsWaiting: waiting }),
     bookingsPaused,
     requestsPaused,
   }

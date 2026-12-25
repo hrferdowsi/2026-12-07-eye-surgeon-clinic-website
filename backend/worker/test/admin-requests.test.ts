@@ -180,8 +180,9 @@ describe('cr-8-T33: requests to the admin (R81, R83, BA-74)', () => {
       const c = list(t).chrome.counts
       return [c?.changeRequests, c?.adminRequests]
     }
-    expect(await counts(doctor)).toEqual([0, 1])
-    expect(await counts(assistant)).toEqual([1, 2])
+    // (1.20.0, bug cr-8-audience-1-p1-6) `adminRequests` is the admin's only.
+    expect(await counts(doctor)).toEqual([0, 0])
+    expect(await counts(assistant)).toEqual([1, 0])
     expect(await counts(admin)).toEqual([1, 3])
   })
 

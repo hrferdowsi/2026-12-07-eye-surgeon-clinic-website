@@ -122,6 +122,16 @@ export class RouteTable {
     return null
   }
 
+  /** (1.20.0, bug cr-8-functional-p1-02) The methods `path` takes: those of every route that
+   *  matches it, with parameters or not; empty when no route does. */
+  takes(path: string): Method[] {
+    const found = new Set<Method>()
+    for (const r of this.routes) {
+      if (r.method !== 'OTHER' && r.match.test(path)) found.add(r.method)
+    }
+    return [...found]
+  }
+
   /** Rule 3 for a path no route of this method serves: as the Node server's `hasRoute`, only
    *  routes written without parameters count. */
   methodsOf(path: string): Method[] {

@@ -120,7 +120,6 @@ export async function allArchived(db: D1Database, login: number): Promise<boolea
 }
 
 export interface HomeExtrasRow {
-  questions: number
   due_on: string | null
   /** (cr-8-T32, R95) The line the doctor wrote with that follow-up. */
   due_note: string | null
@@ -132,11 +131,61 @@ export interface HomeExtrasRow {
   seen_doctor: number | null
 }
 
-/** The home's other parts for the open record, one read: R77's questions still waiting (a
- *  question is answered by any later message of a patient login), R95's open follow-up and stage,
- *  R96's seen visit within `since` that has no answer. (Bug cr-8-sit9-performance-2) The latest
- *  patient reply is found once, not once per question: its subquery names the bound record, not
- *  the outer row, so SQLite runs it once. (1.19.0, bug cr-8-audience-2-p1-1, R95, DS-85) The next
+/** (R77, BA-70) The latest reply on record `patient` by any patient login; it answers every
+ *  question before it. (Bug cr-8-sit9-performance-2) `patient` must be a bound value or a column
+ *  of a one-row source, so it is found once and not once per question. */
+const lastReply = (patient: string) =>
+  `coalesce((SELECT max(r.id) FROM patient_message r JOIN login l ON l.id = r.author
+     WHERE r.patient_id = ${patient} AND r.withdrawn_at IS NULL AND l.role = 'patient'), 0)`
+
+/** (1.20.0, DS-89) The questions waiting on the login's open record (the session's choice while
+ *  it is linked, else the self record, else the first linked, as portalBase). One read. */
+export async function questionsWaitingFor(
+  db: D1Database,
+  login: number,
+  sessionId: number,
+): Promise<number> {
+  const row = await first<{ n: number }>(
+    db,
+    `WITH open AS MATERIALIZED (SELECT o.id, ${lastReply('o.id')} AS replied FROM (
+       SELECT lp.patient_id AS id FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
+       WHERE lp.login_id = ?1 AND p.archived_at IS NULL AND p.merged_into IS NULL
+         AND p.deleted_at IS NULL
+       ORDER BY lp.patient_id IS (SELECT current_patient FROM session WHERE id = ?2) DESC,
+         lp.relationship = 'self' DESC, lp.id LIMIT 1) o)
+     SELECT count(*) AS n FROM open JOIN patient_message q ON q.patient_id = open.id
+     WHERE q.is_question = 1 AND q.withdrawn_at IS NULL AND q.id > open.replied`,
+    login,
+    sessionId,
+  )
+  return row?.n ?? 0
+}
+
+export interface WaitingQuestionRow {
+  /** How many are waiting, this one included. */
+  n: number
+  text: string
+  author: number
+  created_at: number
+}
+
+/** (1.20.0, DS-89) The oldest question waiting on the record, with their number; null when none. */
+export function oldestQuestion(
+  db: D1Database,
+  patientId: number,
+): Promise<WaitingQuestionRow | null> {
+  return first<WaitingQuestionRow>(
+    db,
+    `SELECT count(*) OVER () AS n, q.text, q.author, q.created_at FROM patient_message q
+     WHERE q.patient_id = ?1 AND q.is_question = 1 AND q.withdrawn_at IS NULL
+       AND q.id > ${lastReply('?1')}
+     ORDER BY q.id LIMIT 1`,
+    patientId,
+  )
+}
+
+/** The home's other parts for the open record, one read: R95's open follow-up and stage,
+ *  R96's seen visit within `since` that has no answer. (1.19.0, bug cr-8-audience-2-p1-1, R95, DS-85) The next
  *  step is the open, unbooked follow-up of kind `requested` (the doctor's, with its line) when
  *  there is one, else the earliest open, unbooked follow-up; only one due `today` (Tehran,
  *  YYYY-MM-DD) or later, so a past date is never offered. `+f.due_on` keeps the plan on the
@@ -150,10 +199,6 @@ export function homeExtras(
   return first<HomeExtrasRow>(
     db,
     `SELECT
-       (SELECT count(*) FROM patient_message q WHERE q.patient_id = ?1 AND q.is_question = 1
-          AND q.withdrawn_at IS NULL
-          AND q.id > coalesce((SELECT max(r.id) FROM patient_message r JOIN login l
-            ON l.id = r.author WHERE r.patient_id = ?1 AND l.role = 'patient'), 0)) AS questions,
        (SELECT f.due_on FROM follow_up f WHERE f.patient_id = p.id AND f.booking_id IS NULL
           AND f.cleared_at IS NULL AND +f.due_on >= ?3
           ORDER BY f.kind = 'requested' DESC, f.due_on, f.id LIMIT 1) AS due_on,

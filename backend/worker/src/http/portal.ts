@@ -35,7 +35,9 @@ import {
   first,
   homeExtras,
   linkStatement,
+  loginsByIds,
   nextVisitOf,
+  oldestQuestion,
   patientsOfLogin,
   satisfactionStatement,
   seenVisitOf,
@@ -56,6 +58,7 @@ import {
   notFoundIn,
   sessionOf,
 } from './portal-staff.js'
+import { authorOf } from './admin.js'
 import { registerPortalBook } from './portal-book.js'
 import { registerPortalPages, visitRowVM } from './portal-pages.js'
 import { seeOther } from './respond.js'
@@ -107,7 +110,7 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
   const session = sessionOf(ctx)
   const base = await portalBase(ctx, session, lang)
   const open = base.open
-  const [visit, extras, archived, cals, shared] = await Promise.all([
+  const [visit, extras, archived, cals, shared, waiting] = await Promise.all([
     open === null ? Promise.resolve(null) : nextVisitOf(ctx.db, open.id, ctx.now),
     open === null
       ? Promise.resolve(null)
@@ -115,7 +118,17 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
     open === null ? allArchived(ctx.db, actorOf(session)) : Promise.resolve(false),
     doctors(ctx.db),
     open === null ? Promise.resolve(null) : latestSharedOf(ctx.db, open.id),
+    open === null ? Promise.resolve(null) : oldestQuestion(ctx.db, open.id),
   ])
+  // (1.20.0, DS-89, BA-89) The oldest waiting question, of the open record only.
+  let question: PortalHomeVM['question'] = null
+  if (waiting !== null) {
+    const people = await loginsByIds(ctx.db, [waiting.author])
+    const author = authorOf(new Map(people.map((p) => [p.id, p])), lang, waiting.author, null).login
+    if (!('patient' in author)) {
+      question = { text: waiting.text, author, askedAt: instant(waiting.created_at) }
+    }
+  }
   const next: PortalVisitRowVM | null =
     visit === null
       ? null
@@ -172,7 +185,8 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
       ...base,
       allArchived: archived,
       next,
-      questionsWaiting: extras?.questions ?? 0,
+      questionsWaiting: waiting?.n ?? 0,
+      question,
       nextStep,
       satisfaction,
       latestShared,

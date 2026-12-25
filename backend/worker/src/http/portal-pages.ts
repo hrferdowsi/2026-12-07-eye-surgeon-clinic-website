@@ -25,6 +25,7 @@ import { audit } from '../audit.js'
 import {
   changeRequestsOf,
   changeRequestStatement,
+  freeFollowUpStatement,
   linkedBooking,
   patientById,
   portalCancelStatement,
@@ -120,6 +121,7 @@ function registerCancel(routes: RouteTable, lang: CoreLang): void {
       const [changed] = await ctx.db.batch([
         portalCancelStatement(ctx.db, login, v.id, ctx.now, latest),
         audit(ctx, 'booking_cancel', { patient: v.patient_id, afterChange: true }),
+        freeFollowUpStatement(ctx.db, v.id),
       ])
       if (changed?.meta.changes !== 1) {
         // Cancelled or checked in meanwhile: no longer a booked booking (P9).

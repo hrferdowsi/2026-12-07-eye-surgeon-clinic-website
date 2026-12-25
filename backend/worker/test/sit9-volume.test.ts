@@ -5,7 +5,7 @@
 // test prints D1's meta.rows_read before and after the change. Test data only.
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { D1Database } from '../src/bindings.js'
-import { homeExtras } from '../src/db/portal.js'
+import { oldestQuestion } from '../src/db/portal.js'
 import { followUpsDue } from '../src/diary/pathway.js'
 import { insertAccount } from './helpers/staff.js'
 import { useLocalD1 } from './helpers/worker.js'
@@ -157,11 +157,11 @@ describe('bug cr-8-sit9-performance-2: the portal home at 300 messages on one re
     const before: number[] = []
     const old = await counting(db, before).prepare(OLD).bind(record).first<{ questions: number }>()
     const after: number[] = []
-    const now = await homeExtras(counting(db, after), record, 0, '2026-12-12')
+    const now = await oldestQuestion(counting(db, after), record)
     expect(old?.questions).toBe(3)
-    expect(now?.questions).toBe(3)
+    expect(now?.n).toBe(3)
     console.log(
-      `homeExtras questions: rows_read ${String(before[0])} before (count only), ${String(after[0])} after (whole homeExtras)`,
+      `home questions: rows_read ${String(before[0])} before (count only), ${String(after[0])} after (count and oldest question)`,
     )
     expect(after[0]).toBeLessThan(2_000)
     expect(before[0]).toBeGreaterThan(after[0] ?? 0)
