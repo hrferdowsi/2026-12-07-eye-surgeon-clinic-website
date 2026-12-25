@@ -1019,7 +1019,7 @@ export function RecordAdminForms({
         id={id}
         open={f.errors.length > 0 ? true : undefined}
       >
-        <summary className={op === 'delete' ? 'btn btn--danger' : 'btn btn--line'}>{w[op]}</summary>
+        <summary className="btn btn--line">{w[op]}</summary>
         <form
           className="form ask__form"
           method="post"

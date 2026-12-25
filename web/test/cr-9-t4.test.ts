@@ -630,3 +630,28 @@ describe('bug cr-8-accessibility-p2-1 (Keyboard order): a send that keeps the pa
       )
   })
 })
+
+it('bug cr-8-audience-2-p1-3 (1.20.0 notice account_linked): linking an account says so, never the check-in words', () => {
+  expect(portalDict('fa').notices.account_linked).toBe('حساب به پرونده وصل شد.')
+  expect(portalDict('en').notices.account_linked).toBe('The account was linked to the record.')
+  for (const lang of LANGS) {
+    const n = portalDict(lang).notices
+    expect(n.account_linked).not.toBe(n.linked)
+    const base = portalStaffChromeOf(lang, 'assistant')()
+    const html = renderer.staff.day({
+      chrome: { ...base, notice: 'account_linked' },
+      doctor: null,
+      doctors: [],
+      date: '2026-12-12',
+      today: '2026-12-12',
+      previous: '2026-12-11',
+      next: '2026-12-13',
+      officeDay: true,
+      rows: [],
+      counts: { booked: 0, free: 0, unconfirmed: 0 },
+      problem: null,
+      form: { token: '', values: {}, errors: [], problem: null },
+    })
+    expect(html).toMatch(new RegExp(`role="status"[^>]*>[\\s\\S]{0,300}${n.account_linked}`))
+  }
+})
