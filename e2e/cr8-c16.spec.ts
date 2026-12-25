@@ -51,7 +51,7 @@ async function usersRow(page: Page, signIn: string) {
 /** `count` open patient logins that have signed in, long ago: they stand in the act list's 50
  *  before any login that never has. Staff come first in that list, so these push no staff login
  *  out of it. Gives the way to close them again. */
-function fillActList(count: number) {
+function fillActList(count: number, over: Record<string, string> = {}) {
   const token = word()
   const [seed = {}] = sql(`SELECT * FROM login WHERE sign_in = ${q(SEEDED.assistant)}`)
   const columns = Object.keys(seed).filter((c) => c !== 'id')
@@ -62,6 +62,7 @@ function fillActList(count: number) {
     name_en: `'${token} ' || n`,
     role: `'patient'`,
     last_sign_in_at: '2',
+    ...over,
   }
   sql(
     `WITH RECURSIVE k(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM k WHERE n < ${String(count)})
@@ -258,6 +259,40 @@ for (const view of VIEWS) {
     expect(long.status(), '4001 characters').toBe(422)
     expect(state()).toEqual([{ text, edited_at: null }])
     await Promise.all([sender.actor.close(), other.actor.close()])
+  })
+  // Staff come first in the users table, so closed assistant logins push a patient past page one.
+  test(`bug cr-8-c16-regression-1, WCAG 3.3.1: "New password" without the tick on a row beyond the first 50 lists that row with the error, ${view.name}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(view.viewport)
+    const desk = await assistant()
+    const p = await newPatient(desk, { login: 'new' })
+    await desk.close()
+    const id = loginIdOf(p.number)
+    const emptyList = fillActList(50, { role: `'assistant'`, status: `'disabled'` })
+    try {
+      await adminOnScreen(page)
+      await page.goto('/en/staff/admin/users/')
+      const theirs = page.getByRole('row').filter({ hasText: p.last })
+      await expect(theirs, 'not on the first page before').toHaveCount(0)
+
+      const row = await usersRow(page, p.number)
+      await row.getByText('New password', { exact: true }).click()
+      const answered = page.waitForResponse(
+        (r) =>
+          r.request().method() === 'POST' && r.url().endsWith(`/logins/${String(id)}/password/`),
+      )
+      await row.getByRole('button', { name: 'Make a one-time password' }).click()
+      expect((await answered).status()).toBe(422)
+      await expect(theirs.getByRole('checkbox')).toBeVisible()
+      await expect(theirs.getByRole('checkbox')).toHaveAttribute('aria-invalid', 'true')
+      await expect(page.getByRole('main')).toContainText(
+        'Before making a password, check who is asking and tick the box.',
+      )
+      expect(await sideways(page)).toBe(0)
+    } finally {
+      emptyList()
+    }
   })
 }
 
