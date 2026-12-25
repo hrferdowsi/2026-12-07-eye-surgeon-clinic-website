@@ -75,16 +75,17 @@ describe('cr-8-T35, DS-73: one "who sees this" line above every writing box', ()
   it('each form posts where the contract says', () => {
     for (const lang of LANGS) {
       expect(main(page(lang, 'record-care'))).toContain(
-        `action="${portalPaths.staff.section(lang, 11, 'care')}"`,
+        // (cr-9-T4, bug cr-8-accessibility-p2-1) with #done, the notice's place
+        `action="${portalPaths.staff.section(lang, 11, 'care')}#done"`,
       )
       expect(main(page(lang, 'record-private'))).toContain(
-        `action="${portalPaths.staff.section(lang, 11, 'private')}"`,
+        `action="${portalPaths.staff.section(lang, 11, 'private')}#done"`,
       )
       const msgs = main(page(lang, 'record-messages'))
       expect(msgs).toContain(`action="${portalPaths.staff.messages(lang)}"`)
       expect(msgs).toContain('name="patient" value="11"')
       const talk = main(page(lang, 'record-talk'))
-      expect(talk).toContain(`action="${portalPaths.staff.section(lang, 11, 'talk')}"`)
+      expect(talk).toContain(`action="${portalPaths.staff.section(lang, 11, 'talk')}#done"`)
       expect(talk).toContain('name="question" value="yes"')
     }
   })

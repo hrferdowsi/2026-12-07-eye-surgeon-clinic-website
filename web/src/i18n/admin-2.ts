@@ -19,6 +19,8 @@ export interface Admin2Dict {
     reason: string
     sees: string
     send: string
+    /** (cr-9-T4) Before the record a refused form is about. */
+    about: string
     errors: Partial<Record<'kind' | 'reason' | 'other_patient' | 'patient', Codes>>
   }
   requests: {
@@ -103,6 +105,18 @@ export interface Admin2Dict {
     deleteNote: string
     undo: string
     problems: Record<'already' | 'not_empty', string>
+    /** (cr-9-T4, DS-64; admin.fa.html#archive; bugs cr-8-sit11-mobile-5, -functional-2) */
+    archiveQ: { before: string; after: string }
+    deleteQ: { before: string; after: string }
+    archiveText: string
+    archiveMore: string
+    deleteText: string
+    doArchive: string
+    doDelete: string
+    keep: string
+    archivedNotice: string
+    restoreNow: string
+    requestInvalid: string
   }
   audit: {
     title: string
@@ -188,6 +202,7 @@ const fa: Admin2Dict = {
     reason: 'دلیل (لازم)',
     sees: 'چه کسی این را می‌بیند: شما، و مدیر سایت.',
     send: 'فرستادن برای مدیر',
+    about: 'دربارهٔ',
     errors: {
       kind: { required: 'نوع درخواست را انتخاب کنید.', invalid: 'نوع درخواست را انتخاب کنید.' },
       reason: { required: 'دلیل را بنویسید.', too_long: 'دلیل حداکثر ۱۰۰۰ حرف است.' },
@@ -288,8 +303,15 @@ const fa: Admin2Dict = {
       merged: 'یکی از این دو پرونده پیش‌تر در پروندهٔ دیگری یکی شده است.',
     },
     errors: {
-      keep: { required: 'شمارهٔ پرونده‌ای را که می‌ماند بنویسید.', invalid: 'این شماره پیدا نشد.' },
-      other: { required: 'شمارهٔ پروندهٔ دوم را بنویسید.', invalid: 'این شماره پیدا نشد.' },
+      // (cr-9-T4, bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2; 1.20.0 422)
+      keep: {
+        required: 'شمارهٔ پرونده‌ای را که می‌ماند بنویسید.',
+        invalid: 'پرونده‌ای با این شمارهٔ پرونده نیست. شماره را دوباره ببینید.',
+      },
+      other: {
+        required: 'شمارهٔ پروندهٔ دوم را بنویسید.',
+        invalid: 'پرونده‌ای با این شمارهٔ پرونده نیست. شماره را دوباره ببینید.',
+      },
       sure: { required: 'برای یکی کردن، تأیید کنید که هر دو پرونده را دیده‌اید.' },
     },
   },
@@ -309,6 +331,19 @@ const fa: Admin2Dict = {
       not_empty:
         'این پرونده ویزیت انجام‌شده، یادداشت، پیام یا پرداخت دارد و حذف نمی‌شود. به جای آن بایگانی کنید.',
     },
+    archiveQ: { before: 'پروندهٔ ', after: ' بایگانی شود؟' },
+    deleteQ: { before: 'پروندهٔ ', after: ' برای همیشه حذف شود؟' },
+    archiveText:
+      'این پرونده بایگانی می‌شود: از جست‌وجو و فهرست‌ها بیرون می‌رود و فقط مدیر آن را باز می‌کند. هیچ چیز آن پاک نمی‌شود.',
+    archiveMore: 'نوبت تازه‌ای برای آن گرفته نمی‌شود. هر وقت بخواهید آن را برمی‌گردانید.',
+    deleteText: 'حذف برای همیشه. فقط برای پروندهٔ تکراری یا کسی که هرگز بیمار مطب نبوده است.',
+    doArchive: 'بایگانی شود',
+    doDelete: 'حذف شود',
+    keep: 'بماند',
+    archivedNotice: 'بایگانی شده.',
+    restoreNow: 'برگرداندن پرونده',
+    requestInvalid:
+      'درخواستی که این کار برای آن بود پیش‌تر پاسخ گرفته یا دربارهٔ کار یا پروندهٔ دیگری است. اگر این کار هنوز لازم است، دوباره بفرستید؛ این بار درخواستی بسته نمی‌شود.',
   },
   audit: {
     title: 'سابقهٔ دسترسی و تغییرات',
@@ -484,6 +519,7 @@ const en: Admin2Dict = {
     reason: 'Reason (required)',
     sees: 'Who sees this: you and the site admin.',
     send: 'Send to the admin',
+    about: 'About',
     errors: {
       kind: { required: 'Choose what should be done.', invalid: 'Choose what should be done.' },
       reason: { required: 'Write the reason.', too_long: 'The reason is up to 1000 characters.' },
@@ -589,11 +625,11 @@ const en: Admin2Dict = {
     errors: {
       keep: {
         required: 'Write the number of the record that stays.',
-        invalid: 'This number was not found.',
+        invalid: 'No record has this patient number. Check the number.',
       },
       other: {
         required: 'Write the number of the second record.',
-        invalid: 'This number was not found.',
+        invalid: 'No record has this patient number. Check the number.',
       },
       sure: { required: 'To merge, confirm that you have looked at both records.' },
     },
@@ -614,6 +650,20 @@ const en: Admin2Dict = {
       not_empty:
         'This record has a checked-in visit, a note, a message or a payment, so it cannot be deleted. Archive it instead.',
     },
+    archiveQ: { before: 'Archive the record of ', after: '?' },
+    deleteQ: { before: 'Delete record ', after: ' for good?' },
+    archiveText:
+      'The record is archived: it leaves the search and the lists, and only the admin opens it. Nothing in it is erased.',
+    archiveMore: 'No new visit is booked for it. You can bring it back whenever you want.',
+    deleteText:
+      'Deleted for good. Only for a duplicate record or someone who was never a patient of the office.',
+    doArchive: 'Archive it',
+    doDelete: 'Delete it',
+    keep: 'Keep it',
+    archivedNotice: 'Archived.',
+    restoreNow: 'Bring the record back',
+    requestInvalid:
+      'The request this was for has already been answered, or is about something else. If this is still needed, send it again; no request will be marked done this time.',
   },
   audit: {
     title: 'Access and change history',

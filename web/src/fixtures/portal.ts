@@ -68,7 +68,15 @@ export function portalChrome(
     acting: null,
     testNotice: true,
     notice: null,
-    counts: patient ? null : { unread: 3, changeRequests: 2, adminRequests: 0, followUpsDue: 1 },
+    // (cr-9-T4, bug cr-8-audience-1-p1-6; 1.20.0) adminRequests is the admin's only
+    counts: patient
+      ? null
+      : {
+          unread: 3,
+          changeRequests: 2,
+          adminRequests: l.role === 'admin' ? 1 : 0,
+          followUpsDue: 1,
+        },
     bookingsPaused: false,
     requestsPaused: false,
     ...over,
@@ -505,9 +513,18 @@ function patientStates(): PortalState[] {
         'cr-8-T27, DS-82: the home with a next visit, a question, a next step and the question after a visit',
       render: (r, lang) =>
         r.portal.home({
-          ...base(lang, home),
+          ...base(lang, home, { questionsWaiting: 1 }),
           next: visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'),
           questionsWaiting: 1,
+          // (cr-9-T4, DS-89) the oldest waiting question, quoted
+          question: {
+            text:
+              lang === 'fa'
+                ? 'قطره‌ای که هفتهٔ پیش نوشتم سوزش یا قرمزی ایجاد کرده است؟'
+                : 'Has the drop I prescribed last week caused any stinging or redness?',
+            author: dr(lang),
+            askedAt: '2026-12-15T13:50:00Z',
+          },
           nextStep: { dueOn: '2026-12-26', note: '', stage: 'operated', surgery: null },
           satisfaction: { bookingId: 190, startsAt: '2026-11-28T13:00:00Z', doctor: dr(lang) },
           // (DS-82, bug cr-8-sit7-functional-5) the record card names the latest shared entry.
@@ -517,6 +534,30 @@ function patientStates(): PortalState[] {
             author: dr(lang),
             sharedAt: '2026-11-28T15:00:00Z',
           },
+        }),
+    },
+    {
+      id: 'home-questions',
+      label:
+        'cr-9-T4, DS-89 state P14: three questions waiting, the oldest from the office, longer than 200 characters',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home, { questionsWaiting: 3 }),
+          next: null,
+          questionsWaiting: 3,
+          question: {
+            text: `QSTART ${(lang === 'fa' ? 'لطفاً نتیجهٔ آزمایش خون را بفرستید. ' : 'Please send the blood test result. ').repeat(12)}QEND`,
+            author: {
+              id: 5,
+              name: lang === 'fa' ? 'شیرین مرادی' : 'Shirin Moradi',
+              role: 'assistant',
+              title: null,
+            },
+            askedAt: '2026-12-10T08:00:00Z',
+          },
+          nextStep: { dueOn: null, note: '', stage: 'none', surgery: null },
+          satisfaction: null,
+          latestShared: null,
         }),
     },
     {
@@ -720,6 +761,27 @@ function patientStates(): PortalState[] {
           },
         }),
     },
+    {
+      id: 'add-no-rel',
+      label:
+        'cr-9-T4, DS-88 state P13: sent with no relationship chosen; name and birth date kept, focus on the first choice',
+      render: (r, lang) =>
+        r.portal.addPerson({
+          ...base(lang, portalPaths.portal.addPerson),
+          form: {
+            token: 'fixture-token-add-3',
+            values: {
+              first: PORTAL_NAMES.son.first,
+              last: PORTAL_NAMES.son.last,
+              birth_year: lang === 'fa' ? '1342' : '1963',
+              birth_month: '5',
+              birth_day: '10',
+            },
+            errors: [{ field: 'rel', code: 'required' }],
+            problem: null,
+          },
+        }),
+    },
     ...bookStates(base, dr),
   ]
   return states.map((x) => ({ ...x, id: `patient-${x.id}` }))
@@ -780,7 +842,8 @@ function bookStates(
     ...over,
   })
   const record = (lang: CoreLang, over: Partial<PortalRecordVM> = {}): PortalRecordVM => ({
-    ...base(lang, portalPaths.portal.record),
+    // (cr-9-T4, DS-89) the waiting question is counted on the record tab
+    ...base(lang, portalPaths.portal.record, { questionsWaiting: 1 }),
     messages: [
       message(301, '2026-12-15T13:50:00Z', {
         author: { login: dr(lang), actingAdmin: null },

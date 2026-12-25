@@ -212,6 +212,8 @@ export type PortalNotice =
   | 'login_disabled'
   | 'login_enabled'
   | 'hours_saved'
+  /** (1.20.0, bug cr-8-audience-2-p1-3) A login linked to a record from the record's links section (not the check-in `linked`). */
+  | 'account_linked'
 
 export interface PersonRef {
   id: number

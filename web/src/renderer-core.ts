@@ -304,27 +304,30 @@ export function createRendererFrom({
           { session: true, account: true },
         ),
     },
+    // (cr-9-T4, bugs cr-8-audience-2-p1-4, -p1-6, cr-8-accessibility-p2-1; DS-88) every patient
+    // page loads account.js too: P11 offline on its forms, the time step a week at a time, and
+    // focus on a summary, a field or a notice the page marks
     portal: {
       home: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.siteTitle),
           (ctx) => createElement(PortalHomePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
       visits: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.visits),
           (ctx) => createElement(PortalVisitsPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
       cancel: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.cancel),
           (ctx) => createElement(PortalCancelPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
       // (cr-8-T28) messages and the medical record
       record: (vm) =>
@@ -332,28 +335,28 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.record),
           (ctx) => createElement(PortalRecordPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
       details: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.details),
           (ctx) => createElement(PortalDetailsPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
       change: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.change),
           (ctx) => createElement(PortalChangePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
       addPerson: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.addPerson),
           (ctx) => createElement(PortalAddPersonPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
       // (cr-8-T28) booking from the patient page and its confirmation
       book: (vm) =>
@@ -361,14 +364,14 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.book),
           (ctx) => createElement(PortalBookPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
       bookDone: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.bookDone),
           (ctx) => createElement(PortalBookDonePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: false },
+          { session: true, account: true },
         ),
     },
     staffPortal: {

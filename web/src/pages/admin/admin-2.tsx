@@ -12,10 +12,13 @@ import {
   type AdminAuditVM,
   type AdminFiguresVM,
   type AdminMergeVM,
+  type AdminRequestKind,
+  type AdminRequestStatus,
   type AdminRequestVM,
   type AuthorVM,
   type FieldError,
   type FormValues,
+  type PersonRef,
   type RecordDetailsVM,
   type StaffAdminRequestsVM,
   type StaffRecordVM,
@@ -79,6 +82,7 @@ export function RaiseForm({
   csrf,
   values = {},
   errors = [],
+  subject = null,
 }: {
   prefix: string
   label: string
@@ -89,6 +93,9 @@ export function RaiseForm({
   csrf: string
   values?: FormValues
   errors?: readonly FieldError[]
+  /** (cr-9-T4, bug cr-8-audience-1-p2-2; 1.20.0 `subject`) The record a refused form is about,
+   *  named on the form (name and patient number) so an interrupted clerk can check it. */
+  subject?: PersonRef | null
 }): ReactElement {
   const s = useStaff()
   const w = admin2Dict(s.lang)
@@ -106,13 +113,25 @@ export function RaiseForm({
       <form
         className="form"
         method="post"
-        action={portalPaths.staff.adminRequests(s.lang)}
+        action={`${portalPaths.staff.adminRequests(s.lang)}#done`}
         noValidate
         aria-label={label}
       >
         <Csrf value={csrf} />
         {patient === null ? null : <input type="hidden" name="patient" value={patient} />}
         <Summary f={f} />
+        {subject === null || patient === null ? null : (
+          <p className="raise__subject">
+            {r.about}{' '}
+            <b>
+              <bdi>
+                {subject.first} {subject.last}
+              </bdi>
+            </b>
+            {w.sep}
+            {s.t.rec.number} <PatientNo value={subject.number} lang={s.lang} />
+          </p>
+        )}
         {kinds.length > 1 ? (
           <fieldset
             className="field"
@@ -258,6 +277,7 @@ function OwnRaise({ vm }: { vm: StaffAdminRequestsVM }): ReactElement {
       csrf={vm.chrome.csrf}
       values={sent ? v : {}}
       errors={errors}
+      subject={vm.subject ?? null}
     />
   )
 }
@@ -974,89 +994,125 @@ export function RecordAdminForms({
   if (!vm.admin) return null
   const w = admin2Dict(s.lang).record
   const archived = vm.patient.archived
-  // A refused archive, restore or delete comes back with its errors and (change request
-  // admin-action-op, 1.18.0) `op`, the form it came from. Without `op` (an older answer) the
-  // guess stays: delete when the record is archived, else archive.
-  const refused = form.errors.some((e) => e.field === 'reason' || e.field === 'sure')
-  const op = form.values.op
-  const opSent =
-    op === 'archive' || op === 'restore' || op === 'delete' ? op : archived ? 'delete' : 'archive'
-  const one = (op: 'archive' | 'restore' | 'delete') => {
-    const mine = refused && op === opSent
-    const f = formOf(`ad-${op}`, mine ? form.values : {}, mine ? form.errors : [], {
-      reason: { required: s.lang === 'fa' ? 'دلیل را بنویسید.' : 'Write the reason.' },
-      sure: { required: s.lang === 'fa' ? 'تأیید کنید که مطمئنید.' : 'Confirm that you are sure.' },
-    })
-    const needs = op !== 'restore'
-    const label = w[op]
+  const p = vm.patient
+  const name = (
+    <bdi>
+      {p.first} {p.last}
+    </bdi>
+  )
+  const number = <PatientNo value={p.number} lang={s.lang} />
+  const one = (op: 'archive' | 'delete') => {
+    const f = adminFormOf(s, form, archived, op)
     const reasonErr = invalid(f, 'reason')
     const sureErr = f.errors.some((e) => e.field === 'sure')
+    const requestErr = f.errors.some((e) => e.field === 'request')
+    const sentRequest = typeof f.values.request === 'string' ? f.values.request : ''
+    const q = op === 'archive' ? w.archiveQ : w.deleteQ
+    const id = `ad-${op}`
+    // (cr-9-T4, DS-64, bug cr-8-sit11-mobile-5; admin.fa.html#archive) one button each that
+    // asks once more: without script the button opens its question in place (a disclosure);
+    // session.js shows the same question as a modal dialog. A refused one opens again.
     return (
-      <form
-        className="form"
-        method="post"
-        action={portalPaths.admin.patient(s.lang, vm.patient.id, op)}
-        noValidate
-        aria-labelledby={`ad-${op}-h`}
+      <details
+        className="more ask"
+        data-ask=""
+        id={id}
+        open={f.errors.length > 0 ? true : undefined}
       >
-        <Csrf value={vm.chrome.csrf} />
-        <input type="hidden" name="op" value={op} />
-        <h3 id={`ad-${op}-h`}>{label}</h3>
-        <Summary f={f} />
-        {op === 'delete' ? (
-          <p className="small" id="ad-delete-n">
-            {w.deleteNote} <b>{w.undo}</b>
-          </p>
-        ) : null}
-        {needs ? (
-          <>
-            <div className="field">
-              <label className="label" htmlFor={fid(f, 'reason')}>
-                {w.reason}
-              </label>
-              <textarea
-                className="input"
-                id={fid(f, 'reason')}
-                name="reason"
-                maxLength={300}
-                required
-                defaultValue={val(f, 'reason')}
-                aria-invalid={reasonErr['aria-invalid']}
-                aria-describedby={[`${fid(f, 'reason')}-h`, reasonErr['aria-describedby']]
-                  .filter(Boolean)
-                  .join(' ')}
-              />
-              <p className="hint" id={`${fid(f, 'reason')}-h`}>
-                {w.reasonHint}
+        <summary className="btn btn--line">{w[op]}</summary>
+        <form
+          className="form ask__form"
+          method="post"
+          action={portalPaths.admin.patient(s.lang, p.id, op)}
+          noValidate
+          aria-labelledby={`${id}-h`}
+        >
+          <Csrf value={vm.chrome.csrf} />
+          <input type="hidden" name="op" value={op} />
+          {/* a request that was refused is not sent again (contract 1.20.0) */}
+          {sentRequest !== '' && !requestErr ? (
+            <input type="hidden" name="request" value={sentRequest} />
+          ) : null}
+          <h3 id={`${id}-h`}>
+            {q.before}
+            {op === 'archive' ? (
+              <>
+                {name} ({number})
+              </>
+            ) : (
+              number
+            )}
+            {q.after}
+          </h3>
+          <Summary f={f} />
+          {requestErr ? (
+            <p className="error" id={fid(f, 'request')} tabIndex={-1}>
+              <Icon name="alert" />
+              {w.requestInvalid}
+            </p>
+          ) : null}
+          {op === 'archive' ? (
+            <>
+              <p>{w.archiveText}</p>
+              <p className="small">{w.archiveMore}</p>
+            </>
+          ) : (
+            <>
+              <p>{w.deleteText}</p>
+              <p className="small" id="ad-delete-n">
+                {w.deleteNote} <b>{w.undo}</b>
               </p>
-              <FieldErr f={f} field={'reason'} />
-            </div>
-            <div className="field" id={fid(f, 'sure')} tabIndex={-1}>
-              <label className="choice">
-                <input
-                  type="checkbox"
-                  name="sure"
-                  value="yes"
-                  required
-                  aria-invalid={sureErr ? true : undefined}
-                  aria-describedby={sureErr ? `${fid(f, 'sure')}-e` : undefined}
-                />
-                <span>{w.sure}</span>
-              </label>
-              <FieldErr f={f} field={'sure'} />
-            </div>
-          </>
-        ) : null}
-        <div className="btn-row">
-          <button
-            className={op === 'delete' ? 'btn btn--danger' : 'btn btn--line'}
-            type="submit"
-            data-sending={s.t.sending}
-          >
-            {label}
-          </button>
-        </div>
-      </form>
+            </>
+          )}
+          <div className="field">
+            <label className="label" htmlFor={fid(f, 'reason')}>
+              {w.reason}
+            </label>
+            <textarea
+              className="input"
+              id={fid(f, 'reason')}
+              name="reason"
+              maxLength={300}
+              required
+              defaultValue={val(f, 'reason')}
+              aria-invalid={reasonErr['aria-invalid']}
+              aria-describedby={[`${fid(f, 'reason')}-h`, reasonErr['aria-describedby']]
+                .filter(Boolean)
+                .join(' ')}
+            />
+            <p className="hint" id={`${fid(f, 'reason')}-h`}>
+              {w.reasonHint}
+            </p>
+            <FieldErr f={f} field={'reason'} />
+          </div>
+          <div className="field" id={fid(f, 'sure')} tabIndex={-1}>
+            <label className="choice">
+              <input
+                type="checkbox"
+                name="sure"
+                value="yes"
+                required
+                aria-invalid={sureErr ? true : undefined}
+                aria-describedby={sureErr ? `${fid(f, 'sure')}-e` : undefined}
+              />
+              <span>{w.sure}</span>
+            </label>
+            <FieldErr f={f} field={'sure'} />
+          </div>
+          <div className="btn-row">
+            <button
+              className={op === 'delete' ? 'btn btn--danger' : 'btn'}
+              type="submit"
+              data-sending={s.t.sending}
+            >
+              {op === 'delete' ? w.doDelete : w.doArchive}
+            </button>
+            <button className="btn btn--line" type="button" data-ask-close="" hidden>
+              {w.keep}
+            </button>
+          </div>
+        </form>
+      </details>
     )
   }
   return (
@@ -1067,9 +1123,84 @@ export function RecordAdminForms({
           <p>{w.problems[form.problem]}</p>
         </Notice>
       )}
-      {archived ? one('restore') : one('archive')}
-      {one('delete')}
+      <div className="btn-row">
+        {/* (DS-64) restore stands in the archived record's head (RecordArchived) */}
+        {archived ? null : one('archive')}
+        {one('delete')}
+      </div>
     </section>
+  )
+}
+
+/** A refused archive, restore or delete comes back with its errors and (change request
+ *  admin-action-op, 1.18.0) `op`, the form it came from; (1.20.0, bug cr-8-sit11-functional-2) a
+ *  refused `request` too. Without `op` (an older answer) the guess stays: delete when the record
+ *  is archived, else archive. */
+function adminFormOf(
+  s: StaffView,
+  form: { values: FormValues; errors: readonly FieldError[] },
+  archived: boolean,
+  op: 'archive' | 'restore' | 'delete',
+): StaffForm {
+  const refused = form.errors.some(
+    (e) => e.field === 'reason' || e.field === 'sure' || e.field === 'request',
+  )
+  const sent = form.values.op
+  const opSent =
+    sent === 'archive' || sent === 'restore' || sent === 'delete'
+      ? sent
+      : archived
+        ? 'delete'
+        : 'archive'
+  const mine = refused && op === opSent
+  return formOf(`ad-${op}`, mine ? form.values : {}, mine ? form.errors : [], {
+    reason: { required: s.lang === 'fa' ? 'دلیل را بنویسید.' : 'Write the reason.' },
+    sure: { required: s.lang === 'fa' ? 'تأیید کنید که مطمئنید.' : 'Confirm that you are sure.' },
+    request: { invalid: admin2Dict(s.lang).record.requestInvalid },
+  })
+}
+
+/** (cr-9-T4, DS-64, bug cr-8-sit11-mobile-5; admin.fa.html#archive) An archived record's head:
+ *  the notice, with "Bring the record back" for the admin only (one press, no reason needed). */
+export function RecordArchived({
+  vm,
+  form,
+}: {
+  vm: StaffRecordVM
+  form: { values: FormValues; errors: readonly FieldError[] }
+}): ReactElement | null {
+  const s = useStaff()
+  if (!vm.patient.archived) return null
+  const w = admin2Dict(s.lang).record
+  const f = adminFormOf(s, form, true, 'restore')
+  return (
+    <div className="notice archived" role="note">
+      <Icon name="info" />
+      <div>
+        <b>{w.archivedNotice}</b>
+        {vm.admin ? (
+          <form
+            className="archived__form"
+            method="post"
+            action={portalPaths.admin.patient(s.lang, vm.patient.id, 'restore')}
+            aria-label={w.restoreNow}
+          >
+            <Csrf value={vm.chrome.csrf} />
+            <input type="hidden" name="op" value="restore" />
+            <Summary f={f} />
+            {f.errors.some((e) => e.field === 'request') ? (
+              <p className="error" id={fid(f, 'request')} tabIndex={-1}>
+                <Icon name="alert" />
+                {w.requestInvalid}
+              </p>
+            ) : null}
+            <button className="btn btn--quiet btn--s" type="submit" data-sending={s.t.sending}>
+              {w.restoreNow}
+            </button>
+          </form>
+        ) : null}
+      </div>
+    </div>
   )
 }
 
@@ -1100,6 +1231,16 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
     </form>
   )
   const actions = Object.entries(a.actions)
+  // (cr-9-T4, bug cr-8-sit11-mobile-6) A decision's first value is the decision (done, declined)
+  // and a raised request's first value its kind: both in the page's language, never the code.
+  const ad = adminDict(s.lang)
+  const auditValue = (action: string, i: number, x: string): string => {
+    if (i === 0 && action === 'admin_request_decide' && x in ad.requestStatus)
+      return ad.requestStatus[x as AdminRequestStatus]
+    if (i === 0 && action === 'admin_request_raise' && x in ad.kinds)
+      return ad.kinds[x as AdminRequestKind]
+    return fieldName(s, w, x)
+  }
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
       <AdminNav at="history" />
@@ -1189,7 +1330,10 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
                       </>
                     )}
                     {r.fields.length === 0 ? null : (
-                      <> {a.fields(r.fields.map((x) => fieldName(s, w, x)).join(w.sep))}</>
+                      <>
+                        {' '}
+                        {a.fields(r.fields.map((x, i) => auditValue(r.action, i, x)).join(w.sep))}
+                      </>
                     )}
                     {r.reason == null || r.reason === '' ? null : (
                       <>

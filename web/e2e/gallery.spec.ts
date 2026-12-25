@@ -35,8 +35,14 @@ test.describe('page checks', () => {
           const url = `${baseUrl(variant)}${lang === 'en' ? '/en' : ''}/_gallery/${id}/`
           // Before a time is chosen the chosen-time bar is absent by design (F4, Motion 17).
           // (cr-8-T20) so is the routine page's, before a time is chosen.
-          // (cr-8 cycle 16) and the Wednesday next free time's (bug cr-8-sit10-regression-2).
-          const options = ['booking', 'booking-routine', 'booking-next-wednesday'].includes(id)
+          // (cr-8 cycle 16) and the Wednesday next free time's (bug cr-8-sit10-regression-2),
+          // (cr-9-T4) and the longest English date's (bug cr-8-regression-p2-8).
+          const options = [
+            'booking',
+            'booking-routine',
+            'booking-next-wednesday',
+            'booking-next-long',
+          ].includes(id)
             ? { hiddenByDesign: '.sticky-next' }
             : {}
           expect(await checkPage(browser, url, options)).toEqual([])
@@ -49,7 +55,7 @@ test.describe('page checks', () => {
         browser,
       }) => {
         const url = `${baseUrl('sample')}${prefixOf(lang)}/_gallery/${id}/`
-        const options = ['booking', 'booking-next-wednesday'].includes(id)
+        const options = ['booking', 'booking-next-wednesday', 'booking-next-long'].includes(id)
           ? { hiddenByDesign: '.sticky-next' }
           : {}
         expect(await checkPage(browser, url, options)).toEqual([])

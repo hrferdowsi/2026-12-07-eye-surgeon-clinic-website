@@ -5,8 +5,10 @@
 // Staff words; never shown to the patient (MK-47). Plain POST forms that work without script; a
 // refused one comes back with its summary, which takes focus.
 import {
+  instantOf,
   jalaliOf,
   portalPaths,
+  type FollowUpVM,
   type PathwayStage,
   type RecordSection,
   type StaffRecordVM,
@@ -17,6 +19,30 @@ import { Icon } from '../../components/icons.js'
 import { visitsDict, type VisitsDict } from '../../i18n/visits.js'
 import { Csrf, FieldErr, Input, Summary, fid, invalid, val, type StaffForm } from './parts.js'
 import { useStaff, type StaffView } from './view.js'
+
+/** (cr-9-T4, DS-90, BA-85, MK-50; bug cr-8-sit10-mobile-7) Which check-up it is: a post-op one
+ *  by its interval, one the doctor asked for "Asked for by the doctor", one that fits no interval
+ *  "After the operation". With `withDate` ("Check-ups due") only the four interval names carry the
+ *  operation's date, as part of the name; its year only when the operation was in another year
+ *  of that page's calendar. The view model carries no "today" (web never reads the clock), so the
+ *  year is compared with the check-up's own due date, which is within 14 days of today on that
+ *  list (overdue ones included; the contract gap is in the report). */
+export function checkupName(
+  s: StaffView,
+  w: VisitsDict,
+  x: Pick<FollowUpVM, 'kind' | 'dueOn' | 'interval' | 'operatedOn'>,
+  withDate: boolean,
+): string {
+  if (x.kind === 'requested') return w.path.kinds.requested
+  const interval = x.interval ?? null
+  if (interval === null) return w.path.kinds.post_op
+  const name = w.path.intervals[interval]
+  const op = x.operatedOn ?? null
+  if (!withDate || op === null) return name
+  const yearOf = (d: TehranDate) => (s.lang === 'fa' ? jalaliOf(d).year : Number(d.slice(0, 4)))
+  const date = yearOf(op) === yearOf(x.dueOn) ? s.shortDay(instantOf(op)) : s.date(op)
+  return w.path.ofOperation(name, date)
+}
 
 type Path = Extract<RecordSection, { section: 'path' }>
 const STAGES: readonly Exclude<PathwayStage, 'none'>[] = [
@@ -319,7 +345,7 @@ export function PathSection({ vm, body }: { vm: StaffRecordVM; body: Path }): Re
                   <span className="row__time small">{s.dayOf(x.dueOn)}</span>
                   <div className="row__main">
                     <p className="row__name">
-                      <span>{w.path.kinds[x.kind]}</span>
+                      <span>{checkupName(s, w, x, false)}</span>
                       {x.booking === null ? (
                         <span className="tag tag--off">{w.path.notBooked}</span>
                       ) : (
