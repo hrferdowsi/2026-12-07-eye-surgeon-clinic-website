@@ -19,7 +19,8 @@ import type { ReactElement } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
 import { Csrf, OfficeTel, type PortalCtx } from '../../components/portal-chrome.js'
-import { dayLabel, slotLabel, timeLabel } from '../../format-time.js'
+import { dayLabel, slotLabel, timeLabel, weekRange } from '../../format-time.js'
+import { dict } from '../../i18n/index.js'
 import { cardRel, Frame, fullName, reasonName, Summary, usePage, type Page } from './patient.js'
 
 const many = (v: string | string[] | undefined): string[] =>
@@ -133,7 +134,13 @@ function WhoStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
           </span>
         </p>
       ) : (
-        <form className="form" method="post" action={portalPaths.portal.book(lang)} noValidate>
+        <form
+          data-account=""
+          className="form"
+          method="post"
+          action={portalPaths.portal.book(lang)}
+          noValidate
+        >
           <Csrf value={vm.chrome.csrf} />
           <fieldset
             className="field"
@@ -251,6 +258,8 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
   const slotErr = vm.form.errors.find((e) => e.field === 'slot')
   const slotText = alone && slotErr !== undefined ? b.slotOne : undefined
   const refused = vm.form.errors.length > 0 || vm.form.problem !== null
+  const weeks = vm.weeks.filter((w) => w.days.some((d) => d.slots.some((s) => s.state === 'free')))
+  const pub = dict(lang).forms.booking
   return (
     <>
       {/* (bugs cr-8-sit9-accessibility-4, -mobile-3) the step changed: focus on its heading,
@@ -281,7 +290,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
       {alone ? (
         <>
           {first === undefined ? null : (
-            <form className="pnext on-dark" method="post" action={confirm}>
+            <form data-account="" className="pnext on-dark" method="post" action={confirm}>
               <Carried vm={vm} who={who} />
               <p>
                 {b.nextFree}
@@ -299,7 +308,14 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
             </form>
           )}
           {free.length === 0 ? null : (
-            <form className="form" method="post" action={confirm} noValidate>
+            <form
+              data-account=""
+              className="form"
+              method="post"
+              action={confirm}
+              noValidate
+              data-weeks=""
+            >
               <Carried vm={vm} who={who} />
               <h2 id="bk-slot-h">{b.chooseLegend}</h2>
               <div
@@ -311,33 +327,66 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
                 className="stack"
               >
                 <FieldErr p={p} vm={vm} field="slot" text={slotText} />
-                {vm.weeks.flatMap((w) =>
-                  w.days
-                    .filter((d) => d.slots.some((s) => s.state === 'free'))
-                    .map((d) => (
-                      <fieldset className="field" key={d.date}>
-                        <legend className="label">
-                          {dayLabel(d.slots[0]?.startsAt ?? `${d.date}T12:00:00Z`, lang)}
-                        </legend>
-                        <div className="choices choices--row">
-                          {d.slots
-                            .filter((s) => s.state === 'free')
-                            .map((s) => (
-                              <label className="choice" key={s.value}>
-                                <input
-                                  type="radio"
-                                  name="slot"
-                                  value={s.value}
-                                  required
-                                  defaultChecked={chosen.includes(s.value)}
-                                />
-                                <span>{timeLabel(s.startsAt, lang)}</span>
-                              </label>
-                            ))}
-                        </div>
-                      </fieldset>
-                    )),
-                )}
+                {/* (cr-9-T4, bug cr-8-audience-2-p1-6; DS-66, patient.fa.html#book-time) one
+                    block per week with "Earlier week" and "Later week": account.js shows one
+                    week at a time; without script every week stays, the links jump. */}
+                {weeks.map((w, i) => (
+                  <div
+                    className="stack pweek"
+                    id={`bk-week-${String(i + 1)}`}
+                    data-pweek={i}
+                    key={w.days[0]?.date ?? String(i)}
+                  >
+                    <div className="week-head">
+                      <h3 id={`bk-week-${String(i + 1)}-h`}>{pub.week(weekRange(w.days, lang))}</h3>
+                      <div className="pager">
+                        {i > 0 ? (
+                          <a
+                            className="btn btn--line btn--s"
+                            href={`#bk-week-${String(i)}`}
+                            data-pager="prev"
+                          >
+                            {pub.earlier}
+                          </a>
+                        ) : null}
+                        {i < weeks.length - 1 ? (
+                          <a
+                            className="btn btn--line btn--s"
+                            href={`#bk-week-${String(i + 2)}`}
+                            data-pager="next"
+                          >
+                            {pub.later}
+                          </a>
+                        ) : null}
+                      </div>
+                    </div>
+                    {w.days
+                      .filter((d) => d.slots.some((s) => s.state === 'free'))
+                      .map((d) => (
+                        <fieldset className="field" key={d.date}>
+                          <legend className="label">
+                            {dayLabel(d.slots[0]?.startsAt ?? `${d.date}T12:00:00Z`, lang)}
+                          </legend>
+                          <div className="choices choices--row">
+                            {d.slots
+                              .filter((s) => s.state === 'free')
+                              .map((s) => (
+                                <label className="choice" key={s.value}>
+                                  <input
+                                    type="radio"
+                                    name="slot"
+                                    value={s.value}
+                                    required
+                                    defaultChecked={chosen.includes(s.value)}
+                                  />
+                                  <span>{timeLabel(s.startsAt, lang)}</span>
+                                </label>
+                              ))}
+                          </div>
+                        </fieldset>
+                      ))}
+                  </div>
+                ))}
               </div>
               <div className="btn-row">
                 <button className="btn btn--wide" type="submit" data-sending={v.t.sending}>
@@ -350,7 +399,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
       ) : (
         <>
           {pair === undefined ? null : (
-            <form className="pnext on-dark" method="post" action={confirm}>
+            <form data-account="" className="pnext on-dark" method="post" action={confirm}>
               <Carried vm={vm} who={who} />
               {pair.slots.map((s, i) => (
                 <input key={`${s}-${String(i)}`} type="hidden" name="slot" value={s} />
@@ -372,7 +421,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
               </button>
             </form>
           )}
-          <form className="form" method="post" action={confirm} noValidate>
+          <form data-account="" className="form" method="post" action={confirm} noValidate>
             <Carried vm={vm} who={who} />
             <h2>{b.separate}</h2>
             {people.map((c, i) => (

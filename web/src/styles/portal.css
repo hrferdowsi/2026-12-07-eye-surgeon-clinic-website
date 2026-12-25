@@ -542,10 +542,12 @@
   min-block-size: 24px;
 }
 /* (cr-8-T45, bug cr-8-sit11-mobile-2) a long value in the merge and change-request tables wraps
-   in its cell, an email or a number included; a phone number stays whole. */
+   in its cell between words; a phone number stays whole. (cr-9-T4, bug cr-8-mobile-p3-1; DS-78,
+   DS-51) break-word, not anywhere: no word or number is broken mid-way, a column never shrinks
+   to a few letters, and a table wider than the window scrolls in its region. */
 .tbl td bdi:not(.phone) {
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .rechead__meta a {
   color: var(--crimson-deep);
@@ -1071,4 +1073,34 @@ p.people__card {
 .raise > .form {
   margin-block-start: 8px;
   max-width: 36rem;
+}
+/* (cr-9-T4, bug cr-8-mobile-p2-4; staff.fa.html#my-reqs) space between "New request" and the
+   first request card, open or closed */
+.raise + .entries,
+.raise + .soft {
+  margin-block-start: var(--s4);
+}
+/* (cr-9-T4, DS-92) the conversation's "Earlier messages" and "Back to the latest messages":
+   each link a target of at least 24 by 24 px (WCAG 2.5.8) */
+.talkpage a:not(.btn) {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 24px;
+}
+/* (cr-9-T4, DS-64; admin.fa.html#archive) archive and delete: a button each that asks once more;
+   without script the question opens in place, with script in a modal dialog */
+.ask[open] {
+  flex-basis: 100%;
+}
+.ask__form {
+  margin-block-start: 8px;
+  max-width: 36rem;
+}
+dialog .ask__form {
+  margin: 0;
+}
+.archived__form {
+  display: inline;
+  margin-inline-start: 8px;
 }

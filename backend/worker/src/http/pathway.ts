@@ -26,6 +26,7 @@ import { doctors, loginsByIds, patientsByIds, type PatientRow } from '../db/inde
 import { doctorRef } from '../diary/index.js'
 import {
   followUpsDue,
+  intervalOf,
   followUpsOf,
   nextStepStatements,
   pathwayEvents,
@@ -68,6 +69,8 @@ const followUpVM = (f: FollowUpRow): FollowUpVM => ({
     f.booking_id === null || f.starts_at === null
       ? null
       : { id: f.booking_id, startsAt: instantAt(f.starts_at) },
+  interval: intervalOf(f.operated_on, f.due_on),
+  operatedOn: f.operated_on,
 })
 
 const DATE_FIELDS = ['year', 'month', 'day'] as const
@@ -289,7 +292,7 @@ function registerFollowUps(routes: RouteTable, lang: CoreLang): void {
           ? []
           : [{ ...followUpVM(f), patient, doctor }]
       })
-      return portalPage(200, portalRenderer(ctx).staffPortal.followUps({ chrome, items }))
+      return portalPage(200, portalRenderer(ctx).staffPortal.followUps({ chrome, today, items }))
     },
     'calendar.view',
   )

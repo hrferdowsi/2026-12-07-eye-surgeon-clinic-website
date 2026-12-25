@@ -9,6 +9,7 @@ import {
   newPatientForm,
   portalPaths,
   recordForm,
+  tehranDate,
   type CoreLang,
   type FieldError,
   type FormValues,
@@ -282,7 +283,13 @@ export async function newRecord(
   )
   const back = portalPaths.staff.section(lang, made.id, 'details')
   if (otp !== null) return oneTimePage(ctx, lang, 'desk', made.number, otp, back)
-  if (desk !== null) await noticeFor(ctx, desk.arrives ? 'checked_in' : 'linked').run()
+  // (1.20.0, bug cr-8-audience-1-p1-4; design-spec Decisions 7) The desk ends on the day list of
+  // the booking's date, as linking an existing record does.
+  if (desk !== null) {
+    await noticeFor(ctx, desk.arrives ? 'checked_in' : 'linked').run()
+    const day = tehranDate(desk.booking.startsAt)
+    return seeOther(portalPaths.staff.day(lang, day))
+  }
   return seeOther(back)
 }
 

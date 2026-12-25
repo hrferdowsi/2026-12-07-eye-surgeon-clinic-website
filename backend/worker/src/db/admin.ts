@@ -56,13 +56,18 @@ export interface PersonRow {
   name_en: string
   sign_in: string
   title: 'doctor' | 'optometrist' | null
+  /** The name of the login's self record, or null. */
+  person: string | null
 }
 
 /** Logins by id, with a doctor login's title (AuthorVM, StaffRef). One read. */
 export function loginsByIds(db: D1Database, ids: readonly number[]): Promise<PersonRow[]> {
   return all<PersonRow>(
     db,
-    `SELECT l.id, l.role, l.name_fa, l.name_en, l.sign_in, d.title
+    `SELECT l.id, l.role, l.name_fa, l.name_en, l.sign_in, d.title,
+       (SELECT trim(p.first_name || ' ' || p.last_name) FROM login_patient lp
+        JOIN patient p ON p.id = lp.patient_id
+        WHERE lp.login_id = l.id AND lp.relationship = 'self') AS person
      FROM login l LEFT JOIN doctor d ON d.login_id = l.id
      WHERE l.id IN (SELECT value FROM json_each(?1))`,
     JSON.stringify(ids),

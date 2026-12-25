@@ -15,6 +15,7 @@ import {
   type FieldError,
   type FormValues,
   type StaffAdminRequestsVM,
+  parseId,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import { patientById, patientIdByNumber, type AdminRequestRow } from '../db/index.js'
@@ -32,6 +33,8 @@ import {
   type RequestWriter,
 } from '../office/requests.js'
 import { requestVMs } from './admin.js'
+import { rowVM } from '../records/index.js'
+import { isLive } from './patients.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { COLUMN_OF } from './portal-pages.js'
 import {
@@ -71,15 +74,19 @@ async function listPage(
   const session = sessionOf(ctx)
   const admin = session.role === 'admin'
   const rows = await requestsFor(ctx.db, admin ? { filter } : { own: actorOf(session) })
-  const [chrome, items] = await Promise.all([
+  // (1.20.0, bug cr-8-audience-1-p2-2) A refused raise form says whom it is about.
+  const named = parseId(String(form.values?.patient ?? ''))
+  const [chrome, items, subject] = await Promise.all([
     portalChrome(ctx, session, lang),
     requestVMs(ctx, lang, rows, () => admin),
+    named === null ? null : patientById(ctx.db, named),
   ])
   return portalPage(
     status,
     portalRenderer(ctx).staffPortal.adminRequests({
       chrome,
       items,
+      subject: isLive(subject) ? rowVM(subject) : null,
       filter: { kind: filter.kind, status: filter.status, raisedBy: filter.raisedBy },
       form: {
         token: '',

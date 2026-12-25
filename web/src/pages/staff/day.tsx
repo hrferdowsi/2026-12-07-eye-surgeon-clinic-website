@@ -254,6 +254,13 @@ export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactEl
   const v = t.visit
   const problem = vm.problem ?? null
   const doctor = vm.doctor ?? null
+  // (cr-9-T4, bug cr-8-accessibility-p3-1; 1.20.0 StaffChromeVM.notice) After a staff booking,
+  // a desk check-in or a link the day list is a new screen: the frame draws the notice with
+  // role="status" and forms.js puts focus on the h1 (design-spec "Keyboard order"). A row action
+  // swapped in place keeps its row instead (forms.js swap()).
+  const notice = s.portal?.notice ?? ('notice' in vm.chrome ? vm.chrome.notice : null) ?? null
+  const landed =
+    problem === null && (notice === 'booked' || notice === 'checked_in' || notice === 'linked')
   return (
     <StaffFrame chrome={vm.chrome} tab="day">
       {/* (cr-8-T19; openapi 1.9.0) Why a check-in, state change or move was refused: forms.js
@@ -270,7 +277,7 @@ export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactEl
         className="daybar"
         data-page-path={portal ? dayPath(s.lang, vm) : s.path(paths.staff.day(vm.date))}
       >
-        <h1>
+        <h1 tabIndex={landed ? -1 : undefined} data-focus={landed ? 'heading' : undefined}>
           {day}{' '}
           <span className="small soft daybar__counts">
             {t.day.counts(n(vm.counts.booked), n(vm.counts.free))}

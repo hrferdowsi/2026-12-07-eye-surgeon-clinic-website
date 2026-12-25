@@ -260,6 +260,22 @@ const CASES: Case[] = [
     method: 'GET',
     setup: async (t) => `/staff/patients/${String(await record(t))}/links/`,
   },
+  // (1.20.0, D43) The conversation's older lines: the same permission as the section.
+  {
+    action: 'patients.open',
+    method: 'GET',
+    setup: async (t) => {
+      const patient = await record(t)
+      const line = await t.db
+        .prepare(
+          `INSERT INTO patient_message (patient_id, author, is_question, text, created_at)
+           VALUES (?1, (SELECT min(id) FROM login), 0, 'Sample line', 1) RETURNING id`,
+        )
+        .bind(patient)
+        .first<{ id: number }>()
+      return `/staff/patients/${String(patient)}/talk/before/${String(line?.id ?? 0)}/`
+    },
+  },
   {
     action: 'patients.edit',
     method: 'POST',

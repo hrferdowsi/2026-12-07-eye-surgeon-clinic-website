@@ -8,6 +8,7 @@ import { portalPaths, type StaffFollowUpsVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { visitsDict } from '../../i18n/visits.js'
 import { StaffFrame, Tel } from './parts.js'
+import { checkupName } from './record-path.js'
 import { useStaff } from './view.js'
 
 export function StaffFollowUpsPage({ vm }: { vm: StaffFollowUpsVM }): ReactElement {
@@ -44,11 +45,12 @@ export function StaffFollowUpsPage({ vm }: { vm: StaffFollowUpsVM }): ReactEleme
                   <span>
                     {s.t.visit.number} <bdi dir="ltr">{s.digits(x.patient.number)}</bdi>
                   </span>
-                  <span>{w.path.kinds[x.kind]}</span>
                   <span>
                     <bdi>{p.doctor(x.doctor.name)}</bdi>
                   </span>
                   {x.patient.tel === null ? null : <Tel phone={x.patient.tel} />}
+                  {/* (cr-9-T4, DS-90) which check-up, after the phone, with the operation's date */}
+                  <span>{checkupName(s, w, x, true, vm.today)}</span>
                 </p>
                 {x.note === '' ? null : (
                   <p className="small">

@@ -212,6 +212,8 @@ export type PortalNotice =
   | 'login_disabled'
   | 'login_enabled'
   | 'hours_saved'
+  /** (1.20.0, bug cr-8-audience-2-p1-3) A login linked to a record from the record's links section (not the check-in `linked`). */
+  | 'account_linked'
 
 export interface PersonRef {
   id: number
@@ -660,6 +662,8 @@ export interface StaffThreadVM {
 }
 export interface StaffFollowUpsVM {
   chrome: PortalChromeVM
+  /** (1.20.0, DS-90, MK-50) Today's Tehran date, so web can tell whether an operation's year differs from the current year without reading a clock. Optional on older answers. */
+  today?: TehranDate
   items: (FollowUpVM & { patient: PatientRowVM; doctor: StaffRef })[]
 }
 export interface StaffDoctorsVM {

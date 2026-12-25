@@ -4,7 +4,7 @@
 // write guarded in its own WHERE and its `changes` checked (standards 13f).
 import type { HeardFrom, Lang } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
-import { bookingInsert, type NewBooking } from './bookings.js'
+import { freeFollowUpStatement, bookingInsert, type NewBooking } from './bookings.js'
 import type { NewClosure } from './closures.js'
 import { all, first, insertedId, uniqueColumn, type Inserted } from './run.js'
 
@@ -244,7 +244,12 @@ export async function cancelByStaffBatch(
         ),
     )
   }
-  const [cancelled, closed] = await db.batch([...statements, ...after])
+  // Last: `after` counts on the statements before it (changes()).
+  const [cancelled, closed] = await db.batch([
+    ...statements,
+    ...after,
+    freeFollowUpStatement(db, booking.id),
+  ])
   if (cancelled?.meta.changes !== 1) return false
   if (closure !== null && closed?.meta.changes !== 1) {
     throw new Error('closure: the booking was cancelled but its time was not closed')

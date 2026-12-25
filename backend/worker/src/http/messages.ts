@@ -45,6 +45,7 @@ import {
   staffMessageById,
   talkInsertStatement,
   talkOf,
+  talkPageOf,
   threadOf,
   threadsFor,
   unreadReplies,
@@ -149,6 +150,7 @@ async function patientMessageVMs(
   ctx: Ctx,
   lang: CoreLang,
   rows: readonly PatientMessageRow[],
+  repliedAfter = false,
 ): Promise<PatientMessageVM[]> {
   const session = sessionOf(ctx)
   const me = actorOf(session)
@@ -159,11 +161,11 @@ async function patientMessageVMs(
     ctx,
     rows.flatMap((m) => [m.author, ...(m.acting_admin === null ? [] : [m.acting_admin])]),
   )
-  const answered = answeredIds(rows)
+  const answered = answeredIds(rows, repliedAfter)
   return rows.map((m) => ({
     id: m.id,
     at: instant(m.created_at),
-    author: authorOf(people, lang, m.author, m.acting_admin),
+    author: authorOf(people, lang, m.author, m.acting_admin, m.record_name),
     fromPatient: m.from_patient === 1,
     mine: m.author === me,
     isQuestion: m.is_question === 1,
@@ -235,8 +237,16 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
   /** (1.17.0, bugs cr-8-sit9-accessibility-1, -mobile-1) A refused send: from a record (`patient`
    *  names a live record) its messages section, else the messages page; the fields as sent. */
   const refused = async (ctx: Ctx, body: FormBody, errors: FieldError[]) => {
+    // (1.20.0, bug cr-8-accessibility-p1-5) A refused reply answers its thread, never the list.
+    const threadText = one(body, 'thread').trim()
+    if (threadText !== '') {
+      const tid = idOf(threadText)
+      const values = { text: cleanText(one(body, 'text'), true) }
+      const res = tid === null ? null : await threadPage(ctx, tid, 422, { values, errors })
+      return res ?? notFoundIn(ctx, lang)
+    }
     const values: Record<string, string> = {}
-    for (const key of ['to', 'thread', 'patient', 'text']) {
+    for (const key of ['to', 'patient', 'text']) {
       const v = one(body, key)
       if (v !== '') values[key] = key === 'text' ? cleanText(v, true) : v.trim()
     }
@@ -426,7 +436,8 @@ async function recordMessagesPage(
   )
 }
 
-/** The record's conversation section (R77), with the patient's and staff's messages. */
+/** The record's conversation section (R77), with the patient's and staff's messages: the newest
+ *  lines, or an earlier page (`upto`, DS-92). */
 async function talkPage(
   ctx: Ctx,
   lang: CoreLang,
@@ -434,16 +445,25 @@ async function talkPage(
   status: number,
   errors: FieldError[] = [],
   values: FormValues = {},
+  upto: Parameters<typeof talkPageOf>[2] = null,
 ): Promise<Response> {
-  const [vms, shared] = await Promise.all([
-    talkOf(ctx.db, p.id).then((rows) => patientMessageVMs(ctx, lang, rows)),
+  const [page, shared] = await Promise.all([
+    talkPageOf(ctx.db, p.id, upto),
     sharedVMs(ctx, lang, p.id),
   ])
+  const vms = await patientMessageVMs(ctx, lang, page.rows, page.repliedAfter)
   return recordPage(
     ctx,
     lang,
     p,
-    { section: 'talk', messages: vms, shared, form: { token: '', values, errors, problem: null } },
+    {
+      section: 'talk',
+      messages: vms,
+      shared,
+      form: { token: '', values, errors, problem: null },
+      earlier: page.older ? (page.rows[0]?.id ?? null) : null,
+      older: upto !== null,
+    },
     status,
   )
 }
@@ -505,6 +525,25 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
   )
   onlyMethods(routes, talk, true)
 
+  // (1.20.0, D43, DS-92) The lines before line `mid`; it marks nothing read.
+  const before = `${talk}before/:mid/`
+  routes.get(
+    before,
+    async ({ ctx, params }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (p === null) return notFoundIn(ctx, lang)
+      if (p.merged_into !== null) {
+        return seeOther(portalPaths.staff.section(lang, p.merged_into, 'talk'))
+      }
+      const mid = idOf(params.mid)
+      const line = mid === null ? null : await patientMessageById(ctx.db, mid)
+      if (line?.patient_id !== p.id) return notFoundIn(ctx, lang)
+      return talkPage(ctx, lang, p, 200, [], {}, { line, including: false })
+    },
+    'patients.open',
+  )
+  onlyMethods(routes, before, false)
+
   for (const op of ['edit', 'withdraw'] as const) {
     const path = portalPaths.staff.talk(lang, 2, op).replace('/2/', '/:mid/')
     getRedirect(routes, path, portalPaths.staff.messages(lang))
@@ -523,10 +562,13 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
           const form = entryEditForm(body)
           const p = form.ok ? null : await patientById(ctx.db, m.patient_id)
           if (!form.ok && p !== null) {
-            return talkPage(ctx, lang, p, 422, form.errors, {
-              edit: String(m.id),
-              text: cleanText(one(body, 'text'), true),
-            })
+            const values = { edit: String(m.id), text: cleanText(one(body, 'text'), true) }
+            // A line older than the newest page is shown on the page that ends with it.
+            const newest = await talkPageOf(ctx.db, p.id, null)
+            const upto = newest.rows.some((r) => r.id === m.id)
+              ? null
+              : { line: m, including: true }
+            return talkPage(ctx, lang, p, 422, form.errors, values, upto)
           }
         }
         const back = portalPaths.staff.section(lang, m.patient_id, 'talk')

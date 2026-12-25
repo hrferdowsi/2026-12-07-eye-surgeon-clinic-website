@@ -19,6 +19,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { must } from './cr2-support.js'
 
 test.use({ baseURL: BASE })
 
@@ -150,10 +151,17 @@ test('BA-70, R77: a question is counted on the patient’s home until the reply;
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
   await uiSignIn(page, patient.number, patient.password, '/en')
   await expect(page).toHaveURL(/\/en\/portal\/$/)
+  // DS-89: the home quotes the question and says who asked; the record tab carries the count
+  const asked = `Dr ${must(doc.name.split(' ')[1], 'the surname')} has asked you:`
+  const tab = page
+    .getByRole('navigation')
+    .getByRole('link', { name: /Messages and medical record/ })
   for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await page.goto('/en/portal/')
-    await expect(page.getByRole('main'), view.name).toContainText('1 waiting for your answer.')
+    await expect(page.getByRole('main'), view.name).toContainText(asked)
+    await expect(page.getByRole('main'), view.name).toContainText(question)
+    await expect(tab, view.name).toHaveAccessibleName(/record\s*1\b/)
   }
 
   const reply = '/en/portal/record/reply/'
@@ -163,6 +171,8 @@ test('BA-70, R77: a question is counted on the patient’s home until the reply;
   expect((await patient.actor.post(reply, { text: answer })).status()).toBe(303)
   await page.goto('/en/portal/')
   await expect(page.getByRole('main')).toContainText('No question is waiting for your answer.')
+  await expect(page.getByRole('main')).not.toContainText(question)
+  await expect(tab).toHaveAccessibleName('Messages and medical record')
 
   const unread = () =>
     sql(`SELECT staff_read_at FROM patient_message WHERE id = ${String(talkId(answer))}`)[0]

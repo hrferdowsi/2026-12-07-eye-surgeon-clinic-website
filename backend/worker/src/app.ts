@@ -91,6 +91,10 @@ function allowOf(methods: readonly string[]): string {
   return methods.includes('POST') ? 'GET, HEAD, POST' : 'GET, HEAD'
 }
 
+/** P2: the same for a portal path, which may take POST only. */
+const portalAllowOf = (methods: readonly string[]): string =>
+  methods.includes('GET') ? allowOf(methods) : methods.join(', ')
+
 /** Rule 9 for a built file: immutable under /assets/, no-cache for the rest. */
 function servedFile(response: Response, path: string): Response {
   const out = new Response(response.body, response)
@@ -182,6 +186,15 @@ export function createWorker(deps: WorkerDeps): Worker {
     const portal = isPortalPath(decoded)
     const { lang: plang } = splitLang(decoded)
     const reading = method === 'GET' || method === 'HEAD'
+    // P2 (1.20.0, bug cr-8-functional-p1-02): a method a portal path does not take is 405 before
+    // the session, the role or the CSRF value is looked at.
+    if (portal && !reading) {
+      const takes = routes.takes(decoded)
+      if (takes.length > 0 && !(takes as readonly string[]).includes(method)) {
+        const allow = portalAllowOf(takes)
+        return { response: errorPage(deps.renderer, plang, 405, { allow }), route }
+      }
+    }
     // P6, P11 step 1: every portal path but sign-in and sign-up needs a live session, whether or
     // not a route exists for it; else 303 to sign-in (the keep-alive answers 401, empty).
     let session: PortalSession | null = null

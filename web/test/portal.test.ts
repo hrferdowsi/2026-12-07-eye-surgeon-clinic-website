@@ -232,7 +232,8 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     expect(page('fa', 'chrome-patient')).toContain('class="testline"')
     expect(page('fa', 'chrome-optometrist')).not.toContain('class="testline"')
     expect(page('fa', 'chrome-patient-notice')).toMatch(
-      /class="notice" role="status">[\s\S]*?رمز تازهٔ شما ثبت شد\./,
+      // (cr-9-T4) the notice is the #done target: id and tabindex follow role
+      /class="notice" role="status"[^>]*>[\s\S]*?رمز تازهٔ شما ثبت شد\./,
     )
     expect(page('en', 'chrome-patient-notice')).toContain('Your new password is saved.')
   })

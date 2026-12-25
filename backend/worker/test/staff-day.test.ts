@@ -64,8 +64,9 @@ describe('staff guard on the decoded path (criterion 7, standards 11 item 5)', (
           headers: { ...SAME, 'content-type': FORM },
           ...(method === 'POST' ? { payload: 'csrf=x' } : {}),
         })
-        expect(res.statusCode, `${method} ${url}`).toBe(303)
-        expect(res.headers.location).toBe('/sign-in/')
+        // (1.20.0, P2) These paths take no POST: 405 before the session is looked at.
+        expect(res.statusCode, `${method} ${url}`).toBe(method === 'GET' ? 303 : 405)
+        expect(res.headers.location).toBe(method === 'GET' ? '/sign-in/' : undefined)
         expect(res.headers['x-robots-tag'], url).toBe('noindex')
       }
     }

@@ -3,7 +3,7 @@
 // the rules that limit it are checked inside the insert, not before it across an await.
 import type { AllLang } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
-import { all, changes, first, guardedRun, type Inserted } from './run.js'
+import { all, first, guardedRun, type Inserted } from './run.js'
 
 export interface NewBooking {
   reference: string
@@ -97,7 +97,8 @@ export function bookingInsert(
                AND merged_into IS NULL AND deleted_at IS NULL))
          AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ?1)
          AND (?16 IS NULL OR (SELECT count(*) FROM booking
-               WHERE phone = ?7 AND status = 'booked' AND ends_at > ?17) < ?16)
+               WHERE phone = ?7 AND status = 'booked' AND visit_state IS NULL
+                 AND ends_at > ?17) < ?16)
          AND (?18 IS NULL OR (SELECT count(*) FROM booking
                WHERE source = 'web' AND created_at >= ?19 AND created_at < ?20) < ?18)
          AND (?21 IS NULL OR EXISTS (SELECT 1 FROM request WHERE id = ?21))`,
@@ -204,7 +205,8 @@ export async function upcomingForPhone(
 ): Promise<number> {
   const row = await first<{ n: number }>(
     db,
-    "SELECT count(*) AS n FROM booking WHERE phone = ?1 AND status = 'booked' AND ends_at > ?2",
+    `SELECT count(*) AS n FROM booking WHERE phone = ?1 AND status = 'booked'
+       AND visit_state IS NULL AND ends_at > ?2`,
     phone,
     now,
   )
@@ -234,15 +236,27 @@ export async function cancelBookingFrom(
   at: number,
   latestStart: number,
 ): Promise<boolean> {
-  const n = await changes(
-    db,
-    `UPDATE booking SET status = 'cancelled', cancelled_by = 'patient', cancelled_at = ?2
-     WHERE id = ?1 AND status = 'booked' AND starts_at >= ?3`,
-    id,
-    at,
-    latestStart,
-  )
-  return n === 1
+  const [cancelled] = await db.batch([
+    db
+      .prepare(
+        `UPDATE booking SET status = 'cancelled', cancelled_by = 'patient', cancelled_at = ?2
+         WHERE id = ?1 AND status = 'booked' AND starts_at >= ?3`,
+      )
+      .bind(id, at, latestStart),
+    freeFollowUpStatement(db, id),
+  ])
+  return cancelled?.meta.changes === 1
+}
+
+/** (R94; 1.20.0, bug cr-8-audience-2-p1-2) A cancelled booking no longer books its follow-up.
+ *  For the cancel's batch. */
+export function freeFollowUpStatement(db: D1Database, bookingId: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE follow_up SET booking_id = NULL WHERE booking_id = ?1
+         AND EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND status = 'cancelled')`,
+    )
+    .bind(bookingId)
 }
 
 /** (cr-8-T24) One portal booking of the batch: its own time and record. */
@@ -328,7 +342,7 @@ export function portalBookingsInsert(
          WHERE lp.login_id = ?6 AND lp.patient_id = ${patient}
            AND p.archived_at IS NULL AND p.merged_into IS NULL AND p.deleted_at IS NULL)
        AND (SELECT count(*) FROM booking WHERE patient_id = ${patient} AND status = 'booked'
-         AND ends_at > ?8) < ?7
+         AND visit_state IS NULL AND ends_at > ?8) < ?7
        AND NOT EXISTS (SELECT 1 FROM request WHERE reference = ${ref})`,
     )
   })
@@ -354,7 +368,8 @@ export function upcomingForPatients(
   return all(
     db,
     `SELECT patient_id, count(*) AS n FROM booking
-     WHERE patient_id IN (SELECT value FROM json_each(?1)) AND status = 'booked' AND ends_at > ?2
+     WHERE patient_id IN (SELECT value FROM json_each(?1)) AND status = 'booked'
+       AND visit_state IS NULL AND ends_at > ?2
      GROUP BY patient_id`,
     JSON.stringify(patientIds),
     now,

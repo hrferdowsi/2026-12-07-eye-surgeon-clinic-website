@@ -130,12 +130,18 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
         recordByNumber(ctx, values.keep),
         recordByNumber(ctx, values.other),
       ])
-      if (keep === null || other === null) return notFoundIn(ctx, lang)
+      // (1.20.0, bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2) An empty, malformed or
+      // unknown number (a merged or deleted record counts as none) is the choose step again.
+      if (!isLive(keep) || !isLive(other)) {
+        const errors: FieldError[] = (['keep', 'other'] as const).flatMap((field) =>
+          isLive(field === 'keep' ? keep : other)
+            ? []
+            : [{ field, code: values[field].trim() === '' ? 'required' : 'invalid' }],
+        )
+        return mergePage(ctx, lang, 422, { values, errors })
+      }
       if (keep.id === other.id) {
         return mergePage(ctx, lang, 409, { keep, other, values, problem: 'same' })
-      }
-      if (!isLive(keep) || !isLive(other)) {
-        return mergePage(ctx, lang, 409, { keep, other, values, problem: 'merged' })
       }
       return mergePage(ctx, lang, 200, { keep, other, values })
     },
@@ -228,6 +234,7 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
           status: number,
           errors: FieldError[],
           problem: 'already' | 'not_empty' | null = null,
+          sent: Record<string, string> = {},
         ) =>
           recordPage(
             ctx,
@@ -239,7 +246,7 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
               form: {
                 token: '',
                 // (1.18.0, change request admin-action-op) `op` from the path names the form.
-                values: { op, sure: one(body, 'sure'), reason: one(body, 'reason') },
+                values: { op, sure: one(body, 'sure'), reason: one(body, 'reason'), ...sent },
                 errors,
                 problem,
               },
@@ -261,7 +268,11 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
         }
         // (Bug cr-8-sit9-pen-01) `request` must be an open request for this action and record.
         const requestId = await requestOf(ctx, body, { op, id: p.id })
-        if (requestId === undefined) return again(422, [{ field: 'request', code: 'invalid' }])
+        if (requestId === undefined) {
+          return again(422, [{ field: 'request', code: 'invalid' }], null, {
+            request: one(body, 'request').trim(),
+          })
+        }
         const s = sessionOf(ctx)
         const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
         const [head, ...rest] =
@@ -274,8 +285,9 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
           // Each of these two runs only when the one before it wrote its row.
           recordActionStatement(ctx.db, p.id, op, reason, w),
           audit(ctx, AUDIT_OF[op], { patient: p.id, afterChange: true }),
-          ...rest,
-          ...(requestId === null
+          // (1.20.0, bug cr-8-sit11-pen-01) Straight after that chain, so the request is done
+          // only when this batch archived or deleted the record; a 409 writes nothing.
+          ...(requestId === null || op === 'restore'
             ? []
             : requestDoneStatements(
                 ctx.db,
@@ -283,8 +295,10 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
                 w,
                 op === 'delete'
                   ? { deleted: { id: p.id, at: ctx.now } }
-                  : { archived: { id: p.id, at: op === 'archive' ? ctx.now : null } },
+                  : { archived: { id: p.id, at: ctx.now } },
+                true,
               )),
+          ...rest,
         ])
         // Nothing written: already archived or restored (409 `already`), or (delete) the record
         // gained a visit, note, message or payment meanwhile (409 `not_empty`).
