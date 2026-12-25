@@ -25,12 +25,6 @@ const THEATRE_ALT: Record<CLang, (name: string) => string> = {
   ar: (n) => `${n} بقبعة الجراحة والكمامة والنظارة، أثناء عملية`,
   tg: (n) => `${n} бо кулоҳ, ниқоб ва айнак, ҳангоми ҷарроҳӣ`,
 }
-const THEATRE_CAPTION: Record<CLang, string> = {
-  fa: 'در اتاق عمل',
-  en: 'In the operating theatre',
-  ar: 'في غرفة العمليات',
-  tg: 'Дар утоқи ҷарроҳӣ',
-}
 const EXAM_ALT: Record<CLang, (name: string) => string> = {
   fa: (n) => `${n} چشم پسری را با دستگاه معاینهٔ چشم (اسلیت‌لمپ) معاینه می‌کند.`,
   en: (n) => `${n} examining a boy's eyes with an eye microscope (slit lamp).`,
@@ -103,7 +97,7 @@ for (const lang of CLANGS) {
   ] as const) {
     const alt = () => THEATRE_ALT[lang](text('doctor.name', lang))
 
-    test(`MK-30, DS-45 ${lang} ${where}: the print is photograph 1 at 4:5 with the cr-5 alt and the unchanged caption, lazy, sized, offered at 320w and 640w`, async ({
+    test(`MK-30, DS-45 ${lang} ${where}: the print is photograph 1 at 4:5 with the cr-5 alt and no caption (cr-10-5), lazy, sized, offered at 320w and 640w`, async ({
       page,
     }) => {
       await page.goto(path)
@@ -111,7 +105,7 @@ for (const lang of CLANGS) {
       await expect(figure).toHaveCount(1)
       const img = figure.locator('img')
       await expect(img).toHaveAttribute('alt', alt())
-      await expect(figure.locator('figcaption')).toHaveText(THEATRE_CAPTION[lang])
+      await expect(figure.locator('figcaption')).toHaveCount(0)
       await expect(img).toHaveAttribute('loading', 'lazy')
       const w = Number(must(await img.getAttribute('width'), 'width'))
       const h = Number(must(await img.getAttribute('height'), 'height'))

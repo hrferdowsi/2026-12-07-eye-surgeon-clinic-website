@@ -683,6 +683,6 @@ html:is([lang='en'], [lang='tg']) .privacy-note {
 }
 /* R7: a licence box placed "after the first screen" must never enter it, so the first screen then fills the viewport */
 .licence-first > .hero {
-  min-height: calc(100vh + var(--r-l));
-  min-height: calc(100svh + var(--r-l));
+  min-height: 100vh;
+  min-height: 100svh;
 }

@@ -66,10 +66,8 @@ export interface Dict {
     bookLead: string
     requestLine: string
     requestButton: string
-    privacyLine: string
     aboutHeading: string
     theatreAlt: (name: string) => string
-    theatreCaption: string
     /** Empty where the page does not show other spellings (Persian). */
     alsoWritten: (spellings: string) => string
     aboutLink: string

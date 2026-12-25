@@ -404,7 +404,7 @@ html[lang='tg'] .addr-fa__text {
     min-height: 52px;
   }
   .langbar ~ main .phead {
-    padding-block: 0 calc(var(--r-l) + 15px);
+    padding-block: 0 15px;
   }
   .langbar ~ main .phead .crumbs {
     margin-block-end: -12px;

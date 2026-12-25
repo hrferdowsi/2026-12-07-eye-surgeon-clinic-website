@@ -222,14 +222,14 @@ describe('cr-5-T3: the examination photograph (MK-31, DS-46, DS-47)', () => {
 })
 
 describe('cr-5-T2: the theatre print (MK-30, DS-45, DS-47, D31)', () => {
-  it('MK-30, DS-45: on the four home and about pages the print has the cr-5 alt, the unchanged caption, 320 by 400 with 320w and 640w, lazy; no other page holds it', () => {
+  it('MK-30, DS-45: on the four home and about pages the print has the cr-5 alt, no caption (cr-10-5), 320 by 400 with 320w and 640w, lazy; no other page holds it', () => {
     const where = LANGS.flatMap((l) => [paths.home(l), paths.about(l)])
     for (const lang of LANGS) {
       const t = dict(lang).home
       for (const p of [paths.home(lang), paths.about(lang)]) {
         const figure = figureOf(body(p), 'snap')
         expect(figure, p).toContain(`alt="${attr(t.theatreAlt(name(lang)))}"`)
-        expect(figure, p).toContain(`<figcaption>${t.theatreCaption}</figcaption>`)
+        expect(figure, p).not.toContain('<figcaption')
         const img = /<img [^>]*>/.exec(figure)?.[0] ?? ''
         expect(img, p).toContain('loading="lazy"')
         expect(img, p).toContain('width="320" height="400"')
@@ -246,14 +246,12 @@ describe('cr-5-T2: the theatre print (MK-30, DS-45, DS-47, D31)', () => {
     }
   })
 
-  it('MK-30: the cr-5 words in four languages; the caption is unchanged', () => {
+  it('MK-30: the cr-5 alt texts in four languages', () => {
     expect(dict('en').home.theatreAlt('X')).toBe('X in surgical cap, mask and glasses, operating')
     expect(dict('fa').home.theatreAlt('X')).toBe('X با کلاه، ماسک و عینک، هنگام عمل جراحی')
     const words = { ar: 'X بقبعة الجراحة والكمامة والنظارة، أثناء عملية' }
     expect(dict('ar').home.theatreAlt('X')).toBe(words.ar)
     expect(dict('tg').home.theatreAlt('X')).toBe('X бо кулоҳ, ниқоб ва айнак, ҳангоми ҷарроҳӣ')
-    expect(dict('en').home.theatreCaption).toBe('In the operating theatre')
-    expect(dict('fa').home.theatreCaption).toBe('در اتاق عمل')
   })
 
   it("D31, standards 13d: the home total counts the print's 640 px AVIF, and stays within 200 kB", async () => {
