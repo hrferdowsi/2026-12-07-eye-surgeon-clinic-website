@@ -114,6 +114,7 @@ const NOTICES: readonly PortalNotice[] = [
   'login_disabled',
   'login_enabled',
   'hours_saved',
+  'account_linked',
 ]
 
 /** The chrome of a portal page (DS-53). On a GET it takes the session's one-shot notice (P12).

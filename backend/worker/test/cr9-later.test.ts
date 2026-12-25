@@ -648,3 +648,40 @@ describe('15: add a person without a relationship (cr-8-audience-2-p2-1; DS-88, 
     expect(await count(o.admin.db, 'patient')).toBe(records)
   })
 })
+
+describe('notice and date left for the web (cr-8-audience-2-p1-3, DS-90)', () => {
+  it('linking a login in the links section says `account_linked`, not the check-in `linked`', async () => {
+    const o = await office()
+    const patient = await portalAs(d1(), 'patient', o.admin)
+    const signIn = (
+      await row<{ sign_in: string }>(
+        o.admin.db,
+        `SELECT sign_in FROM login WHERE id = ${String(patient.loginId)}`,
+      )
+    )?.sign_in
+    const url = `/staff/patients/${String(o.p)}/links/`
+    const res = await o.assistant.post(url, { op: 'add', login: signIn ?? '', rel: 'child' })
+    expect(res.statusCode).toBe(303)
+    await o.assistant.get(url)
+    expect(
+      (last(o.assistant, 'staffPortal.record') as StaffRecordVM).chrome as { notice?: unknown },
+    ).toMatchObject({ notice: 'account_linked' })
+  })
+
+  it('the follow-up list carries today’s Tehran date, the next day after Tehran midnight', async () => {
+    const o = await office()
+    const today = async () => {
+      await o.assistant.get('/staff/follow-ups/')
+      return (last(o.assistant, 'staffPortal.followUps') as StaffFollowUpsVM).today
+    }
+    expect(await today()).toBe('2026-12-12')
+    // 20:45 UTC is 00:15 in Tehran.
+    const later = Date.parse('2026-12-12T20:45:00Z')
+    o.assistant.setNow(later)
+    // The session of the morning has been idle too long by then: a new one.
+    const evening = await portalAs(d1(), 'assistant', o.admin)
+    evening.setNow(later)
+    expect((await evening.get('/staff/follow-ups/')).statusCode).toBe(200)
+    expect((last(evening, 'staffPortal.followUps') as StaffFollowUpsVM).today).toBe('2026-12-13')
+  })
+})

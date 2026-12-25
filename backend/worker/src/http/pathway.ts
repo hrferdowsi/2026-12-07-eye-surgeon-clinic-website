@@ -292,7 +292,7 @@ function registerFollowUps(routes: RouteTable, lang: CoreLang): void {
           ? []
           : [{ ...followUpVM(f), patient, doctor }]
       })
-      return portalPage(200, portalRenderer(ctx).staffPortal.followUps({ chrome, items }))
+      return portalPage(200, portalRenderer(ctx).staffPortal.followUps({ chrome, today, items }))
     },
     'calendar.view',
   )

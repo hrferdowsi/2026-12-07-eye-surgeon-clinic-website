@@ -222,7 +222,7 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
             actingAdmin: actingAdminOf(session),
           }),
           audit(ctx, 'link_add', { patient: p.id, login: login.id }),
-          noticeFor(ctx, 'linked'),
+          noticeFor(ctx, 'account_linked'),
         ])
         return back
       }
