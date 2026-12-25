@@ -158,6 +158,28 @@ for (const [lang, paths] of Object.entries(PAGES))
         expect(await isOpen(page), 'a followed link').toBe(false)
       })
 
+      if (path !== '/' && path !== '/en/')
+        test(`cr-10-accessibility-3, DS-35 (a) ${lang}: a click on the strip above the header closes the open menu, with JavaScript on and off (${where})`, async ({
+          browser,
+        }) => {
+          for (const js of [true, false]) {
+            const context = await browser.newContext({ javaScriptEnabled: js })
+            const page = await context.newPage()
+            await load(page, path, width)
+            const url = page.url()
+            const signIn = await page.locator('.top__signin').boundingBox()
+            // An empty part of the strip, and the sign-in link in it.
+            for (const x of [width / 2, (signIn?.x ?? 0) + (signIn?.width ?? 0) / 2]) {
+              await page.locator(BUTTON).click()
+              expect(await isOpen(page)).toBe(true)
+              await page.mouse.click(x, 20)
+              expect(await isOpen(page), `x ${String(x)}`).toBe(false)
+              expect(page.url()).toBe(url)
+            }
+            await context.close()
+          }
+        })
+
       test(`DS-35 (f) ${lang}: links in the closed menu are not Tab stops, with JavaScript on and off (${where})`, async ({
         browser,
       }) => {

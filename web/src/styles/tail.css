@@ -297,6 +297,10 @@ html[lang='tg'] .addr-fa__text {
    never downloads another language's font file (DS-8). */
 .lang {
   position: relative;
+  /* (bug cr-10-accessibility-1, WCAG 1.4.4) Only with text enlarged past 20 px, by the browser or
+     by the page, on a screen under 768 px: the control takes a line of its own from the gutter,
+     so its panel starts there too and stays on screen. Otherwise 0. */
+  min-width: clamp(0px, min((1rem - 20px) * 999, (768px - 100vw) * 999), 100%);
 }
 .lang > summary,
 .top__signin {
@@ -353,7 +357,8 @@ html[lang='tg'] .addr-fa__text {
   z-index: 3;
   top: calc(100% + 6px);
   inset-inline-start: 0;
-  min-width: 11rem;
+  /* 11rem at the default size; larger text widens it by what the names need, no more */
+  min-width: min(11rem, 176px);
   max-width: calc(100vw - 2 * var(--gut));
   padding: 6px;
   border-radius: var(--r);
@@ -419,10 +424,13 @@ html[lang='tg'] .addr-fa__text {
 }
 .langbar {
   position: relative;
-  /* over the header (35), so the open panel lies on it */
-  z-index: 36;
   background: var(--leaf-900);
   border-block-end: 1px solid rgb(250 244 234 / 0.16);
+}
+.langbar .lang[open] {
+  /* Over the header (35) only while its panel is open, so the open menu's scrim covers the strip
+     and a tap there closes the menu (DS-35 a). */
+  z-index: 36;
 }
 .langbar__in {
   position: relative;

@@ -216,6 +216,80 @@ for (const lang of ORDER) {
   })
 }
 
+/** The bug's old rules, to show the check below sees the fault. */
+const OLD_PANEL = '.lang { min-width: 0 !important } .lang__panel { min-width: 11rem !important }'
+
+/** Text enlarged by the page (`html { font-size }`, which media queries do not see) or by the
+ *  browser's own default font size (which they do). */
+async function enlarge(page: Page, by: 'page' | 'browser', px: number): Promise<void> {
+  if (by === 'browser') {
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Page.enable')
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: px } })
+  } else
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${String(size)}px`
+    }, px)
+  await expect
+    .poll(() =>
+      page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize)),
+    )
+    .toBe(px)
+}
+
+/** The names, and the panel, that reach past the window's sides. */
+function offScreen(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('.lang__panel, .lang__panel a')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        return (
+          r.width === 0 || r.left < 0 || r.right > innerWidth || el.scrollWidth > el.clientWidth
+        )
+      })
+      .map((el) => el.getAttribute('lang') ?? 'panel'),
+  )
+}
+
+for (const lang of ORDER)
+  for (const by of ['page', 'browser'] as const)
+    test(`cr-10-accessibility-1, WCAG 1.4.4 ${lang}: with text enlarged by the ${by}, the language panel and every name are on screen`, async ({
+      page,
+    }) => {
+      for (const url of [paths.home(lang), paths.office(lang)])
+        for (const px of [20, 24, 32]) {
+          await load(page, url, 320)
+          await enlarge(page, by, px)
+          await page.locator(CONTROL).click()
+          await settle(page)
+          for (const width of [320, 375, 479, 480, 560, 639, 640, 700, 767, 768, 1024, 1280]) {
+            await page.setViewportSize({ width, height: 640 })
+            const at = `${url} at ${String(width)} px, text ${String(px)} px`
+            expect(await offScreen(page), at).toEqual([])
+            for (const a of await page.locator(`${PANEL} a`).all()) {
+              await a.scrollIntoViewIfNeeded()
+              await expect(a, at).toBeInViewport({ ratio: 1 })
+            }
+          }
+        }
+    })
+
+for (const by of ['page', 'browser'] as const)
+  test(`cr-10-accessibility-1: the check sees the old panel off screen (text enlarged by the ${by})`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ bypassCSP: true })
+    const page = await context.newPage()
+    await load(page, '/en/', 320)
+    await enlarge(page, by, 32)
+    await page.locator(CONTROL).click()
+    await settle(page)
+    expect(await offScreen(page)).toEqual([])
+    await page.addStyleTag({ content: OLD_PANEL })
+    expect(await offScreen(page)).toContain('fa')
+    await context.close()
+  })
+
 test('DS-94, DS-97: the fit check fails on seeded overflow and on seeded overlap', async ({
   page,
 }) => {
@@ -309,9 +383,13 @@ for (const path of ['/', '/en/office/'])
       await page.locator(CONTROL).click()
       expect(await open('details.lang')).toBe(true)
       await page.locator(`${MENU} > summary`).focus()
-      await page.locator('details.lang').evaluate((d) => {
-        d.setAttribute('open', '')
-      })
+      // Opened by hand, its `toggle` event (a task of its own) let through before the key press.
+      await page.locator('details.lang').evaluate((d) =>
+        new Promise((done) => {
+          d.addEventListener('toggle', done, { once: true })
+          d.setAttribute('open', '')
+        }).then(() => undefined),
+      )
       await page.keyboard.press('Enter')
       await expect.poll(() => open(MENU)).toBe(true)
       await expect.poll(() => open('details.lang')).toBe(false)

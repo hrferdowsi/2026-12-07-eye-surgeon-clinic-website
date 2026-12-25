@@ -132,7 +132,19 @@ for (const { lang, width, height } of CASES) {
       await expect.poll(() => isMenuOpen(page)).toBe(false)
       // The layer that closes the language panel covers the menu button of an inner page.
       await menuButton(page).focus()
-      await langControl(page).evaluate((el) => el.parentElement?.setAttribute('open', ''))
+      await langControl(page).evaluate(
+        (el) =>
+          new Promise<void>((done) => {
+            el.parentElement?.addEventListener(
+              'toggle',
+              () => {
+                done()
+              },
+              { once: true },
+            )
+            el.parentElement?.setAttribute('open', '')
+          }),
+      )
       await page.keyboard.press('Enter')
       await expect(menuPanel(page)).toBeVisible()
       await expect(langLinks(page).first()).toBeHidden()

@@ -39,6 +39,10 @@ export const langLinks = (page: Page) => page.locator('details.lang .lang__panel
 export async function openLangs(page: Page) {
   await langControl(page).click()
   await expect(langLinks(page).first()).toBeVisible()
+  // The panel's 140 ms entrance moves it by fractions of a pixel: measure it at rest.
+  await page.locator('.lang__panel').evaluate(async (el) => {
+    await Promise.all(el.getAnimations().map((a) => a.finished))
+  })
 }
 
 /** The languages a page says it exists in (its `hreflang` alternates, without x-default), mapped to paths. */
