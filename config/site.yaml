@@ -129,10 +129,12 @@ office:
         ar: 'شارع شريعتي، بين ظفر وميرداماد، شارع زيبا (كودكان ميناب)، رقم 58، الطابق الثاني، الوحدة 4'
         tg: 'хиёбони Шариатӣ, байни Зафар ва Мирдомод, кӯчаи Зибо (Кӯдакони Минаб), бинои 58, ошёнаи 3 (дар Эрон «ошёнаи 2» мегӯянд), воҳиди 4'
       locality: { fa: 'تهران', en: 'Tehran', ar: 'طهران', tg: 'Теҳрон' }
+      region: { fa: 'استان تهران', en: 'Tehran Province', ar: 'محافظة طهران', tg: 'Вилояти Теҳрон' }
+      postal_code: '1948845615'
       country: 'IR'
     class: 1
     confirmed: true
-    source: 'changes/cr-1/request.md item cr-1-4; content/messages.md (Change request cr-1, seo-2; cr-2, office.postal, bug cr-2-seo-p1-3)'
+    source: 'changes/cr-1/request.md item cr-1-4; content/messages.md (Change request cr-1, seo-2; cr-2, office.postal, bug cr-2-seo-p1-3); changes/cr-9/request.md item cr-9-1 (postal code from the user, 2026-12-24)'
   office_line:
     value:
       fa: 'تهران، خیابان شریعتی، بین ظفر و میرداماد'

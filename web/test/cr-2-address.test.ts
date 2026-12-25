@@ -14,7 +14,7 @@ import { readAreas, readArticles } from '../src/build/content.js'
 import type { PageContext } from '../src/components/context.js'
 import { TaskLayout } from '../src/components/layout.js'
 import { VisitPanel } from '../src/components/reading.js'
-import { hoursLine } from '../src/format.js'
+import { digits, hoursLine } from '../src/format.js'
 import { buildSite } from '../src/build/build.js'
 import { dict } from '../src/i18n/index.js'
 import { keyAlternates } from '../src/i18n/langs.js'
@@ -59,10 +59,16 @@ describe('DS-1: the footer is the one place a page gives the address', () => {
         const col = firstColumn(render(page, lang))
         const t = dict(lang)
         const icon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"'
+        // cr-9-1: the postal code line sits between the address and the office link
+        const code = config.office.postal.postal_code
+        const postalLine =
+          code === undefined
+            ? ''
+            : `<span class="foot__postal">${places(lang).office.postalCode(digits(code, lang))}</span><br/>`
         const order = [
           `<p class="foot__name">${config.doctor.name[lang]}</p>`,
           `<li class="foot__addr">${icon}`,
-          `<b>${t.officeLabel}</b> ${esc(config.office.address[lang])}<br/><a href="${lang === 'fa' ? '/office/' : '/en/office/'}">${places(lang).about.officeLink}</a></span></li>`,
+          `<b>${t.officeLabel}</b> ${esc(config.office.address[lang])}<br/>${postalLine}<a href="${lang === 'fa' ? '/office/' : '/en/office/'}">${places(lang).about.officeLink}</a></span></li>`,
           `<span>${hoursLine(config, lang)}</span>`,
           '<span><a href="tel:',
           `<li class="foot__out">`,

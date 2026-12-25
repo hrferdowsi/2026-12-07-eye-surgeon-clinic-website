@@ -320,6 +320,8 @@ describe('found on the web', () => {
             '@type': 'PostalAddress',
             streetAddress: o.postal.street[lang],
             addressLocality: o.postal.locality[lang],
+            ...(o.postal.region === undefined ? {} : { addressRegion: o.postal.region[lang] }),
+            ...(o.postal.postal_code === undefined ? {} : { postalCode: o.postal.postal_code }),
             addressCountry: o.postal.country,
           })
         expect(o.postal.country).toBe('IR')
@@ -343,6 +345,90 @@ describe('found on the web', () => {
     const [doctor] = structuredData(config, 'fa', '/assets/portrait.jpg')
     expect(doctor?.image).toBe(`${config.site.url.replace(/\/$/, '')}/assets/portrait.jpg`)
     expect(doctor).not.toHaveProperty('sameAs')
+  })
+
+  it('cr-9-1: postalCode and addressRegion in the address when configured, in the page language; absent otherwise', () => {
+    const base = testConfig('sample')
+    const bare = {
+      ...base,
+      office: {
+        ...base.office,
+        postal: {
+          street: base.office.postal.street,
+          locality: base.office.postal.locality,
+          country: 'IR',
+        },
+      },
+    }
+    const [plain] = structuredData(bare, 'fa')
+    expect(plain?.address).not.toHaveProperty('postalCode')
+    expect(plain?.address).not.toHaveProperty('addressRegion')
+    const region = {
+      fa: 'استان تهران',
+      en: 'Tehran Province',
+      ar: 'محافظة طهران',
+      tg: 'Вилояти Теҳрон',
+    }
+    const full = {
+      ...base,
+      office: {
+        ...base.office,
+        postal: { ...base.office.postal, postal_code: '1948845615', region },
+      },
+    }
+    for (const lang of ALL_LANGS)
+      for (const node of structuredData(full, lang))
+        expect(node.address).toMatchObject({
+          postalCode: '1948845615',
+          addressRegion: region[lang],
+        })
+  })
+
+  it('cr-9-3: the doctor and the office list the areas as MedicalProcedure services; each area page carries its own', () => {
+    const b = built.sample
+    const site = b.config.site.url.replace(/\/$/, '')
+    const content = loadContent(contentDir.sample, b.config)
+    const ids = b.config.areas.list.map((a) => a.id)
+    for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
+      const expected = content[lang].areas.map((a) => ({
+        '@type': 'MedicalProcedure',
+        '@id': `${site}${paths.area('fa', a.id)}#service`,
+        name: a.name,
+        url: `${site}${paths.area(lang, a.id)}`,
+        relevantSpecialty: 'https://schema.org/Ophthalmology',
+      }))
+      expect(expected.map((s) => s.url)).toEqual(ids.map((id) => `${site}${paths.area(lang, id)}`))
+      for (const path of [paths.home(lang), paths.about(lang), paths.office(lang)]) {
+        const [data] = jsonLd(b.html(path)) as [{ '@graph': Record<string, unknown>[] }]
+        for (const type of ['Physician', 'MedicalClinic'])
+          expect(data['@graph'].find((g) => g['@type'] === type)?.availableService, path).toEqual(
+            expected,
+          )
+      }
+      for (const [i, id] of ids.entries()) {
+        const path = paths.area(lang, id)
+        const graphs = jsonLd(head(b.html(path))).flatMap(
+          (d) => (d as { '@graph'?: Record<string, unknown>[] })['@graph'] ?? [],
+        )
+        const services = graphs.filter((g) => g['@type'] === 'MedicalProcedure')
+        expect(services, path).toEqual([expected[i]])
+        expect(services[0]?.url).toBe(canonicalOf(b.html(path)))
+      }
+    }
+    for (const p of pagesOf(b))
+      expect(b.html(p.path), p.path).not.toMatch(/"Offer"|"offers"|"price"|AggregateRating/)
+  })
+
+  it('cr-9-2: no built page links to a sample or placeholder profile, in the footer, sameAs or anywhere', () => {
+    for (const variant of ['sample', 'filled'] as const) {
+      const b = built[variant]
+      expect(b.config.links.linkedin).toBeNull()
+      for (const p of pagesOf(b)) {
+        const html = b.html(p.path)
+        expect(html, p.path).not.toContain('REPLACE-ME')
+        expect(html, p.path).not.toContain('linkedin.com')
+      }
+    }
   })
 
   it('seo-3: every page with a visible trail carries a BreadcrumbList whose names and addresses equal it', () => {
