@@ -8,6 +8,7 @@ import { readAreas, readArticles } from '../src/build/content.js'
 import type { PageContext } from '../src/components/context.js'
 import { formatPhone, telHref } from '../src/format.js'
 import { LANG_INFO } from '../src/i18n/langs.js'
+import { AboutPage } from '../src/pages/about.js'
 import { HomePage } from '../src/pages/home.js'
 import { sampleFixtureContent } from './support/content-fixture.js'
 
@@ -115,7 +116,11 @@ describe('home page and layout', () => {
     }
     const html = renderToStaticMarkup(createElement(HomePage, { ctx }))
     expect(html).not.toContain('class="branch"')
-    expect(html).not.toContain('class="strings"')
+    // (cr-10-6) The strings, with the personal note, are on the about page only.
+    const about = (c: SiteConfig) =>
+      renderToStaticMarkup(createElement(AboutPage, { ctx: { ...ctx, config: c } }))
+    expect(about(config)).toContain('class="strings"')
+    expect(about(off)).not.toContain('class="strings"')
     expect(html).not.toContain('class="mark"')
     expect(html).not.toContain('h-read')
   })

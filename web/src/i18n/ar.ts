@@ -189,14 +189,13 @@ export const placesAr: PlacesDict = {
 
 /** The office map's labels (design/src/build.mjs, MAPT, ar). */
 export const mapAr: MapLabels = {
-  name: 'خريطة مبسّطة: العيادة في شارع زيبا (كودكان ميناب)، رقم 58، على الجانب الجنوبي من الشارع، بعد مدخله من شارع شريعتي بقليل، بين ظفر وميرداماد.',
+  name: 'خريطة مبسّطة: العيادة في شارع زيبا (كودكان ميناب)، رقم 58، على الجانب الجنوبي من الشارع، بعد مدخله من شارع شريعتي بقليل، بين ظفر وميرداماد. الشمال في أعلى الخريطة.',
   shariati: 'شارع شريعتي',
   ziba: 'شارع زيبا (كودكان ميناب)',
   zafar: 'إلى ظفر',
   mirdamad: 'إلى ميرداماد',
   office: 'العيادة، رقم 58',
   unit: 'الطابق الثاني، الوحدة 4',
-  north: 'الشمال',
 }
 
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name

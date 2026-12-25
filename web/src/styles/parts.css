@@ -231,6 +231,15 @@ h1 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.map .north__n {
+  fill: var(--ink);
+}
+.map .north__a {
+  fill: var(--crimson);
+  stroke: var(--ink);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
 .map .pin {
   fill: var(--crimson);
   stroke: var(--sheet);

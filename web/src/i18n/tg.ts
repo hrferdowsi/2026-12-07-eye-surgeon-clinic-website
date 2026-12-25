@@ -199,14 +199,13 @@ export const placesTg: PlacesDict = {
 /** The office map's labels (design/src/build.mjs, MAPT, tg: the office label is two short words
  *  because the long form does not fit beside the pin). */
 export const mapTg: MapLabels = {
-  name: 'Харитаи содда: кабинет дар кӯчаи Зибо (Кӯдакони Минаб), бинои 58, дар тарафи ҷанубии кӯча, каме баъд аз даромади он аз хиёбони Шариатӣ, байни Зафар ва Мирдомод.',
+  name: 'Харитаи содда: кабинет дар кӯчаи Зибо (Кӯдакони Минаб), бинои 58, дар тарафи ҷанубии кӯча, каме баъд аз даромади он аз хиёбони Шариатӣ, байни Зафар ва Мирдомод. Шимол дар болои харита аст.',
   shariati: 'хиёбони Шариатӣ',
   ziba: 'кӯчаи Зибо (Кӯдакони Минаб)',
   zafar: 'ба Зафар',
   mirdamad: 'ба Мирдомод',
   office: 'Кабинет',
   unit: 'бинои 58',
-  north: 'Шимол',
 }
 
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
