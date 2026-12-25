@@ -28,7 +28,9 @@ beforeAll(async () => {
     })
     builds[variant] = { dir, result }
   }
-})
+  // Three whole builds: the 60 s default timed out in CI (develop 9aa3719), as for the other
+  // files that build the site.
+}, 300_000)
 
 const page = (variant: (typeof VARIANTS)[number], path: string) =>
   readFileSync(join(builds[variant].dir, 'public', path, 'index.html'), 'utf8')
@@ -89,8 +91,12 @@ describe('the page for patients abroad', () => {
 
   it('R15: the office number is in international form on both languages’ pages', () => {
     const phone = testConfig('sample').office.phone
-    expect(page('sample', '/en/abroad/')).toContain(`<bdi>${formatPhoneIntl(phone, 'en')}</bdi>`)
-    expect(page('sample', '/abroad/')).toContain(`<bdi>${formatPhoneIntl(phone, 'fa')}</bdi>`)
+    expect(page('sample', '/en/abroad/')).toContain(
+      `<bdi dir="ltr">${formatPhoneIntl(phone, 'en')}</bdi>`,
+    )
+    expect(page('sample', '/abroad/')).toContain(
+      `<bdi dir="ltr">${formatPhoneIntl(phone, 'fa')}</bdi>`,
+    )
     expect(formatPhoneIntl(phone, 'fa').startsWith('+۹۸')).toBe(true)
   })
 

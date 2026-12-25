@@ -105,8 +105,12 @@ describe('reading pages', () => {
 
   it('R15: a phone token is national on Persian pages and international on English pages', () => {
     const phone = testConfig('sample').office.phone
-    expect(page('sample', '/questions/')).toContain(`<bdi>${formatPhone(phone, 'fa')}</bdi>`)
-    expect(page('sample', '/en/questions/')).toContain(`<bdi>${formatPhoneIntl(phone, 'en')}</bdi>`)
+    expect(page('sample', '/questions/')).toContain(
+      `<bdi dir="ltr">${formatPhone(phone, 'fa')}</bdi>`,
+    )
+    expect(page('sample', '/en/questions/')).toContain(
+      `<bdi dir="ltr">${formatPhoneIntl(phone, 'en')}</bdi>`,
+    )
   })
 
   it('R29: the visit panel hands the area to the booking page as the address fragment', () => {

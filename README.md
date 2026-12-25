@@ -14,13 +14,15 @@ tests use Playwright's Chromium; install it once with `npm exec -w web -- playwr
 | Command | Does |
 |---|---|
 | `npm ci` | Installs everything from the lockfile |
-| `npm run dev` | Builds everything, then serves the site on `http://127.0.0.1:3000/` (`PORT`, `HOST` change it) |
+| `npm run dev` | Builds everything, then serves the public site and booking on `http://127.0.0.1:3000/` (`PORT`, `HOST` change it). The clinic portal is not served here; its "Sign in" link answers 404. For it, use `npm run dev:worker` (below) |
 | `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, the preview build and its checks, the browser tests of `web/`, then the regression suite in `e2e/` (`npm run test:e2e` alone; it builds and serves the product on its own scratch port and database, `E2E_PORT`, default 4120) |
 
 ## Other commands
 
 | Command | Does |
 |---|---|
+| `npm run dev:worker` | The Worker (public site and clinic portal) on `http://localhost:8787/`, after applying the migrations to a local database and seeding the test logins (see "Production") |
+| `npm run test:e2e:worker` | The regression suite against the Worker. The portal's browser tests run only here, not in `npm test`; the pipeline runs both |
 | `npm run build` | Type-checks and builds the three packages and the static site into `OUT_DIR` (`out/`) |
 | `npm run scan` | The repository scans alone: secrets, real phone numbers, inline styles and scripts, other origins, SQL outside the database module (standards section 12) |
 | `npm run smoke` | After a build: starts the server on the real build and checks the home pages, `/healthz` and a clean stop |
@@ -40,9 +42,10 @@ The facts shown on the site are in `config/site.yaml`; the texts in `content/`.
 ## Pipeline
 
 `.github/workflows/ci.yml` runs `npm ci`, then `npm test` in three parts that run side by side
-(`npm run test:static`, `npm run test:web` in four parts, and the regression suite in two halves), the
-dependency audit and `npm run test:perf`, on Node 26; a second job scans the whole history for committed secrets with
-gitleaks. It needs no secret and no service. It runs only when GitHub Actions is turned on for
+(`npm run test:static`, `npm run test:web` in four parts, and the regression suite in two halves), then
+`npm run test:e2e:worker`, the dependency audit and `npm run test:perf`, on Node 26. Other jobs scan the
+whole history for committed secrets with gitleaks, build the container image and lint the workflows with
+actionlint. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
 
 ## Preview
@@ -83,6 +86,11 @@ only by hand and nobody on the team runs it. The steps that are the repository o
 The live site is on Cloudflare (Workers static assets, one Worker, D1) at drferdousi.com. The
 user's steps and the manual `deploy` workflow are in `deploy/CLOUDFLARE.md`. The rest of this
 section is the self-hosted target.
+
+To run the Worker on this computer, with a local database and the portal's test logins:
+`npm run dev:worker`, then open <http://localhost:8787/sign-in/>. The test logins are listed in
+`shared/src/fixtures/portal.ts`; their password is `SEED_PASSWORD` in `.dev.vars`. The one login that must change its password
+takes it once; delete the `.wrangler` folder to start again from the seed.
 
 `deploy/` holds the container image, the compose file and the Caddy proxy file. `deploy/RUNNING.md`
 explains how to start the site, release a version, add staff accounts, and schedule the daily

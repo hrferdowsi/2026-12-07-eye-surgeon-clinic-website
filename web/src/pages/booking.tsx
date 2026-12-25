@@ -2,8 +2,15 @@
 // /booking/): one POST form holding every week of times and the details, usable as one long form
 // without script; forms.js shows it as two steps and one week at a time. The request form follows
 // on the same page, or leads when nothing can be booked (state 03).
+// (cr-8-T20; R71, R91, R92; F4's cr-8 note; DS-70, DS-71, DS-84) Step 1: the sign-in offer above
+// the next free time and the new-patient line under it. Step 2: the optional patient number, the
+// routine and check-up reasons, the optional operation question, "another doctor or optometrist
+// sent me" with an optional name. The routine reason on the main page: state 17, a notice in
+// place of the button (with script as soon as it is chosen, without script as the server's 422).
+// /booking/routine/ books the optometrist, or gives the office number when nobody has hours.
 import {
   paths,
+  portalPaths,
   type BookingPageVM,
   type DayVM,
   type Lang,
@@ -164,6 +171,65 @@ function NextFree({ ctx, slot }: { ctx: DynamicContext; slot: SlotVM }): ReactEl
   )
 }
 
+/** State 17 (DS-71): the optometrist does these examinations; with optometrist hours, a button
+ *  to their times; without, the office phone and "ask to be called". */
+function RoutineNotice({
+  ctx,
+  bookable,
+  focus,
+  here = false,
+}: {
+  ctx: DynamicContext
+  bookable: boolean
+  focus?: boolean
+  /** On /booking/routine/ itself: the sentence alone, no button to the same page. */
+  here?: boolean
+}): ReactElement | null {
+  const { lang, config } = ctx
+  const w = dict(lang).forms.cr8
+  if (w === undefined || !isCoreLang(lang)) return null
+  return bookable ? (
+    <div
+      className="notice routine"
+      tabIndex={focus === true ? -1 : undefined}
+      data-focus={focus === true ? 'problem' : undefined}
+    >
+      <Icon name="info" />
+      <div className="stack-s">
+        <p>{w.routineNote}</p>
+        {here ? null : (
+          <div className="btn-row">
+            <a className="btn btn--s" href={portalPaths.bookingRoutine(lang)} data-carry="">
+              {w.routineTimes}
+            </a>
+          </div>
+        )}
+      </div>
+    </div>
+  ) : (
+    <div
+      className="notice notice--key routine"
+      tabIndex={focus === true ? -1 : undefined}
+      data-focus={focus === true ? 'problem' : undefined}
+    >
+      <Icon name="phone" />
+      <div className="stack-s">
+        <p>
+          {w.routineNote} {w.routinePhone}{' '}
+          <a href={telHref(config.office.phone)}>
+            <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
+          </a>
+        </p>
+        <div className="btn-row">
+          <a className="btn btn--line btn--s" href="#request">
+            {coreDict(lang).reading.request}
+          </a>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** Problems the server named (openapi.yaml /booking/ POST): taken (04), phone limit (07),
  *  token reused (D5), failed. `under_age` is shown at the age field (state 10). */
 function Problem({
@@ -214,7 +280,7 @@ function Problem({
           <p>
             <b>{t.booking.phoneLimit}</b> {t.notice.failed}{' '}
             <a href={telHref(config.office.phone)}>
-              <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+              <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
             </a>
           </p>
         </DangerNotice>
@@ -230,13 +296,16 @@ function Problem({
           </p>
         </DangerNotice>
       )
+    // (cr-8) the routine page with nobody's hours: the office number (DS-71)
+    case 'routine_by_phone':
+      return <RoutineNotice ctx={ctx} bookable={false} focus />
     case 'failed':
       return (
         <DangerNotice focus="problem">
           <p>
             {t.notice.failed}{' '}
             <a href={telHref(config.office.phone)}>
-              <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+              <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
             </a>
           </p>
         </DangerNotice>
@@ -292,7 +361,7 @@ function AgeField({
             ) : null}
             <a className="btn btn--line" href={telHref(config.office.phone)}>
               <Icon name="phone" />
-              <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+              <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
             </a>
           </div>
         </>
@@ -310,17 +379,42 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
   const chosenSlot = vm.weeks
     .flatMap((w) => w.days.flatMap((d) => d.slots))
     .find((s) => s.value === chosen)
+  const w = dict(lang).forms.cr8
+  const calendar = vm.calendar ?? 'main'
+  // State 17 on the main page: the server refused the routine reason (422 `routine`).
+  const routineRefused = b.problem === 'routine'
+  const routineHere = w !== undefined && calendar === 'main'
   return (
     <form
       className="booking"
       method="post"
-      action={paths.booking(lang)}
+      action={
+        // (bug cr-8-sit2-functional-3) The routine page posts to itself (openapi 1.9.0,
+        // /{lang}/booking/routine/), fa and en only.
+        vm.calendar === 'routine' && (lang === 'fa' || lang === 'en')
+          ? portalPaths.bookingRoutine(lang)
+          : paths.booking(lang)
+      }
       noValidate
       data-form-region="booking"
       aria-labelledby="booking-h"
     >
       <Token token={b.token} />
+      <input type="hidden" name="calendar" value={calendar} />
       <ErrorSummary f={f} />
+      {/* (bug cr-8-sit8-accessibility-1; design-spec Accessibility, WCAG 3.3.1) State 17 sent
+          without script: a summary at the top of the form, taking focus, that leads to the
+          notice where the button stood. */}
+      {routineRefused && routineHere && b.errors.length === 0 ? (
+        <div className="errsum enter" role="alert" tabIndex={-1} data-focus="summary">
+          <h2>{w.routineNotBooked}</h2>
+          <ul>
+            <li>
+              <a href="#routine-notice">{w.routineWhat}</a>
+            </li>
+          </ul>
+        </div>
+      ) : null}
       <Problem ctx={ctx} vm={vm} f={f} />
       <section className="step" id="time" aria-labelledby="week-1-h" data-step="1">
         {vm.weeks.map((w, i) => (
@@ -375,6 +469,18 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
           autoComplete="tel"
           className="input input--tel"
         />
+        {w === undefined ? null : (
+          <TextField
+            f={f}
+            field="patient_no"
+            label={w.patientNo}
+            optional
+            kind="numeric"
+            autoComplete="off"
+            maxLength={10}
+            className="input input--tel input--short"
+          />
+        )}
         <ChoiceGroup
           f={f}
           field="child"
@@ -387,6 +493,20 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
         />
         <AgeField ctx={ctx} f={f} underAge={b.problem === 'under_age'} />
         <ChoiceGroup f={f} field="reason" legend={t.reason} choices={reasonChoices(ctx)} />
+        {w === undefined ? null : (
+          <ChoiceGroup
+            f={f}
+            field="op"
+            legend={w.op}
+            row
+            optional
+            choices={[
+              { value: 'yes', label: w.opChoices.yes },
+              { value: 'no', label: w.opChoices.no },
+              { value: 'unsure', label: w.opChoices.unsure },
+            ]}
+          />
+        )}
         <NoteField f={f} />
         <div className="field">
           <label className="label" htmlFor="b-source">
@@ -401,9 +521,39 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
             ))}
           </select>
         </div>
+        {/* (R92) the referrer's name: shown with script when "another doctor or optometrist
+            sent me" is chosen, always without script */}
+        {w === undefined ? null : (
+          <TextField
+            f={f}
+            field="ref_name"
+            label={w.refName}
+            optional
+            maxLength={80}
+            data={{ 'data-ref': '' }}
+          />
+        )}
         <Consent f={f} months={config.booking.retention_months} kind="booking" />
         <Trap />
-        <div className="btn-row">
+        {/* State 17: on the main page the routine reason never books Dr Ferdousi's time; the
+            notice stands in place of the button. Shown by forms.js when the reason is chosen,
+            and by the server's 422 without script. */}
+        {routineHere ? (
+          <div role="status" id="routine-notice" tabIndex={-1}>
+            <div data-routine="" hidden={routineRefused ? undefined : true}>
+              <RoutineNotice
+                ctx={ctx}
+                bookable={vm.routineBookable ?? false}
+                focus={routineRefused}
+              />
+            </div>
+          </div>
+        ) : null}
+        <div
+          className="btn-row"
+          data-submit={routineHere ? '' : undefined}
+          hidden={routineRefused ? true : undefined}
+        >
           <button className="btn btn--wide" type="submit" data-sending={t.sending}>
             {t.send}
           </button>
@@ -431,6 +581,8 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
   const { lang, config } = ctx
   const t = dict(lang).forms.booking
   const first = vm.mode === 'request_first'
+  const cr8 = dict(lang).forms.cr8
+  const routinePage = vm.calendar === 'routine'
   return (
     <>
       <h1 id="booking-h">{t.heading}</h1>
@@ -450,6 +602,11 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
       <AgeLine ctx={ctx} />
       {first ? (
         <>
+          {/* (MK-46, bug cr-8-sit8-functional-5) On /booking/routine/ the routine-visit line, and
+              the office's call link when nobody has routine hours, come before anything else. */}
+          {routinePage ? (
+            <RoutineNotice ctx={ctx} bookable={vm.routineBookable ?? true} here />
+          ) : null}
           <div className="notice notice--key" role="status">
             <Icon name="info" />
             <p>
@@ -475,8 +632,21 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
         </>
       ) : (
         <>
+          {cr8 === undefined || !isCoreLang(lang) ? null : (
+            <div className="known">
+              <p>
+                {cr8.signIn} <a href={portalPaths.signIn(lang)}>{cr8.signInLink}</a>
+              </p>
+            </div>
+          )}
+          {routinePage ? (
+            <RoutineNotice ctx={ctx} bookable={vm.routineBookable ?? true} here />
+          ) : null}
           {vm.nextFree === null ? null : <NextFree ctx={ctx} slot={vm.nextFree} />}
-          <BookingForm ctx={ctx} vm={vm} />
+          {cr8 === undefined || routinePage ? null : (
+            <p className="known known--new">{cr8.newPatient}</p>
+          )}
+          {routinePage && vm.routineBookable === false ? null : <BookingForm ctx={ctx} vm={vm} />}
           {isCoreLang(lang) ? (
             <div className="or">
               <p>{coreDict(lang).forms.booking.or}</p>

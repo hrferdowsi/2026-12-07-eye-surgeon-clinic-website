@@ -3,10 +3,11 @@
 // interactive transaction, so the reads choose the answer and the insert checks steps 7 to 9 again
 // inside itself (db/bookings.ts); when it refuses, one read names the refusal. A refusal is a
 // value; only faults throw.
-import { gridOf, instantAt, overlaps, seconds, slotSeconds, windowAt } from '@clinic/backend/pure'
+import { instantAt, overlaps, seconds, windowAt } from '@clinic/backend/pure'
 import {
   fromSlotValue,
   tehranDate,
+  type BookingCr8Data,
   type BookingData,
   type Lang,
   type SiteConfig,
@@ -25,6 +26,7 @@ import {
   type WebGuards,
 } from '../db/index.js'
 import { ceilingReached, dayOf, daysOf, nearestFree } from './calendar.js'
+import { gridFor, mainCal, slotSecondsOf, type Cal } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
 
 export type BookResult =
@@ -36,23 +38,25 @@ export type BookResult =
   | { kind: 'phone_limit' }
   | { kind: 'taken'; nearest: SlotVM[] }
 
-/** True when the time starting at `start` is a free grid time inside the days-ahead limit and not
- *  before `earliest`: the web's earliest is now plus the hours-before limit, the staff's is now. */
+/** True when the time starting at `start` is a free grid time of the calendar (doctor 1 unless
+ *  given, cr-8 R68) inside the days-ahead limit and not before `earliest`: the web's earliest is
+ *  now plus the hours-before limit, the staff's is now. */
 export async function isBookable(
   db: D1Database,
   config: SiteConfig,
   now: number,
   start: number,
   earliest = windowAt(config, now).earliest,
+  cal: Cal = mainCal(config),
 ): Promise<boolean> {
   const w = windowAt(config, now)
   const date = tehranDate(instantAt(start))
   if (start < earliest || date > w.lastDate) return false
-  if (!gridOf(config, date).includes(start)) return false
-  const end = start + slotSeconds(config)
+  if (!gridFor(cal.hours, date).includes(start)) return false
+  const end = start + slotSecondsOf(cal.hours)
   const [booked, closed] = await Promise.all([
-    bookedOverlapping(db, start, end),
-    closuresOverlapping(db, start, end),
+    bookedOverlapping(db, start, end, cal.doctorId),
+    closuresOverlapping(db, start, end, cal.doctorId),
   ])
   return !overlaps(start, end, booked) && !overlaps(start, end, closed)
 }
@@ -64,18 +68,29 @@ function repeatOf(earlier: TokenBooking, start: number | null): BookResult {
     : { kind: 'token_reused', earlierViewKey: earlier.view_key }
 }
 
+/** (cr-8-T17) The public form's cr-8 fields and the calendar the page books into. */
+export interface BookExtra {
+  cal: Cal
+  cr8: Omit<BookingCr8Data, 'calendar'>
+}
+
 export async function book(
   db: D1Database,
   config: SiteConfig,
   now: number,
   data: BookingData,
   lang: Lang,
+  extra: BookExtra = {
+    cal: mainCal(config),
+    cr8: { patientNumberHint: null, surgeryHint: null, referralName: '' },
+  },
 ): Promise<BookResult> {
+  const { cal, cr8 } = extra
   const asked = fromSlotValue(data.slot)
   const start = asked === null ? null : seconds(asked)
   const taken = async (): Promise<BookResult> => ({
     kind: 'taken',
-    nearest: nearestFree(await daysOf(db, config, windowAt(config, now)), start ?? now),
+    nearest: nearestFree(await daysOf(db, config, windowAt(config, now), cal), start ?? now),
   })
   const phoneLimited = async () =>
     (await upcomingForPhone(db, data.phone.e164, now)) >= config.booking.per_number
@@ -95,7 +110,7 @@ export async function book(
   // (8) R26.
   if (await phoneLimited()) return { kind: 'phone_limit' }
   // (9) The time is free now.
-  if (start === null || !(await isBookable(db, config, now, start))) return taken()
+  if (start === null || !(await isBookable(db, config, now, start, undefined, cal))) return taken()
 
   const guards: WebGuards = {
     now,
@@ -108,7 +123,7 @@ export async function book(
       view_key: newViewKey(),
       form_token: data.token,
       starts_at: start,
-      ends_at: start + slotSeconds(config),
+      ends_at: start + slotSecondsOf(cal.hours),
       name: data.name,
       phone: data.phone.e164,
       is_child: data.child ? 1 : 0,
@@ -119,6 +134,12 @@ export async function book(
       lang,
       source: 'web',
       created_at: now,
+      doctor_id: cal.doctorId,
+      // R71: a hint only; R92: the referrer's name only with "another doctor sent me".
+      patient_number_hint: cr8.patientNumberHint,
+      surgery_hint: cr8.surgeryHint,
+      referral_name: data.heardFrom === 'doctor' ? cr8.referralName : null,
+      booked_by: null,
     }
     const result = await insertBookingGuarded(db, row, guards)
     if (result.kind === 'inserted') {

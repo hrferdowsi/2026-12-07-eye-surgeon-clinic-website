@@ -1,69 +1,214 @@
 // The day list and find (openapi.yaml /staff/day/, /staff/day/{date}/, /staff/find/; R31, R36;
 // ported from backend/src/http/staff-day.ts). The typed find value travels only in a POST body:
-// never in an address, never in the log.
-import { bookingRowVM, requestRowVM, windowAt } from '@clinic/backend/pure'
-import { findForm, paths, type FindQuery, type StaffFindVM } from '@clinic/shared/core'
+// never in an address, never in the log. (cr-8-T10, R62) It also finds patient records.
+// (cr-8-T18; R69; openapi /{plang}/staff/day/{date}/{doctor}/, /{plang}/staff/day/go/; P1) Any
+// date, for one doctor or all, in Persian and under /en/.
+import { addDays, bookingRowVM, requestRowVM, windowAt } from '@clinic/backend/pure'
+import {
+  normaliseDigits,
+  one,
+  paths,
+  patientSearchForm,
+  portalPaths,
+  readDate,
+  type CoreLang,
+  type FieldError,
+  type PatientQuery,
+  type PatientRowVM,
+  type StaffDayVM,
+  type StaffFindVM,
+  type TehranDate,
+} from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
 import {
   bookingRowByReference,
   bookingsByPhone,
+  doctorById,
   requestRowByReference,
   requestsByPhone,
+  searchPatients,
   type BookingRow,
   type RequestRow,
 } from '../db/index.js'
 import { promiseDays, staffDay } from '../diary/index.js'
+import { rowVM } from '../records/index.js'
+import { seeOther } from './respond.js'
 import {
   chrome,
   dateOf,
   getRedirect,
+  idOf,
+  inLang,
   notFound,
   onlyMethods,
   page,
+  STAFF_LANGS,
   staffGet,
   staffPost,
 } from './staff-kit.js'
 import type { Ctx, RouteTable } from './routes.js'
 
-/** R36: a reference names at most one record; a phone number every record that holds it. */
+/** P15: at most this many of each kind. */
+const FOUND_MAX = 50
+
+/** R36: a reference names at most one booking or request; a phone number every one that holds
+ *  it. (cr-8, R62) Patients by number, national code, phone, email, passport or loose name. */
 async function found(
   db: D1Database,
-  q: FindQuery,
-): Promise<{ bookings: BookingRow[]; requests: RequestRow[] }> {
+  q: PatientQuery,
+  archived: boolean,
+): Promise<{ bookings: BookingRow[]; requests: RequestRow[]; patients: PatientRowVM[] }> {
   if (q.kind === 'ref') {
     const [b, r] = await Promise.all([
       bookingRowByReference(db, q.ref),
       requestRowByReference(db, q.ref),
     ])
-    return { bookings: b ? [b] : [], requests: r ? [r] : [] }
+    return { bookings: b ? [b] : [], requests: r ? [r] : [], patients: [] }
   }
-  const [bookings, requests] = await Promise.all([
-    bookingsByPhone(db, q.phone.e164),
-    requestsByPhone(db, q.phone.e164),
+  const lookup =
+    q.kind === 'number'
+      ? ({ by: 'number', number: q.number } as const)
+      : q.kind === 'nid'
+        ? ({ by: 'nid', nid: q.nid } as const)
+        : q.kind === 'phone'
+          ? ({ by: 'phone', e164: q.phone.e164 } as const)
+          : q.kind === 'email'
+            ? ({ by: 'email', email: q.email } as const)
+            : q.kind === 'passport'
+              ? ({ by: 'passport', passport: q.passport } as const)
+              : ({ by: 'name', key: q.key } as const)
+  const [bookings, requests, patients] = await Promise.all([
+    q.kind === 'phone' ? bookingsByPhone(db, q.phone.e164) : Promise.resolve([]),
+    q.kind === 'phone' ? requestsByPhone(db, q.phone.e164) : Promise.resolve([]),
+    searchPatients(db, lookup, archived, FOUND_MAX),
   ])
-  return { bookings, requests }
+  return {
+    bookings: bookings.slice(0, FOUND_MAX),
+    requests: requests.slice(0, FOUND_MAX),
+    patients: patients.map((p) => rowVM(p)),
+  }
 }
 
-async function day(ctx: Ctx, date: string): Promise<Response> {
-  const [c, d] = await Promise.all([chrome(ctx), staffDay(ctx.db, ctx.config, ctx.now, date)])
-  return page(200, ctx.renderer.staff.day({ chrome: c, ...d }))
+/** (openapi 1.9.0, P16) Which of the three date fields the `go` form's 422 marks `invalid`: those
+ *  that are not 1 to 4 digits; else the month when it is not 1 to 12; else the day (a day the
+ *  month does not have). */
+function dateErrors(fields: { year: string; month: string; day: string }): FieldError[] {
+  const parts = {
+    year: normaliseDigits(fields.year).replace(/\s/g, ''),
+    month: normaliseDigits(fields.month).replace(/\s/g, ''),
+    day: normaliseDigits(fields.day).replace(/\s/g, ''),
+  }
+  const names = ['year', 'month', 'day'] as const
+  const bad = names.filter((f) => !/^\d{1,4}$/.test(parts[f]))
+  if (bad.length > 0) return bad.map((field) => ({ field, code: 'invalid' }))
+  const month = Number(parts.month)
+  return [{ field: month < 1 || month > 12 ? 'month' : 'day', code: 'invalid' }]
 }
 
-export function registerStaffDay(routes: RouteTable): void {
-  staffGet(routes, paths.staff.today(), ({ ctx }) => day(ctx, windowAt(ctx.config, ctx.now).today))
+/** (openapi 1.9.0) What a refused change puts on the day page: the 409's problem, or the `go`
+ *  form's values and field errors on its 422. */
+export interface DayExtra {
+  problem?: NonNullable<StaffDayVM['problem']>
+  form?: StaffDayVM['form']
+}
 
-  const dayPath = paths.staff.day(':date')
-  staffGet(routes, dayPath, async ({ ctx, params }) => {
-    const date = dateOf(params.date)
-    return date === null ? notFound(ctx) : day(ctx, date)
+/** The day page of `date` for one doctor or all (`null`); 404 for an unknown doctor. */
+export async function dayPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  date: TehranDate,
+  doctorId: number | null = null,
+  status = 200,
+  extra: DayExtra = {},
+): Promise<Response> {
+  const [c, d] = await Promise.all([
+    chrome(ctx, lang),
+    staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang),
+  ])
+  if (d === null) return notFound(ctx, lang)
+  return page(
+    status,
+    ctx.renderer.staff.day({
+      chrome: c,
+      ...d,
+      problem: extra.problem ?? null,
+      ...(extra.form === undefined ? {} : { form: extra.form }),
+    }),
+  )
+}
+
+/** A day page's date: a real date whose next day is one too, since the page links to it
+ *  (cr-8-sit2-pen-01: 9999-12-31 is 404, as the contract's date parameter says). */
+function pageDateOf(text: string | undefined): TehranDate | null {
+  const date = dateOf(text)
+  return date === null || dateOf(addDays(date, 1)) === null ? null : date
+}
+
+function register(routes: RouteTable, lang: CoreLang): void {
+  const L = (path: string) => inLang(lang, path)
+  const today = (ctx: Ctx) => windowAt(ctx.config, ctx.now).today
+  staffGet(routes, L(paths.staff.today()), 'calendar.view', ({ ctx }) =>
+    dayPage(ctx, lang, today(ctx)),
+  )
+
+  // P1 and the cr-8 routes: `go` is a POST-only path, matched before `{date}`.
+  const go = portalPaths.staff.dayGo(lang)
+  getRedirect(routes, go, portalPaths.staff.today(lang))
+  staffPost(routes, go, 'calendar.view', async ({ ctx, body }) => {
+    const fields = { year: one(body, 'year'), month: one(body, 'month'), day: one(body, 'day') }
+    const doctor = one(body, 'doctor')
+    // (openapi 1.9.0) The 422 gives the form back with its field errors (StaffDayVM.form).
+    const refused = (errors: FieldError[]) =>
+      dayPage(ctx, lang, today(ctx), null, 422, {
+        form: { token: '', values: { ...fields, doctor }, errors, problem: null },
+      })
+    const read = readDate(fields, lang)
+    if (!read.ok && !read.empty) return refused(dateErrors(fields))
+    const date = read.ok ? read.date : today(ctx)
+    if (doctor === '' || doctor === 'all') return seeOther(portalPaths.staff.day(lang, date))
+    const id = idOf(doctor)
+    if (id === null || (await doctorById(ctx.db, id)) === null) {
+      return refused([{ field: 'doctor', code: 'invalid' }])
+    }
+    return seeOther(portalPaths.staff.doctorDay(lang, date, id))
+  })
+  onlyMethods(routes, go, true)
+
+  const dayPath = L(paths.staff.day(':date'))
+  staffGet(routes, dayPath, 'calendar.view', async ({ ctx, params }) => {
+    const date = pageDateOf(params.date)
+    return date === null ? notFound(ctx, lang) : dayPage(ctx, lang, date)
   })
   onlyMethods(routes, dayPath, false)
 
-  getRedirect(routes, paths.staff.find(), paths.staff.today())
-  staffPost(routes, paths.staff.find(), async ({ ctx, body }) => {
-    const form = findForm(body)
+  const doctorDay = `${dayPath}:doctor/`
+  staffGet(routes, doctorDay, 'calendar.view', async ({ ctx, params }) => {
+    const date = pageDateOf(params.date)
+    const doctor = idOf(params.doctor)
+    return date === null || doctor === null ? notFound(ctx, lang) : dayPage(ctx, lang, date, doctor)
+  })
+  onlyMethods(routes, doctorDay, false)
+
+  const find = L(paths.staff.find())
+  // (openapi 1.11.0, cr-8-sit3-accessibility-3) The "Patients" section: the search form with no
+  // search yet, for every staff role. Worker only; the Node server keeps its 303.
+  staffGet(routes, find, 'patients.search', async ({ ctx }) =>
+    page(
+      200,
+      ctx.renderer.staff.find({
+        chrome: await chrome(ctx, lang),
+        form: { token: '', values: {}, errors: [], problem: null },
+        searched: false,
+        bookings: [],
+        requests: [],
+        patients: [],
+      }),
+    ),
+  )
+  staffPost(routes, find, 'patients.search', async ({ ctx, body }) => {
+    const form = patientSearchForm(body)
     const vm: StaffFindVM = {
-      chrome: await chrome(ctx),
+      chrome: await chrome(ctx, lang),
       form: { token: '', values: form.values, errors: [], problem: null },
       searched: false,
       bookings: [],
@@ -75,7 +220,8 @@ export function registerStaffDay(routes: RouteTable): void {
         ctx.renderer.staff.find({ ...vm, form: { ...vm.form, errors: form.errors } }),
       )
     }
-    const { bookings, requests } = await found(ctx.db, form.data)
+    const { query, archived } = form.data
+    const { bookings, requests, patients } = await found(ctx.db, query, archived)
     const promise = await promiseDays(ctx.db, ctx.config, requests)
     return page(
       200,
@@ -84,7 +230,13 @@ export function registerStaffDay(routes: RouteTable): void {
         searched: true,
         bookings: bookings.map(bookingRowVM),
         requests: requests.map((r) => requestRowVM(r, promise.get(r.id) ?? null)),
+        patients,
+        archived,
       }),
     )
   })
+}
+
+export function registerStaffDay(routes: RouteTable): void {
+  for (const lang of STAFF_LANGS) register(routes, lang)
 }

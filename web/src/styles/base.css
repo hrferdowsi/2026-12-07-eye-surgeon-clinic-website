@@ -140,7 +140,17 @@ a {
 html:is([lang='en'], [lang='tg']) a {
   text-underline-offset: 0.2em;
 }
-bdi,
+/* (cr-8-T45, bugs cr-8-accessibility-p1-4, cr-8-sit11-accessibility-3, cr-8-sit11-mobile-2) A
+   <bdi> only isolates: its own text decides its direction (dir="auto", the element's default), so
+   a Persian note reads right to left with its full stop at the left end, and a Persian date keeps
+   day, month, year. Values that are always Latin or digits (patient number, phone, sign-in,
+   email, reference, times) say so with dir="ltr" or .ltr and stay whole on one line. */
+bdi {
+  unicode-bidi: isolate;
+}
+/* :where() keeps it at the old weight of a bare `bdi`, so a class (.tel, .kv bdi) still lets a
+   long value wrap at 200% text. */
+:where(bdi[dir='ltr']),
 .ltr {
   direction: ltr;
   unicode-bidi: isolate;
@@ -259,6 +269,16 @@ bdi,
   min-height: 44px;
   padding-inline: 16px;
   font-size: 1rem;
+}
+/* A button with a number (the not-found page's call button): with the text enlarged the words
+   wrap and the number (a bdi, one line) takes a line of its own, whole (bug
+   cr-8-sit1-accessibility-5). At the default size it is one line as before. */
+.btn--wrap {
+  flex-wrap: wrap;
+  max-width: 100%;
+  column-gap: 0.5em;
+  row-gap: 0;
+  text-align: center;
 }
 .btn-row {
   display: flex;

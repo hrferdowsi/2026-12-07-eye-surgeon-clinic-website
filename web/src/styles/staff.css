@@ -27,7 +27,10 @@
   text-decoration: underline;
   cursor: pointer;
 }
+/* position: the count's visually hidden text is placed absolutely; without a positioned strip
+   it escapes the scrolling box and widens the page at 200% text (bug cr-8-sit1-accessibility-3). */
 .tabs {
+  position: relative;
   display: flex;
   gap: 4px;
   overflow-x: auto;
@@ -48,6 +51,14 @@
   font-weight: 600;
   font-size: 1rem;
   border-block-end: 3px solid transparent;
+}
+/* A name or a note the office typed (bdi keeps one line by default) wraps rather than widen the
+   page at 200% text, even when it is one very long word (bug cr-8-sit1-accessibility-3). */
+.name-wrap,
+.row__name bdi,
+.row bdi[dir='auto'] {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .tabs a[aria-current] {
   color: var(--ink);
@@ -84,9 +95,12 @@
 .rows {
   border-block-start: 2px solid var(--leaf-700);
 }
+/* The time column is 3.75rem at the default size; with the text enlarged on a phone it gives way
+   to the time's own width, so the details keep room for a whole number (DS-30's technique;
+   bug cr-8-sit1-accessibility-3). */
 .row {
   display: grid;
-  grid-template-columns: 3.75rem minmax(0, 1fr);
+  grid-template-columns: minmax(min-content, clamp(0px, 100vw - 16rem, 3.75rem)) minmax(0, 1fr);
   gap: 8px 12px;
   padding-block: 12px;
   border-block-end: 1px solid var(--rule);
@@ -185,7 +199,9 @@
   border: 1.5px solid var(--edge);
   background: var(--sheet);
   color: var(--ink);
-  white-space: nowrap;
+  /* One line while it fits; at 200% text in a wide font a tag wraps rather than widen the row
+     (bug cr-8-sit1-accessibility-3). */
+  max-width: 100%;
 }
 .tag .icon {
   width: 0.875rem;
@@ -243,6 +259,32 @@
 }
 .staff-who form {
   display: contents;
+}
+/* (bug cr-8-sit2-mobile-2) The notice of the public stylesheet, which the staff one lacked: the
+   cancel dialog's warning is a padded, rounded box with its icon beside the text
+   (staff.fa.html#cancel). */
+.notice {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--cream-2);
+  border: 1px solid var(--rule);
+  line-height: 1.7;
+}
+.notice .icon {
+  margin-block-start: 0.25em;
+  flex: none;
+}
+.notice > * {
+  min-width: 0;
+}
+.notice.notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.notice.notice--danger .icon {
+  color: var(--danger);
 }
 .staff-main {
   padding-block-end: var(--s8);
@@ -452,4 +494,12 @@ dialog.dialog::backdrop {
 .row__name bdi,
 .row__meta bdi[dir='auto'] {
   white-space: normal;
+}
+/* A phone number on a staff page breaks between its digit groups, and a number with no groups
+   inside itself, rather than reach past a phone screen at 200% text in a wider font (Linux CI,
+   bug cr-8-sit1-accessibility-3). At the default size it fits and stays on one line; dir=ltr
+   keeps the digits in order. */
+.tel {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

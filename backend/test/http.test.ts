@@ -321,3 +321,36 @@ describe('http: /healthz', () => {
     expect(logs.filter((l) => l.includes('"route":"/healthz"'))).toEqual([])
   })
 })
+
+describe('http: form fields named like Object members (cr-7-sit1-functional-2)', () => {
+  // The answers the Worker must give too (backend/worker/test/form-fields.test.ts).
+  it('rule 5: constructor, __proto__, toString and valueOf are ignored as unknown fields', async () => {
+    const { app } = await testApp()
+    const paths: [string, number][] = [
+      ['/booking/', 422],
+      ['/request/', 422],
+      ['/en/check/', 422],
+      ['/staff/sign-in/', 401],
+    ]
+    for (const [url, status] of paths) {
+      for (const payload of [
+        'constructor=a',
+        '__proto__=a',
+        'toString=a&toString=b',
+        'valueOf=1',
+      ]) {
+        const res = await app.inject({
+          method: 'POST',
+          url,
+          headers: {
+            'content-type': 'application/x-www-form-urlencoded',
+            host: 'clinic.test',
+            origin: 'https://clinic.test',
+          },
+          payload,
+        })
+        expect(res.statusCode, `${url} ${payload}`).toBe(status)
+      }
+    }
+  })
+})

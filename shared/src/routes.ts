@@ -60,3 +60,117 @@ export const paths = {
     weekOf: (date: TehranDate) => `/staff/week/${date}/`,
   },
 } as const
+
+// (cr-8) The portal's paths (openapi.yaml P1): Persian at the root, English under /en. Ids are
+// internal record, login, note and message ids, never a patient number (P9).
+import type { CoreLang } from './types.js'
+
+const plang = (lang: CoreLang): string => (lang === 'en' ? '/en' : '')
+const id = (n: number): string => String(n)
+
+export type NoteOp = 'edit' | 'withdraw' | 'share' | 'unshare'
+export type EntryOp = 'edit' | 'withdraw'
+export type RecordSectionPath =
+  'details' | 'visits' | 'care' | 'private' | 'messages' | 'talk' | 'path' | 'links'
+
+export const portalPaths = {
+  signIn: (lang: CoreLang) => `${plang(lang)}/sign-in/`,
+  signOut: (lang: CoreLang) => `${plang(lang)}/sign-out/`,
+  signUp: (lang: CoreLang) => `${plang(lang)}/sign-up/`,
+  signUpDone: (lang: CoreLang) => `${plang(lang)}/sign-up/done/`,
+  password: (lang: CoreLang) => `${plang(lang)}/password/`,
+  /** Language-free: session.js posts here from either language. */
+  sessionKeep: () => '/session/keep/',
+  actStop: (lang: CoreLang) => `${plang(lang)}/session/act/stop/`,
+  /** (cr-8) The public routine booking page, fa and en only. */
+  bookingRoutine: (lang: CoreLang) => `${plang(lang)}/booking/routine/`,
+
+  portal: {
+    home: (lang: CoreLang) => `${plang(lang)}/portal/`,
+    switchPerson: (lang: CoreLang) => `${plang(lang)}/portal/switch/`,
+    visits: (lang: CoreLang) => `${plang(lang)}/portal/visits/`,
+    cancel: (lang: CoreLang) => `${plang(lang)}/portal/visits/cancel/`,
+    record: (lang: CoreLang) => `${plang(lang)}/portal/record/`,
+    reply: (lang: CoreLang) => `${plang(lang)}/portal/record/reply/`,
+    details: (lang: CoreLang) => `${plang(lang)}/portal/details/`,
+    change: (lang: CoreLang) => `${plang(lang)}/portal/details/change/`,
+    addPerson: (lang: CoreLang) => `${plang(lang)}/portal/people/new/`,
+    book: (lang: CoreLang) => `${plang(lang)}/portal/book/`,
+    bookConfirm: (lang: CoreLang) => `${plang(lang)}/portal/book/confirm/`,
+    bookDone: (lang: CoreLang) => `${plang(lang)}/portal/book/done/`,
+    satisfaction: (lang: CoreLang) => `${plang(lang)}/portal/satisfaction/`,
+  },
+
+  staff: {
+    home: (lang: CoreLang) => `${plang(lang)}/staff/`,
+    today: (lang: CoreLang) => `${plang(lang)}/staff/day/`,
+    day: (lang: CoreLang, date: TehranDate) => `${plang(lang)}/staff/day/${date}/`,
+    doctorDay: (lang: CoreLang, date: TehranDate, doctor: number) =>
+      `${plang(lang)}/staff/day/${date}/${id(doctor)}/`,
+    dayGo: (lang: CoreLang) => `${plang(lang)}/staff/day/go/`,
+    find: (lang: CoreLang) => `${plang(lang)}/staff/find/`,
+    /** `time` is Tehran "HH:mm" or "HHmm"; doctor 1 when `doctor` is omitted. */
+    newBooking: (lang: CoreLang, date: TehranDate, time: string, doctor?: number) =>
+      `${plang(lang)}/staff/bookings/new/${date}/${time.replace(':', '')}/${doctor === undefined ? '' : `${id(doctor)}/`}`,
+    checkIn: (lang: CoreLang, booking: number) =>
+      `${plang(lang)}/staff/bookings/${id(booking)}/check-in/`,
+    /** (openapi 1.9.0, change request booking-move-path) */
+    move: (lang: CoreLang, booking: number) => `${plang(lang)}/staff/bookings/${id(booking)}/move/`,
+    link: (lang: CoreLang, booking: number) => `${plang(lang)}/staff/bookings/${id(booking)}/link/`,
+    newPatientAtDesk: (lang: CoreLang, booking: number) =>
+      `${plang(lang)}/staff/bookings/${id(booking)}/new-patient/`,
+    visitState: (lang: CoreLang, booking: number) =>
+      `${plang(lang)}/staff/bookings/${id(booking)}/state/`,
+    payment: (lang: CoreLang, booking: number) =>
+      `${plang(lang)}/staff/bookings/${id(booking)}/payment/`,
+    fee: (lang: CoreLang, booking: number) => `${plang(lang)}/staff/bookings/${id(booking)}/fee/`,
+    newPatient: (lang: CoreLang) => `${plang(lang)}/staff/patients/new/`,
+    patient: (lang: CoreLang, pid: number) => `${plang(lang)}/staff/patients/${id(pid)}/`,
+    section: (lang: CoreLang, pid: number, section: RecordSectionPath) =>
+      `${plang(lang)}/staff/patients/${id(pid)}/${section}/`,
+    verify: (lang: CoreLang, pid: number) =>
+      `${plang(lang)}/staff/patients/${id(pid)}/details/verify/`,
+    nextStep: (lang: CoreLang, pid: number) =>
+      `${plang(lang)}/staff/patients/${id(pid)}/path/next-step/`,
+    loginPassword: (lang: CoreLang, lid: number) =>
+      `${plang(lang)}/staff/logins/${id(lid)}/password/`,
+    note: (lang: CoreLang, nid: number, op: NoteOp) =>
+      `${plang(lang)}/staff/notes/${id(nid)}/${op}/`,
+    noteVersions: (lang: CoreLang, nid: number) =>
+      `${plang(lang)}/staff/notes/${id(nid)}/versions/`,
+    talk: (lang: CoreLang, mid: number, op: EntryOp) =>
+      `${plang(lang)}/staff/talk/${id(mid)}/${op}/`,
+    messages: (lang: CoreLang) => `${plang(lang)}/staff/messages/`,
+    thread: (lang: CoreLang, tid: number) => `${plang(lang)}/staff/messages/${id(tid)}/`,
+    message: (lang: CoreLang, mid: number, op: EntryOp) =>
+      `${plang(lang)}/staff/messages/${id(mid)}/${op}/`,
+    followUps: (lang: CoreLang) => `${plang(lang)}/staff/follow-ups/`,
+    doctors: (lang: CoreLang) => `${plang(lang)}/staff/doctors/`,
+    hours: (lang: CoreLang, did: number) => `${plang(lang)}/staff/doctors/${id(did)}/hours/`,
+    adminRequests: (lang: CoreLang) => `${plang(lang)}/staff/admin-requests/`,
+    adminRequestsFilter: (lang: CoreLang) => `${plang(lang)}/staff/admin-requests/filter/`,
+    decide: (lang: CoreLang, rid: number) =>
+      `${plang(lang)}/staff/admin-requests/${id(rid)}/decide/`,
+    changeRequests: (lang: CoreLang) => `${plang(lang)}/staff/change-requests/`,
+    /** (cr-8 cycle 2) The landing page of the "Requests" section: the call requests, with tabs to
+     *  the change requests and the requests to the admin (staff.fa.html#requests). */
+    requests: (lang: CoreLang) => `${plang(lang)}/staff/requests/`,
+  },
+
+  admin: {
+    home: (lang: CoreLang) => `${plang(lang)}/staff/admin/`,
+    users: (lang: CoreLang) => `${plang(lang)}/staff/admin/users/`,
+    export: (lang: CoreLang) => `${plang(lang)}/staff/admin/users/export/`,
+    newUser: (lang: CoreLang) => `${plang(lang)}/staff/admin/users/new/`,
+    user: (lang: CoreLang, lid: number, op: 'disable' | 'enable') =>
+      `${plang(lang)}/staff/admin/users/${id(lid)}/${op}/`,
+    act: (lang: CoreLang) => `${plang(lang)}/staff/admin/act/`,
+    merge: (lang: CoreLang) => `${plang(lang)}/staff/admin/merge/`,
+    mergeCompare: (lang: CoreLang) => `${plang(lang)}/staff/admin/merge/compare/`,
+    mergeConfirm: (lang: CoreLang) => `${plang(lang)}/staff/admin/merge/confirm/`,
+    patient: (lang: CoreLang, pid: number, op: 'archive' | 'restore' | 'delete') =>
+      `${plang(lang)}/staff/admin/patients/${id(pid)}/${op}/`,
+    audit: (lang: CoreLang) => `${plang(lang)}/staff/admin/audit/`,
+    figures: (lang: CoreLang) => `${plang(lang)}/staff/admin/figures/`,
+  },
+} as const

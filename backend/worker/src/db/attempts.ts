@@ -1,10 +1,10 @@
 // Queries on `attempt` (architecture sections 4 and 7). `subject` is never an address or a number.
 // Each limit is one guarded statement (plan section 1, "Transactions"), so two isolates cannot
 // both take the last place. The window keeps the Node server's `at > since` (rule 16 parity).
-import type { D1Database } from '../bindings.js'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { changes, first, insertedId } from './run.js'
 
-export type AttemptKind = 'check' | 'sign-in' | 'booking' | 'request'
+export type AttemptKind = 'check' | 'sign-in' | 'booking' | 'request' | 'signup' | 'add-person'
 
 export async function insertAttempt(
   db: D1Database,
@@ -95,4 +95,9 @@ export async function deleteAttempts(db: D1Database, ids: readonly number[]): Pr
 
 export function deleteAttemptsBefore(db: D1Database, at: number): Promise<number> {
   return changes(db, 'DELETE FROM attempt WHERE at < ?1', at)
+}
+
+/** Gives back one place, for the caller's batch (a right sign-in is not a wrong try). */
+export function deleteAttemptStatement(db: D1Database, id: number): D1PreparedStatement {
+  return db.prepare('DELETE FROM attempt WHERE id = ?1').bind(id)
 }

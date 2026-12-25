@@ -121,6 +121,7 @@ const reset = () =>
 const NOW_MS = Date.parse('2026-12-13T05:30:00Z')
 const worker = createWorker({
   renderer,
+  portal: renderer,
   config,
   manifest,
   clock: { now: () => NOW_MS },
@@ -190,9 +191,10 @@ async function oneBooking() {
  *  cancelled, some confirmed), 60 requests, one closed afternoon. Returns the cookie and a day. */
 async function staffDiary() {
   await reset()
-  await db.batch(
-    ['staff_notice', 'session', 'staff_account'].map((t) => db.prepare(`DELETE FROM ${t}`)),
-  )
+  await db.batch([
+    db.prepare('DELETE FROM session'),
+    db.prepare("DELETE FROM login WHERE sign_in = 'bench'"),
+  ])
   const now = Math.floor(NOW_MS / 1000)
   const w = windowAt(config, now)
   const times = windowDates(w).flatMap((d) => gridOf(config, d))
@@ -203,8 +205,8 @@ async function staffDiary() {
       db
         .prepare(
           `INSERT INTO booking (reference, view_key, starts_at, ends_at, status, confirmed_at, name,
-             phone, is_child, age, reason, note, heard_from, lang, source, created_at)
-           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, '', ?12, ?13, ?14, ?15)`,
+             phone, is_child, age, reason, note, heard_from, lang, source, created_at, doctor_id)
+           VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, '', ?12, ?13, ?14, ?15, 1)`,
         )
         .bind(
           String(30_000_000 + i),
@@ -238,7 +240,7 @@ async function staffDiary() {
         ['new', 'called', 'closed'][i % 3],
         BODIES.booking.name,
         i % 4 === 0 ? null : `+98912000${String(5000 + i).slice(-4)}`,
-        i % 4 === 0 ? `p${String(i)}@example.test` : null,
+        i % 4 === 0 ? `p${String(i)}@example.com` : null,
         i % 4 === 0 ? 'OM' : null,
         i % 4 === 0 ? 'email' : 'call',
         now - (i % 7) * 86_400,
@@ -257,7 +259,8 @@ async function staffDiary() {
   const pass = generatePassword()
   const account = await db
     .prepare(
-      "INSERT INTO staff_account (username, password_hash, created_at) VALUES ('bench', ?2, ?1) RETURNING id",
+      `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en)
+       VALUES ('bench', ?2, ?1, 'admin', 'bench', 'bench') RETURNING id`,
     )
     .bind(now, await hashPassword(pass, STAFF_KEY))
     .first()
@@ -267,7 +270,39 @@ async function staffDiary() {
     )
     .bind(createHash('sha256').update(token).digest('hex'), account.id, 'bench-csrf', now)
     .run()
-  return { cookie: `staff=${token}`, day, pass }
+  return { cookie: `session=${token}`, day, pass }
+}
+
+/** (cr-8-sit4-performance-1) The staff diary's admin, 3 000 patient logins, and a live R55 pause:
+ *  one for a made-up name and one for a login's email, with its lock row (db/staff.ts). Before the
+ *  fix, any live pause row made the users page hash every login's sign-in forms. */
+async function usersWithPause() {
+  const state = await staffDiary()
+  const now = Math.floor(NOW_MS / 1000)
+  const made = await db
+    .prepare("SELECT count(*) AS n FROM login WHERE email LIKE 'many%@example.com'")
+    .first()
+  for (let start = 0; made.n === 0 && start < 3000; start += 100) {
+    await db.batch(
+      Array.from({ length: 100 }, (_, i) =>
+        db
+          .prepare(
+            `INSERT INTO login (sign_in, role, email, name_fa, name_en, password_hash, created_at)
+             VALUES (?1, 'patient', ?2, '', 'Sample Many', 'x', ?3)`,
+          )
+          .bind(String(3_900_000 + start + i), `many${String(start + i)}@example.com`, now),
+      ),
+    )
+  }
+  const locked = await db.prepare("SELECT id FROM login WHERE email = 'many7@example.com'").first()
+  await db.batch(
+    ['pause|bench-nobody', 'pause|bench-many7', `lock|${String(locked.id)}`].map((subject) =>
+      db
+        .prepare("INSERT INTO attempt (kind, subject, at) VALUES ('sign-in', ?1, ?2)")
+        .bind(subject, now - 60),
+    ),
+  )
+  return state
 }
 
 const routes = [
@@ -301,18 +336,6 @@ const routes = [
   },
   { name: 'GET /healthz', make: () => request('GET', '/healthz') },
   {
-    name: 'POST /staff/sign-in/ (staff, right password)',
-    setup: staffDiary,
-    make: (s) =>
-      request(
-        'POST',
-        '/staff/sign-in/',
-        { user: 'bench', pass: s.pass },
-        { origin: 'http://localhost' },
-      ),
-    expect: 303,
-  },
-  {
     name: 'GET /staff/day/{date}/ (staff, busy day)',
     setup: staffDiary,
     make: (s) => request('GET', `/staff/day/${s.day}/`, undefined, { cookie: s.cookie }),
@@ -321,6 +344,84 @@ const routes = [
     name: 'GET /staff/week/ (staff, current week)',
     setup: staffDiary,
     make: (s) => request('GET', '/staff/week/', undefined, { cookie: s.cookie }),
+  },
+  // (cr-8-T21) The portal. A name with "password hash" pays one PBKDF2, so it is read apart from
+  // the 5 ms page target; "(staff" keeps a signed-in route out of the public summary line.
+  { name: 'GET /sign-in/ (fa)', make: () => request('GET', '/sign-in/') },
+  { name: 'GET /en/sign-in/ (en)', make: () => request('GET', '/en/sign-in/') },
+  { name: 'GET /sign-up/', make: () => request('GET', '/sign-up/') },
+  {
+    name: 'POST /sign-in/ (password hash, unknown login)',
+    before: reset,
+    make: () =>
+      request(
+        'POST',
+        '/sign-in/',
+        { user: `nobody${String(serial)}@example.com`, pass: 'not-a-password' },
+        { origin: 'http://localhost' },
+      ),
+    expect: 401,
+  },
+  {
+    name: 'POST /sign-up/ (password hash)',
+    before: reset,
+    make: () =>
+      request(
+        'POST',
+        '/sign-up/',
+        {
+          first: 'سارا',
+          last: 'نمونه',
+          tel: `0912001${String(1000 + (serial % 9000))}`,
+          consent: 'on',
+          form_token: `bsignup${String(serial).padStart(12, '0')}`,
+        },
+        { origin: 'http://localhost' },
+      ),
+  },
+  {
+    name: 'POST /sign-in/ (staff, password hash)',
+    setup: staffDiary,
+    make: (s) =>
+      request('POST', '/sign-in/', { user: 'bench', pass: s.pass }, { origin: 'http://localhost' }),
+    expect: 303,
+  },
+  {
+    name: 'GET /staff/admin/ (staff)',
+    setup: staffDiary,
+    make: (s) => request('GET', '/staff/admin/', undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'GET /staff/admin/users/new/ (staff)',
+    setup: staffDiary,
+    make: (s) => request('GET', '/staff/admin/users/new/', undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'GET /staff/admin/users/ (staff, 3000 logins, pause)',
+    setup: usersWithPause,
+    make: (s) => request('GET', '/staff/admin/users/', undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'POST /staff/admin/users/export/ (staff, pause)',
+    setup: usersWithPause,
+    make: (s) =>
+      request(
+        'POST',
+        '/staff/admin/users/export/',
+        { csrf: 'bench-csrf' },
+        { cookie: s.cookie, origin: 'http://localhost' },
+      ),
+  },
+  {
+    // cr-8-T39 part 2: the current month's figures over the diary above (SQL aggregates only).
+    name: 'GET /staff/admin/figures/ (staff)',
+    setup: staffDiary,
+    make: (s) => request('GET', '/staff/admin/figures/', undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'GET /staff/patients/new/ (staff)',
+    setup: staffDiary,
+    make: (s) => request('GET', '/staff/patients/new/', undefined, { cookie: s.cookie }),
   },
 ]
 
@@ -381,7 +482,12 @@ process.stdout.write(
   'median and p95: the Worker (total less the local D1 proxy); p95 total: everything measured; ' +
     'D1 proxy: median CPU of the local proxy per request.\n',
 )
-const over = results.filter((r) => r.p95 > TARGET_MS && !r.route.includes('(staff'))
+// (cr-8-T17b, change request bench-worker-portal) A route named "password hash" pays one PBKDF2
+// on purpose: it is printed above and judged against the Workers Paid note (guide section 11), not
+// the 5 ms page target.
+const over = results.filter(
+  (r) => r.p95 > TARGET_MS && !r.route.includes('(staff') && !r.route.includes('password hash'),
+)
 process.stdout.write(
   over.length === 0
     ? `Every public route is under ${String(TARGET_MS)} ms at p95.\n`

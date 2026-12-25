@@ -12,6 +12,7 @@ import {
   addRequest,
   insertBooking,
   insertClosure,
+  signedIn,
   staffTest as staffOn,
   staffVm,
   tehran,
@@ -225,14 +226,19 @@ describe('staff bookings taken by phone (R34, criterion 7)', () => {
   })
 
   it('R34: the 2-hour rule and the per-number limit do not apply; the past and closed times do', async () => {
-    const s = await staffTest()
-    s.setNow(Date.parse('2026-12-12T11:00:00Z')) // 14:30 Tehran
+    const first = await staffTest()
+    first.setNow(Date.parse('2026-12-12T11:00:00Z')) // 14:30 Tehran
+    // (cr-8, R55) signed in at 14:30, as the session from 12:00 has been idle 2.5 hours.
+    const s = await signedIn(first)
     const soon = '2026-12-12T16:00'
     expect((await post(s.app, '/booking/', { ...BODIES.booking, slot: soon })).statusCode).toBe(409)
     expect((await s.post('/staff/bookings/', staffBody({ slot: soon }))).statusCode).toBe(303)
     for (const slot of ['2026-12-12T16:15', '2026-12-12T16:30']) {
       expect((await s.post('/staff/bookings/', staffBody({ slot }))).statusCode).toBe(303)
     }
+    // (cr-8, R55) a staff session ends after 2 idle hours: a page in between keeps it.
+    s.setNow(Date.parse('2026-12-12T12:00:00Z'))
+    await s.get('/staff/day/')
     s.setNow(Date.parse('2026-12-12T13:00:00Z')) // 16:30 Tehran
     expect(
       (await s.post('/staff/bookings/', staffBody({ slot: '2026-12-12T16:15' }))).statusCode,

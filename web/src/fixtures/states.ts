@@ -89,6 +89,17 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
   return [
     { id: 'booking', label: 'S8, S9, S11: times, details, request', render: book(booking()) },
     {
+      // (bug cr-8-sit10-regression-2, DS-70) the longest English next free time: a Wednesday
+      id: 'booking-next-wednesday',
+      label: 'DS-70: the next free time on a Wednesday',
+      render: book(
+        booking(
+          {},
+          { nextFree: free.find((x) => new Date(x.startsAt).getUTCDay() === 3) ?? first },
+        ),
+      ),
+    },
+    {
       id: 'booking-chosen',
       label: 'S9: a time chosen, sent back with entries kept',
       render: book(booking({ values: filled })),
@@ -143,6 +154,67 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       id: 'token-reused',
       label: 'D5: the form already booked another time',
       render: book(booking({ values: filled, problem: 'token_reused', earlierViewKey: VIEW_KEY })),
+    },
+    // (cr-8-T20) state 17 and /booking/routine/ (DS-71), Persian and English only
+    {
+      id: 'booking-routine-refused',
+      label: '17 (R91): the routine reason on the main page; the optometrist has hours',
+      coreOnly: true,
+      render: book(
+        booking(
+          { values: { ...filled, reason: 'routine', op: 'unsure' }, problem: 'routine' },
+          { calendar: 'main', routineBookable: true },
+        ),
+      ),
+    },
+    {
+      id: 'booking-routine-refused-phone',
+      label: '17 (R91): the routine reason on the main page; nobody has routine hours',
+      coreOnly: true,
+      render: book(
+        booking(
+          { values: { ...filled, reason: 'routine' }, problem: 'routine' },
+          { calendar: 'main', routineBookable: false },
+        ),
+      ),
+    },
+    {
+      id: 'booking-routine',
+      label: '/booking/routine/ (R91): the optometrist’s times',
+      coreOnly: true,
+      render: book(
+        booking({ values: { reason: 'routine' } }, { calendar: 'routine', routineBookable: true }),
+      ),
+    },
+    {
+      id: 'booking-routine-phone',
+      label: '/booking/routine/ (DS-71): no routine hours, the office number',
+      coreOnly: true,
+      render: book(
+        booking(
+          { values: { reason: 'routine' } },
+          { calendar: 'routine', routineBookable: false, nextFree: null, weeks: [] },
+        ),
+      ),
+    },
+    {
+      id: 'booking-routine-none',
+      label:
+        '/booking/routine/ (MK-46, bug cr-8-sit8-functional-5): no routine hours and nothing free, the routine line and the office number first',
+      coreOnly: true,
+      render: book(
+        booking(
+          { values: { reason: 'routine' } },
+          {
+            calendar: 'routine',
+            routineBookable: false,
+            mode: 'request_first',
+            requestFirstCause: 'none_free',
+            nextFree: null,
+            weeks: [],
+          },
+        ),
+      ),
     },
     {
       id: 'ticket',

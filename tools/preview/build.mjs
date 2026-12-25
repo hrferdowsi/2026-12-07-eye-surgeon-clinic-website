@@ -36,6 +36,7 @@ import {
   REDIRECTS,
   ROUTES,
   SCRIPT,
+  STAND_INS,
   STATES,
   neverStored,
 } from './rules.mjs'
@@ -111,7 +112,19 @@ export function movedPage(to, lang) {
   )
 }
 
-/** Makes sure `target` is a file of the preview, from ROUTES or REDIRECTS. Returns the file, or
+/** (cr-8-T9) The page at a server address that has no fixture state (rules.mjs, STAND_INS). */
+function standInPage(words, lang) {
+  const dir = lang === 'fa' ? ' dir="rtl"' : ''
+  return (
+    `<!doctype html><html lang="${lang}"${dir}><head>${CHARSET}` +
+    `<meta name="viewport" content="width=device-width, initial-scale=1"/>${NOINDEX}` +
+    `<title>${words.title}</title></head><body><main><h1>${words.title}</h1>` +
+    `<p>${words.text}</p><p class="preview-note">${NOTE[lang].text} ` +
+    `<a href="${INDEX}">${NOTE[lang].link}</a></p></main></body></html>\n`
+  )
+}
+
+/** Makes sure `target` is a file of the preview, from ROUTES, REDIRECTS or STAND_INS. Returns the file, or
  *  null when nothing can stand there. */
 function ensure(files, target, placed) {
   const path = target.replace(/[?#].*$/, '')
@@ -121,6 +134,13 @@ function ensure(files, target, placed) {
   const rest = path.slice(pre.length)
   const redirect = REDIRECTS.find(([from]) => from === rest)
   const route = ROUTES.find(([pattern]) => pattern.test(rest))
+  const standIn = STAND_INS.find(([from]) => from === rest)
+  // Persian and English only: the portal has no Arabic or Tajik address.
+  if (standIn !== undefined && (pre === '' || pre === '/en')) {
+    files.set(file, standInPage(standIn[1][pre === '' ? 'fa' : 'en'], pre === '' ? 'fa' : 'en'))
+    placed.push({ path, source: 'a page that says it is not part of the preview' })
+    return file
+  }
   const source =
     redirect !== undefined
       ? ensure(files, `${pre}${redirect[1]}`, placed)
@@ -135,6 +155,19 @@ function ensure(files, target, placed) {
   files.set(file, data)
   placed.push({ path, source: source.replace(/index\.html$/, '') })
   return file
+}
+
+/** Every address a page of `files` links to, or a form leads to, made a file of the preview.
+ *  Returns what was placed at server addresses. Throws on an address no rule covers. */
+export function placeLinked(files) {
+  const placed = []
+  for (const [file, data] of [...files]) {
+    if (!isPage(file)) continue
+    for (const [, target] of data.matchAll(/\s(?:href|data-preview-next)="(\/[^"]*)"/g))
+      if (ensure(files, target, placed) === null)
+        throw new Error(`preview: ${file} leads to ${target}, which no rule covers`)
+  }
+  return placed
 }
 
 /** (cr-4-T12) The preview's sw.js: the one the static build wrote, written again through the same
@@ -234,13 +267,7 @@ export async function buildPreview({ productRoot, configPath, previewDir }) {
     // Every address a page links to, or a form leads to, must be a file of the preview. The
     // index is written last, from what this finds.
     files.set(fileOf(INDEX), '')
-    const placed = []
-    for (const [file, data] of [...files]) {
-      if (!isPage(file)) continue
-      for (const [, target] of data.matchAll(/\s(?:href|data-preview-next)="(\/[^"]*)"/g))
-        if (ensure(files, target, placed) === null)
-          throw new Error(`preview: ${file} leads to ${target}, which no rule covers`)
-    }
+    const placed = placeLinked(files)
     // The POST-only addresses nothing links to: there for someone who types them.
     for (const [from] of REDIRECTS) for (const pre of ['', '/en']) ensure(files, pre + from, placed)
 

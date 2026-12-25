@@ -98,7 +98,7 @@ export interface BuildResult {
   weights: PageWeight[]
   /** Brotli size of the shell page (the test page) per language (Persian and English). */
   shell: Record<CoreLang, number>
-  css: { public: string; staff: string }
+  css: { public: string; staff: string; portal: string }
   report: string
 }
 
@@ -132,6 +132,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const css = {
     public: buildStylesheet('public', (n) => out.served(n)),
     staff: buildStylesheet('staff', (n) => out.served(n)),
+    portal: buildStylesheet('portal', (n) => out.served(n)),
   }
   // (D28) The root's font preload is added by its script, only when the visitor stays on Persian.
   const rootFont = out.served(fontFor('fa').name)
@@ -140,6 +141,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const siteJsSize = brotliSize(minifyScript(readScript('site.js')))
   const formsJs = out.emit('forms.js', minifyScript(readScript('forms.js')))
   const formsJsSize = brotliSize(minifyScript(readScript('forms.js')))
+  // (cr-8-T6, T7) The portal's scripts: served for the pages the server renders; never on a
+  // built public page.
+  out.emit('session.js', minifyScript(readScript('session.js')))
+  out.emit('account.js', minifyScript(readScript('account.js')))
   const seenSize = brotliSize(seen)
 
   const images = await processImages((opts.images ?? imageEntries)(config), productRoot, out.emit)
@@ -363,7 +368,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     ) as BuildManifest['errorPages'],
     assets: out.assets,
     csp: {
-      styleHashes: [css.public, css.staff].map((c) => sha256Base64(c)),
+      styleHashes: [css.public, css.staff, css.portal].map((c) => sha256Base64(c)),
       scriptHashes: [sha256Base64(seen)],
     },
     pages: pages.map(({ path, lang, type, alternates }) => ({

@@ -2,15 +2,16 @@
 // list, find, a booking's actions and the one-shot notice, through the Worker on local D1.
 import { readFileSync } from 'node:fs'
 import { seconds } from '@clinic/backend/pure'
-import type { StaffDayVM } from '@clinic/shared/core'
+import type { PortalChromeVM, StaffDayVM } from '@clinic/shared/core'
 import { BODIES, FIXED_NOW, NAMES, PHONES, SLOT, testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it, vi } from 'vitest'
 import { addMinutes, dayTimes } from '../../test/helpers/hours.js'
 import { logText } from '../../test/helpers/logs.js'
-import { startSession } from '../src/auth/sessions.js'
+import { newSession } from '../src/auth/sessions.js'
 import { isBookable } from '../src/diary/index.js'
 import type { Notify } from '../src/http/notify.js'
 import { count, lastVm, post, row, rows, run } from './helpers/forms.js'
+import { portalAs } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
 import {
   addRequest,
@@ -64,7 +65,7 @@ describe('staff guard on the decoded path (criterion 7, standards 11 item 5)', (
           ...(method === 'POST' ? { payload: 'csrf=x' } : {}),
         })
         expect(res.statusCode, `${method} ${url}`).toBe(303)
-        expect(res.headers.location).toBe('/staff/sign-in/')
+        expect(res.headers.location).toBe('/sign-in/')
         expect(res.headers['x-robots-tag'], url).toBe('noindex')
       }
     }
@@ -212,11 +213,12 @@ describe('staff day (R31)', () => {
     const s = await staffTest()
     const id = await insertBooking(s.db, bookingRow(SLOT_START))
     const other = await insertAccount(s.db, 'reza', 'x')
-    const otherCookie = await startSession(s.db, NOW, other)
+    const otherSession = await newSession(s.db, NOW, other)
+    await otherSession.statement.run()
     const asOther = async () => {
       await s.app.inject({
         url: `/staff/day/${MONDAY}/`,
-        headers: { cookie: `staff=${otherCookie}` },
+        headers: { cookie: `session=${otherSession.token}` },
       })
       const r = staffVm(s.calls, 'staff.day').rows.find((x) => x.kind === 'booking')
       return r?.kind === 'booking' ? r.booking.confirmed : null
@@ -248,8 +250,10 @@ describe('staff day (R31)', () => {
     await s.get('/staff/day/2026-12-15/')
     expect(staffVm(s.calls, 'staff.day')).toMatchObject({ officeDay: false, rows: [] })
 
+    // (cr-8-T18, R69; openapi /{plang}/staff/day/{date}/{doctor}/) Any date: the 45-day limit on
+    // `next` is gone, with or without a later booking.
     await s.get('/staff/day/2027-01-26/')
-    expect(staffVm(s.calls, 'staff.day').next).toBeNull()
+    expect(staffVm(s.calls, 'staff.day').next).toBe('2027-01-27')
     await insertBooking(s.db, bookingRow(tehran('2027-02-01T16:00')))
     await s.get('/staff/day/2027-01-26/')
     expect(staffVm(s.calls, 'staff.day').next).toBe('2027-01-27')
@@ -293,14 +297,16 @@ describe('staff find (R36)', () => {
     expect(byLandline.requests[0]?.promiseDay).toBe('2026-12-16')
   })
 
-  it('R36: an empty or unreadable value answers 422; the typed value appears in no address and no log', async () => {
+  it('R36: an empty or one-letter value answers 422; the typed value appears in no address and no log', async () => {
     const s = await staffTest()
     await post(s.app, '/booking/', BODIES.booking)
     const ref = await row<{ reference: string }>(s.db, 'SELECT reference FROM booking')
     expect((await s.post('/staff/find/', { q: '' })).statusCode).toBe(422)
     expect(staffVm(s.calls, 'staff.find').form.errors).toEqual([{ field: 'q', code: 'required' }])
-    expect((await s.post('/staff/find/', { q: 'abc' })).statusCode).toBe(422)
-    expect(staffVm(s.calls, 'staff.find').form.errors).toEqual([{ field: 'q', code: 'invalid' }])
+    // cr-8 (R62, openapi.yaml /{plang}/staff/find/): any other text is a name; one letter is short.
+    expect((await s.post('/staff/find/', { q: 'a' })).statusCode).toBe(422)
+    expect(staffVm(s.calls, 'staff.find').form.errors).toEqual([{ field: 'q', code: 'too_short' }])
+    expect((await s.post('/staff/find/', { q: 'abc' })).statusCode).toBe(200)
     const found = await s.post('/staff/find/', { q: '0912 000 0011' })
     expect(found.headers.location).toBeUndefined()
     await s.post('/staff/find/', { q: ref?.reference ?? '' })
@@ -309,9 +315,25 @@ describe('staff find (R36)', () => {
       expect(log, v).not.toContain(v)
     }
     expect(log).toContain('"route":"/staff/find/"')
-    const get = await s.get('/staff/find/')
-    expect(get.statusCode).toBe(303)
-    expect(get.headers.location).toBe('/staff/day/')
+  })
+
+  it('cr-8-sit3-accessibility-3 (openapi 1.11.0): GET /staff/find/ is the Patients page for every staff role: searched false, no rows, the usual chrome', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    for (const role of ['admin', 'doctor', 'assistant'] as const) {
+      const who = role === 'admin' ? admin : await portalAs(d1(), role, admin)
+      for (const [url, lang] of [
+        ['/staff/find/', 'fa'],
+        ['/en/staff/find/', 'en'],
+      ] as const) {
+        const res = await who.get(url)
+        expect(res.statusCode, `${role} ${url}`).toBe(200)
+        const found = staffVm(who.calls, 'staff.find')
+        expect(found).toMatchObject({ searched: false, bookings: [], requests: [], patients: [] })
+        // The cr-7 staff pages carry the portal chrome (the section bar, the acting banner).
+        const chrome = found.chrome as unknown as PortalChromeVM
+        expect(chrome).toMatchObject({ lang, me: { role } })
+      }
+    }
   })
 })
 
@@ -487,6 +509,22 @@ describe('staff edit and delete (R32a, R37)', () => {
     expect(again.statusCode).toBe(303)
   })
 
+  it('R37 (bug cr-8-sit6-regression-4): a booking with a fee mark is deleted (303), and the mark with it', async () => {
+    const s = await staffTest()
+    expect((await post(s.app, '/booking/', BODIES.booking)).statusCode).toBe(303)
+    const id = (await row<{ id: number }>(s.db, 'SELECT id FROM booking'))?.id ?? 0
+    await run(
+      s.db,
+      `INSERT INTO fee_adjustment (booking_id, kind, reason, author, created_at)
+       SELECT ${String(id)}, 'free', 'x', id, ${String(NOW)} FROM login LIMIT 1`,
+    )
+    expect(await count(s.db, 'fee_adjustment')).toBe(1)
+    const res = await s.post(`/staff/bookings/${String(id)}/delete/`)
+    expect(res.statusCode).toBe(303)
+    expect(await count(s.db, 'booking')).toBe(0)
+    expect(await count(s.db, 'fee_adjustment')).toBe(0)
+  })
+
   it('R37: a deleted request is gone; a request made into a booking keeps the booking', async () => {
     const s = await staffTest()
     const id = await addRequest(s.db)
@@ -586,7 +624,7 @@ describe('B15: the notice after a correction or deletion, and closing from the d
     // Signing out deletes the session and, with it, a notice not yet shown.
     await s.post(`/staff/bookings/${String(id)}/delete/`)
     expect(await rows(s.db, 'SELECT notice FROM staff_notice')).toEqual([{ notice: 'deleted' }])
-    expect((await s.post('/staff/sign-out/')).statusCode).toBe(303)
+    expect((await s.post('/sign-out/')).statusCode).toBe(303)
     expect(await rows(s.db, 'SELECT notice FROM staff_notice')).toEqual([])
   })
 
@@ -622,5 +660,19 @@ describe('B15: the notice after a correction or deletion, and closing from the d
     expect(await rows(s.db, 'SELECT starts_at, ends_at FROM closure')).toEqual([
       { starts_at: at('16:00'), ends_at: at('17:00') },
     ])
+  })
+})
+
+describe('cr-8-sit2-pen-01: the day page at the end of the calendar (openapi components/parameters/date)', () => {
+  it('cr-8-T18: 9999-12-31 has no next day: 404 (not 500), also for one doctor and on /en; 9999-12-30 is 200', async () => {
+    const s = await portalAs(d1(), 'doctor')
+    expect((await s.get('/staff/day/9999-12-30/')).statusCode).toBe(200)
+    for (const url of [
+      '/staff/day/9999-12-31/',
+      '/staff/day/9999-12-31/1/',
+      '/en/staff/day/9999-12-31/',
+    ]) {
+      expect((await s.get(url)).statusCode, url).toBe(404)
+    }
   })
 })

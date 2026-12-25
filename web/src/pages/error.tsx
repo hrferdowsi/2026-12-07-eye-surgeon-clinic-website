@@ -26,10 +26,10 @@ export function ErrorPage({ ctx, vm }: { ctx: DynamicContext; vm: ErrorVM }): Re
         <a className="btn btn--line" href={paths.booking(lang)}>
           {t.book}
         </a>
-        <a className="btn btn--line" href={telHref(config.office.phone)}>
+        <a className="btn btn--line btn--wrap" href={telHref(config.office.phone)}>
           <Icon name="phone" />
-          {`${t.call} `}
-          <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+          <span>{t.call}</span>
+          <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
         </a>
       </div>
     </div>

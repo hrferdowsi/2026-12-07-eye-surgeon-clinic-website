@@ -1,31 +1,41 @@
 // S16, R32, R37, D10: the cancel and delete questions. Without script each is an ordinary page,
 // the safe choice beside the destructive one; forms.js fetches the same page and shows its
 // [data-dialog] part in a native modal dialog (focus kept inside, Escape closes, focus returns).
+// (cr-8-T14a) In the page's language.
 import { paths, tehranDate, type StaffConfirmVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
-import { staffFa as t } from '../../i18n/staff.js'
-import { Csrf, FieldErr, StaffFrame, Tel, when, type StaffCtx, type StaffForm } from './parts.js'
+import { Csrf, FieldErr, StaffFrame, Tel, type StaffCtx, type StaffForm } from './parts.js'
+import { useStaff, type WithChrome } from './view.js'
 
-export function StaffConfirmPage({ vm }: { ctx: StaffCtx; vm: StaffConfirmVM }): ReactElement {
+export function StaffConfirmPage({
+  vm,
+}: {
+  ctx: StaffCtx
+  vm: WithChrome<StaffConfirmVM>
+}): ReactElement {
+  const s = useStaff()
+  const { t } = s
   const target = vm.target
   const booking = target.kind === 'booking' ? target.booking : null
   const name = target.kind === 'booking' ? target.booking.name : target.request.name
-  const back =
-    booking === null ? paths.staff.requests() : paths.staff.day(tehranDate(booking.startsAt))
+  const back = s.path(
+    booking === null ? paths.staff.requests() : paths.staff.day(tehranDate(booking.startsAt)),
+  )
   const f: StaffForm = {
     prefix: 'q',
     values: vm.form.values,
     errors: vm.form.errors,
     messages: { free: { required: t.confirm.freeLegend, invalid: t.confirm.freeLegend } },
   }
-  const action =
+  const action = s.path(
     vm.action === 'cancel' && booking !== null
       ? paths.staff.cancelBooking(booking.id)
       : paths.staff.remove(
           target.kind === 'booking' ? 'bookings' : 'requests',
           target.kind === 'booking' ? target.booking.id : target.request.id,
-        )
+        ),
+  )
   const chosen = typeof vm.form.values.free === 'string' ? vm.form.values.free : 'open'
   return (
     <StaffFrame chrome={vm.chrome} tab={booking === null ? 'requests' : 'day'}>
@@ -34,13 +44,19 @@ export function StaffConfirmPage({ vm }: { ctx: StaffCtx; vm: StaffConfirmVM }):
           {vm.action === 'cancel' && booking !== null ? (
             <>
               <h1 id="dg-h">{t.confirm.cancelHeading(booking.name)}</h1>
-              <p>{when(booking.startsAt)}</p>
+              <p>{s.when(booking.startsAt)}</p>
               <div className="notice notice--danger">
                 <Icon name="alert" />
                 <p>
-                  <b>{t.confirm.noMessage}</b> {t.confirm.callYourself}{' '}
-                  <Tel phone={booking.phone} />
-                  {booking.abroad ? <> {t.confirm.abroadNumber}</> : null}
+                  <b>{t.confirm.noMessage}</b>
+                  {/* (bug cr-8-sit5-functional-2) no phone sentence when no phone is recorded */}
+                  {booking.phone.trim() === '' ? null : (
+                    <>
+                      {' '}
+                      {t.confirm.callYourself} <Tel phone={booking.phone} />
+                      {booking.abroad ? <> {t.confirm.abroadNumber}</> : null}
+                    </>
+                  )}
                 </p>
               </div>
               <form className="stack" method="post" action={action} data-staff-action="">
@@ -59,6 +75,7 @@ export function StaffConfirmPage({ vm }: { ctx: StaffCtx; vm: StaffConfirmVM }):
                         value="open"
                         required
                         defaultChecked={chosen === 'open'}
+                        aria-invalid={vm.form.errors.length > 0 ? true : undefined}
                       />
                       {t.confirm.freeOpen}
                     </label>
@@ -69,6 +86,7 @@ export function StaffConfirmPage({ vm }: { ctx: StaffCtx; vm: StaffConfirmVM }):
                         value="closed"
                         required
                         defaultChecked={chosen === 'closed'}
+                        aria-invalid={vm.form.errors.length > 0 ? true : undefined}
                       />
                       {t.confirm.freeClosed}
                     </label>
@@ -88,10 +106,17 @@ export function StaffConfirmPage({ vm }: { ctx: StaffCtx; vm: StaffConfirmVM }):
           ) : (
             <>
               <h1 id="dg-h">{t.confirm.deleteHeading(name)}</h1>
+              {/* (cr-8-T19; openapi 1.9.0) A booking linked to a record is not deleted (409). */}
+              {vm.form.problem === 'linked' ? (
+                <div className="notice notice--danger" role="alert">
+                  <Icon name="alert" />
+                  <p>{t.visit.linked}</p>
+                </div>
+              ) : null}
               <p>
                 {booking === null
                   ? t.confirm.deleteRequest
-                  : t.confirm.deleteBooking(when(booking.startsAt))}
+                  : t.confirm.deleteBooking(s.when(booking.startsAt))}
               </p>
               <form className="btn-row" method="post" action={action} data-staff-action="">
                 <Csrf value={vm.chrome.csrf} />

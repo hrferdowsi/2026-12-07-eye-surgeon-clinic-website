@@ -1,0 +1,1074 @@
+/* (cr-8-T6) Ported from design/src/site.css, the block marked (cr-8) (design-spec "Portal parts (cr-8)"). Edit here; the design file is the reference, not the source. No new colour, type size, radius, shadow or motion. */
+/* the line that marks a test portal (R90) and the banner while the admin acts as someone (R58) */
+.testline {
+  background: var(--ochre);
+  color: var(--ink);
+  font-size: var(--t-small);
+  font-weight: 600;
+  line-height: 1.7;
+  padding: 6px var(--gut);
+  text-align: center;
+}
+.actas {
+  background: var(--ink);
+  color: var(--on-dark);
+  --focus: var(--ochre);
+  border-block-end: 4px solid var(--ochre);
+}
+.actas .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 10px;
+  line-height: 1.7;
+}
+.actas p {
+  flex: 1 1 16rem;
+  display: flex;
+  gap: 10px;
+}
+.actas .icon {
+  color: var(--ochre);
+  margin-block-start: 0.25em;
+}
+.actas .btn {
+  background: var(--ochre);
+  color: var(--ink);
+  min-height: 44px;
+}
+@media (min-width: 48rem) and (min-height: 40rem) {
+  .actas {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+  }
+  html:has(.actas) {
+    scroll-padding-block-start: 6rem;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .actas .btn:hover {
+    background: var(--cream);
+  }
+}
+/* header of every signed-in page; the patient search every staff page carries (R62) */
+.staff-top .wrap {
+  flex-wrap: wrap;
+  padding-block: 4px;
+}
+.staff-top__me {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  font-size: var(--t-small);
+}
+.tabs--wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+/* (cr-8-T14a) The tabs inside a section (staff.fa.html#requests, #hours): under the section row,
+   on the page's own background. */
+.tabs--sub {
+  background: none;
+}
+.psearch {
+  display: grid;
+  gap: 4px;
+  padding-block: 12px 0;
+  max-width: none;
+}
+.psearch > div {
+  display: flex;
+  gap: 8px;
+  max-width: 32rem;
+}
+.portal-main {
+  padding-block: 16px 64px;
+  display: grid;
+  gap: 32px;
+  align-content: start;
+}
+.portal-main > * {
+  min-width: 0;
+}
+.portal-main h1 {
+  font-size: 1.5rem;
+}
+.portal-main h2 {
+  font-size: 1.25rem;
+}
+.portal-main h3 {
+  font-size: 1.0625rem;
+}
+.narrow {
+  max-width: 36rem;
+}
+/* status marks: always a word, never colour alone */
+.tag--on {
+  background: var(--leaf-800);
+  border-color: var(--leaf-800);
+  color: var(--on-dark);
+}
+.tag .icon {
+  width: 1em;
+  height: 1em;
+}
+/* a patient record's head, its facts and its written entries */
+.rechead {
+  display: grid;
+  gap: 8px;
+  padding-block: 16px 12px;
+}
+.rechead h1 {
+  font-size: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.rechead__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.kv {
+  display: grid;
+  grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
+  gap: 8px 16px;
+  line-height: 1.7;
+}
+.kv dt {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  padding-block-start: 0.15em;
+}
+.kv dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 29.99rem) {
+  .kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .kv dd {
+    margin-block-end: 10px;
+  }
+}
+.entries {
+  display: grid;
+  gap: 12px;
+}
+.entry {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.entry__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.entry__head b {
+  color: var(--ink);
+}
+.entry__act {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  margin-inline-start: -12px;
+}
+.entry--mine {
+  background: var(--leaf-wash);
+  border-color: var(--leaf-700);
+}
+.entry--ask {
+  background: var(--rose-wash);
+  border: 2px solid var(--crimson);
+}
+.entry--gone > p:not(.entry__head) {
+  text-decoration: line-through;
+  color: var(--ink-2);
+}
+/* (cr-8-T35) a heading or addressee choice above a writing box (staff.fa.html #rec-care, #rec-msgs) */
+.field--narrow {
+  max-width: 20rem;
+}
+.entries {
+  max-width: 44rem;
+}
+/* what staff or a patient wrote, and a name, wraps in an entry (DS-52); line breaks are kept */
+.entries .entry bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entries .entry bdi[dir='auto'] {
+  white-space: pre-wrap;
+}
+.sees {
+  display: flex;
+  gap: 8px;
+  font-size: var(--t-small);
+  font-weight: 600;
+  line-height: 1.7;
+}
+.sees .icon {
+  margin-block-start: 0.2em;
+  color: var(--leaf-700);
+}
+.write {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px solid var(--edge);
+  border-radius: 14px;
+  background: var(--cream-2);
+  max-width: 44rem;
+}
+/* the one-time password, shown once (R51), and the printed sign-in slip */
+.otp {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  background: var(--sheet);
+  max-width: 30rem;
+}
+.otp dl {
+  display: grid;
+  gap: 12px;
+}
+/* (cr-8-T15a) At 200% text on a phone nothing inside the sheet is wider than the sheet: the
+   grid items may shrink below their longest word (the number and password then wrap). */
+.otp > *,
+.otp dl > * {
+  min-width: 0;
+}
+.otp dt {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.otp dd {
+  font:
+    700 1.75rem/1.4 ui-monospace,
+    'SF Mono',
+    'Cascadia Mono',
+    Menlo,
+    Consolas,
+    monospace;
+  letter-spacing: 0.08em;
+  direction: ltr;
+  unicode-bidi: isolate;
+  text-align: start;
+  overflow-wrap: anywhere;
+  -webkit-user-select: all;
+  user-select: all;
+}
+[dir='rtl'] .otp dd {
+  text-align: end;
+}
+.slip-only {
+  display: none;
+}
+/* tables: users, requests, figures, history. Wide ones scroll inside their own focusable region. */
+.tblwrap {
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 1rem;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.tbl caption {
+  text-align: start;
+  padding: 12px 16px;
+  font-weight: 700;
+}
+.tbl th,
+.tbl td {
+  padding: 10px 16px;
+  text-align: start;
+  vertical-align: top;
+  border-block-start: 1px solid var(--rule);
+}
+.tbl thead th {
+  font-size: var(--t-small);
+  color: var(--ink-2);
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--cream-2);
+  border-block-start: 0;
+}
+.tbl tbody th {
+  font-weight: 700;
+}
+.tbl .num {
+  text-align: end;
+  white-space: nowrap;
+}
+.tbl .btn {
+  white-space: nowrap;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+}
+.filters > .field {
+  flex: 1 1 11rem;
+  max-width: 18rem;
+}
+/* the surgical pathway (staff only) and the people on one account (patient page) */
+.path {
+  display: grid;
+  gap: 4px;
+  max-width: 32rem;
+}
+.path li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  color: var(--ink-2);
+  line-height: 1.7;
+}
+.path li.is-done {
+  color: var(--ink);
+}
+.path li.is-done .icon {
+  color: var(--leaf-700);
+}
+.path li[aria-current] {
+  background: var(--rose-wash);
+  border-color: var(--crimson);
+  color: var(--ink);
+  font-weight: 700;
+}
+.people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.people a {
+  display: grid;
+  align-content: center;
+  min-height: 56px;
+  padding: 6px 16px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  text-decoration: none;
+  line-height: 1.5;
+}
+.people small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.people a[aria-current] {
+  border: 2px solid var(--crimson);
+  background: var(--rose-wash);
+  font-weight: 700;
+}
+.people a[aria-current] small {
+  font-weight: 400;
+}
+.people b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.pcard {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--sheet);
+  min-width: 0;
+}
+.pcard--key {
+  border: 2px solid var(--crimson);
+  background: var(--rose-wash);
+}
+.pgrid {
+  display: grid;
+  gap: 16px;
+}
+.pgrid > * {
+  min-width: 0;
+}
+@media (min-width: 60rem) {
+  .pgrid {
+    grid-template-columns: 3fr 2fr;
+    align-items: start;
+  }
+}
+.safety {
+  font-size: var(--t-small);
+  line-height: 1.8;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--cream-2);
+  border: 1px solid var(--rule);
+}
+.pairs {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 40rem) {
+  .pairs {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .people a:hover {
+    border-color: var(--crimson);
+  }
+}
+@media print {
+  .testline,
+  .actas,
+  .psearch,
+  .noprint,
+  .skip {
+    display: none !important;
+  }
+  .slip-only {
+    display: block;
+  }
+  .otp {
+    border-color: #000;
+    box-shadow: none;
+  }
+}
+.staff .next-free {
+  animation: none;
+  padding: 20px 24px;
+  min-height: 0;
+}
+.staff .next-free p .small {
+  font-weight: 400;
+  margin-block-start: 4px;
+}
+@media (min-width: 48rem) {
+  .staff .next-free {
+    padding: 24px 32px;
+  }
+}
+/* (cr-8) public booking: the sign-in offer under the next free time (R71). A plain pair of lines, not a step. */
+.known {
+  display: grid;
+  gap: 4px;
+  margin-block-start: 16px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--cream-2);
+  border: 1px solid var(--rule);
+  line-height: 1.8;
+}
+.known a {
+  font-weight: 700;
+  color: var(--crimson-deep);
+  display: inline-block;
+  padding-block: 3px;
+}
+/* (cr-8) holding at 200% text and 320 px: nothing in a portal page forces a line that cannot wrap */
+.portal-main {
+  grid-template-columns: minmax(0, 1fr);
+}
+.staff .tag {
+  white-space: normal;
+  max-width: 100%;
+}
+.staff .btn {
+  white-space: normal;
+  max-width: 100%;
+}
+.row__main,
+.row__name,
+.rechead h1,
+.rechead h1 > *,
+.entry__head > * {
+  min-width: 0;
+}
+.staff .row__name,
+.staff .row__meta,
+.staff .rechead h1 {
+  overflow-wrap: anywhere;
+}
+.tabs--wrap a {
+  flex: 0 1 auto;
+  white-space: normal;
+  min-width: 0;
+}
+/* (cr-8-T45, bug cr-8-mobile-p1-2, DS-54) a patient link in a request's lines is a 24 px target
+   too, as in a table cell. */
+.rechead__meta a,
+.portal-main li > a:only-child,
+.tbl a:not(.btn),
+.portal-main h2 > a,
+.portal-main p > a:not(.btn),
+.staff-main .entry p > a:not(.btn) {
+  display: inline-block;
+  padding-block: 3px;
+  min-width: 24px;
+  min-block-size: 24px;
+}
+/* (cr-8-T45, bug cr-8-sit11-mobile-2) a long value in the merge and change-request tables wraps
+   in its cell, an email or a number included; a phone number stays whole. */
+.tbl td bdi:not(.phone) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rechead__meta a {
+  color: var(--crimson-deep);
+  font-weight: 600;
+}
+html[lang='en'] .signin bdi {
+  white-space: normal;
+}
+.staff .choice {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.staff .choices--row {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+}
+.row__name > * {
+  min-width: 0;
+}
+.kv bdi,
+.staff .btn bdi,
+.otp dd bdi {
+  white-space: normal;
+}
+.tblwrap,
+.tabs {
+  position: relative;
+}
+.staff .row__meta bdi {
+  white-space: normal;
+}
+.kv a {
+  display: inline-block;
+  padding-block: 3px;
+}
+@media (max-width: 63.99rem) {
+  .staff .row__main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.staff .row__meta a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* (tech lead, cr-8 cycle 16, merge-blocking) a long name in a section heading wraps at 200% text on 360 px (DS-52; CI test-web 2/4 on #130). */
+.staff h2 bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* (cr-8 cycle 16) the same for a name in a row's title (a visit's doctor) and in an h3: a <bdi>
+   is nowrap site-wide, so a long name wraps at 200% text on 360 px (DS-52). */
+.staff .row__name bdi,
+.staff h3 bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* (cr-8) the day list's date and doctor: folded away so the first visit is near the top of a phone screen. No script. */
+.more > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--crimson-deep);
+  text-decoration: underline;
+  text-underline-offset: 0.4em;
+  cursor: pointer;
+}
+.more[open] > summary {
+  margin-block-end: 8px;
+}
+/* (bug cr-8-sit7-mobile-4) "Correct the details" and "Link to another account" as the
+   mockup's outlined buttons (staff.fa.html#rec-details). */
+.more > summary.btn {
+  color: inherit;
+  text-decoration: none;
+}
+.more > summary.btn::-webkit-details-marker {
+  display: none;
+}
+/* (cr-8-T6, T7) The product's own parts of the portal, where the mockups used style attributes
+   or the public stylesheet. */
+/* the notice of the public stylesheet, which the staff one lacks */
+.notice {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--cream-2);
+  border: 1px solid var(--rule);
+  line-height: 1.7;
+}
+/* (bug cr-8-sit5-regression-4; DS-52, WCAG 1.4.10) the text of a notice may shrink and break a
+   long word (a name) rather than push the page sideways */
+.notice > span,
+.notice > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notice .icon {
+  margin-block-start: 0.25em;
+  color: var(--leaf-700);
+  flex: none;
+}
+/* the danger notice of parts.css, which the rule above would otherwise override */
+.notice.notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.notice.notice--danger .icon {
+  color: var(--danger);
+}
+/* focus moved by script to a page's main region or heading (a refused form, a once-only page) */
+.portal-main:focus,
+.portal-main h1:focus {
+  outline: none;
+}
+.notice--key {
+  background: var(--rose-wash);
+  border-color: #e9bdb5;
+}
+.notice--key .icon {
+  color: var(--crimson);
+}
+.trap {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.staff-top__home {
+  font-size: 1rem !important;
+  font-weight: 800;
+}
+.staff-top__me form {
+  display: contents;
+}
+.actas form {
+  display: contents;
+}
+.portal-main > .notice {
+  margin-block-end: -8px;
+}
+.signin__new {
+  border-block-start: 1px solid var(--rule);
+  padding-block-start: var(--s5);
+}
+.signin__new h2 {
+  font-size: 1.125rem;
+}
+/* (bug cr-8-sit2-mobile-1) As account.fa.html: sign-in is a centred column; sign-up's block
+   takes the page's width, its form keeping the form's own measure at the start. */
+.portal-main > .signin {
+  width: 100%;
+  margin-inline: auto;
+}
+.narrow-form {
+  max-width: none;
+}
+.slip {
+  display: none;
+}
+.slip__lang {
+  display: grid;
+  gap: 4px;
+  padding-block: 12px;
+  line-height: 1.6;
+}
+.slip__lang + .slip__lang {
+  border-block-start: 1px solid #000;
+}
+.slip bdi {
+  font:
+    700 1.25rem/1.4 ui-monospace,
+    'SF Mono',
+    'Cascadia Mono',
+    Menlo,
+    Consolas,
+    monospace;
+}
+@media print {
+  .staff-top,
+  .tabs,
+  .noprint,
+  .portal-main > .notice {
+    display: none !important;
+  }
+  .slip.slip-only {
+    display: grid;
+    border: 2px solid #000;
+    border-radius: 12px;
+    padding: 8px 16px;
+  }
+}
+/* at 200% text a notice's phone number and links may wrap between their groups (DS-52) */
+.portal-main .notice > * {
+  min-width: 0;
+}
+.portal-main .notice bdi {
+  white-space: normal;
+}
+
+/* (cr-8-T15a) The new-record form (staff.fa.html#new): each group's legend as a small heading;
+   the birth date as day, month, year (P16). */
+.group__legend {
+  font-size: 1.125rem;
+  font-weight: 800;
+}
+/* (bug cr-8-sit7-mobile-4) Day, month and year on one row at 360 px, as patient.fa.html#add-person;
+   with the text enlarged they wrap rather than cut a box. */
+.date3 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 28rem;
+}
+.date3 > .field {
+  flex: 1 1 4rem;
+  min-width: 0;
+}
+.date3 > .field:nth-child(2) {
+  flex: 2 1 8rem;
+}
+.date3 > .field:nth-child(3) {
+  flex: 1.4 1 5rem;
+}
+/* (cr-8-T15a) A similar record (staff.fa.html#similar): its button under the details, never
+   beside them, so the name and the marks keep the row's width on a phone. */
+.row.row--stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+.row--stack .row__act {
+  grid-column: 1;
+  grid-row: auto;
+  margin-block-start: 8px;
+}
+
+/* (bugs cr-8-sit3-mobile-2, accessibility-4, mobile-1) The staff pages in the portal chrome:
+   16 px under the tabs as .portal-main (so a focused heading's ring shows whole); a back link
+   at least 24 by 24 px (DS-54); the similar step's "record you want to create" line wraps. */
+.staff-main {
+  padding-block-start: 16px;
+}
+.staff-main h1:focus-visible {
+  scroll-margin-block-start: 16px;
+}
+a.back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  min-width: 24px;
+  padding-block: 3px;
+}
+.creating,
+.creating bdi {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
+}
+/* (cr-8-T15b) The record (staff.fa.html#rec-details, #issue): its sections as tabs flush with
+   the page; "Not recorded" in the ordinary weight; an account's password form, once open, takes
+   the whole width of its entry, and its controls line up with the entry's text. */
+.tabs--rec {
+  padding-inline: 0;
+  margin-block-end: 16px;
+}
+/* DS-63: the allergy alert in the danger colours on every section (the staff stylesheet's
+   .notice would otherwise paint it cream). */
+.rechead .notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.rechead .notice--danger .icon {
+  color: var(--danger);
+}
+.btn-row > .rec-edit[open] {
+  flex-basis: 100%;
+  order: 1;
+}
+.kv dd.unset {
+  font-weight: 400;
+}
+/* DS-52: an account's email or number breaks rather than push the page sideways at 200% text. */
+.entry__head bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entry__act > .issue[open] {
+  flex-basis: 100%;
+}
+.entry__act > .more > summary {
+  padding-inline: 12px;
+}
+.issue__form {
+  max-width: 36rem;
+  padding-inline-start: 12px;
+}
+.rec-edit[open] > .form {
+  margin-block-start: 8px;
+}
+
+/* (cr-8-T19) The move control folded in a day row; the doctors' hours form, a weekday a line. */
+.move > summary {
+  /* (bug cr-8-sit5-accessibility-5, DS-54) as high as the other row actions */
+  min-height: 44px;
+  font-size: var(--t-small);
+}
+.move__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.move__form .label {
+  flex-basis: 100%;
+}
+.move__form .input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.hours__day {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.hours__pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.hours__pair > .field {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+/* a summary's words wrap at 200% text (DS-52) */
+.more > summary > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.more > summary bdi {
+  white-space: normal;
+}
+/* (cr-8-T19) A booked row has up to four controls and the move: on a wide screen they wrap in
+   a column of their own rather than squeeze the visit's details. */
+@media (min-width: 64rem) {
+  .row__act {
+    max-width: 22rem;
+    justify-content: flex-end;
+  }
+  .move {
+    flex-basis: 100%;
+    text-align: end;
+  }
+  .move__form {
+    justify-content: flex-end;
+  }
+}
+/* (cr-8-T19, DS-52) Below the wide layout a visit's controls take the whole row under the time and
+   the details: at 320 px and 200% text "Gone in for examination" is wider than the details
+   column, and a word is not broken. */
+@media (max-width: 63.99rem) {
+  .row__act--full {
+    grid-column: 1 / -1;
+  }
+}
+/* (cr-8-T27) The patient page (patient.fa.html): a person card that switches is a button styled
+   as the cards (DS-65); the next visit as the mockup's dark panel; "Not recorded" in the ordinary
+   weight; the office phone beside "Book a visit". */
+.people__card {
+  display: grid;
+  align-content: center;
+  min-height: 56px;
+  padding: 6px 16px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  line-height: 1.5;
+  cursor: pointer;
+}
+p.people__card {
+  cursor: default;
+}
+.people__card[aria-current] {
+  border: 2px solid var(--crimson);
+  background: var(--rose-wash);
+  font-weight: 700;
+}
+.people__card[aria-current] small {
+  font-weight: 400;
+}
+@media (hover: hover) and (pointer: fine) {
+  button.people__card:hover {
+    border-color: var(--crimson);
+  }
+}
+.pnext {
+  display: grid;
+  gap: 16px;
+  padding: 20px 24px;
+  border-radius: 20px;
+  background: var(--leaf-800);
+  justify-items: start;
+}
+.pnext p {
+  line-height: 1.6;
+}
+.pnext b {
+  display: block;
+  font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.625rem);
+  font-weight: 800;
+  margin-block: 4px;
+}
+.pnext .small {
+  display: block;
+}
+/* DS-52: a name wraps rather than push the page sideways at 200% text. */
+.pnext bdi,
+.people__card bdi,
+.pcard bdi,
+.portal-main h1 bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sat__legend {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+.pphone {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+}
+/* A problem on a patient page in the danger colours (the staff stylesheet's .notice would
+   otherwise paint it cream). */
+.portal-main .notice--danger {
+  background: var(--danger-wash);
+  border: 1.5px solid var(--danger);
+}
+.portal-main .notice--danger .icon {
+  color: var(--danger);
+}
+
+/* (cr-8-T28) Text a patient or the office wrote wraps on the record page; names in the booking
+   steps and the done page wrap too; a time list is no wider than its column (DS-52). */
+.entry bdi,
+.chosen bdi,
+.pcard bdi,
+.pnext bdi,
+.portal-main .choice bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entry bdi[dir='auto'] {
+  white-space: pre-wrap;
+}
+.portal-main select.input {
+  max-width: 100%;
+  min-width: 0;
+}
+/* (cr-8-T28) the booking steps of the patient page, as on the public booking page
+   (patient.fa.html #book) */
+.portal-main .steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  /* the page's stack keeps its space above, under the heading (bug cr-8-sit9-mobile-4 item 2) */
+  margin-inline: 0;
+  margin-block-end: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1rem;
+  color: var(--ink-2);
+}
+.portal-main .steps li {
+  flex: 1 1 0;
+  min-width: min-content;
+  padding-block-start: 10px;
+  border-block-start: 3px solid var(--rule);
+}
+.portal-main .steps [aria-current] {
+  border-color: var(--crimson);
+  color: var(--ink);
+  font-weight: 700;
+}
+/* (bug cr-8-sit5-mobile-4; staff.fa.html #hours, #checkin) the blocks of a staff page stand apart:
+   a heading is not set against the table or box beside it */
+.staff-main > :is(section.stack, form.stack, .tblwrap):not(:first-child) {
+  margin-block-start: 24px;
+}
+/* (bug cr-8-sit10-mobile-6) In the users filters each date keeps day, month and year together
+   from 360 to 412 px: a date group takes a row of its own on a phone, never half of one. */
+.filters > fieldset.field {
+  flex: 1 1 18rem;
+  max-width: 28rem;
+}
+.filters + .export {
+  margin-block-start: 12px;
+}
+/* (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1) a users row's actions; the opened
+   "New password" form takes the cell's whole width. */
+.uacts {
+  gap: 4px 8px;
+}
+.tbl .uacts > a,
+.tbl .uacts summary,
+.tbl .uacts > .act .btn {
+  white-space: nowrap;
+}
+.uacts > .issue[open] {
+  flex-basis: 100%;
+}
+.uacts .issue__form {
+  min-width: min(20rem, 70vw);
+  white-space: normal;
+}
+/* (cr-8-T43) the requests to the admin behind their disclosures (staff.fa.html#ask-admin) */
+.raise[open] {
+  flex-basis: 100%;
+}
+.raise > .form {
+  margin-block-start: 8px;
+  max-width: 36rem;
+}

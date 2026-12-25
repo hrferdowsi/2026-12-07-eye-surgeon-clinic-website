@@ -11,8 +11,15 @@ import { createWorker } from './app.js'
 // The manifest is the build's own; its CSP hashes are checked by createWorker.
 const manifest = manifestFile as BuildManifest
 const config = parseConfig(siteConfigFile, BUILT_CONFIG_FILE)
+// (cr-8-T4) One renderer serves the public, staff and portal pages (web's Renderer & PortalRenderer).
+const renderer = createRendererFrom({
+  manifest,
+  config,
+  renderData: parseRenderData(webRenderFile),
+})
 const worker = createWorker({
-  renderer: createRendererFrom({ manifest, config, renderData: parseRenderData(webRenderFile) }),
+  renderer,
+  portal: renderer,
   config,
   manifest,
 })

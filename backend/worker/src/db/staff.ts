@@ -1,114 +1,458 @@
-// Queries on `staff_account`, `session` and `staff_notice` (architecture sections 4 and 7; R30;
-// ported from backend/src/db/staff.ts). The R30 limits are guarded statements, as the check
-// limit is (db/attempts.ts): the lock and the pause are decided inside the writes.
-import type { D1Database } from '../bindings.js'
+// Queries on `login`, `session` and `staff_notice` (architecture 3.9 and section 4, migration 0003;
+// R50 to R55; ported from cr-7's staff_account queries). The R55 limits are guarded statements, as
+// the check limit is (db/attempts.ts): the lock and the pause are decided inside the writes.
+// Functions named `...Statement` return a bound statement for the caller's batch().
+import type { PortalNotice, Role } from '@clinic/shared/core'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all, changes, first, insertedId } from './run.js'
 
-export type Notice = 'corrected' | 'deleted'
+export type Notice = 'corrected' | 'deleted' | PortalNotice
 
-export interface Account {
+export interface LoginRow {
   id: number
-  username: string
+  sign_in: string
+  email: string | null
+  role: Role
+  name_fa: string
+  name_en: string
   password_hash: string
+  must_change: number
+  otp_expires_at: number | null
+  status: 'active' | 'disabled'
   paused_until: number | null
 }
 
-export interface SessionRow {
-  id: number
-  account_id: number
-  username: string
-  csrf: string
-  last_seen_at: number
-}
+const LOGIN_COLUMNS = `id, sign_in, email, role, name_fa, name_en, password_hash, must_change,
+  otp_expires_at, status, paused_until`
 
-export function accountByUsername(db: D1Database, username: string): Promise<Account | null> {
-  return first<Account>(
+/** The login a sign-in names (R50): a number is the sign-in itself, an email is matched in lower
+ *  case, a cr-7 user name without regard to case. */
+export function loginBySignIn(
+  db: D1Database,
+  by:
+    | { kind: 'number'; number: string }
+    | { kind: 'email'; email: string }
+    | { kind: 'name'; name: string },
+): Promise<LoginRow | null> {
+  if (by.kind === 'email') {
+    return first<LoginRow>(db, `SELECT ${LOGIN_COLUMNS} FROM login WHERE email = ?1`, by.email)
+  }
+  if (by.kind === 'number') {
+    return first<LoginRow>(db, `SELECT ${LOGIN_COLUMNS} FROM login WHERE sign_in = ?1`, by.number)
+  }
+  return first<LoginRow>(
     db,
-    'SELECT id, username, password_hash, paused_until FROM staff_account WHERE username = ?1',
-    username,
+    `SELECT ${LOGIN_COLUMNS} FROM login WHERE lower(sign_in) = ?1 ORDER BY id LIMIT 1`,
+    by.name,
   )
 }
 
-/** A new password also lifts a pause and ends every session of the account (R30), in one batch.
- *  scripts/staff-sql.mjs writes the same two statements for `wrangler d1 execute`. */
-export async function setPassword(db: D1Database, id: number, hash: string): Promise<void> {
-  await db.batch([
-    db
-      .prepare('UPDATE staff_account SET password_hash = ?2, paused_until = NULL WHERE id = ?1')
-      .bind(id, hash),
-    db.prepare('DELETE FROM session WHERE account_id = ?1').bind(id),
-  ])
+export function loginById(db: D1Database, id: number): Promise<LoginRow | null> {
+  return first<LoginRow>(db, `SELECT ${LOGIN_COLUMNS} FROM login WHERE id = ?1`, id)
 }
 
-/** R30, before the password is checked: takes one place for this account from this client
- *  (`subject`) while it has fewer than `max` wrong tries after `since` and the account named
- *  `username` is not paused at `at`. Returns the place's id, or null when locked (nothing counted).
- *  One statement, so concurrent tries cannot pass the limit together. */
+/** A doctor login's title (R57: it changes the name shown only), or null. */
+export async function doctorTitle(
+  db: D1Database,
+  loginId: number,
+): Promise<'doctor' | 'optometrist' | null> {
+  const row = await first<{ title: 'doctor' | 'optometrist' }>(
+    db,
+    'SELECT title FROM doctor WHERE login_id = ?1',
+    loginId,
+  )
+  return row?.title ?? null
+}
+
+/** The subject of a pause row (R55): `all`'s keyed hash, marked, in `attempt`. */
+const pauseOf = (all: string): string => `pause|${all}`
+
+/** R55, before the password is checked: takes one place for the login as typed from this client
+ *  (`perClient`) while it has fewer than `max` wrong tries after `since`, and no pause row for the
+ *  login as typed from all clients (`all`) was written after `pausedSince`. Returns the place's
+ *  id, or null when locked (nothing counted). The pause is decided from `attempt` rows, never from
+ *  a `login` row, so a typed login that exists and one that does not are paused alike (bug
+ *  cr-8-sit1-pen-01). One statement, so concurrent tries cannot pass the limit together. */
 export async function takeSignInPlace(
   db: D1Database,
-  subject: string,
-  username: string,
-  at: number,
-  since: number,
-  max: number,
+  subjects: { perClient: string; all: string },
+  window: { at: number; since: number; max: number; pausedSince: number },
 ): Promise<number | null> {
   const result = await db
     .prepare(
       `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?1, ?3
        WHERE (SELECT count(*) FROM attempt WHERE kind = 'sign-in' AND subject = ?1 AND at > ?4) < ?5
-         AND NOT EXISTS (SELECT 1 FROM staff_account WHERE username = ?2 AND paused_until > ?3)`,
+         AND NOT EXISTS (SELECT 1 FROM attempt
+           WHERE kind = 'sign-in' AND subject = ?2 AND at > ?6)`,
     )
-    .bind(subject, username, at, since, max)
+    .bind(
+      subjects.perClient,
+      pauseOf(subjects.all),
+      window.at,
+      window.since,
+      window.max,
+      window.pausedSince,
+    )
     .run()
   return insertedId(result)
 }
 
-/** R30, after a wrong password: counts it for the account from all clients (`subject`) and, in the
- *  same batch, pauses the account until `until` when that makes `max` after `since`. The pause is
- *  decided inside its update; an unknown user name pauses nothing. */
-export async function recordWrongSignIn(
+/** (cr-8-sit2-pen-05) A refused sign-in marks the lock it met, once per client and window: the
+ *  insert changes a row only on the first refusal, so the caller's `sign_in_locked` audit line
+ *  (afterChange) is written when a lock begins, not on every refused request. */
+export function lockMarkStatement(
   db: D1Database,
-  subject: string,
-  username: string,
-  window: { at: number; since: number; max: number; until: number },
-): Promise<void> {
-  await db.batch([
-    db
-      .prepare("INSERT INTO attempt (kind, subject, at) VALUES ('sign-in', ?1, ?2)")
-      .bind(subject, window.at),
-    db
-      .prepare(
-        `UPDATE staff_account SET paused_until = ?2 WHERE username = ?1
-         AND (SELECT count(*) FROM attempt WHERE kind = 'sign-in' AND subject = ?3 AND at > ?4) >= ?5`,
-      )
-      .bind(username, window.until, subject, window.since, window.max),
-  ])
+  perClient: string,
+  window: { at: number; since: number },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?1, ?2
+       WHERE NOT EXISTS (SELECT 1 FROM attempt WHERE kind = 'sign-in' AND subject = ?1 AND at > ?3)`,
+    )
+    .bind(`locked|${perClient}`, window.at, window.since)
 }
 
-export async function insertSession(
+/** (cr-8-sit4-performance-1) The subject of a lock row: the id of the login a pause row's typed
+ *  sign-in named, so the users table reads who is locked with no hashing. Ids sort between
+ *  `lock|` and `lock}`, so the read is a range on the index attempt_subject. */
+export const LOCK_PREFIX = 'lock|'
+const lockOf = (loginId: number): string => `${LOCK_PREFIX}${String(loginId)}`
+
+/** R55, after a wrong password: count it for the login as typed from all clients (`all`) and,
+ *  when that makes `max` after `since`, write a pause row (takeSignInPlace reads it). For the
+ *  caller's batch, beside its audit line. The same for a login that exists and one that does not.
+ *  (cr-8-sit4-performance-1) When the typed sign-in is a login's (`loginId`, already read by the
+ *  caller), a lock row with its id is written under the same condition; nothing reads it to
+ *  decide a sign-in, so every answer stays the same whether or not the login exists. */
+export function wrongSignInStatements(
   db: D1Database,
-  row: { hash: string; account: number; csrf: string; at: number },
-): Promise<number> {
-  const result = await db
+  all: string,
+  window: { at: number; since: number; max: number },
+  loginId: number | null,
+): D1PreparedStatement[] {
+  const whenPaused = `WHERE (SELECT count(*) FROM attempt
+           WHERE kind = 'sign-in' AND subject = ?1 AND at > ?4) >= ?5`
+  return [
+    db
+      .prepare("INSERT INTO attempt (kind, subject, at) VALUES ('sign-in', ?1, ?2)")
+      .bind(all, window.at),
+    db
+      .prepare(`INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?2, ?3 ${whenPaused}`)
+      .bind(all, pauseOf(all), window.at, window.since, window.max),
+    ...(loginId === null
+      ? []
+      : [
+          db
+            .prepare(
+              `INSERT INTO attempt (kind, subject, at) SELECT 'sign-in', ?2, ?3 ${whenPaused}`,
+            )
+            .bind(all, lockOf(loginId), window.at, window.since, window.max),
+        ]),
+  ]
+}
+
+/** R51: a one-time password signs in once. Spends it (the expiry becomes now) only while it is
+ *  still valid; false when another sign-in spent it first or it has expired. */
+export async function spendOneTimePassword(
+  db: D1Database,
+  loginId: number,
+  now: number,
+): Promise<boolean> {
+  const n = await changes(
+    db,
+    `UPDATE login SET otp_expires_at = ?2
+     WHERE id = ?1 AND must_change = 1 AND otp_expires_at > ?2`,
+    loginId,
+    now,
+  )
+  return n === 1
+}
+
+export function signedInStatement(
+  db: D1Database,
+  loginId: number,
+  now: number,
+): D1PreparedStatement {
+  return db.prepare('UPDATE login SET last_sign_in_at = ?2 WHERE id = ?1').bind(loginId, now)
+}
+
+/** R53: the new hash, must_change cleared, the one-time password and a pause lifted. */
+export function setPasswordStatement(
+  db: D1Database,
+  loginId: number,
+  hash: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE login SET password_hash = ?2, must_change = 0, otp_expires_at = NULL,
+       paused_until = NULL WHERE id = ?1`,
+    )
+    .bind(loginId, hash)
+}
+
+/** R51 and R54: a new one-time password, valid until `expires`, which ends every session of the
+ *  login in the same batch. Returns the two statements. */
+export function oneTimePasswordStatements(
+  db: D1Database,
+  loginId: number,
+  hash: string,
+  expires: number,
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(
+        `UPDATE login SET password_hash = ?2, must_change = 1, otp_expires_at = ?3,
+         paused_until = NULL WHERE id = ?1`,
+      )
+      .bind(loginId, hash, expires),
+    db.prepare('DELETE FROM session WHERE account_id = ?1').bind(loginId),
+  ]
+}
+
+/** (cr-8-T11, T12) A new login, for the caller's batch. Patient logins sign in with their number
+ *  (`signIn`), staff with their email (also their sign-in). */
+export function newLoginStatement(
+  db: D1Database,
+  row: {
+    signIn: string
+    email: string | null
+    role: Role
+    nameFa: string
+    nameEn: string
+    hash: string
+    otpExpiresAt: number | null
+    at: number
+    by: number | null
+    /** (cr-8-sit3-functional-2, R50) The email is stored only when no other login holds it
+     *  (checked inside the insert); else the login gets none. */
+    emailIfFree?: boolean
+  },
+): D1PreparedStatement {
+  const email =
+    row.emailIfFree === true
+      ? '(SELECT ?2 WHERE NOT EXISTS (SELECT 1 FROM login WHERE email = ?2))'
+      : '?2'
+  return db
+    .prepare(
+      `INSERT INTO login (sign_in, email, role, name_fa, name_en, password_hash, must_change,
+         otp_expires_at, created_at, created_by)
+       VALUES (?1, ${email}, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+    )
+    .bind(
+      row.signIn,
+      row.email,
+      row.role,
+      row.nameFa,
+      row.nameEn,
+      row.hash,
+      row.otpExpiresAt === null ? 0 : 1,
+      row.otpExpiresAt,
+      row.at,
+      row.by,
+    )
+}
+
+/** R65: a patient login by its sign-in number or its email (lower case); null for any other. */
+export function patientLoginBy(
+  db: D1Database,
+  by: { number: string } | { email: string },
+): Promise<LoginRow | null> {
+  return 'number' in by
+    ? first<LoginRow>(
+        db,
+        `SELECT ${LOGIN_COLUMNS} FROM login WHERE sign_in = ?1 AND role = 'patient'`,
+        by.number,
+      )
+    : first<LoginRow>(
+        db,
+        `SELECT ${LOGIN_COLUMNS} FROM login WHERE email = ?1 AND role = 'patient'`,
+        by.email,
+      )
+}
+
+/** P12: takes a once-only form's token; false when it was taken before (the answer is then
+ *  409 `token_reused`, no password shown). Kept a day, as every `attempt` row. */
+export async function takeFormToken(db: D1Database, token: string, at: number): Promise<boolean> {
+  const n = await changes(
+    db,
+    `INSERT INTO attempt (kind, subject, at) SELECT 'otp', ?1, ?2
+     WHERE NOT EXISTS (SELECT 1 FROM attempt WHERE kind = 'otp' AND subject = ?1)`,
+    `form|${token}`,
+    at,
+  )
+  return n === 1
+}
+
+/** Whether a once-only form's token was taken before (read only: a similar-patient step keeps the
+ *  token for the "create anyway" that follows). */
+export async function formTokenTaken(db: D1Database, token: string): Promise<boolean> {
+  const row = await first<{ n: number }>(
+    db,
+    "SELECT count(*) AS n FROM attempt WHERE kind = 'otp' AND subject = ?1",
+    `form|${token}`,
+  )
+  return (row?.n ?? 0) > 0
+}
+
+// ---------- Sessions ----------
+
+export interface SessionRow {
+  id: number
+  account_id: number
+  csrf: string
+  created_at: number
+  last_seen_at: number
+  role: Role
+  sign_in: string
+  email: string | null
+  name_fa: string
+  name_en: string
+  must_change: number
+  status: 'active' | 'disabled'
+  acting_as: number | null
+  /** (cr-8-T16) While acting: when it started, and the acted-as login's columns (null otherwise). */
+  acting_since: number | null
+  a_role: Role | null
+  a_sign_in: string | null
+  a_email: string | null
+  a_name_fa: string | null
+  a_name_en: string | null
+  a_status: 'active' | 'disabled' | null
+  /** (cr-8-sit4-functional-2) While acting: the name on the acted-as login's own record, or ''. */
+  a_self_name: string
+}
+
+export function sessionInsertStatement(
+  db: D1Database,
+  row: { hash: string; login: number; csrf: string; at: number },
+): D1PreparedStatement {
+  return db
     .prepare(
       `INSERT INTO session (token_hash, account_id, csrf, created_at, last_seen_at)
        VALUES (?1, ?2, ?3, ?4, ?4)`,
     )
-    .bind(row.hash, row.account, row.csrf, row.at)
-    .run()
-  const id = insertedId(result)
-  if (id === null) throw new Error('session: the insert wrote no row')
-  return id
+    .bind(row.hash, row.login, row.csrf, row.at)
 }
 
 export function sessionByHash(db: D1Database, hash: string): Promise<SessionRow | null> {
   return first<SessionRow>(
     db,
-    `SELECT s.id, s.account_id, a.username, s.csrf, s.last_seen_at
-     FROM session s JOIN staff_account a ON a.id = s.account_id WHERE s.token_hash = ?1`,
+    `SELECT s.id, s.account_id, s.csrf, s.created_at, s.last_seen_at, s.acting_as, s.acting_since,
+       l.role, l.sign_in, l.email, l.name_fa, l.name_en, l.must_change, l.status,
+       a.role AS a_role, a.sign_in AS a_sign_in, a.email AS a_email, a.name_fa AS a_name_fa,
+       a.name_en AS a_name_en, a.status AS a_status, ${selfNameSql('s.acting_as')} AS a_self_name
+     FROM session s JOIN login l ON l.id = s.account_id
+       LEFT JOIN login a ON a.id = s.acting_as
+     WHERE s.token_hash = ?1`,
     hash,
   )
 }
+
+/** (cr-8-T16; R58, D41) The admin's session starts acting as `login`, with the reason: only when
+ *  it is not acting already and `login` is an active login that is not an admin's. */
+export function actStartStatement(
+  db: D1Database,
+  sessionId: number,
+  login: number,
+  reason: string,
+  at: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE session SET acting_as = ?2, acting_reason = ?3, acting_since = ?4
+       WHERE id = ?1 AND acting_as IS NULL
+         AND EXISTS (SELECT 1 FROM login WHERE id = ?2 AND role <> 'admin' AND status = 'active')`,
+    )
+    .bind(sessionId, login, reason, at)
+}
+
+/** (cr-8-T16) The act of the session ends; changes nothing when it is not acting. */
+export function actEndStatement(db: D1Database, sessionId: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE session SET acting_as = NULL, acting_reason = NULL, acting_since = NULL
+       WHERE id = ?1 AND acting_as IS NOT NULL`,
+    )
+    .bind(sessionId)
+}
+
+export interface ActableLoginRow {
+  id: number
+  sign_in: string
+  email: string | null
+  role: Role
+  name_fa: string
+  name_en: string
+  status: 'active' | 'disabled'
+  created_at: number
+  last_sign_in_at: number | null
+  title: 'doctor' | 'optometrist' | null
+  /** The patient numbers linked to the login, comma-separated, or null. */
+  linked: string | null
+  /** (cr-8-sit4-functional-2) The name on its own record, or ''. */
+  self_name: string
+}
+
+/** (cr-8-sit4-functional-2, R84, R58) The name on a login's own (self-linked) record, '' when it
+ *  has none (a staff login, or a guardian-only login). `login` is the SQL of the login's id. Read
+ *  through the unique index login_patient_one_self. */
+export const selfNameSql = (login: string): string =>
+  `coalesce((SELECT trim(p.first_name || ' ' || p.last_name) FROM login_patient lp
+     JOIN patient p ON p.id = lp.patient_id
+     WHERE lp.login_id = ${login} AND lp.relationship = 'self'), '')`
+
+/** A login's display name (tech lead's decision, cr-8 cycle 10): its own name in the page's
+ *  language, else the name on its own record, else its sign-in. */
+export function displayName(
+  r: { name_fa: string; name_en: string; self_name: string; sign_in: string },
+  lang: 'fa' | 'en',
+): string {
+  return (lang === 'fa' ? r.name_fa : r.name_en) || r.self_name || r.sign_in
+}
+
+/** (cr-8-T16) The logins an admin may act as: active and not an admin's, staff first, then
+ *  patients by their last sign-in (never signed in last); at most `max` (P15). (Bug
+ *  cr-8-sit3-performance-1) Staff and patients are two reads: the patients are read in order from
+ *  `login_actable` (migration 0009), so the work stays near the rows shown; only the chosen get
+ *  their title and linked numbers. */
+export async function actableLogins(db: D1Database, max: number): Promise<ActableLoginRow[]> {
+  const staff = await all<ActableLoginRow>(db, actableSql('staff'), max)
+  if (staff.length >= max) return staff
+  return [...staff, ...(await all<ActableLoginRow>(db, actableSql('patient'), max - staff.length))]
+}
+
+/** (1.18.0, bug cr-8-c15-regression-1) One login as the act page lists it, whatever its role and
+ *  status (the page names an admin or a closed one as a problem); null when there is none. */
+export async function actableLoginById(
+  db: D1Database,
+  id: number,
+): Promise<ActableLoginRow | null> {
+  return first<ActableLoginRow>(
+    db,
+    `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
+       l.last_sign_in_at, d.title, ${selfNameSql('l.id')} AS self_name,
+       (SELECT group_concat(n.number) FROM login_patient lp
+          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
+     FROM login l LEFT JOIN doctor d ON d.login_id = l.id
+     WHERE l.id = ?1`,
+    id,
+  )
+}
+
+/** Exported for the rows-read test only. In SQLite a NULL sorts last in DESC order. */
+export const actableSql = (who: 'staff' | 'patient'): string => `WITH chosen AS MATERIALIZED (
+       SELECT id, sign_in, email, role, name_fa, name_en, status, created_at, last_sign_in_at
+       FROM login WHERE status = 'active'
+         AND ${who === 'staff' ? "role IN ('doctor', 'assistant')" : "role = 'patient'"}
+       ORDER BY last_sign_in_at DESC, id LIMIT ?1
+     )
+     SELECT c.id, c.sign_in, c.email, c.role, c.name_fa, c.name_en, c.status, c.created_at,
+       c.last_sign_in_at, d.title, ${selfNameSql('c.id')} AS self_name,
+       (SELECT group_concat(n.number) FROM login_patient lp
+          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = c.id) AS linked
+     FROM chosen c LEFT JOIN doctor d ON d.login_id = c.id
+     ORDER BY c.last_sign_in_at DESC, c.id`
 
 export async function touchSession(db: D1Database, id: number, at: number): Promise<void> {
   await changes(db, 'UPDATE session SET last_seen_at = ?2 WHERE id = ?1', id, at)
@@ -118,23 +462,99 @@ export async function deleteSession(db: D1Database, id: number): Promise<void> {
   await changes(db, 'DELETE FROM session WHERE id = ?1', id)
 }
 
-/** Holds `notice` for the session's next staff page; a later one replaces it. */
-export async function saveNotice(db: D1Database, sessionId: number, notice: Notice): Promise<void> {
-  await changes(
-    db,
-    `INSERT INTO staff_notice (session_id, notice) VALUES (?1, ?2)
-     ON CONFLICT (session_id) DO UPDATE SET notice = excluded.notice`,
-    sessionId,
-    notice,
-  )
+export function deleteSessionStatement(db: D1Database, id: number): D1PreparedStatement {
+  return db.prepare('DELETE FROM session WHERE id = ?1').bind(id)
 }
 
-/** Takes the session's notice and clears it in one statement, or null when there is none. */
-export async function takeNotice(db: D1Database, sessionId: number): Promise<Notice | null> {
+/** R53: every session of the login but `keep` ends. */
+export function deleteOtherSessionsStatement(
+  db: D1Database,
+  loginId: number,
+  keep: number,
+): D1PreparedStatement {
+  return db.prepare('DELETE FROM session WHERE account_id = ?1 AND id <> ?2').bind(loginId, keep)
+}
+
+// ---------- The one-shot notice ----------
+
+/** Holds `notice` for the session's next page; a later one replaces it. */
+export function noticeStatement(
+  db: D1Database,
+  sessionId: number,
+  notice: Notice,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO staff_notice (session_id, notice) VALUES (?1, ?2)
+       ON CONFLICT (session_id) DO UPDATE SET notice = excluded.notice`,
+    )
+    .bind(sessionId, notice)
+}
+
+export async function saveNotice(db: D1Database, sessionId: number, notice: Notice): Promise<void> {
+  await noticeStatement(db, sessionId, notice).run()
+}
+
+/** Takes the session's notice, when it is one of `kinds`, and clears it in one statement; null
+ *  when there is none (another kind stays for the page that shows it). */
+export async function takeNotice<K extends Notice>(
+  db: D1Database,
+  sessionId: number,
+  kinds: readonly K[],
+): Promise<K | null> {
   const rows = await all<{ notice: Notice }>(
     db,
-    'DELETE FROM staff_notice WHERE session_id = ?1 RETURNING notice',
+    `DELETE FROM staff_notice WHERE session_id = ?1
+     AND notice IN (SELECT value FROM json_each(?2)) RETURNING notice`,
     sessionId,
+    JSON.stringify(kinds),
   )
-  return rows[0]?.notice ?? null
+  const notice = rows[0]?.notice ?? null
+  return notice !== null && (kinds as readonly Notice[]).includes(notice) ? (notice as K) : null
+}
+
+// ---------- The chrome's counts (PortalChromeVM.counts, DS-76) ----------
+
+export interface ChromeCounts {
+  unread: number
+  changeRequests: number
+  adminRequests: number
+  followUpsDue: number
+  /** (cr-8-T12, decision on portal-account-states item 3) Call requests no one has acted on. */
+  callRequests: number
+}
+
+/** Staff messages to the login (or to all staff) not read by it plus (cr-8-T31, R77) patients'
+ *  replies no staff member has read (index patient_message_unread, migration 0006), open change
+ *  requests, open other requests, follow-ups due by `today` with no booking, and new call
+ *  requests. One read. (Bug cr-8-sit10-performance-1, migration 0012) Each count reads about the
+ *  rows it counts: the login's `staff_unread` rows; the partial index of unread patients' replies
+ *  (a staff line is read when written, so only patients' replies wait); `follow_up_badge`.
+ *  (Bug cr-8-sit8-functional-3; portal-account-states decision 3, R81, R83) Requests as `role` may see them: the admin every open one; the assistant change requests and
+ *  their own other requests; a doctor their own. */
+export async function chromeCounts(
+  db: D1Database,
+  loginId: number,
+  today: string,
+  role: string,
+): Promise<ChromeCounts> {
+  const row = await first<ChromeCounts>(
+    db,
+    `SELECT
+       (SELECT count(*) FROM staff_unread u JOIN staff_message m ON m.id = u.message_id
+          WHERE u.login_id = ?1 AND m.withdrawn_at IS NULL
+       ) + (SELECT count(*) FROM patient_message pm WHERE pm.staff_read_at IS NULL
+          AND pm.withdrawn_at IS NULL) AS unread,
+       (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind = 'detail_change'
+          AND ?3 IN ('admin', 'assistant')) AS changeRequests,
+       (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change'
+          AND (?3 = 'admin' OR raised_by = ?1)) AS adminRequests,
+       (SELECT count(*) FROM follow_up INDEXED BY follow_up_badge WHERE booking_id IS NULL
+          AND cleared_at IS NULL AND due_on <= ?2) AS followUpsDue,
+       (SELECT count(*) FROM request WHERE status = 'new') AS callRequests`,
+    loginId,
+    today,
+    role,
+  )
+  return row ?? { unread: 0, changeRequests: 0, adminRequests: 0, followUpsDue: 0, callRequests: 0 }
 }

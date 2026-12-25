@@ -170,3 +170,169 @@ test('cr-7: a Worker key assignment with a real-looking value fails, the local s
     assert.equal(scanWith({ ...clean, 'config/a.txt': `${name}=${real}\n` }).status, 1, name)
   }
 })
+
+// cr-8-T9: the append-only tables (D37) and the refused words of the portal (MK-35).
+const worker = (sql) => ({ 'backend/worker/src/db/x.ts': `export const q = \`${sql}\`\n` })
+
+test('the scan fails on every way of changing an append-only table (cr-8-T9)', () => {
+  for (const sql of [
+    'update audit SET x = 1',
+    'UPDATE OR IGNORE entry_version SET x = 1',
+    'DELETE FROM entry_version WHERE id = ?1',
+    'delete\n    from\n    "audit"',
+    'Update main.audit set x = 1',
+    'INSERT OR REPLACE INTO audit (id) VALUES (1)',
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /append-only table/, sql)
+  }
+})
+
+test('the scan passes on adding to them, reading them and changing other tables (cr-8-T9)', () => {
+  for (const sql of [
+    'INSERT INTO audit (id) VALUES (?1)',
+    'SELECT * FROM entry_version',
+    'UPDATE audit_export SET x = 1',
+    'DELETE FROM attempt WHERE at < ?1',
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 0, `${sql}: ${result.stderr}`)
+  }
+  // Outside the Worker's source the rule does not apply (a test may show the trigger refusing).
+  const result = scanWith({ ...clean, 'backend/worker/test/a.test.ts': "'DELETE FROM audit'\n" })
+  assert.equal(result.status, 0, result.stderr)
+})
+
+// cr-8-sit1-pen-02: the upsert, and what a migration must not do.
+test('the scan fails on an upsert that updates an append-only row (cr-8-sit1-pen-02)', () => {
+  for (const sql of [
+    'INSERT INTO audit (id, at) VALUES (?1, ?2) ON CONFLICT (id) DO UPDATE SET at = excluded.at',
+    'insert into entry_version (id)\n  VALUES (?1)\n  on conflict (id)\n  do\n  update set id = 1',
+    "INSERT OR IGNORE INTO main.audit (id, note) VALUES (?1, 'a;b') ON CONFLICT DO UPDATE SET id = 1",
+    'INSERT INTO "audit" (id) SELECT id FROM booking WHERE true ON CONFLICT (id) DO UPDATE SET id = 1',
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /append-only table/, sql)
+  }
+})
+
+test('the scan passes on inserts that update no append-only row (cr-8-sit1-pen-02)', () => {
+  const upsert = 'INSERT INTO session (id) VALUES (?1) ON CONFLICT (id) DO UPDATE SET id = 1'
+  for (const sql of [
+    upsert,
+    'INSERT INTO audit (id) VALUES (?1) ON CONFLICT (id) DO NOTHING',
+    'INSERT INTO audit_export (id) VALUES (?1) ON CONFLICT (id) DO UPDATE SET id = 1',
+    // A plain insert into the audit table, then another table's upsert in the same file.
+    `INSERT INTO audit (id) VALUES (?1)\`\nexport const r = \`${upsert}`,
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 0, `${sql}: ${result.stderr}`)
+  }
+})
+
+const migration = (sql) => ({ 'backend/worker/migrations/0009_x.sql': `${sql};\n` })
+
+test('the scan fails on a migration that drops or alters an append-only table or trigger (cr-8-sit1-pen-02)', () => {
+  for (const sql of [
+    'DROP TRIGGER audit_no_update',
+    'drop trigger if exists main.entry_version_no_delete',
+    'DROP TABLE audit',
+    'DROP TABLE IF EXISTS "entry_version"',
+    'ALTER TABLE audit RENAME TO audit_old',
+    'ALTER\n  TABLE entry_version\n  DROP COLUMN body',
+  ]) {
+    const result = scanWith({ ...clean, ...migration(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /DROP or ALTER of an append-only table/, sql)
+  }
+})
+
+test('the scan passes on a migration that creates them or changes other tables (cr-8-sit1-pen-02)', () => {
+  for (const sql of [
+    'CREATE TABLE audit (id INTEGER PRIMARY KEY) STRICT',
+    'CREATE TABLE entry_version (id INTEGER PRIMARY KEY) STRICT',
+    "CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'audit is append-only'); END",
+    "CREATE TRIGGER entry_version_no_delete BEFORE DELETE ON entry_version BEGIN SELECT RAISE(ABORT, 'no'); END",
+    'DROP TABLE attempt',
+    'DROP TABLE audit_export',
+    'ALTER TABLE staff_account RENAME TO login',
+    'DROP TRIGGER booking_check',
+  ]) {
+    const result = scanWith({ ...clean, ...migration(sql) })
+    assert.equal(result.status, 0, `${sql}: ${result.stderr}`)
+  }
+})
+
+// Change request act-reason-audit: `act_reason` (migration 0004) is append-only too.
+test('the scan fails on an UPDATE or DELETE of act_reason in the Worker (cr-8)', () => {
+  for (const sql of [
+    'UPDATE act_reason SET reason = ?1 WHERE audit_id = ?2',
+    'DELETE FROM act_reason',
+    'INSERT OR REPLACE INTO main.act_reason (audit_id, reason) VALUES (?1, ?2)',
+    'INSERT INTO "act_reason" (audit_id) VALUES (?1) ON CONFLICT DO UPDATE SET reason = ?2',
+  ]) {
+    const result = scanWith({ ...clean, ...worker(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /append-only table/, sql)
+  }
+})
+
+test('the scan fails on a migration that drops or alters act_reason or its triggers (cr-8)', () => {
+  for (const sql of [
+    'DROP TABLE act_reason',
+    'ALTER TABLE act_reason ADD COLUMN note TEXT',
+    'DROP TRIGGER act_reason_no_update',
+  ]) {
+    const result = scanWith({ ...clean, ...migration(sql) })
+    assert.equal(result.status, 1, sql)
+    assert.match(result.stderr, /DROP or ALTER of an append-only table/, sql)
+  }
+})
+
+test('the scan passes on creating, filling and reading act_reason (cr-8)', () => {
+  const insert =
+    "INSERT INTO act_reason (audit_id, reason) SELECT max(id), ?1 FROM audit WHERE action = 'act_start' AND actor = ?2"
+  for (const files of [
+    worker(insert),
+    worker('SELECT reason FROM act_reason WHERE audit_id = ?1'),
+    migration(
+      "CREATE TABLE act_reason (audit_id INTEGER PRIMARY KEY, reason TEXT NOT NULL) STRICT;\nCREATE TRIGGER act_reason_no_delete BEFORE DELETE ON act_reason BEGIN SELECT RAISE(ABORT, 'no'); END",
+    ),
+  ]) {
+    const result = scanWith({ ...clean, ...files })
+    assert.equal(result.status, 0, result.stderr)
+  }
+})
+
+const dictionary = (file, body) => ({ [`web/src/i18n/${file}`]: `export const d = ${body}\n` })
+
+test('the scan fails on a refused word in a portal or staff string (cr-8-T9)', () => {
+  const faults = {
+    'a portal dictionary, English': dictionary('portal.ts', "{ fee: 'Free visit' }"),
+    'a portal dictionary, Persian': dictionary('portal-fa.ts', "{ fee: 'ویزیت رایگان' }"),
+    'the staff dictionary': dictionary('staff.ts', "{ a: 'کلینیک' }"),
+    'a template string': dictionary('account.ts', '{ a: (n) => `${n} discounts` }'),
+    'a portal key of a public dictionary': dictionary('en.ts', "{ portal: { a: 'Our clinic' } }"),
+    'a staff key of a public dictionary': dictionary('forms-fa.ts', "{ staffDay: 'تخفیف' }"),
+  }
+  for (const [name, files] of Object.entries(faults)) {
+    const result = scanWith({ ...clean, ...files })
+    assert.equal(result.status, 1, name)
+    assert.match(result.stderr, /refused word/, name)
+  }
+})
+
+test('the scan passes on the allowed words and on public strings (cr-8-T9)', () => {
+  const result = scanWith({
+    ...clean,
+    ...dictionary(
+      'portal.ts',
+      "{ free: 'No charge', a: 'Who sees this: only you', b: 'دوام', c: 'Stop' }",
+    ),
+    'web/src/i18n/forms-en.ts': "export const d = { nextFree: 'Next free time' }\n",
+    'web/src/i18n/ar.ts': "export const d = { portal: 'free' }\n",
+  })
+  assert.equal(result.status, 0, result.stderr)
+})

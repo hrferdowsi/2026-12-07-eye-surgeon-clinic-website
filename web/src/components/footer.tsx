@@ -33,7 +33,7 @@ export function Phone({ ctx }: { ctx: PageContext }): ReactElement {
   const number = ctx.config.office.phone
   return (
     <a href={telHref(number)}>
-      <bdi>{formatPhone(number, ctx.lang)}</bdi>
+      <bdi dir="ltr">{formatPhone(number, ctx.lang)}</bdi>
     </a>
   )
 }
@@ -183,7 +183,9 @@ export function Footer({
             <ul>
               {links.site.map((item) => (
                 <li key={item.key}>
-                  <a href={item.href}>{item.label}</a>
+                  <a href={item.href} hrefLang={item.hrefLang}>
+                    {item.label}
+                  </a>
                 </li>
               ))}
             </ul>

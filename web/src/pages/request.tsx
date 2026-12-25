@@ -26,6 +26,7 @@ import type { DynamicContext } from './dynamic-context.js'
 
 /** The areas from the configuration and content, then "other" (contract: `name` is the reason). */
 export function reasonChoices(ctx: DynamicContext, prefix = 'b'): Choice[] {
+  const cr8 = dict(ctx.lang).forms.cr8
   return [
     ...ctx.areas.map((a) => ({
       value: a.id,
@@ -33,6 +34,14 @@ export function reasonChoices(ctx: DynamicContext, prefix = 'b'): Choice[] {
       after:
         a.drawing === null ? undefined : <Sketch drawing={a.drawing} id={`${prefix}-${a.id}-`} />,
     })),
+    // (cr-8-T20, R91, DS-84) the routine and check-up reasons, before "other"; Persian and
+    // English only until the Arabic and Tajik strings exist. Not areas (BA-82).
+    ...(cr8 === undefined
+      ? []
+      : [
+          { value: 'routine', label: cr8.reasonRoutine },
+          { value: 'post-op', label: cr8.reasonPostOp },
+        ]),
     { value: 'other', label: dict(ctx.lang).forms.booking.reasonOther },
   ]
 }
@@ -41,7 +50,7 @@ export function OfficePhone({ ctx }: { ctx: DynamicContext }): ReactElement {
   const phone = ctx.config.office.phone
   return (
     <a href={telHref(phone)}>
-      <bdi>{formatPhone(phone, ctx.lang)}</bdi>
+      <bdi dir="ltr">{formatPhone(phone, ctx.lang)}</bdi>
     </a>
   )
 }
@@ -232,11 +241,21 @@ export function RequestFormPage({
   )
 }
 
+/** The confirmation's heading. On the booking and request confirmations (pages of their own,
+ *  level 1) focus moves to it as the page loads, with or without script (design-spec
+ *  "Accessibility"; bug cr-8-sit1-accessibility-6). */
 export function DoneHead({ heading, level = 1 }: { heading: string; level?: 1 | 2 }): ReactElement {
   return (
     <div className="done-head">
       <Icon name="check" />
-      {level === 1 ? <h1 tabIndex={-1}>{heading}</h1> : <h2 tabIndex={-1}>{heading}</h2>}
+      {level === 1 ? (
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- the design spec moves focus here
+        <h1 tabIndex={-1} autoFocus>
+          {heading}
+        </h1>
+      ) : (
+        <h2 tabIndex={-1}>{heading}</h2>
+      )}
     </div>
   )
 }

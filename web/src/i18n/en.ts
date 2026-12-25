@@ -40,6 +40,7 @@ export const en: Dict = {
     articlesMenu: 'Articles',
     abroad: 'Patients from abroad',
     check: 'Check a booking',
+    signIn: 'Patient sign-in',
     privacy: 'Privacy',
   },
   weekdays: {

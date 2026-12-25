@@ -46,16 +46,18 @@ const CONTRACT: [RegExp, string[]][] = [
   [/^\/staff\/sign-in\/$/, ['pass', 'user']],
   [/^\/staff\/sign-out\/$/, ['csrf']],
   [/^\/staff\/find\/$/, ['csrf', 'q']],
+  // (cr-8, openapi "Staff paths of cr-1 to cr-7") StaffBookingForm gains `op` (cr-8-T45, DS-84).
   [
     /^\/staff\/bookings\/$/,
-    ['age', 'child', 'csrf', 'name', 'note', 'reason', 'request_id', 'slot', 'tel'],
+    ['age', 'child', 'csrf', 'name', 'note', 'op', 'reason', 'request_id', 'slot', 'tel'],
   ],
   [/^\/staff\/bookings\/\d+\/confirm\/$/, ['csrf']],
   [/^\/staff\/bookings\/\d+\/cancel\/$/, ['csrf', 'free']],
   [/^\/staff\/(bookings|requests)\/\d+\/edit\/$/, ['age', 'child', 'csrf', 'name', 'note', 'tel']],
   [/^\/staff\/(bookings|requests)\/\d+\/delete\/$/, ['csrf']],
   [/^\/staff\/requests\/\d+\/(called|closed)\/$/, ['csrf']],
-  [/^\/staff\/closures\/$/, ['back', 'csrf', 'date', 'from', 'note', 'span', 'to']],
+  // (cr-8) ClosureForm gains `doctor`: empty closes the whole office (bug cr-8-T29-regression-2).
+  [/^\/staff\/closures\/$/, ['back', 'csrf', 'date', 'doctor', 'from', 'note', 'span', 'to']],
   [/^\/staff\/closures\/\d+\/reopen\/$/, ['csrf']],
 ]
 
@@ -172,6 +174,24 @@ describe('staff pages', () => {
       expect(f).toContain('<input type="hidden" name="back" value="day"/>')
       expect(f).toContain('name="span" value="hours"')
     }
+  })
+
+  it('bug cr-8-sit1-accessibility-2: when a choice question is the error, its radios carry aria-invalid and its fieldset points at the message', () => {
+    const radios = (html: string, name: string) =>
+      [...body(html).matchAll(new RegExp(`<input type="radio"[^>]*name="${name}"[^>]*>`, 'g'))].map(
+        (m) => m[0],
+      )
+    const child = radios(page('edit-child-invalid'), 'child')
+    expect(child).toHaveLength(2)
+    for (const r of child) expect(r).toContain('aria-invalid="true"')
+    expect(body(page('edit-child-invalid'))).toMatch(
+      /<fieldset class="field" id="[a-z]+-child" tabindex="-1" aria-describedby="[a-z]+-child-e"/,
+    )
+    // Not when another field is the error.
+    for (const r of radios(page('edit-invalid'), 'child')) expect(r).not.toContain('aria-invalid')
+    for (const r of radios(page('closures-invalid'), 'span'))
+      expect(r).not.toContain('aria-invalid')
+    expect(page('edit-child-invalid')).toContain('data-focus="summary"')
   })
 
   it('no Arabic yeh or kaf in the staff words', () => {

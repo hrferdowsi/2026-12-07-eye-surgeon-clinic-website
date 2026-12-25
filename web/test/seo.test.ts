@@ -47,7 +47,8 @@ beforeAll(async () => {
       html: (path) => readFileSync(join(outDir, 'public', path, 'index.html'), 'utf8'),
     }
   }
-}, 60_000)
+  // Several whole builds: 60 s timed out under a full parallel run (cr-8 cycle 14).
+}, 300_000)
 
 const attr = (html: string, re: RegExp) => re.exec(html)?.[1] ?? null
 const head = (html: string) => html.slice(0, html.indexOf('</head>'))

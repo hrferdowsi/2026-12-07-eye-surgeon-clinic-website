@@ -1050,6 +1050,14 @@ ul.facts > li > span {
 .prose {
   max-width: 38rem;
 }
+/* With the text enlarged a long medical word may be wider than a phone's column: on the reading
+   pages it breaks rather than widen the page (WCAG 1.4.4; bug cr-8-sit1-accessibility-7). Not on
+   DS-44's pages (the abroad page here; the office page's list is outside .article-grid), where
+   no word is split. break-word changes nothing while the word fits. */
+.article-grid:not(.article-grid--abroad) .prose {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
 .prose h2 {
   margin-block: 48px 12px;
   scroll-margin-top: 24px;
@@ -1163,9 +1171,12 @@ ul.facts > li > span {
 .next-free p {
   line-height: 1.5;
 }
+/* (bug cr-8-sit10-regression-2, DS-70) 22.6 px at 360 px, so the longest English date
+   ("Wednesday 16 December, 16:00 Tehran time") takes two lines and the button stays in the
+   first screen. */
 .next-free b {
   display: block;
-  font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2rem);
+  font-size: clamp(1.375rem, 1.1rem + 1.4vw, 2rem);
   font-weight: 800;
   margin-block-start: 4px;
 }
@@ -1460,4 +1471,51 @@ ul.facts > li > span {
   margin-block-start: 6px;
   font-size: var(--t-small);
   color: var(--on-dark-2);
+}
+
+/* (cr-8-T20; R71, DS-70; booking.fa.html) The sign-in offer above the next free time, in a quiet
+   box, and the line for a new patient under it. An offer, never a step. */
+.known {
+  display: grid;
+  gap: 4px;
+  /* 12px, not the mockup's 14px: with the real English font the button needs it to end inside
+     a 360 by 640 px screen (DS-70) */
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: var(--cream-2);
+  border: 1px solid var(--rule);
+  line-height: 1.8;
+}
+.known a {
+  font-weight: 700;
+  color: var(--crimson-deep);
+  display: inline-block;
+  padding-block: 3px;
+}
+.known + .next-free {
+  margin-block-start: 12px;
+}
+/* a notice's text may shrink and break a long number at 200% text (DS-52) */
+.routine > .stack-s {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.routine bdi {
+  white-space: normal;
+}
+.known--new {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  /* space under the line before "Patient details" or the week (bug cr-8-sit8-mobile-3) */
+  margin-block: 12px var(--s4);
+}
+html:is([lang='en'], [lang='tg']) .known {
+  line-height: 1.6;
+}
+/* the optometrist's notice of state 17: its sentence and its button, one under the other */
+.routine .stack-s {
+  display: grid;
+  gap: 12px;
 }

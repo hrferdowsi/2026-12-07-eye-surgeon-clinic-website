@@ -1,0 +1,389 @@
+// Staff messages and the patient conversation (cr-8-T31; R75 to R77; BA-69, BA-70; openapi.yaml
+// /{plang}/staff/messages/, .../{tid}/, .../{mid}/{op}/, /{plang}/staff/patients/{pid}/talk/,
+// /{plang}/staff/talk/{mid}/{op}/, /{plang}/portal/record/reply/). Reads are bounded (P15);
+// every change keeps the earlier text in entry_version, in the same batch.
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { all, first } from '../db/run.js'
+
+/** Messages or threads a page shows at most (P15). */
+export const MESSAGES_MAX = 50
+/** A conversation's messages shown at most, newest kept. */
+export const TALK_MAX = 100
+
+export interface Reader {
+  login: number
+  admin: boolean
+}
+
+export interface Writer {
+  at: number
+  author: number
+  actingAdmin: number | null
+}
+
+// ---------- Staff messages (R76) ----------
+
+export interface StaffMessageRow {
+  id: number
+  thread_id: number | null
+  patient_id: number | null
+  sender: number
+  acting_admin: number | null
+  addressee: number | null
+  text: string
+  created_at: number
+  edited_at: number | null
+  withdrawn_at: number | null
+  /** 1 when it is to the reader (or to all staff), not theirs, and not yet read by them. */
+  unread: 0 | 1
+}
+
+/** A thread is read by its sender, its addressee, everyone when sent to all staff, and the
+ *  admin; `r` is the thread's first message. Binds ?1 login, ?2 admin (1 or 0). */
+const READABLE_ROOT = `(?2 = 1 OR r.sender = ?1 OR r.addressee = ?1 OR r.addressee IS NULL)`
+
+/** (Bug cr-8-sit10-performance-1, migration 0012) Unread by ?1: a `staff_unread` row, written
+ *  with the message for its addressee (every staff login when to all; never its sender) and
+ *  deleted when the login opens the thread. */
+const UNREAD = `EXISTS (SELECT 1 FROM staff_unread x WHERE x.login_id = ?1 AND x.message_id = m.id)`
+
+const MESSAGE = `SELECT m.id, m.thread_id, m.patient_id, m.sender, m.acting_admin, m.addressee,
+  m.text, m.created_at, m.edited_at, m.withdrawn_at, ${UNREAD} AS unread
+  FROM staff_message m JOIN staff_message r ON r.id = coalesce(m.thread_id, m.id)`
+
+/** The threads `rd` may read (each as its first message, `unread` when any message in it is),
+ *  latest activity first; only those on `patient` when given. One query (cr-8-sit8-performance-1):
+ *  the 50 threads are chosen first, each by one seek of `staff_message_root` (migration 0008),
+ *  and `unread` is worked out for those 50 only. `+r.id` keeps SQLite on that index: with a bare
+ *  `r.id` (the rowid) it scans the table instead. */
+export function threadsFor(
+  db: D1Database,
+  rd: Reader,
+  patient: number | null = null,
+): Promise<StaffMessageRow[]> {
+  return all<StaffMessageRow>(
+    db,
+    `WITH t AS (
+       SELECT r.id, (SELECT max(m.created_at) FROM staff_message m
+           WHERE coalesce(m.thread_id, m.id) = +r.id) AS last_at
+       FROM staff_message r
+       WHERE r.thread_id IS NULL AND ${READABLE_ROOT} AND (?3 IS NULL OR r.patient_id = ?3)
+       ORDER BY last_at DESC, r.id DESC
+       LIMIT ${String(MESSAGES_MAX)})
+     SELECT r.id, r.thread_id, r.patient_id, r.sender, r.acting_admin, r.addressee, r.text,
+       r.created_at, r.edited_at, r.withdrawn_at,
+       EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = +r.id
+         AND m.withdrawn_at IS NULL AND ${UNREAD}) AS unread
+     FROM t JOIN staff_message r ON r.id = t.id
+     ORDER BY t.last_at DESC, t.id DESC`,
+    rd.login,
+    rd.admin ? 1 : 0,
+    patient,
+  )
+}
+
+/** One thread's messages, oldest first, or [] when `rd` may not read it (P9: 404). */
+export function threadOf(db: D1Database, tid: number, rd: Reader): Promise<StaffMessageRow[]> {
+  return all<StaffMessageRow>(
+    db,
+    `${MESSAGE} WHERE r.id = ?3 AND coalesce(m.thread_id, m.id) = ?3 AND r.thread_id IS NULL
+       AND ${READABLE_ROOT}
+     ORDER BY m.created_at, m.id LIMIT ${String(MESSAGES_MAX)}`,
+    rd.login,
+    rd.admin ? 1 : 0,
+    tid,
+  )
+}
+
+/** One message `rd` may read (through its thread), or null. */
+export function staffMessageById(
+  db: D1Database,
+  id: number,
+  rd: Reader,
+): Promise<StaffMessageRow | null> {
+  return first<StaffMessageRow>(
+    db,
+    `${MESSAGE} WHERE m.id = ?3 AND ${READABLE_ROOT}`,
+    rd.login,
+    rd.admin ? 1 : 0,
+    id,
+  )
+}
+
+/** BA-69: opening a thread marks its messages read for the login (two statements, one batch). */
+export function markThreadRead(
+  db: D1Database,
+  tid: number,
+  login: number,
+  at: number,
+): D1PreparedStatement[] {
+  return [
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO message_read (message_id, login_id, read_at)
+         SELECT id, ?2, ?3 FROM staff_message WHERE coalesce(thread_id, id) = ?1`,
+      )
+      .bind(tid, login, at),
+    db
+      .prepare(
+        `DELETE FROM staff_unread WHERE login_id = ?2
+           AND message_id IN (SELECT id FROM staff_message WHERE coalesce(thread_id, id) = ?1)`,
+      )
+      .bind(tid, login),
+  ]
+}
+
+/** (Bug cr-8-sit10-performance-1) The message the writer `w` has just written, in the same
+ *  batch, waits to be read by its addressee, or by every staff login but its sender when it is to
+ *  all staff. Put it straight after newThreadStatement or replyStatement. */
+export function unreadStatement(db: D1Database, w: Writer): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT OR IGNORE INTO staff_unread (login_id, message_id)
+       SELECT l.id, m.id FROM staff_message m
+       JOIN login l ON l.id = m.addressee OR (m.addressee IS NULL AND l.role <> 'patient')
+       WHERE m.id = (SELECT max(id) FROM staff_message WHERE sender = ?1 AND created_at = ?2)
+         AND l.id <> m.sender`,
+    )
+    .bind(w.author, w.at)
+}
+
+/** A new thread to one staff login or to all (null). */
+export function newThreadStatement(
+  db: D1Database,
+  m: { to: number | null; patient: number | null; text: string },
+  w: Writer,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO staff_message (patient_id, sender, acting_admin, addressee, text, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id`,
+    )
+    .bind(m.patient, w.author, w.actingAdmin, m.to, m.text, w.at)
+}
+
+/** A reply in `root`'s thread. Its addressee is the other side of the thread (all staff when
+ *  the thread is to all), so the unread counts follow. */
+export function replyStatement(
+  db: D1Database,
+  root: StaffMessageRow,
+  text: string,
+  w: Writer,
+): D1PreparedStatement {
+  const to =
+    root.addressee === null ? null : w.author === root.sender ? root.addressee : root.sender
+  return db
+    .prepare(
+      `INSERT INTO staff_message (thread_id, patient_id, sender, acting_admin, addressee, text,
+         created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+    )
+    .bind(root.id, root.patient_id, w.author, w.actingAdmin, to, text, w.at)
+}
+
+// ---------- The patient conversation (R77) ----------
+
+export interface PatientMessageRow {
+  id: number
+  patient_id: number
+  author: number
+  acting_admin: number | null
+  is_question: 0 | 1
+  text: string
+  created_at: number
+  staff_read_at: number | null
+  edited_at: number | null
+  withdrawn_at: number | null
+  /** 1 when the author is a patient login. */
+  from_patient: 0 | 1
+}
+
+const TALK = `SELECT m.id, m.patient_id, m.author, m.acting_admin, m.is_question, m.text,
+  m.created_at, m.staff_read_at, m.edited_at, m.withdrawn_at, (l.role = 'patient') AS from_patient
+  FROM patient_message m JOIN login l ON l.id = m.author`
+
+/** A record's conversation, oldest first (the latest 100). */
+export async function talkOf(db: D1Database, patient: number): Promise<PatientMessageRow[]> {
+  const rows = await all<PatientMessageRow>(
+    db,
+    `${TALK} WHERE m.patient_id = ?1 ORDER BY m.created_at DESC, m.id DESC LIMIT ?2`,
+    patient,
+    TALK_MAX,
+  )
+  return rows.reverse()
+}
+
+export function patientMessageById(db: D1Database, id: number): Promise<PatientMessageRow | null> {
+  return first<PatientMessageRow>(db, `${TALK} WHERE m.id = ?1`, id)
+}
+
+/** R77: a question is answered by the first patient reply after it. */
+export function answeredIds(rows: readonly PatientMessageRow[]): Set<number> {
+  const answered = new Set<number>()
+  rows.forEach((q, i) => {
+    if (q.is_question !== 1 || q.from_patient === 1) return
+    if (rows.slice(i + 1).some((r) => r.from_patient === 1 && r.withdrawn_at === null)) {
+      answered.add(q.id)
+    }
+  })
+  return answered
+}
+
+/** Patients' replies no staff member has read yet, oldest first (the messages page). */
+export function unreadReplies(db: D1Database): Promise<PatientMessageRow[]> {
+  return all<PatientMessageRow>(
+    db,
+    `${TALK} WHERE m.staff_read_at IS NULL AND m.withdrawn_at IS NULL AND l.role = 'patient'
+     ORDER BY m.created_at, m.id LIMIT ?1`,
+    MESSAGES_MAX,
+  )
+}
+
+/** A message in a record's conversation, by staff (with the question mark) or by a patient
+ *  login, on a live record. (Bug cr-8-sit8-performance-3) A staff member's line is read by staff
+ *  when written, so only patients' replies wait in the unread index. */
+export function talkInsertStatement(
+  db: D1Database,
+  m: { patient: number; text: string; question: boolean },
+  w: Writer,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO patient_message (patient_id, author, acting_admin, is_question, text, created_at,
+         staff_read_at)
+       SELECT id, ?2, ?3, ?4, ?5, ?6,
+         CASE WHEN (SELECT role FROM login WHERE id = ?2) <> 'patient' THEN ?6 END
+       FROM patient WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
+    )
+    .bind(m.patient, w.author, w.actingAdmin, m.question ? 1 : 0, m.text, w.at)
+}
+
+/** Opening the conversation marks the patients' replies on it read by staff. */
+export function markRepliesRead(db: D1Database, patient: number, at: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE patient_message SET staff_read_at = ?2 WHERE patient_id = ?1 AND staff_read_at IS NULL
+         AND author IN (SELECT id FROM login WHERE role = 'patient')`,
+    )
+    .bind(patient, at)
+}
+
+/** (Change request record-section-counts; DS-76) The counts beside a record's section names:
+ *  `talk`, patients' replies on it not yet read by staff; `messages`, staff messages on it unread
+ *  by `login`. One read. */
+export async function recordCounts(
+  db: D1Database,
+  patient: number,
+  login: number,
+): Promise<{ talk: number; messages: number }> {
+  const row = await first<{ talk: number; messages: number }>(
+    db,
+    `SELECT
+       (SELECT count(*) FROM patient_message pm WHERE pm.patient_id = ?2
+          AND pm.staff_read_at IS NULL AND pm.withdrawn_at IS NULL
+          AND pm.author IN (SELECT id FROM login WHERE role = 'patient')) AS talk,
+       (SELECT count(*) FROM staff_message m WHERE m.patient_id = ?2 AND m.withdrawn_at IS NULL
+          AND ${UNREAD}) AS messages`,
+    login,
+    patient,
+  )
+  return row ?? { talk: 0, messages: 0 }
+}
+
+// ---------- Edit and withdraw (R75), for both tables ----------
+
+type Table = 'staff_message' | 'patient_message'
+const AUTHOR: Record<Table, string> = { staff_message: 'sender', patient_message: 'author' }
+
+/** Changeable: not withdrawn, and by its author or the admin. Binds ?1 id, ?2 at, ?3 login,
+ *  ?4 admin. */
+const changeable = (t: Table) => `withdrawn_at IS NULL AND (${AUTHOR[t]} = ?3 OR ?4 = 1)`
+
+/** The text as it stands, kept as the entry's next earlier version, when the change is allowed.
+ *  Put it before the change in the batch. */
+export function versionStatement(
+  db: D1Database,
+  t: Table,
+  id: number,
+  w: Writer,
+  admin: boolean,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO entry_version (entry_type, entry_id, version, text, edited_at, editor, acting_admin)
+       SELECT '${t}', id,
+         (SELECT coalesce(max(v.version), 0) + 1 FROM entry_version v
+            WHERE v.entry_type = '${t}' AND v.entry_id = ${t}.id),
+         text, ?2, ?3, ?5
+       FROM ${t} WHERE id = ?1 AND ${changeable(t)}`,
+    )
+    .bind(id, w.at, w.author, admin ? 1 : 0, w.actingAdmin)
+}
+
+export function editStatement(
+  db: D1Database,
+  t: Table,
+  id: number,
+  text: string,
+  w: Writer,
+  admin: boolean,
+): D1PreparedStatement {
+  return db
+    .prepare(`UPDATE ${t} SET text = ?5, edited_at = ?2 WHERE id = ?1 AND ${changeable(t)}`)
+    .bind(id, w.at, w.author, admin ? 1 : 0, text)
+}
+
+export function withdrawStatement(
+  db: D1Database,
+  t: Table,
+  id: number,
+  w: Writer,
+  admin: boolean,
+): D1PreparedStatement {
+  return db
+    .prepare(`UPDATE ${t} SET withdrawn_at = ?2 WHERE id = ?1 AND ${changeable(t)}`)
+    .bind(id, w.at, w.author, admin ? 1 : 0)
+}
+
+export interface MessageVersionRow {
+  version: number
+  text: string
+  edited_at: number
+  editor: number
+  acting_admin: number | null
+}
+
+/** (R75) Every earlier version of a staff or patient message, oldest first. */
+export function messageVersions(
+  db: D1Database,
+  t: Table,
+  id: number,
+): Promise<MessageVersionRow[]> {
+  return all<MessageVersionRow>(
+    db,
+    `SELECT version, text, edited_at, editor, acting_admin FROM entry_version
+     WHERE entry_type = ?1 AND entry_id = ?2 ORDER BY version`,
+    t,
+    id,
+  )
+}
+
+/** Active staff logins, by name (the addressee list). */
+export function staffLogins(
+  db: D1Database,
+): Promise<{ id: number; role: 'admin' | 'doctor' | 'assistant' }[]> {
+  return all(
+    db,
+    `SELECT id, role FROM login WHERE role <> 'patient' AND status <> 'disabled'
+     ORDER BY role, id LIMIT 100`,
+  )
+}
+
+/** True when `id` is an active staff login. */
+export async function isStaffLogin(db: D1Database, id: number): Promise<boolean> {
+  const row = await first<{ n: number }>(
+    db,
+    "SELECT count(*) AS n FROM login WHERE id = ?1 AND role <> 'patient' AND status <> 'disabled'",
+    id,
+  )
+  return (row?.n ?? 0) === 1
+}

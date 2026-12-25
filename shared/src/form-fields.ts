@@ -13,6 +13,8 @@ import type { FieldError, FieldErrorCode, FieldName, FormValues } from './types.
 
 export const LIMITS = {
   bodyBytes: 16_384,
+  /** (cr-8, P3) Portal POST bodies. */
+  portalBodyBytes: 65_536,
   nameMin: 2,
   nameMax: 80,
   noteMax: 300,

@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { writeConfig } from '@clinic/shared/fixtures'
 import { buildSite } from '../../dist/build/build.js'
-import { writeGallery } from '../../dist/build/gallery.js'
+import { writeGallery, writePortalGallery } from '../../dist/build/gallery.js'
 import { REAL_CONTENT } from '../../test/support/content-fixture.js'
 import { startServer } from './server.js'
 
@@ -31,6 +31,7 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
       testPages: true,
     })
     writeGallery(outDir)
+    writePortalGallery(outDir)
     const server = await startServer(outDir)
     process.env[`E2E_${variant.toUpperCase()}`] = server.url
     process.env[`E2E_${variant.toUpperCase()}_DIR`] = outDir

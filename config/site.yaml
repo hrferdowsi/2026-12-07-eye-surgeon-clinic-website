@@ -471,3 +471,115 @@ photos:
       class: 2
       confirmed: true
       source: '01-scope.md constraint 2 (a patient photograph only with consent); changes/cr-5/request.md user decision 2 (everyone in the photo agreed); R15c; BA-34; BA-36; content/to-confirm.md item 84. false: the photo is shown nowhere'
+
+# (cr-8) The clinic portal: contracts/content-and-config.md, "Change request cr-8". Strings are
+# { fa, en } (the portal is Persian and English only). Class 2 values wait for the doctor
+# (business-plan.md section 9 item 27).
+portal:
+  test_notice:
+    value: true
+    class: 1
+    source: 'R90, BA-80: the site is live and the portal holds test data only (changes/cr-8/request.md, answer 1)'
+  test_line:
+    value:
+      fa: 'این بخش آزمایشی است. اطلاعات پزشکی واقعی وارد نکنید.'
+      en: 'This portal is a test. Do not enter real medical details.'
+    class: 1
+    source: 'R90; wording by the tech lead (cr-8-T2) until marketing gives one (content/messages.md, Change request cr-8)'
+  urgent_line:
+    value:
+      fa: 'پاسخ در روزهای کاری مطب داده می‌شود. اگر بینایی‌تان ناگهان کم شد، چشمتان پس از عمل درد شدید یا قرمزی رو به افزایش دارد، یا آسیب دیده است، منتظر پاسخ نمانید: با مطب به شمارهٔ {phone} تماس بگیرید یا به اورژانس چشم بروید.'
+      en: "Replies come on the office's working days. If your sight suddenly gets worse, your eye has severe pain or growing redness after an operation, or it has been injured, do not wait for a reply: phone the office on {phone} or go to an eye emergency department."
+    class: 1
+    source: 'R77, DS-83; content/messages.md, Change request cr-8, "Beside every box where a patient writes" ({phone} added by the tech lead); the doctor confirms the signs (content/to-confirm.md item 95)'
+  routing:
+    routine:
+      value: optometrist
+      class: 1
+      source: 'R91; changes/cr-8/request.md answer 4'
+  insurers:
+    basic:
+      value:
+        - { key: social-security, fa: 'تأمین اجتماعی', en: 'Social Security' }
+        - { key: iran-health, fa: 'بیمهٔ سلامت ایران', en: 'Iran Health Insurance' }
+        - {
+            key: armed-forces,
+            fa: 'خدمات درمانی نیروهای مسلح',
+            en: 'Armed Forces Medical Services',
+          }
+      class: 2
+      source: 'R60; changes/cr-8/request.md, "Insurance"; the office adds the rest; business-plan.md section 9 item 27'
+    supplementary:
+      value: []
+      class: 2
+      source: 'R60; empty until the office names them; business-plan.md section 9 item 27'
+  provinces:
+    value:
+      - { key: azarbaijan-sharqi, fa: 'آذربایجان شرقی', en: 'East Azerbaijan' }
+      - { key: azarbaijan-gharbi, fa: 'آذربایجان غربی', en: 'West Azerbaijan' }
+      - { key: ardabil, fa: 'اردبیل', en: 'Ardabil' }
+      - { key: isfahan, fa: 'اصفهان', en: 'Isfahan' }
+      - { key: alborz, fa: 'البرز', en: 'Alborz' }
+      - { key: ilam, fa: 'ایلام', en: 'Ilam' }
+      - { key: bushehr, fa: 'بوشهر', en: 'Bushehr' }
+      - { key: tehran, fa: 'تهران', en: 'Tehran' }
+      - { key: chaharmahal-bakhtiari, fa: 'چهارمحال و بختیاری', en: 'Chaharmahal and Bakhtiari' }
+      - { key: khorasan-jonubi, fa: 'خراسان جنوبی', en: 'South Khorasan' }
+      - { key: khorasan-razavi, fa: 'خراسان رضوی', en: 'Razavi Khorasan' }
+      - { key: khorasan-shomali, fa: 'خراسان شمالی', en: 'North Khorasan' }
+      - { key: khuzestan, fa: 'خوزستان', en: 'Khuzestan' }
+      - { key: zanjan, fa: 'زنجان', en: 'Zanjan' }
+      - { key: semnan, fa: 'سمنان', en: 'Semnan' }
+      - { key: sistan-baluchestan, fa: 'سیستان و بلوچستان', en: 'Sistan and Baluchestan' }
+      - { key: fars, fa: 'فارس', en: 'Fars' }
+      - { key: qazvin, fa: 'قزوین', en: 'Qazvin' }
+      - { key: qom, fa: 'قم', en: 'Qom' }
+      - { key: kurdistan, fa: 'کردستان', en: 'Kurdistan' }
+      - { key: kerman, fa: 'کرمان', en: 'Kerman' }
+      - { key: kermanshah, fa: 'کرمانشاه', en: 'Kermanshah' }
+      - { key: kohgiluyeh-boyer-ahmad, fa: 'کهگیلویه و بویراحمد', en: 'Kohgiluyeh and Boyer-Ahmad' }
+      - { key: golestan, fa: 'گلستان', en: 'Golestan' }
+      - { key: gilan, fa: 'گیلان', en: 'Gilan' }
+      - { key: lorestan, fa: 'لرستان', en: 'Lorestan' }
+      - { key: mazandaran, fa: 'مازندران', en: 'Mazandaran' }
+      - { key: markazi, fa: 'مرکزی', en: 'Markazi' }
+      - { key: hormozgan, fa: 'هرمزگان', en: 'Hormozgan' }
+      - { key: hamadan, fa: 'همدان', en: 'Hamadan' }
+      - { key: yazd, fa: 'یزد', en: 'Yazd' }
+    class: 1
+    source: 'R60: the 31 provinces of Iran'
+  hospitals:
+    value:
+      - { key: negah, fa: 'بیمارستان چشم‌پزشکی نگاه', en: 'Negah Eye Hospital' }
+    class: 2
+    source: 'R93 surgery place; business-plan.md section 9 items 5 and 27 (Negah, class 2; "other" is added by the form)'
+  follow_up_days:
+    value: [1, 7, 30, 90]
+    class: 2
+    source: 'R94; the doctor confirms the check-up days; business-plan.md section 9 item 27'
+  stage_lines:
+    value: {}
+    class: 2
+    source: 'R95; unset renders nothing until the doctor writes them; business-plan.md section 9 item 27'
+  note_headings:
+    value:
+      - { key: visit, fa: 'ویزیت', en: 'Visit' }
+      - { key: allergies, fa: 'حساسیت‌ها', en: 'Allergies' }
+      - { key: medicines, fa: 'داروها', en: 'Medications' }
+      - { key: history, fa: 'سابقهٔ عمومی', en: 'General history' }
+      - { key: eye, fa: 'سابقهٔ چشم', en: 'Eye history' }
+      - { key: other-topic, fa: 'دیگر', en: 'Other' }
+    class: 1
+    source: 'R73 and design-spec words table "Note headings (R73)", in that order (bug cr-8-sit6-regression-2); "Other" is keyed `other-topic` because `other` is reserved for lists the form completes; `allergies` is required (the allergy mark)'
+  satisfaction_days:
+    value: 14
+    class: 1
+    source: 'R96; the mockups win (changes/cr-8/request.md, manager decision 2)'
+  satisfaction:
+    value: true
+    class: 2
+    source: 'R96; the doctor may turn the question off (content/to-confirm.md item 97); business-plan.md section 9 item 27'
+  signup_daily_ceiling:
+    value: 40
+    class: 1
+    source: 'R52'

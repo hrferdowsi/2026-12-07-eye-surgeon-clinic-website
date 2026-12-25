@@ -21,6 +21,26 @@ const consent = (what: string) => ({
 })
 
 export const formsEn: FormsDict = {
+  cr8: {
+    signIn:
+      'Been to the office before? Sign in with your patient number and the time goes straight into your record.',
+    signInLink: 'Patient sign-in',
+    newPatient: 'First visit, or no patient number? Book here with your name and phone number.',
+    patientNo: 'Patient number, if you have one',
+    reasonRoutine: 'Glasses, contact lenses or a routine eye check',
+    reasonPostOp: 'Check-up after an operation with Dr Ferdousi',
+    op: 'Has a doctor told you that you may need an operation?',
+    opChoices: { yes: 'Yes', no: 'No', unsure: 'Not sure' },
+    refName: 'Their name',
+    routineNote:
+      'These examinations are done by the office’s optometrist, and Dr Ferdousi also sees you if needed.',
+    routineTimes: 'Choose a time with the optometrist',
+    routinePhone: 'For these examinations, phone the office.',
+    routineNotBooked: 'This time was not booked',
+    routineWhat: 'What to do for this examination',
+    privacy: (m) =>
+      `What you write is used only by the office for your visit and your care, and is not shared. If you do not come, it is deleted ${m} months after the date of the visit; if you come, it stays in your patient record at the office. To have it deleted sooner, phone the office.`,
+  },
   booking: {
     title: 'Book a visit',
     heading: 'Book a visit at the office',
@@ -67,7 +87,8 @@ export const formsEn: FormsDict = {
     sourceNone: 'Choose one',
     sources: {
       acquaintance: 'Someone I know or a former patient',
-      doctor: 'Another doctor',
+      // (cr-8, R92)
+      doctor: 'Another doctor or optometrist sent me',
       search: 'Google search',
       hospital: 'A hospital',
       'booking-site': 'A booking site',
@@ -196,6 +217,10 @@ export const formsEn: FormsDict = {
       age: {
         required: "Write the child's age in years.",
         invalid: "Write the child's age in years.",
+      },
+      // (cr-8, R71; proposal)
+      patient_no: {
+        invalid: 'A patient number has 7 digits. If you do not know it, leave it empty.',
       },
       reason,
       note,

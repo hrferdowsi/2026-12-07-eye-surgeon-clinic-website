@@ -1,27 +1,65 @@
 // The staff gallery (W9; standards section 8, S4): one typed view model per staff view and state
-// the design draws (mockups/staff.fa.html, design-spec F8 "States"). Persian only, so each is
-// written under /_gallery/ alone. Fixture data: names and numbers from the shared fixtures; a
-// note holding markup proves it renders as text.
+// the design draws (mockups/staff.fa.html, design-spec F8 "States"). With the cr-7 chrome each is
+// Persian, under /_gallery/ alone. (cr-8-T14a) portalStaffStates gives every state again in the
+// portal chrome, in Persian and English, for an assistant, a doctor and the admin. Fixture data:
+// names and numbers from the shared fixtures; a note holding markup proves it renders as text.
 import {
   fromSlotValue,
+  portalPaths,
   toInstant,
+  type BookingRowPortalFields,
   type BookingRowVM,
+  type CoreLang,
   type DayRowVM,
   type FormState,
+  type PatientRowVM,
+  type PortalChromeVM,
   type RequestRowVM,
-  type Renderer,
   type SiteConfig,
   type StaffChromeVM,
   type StaffDayVM,
+  type StaffDoctorsVM,
+  type AuthorVM,
+  type FollowUpVM,
+  type PathwayEventVM,
+  type StaffLinkVM,
+  type StaffMessageVM,
+  type VisitWithMoneyVM,
+  type AdminRequestVM,
+  type AdminUsersVM,
+  type UserRowVM,
+  type StaffNewPatientVM,
+  type StaffRecordVM,
+  type StaffRef,
+  type VisitStatus,
 } from '@clinic/shared/core'
-import { FIXED_NOW, NAMES, PHONES } from '@clinic/shared/fixtures'
+import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
+import type { WebRenderer } from '../renderer-core.js'
+import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
+import { adminStates2 } from './admin-2.js'
+import { portalChrome } from './portal.js'
 import { fixtureWeeks } from './weeks.js'
 
 export interface StaffState {
   id: string
   label: string
-  render: (r: Renderer) => string
+  render: (r: Pick<WebRenderer, 'staff'>) => string
 }
+/** (cr-8-T15a) A portal staff state may use the cr-8 staff renderers too. */
+export interface PortalStaffState {
+  id: string
+  label: string
+  render: (r: Pick<WebRenderer, 'staff' | 'staffPortal' | 'admin'>) => string
+}
+
+/** What a state changes in the chrome (cr-7 names; the portal chrome maps them). */
+export interface ChromeExtra {
+  newRequests?: number
+  bookingsPaused?: boolean
+  requestsPaused?: boolean
+  done?: StaffChromeVM['done']
+}
+export type ChromeOf = (extra?: ChromeExtra) => AnyStaffChrome
 
 export const STAFF_CSRF = 'fixture-csrf-0000000001'
 /** A note with markup: it must show as these characters, never run (W9 criterion 1). */
@@ -29,8 +67,69 @@ export const SCRIPT_NOTE = '<script>document.title="x"</script> چشم چپ وق
 /** 80 characters (R36). */
 export const NOTE_80 = 'یادداشت آزمون '.repeat(6).slice(0, 80)
 
+/** (cr-8-T14b) Search results (R62, DS-61): one of each mark; the archived one shows only with
+ *  the tick. A name in Latin letters too, and one with no phone or birth year. */
+export const PATIENT_ROWS: PatientRowVM[] = [
+  {
+    id: 11,
+    number: PATIENT_NUMBERS.mother,
+    ...PORTAL_NAMES.mother,
+    verified: true,
+    possibleDuplicate: false,
+    archived: false,
+    stage: 'surgery_booked',
+    allergy: false,
+    // (bug cr-8-sit3-functional-1) `birth` (openapi 1.10.0): 1367 on a Persian page, 1988 on an
+    // English one. The second row has no `birth`, so `birthYear` shows.
+    birthYear: 1988,
+    birth: '1988-04-02',
+    tel: PHONES.mobile,
+    matched: [],
+  },
+  {
+    id: 17,
+    number: PATIENT_NUMBERS.duplicate,
+    ...PORTAL_NAMES.motherLoose,
+    verified: false,
+    possibleDuplicate: true,
+    archived: false,
+    stage: 'none',
+    allergy: false,
+    birthYear: 2000,
+    tel: PHONES.mobile2,
+    matched: [],
+  },
+  {
+    id: 15,
+    number: PATIENT_NUMBERS.adult,
+    ...PORTAL_NAMES.adult,
+    verified: true,
+    possibleDuplicate: false,
+    archived: false,
+    stage: 'none',
+    allergy: false,
+    birthYear: null,
+    tel: null,
+    matched: [],
+  },
+  {
+    id: 16,
+    number: PATIENT_NUMBERS.archived,
+    first: 'مریم',
+    last: 'نمونه‌زاده',
+    verified: false,
+    possibleDuplicate: false,
+    archived: true,
+    stage: 'none',
+    allergy: false,
+    birthYear: 1962,
+    tel: PHONES.foreign,
+    matched: [],
+  },
+]
+
 const DAY = '2026-12-12'
-const chrome = (extra: Partial<StaffChromeVM> = {}): StaffChromeVM => ({
+const cr7Chrome: ChromeOf = (extra = {}): StaffChromeVM => ({
   username: 'office',
   csrf: STAFF_CSRF,
   newRequests: 2,
@@ -113,10 +212,14 @@ function request(extra: Partial<RequestRowVM>): RequestRowVM {
   }
 }
 
-function dayVM(config: SiteConfig, rows: DayRowVM[], extra: Partial<StaffDayVM> = {}): StaffDayVM {
+function dayVM(
+  chrome: AnyStaffChrome,
+  rows: DayRowVM[],
+  extra: Partial<WithChrome<StaffDayVM>> = {},
+): WithChrome<StaffDayVM> {
   const booked = rows.filter((r) => r.kind === 'booking' && r.booking.status === 'booked').length
   return {
-    chrome: chrome(),
+    chrome,
     date: DAY,
     today: DAY,
     previous: '2026-12-11',
@@ -134,7 +237,13 @@ function dayVM(config: SiteConfig, rows: DayRowVM[], extra: Partial<StaffDayVM> 
   }
 }
 
-export function staffStates(config: SiteConfig): StaffState[] {
+export function staffStates(
+  config: SiteConfig,
+  chrome: ChromeOf = cr7Chrome,
+  prefix = 'staff',
+): StaffState[] {
+  const day = (rows: DayRowVM[], extra: Partial<WithChrome<StaffDayVM>> = {}) =>
+    dayVM(chrome(), rows, extra)
   nextId = 1
   nextRequestId = FIRST_REQUEST
   const times = grid(config, DAY)
@@ -278,20 +387,19 @@ export function staffStates(config: SiteConfig): StaffState[] {
     {
       id: 'day',
       label: 'S14: the day, every row kind (R31)',
-      render: (r) => r.staff.day(dayVM(config, mixed)),
+      render: (r) => r.staff.day(day(mixed)),
     },
     {
       id: 'day-full',
       label: 'R36: twelve bookings with 80-character notes (print)',
-      render: (r) => r.staff.day(dayVM(config, full, { next: null })),
+      render: (r) => r.staff.day(day(full, { next: null })),
     },
     {
       id: 'day-empty',
       label: 'Empty: no bookings, every time free',
       render: (r) =>
         r.staff.day(
-          dayVM(
-            config,
+          day(
             times.map((_, i) => free(i)),
             { chrome: chrome({ newRequests: 0 }) },
           ),
@@ -300,26 +408,23 @@ export function staffStates(config: SiteConfig): StaffState[] {
     {
       id: 'day-off',
       label: 'Not an office day',
-      render: (r) =>
-        r.staff.day(dayVM(config, [], { date: '2026-12-18', officeDay: false, today: DAY })),
+      render: (r) => r.staff.day(day([], { date: '2026-12-18', officeDay: false, today: DAY })),
     },
     {
       id: 'day-paused',
       label: 'R26a: both daily ceilings reached',
       render: (r) =>
-        r.staff.day(
-          dayVM(config, mixed, { chrome: chrome({ bookingsPaused: true, requestsPaused: true }) }),
-        ),
+        r.staff.day(day(mixed, { chrome: chrome({ bookingsPaused: true, requestsPaused: true }) })),
     },
     {
       id: 'day-corrected',
       label: 'W13: after a correction',
-      render: (r) => r.staff.day(dayVM(config, mixed, { chrome: chrome({ done: 'corrected' }) })),
+      render: (r) => r.staff.day(day(mixed, { chrome: chrome({ done: 'corrected' }) })),
     },
     {
       id: 'day-deleted',
       label: 'W13: after a booking was deleted',
-      render: (r) => r.staff.day(dayVM(config, mixed, { chrome: chrome({ done: 'deleted' }) })),
+      render: (r) => r.staff.day(day(mixed, { chrome: chrome({ done: 'deleted' }) })),
     },
     {
       id: 'requests-deleted',
@@ -373,6 +478,76 @@ export function staffStates(config: SiteConfig): StaffState[] {
           searched: true,
           bookings: [],
           requests: [],
+        }),
+    },
+    {
+      id: 'patients',
+      label: 'cr-8-T14b, S47 (R62, DS-61): patients found, with their marks',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: 'نمونه' } }),
+          searched: true,
+          bookings: [],
+          requests: [],
+          patients: PATIENT_ROWS.filter((p) => !p.archived),
+          archived: false,
+        }),
+    },
+    {
+      id: 'patients-start',
+      label: 'bug cr-8-sit3-accessibility-3: the Patients page before a search (openapi 1.11.0)',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({}),
+          searched: false,
+          bookings: [],
+          requests: [],
+          patients: [],
+          archived: false,
+        }),
+    },
+    {
+      id: 'patients-archived',
+      label: 'cr-8-T14b, S47: with the tick, archived records too, marked',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: 'نمونه' } }),
+          searched: true,
+          bookings: [fresh],
+          requests: [],
+          patients: PATIENT_ROWS,
+          archived: true,
+        }),
+    },
+    {
+      id: 'patients-none',
+      label: 'cr-8-T14b, F12: nobody found, with "create a new record"',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: 'ناشناس' } }),
+          searched: true,
+          bookings: [],
+          requests: [],
+          patients: [],
+          archived: false,
+        }),
+    },
+    {
+      id: 'patients-short',
+      label: 'cr-8-T14b: one character is too short',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: 'م' }, errors: [{ field: 'q', code: 'too_short' }] }),
+          searched: false,
+          bookings: [],
+          requests: [],
+          patients: [],
+          archived: false,
         }),
     },
     {
@@ -511,6 +686,19 @@ export function staffStates(config: SiteConfig): StaffState[] {
         }),
     },
     {
+      id: 'edit-child-invalid',
+      label: 'R32a: correction refused on the child question (bug cr-8-sit1-accessibility-2)',
+      render: (r) =>
+        r.staff.edit({
+          chrome: chrome(),
+          target: { kind: 'booking', booking: confirmed },
+          form: formState({
+            values: { name: confirmed.name, tel: confirmed.phone, note: '' },
+            errors: [{ field: 'child', code: 'required' }],
+          }),
+        }),
+    },
+    {
       id: 'closures',
       label: 'S18 (R33): closed spans, one holding a booking',
       render: (r) =>
@@ -585,5 +773,1949 @@ export function staffStates(config: SiteConfig): StaffState[] {
         }),
     },
   ]
-  return list.map((s) => ({ ...s, id: `staff-${s.id}` }))
+  return list
+    .filter((x) => prefix === 'staff' || !x.id.startsWith('signin'))
+    .map((x) => ({ ...x, id: `${prefix}-${x.id}` }))
+}
+
+type Who = 'assistant' | 'drFerdousi' | 'admin'
+
+/** (cr-8-T14a) The chrome of a staff page for `who`, as the Worker sends it since cr-8-T18
+ *  (backend/worker/src/http/staff-kit.ts `chrome`): both the portal's `PortalChromeVM` and cr-7's
+ *  `StaffChromeVM`, with a state's changes: the call request count, the ceilings, and cr-7's
+ *  `done` (W13). A deletion also sets the portal notice `deleted`, as the session holds it; a
+ *  correction sets no portal notice. */
+export function portalStaffChromeOf(
+  lang: CoreLang,
+  who: Who,
+): (extra?: ChromeExtra) => PortalChromeVM & StaffChromeVM {
+  return (extra = {}) => {
+    const base = portalChrome(lang, who, {}, portalPaths.staff.today)
+    const newRequests = extra.newRequests ?? 2
+    const done = extra.done ?? null
+    return {
+      ...base,
+      counts: base.counts === null ? null : { ...base.counts, callRequests: newRequests },
+      bookingsPaused: extra.bookingsPaused ?? false,
+      requestsPaused: extra.requestsPaused ?? false,
+      notice: done === 'deleted' ? 'deleted' : null,
+      username: base.me.signIn,
+      newRequests,
+      done,
+    }
+  }
+}
+const portalStaffChrome = (lang: CoreLang, who: Who): ChromeOf => portalStaffChromeOf(lang, who)
+
+/** (cr-8-T15a) The new-record form, the similar-patient page (S44, S45; DS-62), in `lang`, for
+ *  an assistant: empty, from a booking at check-in, sent back with errors, and the similar page
+ *  with two records (one archived) and what matched in each. */
+function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
+  const chrome = portalStaffChromeOf(lang, 'assistant')()
+  const lists = {
+    insurers: {
+      basic: config.portal.insurers.basic.map((i) => i.key),
+      supplementary: config.portal.insurers.supplementary.map((i) => i.key),
+    },
+    provinces: config.portal.provinces.map((p) => p.key),
+  }
+  const empty: StaffNewPatientVM = {
+    chrome,
+    booking: null,
+    ...lists,
+    form: { token: 'fixture-token-new-record', values: {}, errors: [], problem: null },
+  }
+  const startsAt = at(DAY, '16:45')
+  const desk: BookingRowVM & BookingRowPortalFields = {
+    ...booking(config, startsAt, { name: 'سارا نادری', phone: PHONES.mobile3 }),
+    doctor: { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' },
+    patient: null,
+    visitStatus: 'booked',
+    arrivedAt: null,
+    patientNumberHint: null,
+    surgeryHint: null,
+    referralName: '',
+    payment: null,
+    fee: null,
+    bookedBy: 'guest',
+  }
+  const sent = {
+    first: '',
+    last: 'نادری',
+    tel: '',
+    email: '',
+    nid: '0012345670',
+    birth_year: '1368',
+    birth_month: '12',
+    birth_day: '31',
+    login: 'new',
+  }
+  return [
+    {
+      id: 'record-new',
+      label: 'cr-8-T15a, S44 (R60): create a record, empty',
+      render: (r) => r.staffPortal.newPatient(empty),
+    },
+    {
+      id: 'record-new-desk',
+      label: 'cr-8-T15a, S44 (R70): create a record at check-in, from the booking',
+      render: (r) => r.staffPortal.newPatient({ ...empty, booking: desk }),
+    },
+    {
+      id: 'record-new-errors',
+      label: 'cr-8-T15a, S44: sent back: name, contact, national code, date and agreement',
+      render: (r) =>
+        r.staffPortal.newPatient({
+          ...empty,
+          form: {
+            token: 'fixture-token-new-record-2',
+            values: sent,
+            errors: [
+              { field: 'first', code: 'required' },
+              { field: 'tel', code: 'required' },
+              { field: 'email', code: 'required' },
+              { field: 'nid', code: 'checksum' },
+              { field: 'birth', code: 'invalid' },
+              { field: 'consent', code: 'required' },
+            ],
+            problem: null,
+          },
+        }),
+    },
+    {
+      id: 'record-similar-long',
+      label: 'bug cr-8-sit3-mobile-1: a long name and email on the similar step wrap',
+      render: (r) =>
+        r.staffPortal.similar({
+          chrome,
+          similar: PATIENT_ROWS.filter((p) => p.id === 11).map((p) => ({
+            ...p,
+            matched: ['name'] as const,
+          })),
+          form: {
+            token: 'fixture-token-new-record-4',
+            values: {
+              first: 'مریم',
+              last: 'حسینی‌تهرانی‌نمونه‌زاده‌پوربهرامی',
+              email: 'maryam.hosseini.tehrani1368.sample@example.com',
+              consent: 'on',
+              login: 'new',
+            },
+            errors: [],
+            problem: null,
+          },
+          bookingId: null,
+        }),
+    },
+    {
+      id: 'record-similar',
+      label: 'cr-8-T15a, S45 (R61, DS-62): a similar patient exists',
+      render: (r) =>
+        r.staffPortal.similar({
+          chrome,
+          similar: PATIENT_ROWS.filter((p) => p.id === 11 || p.id === 16).map((p) => ({
+            ...p,
+            matched: p.id === 11 ? (['name', 'tel'] as const) : (['name'] as const),
+          })),
+          form: {
+            token: 'fixture-token-new-record-3',
+            values: {
+              first: PORTAL_NAMES.mother.first,
+              last: PORTAL_NAMES.mother.last,
+              tel: '0912 000 0011',
+              consent: 'on',
+              login: 'new',
+            },
+            errors: [],
+            problem: null,
+          },
+          bookingId: null,
+        }),
+    },
+  ]
+}
+
+/** (cr-8-T15b) A record (S46, S48; DS-60, DS-63; R54, R66; staff.fa.html#rec-details, #issue):
+ *  its details for an assistant (unchecked, with an allergy, a pathway stage and an earlier
+ *  number), the same for a doctor (no control), refused; its linked accounts for an assistant (a
+ *  self account and a mother's waiting for her first password), for a doctor, refused (the tick
+ *  missing, the account already linked) and with none (the patient's own account offered). */
+function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
+  const [mother] = PATIENT_ROWS
+  if (mother === undefined) return []
+  const patient: StaffRecordVM['patient'] = {
+    ...mother,
+    verified: false,
+    allergy: true,
+    age: 38,
+    mergedNumbers: [PATIENT_NUMBERS.mergedAlias],
+  }
+  const lists = {
+    insurers: {
+      basic: config.portal.insurers.basic.map((i) => i.key),
+      supplementary: config.portal.insurers.supplementary.map((i) => i.key),
+    },
+    provinces: config.portal.provinces.map((p) => p.key),
+  }
+  const details = {
+    first: mother.first,
+    last: mother.last,
+    father: lang === 'fa' ? 'محمود' : 'Mahmoud',
+    nid: '0012345679',
+    passport: '',
+    nationality: '',
+    birth: '1988-04-02',
+    sex: 'female',
+    tel: PHONES.mobile,
+    landline: null,
+    email: '',
+    province: config.portal.provinces[0]?.key ?? '',
+    city: lang === 'fa' ? 'تهران' : 'Tehran',
+    address: lang === 'fa' ? 'خیابان نمونه، پلاک ۷' : '7 Sample Street',
+    postal: '1234567890',
+    emName: lang === 'fa' ? 'زهرا نمونه' : 'Zahra Sample',
+    emRel: lang === 'fa' ? 'خواهر' : 'sister',
+    emTel: PHONES.mobile2,
+    insurer: config.portal.insurers.basic[0]?.key ?? '',
+    insuranceNo: '0012345678',
+    supp: '',
+    suppNo: '',
+    lang: 'fa',
+    source: 'doctor',
+    refName: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
+  } as const
+  const vm = (who: Who, body: StaffRecordVM['body']): StaffRecordVM => ({
+    chrome: portalStaffChromeOf(lang, who)(),
+    patient,
+    sections: ['details', 'links'],
+    body,
+    admin: who === 'admin',
+  })
+  type DetailsForm = Extract<StaffRecordVM['body'], { section: 'details' }>['form']
+  const adminDetails = (f: Partial<DetailsForm>): StaffRecordVM['body'] => ({
+    section: 'details',
+    details,
+    form: { token: '', values: {}, errors: [], problem: null, ...f },
+    canEdit: true,
+    ...lists,
+  })
+  const form = (extra: Partial<FormState<never>> = {}): FormState<never> => ({
+    token: '',
+    values: {},
+    errors: [],
+    problem: null,
+    ...extra,
+  })
+  const detailsBody = (canEdit: boolean, f = form()): StaffRecordVM['body'] => ({
+    section: 'details',
+    details,
+    form: f,
+    canEdit,
+    ...lists,
+  })
+  const self = {
+    login: { id: 41, signIn: PATIENT_NUMBERS.mother, email: '', status: 'active' as const },
+    relationship: 'self' as const,
+  }
+  const parent = {
+    login: {
+      id: 42,
+      signIn: 'parent.sample@example.com',
+      email: 'parent.sample@example.com',
+      status: 'must_change' as const,
+    },
+    relationship: 'mother' as const,
+  }
+  type LinksForm = Extract<StaffRecordVM['body'], { section: 'links' }>['form']
+  const linksBody = (
+    canEdit: boolean,
+    f: Partial<LinksForm> = {},
+    links = [self, parent],
+  ): StaffRecordVM['body'] => ({
+    section: 'links',
+    links: links.map((l) => ({ ...l, canIssuePassword: canEdit })),
+    canEdit,
+    canGiveOwnLogin: canEdit && !links.some((l) => l.relationship === 'self'),
+    form: { token: 'fixture-token-links', values: {}, errors: [], problem: null, ...f },
+  })
+  return [
+    {
+      id: 'record-details-admin',
+      label: 'cr-8-T40 part 2, R64, BA-56: the admin’s archive and delete forms on the details',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({}))),
+    },
+    {
+      id: 'record-details-admin-refused',
+      label: 'cr-8-T40 part 2: a delete sent without reason or “I am sure” (422)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'admin',
+            adminDetails({
+              values: { op: 'delete', reason: '' },
+              errors: [
+                { field: 'reason', code: 'required' },
+                { field: 'sure', code: 'required' },
+              ],
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-details-admin-archive-refused',
+      label: 'change request admin-action-op (1.18.0): an archive sent without a reason (422, op)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'admin',
+            adminDetails({
+              values: { op: 'archive', reason: '' },
+              errors: [{ field: 'reason', code: 'required' }],
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-details-admin-not-empty',
+      label: 'cr-8-T40 part 2 (1.16.0): delete refused, the record is not empty (409 not_empty)',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({ problem: 'not_empty' }))),
+    },
+    {
+      id: 'record-details-admin-already',
+      label: 'cr-8-T40 part 2 (1.16.0): already archived (409 already)',
+      render: (r) => r.staffPortal.record(vm('admin', adminDetails({ problem: 'already' }))),
+    },
+    {
+      id: 'record-details',
+      label: 'cr-8-T15b, S48, DS-63: a record’s head and details, for an assistant',
+      render: (r) => r.staffPortal.record(vm('assistant', detailsBody(true))),
+    },
+    {
+      id: 'record-details-doctor',
+      label: 'cr-8-T15b, DS-60: a record’s details for a doctor: no edit or check control',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', detailsBody(false))),
+    },
+    {
+      id: 'record-details-invalid',
+      label: 'cr-8-T15b, S48: the correction refused: the form open with its summary',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            detailsBody(
+              true,
+              form({
+                values: { first: '', last: details.last, nid: '0012345670' },
+                errors: [
+                  { field: 'first', code: 'required' },
+                  { field: 'nid', code: 'checksum' },
+                ],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-links',
+      label: 'cr-8-T15b, S48, R54: the linked accounts, for an assistant',
+      render: (r) => r.staffPortal.record(vm('assistant', linksBody(true))),
+    },
+    {
+      id: 'record-links-doctor',
+      label: 'cr-8-T15b, DS-60: the linked accounts for a doctor: no link or password control',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', linksBody(false))),
+    },
+    {
+      id: 'record-links-tick',
+      label: 'cr-8-T15b, S46, R54, BA-43: a password asked for without the tick',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', linksBody(true, { errors: [{ field: 'checked', code: 'required' }] })),
+        ),
+    },
+    {
+      // (change request issue-password-which-login) The 422 names the account it was for.
+      id: 'record-links-tick-one',
+      label: 'cr-8-T15b, R54: the tick missing on the second account’s form: only that form open',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            linksBody(true, {
+              values: { login: String(parent.login.id) },
+              errors: [{ field: 'checked', code: 'required' }],
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-links-problem',
+      label: 'cr-8-T15b: linking an account already linked',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            linksBody(true, { problem: 'already_linked', values: { login: parent.login.signIn } }),
+          ),
+        ),
+    },
+    {
+      // (1.15.0, bug cr-8-sit7-accessibility-4) The 422 for a login no patient account has: the
+      // add form open with what was typed and the error beside it.
+      id: 'record-links-unknown',
+      label: 'cr-8-T15b, WCAG 3.3.1: linking a number no patient account has',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            linksBody(true, {
+              values: { login: '9999999' },
+              errors: [{ field: 'login', code: 'invalid' }],
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-links-none',
+      label: 'cr-8-T15b, R66: no account linked: the patient’s own account offered',
+      render: (r) => r.staffPortal.record(vm('assistant', linksBody(true, {}, []))),
+    },
+    ...noteStates(config, lang, patient),
+  ]
+}
+
+/** (cr-8-T35) The record's four writing sections and the versions page (staff.fa.html
+ *  #rec-care, #rec-private, #rec-msgs, #rec-talk; DS-73 to DS-76), for the assistant and for
+ *  Dr Ferdousi: entries edited, withdrawn and shared; controls only as `can` allows; a refused
+ *  form; the empty sections. */
+function noteStates(
+  config: SiteConfig,
+  lang: CoreLang,
+  patient: StaffRecordVM['patient'],
+): PortalStaffState[] {
+  const SECTIONS: StaffRecordVM['sections'] = [
+    'details',
+    'care',
+    'private',
+    'messages',
+    'talk',
+    'visits',
+    'path',
+    'links',
+  ]
+  const chromeOf = (who: 'assistant' | 'drFerdousi') => portalStaffChromeOf(lang, who)()
+  const me = chromeOf('assistant').me.name
+  const dr: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const sec: StaffRef = { id: 5, name: me, role: 'assistant', title: null }
+  const opt: StaffRef = {
+    id: 3,
+    name: lang === 'fa' ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+    role: 'doctor',
+    title: 'optometrist',
+  }
+  const admin: StaffRef = {
+    id: 9,
+    name: lang === 'fa' ? 'مدیر نمونه' : 'Sample Administrator',
+    role: 'admin',
+    title: null,
+  }
+  const by = (login: StaffRef, actingAdmin: StaffRef | null = null) => ({ login, actingAdmin })
+  const none = { edit: false, withdraw: false, share: false, versions: false }
+  const fa = lang === 'fa'
+  const formOf = <P extends string = never>(extra: Partial<FormState<P>> = {}): FormState<P> => ({
+    token: 'fixture-token-notes',
+    values: {},
+    errors: [],
+    problem: null,
+    ...extra,
+  })
+  const empty = formOf()
+  const vm = (who: 'assistant' | 'drFerdousi', body: StaffRecordVM['body']): StaffRecordVM => ({
+    chrome: chromeOf(who),
+    patient,
+    sections: SECTIONS,
+    body,
+    admin: false,
+  })
+  const care = (forAssistant: boolean, form = formOf<'withdrawn'>()): StaffRecordVM['body'] => ({
+    section: 'care',
+    headings: config.portal.note_headings.map((h) => h.key),
+    form,
+    entries: [
+      {
+        id: 301,
+        at: '2026-11-28T13:40:00Z',
+        author: by(dr),
+        heading: config.portal.note_headings[0]?.key ?? '',
+        text: fa
+          ? 'افتادگی پلک بالای راست. جراحی پیشنهاد شد؛ بیمار موافق است.'
+          : 'Drooping right upper eyelid. Surgery suggested; the patient agrees.',
+        edited: false,
+        withdrawn: false,
+        shared: true,
+        can: forAssistant ? none : { edit: true, withdraw: true, share: true, versions: false },
+      },
+      {
+        id: 302,
+        at: '2026-11-28T13:10:00Z',
+        author: by(sec),
+        heading: '',
+        text: fa
+          ? 'بیمار گفت صبح‌ها فقط تا ساعت ۱۰ می‌تواند تلفن جواب بدهد.'
+          : 'The patient said they can answer the phone only until 10 in the morning.',
+        edited: true,
+        withdrawn: false,
+        shared: false,
+        can: forAssistant ? { edit: true, withdraw: true, share: false, versions: true } : none,
+      },
+      {
+        id: 303,
+        at: '2026-10-04T13:25:00Z',
+        author: by(dr),
+        heading: 'allergies',
+        text: fa ? 'پنی‌سیلین (کهیر).' : 'Penicillin (hives).',
+        edited: false,
+        withdrawn: false,
+        shared: false,
+        can: none,
+      },
+      {
+        id: 304,
+        at: '2026-10-04T12:50:00Z',
+        author: by(opt),
+        heading: '',
+        text: fa ? 'قطرهٔ نمونه، روزی دو بار.' : 'Sample drops, twice a day.',
+        edited: false,
+        withdrawn: true,
+        shared: false,
+        can: none,
+      },
+      {
+        id: 305,
+        at: '2026-10-04T12:30:00Z',
+        author: by(dr, admin),
+        heading: '',
+        text: fa ? 'فشار خون، با دارو کنترل شده.' : 'Blood pressure, controlled with medicine.',
+        edited: false,
+        withdrawn: false,
+        shared: false,
+        can: none,
+      },
+    ],
+  })
+  const msgCan = { edit: true, withdraw: true, versions: false }
+  const msgNone = { edit: false, withdraw: false, versions: false }
+  const thread: [StaffMessageVM, StaffMessageVM] = [
+    {
+      id: 321,
+      threadId: 21,
+      at: '2026-12-09T07:50:00Z',
+      author: by(sec),
+      to: dr,
+      patient: null,
+      text: fa
+        ? 'بیمارستان برای ۲۸ آذر جا دارد. تأیید می‌کنید؟'
+        : 'The hospital has a place on 19 December. Do you agree?',
+      edited: false,
+      withdrawn: false,
+      unread: false,
+      can: msgCan,
+    },
+    {
+      id: 322,
+      threadId: 21,
+      at: '2026-12-09T16:15:00Z',
+      author: by(dr),
+      to: sec,
+      patient: null,
+      text: fa
+        ? 'بله. به بیمار بگویید آزمایش‌ها را تا ۲۵ آذر بیاورد.'
+        : 'Yes. Ask the patient to bring the tests by 16 December.',
+      edited: false,
+      withdrawn: false,
+      unread: true,
+      can: msgNone,
+    },
+  ]
+  return [
+    {
+      id: 'record-care',
+      label: 'cr-8-T35, S49, DS-73, DS-74: care team notes for the assistant',
+      render: (r) => r.staffPortal.record(vm('assistant', care(true))),
+    },
+    {
+      id: 'record-care-doctor',
+      label: 'cr-8-T35, R78: care team notes for Dr Ferdousi: share and take off his own note',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', care(false))),
+    },
+    {
+      id: 'record-care-refused',
+      label: 'cr-8-T35, BA-66: a note sent empty: the summary and the error beside the box',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', care(true, formOf({ errors: [{ field: 'text', code: 'required' }] }))),
+        ),
+    },
+    {
+      id: 'record-care-withdrawn',
+      label: 'cr-8-T35, 1.13.0: a change to a withdrawn note: the problem, nothing changed',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', care(true, formOf<'withdrawn'>({ problem: 'withdrawn' }))),
+        ),
+    },
+    {
+      id: 'record-private',
+      label: 'cr-8-T35, S50, R74: the assistant’s own private notes',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'private',
+            form: empty,
+            entries: [
+              {
+                id: 311,
+                at: '2026-11-28T13:15:00Z',
+                author: by(sec),
+                heading: '',
+                text: fa
+                  ? 'برای هماهنگی عمل، با همسرش تماس بگیرم؛ خودش سخت جواب می‌دهد.'
+                  : 'For the operation, phone the spouse; the patient rarely answers.',
+                edited: false,
+                withdrawn: false,
+                shared: false,
+                can: { edit: true, withdraw: true, share: false, versions: false },
+              },
+            ],
+          }),
+        ),
+    },
+    {
+      id: 'record-private-empty',
+      label: 'cr-8-T35, BA-67: no private note yet',
+      render: (r) =>
+        r.staffPortal.record(vm('assistant', { section: 'private', form: empty, entries: [] })),
+    },
+    {
+      id: 'record-messages',
+      label: 'cr-8-T35, S51, R76: messages to colleagues about this record',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'messages',
+            form: empty,
+            staff: [dr, opt, admin],
+            messages: [
+              {
+                id: 321,
+                threadId: 21,
+                at: '2026-12-09T07:50:00Z',
+                author: by(sec),
+                to: dr,
+                patient: null,
+                text: fa
+                  ? 'بیمارستان برای ۲۸ آذر جا دارد. تأیید می‌کنید؟'
+                  : 'The hospital has a place on 19 December. Do you agree?',
+                edited: false,
+                withdrawn: false,
+                unread: false,
+                can: msgCan,
+              },
+              {
+                id: 322,
+                threadId: 21,
+                at: '2026-12-09T16:15:00Z',
+                author: by(dr),
+                to: sec,
+                patient: null,
+                text: fa
+                  ? 'بله. به بیمار بگویید آزمایش‌ها را تا ۲۵ آذر بیاورد.'
+                  : 'Yes. Ask the patient to bring the tests by 16 December.',
+                edited: false,
+                withdrawn: false,
+                unread: true,
+                can: msgNone,
+              },
+              {
+                id: 323,
+                threadId: 22,
+                at: '2026-11-28T12:00:00Z',
+                author: by(opt),
+                to: null,
+                patient: null,
+                text: fa
+                  ? 'عینک فعلی بیمار دو سال پیش نوشته شده است.'
+                  : 'The patient’s glasses were prescribed two years ago.',
+                edited: false,
+                withdrawn: false,
+                unread: false,
+                can: msgNone,
+              },
+            ],
+          }),
+        ),
+    },
+    {
+      id: 'record-messages-refused',
+      label: 'cr-8-T35: a message without addressee or text',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'messages',
+            form: formOf({
+              errors: [
+                { field: 'to', code: 'required' },
+                { field: 'text', code: 'required' },
+              ],
+            }),
+            staff: [dr, opt, admin],
+            messages: [],
+          }),
+        ),
+    },
+    {
+      id: 'record-messages-refused-typed',
+      label:
+        'bugs cr-8-sit9-accessibility-1, -mobile-1 (1.17.0): a message from the record with no addressee: the record section again, the text kept',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('drFerdousi', {
+            section: 'messages',
+            form: formOf({
+              values: {
+                to: '',
+                text: fa ? 'لطفاً با بیمار تماس بگیرید.' : 'Please phone the patient.',
+              },
+              errors: [{ field: 'to', code: 'required' }],
+            }),
+            staff: [dr, opt, admin],
+            messages: [],
+          }),
+        ),
+    },
+    {
+      id: 'record-care-edit-refused',
+      label:
+        'bug cr-8-sit9-accessibility-2 (1.17.0): an edit of note 302 sent blank: its edit form open with the error, the new-note box clean',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            care(
+              true,
+              formOf<'withdrawn'>({
+                values: { edit: '302', text: '   ' },
+                errors: [{ field: 'text', code: 'required' }],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-talk-edit-refused',
+      label:
+        'bug cr-8-sit9-accessibility-2 (1.17.0): an edit of the office’s own message sent blank: its edit form open with the error',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: formOf({
+              values: { edit: '331', text: '' },
+              errors: [{ field: 'text', code: 'required' }],
+            }),
+            messages: [
+              {
+                id: 331,
+                at: '2026-12-09T16:30:00Z',
+                author: by(sec),
+                fromPatient: false,
+                mine: true,
+                isQuestion: false,
+                answered: false,
+                text: fa
+                  ? 'آزمایش‌ها را روز ویزیت بیاورید.'
+                  : 'Bring the tests on the day of the visit.',
+                edited: false,
+                withdrawn: false,
+              },
+            ],
+            shared: [],
+          }),
+        ),
+    },
+    {
+      id: 'record-talk',
+      label: 'cr-8-T35, S52, R77, R78: the conversation, a question waiting, what the patient sees',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', {
+            section: 'talk',
+            form: empty,
+            messages: [
+              {
+                id: 331,
+                at: '2026-12-09T16:30:00Z',
+                author: by(sec),
+                fromPatient: false,
+                mine: true,
+                isQuestion: true,
+                answered: true,
+                text: fa
+                  ? 'آزمایش‌های پیش از عمل را انجام داده‌اید؟ اگر بله، چه روزی می‌آورید؟'
+                  : 'Have you had the tests before the operation? If so, which day will you bring them?',
+                edited: false,
+                withdrawn: false,
+              },
+              {
+                id: 332,
+                at: '2026-12-10T04:45:00Z',
+                author: {
+                  login: { id: 41, patient: true, name: `${patient.first} ${patient.last}` },
+                  actingAdmin: null,
+                },
+                fromPatient: true,
+                mine: false,
+                isQuestion: false,
+                answered: false,
+                text: fa ? 'بله، دوشنبه می‌آورم.' : 'Yes, I will bring them on Monday.',
+                edited: false,
+                withdrawn: false,
+              },
+            ],
+            shared: [
+              {
+                id: 301,
+                at: '2026-11-28T13:40:00Z',
+                sharedAt: '2026-11-28T14:00:00Z',
+                author: dr,
+                heading: config.portal.note_headings[0]?.key ?? '',
+                text: fa
+                  ? 'افتادگی پلک بالای راست. جراحی پیشنهاد شد؛ بیمار موافق است.'
+                  : 'Drooping right upper eyelid. Surgery suggested; the patient agrees.',
+              },
+            ],
+          }),
+        ),
+    },
+    {
+      id: 'record-talk-empty',
+      label: 'cr-8-T35: nothing said and nothing shared yet',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', { section: 'talk', form: empty, messages: [], shared: [] }),
+        ),
+    },
+    {
+      id: 'record-versions',
+      label: 'cr-8-T35, R75, BA-68: the earlier versions of a note',
+      render: (r) =>
+        r.staffPortal.versions({
+          chrome: chromeOf('assistant'),
+          kind: 'note',
+          back: portalPaths.staff.section(lang, patient.id, 'care'),
+          versions: [
+            {
+              version: 2,
+              at: '2026-11-28T13:20:00Z',
+              editor: by(sec),
+              text: fa
+                ? 'بیمار گفت صبح‌ها تا ساعت ۱۱ تلفن جواب می‌دهد.'
+                : 'The patient said they answer the phone until 11 in the morning.',
+            },
+            {
+              version: 1,
+              at: '2026-11-28T13:10:00Z',
+              editor: by(sec),
+              text: fa
+                ? 'بیمار صبح‌ها تلفن جواب می‌دهد.'
+                : 'The patient answers the phone in the morning.',
+            },
+          ],
+        }),
+    },
+    // (cr-8-T35, S55, DS-76, change request record-section-counts) the counts on the
+    // record's section names, the Messages section and one thread
+    {
+      id: 'record-messages-counts',
+      label: 'cr-8-T35, DS-76 (1.16.0): counts on the section names',
+      render: (r) =>
+        r.staffPortal.record({
+          ...vm('assistant', {
+            section: 'messages',
+            form: empty,
+            staff: [dr, opt, admin],
+            messages: [thread[1]],
+          }),
+          counts: { messages: 1, talk: 2, care: 0 },
+        }),
+    },
+    {
+      id: 'staff-messages',
+      label: 'cr-8-T35, S55, DS-76: new replies from patients and messages from colleagues',
+      render: (r) =>
+        r.staffPortal.messages({
+          chrome: chromeOf('assistant'),
+          staff: [dr, opt, admin],
+          form: empty,
+          patientReplies: [
+            {
+              id: 332,
+              at: '2026-12-10T04:45:00Z',
+              author: {
+                login: { id: 41, patient: true, name: `${patient.first} ${patient.last}` },
+                actingAdmin: null,
+              },
+              fromPatient: true,
+              mine: false,
+              isQuestion: false,
+              answered: true,
+              text: fa ? 'بله، دوشنبه می‌آورم.' : 'Yes, I will bring them on Monday.',
+              edited: false,
+              withdrawn: false,
+              patient,
+            },
+            {
+              id: 333,
+              at: '2026-12-09T18:10:00Z',
+              author: {
+                login: { id: 42, patient: true, name: fa ? 'رضا نمونه' : 'Reza Sample' },
+                actingAdmin: null,
+              },
+              fromPatient: true,
+              mine: false,
+              isQuestion: false,
+              answered: false,
+              text: fa
+                ? 'نتیجهٔ آزمایش را روز ویزیت همراه بیاورم؟'
+                : 'Should I bring the test result on the day of the visit?',
+              edited: false,
+              withdrawn: false,
+              patient: {
+                id: 43,
+                number: '10482',
+                first: fa ? 'رضا' : 'Reza',
+                last: fa ? 'نمونه' : 'Sample',
+              },
+            },
+          ],
+          threads: [
+            { ...thread[1], patient },
+            {
+              id: 341,
+              threadId: 24,
+              at: '2026-12-08T06:35:00Z',
+              author: by(admin),
+              to: null,
+              patient: null,
+              text: fa
+                ? 'چهارشنبه ۲۵ آذر مطب بسته است.'
+                : 'The office is closed on Wednesday 16 December.',
+              edited: false,
+              withdrawn: false,
+              unread: false,
+              can: msgNone,
+            },
+          ],
+        }),
+    },
+    {
+      id: 'staff-messages-empty',
+      label: 'cr-8-T35, S55: no new message',
+      render: (r) =>
+        r.staffPortal.messages({
+          chrome: chromeOf('assistant'),
+          staff: [dr, opt, admin],
+          form: empty,
+          patientReplies: [],
+          threads: [],
+        }),
+    },
+    {
+      id: 'staff-messages-refused',
+      label: 'cr-8-T35, S55: a new message without addressee or text',
+      render: (r) =>
+        r.staffPortal.messages({
+          chrome: chromeOf('assistant'),
+          staff: [dr, opt, admin],
+          form: formOf({
+            errors: [
+              { field: 'to', code: 'required' },
+              { field: 'text', code: 'required' },
+            ],
+          }),
+          patientReplies: [],
+          threads: [],
+        }),
+    },
+    {
+      id: 'staff-thread',
+      label: 'cr-8-T35, BA-69: one thread with its reply box',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: chromeOf('assistant'),
+          form: empty,
+          messages: thread.map((m) => ({ ...m, patient })),
+        }),
+    },
+    {
+      id: 'staff-thread-edit-refused',
+      label: 'bug cr-8-sit10-functional-3 (1.18.0): an edit of a staff message left blank (422)',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: chromeOf('assistant'),
+          form: formOf({
+            values: { edit: '321', text: '' },
+            errors: [{ field: 'text', code: 'required' }],
+          }),
+          messages: thread.map((m) => ({ ...m, patient })),
+        }),
+    },
+    {
+      id: 'staff-thread-sent',
+      label: 'bug cr-8-sit10-accessibility-2: a new message opens its conversation',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: { ...chromeOf('assistant'), notice: 'sent' },
+          form: empty,
+          messages: thread.map((m) => ({ ...m, patient })),
+        }),
+    },
+    {
+      id: 'staff-thread-refused',
+      label: 'cr-8-T35: a reply without text',
+      render: (r) =>
+        r.staffPortal.thread({
+          chrome: chromeOf('assistant'),
+          form: formOf({ errors: [{ field: 'text', code: 'required' }] }),
+          messages: thread.map((m) => ({ ...m, patient })),
+        }),
+    },
+    // (cr-8-T36, S53, S54, S58; DS-77, DS-85) the visits with their money, the pathway, and the
+    // check-ups due
+    ...moneyStates(config, lang, vm, by, dr, sec, admin, patient, formOf),
+  ]
+}
+
+/** (cr-8-T36) The record's visits section for the assistant and the doctor, refused and with
+ *  the 409; the pathway for the doctor and the assistant, refused; the check-ups due. */
+function moneyStates(
+  config: SiteConfig,
+  lang: CoreLang,
+  vm: (who: 'assistant' | 'drFerdousi', body: StaffRecordVM['body']) => StaffRecordVM,
+  by: (login: StaffRef, actingAdmin?: StaffRef | null) => AuthorVM,
+  dr: StaffRef,
+  sec: StaffRef,
+  admin: StaffRef,
+  patient: StaffRecordVM['patient'],
+  formOf: <P extends string = never>(extra?: Partial<FormState<P>>) => FormState<P>,
+): PortalStaffState[] {
+  const fa = lang === 'fa'
+  const visit = (
+    date: string,
+    hhmm: string,
+    status: VisitStatus,
+    extra: Partial<VisitWithMoneyVM> = {},
+    can: VisitWithMoneyVM['can'] = { payment: false, fee: false, state: false },
+  ): VisitWithMoneyVM => ({
+    booking: {
+      ...booking(config, at(date, hhmm), {
+        id: Number(date.replace(/-/g, '').slice(4)) * 100 + Number(hhmm.slice(0, 2)),
+        status: status === 'cancelled' ? 'cancelled' : 'booked',
+      }),
+      doctor: dr,
+      patient,
+      visitStatus: status,
+      arrivedAt: status === 'arrived' || status === 'in_exam' ? at(date, '16:05') : null,
+      patientNumberHint: null,
+      surgeryHint: null,
+      referralName: '',
+      payment: null,
+      fee: null,
+      bookedBy: 'staff',
+    },
+    payment: null,
+    fee: null,
+    can,
+    ...extra,
+  })
+  const visits = (who: 'assistant' | 'drFerdousi'): VisitWithMoneyVM[] => {
+    const assistant = who === 'assistant'
+    return [
+      visit('2026-12-26', '16:30', 'booked', {}, { payment: false, fee: !assistant, state: true }),
+      visit(
+        '2026-12-12',
+        '16:15',
+        'arrived',
+        {
+          fee: {
+            kind: 'adjust',
+            amount: null,
+            percent: 50,
+            why: fa ? 'بیمار بازنشسته' : 'retired patient',
+            by: by(dr),
+          },
+        },
+        { payment: assistant, fee: false, state: false },
+      ),
+      visit(
+        '2026-11-28',
+        '17:00',
+        'seen',
+        {
+          payment: {
+            state: 'paid',
+            amount: 450_000,
+            method: 'card_machine',
+            receipt: '881204',
+            note: '',
+            at: at('2026-11-28', '17:40'),
+            by: by(sec),
+            corrected: true,
+          },
+        },
+        { payment: assistant, fee: false, state: false },
+      ),
+      visit('2026-10-04', '16:00', 'seen', {
+        fee: {
+          kind: 'free',
+          amount: null,
+          percent: null,
+          why: fa ? 'همکار' : 'colleague',
+          by: by(dr),
+        },
+      }),
+    ]
+  }
+  const visitsBody = (
+    who: 'assistant' | 'drFerdousi',
+    form: FormState<'not_checked_in'> = formOf<'not_checked_in'>(),
+  ): StaffRecordVM['body'] => ({ section: 'visits', visits: visits(who), form })
+  const events: PathwayEventVM[] = [
+    {
+      stage: 'surgery_booked',
+      at: at('2026-12-09', '16:40'),
+      by: by(dr),
+      surgeryDate: '2026-12-19',
+      place: config.portal.hospitals[0]?.key ?? null,
+      procedure: fa ? 'جراحی افتادگی پلک راست' : 'Right eyelid drooping surgery',
+    },
+    {
+      stage: 'recommended',
+      at: at('2026-11-28', '17:20'),
+      by: by(dr),
+      surgeryDate: null,
+      place: null,
+      procedure: '',
+    },
+  ]
+  const followUps: [FollowUpVM, FollowUpVM, FollowUpVM] = [
+    {
+      id: 71,
+      kind: 'post_op',
+      dueOn: '2026-12-20',
+      note: '',
+      booking: { id: 990, startsAt: at('2026-12-20', '16:00') },
+    },
+    { id: 72, kind: 'post_op', dueOn: '2026-12-26', note: '', booking: null },
+    {
+      id: 73,
+      kind: 'requested',
+      dueOn: '2027-01-09',
+      note: fa ? 'قطره را تا آن روز ادامه دهید.' : 'Keep using the drops until then.',
+      booking: null,
+    },
+  ]
+  const pathBody = (
+    canSet: boolean,
+    form: FormState<never> = formOf(),
+    evs: PathwayEventVM[] = events,
+  ): StaffRecordVM['body'] => ({
+    section: 'path',
+    events: evs,
+    followUps,
+    hospitals: config.portal.hospitals.map((h) => h.key),
+    canSet,
+    form,
+  })
+  const [mother, loose] = PATIENT_ROWS
+  const chrome = portalStaffChromeOf(lang, 'assistant')()
+  return [
+    {
+      id: 'record-visits',
+      label: 'cr-8-T36, S53, DS-77: visits with payment for the assistant',
+      render: (r) => r.staffPortal.record(vm('assistant', visitsBody('assistant'))),
+    },
+    {
+      id: 'record-visits-doctor',
+      label: 'cr-8-T36, DS-77: the doctor sees no payment form and sets the fee',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', visitsBody('drFerdousi'))),
+    },
+    {
+      id: 'record-visits-refused',
+      label: 'cr-8-T36: a payment without amount or method',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            visitsBody(
+              'assistant',
+              formOf<'not_checked_in'>({
+                values: { paid: 'paid', amount: '', pay_method: '', receipt: '', note: '' },
+                errors: [
+                  { field: 'amount', code: 'required' },
+                  { field: 'pay_method', code: 'required' },
+                ],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-visits-refused-booking',
+      label:
+        'change request visits-form-booking (1.17.0): a refused payment opens the form of the visit the server names (28 November), not the first',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            visitsBody(
+              'assistant',
+              formOf<'not_checked_in'>({
+                values: {
+                  booking: '112817',
+                  paid: 'paid',
+                  amount: '',
+                  pay_method: '',
+                  receipt: '',
+                  note: '',
+                },
+                errors: [{ field: 'amount', code: 'required' }],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-visits-not-checked-in',
+      label: 'cr-8-T36 (1.13.0): a payment for a visit not checked in (409)',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            visitsBody('assistant', formOf<'not_checked_in'>({ problem: 'not_checked_in' })),
+          ),
+        ),
+    },
+    {
+      id: 'record-path',
+      label: 'cr-8-T36, S54, DS-85: the pathway, check-ups and next step for the doctor',
+      render: (r) => r.staffPortal.record(vm('drFerdousi', pathBody(true))),
+    },
+    {
+      id: 'record-path-assistant',
+      label: 'cr-8-T36, DS-85: the assistant reads the pathway',
+      render: (r) => r.staffPortal.record(vm('assistant', pathBody(false))),
+    },
+    {
+      id: 'record-path-operated',
+      label: 'bug cr-8-sit10-mobile-1 (1.18.0): "Operated" with its date, place and operation',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'drFerdousi',
+            pathBody(true, formOf(), [
+              {
+                stage: 'operated',
+                at: at('2026-12-19', '18:10'),
+                by: by(dr),
+                surgeryDate: '2026-12-19',
+                place: config.portal.hospitals[1]?.key ?? config.portal.hospitals[0]?.key ?? null,
+                procedure: fa ? 'جراحی افتادگی پلک راست' : 'Right eyelid drooping surgery',
+              },
+              ...events,
+            ]),
+          ),
+        ),
+    },
+    {
+      id: 'record-path-refused',
+      label: 'cr-8-T36, BA-84: "operation date set" without date or place',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'drFerdousi',
+            pathBody(
+              true,
+              formOf({
+                values: {
+                  stage: 'surgery_booked',
+                  year: '',
+                  month: '',
+                  day: '',
+                  place: '',
+                  procedure: '',
+                },
+                errors: [
+                  { field: 'day', code: 'required' },
+                  { field: 'place', code: 'required' },
+                ],
+              }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'staff-follow-ups',
+      label: 'cr-8-T36, S58, R94: check-ups due, booked or not',
+      render: (r) =>
+        r.staffPortal.followUps({
+          chrome,
+          items: [
+            { ...followUps[1], patient, doctor: dr },
+            {
+              id: 74,
+              kind: 'post_op',
+              dueOn: '2026-12-28',
+              note: '',
+              booking: { id: 991, startsAt: at('2026-12-28', '16:15') },
+              patient: { ...(loose ?? mother ?? patient), tel: null },
+              doctor: dr,
+            },
+          ],
+        }),
+    },
+    {
+      id: 'staff-follow-ups-empty',
+      label: 'cr-8-T36: no check-up due',
+      render: (r) => r.staffPortal.followUps({ chrome, items: [] }),
+    },
+    {
+      id: 'staff-follow-up-book',
+      label:
+        'cr-8-T45 (bug cr-8-sit11-mobile-3, DS-84): "Book" on a check-up, the check-up reason chosen',
+      // As GET /staff/follow-ups/{fid}/book/ sends it (staff-bookings.ts): the time, the
+      // doctor, the record and `reason` = `post-op`.
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome,
+          fixedSlot: {
+            value: '2026-12-28T16:30',
+            startsAt: at('2026-12-28', '16:30'),
+            state: 'free',
+          },
+          choices: [],
+          requestId: null,
+          doctor: dr,
+          patient,
+          form: formOf({
+            values: {
+              slot: '2026-12-28T16:30',
+              doctor: String(dr.id),
+              follow_up: '73',
+              patient: String(patient.id),
+              name: `${patient.first} ${patient.last}`,
+              tel: patient.tel ?? '',
+              reason: 'post-op',
+            },
+          }),
+        }),
+    },
+  ]
+}
+
+/** (cr-8-T19) The day list with the six statuses (DS-67), a booking not linked to a record, a
+ *  refused state change (1.9.0 problem), one doctor's day, a refused "go to date"; the check-in
+ *  link page (DS-68) with likely records, with none, after a search and refused; the doctors'
+ *  hours, and refused. `who` is the assistant or Dr Ferdousi (DS-60: no check-in, cancel,
+ *  booking, closing or payment control for a doctor). */
+function visitStates(
+  config: SiteConfig,
+  lang: CoreLang,
+  who: 'assistant' | 'drFerdousi',
+): PortalStaffState[] {
+  const chrome = portalStaffChromeOf(lang, who)()
+  const dr1: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const opt: StaffRef = {
+    id: 3,
+    name: lang === 'fa' ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+    role: 'doctor',
+    title: 'optometrist',
+  }
+  const [mother, loose, adult] = PATIENT_ROWS
+  const row = (
+    hhmm: string,
+    status: VisitStatus,
+    extra: Partial<BookingRowVM & BookingRowPortalFields> = {},
+  ): DayRowVM => ({
+    kind: 'booking',
+    booking: {
+      ...booking(config, at(DAY, hhmm), {
+        status: status === 'cancelled' ? 'cancelled' : 'booked',
+      }),
+      doctor: dr1,
+      patient: mother ?? null,
+      visitStatus: status,
+      arrivedAt:
+        status === 'booked' || status === 'no_show' || status === 'cancelled'
+          ? null
+          : at(DAY, '16:08'),
+      patientNumberHint: null,
+      surgeryHint: null,
+      referralName: '',
+      payment:
+        status === 'seen'
+          ? { state: 'paid', amount: 450_000 }
+          : status === 'arrived'
+            ? { state: 'unpaid', amount: null }
+            : null,
+      fee: null,
+      bookedBy: 'guest',
+      ...extra,
+    },
+  })
+  const rows: DayRowVM[] = [
+    // (bugs cr-8-sit6-functional-1, -2) the doctor's "no charge" and "fee adjusted" on the row;
+    // "not paid" as recorded; a checked-in row with no payment says so.
+    row('16:00', 'seen', { fee: { kind: 'adjust', amount: null, percent: 30 } }),
+    row('16:15', 'in_exam', {
+      patient: loose ?? null,
+      // (change request row-fee-reason, 1.15.0) the doctor's reason, and who set it.
+      fee: {
+        kind: 'free',
+        amount: null,
+        percent: null,
+        why: lang === 'fa' ? 'معاینهٔ پس از عمل' : 'check-up after an operation',
+        by: { login: dr1, actingAdmin: null },
+      },
+    }),
+    row('16:30', 'arrived', { patient: adult ?? null }),
+    row('16:45', 'booked', {
+      patient: null,
+      name: 'سارا نادری',
+      confirmed: false,
+      surgeryHint: 'unsure',
+      referralName: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
+      patientNumberHint: PATIENT_NUMBERS.adult,
+      note: SCRIPT_NOTE,
+    }),
+    { kind: 'free', slot: `${DAY}T17:00`, startsAt: at(DAY, '17:00'), bookable: true },
+    // Confirmed, made at the desk, in Arabic: the row says all three (R31, R34 criterion 6, R35).
+    row('17:15', 'booked', { doctor: opt, confirmed: true, source: 'staff', lang: 'ar' }),
+    // (bugs cr-8-sit5-regression-1, -functional-2) a person with no phone: no phone link, no
+    // "From outside Iran"
+    row('17:30', 'no_show', { phone: '', abroad: true }),
+    row('17:45', 'cancelled', { patient: null, name: 'علی موسوی', cancelledBy: 'staff' }),
+  ]
+  const day: StaffDayVM = {
+    chrome,
+    doctor: null,
+    doctors: [dr1, opt],
+    date: DAY,
+    today: DAY,
+    previous: '2026-12-09',
+    next: '2026-12-14',
+    officeDay: true,
+    rows,
+    counts: { booked: 6, free: 1, unconfirmed: 1 },
+    problem: null,
+    form: { token: '', values: {}, errors: [], problem: null },
+  }
+  const unlinked =
+    rows[3]?.kind === 'booking' ? (rows[3].booking as BookingRowVM & BookingRowPortalFields) : null
+  if (unlinked === null || adult === undefined || loose === undefined)
+    throw new Error('fixture: the unlinked row and two patient rows')
+  const link = (extra: Partial<StaffLinkVM> = {}): StaffLinkVM => ({
+    chrome,
+    booking: unlinked,
+    likely: [
+      { ...adult, matched: ['name', 'tel', 'number_hint'] },
+      { ...loose, matched: ['name'] },
+    ],
+    results: null,
+    form: { token: '', values: {}, errors: [], problem: null },
+    ...extra,
+  })
+  const doctors = (form: StaffDoctorsVM['form']): StaffDoctorsVM => ({
+    chrome,
+    doctors: [
+      {
+        doctor: dr1,
+        active: true,
+        configured: true,
+        hours: (['sat', 'mon', 'wed'] as const).map((d) => ({
+          day: d,
+          opens: '16:00',
+          closes: '19:30',
+        })),
+        slotMinutes: 15,
+      },
+      // (bug cr-8-sit6-accessibility-1) a second doctor whose saved hours a refusal of the
+      // optometrist's form must leave alone.
+      {
+        doctor: {
+          id: 2,
+          name: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
+          role: 'doctor',
+          title: 'doctor',
+        },
+        active: true,
+        configured: true,
+        hours: [{ day: 'sat', opens: '16:00', closes: '19:00' }],
+        slotMinutes: 15,
+      },
+      { doctor: opt, active: true, configured: false, hours: [], slotMinutes: 20 },
+    ],
+    form,
+  })
+  const p = who === 'assistant' ? 'portal-staff' : 'portal-doctor'
+  const states: PortalStaffState[] = [
+    {
+      id: `${p}-visits`,
+      label: 'cr-8-T19, DS-67: the day with the six statuses',
+      render: (r) => r.staff.day(day),
+    },
+    {
+      // (bugs cr-8-sit5-accessibility-3, -mobile-3) the day list after a row action (P12)
+      id: `${p}-visits-saved`,
+      label: 'cr-8-T19: the day after a state change, with its one-shot notice',
+      render: (r) => r.staff.day({ ...day, chrome: { ...chrome, notice: 'state_set' } }),
+    },
+    {
+      id: `${p}-visits-problem`,
+      label: 'cr-8-T19 (1.9.0): "seen" refused, the booking not linked',
+      render: (r) => r.staff.day({ ...day, problem: 'not_linked' }),
+    },
+    {
+      id: `${p}-visits-doctor`,
+      label: 'cr-8-T19, DS-69: one doctor’s day',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          doctor: dr1,
+          rows: rows.filter(
+            (x) =>
+              x.kind !== 'booking' ||
+              x.booking.id !== (rows[5]?.kind === 'booking' ? rows[5].booking.id : 0),
+          ),
+        }),
+    },
+    {
+      // (bugs cr-8-T29-regression-2 and -3) The optometrist's own list: a routine eye check, a
+      // check-up after an operation, and a free time whose actions are the optometrist's.
+      id: `${p}-visits-optometrist`,
+      label: 'BA-60, BA-61: the optometrist’s day, the routine and post-operation reasons',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          doctor: opt,
+          rows: [
+            row('16:00', 'booked', { doctor: opt, reason: 'routine' }),
+            row('16:20', 'arrived', { doctor: opt, reason: 'post-op', patient: adult }),
+            { kind: 'free', slot: `${DAY}T16:40`, startsAt: at(DAY, '16:40'), bookable: true },
+          ],
+          counts: { booked: 2, free: 1, unconfirmed: 0 },
+        }),
+    },
+  ]
+  if (who === 'drFerdousi') return states
+  return [
+    ...states,
+    {
+      id: `${p}-visits-go-invalid`,
+      label: 'cr-8-T19 (1.9.0): "go to date" refused',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          form: {
+            token: '',
+            values: { year: '1405', month: '13', day: '40' },
+            errors: [{ field: 'month', code: 'invalid' }],
+            problem: null,
+          },
+        }),
+    },
+    {
+      id: 'link',
+      label: 'cr-8-T19, DS-68: which record is this booking?',
+      render: (r) => r.staffPortal.link(link()),
+    },
+    {
+      id: 'link-none',
+      label: 'cr-8-T19, DS-68: no likely record, nothing found by the search',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            likely: [],
+            results: [],
+            form: { token: '', values: { q: 'ناشناس' }, errors: [], problem: null },
+          }),
+        ),
+    },
+    {
+      // (bug cr-8-sit5-functional-1, 1.14.0) before the booking's day the button only links
+      id: 'link-before-day',
+      label: 'R70: link a booking before its day (not checked in)',
+      render: (r) => r.staffPortal.link(link({ arrives: false })),
+    },
+    {
+      // (bug cr-8-sit5-regression-4, DS-52) a name with one long word, and no phone
+      id: 'link-long-name',
+      label: 'DS-52: a long one-word name on the link page',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            booking: {
+              ...unlinked,
+              name:
+                lang === 'fa'
+                  ? 'سارا محمدحسینی‌نژادعبدالرحمانی'
+                  : 'Sample Mohammadzadehabdurakhmanov',
+              phone: '',
+            },
+          }),
+        ),
+    },
+    {
+      id: 'link-problem',
+      label: 'cr-8-T19: the booking is already linked (409)',
+      render: (r) =>
+        r.staffPortal.link(
+          link({ form: { token: '', values: {}, errors: [], problem: 'already_linked' } }),
+        ),
+    },
+    {
+      id: 'doctors',
+      label: 'cr-8-T19, S43: the doctors’ hours',
+      render: (r) =>
+        r.staffPortal.doctors(doctors({ token: '', values: {}, errors: [], problem: null })),
+    },
+    {
+      id: 'doctors-invalid',
+      label: 'cr-8-T19: hours refused (422)',
+      render: (r) =>
+        r.staffPortal.doctors(
+          doctors({
+            token: '',
+            // (contract 1.14.0) every field as typed, and the doctor the form was for.
+            values: {
+              doctor: '3',
+              sat_opens: '25:99',
+              sat_closes: '19:00',
+              fri_opens: '1600',
+              slot_minutes: '7',
+            },
+            errors: [
+              { field: 'sat_opens', code: 'invalid' },
+              { field: 'fri_closes', code: 'required' },
+              { field: 'slot_minutes', code: 'invalid' },
+            ],
+            problem: null,
+          }),
+        ),
+    },
+  ]
+}
+
+/** The ids a doctor's chrome is shown with: the pages a doctor may open (calendar.view and
+ *  patients.search), plus closures to show it holds no control. */
+const DOCTOR_PAGES = ['day', 'day-empty', 'requests', 'find', 'patients-none', 'week', 'closures']
+
+/** (cr-8-T14a) Every staff state in the portal chrome in `lang`: an assistant's (each state as
+ *  `portal-staff-<id>`), a doctor's (`portal-doctor-<id>`, criterion 2) and the admin's requests
+ *  page (`portal-admin-requests`, the admin's third requests tab). */
+export function portalStaffStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
+  const pick = (states: StaffState[], prefix: string, ids: string[]) =>
+    states.filter((x) => ids.some((id) => x.id === `${prefix}-${id}`))
+  return [
+    ...staffStates(config, portalStaffChrome(lang, 'assistant'), 'portal-staff'),
+    ...pick(
+      staffStates(config, portalStaffChrome(lang, 'drFerdousi'), 'portal-doctor'),
+      'portal-doctor',
+      DOCTOR_PAGES,
+    ),
+    ...pick(staffStates(config, portalStaffChrome(lang, 'admin'), 'portal-admin'), 'portal-admin', [
+      'requests',
+    ]),
+    ...recordStates(config, lang),
+    ...recordPageStates(config, lang),
+    ...visitStates(config, lang, 'assistant'),
+    ...visitStates(config, lang, 'drFerdousi'),
+    ...adminStates(config, lang),
+    ...adminStates2(config, lang),
+  ]
+}
+
+/** (cr-8-T40 part 1) The admin's home, users (filtered, refused filter, empty), new staff
+ *  account (and refused, and 409), and acting (and refused). */
+function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
+  const chrome = portalStaffChromeOf(lang, 'admin')()
+  const fa = lang === 'fa'
+  const dr: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const sec: StaffRef = {
+    id: 5,
+    name: fa ? 'منشی نمونه' : 'Sample Assistant',
+    role: 'assistant',
+    title: null,
+  }
+  const empty = { token: 'fixture-token-admin', values: {}, errors: [], problem: null }
+  const users: UserRowVM[] = [
+    {
+      // (1.18.0) the admin's own row: no close button, no "Work as them"
+      id: 1,
+      name: chrome.me.name,
+      role: 'admin',
+      title: null,
+      signIn: '90001',
+      email: chrome.me.signIn,
+      status: 'active',
+      linked: [],
+      createdAt: '2026-09-23T08:00:00Z',
+      lastSignInAt: '2026-12-12T08:00:00Z',
+    },
+    {
+      id: 3,
+      name: fa ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+      role: 'doctor',
+      title: 'optometrist',
+      // (bug cr-8-sit10-functional-4) a staff login signs in with its email, digits and all
+      signIn: 'optometrist2@example.com',
+      email: 'optometrist2@example.com',
+      status: 'must_change',
+      linked: [],
+      createdAt: '2026-12-05T08:00:00Z',
+      lastSignInAt: null,
+    },
+    {
+      id: 5,
+      name: sec.name,
+      role: 'assistant',
+      title: null,
+      signIn: '90005',
+      email: 'assistant@example.com',
+      status: 'active',
+      linked: [],
+      createdAt: '2026-09-23T08:00:00Z',
+      lastSignInAt: '2026-12-12T12:00:00Z',
+    },
+    {
+      id: 41,
+      name: fa ? 'مریم نمونه' : 'Maryam Sample',
+      role: 'patient',
+      title: null,
+      signIn: PATIENT_NUMBERS.adult,
+      email: 'patient@example.com',
+      status: 'locked',
+      linked: [PATIENT_NUMBERS.adult],
+      createdAt: '2026-10-04T08:00:00Z',
+      lastSignInAt: '2026-11-21T08:00:00Z',
+    },
+    {
+      id: 6,
+      name: fa ? 'منشی پیشین' : 'Former Assistant',
+      role: 'assistant',
+      title: null,
+      signIn: '90006',
+      email: '',
+      status: 'disabled',
+      linked: [],
+      createdAt: '2026-09-23T08:00:00Z',
+      lastSignInAt: '2026-11-21T08:00:00Z',
+    },
+  ]
+  const request: AdminRequestVM = {
+    id: 11,
+    kind: 'archive',
+    status: 'open',
+    raisedBy: { login: sec, actingAdmin: null },
+    at: '2026-12-11T08:40:00Z',
+    patient: {
+      id: 42,
+      number: PATIENT_NUMBERS.adult,
+      first: fa ? 'سارا' : 'Sara',
+      last: fa ? 'نمونه' : 'Sample',
+    },
+    otherPatient: null,
+    reason: fa ? 'بیمار دو بار حساب ساخته است.' : 'The patient made two accounts.',
+    rows: [],
+    reply: '',
+    history: [],
+    can: { decide: true },
+  }
+  const usersVM = (extra: Partial<AdminUsersVM> = {}): AdminUsersVM => ({
+    chrome,
+    rows: users,
+    page: 1,
+    pages: 3,
+    total: 124,
+    filter: {},
+    ...extra,
+  })
+  return [
+    {
+      id: 'admin-home',
+      label: 'cr-8-T40, S59: the admin home, open requests and tasks',
+      render: (r) =>
+        r.admin.home({
+          chrome,
+          openRequests: [
+            request,
+            {
+              ...request,
+              id: 12,
+              kind: 'general',
+              raisedBy: { login: dr, actingAdmin: null },
+              patient: null,
+            },
+          ],
+          counts: { admin: 1, doctor: 3, assistant: 2, patient: 214 },
+        }),
+    },
+    {
+      id: 'admin-home-empty',
+      label: 'cr-8-T40: no open request',
+      render: (r) =>
+        r.admin.home({
+          chrome,
+          openRequests: [],
+          counts: { admin: 1, doctor: 1, assistant: 1, patient: 0 },
+        }),
+    },
+    {
+      id: 'admin-users',
+      label: 'cr-8-T40, S60, DS-80: the users table, page 2 of 3',
+      render: (r) => r.admin.users(usersVM({ page: 2, filter: { role: 'assistant', q: '900' } })),
+    },
+    {
+      id: 'admin-users-refused',
+      label: 'cr-8-T40 (1.13.0): a created-from date that is not a date',
+      render: (r) =>
+        r.admin.users(
+          usersVM({
+            rows: [],
+            pages: 1,
+            total: 0,
+            filter: { from_year: '1405', from_month: '13', from_day: '40' },
+            errors: [{ field: 'from', code: 'invalid' }],
+          }),
+        ),
+    },
+    {
+      id: 'admin-users-password-refused',
+      label:
+        'bug cr-8-sit10-mobile-3 (1.18.0): "New password" from the users table without the tick (422)',
+      render: (r) =>
+        r.admin.users(
+          usersVM({
+            form: {
+              token: '',
+              values: { login: '5' },
+              errors: [{ field: 'checked', code: 'required' }],
+              problem: null,
+            },
+          }),
+        ),
+    },
+    {
+      id: 'admin-users-self',
+      label:
+        'bug cr-8-sit10-accessibility-1 (1.18.0): closing your own account is refused (409 self)',
+      render: (r) =>
+        r.admin.users(usersVM({ form: { token: '', values: {}, errors: [], problem: 'self' } })),
+    },
+    {
+      id: 'admin-users-last-admin',
+      label: 'bug cr-8-sit10-mobile-4 (1.18.0): the last active administrator (409 last_admin)',
+      render: (r) =>
+        r.admin.users(
+          usersVM({ form: { token: '', values: {}, errors: [], problem: 'last_admin' } }),
+        ),
+    },
+    {
+      id: 'admin-users-saved',
+      label:
+        'bug cr-8-sit10-regression-1 (1.18.0): back on the users page after closing an account',
+      render: (r) =>
+        r.admin.users(
+          usersVM({
+            chrome: { ...chrome, notice: 'saved' },
+            rows: users.map((u) => (u.id === 5 ? { ...u, status: 'disabled' } : u)),
+          }),
+        ),
+    },
+    {
+      id: 'admin-new-user',
+      label: 'cr-8-T40, S61, R56: a new staff account',
+      render: (r) => r.admin.newUser({ chrome, calendarsWithoutLogin: [dr], form: empty }),
+    },
+    {
+      id: 'admin-new-user-refused',
+      label: 'cr-8-T40: a new account without names, role or email',
+      render: (r) =>
+        r.admin.newUser({
+          chrome,
+          calendarsWithoutLogin: [],
+          form: {
+            ...empty,
+            errors: [
+              { field: 'name_fa', code: 'required' },
+              { field: 'name_en', code: 'required' },
+              { field: 'role', code: 'required' },
+              { field: 'email', code: 'required' },
+            ],
+          },
+        }),
+    },
+    {
+      id: 'admin-new-user-taken',
+      label: 'cr-8-T40 (409): the email belongs to another account',
+      render: (r) =>
+        r.admin.newUser({
+          chrome,
+          calendarsWithoutLogin: [],
+          form: {
+            ...empty,
+            values: {
+              name_fa: 'نمونه',
+              name_en: 'Sample',
+              role: 'assistant',
+              email: 'assistant@example.com',
+            },
+            problem: 'email_taken',
+          },
+        }),
+    },
+    {
+      id: 'admin-act',
+      label: 'cr-8-T40, R58: start acting as a user, with a reason',
+      render: (r) => r.admin.act({ chrome, users, form: empty }),
+    },
+    {
+      id: 'admin-act-one',
+      label:
+        'bug cr-8-c15-regression-1 (1.18.0): "Work as them" from a users row, that login chosen',
+      render: (r) =>
+        r.admin.act({
+          chrome,
+          users: users.filter((u) => u.id === 41),
+          form: { ...empty, values: { login: '41' } },
+        }),
+    },
+    {
+      id: 'admin-act-refused',
+      label: 'cr-8-T40, R58: no user and a short reason',
+      render: (r) =>
+        r.admin.act({
+          chrome,
+          users,
+          form: {
+            ...empty,
+            values: { reason: 'abc' },
+            errors: [
+              { field: 'login', code: 'required' },
+              { field: 'reason', code: 'too_short' },
+            ],
+          },
+        }),
+    },
+  ]
 }

@@ -258,7 +258,7 @@ export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string 
         <br />
         {`${t.reading.phone} `}
         <a href={telHref(config.office.phone)}>
-          <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+          <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
         </a>
         <LanguagesLine ctx={ctx} />
       </p>

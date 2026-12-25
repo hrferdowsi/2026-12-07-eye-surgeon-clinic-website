@@ -18,6 +18,7 @@ const ABROAD_KEY = 'CCCCCCCCCCCCCCCCCCCCCC'
 /** An address only the server answers, and the fixture it shows in the preview. */
 export const ROUTES = [
   [/^\/booking\/$/, state('booking')],
+  [/^\/booking\/routine\/$/, state('booking-routine')],
   [/^\/booking\/done\/[\w-]{22}\/$/, state('ticket')],
   [/^\/booking\/done\/[\w-]{22}\/visit\.ics$/, `/${STATES}/visit.ics`],
   [new RegExp(`^/request/done/${REQUEST_KEY}/$`), state('request-done')],
@@ -36,6 +37,20 @@ export const ROUTES = [
   [/^\/staff\/requests\/\d+\/edit\/$/, state('staff-edit-request')],
   [/^\/staff\/bookings\/\d+\/delete\/$/, state('staff-delete-booking')],
   [/^\/staff\/requests\/\d+\/delete\/$/, state('staff-delete-request')],
+]
+
+/** (cr-8-T9) Addresses only the server answers that have no fixture state to show: the sign-in
+ *  page, which every public footer links to (Arabic and Tajik footers to the English one, R50).
+ *  build.mjs writes a page at each that says so. When the gallery gets sign-in states, an entry
+ *  in ROUTES takes this one's place. */
+export const STAND_INS = [
+  [
+    '/sign-in/',
+    {
+      fa: { title: 'ورود بیماران', text: 'صفحهٔ ورود در این پیش‌نمایش نیست.' },
+      en: { title: 'Patient sign-in', text: 'The sign-in page is not part of this preview.' },
+    },
+  ],
 ]
 
 /** Addresses that take a POST only: where the server sends a GET (openapi.yaml, x-get-redirect;
@@ -57,6 +72,7 @@ export const MOVED = [['/cataract-lasik-glaucoma/lasik-prk/', '/laser-vision/las
  *  the answer when the answer has no address of its own). */
 export const NEXT = [
   [/^\/booking\/$/, () => `/booking/done/${VIEW_KEY}/`],
+  [/^\/booking\/routine\/$/, () => `/booking/done/${VIEW_KEY}/`],
   [/^\/request\/$/, () => `/request/done/${REQUEST_KEY}/`],
   [/^\/abroad\/request\/$/, () => `/request/done/${ABROAD_KEY}/`],
   [/^\/check\/$/, () => state('check-result')],
@@ -98,4 +114,4 @@ NOTE.tg = NOTE.en
 /** An address the preview's service worker must not list: a /preview/ path, or one only the
  *  server answers (booking, a done page or ticket, check, request, staff, the calendar file). */
 export const neverStored = (path) =>
-  /(^|\/)(preview|booking|done|check|request|staff)(\/|$)|visit\.ics$/.test(path)
+  /(^|\/)(preview|booking|done|check|request|staff|sign-in)(\/|$)|visit\.ics$/.test(path)

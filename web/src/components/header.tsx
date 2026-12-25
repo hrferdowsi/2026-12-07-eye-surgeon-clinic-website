@@ -193,7 +193,7 @@ export function Header({
           <a className="top__call" href={telHref(config.office.phone)}>
             <Icon name="phone" />
             <span className="vh">{`${t.call} `}</span>
-            <bdi>{formatPhone(config.office.phone, lang)}</bdi>
+            <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
           </a>
           <a className="btn btn--s top__book" href={bookHref(lang, reason)}>
             {t.book}
@@ -253,7 +253,9 @@ export function ActionBar({
     <nav className={late ? 'bar bar--late' : 'bar'} aria-label={t.callAndBook}>
       <a className="btn btn--line bar__call" href={telHref(config.office.phone)}>
         <span className="bar__lbl">{t.call}</span>
-        <bdi className="bar__num">{formatPhone(config.office.phone, lang)}</bdi>
+        <bdi dir="ltr" className="bar__num">
+          {formatPhone(config.office.phone, lang)}
+        </bdi>
       </a>
       <a className="btn" href={bookHref(lang, reason)}>
         <Icon name="calendar" />

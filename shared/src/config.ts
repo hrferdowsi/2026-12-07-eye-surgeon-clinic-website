@@ -36,6 +36,13 @@ export const RESERVED_PATHS = [
   'staff',
   'assets',
   'healthz',
+  // (cr-8) portal paths (openapi.yaml P1)
+  'portal',
+  'sign-in',
+  'sign-up',
+  'sign-out',
+  'password',
+  'session',
 ] as const
 
 export const PAGE_TYPES = [
@@ -74,6 +81,25 @@ function entry<T extends z.ZodType>(cls: 1 | 2, value: T) {
 function optional<T extends z.ZodType>(value: T) {
   return wrapper(3).pipe(value.nullable())
 }
+
+/** (cr-8) A configured list item: a stable key and its Persian and English names. */
+const keyed = z.strictObject({ key: areaId, fa: line, en: line })
+const keyedList = z
+  .array(keyed)
+  .refine((items) => new Set(items.map((i) => i.key)).size === items.length, {
+    error: 'keys must be unique',
+  })
+  .refine((items) => !items.some((i) => i.key === 'other' || i.key === 'none'), {
+    error: '`other` and `none` are added by the form, never configured',
+  })
+const PATHWAY_STAGES = [
+  'none',
+  'consultation',
+  'recommended',
+  'surgery_booked',
+  'operated',
+  'follow_up_done',
+] as const
 
 const photoSlot = z.union([
   z.literal('placeholder'),
@@ -237,6 +263,32 @@ const fields = z.strictObject({
       consent_confirmed: entry(2, z.boolean()),
     }),
   }),
+  // (cr-8) The clinic portal (contracts/content-and-config.md, "Change request cr-8").
+  portal: z.strictObject({
+    test_notice: entry(1, z.boolean()),
+    test_line: entry(1, coreText),
+    urgent_line: entry(
+      1,
+      coreText.refine((t) => t.fa.includes('{phone}') && t.en.includes('{phone}'), {
+        error: 'the urgent-problem line must hold {phone} in both languages',
+      }),
+    ),
+    routing: z.strictObject({ routine: entry(1, z.enum(['doctor', 'optometrist'])) }),
+    insurers: z.strictObject({ basic: entry(2, keyedList), supplementary: entry(2, keyedList) }),
+    provinces: entry(1, keyedList.pipe(z.array(keyed).length(31))),
+    hospitals: entry(2, keyedList),
+    follow_up_days: entry(2, z.array(z.int().min(1).max(365)).min(1)),
+    stage_lines: entry(2, z.partialRecord(z.enum(PATHWAY_STAGES), coreText)),
+    note_headings: entry(
+      1,
+      keyedList.refine((items) => items.some((i) => i.key === 'allergies'), {
+        error: 'note headings must include `allergies` (R73, the allergy mark)',
+      }),
+    ),
+    satisfaction_days: entry(1, z.int().min(1).max(60)),
+    satisfaction: entry(2, z.boolean()),
+    signup_daily_ceiling: entry(1, z.int().min(1)),
+  }),
 })
 
 /** A placeholder the release check refuses and the structured data never carries (D15). */
@@ -287,6 +339,8 @@ const schema = fields
 export type SiteConfig = z.output<typeof schema> & { sameAs: string[] }
 export type LocalText = z.output<typeof text>
 export type CoreText = z.output<typeof coreText>
+/** (cr-8) An insurer, province, hospital or note heading of `portal.*`. */
+export type KeyedItem = z.output<typeof keyed>
 
 /** Validates a parsed configuration tree (entries, not values). Throws one error naming every
  *  failing key, e.g. "config/site.yaml: doctor.name.value: Invalid input". */

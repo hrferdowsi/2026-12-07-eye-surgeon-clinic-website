@@ -1,7 +1,9 @@
-# Copy to .dev.vars for `npm run dev:worker` (wrangler dev --local). .dev.vars is git-ignored.
+# `npm run dev:worker` copies this to .dev.vars when there is none. .dev.vars is git-ignored.
 # Every value here is a public, obviously fake, local-only value (base64 of 32 bytes spelling
 # "local-only-not-a-secret"). Never reuse it anywhere else; the real secrets are Worker secrets
 # set by the user (deploy/CLOUDFLARE.md), never files.
 ENVIRONMENT=development
 CLIENT_HASH_KEY=bG9jYWwtb25seS1ub3QtYS1zZWNyZXQtMDAwMDAwMDA=
 STAFF_PASSWORD_KEY=bG9jYWwtb25seS1ub3QtYS1zZWNyZXQtMTExMTExMTE=
+# The password of every login in the local portal seed (standards 13g); local test data only.
+SEED_PASSWORD=bG9jYWwtb25seS1ub3QtYS1zZWNyZXQtc2VlZA==

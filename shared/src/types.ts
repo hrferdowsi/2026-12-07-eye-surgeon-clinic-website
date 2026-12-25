@@ -3,6 +3,16 @@
 // runtime parts listed at the end. The backend builds these view models; web/ renders them.
 // A view model carries data and codes, never a sentence: all wording is web's dictionary or
 // the configuration. Routes and statuses are in openapi.yaml.
+// (cr-8) The portal's types are in portal-types.ts; the changes to the types below are optional
+// fields until both sides adopt them (contracts/shared-types.ts, closing note of the cr-8 block).
+// The staff pages' `chrome` stays `StaffChromeVM` until web renders both chromes (cr-8-T14).
+import type {
+  PatientRowVM,
+  PortalChromeVM,
+  PortalFieldErrorCode,
+  PortalFieldName,
+  StaffRef,
+} from './portal-types.js'
 
 /** (cr-2) Every language a page, booking or request can have. `ALL_LANGS` lands in cr-2-T1. */
 export const ALL_LANGS = ['fa', 'en', 'ar', 'tg'] as const
@@ -34,9 +44,10 @@ export type FieldName =
   | 'slot' | 'name' | 'tel' | 'child' | 'age' | 'reason' | 'note' | 'source' | 'consent'
   | 'days' | 'country' | 'country_other' | 'via' | 'email' | 'ref'
   | 'user' | 'pass' | 'q' | 'date' | 'span' | 'from' | 'to' | 'free'
+  | PortalFieldName
 /** web/ maps (form, field, code) to one sentence; e.g. (booking, age, required) is state 06's
  *  "Write the child's age in years." */
-export type FieldErrorCode = 'required' | 'invalid' | 'too_short' | 'too_long'
+export type FieldErrorCode = 'required' | 'invalid' | 'too_short' | 'too_long' | PortalFieldErrorCode
 export interface FieldError { field: FieldName; code: FieldErrorCode }
 /** What was sent, to fill the form again. Never holds the trap field or a password. */
 export type FormValues = Partial<Record<FieldName, string | string[]>>
@@ -67,7 +78,10 @@ export interface DayVM {
 /** A Saturday-to-Friday week holding at least one office day inside the 45-day limit. */
 export interface WeekVM { days: DayVM[] }
 
-export type BookingProblem = 'taken' | 'token_reused' | 'phone_limit' | 'under_age' | 'failed'
+export type BookingProblem =
+  | 'taken' | 'token_reused' | 'phone_limit' | 'under_age' | 'failed'
+  /** (cr-8) `routine` on the main calendar (state 17); `routine_by_phone`: no routine times. */
+  | 'routine' | 'routine_by_phone'
 export interface BookingPageVM {
   /** `request_first`: the request form leads (design state 03). */
   mode: 'times' | 'request_first'
@@ -82,6 +96,11 @@ export interface BookingPageVM {
   }
   /** The request form on the same page (kind `call`). */
   request: FormState<'failed'>
+  /** (cr-8) Which page: `/booking/` (doctor 1) or `/booking/routine/`. Optional until cr-8-T17
+   *  and cr-8-T20 have both merged; absent means `main`. */
+  calendar?: 'main' | 'routine'
+  /** (cr-8) A doctor with the routine title has hours and free times (DS-71). */
+  routineBookable?: boolean
 }
 
 export interface TicketVM {
@@ -111,7 +130,14 @@ export type CheckVM =
   /** `form.values` holds `ref` and `tel` for the hidden fields of the cancel form. */
   | { step: 'result' | 'confirm' | 'cancelled'; ticket: TicketVM; canCancel: boolean; form: FormState<never> }
 
-export interface ErrorVM { status: 400 | 403 | 404 | 405 | 413 | 415 | 429 | 500 | 503 }
+/** (1.13.0, bug cr-8-sit4-accessibility-1; DS-59, R58) `chrome`: set on a 403 or 404 answered to a
+ *  signed-in session on a portal path (`/{plang}/staff/...`, `/{plang}/portal/...`,
+ *  `/{plang}/password/`), so the error page keeps the acting banner with "Stop", the sections and
+ *  "Sign out". Absent otherwise: the public error page. */
+export interface ErrorVM {
+  status: 400 | 403 | 404 | 405 | 413 | 415 | 429 | 500 | 503
+  chrome?: PortalChromeVM
+}
 
 // ---------- Staff pages (Persian only) ----------
 
@@ -156,6 +182,9 @@ export type DayRowVM =
   | { kind: 'closed'; closureId: number; startsAt: Instant; endsAt: Instant; note: string }
 export interface StaffDayVM {
   chrome: StaffChromeVM
+  /** (cr-8, optional until cr-8-T18 and cr-8-T19) The doctor shown; null: every doctor. */
+  doctor?: StaffRef | null
+  doctors?: StaffRef[]
   date: TehranDate
   today: TehranDate
   /** The day before and the day after, for the links; web/ does no date arithmetic. `next` is
@@ -168,6 +197,11 @@ export interface StaffDayVM {
    *  grid in their place, cancelled bookings after the row of their time. */
   rows: DayRowVM[]
   counts: { booked: number; free: number; unconfirmed: number }
+  /** (openapi 1.9.0, change request staff-409-problems; optional as every cr-8 addition to a cr-7
+   *  view model) Why a check-in, state change or move answered 409 with this page; null otherwise. */
+  problem?: 'not_booked' | 'already' | 'not_linked' | 'order' | 'taken' | null
+  /** (1.9.0) The "go to a date" form's errors (`year`, `month`, `day`: `invalid`) on its 422. */
+  form?: FormState<never>
 }
 export interface RequestRowVM {
   id: number
@@ -193,12 +227,22 @@ export interface RequestRowVM {
   bookingId: number | null
 }
 export interface StaffRequestsVM { chrome: StaffChromeVM; page: number; pages: number; total: number; items: RequestRowVM[] }
-export interface StaffFindVM { chrome: StaffChromeVM; form: FormState<never>; searched: boolean; bookings: BookingRowVM[]; requests: RequestRowVM[] }
+export interface StaffFindVM {
+  chrome: StaffChromeVM
+  form: FormState<never>
+  searched: boolean
+  bookings: BookingRowVM[]
+  requests: RequestRowVM[]
+  /** (cr-8, optional until cr-8-T10 and cr-8-T14) Patients found (R62); archived ones only when asked. */
+  patients?: PatientRowVM[]
+  archived?: boolean
+}
 export interface StaffConfirmVM {
   chrome: StaffChromeVM
   action: 'cancel' | 'delete'
   target: { kind: 'booking'; booking: BookingRowVM } | { kind: 'request'; request: RequestRowVM }
-  form: FormState<never>
+  /** (1.9.0) `linked`: a booking linked to a record cannot be deleted (409). */
+  form: FormState<'linked'>
 }
 export interface StaffEditVM {
   chrome: StaffChromeVM
@@ -212,9 +256,22 @@ export interface StaffBookingFormVM {
   /** Free grid times, grouped by day, when no slot is fixed or the fixed one was taken. */
   choices: DayVM[]
   requestId: number | null
-  form: FormState<'taken'>
+  /** (1.9.0) `routine`: a routine visit cannot be booked with doctor 1 (422, as on the public page). */
+  form: FormState<'taken' | 'routine'>
+  /** (cr-8, optional until cr-8-T17 and cr-8-T19) The calendar booked into, and the record booked for. */
+  doctor?: StaffRef
+  patient?: PatientRowVM | null
 }
-export interface ClosureVM { id: number; startsAt: Instant; endsAt: Instant; wholeDay: boolean; note: string; bookings: BookingRowVM[] }
+export interface ClosureVM {
+  id: number
+  startsAt: Instant
+  endsAt: Instant
+  wholeDay: boolean
+  note: string
+  bookings: BookingRowVM[]
+  /** (cr-8, optional until cr-8-T17 and cr-8-T19) null: the whole office. */
+  doctor?: StaffRef | null
+}
 export interface StaffClosuresVM { chrome: StaffChromeVM; items: ClosureVM[]; officeDays: TehranDate[]; form: FormState<never> }
 export interface StaffWeekVM {
   chrome: StaffChromeVM
