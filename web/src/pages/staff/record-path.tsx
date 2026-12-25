@@ -32,6 +32,9 @@ export function checkupName(
   w: VisitsDict,
   x: Pick<FollowUpVM, 'kind' | 'dueOn' | 'interval' | 'operatedOn'>,
   withDate: boolean,
+  /** (cr-9-T8, bug cr-9-functional-1) today's Tehran date (`StaffFollowUpsVM.today`); the
+   *  check-up's due date stands in only when an older answer leaves it out. */
+  today?: TehranDate,
 ): string {
   if (x.kind === 'requested') return w.path.kinds.requested
   const interval = x.interval ?? null
@@ -40,7 +43,7 @@ export function checkupName(
   const op = x.operatedOn ?? null
   if (!withDate || op === null) return name
   const yearOf = (d: TehranDate) => (s.lang === 'fa' ? jalaliOf(d).year : Number(d.slice(0, 4)))
-  const date = yearOf(op) === yearOf(x.dueOn) ? s.shortDay(instantOf(op)) : s.date(op)
+  const date = yearOf(op) === yearOf(today ?? x.dueOn) ? s.shortDay(instantOf(op)) : s.date(op)
   return w.path.ofOperation(name, date)
 }
 

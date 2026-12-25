@@ -50,7 +50,7 @@ export function StaffFollowUpsPage({ vm }: { vm: StaffFollowUpsVM }): ReactEleme
                   </span>
                   {x.patient.tel === null ? null : <Tel phone={x.patient.tel} />}
                   {/* (cr-9-T4, DS-90) which check-up, after the phone, with the operation's date */}
-                  <span>{checkupName(s, w, x, true)}</span>
+                  <span>{checkupName(s, w, x, true, vm.today)}</span>
                 </p>
                 {x.note === '' ? null : (
                   <p className="small">
