@@ -5,9 +5,10 @@ built pages as Workers static assets plus one Worker, `clinic`, on a D1 database
 `clinic`. The Node server and the Docker files (`deploy/RUNNING.md`) stay as the self-hosted
 target; this guide does not touch them.
 
-**Nothing has been deployed.** No agent runs the deploy workflow or any remote Wrangler command.
-Every step below is yours, once. The public site fits Cloudflare's free plan; the clinic portal
-needs Workers Paid ($5 a month, step 11).
+**The team deploys nothing.** No agent runs the deploy workflow or any remote Wrangler command:
+every release is started by you (GitHub, Actions, "deploy" shows the ones so far). The set-up
+steps below are yours, once. The public site fits Cloudflare's free plan; the clinic portal needs
+Workers Paid ($5 a month, step 11).
 
 Commands starting with `npx wrangler` or `npm run` are run on your Mac in the repository's
 `product/` folder after `npm ci`. Wrangler is installed with the project (version 4.176.1); no
@@ -118,10 +119,11 @@ The first admin is made on your Mac; every other staff login is then made by an 
 Do this after the deploy of step 4, which creates the database table the login goes into.
 
 1. Sign Wrangler in once: `npx wrangler login` (a browser window opens).
-2. **The site already has its password key** (`STAFF_PASSWORD_KEY`): it does if you stored one
-   for an earlier release, as the site you have now does. Copy your key file,
-   `backend/worker/.staff-key`, from where you kept it into the same place in this `product/`
-   folder. Only a site that has never had a key has no file to copy.
+2. **The live site, drferdousi.com, has its password key** (`STAFF_PASSWORD_KEY`) since
+   2026-12-25. It had none before that date. For the live site, do not make another one: on a new
+   Mac or in a fresh clone, copy your key file, `backend/worker/.staff-key`, from where you kept
+   it into the same place in this `product/` folder, then do item 3. Only a site that has never
+   had a key (a new set-up) has no file to copy: do item 4 in place of item 3.
 3. **With the key file in place**, create the login, in `product/`:
 
    ```
