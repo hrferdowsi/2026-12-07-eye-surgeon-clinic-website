@@ -5,9 +5,9 @@ import { ALL_LANGS, CORE_LANGS, type CoreLang, type Lang } from '@clinic/shared/
 
 export interface LangInfo {
   dir: 'rtl' | 'ltr'
-  /** The language's own name, in its own script (the language list, DS-32). */
+  /** The language's own name, in its own script (the language control, DS-94). */
   name: string
-  /** The page's word for "language": the language list's accessible name (DS-32). */
+  /** The page's word for "language": in the language control's accessible name (DS-94). */
   languageWord: string
   /** Digits of the page (R2, R41; manager decision 2): Persian on Persian pages, Latin elsewhere. */
   digits: 'persian' | 'latin'
@@ -22,7 +22,7 @@ export const LANG_INFO: Record<Lang, LangInfo> = {
   tg: { dir: 'ltr', name: 'Тоҷикӣ', languageWord: 'Забон', digits: 'latin', ogLocale: 'tg_TJ' },
 }
 
-/** The language list's fixed order, whatever the page's language (DS-32, MK-5). */
+/** The language panel's fixed order, whatever the page's language (DS-94, MK-5). */
 export const LIST_ORDER: readonly Lang[] = ALL_LANGS
 
 export function isCoreLang(lang: Lang): lang is CoreLang {

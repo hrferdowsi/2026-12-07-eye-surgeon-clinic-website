@@ -1,8 +1,8 @@
-// cr-4-5 regression: the always-visible language list (DS-32, replacing the cr-2 disclosure DS-3 and DS-4).
-// Every language the page exists in is on screen with nothing opened, each name in its own script, each a link
-// with lang, dir and hreflang to the same page in that language; the current one has aria-current; every name
-// is at least 44 px high and 24 px wide at 320 px too; no language button opens a panel; the home header is one
-// row; it all works with JavaScript off.
+// cr-4-5 regression, changed by cr-10-1 (DS-94) and cr-10-8 (DS-97): the header's one language control. With
+// nothing opened only the current language's name is on screen; the control's panel lists every language the page
+// exists in, each a link with lang, dir and hreflang to the same page in that language; the current one has
+// aria-current; the control and every name are at least 44 px high; the home header is one row; it all works with
+// JavaScript off. The patients' sign-in link is on screen beside it.
 import { expect, test, type Page } from '@playwright/test'
 import {
   CLANGS,
@@ -11,10 +11,12 @@ import {
   LIST_WIDTHS,
   alternates,
   box,
+  langControl,
   langLinks,
   lp,
   menuButton,
   must,
+  openLangs,
   type CLang,
 } from './cr4-support.js'
 
@@ -27,6 +29,7 @@ const TWO_LANGUAGE_PAGES: { name: string; path: (l: 'fa' | 'en') => string }[] =
 ]
 
 async function expectList(page: Page, current: CLang, expected: CLang[]) {
+  await openLangs(page)
   const links = langLinks(page)
   await expect(links).toHaveCount(expected.length)
   const alts = await alternates(page)
@@ -51,7 +54,7 @@ async function expectList(page: Page, current: CLang, expected: CLang[]) {
 }
 
 for (const lang of CLANGS) {
-  test(`DS-32 ${lang}: all four names are on screen on a key page with nothing opened, in order, each a link to the same page in its language`, async ({
+  test(`DS-94 ${lang}: the control opens to all four names on a key page, in order, each a link to the same page in its language`, async ({
     page,
   }) => {
     for (const p of KEY_PAGES) {
@@ -60,30 +63,45 @@ for (const lang of CLANGS) {
     }
   })
 
-  test(`DS-32 ${lang}: no language button opens a panel, and the menu is the only disclosure in the header`, async ({
+  test(`DS-94 ${lang}: closed, the control shows the current language only; Escape closes it with focus on it`, async ({
     page,
   }) => {
-    await page.goto(`${lp(lang)}/`)
-    await expect(page.locator('header details')).toHaveCount(1)
-    await expect(page.locator('header details.menu')).toHaveCount(1)
-    // Nothing that names a language is a button or a popup trigger.
-    await expect(
-      page.locator('header [aria-haspopup], nav.langs [aria-expanded], nav.langs button'),
-    ).toHaveCount(0)
-    await expect(page.locator('nav.langs details, nav.langs summary')).toHaveCount(0)
-    for (const code of CLANGS)
-      await expect(page.getByRole('link', { name: LANG_NAMES[code], exact: true })).toBeVisible()
+    for (const p of ['', 'office/']) {
+      await page.goto(`${lp(lang)}/${p}`)
+      await expect(page.locator('details.lang')).toHaveCount(1)
+      await expect(langControl(page)).toContainText(LANG_NAMES[lang])
+      for (const code of CLANGS)
+        await expect(langLinks(page).nth(CLANGS.indexOf(code))).toBeHidden()
+      await langControl(page).focus()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Tab')
+      await expect(langLinks(page).first()).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(langLinks(page).first()).toBeHidden()
+      await expect(langControl(page)).toBeFocused()
+    }
   })
 
   for (const width of LIST_WIDTHS) {
-    test(`DS-32 ${lang} at ${String(width)} px: every name is at least 44 px high and 24 px wide and fits the screen; the home header is one row`, async ({
+    test(`DS-94 ${lang} at ${String(width)} px: the control and every name are at least 44 px high and fit the screen, the sign-in link too; the home header is one row`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 700 })
       await page.goto(`${lp(lang)}/`)
+      const rows: { top: number; bottom: number }[] = []
+      for (const [what, loc] of [
+        ['the language control', langControl(page)],
+        ['the sign-in link', page.locator('.top__signin')],
+      ] as const) {
+        const b = await box(loc, what)
+        expect(b.height, what).toBeGreaterThanOrEqual(44)
+        expect(b.x, what).toBeGreaterThanOrEqual(0)
+        expect(b.x + b.width, what).toBeLessThanOrEqual(width)
+        rows.push({ top: b.y, bottom: b.y + b.height })
+      }
+      await openLangs(page)
       const links = langLinks(page)
       await expect(links).toHaveCount(4)
-      const rows: { top: number; bottom: number }[] = []
       for (let i = 0; i < 4; i++) {
         const b = await box(links.nth(i), `link ${String(i)}`)
         expect(b.height, `link ${String(i)} height`).toBeGreaterThanOrEqual(44)
@@ -92,9 +110,8 @@ for (const lang of CLANGS) {
         expect(b.x + b.width, `link ${String(i)} inside the screen (right)`).toBeLessThanOrEqual(
           width,
         )
-        rows.push({ top: b.y, bottom: b.y + b.height })
       }
-      // One row: every language link and the menu button share a line, the header is no taller than a row of
+      // One row: the control, the sign-in link and the menu button share a line, the header is no taller than a row of
       // 44 px controls with padding, and the page does not scroll sideways.
       const m = await box(menuButton(page), 'the menu button')
       const all = [...rows, { top: m.y, bottom: m.y + m.height }]
@@ -112,7 +129,7 @@ for (const lang of CLANGS) {
     })
   }
 
-  test(`DS-32 ${lang}: with JavaScript off the whole list is still on screen and each link works`, async ({
+  test(`DS-94 ${lang}: with JavaScript off the control opens and each link works`, async ({
     browser,
     baseURL,
   }) => {
@@ -136,7 +153,7 @@ for (const lang of CLANGS) {
 
 for (const lang of ['fa', 'en'] as const) {
   for (const spec of TWO_LANGUAGE_PAGES) {
-    test(`DS-32 ${lang}: ${spec.name} lists the two languages it exists in and no others`, async ({
+    test(`DS-94 ${lang}: ${spec.name} lists the two languages it exists in and no others`, async ({
       page,
     }) => {
       await page.goto(spec.path(lang))
@@ -147,7 +164,7 @@ for (const lang of ['fa', 'en'] as const) {
   }
 }
 
-test('DS-32: the privacy page lists exactly the languages it exists in (its hreflang alternates), in order', async ({
+test('DS-94: the privacy page lists exactly the languages it exists in (its hreflang alternates), in order', async ({
   page,
 }) => {
   for (const lang of CLANGS) {
@@ -159,16 +176,14 @@ test('DS-32: the privacy page lists exactly the languages it exists in (its href
   }
 })
 
-test('DS-32: choosing a language from the list opens that language and the choice leaves the other pages unchanged', async ({
+test('DS-94: choosing a language from the panel opens that language and the choice leaves the other pages unchanged', async ({
   page,
 }) => {
   await page.goto('/office/')
+  await openLangs(page)
   await page.getByRole('link', { name: LANG_NAMES.tg, exact: true }).click()
   await expect(page).toHaveURL(/\/tg\/office\/$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'tg')
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr')
-  await expect(page.getByRole('link', { name: LANG_NAMES.tg, exact: true })).toHaveAttribute(
-    'aria-current',
-    'true',
-  )
+  await expect(langLinks(page).nth(3)).toHaveAttribute('aria-current', 'true')
 })

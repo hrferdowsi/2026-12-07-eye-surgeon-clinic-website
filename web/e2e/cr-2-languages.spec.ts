@@ -1,7 +1,7 @@
 // cr-2-T6 in the browser: the Arabic and Tajik key pages pass the page checks (axe at 360 and
 // 1280 px, no sideways scroll, reduced motion, no script); the header one row at 320 and 360 px
 // (DS-6, amended in cr-4); which pages download the Tajik font files (DS-8). The cr-2 switch
-// (DS-3, DS-4) is retired in cr-4; the language list is in languages.spec.ts (DS-32).
+// (DS-3, DS-4) is retired in cr-4; the language control is in languages.spec.ts (DS-94).
 import { paths, type Lang } from '@clinic/shared'
 import { testConfig } from '@clinic/shared/fixtures'
 import { expect, test, type Page } from '@playwright/test'
@@ -27,7 +27,7 @@ for (const lang of ['ar', 'tg'] as const)
     })
 
 // (cr-4-5) The four-language switch of DS-3 and DS-4 is retired, and its tests with it: the
-// language list that replaces it is tested in languages.spec.ts (DS-32).
+// language control that replaced it is tested in languages.spec.ts (DS-94).
 
 for (const lang of ['ar', 'tg'] as const)
   for (const width of [320, 360])
@@ -58,7 +58,7 @@ for (const lang of ['ar', 'tg'] as const)
       expect(rows).toEqual({ stripFirst: true, oneRow: true, inside: true, roleShown: false })
     })
 
-/** The font files a page downloads, with the language list on screen (its names are in other
+/** The font files a page downloads, with the language panel open (its names are in other
  *  scripts). */
 async function fontsLoaded(page: Page, path: string): Promise<{ url: string; bytes: number }[]> {
   const fonts: { url: string; bytes: number }[] = []
@@ -68,14 +68,15 @@ async function fontsLoaded(page: Page, path: string): Promise<{ url: string; byt
   })
   await page.setViewportSize({ width: 360, height: 640 })
   await page.goto(`${baseUrl('sample')}${path}`)
-  await expect(page.locator('.langs a').first()).toBeVisible()
+  await page.locator('.lang > summary').click()
+  await expect(page.locator('.lang__panel a').first()).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   await page.waitForLoadState('networkidle')
   return fonts
 }
 
 for (const path of ['/', '/en/', '/ar/', '/ar/office/'])
-  test(`DS-8: ${path} does not download the Tajik font files, with «Тоҷикӣ» in the language list`, async ({
+  test(`DS-8: ${path} does not download the Tajik font files, with «Тоҷикӣ» in the open language panel`, async ({
     page,
   }) => {
     const fonts = await fontsLoaded(page, path)

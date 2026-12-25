@@ -161,8 +161,8 @@ html:is([lang='en'], [lang='tg']) .bar__num {
 }
 
 /* ---------- (cr-2) Arabic and Tajik (DS-5 to DS-9) ---------- */
-/* (cr-4-5) the four-language switch of DS-3 and DS-4 is retired; the language list (DS-32) is at
-   the end of this file. */
+/* (cr-4-5) the four-language switch of DS-3 and DS-4 is retired; the language control (DS-94) is
+   further down this file. */
 /* DS-6: Arabic and Tajik role lines are long; under 48rem the header's brand is the mark and the
    name only (the role is on the home page and in the title), so the header stays one row. The
    mockup's 10rem basis for the Arabic brand is not added, for the reason given above for English
@@ -170,6 +170,14 @@ html:is([lang='en'], [lang='tg']) .bar__num {
 @media (max-width: 47.99rem) {
   html:is([lang='ar'], [lang='tg']) .brand span span {
     display: none;
+  }
+}
+/* (DS-94, header row) The Tajik name is the longest. From 48 to 60rem, beside the phone number, the
+   booking button and the menu, it had 1.4 px to spare on one line at 768 px, and lost it to another
+   platform's rounding: the row then grew to 75 px. A step smaller, as on small phones, it has 16. */
+@media (min-width: 48rem) and (max-width: 59.99rem) {
+  html[lang='tg'] .top .brand b {
+    font-size: 0.9375rem;
   }
 }
 /* M1, BA-9: their names and role lines run longer, so under 60rem the fellowship line follows
@@ -289,81 +297,161 @@ html[lang='tg'] .addr-fa__text {
 }
 
 /* ---------- change request cr-4 (design/src/site.css, "(cr-4)") ---------- */
-/* (cr-4-5, DS-32) The language list: every language the page exists in, always on screen; the
-   current one in cream, bold, with an ochre line under it (never colour alone). On the home page
-   it sits in the header's row; on every other page in a strip above the header. It is a list of
-   links: nothing opens, nothing can stay open. A name is drawn by the page's own served fonts
-   where they draw its script, and otherwise by the system font (.sys in base.css; header.tsx,
-   DRAWN_BY_PAGE_FONT), not by the design's per-language faces, so the list never downloads
-   another language's font file (DS-8). */
-.langs {
-  display: flex;
-  flex-wrap: wrap;
+/* (cr-10-1, DS-94) The language control: a globe and the current language's name; its panel lists
+   the languages the page exists in. (cr-10-8, DS-97) Beside it the patients' sign-in link, plain
+   text. On the home page both sit in the header's row; on every other page in a strip above the
+   header. A name is drawn by the page's own served fonts where they draw its script, and
+   otherwise by the system font (.sys in base.css; header.tsx, DRAWN_BY_PAGE_FONT), so the panel
+   never downloads another language's font file (DS-8). */
+.lang {
+  position: relative;
+  /* (bug cr-10-accessibility-1, WCAG 1.4.4) Only with text enlarged past 20 px, by the browser or
+     by the page, on a screen under 768 px: the control takes a line of its own from the gutter,
+     so its panel starts there too and stays on screen. Otherwise 0. */
+  min-width: clamp(0px, min((1rem - 20px) * 999, (768px - 100vw) * 999), 100%);
+}
+.lang > summary,
+.top__signin {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  min-width: 0;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border-radius: 10px;
+  color: var(--on-dark);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.5;
+  text-decoration: none;
   white-space: nowrap;
 }
-.langs > .icon {
+.lang > summary {
+  position: relative;
+  z-index: 2;
+  list-style: none;
+  cursor: pointer;
+}
+.lang > summary::-webkit-details-marker {
+  display: none;
+}
+.lang[open] > summary {
+  background: rgb(250 244 234 / 0.14);
+}
+/* A tap anywhere outside the panel lands on the button and closes it, without script; no colour,
+   because four names need no scrim. */
+.lang[open] > summary::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  cursor: default;
+}
+:is(.lang > summary, .top__signin) .icon {
+  flex: none;
   width: 18px;
   height: 18px;
   color: var(--ochre);
-  margin-inline-end: 4px;
 }
-.langs ul {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-}
-.langs a {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  min-width: 44px;
-  padding-inline: 8px;
-  border-radius: 10px;
-  text-decoration: none;
-  font-size: 0.9375rem;
-  line-height: 1.5;
-  font-weight: 500;
+.lang > summary .icon:last-child {
+  width: 14px;
+  height: 14px;
   color: var(--on-dark-2);
 }
-.langs a[aria-current] {
-  color: var(--on-dark);
+.lang[open] > summary .icon:last-child {
+  transform: rotate(180deg);
+}
+.lang__panel {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  inset-inline-start: 0;
+  /* 11rem at the default size; larger text widens it by what the names need, no more */
+  min-width: min(11rem, 176px);
+  max-width: calc(100vw - 2 * var(--gut));
+  padding: 6px;
+  border-radius: var(--r);
+  background: var(--sheet);
+  color: var(--ink);
+  --focus: var(--ink);
+  box-shadow: var(--shadow-2);
+}
+.lang__panel a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  font-size: 1rem;
+  line-height: 1.5;
+  text-decoration: none;
+}
+.lang__panel a[aria-current] {
+  background: var(--leaf-wash);
   font-weight: 700;
 }
-.langs a[aria-current]::after {
-  content: '';
-  position: absolute;
-  inset-inline: 8px;
-  bottom: 8px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--ochre);
+.lang__panel .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--leaf-700);
+}
+.top__en {
+  padding: 3px 5px;
+  border: 1px solid rgb(250 244 234 / 0.5);
+  border-radius: 5px;
+  color: var(--on-dark-2);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.04em;
 }
 @media (hover: hover) {
-  .langs a:hover {
+  .lang > summary:hover,
+  .top__signin:hover {
     background: rgb(250 244 234 / 0.14);
-    color: var(--on-dark);
+  }
+  .lang__panel a:not([aria-current]):hover {
+    background: var(--cream-2);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lang > summary .icon:last-child {
+    transition: transform 160ms var(--ease-out);
+  }
+  .lang[open] > .lang__panel {
+    animation: lang-in 140ms var(--ease-out);
+  }
+  @keyframes lang-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
   }
 }
 .langbar {
   position: relative;
-  z-index: 20;
   background: var(--leaf-900);
   border-block-end: 1px solid rgb(250 244 234 / 0.16);
 }
+.langbar .lang[open] {
+  /* Over the header (35) only while its panel is open, so the open menu's scrim covers the strip
+     and a tap there closes the menu (DS-35 a). */
+  z-index: 36;
+}
 .langbar__in {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   width: min(100% - 2 * var(--gut), 88rem);
   margin-inline: auto;
 }
-/* Home, phone: the list shares the header's row with the mark and the menu button, which shows
-   its icon alone (its word stays its accessible name). */
+/* Phone: on the home page the language control and the sign-in link share the header's row with the
+   mark and the menu button, which shows its icon alone (its word stays its accessible name). In
+   Tajik the sign-in words do not fit beside them: the icon and the "EN" tag show, and the words
+   stay the link's name. */
 @media (max-width: 29.99rem) {
   .top--over .menu summary span {
     position: absolute;
@@ -378,16 +466,39 @@ html[lang='tg'] .addr-fa__text {
   .top--over .menu summary {
     padding-inline: 10px;
   }
-  .langs > .icon {
-    display: none;
-  }
-  .langs a {
-    padding-inline: 5px;
-    min-width: 0;
+  .lang > summary,
+  .top__signin {
+    gap: 5px;
+    padding-inline: 8px;
     font-size: 0.875rem;
   }
-  .langs a[aria-current]::after {
-    inset-inline: 5px;
+  .lang > summary .icon:last-child {
+    display: none;
+  }
+  /* With the short sign-in link beside it, the Tajik control stands so near the end that a panel
+     from its start edge would pass a 320 px screen: in the strip the panel ends at the gutter. */
+  html[lang='tg'] .langbar .lang {
+    position: static;
+  }
+  html[lang='tg'] .langbar .lang__panel {
+    inset-inline: auto 0;
+  }
+  html[lang='tg'] .top__signin-w {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* The Tajik home row holds the words, the mark, the language and the menu only from 556 px. */
+@media (max-width: 39.99rem) {
+  html[lang='tg'] .top--over .top__signin-w {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 @media (max-width: 22.49rem) {
@@ -404,7 +515,7 @@ html[lang='tg'] .addr-fa__text {
     min-height: 52px;
   }
   .langbar ~ main .phead {
-    padding-block: 0 calc(var(--r-l) + 15px);
+    padding-block: 0 15px;
   }
   .langbar ~ main .phead .crumbs {
     margin-block-end: -12px;
@@ -415,13 +526,13 @@ html[lang='tg'] .addr-fa__text {
   }
 }
 @media print {
-  .langs,
+  .lang,
   .langbar,
   .langnote {
     display: none !important;
   }
 }
-/* (cr-4-7, DS-33) The note under the list on a home page whose language the root took from the
+/* (cr-4-7, DS-33) The note under the header's row on a home page whose language the root took from the
    browser. Served in the page and hidden; shown only by the class the inlined `seen` script puts
    on <html> before paint (so without script it never shows). It lies over the top of the
    photograph under the header's row at the end side, out of the flow, so it moves nothing. */
@@ -447,12 +558,12 @@ html[lang='tg'] .addr-fa__text {
 .autolang .langnote {
   display: flex;
 }
-/* (bug cr-4-sit2-accessibility-1, WCAG 2.4.11) While the menu is open the note is not shown, so
-   it never lies over the panel's first links; it shows again when the menu closes. The note is
-   the `details`' next sibling, so no `:has()` is needed and every browser of the table has it.
+/* (bug cr-4-sit2-accessibility-1, WCAG 2.4.11; DS-94) While the menu or the language panel is open the note is not shown, so
+   it never lies over the panel's first links; it shows again when they close. The note is
+   a later sibling of both `details`, so no `:has()` is needed and every browser of the table has it.
    Its state (the class on <html>, the session key) is untouched: it still ends only by its close
    button or a language link. */
-.menu[open] ~ .langnote {
+:is(.lang, .menu)[open] ~ .langnote {
   display: none;
 }
 .langnote > span {

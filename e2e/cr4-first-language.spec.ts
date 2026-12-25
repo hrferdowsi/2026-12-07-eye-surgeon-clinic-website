@@ -8,7 +8,9 @@ import { allSitemapPaths } from './cr3-support.js'
 import {
   CLANGS,
   LANG_NAMES,
+  langControl,
   langLinks,
+  openLangs,
   lp,
   must,
   stored,
@@ -230,6 +232,7 @@ test('BA-28, MK-23: choosing Persian on the English home is remembered; a new br
   try {
     const page = await first.newPage()
     expect(await openRoot(page)).toBe('/en/')
+    await openLangs(page)
     await langLinks(page).filter({ hasText: LANG_NAMES.fa }).click()
     await expect(page).toHaveURL(/\/$/)
     const kept = await stored(page)
@@ -270,6 +273,7 @@ test('BA-28: choosing Arabic then opening / shows Arabic; the choice beats the b
   try {
     const page = await ctx.newPage()
     expect(await openRoot(page)).toBe('/en/')
+    await openLangs(page)
     await langLinks(page).filter({ hasText: LANG_NAMES.ar }).click()
     await expect(page).toHaveURL(/\/ar\/$/)
     expect(await openRoot(page)).toBe('/ar/')
@@ -333,6 +337,7 @@ test('MK-24, BA-28: public pages set no cookie; the browser holds only `lang` (a
     await page.goto('/tg/office/')
     await page.goto('/privacy/')
     await page.goto('/en/')
+    await openLangs(page)
     await langLinks(page).filter({ hasText: LANG_NAMES.tg }).click()
     await expect(page).toHaveURL(/\/tg\/$/)
     kept = await stored(page)
@@ -439,7 +444,7 @@ const NOTE: Record<
 
 for (const lang of ['en', 'ar', 'tg'] as const) {
   for (const width of [320, 360, 768, 1280]) {
-    test(`DS-33 (${lang}, ${String(width)} px): the note shows in its language under the language list, with a 44 px close button that has a name, and nothing overflows`, async ({
+    test(`DS-33 (${lang}, ${String(width)} px): the note shows in its language under the language control, with a 44 px close button that has a name, and nothing overflows`, async ({
       browser,
       baseURL,
     }) => {
@@ -463,8 +468,8 @@ for (const lang of ['en', 'ar', 'tg'] as const) {
         const b = must(await button.boundingBox(), 'the close button box')
         expect(b.width).toBeGreaterThanOrEqual(44)
         expect(b.height).toBeGreaterThanOrEqual(44)
-        // Directly under the language list, inside the viewport.
-        const list = must(await page.locator('nav.langs').boundingBox(), 'the language list box')
+        // Directly under the language control, inside the viewport.
+        const list = must(await langControl(page).boundingBox(), 'the language control box')
         const nb = must(await note.boundingBox(), 'the note box')
         expect(nb.y).toBeGreaterThanOrEqual(list.y + list.height - 1)
         expect(nb.x).toBeGreaterThanOrEqual(-0.5)
@@ -591,6 +596,7 @@ test('DS-33: following any language link ends the note and remembers that langua
     const page = await ctx.newPage()
     expect(await openRoot(page)).toBe('/en/')
     await expect(page.locator('#langnote')).toBeVisible()
+    await openLangs(page)
     await langLinks(page).filter({ hasText: LANG_NAMES.tg }).click()
     await expect(page).toHaveURL(/\/tg\/$/)
     await expect(page.locator('#langnote')).toBeHidden()
@@ -606,7 +612,7 @@ test('DS-33: following any language link ends the note and remembers that langua
   }
 })
 
-test('DS-33: the close button hides the note, keeps the page language, remembers it, and returns focus to the current language', async ({
+test('DS-33: the close button hides the note, keeps the page language, remembers it, and returns focus to the language control', async ({
   browser,
   baseURL,
 }) => {
@@ -618,7 +624,7 @@ test('DS-33: the close button hides the note, keeps the page language, remembers
     await button.focus()
     await page.keyboard.press('Enter')
     await expect(page.locator('#langnote')).toBeHidden()
-    await expect(langLinks(page).filter({ hasText: LANG_NAMES.en })).toBeFocused()
+    await expect(langControl(page)).toBeFocused()
     const kept = await stored(page)
     expect((JSON.parse(must(kept.local.lang, 'lang')) as { code: string }).code).toBe('en')
     await page.goto('/')

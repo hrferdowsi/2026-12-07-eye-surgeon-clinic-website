@@ -1,18 +1,19 @@
 // Header of every public page (design-spec "What is on each screen", Header): skip link, mark
 // (with the name and role off the home page), call and book, and the menu in a native `details`,
 // which works without script. (cr-3, DS-28) The row of page links is retired: the menu is the
-// header's one navigation, in every language at every width. (cr-4-5, DS-32) The cr-2 language
-// disclosure and single word (DS-3, DS-4) are retired: the language list is always on screen, in
-// the header's row on the home page and in a strip above the header on every other page.
+// header's one navigation, in every language at every width. (cr-10-1, DS-94) The languages are
+// one control that opens a panel, and (cr-10-8, DS-97) the patients' sign-in link is always on
+// screen: both in the header's row on the home page and in a strip above the header on every
+// other page.
 // (cr-4-4, DS-35) The menu's scrim is its button's own pseudo-element, so a tap outside the panel
 // closes it without script; site.js adds Escape, focus leaving the panel and following a link.
 // (cr-4-2, DS-34) The panel is grouped: the area groups (six since cr-6-4), each headed by the area's drawing and
 // name with its topics under it (Persian and English), then the clinic links with their icons.
-import { paths, type Lang } from '@clinic/shared/core'
+import { paths, portalPaths, type Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { formatPhone, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
-import { LANG_INFO, langsOf, type Alternates } from '../i18n/langs.js'
+import { isCoreLang, LANG_INFO, langsOf, type Alternates } from '../i18n/langs.js'
 import { menu, type ClinicItem, type MenuArea, type PageContext } from './context.js'
 import { Mark, Sketch } from './drawings.js'
 import { Icon } from './icons.js'
@@ -87,16 +88,9 @@ function ClinicLink({ item, current }: { item: ClinicItem; current?: string }): 
   )
 }
 
-/** (cr-4-5, DS-32) The language list: every language the page exists in, always on screen, in
- *  the fixed order fa, en, ar, tg (four on a key page, Persian and English on any other). Each
- *  name is a plain link to the same page in that language, in its own `lang`, `dir` and
- *  `hreflang`; the current one is a link to the page itself with `aria-current="true"`. Nothing
- *  opens, so nothing can stay open over the menu (DS-35 e). `lang` marks a link as "another
- *  language". */
-
 /** The names a page's own served fonts draw (BA-12, DS-8): Vazirmatn draws Arabic script, the
  *  Arabic page adds Atkinson for Latin, the Tajik page's Noto Sans draws Latin and Cyrillic. Any
- *  other name is set in the system font (`sys`, F9), so the list never downloads another
+ *  other name is set in the system font (`sys`, F9), so the panel never downloads another
  *  language's font file for one word (DS-8; section 10's font row). */
 const DRAWN_BY_PAGE_FONT: Record<Lang, readonly Lang[]> = {
   fa: ['fa', 'ar'],
@@ -105,14 +99,22 @@ const DRAWN_BY_PAGE_FONT: Record<Lang, readonly Lang[]> = {
   tg: ['en', 'tg'],
 }
 
-const linkClass = (page: Lang, name: Lang): string | undefined =>
-  name === page ? undefined : DRAWN_BY_PAGE_FONT[page].includes(name) ? 'lang' : 'lang sys'
-
-export function LangList({ lang, languages }: { lang: Lang; languages: Alternates }): ReactElement {
+/** (cr-10-1, DS-94) The language control: a native `details` whose button is the globe and the
+ *  current language's own name. Its panel lists every language the page exists in, in the fixed
+ *  order fa, en, ar, tg (four on a key page, Persian and English on any other), each a plain link
+ *  to the same page in that language. A tap outside closes it without script (the button's
+ *  pseudo-element, as the menu's scrim); `name` keeps it and the menu from being open together. */
+export function LangMenu({ lang, languages }: { lang: Lang; languages: Alternates }): ReactElement {
+  const here = LANG_INFO[lang]
   return (
-    <nav className="langs" aria-label={LANG_INFO[lang].languageWord}>
-      <Icon name="globe" />
-      <ul>
+    <details className="lang" name="top">
+      <summary>
+        <Icon name="globe" />
+        <span className="vh">{`${here.languageWord}: `}</span>
+        <span>{here.name}</span>
+        <Icon name="down" />
+      </summary>
+      <ul className="lang__panel">
         {langsOf(languages).map((l) => (
           <li key={l}>
             <a
@@ -120,15 +122,40 @@ export function LangList({ lang, languages }: { lang: Lang; languages: Alternate
               lang={l}
               dir={LANG_INFO[l].dir}
               hrefLang={l}
-              className={linkClass(lang, l)}
+              className={DRAWN_BY_PAGE_FONT[lang].includes(l) ? undefined : 'sys'}
               aria-current={l === lang ? 'true' : undefined}
             >
               {LANG_INFO[l].name}
+              {l === lang ? <Icon name="check" /> : null}
             </a>
           </li>
         ))}
       </ul>
-    </nav>
+    </details>
+  )
+}
+
+/** (cr-10-8, DS-97) "Patient sign-in" in the header of every public page. Arabic and Tajik lead to
+ *  the English page: the accessible name says so in the page's words, the "EN" tag to the eye. */
+function SignIn({ lang }: { lang: Lang }): ReactElement {
+  const label = dict(lang).nav.signIn
+  const cut = label.indexOf(' (')
+  const english = !isCoreLang(lang)
+  return (
+    <a
+      className="top__signin"
+      href={portalPaths.signIn(isCoreLang(lang) ? lang : 'en')}
+      hrefLang={english ? 'en' : undefined}
+    >
+      <Icon name="signin" />
+      <span className="top__signin-w">{cut < 0 ? label : label.slice(0, cut)}</span>
+      {cut < 0 ? null : <span className="vh">{label.slice(cut)}</span>}
+      {english ? (
+        <span className="top__en" lang="en" dir="ltr" aria-hidden="true">
+          EN
+        </span>
+      ) : null}
+    </a>
   )
 }
 
@@ -167,12 +194,13 @@ export function Header({
       <a className="skip" href="#main">
         {t.skip}
       </a>
-      {/* DS-32: on every page but the home page the list is a strip above the header, so it is
-          the first Tab stop after the skip link. */}
+      {/* DS-94, DS-97: on every page but the home page the language control and the sign-in link
+          are a strip above the header, the first Tab stops after the skip link. */}
       {home ? null : (
         <div className="langbar on-dark">
           <div className="langbar__in">
-            <LangList lang={lang} languages={languages} />
+            <LangMenu lang={lang} languages={languages} />
+            <SignIn lang={lang} />
           </div>
         </div>
       )}
@@ -189,16 +217,17 @@ export function Header({
               </span>
             </a>
           )}
-          {home ? <LangList lang={lang} languages={languages} /> : null}
+          {home ? <LangMenu lang={lang} languages={languages} /> : null}
           <a className="top__call" href={telHref(config.office.phone)}>
             <Icon name="phone" />
             <span className="vh">{`${t.call} `}</span>
             <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
           </a>
+          {home ? <SignIn lang={lang} /> : null}
           <a className="btn btn--s top__book" href={bookHref(lang, reason)}>
             {t.book}
           </a>
-          <details className="menu">
+          <details className="menu" name="top">
             <summary>
               <Icon name="menu" />
               <span>{t.menu}</span>

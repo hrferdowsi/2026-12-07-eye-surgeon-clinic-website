@@ -468,7 +468,8 @@ test('cr-4-9 (T8), storage refused: with local and session storage throwing, `/`
     await expect(page).toHaveURL(/\/ar\/$/)
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.locator('#langnote')).toBeHidden()
-    await page.locator('nav.langs a[hreflang="en"]').click()
+    await page.locator('details.lang > summary').click()
+    await page.locator('.lang__panel a[hreflang="en"]').click()
     await expect(page).toHaveURL(/\/en\/$/)
     expect(errors).toEqual([])
   } finally {

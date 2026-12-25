@@ -135,16 +135,15 @@ describe('BA-5, BA-6: Arabic and Tajik key pages from the existing templates', (
     }
   })
 
-  it('DS-32 (cr-4-5): a page in Persian and English only lists those two in the strip above the header, nothing that opens', () => {
+  it('DS-94 (cr-10-1): on a page in Persian and English only the language control, in the strip above the header, lists those two', () => {
     for (const [path, lang] of [
       ['/strabismus/children/', 'fa'],
       ['/en/strabismus/children/', 'en'],
       ['/articles/', 'fa'],
     ] as const) {
       const page = html(path)
-      expect(page, path).not.toContain('<details class="langs"')
       const strip =
-        /<div class="langbar on-dark"><div class="langbar__in">(<nav class="langs"[\s\S]*?<\/nav>)<\/div><\/div><header/.exec(
+        /<div class="langbar on-dark"><div class="langbar__in">(<details class="lang"[\s\S]*?<\/details>)<a class="top__signin"[\s\S]*?<\/a><\/div><\/div><header/.exec(
           page,
         )?.[1] ?? ''
       const links = [
@@ -270,8 +269,11 @@ describe('BA-10, MK-10, D18: links on Arabic and Tajik pages', () => {
     for (const lang of ['ar', 'tg'] as const) {
       let english = 0
       for (const p of pagesIn(lang)) {
-        // The language list (DS-32) is the one place a page links to its other languages.
-        const page = html(p.path).replace(/<nav class="langs"[\s\S]*?<\/nav>/, '')
+        // The language control (DS-94) is the one place a page links to its other languages.
+        const page = html(p.path)
+          .replace(/<details class="lang"[\s\S]*?<\/details>/, '')
+          // (cr-10-8) the "EN" tag is for the eye; the link's name says it in words
+          .replace(/<span class="top__en"[^>]*>EN<\/span>/, '')
         for (const m of page.matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)) {
           const attrs = m[1] ?? ''
           const href = /href="([^"]*)"/.exec(attrs)?.[1] ?? ''
