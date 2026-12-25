@@ -1,8 +1,8 @@
 // Bug cr-3-sit1-accessibility-1 (WCAG 2.2 1.4.4; design-spec, Accessibility, "Zoom, reflow and
 // enlarged text", DS-26). The skip link was hidden a fixed 80 px above the page. With the text at
 // 200% it wraps and grows taller than that (149 px in Arabic), so its bottom edge lay over the
-// header and took the clicks meant for the menu button, the language switch (since cr-4 the
-// language list) and the name. It is
+// header and took the clicks meant for the menu button, the language switch (since cr-10 the
+// language control) and the name. It is
 // now hidden by its own height, so no length of text can bring it into the page until it has focus.
 import { expect, test } from '@playwright/test'
 import { baseUrl } from './support/env.js'
@@ -15,9 +15,9 @@ const PAGES = [
 
 const CONTROLS = {
   menu: '.top .menu summary',
-  // (cr-4, DS-32) the language list: in the header's row on the home page, in the strip above
-  // the header elsewhere.
-  language: '.langs a',
+  // (cr-10, DS-94, DS-97) in the header's row on the home page, in the strip above it elsewhere
+  language: '.lang > summary',
+  signin: '.top__signin',
   brand: '.top .brand',
 } as const
 

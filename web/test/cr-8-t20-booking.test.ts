@@ -56,7 +56,9 @@ const required = (html: string) =>
 describe('cr-8-T20, DS-70: step 1 in order; the sign-in link comes before "Choose this time"', () => {
   it('steps, then the sign-in box with its link, then the next free time, then the new-patient line, then the week', () => {
     for (const lang of CORE) {
-      const html = page(lang, 'booking')
+      // (cr-10-8) from `main`: the header has a sign-in link of its own
+      const whole = page(lang, 'booking')
+      const html = whole.slice(whole.indexOf('<main'))
       const w = words(lang)
       const at = (needle: string) => html.indexOf(needle)
       const steps = at('<ol class="steps"')

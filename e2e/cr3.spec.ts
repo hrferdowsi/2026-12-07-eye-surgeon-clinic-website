@@ -223,9 +223,9 @@ for (const lang of ['fa', 'en'] as const) {
     expect(alt.sort()).toEqual(
       [`en ${lazy('en')}`, `fa ${lazy('fa')}`, `x-default ${lazy('en')}`].sort(),
     )
-    // The language list (DS-32; in a strip above the header off the home page) offers the two
-    // languages of a two-language page, no Arabic or Tajik. (cr-4 stopgap; cr-4-T16 replaces it.)
-    const header = page.locator('.langs')
+    // The language control (cr-10-1, DS-94) offers the two languages of a two-language page, no
+    // Arabic or Tajik.
+    const header = page.locator('.lang__panel')
     await expect(header.locator('a[hreflang="ar"], a[hreflang="tg"]')).toHaveCount(0)
     const other = lang === 'fa' ? 'en' : 'fa'
     await expect(header.locator(`a[hreflang="${other}"]`)).toHaveAttribute('href', lazy(other))

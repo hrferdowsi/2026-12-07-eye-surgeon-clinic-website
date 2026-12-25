@@ -425,6 +425,7 @@ html[lang='tg'] .addr-fa__text {
   border-block-end: 1px solid rgb(250 244 234 / 0.16);
 }
 .langbar__in {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -457,6 +458,14 @@ html[lang='tg'] .addr-fa__text {
   }
   .lang > summary .icon:last-child {
     display: none;
+  }
+  /* With the short sign-in link beside it, the Tajik control stands so near the end that a panel
+     from its start edge would pass a 320 px screen: in the strip the panel ends at the gutter. */
+  html[lang='tg'] .langbar .lang {
+    position: static;
+  }
+  html[lang='tg'] .langbar .lang__panel {
+    inset-inline: auto 0;
   }
   html[lang='tg'] .top__signin-w {
     position: absolute;

@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test'
 import {
   box,
   isMenuOpen,
+  langControl,
   langLinks,
   lp,
   menuButton,
@@ -119,27 +120,19 @@ for (const { lang, width, height } of CASES) {
       await expect(menuPanel(page)).toBeVisible()
     })
 
-    test(`${tag} (e): nothing else in the header opens, and the open panel overlaps no language name`, async ({
+    test(`${tag} (e), DS-94: the menu and the language panel are never both open`, async ({
       page,
     }) => {
-      await page.goto(`${lp(lang)}/`)
-      await expect(page.locator('header details')).toHaveCount(1)
+      await page.goto(home)
       await openMenu(page)
-      const panel = await box(menuPanel(page), 'the panel')
-      const links = langLinks(page)
-      for (let i = 0; i < (await links.count()); i++) {
-        const l = await box(links.nth(i), `language link ${String(i)}`)
-        const apart =
-          l.x + l.width <= panel.x ||
-          l.x >= panel.x + panel.width ||
-          l.y + l.height <= panel.y ||
-          l.y >= panel.y + panel.height
-        expect(apart, `language link ${String(i)} is not under the panel`).toBe(true)
-      }
-      // The language list is still usable while the menu is open: choosing a language leaves the page.
-      await expect(
-        page.getByRole('link', { name: lang === 'en' ? 'فارسی' : 'English', exact: true }),
-      ).toBeVisible()
+      // The scrim lies over the control on the home page, so the keyboard opens it.
+      await langControl(page).focus()
+      await page.keyboard.press('Enter')
+      await expect(langLinks(page).first()).toBeVisible()
+      await expect.poll(() => isMenuOpen(page)).toBe(false)
+      await menuButton(page).click()
+      await expect(menuPanel(page)).toBeVisible()
+      await expect(langLinks(page).first()).toBeHidden()
     })
 
     test(`${tag} (e): while the menu is open, a tap on the page behind it closes the menu and does not press what is behind`, async ({

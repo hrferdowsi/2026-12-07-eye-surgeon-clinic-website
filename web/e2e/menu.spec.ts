@@ -53,7 +53,7 @@ for (const [lang, paths] of Object.entries(PAGES))
     for (const width of WIDTHS) {
       const where = `${path} at ${String(width)} px`
 
-      test(`DS-35 (a, d, e) ${lang}, JavaScript off: a tap outside the panel or a second press closes the menu; a scrim covers the page; no language panel (${where})`, async ({
+      test(`DS-35 (a, d, e) ${lang}, JavaScript off: a tap outside the panel or a second press closes the menu; a scrim covers the page; the language panel stays closed (${where})`, async ({
         browser,
       }) => {
         const context = await browser.newContext({ javaScriptEnabled: false })
@@ -91,11 +91,8 @@ for (const [lang, paths] of Object.entries(PAGES))
             position: 'fixed',
             background: 'rgba(8, 20, 15, 0.5)',
           })
-          expect(
-            await page
-              .locator('header details:not(.menu), .langbar details, .langs summary')
-              .count(),
-          ).toBe(0)
+          // (cr-10-1, DS-94) The language panel is closed while the menu is open.
+          await expect(page.locator('details.lang')).toHaveJSProperty('open', false)
         } finally {
           await context.close()
         }
