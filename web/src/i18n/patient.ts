@@ -37,6 +37,11 @@ export interface PatientDict {
   questions: string
   noQuestions: string
   questionsWaiting: (n: string) => string
+  /** (cr-9-T4, DS-89, MK-50) The oldest waiting question, quoted: who asked, and the rest. */
+  asked: (who: string) => string
+  drShort: (surname: string) => string
+  officeWho: (name: string) => string
+  andMore: (n: string) => string
   answer: string
   nextStep: string
   checkup: (date: string) => string
@@ -87,6 +92,8 @@ export interface PatientDict {
   add: string
   addProblems: Record<'self_exists' | 'token_reused' | 'failed', string>
   summary: (n: string) => string
+  /** (cr-9-T4, bug cr-8-audience-2-p1-4) P11: a form sent while offline; the text stays. */
+  offline: string
   errors: Partial<Record<string, Errors>>
   /** (cr-8-T28) Booking from the patient page (patient.fa.html #book, #book-time, #book-done;
    *  DS-66, DS-72; R67, R72, R91). Words from content/messages.md (cr-8) and the mockup; "W9"
@@ -188,6 +195,10 @@ const fa: PatientDict = {
   questions: 'پرسش‌هایی که منتظر پاسخ شماست',
   noQuestions: 'پرسشی منتظر پاسخ شما نیست.',
   questionsWaiting: (n) => `${n} پرسش منتظر پاسخ شماست.`, // W9
+  asked: (who) => `${who} از شما پرسیده است:`,
+  drShort: (surname) => `دکتر ${surname}`,
+  officeWho: (name) => `${name} (مطب)`,
+  andMore: (n) => `و ${n} پرسش دیگر.`,
   answer: 'نوشتن پاسخ',
   nextStep: 'قدم بعدی',
   checkup: (date) => `دکتر فردوسی خواسته است حدود ${date} برای معاینهٔ پس از عمل مراجعه کنید.`,
@@ -247,6 +258,7 @@ const fa: PatientDict = {
     failed: 'فرستاده نشد. چند دقیقهٔ دیگر دوباره بفرستید یا با مطب تماس بگیرید.', // 1.14.0, cr-8-sit5-pen-01
   },
   summary: (n) => `${n} مورد را کامل کنید`,
+  offline: 'به اینترنت وصل نیستید. آنچه نوشته‌اید می‌ماند؛ پس از وصل‌شدن دوباره بفرستید.',
   booking: {
     heading: 'گرفتن نوبت',
     steps: 'مراحل گرفتن نوبت',
@@ -378,6 +390,10 @@ const en: PatientDict = {
   questions: 'Questions waiting for your answer',
   noQuestions: 'No question is waiting for your answer.',
   questionsWaiting: (n) => `${n} waiting for your answer.`, // W9
+  asked: (who) => `${who} has asked you:`,
+  drShort: (surname) => `Dr ${surname}`,
+  officeWho: (name) => `${name} (office)`,
+  andMore: (n) => `And ${n} more.`,
   answer: 'Write an answer',
   nextStep: 'Next step',
   checkup: (date) =>
@@ -439,6 +455,8 @@ const en: PatientDict = {
     failed: 'This could not be sent. Try again in a few minutes, or phone the office.', // 1.14.0, cr-8-sit5-pen-01
   },
   summary: (n) => `${n} to complete`,
+  offline:
+    'You are not connected to the internet. What you wrote stays here. Send again when you are connected.',
   booking: {
     heading: 'Book a visit',
     steps: 'Steps of booking',

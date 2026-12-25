@@ -88,7 +88,8 @@ describe('cr-8-T36, S53, DS-77: the visits section', () => {
   it('refused: the visit’s form is open with its summary, the fields marked and refilled', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'record-visits-refused')
-      expect(m).toMatch(/<details class="more" open="">/)
+      // (cr-9-T4) the disclosure carries the id the day list's "Record payment" names
+      expect(m).toMatch(/<details class="more" open=""><summary[^>]*id="pay-\d+"/)
       expect(m).toContain('data-focus="summary"')
       expect(m).toMatch(/id="pay-\d+-amount"[^>]*aria-invalid="true"/)
       expect(m).toContain(visitsDict(lang).errors.pay_method.required)

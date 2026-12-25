@@ -7,8 +7,10 @@ import { all, first } from '../db/run.js'
 
 /** Messages or threads a page shows at most (P15). */
 export const MESSAGES_MAX = 50
-/** A conversation's messages shown at most, newest kept. */
+/** A conversation's messages the portal shows at most, newest kept. */
 export const TALK_MAX = 100
+/** (D43, DS-92) The staff's talk section shows this many lines a page. */
+export const TALK_PAGE = 50
 
 export interface Reader {
   login: number
@@ -195,11 +197,14 @@ export interface PatientMessageRow {
   withdrawn_at: number | null
   /** 1 when the author is a patient login. */
   from_patient: 0 | 1
+  /** The name of the record the line is on (a patient author without a self record). */
+  record_name: string
 }
 
 const TALK = `SELECT m.id, m.patient_id, m.author, m.acting_admin, m.is_question, m.text,
-  m.created_at, m.staff_read_at, m.edited_at, m.withdrawn_at, (l.role = 'patient') AS from_patient
-  FROM patient_message m JOIN login l ON l.id = m.author`
+  m.created_at, m.staff_read_at, m.edited_at, m.withdrawn_at, (l.role = 'patient') AS from_patient,
+  trim(pt.first_name || ' ' || pt.last_name) AS record_name
+  FROM patient_message m JOIN login l ON l.id = m.author JOIN patient pt ON pt.id = m.patient_id`
 
 /** A record's conversation, oldest first (the latest 100). */
 export async function talkOf(db: D1Database, patient: number): Promise<PatientMessageRow[]> {
@@ -212,16 +217,61 @@ export async function talkOf(db: D1Database, patient: number): Promise<PatientMe
   return rows.reverse()
 }
 
+/** (D43, bug cr-8-performance-p1-1) The staff's page of a conversation, oldest first: the newest
+ *  TALK_PAGE lines, or those before the line `upto.line` (with it when `including`). Keyset on the
+ *  line in the page's order, so every line is on exactly one page. `older`: lines precede the
+ *  page; `repliedAfter`: a patient reply follows it (R77: it answers the page's questions). */
+export async function talkPageOf(
+  db: D1Database,
+  patient: number,
+  upto: { line: PatientMessageRow; including: boolean } | null,
+): Promise<{ rows: PatientMessageRow[]; older: boolean; repliedAfter: boolean }> {
+  const limit = TALK_PAGE + 1
+  const newest = 'ORDER BY m.created_at DESC, m.id DESC LIMIT'
+  const [found, after] = await Promise.all([
+    upto === null
+      ? all<PatientMessageRow>(db, `${TALK} WHERE m.patient_id = ?1 ${newest} ?2`, patient, limit)
+      : all<PatientMessageRow>(
+          db,
+          `${TALK} WHERE m.patient_id = ?1
+             AND (m.created_at, m.id) ${upto.including ? '<=' : '<'} (?3, ?4) ${newest} ?2`,
+          patient,
+          limit,
+          upto.line.created_at,
+          upto.line.id,
+        ),
+    upto === null
+      ? Promise.resolve(null)
+      : first<{ found: number }>(
+          db,
+          `SELECT EXISTS (SELECT 1 FROM patient_message m JOIN login l ON l.id = m.author
+             WHERE m.patient_id = ?1 AND l.role = 'patient' AND m.withdrawn_at IS NULL
+               AND (m.created_at, m.id) ${upto.including ? '>' : '>='} (?2, ?3)) AS found`,
+          patient,
+          upto.line.created_at,
+          upto.line.id,
+        ),
+  ])
+  return {
+    rows: found.slice(0, TALK_PAGE).reverse(),
+    older: found.length > TALK_PAGE,
+    repliedAfter: after?.found === 1,
+  }
+}
+
 export function patientMessageById(db: D1Database, id: number): Promise<PatientMessageRow | null> {
   return first<PatientMessageRow>(db, `${TALK} WHERE m.id = ?1`, id)
 }
 
 /** R77: a question is answered by the first patient reply after it. */
-export function answeredIds(rows: readonly PatientMessageRow[]): Set<number> {
+export function answeredIds(rows: readonly PatientMessageRow[], repliedAfter = false): Set<number> {
   const answered = new Set<number>()
   rows.forEach((q, i) => {
     if (q.is_question !== 1 || q.from_patient === 1) return
-    if (rows.slice(i + 1).some((r) => r.from_patient === 1 && r.withdrawn_at === null)) {
+    if (
+      repliedAfter ||
+      rows.slice(i + 1).some((r) => r.from_patient === 1 && r.withdrawn_at === null)
+    ) {
       answered.add(q.id)
     }
   })

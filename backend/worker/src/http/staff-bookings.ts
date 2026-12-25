@@ -40,6 +40,7 @@ import {
 } from '../diary/index.js'
 import { rowVM } from '../records/index.js'
 import { tell } from './notify.js'
+import { noticeFor } from './portal-staff.js'
 import { withCr8Reasons } from './reasons.js'
 import { seeOther } from './respond.js'
 import {
@@ -425,6 +426,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
               })
             })
           }
+          // (1.20.0, bug cr-8-accessibility-p3-1) The day list says the booking was made.
+          await noticeFor(ctx, 'booked').run()
           return seeOther(L(paths.staff.day(result.date)))
         }
       }

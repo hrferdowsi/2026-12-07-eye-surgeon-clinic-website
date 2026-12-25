@@ -27,12 +27,29 @@ export interface FollowUpRow {
   booking_id: number | null
   starts_at: number | null
   doctor_id: number | null
+  /** `post_op`: the date of the operation it was proposed after, else null. */
+  operated_on: TehranDate | null
 }
 
 export interface PathwayWriter {
   at: number
   author: number
   actingAdmin: number | null
+}
+
+/** (1.20.0, DS-90) The check-ups that have a name: days from the operation. */
+const INTERVALS = [
+  [1, 'day_1'],
+  [7, 'week_1'],
+  [30, 'month_1'],
+  [90, 'month_3'],
+] as const
+
+/** Which check-up a follow-up due on `dueOn` is, counted from the operation; null for none. */
+export function intervalOf(operatedOn: TehranDate | null, dueOn: TehranDate) {
+  if (operatedOn === null) return null
+  const days = (Date.parse(dueOn) - Date.parse(operatedOn)) / 86_400_000
+  return INTERVALS.find(([n]) => n === days)?.[1] ?? null
 }
 
 /** R93: the record's stage changes, newest first (at most 50, P15). */
@@ -46,7 +63,10 @@ export function pathwayEvents(db: D1Database, patientId: number): Promise<Pathwa
 }
 
 const FOLLOW_UP = `SELECT f.id, f.patient_id, f.kind, f.due_on, f.note, f.booking_id,
-  b.starts_at, b.doctor_id
+  b.starts_at, b.doctor_id,
+  CASE WHEN f.kind = 'post_op' THEN (SELECT e.surgery_date FROM pathway_event e
+    WHERE e.patient_id = f.patient_id AND e.stage = 'operated' AND e.at <= f.created_at
+    ORDER BY e.at DESC, e.id DESC LIMIT 1) END AS operated_on
   FROM follow_up f LEFT JOIN booking b ON b.id = f.booking_id AND b.status = 'booked'`
 
 /** R94, R95: the record's follow-ups not cleared, soonest first (at most 50). */
@@ -226,4 +246,22 @@ export function bookFollowUpStatement(
          AND booking_id IS NULL AND cleared_at IS NULL`,
     )
     .bind(id, patientId, bookingId)
+}
+
+/** (1.20.0, bug cr-8-audience-2-p1-2; R94, R95) A portal check-up booking takes the record's
+ *  earliest open, unbooked follow-up. The booking is named by its view key, so nothing changes
+ *  when the insert was refused. For the booking's batch, after its audit lines. */
+export function bookNextFollowUpStatement(
+  db: D1Database,
+  patientId: number,
+  viewKey: string,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE follow_up SET booking_id = (SELECT id FROM booking WHERE view_key = ?2)
+       WHERE id = (SELECT id FROM follow_up WHERE patient_id = ?1 AND booking_id IS NULL
+           AND cleared_at IS NULL ORDER BY due_on, id LIMIT 1)
+         AND EXISTS (SELECT 1 FROM booking WHERE view_key = ?2 AND patient_id = ?1)`,
+    )
+    .bind(patientId, viewKey)
 }

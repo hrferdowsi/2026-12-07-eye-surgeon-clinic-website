@@ -70,6 +70,13 @@ export interface NotesDict {
     shared: string
     sharedNone: string
     sharedNote: string
+    /** (cr-9-T4, DS-92, D43, MK-50 strings 6 to 9) The 50 newest lines and the earlier pages. */
+    latest: string
+    earlier: string
+    olderHeading: string
+    range: (from: string, to: string) => string
+    oneDay: (date: string) => string
+    back: string
   }
   /** (cr-8-T35, S55, DS-76) The Messages section and one thread. */
   inbox: {
@@ -164,6 +171,12 @@ const fa: NotesDict = {
     sharedNone: 'هنوز یادداشتی به بیمار نشان داده نشده است.',
     sharedNote:
       'فقط پزشک یادداشت خودش را به بیمار نشان می‌دهد یا برمی‌دارد (از «یادداشت کادر درمان»). یادداشت خصوصی هرگز نشان داده نمی‌شود.',
+    latest: '۵۰ پیام آخر را می‌بینید.',
+    earlier: 'پیام‌های قدیمی‌تر',
+    olderHeading: 'گفت‌وگو با بیمار: پیام‌های قدیمی‌تر',
+    range: (from, to) => `از ${from} تا ${to}.`,
+    oneDay: (date) => `${date}.`,
+    back: 'بازگشت به تازه‌ترین پیام‌ها',
   },
   inbox: {
     title: 'پیام‌ها',
@@ -264,6 +277,12 @@ const en: NotesDict = {
     sharedNone: 'No note has been shown to the patient yet.',
     sharedNote:
       'Only a doctor shows their own note to the patient or takes it off (from “Care team notes”). A private note is never shown.',
+    latest: 'You are seeing the latest 50 messages.',
+    earlier: 'Earlier messages',
+    olderHeading: 'Conversation with the patient: earlier messages',
+    range: (from, to) => `From ${from} to ${to}.`,
+    oneDay: (date) => `${date}.`,
+    back: 'Back to the latest messages',
   },
   inbox: {
     title: 'Messages',

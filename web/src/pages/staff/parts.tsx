@@ -26,7 +26,7 @@ import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
 import { Count, PortalFrame } from '../../components/portal-chrome.js'
-import type { PortalSection } from '../../i18n/portal.js'
+import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { telHref } from '../../format.js'
 import { timeLabel } from '../../format-time.js'
 import type { StaffDict } from '../../i18n/staff.js'
@@ -247,7 +247,10 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
         key: 'adminRequests',
         href: portalPaths.staff.adminRequests(lang),
         label: role === 'admin' ? t.requestTabs.admin : t.requestTabs.adminOwn,
-        count: role === 'admin' ? (c?.adminRequests ?? 0) : 0,
+        // (cr-9-T4, bug cr-8-audience-1-p1-6; contract 1.20.0) each sub-tab shows its own part
+        // of the section's count, so the three add up to it (the server sends 0 here for every
+        // role but the admin)
+        count: c?.adminRequests ?? 0,
       },
     ]
   } else if ((tab === 'closures' || tab === 'week' || tab === 'hours') && role !== 'doctor') {
@@ -381,6 +384,13 @@ export function StaffFrame({
             <p>{doneText}</p>
           </Notice>
         )}
+        {/* (cr-9-T4, bug cr-8-accessibility-p3-1; 1.20.0) the one-shot notice of a staff page
+            in the cr-7 frame too (the portal frame draws it in its own place) */}
+        {doneText === null && cr7.notice != null ? (
+          <Notice icon="check" role="status">
+            <p>{portalDict(s.lang).notices[cr7.notice]}</p>
+          </Notice>
+        ) : null}
         {children}
       </main>
       <Templates />

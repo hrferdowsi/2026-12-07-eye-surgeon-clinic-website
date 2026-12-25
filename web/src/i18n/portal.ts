@@ -232,6 +232,7 @@ const fa: PortalDict = {
     login_disabled: 'ثبت شد.',
     login_enabled: 'ثبت شد.',
     hours_saved: 'ثبت شد.',
+    account_linked: 'حساب به پرونده وصل شد.',
   },
   idle: {
     heading: 'هنوز این‌جا هستید؟',
@@ -461,6 +462,7 @@ const en: PortalDict = {
     login_disabled: 'Saved.',
     login_enabled: 'Saved.',
     hours_saved: 'Saved.',
+    account_linked: 'The account was linked to the record.',
   },
   idle: {
     heading: 'Still here?',

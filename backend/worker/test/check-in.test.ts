@@ -414,7 +414,7 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
       rel: 'child',
     })
     expect(res.statusCode).toBe(303)
-    expect(String(res.headers.location)).toMatch(/^\/en\/staff\/patients\/\d+\/details\/$/)
+    expect(res.headers.location).toBe('/en/staff/day/2026-12-12/')
     const child = await row<{ id: number }>(
       s.db,
       "SELECT id FROM patient WHERE first_name = 'Sample' AND last_name = 'Child'",
