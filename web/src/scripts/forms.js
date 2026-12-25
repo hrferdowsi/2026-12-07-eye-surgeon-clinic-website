@@ -6,8 +6,8 @@
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
   const WAIT = 15000
   // The page's digits (R2, R41): Persian on Persian pages, Latin on English, Arabic and Tajik ones.
-  const DIGITS = { fa: 'fa-IR', en: 'en', ar: 'en', tg: 'en' }
-  const num = new Intl.NumberFormat(DIGITS[document.documentElement.lang] || 'en', {
+  // (cr-9-T8) only Persian pages take Persian digits: every other language is 'en'
+  const num = new Intl.NumberFormat(document.documentElement.lang === 'fa' ? 'fa-IR' : 'en', {
     useGrouping: false,
   })
 
@@ -21,7 +21,7 @@
   const focus = (el) => {
     if (!el) return
     if (!el.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName))
-      el.setAttribute('tabindex', '-1')
+      el.tabIndex = -1
     el.focus()
   }
   const notice = (region, name) => {
@@ -135,7 +135,7 @@
       showStep(c && refused ? 2 : 1)
       say()
     }
-    $$('[data-week] h2', form).forEach((h) => h.setAttribute('tabindex', '-1'))
+    $$('[data-week] h2', form).forEach((h) => (h.tabIndex = -1))
     carry(form)
 
     form.addEventListener('click', (e) => {
@@ -146,6 +146,10 @@
         const week =
           weeks[weeks.indexOf(a.closest('[data-week]')) + (a.dataset.pager === 'next' ? 1 : -1)]
         showWeek(week)
+        // (cr-9-T8, bug cr-9-accessibility-2; WCAG 2.1.1) with no time chosen Chromium keeps the
+        // last time that had focus as the group's Tab stop: one in the week now shown takes its
+        // place before focus goes to the week's heading
+        focus($('[name=slot]', week))
         focus($('h2', week))
       } else if (a.hasAttribute('data-continue')) {
         e.preventDefault()
@@ -154,7 +158,7 @@
         say()
         showStep(2)
         focus($('#details-h', form))
-      } else if (a.hasAttribute('data-change') || a.getAttribute('href') === '#time') {
+      } else if (a.hasAttribute('data-change') || a.hash === '#time') {
         e.preventDefault()
         showStep(1)
         focus(chosen() || $('h2', time))
@@ -168,7 +172,7 @@
       next.dataset.bound = '1'
       next.addEventListener('click', (e) => {
         const f = $('form[data-form-region=booking]')
-        const radio = f && $(`input[name=slot][value="${next.dataset.choose}"]`, f)
+        const radio = f && $(`[value="${next.dataset.choose}"]`, f)
         if (!radio) return
         e.preventDefault()
         radio.checked = true
