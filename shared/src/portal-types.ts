@@ -662,6 +662,8 @@ export interface StaffThreadVM {
 }
 export interface StaffFollowUpsVM {
   chrome: PortalChromeVM
+  /** (1.20.0, DS-90, MK-50) Today's Tehran date, so web can tell whether an operation's year differs from the current year without reading a clock. Optional on older answers. */
+  today?: TehranDate
   items: (FollowUpVM & { patient: PatientRowVM; doctor: StaffRef })[]
 }
 export interface StaffDoctorsVM {
