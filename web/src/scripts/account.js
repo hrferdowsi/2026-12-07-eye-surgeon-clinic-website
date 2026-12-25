@@ -80,7 +80,16 @@
   $$('form[data-weeks]').forEach((form) => {
     const weeks = $$('[data-pweek]', form)
     if (weeks.length < 2) return
-    const show = (week) => weeks.forEach((w) => (w.hidden = w !== week))
+    // (cr-9-T8, bug cr-9-accessibility-1; WCAG 2.1.1) a hidden week's unchosen times leave the
+    // radio group (no name): Chromium keeps a radio that had focus as the group's Tab stop, so a
+    // hidden one would leave the shown week with none. A chosen time keeps its name and is sent.
+    const show = (week) =>
+      weeks.forEach((w) => {
+        w.hidden = w !== week
+        w.querySelectorAll('input[type=radio]').forEach(
+          (r) => (r.name = w.hidden && !r.checked ? '' : 'slot'),
+        )
+      })
     const at = (el) => el && el.closest('[data-pweek]')
     show(
       at(form.querySelector('input[name=slot]:checked')) ||

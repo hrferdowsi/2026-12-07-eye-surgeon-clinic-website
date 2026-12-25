@@ -6,8 +6,8 @@
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
   const WAIT = 15000
   // The page's digits (R2, R41): Persian on Persian pages, Latin on English, Arabic and Tajik ones.
-  const DIGITS = { fa: 'fa-IR', en: 'en', ar: 'en', tg: 'en' }
-  const num = new Intl.NumberFormat(DIGITS[document.documentElement.lang] || 'en', {
+  // (cr-9-T8) only Persian pages take Persian digits: every other language is 'en'
+  const num = new Intl.NumberFormat(document.documentElement.lang === 'fa' ? 'fa-IR' : 'en', {
     useGrouping: false,
   })
 
@@ -21,7 +21,7 @@
   const focus = (el) => {
     if (!el) return
     if (!el.hasAttribute('tabindex') && !/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName))
-      el.setAttribute('tabindex', '-1')
+      el.tabIndex = -1
     el.focus()
   }
   const notice = (region, name) => {
@@ -106,8 +106,15 @@
       const out = $('[data-chosen-time]', form)
       if (c && out) out.textContent = c.dataset.say || ''
     }
+    // (cr-9-T8, bug cr-9-accessibility-2) a hidden week's unchosen times leave the radio group
+    // (no name), so a time that had focus there no longer holds the group's Tab stop
     const showWeek = (week, anchor) =>
-      keep(anchor, () => weeks.forEach((w) => (w.hidden = w !== week)))
+      keep(anchor, () =>
+        weeks.forEach((w) => {
+          w.hidden = w !== week
+          $$('[type=radio]', w).forEach((r) => (r.name = w.hidden && !r.checked ? '' : 'slot'))
+        }),
+      )
     // Step 2 shows the step indicator, the chosen time and the fields: the sign-in lines and
     // the next free time are step 1's (mockup booking.*.html#details; bug cr-8-sit8-mobile-3).
     const firstOnly = $$('.known, .next-free')
@@ -135,7 +142,7 @@
       showStep(c && refused ? 2 : 1)
       say()
     }
-    $$('[data-week] h2', form).forEach((h) => h.setAttribute('tabindex', '-1'))
+    $$('[data-week] h2', form).forEach((h) => (h.tabIndex = -1))
     carry(form)
 
     form.addEventListener('click', (e) => {
@@ -154,7 +161,7 @@
         say()
         showStep(2)
         focus($('#details-h', form))
-      } else if (a.hasAttribute('data-change') || a.getAttribute('href') === '#time') {
+      } else if (a.hasAttribute('data-change') || a.hash === '#time') {
         e.preventDefault()
         showStep(1)
         focus(chosen() || $('h2', time))
@@ -168,7 +175,7 @@
       next.dataset.bound = '1'
       next.addEventListener('click', (e) => {
         const f = $('form[data-form-region=booking]')
-        const radio = f && $(`input[name=slot][value="${next.dataset.choose}"]`, f)
+        const radio = f && $(`[value="${next.dataset.choose}"]`, f)
         if (!radio) return
         e.preventDefault()
         radio.checked = true
