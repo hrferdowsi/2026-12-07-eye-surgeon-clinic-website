@@ -56,6 +56,27 @@ async function load(page: Page, url: string, width: number): Promise<void> {
   await settle(page)
 }
 
+/** Opens the language panel and waits for its 140 ms entrance to end: until then it is drawn a
+ *  little smaller, so a 44 px link measures less. */
+async function openPanel(page: Page): Promise<void> {
+  await page.locator(CONTROL).click()
+  await expect(page.locator(PANEL)).toBeVisible()
+  await settle(page)
+}
+
+/** The header row's height with the doctor's name given `extra` px more to fit in. */
+function rowWithWiderName(page: Page, extra: number): Promise<number> {
+  return page.evaluate((px) => {
+    const name = document.querySelector('.top .brand b')
+    const row = document.querySelector('.top__in')
+    if (!(name instanceof HTMLElement) || row === null) return Infinity
+    name.style.paddingInlineEnd = `${String(px)}px`
+    const { height } = row.getBoundingClientRect()
+    name.style.paddingInlineEnd = ''
+    return height
+  }, extra)
+}
+
 /** What is wrong with the header's items: one past the window's edge, two that meet, a control
  *  under 44 px high, a row or strip of more than one line. */
 function misfits(page: Page): Promise<string[]> {
@@ -117,9 +138,7 @@ for (const lang of ORDER) {
         expect(await misfits(page), at).toEqual([])
         expect(await reachingPast(page), at).toEqual([])
         await expect(page.locator('.top__signin'), at).toBeVisible()
-        await page.locator(CONTROL).click()
-        await expect(page.locator(PANEL)).toBeVisible()
-        await settle(page)
+        await openPanel(page)
         expect(await misfits(page), `${at}, open`).toEqual([])
         expect(await reachingPast(page), `${at}, open`).toEqual([])
         const panel = await page.locator(PANEL).boundingBox()
@@ -144,8 +163,7 @@ for (const lang of ORDER) {
             await expect(page.locator('details.lang'), at).toHaveCount(1)
             await expect(page.locator(PANEL), at).toBeHidden()
             await expect(page.locator(CONTROL), at).toContainText(NAMES[lang])
-            await page.locator(CONTROL).click()
-            await expect(page.locator(PANEL), at).toBeVisible()
+            await openPanel(page)
             const links = await page.locator(`${PANEL} a`).evaluateAll((els) =>
               els.map((a) => ({
                 lang: a.getAttribute('lang'),
@@ -216,6 +234,25 @@ for (const lang of ORDER) {
   })
 }
 
+for (const lang of ORDER)
+  test(`DS-94 ${lang}: from 768 px the header's row stays one line with 8 px to spare for the name, so a platform's rounding cannot break it`, async ({
+    page,
+  }) => {
+    await load(page, paths.office(lang), 768)
+    for (const width of [768, 776, 800, 959, 960, 1024, 1120, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      const at = `${paths.office(lang)} at ${String(width)} px`
+      expect(await rowWithWiderName(page, 8), at).toBeLessThanOrEqual(61)
+    }
+    if (lang !== 'tg') return
+    // The check sees the fault: the name at its old size had 1.4 px to spare at 768 px.
+    await page.setViewportSize({ width: 768, height: 800 })
+    await page.locator('.top .brand b').evaluate((el) => {
+      if (el instanceof HTMLElement) el.style.fontSize = '1rem'
+    })
+    expect(await rowWithWiderName(page, 8)).toBeGreaterThan(61)
+  })
+
 /** The bug's old rules, to show the check below sees the fault. */
 const OLD_PANEL = '.lang { min-width: 0 !important } .lang__panel { min-width: 11rem !important }'
 
@@ -260,8 +297,7 @@ for (const lang of ORDER)
         for (const px of [20, 24, 32]) {
           await load(page, url, 320)
           await enlarge(page, by, px)
-          await page.locator(CONTROL).click()
-          await settle(page)
+          await openPanel(page)
           for (const width of [320, 375, 479, 480, 560, 639, 640, 700, 767, 768, 1024, 1280]) {
             await page.setViewportSize({ width, height: 640 })
             const at = `${url} at ${String(width)} px, text ${String(px)} px`
@@ -282,8 +318,7 @@ for (const by of ['page', 'browser'] as const)
     const page = await context.newPage()
     await load(page, '/en/', 320)
     await enlarge(page, by, 32)
-    await page.locator(CONTROL).click()
-    await settle(page)
+    await openPanel(page)
     expect(await offScreen(page)).toEqual([])
     await page.addStyleTag({ content: OLD_PANEL })
     expect(await offScreen(page)).toContain('fa')
@@ -408,8 +443,7 @@ for (const lang of ORDER)
     for (const url of [paths.home(lang), paths.office(lang)])
       for (const width of [320, 1280]) {
         await load(page, url, width)
-        await page.locator(CONTROL).click()
-        await settle(page)
+        await openPanel(page)
         // While the panel is open nothing else in the strip or in an inner page's header is a target:
         // the control's own layer takes every tap there and closes the panel. axe does not see that
         // layer (a pseudo-element) and measures the part of a button the panel leaves uncovered, so

@@ -172,6 +172,14 @@ html:is([lang='en'], [lang='tg']) .bar__num {
     display: none;
   }
 }
+/* (DS-94, header row) The Tajik name is the longest. From 48 to 60rem, beside the phone number, the
+   booking button and the menu, it had 1.4 px to spare on one line at 768 px, and lost it to another
+   platform's rounding: the row then grew to 75 px. A step smaller, as on small phones, it has 16. */
+@media (min-width: 48rem) and (max-width: 59.99rem) {
+  html[lang='tg'] .top .brand b {
+    font-size: 0.9375rem;
+  }
+}
 /* M1, BA-9: their names and role lines run longer, so under 60rem the fellowship line follows
    the buttons and the office line (order only; it holds no control, so Tab order is unchanged). */
 @media (max-width: 59.99rem) {
