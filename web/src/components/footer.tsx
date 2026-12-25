@@ -9,7 +9,7 @@
 // the "Site" list. The profile links are glyphs, each a 44 px target with its accessible name.
 import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
-import { formatPhone, hoursLine, mapLink, telHref } from '../format.js'
+import { digits, formatPhone, hoursLine, mapLink, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
@@ -65,6 +65,13 @@ export function LanguagesLine({
     )
   const Tag = as
   return <Tag className="small soft langs-line">{line}</Tag>
+}
+
+/** (cr-9-1) "Postal code: 1948845615" in the page's language and digits, where the address is
+ *  written out (footer, office page); null while the configuration has no postal code. */
+export function postalCodeLine(ctx: Pick<PageContext, 'config' | 'lang'>): string | null {
+  const code = ctx.config.office.postal.postal_code
+  return code === undefined ? null : places(ctx.lang).office.postalCode(digits(code, ctx.lang))
 }
 
 /** The configured profile links (cr-1-14, R6): each only when its address is set. */
@@ -124,6 +131,7 @@ export function Footer({
   const t = dict(lang)
   const links = footerLinks(ctx)
   const officeLink = <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
+  const postal = postalCodeLine(ctx)
   return (
     <footer className="foot on-dark">
       <div className="wrap">
@@ -136,6 +144,12 @@ export function Footer({
                   <Icon name="pin" />
                   <span>
                     <b>{t.officeLabel}</b> {config.office.address[lang]}
+                    {postal === null ? null : (
+                      <>
+                        <br />
+                        <span className="foot__postal">{postal}</span>
+                      </>
+                    )}
                     <br />
                     {officeLink}
                   </span>

@@ -47,6 +47,8 @@ export interface PlacesDict {
      *  and Tajik office pages; null where the page's own address is the Persian one or none is
      *  shown (Persian, English). */
     persianAddress: string | null
+    /** (cr-9-1) The postal code line under the address; the code already in the page's digits. */
+    postalCode: (code: string) => string
   }
 }
 
@@ -68,6 +70,7 @@ const fa: PlacesDict = {
   },
   office: {
     persianAddress: null,
+    postalCode: (code) => `کد پستی: ${code}`,
     address: 'نشانی',
     phones: 'تلفن مطب',
     hours: 'روزها و ساعت‌های مطب',
@@ -101,6 +104,7 @@ const en: PlacesDict = {
   },
   office: {
     persianAddress: null,
+    postalCode: (code) => `Postal code: ${code}`,
     address: 'Address',
     phones: 'Office phone',
     hours: 'Office days and hours',
