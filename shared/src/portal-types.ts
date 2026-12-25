@@ -256,7 +256,7 @@ export interface PortalChromeVM {
     /** (cr-8 cycle 2) New and waiting call requests. Optional until cr-8-T12 and cr-8-T14 both fill and show it. */
     callRequests?: number
   } | null
-  /** (1.20.0, cr-9-7, bug cr-8-sit9-mobile-4 item 3; drawn only as design-spec says) Patient only: doctors' questions waiting for this login's answer, for a count on the record tab. Absent or 0 for staff. */
+  /** (1.20.0, cr-9-7, bug cr-8-sit9-mobile-4 item 3, DS-89) Patient only: doctors' questions waiting for this login's answer, for a count on the record tab. Absent or 0 for staff. */
   questionsWaiting?: number
   /** Staff only: the cr-7 daily ceilings. */
   bookingsPaused: boolean
@@ -326,7 +326,7 @@ export interface PortalHomeVM extends PortalBaseVM {
   allArchived?: boolean
   next: PortalVisitRowVM | null
   questionsWaiting: number
-  /** (1.20.0, cr-9-7, bug cr-8-sit9-mobile-4 item 3; drawn only as design-spec says) The oldest waiting question, to quote on the home card. null when none. */
+  /** (1.20.0, cr-9-7, bug cr-8-sit9-mobile-4 item 3, DS-89) The oldest waiting question, to quote on the home card. null when none. */
   question?: { text: string; author: StaffRef; askedAt: Instant } | null
   /** R95: the open follow-up's due date, and the stage line key while a stage has one. */
   nextStep: {
@@ -578,8 +578,9 @@ export interface FollowUpVM {
   dueOn: TehranDate
   note: string
   booking: { id: number; startsAt: Instant } | null
-  /** (1.20.0, bug cr-8-sit10-mobile-7; drawn as design-spec says) `post_op`: days after the operation date it was set from (1, 7, 30 ...); `requested`: null. */
-  afterDays?: number | null
+  /** (1.20.0, bug cr-8-sit10-mobile-7, DS-90) `post_op`: which check-up it is, from its due date counted from the operation's date: `day_1`, `week_1`, `month_1`, `month_3`, or null when the date fits none of the four; `requested`: null. `operatedOn`: the operation's date it is counted from (`post_op`), else null. */
+  interval?: 'day_1' | 'week_1' | 'month_1' | 'month_3' | null
+  operatedOn?: TehranDate | null
 }
 export interface LinkVM {
   login: { id: number; signIn: string; email: string; status: LoginStatus }
