@@ -231,6 +231,15 @@ h1 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.map .north__n {
+  fill: var(--ink);
+}
+.map .north__a {
+  fill: var(--crimson);
+  stroke: var(--ink);
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
 .map .pin {
   fill: var(--crimson);
   stroke: var(--sheet);
@@ -683,6 +692,6 @@ html:is([lang='en'], [lang='tg']) .privacy-note {
 }
 /* R7: a licence box placed "after the first screen" must never enter it, so the first screen then fills the viewport */
 .licence-first > .hero {
-  min-height: calc(100vh + var(--r-l));
-  min-height: calc(100svh + var(--r-l));
+  min-height: 100vh;
+  min-height: 100svh;
 }

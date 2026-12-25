@@ -12,6 +12,13 @@ const PATHS = {
   pin: ['M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11Z'],
   clock: ['M12 7.5V12l3 2'],
   chev: ['M9 5l7 7-7 7'],
+  /** (cr-10-1) The language control's chevron. */
+  down: ['M6 9.5l6 6 6-6'],
+  /** (cr-10-8) The patients' sign-in link; mirrored on right-to-left pages. */
+  signin: [
+    'M14 4h4.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H14',
+    'M4 12h10.5M11 8.5l3.5 3.5-3.5 3.5',
+  ],
   check: ['M4.5 12.5l5 5 10-11'],
   menu: ['M4 7h16M4 12h16M4 17h16'],
   info: ['M12 11v5.5M12 7.6v.1'],
@@ -21,7 +28,7 @@ const PATHS = {
   /** (cr-4-7, DS-33) The note's close button. */
   close: ['M6 6l12 12M18 6 6 18'],
   print: ['M7 8V4h10v4M7 17H4.5V9.5h15V17H17M7 14h10v6H7z'],
-  /** (cr-2, DS-3) The language switch. */
+  /** (cr-10-1) The language control. */
   globe: [
     'M3.5 12h17M12 3.5c2.6 2.4 3.9 5.2 3.9 8.5s-1.3 6.1-3.9 8.5c-2.6-2.4-3.9-5.2-3.9-8.5s1.3-6.1 3.9-8.5Z',
   ],
@@ -79,7 +86,7 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
 export function Icon({ name }: { name: IconName }): ReactElement {
   return (
     <svg
-      className={name === 'chev' ? 'icon icon--dir' : 'icon'}
+      className={name === 'chev' || name === 'signin' ? 'icon icon--dir' : 'icon'}
       viewBox="0 0 24 24"
       aria-hidden="true"
       focusable="false"

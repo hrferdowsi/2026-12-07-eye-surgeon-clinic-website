@@ -94,13 +94,11 @@ export const ar: KeyDict = {
   title: (name, role) => `${name} | ${role}، طهران، إيران`,
   home: {
     portraitAlt: (name) => `${name} في حديقة، بجانب أوراق خريفية حمراء`,
-    areasHeading: 'ما يعالجه الطبيب',
+    areasHeading: 'مجالات الاختصاص',
     bookHeading: 'احجز موعدًا في العيادة من هنا',
     bookLead: 'يُحجز الوقت لك. لا تتصل العيادة إلا إذا اضطرت إلى تغييره.',
-    privacyLine: 'ما تكتبه تستخدمه العيادة لموعدك فقط ولا يُعطى لأحد.',
     aboutHeading: 'عن الطبيب',
     theatreAlt: (name) => `${name} بقبعة الجراحة والكمامة والنظارة، أثناء عملية`,
-    theatreCaption: 'في غرفة العمليات',
     alsoWritten: (spellings) => `يُكتب الاسم أيضًا: ${spellings}`,
     aboutLink: 'الدراسة والمناصب والمستشفيات',
     officeHeading: 'العيادة',
@@ -191,14 +189,13 @@ export const placesAr: PlacesDict = {
 
 /** The office map's labels (design/src/build.mjs, MAPT, ar). */
 export const mapAr: MapLabels = {
-  name: 'خريطة مبسّطة: العيادة في شارع زيبا (كودكان ميناب)، رقم 58، على الجانب الجنوبي من الشارع، بعد مدخله من شارع شريعتي بقليل، بين ظفر وميرداماد.',
+  name: 'خريطة مبسّطة: العيادة في شارع زيبا (كودكان ميناب)، رقم 58، على الجانب الجنوبي من الشارع، بعد مدخله من شارع شريعتي بقليل، بين ظفر وميرداماد. الشمال في أعلى الخريطة.',
   shariati: 'شارع شريعتي',
   ziba: 'شارع زيبا (كودكان ميناب)',
   zafar: 'إلى ظفر',
   mirdamad: 'إلى ميرداماد',
   office: 'العيادة، رقم 58',
   unit: 'الطابق الثاني، الوحدة 4',
-  north: 'الشمال',
 }
 
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name

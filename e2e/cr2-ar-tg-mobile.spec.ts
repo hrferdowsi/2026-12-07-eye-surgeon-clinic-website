@@ -8,17 +8,9 @@ import { must } from './cr2-support.js'
 import { areaNames } from './cr3-support.js'
 import { ALL_PAGES, SWITCH_NAMES, XLANGS, url, type XLang } from './cr2-ar-tg-support.js'
 
-// cr-4 stopgap (tech lead, cr-4-T1; replaced by cr-4-T16): cr-4-T3 (DS-32) shows the language list
-// open, without the cr-2 disclosure. These helpers work with either markup: they open the
-// disclosure only where it still exists, and otherwise take the always-visible `.langs` list.
-async function openLangs(page: Page) {
-  const summary = page.locator('.langs summary')
-  if ((await summary.count()) > 0) await summary.click()
-}
-async function langControl(page: Page) {
-  const summary = page.locator('.langs summary')
-  return (await summary.count()) > 0 ? summary : page.locator('.langs').first()
-}
+// cr-10-1 (DS-94): one control whose panel holds the four names.
+const langControl = (page: Page) => page.locator('.lang > summary')
+const openLangs = (page: Page) => langControl(page).click()
 
 const AREA_NAMES: Record<XLang, string[]> = {
   ar: AREA_NAMES_AR,
@@ -32,18 +24,16 @@ for (const lang of XLANGS) {
     await page.setViewportSize({ width: 320, height: 640 })
     for (const p of ['', 'office/', 'booking/', 'abroad/', 'strabismus/', 'check/', 'privacy/']) {
       await page.goto(url(lang, p))
-      const control = await langControl(page)
+      const control = langControl(page)
       await expect(control, url(lang, p)).toBeVisible()
       const box = must(await control.boundingBox(), 'the language control')
       expect(box.y + box.height, `${url(lang, p)} inside the first screen`).toBeLessThanOrEqual(640)
       expect(box.x, url(lang, p)).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width, url(lang, p)).toBeLessThanOrEqual(320)
-      // Opened from the keyboard, where a disclosure still exists (cr-4 stopgap).
-      if ((await page.locator('.langs summary').count()) > 0) {
-        await control.focus()
-        await page.keyboard.press('Enter')
-      }
-      const links = page.locator('.langs a')
+      // Opened from the keyboard.
+      await control.focus()
+      await page.keyboard.press('Enter')
+      const links = page.locator('.lang__panel a')
       await expect(links, url(lang, p)).toHaveCount(4)
       expect(await links.allInnerTexts(), url(lang, p)).toEqual(SWITCH_NAMES)
       // The same page in each language.
@@ -54,7 +44,7 @@ for (const lang of XLANGS) {
         expect(res.status(), `${url(lang, p)} -> ${String(h)}`).toBe(200)
       }
       // The current language is marked.
-      await expect(page.locator(`.langs a[hreflang="${lang}"]`)).toHaveAttribute(
+      await expect(page.locator(`.lang__panel a[hreflang="${lang}"]`)).toHaveAttribute(
         'aria-current',
         'true',
       )
@@ -68,7 +58,7 @@ for (const lang of XLANGS) {
     await page.goto(url(lang, 'office/'))
     await openLangs(page)
     const other: XLang = lang === 'ar' ? 'tg' : 'ar'
-    await page.locator(`.langs a[hreflang="${other}"]`).click()
+    await page.locator(`.lang__panel a[hreflang="${other}"]`).click()
     await expect(page).toHaveURL(new RegExp(`/${other}/office/$`))
     await expect(page.locator('html')).toHaveAttribute('lang', other)
   })
@@ -158,10 +148,16 @@ test('cr-2-5 BA-6: on a Persian-and-English-only page the language control offer
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/orbit/thyroid-eye-disease/')
-  await expect(page.locator('a.lang')).toHaveAttribute('href', '/en/orbit/thyroid-eye-disease/')
+  await expect(page.locator('.lang__panel a:not([aria-current])')).toHaveAttribute(
+    'href',
+    '/en/orbit/thyroid-eye-disease/',
+  )
   await expect(page.locator('a[hreflang="ar"], a[hreflang="tg"]')).toHaveCount(0)
   await page.goto('/en/articles/office-visit/')
-  await expect(page.locator('a.lang')).toHaveAttribute('href', '/articles/office-visit/')
+  await expect(page.locator('.lang__panel a:not([aria-current])')).toHaveAttribute(
+    'href',
+    '/articles/office-visit/',
+  )
   await expect(page.locator('a[hreflang="ar"], a[hreflang="tg"]')).toHaveCount(0)
 })
 
@@ -192,7 +188,7 @@ test('cr-2-5 BA-6: on the Persian and English key pages the control offers all f
   for (const p of ['/', '/en/', '/office/', '/en/booking/']) {
     await page.goto(p)
     await openLangs(page)
-    expect(await page.locator('.langs a').allInnerTexts(), p).toEqual(SWITCH_NAMES)
+    expect(await page.locator('.lang__panel a').allInnerTexts(), p).toEqual(SWITCH_NAMES)
   }
 })
 

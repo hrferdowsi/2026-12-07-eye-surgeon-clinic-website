@@ -221,7 +221,7 @@
 
   /* 4. Scroll-linked: tied to the reader's own scrolling, so it stops when they stop */
   @supports (animation-timeline: view()) {
-    /* the hero sinks and dims while the cream sheet slides over it */
+    /* the hero's photograph sinks and dims as the page scrolls */
     @keyframes sink {
       to {
         transform: translateY(22%) scale(0.97);
@@ -230,7 +230,7 @@
     }
     /* (cr-4-6, DS-38) the hero's text no longer sinks: sinking carried its last line, the office
        hours, under the sheet as soon as the reader scrolled. Only the photograph sinks and dims;
-       the text scrolls with the page, so the sheet never covers it. */
+       the text scrolls with the page, so nothing covers it. */
     .hero__name {
       animation: rise-clip 760ms var(--ease-expo) 260ms both;
     }

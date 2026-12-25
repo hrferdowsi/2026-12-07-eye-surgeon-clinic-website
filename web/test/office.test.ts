@@ -152,14 +152,17 @@ describe('office page', () => {
     const fa = main(render(config, 'fa'))
     expect(fa).toContain('>مطب، پلاک ۵۸</text>')
     expect(fa).toContain(
-      'aria-label="نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، در ضلع جنوبی خیابان، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد."',
+      'aria-label="نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، در ضلع جنوبی خیابان، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد. شمال در بالای نقشه است."',
     )
     const en = main(render(config, 'en'))
     expect(en).toContain('>Office, No. 58</text>')
     expect(en).toContain(
-      'aria-label="Simple map: the office is at No. 58 Ziba St (Koodakan-e Minab), on the south side of the street, a short way in from Shariati St, between Zafar and Mirdamad."',
+      'aria-label="Simple map: the office is at No. 58 Ziba St (Koodakan-e Minab), on the south side of the street, a short way in from Shariati St, between Zafar and Mirdamad. North is at the top."',
     )
     for (const html of [fa, en]) {
+      // (cr-10-7, DS-96) North is a drawn icon; no label says the word.
+      expect(html).toContain('<g class="north" aria-hidden="true">')
+      expect(html).not.toMatch(/>(?:شمال|North)<\/text>/)
       expect(html).not.toMatch(
         new RegExp([STATION.source, BUILDING.source, 'خط ۱', 'Line 1'].join('|'), 'i'),
       )
