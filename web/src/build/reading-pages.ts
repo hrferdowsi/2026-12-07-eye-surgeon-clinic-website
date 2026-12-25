@@ -10,7 +10,7 @@ import { AreaPage, ArticlesIndex, TextPage } from '../pages/area.js'
 import type { ReadingContext } from '../pages/reading-context.js'
 import { ArticlePage, TopicPage } from '../pages/topic.js'
 import { renderDocument, type ShellProps } from '../shell.js'
-import type { PageNode, Seo } from './seo.js'
+import type { PageNode, Seo, ServiceArea } from './seo.js'
 
 export interface BuiltPage {
   path: string
@@ -36,7 +36,7 @@ export function readingPages(
     path: string,
     alternates: Alternates,
     description: string | null,
-    extra?: { page?: PageNode; ogType?: 'website' | 'article' },
+    extra?: { page?: PageNode; ogType?: 'website' | 'article'; service?: ServiceArea },
   ) => Seo,
 ): BuiltPage[] {
   const { lang, content, config } = ctx
@@ -50,15 +50,19 @@ export function readingPages(
     description: string | null,
     body: ReactElement,
     date?: string | null,
+    service?: ServiceArea,
   ) => {
     // seo-3: topics and articles are MedicalWebPage with the date they show; articles are og:type article
-    const extra =
-      date === undefined
+    const extra = {
+      ...(date === undefined
         ? {}
         : {
             page: { type: 'MedicalWebPage' as const, name: title, dateModified: date },
             ...(type === 'article' ? { ogType: 'article' as const } : {}),
-          }
+          }),
+      // (cr-9-3) an area page carries the service it is about
+      ...(service === undefined ? {} : { service }),
+    }
     out.push({
       path,
       lang,
@@ -84,6 +88,8 @@ export function readingPages(
       area.title,
       area.description,
       createElement(AreaPage, { ctx, area }),
+      undefined,
+      { id: area.id, name: area.name },
     )
   for (const topic of content.topics)
     page(

@@ -1,6 +1,7 @@
 // Change request cr-1: each item of changes/cr-1/request.md, as a patient sees it, in both
 // languages. Test names carry the item (cr-1-N) and the requirement numbers of business-plan.md.
 import { expect, test, type Page } from '@playwright/test'
+import { profileLinks } from './profile-links.js'
 
 const RETIRED = [
   'ساختمان پزشکان مینا',
@@ -261,15 +262,22 @@ test('cr-1-13 R14a: the office lists glasses, contact lenses and Botox (fa and e
     await expect(page.locator('body')).toContainText(s)
 })
 
-test('cr-1-14: Instagram and the LinkedIn placeholder are linked in the footer and on the about page', async ({
+test('cr-1-14: the configured profile links are in the footer and on the about page, sample ones are not', async ({
   page,
 }) => {
   for (const url of ['/', '/about/', '/en/about/']) {
     await page.goto(url)
-    await expect(
-      page.locator('a[href="https://www.instagram.com/ahmadaliferdosi/"]').first(),
-    ).toBeAttached()
-    await expect(page.locator('a[href^="https://www.linkedin.com/in/"]').first()).toBeAttached()
+    await expect(page.locator('footer')).toBeVisible()
+    await expect(page.locator('a[href*="REPLACE-ME"]')).toHaveCount(0)
+    for (const { kind, host, href } of profileLinks()) {
+      if (href === null) {
+        await expect(page.locator(`a[href*="${host}"]`), kind).toHaveCount(0)
+        continue
+      }
+      await expect(page.locator(`footer a[href="${href}"]`).first(), kind).toBeAttached()
+      if (url.endsWith('/about/'))
+        await expect(page.locator(`main a[href="${href}"]`).first(), kind).toBeAttached()
+    }
   }
 })
 
@@ -279,9 +287,11 @@ test('cr-1-14 SEO: the placeholder LinkedIn address never reaches the structured
   for (const url of ['/', '/en/', '/about/']) {
     await page.goto(url)
     const ld = (await page.locator('script[type="application/ld+json"]').allTextContents()).join('')
-    expect(ld).toContain('instagram.com/ahmadaliferdosi')
     expect(ld).not.toContain('REPLACE-ME')
-    expect(ld).not.toContain('linkedin')
+    for (const { host, href, inSameAs } of profileLinks()) {
+      if (inSameAs) expect(ld).toContain(href)
+      else expect(ld).not.toContain(host)
+    }
   }
 })
 
