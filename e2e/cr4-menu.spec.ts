@@ -130,7 +130,10 @@ for (const { lang, width, height } of CASES) {
       await page.keyboard.press('Enter')
       await expect(langLinks(page).first()).toBeVisible()
       await expect.poll(() => isMenuOpen(page)).toBe(false)
-      await menuButton(page).click()
+      // The layer that closes the language panel covers the menu button of an inner page.
+      await menuButton(page).focus()
+      await langControl(page).evaluate((el) => el.parentElement?.setAttribute('open', ''))
+      await page.keyboard.press('Enter')
       await expect(menuPanel(page)).toBeVisible()
       await expect(langLinks(page).first()).toBeHidden()
     })

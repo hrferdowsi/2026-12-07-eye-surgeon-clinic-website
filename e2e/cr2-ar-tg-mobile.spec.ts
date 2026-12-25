@@ -148,10 +148,16 @@ test('cr-2-5 BA-6: on a Persian-and-English-only page the language control offer
 }) => {
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/orbit/thyroid-eye-disease/')
-  await expect(page.locator('a.lang')).toHaveAttribute('href', '/en/orbit/thyroid-eye-disease/')
+  await expect(page.locator('.lang__panel a:not([aria-current])')).toHaveAttribute(
+    'href',
+    '/en/orbit/thyroid-eye-disease/',
+  )
   await expect(page.locator('a[hreflang="ar"], a[hreflang="tg"]')).toHaveCount(0)
   await page.goto('/en/articles/office-visit/')
-  await expect(page.locator('a.lang')).toHaveAttribute('href', '/articles/office-visit/')
+  await expect(page.locator('.lang__panel a:not([aria-current])')).toHaveAttribute(
+    'href',
+    '/articles/office-visit/',
+  )
   await expect(page.locator('a[hreflang="ar"], a[hreflang="tg"]')).toHaveCount(0)
 })
 
