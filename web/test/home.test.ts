@@ -130,7 +130,7 @@ describe('home page and layout', () => {
     const html = render('sample', 'fa')
     expect(html).toContain('<details class="menu" name="top"><summary>')
     // (cr-11-T86) the site's own pages once; the areas twice, one copy shown at each width
-    expect(html.match(/<ul class="msite">/g)).toHaveLength(1)
+    expect(html.match(/<ul class="msite" /g)).toHaveLength(1)
     expect(html.match(/<li class="mgroup">/g)).toHaveLength(
       2 * testConfig('sample').areas.list.length,
     )
