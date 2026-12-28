@@ -73,7 +73,11 @@ interface Made {
   reference: string
 }
 
-/** A booking made on the page, at 16:00 of a day after today. */
+/** The time these bookings take: no spec that shares the private server books it (cr7-staff takes
+ *  16:00, 16:30, 18:00 and 18:30 of set days, cr7-worker 16:00). */
+const TIME = '19:15'
+
+/** A booking made on the page, at TIME of a day after today. */
 async function bookOnPage(
   page: Page,
   clinic: { sql: (q: string) => Record<string, unknown>[] },
@@ -85,8 +89,8 @@ async function bookOnPage(
   const free = await page
     .locator('input[name="slot"]:not([disabled])')
     .evaluateAll((all) => all.map((o) => (o as HTMLInputElement).value))
-  const at16 = free.filter((v) => v.endsWith('T16:00') && !v.startsWith('2026-12-12'))
-  const slot = must(at16[Math.floor(Math.random() * at16.length)], 'a free time at 16:00')
+  const late = free.filter((v) => v.endsWith(`T${TIME}`) && !v.startsWith('2026-12-12'))
+  const slot = must(late[Math.floor(Math.random() * late.length)], `a free time at ${TIME}`)
   const label = page.locator(`label.slot:has(input[value="${slot}"])`)
   while (!(await label.isVisible())) await page.locator('[data-pager="next"]:visible').click()
   await label.click()
@@ -166,7 +170,7 @@ for (const lang of ['fa', 'en'] as const) {
     const firstScreen = [
       page.getByRole('heading', { level: 1 }),
       page.getByText(new RegExp(`${ref.slice(0, 4)}\\s?${ref.slice(4)}`)).first(),
-      page.getByText(new RegExp(digitsOf(lang, '16:00'))).first(),
+      page.getByText(new RegExp(digitsOf(lang, TIME))).first(),
       page.getByRole('main').getByRole('definition').first(),
       page.getByRole('main').locator('dd a[href^="tel:"]').first(),
     ]
@@ -192,7 +196,7 @@ test('BA-100: the same address in another browser shows the visit and no detail'
     const other = await context.newPage()
     await other.goto(made.path)
     await expect(other.getByRole('heading', { level: 1 })).toHaveText(WORDS.en.booked)
-    await expect(other.getByText(/16:00/).first()).toBeVisible()
+    await expect(other.getByText(new RegExp(TIME)).first()).toBeVisible()
     await expectNothingPrivate(other, 'en', who)
   } finally {
     await context.close()
@@ -217,7 +221,7 @@ test('BA-100: after one hour (the server’s clock) the same browser sees no det
   age(3601)
   await page.reload()
   await expectNothingPrivate(page, 'en', who)
-  await expect(page.getByText(/16:00/).first()).toBeVisible()
+  await expect(page.getByText(new RegExp(TIME)).first()).toBeVisible()
 })
 
 test('BA-100: the confirmation cookie of one booking shows nothing at another booking’s address', async ({
@@ -264,7 +268,7 @@ for (const lang of ['fa', 'en'] as const) {
       const masked = `${who.email.charAt(0)}•••@example.com`
       const safe = async () => {
         await expectDetails(seen, lang, who, masked)
-        await expect(seen.getByText(new RegExp(digitsOf(lang, '16:00'))).first()).toBeVisible()
+        await expect(seen.getByText(new RegExp(digitsOf(lang, TIME))).first()).toBeVisible()
         const words = await squeezed(seen)
         for (const secret of [who.email, who.note, made.reason.replace(/\s/g, '')])
           expect(words).not.toContain(secret)
@@ -348,12 +352,12 @@ for (const lang of ['fa', 'en'] as const) {
     expect(url.origin).toBe('https://calendar.google.com')
     expect(url.searchParams.get('action')).toBe('TEMPLATE')
     expect(url.searchParams.get('dates')).toBe(`${utcStamp(made.slot)}/${utcStamp(made.slot, 15)}`)
-    expect(utcStamp(made.slot), 'a 16:00 Tehran visit is 12:30 UTC').toMatch(/T123000Z$/)
+    expect(utcStamp(made.slot), 'a 19:15 Tehran visit is 15:45 UTC').toMatch(/T154500Z$/)
     expect(url.searchParams.has('ctz')).toBe(false)
     expect(url.searchParams.get('text')).toMatch(/فردوسی|Ferdousi/)
     expect(url.searchParams.get('location')).toBe(address)
     const details = must(url.searchParams.get('details'), 'the text')
-    expect(latinDigits(details)).toContain('16:00')
+    expect(latinDigits(details)).toContain(TIME)
     expect(latinDigits(details).replace(/[\s()-]/g, '')).toContain('22845812')
 
     const name = `visit-${made.slot.slice(0, 10)}.ics`
