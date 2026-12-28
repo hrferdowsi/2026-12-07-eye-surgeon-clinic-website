@@ -62,7 +62,7 @@
 }
 .tabs a[aria-current] {
   color: var(--ink);
-  border-color: var(--crimson);
+  border-color: var(--action);
 }
 .count {
   display: inline-grid;
@@ -90,7 +90,6 @@
 }
 .staff .btn--line {
   border-width: 1.5px;
-  border-color: var(--edge);
 }
 .rows {
   border-block-start: 2px solid var(--leaf-700);
@@ -134,7 +133,7 @@
   align-items: center;
 }
 .row__meta a {
-  color: var(--crimson-deep);
+  color: var(--link);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -220,8 +219,7 @@
   color: var(--ink-2);
 }
 .tag--bad {
-  border-color: var(--danger);
-  color: var(--danger);
+  color: var(--ink-2);
 }
 .signin {
   max-width: 24rem;

@@ -146,7 +146,7 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
                 <form method="post" action={paths.checkCancel(lang)}>
                   <Pair form={vm.form} />
                   <input type="hidden" name="confirm" value="yes" />
-                  <button className="btn btn--danger" type="submit">
+                  <button className="btn" type="submit">
                     {t.confirmYes}
                   </button>
                 </form>

@@ -656,7 +656,7 @@ export function PortalCancelPage({
           </p>
           <p>{t.cancelOpens}</p>
           <div className="btn-row">
-            <button className="btn btn--danger" type="submit">
+            <button className="btn" type="submit">
               {t.cancelDo}
             </button>
             <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>

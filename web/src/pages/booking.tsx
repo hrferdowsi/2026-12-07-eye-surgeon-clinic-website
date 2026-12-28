@@ -435,7 +435,7 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
           </span>
           <span>{t.legendLength(digits(String(config.booking.slot_minutes), lang))}</span>
         </p>
-        <div className="sticky-next" role="status">
+        <div className="sticky-next on-dark" role="status">
           <p data-chosen={t.yourChoice}>{t.chosenPrompt}</p>
           <a className="btn" href="#details" data-continue="">
             {t.continue}

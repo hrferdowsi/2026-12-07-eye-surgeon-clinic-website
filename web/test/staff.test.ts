@@ -122,7 +122,7 @@ describe('staff pages', () => {
     const html = page('cancel')
     expect(html).toContain('data-dialog=""')
     expect(html).toMatch(
-      /btn btn--danger"[^>]*>لغو نوبت<\/button><a class="btn btn--line" href="\/staff\/day\/2026-12-12\/" data-dialog-close="">نوبت بماند<\/a>/,
+      /class="btn"[^>]*>لغو نوبت<\/button><a class="btn btn--line" href="\/staff\/day\/2026-12-12\/" data-dialog-close="">نوبت بماند<\/a>/,
     )
     expect(html).toContain('پیامی برای بیمار فرستاده نمی‌شود.')
     const open = /<input[^>]*value="open"[^>]*>/.exec(html)?.[0] ?? ''

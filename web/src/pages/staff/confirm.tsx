@@ -45,7 +45,7 @@ export function StaffConfirmPage({
             <>
               <h1 id="dg-h">{t.confirm.cancelHeading(booking.name)}</h1>
               <p>{s.when(booking.startsAt)}</p>
-              <div className="notice notice--danger">
+              <div className="notice notice--key">
                 <Icon name="alert" />
                 <p>
                   <b>{t.confirm.noMessage}</b>
@@ -94,7 +94,7 @@ export function StaffConfirmPage({
                   <FieldErr f={f} field="free" />
                 </fieldset>
                 <div className="btn-row">
-                  <button className="btn btn--danger" type="submit" data-sending={t.sending}>
+                  <button className="btn" type="submit" data-sending={t.sending}>
                     {t.confirm.cancelYes}
                   </button>
                   <a className="btn btn--line" href={back} data-dialog-close="">

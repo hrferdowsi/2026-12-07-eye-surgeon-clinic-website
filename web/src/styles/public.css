@@ -98,8 +98,6 @@
   width: min(19rem, calc(100vw - 2 * var(--gut)));
   padding: 8px;
   background: var(--sheet);
-  color: var(--ink);
-  --focus: var(--ink);
   border-radius: 16px;
   box-shadow: var(--shadow-2);
   transform-origin: top left;
@@ -116,7 +114,7 @@
   text-decoration: none;
 }
 .menu__panel a[aria-current] {
-  background: var(--rose-wash);
+  background: var(--chosen);
   font-weight: 700;
 }
 @media (hover: hover) {
@@ -371,7 +369,7 @@ p > a:only-child {
   inset: 0 -12px;
   z-index: -1;
   border-radius: 14px;
-  background: var(--rose-wash);
+  background: var(--chosen);
   clip-path: inset(0 0 0 100% round 14px);
   transition: clip-path 320ms var(--ease-out);
 }
@@ -390,7 +388,7 @@ p > a:only-child {
   line-height: 1.6;
 }
 .area > .icon {
-  color: var(--crimson);
+  color: var(--action);
   transition: transform 200ms var(--ease-out);
 }
 .area:active {
@@ -671,7 +669,7 @@ ul.facts > li > span {
 }
 .strings path:nth-child(3) {
   stroke-width: 0.8;
-  color: var(--crimson);
+  color: var(--ochre);
 }
 .strings path:nth-child(4) {
   stroke-width: 0.6;
@@ -773,8 +771,8 @@ ul.facts > li > span {
 }
 @media (hover: hover) {
   .chip:hover {
-    background: var(--rose-wash);
-    border-color: var(--crimson);
+    background: var(--chosen);
+    border-color: var(--action);
   }
 }
 
@@ -790,20 +788,21 @@ ul.facts > li > span {
   min-height: 60px;
   padding: 10px 4px;
   border-block-end: 1px solid var(--rule);
+  color: inherit;
   text-decoration: none;
   font-weight: 600;
   line-height: 1.6;
 }
 .linklist .icon {
-  color: var(--crimson);
+  color: var(--action);
   transition: transform 200ms var(--ease-out);
 }
 .linklist a[aria-current] {
-  color: var(--crimson-deep);
+  color: var(--link);
 }
 @media (hover: hover) {
   .linklist a:hover {
-    color: var(--crimson-deep);
+    color: var(--link);
   }
   .linklist a:hover .icon {
     transform: scaleX(-1) translateX(5px);
@@ -851,10 +850,6 @@ ul.facts > li > span {
   display: flex;
   align-items: center;
   min-height: 36px;
-  text-decoration: none;
-}
-.foot nav a:hover {
-  text-decoration: underline;
 }
 .foot__base {
   margin-block-start: 32px;
@@ -891,8 +886,6 @@ ul.facts > li > span {
 .bar__call {
   flex-direction: column;
   gap: 0;
-  color: var(--ink);
-  border-color: var(--ink);
 }
 .bar__lbl {
   font-size: 0.8125rem;
@@ -1013,11 +1006,11 @@ ul.facts > li > span {
   color: var(--leaf-700);
 }
 .notice--key {
-  background: var(--rose-wash);
-  border-color: #e9bdb5;
+  background: var(--cream-2);
+  border-color: var(--rule);
 }
 .notice--key .icon {
-  color: var(--crimson);
+  color: var(--ink);
 }
 .h-list {
   font-size: var(--t-h3);
@@ -1061,14 +1054,14 @@ ul.facts > li > span {
   top: 0.7em;
   width: 11px;
   height: 11px;
-  background: var(--crimson);
+  background: var(--action);
   border-radius: 0 100% 0 100%;
 }
 [dir='rtl'] .prose li::before {
   border-radius: 100% 0 100% 0;
 }
 .prose a {
-  color: var(--crimson-deep);
+  color: var(--link);
   font-weight: 600;
 }
 .pull {
@@ -1133,7 +1126,7 @@ ul.facts > li > span {
   border-block-start: 3px solid var(--rule);
 }
 .steps [aria-current] {
-  border-color: var(--crimson);
+  border-color: var(--action);
   color: var(--ink);
   font-weight: 700;
 }
@@ -1290,10 +1283,10 @@ ul.facts > li > span {
   transform: scale(0.95);
 }
 .slot input:checked + span {
-  background: var(--crimson);
-  border-color: var(--crimson);
-  color: #fff;
-  box-shadow: 0 8px 16px -8px rgb(180 35 44 / 0.7);
+  background: var(--ochre);
+  border-color: var(--ink);
+  border-width: 2.5px;
+  color: var(--ink);
 }
 .slot input:focus-visible + span {
   outline: 3px solid var(--focus);
@@ -1308,8 +1301,8 @@ ul.facts > li > span {
 }
 @media (hover: hover) and (pointer: fine) {
   .slot input:not(:checked):hover + span {
-    background: var(--rose-wash);
-    border-color: var(--crimson);
+    background: var(--chosen);
+    border-color: var(--action);
   }
 }
 .legend {
@@ -1335,8 +1328,8 @@ ul.facts > li > span {
   border-color: var(--rule);
 }
 .legend .i-yours {
-  background: var(--crimson);
-  border-color: var(--crimson);
+  background: var(--ochre);
+  border-color: var(--ink);
 }
 .sticky-next {
   position: sticky;
@@ -1351,8 +1344,6 @@ ul.facts > li > span {
   padding: 12px 12px 12px 20px;
   border-radius: 18px;
   background: var(--ink);
-  color: var(--on-dark);
-  --focus: var(--ochre);
   box-shadow: var(--shadow-2);
 }
 [dir='rtl'] .sticky-next {
@@ -1383,7 +1374,6 @@ ul.facts > li > span {
   background: var(--cream-2);
 }
 .or .btn {
-  color: var(--ink);
   justify-self: start;
 }
 
@@ -1468,7 +1458,7 @@ ul.facts > li > span {
 }
 .known a {
   font-weight: 700;
-  color: var(--crimson-deep);
+  color: var(--link);
   display: inline-block;
   padding-block: 3px;
 }

@@ -156,7 +156,7 @@ describe('home page and layout', () => {
       const header = /<header[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? ''
       expect(html.match(/<details class="lang"/g), lang).toHaveLength(1)
       const [, button = '', list = ''] =
-        /<details class="lang" name="top"><summary>([\s\S]*?)<\/summary><ul class="lang__panel">([\s\S]*?)<\/ul><\/details>/.exec(
+        /<details class="lang" name="top"><summary>([\s\S]*?)<\/summary><ul class="lang__panel on-light">([\s\S]*?)<\/ul><\/details>/.exec(
           header,
         ) ?? []
       expect(button.replace(/<[^>]*>/g, ''), lang).toBe(

@@ -27,14 +27,14 @@ h1 {
   width: 100%;
 }
 .btn--quiet {
-  background: none;
-  color: var(--crimson-deep);
-  border-color: transparent;
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--rule);
   padding-inline: 12px;
-  text-decoration: underline;
 }
 .btn--danger {
   background: var(--danger);
+  color: #fff;
 }
 .btn[aria-disabled='true'],
 .btn:disabled {
@@ -235,22 +235,22 @@ h1 {
   fill: var(--ink);
 }
 .map .north__a {
-  fill: var(--crimson);
+  fill: var(--leaf-700);
   stroke: var(--ink);
   stroke-width: 1.7;
   stroke-linejoin: round;
 }
 .map .pin {
-  fill: var(--crimson);
+  fill: var(--leaf-900);
   stroke: var(--sheet);
   stroke-width: 2;
 }
 .map .pin-dot {
-  fill: var(--sheet);
+  fill: var(--ochre);
 }
 .map .bldg {
-  fill: var(--rose-wash);
-  stroke: var(--crimson-deep);
+  fill: var(--leaf-wash);
+  stroke: var(--leaf-700);
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
 }
@@ -433,7 +433,7 @@ select.input {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--crimson);
+  background: var(--action);
   transform: scale(0);
   transition: transform 180ms var(--ease-out);
 }
@@ -448,22 +448,22 @@ select.input {
   margin-top: -2px;
 }
 .choice input:checked {
-  border-color: var(--crimson);
+  border-color: var(--action);
   border-width: 2px;
 }
 .choice input:checked::after {
   transform: scale(1);
 }
 .choice input[type='checkbox']:checked {
-  background: var(--crimson);
+  background: var(--action);
 }
 .choice input[type='checkbox']:checked::after {
   transform: rotate(45deg) scale(1);
 }
 .choice:has(input:checked) {
-  border-color: var(--crimson);
-  box-shadow: inset 0 0 0 0.5px var(--crimson);
-  background: var(--rose-wash);
+  border-color: var(--chosen-edge);
+  box-shadow: inset 0 0 0 0.5px var(--chosen-edge);
+  background: var(--chosen);
   font-weight: 700;
 }
 .choice:has(input:focus-visible) {
@@ -495,7 +495,7 @@ select.input {
 }
 @media (hover: hover) and (pointer: fine) {
   .choice:not(.choice--plain):hover {
-    border-color: var(--crimson);
+    border-color: var(--action);
   }
 }
 .errsum {
