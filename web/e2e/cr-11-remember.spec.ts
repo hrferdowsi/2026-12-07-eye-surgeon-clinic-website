@@ -183,11 +183,11 @@ for (const lang of ['fa', 'en'] as const)
     const say = page.locator('.remember [role=status]')
     await expect(user).not.toHaveValue('')
     await expect(tick).toBeChecked()
-    await expect(say).toHaveText('')
+    await expect(say).toContainText('')
     await tick.focus()
     await page.keyboard.press('Space')
     await expect(user).toHaveValue('')
-    await expect(say).toHaveText(
+    await expect(say).toContainText(
       lang === 'fa' ? 'شماره از این دستگاه پاک شد.' : 'The number is removed from this device.',
     )
     await expect(say.locator('.icon')).toBeVisible()

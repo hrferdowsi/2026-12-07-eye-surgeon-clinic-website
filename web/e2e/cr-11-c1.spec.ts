@@ -46,13 +46,19 @@ for (const script of [true, false])
 
 /** The ten digits of a page's language, and the pages that show codes, times and amounts. */
 const DIGITS = { fa: '۰۱۲۳۴۵۶۷۸۹', en: '0123456789', ar: '0123456789', tg: '0123456789' } as const
-const OFFICE = { fa: '/office/', en: '/en/office/', ar: '/ar/office/', tg: '/tg/office/' } as const
+/** A page with a field: each kind of page carries only the rules it uses (cr-11-T30). */
+const BOOKING = {
+  fa: '/_gallery/booking/',
+  en: '/en/_gallery/booking/',
+  ar: '/ar/_gallery/booking/',
+  tg: '/tg/_gallery/booking/',
+} as const
 
 for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
   test(`cr-11-T7, cr-11-16: the ten digits have one width in the page's own font, at every weight, in text and in a field (${lang})`, async ({
     page,
   }) => {
-    await page.goto(`${baseUrl('sample')}${OFFICE[lang]}`)
+    await page.goto(`${baseUrl('sample')}${BOOKING[lang]}`)
     const got = await page.evaluate(async (digits) => {
       await document.fonts.ready
       const field = document.createElement('input')
