@@ -128,11 +128,7 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerSignUp(routes)
   registerStaff(routes)
   registerPreferences(routes)
-  // cr-11-T118: a build from before it names no `homes`, and `/` is then answered as a built file.
-  // The tech lead removes this condition when both are merged.
-  if (deps.manifest.homes !== undefined) {
-    registerRoot(routes, deps.manifest.homes, deps.manifest.publicDir)
-  }
+  registerRoot(routes, deps.manifest.homes, deps.manifest.publicDir)
   deps.extend?.(routes)
 
   // Outside production without CLIENT_HASH_KEY, one random key for this isolate (as the Node
