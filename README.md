@@ -16,7 +16,7 @@ tests use Playwright's Chromium; install it once with `npm exec -w web -- playwr
 |---|---|
 | `npm ci` | Installs everything from the lockfile |
 | `npm run dev:worker` | Builds everything, then serves the public site, booking and the clinic portal on `http://localhost:8787/` with the Worker in Wrangler's local mode, after applying the migrations to a local database and seeding the test logins (see "Production") |
-| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, the preview build and its checks, the browser tests of `web/`, then the regression suite in `e2e/` against the Worker (`npm run test:e2e` alone; it builds and serves the product on its own scratch port and database, `E2E_PORT`, default 4120, and the 23 ports above it) |
+| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, the preview build and its checks, the scans again over the built pages, the browser tests of `web/`, then the regression suite in `e2e/` against the Worker (`npm run test:e2e` alone; it builds and serves the product on its own scratch port and database, `E2E_PORT`, default 4120, and the 23 ports above it) |
 
 ## The Node server is frozen
 
@@ -36,7 +36,7 @@ edited configuration.
 | `npm run test:e2e` | The regression suite against the Worker, as part of `npm test` and the pipeline (`test:e2e:worker` is the same command) |
 | `npm run test:perf` | The performance budget: builds, serves with the Worker locally and measures with Lighthouse; leaves `out/` built from the shipped configuration |
 | `npm run build` | Type-checks and builds the three packages and the static site into `OUT_DIR` (`out/`) |
-| `npm run scan` | The repository scans alone: secrets, real phone numbers, inline styles and scripts, other origins, SQL outside the database module (standards section 12) |
+| `npm run scan` | The repository scans alone: secrets, real phone numbers, inline styles and scripts, other origins, changes to the append-only tables, separators in codes, retired names, second words for the office, physical left and right in the styles (standards sections 12 and 13h). `npm run scan:built`, after the builds, also requires the built pages. What stands today and which task removes it is listed in `tools/scan-allowance.yaml` |
 | `npm run smoke` | After a build: starts the Worker locally on the real build and checks the home pages, `/healthz` and booking |
 | `npm audit --omit=dev --audit-level=high` | The dependency audit the pipeline runs |
 | `npm run release-check` | Refuses to pass while any fact in `config/site.yaml` is a sample or unconfirmed by the doctor, or the office map was drawn for other coordinates (R5, R14). Not part of `npm test`: it fails until the doctor has confirmed everything |
