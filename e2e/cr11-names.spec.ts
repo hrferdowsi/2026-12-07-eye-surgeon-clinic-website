@@ -45,10 +45,10 @@ const ACCEPTED: [string, string, string, string][] = [
   ['علی‌رضا', 'رضایی‌نژاد', 'علی‌رضا', 'رضایی‌نژاد'],
   ['Anne-Marie', "O'Brien", 'Anne-Marie', "O'Brien"],
   ['José', 'García', 'José', 'García'],
-  ['أمينة', 'الطائي', 'أمینة', 'الطائی'],
-  ['فؤاد', 'إسماعيل', 'فؤاد', 'إسماعیل'],
-  ['سارا', 'الطائي', 'سارا', 'الطائی'],
-  ['علي', 'محمّد', 'علی', 'محمد'],
+  ['أم\u064Aنة', 'الطائ\u064A', 'أمینة', 'الطائی'],
+  ['فؤاد', 'إسماع\u064Aل', 'فؤاد', 'إسماعیل'],
+  ['سارا', 'الطائ\u064A', 'سارا', 'الطائی'],
+  ['عل\u064A', 'محمّد', 'علی', 'محمد'],
 ]
 
 type Code = 'required' | 'chars' | 'script' | 'too_long'
@@ -75,7 +75,7 @@ const SAID: Record<AllLang, Partial<Record<Code, RegExp>>> = {
     too_long: /The last name is longer than/,
     script: /both Persian or both English/,
   },
-  ar: { chars: /بحروف عربية أو فارسية أو إنجليزية/, script: /بالحروف نفسها/ },
+  ar: { chars: /بحروف عرب\u064Aة أو فارس\u064Aة أو إنجل\u064Aز\u064Aة/, script: /بالحروف نفسها/ },
   tg: { chars: /бо ҳарфҳои лотинӣ ё форсӣ/ },
 }
 
@@ -111,13 +111,22 @@ test('BA-91: the public booking refuses these beside the field and keeps what wa
 
 test('BA-91: the Arabic pair is taken by the booking and abroad forms of all four languages and by the request forms', async () => {
   for (const lang of ALL_LANGS) {
-    const booked = stored('booking', await sendBooking({ first: 'أمينة', last: 'الطائي' }, lang))
+    const booked = stored(
+      'booking',
+      await sendBooking({ first: 'أم\u064Aنة', last: 'الطائ\u064A' }, lang),
+    )
     expect(nameOf(booked), `booking ${lang}`).toEqual(['أمینة', 'الطائی'])
-    const abroad = stored('request', await sendAbroad({ first: 'أمينة', last: 'الطائي' }, lang))
+    const abroad = stored(
+      'request',
+      await sendAbroad({ first: 'أم\u064Aنة', last: 'الطائ\u064A' }, lang),
+    )
     expect(nameOf(abroad), `abroad ${lang}`).toEqual(['أمینة', 'الطائی'])
   }
   for (const lang of ['fa', 'en'] as const) {
-    const row = stored('request', await sendRequest({ first: 'أمينة', last: 'الطائي' }, lang))
+    const row = stored(
+      'request',
+      await sendRequest({ first: 'أم\u064Aنة', last: 'الطائ\u064A' }, lang),
+    )
     expect(nameOf(row), `request ${lang}`).toEqual(['أمینة', 'الطائی'])
   }
 })
@@ -281,7 +290,7 @@ test('BA-91: sign-up, add a person, the record, the emergency contact, the phone
   for (const [n, form] of forms.entries()) {
     // A pair of its own for each form, so "kept" cannot be met by another form's row.
     const tail = 'ب'.repeat(n + 2)
-    const typed = [`أمينة${tail}`, `الطائي${tail}`] as const
+    const typed = [`أم\u064Aنة${tail}`, `الطائ\u064A${tail}`] as const
     const kept = [`أمینة${tail}`, `الطائی${tail}`] as const
     const taken = await form.send(...typed)
     expect([200, 303], `${form.name}: ${String(taken.status)}`).toContain(taken.status)

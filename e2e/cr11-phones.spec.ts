@@ -22,7 +22,7 @@ const FIRST_ELEVEN = ['IR', 'IQ', 'AF', 'TJ', 'TR', 'AE', 'SA', 'KW', 'QA', 'BH'
 const NAMES: Record<AllLang, { iran: string; other: string }> = {
   fa: { iran: 'ایران', other: 'کشور دیگر' },
   en: { iran: 'Iran', other: 'Another country' },
-  ar: { iran: 'إيران', other: 'بلد آخر' },
+  ar: { iran: 'إ\u064Aران', other: 'بلد آخر' },
   tg: { iran: 'Эрон', other: 'Кишвари дигар' },
 }
 /** Every public page with a phone field, and the prefix of its ids. */
@@ -149,10 +149,10 @@ test('BA-139: on the Arabic page the four short names stand in the phone list, t
 }) => {
   await page.goto('/ar/abroad/')
   const short: [string, string][] = [
-    ['SA', 'السعودية'],
+    ['SA', 'السعود\u064Aة'],
     ['AE', 'الإمارات'],
-    ['HK', 'هونغ كونغ'],
-    ['MO', 'ماكاو'],
+    ['HK', 'هونغ \u0643ونغ'],
+    ['MO', 'ما\u0643او'],
   ]
   for (const [code, name] of short) {
     await expect(page.locator(`#a-tel_country option[value="${code}"]`)).toHaveText(name)
@@ -163,10 +163,10 @@ test('BA-139: on the Arabic page the four short names stand in the phone list, t
   const text = await page.locator('main').innerText()
   const listed = await page.locator('main select').allInnerTexts()
   for (const long of [
-    'المملكة العربية السعودية',
-    'الإمارات العربية المتحدة',
-    'الصينية',
-    'المنطقة الإدارية',
+    'الممل\u0643ة العرب\u064Aة السعود\u064Aة',
+    'الإمارات العرب\u064Aة المتحدة',
+    'الص\u064Aن\u064Aة',
+    'المنطقة الإدار\u064Aة',
   ])
     expect(`${text}\n${listed.join('\n')}`).not.toContain(long)
 })
