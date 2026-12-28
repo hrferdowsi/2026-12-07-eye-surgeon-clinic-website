@@ -26,7 +26,7 @@ Adults who had a squint, a lazy eye or squint surgery as children. People with t
 
 ## Signs, and when to see a doctor {#signs}
 
-An eye that turns in, out, up or down; double vision; tired eyes when reading; tilting the head to see better; and a gaze that other people find odd, which can affect work and relationships. If double vision or a squint starts suddenly, especially with headache, a drooping lid or numbness, see a doctor or go to an emergency department the same day. It can be a sign of a nerve problem.
+An eye that turns in, out, up or down; double vision; tired eyes when reading; tilting the head to see better; and eyes that look out of line to other people, which can affect work and relationships. If double vision or a squint starts suddenly, especially with headache, a drooping lid or numbness, see a doctor or go to an emergency department the same day. It can be a sign of a nerve problem.
 
 ## Treatment: can a squint still be operated on in adulthood? {#treatment}
 

@@ -6,6 +6,7 @@ children: true
 date: "2026-12-08"
 related:
   - /strabismus/children/
+  - /strabismus/lazy-eye/
   - /articles/child-squint-anaesthesia/
 ---
 
@@ -23,7 +24,7 @@ Some children, especially those whose eye turns in because of long sight, become
 
 ## Lazy eye comes first {#lazy-eye}
 
-If the vision of one eye has become weak, that is usually treated first, by covering the stronger eye for some hours a day or with eye drops. The younger the child, the better this works. When the two eyes see more equally, the decision about surgery can be made more precisely.
+If the vision of one eye has become weak, that is usually treated first, by covering the stronger eye for some hours a day or with eye drops. The younger the child, the better this works. When the two eyes see more equally, it is easier to decide about surgery.
 
 ## When is surgery suggested? {#surgery}
 
@@ -31,7 +32,7 @@ When glasses do not straighten the eye; when a squint began in infancy and conti
 
 ## What happens after surgery? {#after}
 
-Squint surgery is usually not the end of treatment. Glasses or lazy-eye treatment may continue. Sometimes, years later, the squint returns and another operation is needed. No operation is without risk, and the result cannot be guaranteed. Check-ups are there to catch these changes.
+Squint surgery is usually not the end of treatment. Glasses or lazy-eye treatment may continue. Sometimes, years later, the squint returns and another operation is needed. No operation is without risk, and the result cannot be guaranteed. Check-ups are how these changes are found early.
 
 ## What to ask {#questions}
 

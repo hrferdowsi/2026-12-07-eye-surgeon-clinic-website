@@ -1,24 +1,26 @@
 ---
 title: "Practical questions: booking, cancelling, visits and your details"
-description: "Practical answers on booking and cancelling a visit, asking to be called, the day of the visit and how your details are kept."
+description: "Practical answers on booking and cancelling a visit, requesting a call, the day of the visit and how your details are kept."
 heading: "Practical questions"
 ---
 
 ## How do I book? {#book}
 
-On the [Book a visit](/booking/) page, choose an open time and write the name and phone number. After booking, a reference is shown on the screen; keep it. Your time is kept for you. The office phones only if it has to change.
+On the [Book a visit](/booking/) page, choose an open time and enter the patient's name and phone number. You then see a reference on the screen. Keep it. Your visit is booked at that moment, and the office will phone only if the time has to change.
+
+You do not need an account to book.
 
 If you would rather book by phone, call the office: {{office_phone}}
 
-## No time suits me, or I would rather be called. {#call-back}
+## I can't find a time that suits me. Can the office call me? {#call-back}
 
-On the same [Book a visit](/booking/) page, fill in the form to ask to be called and leave your number.
+Yes. Leave your number on the [Request a call](/request/) page.
 
 {{request_promise}}
 
 ## Can I book for my child or for someone else? {#for-someone}
 
-Yes. In the form, write the patient's name and, if the patient is a child, the child's age. Write a phone number the office can call; it can be your own.
+Yes. In the form, enter the patient's name and, if the patient is a child, the child's age. Give a phone number the office can call. It can be your own.
 
 ## How do I see or cancel my booking? {#check}
 
@@ -36,8 +38,12 @@ Your glasses, a list of your medicines, and the results of earlier examinations 
 
 ## I live outside Iran. What should I do? {#abroad}
 
-The page for [patients abroad](/abroad/) says what to prepare and how to reach the office. Visits and operations are in Tehran.
+The page for [patients from abroad](/abroad/) says what to prepare and how to reach the office. Visits and operations are in Tehran.
+
+## I live in another city in Iran. How do I plan the trip? {#other-cities}
+
+Book first, then buy your ticket. The page for [patients from other cities](/other-cities/) says what to bring, whether you can go home the same day, and what to do if you have a problem after you return.
 
 ## What happens to the details I write in a form? {#data}
 
-What you write is used only by the office for your visit and is not shared. Booking details are deleted {{retention_months}} months after the date of the visit. To have them deleted sooner, phone the office. The [privacy notice](/privacy/) has the details.
+What you write is used only by the office for your visit and your care, and is not shared. If you do not come, it is deleted {{retention_months}} months after the date of the visit. If you come, it stays in your patient record at the office. To have it deleted sooner, phone the office. The [privacy notice](/privacy/) has the details.
