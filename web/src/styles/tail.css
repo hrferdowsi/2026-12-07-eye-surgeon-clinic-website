@@ -402,6 +402,14 @@ html[lang='tg'] .addr-fa__text {
   height: 18px;
   color: var(--leaf-700);
 }
+/* (cr-11-T121, DS-174) */
+.lang__keep {
+  max-inline-size: min(16rem, 100vw - 3rem);
+  padding: 8px 12px 4px;
+  font-size: var(--t-small);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
 .top__en {
   padding: 3px 5px;
   border: 1px solid rgb(250 244 234 / 0.5);

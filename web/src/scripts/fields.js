@@ -39,6 +39,9 @@
     field(box).country.value = value
     const hint = $('[data-iran]', box)
     if (hint) hint.textContent = value === 'IR' ? hint.dataset.iran : hint.dataset.other
+    // (cr-11-T121, MK-96) The tick asks only about a country worth remembering.
+    const keep = $('[data-keep]', box)
+    if (keep) keep.hidden = !value || value === 'IR' || value === 'other'
   }
   const show = (box, note) => {
     const f = field(box)

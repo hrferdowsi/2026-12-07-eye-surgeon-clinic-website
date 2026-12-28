@@ -284,6 +284,7 @@ describe('cr-8-T7: the account pages', () => {
       'first',
       'form_token',
       'last',
+      'remember_country',
       'tel',
       'tel_cc',
       'tel_country',

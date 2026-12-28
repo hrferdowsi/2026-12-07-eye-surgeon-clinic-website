@@ -461,7 +461,7 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
           </a>
         </p>
         <NamePair f={f} />
-        <PhoneField f={f} config={config} opens={vm.phoneCountry} more={t.mobileMore} />
+        <PhoneField f={f} config={config} opens={vm.phoneCountry} more={t.mobileMore} keep />
         <ChoiceGroup
           f={f}
           field="child"
