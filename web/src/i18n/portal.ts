@@ -383,7 +383,8 @@ const fa: PortalDict = {
       // (proposal)
       too_long: 'رمز نباید بیش از ۱۲۸ نویسه باشد.',
       repeat: 'رمز نباید یک نویسهٔ تکراری یا رشته‌ای ساده مثل ۱۲۳۴۵۶۷۸۹۰۱۲ باشد.',
-      personal: 'رمز نباید شمارهٔ پرونده، ایمیل یا نام شما باشد.',
+      // (openapi Q7) also answers a new password that is the one-time password again
+      personal: 'رمز نباید شمارهٔ پرونده، ایمیل، نام شما، نام مطب یا همان رمز یک‌بارمصرف باشد.',
       common: 'این رمز را خیلی‌ها می‌گذارند؛ رمز دیگری انتخاب کنید.',
     },
     again: {
@@ -630,7 +631,7 @@ const en: PortalDict = {
       repeat:
         'The password must not be one repeated character or a plain run such as 123456789012.',
       personal:
-        'The password must not hold your patient number, email or name, or the office’s name.',
+        'The password must not hold your patient number, email or name, or the office’s name, and must not be the one-time password again.',
       common: 'Many people use this password. Choose another one.',
     },
     again: {
