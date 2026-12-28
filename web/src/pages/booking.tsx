@@ -40,6 +40,7 @@ import {
 import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { EnglishName, NamePair } from '../components/name-pair.js'
+import { OptionalGroup } from '../components/optional-group.js'
 import { PhoneField, officePhone } from '../components/phone-field.js'
 import { AgeLine } from '../components/reading.js'
 import { digits, formatPhone, telHref } from '../format.js'
@@ -333,6 +334,18 @@ function AgeField({
   )
 }
 
+/** The fields of the optional group, in the order of R20e. */
+const OPTIONAL = [
+  'patient_no',
+  'op',
+  'email',
+  'first_en',
+  'last_en',
+  'note',
+  'source',
+  'ref_name',
+] as const
+
 function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): ReactElement {
   const { lang, config } = ctx
   const t = dict(lang).forms.booking
@@ -352,6 +365,7 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
   const w = dict(lang).forms.cr8
   // (cr-11-T27, R101) The number this device remembered, unless something else was sent.
   const kept = b.values.patient_no === undefined ? (vm.rememberedNumber ?? null) : null
+  const known = kept === null ? f : { ...f, values: { ...f.values, patient_no: kept } }
   const whom = whomOf(vm)
   // "Saturday 12 December, 16:30, with Dr Ferdousi" (DS-107); forms.js adds the same words.
   const withThem = isCoreLang(lang) ? coreDict(lang).forms.whom[whom].withThem : ''
@@ -415,26 +429,7 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
           </a>
         </p>
         <NamePair f={f} />
-        <EnglishName f={f} />
         <PhoneField f={f} config={config} opens={vm.phoneCountry} more={t.mobileMore} />
-        {w === undefined ? null : (
-          <TextField
-            f={kept === null ? f : { ...f, values: { ...f.values, patient_no: kept } }}
-            field="patient_no"
-            label={w.patientNo}
-            {...(kept === null || !isCoreLang(lang)
-              ? {}
-              : {
-                  hint: w.patientNoKept,
-                  hintLink: { href: portalPaths.signIn(lang), words: w.signInLink },
-                })}
-            optional
-            kind="numeric"
-            autoComplete="off"
-            maxLength={10}
-            className="input input--tel input--short"
-          />
-        )}
         <ChoiceGroup
           f={f}
           field="child"
@@ -449,47 +444,68 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
         {whom === 'optometrist' ? null : (
           <ChoiceGroup f={f} field="reason" legend={t.reason} choices={reasonChoices(ctx)} />
         )}
-        {w === undefined ? null : (
-          <ChoiceGroup
-            f={f}
-            field="op"
-            legend={w.op}
-            row
-            optional
-            choices={[
-              { value: 'yes', label: w.opChoices.yes },
-              { value: 'no', label: w.opChoices.no },
-              { value: 'unsure', label: w.opChoices.unsure },
-            ]}
-          />
-        )}
-        <EmailField f={f} />
-        <NoteField f={f} />
-        <div className="field">
-          <label className="label" htmlFor="b-source">
-            {t.source} <span className="optional">{t.optional}</span>
-          </label>
-          <select className="input" id="b-source" name="source" defaultValue={value(f, 'source')}>
-            <option value="">{t.sourceNone}</option>
-            {Object.entries(t.sources).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        {/* (R92) the referrer's name: shown with script when "another doctor or optometrist
+        <OptionalGroup f={known} fields={OPTIONAL} words={t.group}>
+          {w === undefined ? null : (
+            <TextField
+              f={known}
+              field="patient_no"
+              label={w.patientNo}
+              {...(kept === null || !isCoreLang(lang)
+                ? {}
+                : {
+                    hint: w.patientNoKept,
+                    hintLink: { href: portalPaths.signIn(lang), words: w.signInLink },
+                  })}
+              optional
+              kind="numeric"
+              autoComplete="off"
+              maxLength={10}
+              className="input input--tel input--short"
+            />
+          )}
+          {w === undefined ? null : (
+            <ChoiceGroup
+              f={f}
+              field="op"
+              legend={w.op}
+              row
+              optional
+              choices={[
+                { value: 'yes', label: w.opChoices.yes },
+                { value: 'no', label: w.opChoices.no },
+                { value: 'unsure', label: w.opChoices.unsure },
+              ]}
+            />
+          )}
+          <EmailField f={f} />
+          <EnglishName f={f} grouped />
+          <NoteField f={f} />
+          <div className="field">
+            <label className="label" htmlFor="b-source">
+              {t.source} <span className="optional">{t.optional}</span>
+            </label>
+            <select className="input" id="b-source" name="source" defaultValue={value(f, 'source')}>
+              <option value="">{t.sourceNone}</option>
+              {Object.entries(t.sources).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {/* (R92) the referrer's name: shown with script when "another doctor or optometrist
             sent me" is chosen, always without script */}
-        {w === undefined ? null : (
-          <TextField
-            f={f}
-            field="ref_name"
-            label={w.refName}
-            optional
-            maxLength={80}
-            data={{ 'data-ref': '' }}
-          />
-        )}
+          {w === undefined ? null : (
+            <TextField
+              f={f}
+              field="ref_name"
+              label={w.refName}
+              optional
+              maxLength={80}
+              data={{ 'data-ref': '' }}
+            />
+          )}
+        </OptionalGroup>
         <Consent f={f} months={config.booking.retention_months} kind="booking" />
         <Trap />
         <div className="btn-row">

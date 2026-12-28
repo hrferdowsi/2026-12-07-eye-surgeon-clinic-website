@@ -100,6 +100,11 @@ export const formsTg: KeyFormsDict = {
       'Кабинет бо он метавонад саҳифаи беморро барои шумо созад. Тасдиқи сабт бо почтаи электронӣ фиристода намешавад.',
     note: 'Эзоҳ',
     optional: '(ихтиёрӣ)',
+    // no patient number on this form: the line names only fields it has (messages.md)
+    group: [
+      'Ихтиёрӣ: почтаи электронӣ, эзоҳ ва ғайра',
+      'Метавонед ин қисмро накушоед ва сабт шавед.',
+    ],
     noteMax: 'То 300 аломат',
     counter: '{n} аз 300 аломат',
     chooseFirst: 'Барои идома вақтро интихоб кунед.',

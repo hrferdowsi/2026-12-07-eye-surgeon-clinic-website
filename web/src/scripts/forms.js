@@ -128,9 +128,10 @@
     // into the form, the page stays the one long form until another step or week is asked for,
     // so nothing they see moves. A refused form opens on the step that needs work.
     const c = chosen()
-    const typed = $$('input[type=text], input[type=tel], textarea', details).some(
-      (i) => i.value !== i.defaultValue,
-    )
+    const typed =
+      $$('input, textarea', details).some(
+        (i) => i.value !== i.defaultValue || i.checked !== i.defaultChecked,
+      ) || $('.optgroup[open]:not([data-kept])', details)
     const refused = $('.errsum, [data-focus]', form)
     if (refused || !(c || typed || form.contains(document.activeElement))) {
       showWeek((c && c.closest('[data-week]')) || weeks[0])
@@ -203,7 +204,12 @@
       }
       syncs.push(sync)
       const rect = field.getBoundingClientRect()
-      if (rect.bottom < 0 || rect.top > innerHeight || field.closest('[hidden]')) sync()
+      if (
+        rect.bottom < 0 ||
+        rect.top > innerHeight ||
+        field.closest('[hidden], details:not([open])')
+      )
+        sync()
       region.addEventListener('change', (e) => e.target.name === name && sync())
     }
     toggle('child', '[data-age]', (v) => v === 'yes')

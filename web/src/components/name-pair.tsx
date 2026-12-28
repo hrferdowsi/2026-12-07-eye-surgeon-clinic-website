@@ -5,8 +5,9 @@
 // typed in Latin letters, and the server leaves it out of a form that comes back with one.
 import type { ReactElement } from 'react'
 import { dict } from '../i18n/index.js'
-import { TextField, errorOf, fieldId, value, type FormCtx } from './form-parts.js'
+import { TextField, fieldId, value, type FormCtx } from './form-parts.js'
 import { Icon } from './icons.js'
+import { inUse } from './optional-group.js'
 
 const LATIN = /\p{Script=Latin}/u
 
@@ -37,22 +38,26 @@ export function NamePair({
   )
 }
 
-/** The English spelling, on Persian forms only: optional, both or neither. */
-export function EnglishName({ f }: { f: FormCtx }): ReactElement | null {
+const ENGLISH = ['first_en', 'last_en'] as const
+
+/** The English spelling, on Persian forms only: optional, both or neither. `grouped` where the
+ *  form's optional group already folds it (R20e); alone it is a form's one optional control. */
+export function EnglishName({
+  f,
+  grouped = false,
+}: {
+  f: FormCtx
+  grouped?: boolean
+}): ReactElement | null {
   const t = dict(f.lang).forms.person.english
   if (t === undefined) return null
-  const fields = ['first_en', 'last_en'] as const
-  const used = fields.some((k) => value(f, k) !== '' || errorOf(f, k) !== undefined)
+  const used = inUse(f, ENGLISH)
   const latin = LATIN.test(value(f, 'first') + value(f, 'last'))
   const hint = `${fieldId(f, 'first_en')}-h`
-  return (
-    <details className="addname" data-english="" open={used} hidden={latin && !used}>
-      <summary>
-        <Icon name="plus" />
-        {t.open}
-      </summary>
+  const fields = (
+    <>
       <div className="pairs">
-        {fields.map((k, i) => (
+        {ENGLISH.map((k, i) => (
           <TextField
             key={k}
             f={f}
@@ -69,6 +74,22 @@ export function EnglishName({ f }: { f: FormCtx }): ReactElement | null {
       <p className="hint" id={hint}>
         {t.hint}
       </p>
+    </>
+  )
+  return grouped ? (
+    <fieldset className="field" data-english="" hidden={latin && !used}>
+      <legend className="label">
+        {t.labels[0]} <span className="optional">{dict(f.lang).forms.booking.optional}</span>
+      </legend>
+      {fields}
+    </fieldset>
+  ) : (
+    <details className="addname" data-english="" open={used} hidden={latin && !used}>
+      <summary>
+        <Icon name="plus" />
+        {t.open}
+      </summary>
+      {fields}
     </details>
   )
 }

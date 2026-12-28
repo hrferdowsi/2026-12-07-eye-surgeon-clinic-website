@@ -19,6 +19,7 @@ import {
 import { languagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { EnglishName, NamePair } from '../components/name-pair.js'
+import { OptionalGroup } from '../components/optional-group.js'
 import { PhoneField, officePhone } from '../components/phone-field.js'
 import { formatPhone, hoursLine, officeDays, telHref } from '../format.js'
 import { referenceLabel } from '../format-time.js'
@@ -106,7 +107,6 @@ function RequestForm({ ctx, vm }: { ctx: DynamicContext; vm: RequestFormVM }): R
       <ErrorSummary f={f} />
       {form.problem === 'failed' ? <FailedNotice ctx={ctx} /> : null}
       <NamePair f={f} />
-      <EnglishName f={f} />
       <PhoneField f={f} config={config} opens={vm.phoneCountry} />
       <WhomRadios f={f} lang={lang} whom={vm.whom} />
       <ChoiceGroup
@@ -117,17 +117,24 @@ function RequestForm({ ctx, vm }: { ctx: DynamicContext; vm: RequestFormVM }): R
         mark={t.request.forDoctor}
         className="for-doctor"
       />
-      <EmailField f={f} />
-      <ChoiceGroup
+      <OptionalGroup
         f={f}
-        field="days"
-        legend={t.request.days}
-        multiple
-        row
-        optional
-        choices={officeDays(config).map((d) => ({ value: d, label: dict(lang).weekdays[d] }))}
-      />
-      <NoteField f={f} />
+        fields={['email', 'first_en', 'last_en', 'days', 'note']}
+        words={t.request.group}
+      >
+        <EmailField f={f} />
+        <EnglishName f={f} grouped />
+        <ChoiceGroup
+          f={f}
+          field="days"
+          legend={t.request.days}
+          multiple
+          row
+          optional
+          choices={officeDays(config).map((d) => ({ value: d, label: dict(lang).weekdays[d] }))}
+        />
+        <NoteField f={f} />
+      </OptionalGroup>
       <Consent f={f} months={config.booking.retention_months} kind="request" />
       <Trap />
       <div className="btn-row">

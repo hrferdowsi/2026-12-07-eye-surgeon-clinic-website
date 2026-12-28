@@ -218,6 +218,22 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       ),
     },
     {
+      id: 'booking-optional-error',
+      label: 'BA-138: a wrong email, inside the group of optional fields',
+      render: book(
+        booking({
+          values: { ...filled, email: 'patient@' },
+          errors: [{ field: 'email', code: 'invalid' }],
+        }),
+      ),
+    },
+    {
+      id: 'booking-remembered',
+      label: 'BA-138: the patient number this device remembered',
+      coreOnly: true,
+      render: book(booking({}, { rememberedNumber: '1000014' })),
+    },
+    {
       id: 'phone-unknown',
       label: 'BA-140: a code that belongs to no country, beside the code',
       render: phone('other', '999', '770 123 4567', { field: 'tel_cc', code: 'invalid' }),
@@ -346,6 +362,18 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
         form: form(TOKEN_2, {
           values: { ...sent(BODIES.request), ...PERSON.fa, tel: '021' },
           errors: [{ field: 'tel', code: 'invalid' }],
+        }),
+      }),
+    },
+    {
+      id: 'request-optional-error',
+      coreOnly: true,
+      label: 'BA-138: a wrong email on "Request a call", inside the group of optional fields',
+      render: req({
+        kind: 'call',
+        form: form(TOKEN_2, {
+          values: { ...sent(BODIES.request), ...PERSON.fa, email: 'patient@' },
+          errors: [{ field: 'email', code: 'invalid' }],
         }),
       }),
     },
