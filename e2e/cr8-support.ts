@@ -391,3 +391,21 @@ export function onToday(b: Booking): Booking {
   )
   return { ...b, date: SERVER_TODAY, time: '05:00' }
 }
+
+/** Waits until every entrance animation has ended. An error box or a notice fades in from nothing
+ *  (motion.css, "enter"), and axe that reads it midway reports a contrast the page does not have
+ *  (standards section 8). Scroll-linked and endless animations are not waited for. */
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.timeline instanceof DocumentTimeline &&
+            a.effect?.getComputedTiming().iterations !== Infinity,
+        )
+        .map((a) => a.finished.catch((): undefined => undefined)),
+    )
+  })
