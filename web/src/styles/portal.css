@@ -1,4 +1,26 @@
 /* (cr-8-T6) Ported from design/src/site.css, the block marked (cr-8) (design-spec "Portal parts (cr-8)"). Edit here; the design file is the reference, not the source. No new colour, type size, radius, shadow or motion. */
+/* The ochre bar at the start edge of a thing that waits: an accent beside its words, inside an
+   ordinary border. A shadow has no logical side, so the direction is named once here. */
+:root {
+  --bar-start: 4px;
+}
+[dir='rtl'] {
+  --bar-start: -4px;
+}
+/* (cr-11-T9, DS-124) The portal's small text is 15 px and its tags 14 px; on a touch screen every
+   button is 48 px high, the small ones too. */
+.staff {
+  --t-small: 0.9375rem;
+}
+.staff .tag {
+  font-size: 0.875rem;
+}
+@media (pointer: coarse) {
+  .staff :is(button, .btn),
+  .staff .actas .btn {
+    min-height: 48px;
+  }
+}
 /* the line that marks a test portal (R90) and the banner while the admin acts as someone (R58) */
 .testline {
   background: var(--ochre);
@@ -197,8 +219,8 @@
   border-color: var(--leaf-700);
 }
 .entry--ask {
-  background: var(--rose-wash);
-  border: 2px solid var(--crimson);
+  background: var(--cream-2);
+  box-shadow: inset var(--bar-start) 0 0 var(--wait);
 }
 .entry--gone > p:not(.entry__head) {
   text-decoration: line-through;
@@ -272,7 +294,9 @@
     Menlo,
     Consolas,
     monospace;
-  letter-spacing: 0.08em;
+  /* the shorthand above sets it back to normal (cr-11-T7) */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
   direction: ltr;
   unicode-bidi: isolate;
   text-align: start;
@@ -282,6 +306,13 @@
 }
 [dir='rtl'] .otp dd {
   text-align: end;
+}
+/* The number in the page's own digits: the fixed-width faces above have no Persian ones. */
+.otp dd .code {
+  letter-spacing: inherit;
+}
+html[lang='fa'] .otp dd .code {
+  font-family: 'Vazirmatn', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2', system-ui, sans-serif;
 }
 .slip-only {
   display: none;
@@ -298,7 +329,6 @@
   border-collapse: collapse;
   font-size: 1rem;
   line-height: 1.6;
-  font-variant-numeric: tabular-nums;
 }
 .tbl caption {
   text-align: start;
@@ -364,8 +394,8 @@
   color: var(--leaf-700);
 }
 .path li[aria-current] {
-  background: var(--rose-wash);
-  border-color: var(--crimson);
+  background: var(--chosen);
+  border-color: var(--chosen-edge);
   color: var(--ink);
   font-weight: 700;
 }
@@ -382,6 +412,7 @@
   border: 1.5px solid var(--edge);
   border-radius: var(--r);
   background: var(--sheet);
+  color: inherit;
   text-decoration: none;
   line-height: 1.5;
 }
@@ -391,8 +422,8 @@
   font-size: var(--t-small);
 }
 .people a[aria-current] {
-  border: 2px solid var(--crimson);
-  background: var(--rose-wash);
+  border: 2px solid var(--chosen-edge);
+  background: var(--chosen);
   font-weight: 700;
 }
 .people a[aria-current] small {
@@ -413,8 +444,8 @@
   min-width: 0;
 }
 .pcard--key {
-  border: 2px solid var(--crimson);
-  background: var(--rose-wash);
+  background: var(--cream-2);
+  box-shadow: inset var(--bar-start) 0 0 var(--wait);
 }
 .pgrid {
   display: grid;
@@ -445,11 +476,34 @@
   .pairs {
     grid-template-columns: 1fr 1fr;
     gap: 12px 16px;
+    align-items: start;
+  }
+  /* (cr-11-T9, DS-99, bug cr-11-2) The fields side by side share one set of rows (label, control, then
+     what stands under it), so a long label or an error under one never moves the other's control.
+     The rows are spaced by the parts' own margins: a row that is empty takes no room. */
+  @supports (grid-template-rows: subgrid) {
+    .pairs {
+      row-gap: 0;
+    }
+    .pairs > .field {
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .pairs > .field > .label {
+      align-self: end;
+    }
+    .pairs > .field > .label ~ * {
+      margin-block-start: 8px;
+    }
+    .pairs > .field:nth-child(n + 3) > .label {
+      margin-block-start: 12px;
+    }
   }
 }
 @media (hover: hover) and (pointer: fine) {
   .people a:hover {
-    border-color: var(--crimson);
+    border-color: var(--action);
   }
 }
 @media print {
@@ -495,7 +549,7 @@
 }
 .known a {
   font-weight: 700;
-  color: var(--crimson-deep);
+  color: var(--link);
   display: inline-block;
   padding-block: 3px;
 }
@@ -550,7 +604,7 @@
   overflow-wrap: break-word;
 }
 .rechead__meta a {
-  color: var(--crimson-deep);
+  color: var(--link);
   font-weight: 600;
 }
 html[lang='en'] .signin bdi {
@@ -609,7 +663,7 @@ html[lang='en'] .signin bdi {
   align-items: center;
   min-height: 44px;
   font-weight: 600;
-  color: var(--crimson-deep);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 0.4em;
   cursor: pointer;
@@ -626,49 +680,10 @@ html[lang='en'] .signin bdi {
 .more > summary.btn::-webkit-details-marker {
   display: none;
 }
-/* (cr-8-T6, T7) The product's own parts of the portal, where the mockups used style attributes
-   or the public stylesheet. */
-/* the notice of the public stylesheet, which the staff one lacks */
-.notice {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--cream-2);
-  border: 1px solid var(--rule);
-  line-height: 1.7;
-}
-/* (bug cr-8-sit5-regression-4; DS-52, WCAG 1.4.10) the text of a notice may shrink and break a
-   long word (a name) rather than push the page sideways */
-.notice > span,
-.notice > p {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.notice .icon {
-  margin-block-start: 0.25em;
-  color: var(--leaf-700);
-  flex: none;
-}
-/* the danger notice of parts.css, which the rule above would otherwise override */
-.notice.notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.notice.notice--danger .icon {
-  color: var(--danger);
-}
 /* focus moved by script to a page's main region or heading (a refused form, a once-only page) */
 .portal-main:focus,
 .portal-main h1:focus {
   outline: none;
-}
-.notice--key {
-  background: var(--rose-wash);
-  border-color: #e9bdb5;
-}
-.notice--key .icon {
-  color: var(--crimson);
 }
 .trap {
   position: absolute;
@@ -726,6 +741,8 @@ html[lang='en'] .signin bdi {
     Menlo,
     Consolas,
     monospace;
+  /* the shorthand above sets it back to normal (cr-11-T7) */
+  font-variant-numeric: tabular-nums;
 }
 @media print {
   .staff-top,
@@ -740,10 +757,6 @@ html[lang='en'] .signin bdi {
     border-radius: 12px;
     padding: 8px 16px;
   }
-}
-/* at 200% text a notice's phone number and links may wrap between their groups (DS-52) */
-.portal-main .notice > * {
-  min-width: 0;
 }
 .portal-main .notice bdi {
   white-space: normal;
@@ -812,15 +825,6 @@ a.back {
 .tabs--rec {
   padding-inline: 0;
   margin-block-end: 16px;
-}
-/* DS-63: the allergy alert in the danger colours on every section (the staff stylesheet's
-   .notice would otherwise paint it cream). */
-.rechead .notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.rechead .notice--danger .icon {
-  color: var(--danger);
 }
 .btn-row > .rec-edit[open] {
   flex-basis: 100%;
@@ -933,8 +937,8 @@ p.people__card {
   cursor: default;
 }
 .people__card[aria-current] {
-  border: 2px solid var(--crimson);
-  background: var(--rose-wash);
+  border: 2px solid var(--chosen-edge);
+  background: var(--chosen);
   font-weight: 700;
 }
 .people__card[aria-current] small {
@@ -942,7 +946,7 @@ p.people__card {
 }
 @media (hover: hover) and (pointer: fine) {
   button.people__card:hover {
-    border-color: var(--crimson);
+    border-color: var(--action);
   }
 }
 .pnext {
@@ -983,15 +987,6 @@ p.people__card {
   gap: 4px 8px;
   align-items: center;
 }
-/* A problem on a patient page in the danger colours (the staff stylesheet's .notice would
-   otherwise paint it cream). */
-.portal-main .notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.portal-main .notice--danger .icon {
-  color: var(--danger);
-}
 
 /* (cr-8-T28) Text a patient or the office wrote wraps on the record page; names in the booking
    steps and the done page wrap too; a time list is no wider than its column (DS-52). */
@@ -1031,7 +1026,7 @@ p.people__card {
   border-block-start: 3px solid var(--rule);
 }
 .portal-main .steps [aria-current] {
-  border-color: var(--crimson);
+  border-color: var(--action);
   color: var(--ink);
   font-weight: 700;
 }

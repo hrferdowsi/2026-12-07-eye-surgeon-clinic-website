@@ -122,7 +122,7 @@ describe('staff pages', () => {
     const html = page('cancel')
     expect(html).toContain('data-dialog=""')
     expect(html).toMatch(
-      /btn btn--danger"[^>]*>لغو نوبت<\/button><a class="btn btn--line" href="\/staff\/day\/2026-12-12\/" data-dialog-close="">نوبت بماند<\/a>/,
+      /class="btn"[^>]*>لغو نوبت<\/button><a class="btn btn--line" href="\/staff\/day\/2026-12-12\/" data-dialog-close="">نوبت بماند<\/a>/,
     )
     expect(html).toContain('پیامی برای بیمار فرستاده نمی‌شود.')
     const open = /<input[^>]*value="open"[^>]*>/.exec(html)?.[0] ?? ''
@@ -157,7 +157,8 @@ describe('staff pages', () => {
 
   it('W13: the notice after a correction or deletion is a status above the list; none when done is null', () => {
     const notice = (html: string) =>
-      /<div class="notice" role="status">[\s\S]*?<\/div><\/div>/.exec(body(html))?.[0] ?? ''
+      /<div class="notice notice--ok" role="status">[\s\S]*?<\/div><\/div>/.exec(body(html))?.[0] ??
+      ''
     expect(notice(page('day-corrected'))).toContain('اصلاح ثبت شد.')
     expect(notice(page('day-deleted'))).toContain('نوبت و مشخصات بیمار پاک شد.')
     expect(notice(page('requests-deleted'))).toContain('درخواست و مشخصات بیمار پاک شد.')

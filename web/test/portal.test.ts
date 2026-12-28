@@ -83,10 +83,17 @@ describe('cr-8-T6: every PortalRenderer function', () => {
     // (cr-8-T40 part 2) The requests pages, merge, history and figures: admin-pages-2.test.ts.
     for (const name of ['adminRequests', 'changeRequests', 'merge', 'audit', 'figures'])
       built.add(name)
+    const later = new Set([
+      ...['home', 'suggest', 'linkLogin', 'newMessage', 'switches', 'switchConfirm'].map(
+        (n) => `staffPortal.${n}`,
+      ),
+      ...['profile', 'erase', 'sealed', 'sealedRecord'].map((n) => `admin.${n}`),
+    ])
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {
-        if (name === 'oneTimePassword') continue
+        // (cr-11 item 9) The functions cr-11 adds: cr-11-placeholders.test.ts.
+        if (name === 'oneTimePassword' || later.has(`${g}.${name}`)) continue
         expect(typeof fn, name).toBe('function')
         if (built.has(name)) {
           count += 1
@@ -233,14 +240,18 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     expect(page('fa', 'chrome-optometrist')).not.toContain('class="testline"')
     expect(page('fa', 'chrome-patient-notice')).toMatch(
       // (cr-9-T4) the notice is the #done target: id and tabindex follow role
-      /class="notice" role="status"[^>]*>[\s\S]*?رمز تازهٔ شما ثبت شد\./,
+      /class="notice notice--ok" role="status"[^>]*>[\s\S]*?رمز تازهٔ شما ثبت شد\./,
     )
     expect(page('en', 'chrome-patient-notice')).toContain('Your new password is saved.')
   })
 
-  it("a patient's header shows the sign-in number grouped, in the page's digits, left to right", () => {
-    expect(page('fa', 'chrome-patient')).toContain('وارد شده با <bdi dir="ltr">۲۰۰ ۰۰۱۱</bdi>')
-    expect(page('en', 'chrome-patient')).toContain('Signed in as <bdi dir="ltr">200 0011</bdi>')
+  it("a patient's header shows the sign-in number in one run, in the page's digits, left to right", () => {
+    expect(page('fa', 'chrome-patient')).toContain(
+      'وارد شده با <bdi class="code" dir="ltr">۲۰۰۰۰۱۱</bdi>',
+    )
+    expect(page('en', 'chrome-patient')).toContain(
+      'Signed in as <bdi class="code" dir="ltr">2000011</bdi>',
+    )
   })
 
   it('the idle warning is a template with the limit, the keep path and the csrf value', () => {
@@ -349,14 +360,14 @@ describe('cr-8-T7: the account pages', () => {
     expect(page('en', 'signup-failed')).toContain('A new account cannot be created here today.')
   })
 
-  it('DS-57: the one-time password in two groups of five, left to right, in the sheet; no language link', () => {
+  it('DS-57: the one-time password in one run (BA-94), left to right, in the sheet; no language link', () => {
     for (const lang of LANGS) {
       const html = page(lang, 'otp-signup')
-      expect(html).toMatch(/<dd lang="en" data-otp="">k7mp4 tqx9r<\/dd>/)
+      expect(html).toMatch(/<dd lang="en" data-otp="">k7mp4tqx9r<\/dd>/)
       expect(html).not.toMatch(/hrefLang=/)
       expect(body(html)).not.toContain('slip-only')
     }
-    expect(page('fa', 'otp-signup')).toContain('<bdi dir="ltr">۲۰۰ ۰۰۱۱</bdi>')
+    expect(page('fa', 'otp-signup')).toContain('<bdi class="code" dir="ltr">۲۰۰۰۰۱۱</bdi>')
     // The sheet's style: 1.75rem monospace, left to right (DS-57: at least 1.5 times body size).
     expect(build.css.portal).toMatch(
       /\.otp dd \{\s*font:\s*700 1\.75rem\/1\.4 ui-monospace,[^}]*monospace;[^}]*direction: ltr;/,
@@ -370,9 +381,9 @@ describe('cr-8-T7: the account pages', () => {
     expect(slip).toContain('lang="en"')
     expect(slip).toContain('/sign-in/')
     expect(slip).toContain('/en/sign-in/')
-    expect(slip.match(/k7mp4 tqx9r/g)).toHaveLength(2)
-    expect(slip).toContain('۲۰۰ ۰۰۱۲')
-    expect(slip).toContain('200 0012')
+    expect(slip.match(/k7mp4tqx9r/g)).toHaveLength(2)
+    expect(slip).toContain('۲۰۰۰۰۱۲')
+    expect(slip).toContain('2000012')
     for (const p of portalScenario.patients) {
       expect(slip).not.toContain(p.first)
       expect(slip).not.toContain(p.last)

@@ -98,7 +98,7 @@ describe('bug cr-8-sit8-functional-5 (MK-46): /booking/routine/ with no routine 
       expect(t.indexOf(forms(lang).booking.noneFreeFirst)).toBeGreaterThan(
         t.indexOf(w.routinePhone),
       )
-      const call = html.indexOf('class="notice notice--key routine"')
+      const call = html.indexOf('class="notice notice--warn routine"')
       expect(call).toBeGreaterThan(-1)
       expect(html.indexOf('href="tel:', call)).toBeLessThan(html.indexOf('id="request"'))
     }

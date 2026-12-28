@@ -130,7 +130,6 @@ export interface PortalDict {
     otp: string
     otpUse: string
     otpDays: string
-    otpSpace: string
     copy: string
     copied: string
     written: string
@@ -298,7 +297,6 @@ const fa: PortalDict = {
     otp: 'رمز یک‌بارمصرف',
     otpUse: 'با آن وارد شوید و رمز تازه‌ای بگذارید.',
     otpDays: 'این رمز تا ۷ روز کار می‌کند.',
-    otpSpace: 'فاصلهٔ میان دو بخش مهم نیست.',
     copy: 'رونوشت رمز',
     // (proposal)
     copied: 'رمز رونوشت شد.',
@@ -533,7 +531,6 @@ const en: PortalDict = {
     otp: 'One-time password',
     otpUse: 'Sign in with it and choose a new password.',
     otpDays: 'It works for 7 days.',
-    otpSpace: 'The space between the two parts does not matter.',
     copy: 'Copy the password',
     copied: 'The password is copied.',
     written: 'I have written it down. Sign in',

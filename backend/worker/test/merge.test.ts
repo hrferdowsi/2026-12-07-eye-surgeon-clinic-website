@@ -339,6 +339,17 @@ describe('cr-8-T34: delete (R64, BA-56; change request admin-delete-tombstone)',
     const patient = await portalAs(d1(), 'patient', admin)
     const { keep: p, keepNo } = await twoRecords(admin)
     await link(admin.db, patient.loginId, p)
+    // cr-11-T3 (standards 13h, Deletion): a marker in every personal column of migration 0015.
+    await admin.db
+      .prepare(
+        `UPDATE patient SET first_name_en = 'Marker', last_name_en = 'Marker', name_key_en = 'marker',
+           name_check = 1, mobile = '+989120000011', mobile_cc = '98', landline = '+982100000012',
+           landline_cc = '98', em_first = 'Marker', em_last = 'Marker', em_tel = '+96890000011',
+           em_tel_cc = '968', consent_source = 'staff_form', last_message_at = 1
+         WHERE id = ?1`,
+      )
+      .bind(p)
+      .run()
     const b = await insertBooking(admin.db, bookingRow(tehran('2026-12-20T16:00')))
     await admin.db.prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2').bind(p, b).run()
     const req = await admin.db
@@ -370,6 +381,26 @@ describe('cr-8-T34: delete (R64, BA-56; change request admin-delete-tombstone)',
       email: null,
       deleted: 1,
       archived: 1,
+    })
+    expect(
+      await row(
+        admin.db,
+        `SELECT first_name_en, last_name_en, name_key_en, name_check, mobile_cc, landline_cc,
+           em_first, em_last, em_tel_cc, consent_source, last_message_at
+         FROM patient WHERE id = ${String(p)}`,
+      ),
+    ).toEqual({
+      first_name_en: '',
+      last_name_en: '',
+      name_key_en: '',
+      name_check: 0,
+      mobile_cc: null,
+      landline_cc: null,
+      em_first: '',
+      em_last: '',
+      em_tel_cc: null,
+      consent_source: null,
+      last_message_at: null,
     })
     expect(
       await rows(admin.db, `SELECT id FROM login_patient WHERE patient_id = ${String(p)}`),

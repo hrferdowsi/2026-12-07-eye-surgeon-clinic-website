@@ -8,7 +8,7 @@ import { portalPaths, type PatientRowVM, type StaffLinkVM } from '@clinic/shared
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { PatientNo } from '../../components/portal-chrome.js'
-import { Born, Csrf, StaffFrame, Tel, reasonName, type StaffCtx } from './parts.js'
+import { Born, Csrf, Notice, StaffFrame, Tel, reasonName, type StaffCtx } from './parts.js'
 import { useStaff } from './view.js'
 
 function Candidate({
@@ -96,37 +96,33 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
           {v.linkHeading}
         </h1>
         {problem === null ? null : (
-          <div className="notice notice--danger" role="alert" tabIndex={-1} data-focus="summary">
-            <Icon name="alert" />
+          <Notice kind="error" role="alert" focus>
             <p>{v.linkProblems[problem]}</p>
-          </div>
+          </Notice>
         )}
-        <p className="notice">
-          <Icon name="calendar" />
-          <span>
-            <b>
-              <bdi className="name-wrap">{b.name}</bdi>
-            </b>
-            {b.phone.trim() === '' ? null : (
-              <>
-                {t.sep}
-                <bdi dir="ltr" className="tel">
-                  {s.phone(b.phone)}
-                </bdi>
-              </>
-            )}
-            {t.sep}
-            {s.when(b.startsAt)}
-            {t.sep}
-            {reasonName(ctx, t, b.reason)}
-            {b.patientNumberHint === null ? null : (
-              <>
-                {t.sep}
-                {t.patients.number} <PatientNo value={b.patientNumberHint} lang={lang} />
-              </>
-            )}
-          </span>
-        </p>
+        <Notice line>
+          <b>
+            <bdi className="name-wrap">{b.name}</bdi>
+          </b>
+          {b.phone.trim() === '' ? null : (
+            <>
+              {t.sep}
+              <bdi dir="ltr" className="tel">
+                {s.phone(b.phone)}
+              </bdi>
+            </>
+          )}
+          {t.sep}
+          {s.when(b.startsAt)}
+          {t.sep}
+          {reasonName(ctx, t, b.reason)}
+          {b.patientNumberHint === null ? null : (
+            <>
+              {t.sep}
+              {t.patients.number} <PatientNo value={b.patientNumberHint} lang={lang} />
+            </>
+          )}
+        </Notice>
       </div>
       <section className="stack" aria-labelledby="ci-found">
         <h2 id="ci-found">{v.likely}</h2>

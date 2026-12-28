@@ -29,6 +29,7 @@ import {
   type StaffForm,
 } from './parts.js'
 import { useStaff, type WithChrome } from './view.js'
+import { Code } from '../../components/portal-chrome.js'
 
 export function StaffBookingFormPage({
   ctx,
@@ -59,13 +60,13 @@ export function StaffBookingFormPage({
           <input type="hidden" name="request_id" value={String(vm.requestId)} />
         )}
         {vm.form.problem === 'taken' ? (
-          <Notice danger role="alert" focus>
+          <Notice kind="error" role="alert" focus>
             <p>{t.bookingForm.taken}</p>
           </Notice>
         ) : null}
         {/* (cr-8-T19; openapi 1.9.0) A routine visit is not booked with doctor 1. */}
         {vm.form.problem === 'routine' ? (
-          <Notice danger role="alert" focus>
+          <Notice kind="error" role="alert" focus>
             <p>{t.visit.routine}</p>
           </Notice>
         ) : null}
@@ -134,11 +135,9 @@ export function StaffBookingFormPage({
         ) : (
           <>
             <input type="hidden" name="slot" value={vm.fixedSlot.value} />
-            <p className="notice">
-              <span>
-                {t.bookingForm.when}: <b>{s.when(vm.fixedSlot.startsAt)}</b>
-              </span>
-            </p>
+            <Notice line>
+              {t.bookingForm.when}: <b>{s.when(vm.fixedSlot.startsAt)}</b>
+            </Notice>
           </>
         )}
         <Input f={f} field="name" label={t.bookingForm.name} maxLength={80} />
@@ -248,28 +247,26 @@ export function StaffEditPage({
       >
         <h1>{isBooking ? t.edit.booking : t.edit.request}</h1>
         <Csrf value={vm.chrome.csrf} />
-        <p className="notice">
-          <span>
-            {target.kind === 'booking' ? (
-              <>
-                {s.when(target.booking.startsAt)}
-                {t.sep}
-                {reasonName(ctx, t, target.booking.reason)}
-                {t.sep}
-                {t.row.reference('')}
-                <bdi dir="ltr">{s.reference(target.booking.reference)}</bdi>. {t.edit.fixed}
-              </>
-            ) : (
-              <>
-                {t.edit.requestLine(
-                  s.when(target.request.createdAt),
-                  s.reference(target.request.reference),
-                )}{' '}
-                {t.edit.fixed}
-              </>
-            )}
-          </span>
-        </p>
+        <Notice line>
+          {target.kind === 'booking' ? (
+            <>
+              {s.when(target.booking.startsAt)}
+              {t.sep}
+              {reasonName(ctx, t, target.booking.reason)}
+              {t.sep}
+              {t.row.reference('')}
+              <Code>{s.reference(target.booking.reference)}</Code>. {t.edit.fixed}
+            </>
+          ) : (
+            <>
+              {t.edit.requestLine(
+                s.when(target.request.createdAt),
+                s.reference(target.request.reference),
+              )}{' '}
+              {t.edit.fixed}
+            </>
+          )}
+        </Notice>
         <Summary f={f} />
         <Input
           f={f}
@@ -495,7 +492,7 @@ export function StaffClosuresPage({
                       </p>
                     )}
                     {c.bookings.length === 0 ? null : (
-                      <Notice danger>
+                      <Notice kind="warning">
                         <p>
                           <b>{t.closures.held(s.n(c.bookings.length))}</b> {t.closures.heldRest}
                         </p>

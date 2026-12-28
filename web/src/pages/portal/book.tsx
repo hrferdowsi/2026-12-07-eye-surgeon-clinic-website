@@ -18,10 +18,11 @@ import {
 import type { ReactElement } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
-import { Csrf, OfficeTel, type PortalCtx } from '../../components/portal-chrome.js'
+import { Code, Csrf, OfficeTel, type PortalCtx } from '../../components/portal-chrome.js'
 import { dayLabel, slotLabel, timeLabel, weekRange } from '../../format-time.js'
 import { dict } from '../../i18n/index.js'
 import { cardRel, Frame, fullName, reasonName, Summary, usePage, type Page } from './patient.js'
+import { Notice } from '../../components/notice.js'
 
 const many = (v: string | string[] | undefined): string[] =>
   v === undefined ? [] : Array.isArray(v) ? v : [v]
@@ -57,13 +58,12 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
       ? b.problems.phone_limit(vm.limited === null ? '' : fullName(vm.limited))
       : b.problems[problem]
   return (
-    <div
-      className={routine ? 'notice notice--key' : 'notice notice--danger'}
-      role="alert"
-      tabIndex={-1}
-      data-focus="problem"
+    <Notice
+      lang={p.lang}
+      kind={routine ? 'warning' : 'error'}
+      role={routine ? 'status' : 'alert'}
+      focus="problem"
     >
-      <Icon name={routine ? 'phone' : 'alert'} />
       <p>
         {text}
         {problem === 'token_reused' ? null : (
@@ -79,7 +79,7 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
           </>
         ) : null}
       </p>
-    </div>
+    </Notice>
   )
 }
 
@@ -98,7 +98,7 @@ function FieldErr({
   if (e === undefined) return null
   return (
     <p className="error" id={`bk-${field}-e`}>
-      <Icon name="alert" />
+      <Icon name="stop" />
       {text ?? p.t.errors[e.field]?.[e.code] ?? p.v.t.required}
     </p>
   )
@@ -127,12 +127,9 @@ function WhoStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
       <Summary p={p} errors={vm.form.errors} prefix="bk" />
       <BookProblem p={p} vm={vm} />
       {vm.people.length === 0 ? (
-        <p className="notice">
-          <Icon name="info" />
-          <span>
-            {t.noPerson} <a href={portalPaths.portal.addPerson(lang)}>{t.addPerson}</a>
-          </span>
-        </p>
+        <Notice line lang={lang}>
+          {t.noPerson} <a href={portalPaths.portal.addPerson(lang)}>{t.addPerson}</a>
+        </Notice>
       ) : (
         <form
           data-account=""
@@ -510,7 +507,7 @@ export function PortalBookDonePage({
               <bdi>{fullName(x.person)}</bdi> · {t.withDoctor(x.doctor.name)}
             </p>
             <p className="small">
-              {b.reference} <bdi dir="ltr">{v.reference(x.reference)}</bdi>
+              {b.reference} <Code>{v.reference(x.reference)}</Code>
             </p>
           </li>
         ))}

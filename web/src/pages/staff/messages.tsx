@@ -197,7 +197,7 @@ export function StaffMessagesPage({ vm }: { vm: StaffMessagesVM }): ReactElement
               </select>
               {toErr === undefined ? null : (
                 <p className="error" id="nm-to-e">
-                  <Icon name="alert" />
+                  <Icon name="stop" />
                   {w.to.required}
                 </p>
               )}

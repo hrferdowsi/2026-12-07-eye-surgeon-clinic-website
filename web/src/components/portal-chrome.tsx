@@ -17,6 +17,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { digits, formatPhone, telHref } from '../format.js'
 import { portalDict, type PortalDict, type PortalSection } from '../i18n/portal.js'
 import { Icon } from './icons.js'
+import { Notice } from './notice.js'
 
 export interface PortalCtx {
   config: SiteConfig
@@ -29,14 +30,22 @@ export const otherLang = (lang: CoreLang): CoreLang => OTHER[lang]
 /** A number in the page's digits (Persian digits on Persian pages, R2). */
 export const num = (value: number | string, lang: CoreLang): string => digits(String(value), lang)
 
-/** A patient number as web/ shows it (P17): grouped 3+4, in the page's digits, read left to
- *  right inside Persian text. */
-export function PatientNo({ value, lang }: { value: string; lang: CoreLang }): ReactElement {
-  const grouped = /^\d{7}$/.test(value) ? `${value.slice(0, 3)} ${value.slice(3)}` : value
-  return <bdi dir="ltr">{num(grouped, lang)}</bdi>
+/** (cr-11-T7, R2a, DS-101) A code as one run of characters, read left to right; `.code` spaces it
+ *  for the eye, so nothing but the code is selected or copied. */
+export function Code({ children }: { children: string }): ReactElement {
+  return (
+    <bdi className="code" dir="ltr">
+      {children}
+    </bdi>
+  )
 }
 
-/** A sign-in as it was typed: a patient number (grouped) or an email (left to right). */
+/** A patient number as web/ shows it (P17): in the page's digits, one run. */
+export function PatientNo({ value, lang }: { value: string; lang: CoreLang }): ReactElement {
+  return <Code>{num(value, lang)}</Code>
+}
+
+/** A sign-in as it was typed: a patient number or an email (left to right). */
 export function SignInName({ value, lang }: { value: string; lang: CoreLang }): ReactElement {
   return /^\d{7}$/.test(value) ? (
     <PatientNo value={value} lang={lang} />
@@ -192,10 +201,16 @@ function OneShot({
   // not change posts to its address with #done: the 303 keeps the fragment, so the answer lands
   // here with focus (tabindex -1) instead of on the body.
   return (
-    <p className="notice" role="status" id="done" tabIndex={-1}>
-      <Icon name="check" />
-      <span>{words}</span>
-    </p>
+    <Notice
+      line
+      lang={chrome.lang}
+      kind={text === null && chrome.notice === 'act_ended' ? 'information' : 'success'}
+      role="status"
+      id="done"
+      target
+    >
+      {words}
+    </Notice>
   )
 }
 

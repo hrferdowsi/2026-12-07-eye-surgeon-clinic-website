@@ -92,7 +92,7 @@ export async function bookVisit(
   await page.locator('[data-form-region="booking"] button[type="submit"]').click()
   await expect(page).toHaveURL(/\/booking\/done\//)
   const body = await page.locator('main').innerText()
-  const digits = /(\d{4})\s(\d{4})/.exec(
+  const digits = /(?<!\d)(\d{4})(\d{4})(?!\d)/.exec(
     body.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0)),
   )
   const reference = must(digits, 'the eight-digit reference on the confirmation')

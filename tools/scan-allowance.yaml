@@ -1,0 +1,125 @@
+# Findings of tools/scan.mjs that stand today, each with the task that removes it. One entry covers
+# one finding in a source file, or one kind of finding in the built pages (`file: out/`). The scan
+# fails on an entry that matches nothing: the task that removes a finding removes its entry here
+# in the same merge (the tech lead). Nothing is added without the tech lead's word.
+
+# ---- The old name of the sign-in (MK-54): cr-11-T27 -------------------------------------------
+- { rule: retired-name, file: out/, match: ورود بیماران, task: cr-11-T27 }
+- { rule: retired-name, file: out/, match: Patient sign-in, task: cr-11-T27 }
+- { rule: retired-name, file: out/, match: دخول المرضى, task: cr-11-T27 }
+- { rule: retired-name, file: out/, match: Воридшавии беморон, task: cr-11-T27 }
+- { rule: retired-name, file: web/src/i18n/fa.ts, match: ورود بیماران, task: cr-11-T27 }
+- { rule: retired-name, file: web/src/i18n/en.ts, match: Patient sign-in, task: cr-11-T27 }
+- { rule: retired-name, file: web/src/i18n/ar.ts, match: دخول المرضى, task: cr-11-T27 }
+- { rule: retired-name, file: web/src/i18n/tg.ts, match: Воридшавии беморон, task: cr-11-T27 }
+- { rule: retired-name, file: web/src/i18n/forms-fa.ts, match: ورود بیماران, task: cr-11-T27 }
+- { rule: retired-name, file: web/src/i18n/forms-en.ts, match: Patient sign-in, task: cr-11-T27 }
+- { rule: retired-name, file: web/src/i18n/portal.ts, match: ورود بیماران, task: cr-11-T27 }
+- { rule: retired-name, file: web/src/i18n/portal.ts, match: Patient sign-in, task: cr-11-T27 }
+
+# ---- Physical left and right in web/src/styles (standards 13h) --------------------------------
+# No task removes these: each is one half of a pair written for [dir='rtl'] and [dir='ltr'], or a
+# drawn shape that must not be mirrored. A task that rewrites one removes its entry.
+# The check mark of a ticked box is drawn from two borders, the same in both directions.
+- {
+    rule: physical-css,
+    file: web/src/styles/parts.css,
+    match: ".choice input[type='checkbox']::after { border-width: 0 2.5px 2.5px 0 }",
+    task: none,
+  }
+# The current row's wash starts at the reading side.
+- {
+    rule: physical-css,
+    file: web/src/styles/staff.css,
+    match: '.row--now { background: linear-gradient(to left, var(--leaf-wash), transparent 60%) }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/staff.css,
+    match: "[dir='ltr'] .row--now { background: linear-gradient(to right, var(--leaf-wash), transparent 60%) }",
+    task: none,
+  }
+# The wider padding of the next-free-time bar.
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: '.sticky-next { padding: 12px 12px 12px 20px }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: "[dir='rtl'] .sticky-next { padding: 12px 20px 12px 12px }",
+    task: none,
+  }
+# The leaf-shaped bullet.
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: '.prose li::before { border-radius: 0 100% 0 100% }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: "[dir='rtl'] .prose li::before { border-radius: 100% 0 100% 0 }",
+    task: none,
+  }
+# The menu panel grows from its button.
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: '.menu__panel { transform-origin: top left }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: "[dir='ltr'] .menu__panel { transform-origin: top right }",
+    task: none,
+  }
+# The shade over the home page's photograph, towards the text.
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: '@media (min-width: 60rem) .hero__photo::after { inset: 0 -1px 0 auto }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: '@media (min-width: 60rem) .hero__photo::after { background: linear-gradient( to left, var(--leaf-900) 6%, rgb(15 42 32 / 0.7) 38%, rgb(15 42 32 / 0) ) }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: "@media (min-width: 60rem) [dir='ltr'] .hero__photo::after { inset: 0 auto 0 -1px }",
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/public.css,
+    match: "@media (min-width: 60rem) [dir='ltr'] .hero__photo::after { background: linear-gradient( to right, var(--leaf-900) 6%, rgb(15 42 32 / 0.7) 38%, rgb(15 42 32 / 0) ) }",
+    task: none,
+  }
+# The arrow of a select (cr-11-T9): two strokes, a mirrored pair of positions.
+- {
+    rule: physical-css,
+    file: web/src/styles/parts.css,
+    match: 'select.input { background-image: linear-gradient( to top right, transparent calc(50% - 0.9px), currentColor calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.9px) ), linear-gradient( to bottom right, transparent calc(50% - 0.9px), currentColor calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.9px) ) }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/parts.css,
+    match: 'select.input { background-position: right 21.5px center, right 15.5px center }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/parts.css,
+    match: "[dir='rtl'] select.input { background-position: left 15.5px center, left 21.5px center }",
+    task: none,
+  }

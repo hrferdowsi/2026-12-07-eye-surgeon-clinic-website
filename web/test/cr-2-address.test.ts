@@ -16,6 +16,7 @@ import { TaskLayout } from '../src/components/layout.js'
 import { VisitPanel } from '../src/components/reading.js'
 import { digits, hoursLine } from '../src/format.js'
 import { buildSite } from '../src/build/build.js'
+import { PAGE_TEXT } from '../src/build/seo.js'
 import { dict } from '../src/i18n/index.js'
 import { keyAlternates } from '../src/i18n/langs.js'
 import { THEATRE } from '../src/images/manifest.js'
@@ -143,6 +144,12 @@ describe('DS-10 to DS-12: everything else names the city at most', () => {
     }
   })
 
+  it('MK-68, cr-11-T5: the title of the office page starts with the office and its doctor, as in the other languages', () => {
+    expect(PAGE_TEXT.en.office('X')).toBe(
+      'Office of X | Address, hours and directions, Tehran, Iran',
+    )
+  })
+
   it('DS-12: the about sentence and the visit panel name the city; the office link stays', () => {
     for (const lang of LANGS) {
       const about = main(render(AboutPage, lang))
@@ -158,7 +165,7 @@ describe('DS-10 to DS-12: everything else names the city at most', () => {
       'مطب دکتر در تهران است و X باز است. جراحی‌ها در بیمارستان انجام می‌شود.',
     )
     expect(places('en').about.seesLine('Tehran', 'X')).toBe(
-      'His own office is in Tehran. It is open on X. Operations are done at hospital.',
+      'His office is in Tehran, open on X. Operations are done in hospital.',
     )
   })
 })

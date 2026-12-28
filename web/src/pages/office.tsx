@@ -2,8 +2,8 @@
 // The English page has the same sections in the same order ("Screens that reuse a template").
 // One "Directions" block opens with the configured location line (cr-1-5, Decisions cr-1 5); the
 // office's own steps to the door render only when configured (M5). cr-2 (DS-13, DS-15): the heading
-// has no second line, the address is given once (beside the map), and the page ends with the
-// building's two photographs. The band's second column lists the services at the office, each with its
+// has no second line and the address is given once (beside the map). The page ends with "At the
+// office" (cr-11-41: no photograph of the building). The band's second column lists the services at the office, each with its
 // configured id as an anchor (cr-1-13, R14a; Decisions cr-1 5, 6): never areas, never a reason.
 import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
@@ -12,7 +12,6 @@ import { LanguagesLine, mapApps, Phone, postalCodeLine } from '../components/foo
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { coordinatesText, OfficeMap } from '../components/map.js'
-import { BuildingShot } from '../components/photo-slot.js'
 import { Picture } from '../components/picture.js'
 import { PageHead } from '../components/reading.js'
 import { clock, officeDays } from '../format.js'
@@ -210,30 +209,6 @@ function Ways({ ctx }: { ctx: PageContext }): ReactElement {
   )
 }
 
-/** The last section, "The building" (DS-15): the front, then the doctor's panel. A figure whose
- *  photograph is not set is absent; with neither, so is the section. */
-function Look({ ctx }: { ctx: PageContext }): ReactElement | null {
-  const { config, lang } = ctx
-  const name = config.doctor.name[lang]
-  const shots = (['slot_3', 'slot_4'] as const).flatMap((slot) => {
-    const image = ctx.images.get(slot)
-    return image === undefined
-      ? []
-      : [<BuildingShot key={slot} slot={slot} lang={lang} name={name} image={image} />]
-  })
-  if (shots.length === 0) return null
-  return (
-    <section className="sec" aria-labelledby="h-look">
-      <div className="wrap stack">
-        <h2 className="sec__h" id="h-look">
-          {places(lang).office.look}
-        </h2>
-        <div className="shots">{shots}</div>
-      </div>
-    </section>
-  )
-}
-
 export function OfficePage({ ctx }: { ctx: PageContext }): ReactElement {
   const { lang } = ctx
   const t = dict(lang)
@@ -251,7 +226,6 @@ export function OfficePage({ ctx }: { ctx: PageContext }): ReactElement {
         <Map ctx={ctx} />
       </div>
       <Ways ctx={ctx} />
-      <Look ctx={ctx} />
     </Layout>
   )
 }

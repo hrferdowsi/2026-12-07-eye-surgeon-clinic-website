@@ -86,7 +86,7 @@ test('bug cr-8-sit2-mobile-2: the cancel dialog’s warning is padded and rounde
     gallery('en', 'portal-staff-cancel'),
   ]) {
     await page.goto(url)
-    const box = page.locator('.notice--danger').first()
+    const box = page.locator('.notice--warn').first()
     const style = await box.evaluate((el) => {
       const s = getComputedStyle(el)
       const icon = el.querySelector('.icon')?.getBoundingClientRect()
@@ -103,7 +103,7 @@ test('bug cr-8-sit2-mobile-2: the cancel dialog’s warning is padded and rounde
     expect(style.padding).toBeGreaterThanOrEqual(12)
     expect(style.radius).toBeGreaterThanOrEqual(12)
     expect(style.beside).toBe(true)
-    // The danger wash, not the plain notice's cream.
+    // The warning wash (cr-11-T117), not the plain notice's cream.
     expect(style.bg).not.toBe('rgba(0, 0, 0, 0)')
   }
 })

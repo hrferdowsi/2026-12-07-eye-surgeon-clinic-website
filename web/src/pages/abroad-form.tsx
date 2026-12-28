@@ -113,7 +113,7 @@ export function AbroadForm({
       <Token token={form.token} />
       <ErrorSummary f={f} />
       {form.problem === 'failed' ? (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>
             {t.notice.failedRequest} <OfficePhone ctx={ctx} />
           </p>

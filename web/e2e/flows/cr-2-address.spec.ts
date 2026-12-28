@@ -112,38 +112,23 @@ test('BA-2, DS-2, DS-13: the office page gives the full address once, beside the
   }
 })
 
-test('DS-15, DS-16: the built office page ends with the two photographs, front then panel; each served variant is in budget', async ({
+test('MK-7, BA-37, cr-11-41: the built office page has no section or photograph of the building, and ends with the examination photograph, in four languages', async ({
   page,
   product,
 }) => {
-  for (const lang of ['fa', 'en'] as const) {
+  for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
     await page.goto(`${product.url}${paths.office(lang)}`)
+    await expect(page.locator('#h-look')).toHaveCount(0)
+    const photos = page.locator('main img')
+    await expect(photos, lang).toHaveCount(1)
     const last = page.locator('main .sheet > :last-child')
-    await expect(last.locator('h2')).toHaveText(places(lang).office.look)
-    const figures = last.locator('figure')
-    await expect(figures).toHaveCount(2)
-    await expect(figures.nth(0)).toHaveClass(/shot--front/)
-    await expect(figures.nth(1)).toHaveClass(/shot--panel/)
-    for (const img of await last.locator('img').all()) {
-      await expect(img).toHaveAttribute('loading', 'lazy')
-      await expect(img).toHaveAttribute('width', /\d+/)
-      await expect(img).toHaveAttribute('height', /\d+/)
-    }
+    await expect(last.locator('#h-services')).toHaveCount(1)
+    await expect(last.locator('.split > :last-child > :last-child')).toHaveClass(/shot--exam/)
   }
-  const avif = (name: string) =>
-    page.evaluate(
-      (n) =>
-        [...document.querySelectorAll('source[type="image/avif"]')]
-          .flatMap((s) => (s.getAttribute('srcset') ?? '').split(', '))
-          .find((c) => c.includes(n))
-          ?.split(' ')[0] ?? '',
-      name,
-    )
-  const front = await avif('slot_3-900')
-  const panel = await avif('slot_4-492')
-  const size = async (url: string) => (await page.request.get(`${product.url}${url}`)).body()
-  expect((await size(front)).length).toBeLessThanOrEqual(35_000)
-  expect((await size(panel)).length).toBeLessThanOrEqual(12_000)
+  // No file of any page is made from the two photographs (the pipeline names a file after its entry).
+  const assets = readdirSync(join(publicRoot(), 'assets'))
+  expect(assets.some((f) => f.startsWith('exam-'))).toBe(true)
+  expect(assets.filter((f) => /^slot_[34]/.test(f))).toEqual([])
 })
 
 test('BA-4, MK-1, MK-7, DS-11: no built page holds the retired words; home has no photograph slot and its office parts no street', async ({

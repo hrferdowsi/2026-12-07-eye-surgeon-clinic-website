@@ -7,7 +7,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { portalPaths, type CoreLang } from '@clinic/shared'
-import { PATIENT_NUMBERS, PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
+import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStaffStates, PATIENT_ROWS } from '../src/fixtures/staff.js'
@@ -138,19 +138,18 @@ describe('cr-8-T14b criterion 2: searching never puts the term in the address', 
 })
 
 describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
-  it('each row: the name as a link to the record, the number 3+4 left to right in page digits', () => {
-    const grouped = { fa: '۲۰۰ ۰۰۱۱', en: '200 0011' }
+  it('each row: the name as a link to the record, the number in one run, left to right, in page digits', () => {
+    const shown = { fa: '۲۰۰۰۰۱۱', en: '2000011' }
     for (const lang of LANGS) {
       const list = rows(page(lang, 'portal-staff-patients'))
       expect(list.length, lang).toBe(PATIENT_ROWS.filter((p) => !p.archived).length)
       const first = list[0] ?? ''
       expect(first).toContain(`href="${portalPaths.staff.patient(lang, 11)}"`)
-      expect(first).toContain(`<bdi dir="ltr">${grouped[lang]}</bdi>`)
+      expect(first).toContain(`<bdi class="code" dir="ltr">${shown[lang]}</bdi>`)
       expect(text(first)).toContain(dict(lang).patients.number)
       // No other digits than the page's (the Latin name aside).
       if (lang === 'fa') expect(text(first)).not.toMatch(/[0-9]/)
       else expect(text(first)).not.toMatch(/[۰-۹]/)
-      expect(first).not.toContain(PATIENT_NUMBERS.mother)
     }
   })
   it('birth year and phone where known; the marks in words', () => {

@@ -230,7 +230,9 @@ export function deleteStatements(db: D1Database, id: number, at: number): D1Prep
          postal_code = '', em_name = '', em_rel = '', em_tel = NULL, insurer = '',
          insurance_no = '', supp_insurer = '', supp_no = '', lang = NULL, referral_source = NULL,
          referral_name = '', consent_at = NULL, consent_by = NULL, verified = 0,
-         possible_duplicate = 0, pathway_stage = 'none', deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
+         possible_duplicate = 0, pathway_stage = 'none', first_name_en = '', last_name_en = '',
+         name_key_en = '', name_check = 0, mobile_cc = NULL, landline_cc = NULL, em_first = '',
+         em_last = '', em_tel_cc = NULL, consent_source = NULL, last_message_at = NULL, deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
        WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${EMPTY}`),
     s(`DELETE FROM login_patient WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE booking SET patient_id = NULL WHERE patient_id = ?1 AND ${done}`),

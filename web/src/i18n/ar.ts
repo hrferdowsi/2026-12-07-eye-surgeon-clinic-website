@@ -48,6 +48,12 @@ export const readingAr: KeyReadingDict = {
 export const ar: KeyDict = {
   dir: 'rtl',
   listSep: '، ',
+  messageKind: {
+    information: 'للعلم:',
+    success: 'تم:',
+    warning: 'تنبيه:',
+    error: 'خطأ:',
+  },
   and: ' و',
   skip: 'الانتقال إلى محتوى الصفحة',
   siteSections: 'أقسام الموقع',
@@ -129,16 +135,6 @@ export const ar: KeyDict = {
       linkedin: { text: 'لينكدإن', name: 'الدكتور فردوسي على لينكدإن' },
     },
   },
-  building: {
-    slot_3: {
-      alt: () => 'مبنى العيادة من الجهة المقابلة للشارع، مع لافتة صيدلية ولوحات الأطباء فوق المدخل',
-      caption: 'المبنى رقم 58 من الجهة المقابلة',
-    },
-    slot_4: {
-      alt: (name) => `لوحة ${name} فوق مدخل المبنى`,
-      caption: 'ابحث عن هذه اللوحة فوق المدخل',
-    },
-  },
   photo: {
     exam: {
       alt: (name) => `${name} يفحص عينَي صبي بمجهر فحص العين (المصباح الشقّي).`,
@@ -182,7 +178,6 @@ export const placesAr: PlacesDict = {
     directions: 'الطريق',
     openInApp: 'افتح العنوان في تطبيق الخرائط لديك.',
     services: 'في العيادة',
-    look: 'المبنى',
     mapCredit: ['خريطة مبسّطة، ليست بمقياس رسم. بيانات الخريطة: © المساهمون في ', ''],
   },
 }

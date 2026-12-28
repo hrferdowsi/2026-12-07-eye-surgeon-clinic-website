@@ -49,6 +49,12 @@ export const readingTg: KeyReadingDict = {
 export const tg: KeyDict = {
   dir: 'ltr',
   listSep: ', ',
+  messageKind: {
+    information: 'Маълумот:',
+    success: 'Иҷро шуд:',
+    warning: 'Огоҳӣ:',
+    error: 'Хато:',
+  },
   and: ' ва ',
   skip: 'Гузаштан ба матни саҳифа',
   siteSections: 'Бахшҳои сайт',
@@ -135,17 +141,6 @@ export const tg: KeyDict = {
       linkedin: { text: 'LinkedIn', name: 'Духтур Фирдавсӣ дар LinkedIn' },
     },
   },
-  building: {
-    slot_3: {
-      alt: () =>
-        'Бинои кабинет аз тарафи дигари кӯча, бо лавҳаи дорухона ва лавҳаҳои духтурон болои даромадгоҳ',
-      caption: 'Бинои рақами 58 аз тарафи дигари кӯча',
-    },
-    slot_4: {
-      alt: (name) => `Лавҳаи ${name} болои даромадгоҳи бино`,
-      caption: 'Ин лавҳаро болои даромадгоҳ ҷӯед',
-    },
-  },
   photo: {
     exam: {
       alt: (name) => `${name} чашмони писарбачаеро бо микроскопи муоинаи чашм муоина мекунад.`,
@@ -191,7 +186,6 @@ export const placesTg: PlacesDict = {
     directions: 'Роҳ',
     openInApp: 'Суроғаро дар барномаи харитаи худ кушоед.',
     services: 'Дар кабинет',
-    look: 'Бино',
     mapCredit: ['Харитаи содда, бе миқёс. Маълумоти харита: © саҳмгузорони ', ''],
   },
 }

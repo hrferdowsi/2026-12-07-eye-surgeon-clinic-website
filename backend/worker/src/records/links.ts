@@ -11,6 +11,7 @@ import {
   type Instant,
   type Role,
 } from '@clinic/shared/core'
+import { audit, type AuditCtx } from '../audit.js'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import {
   newLoginStatement,
@@ -65,6 +66,41 @@ export function reissueStatements(
   otp: OneTime,
 ): D1PreparedStatement[] {
   return oneTimePasswordStatements(db, loginId, otp.hash, otp.expires)
+}
+
+/** (cr-11-T4, bug cr-11-25; openapi.yaml Q13 a and d, R104) A login and a record joined by a
+ *  `self` link: the side without an email takes the other's; two different ones stay. The login
+ *  takes none that another login holds (tested inside the write). One audit line for a change, by
+ *  field name. For the batch of the link, after linkStatement; never for another relationship. */
+export function selfLinkEmailStatements(
+  ctx: AuditCtx,
+  loginId: number,
+  patient: number | { number: string },
+): D1PreparedStatement[] {
+  const record =
+    typeof patient === 'number' ? '?2' : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
+  const recordEmail = `(SELECT email FROM patient WHERE id = ${record})`
+  const key = typeof patient === 'number' ? patient : patient.number
+  const line = () =>
+    audit(ctx, 'patient_edit', { patient, login: loginId, fields: ['email'], afterChange: true })
+  return [
+    ctx.db
+      .prepare(
+        `UPDATE patient SET email = (SELECT email FROM login WHERE id = ?1)
+         WHERE id = ${record} AND coalesce(email, '') = ''
+           AND (SELECT email FROM login WHERE id = ?1) IS NOT NULL`,
+      )
+      .bind(loginId, key),
+    line(),
+    ctx.db
+      .prepare(
+        `UPDATE login SET email = ${recordEmail}
+         WHERE id = ?1 AND email IS NULL AND coalesce(${recordEmail}, '') <> ''
+           AND NOT EXISTS (SELECT 1 FROM login WHERE email = ${recordEmail})`,
+      )
+      .bind(loginId, key),
+    line(),
+  ]
 }
 
 /** R65: the patient login a staff member typed, by sign-in number (any digits) or email. */

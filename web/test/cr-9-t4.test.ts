@@ -139,8 +139,8 @@ describe('bug cr-8-audience-1-p2-2 (1.20.0 StaffAdminRequestsVM.subject): a refu
         expect(form, `${lang}/${id}`).toContain('raise__subject')
         const t = text(form)
         expect(t).toContain(`${PORTAL_NAMES.mother.first} ${PORTAL_NAMES.mother.last}`)
-        // the patient number, grouped, in the page's digits
-        expect(form).toMatch(/<bdi dir="ltr">[0-9۰-۹ ]{7,8}<\/bdi>/)
+        // the patient number, one run, in the page's digits
+        expect(form).toMatch(/<bdi class="code" dir="ltr">[0-9۰-۹]{7}<\/bdi>/)
       }
   })
   it('a general request names no record', () => {
@@ -626,7 +626,7 @@ describe('bug cr-8-accessibility-p2-1 (Keyboard order): a send that keeps the pa
   it('the one-shot notice is the #done target, focusable, with role="status"', () => {
     for (const lang of LANGS)
       expect(page(lang, 'portal-patient-home-added')).toMatch(
-        /<p class="notice" role="status" id="done" tabindex="-1">/,
+        /<p class="notice notice--ok" role="status" id="done" tabindex="-1">/,
       )
   })
 })

@@ -6,6 +6,12 @@ import type { Dict } from './types.js'
 export const en: Dict = {
   dir: 'ltr',
   listSep: ', ',
+  messageKind: {
+    information: 'Information:',
+    success: 'Done:',
+    warning: 'Warning:',
+    error: 'Error:',
+  },
   and: ' and ',
   skip: 'Skip to the page content',
   siteSections: 'Site sections',
@@ -94,17 +100,6 @@ export const en: Dict = {
       lead: 'Dr Ferdousi on:',
       instagram: { text: 'Instagram', name: 'Dr Ferdousi on Instagram' },
       linkedin: { text: 'LinkedIn', name: 'Dr Ferdousi on LinkedIn' },
-    },
-  },
-  building: {
-    slot_3: {
-      alt: () =>
-        "The office building seen from across the street, with a pharmacy sign and the doctors' panels above the entrance",
-      caption: 'No. 58 from across the street',
-    },
-    slot_4: {
-      alt: (name) => `${name}'s panel above the building's entrance`,
-      caption: 'Look for this panel above the entrance',
     },
   },
   photo: {

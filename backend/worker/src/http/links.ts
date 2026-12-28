@@ -34,6 +34,7 @@ import {
   newOneTime,
   patientLoginByTyped,
   reissueStatements,
+  selfLinkEmailStatements,
 } from '../records/links.js'
 import { usersWithForm } from './admin-reports.js'
 import { isLive, recordOf, recordPage } from './patients.js'
@@ -221,6 +222,7 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
             by: actorOf(session),
             actingAdmin: actingAdminOf(session),
           }),
+          ...(rel === 'self' ? selfLinkEmailStatements(ctx, login.id, p.id) : []),
           audit(ctx, 'link_add', { patient: p.id, login: login.id }),
           noticeFor(ctx, 'account_linked'),
         ])

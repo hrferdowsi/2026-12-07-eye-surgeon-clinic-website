@@ -36,12 +36,17 @@ interface Fallback {
   sizeAdjust: number
 }
 
+/** (cr-11-T6) The weights the design uses, and so the only ones a served file holds. */
+export const WEIGHTS = { min: 400, max: 800 } as const
+const WEIGHT = `${String(WEIGHTS.min)} ${String(WEIGHTS.max)}`
+
 /** Fontsource's unicode-range of each Noto Sans file (package index.css, 5.3.1). */
 const NOTO_RANGES = {
   latin:
     'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
   cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
-  'cyrillic-ext': 'U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F',
+  // (cr-11-T6) only the six Tajik letters beyond the Cyrillic file, both cases: Ғ Қ Ҳ Ҷ Ӣ Ӯ
+  'cyrillic-ext': 'U+0492-0493,U+049A-049B,U+04B2-04B3,U+04B6-04B7,U+04E2-04E3,U+04EE-04EF',
 } as const
 
 export const FONTS: readonly FontFile[] = [
@@ -49,7 +54,7 @@ export const FONTS: readonly FontFile[] = [
     name: 'vazirmatn-nl.woff2',
     family: 'Vazirmatn',
     file: 'vazirmatn/misc/Non-Latin/fonts/webfonts/Vazirmatn-NL[wght].woff2',
-    weight: '100 900',
+    weight: WEIGHT,
     ascent: 1.03,
     descent: 0.54,
     fallbacks: [
@@ -69,7 +74,7 @@ export const FONTS: readonly FontFile[] = [
     name: 'atkinson-hyperlegible-next.woff2',
     family: 'Atkinson Hyperlegible Next',
     file: '@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2',
-    weight: '200 800',
+    weight: WEIGHT,
     ascent: 0.98,
     descent: 0.32,
     fallbacks: [
@@ -94,7 +99,7 @@ export const FONTS: readonly FontFile[] = [
     family: 'Noto Sans',
     unicodeRange: NOTO_RANGES[subset],
     file: `@fontsource-variable/noto-sans/files/noto-sans-${subset}-wght-normal.woff2`,
-    weight: '100 900',
+    weight: WEIGHT,
     ascent: 1.069,
     descent: 0.293,
     fallbacks: [],

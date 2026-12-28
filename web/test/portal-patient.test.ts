@@ -288,3 +288,25 @@ describe('cr-8-T27, DS-78, R82, R65: details and forms', () => {
     }
   })
 })
+
+describe('bug cr-8-audience-2-p3-1 (MK-47): "Book this check-up" carries its reason', () => {
+  it('the button sends step 1 for the open record with the check-up reason; the times page names it and keeps it', () => {
+    for (const lang of LANGS) {
+      const t = patientDict(lang)
+      const home = main(page(lang, 'home'))
+      const step = home.slice(home.indexOf('id="h-step"'))
+      const form = /<form\b[\s\S]*?<\/form>/.exec(step)?.[0] ?? ''
+      expect(form).toContain('method="post"')
+      expect(form).toContain(`action="${portalPaths.portal.book(lang)}"`)
+      expect(form).toMatch(/name="csrf" value="[^"]+"/)
+      expect(form).toContain('<input type="hidden" name="who" value="11"/>')
+      expect(form).toContain('<input type="hidden" name="reason" value="post-op"/>')
+      expect(text(form)).toContain(t.bookCheckup)
+      expect(form).toContain('<button class="btn btn--s" type="submit"')
+
+      const times = main(page(lang, 'book-time-checkup'))
+      expect(times).toContain(t.booking.reasonPostOp)
+      expect(times).toContain('<input type="hidden" name="reason" value="post-op"/>')
+    }
+  })
+})

@@ -13,6 +13,7 @@ import { digits } from '../format.js'
 import { dict } from '../i18n/index.js'
 import type { FormName } from '../i18n/forms-types.js'
 import { Icon } from './icons.js'
+import { Notice } from './notice.js'
 
 export interface FormCtx {
   lang: Lang
@@ -81,7 +82,7 @@ export function ErrorSummary({ f }: { f: FormCtx }): ReactElement | null {
 export function ErrorLine({ id, children }: { id: string; children: ReactNode }): ReactElement {
   return (
     <p className="error" id={id}>
-      <Icon name="alert" />
+      <Icon name="stop" />
       {children}
     </p>
   )
@@ -327,25 +328,20 @@ export function Consent({
   )
 }
 
-/** A dark notice with the alert icon (states 04, 05, 07, 08). */
+/** A send the server refused or that did not arrive (states 04, 05, 07, 08): said at once, and
+ *  the page's focus goes to it. */
 export function DangerNotice({
+  lang,
   children,
-  role = 'alert',
   focus,
 }: {
+  lang: Lang
   children: ReactNode
-  role?: 'alert' | 'status'
   focus?: string
 }): ReactElement {
   return (
-    <div
-      className="notice notice--danger enter"
-      role={role}
-      tabIndex={focus === undefined ? undefined : -1}
-      data-focus={focus}
-    >
-      <Icon name="alert" />
-      <div className="stack-s">{children}</div>
-    </div>
+    <Notice lang={lang} kind="error" role="alert" focus={focus} className="enter">
+      {children}
+    </Notice>
   )
 }

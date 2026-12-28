@@ -5,12 +5,12 @@ import type { Weekday } from '@clinic/shared/core'
 import type { FormsDict, KeyFormsDict } from './forms-types.js'
 import type { KeyReadingDict, ReadingDict } from './reading.js'
 
-/** The office page's two building photographs (cr-2-4c, DS-15), by their configured slot. */
-export type BuildingSlot = 'slot_3' | 'slot_4'
-
 export interface Dict {
   dir: 'rtl' | 'ltr'
   listSep: string
+  /** (cr-11-T117; content/messages.md, "The first word of a message") Read by a screen reader
+   *  before the message, never seen. */
+  messageKind: Record<'information' | 'success' | 'warning' | 'error', string>
   and: string
   skip: string
   siteSections: string
@@ -102,9 +102,6 @@ export interface Dict {
       linkedin: { text: string; name: string }
     }
   }
-  /** Alternative text (from the doctor's name where it names him) and caption of each building
-   *  photograph (content/messages.md, cr-2). */
-  building: Record<BuildingSlot, { alt: (name: string) => string; caption: string }>
   /** (cr-5-T3, MK-31, DS-46) The examination photograph on the about page: its alternative text,
    *  naming the doctor, and its visible caption (content/messages.md, "Change request cr-5"). */
   photo: { exam: { alt: (name: string) => string; caption: string } }

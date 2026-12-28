@@ -266,10 +266,9 @@ export function StaffDayPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactEl
       {/* (cr-8-T19; openapi 1.9.0) Why a check-in, state change or move was refused: forms.js
           puts focus on it (design-spec "Accessibility"). */}
       {problem === null ? null : (
-        <div className="notice notice--danger" role="alert" tabIndex={-1} data-focus="summary">
-          <Icon name="alert" />
+        <Notice kind="error" role="alert" focus>
           <p>{v.problems[problem]}</p>
-        </div>
+        </Notice>
       )}
       {/* (bugs cr-8-sit5-accessibility-3, -mobile-3) The dated address of the day shown: a row
           action redirected there stays on this page (forms.js), as on "Today"'s address. */}

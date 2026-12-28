@@ -76,11 +76,11 @@ describe('reading pages', () => {
   })
 
   it('R13: the age line is on children’s pages only when a minimum age is set', () => {
-    expect(page('sample', '/en/strabismus/children/')).not.toContain('class="notice notice--key"')
+    expect(page('sample', '/en/strabismus/children/')).not.toContain('class="notice notice--warn"')
     const filled = page('filled', '/en/strabismus/children/')
-    expect(filled).toContain('class="notice notice--key"')
+    expect(filled).toContain('class="notice notice--warn"')
     expect(filled).toContain('The office sees children from the age of 7.')
-    expect(page('filled', '/en/articles/sample/')).not.toContain('class="notice notice--key"')
+    expect(page('filled', '/en/articles/sample/')).not.toContain('class="notice notice--warn"')
   })
 
   it('R17: the privacy page shows the configured retention number in the page’s digits', () => {

@@ -60,9 +60,7 @@ for (const view of VIEWS) {
     const record = patientByLast(last)[0]
     const number = String(record?.number)
     const main = page.getByRole('main')
-    expect(latinDigits(await main.innerText())).toContain(
-      `${number.slice(0, 3)} ${number.slice(3)}`,
-    )
+    expect(latinDigits(await main.innerText())).toContain(number)
     expect(await sideways(page)).toBe(0)
 
     await page.emulateMedia({ media: 'print' })
@@ -91,10 +89,11 @@ for (const view of VIEWS) {
     await expect(
       page.getByRole('heading', { level: 1, name: /similar details already exists/ }),
     ).toBeFocused()
-    await expect(page.getByRole('alert')).toBeVisible()
+    // A warning, not an error (cr-11-T117).
+    await expect(page.getByRole('main').getByRole('status')).toBeVisible()
     const row = page.getByRole('listitem').filter({ hasText: old.last })
     await expect(row).toContainText('Similar:')
-    await expect(row).toContainText(`${old.number.slice(0, 3)} ${old.number.slice(3)}`)
+    await expect(row).toContainText(old.number)
     await expect(row.getByRole('link', { name: /It is this patient/ })).toHaveAttribute(
       'href',
       `/en/staff/patients/${String(old.id)}/`,

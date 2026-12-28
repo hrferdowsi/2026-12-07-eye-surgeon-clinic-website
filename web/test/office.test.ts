@@ -2,7 +2,7 @@
 // map-app links in the design's order per language, the address and hours as text. cr-1 (cr-1-4,
 // cr-1-5, cr-1-8, cr-1-9): one number, one Directions block, the map without the station.
 // cr-2 (cr-2-4a, cr-2-4b, cr-2-4c; DS-13 to DS-15): the heading alone, the address once, the pin
-// south of Ziba St, and "The building" with its two photographs.
+// south of Ziba St; cr-11-41: no section and no photograph of the building.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Lang, SiteConfig } from '@clinic/shared'
@@ -234,60 +234,16 @@ describe('office page', () => {
     }
   })
 
-  it('DS-15, cr-2-4c: the page ends with "The building", the front then the panel, with the cr-2 words', () => {
-    const words = {
-      fa: {
-        look: 'ساختمان',
-        front: [
-          'نمای ساختمان مطب از آن سوی خیابان، با تابلوی داروخانه و تابلوهای پزشکان بالای ورودی',
-          'ساختمان پلاک ۵۸ از آن سوی خیابان',
-        ],
-        panel: [
-          `تابلوی ${config.doctor.name.fa} بالای ورودی ساختمان`,
-          'این تابلو را بالای ورودی پیدا کنید',
-        ],
-      },
-      en: {
-        look: 'The building',
-        front: [
-          "The office building seen from across the street, with a pharmacy sign and the doctors' panels above the entrance",
-          'No. 58 from across the street',
-        ],
-        panel: [
-          `${config.doctor.name.en}'s panel above the building's entrance`,
-          'Look for this panel above the entrance',
-        ],
-      },
-    } as const
-    for (const lang of ['fa', 'en'] as const) {
-      const w = words[lang]
+  it('MK-7, cr-11-41: no section or photograph of the building in four languages, whatever images the build holds', () => {
+    for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
       const html = main(render(config, lang, PHOTOS))
-      const look = html.slice(html.indexOf('<section class="sec" aria-labelledby="h-look">'))
-      expect(look.startsWith('<section'), lang).toBe(true)
-      expect(look).toContain(`<h2 class="sec__h" id="h-look">${w.look}</h2><div class="shots">`)
-      const front = look.indexOf('<figure class="shot shot--front">')
-      const panel = look.indexOf('<figure class="shot shot--panel">')
-      expect(front).toBeGreaterThan(-1)
-      expect(panel).toBeGreaterThan(front)
-      expect(look).toContain(`alt="${esc(w.front[0])}"`)
-      expect(look).toContain(`<figcaption>${w.front[1]}</figcaption>`)
-      expect(look).toContain(`alt="${esc(w.panel[0])}"`)
-      expect(look).toContain(`<figcaption>${w.panel[1]}</figcaption>`)
-      expect(look.match(/loading="lazy"/g)).toHaveLength(2)
-      expect(look).toContain('width="600" height="440"')
-      expect(look).toContain('width="492" height="382"')
-      // the last section of the page
-      expect(look.indexOf('</section>')).toBe(look.lastIndexOf('</section>'))
+      expect(html, lang).not.toContain('h-look')
+      expect(html, lang).not.toContain('slot_')
+      expect(html, lang).not.toContain('<figure class="shot')
+      // "At the office" is the last section of the page.
+      const last = html.lastIndexOf('<section')
+      expect(html.slice(last), lang).toContain('id="h-services"')
     }
-  })
-
-  it('DS-15: a figure whose photograph is not set is absent; with neither, so is the section', () => {
-    const one = main(render(config, 'en', new Map([['slot_4', fakeImage('slot_4', 492, 382)]])))
-    expect(one).not.toContain('shot--front')
-    expect(one).toContain('shot--panel')
-    const none = main(render(config, 'fa'))
-    expect(none).not.toContain('h-look')
-    expect(none).not.toContain('<figure class="shot')
   })
 
   // (cr-4-10, cr-4-T11) BA-35, MK-29, DS-43: under the services list, message 14 word for word in

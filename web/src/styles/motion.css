@@ -405,7 +405,7 @@
       z-index: 40;
       inset: 0 0 auto;
       height: 4px;
-      background: var(--crimson);
+      background: var(--action);
       transform-origin: 100% 50%;
       animation: grow linear both;
       animation-timeline: scroll(root);

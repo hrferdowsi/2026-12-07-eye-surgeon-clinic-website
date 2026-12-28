@@ -6,6 +6,12 @@ import type { Dict } from './types.js'
 export const fa: Dict = {
   dir: 'rtl',
   listSep: '، ',
+  messageKind: {
+    information: 'برای اطلاع:',
+    success: 'انجام شد:',
+    warning: 'هشدار:',
+    error: 'خطا:',
+  },
   and: ' و ',
   skip: 'رفتن به متن صفحه',
   siteSections: 'بخش‌های سایت',
@@ -84,17 +90,6 @@ export const fa: Dict = {
       lead: 'دکتر فردوسی در:',
       instagram: { text: 'اینستاگرام', name: 'دکتر فردوسی در اینستاگرام' },
       linkedin: { text: 'لینکدین', name: 'دکتر فردوسی در لینکدین' },
-    },
-  },
-  building: {
-    slot_3: {
-      alt: () =>
-        'نمای ساختمان مطب از آن سوی خیابان، با تابلوی داروخانه و تابلوهای پزشکان بالای ورودی',
-      caption: 'ساختمان پلاک ۵۸ از آن سوی خیابان',
-    },
-    slot_4: {
-      alt: (name) => `تابلوی ${name} بالای ورودی ساختمان`,
-      caption: 'این تابلو را بالای ورودی پیدا کنید',
     },
   },
   photo: {

@@ -363,7 +363,7 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
         </a>
       </div>
       {vm.form?.problem == null ? null : (
-        <Notice danger role="alert" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{u.problems[vm.form.problem]}</p>
         </Notice>
       )}
@@ -585,7 +585,7 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
         <Csrf value={vm.chrome.csrf} />
         <input type="hidden" name="form_token" value={vm.form.token} />
         {vm.form.problem === null ? null : (
-          <Notice danger role="alert" focus>
+          <Notice kind="error" role="alert" focus>
             <p>{n.problems[vm.form.problem]}</p>
           </Notice>
         )}
@@ -680,7 +680,7 @@ export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
       </p>
       <h1>{a.title}</h1>
       {vm.form.problem === null ? null : (
-        <Notice danger role="alert" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{a.problems[vm.form.problem]}</p>
         </Notice>
       )}

@@ -48,12 +48,12 @@ export function StaffSignInPage({
         <h1>{t.signIn.heading}</h1>
         <form className="form" method="post" action={paths.staff.signIn()}>
           {vm.problem === 'wrong' || vm.problem === 'locked' ? (
-            <Notice danger role="alert">
+            <Notice kind="error" role="alert">
               <p>{vm.problem === 'wrong' ? t.signIn.wrong : t.signIn.locked}</p>
             </Notice>
           ) : null}
           {vm.problem === 'ended' ? (
-            <Notice icon="lock" role="status">
+            <Notice role="status">
               <p>{t.signIn.ended}</p>
             </Notice>
           ) : null}

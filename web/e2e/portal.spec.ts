@@ -251,7 +251,7 @@ test('DS-58: two different new passwords: focus on the second field with its mes
   await expect(page.getByRole('button', { name: 'ثبت رمز تازه' })).toBeFocused()
 })
 
-test('DS-57: the one-time password page puts focus on its heading; copy writes the password without the space', async ({
+test('DS-57: the one-time password page puts focus on its heading; copy writes the password alone', async ({
   page,
   context,
 }) => {

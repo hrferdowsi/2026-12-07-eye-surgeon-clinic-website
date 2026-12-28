@@ -1,5 +1,5 @@
 // The two builds and servers the global setup started, and what the tests read from a build.
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 export type Variant = 'sample' | 'filled'
@@ -48,4 +48,14 @@ export function readManifest(dir: string): ManifestView {
     scriptHashes: strings(Reflect.get(csp, 'scriptHashes')),
     assets: assetMap,
   }
+}
+
+/** The address of every gallery page of a build, as written: /_gallery/<id>/, /en/_gallery/<id>/. */
+export function galleryPaths(variant: Variant, langs = ['fa', 'en', 'ar', 'tg']): string[] {
+  return langs.flatMap((lang) => {
+    const path = `${lang === 'fa' ? '' : `/${lang}`}/_gallery/`
+    return readdirSync(join(outDir(variant), 'public', path), { withFileTypes: true })
+      .filter((d) => d.isDirectory())
+      .map((d) => `${path}${d.name}/`)
+  })
 }
