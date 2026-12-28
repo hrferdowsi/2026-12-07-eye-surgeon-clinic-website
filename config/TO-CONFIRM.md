@@ -71,7 +71,7 @@ Shown on the site now; each needs the doctor to confirm it.
 | `identity.mark` | `true` | R6; changes/cr-11 item cr-11-56; business-plan.md section 9 item 14; content/to-confirm.md item 116 |
 | `identity.sprig` | `true` | R6; business-plan.md section 9 item 14 |
 | `identity.strings` | `true` | R6; business-plan.md section 9 item 14 |
-| `photos.slots` | `{"slot_3":{"photo":"content/photos/building-front.jpg"},"slot_4":{"photo":"content/photos/doctor-panel.jpg"},"slot_5":"placeholder"}` | R8; changes/cr-2/request.md items cr-2-2 and cr-2-4c (the designer's crops); design-spec.md Photographs, DS-15; business-plan.md section 9 item 16 |
+| `photos.slots` | `{"slot_5":"placeholder"}` | R8; changes/cr-11 item cr-11-41 (slots 3 and 4 are retired); business-plan.md section 9 item 16 |
 | `photos.dushanbe.file` | `content/photos/dushanbe-visit.webp` | changes/cr-4/request.md user decision 4 (used as is: no crop; metadata and colour profile stripped, pixels in sRGB); R15c |
 | `portal.medical_records_may_be_deleted` | `false` | R103; changes/cr-11 item cr-11-18; content/to-confirm.md item 105 |
 | `portal.test_notice` | `true` | R90, BA-80: the site is live and the portal holds test data only (changes/cr-8/request.md, answer 1) |

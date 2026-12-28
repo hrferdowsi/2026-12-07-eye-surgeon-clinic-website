@@ -335,7 +335,8 @@ const fields = z.strictObject({
     ),
   }),
   photos: z.strictObject({
-    slots: entry(2, z.strictObject({ slot_3: photoSlot, slot_4: photoSlot, slot_5: photoSlot })),
+    // (cr-11-41) Slots 3 and 4, the building's photographs, are retired: a file that names them fails.
+    slots: entry(2, z.strictObject({ slot_5: photoSlot })),
     // (cr-4, R15c, BA-34) The photograph with a patient: rendered only while the patient's
     // consent is confirmed (scope constraint 2); the release check refuses until it is.
     dushanbe: z.strictObject({

@@ -550,11 +550,9 @@ licence:
 photos:
   slots:
     value:
-      slot_3: { photo: content/photos/building-front.jpg }
-      slot_4: { photo: content/photos/doctor-panel.jpg }
       slot_5: placeholder
     class: 2
-    source: "R8; changes/cr-2/request.md items cr-2-2 and cr-2-4c (the designer's crops); design-spec.md Photographs, DS-15; business-plan.md section 9 item 16"
+    source: 'R8; changes/cr-11 item cr-11-41 (slots 3 and 4 are retired); business-plan.md section 9 item 16'
   dushanbe:
     file:
       value: content/photos/dushanbe-visit.webp
