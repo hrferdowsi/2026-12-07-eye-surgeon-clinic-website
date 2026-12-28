@@ -29,7 +29,7 @@ A head held tilted to one side, which sometimes shows in old family photographs.
 
 ## Treatment {#treatment}
 
-Mild double vision is sometimes helped by glasses with prisms. When the head tilt, double vision or the riding-up eye is a problem, surgery is done on the oblique muscle or on other eye muscles, for example weakening the inferior oblique or tightening the superior oblique. The choice of muscle and method depends on careful measurements at the examination. If a nerve palsy is new, doctors usually wait for a while, because it sometimes improves by itself.
+Mild double vision is sometimes helped by glasses with prisms. When the head tilt, the double vision or the eye that rides up is a problem, surgery is done on the oblique muscle or on other eye muscles, for example weakening the inferior oblique or tightening the superior oblique. The choice of muscle and method depends on careful measurements at the examination. If a nerve palsy is new, doctors usually wait for a while, because it sometimes improves by itself.
 
 ## Anaesthesia {#anaesthesia}
 
@@ -37,7 +37,7 @@ Children have the operation under general anaesthesia. Adults may have general a
 
 ## Recovery {#recovery}
 
-The white of the eye is red for some weeks, and the eye may sting or water. Eye drops are given. It can take a while for the head to get used to staying straight; a habit of years does not go overnight. Double vision may change in the early weeks. Check-ups are needed.
+The white of the eye is red for some weeks, and the eye may sting or water. Eye drops are given. It can take a while for the head to get used to staying straight; a habit of many years does not change overnight. Double vision may change in the early weeks. Check-ups are needed.
 
 ## Risks {#risks}
 

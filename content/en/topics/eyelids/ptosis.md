@@ -1,15 +1,16 @@
 ---
-title: "Drooping eyelid (ptosis): causes and surgery"
+title: "Drooping eyelid (ptosis): causes, treatment and surgery"
 description: "Why an upper eyelid droops in children and adults, when surgery is needed, and what anaesthesia and recovery involve."
 heading: "Drooping eyelid"
 second_line: "Ptosis"
-for_whom: "For anyone whose upper lid edge, or whose child's, has dropped over the eye."
+for_whom: "For anyone whose upper eyelid, or whose child's, has dropped over the eye."
 children: false
 date: "2026-12-08"
 order: 1
 related:
   - /eyelids/blepharoplasty/
   - /articles/ptosis-or-excess-skin/
+  - /strabismus/lazy-eye/
 ---
 
 This is general information and does not replace an examination.
@@ -20,7 +21,7 @@ In ptosis, the edge of the upper eyelid sits lower than it should and sometimes 
 
 ## Drooping eyelid after botox {#botox}
 
-A lid that droops a few days after a botox injection is not what this page is about. That droop is usually temporary and improves as the medicine wears off. Contact the person who gave the injection first. If the droop is still there after enough time has passed, an eye examination is needed.
+A lid that droops a few days after a botox injection is not what this page is about. That droop is usually temporary and improves as the medicine wears off. Contact the person who gave the injection first. If the lid still droops once the injection should have worn off, have your eyes examined.
 
 ## Who gets it? {#who}
 
@@ -44,4 +45,4 @@ After surgery the lid is swollen and bruised for some days to a few weeks. Cold 
 
 ## Risks {#risks}
 
-No operation is without risk, and the result cannot be guaranteed. The two lids may not match exactly, or the lid may lift less or more than needed, and another operation may be required. A dry eye and a lid that does not close fully, especially in sleep, can happen. Bleeding, infection and a visible scar are uncommon. Talk through the risks with the doctor before surgery.
+No operation is without risk, and the result cannot be guaranteed. The two lids may not match exactly, or the lid may lift less or more than needed, and another operation may be required. A dry eye and a lid that does not close fully, especially in sleep, can happen. Bleeding, infection and a visible scar are uncommon. Talk about the risks with the doctor before surgery.

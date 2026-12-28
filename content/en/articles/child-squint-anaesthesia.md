@@ -19,7 +19,7 @@ Squint surgery is done on the muscles on the outside of the eye, and the eye mus
 
 ## Before the day {#before}
 
-Before the operation the child is usually examined, and sometimes tests are needed. Tell the doctor about your child's illnesses, medicines and allergies, and about any problem with anaesthesia in the child or the family. You will be told from what time the child must stop eating and drinking. This rule is for the child's safety, and it matters to follow it exactly. If your child has a cold, a cough or a fever in the days before, tell the office. Sometimes it is better to move the operation by a few days.
+Before the operation the child is usually examined, and sometimes tests are needed. Tell the doctor about your child's illnesses, medicines and allergies, and about any problem with anaesthesia in the child or the family. You will be told from what time the child must stop eating and drinking. This rule keeps the child safe, so follow it exactly. If your child has a cold, a cough or a fever in the days before, tell the office. Sometimes it is better to put the operation off for a few days.
 
 ## On the day {#day}
 
