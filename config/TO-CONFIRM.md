@@ -57,7 +57,6 @@ Shown on the site now; each needs the doctor to confirm it.
 | `abroad.ways` | `["call"]` | R15; business-plan.md section 9 item 11 |
 | `abroad.removed_countries` | `["IL"]` | R15; business-plan.md section 9 item 20; 01-scope.md constraint of 2026-12-13 (nothing related to Israel), bug cr-2-sit1-pen-01 |
 | `abroad.countries_first` | `{"ar":["IQ","SA","KW","AE","QA","BH","OM"],"tg":["TJ"]}` | changes/cr-2/request.md item cr-2-5; R45 |
-| `first_language.persian_if_listed` | `true` | changes/cr-4/request.md item cr-4-7, user decision 3; R1a; MK-23; build/manager-decisions.md cr-4 decision 3 (provisional, the question is with the user) |
 | `first_language.countries` | `{"fa":["IR","AF"],"tg":["TJ"],"ar":["DZ","BH","KM","DJ","EG","IQ","JO","KW","LB","LY","MR","MA","OM","PS","QA","SA","SO","SD","SY","TN","AE","YE"]}` | R1a; changes/cr-11 item cr-11-65; architecture 3.11 (ar: the 22 members of the Arab League) |
 | `phone.countries` | `["IR","IQ","AF","TJ","TR","AE","SA","KW","QA","BH","OM"]` | R20b; changes/cr-11 item cr-11-63 |
 | `phone.keeps_leading_zero` | `["TJ","IT","VA","SM","CI","BJ","CG","GA","BF"]` | research/cr-11-phone-codes.md (libphonenumber v9.0.46) |

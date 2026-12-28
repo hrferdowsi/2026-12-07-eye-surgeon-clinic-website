@@ -260,12 +260,8 @@ const fields = z.strictObject({
     contact_line: optional(text),
     airport_line: optional(text),
   }),
-  // (cr-4, R1a, MK-23) true: Persian when `fa` is anywhere in the browser's list; false: the
-  // first of the four languages in the list's order. Inlined into the root script by the build.
+  // (cr-11, R1a, Q18) The language of `/` by country, then by the browser or English.
   first_language: z.strictObject({
-    // Stays until cr-11-T118 removes its readers.
-    persian_if_listed: entry(2, z.boolean()),
-    // (cr-11, Q18) The language of `/` by country, then by the browser or English.
     countries: entry(
       1,
       z.strictObject({
