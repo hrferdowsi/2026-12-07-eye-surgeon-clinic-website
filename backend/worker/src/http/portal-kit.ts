@@ -13,7 +13,7 @@ import {
 } from '../auth/sessions.js'
 import { chromeCounts, doctorTitle, questionsWaitingFor, takeNotice } from '../db/index.js'
 import { ceilingReached, requestCeilingReached } from '../diary/index.js'
-import { readCookie } from './cookies.js'
+import { readCookie } from './cookie.js'
 import { html } from './respond.js'
 import type { Ctx } from './routes.js'
 

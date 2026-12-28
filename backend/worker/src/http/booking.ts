@@ -45,7 +45,7 @@ import {
   type Calendar,
 } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
-import { addCookie, hostName, readCookie, rememberedNumber, VISIT_SECONDS } from './cookies.js'
+import { addCookie, hostName, readCookie, rememberedNumber, VISIT_SECONDS } from './cookie.js'
 import { tell } from './notify.js'
 import { phoneOpens, rememberCountry, renewPrefs } from './preferences.js'
 import { withCr8Reasons } from './reasons.js'

@@ -9,7 +9,7 @@ import { codeOf } from '../db/phone.js'
 /** `m•••@example.com` (R27, BA-101): the first letter, three dots and the domain. */
 export function maskEmail(email: string): string {
   const at = email.lastIndexOf('@')
-  return at < 1 ? '' : `${[...email][0] ?? ''}•••${email.slice(at)}`
+  return at < 1 ? '' : `${Array.from(email)[0] ?? ''}•••${email.slice(at)}`
 }
 
 /** What the patient typed, for the two places that may show it (Q6, R27). Never the reason or

@@ -1,6 +1,6 @@
 // `/`: the built home of the language chosen here (cr-11-T104; openapi.yaml Q18; R1a, BA-136, D56).
 // The only place that looks at the country or the browser's languages for a language.
-import { rootLanguage, type BuildManifest, type Lang } from '@clinic/shared/core'
+import { rootLanguage, type Lang } from '@clinic/shared/core'
 import { prefsFrom, renewPrefs } from './preferences.js'
 import type { RouteTable } from './routes.js'
 

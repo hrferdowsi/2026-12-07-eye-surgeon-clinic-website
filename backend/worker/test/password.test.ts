@@ -267,7 +267,7 @@ describe('cr-11-T22: checkPassword (openapi.yaml Q7, BA-103)', () => {
   // soon as scripts/common-passwords.mjs has written one.
   it.runIf(COMMON_PASSWORDS.size > 0)('the shipped list: 5 000 entries or more, 100 kB', () => {
     expect(COMMON_PASSWORDS.size).toBeGreaterThanOrEqual(5_000)
-    expect([...COMMON_PASSWORDS].every((p) => [...p].length >= PASSWORD_MIN)).toBe(true)
+    expect([...COMMON_PASSWORDS].every((p) => Array.from(p).length >= PASSWORD_MIN)).toBe(true)
     expect(new TextEncoder().encode([...COMMON_PASSWORDS].join('\n')).length).toBeLessThanOrEqual(
       100_000,
     )

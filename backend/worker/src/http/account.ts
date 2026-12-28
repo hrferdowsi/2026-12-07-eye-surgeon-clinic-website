@@ -40,7 +40,7 @@ import {
 } from '../db/index.js'
 import { limitWindows, SIGN_IN_PAUSE } from '../limits.js'
 import { hashPassword, verifyPassword } from '../password.js'
-import { addCookie, carries, dropCookie, NUMBER_SECONDS, rememberedNumber } from './cookies.js'
+import { addCookie, carries, dropCookie, NUMBER_SECONDS, rememberedNumber } from './cookie.js'
 import { renewPrefs } from './preferences.js'
 import {
   accountRenderer,

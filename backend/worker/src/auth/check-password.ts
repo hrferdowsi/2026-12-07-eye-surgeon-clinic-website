@@ -29,7 +29,7 @@ const UNSEEN = /[\s\p{Z}\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u
 
 /** One character repeated, or code points going up or down by one (digits wrap: 7890). */
 function isRepeatOrRun(password: string): boolean {
-  const points = [...password.toLowerCase()].map((c) => c.codePointAt(0) ?? 0)
+  const points = Array.from(password.toLowerCase()).map((c) => c.codePointAt(0) ?? 0)
   const steps = points.slice(1).map((p, i) => {
     const before = points[i] ?? 0
     const step = p - before

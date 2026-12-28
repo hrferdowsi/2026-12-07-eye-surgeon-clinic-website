@@ -14,7 +14,7 @@ import {
   type Prefs,
   type SiteConfig,
 } from '@clinic/shared/core'
-import { addCookie, dropCookie, hostName, PREFS_SECONDS, readCookie } from './cookies.js'
+import { addCookie, dropCookie, hostName, PREFS_SECONDS, readCookie } from './cookie.js'
 import { sameOrigin } from './portal-kit.js'
 import { answer, seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
