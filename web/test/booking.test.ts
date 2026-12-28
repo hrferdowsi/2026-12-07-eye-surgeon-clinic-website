@@ -178,6 +178,8 @@ describe('the calendar file', () => {
     expect(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75)).toBe(true)
     const unfolded = ics.replace(/\r\n /g, '')
     expect(unfolded).toMatch(/^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\n/)
+    // (cr-11-T5, cr-11-40) one word for the office, also inside the file
+    expect(unfolded).toContain('\r\nPRODID:-//drferdousi.com//visit//EN\r\n')
     expect(unfolded).toContain('\r\nDTSTART:20261212T123000Z\r\n')
     expect(unfolded).toContain('\r\nDTEND:20261212T124500Z\r\n')
     expect(unfolded).toContain(`\r\nDTSTAMP:${ticket.createdAt.replace(/[-:]/g, '')}\r\n`)

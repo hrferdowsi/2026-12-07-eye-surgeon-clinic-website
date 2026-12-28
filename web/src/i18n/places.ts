@@ -94,7 +94,7 @@ const en: PlacesDict = {
     operates: 'What he operates on',
     sees: 'Where he sees patients',
     seesLine: (city, hours) =>
-      `His own office is in ${city}. It is open on ${hours}. Operations are done at hospital.`,
+      `His office is in ${city}, open on ${hours}. Operations are done in hospital.`,
     officeLink: 'Address, map and directions',
     registration: 'Registration',
     councilNumber: (n) => `Medical Council number: ${n}`,
