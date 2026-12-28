@@ -159,6 +159,15 @@ describe('cr-8-T13: seed:worker', () => {
     expect(await rows(t.db, 'SELECT count(*) AS n FROM login')).toEqual([
       { n: portalScenario.logins.length },
     ])
+    // (cr-11-T15) The seed writes each number with its code and each name split.
+    expect(
+      await rows(
+        t.db,
+        `SELECT (SELECT count(*) FROM patient WHERE mobile IS NOT NULL AND mobile_cc IS NULL) AS p,
+           (SELECT count(*) FROM booking WHERE phone_cc IS NULL OR first_name = '') AS b,
+           (SELECT count(*) FROM login WHERE role <> 'patient' AND first_en = '') AS l`,
+      ),
+    ).toEqual([{ p: 0, b: 0, l: 0 }])
     // cr-8-T17: the other doctors' hours; cr-8-T18: every arrived visit has its arrival time.
     expect(
       await rows(t.db, 'SELECT doctor_id, count(*) AS n FROM doctor_hours GROUP BY doctor_id'),

@@ -81,7 +81,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
   routes.post(
     path,
     async ({ ctx, body }) => {
-      const form = signUpForm(body)
+      const form = signUpForm(body, ctx.config)
       const values = form.values
       const window = limitWindows(ctx.config).signup
       if (!(await takeAttempt(ctx.db, ctx.now, 'signup', await ctx.client(), window))) {
@@ -111,6 +111,9 @@ function register(routes: RouteTable, lang: CoreLang): void {
         first_name: d.first,
         last_name: d.last,
         name_key: nameKey(`${d.first}${d.last}`),
+        first_name_en: d.firstEn,
+        last_name_en: d.lastEn,
+        name_key_en: nameKey(`${d.firstEn}${d.lastEn}`),
         father_name: '',
         national_code: null,
         passport_no: null,
@@ -125,6 +128,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         address: '',
         postal_code: '',
         em_name: '',
+        em_first: '',
+        em_last: '',
         em_rel: '',
         em_tel: null,
         insurer: '',

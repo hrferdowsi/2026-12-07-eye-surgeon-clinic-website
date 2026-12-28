@@ -39,3 +39,6 @@ CREATE TABLE staff_notice (
   notice TEXT NOT NULL CHECK (notice IN ('corrected', 'deleted', 'password_changed', 'cancelled', 'sent', 'change_sent', 'person_added', 'booked', 'thanks', 'checked_in', 'state_set', 'payment_saved', 'fee_saved', 'saved', 'verified', 'linked', 'unlinked', 'request_sent', 'decided', 'merged', 'archived', 'restored', 'act_ended', 'login_disabled', 'login_enabled', 'hours_saved', 'account_linked', 'erase_asked', 'erased', 'email_set', 'email_added', 'email_record_only', 'day_closed', 'day_opened', 'day_reopened', 'opening_removed', 'visit_moved', 'visit_unlinked', 'visit_relinked', 'switches_saved')),
   booking_id INTEGER REFERENCES booking (id) ON DELETE SET NULL
 ) STRICT;
+
+-- (cr-11-T15, R61) The similar step also matches the English spelling.
+CREATE INDEX patient_name_key_en ON patient (name_key_en);

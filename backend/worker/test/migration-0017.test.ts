@@ -155,6 +155,8 @@ describe('cr-11-T103: switches and openings', () => {
       // The marks, and what deleting a closure looks for.
       `SELECT count(*) FROM booking WHERE closure_id IS NOT NULL AND status = 'booked'`,
       `SELECT id FROM booking WHERE closure_id = 5`,
+      // (T15) The similar step's loose names, in either spelling.
+      `SELECT id FROM patient WHERE name_key IN ('a', 'b') OR name_key_en IN ('a', 'b')`,
     ]
     for (const sql of queries) {
       const plan = await rows<{ detail: string }>(db, `EXPLAIN QUERY PLAN ${sql}`)

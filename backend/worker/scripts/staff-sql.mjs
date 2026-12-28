@@ -101,7 +101,7 @@ function upsertSql(user, hash) {
   const expires = `unixepoch() + ${String(OTP_SECONDS)}`
   return [
     '-- staff:sql (cr-7-T4; cr-8-T12): one admin login and its one-time password hash; no password.',
-    `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en, must_change, otp_expires_at) VALUES (${u}, ${literal(hash)}, unixepoch(), 'admin', ${u}, ${u}, 1, ${expires})`,
+    `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en, first_fa, first_en, name_check, must_change, otp_expires_at) VALUES (${u}, ${literal(hash)}, unixepoch(), 'admin', ${u}, ${u}, ${u}, ${u}, 1, 1, ${expires})`,
     `  ON CONFLICT (sign_in) DO UPDATE SET password_hash = excluded.password_hash, must_change = 1, otp_expires_at = ${expires}, paused_until = NULL;`,
     `DELETE FROM session WHERE account_id = (SELECT id FROM login WHERE sign_in = ${u});`,
     '',
