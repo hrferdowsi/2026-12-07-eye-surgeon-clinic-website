@@ -917,6 +917,13 @@ ul.facts > li > span {
   width: 1em;
   height: 1em;
 }
+/* (cr-11-T30) On a phone the third place, the page itself, has its own line in English: many share
+   the line in the web font and not in a wide fallback, and the page moved by 0.26. */
+@media (max-width: 29.99rem) {
+  .crumbs:lang(en) > a ~ a ~ span {
+    flex: 0 0 100%;
+  }
+}
 .phead h1 {
   font-size: var(--t-h1);
 }

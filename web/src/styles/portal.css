@@ -660,6 +660,10 @@ html[lang='fa'] .otp dd .code {
 .people a[aria-current] small {
   font-weight: 400;
 }
+/* (cr-11-T30) its own line, so what comes before it never wraps with it */
+.people small > span {
+  display: block;
+}
 .people b {
   display: flex;
   gap: 6px;
@@ -884,7 +888,18 @@ html[lang='en'] .signin bdi {
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* (cr-11-T30) The name wraps inside its place and the links stay beside it: in a wide fallback font
+   they went under it, and the page moved up when the web font came. */
+.staff-top .wrap:has(.staff-top__home) {
+  flex-wrap: nowrap;
+}
+.staff-top__home + .staff-top__me {
+  flex: none;
+  flex-wrap: nowrap;
+}
 .staff-top__home {
+  min-width: 0;
+  flex: 0 1 auto;
   font-size: 1rem !important;
   font-weight: 800;
 }
@@ -1164,6 +1179,13 @@ html[lang='en'] .signin bdi {
   text-align: start;
   line-height: 1.5;
   cursor: pointer;
+}
+/* (cr-11-T30) What waits for the office has its first words on their own line in English on a phone:
+   in a wide fallback font the day went under them, and the page moved when the web font came. */
+@media (max-width: 29.99rem) {
+  .waits:lang(en) {
+    display: block;
+  }
 }
 p.people__card {
   cursor: default;
