@@ -126,7 +126,9 @@ test('BA-52, BA-46: a self sign-up record is unverified until an assistant ticks
 
 test('BA-53: a similar record (Arabic yeh, or the same mobile, or an archived one) stops the save until "create anyway"', async () => {
   const desk = await assistant()
-  const stem = word()
+  // Persian letters only: a name in two scripts is refused (R2b).
+  const latin = 'bcdfghklmnprstvz'
+  const stem = Array.from(word(), (c) => 'بپتجدرزسشفقگلمنه'.charAt(latin.indexOf(c))).join('')
   const old = await newPatient(desk, { first: 'علی', last: `${stem}ی` })
   const attempts = [
     // the same name with the Arabic yeh (U+064A) and another phone
