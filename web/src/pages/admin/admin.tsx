@@ -15,6 +15,7 @@ import {
   type Role,
   type UserRowVM,
 } from '@clinic/shared/core'
+import { BackLink } from '../../components/portal-chrome.js'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { adminDict, type AdminDict } from '../../i18n/admin.js'
@@ -577,9 +578,7 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
   }
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <p>
-        <a href={portalPaths.admin.users(s.lang)}>{w.back}</a>
-      </p>
+      <BackLink href={portalPaths.admin.users(s.lang)}>{w.back}</BackLink>
       <h1>{n.title}</h1>
       <form className="form" method="post" action={portalPaths.admin.newUser(s.lang)} noValidate>
         <Csrf value={vm.chrome.csrf} />
@@ -675,9 +674,7 @@ export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
   const reasonErr = invalid(f, 'reason')
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <p>
-        <a href={portalPaths.admin.users(s.lang)}>{w.back}</a>
-      </p>
+      <BackLink href={portalPaths.admin.users(s.lang)}>{w.back}</BackLink>
       <h1>{a.title}</h1>
       {vm.form.problem === null ? null : (
         <Notice kind="error" role="alert" focus>

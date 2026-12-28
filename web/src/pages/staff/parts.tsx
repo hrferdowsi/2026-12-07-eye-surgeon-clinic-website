@@ -302,13 +302,10 @@ function Templates(): ReactElement {
 export function StaffFrame({
   chrome,
   tab,
-  search = true,
   children,
 }: {
   chrome: AnyStaffChrome
   tab: StaffTab
-  /** (cr-8-T14b) The patient search under the sections; false on the search page itself. */
-  search?: boolean
   children: ReactNode
 }): ReactElement {
   const s = useStaff()
@@ -333,7 +330,6 @@ export function StaffFrame({
         subnav={<SubTabs tab={tab} />}
         staffMain
         notice={doneText}
-        search={search}
       >
         <Paused chrome={s.portal} />
         {children}

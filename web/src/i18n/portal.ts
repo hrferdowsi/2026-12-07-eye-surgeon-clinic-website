@@ -62,11 +62,11 @@ export interface PortalDict {
   /** The language's own name, for the other page's language link. */
   langName: string
   skip: string
-  office: (doctor: string) => string
+  /** Before the doctor's name in the bar; left out on a narrow phone. */
+  officeOf: string
   siteTitle: string
   roles: Record<Role, string>
   titles: Record<DoctorTitle, string>
-  signedInAs: string
   changePassword: string
   signOut: string
   navPatient: string
@@ -74,12 +74,19 @@ export interface PortalDict {
   sections: Record<PortalSection, string>
   /** "3 unread": the hidden words after a section's count. */
   countHidden: string
-  /** (cr-8-T14b) The patient search under the sections of every staff page (DS-61). */
+  /** (cr-11-T37, R99) The profile menu; content/messages.md, "The portal's home, cards and profile
+   *  menu". The label begins the pill's accessible name. */
+  menu: {
+    label: string
+    profile: string
+    act: string
+    stop: (name: string) => string
+  }
+  /** The patient search on the Patients page: never in the bar (cr-11-43, MK-71). */
   search: { label: string; find: string }
   acting: {
     region: string
-    text: (name: string, role: string) => [string, string, string]
-    ends: (minutes: string) => string
+    text: (name: string, role: string) => string
     stop: string
   }
   /** (cr-11-T1) A cr-11 notice has words from the task that shows it; without them no notice. */
@@ -183,11 +190,10 @@ export interface PortalDict {
 const fa: PortalDict = {
   langName: 'فارسی',
   skip: 'رفتن به متن صفحه',
-  office: (doctor) => `مطب ${doctor}`,
+  officeOf: 'مطب',
   siteTitle: 'صفحهٔ بیمار',
   roles: { admin: 'مدیر', doctor: 'پزشک', assistant: 'منشی', patient: 'بیمار' },
   titles: { doctor: 'پزشک', optometrist: 'بینایی‌سنج (اپتومتریست)' },
-  signedInAs: 'وارد شده با',
   changePassword: 'تغییر رمز',
   signOut: 'خروج',
   navPatient: 'بخش‌های صفحهٔ بیمار',
@@ -206,15 +212,16 @@ const fa: PortalDict = {
   },
   // (proposal)
   countHidden: 'تازه',
+  menu: {
+    label: 'منوی حساب:',
+    profile: 'مشخصات من',
+    act: 'کار به جای کاربر',
+    stop: (name) => `پایان کار به جای ${name}`,
+  },
   search: { label: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده', find: 'یافتن' },
   acting: {
     region: 'کار به جای کاربر دیگر',
-    text: (name, role) => [
-      'شما به جای ',
-      `${name} (${role})`,
-      ` کار می‌کنید. هر کاری انجام دهید به نام «مدیر به جای ${name}» ثبت می‌شود.`,
-    ],
-    ends: (minutes) => `پس از ${minutes} دقیقه خودبه‌خود پایان می‌یابد.`,
+    text: (name, role) => `به جای ${name} (${role}) کار می‌کنید`,
     stop: 'پایان',
   },
   notices: {
@@ -426,11 +433,10 @@ const fa: PortalDict = {
 const en: PortalDict = {
   langName: 'English',
   skip: 'Skip to the page content',
-  office: (doctor) => `Office of ${doctor}`,
+  officeOf: 'Office of',
   siteTitle: 'Patient page',
   roles: { admin: 'Admin', doctor: 'Doctor', assistant: 'Assistant', patient: 'Patient' },
   titles: { doctor: 'Doctor', optometrist: 'Optometrist' },
-  signedInAs: 'Signed in as',
   changePassword: 'Change password',
   signOut: 'Sign out',
   navPatient: 'Patient page sections',
@@ -448,16 +454,16 @@ const en: PortalDict = {
     admin: 'Admin',
   },
   countHidden: 'new',
+  menu: {
+    label: 'Account menu:',
+    profile: 'My profile',
+    act: 'Act as a user',
+    stop: (name) => `Stop acting as ${name}`,
+  },
   search: { label: 'Search by name, phone or patient number', find: 'Find' },
   acting: {
     region: 'Acting as another user',
-    text: (name, role) => [
-      'You are acting as ',
-      `${name} (${role})`,
-      `. Everything you do is recorded as "admin as ${name}".`,
-    ],
-    // (proposal)
-    ends: (minutes) => `It ends automatically in ${minutes} minutes.`,
+    text: (name, role) => `Acting as ${name} (${role})`,
     stop: 'Stop acting',
   },
   notices: {

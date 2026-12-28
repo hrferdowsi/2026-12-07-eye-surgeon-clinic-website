@@ -99,7 +99,7 @@ test('bug cr-8-sit3-accessibility-4 (DS-54): the Back link on the new-record pag
     await page.setViewportSize({ width, height: 800 })
     for (const lang of LANGS) {
       await page.goto(gallery(lang, 'record-new'))
-      const box = await page.locator('a.back').boundingBox()
+      const box = await page.locator('a.backlink').boundingBox()
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(24)
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(24)
     }

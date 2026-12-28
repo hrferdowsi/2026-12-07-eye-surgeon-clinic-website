@@ -28,7 +28,7 @@ import {
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { StopNotice } from '../../components/notice.js'
-import { PatientNo } from '../../components/portal-chrome.js'
+import { BackLink, PatientNo } from '../../components/portal-chrome.js'
 import { adminDict } from '../../i18n/admin.js'
 import { admin2Dict, type Admin2Dict } from '../../i18n/admin-2.js'
 import { portalDict } from '../../i18n/portal.js'
@@ -825,9 +825,7 @@ export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
   const compare = vm.step === 'compare' && keep !== null && other !== null
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <p>
-        <a href={portalPaths.staff.adminRequests(s.lang)}>{m.back}</a>
-      </p>
+      <BackLink href={portalPaths.staff.adminRequests(s.lang)}>{m.back}</BackLink>
       <h1>{m.title}</h1>
       {vm.form.problem === null ? null : (
         <Notice kind="error" role="alert" focus>

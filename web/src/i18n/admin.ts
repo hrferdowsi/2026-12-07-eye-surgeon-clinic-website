@@ -116,7 +116,7 @@ const fa: AdminDict = {
     history: 'سابقهٔ دسترسی و تغییرات',
   },
   optional: '(اختیاری)',
-  back: 'بازگشت به کاربران',
+  back: 'کاربران',
   cancel: 'انصراف',
   titles: { doctor: 'پزشک', optometrist: 'بینایی‌سنج' },
   statuses: {
@@ -259,7 +259,7 @@ const en: AdminDict = {
     history: 'Access and change history',
   },
   optional: '(optional)',
-  back: 'Back to users',
+  back: 'Users',
   cancel: 'Cancel',
   titles: { doctor: 'Doctor', optometrist: 'Optometrist' },
   statuses: {

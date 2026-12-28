@@ -160,9 +160,9 @@ describe('bugs cr-8-sit3-accessibility-4, mobile-1, mobile-3: the new record', (
   it('-4: the Back link has the class that gives it 24 by 24 px; mobile-3: the form is noValidate', () => {
     for (const lang of LANGS) {
       const html = page(lang, 'record-new')
-      expect(tag(html, /<a class="back"[^>]*>/)).not.toBe('')
+      expect(tag(html, /<a class="backlink"[^>]*>/)).not.toBe('')
       expect(tag(html, /<form class="form staff-form new-record"[^>]*>/)).toContain('noValidate=""')
-      expect(html).toMatch(/a\.back \{[^}]*min-height: 24px/)
+      expect(html).toMatch(/a\.backlink[^{]*\{[^}]*min-height: 44px/)
     }
   })
   it('mobile-1: the "record you want to create" line wraps; an email is shown as typed', () => {

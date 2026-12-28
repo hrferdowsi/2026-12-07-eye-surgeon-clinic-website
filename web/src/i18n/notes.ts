@@ -190,7 +190,7 @@ const fa: NotesDict = {
     newNote:
       'پیام تازه از این‌جا بیمار ندارد (مثلاً پزشک به پزشک)؛ برای پیام دربارهٔ یک بیمار، از پروندهٔ او بنویسید.',
     thread: 'گفت‌وگو با همکاران',
-    back: 'بازگشت به پیام‌ها',
+    back: 'پیام‌ها',
     replyHeading: 'پاسخ در همین گفت‌وگو',
     threadSees:
       'چه کسی این را می‌بیند: کسانی که در این گفت‌وگو هستند، و مدیر سایت. بیمار نمی‌بیند.',
@@ -296,7 +296,7 @@ const en: NotesDict = {
     newNote:
       'Messages started here are not linked to a patient. To write about a patient, start from their record.',
     thread: 'Messages with colleagues',
-    back: 'Back to messages',
+    back: 'Messages',
     replyHeading: 'Reply in this conversation',
     threadSees:
       'Who sees this: the people in this conversation, and the site admin. The patient does not.',
