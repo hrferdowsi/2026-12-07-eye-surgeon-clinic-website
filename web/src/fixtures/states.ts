@@ -234,6 +234,11 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       render: book(booking({}, { rememberedNumber: '1000014' })),
     },
     {
+      id: 'phone-remembered',
+      label: 'BA-137: the country this device remembers, with its tick on',
+      render: book(booking({}, { phoneCountry: { country: 'IQ', remembered: true } })),
+    },
+    {
       id: 'phone-unknown',
       label: 'BA-140: a code that belongs to no country, beside the code',
       render: phone('other', '999', '770 123 4567', { field: 'tel_cc', code: 'invalid' }),

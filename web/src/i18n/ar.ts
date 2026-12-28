@@ -71,6 +71,7 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
   call: 'اتصل بالعيادة',
   book: 'حجز موعد',
   callAndBook: 'اتصال وحجز',
+  langKept: 'تُحفظ اللغة التي تختارها على هذا الجهاز.',
   autoNote: {
     text: 'فُتحت هذه الصفحة بالعربية. يمكنك اختيار لغة أخرى من هنا.',
     keep: 'البقاء على العربية',

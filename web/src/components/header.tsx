@@ -139,6 +139,10 @@ export function LangMenu({ lang, languages }: { lang: Lang; languages: Alternate
             </a>
           </li>
         ))}
+        {/* (cr-11-T121, DS-174) True only with the script, which shows it (site.js). */}
+        <li className="lang__keep" hidden>
+          {dict(lang).langKept}
+        </li>
       </ul>
     </details>
   )

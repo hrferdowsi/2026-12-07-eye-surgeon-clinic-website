@@ -299,6 +299,17 @@ function Remember({ t, kept }: { t: PortalDict; kept: boolean }): ReactElement {
       <p className="hint" id="s-keep-h">
         {kept ? a.keptHint : a.rememberHint}
       </p>
+      {/* (cr-11-T121, BA-151) account.js empties the field and says so here as the tick goes off. */}
+      {kept ? (
+        <div role="status" data-forget="s-user">
+          <template>
+            <p className="say say--ok">
+              <Icon name="ok" />
+              <span>{a.forgotten}</span>
+            </p>
+          </template>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -486,6 +497,7 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
               opens={vm.phoneCountry}
               mark={dict(lang).forms.booking.optional}
               optional
+              keep
               describe={neither ? 'u-contact-e' : undefined}
             />
             <TextInput

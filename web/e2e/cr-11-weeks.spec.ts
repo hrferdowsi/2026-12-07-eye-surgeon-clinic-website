@@ -51,7 +51,7 @@ for (const script of [true, false])
 
 for (const lang of LANGS)
   for (const width of [320, 360, 1280])
-    test(`DS-162: six weeks or more under headings, days 44 px, full and closed dashed and not links, nothing sideways (${lang}, ${width} px)`, async ({
+    test(`DS-162: six weeks or more under headings, days 44 px, full and closed dashed and not links, nothing sideways (${lang}, ${String(width)} px)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 })

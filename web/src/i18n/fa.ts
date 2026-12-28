@@ -28,6 +28,7 @@ export const fa: Dict = {
   call: 'تماس با مطب',
   book: 'گرفتن نوبت',
   callAndBook: 'تماس و نوبت',
+  langKept: 'زبانی که انتخاب کنید در این دستگاه به یاد می‌ماند.',
   autoNote: null,
   officeLabel: 'مطب:',
   tehranTime: 'به وقت تهران',

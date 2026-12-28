@@ -15,6 +15,11 @@ const phone = phoneWords({
   sep: ', ',
   digits: 'Digits only.',
   noCode: 'Enter the country code, for example 98.',
+  keep: [
+    'Remember this country and its code on this device',
+    'Your phone number is not remembered.',
+    'To remove it, take the tick away and send the form.',
+  ],
   country: 'Choose the country.',
   noNumber: 'Enter the number.',
   whole: 'Enter the full number.',

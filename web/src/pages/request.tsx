@@ -107,7 +107,7 @@ function RequestForm({ ctx, vm }: { ctx: DynamicContext; vm: RequestFormVM }): R
       <ErrorSummary f={f} />
       {form.problem === 'failed' ? <FailedNotice ctx={ctx} /> : null}
       <NamePair f={f} />
-      <PhoneField f={f} config={config} opens={vm.phoneCountry} />
+      <PhoneField f={f} config={config} opens={vm.phoneCountry} keep />
       <WhomRadios f={f} lang={lang} whom={vm.whom} />
       <ChoiceGroup
         f={f}

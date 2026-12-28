@@ -347,6 +347,9 @@ h1 {
   padding-inline: 1.2rem 4px;
 }
 /* The country and its code in full: the closed list may cut a long name, this line never does. */
+.tel3__keep .hint {
+  padding-inline-start: calc(1.375rem + 12px);
+}
 .tel3__say {
   font-size: var(--t-small);
   font-weight: 600;
