@@ -25,6 +25,7 @@ import {
   aliasesOf,
   formTokenTaken,
   linkNewAndArriveStatement,
+  consentFromBookingStatement,
   linkStatement,
   ownLoginEmail,
   patientById,
@@ -184,7 +185,8 @@ export async function newRecord(
   desk: DeskBooking | null = null,
 ): Promise<Response> {
   const session = sessionOf(ctx)
-  const form = newPatientForm(ctx.config, body, lang)
+  // (cr-11, Q8) No staff form takes the agreement; a `consent` an old page sends is ignored.
+  const form = newPatientForm(ctx.config, body, lang, false)
   if (!form.ok) {
     return newRecordPage(
       ctx,
@@ -252,8 +254,9 @@ export async function newRecord(
       ...fields,
       verified: 1,
       possible_duplicate: 0,
-      consent_at: ctx.now,
-      consent_by: actor,
+      // The agreement comes from the patient: the web booking, or the first sign-in.
+      consent_at: null,
+      consent_by: null,
       created_at: ctx.now,
       created_by: actor,
       acting_admin: actingAdmin,
@@ -294,6 +297,7 @@ export async function newRecord(
             patient: { number },
             afterChange: true,
           }),
+          consentFromBookingStatement(ctx.db, desk.booking.id, { number }),
         )
       }
       return more

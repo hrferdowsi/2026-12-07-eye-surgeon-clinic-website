@@ -134,9 +134,32 @@ test('cr-4-9 (T8): the stylesheet and script files come from the cache offline t
   await firstVisit(page, '/en/')
   await page.reload()
   await controlled(page)
+  // The pictures are lazy, and neither the load event nor the first stored file says they have
+  // arrived: look at each, then wait until everything the page asked for is stored. Offline, only
+  // what the visitor opened can be shown.
+  const pictures = () =>
+    page.evaluate(async () => {
+      const shown = [...document.images].filter((i) => i.getClientRects().length > 0)
+      for (const picture of shown) {
+        picture.scrollIntoView({ block: 'center', behavior: 'instant' })
+        await picture.decode()
+      }
+      return shown.map((i) => new URL(i.currentSrc).pathname)
+    })
+  const seen = await pictures()
+  expect(seen.length, 'the home page has pictures').toBeGreaterThan(1)
   await expect
-    .poll(async () => (await cached(page)).filter((e) => e.path.startsWith('/assets/')).length)
-    .toBeGreaterThan(0)
+    .poll(async () => {
+      const kept = new Set((await cached(page)).map((e) => e.path))
+      const asked = await page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map((r) => new URL(r.name).pathname)
+          .filter((p) => p.startsWith('/assets/')),
+      )
+      return [...seen, ...asked].filter((p) => !kept.has(p))
+    })
+    .toEqual([])
   await context.setOffline(true)
   try {
     const failed: string[] = []
@@ -153,6 +176,7 @@ test('cr-4-9 (T8): the stylesheet and script files come from the cache offline t
       }, 0),
     )
     expect(styled).toBeGreaterThan(10)
+    await pictures()
     expect(failed.filter((u) => u.includes('/assets/'))).toEqual([])
   } finally {
     await context.setOffline(false)

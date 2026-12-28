@@ -46,7 +46,8 @@ export interface TokenBooking {
   starts_at: number
 }
 
-/** What the ticket, the calendar file and check or cancel read (never the patient's details). */
+/** What the ticket, the calendar file and check or cancel read. The patient's details are shown
+ *  only under Q6 (the confirmation) and after a matched pair (check, cancel). */
 export interface BookingRecord {
   id: number
   reference: string
@@ -56,6 +57,16 @@ export interface BookingRecord {
   status: 'booked' | 'cancelled'
   phone: string
   created_at: number
+  doctor_id: number
+  /** The title of the booking's calendar: says whether the visit is with the optometrist. */
+  doctor_title: string | null
+  name: string
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+  phone_cc: string | null
+  email: string | null
 }
 
 export interface Span {
@@ -71,7 +82,9 @@ export interface WebGuards {
   ceiling: { from: number; to: number; max: number }
 }
 
-const RECORD = 'id, reference, view_key, starts_at, ends_at, status, phone, created_at'
+const RECORD = `id, reference, view_key, starts_at, ends_at, status, phone, created_at, doctor_id,
+  (SELECT title FROM doctor WHERE doctor.id = booking.doctor_id) AS doctor_title,
+  name, first_name, last_name, first_name_en, last_name_en, phone_cc, email`
 
 /** The guarded insert of a booking: it writes the row unless, at that instant, a booked booking of
  *  the same doctor or a closure of the whole office or of that doctor overlaps its time (cr-8,

@@ -80,3 +80,8 @@ export function signInSubject(key: CryptoKey, user: string, address: string): Pr
 export function accountSubject(key: CryptoKey, user: string): Promise<string> {
   return keyedHash(key, `account|${user}`)
 }
+
+/** Q6: the value of `__Host-visit`. */
+export function visitMac(key: CryptoKey, viewKey: string): Promise<string> {
+  return keyedHash(key, `visit:${viewKey}`)
+}

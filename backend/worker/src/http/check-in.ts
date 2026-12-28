@@ -27,6 +27,7 @@ import {
   linkOnlyStatement,
   moveStatement,
   referralFromBookingStatement,
+  consentFromBookingStatement,
   patientById,
   searchPatients,
   visitStateStatement,
@@ -221,6 +222,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         audit(ctx, 'visit_link', { patient: p.id, afterChange: true }),
         // (cr-8-T29-regression-4, R92) The record keeps the booking's referral when it has none.
         referralFromBookingStatement(ctx.db, b.id, p.id),
+        consentFromBookingStatement(ctx.db, b.id, p.id),
       ])
       if (changed?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b

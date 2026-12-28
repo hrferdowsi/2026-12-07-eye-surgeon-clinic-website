@@ -201,7 +201,8 @@ export async function newStaffOtp(role: StaffRole, extra: Record<string, string>
 export async function firstSignIn(signIn: string, otp: string) {
   const actor = await Actor.signedIn(signIn, otp)
   const password = newPassword()
-  const answer = await actor.post('/password/', { new: password, again: password })
+  // (cr-11, BA-110) A patient whose record holds no agreement ticks it here.
+  const answer = await actor.post('/password/', { new: password, again: password, agree: 'on' })
   expect(answer.status(), 'the first password is saved').toBe(303)
   return { actor, password }
 }
