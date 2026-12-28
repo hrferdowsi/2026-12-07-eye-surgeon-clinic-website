@@ -335,7 +335,8 @@ describe('cr-8-T4: sign-in for every role (R50, BA-38)', () => {
       url: '/staff/',
       headers: { cookie: `session=${cookieOf(d)}` },
     })
-    expect(home.headers.location).toBe('/staff/day/')
+    // (cr-11, Q9) The home of cards, no longer a redirect to the day list.
+    expect(home.statusCode).toBe(200)
   })
 
   it('R50: a wrong password, an unknown login and a disabled login answer the same 401 wrong; a chosen password keeps its case', async () => {
