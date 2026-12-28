@@ -439,11 +439,11 @@ const en: PatientDict = {
   notSet: 'Not given',
   sees: 'Who sees this: the office staff.',
   changeHint:
-    'Change only what is different. Until the office approves, your details stay as they are.', // W9
+    'Change only what is different. Your details stay as they are until the office approves.', // W9
   send: 'Send the request', // W9
   cancelForm: 'Cancel',
   changeProblems: {
-    nothing_changed: 'Nothing has changed. Write what is different.', // W9
+    nothing_changed: 'Nothing has changed. Enter what is different.', // W9
     already_waiting:
       'A change request is still waiting for the office. Send a new one after the office answers.', // W9
   },
@@ -456,7 +456,7 @@ const en: PatientDict = {
     token_reused: 'This form was already sent. See the people on this account.', // W9
     failed: 'This could not be sent. Try again in a few minutes, or phone the office.', // 1.14.0, cr-8-sit5-pen-01
   },
-  summary: (n) => `${n} to complete`,
+  summary: (n) => `${n} ${n === '1' ? 'field needs' : 'fields need'} your attention`,
   offline:
     'You are not connected to the internet. What you wrote stays here. Send again when you are connected.',
   booking: {
@@ -529,21 +529,21 @@ const en: PatientDict = {
       'You can only read these notes. If something is wrong, write to the office in a message.',
   },
   errors: {
-    first: { required: 'Write the first name.', too_long: 'The first name is over 60 letters.' },
-    last: { required: 'Write the last name.', too_long: 'The last name is over 60 letters.' },
-    tel: { invalid: 'Write the whole mobile number, like 0912 000 1234.' },
-    email: { invalid: 'Write the whole email address.' },
+    first: { required: 'Enter the first name.', too_long: 'The first name is over 60 letters.' },
+    last: { required: 'Enter the last name.', too_long: 'The last name is over 60 letters.' },
+    tel: { invalid: 'Enter the full mobile number, for example 0912 000 1234.' },
+    email: { invalid: 'Enter the full email address.' },
     nid: {
-      invalid: 'This national code is not right. Check the 10 digits.',
-      checksum: 'This national code is not right. Check the 10 digits.',
+      invalid: 'This national code is not valid. Check the 10 digits.',
+      checksum: 'This national code is not valid. Check the 10 digits.',
     },
     birth: {
-      required: 'Write the date of birth.', // W9
+      required: 'Enter the date of birth.', // W9
       invalid: 'This date does not exist. Check the day, month and year.',
     },
-    landline: { invalid: 'Write the landline with its area code.' },
-    postal: { invalid: 'The postcode has 10 digits.' },
-    em_tel: { invalid: 'Write the whole emergency contact number.' },
+    landline: { invalid: 'Enter the landline with its area code.' },
+    postal: { invalid: 'The postal code has 10 digits.' },
+    em_tel: { invalid: 'Enter the full emergency contact number.' },
     rel: { required: 'Choose how this person is related to you.' }, // W9
     answer: { required: 'Choose one of the three answers.' }, // W9
     comment: { too_long: 'This is over 300 characters.' }, // W9

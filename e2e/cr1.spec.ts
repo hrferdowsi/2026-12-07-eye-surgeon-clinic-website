@@ -2,6 +2,7 @@
 // languages. Test names carry the item (cr-1-N) and the requirement numbers of business-plan.md.
 import { expect, test, type Page } from '@playwright/test'
 import { profileLinks } from './profile-links.js'
+import { fillName } from './names.js'
 
 const RETIRED = [
   'ساختمان پزشکان مینا',
@@ -166,7 +167,7 @@ test('cr-1-12 R12a R20a: a visitor books the last time of the day for a cataract
   const next = page.locator('[data-continue]')
   if (await next.isVisible()) await next.click()
   const tel = `0912 ${String(Date.now()).slice(-3)} ${String(Math.floor(1000 + Math.random() * 8999))}`
-  await page.locator('#b-name').fill('Regression Tester')
+  await fillName(page, 'Regression Tester')
   await page.locator('#b-tel').fill(tel)
   const details = page.locator('#details')
   await details.locator('input[name="child"][value="no"]').check()

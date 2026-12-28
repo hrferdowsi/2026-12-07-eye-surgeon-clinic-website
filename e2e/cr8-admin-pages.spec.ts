@@ -126,7 +126,7 @@ test('R56, BA-76: the home counts the active accounts of each role, and its task
     )
   }).toPass()
   await expect(people.getByRole('term')).toHaveText(['Admin', 'Doctor', 'Assistant', 'Patient'])
-  const tasks = page.getByRole('region', { name: 'Administrator tasks' })
+  const tasks = page.getByRole('region', { name: 'Admin tasks' })
   for (const [name, path] of [
     [/^Users:/, 'users/'],
     ['New staff account', 'users/new/'],
@@ -264,10 +264,10 @@ for (const view of VIEWS) {
     const summary = page.getByRole('alert')
     await expect(summary).toBeFocused()
     for (const line of [
-      'Write the name in Persian.',
-      'Write the name in English.',
+      'Enter the name in Persian.',
+      'Enter the name in English.',
       'Choose the role.',
-      'Write the email.',
+      'Enter the email.',
     ]) {
       await expect(summary).toContainText(line)
     }
@@ -331,7 +331,7 @@ for (const view of VIEWS) {
     await page.getByRole('button', { name: 'Start', exact: true }).click()
     const banner = page.getByRole('region', { name: 'Acting as another user' })
     await expect(banner).toContainText(open.name)
-    await banner.getByRole('button', { name: 'Stop' }).click()
+    await banner.getByRole('button', { name: 'Stop acting' }).click()
     await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
     await Promise.all([boss.close(), open.actor.close(), closed.actor.close()])
   })

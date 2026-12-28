@@ -259,7 +259,7 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     expect(html).toMatch(
       /<template data-idle="1800" data-keep="\/session\/keep\/" data-csrf="[^"]+">/,
     )
-    expect(html).toContain('Still here?')
+    expect(html).toContain('Are you still there?')
     expect(page('fa', 'chrome-admin')).toContain('data-idle="7200"')
   })
 })
@@ -277,6 +277,9 @@ describe('cr-8-T7: the account pages', () => {
       'form_token',
       'last',
       'tel',
+      'tel_cc',
+      'tel_country',
+      'tel_was',
     ])
     expect(names(formAt(page('fa', 'password-first'), '/password/'))).toEqual([
       'again',
@@ -349,8 +352,8 @@ describe('cr-8-T7: the account pages', () => {
     expect(taken).toContain('این ایمیل را نمی‌توان به کار برد.')
     expect(taken).toMatch(/id="u-last"[^>]*aria-invalid="true"/)
     const neither = page('en', 'signup-neither')
-    expect(neither.match(/Write a mobile number or an email; one is enough\./g)).toHaveLength(2)
-    expect(neither).toMatch(/id="u-tel"[^>]*aria-describedby="u-tel-h u-contact-e"/)
+    expect(neither.match(/Enter a mobile number or an email; one is enough\./g)).toHaveLength(2)
+    expect(neither).toMatch(/id="u-tel"[^>]*aria-describedby="u-tel-h u-tel-s u-contact-e"/)
     expect(neither).toMatch(/id="u-mail"[^>]*aria-describedby="u-contact-e"/)
   })
 

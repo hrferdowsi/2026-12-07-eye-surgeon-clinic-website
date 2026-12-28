@@ -275,7 +275,7 @@ const WORDS = {
     waitingTag: 'Change waiting for approval',
     alreadyWaiting: 'A change request is still waiting for the office.',
     nothing: 'Nothing has changed.',
-    badLandline: 'Write the landline with its area code.',
+    badLandline: 'Enter the landline with its area code.',
     safety: 'do not wait for a reply',
     cancel: 'Cancel this visit',
     cancelDo: 'Cancel the visit',
@@ -294,7 +294,7 @@ const WORDS = {
     child: 'Child',
     add: 'Add',
     unverified: 'The office has not checked the details yet',
-    firstRequired: 'Write the first name.',
+    firstRequired: 'Enter the first name.',
   },
 } as const
 

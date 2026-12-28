@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 const dir = new URL('../../src/scripts/', import.meta.url)
 
 export function readScript(
-  name: 'seen.js' | 'site.js' | 'forms.js' | 'sw.js' | 'session.js' | 'account.js',
+  name: 'seen.js' | 'site.js' | 'forms.js' | 'fields.js' | 'sw.js' | 'session.js' | 'account.js',
 ): string {
   return readFileSync(new URL(name, dir), 'utf8')
 }

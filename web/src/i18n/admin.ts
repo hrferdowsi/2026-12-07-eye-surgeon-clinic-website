@@ -284,7 +284,7 @@ const en: AdminDict = {
     none: 'No open request.',
     all: 'All requests, from every role',
     reply: 'Reply',
-    tasks: 'Administrator tasks',
+    tasks: 'Admin tasks',
     taskUsers: 'Users: create, close an account, one-time password',
     taskNew: 'New staff account',
     taskAct: 'Act as a user',
@@ -303,7 +303,7 @@ const en: AdminDict = {
     day: 'Day',
     show: 'Show',
     caption: (n, total) => `${n} of ${total} users`,
-    captionNote: 'The export gives these rows and is recorded in the history.',
+    captionNote: 'The export contains these rows and is recorded in the history.',
     export: 'Export for Excel',
     cols: {
       name: 'Name',
@@ -321,7 +321,7 @@ const en: AdminDict = {
     disable: 'Close account',
     enable: 'Reopen account',
     newUser: 'New staff account',
-    note: 'Staff accounts are closed, not deleted: they can no longer sign in and their name stays on what they wrote. The last active administrator cannot be closed. You cannot act as another administrator.',
+    note: 'Staff accounts are closed, not deleted: they can no longer sign in and their name stays on what they wrote. The last active admin cannot be closed. You cannot act as another admin.',
     page: (n, of) => `Page ${n} of ${of}`,
     prev: 'Previous page',
     next: 'Next page',
@@ -331,14 +331,14 @@ const en: AdminDict = {
       from: { invalid: 'This date does not exist.' },
       to: { invalid: 'This date does not exist.' },
     },
-    actAs: 'Work as them',
+    actAs: 'Act as this user',
     password: 'New password',
     passwordNote:
       'The account’s current password stops working, and it is signed out wherever it is open. No text or email is sent: you give the password to them yourself.',
     staffTick: 'I have checked that the person asking owns this account.',
     problems: {
       self: 'You cannot close your own account.',
-      last_admin: 'The last active administrator cannot be closed.',
+      last_admin: 'The last active admin cannot be closed.',
     },
   },
   newUser: {
@@ -358,13 +358,13 @@ const en: AdminDict = {
       token_reused: 'This form was already sent; see the users list.',
     },
     errors: {
-      name_fa: { required: 'Write the name in Persian.', too_long: 'Up to 80 characters.' },
-      name_en: { required: 'Write the name in English.', too_long: 'Up to 80 characters.' },
+      name_fa: { required: 'Enter the name in Persian.', too_long: 'Up to 80 characters.' },
+      name_en: { required: 'Enter the name in English.', too_long: 'Up to 80 characters.' },
       role: { required: 'Choose the role.', invalid: 'Choose the role.' },
       title: { invalid: 'Choose the title.' },
       email: {
-        required: 'Write the email.',
-        invalid: 'Write the email in full, like name@example.com.',
+        required: 'Enter the email.',
+        invalid: 'Enter the email in full, for example name@example.com.',
         taken: 'This email belongs to another account.',
       },
       doctor: { invalid: 'This calendar cannot be given.' },
@@ -379,7 +379,7 @@ const en: AdminDict = {
     start: 'Start',
     none: 'There is no user you can act as.',
     problems: {
-      admin: 'You cannot act as another administrator.',
+      admin: 'You cannot act as another admin.',
       disabled: 'This account is closed.',
     },
     errors: {

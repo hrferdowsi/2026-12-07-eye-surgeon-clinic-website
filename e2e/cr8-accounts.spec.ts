@@ -125,7 +125,7 @@ for (const view of VIEWS) {
       await page.goto('/sign-up/')
       await page.getByLabel('نام', { exact: true }).fill('Sample')
       await page.getByLabel('نام خانوادگی', { exact: true }).fill(last)
-      await page.getByLabel('شمارهٔ موبایل', { exact: true }).fill(mobile())
+      await page.getByLabel('شماره', { exact: true }).fill(mobile())
       await page.getByLabel('با این شیوهٔ نگهداری اطلاعاتم موافقم.').check()
       await page.getByRole('button', { name: 'ساختن حساب' }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('حساب شما ساخته شد')
@@ -268,7 +268,7 @@ async function fillSignUp(page: Page, fields: { last: string; tel?: string; emai
   await page.goto('/sign-up/')
   await page.getByLabel('نام', { exact: true }).fill('Sample')
   await page.getByLabel('نام خانوادگی', { exact: true }).fill(fields.last)
-  await page.getByLabel('شمارهٔ موبایل', { exact: true }).fill(fields.tel ?? '')
+  await page.getByLabel('شماره', { exact: true }).fill(fields.tel ?? '')
   await page.getByLabel('ایمیل', { exact: true }).fill(fields.email ?? '')
   await page.getByLabel('با این شیوهٔ نگهداری اطلاعاتم موافقم.').check()
 }
@@ -280,7 +280,7 @@ test('BA-41: sign-up without a mobile or an email is refused beside the fields',
   const last = word()
   await fillSignUp(page, { last })
   await signUpButton(page).click()
-  for (const label of ['شمارهٔ موبایل', 'ایمیل']) {
+  for (const label of ['شماره', 'ایمیل']) {
     await expect(page.getByLabel(label, { exact: true })).toHaveAttribute('aria-invalid', 'true')
   }
   await expect(page.getByRole('alert')).toContainText('شمارهٔ موبایل یا ایمیل را بنویسید')

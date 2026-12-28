@@ -175,7 +175,9 @@ export function createRendererFrom({
       css: data.css.public,
       font: asset(fontFor(lang).name),
       siteScript: asset('site.js'),
-      ...(opts.forms === true ? { formsScript: asset('forms.js') } : {}),
+      ...(opts.forms === true
+        ? { formsScript: asset('forms.js'), scripts: [asset('fields.js')].filter((s) => s !== '') }
+        : {}),
       // W8: every page the server renders (forms, outcomes, errors) is dynamic: never indexed,
       // no canonical, not in the sitemap.
       noindex: true,
@@ -260,7 +262,7 @@ export function createRendererFrom({
     lang: CoreLang,
     title: string,
     body: (ctx: PortalCtx) => ReactElement,
-    opts: { session: boolean; account: boolean },
+    opts: { session: boolean; account: boolean; fields?: boolean },
   ): string =>
     renderDocument({
       lang,
@@ -272,6 +274,7 @@ export function createRendererFrom({
       scripts: [
         ...(opts.session ? [asset('session.js')] : []),
         ...(opts.account ? [asset('account.js')] : []),
+        ...(opts.fields === true ? [asset('fields.js')] : []),
       ].filter((s) => s !== ''),
       children: body({ config, lang }),
     })
@@ -313,7 +316,7 @@ export function createRendererFrom({
           vm.lang,
           portalDict(vm.lang).account.signUpTitle,
           (ctx) => createElement(SignUpPage, { ctx, vm }),
-          { session: false, account: true },
+          { session: false, account: true, fields: true },
         ),
       oneTimePassword: otp,
       password: (vm) =>
@@ -564,12 +567,14 @@ export function createRendererFrom({
               : dict(lang).forms.abroad.heading,
           pageType: vm.kind === 'call' ? 'request' : 'abroad',
           languages:
-            vm.kind === 'call' ? coreAlternates(paths.booking) : keyAlternates(paths.abroad),
+            vm.kind === 'call' ? coreAlternates(paths.request) : keyAlternates(paths.abroad),
+          // (cr-11-T19, R23) not in search results, and not in the sitemap
+          noindex: vm.kind === 'call',
           forms: true,
         },
         (ctx) =>
           vm.kind === 'call'
-            ? createElement(RequestFormPage, { ctx, form: vm.form })
+            ? createElement(RequestFormPage, { ctx, vm })
             : createElement(
                 'div',
                 { className: 'stack' },

@@ -131,7 +131,7 @@ export function Prose({
 }: {
   blocks: readonly Block[]
   p: ProseContext
-  section?: OwnSection
+  section?: OwnSection | undefined
 }): ReactElement {
   const kept = prune(blocks, p.config, p.lang)
   const out: ReactElement[] = []

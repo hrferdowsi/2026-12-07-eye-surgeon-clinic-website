@@ -29,7 +29,7 @@ test('bug cr-8-sit4-accessibility-2: after "this time was taken" focus is on the
 test('bug cr-8-sit4-accessibility-1, DS-59: a 403 or 404 while acting begins with the banner and "Stop"', async ({
   page,
 }) => {
-  const STOP = { fa: 'پایان', en: 'Stop' }
+  const STOP = { fa: 'پایان', en: 'Stop acting' }
   for (const lang of LANGS)
     for (const status of [403, 404]) {
       await page.goto(gallery(lang, `portal-error-acting-${String(status)}`))

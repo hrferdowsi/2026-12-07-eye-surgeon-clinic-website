@@ -1,5 +1,6 @@
 // Shared helpers for the cr-2 specs: page lists, text readers, the booking flow.
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
+import { fillName } from './names.js'
 
 export type Lang = 'fa' | 'en'
 export const LANGS: Lang[] = ['fa', 'en']
@@ -83,7 +84,7 @@ export async function bookVisit(
     .click()
   const next = page.locator('[data-continue]')
   if (await next.isVisible()) await next.click()
-  await page.locator('#b-name').fill(opts.name ?? 'Regression Tester')
+  await fillName(page, opts.name ?? 'Regression Tester')
   await page.locator('#b-tel').fill(opts.phone)
   const details = page.locator('#details')
   await details.locator('input[name="child"][value="no"]').check()

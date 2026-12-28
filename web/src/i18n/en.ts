@@ -1,11 +1,21 @@
 // English interface strings. Wording from design/mockups/*.en.html.
 import { formsEn } from './forms-en.js'
 import { readingEn } from './reading.js'
-import type { Dict } from './types.js'
+import type { Dict, DushanbeWords } from './types.js'
 
-export const en: Dict = {
+export const en: Dict & { dushanbe: DushanbeWords } = {
   dir: 'ltr',
   listSep: ', ',
+  cant: {
+    ask: "Can't find a time that suits you?",
+    ways: 'Call the office, or request a call and the office will call you.',
+    callOnly: 'Call the office.',
+    optometrist:
+      'The optometrist has no free time at the moment. Call the office or request a call.',
+    call: 'Call the office:',
+    hours: 'Office hours:',
+    go: 'Request a call',
+  },
   messageKind: {
     information: 'Information:',
     success: 'Done:',
@@ -30,7 +40,7 @@ export const en: Dict = {
     map: 'Map (Google Maps)',
     callLine: (place) => [
       `If you phone ${place} directly (`,
-      '), say that you want an appointment with Dr Ahmadali Ferdousi.',
+      '), ask for an appointment with Dr Ahmadali Ferdousi.',
     ],
     sayName: 'His name in Tajik:',
     photoAlt:
@@ -64,14 +74,14 @@ export const en: Dict = {
   home: {
     portraitAlt: (name) => `${name} in a garden, beside red autumn leaves`,
     areasHeading: 'Areas of practice',
-    bookHeading: 'Book a time at the office here',
-    bookLead: 'It is kept for you. The office phones only if it has to change.',
-    requestLine: 'No time suits, or you would rather be called? Leave your number.',
-    requestButton: 'Ask to be called',
+    bookHeading: 'Book your visit online',
+    bookLead:
+      'Choose a day and time, and your visit is booked at once. The office will phone only if the time has to change.',
+    bookHours: 'Office hours:',
     aboutHeading: 'About the doctor',
     theatreAlt: (name) => `${name} in surgical cap, mask and glasses, operating`,
     alsoWritten: (spellings) => `Also written: ${spellings}`,
-    aboutLink: 'Training, posts and hospitals',
+    aboutLink: 'Training, positions and hospitals',
     officeHeading: 'The office',
     officePhone: 'Office phone',
     daysAndHours: 'Days and hours',

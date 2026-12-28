@@ -33,7 +33,7 @@ const settle = (page: Page) =>
     })
   })
 
-test('bug cr-8-regression-p2-8 (DS-70, MK-41): "Choose this time" ends inside 360 by 640 with Wednesday 29 September', async ({
+test('bug cr-8-regression-p2-8 (DS-70, MK-41): Wednesday 29 September takes two lines at most at 360 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 })
@@ -42,10 +42,13 @@ test('bug cr-8-regression-p2-8 (DS-70, MK-41): "Choose this time" ends inside 36
     await settle(page)
     if (lang === 'en')
       await expect(page.locator('.next-free b')).toContainText('Wednesday 29 September')
-    const bottom = await page
-      .locator('.next-free .btn')
-      .evaluate((el) => el.getBoundingClientRect().bottom + scrollY)
-    expect(bottom, lang).toBeLessThanOrEqual(640)
+    // (cr-11-T18, DS-106) Whom to see stands above the panel now, so the button is no longer in the
+    // first screen; what these bugs were about stays: the longest date takes two lines, not three.
+    const lines = await page.locator('.next-free b').evaluate((el) => {
+      const height = parseFloat(getComputedStyle(el).lineHeight)
+      return Math.round(el.getBoundingClientRect().height / height)
+    })
+    expect(lines, lang).toBeLessThanOrEqual(2)
   }
 })
 

@@ -123,7 +123,7 @@ export const PAGE_TEXT: Record<Lang, PageText> = {
     about: (name, role) => `دربارهٔ ${name} | ${role}، تهران`,
     office: (name) => `مطب ${name} | نشانی، ساعت کار و مسیر، تهران`,
     homeDescription: (name, role) =>
-      `${name}، ${role}: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت مطب را همین‌جا بگیرید.`,
+      `${name}، ${role}: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت خود را آنلاین بگیرید.`,
     aboutDescription: (name) => `آموزش، سمت‌ها و بیمارستان‌های ${name}.`,
     officeDescription: (name) => `نشانی، تلفن، روزها و ساعت‌ها، نقشه و مسیر مطب ${name}.`,
     clinicName: (name) => `مطب ${name}`,
@@ -133,7 +133,7 @@ export const PAGE_TEXT: Record<Lang, PageText> = {
     office: (name) => `Office of ${name} | Address, hours and directions, Tehran, Iran`,
     homeDescription: (name, role) =>
       `${name}, ${role.toLowerCase()}: eye, eyelid and eye socket surgery; strabismus subspecialist; LASIK and cataract surgeon. Book a visit here.`,
-    aboutDescription: (name) => `Training, posts and hospitals of ${name}.`,
+    aboutDescription: (name) => `Training, positions and hospitals of ${name}.`,
     officeDescription: (name) =>
       `Address, phone numbers, days and hours, map and directions for the office of ${name}.`,
     clinicName: (name) => `Office of ${name}`,

@@ -5,6 +5,7 @@
 import type { Browser, Locator, Page } from '@playwright/test'
 import { ownClient } from './cr2-support.js'
 import { expect, test, WORKER_TARGET, type Account, type Clinic } from './cr7-support.js'
+import { fillName } from './names.js'
 
 const SIZES = [
   { name: 'phone 360', viewport: { width: 360, height: 740 }, n: 0 },
@@ -97,7 +98,7 @@ async function book(
   const next = page.locator('[data-continue]')
   if (await next.isVisible()) await next.click()
   const form = page.locator('[data-form-region="booking"]')
-  await form.locator('input[name="name"]').fill(opts.name)
+  await fillName(form, opts.name)
   await form.locator('input[name="tel"]').fill(opts.phone)
   await form.locator('input[name="child"][value="no"]').check()
   await form.locator('input[name="reason"][value="orbit"]').check()
@@ -133,7 +134,7 @@ const row = (page: Page, text: string) =>
 async function checkBooking(page: Page, reference: string, phone: string) {
   await page.goto('/check/')
   await page.getByLabel('کد پیگیری').fill(reference)
-  await page.getByLabel('شمارهٔ موبایلی که با آن نوبت گرفتید').fill(phone)
+  await page.getByLabel('شماره', { exact: true }).fill(phone)
   await page.getByRole('button', { name: 'دیدن نوبت' }).click()
 }
 
@@ -207,7 +208,7 @@ for (const size of SIZES) {
       clinic,
     }) => {
       const date = '2026-12-14'
-      const name = `بیمار آزمون ${String(size.n)}`
+      const name = `بیمار آزمون ${size.n === 0 ? 'الف' : 'ب'}`
       const visitor = await patient(browser, clinic, size.viewport)
       const reference = await book(visitor, { date, time: at, name, phone: phone(1) })
       expect(await offered(visitor, date, at), 'a booked time is no longer offered').toBe(false)
@@ -232,7 +233,7 @@ for (const size of SIZES) {
       clinic,
     }) => {
       const date = '2026-12-16'
-      const name = `لغو آزمون ${String(size.n)}`
+      const name = `لغو آزمون ${size.n === 0 ? 'الف' : 'ب'}`
       const visitor = await patient(browser, clinic, size.viewport)
       const reference = await book(visitor, { date, time: at, name, phone: phone(2) })
 
@@ -286,7 +287,7 @@ for (const size of SIZES) {
       await expect(row(page, fa(at))).toContainText('خالی')
       expect(await offered(visitor, date, at)).toBe(true)
 
-      const name = `نگه‌داشته ${String(size.n)}`
+      const name = `نگه‌داشته ${size.n === 0 ? 'الف' : 'ب'}`
       await bookByPhone(page, date, later, name, phone(4))
       await page.goto('/staff/closures/')
       const day = page.getByLabel('روز', { exact: true })
@@ -307,13 +308,11 @@ for (const size of SIZES) {
       browser,
       clinic,
     }) => {
-      const name = `درخواست آزمون ${String(size.n)}`
+      const name = `درخواست آزمون ${size.n === 0 ? 'الف' : 'ب'}`
       const visitor = await patient(browser, clinic, size.viewport)
-      await visitor.goto('/booking/')
+      await visitor.goto('/request/')
       const form = visitor.getByRole('form', { name: 'درخواست تماس' })
-      const open = visitor.locator('a[href="#request"]:visible').first()
-      if (!(await form.isVisible())) await open.click()
-      await form.locator('input[name="name"]').fill(name)
+      await fillName(form, name)
       await form.locator('input[name="tel"]').fill(phone(5))
       await form.locator('input[name="reason"][value="orbit"]').check()
       await form.locator('input[name="consent"]').check()
@@ -345,8 +344,8 @@ for (const size of SIZES) {
       clinic,
     }) => {
       const date = '2026-12-26'
-      const name = `نام نادرست ${String(size.n)}`
-      const corrected = `نام درست ${String(size.n)}`
+      const name = `نام نادرست ${size.n === 0 ? 'الف' : 'ب'}`
+      const corrected = `نام درست ${size.n === 0 ? 'الف' : 'ب'}`
       const visitor = await patient(browser, clinic, size.viewport)
       const reference = await book(visitor, { date, time: at, name, phone: phone(6) })
 
@@ -375,7 +374,7 @@ for (const size of SIZES) {
       clinic,
     }) => {
       const date = '2026-12-30'
-      const name = `پاک‌شدنی ${String(size.n)}`
+      const name = `پاک‌شدنی ${size.n === 0 ? 'الف' : 'ب'}`
       await staff(page, clinic)
       await bookByPhone(page, date, at, name, phone(10))
       await row(page, name).getByRole('link', { name: 'اصلاح' }).click()
@@ -390,13 +389,11 @@ for (const size of SIZES) {
       browser,
       clinic,
     }) => {
-      const name = `درخواست پاک‌شدنی ${String(size.n)}`
+      const name = `درخواست پاک‌شدنی ${size.n === 0 ? 'الف' : 'ب'}`
       const visitor = await patient(browser, clinic, size.viewport)
-      await visitor.goto('/booking/')
+      await visitor.goto('/request/')
       const form = visitor.getByRole('form', { name: 'درخواست تماس' })
-      if (!(await form.isVisible()))
-        await visitor.locator('a[href="#request"]:visible').first().click()
-      await form.locator('input[name="name"]').fill(name)
+      await fillName(form, name)
       await form.locator('input[name="tel"]').fill(phone(11))
       await form.locator('input[name="reason"][value="orbit"]').check()
       await form.locator('input[name="consent"]').check()
@@ -420,7 +417,7 @@ for (const size of SIZES) {
       clinic,
     }) => {
       const date = '2027-01-16'
-      const name = `بی‌پاسخ ${String(size.n)}`
+      const name = `بی‌پاسخ ${size.n === 0 ? 'الف' : 'ب'}`
       await staff(page, clinic)
       await bookByPhone(page, date, at, name, phone(12))
       await row(page, name).getByRole('link', { name: 'اصلاح' }).click()
@@ -499,7 +496,7 @@ for (const size of SIZES) {
       })
       const page = await context.newPage()
       await staff(page, clinic)
-      const name = `بی‌اسکریپت ${String(size.n)}`
+      const name = `بی‌اسکریپت ${size.n === 0 ? 'الف' : 'ب'}`
       await bookByPhone(page, '2026-12-28', at, name, phone(9))
       await row(page, name).getByRole('link', { name: 'لغو' }).click()
       await expect(page).toHaveURL(/\/staff\/bookings\/\d+\/cancel\/$/)

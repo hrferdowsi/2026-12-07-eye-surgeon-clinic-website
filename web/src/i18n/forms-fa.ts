@@ -1,18 +1,59 @@
 // Persian strings of the dynamic pages (R2: ی and ک, half-spaces). Wording from
 // design/mockups/booking.fa.html and booking-states.fa.html.
-import type { FormsDict } from './forms-types.js'
+import type { FormsDict, NameErrors } from './forms-types.js'
+import { phoneErrors, phoneWords } from './phone.js'
 
-const name = {
-  required: 'نام بیمار را بنویسید.',
-  too_short: 'نام و نام خانوادگی بیمار را کامل بنویسید.',
-  too_long: 'نام بیش از ۸۰ حرف است.',
+/** content/messages.md, "The phone field in three parts"; `whole` and `mobile` are not among its
+ *  rows (cr-11-T17). */
+const phone = phoneWords({
+  legend: 'شمارهٔ تماس',
+  labels: ['کشور', 'کد کشور', 'شماره'],
+  iran: 'مثل ۰۹۱۲۰۰۰۱۲۳۴',
+  elsewhere: 'شماره را بدون کد کشور بنویسید.',
+  choose: 'انتخاب کنید',
+  other: 'کشور دیگر',
+  sep: '، ',
+  digits: 'اینجا فقط عدد بنویسید.',
+  noCode: 'کد کشور را بنویسید، مثل ۹۸.',
+  country: 'کشور را انتخاب کنید.',
+  noNumber: 'شماره را بنویسید.',
+  whole: 'شماره را کامل بنویسید.',
+  mobile: 'شمارهٔ موبایل را کامل بنویسید.',
+  unknown: 'این کد کشور را نمی‌شناسیم. آن را بررسی کنید یا با مطب تماس بگیرید: {phone}',
+  mismatch: 'کشور و کد کشور با هم نمی‌خوانند. هر دو را بررسی کنید.',
+})
+
+/** (cr-11-T16) content/messages.md, "Names (cr-11-3)"; the length is not among its rows. */
+export const names: NameErrors = {
+  first: {
+    required: 'نام را بنویسید.',
+    chars: 'نام را فقط با حروف فارسی، عربی یا انگلیسی بنویسید، بدون عدد و نشانه.',
+    too_long: 'نام بیش از ۴۰ حرف است.',
+  },
+  last: {
+    required: 'نام خانوادگی را بنویسید.',
+    chars: 'نام را فقط با حروف فارسی، عربی یا انگلیسی بنویسید، بدون عدد و نشانه.',
+    script: 'نام و نام خانوادگی را با یک نوع حروف بنویسید، هر دو فارسی یا هر دو انگلیسی.',
+    too_long: 'نام خانوادگی بیش از ۴۰ حرف است.',
+  },
+  // The English spelling is both or neither, in Latin letters; its refusals have no row there.
+  first_en: {
+    required: 'نام به انگلیسی را هم بنویسید.',
+    chars: 'نام به انگلیسی را فقط با حروف انگلیسی بنویسید، بدون عدد و نشانه.',
+    too_long: 'نام به انگلیسی بیش از ۴۰ حرف است.',
+  },
+  last_en: {
+    required: 'نام خانوادگی به انگلیسی را هم بنویسید.',
+    chars: 'نام خانوادگی به انگلیسی را فقط با حروف انگلیسی بنویسید، بدون عدد و نشانه.',
+    too_long: 'نام خانوادگی به انگلیسی بیش از ۴۰ حرف است.',
+  },
 }
 const reason = { required: 'علت مراجعه را انتخاب کنید.', invalid: 'علت مراجعه را انتخاب کنید.' }
-const note = { too_long: 'توضیح بیش از ۳۰۰ حرف است.' }
-const tel = {
-  required: 'شمارهٔ تماس را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-  invalid: 'شمارهٔ تماس را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
+const email = {
+  invalid: 'نشانی ایمیل را کامل بنویسید، مثل name@example.com.',
+  too_long: 'نشانی ایمیل را کامل بنویسید، مثل name@example.com.',
 }
+const note = { too_long: 'توضیح بیش از ۳۰۰ حرف است.' }
 const consent = (what: string) => ({
   required: `برای ${what}، موافقت با شیوهٔ نگهداری اطلاعات لازم است.`,
 })
@@ -24,7 +65,6 @@ export const formsFa: FormsDict = {
     signInLink: 'ورود بیماران',
     newPatient: 'اولین بار است یا شمارهٔ پرونده ندارید؟ همین‌جا با نام و شمارهٔ تلفن نوبت بگیرید.',
     patientNo: 'شمارهٔ پرونده، اگر دارید',
-    reasonRoutine: 'عینک، لنز تماسی یا معاینهٔ معمول چشم',
     reasonPostOp: 'معاینهٔ پس از عمل با دکتر فردوسی',
     op: 'پزشکی گفته است که شاید به عمل نیاز باشد؟',
     opChoices: { yes: 'بله', no: 'خیر', unsure: 'مطمئن نیستم' },
@@ -32,11 +72,31 @@ export const formsFa: FormsDict = {
     routineNote:
       'این معاینه‌ها را بینایی‌سنج مطب انجام می‌دهد و اگر لازم باشد، دکتر فردوسی هم شما را می‌بیند.',
     routineTimes: 'انتخاب زمان با بینایی‌سنج',
-    routinePhone: 'برای این معاینه‌ها با مطب تماس بگیرید.',
-    routineNotBooked: 'این نوبت ثبت نشد',
-    routineWhat: 'برای این معاینه چه باید کرد',
     privacy: (m) =>
       `آنچه می‌نویسید فقط برای نوبت و درمان شما در مطب به کار می‌رود و به کسی داده نمی‌شود. اگر به مطب نیایید، ${m} ماه پس از تاریخ نوبت پاک می‌شود؛ اگر بیایید، در پروندهٔ شما در مطب می‌ماند. برای پاک‌شدن زودتر، با مطب تماس بگیرید.`,
+  },
+  phone,
+  whom: {
+    legend: 'می‌خواهید چه کسی شما را ببیند؟',
+    doctor: {
+      name: 'دکتر فردوسی',
+      line: 'بیماری‌های چشم و پلک، انحراف چشم، جراحی و معاینهٔ پس از آن',
+      withThem: '، با دکتر فردوسی',
+    },
+    optometrist: {
+      name: 'بینایی‌سنج (اپتومتریست)',
+      line: 'عینک، لنز تماسی، معاینهٔ معمول چشم',
+      withThem: '، با بینایی‌سنج',
+    },
+  },
+  person: {
+    patient: ['نام بیمار', 'نام خانوادگی بیمار'],
+    own: ['نام', 'نام خانوادگی'],
+    english: {
+      open: 'افزودن نام به انگلیسی (اختیاری)',
+      labels: ['نام به انگلیسی', 'نام خانوادگی به انگلیسی'],
+      hint: 'اگر گذرنامه دارید، مثل گذرنامه بنویسید. اگر ندارید، خالی بگذارید.',
+    },
   },
   booking: {
     title: 'گرفتن نوبت',
@@ -64,9 +124,7 @@ export const formsFa: FormsDict = {
     detailsHeading: 'مشخصات بیمار',
     yourTime: 'نوبت شما:',
     changeTime: 'تغییر زمان',
-    name: 'نام و نام خانوادگی بیمار',
-    mobile: 'شمارهٔ موبایل',
-    mobileHint: 'مثل ۰۹۱۲۰۰۰۱۲۳۴. مطب فقط اگر زمان نوبت باید تغییر کند با این شماره تماس می‌گیرد.',
+    mobileMore: 'مطب فقط اگر زمان نوبت باید تغییر کند با این شماره تماس می‌گیرد.',
     child: 'این نوبت برای کودک است؟',
     yes: 'بله',
     no: 'خیر',
@@ -74,6 +132,9 @@ export const formsFa: FormsDict = {
     ageHint: 'به سال. برای کودک زیر یک سال، صفر بنویسید.',
     reason: 'علت مراجعه',
     reasonOther: 'مورد دیگر یا مطمئن نیستم',
+    email: 'ایمیل',
+    emailHint:
+      'با آن، مطب می‌تواند صفحهٔ بیمار را برایتان بسازد. تأیید نوبت با ایمیل فرستاده نمی‌شود.',
     note: 'توضیح',
     optional: '(اختیاری)',
     noteMax: 'حداکثر ۳۰۰ حرف',
@@ -94,7 +155,6 @@ export const formsFa: FormsDict = {
     },
     send: 'گرفتن این نوبت',
     sending: 'در حال ثبت نوبت…',
-    or: 'زمان مناسبی نیست یا ترجیح می‌دهید با شما تماس بگیرند؟ شماره‌تان را بگذارید.',
     callLine: 'تماس با مطب:',
     noneFreeFirst: 'تا ۴۵ روز آینده نوبت خالی نیست.',
     takenLead: 'این زمان چند لحظه پیش گرفته شد.',
@@ -116,12 +176,12 @@ export const formsFa: FormsDict = {
   request: {
     heading: 'درخواست تماس',
     lead: 'شماره‌تان را بگذارید.',
-    phone: 'شمارهٔ تماس',
-    phoneHint: 'مثل ۰۹۱۲۰۰۰۱۲۳۴',
+    book: ['می‌خواهید خودتان زمان را انتخاب کنید؟', 'گرفتن نوبت'],
+    abroad: ['خارج از ایران زندگی می‌کنید؟', 'صفحهٔ بیماران خارج از ایران'],
+    forDoctor: '(برای دکتر)',
     days: 'کدام روزها برای شما بهتر است؟',
     send: 'فرستادن درخواست تماس',
     sending: 'در حال فرستادن…',
-    back: 'برگشت به انتخاب زمان',
   },
   done: {
     heading: 'این زمان برای شما نگه داشته شد',
@@ -146,6 +206,9 @@ export const formsFa: FormsDict = {
     headingAbroad: 'درخواست شما ثبت شد',
     workingDays: (h) => `روزهای کاری مطب: ${h}`,
     tehran: 'معاینه و جراحی در تهران انجام می‌شود.',
+    noCall:
+      'اگر تماس نگرفتند یا شماره را اشتباه نوشته‌اید، با مطب تماس بگیرید و کد پیگیری را بگویید.',
+    book: 'گرفتن نوبت در زمانی که خودتان انتخاب می‌کنید',
     home: 'برگشت به صفحهٔ اصلی',
   },
   check: {
@@ -177,10 +240,7 @@ export const formsFa: FormsDict = {
     otherCountry: 'کشور دیگر',
     whichCountry: 'کدام کشور؟',
     ifNotListed: '(اگر در فهرست نیست)',
-    phone: 'شمارهٔ تلفن با کد کشور',
-    phoneHint: 'با + و کد کشور شروع کنید.',
-    phoneHintCall:
-      'با + و کد کشور شروع کنید. مطب با تماس تلفنی به این شماره با شما در ارتباط خواهد بود.',
+    phoneMore: 'مطب با تماس تلفنی به این شماره با شما در ارتباط خواهد بود.',
     via: 'مطب چطور با شما تماس بگیرد؟',
     ways: { call: 'تماس تلفنی', whatsapp: 'واتس‌اپ', email: 'ایمیل' },
     email: 'نشانی ایمیل',
@@ -203,32 +263,34 @@ export const formsFa: FormsDict = {
   errors: {
     booking: {
       slot: { required: 'یک زمان انتخاب کنید.', invalid: 'یک زمان انتخاب کنید.' },
-      name,
-      tel: {
-        required: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-        invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-      },
+      ...names,
+      ...phoneErrors(phone, true),
       child: { required: 'بنویسید این نوبت برای کودک است یا نه.' },
       age: { required: 'سن کودک را به سال بنویسید.', invalid: 'سن کودک را به سال بنویسید.' },
       // (cr-8, R71; proposal)
       patient_no: { invalid: 'شمارهٔ پرونده ۷ رقم است؛ اگر آن را نمی‌دانید، خالی بگذارید.' },
       reason,
+      email,
       note,
       consent: consent('گرفتن نوبت'),
     },
-    request: { name, tel, reason, note, consent: consent('فرستادن درخواست') },
+    request: {
+      ...names,
+      ...phoneErrors(phone),
+      reason,
+      email,
+      note,
+      consent: consent('فرستادن درخواست'),
+    },
     abroad: {
-      name,
+      ...names,
       country: { required: 'کشور را انتخاب کنید.', invalid: 'کشور را انتخاب کنید.' },
       country_other: {
         required: 'نام کشور را بنویسید.',
         too_short: 'نام کشور را کامل بنویسید.',
         too_long: 'نام کشور بیش از ۶۰ حرف است.',
       },
-      tel: {
-        required: 'شماره را با + و کد کشور بنویسید.',
-        invalid: 'شماره را با + و کد کشور بنویسید.',
-      },
+      ...phoneErrors(phone, true),
       via: { required: 'یک راه تماس انتخاب کنید.', invalid: 'یک راه تماس انتخاب کنید.' },
       email: { required: 'نشانی ایمیل را بنویسید.', invalid: 'نشانی ایمیل را کامل بنویسید.' },
       reason,
@@ -237,11 +299,9 @@ export const formsFa: FormsDict = {
     },
     check: {
       ref: { required: 'کد پیگیری را بنویسید.', invalid: 'کد پیگیری هشت رقم است.' },
-      tel: {
-        required: 'شمارهٔ موبایل را بنویسید.',
-        invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-      },
+      ...phoneErrors(phone),
     },
+    signup: { ...names, ...phoneErrors(phone, true) },
   },
   fieldFallback: 'این خانه را دوباره ببینید.',
   errorPage: {

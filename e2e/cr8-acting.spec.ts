@@ -81,7 +81,7 @@ for (const view of VIEWS) {
       await page.goto(path)
       await expect(banner(page), path).toContainText(`You are acting as ${staff.name}`)
       await expect(banner(page), path).toContainText(`admin as ${staff.name}`)
-      await expect(banner(page).getByRole('button'), path).toHaveText('Stop')
+      await expect(banner(page).getByRole('button'), path).toHaveText('Stop acting')
       await expect(nav, path).toHaveCount(0)
       expect(await sideways(page), path).toBe(0)
     }
@@ -93,9 +93,9 @@ for (const view of VIEWS) {
     await page.keyboard.press('Tab')
     await expect(page.locator('a.skip')).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(banner(page).getByRole('button', { name: 'Stop' })).toBeFocused()
+    await expect(banner(page).getByRole('button', { name: 'Stop acting' })).toBeFocused()
 
-    await banner(page).getByRole('button', { name: 'Stop' }).click()
+    await banner(page).getByRole('button', { name: 'Stop acting' }).click()
     await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
     await page.goto('/en/staff/day/')
     await expect(banner(page)).toHaveCount(0)
@@ -299,7 +299,7 @@ for (const view of VIEWS) {
       ),
     ).toEqual([{ actor: id, acting_admin: loginId(SEEDED.admin) }])
     expect(actLines(id)).toEqual({ reasons: [reason], ends: 0 })
-    await banner(page).getByRole('button', { name: 'Stop' }).click()
+    await banner(page).getByRole('button', { name: 'Stop acting' }).click()
     await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
     expect(actLines(id)).toEqual({ reasons: [reason], ends: 1 })
     await staff.actor.close()

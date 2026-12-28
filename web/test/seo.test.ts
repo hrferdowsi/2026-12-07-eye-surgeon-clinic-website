@@ -188,7 +188,7 @@ describe('found on the web', () => {
     // (cr-4-T2, standards 13a) The name is read from the configuration, as the page reads it.
     const name = built.sample.config.doctor.name
     const expected: Record<Lang, string> = {
-      fa: `${name.fa}، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت مطب را همین‌جا بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.`,
+      fa: `${name.fa}، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت خود را آنلاین بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.`,
       en: `${name.en}, ophthalmic surgeon and oculoplastic specialist: eye, eyelid and eye socket surgery; strabismus subspecialist; LASIK and cataract surgeon. Book a visit here. Office: Shariati St, Tehran, Iran.`,
       ar: `${name.ar}، جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين. احجز موعدًا هنا. العيادة: طهران، شارع شريعتي، إيران.`,
       tg: `${name.tg}, ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед. Кабинет: Теҳрон, хиёбони Шариатӣ, Эрон.`,
@@ -539,15 +539,25 @@ describe('found on the web', () => {
     }
   })
 
-  it('seo-7: no internal link on any public page goes to /request/ or /en/request/; home links to the booking page request form', () => {
+  // (cr-11-T19; DS-105, BA-97) seo-7 as amended: "Request a call" is a page of its own.
+  it('seo-7: "Request a call" links go to its page, none to #request or from Arabic and Tajik pages; the page is noindex and not in the sitemap', () => {
     for (const variant of ['sample', 'filled'] as const) {
       const b = built[variant]
-      for (const p of pagesOf(b))
-        expect(b.html(p.path), p.path).not.toMatch(
-          /href="(https?:\/\/[^"/]+)?\/(en\/)?request\/?(#[^"]*)?"/,
-        )
-      expect(b.html('/')).toContain(`href="${paths.booking('fa')}#request"`)
-      expect(b.html('/en/')).toContain(`href="${paths.booking('en')}#request"`)
+      for (const p of pagesOf(b)) expect(b.html(p.path), p.path).not.toContain('#request"')
+      for (const lang of ['ar', 'tg'] as const)
+        for (const p of pagesOf(b).filter((x) => x.path.startsWith(`/${lang}/`)))
+          expect(b.html(p.path), p.path).not.toMatch(/href="[^"]*\/request\//)
+      for (const lang of ['fa', 'en'] as const)
+        for (const path of [
+          paths.home(lang),
+          paths.office(lang),
+          paths.abroad(lang),
+          paths.about(lang),
+        ])
+          expect(b.html(path), path).toContain(`href="${paths.request(lang)}"`)
+      expect(readFileSync(join(b.outDir, 'public', 'sitemap.xml'), 'utf8')).not.toContain(
+        '/request/',
+      )
     }
   })
 

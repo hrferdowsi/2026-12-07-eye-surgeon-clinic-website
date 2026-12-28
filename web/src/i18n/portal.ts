@@ -11,6 +11,8 @@ import type {
   Role,
 } from '@clinic/shared/core'
 import type { FieldErrorCode } from '@clinic/shared/core'
+import { names as namesEn } from './forms-en.js'
+import { names as namesFa } from './forms-fa.js'
 
 export type PortalSection =
   | 'home'
@@ -104,12 +106,8 @@ export interface PortalDict {
     expired: string
     signUpTitle: string
     signUpHeading: string
-    first: string
-    last: string
     contactLegend: string
     contactOptional: string
-    tel: string
-    telHint: string
     email: string
     privacy: string
     privacyLink: string
@@ -265,12 +263,8 @@ const fa: PortalDict = {
     expired: 'این رمز یک‌بارمصرف دیگر کار نمی‌کند. با مطب تماس بگیرید تا رمز تازه‌ای به شما بدهند.',
     signUpTitle: 'ساختن حساب بیمار',
     signUpHeading: 'ساختن حساب بیمار',
-    first: 'نام',
-    last: 'نام خانوادگی',
     contactLegend: 'شمارهٔ موبایل یا ایمیل',
     contactOptional: '(دست‌کم یکی)',
-    tel: 'شمارهٔ موبایل',
-    telHint: 'با عددهای فارسی یا انگلیسی، هر طور راحت‌ترید.',
     email: 'ایمیل',
     privacy:
       'با ساختن حساب، یک پرونده به نام شما در مطب باز می‌شود. آنچه می‌نویسید فقط برای نوبت و درمان شما به کار می‌رود و به کسی داده نمی‌شود.',
@@ -334,8 +328,7 @@ const fa: PortalDict = {
   },
   // (proposal) the field errors of the account forms, in the booking form's manner
   errors: {
-    first: { required: 'نام را بنویسید.', too_long: 'نام بیش از ۶۰ حرف است.' },
-    last: { required: 'نام خانوادگی را بنویسید.', too_long: 'نام خانوادگی بیش از ۶۰ حرف است.' },
+    ...namesFa,
     tel: {
       required: 'شمارهٔ موبایل یا ایمیل را بنویسید؛ یکی کافی است.',
       invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
@@ -432,8 +425,8 @@ const en: PortalDict = {
       `. Everything you do is recorded as "admin as ${name}".`,
     ],
     // (proposal)
-    ends: (minutes) => `It ends by itself in ${minutes} minutes.`,
-    stop: 'Stop',
+    ends: (minutes) => `It ends automatically in ${minutes} minutes.`,
+    stop: 'Stop acting',
   },
   notices: {
     password_changed: 'Your new password is saved.',
@@ -465,10 +458,10 @@ const en: PortalDict = {
     account_linked: 'The account was linked to the record.',
   },
   idle: {
-    heading: 'Still here?',
+    heading: 'Are you still there?',
     // (proposal) the second sentence, as the Persian
     text: 'To keep your record safe, you will be signed out in 2 minutes. What you have typed and not sent stays if you continue.',
-    stay: 'I am continuing',
+    stay: 'Stay signed in',
     signOut: 'Sign out',
   },
   // (proposal)
@@ -492,7 +485,7 @@ const en: PortalDict = {
     create: 'Create a patient account',
     noAccountNeeded: 'You do not need an account to book.',
     bookPlain: 'Book with your name and phone number',
-    wrong: 'The patient number, email or password is not right. Try again, or phone the office.',
+    wrong: 'The patient number, email or password is not correct. Try again, or phone the office.',
     locked:
       'The password was wrong several times, so sign-in is paused for a while. Try again later, or phone the office.',
     ended:
@@ -502,12 +495,8 @@ const en: PortalDict = {
       'This one-time password no longer works. Phone the office and they will give you a new one.',
     signUpTitle: 'Create a patient account',
     signUpHeading: 'Create a patient account',
-    first: 'First name',
-    last: 'Last name',
     contactLegend: 'Mobile number or email',
     contactOptional: '(at least one)',
-    tel: 'Mobile number',
-    telHint: 'In Persian or English digits, as you prefer.',
     email: 'Email',
     privacy:
       'Creating an account opens a record in your name at the office. What you write is used only for your visits and your care, and is not shared.',
@@ -520,7 +509,7 @@ const en: PortalDict = {
     tokenReused:
       'The one-time password is shown only once and is no longer here. If you do not have it, phone the office.',
     signInLink: 'Patient sign-in',
-    summary: (n) => `Complete ${n} ${n === '1' ? 'thing' : 'things'}`,
+    summary: (n) => `${n} ${n === '1' ? 'field needs' : 'fields need'} your attention`,
     otpTitle: 'One-time password',
     otpHeading: 'Your account is ready',
     otpHeadingStaff: 'One-time password',
@@ -567,39 +556,38 @@ const en: PortalDict = {
       'The password was wrong several times, so changing it is paused for a while. Try again later.',
   },
   errors: {
-    first: { required: 'Write your first name.', too_long: 'The first name is over 60 letters.' },
-    last: { required: 'Write your last name.', too_long: 'The last name is over 60 letters.' },
+    ...namesEn,
     tel: {
-      required: 'Write a mobile number or an email; one is enough.',
-      invalid: 'Write the whole mobile number, like 0912 000 1234.',
+      required: 'Enter a mobile number or an email; one is enough.',
+      invalid: 'Enter the full mobile number, for example 0912 000 1234.',
     },
     email: {
-      required: 'Write a mobile number or an email; one is enough.',
-      invalid: 'Write the whole email address.',
+      required: 'Enter a mobile number or an email; one is enough.',
+      invalid: 'Enter the full email address.',
       too_long: 'The email address is too long.',
       taken: 'This email cannot be used. Please phone the office.',
     },
     consent: { required: 'To create the account, tick the agreement.' },
     current: {
-      required: 'Write your current password.',
-      invalid: 'The current password is not right.',
+      required: 'Enter your current password.',
+      invalid: 'The current password is not correct.',
     },
     new: {
-      required: 'Write a new password.',
+      required: 'Enter a new password.',
       too_short: 'The new password is too short.',
       too_long: 'The new password is too long.',
       weak: 'The new password must not be your patient number, your email or the one-time password.',
     },
     again: {
-      required: 'Write the new password again.',
+      required: 'Enter the new password again.',
       mismatch: 'The two passwords are not the same. Please type them again.',
     },
   },
   placeholder: 'This section is not built yet.',
   // W9
   refused: {
-    heading: 'This page is not open to this account',
-    lead: 'If you think you should see it, ask the office’s admin.',
+    heading: 'You do not have access to this page',
+    lead: 'If you think you should, ask the admin.',
     back: (section) => `Go to ${section}`,
   },
   pages: {

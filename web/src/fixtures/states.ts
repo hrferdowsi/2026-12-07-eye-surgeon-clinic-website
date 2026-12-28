@@ -5,6 +5,7 @@ import type {
   BookingPageVM,
   CheckVM,
   ErrorVM,
+  FieldError,
   FieldName,
   FormValues,
   FormState,
@@ -16,17 +17,25 @@ import type {
   TicketVM,
 } from '@clinic/shared/core'
 import { fromSlotValue, toInstant } from '@clinic/shared/core'
-import { BODIES, FIXED_NOW, NAMES, PHONES, TOKEN, TOKEN_2 } from '@clinic/shared/fixtures'
+import { BODIES, FIXED_NOW, PHONES, TOKEN, TOKEN_2 } from '@clinic/shared/fixtures'
 import { fixtureWeeks, freeSlots } from './weeks.js'
 
 export const VIEW_KEY = 'AAAAAAAAAAAAAAAAAAAAAA'
 export const REFERENCE = '48291735'
 
+/** (cr-11-T16) The people of the fixtures as the forms send them now: a first and a last name. */
+export const PERSON = {
+  fa: { first: 'مریم', last: 'نمونه' },
+  en: { first: 'Sample', last: 'Parent' },
+} as const
+
+const OMAN = { tel_was: 'IR', tel_country: 'OM', tel_cc: '968', tel: '9000 0011' } as const
+
 /** What was sent, as a refused form gets it back: never the token or the trap (shared-types.ts). */
 function sent(body: Readonly<Record<string, string | readonly string[]>>): FormValues {
   const out: FormValues = {}
   for (const [k, v] of Object.entries(body))
-    if (k !== 'form_token' && k !== 'company_site')
+    if (k !== 'form_token' && k !== 'company_site' && k !== 'name')
       out[k as FieldName] = typeof v === 'string' ? v : [...v]
   return out
 }
@@ -65,29 +74,41 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
   const free = freeSlots(weeks)
   const first = free[0] ?? null
   const chosen = free[3]
-  const filled = { ...sent(BODIES.booking), slot: chosen?.value ?? '', name: NAMES.fa }
+  const filled = { ...sent(BODIES.booking), slot: chosen?.value ?? '', ...PERSON.fa }
   const booking = (
     extra: Partial<BookingPageVM['booking']> = {},
     top: Partial<BookingPageVM> = {},
-  ): BookingPageVM => ({
-    mode: 'times',
-    requestFirstCause: null,
-    nextFree: first,
-    weeks,
-    booking: { ...form(TOKEN), nearest: [], earlierViewKey: null, ...extra },
-    request: form(TOKEN_2),
-    ...top,
-  })
+  ): BookingPageVM => {
+    // (cr-11-T18) `request` as the contract still types it: the page must not need it, so the
+    // fixture leaves it out, as the server does from cr-11-T13 on.
+    const vm: Omit<BookingPageVM, 'request'> = {
+      mode: 'times',
+      requestFirstCause: null,
+      nextFree: first,
+      weeks,
+      booking: { ...form(TOKEN), nearest: [], earlierViewKey: null, ...extra },
+      ...top,
+    }
+    return vm as BookingPageVM
+  }
   const ticket = fixtureTicket(config)
   const pair = { ref: REFERENCE, tel: PHONES.mobile }
   const check = (vm: CheckVM) => (r: Renderer, lang: Lang) => r.check(vm, lang)
+  /** (cr-11-T17) A phone as the three-part field sends it, with a refusal beside one part. */
+  const phone = (country: string, cc: string, tel: string, error?: FieldError) =>
+    book(
+      booking({
+        values: { ...filled, tel_was: 'IR', tel_country: country, tel_cc: cc, tel },
+        errors: error === undefined ? [] : [error],
+      }),
+    )
   const req = (vm: RequestFormVM) => (r: Renderer, lang: Lang) => r.requestForm(vm, lang)
   const done = (vm: RequestDoneVM) => (r: Renderer, lang: Lang) => r.requestDone(vm, lang)
   const err = (vm: ErrorVM) => (r: Renderer, lang: Lang) => r.error(vm, lang)
   const book = (vm: BookingPageVM) => (r: Renderer, lang: Lang) => r.booking(vm, lang)
 
   return [
-    { id: 'booking', label: 'S8, S9, S11: times, details, request', render: book(booking()) },
+    { id: 'booking', label: 'S8, S9: whom to see, times, details', render: book(booking()) },
     {
       // (bug cr-8-sit10-regression-2, DS-70) the longest English next free time: a Wednesday
       id: 'booking-next-wednesday',
@@ -124,7 +145,7 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     },
     {
       id: 'no-free-time',
-      label: '03 (R25d): nothing free in 45 days, the request form first',
+      label: '03 (R25d): nothing free in 45 days',
       render: book(
         booking(
           {},
@@ -134,7 +155,7 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     },
     {
       id: 'paused',
-      label: '03 (R26a): booking paused for today, the request form first',
+      label: '03 (R26a): booking paused for today',
       render: book(booking({}, { mode: 'request_first', requestFirstCause: 'paused' })),
     },
     {
@@ -159,6 +180,21 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       ),
     },
     {
+      id: 'phone-unknown',
+      label: 'BA-140: a code that belongs to no country, beside the code',
+      render: phone('other', '999', '770 123 4567', { field: 'tel_cc', code: 'invalid' }),
+    },
+    {
+      id: 'phone-mismatch',
+      label: 'BA-140: without script, a country and the code of another',
+      render: phone('IQ', '992', '770 123 4567', { field: 'tel_cc', code: 'mismatch' }),
+    },
+    {
+      id: 'phone-digits',
+      label: 'BA-96: letters in the number, sent without script',
+      render: phone('IR', '98', '0912 abc', { field: 'tel', code: 'digits' }),
+    },
+    {
       id: 'phone-limit',
       label: '07 (R26): a third upcoming booking for one number',
       render: book(booking({ values: filled, problem: 'phone_limit' })),
@@ -173,27 +209,13 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       label: 'D5: the form already booked another time',
       render: book(booking({ values: filled, problem: 'token_reused', earlierViewKey: VIEW_KEY })),
     },
-    // (cr-8-T20) state 17 and /booking/routine/ (DS-71), Persian and English only
+    // (cr-8-T20, cr-11-T18) /booking/routine/, the optometrist's page: Persian and English only
     {
       id: 'booking-routine-refused',
-      label: '17 (R91): the routine reason on the main page; the optometrist has hours',
+      label: 'R91: the routine reason, sent to /booking/ by a page from before cr-11',
       coreOnly: true,
       render: book(
-        booking(
-          { values: { ...filled, reason: 'routine', op: 'unsure' }, problem: 'routine' },
-          { calendar: 'main', routineBookable: true },
-        ),
-      ),
-    },
-    {
-      id: 'booking-routine-refused-phone',
-      label: '17 (R91): the routine reason on the main page; nobody has routine hours',
-      coreOnly: true,
-      render: book(
-        booking(
-          { values: { ...filled, reason: 'routine' }, problem: 'routine' },
-          { calendar: 'main', routineBookable: false },
-        ),
+        booking({ values: { ...filled, reason: 'routine', op: 'unsure' }, problem: 'routine' }),
       ),
     },
     {
@@ -217,15 +239,14 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     },
     {
       id: 'booking-routine-none',
-      label:
-        '/booking/routine/ (MK-46, bug cr-8-sit8-functional-5): no routine hours and nothing free, the routine line and the office number first',
+      label: '/booking/routine/ (S8b, DS-106): the optometrist has hours and no free time',
       coreOnly: true,
       render: book(
         booking(
-          { values: { reason: 'routine' } },
+          {},
           {
             calendar: 'routine',
-            routineBookable: false,
+            routineBookable: true,
             mode: 'request_first',
             requestFirstCause: 'none_free',
             nextFree: null,
@@ -233,6 +254,12 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
           },
         ),
       ),
+    },
+    {
+      id: 'booking-routine-chosen',
+      label: '/booking/routine/ (DS-107): a time with the optometrist chosen, entries kept',
+      coreOnly: true,
+      render: book(booking({ values: filled }, { calendar: 'routine', routineBookable: true })),
     },
     {
       id: 'ticket',
@@ -250,13 +277,25 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       render: (r, lang) => r.ticket({ ...ticket, status: 'cancelled' }, lang),
     },
     {
+      id: 'request',
+      coreOnly: true,
+      label: 'S11a (R23): "Request a call"',
+      render: req({ kind: 'call', form: form(TOKEN), whom: 'doctor' }),
+    },
+    {
+      id: 'request-optometrist',
+      coreOnly: true,
+      label: 'S11a (R20d): "Request a call" with the optometrist chosen',
+      render: req({ kind: 'call', form: form(TOKEN), whom: 'optometrist' }),
+    },
+    {
       id: 'request-invalid',
       coreOnly: true,
-      label: '06 on the request form (a page holding only the form)',
+      label: '06 on "Request a call"',
       render: req({
         kind: 'call',
         form: form(TOKEN_2, {
-          values: { ...sent(BODIES.request), tel: '021' },
+          values: { ...sent(BODIES.request), ...PERSON.fa, tel: '021' },
           errors: [{ field: 'tel', code: 'invalid' }],
         }),
       }),
@@ -267,7 +306,10 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       label: 'Request refused by a limit: could not send, phone the office',
       render: req({
         kind: 'call',
-        form: form(TOKEN_2, { values: sent(BODIES.request), problem: 'failed' }),
+        form: form(TOKEN_2, {
+          values: { ...sent(BODIES.request), ...PERSON.fa },
+          problem: 'failed',
+        }),
       }),
     },
     {
@@ -288,7 +330,13 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       render: req({
         kind: 'abroad',
         form: form(TOKEN, {
-          values: { ...sent(BODIES.abroad), country: 'other', country_other: '' },
+          values: {
+            ...sent(BODIES.abroad),
+            ...PERSON.en,
+            ...OMAN,
+            country: 'other',
+            country_other: '',
+          },
           errors: [{ field: 'country_other', code: 'required' }],
         }),
       }),

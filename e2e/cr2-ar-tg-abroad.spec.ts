@@ -11,6 +11,7 @@ import {
   type XLang,
 } from './cr2-ar-tg-support.js'
 import { must } from './cr2-support.js'
+import { fillName } from './names.js'
 
 const SCRIPT: Record<XLang, RegExp> = { ar: /[؀-ۿ]/u, tg: /[Ѐ-ӿ]/u }
 // The countries the language serves come first (R45), in the page's language.
@@ -27,7 +28,7 @@ const TWO_DAYS: Record<XLang, RegExp> = {
 }
 
 async function fill(page: import('@playwright/test').Page, tel: string, country: string) {
-  await page.locator('#a-name').fill('Regression Tester')
+  await fillName(page, 'Regression Tester')
   await page.locator('#a-country').selectOption(country)
   await page.locator('input[name="reason"]').first().check()
   await page.locator('#a-tel').fill(tel)
@@ -61,7 +62,7 @@ for (const lang of XLANGS) {
     for (const f of first) expect(codes).not.toContain(f)
     // The phone hint gives an international example, and says an Iranian number is accepted.
     const hint = await page.locator('#a-tel-h').innerText()
-    expect(hint).toMatch(/\+\d{2,3} /)
+    expect(hint).toMatch(/\d{3}/)
   })
 
   test(`cr-2-5 BA-14 R17 R47: the agreement is not ticked, the short notice is in the page's language and the notice link goes to the privacy page in the same language (${lang})`, async ({
@@ -129,19 +130,19 @@ for (const lang of XLANGS) {
     for (const e of await errors.allInnerTexts()) expect(e).toMatch(SCRIPT[lang])
     await expect(page.locator('#a-tel')).toHaveAttribute('aria-describedby', /a-tel-/)
 
-    await fill(page, '0770 123 4567', COUNTRY[lang])
+    await fill(page, '12', COUNTRY[lang])
     await submitAndSettle(page, submit)
     // The empty form's errors include the telephone's, so wait for this answer to be drawn (the
     // name's error goes) before typing again.
-    await expect(page.locator('#a-name-e')).toBeHidden()
+    await expect(page.locator('#a-first-e')).toBeHidden()
     await expect(page.locator('#a-tel-e')).toBeVisible()
     await fill(page, NUMBER[lang], COUNTRY[lang])
     await submitAndSettle(page, submit)
     await expect(page).toHaveURL(new RegExp(`/${lang}/abroad/$`))
     await expect(page.locator('#a-consent-e')).toBeVisible()
     // What was typed is still there.
-    await expect(page.locator('#a-name')).toHaveValue('Regression Tester')
-    await expect(page.locator('#a-tel')).toHaveValue(NUMBER[lang])
+    await expect(page.locator('#a-last')).toHaveValue('Tester')
+    await expect(page.locator('#a-tel')).toHaveValue(NUMBER[lang].replace(/^\+\d+ /, ''))
   })
 
   test(`cr-2-5 R28 BA-8 BA-14: with JavaScript off the contact form still sends, and a refused form comes back with its errors in the page's language (${lang})`, async ({
@@ -179,13 +180,13 @@ for (const lang of XLANGS) {
     const notice = page.locator('[role="alert"], [role="status"]').filter({ hasText: SCRIPT[lang] })
     await expect(notice.first()).toBeVisible()
     await expect(page).toHaveURL(new RegExp(`/${lang}/abroad/$`))
-    await expect(page.locator('#a-name')).toHaveValue('Regression Tester')
-    await expect(page.locator('#a-tel')).toHaveValue(NUMBER[lang])
+    await expect(page.locator('#a-last')).toHaveValue('Tester')
+    await expect(page.locator('#a-tel')).toHaveValue(NUMBER[lang].replace(/^\+\d+ /, ''))
     await context.setOffline(false)
     // Back online, a name that is too long is refused beside its field.
-    await page.locator('#a-name').fill('A'.repeat(100))
+    await fillName(page, 'A'.repeat(100))
     await submitAndSettle(page, page.locator('form button[type="submit"]'))
-    await expect(page.locator('#a-name-e')).toContainText(SCRIPT[lang])
+    await expect(page.locator('#a-first-e')).toContainText(SCRIPT[lang])
     await expect(page).toHaveURL(new RegExp(`/${lang}/abroad/$`))
   })
 

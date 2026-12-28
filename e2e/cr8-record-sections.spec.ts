@@ -84,7 +84,7 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     const { section } = await record(page, SEEDED.doctor)
     await section('private')
-    await expect(page.getByRole('main')).toContainText('only you, and the site administrator')
+    await expect(page.getByRole('main')).toContainText('only you, and the site admin')
     const text = `Private ${word()}`
     await page.getByRole('textbox', { name: 'Private note' }).fill(text)
     await page.getByRole('button', { name: 'Save private note' }).click()

@@ -159,7 +159,7 @@ describe('DS-10 to DS-12: everything else names the city at most', () => {
       )
       const panel = renderToStaticMarkup(createElement(VisitPanel, { ctx: ctxOf(config, lang) }))
       expect(panel).not.toMatch(STREETS)
-      expect(panel).toContain(`${city[lang]}. ${hoursLine(config, lang)}.`)
+      expect(panel).toContain(`${city[lang]}. ${hoursLine(config, lang, 'full stop')}.`)
     }
     expect(places('fa').about.seesLine('تهران', 'X')).toBe(
       'مطب دکتر در تهران است و X باز است. جراحی‌ها در بیمارستان انجام می‌شود.',

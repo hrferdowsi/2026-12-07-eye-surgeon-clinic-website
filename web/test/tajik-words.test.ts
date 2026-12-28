@@ -20,7 +20,7 @@ import {
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { buildSite } from '../src/build/build.js'
-import { DATE_LOCALE, formatDay } from '../src/format.js'
+import { countryName, DATE_LOCALE, formatDay, sortCountries } from '../src/format.js'
 import { THEATRE } from '../src/images/manifest.js'
 import {
   TG_DATE_LOCALE,
@@ -29,7 +29,6 @@ import {
   tgWordsFromIntl,
   type TgWords,
 } from '../src/locale-words.js'
-import { countryOptions } from '../src/pages/abroad-form.js'
 import { parseRenderData, RENDER_DATA_FILE, type RenderData } from '../src/render-data.js'
 import { fixtureContent } from './support/content-fixture.js'
 
@@ -228,7 +227,8 @@ describe('cr-7-T14: the data path equals Node’s Intl', () => {
     const want = countryCodes(config)
       .map((code) => ({ code, name: names.of(code) ?? code }))
       .sort((a, b) => collator.compare(a.name, b.name))
-    expect(countryOptions(config, 'tg')).toEqual(want)
+    const codes = sortCountries(countryCodes(config), 'tg')
+    expect(codes.map((code) => ({ code, name: countryName(code, 'tg') }))).toEqual(want)
     for (const code of COUNTRY_CODES) expect(words.countries[code], code).toBe(names.of(code))
   })
 })

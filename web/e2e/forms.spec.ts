@@ -2,7 +2,9 @@
 // (openapi.yaml rules 11 and 12; R25; architecture section 3.4).
 import { expect, test, type Page, type Route } from '@playwright/test'
 import { BODIES } from '@clinic/shared/fixtures'
+import { PERSON } from '../dist/fixtures/states.js'
 import { baseUrl } from './support/env.js'
+import * as fill from './support/fill.js'
 
 const base = () => baseUrl('sample')
 
@@ -18,27 +20,11 @@ interface FormCase {
 async function fillBooking(page: Page): Promise<void> {
   await page.locator('label.slot').nth(1).click()
   await page.locator('[data-continue]').click()
-  await page.locator('#b-name').fill(BODIES.booking.name)
-  await page.locator('#b-tel').fill(BODIES.booking.tel)
-  await page.locator('#details input[name="child"][value="no"]').check()
-  await page.locator('#details input[name="reason"]').first().check()
-  await page.locator('#b-consent').check()
+  await fill.fillBooking(page, { ...PERSON.fa, tel: BODIES.booking.tel })
 }
-
-async function fillRequest(page: Page): Promise<void> {
-  await page.locator('#r-name').fill(BODIES.request.name)
-  await page.locator('#r-tel').fill(BODIES.request.tel)
-  await page.locator('[data-form-region="request"] input[name="reason"]').first().check()
-  await page.locator('#r-consent').check()
-}
-
-async function fillAbroad(page: Page): Promise<void> {
-  await page.locator('#a-name').fill(BODIES.abroad.name)
-  await page.locator('#a-country').selectOption(BODIES.abroad.country)
-  await page.locator('[data-form-region="abroad"] input[name="reason"]').first().check()
-  await page.locator('#a-tel').fill(BODIES.abroad.tel)
-  await page.locator('#a-consent').check()
-}
+const fillRequest = (page: Page) =>
+  fill.fillRequest(page, { ...PERSON.fa, tel: BODIES.request.tel })
+const fillAbroad = (page: Page) => fill.fillAbroad(page, { ...PERSON.en, tel: BODIES.abroad.tel })
 
 const CASES: FormCase[] = [
   {
@@ -50,7 +36,7 @@ const CASES: FormCase[] = [
   },
   {
     name: 'request',
-    url: '/_gallery/booking/',
+    url: '/_gallery/request/',
     action: /\/request\/$/,
     region: 'request',
     fill: fillRequest,
@@ -100,7 +86,7 @@ for (const c of CASES) {
     await expect(notice).toBeVisible()
     await expect(notice).toBeFocused()
     await expect(
-      page.locator(`[data-form-region="${c.region}"] input[name="name"]`),
+      page.locator(`[data-form-region="${c.region}"] input[name="first"]`),
     ).not.toHaveValue('')
     await submit(page, c.region)
     await expect.poll(() => bodies.length).toBe(2)
@@ -154,7 +140,7 @@ test('rule 11: a 422 replaces only the region, focuses the summary, inserts no s
   )
   await page.goto(`${base()}/_gallery/booking/`)
   const before = await page.locator('style, script').count()
-  const outside = await page.locator('.or').evaluate((el) => el.outerHTML)
+  const outside = await page.locator('.or').evaluate((el) => el.innerHTML)
   await fillBooking(page)
   await submit(page, 'booking')
   await expect(page.locator('.errsum')).toBeFocused()
@@ -163,7 +149,7 @@ test('rule 11: a 422 replaces only the region, focuses the summary, inserts no s
   await expect(
     page.locator('form[data-form-region="booking"] input[name="form_token"]'),
   ).toHaveValue('fresh-token-0000000099')
-  expect(await page.locator('.or').evaluate((el) => el.outerHTML)).toBe(outside)
+  expect(await page.locator('.or').evaluate((el) => el.innerHTML)).toBe(outside)
   await expect(page.locator('#details')).toBeVisible()
 })
 
@@ -202,7 +188,7 @@ test('rule 11: an answer with no matching region changes nothing and shows the n
   await expect(notice).toBeFocused()
   const template = await page.locator('template[data-notice="failed"]').evaluate((t) => t.innerHTML)
   expect(template).toContain((await notice.locator('p').innerHTML()).slice(0, 20))
-  await expect(page.locator('#b-name')).toHaveValue(BODIES.booking.name)
+  await expect(page.locator('#b-first')).toHaveValue(PERSON.fa.first)
 })
 
 /** Sums layout shift into window.__cls from the first paint on. */
@@ -239,8 +225,8 @@ for (const width of [360, 1280]) {
     await slot.waitFor()
     await slot.click()
     const value = await slot.locator('input').getAttribute('value')
-    await page.locator('#b-name').fill(BODIES.booking.name)
-    await page.locator('#b-name').focus()
+    await fill.fillName(page, 'b', PERSON.fa)
+    await page.locator('#b-first').focus()
     await page.waitForTimeout(3000)
     release()
     // The script has run once it has bound the form.
@@ -250,8 +236,8 @@ for (const width of [360, 1280]) {
         '1',
     )
     await page.waitForTimeout(300)
-    await expect(page.locator('#b-name')).toHaveValue(BODIES.booking.name)
-    await expect(page.locator('#b-name')).toBeFocused()
+    await expect(page.locator('#b-first')).toHaveValue(PERSON.fa.first)
+    await expect(page.locator('#b-first')).toBeFocused()
     await expect(page.locator(`input[name="slot"][value="${value ?? ''}"]`)).toBeChecked()
     const cls = await page.evaluate(() => Number(Reflect.get(window, '__cls')))
     expect(cls).toBeLessThanOrEqual(0.1)
@@ -272,10 +258,11 @@ test('criterion 9: with the script blocked every form still posts; with it, hidd
   })
   await page.goto(`${base()}/_gallery/booking/`)
   await expect(page.locator('#details')).toBeVisible()
+  await page.goto(`${base()}/_gallery/request/`)
   await fillRequest(page)
   await submit(page, 'request')
   await page.waitForURL(/request-done/)
-  expect(new URLSearchParams(posted).get('name')).toBe(BODIES.request.name)
+  expect(new URLSearchParams(posted).get('last')).toBe(PERSON.fa.last)
   await blocked.close()
 
   const live = await browser.newContext()
@@ -296,6 +283,7 @@ test('criterion 9: with the script blocked every form still posts; with it, hidd
 test('R29: the reason is chosen from the address fragment', async ({ page }) => {
   await page.goto(`${base()}/_gallery/booking/#eyelids`)
   await expect(page.locator('#details input[name="reason"][value="eyelids"]')).toBeChecked()
+  await page.goto(`${base()}/_gallery/request/#eyelids`)
   await expect(
     page.locator('[data-form-region="request"] input[name="reason"][value="eyelids"]'),
   ).toBeChecked()

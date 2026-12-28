@@ -225,9 +225,9 @@ const en: NotesDict = {
   cancel: 'Cancel',
   withdraw: 'Withdraw',
   share: 'Show to the patient',
-  unshare: 'Take off the patient’s page',
+  unshare: 'Stop showing to the patient',
   versions: 'Earlier versions',
-  actingFor: (admin, name) => `${admin} (administrator) for ${name}`,
+  actingFor: (admin, name) => `${admin} (admin) for ${name}`,
   problems: { withdrawn: 'This entry was withdrawn and can no longer be changed.' },
   care: {
     new: 'New note',
@@ -239,7 +239,7 @@ const en: NotesDict = {
   },
   private: {
     label: 'Private note',
-    sees: 'Who sees this: only you, and the site administrator.',
+    sees: 'Who sees this: only you, and the site admin.',
     save: 'Save private note',
     list: 'Your private notes',
     listAdmin: 'Private notes',
@@ -251,7 +251,7 @@ const en: NotesDict = {
     choose: 'Choose',
     all: 'All office staff',
     label: 'Message to a colleague',
-    sees: 'Who sees this: the person you send it to (or all staff, if you choose that), and the site administrator. The patient does not.',
+    sees: 'Who sees this: the person you send it to (or all staff, if you choose that), and the site admin. The patient does not.',
     send: 'Send message',
     list: 'Messages you sent or received',
     none: 'No messages about this patient.',
@@ -294,12 +294,12 @@ const en: NotesDict = {
     noPatient: 'No patient',
     new: 'New message to a colleague',
     newNote:
-      'A new message from here is about no patient (doctor to doctor, for example); to write about a patient, write from their record.',
+      'Messages started here are not linked to a patient. To write about a patient, start from their record.',
     thread: 'Messages with colleagues',
     back: 'Back to messages',
     replyHeading: 'Reply in this conversation',
     threadSees:
-      'Who sees this: the people in this conversation, and the site administrator. The patient does not.',
+      'Who sees this: the people in this conversation, and the site admin. The patient does not.',
     send: 'Send reply',
   },
   versionsPage: {

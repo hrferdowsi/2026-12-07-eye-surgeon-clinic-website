@@ -49,11 +49,10 @@ for (const lang of ['fa', 'en'] as const) {
     await inside(book, 'the book control')
     await page.locator(book).click()
     await expect(page).toHaveURL(new RegExp(`${paths.booking(lang)}#strabismus$`))
-    for (const region of ['#details', '[data-form-region="request"]'])
-      await expect(
-        page.locator(`${region} input[name="reason"][value="strabismus"]`),
-        `${region}: the strabismus reason is chosen`,
-      ).toBeChecked()
+    await expect(
+      page.locator('#details input[name="reason"][value="strabismus"]'),
+      'the strabismus reason is chosen',
+    ).toBeChecked()
   })
 }
 

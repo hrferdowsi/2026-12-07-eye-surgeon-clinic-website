@@ -13,6 +13,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { fillName } from './names.js'
 
 test.use({ baseURL: BASE, locale: 'fa', viewport: { width: 360, height: 740 } })
 test.beforeEach(async ({ page }) => {
@@ -96,7 +97,7 @@ test('cr-8-sit1-accessibility-6: the booking confirmation opens with focus on it
   await page.locator('label.slot:visible').last().click()
   const next = page.locator('[data-continue]')
   if (await next.isVisible()) await next.click()
-  await form.locator('input[name="name"]').fill(`Sample ${word()}`)
+  await fillName(form, `Sample ${word()}`)
   await form.locator('input[name="tel"]').fill(mobile())
   await form.locator('input[name="child"][value="no"]').check()
   await form.locator('input[name="reason"][value="orbit"]').check()

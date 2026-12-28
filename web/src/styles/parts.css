@@ -300,6 +300,201 @@ h1 {
   /* (cr-11-T9, bug cr-11-2) Laid out from the top: a field beside a taller one keeps its rows. */
   align-content: start;
 }
+.pairs {
+  display: grid;
+  gap: 8px;
+}
+@media (min-width: 40rem) {
+  .pairs {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 16px;
+    align-items: start;
+  }
+  /* (cr-11-T9, DS-99, bug cr-11-2) The fields side by side share one set of rows (label, control, then
+     what stands under it), so a long label or an error under one never moves the other's control.
+     The rows are spaced by the parts' own margins: a row that is empty takes no room. */
+  @supports (grid-template-rows: subgrid) {
+    .pairs {
+      row-gap: 0;
+    }
+    .pairs > .field {
+      grid-row: span 4;
+      grid-template-rows: subgrid;
+      row-gap: 0;
+    }
+    .pairs > .field > .label {
+      align-self: end;
+    }
+    .pairs > .field > .label ~ * {
+      margin-block-start: 8px;
+    }
+    .pairs > .field:nth-child(n + 3) > .label {
+      margin-block-start: 12px;
+    }
+  }
+}
+/* (cr-11-T17; DS-158, R20b) The phone field: country, code and number in one row, from left to right
+   in every language. The country's own text keeps its language's direction. */
+.tel3__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 6px;
+  direction: ltr;
+}
+.tel3__p {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.tel3__p--c {
+  position: relative;
+  flex: 2 1 4rem;
+  max-width: 13rem;
+}
+[dir='rtl'] .tel3__p--c {
+  direction: rtl;
+}
+/* The list's arrow stands nearer the edge here than on a wide select: at 320 px every letter of the
+   country's name counts. */
+.tel3__p--c::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 23px;
+  inset-inline-end: 9px;
+  width: 7px;
+  height: 7px;
+  border-block-end: 1.8px solid var(--ink);
+  border-inline-end: 1.8px solid var(--ink);
+  rotate: 45deg;
+  pointer-events: none;
+}
+[dir='rtl'] .tel3__p--c::after {
+  rotate: -45deg;
+}
+.tel3__p--cc {
+  flex: 0 0 3.75rem;
+}
+.tel3__p--n {
+  flex: 3 1 9.25rem;
+}
+.tel3__l {
+  font-size: var(--t-small);
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+[dir='rtl'] .tel3__l {
+  direction: rtl;
+}
+.tel3 select.input {
+  padding-inline: 8px 22px;
+  background-image: none;
+  white-space: nowrap;
+  overflow: clip;
+  overflow-clip-margin: content-box;
+}
+.tel3__plus {
+  position: relative;
+  display: block;
+}
+.tel3__plus > span {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 8px;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.tel3__row input.input {
+  padding-inline: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.tel3__plus > input.input {
+  padding-inline: 1.2rem 4px;
+}
+/* The country and its code in full: the closed list may cut a long name, this line never does. */
+.tel3__say {
+  font-size: var(--t-small);
+  font-weight: 600;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.tel3__say:empty {
+  display: none;
+}
+.tel3__say > * {
+  display: block;
+}
+.tel3__say > b {
+  color: var(--info);
+}
+/* Until the script follows the choice, a line that no longer names it is not shown. */
+html:not([data-fields]) .tel3:has(option[selected]:not(:checked)) .tel3__say {
+  display: none;
+}
+@media (scripting: none) {
+  .tel3__say {
+    display: none;
+  }
+}
+@media (min-width: 30rem) {
+  .tel3__row {
+    gap: 8px;
+  }
+  .tel3__p--cc {
+    flex-basis: 5rem;
+  }
+  .tel3 select.input {
+    padding-inline: 12px 32px;
+  }
+  .tel3__p--c::after {
+    inset-inline-end: 14px;
+  }
+  .tel3__row input.input {
+    padding-inline: 12px;
+  }
+  .tel3__plus > span {
+    inset-inline-start: 12px;
+  }
+  .tel3__plus > input.input {
+    padding-inline: 1.6rem 6px;
+  }
+}
+/* (cr-11-T16, DS-100) A name: its pair, the hint both fields share, and the closed control for the
+   English spelling, a native details. */
+.names {
+  display: grid;
+  gap: 8px;
+}
+.addname > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+  cursor: pointer;
+  list-style: none;
+}
+.addname > summary::-webkit-details-marker {
+  display: none;
+}
+.addname > summary .icon {
+  width: 1.1em;
+  height: 1.1em;
+  transition: transform 160ms var(--ease-out);
+}
+.addname[open] > summary .icon {
+  transform: rotate(45deg);
+}
+.addname > .pairs {
+  margin-block: 8px;
+}
 .label,
 legend.label {
   font-weight: 600;

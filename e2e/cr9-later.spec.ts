@@ -39,12 +39,12 @@ const MERGE = {
   en: {
     prefix: '/en',
     title: 'Merge two records',
-    keep: 'Record that stays (record number)',
-    other: 'Record merged into it (record number)',
+    keep: 'Record that stays (patient number)',
+    other: 'Record merged into it (patient number)',
     compare: 'Show side by side',
     errors: [
-      'Write the number of the record that stays.',
-      'Write the number of the second record.',
+      'Enter the number of the record that stays.',
+      'Enter the number of the second record.',
     ],
   },
   fa: {

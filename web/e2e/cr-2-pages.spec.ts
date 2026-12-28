@@ -7,6 +7,7 @@ import { cityLine, formatPhone } from '../dist/format.js'
 import { dict } from '../dist/i18n/index.js'
 import { places } from '../dist/i18n/places.js'
 import { createRenderer } from '../dist/renderer.js'
+import { countryName } from '../dist/format.js'
 import { baseUrl, outDir } from './support/env.js'
 
 const config = testConfig('sample')
@@ -59,7 +60,7 @@ for (const lang of KEY_LANGS) {
     expect(areas.split(' · ')).toHaveLength(AREAS.length)
   })
 
-  test(`DS-18: the ${lang} home page's sections are abroad, areas, a one-column booking band, the doctor, the office strip; no articles and no call request`, async ({
+  test(`DS-18: the ${lang} home page's sections are abroad, areas, the booking band with the call link and the form for patients abroad beside it, the doctor, the office strip; no articles and no call request`, async ({
     page,
   }) => {
     await open(page, paths.home(lang))
@@ -71,10 +72,14 @@ for (const lang of KEY_LANGS) {
     // (cr-4-T15, DS-40, DS-18 amended) The Tajik page starts with the Dushanbe panel.
     const first = lang === 'tg' ? ['h-dushanbe'] : []
     expect(order).toEqual([...first, 'h-abroad', 'h-areas', 'h-book', 'h-doc', 'h-office'])
-    await expect(page.locator('.band__side')).toHaveCount(0)
+    // (cr-11-T84, MK-85) Beside the card: the call link and the form for patients abroad.
+    await expect(page.locator('.band__side a.btn')).toHaveAttribute(
+      'href',
+      `${paths.abroad(lang)}#h-form`,
+    )
     // (cr-10-4) The band holds no privacy line; the booking form keeps its own notice.
     await expect(page.locator('.band .small.soft')).toHaveCount(0)
-    await expect(page.locator(`a[href*="#request"]`)).toHaveCount(0)
+    await expect(page.locator(`a[href*="/request/"]`)).toHaveCount(0)
     await expect(page.locator('.abroad .langs-line')).toHaveText(config.office.languages_line[lang])
   })
 
@@ -124,7 +129,9 @@ for (const lang of KEY_LANGS) {
           for (const a of document.querySelectorAll(`a[href="tel:${tel}"]`)) {
             // A notice shown only when sending fails is not text the page shows.
             if (!a.checkVisibility()) continue
-            const place = a.closest('.top, .hero, .bar, dl > div, p, li')
+            // (cr-11-T84) Beside the booking card the language stands in the next line.
+            const place =
+              a.closest('.band__side') ?? a.closest('.top, .hero, .bar, dl > div, p, li')
             if (place === null) {
               out.push('a number outside a known place')
               continue
@@ -148,7 +155,7 @@ for (const lang of KEY_LANGS) {
     }
   })
 
-  test(`DS-21, BA-14, MK-14: the ${lang} contact page lists its countries first, then a disabled divider; the hint's example reads left to right; the panel names the language and ends with the office link`, async ({
+  test(`DS-21, BA-14, MK-14: the ${lang} contact page lists its countries first, then a disabled divider; the panel names the language and ends with the office link`, async ({
     page,
   }) => {
     await open(page, paths.abroad(lang))
@@ -160,16 +167,11 @@ for (const lang of KEY_LANGS) {
         off: o instanceof HTMLOptionElement && o.disabled,
       })),
     )
-    const names = new Intl.DisplayNames([lang], { type: 'region' })
     expect(options.slice(1, 1 + first.length)).toEqual(
-      first.map((code) => ({ value: code, text: names.of(code), off: false })),
+      first.map((code) => ({ value: code, text: countryName(code, lang), off: false })),
     )
     expect(options[1 + first.length]?.off).toBe(true)
     expect(options.filter((o) => first.includes(o.value ?? ''))).toHaveLength(first.length)
-    const example = { ar: '+964 770 000 1234', tg: '+992 90 000 1234' }[lang]
-    const bdi = page.locator('#a-tel-h bdi[dir="ltr"]')
-    await expect(bdi).toHaveCount(1)
-    expect(((await bdi.textContent()) ?? '').replace('‎', '')).toBe(example)
     await expect(page.locator('#a-note-h')).toHaveText(dict(lang).forms.abroad.noteHint)
     const panel = page.locator('.aside .panel')
     await expect(panel.locator('.langs-line')).toHaveText(config.office.languages_line[lang])

@@ -93,7 +93,7 @@ async function dayRow(page: Page, date: string, name: string) {
 for (const prefix of ['', '/en']) {
   const lang = prefix === '' ? 'fa' : 'en'
 
-  test(`BA-64, DS-70 (${lang}): at 360 by 640 the sign-in offer comes before the next free time and "Choose this time" is on the first screen; the patient number is optional`, async ({
+  test(`BA-64, DS-70, DS-106 (${lang}): "whom to see" comes first, then the sign-in offer, then the next free time; step 2 holds none of them; the patient number is optional`, async ({
     browser,
   }) => {
     const context = await browser.newContext({ ...visitor(), viewport: PHONE_VIEW })
@@ -103,55 +103,48 @@ for (const prefix of ['', '/en']) {
     const choose = page.locator('a[data-choose]').first()
     await expect(offer).toBeVisible()
     await expect(choose).toBeVisible()
-    await page.evaluate(async () => {
-      await document.fonts.ready
-      await Promise.all(document.getAnimations().map((a) => a.finished))
-    })
-    const offerBox = await offer.boundingBox()
-    const chooseBox = await choose.boundingBox()
-    expect(offerBox && chooseBox && offerBox.y < chooseBox.y, 'offer above the time').toBeTruthy()
-    expect((chooseBox?.y ?? 0) + (chooseBox?.height ?? 0)).toBeLessThanOrEqual(PHONE_VIEW.height)
+    const tops = []
+    for (const part of [
+      page.getByRole('main').locator('a[href$="/booking/routine/"]'),
+      offer,
+      choose,
+    ])
+      tops.push((await part.boundingBox())?.y ?? -1)
+    expect(tops, 'whom, offer, next free time').toEqual([...tops].sort((x, y) => x - y))
     expect(await sideways(page)).toBe(0)
     const number = page.locator('input[name="patient_no"]')
     await expect(number).toHaveCount(1)
     await expect(number).not.toHaveAttribute('required', /.*/)
+    await choose.click()
+    await expect(number).toBeVisible()
+    await expect(offer).toBeHidden()
+    await expect(choose).toBeHidden()
     await context.close()
   })
 
-  test(`BA-81, DS-71 (${lang}): the routine reason shows the notice in place of the button and keeps what was typed; with script off the server answers the same`, async ({
+  test(`BA-81, DS-106 (${lang}): a routine eye check is no reason on Dr Ferdousi's page; "whom to see" leads to the optometrist's times, with script and without`, async ({
     browser,
   }) => {
     for (const javaScriptEnabled of [true, false]) {
-      for (const view of VIEWS) {
-        const context = await browser.newContext({
-          ...visitor(),
-          viewport: view.viewport,
-          javaScriptEnabled,
-        })
-        const page = await context.newPage()
-        await page.goto(`${prefix}/booking/`)
-        if (javaScriptEnabled) await page.locator('a[data-choose]').first().click()
-        else await page.locator('input[name="slot"]').first().check({ force: true })
-        const name = `Sample ${word()}`
-        await page.locator('input[name="name"]').first().fill(name)
-        await page.locator('input[name="tel"]').first().fill(mobile())
-        await page.locator('input[name="reason"][value="routine"]').first().check({ force: true })
-        const form = page.locator('form[data-form-region="booking"]')
-        const submit = form.locator('button[type="submit"]')
-        if (!javaScriptEnabled) {
-          await form.locator('input[name="child"][value="no"]').check({ force: true })
-          await form.locator('input[name="consent"]').check()
-          await submit.click()
-        }
-        const notice = page.locator('.routine').filter({ visible: true })
-        await expect(notice).toBeVisible()
-        await expect(notice.getByRole('link').first()).toBeVisible()
-        await expect(form.locator('input[name="name"]')).toHaveValue(name)
-        if (javaScriptEnabled) await expect(submit).toBeHidden()
-        expect(await sideways(page)).toBe(0)
-        expect(bookingRow(name)).toBeUndefined()
-        await context.close()
-      }
+      const context = await browser.newContext({
+        ...visitor(),
+        viewport: PHONE_VIEW,
+        javaScriptEnabled,
+      })
+      const page = await context.newPage()
+      await page.goto(`${prefix}/booking/`)
+      await expect(page.locator('input[name="reason"]').first()).toBeAttached()
+      await expect(page.locator('input[name="reason"][value="routine"]')).toHaveCount(0)
+      const whom = page.locator(`main a[href="${prefix}/booking/routine/"]`)
+      await expect(whom).toHaveCount(1)
+      await whom.click()
+      await expect(page).toHaveURL(new RegExp(`${prefix}/booking/routine/$`))
+      await expect(page.locator('main a[aria-current="page"]')).toHaveAttribute(
+        'href',
+        `${prefix}/booking/routine/`,
+      )
+      expect(await sideways(page)).toBe(0)
+      await context.close()
     }
   })
 }
@@ -582,7 +575,7 @@ for (const view of VIEWS) {
     const context = await browser.newContext({ ...visitor(), viewport: view.viewport })
     const page = await context.newPage()
     const row = await dayRow(page, booking.date, booking.name)
-    const move = row.locator('summary', { hasText: 'Give to another doctor' })
+    const move = row.locator('summary', { hasText: 'Move to another doctor' })
     await expect(move).toBeVisible()
     expect((await move.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
     const chooser = page.locator('summary', { hasText: /Another date/ })
@@ -646,7 +639,7 @@ test('bug cr-8-sit5-mobile-4: at 360 px the doctors’ hours heading does not to
     return top - Math.max(...above)
   })
   expect(gap).toBeGreaterThanOrEqual(8)
-  const count = page.getByRole('link', { name: 'Week count' })
+  const count = page.getByRole('link', { name: 'Weekly figures' })
   await expect(count).toBeVisible()
   const tops = await count.evaluate((a) =>
     [...(a.closest('nav, ul')?.querySelectorAll('a') ?? [])].map((x) =>
