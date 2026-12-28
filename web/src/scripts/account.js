@@ -1,6 +1,6 @@
 // (cr-8-T7) The account pages' script (design F10): optional and deferred; every form posts and
 // works without it. It holds no sentence: the words are the page's (data-sending, data-copied,
-// <template data-notice>). It shows the "show the password" tick (3.3.8), "copy" and "print the
+// <template>). It shows the "show the password" tick (3.3.8), "copy" and "print the
 // sign-in slip"; renames the button while a form is sent and refuses a second press; keeps an
 // offline send on the page with A11; and on a refused form puts focus on its summary or first
 // field in error, unless the reader has already moved it.
@@ -17,6 +17,23 @@
       }),
     )
     wrap.hidden = false
+  })
+  // (cr-11-T121, BA-151) Taking away the tick of a remembered number: the field empties, the server
+  // forgets the number, and the page says so once it has. Focus stays on the tick.
+  $$('[data-forget]').forEach((say) => {
+    const box = say.parentElement.querySelector('input')
+    const forget = () => {
+      if (box.checked) return
+      box.removeEventListener('change', forget)
+      document.getElementById(say.dataset.forget).value = ''
+      fetch('/preferences/', { method: 'POST', body: new URLSearchParams({ number: 'off' }) }).then(
+        (res) => res.ok && say.append(say.querySelector('template').content.cloneNode(true)),
+        () => {
+          // Not sent: the form does the same when it is sent without the tick.
+        },
+      )
+    }
+    box.addEventListener('change', forget)
   })
   $$('[data-copy]').forEach((b) => {
     if (!navigator.clipboard) return

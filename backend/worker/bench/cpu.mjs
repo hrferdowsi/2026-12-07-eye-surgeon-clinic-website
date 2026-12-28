@@ -192,6 +192,10 @@ async function oneBooking() {
 async function staffDiary() {
   await reset()
   await db.batch([
+    // Lines of an earlier route name the bench login, which is made anew below.
+    ...['patient_message', 'note', 'staff_unread', 'message_read', 'staff_message'].map((t) =>
+      db.prepare(`DELETE FROM ${t}`),
+    ),
     db.prepare('DELETE FROM session'),
     db.prepare("DELETE FROM login WHERE sign_in = 'bench'"),
   ])
@@ -371,6 +375,84 @@ async function longRecord() {
   return { ...state, pid: record.id }
 }
 
+/** (cr-11-T33) The home of cards of an assistant, on the busy diary. */
+async function assistantHome() {
+  const state = await staffDiary()
+  await db.batch([db.prepare("DELETE FROM login WHERE sign_in = 'bench-desk'")])
+  const now = Math.floor(NOW_MS / 1000)
+  const account = await db
+    .prepare(
+      `INSERT INTO login (sign_in, password_hash, created_at, role, name_fa, name_en)
+       VALUES ('bench-desk', 'x', ?1, 'assistant', 'bench', 'bench') RETURNING id`,
+    )
+    .bind(now)
+    .first()
+  const token = randomBytes(32).toString('base64url')
+  await db
+    .prepare(
+      'INSERT INTO session (token_hash, account_id, csrf, created_at, last_seen_at) VALUES (?1, ?2, ?3, ?4, ?4)',
+    )
+    .bind(createHash('sha256').update(token).digest('hex'), account.id, 'bench-csrf', now)
+    .run()
+  return { ...state, cookie: `session=${token}` }
+}
+
+/** (cr-11-T36) The conversation list at the volume of sit9: 3 000 threads with 9 000 replies and
+ *  300 patients' conversations of 20 lines, read by the admin, who may read every thread. */
+async function conversations() {
+  await db.batch(
+    ['staff_unread', 'message_read', 'patient_message', 'staff_message'].map((t) =>
+      db.prepare(`DELETE FROM ${t}`),
+    ),
+  )
+  const state = await staffDiary()
+  const now = Math.floor(NOW_MS / 1000)
+  const me = await db.prepare("SELECT id FROM login WHERE sign_in = 'bench'").first()
+  const seq = (n) =>
+    `WITH RECURSIVE q(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM q WHERE i < ${String(n)})`
+  const made = await db
+    .prepare("SELECT count(*) AS n FROM patient WHERE name_key = 'benchtalk'")
+    .first()
+  if (made.n === 0) {
+    await db
+      .prepare(
+        `${seq(300)} INSERT INTO patient (first_name, last_name, name_key, created_at)
+         SELECT 'Sample', 'Talk', 'benchtalk', ?1 FROM q`,
+      )
+      .bind(now)
+      .run()
+    await db
+      .prepare(
+        `INSERT INTO issued_number (number, patient_id, issued_at)
+         SELECT CAST(4200000 + id AS TEXT), id, ?1 FROM patient WHERE name_key = 'benchtalk'`,
+      )
+      .bind(now)
+      .run()
+  }
+  await db.batch([
+    db
+      .prepare(
+        `${seq(3000)} INSERT INTO staff_message (id, sender, addressee, text, created_at)
+         SELECT i, ?1, NULL, 'Sample thread text for the bench', ?2 - i FROM q`,
+      )
+      .bind(me.id, now),
+    db
+      .prepare(
+        `${seq(9000)} INSERT INTO staff_message (thread_id, sender, addressee, text, created_at)
+         SELECT 1 + i % 3000, ?1, NULL, 'Sample reply text for the bench', ?2 - i % 3000 FROM q`,
+      )
+      .bind(me.id, now),
+    db
+      .prepare(
+        `${seq(20)} INSERT INTO patient_message (patient_id, author, text, created_at, staff_read_at)
+         SELECT p.id, ?1, 'Sample patient line for the bench', ?2 - p.id * 3 - q.i, ?2
+         FROM q, patient p WHERE p.name_key = 'benchtalk'`,
+      )
+      .bind(me.id, now),
+  ])
+  return state
+}
+
 const routes = [
   { name: 'GET / (static passthrough)', make: () => request('GET', '/') },
   { name: 'GET /booking/ (fa, 45 days)', make: () => request('GET', '/booking/') },
@@ -500,6 +582,17 @@ const routes = [
     name: 'GET /staff/patients/new/ (staff)',
     setup: staffDiary,
     make: (s) => request('GET', '/staff/patients/new/', undefined, { cookie: s.cookie }),
+  },
+  // Last: their rows name logins that staffDiary would delete.
+  {
+    name: 'GET /staff/ (staff, home of cards)',
+    setup: assistantHome,
+    make: (s) => request('GET', '/staff/', undefined, { cookie: s.cookie }),
+  },
+  {
+    name: 'GET /staff/messages/ (staff, 3000 threads)',
+    setup: conversations,
+    make: (s) => request('GET', '/staff/messages/', undefined, { cookie: s.cookie }),
   },
 ]
 

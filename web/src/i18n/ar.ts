@@ -71,6 +71,7 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
   call: 'اتصل بالعيادة',
   book: 'حجز موعد',
   callAndBook: 'اتصال وحجز',
+  langKept: 'تُحفظ اللغة التي تختارها على هذا الجهاز.',
   autoNote: {
     text: 'فُتحت هذه الصفحة بالعربية. يمكنك اختيار لغة أخرى من هنا.',
     keep: 'البقاء على العربية',
@@ -167,18 +168,12 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
 
 export const placesAr: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}، طهران، إيران.`,
     alsoWritten: 'يُكتب الاسم أيضًا:',
-    posts: 'المناصب',
-    training: 'الدراسة',
-    note: 'بضعة أسطر عنه',
-    operates: 'ما يجريه من عمليات',
-    sees: 'أين يستقبل المرضى',
-    seesLine: (_city, hours) => `عيادة الطبيب في طهران، وتفتح ${hours}. تُجرى العمليات في المستشفى.`,
+    outside: 'خارج العيادة',
+    cliffAlt: (name) => `${name} جالس على صخرة مرتفعة فوق البحر`,
     officeLink: 'العنوان والخريطة والطريق',
-    registration: 'رقم النظام الطبي',
     councilNumber: (n) => `رقم النظام الطبي في إيران: ${n}`,
-    publications: 'المنشورات',
+    publications: (items) => `المنشورات: ${items.join('؛ ')}`,
   },
   office: {
     address: 'العنوان',
@@ -211,10 +206,11 @@ export const mapAr: MapLabels = {
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
  *  are not given there: built from the same words (listed in the cycle report). */
 export const pageTextAr: PageText = {
-  about: (name, role) => `عن ${name} | ${role}، طهران، إيران`,
+  about: (name) => `عن ${name} | جرّاح عيون في طهران، إيران`,
   office: (name) => `عيادة ${name} | العنوان والمواعيد والطريق، طهران، إيران`,
   homeDescription: (name, role) => `${name}، ${role}. احجز موعدًا هنا.`,
-  aboutDescription: (name) => `الدراسة والمناصب والمستشفيات لـ${name}.`,
+  aboutDescription: (name, years) =>
+    `حياة ${name}، جرّاح العيون، وعمله: الدراسة في أصفهان والزمالة في طهران وأكثر من ${years} عامًا في الطب.`,
   officeDescription: (name) =>
     `العنوان والهاتف والأيام والساعات والخريطة والطريق إلى عيادة ${name}.`,
   clinicName: (name) => `عيادة ${name}`,

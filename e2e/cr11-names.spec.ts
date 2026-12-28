@@ -35,6 +35,7 @@ import {
   valueIn,
   type AllLang,
   type Fields,
+  openOptional,
 } from './cr11-support.js'
 import { must } from './cr2-support.js'
 
@@ -341,8 +342,7 @@ for (const script of [true, false])
     const page = await context.newPage()
     if (script) await toDetails(page)
     else await page.goto('/booking/')
-    const open = page.getByText('افزودن نام به انگلیسی (اختیاری)')
-    await expect(open).toBeVisible()
+    // (cr-11-T119) On booking the spelling is one of the fields of the closed optional group.
     for (const field of await englishFields(page).all()) await expect(field).toBeHidden()
 
     const last = `بی‌املا${script ? 'یک' : 'دو'}`
@@ -369,12 +369,13 @@ test('BA-92: a name typed in Latin letters takes the English spelling control aw
   const context = await browser.newContext(visitor())
   const page = await context.newPage()
   await toDetails(page)
-  const open = page.getByText('افزودن نام به انگلیسی (اختیاری)')
-  await expect(open).toBeVisible()
+  await openOptional(page)
+  const first = englishFields(page).first()
+  await expect(first).toBeVisible()
   await page.locator('input[name="first"]').fill('Sample')
-  await expect(open).toBeHidden()
+  await expect(first).toBeHidden()
   await page.locator('input[name="first"]').fill('سارا')
-  await expect(open).toBeVisible()
+  await expect(first).toBeVisible()
   await context.close()
 })
 
@@ -387,7 +388,7 @@ test('BA-92: a filled English spelling is kept with the booking', async ({ brows
   const english = `Spelled${word()}`
   await page.locator('input[name="first"]').fill('مریم')
   await page.locator('input[name="last"]').fill('رضایی')
-  await page.getByText('افزودن نام به انگلیسی (اختیاری)').click()
+  await openOptional(page)
   await page.locator('input[name="first_en"]').fill('Maryam')
   await page.locator('input[name="last_en"]').fill(english)
   await page.locator('input[name="tel"]').fill(mobile())

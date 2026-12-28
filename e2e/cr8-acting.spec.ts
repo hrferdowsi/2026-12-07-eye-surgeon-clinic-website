@@ -33,11 +33,12 @@ async function csrfOf(page: Page) {
   return page.locator('input[name="csrf"]').first().inputValue()
 }
 
-/** The admin, signed in on screen, sends the act form. Gives the answer's status. */
+/** The admin, signed in on screen, starts an act (cr-11-T34, BA-111: the reason goes to the
+ *  login's own address; `/admin/act/` is now the look-up). Gives the answer's status. */
 async function act(page: Page, login: number, reason: string, prefix = '/en') {
-  const answer = await page.request.post(`${prefix}/staff/admin/act/`, {
+  const answer = await page.request.post(`${prefix}/staff/admin/act/${String(login)}/`, {
     headers: { Origin: BASE, 'X-Forwarded-For': clientAddress() },
-    form: { csrf: await csrfOf(page), login: String(login), reason },
+    form: { csrf: await csrfOf(page), reason },
     maxRedirects: 0,
   })
   return answer.status()

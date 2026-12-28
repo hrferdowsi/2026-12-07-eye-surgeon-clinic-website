@@ -97,6 +97,8 @@ export interface PortalDict {
     sending: string
     remember: string
     rememberHint: string
+    /** (cr-11-T121, BA-151) After the tick is taken away. */
+    forgotten: string
     /** (cr-11-60, DS-173) While the device holds a number the tick is on, with this hint. */
     keptHint: string
     keptGone: string
@@ -262,6 +264,7 @@ const fa: PortalDict = {
     submit: 'ورود',
     sending: 'در حال ورود…',
     remember: 'شمارهٔ پرونده‌ام را در این دستگاه به یاد بسپار',
+    forgotten: 'شماره از این دستگاه پاک شد.',
     rememberHint:
       'فقط شماره نگه داشته می‌شود، نه رمز. اگر دیگران هم از این دستگاه استفاده می‌کنند، تیک نزنید.',
     keptHint: 'برای پاک کردن شماره از این دستگاه، تیک را بردارید.',
@@ -508,6 +511,7 @@ const en: PortalDict = {
     // (proposal)
     sending: 'Signing in…',
     remember: 'Remember my patient number on this device',
+    forgotten: 'The number is removed from this device.',
     rememberHint:
       'Only the number is kept, never the password. Leave this empty if other people use this device.',
     keptHint: 'To remove the number from this device, take the tick away.',

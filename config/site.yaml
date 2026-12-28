@@ -52,26 +52,6 @@ doctor:
         tg: 'Ҷарроҳи беморхонаи чашми «Нигоҳ»'
     class: 2
     source: 'marketing-plan.md section 3 message 2; business-plan.md section 9 items 4 and 5'
-  training:
-    value:
-      - fa: 'متولد ۱۳۳۸ در بادرود، استان اصفهان'
-        en: 'Born in 1959 in Badrud, Isfahan Province'
-        ar: 'وُلد عام 1959 في بادرود، محافظة أصفهان'
-        tg: 'Соли 1959 дар Бодруд, вилояти Исфаҳон таваллуд шудааст'
-      - fa: 'دبیرستان در کاشان'
-        en: 'School in Kashan'
-        ar: 'الدراسة الثانوية في كاشان'
-        tg: 'Мактаби миёна дар Кошон'
-      - fa: 'دکترای پزشکی، دانشگاه علوم پزشکی اصفهان'
-        en: 'Medical degree, Isfahan University of Medical Sciences'
-        ar: 'شهادة الطب، جامعة أصفهان للعلوم الطبية'
-        tg: 'Дипломи духтурӣ, Донишгоҳи улуми тиббии Исфаҳон'
-      - fa: 'فلوشیپ اربیت و پلاستیک، دانشگاه علوم پزشکی شهید بهشتی'
-        en: 'Orbit & Plastic Fellowship, Shahid Beheshti University of Medical Sciences'
-        ar: 'زمالة في جراحة محجر العين والجراحة الترميمية للعين، جامعة الشهيد بهشتي للعلوم الطبية'
-        tg: 'Феллоушип дар ҷарроҳии орбита ва ҷарроҳии пластикии чашм, Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ'
-    class: 2
-    source: '01-scope.md change 5; changes/cr-1/request.md item cr-1-3 (fellowship entry)'
   fellowship_line:
     value:
       fa: 'فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت · فلوشیپ اربیت و پلاستیک'

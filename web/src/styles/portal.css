@@ -86,6 +86,14 @@
   gap: 0 8px;
   font-size: var(--t-small);
 }
+/* (cr-11, standards 13h) On a phone the name has the first row and the links the next: where the
+   row broke depended on the font, and the whole page moved when the web font came. */
+@media (max-width: 47.99rem) {
+  .staff-top__me:has(> :nth-child(2)),
+  .staff-top__me > span {
+    flex: 0 0 100%;
+  }
+}
 .tabs--wrap {
   flex-wrap: wrap;
   overflow: visible;
@@ -163,6 +171,12 @@
   grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
   gap: 8px 16px;
   line-height: 1.7;
+}
+/* (cr-11, standards 13h) A width of its own, not the longest label's, which changes with the font. */
+@media (min-width: 48rem) {
+  .kv {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  }
 }
 .kv dt {
   color: var(--ink-2);
@@ -1120,4 +1134,25 @@ dialog .ask__form {
 .archived__form {
   display: inline;
   margin-inline-start: 8px;
+}
+/* (cr-11, standards 13h) Rows whose break depended on the font, so that the page under them moved when
+   the web font came: on a phone the search field has a row of its own and the day's controls stand
+   in two columns; the record's sections stand in columns of one width. */
+@media (max-width: 47.99rem) {
+  .filters > :is(.find__q, .choice) {
+    flex: 0 0 100%;
+    max-width: none;
+  }
+  .daybar__nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+@media (min-width: 48rem) {
+  .tabs--rec {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: 0;
+  }
 }

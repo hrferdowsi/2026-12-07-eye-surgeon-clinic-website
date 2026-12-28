@@ -16,7 +16,7 @@ import {
   type TehranDate,
 } from '@clinic/shared/core'
 import { createContext, useContext } from 'react'
-import { digits, formatPhone } from '../../format.js'
+import { digits, formatPatientPhone } from '../../format.js'
 import { dayLabel, referenceLabel, timeLabel } from '../../format-time.js'
 import { staffDict, type StaffDict } from '../../i18n/staff.js'
 
@@ -50,8 +50,7 @@ export interface StaffView {
   /** "۲۰ آذر", "20 December": the day a request arrived. */
   shortDay: (instant: Instant) => string
   reference: (ref: Reference) => string
-  /** An Iranian number in the page's form (national with Persian digits, or international);
-   *  any other as dialled, so the country code stays readable. */
+  /** A person's number with its country code, the same in both languages (R20b, BA-95). */
   phone: (phone: Phone) => string
   country: (code: string) => string
   /** A staff path of cr-1 to cr-7 in the page's language. */
@@ -111,7 +110,7 @@ export function staffView(
     dayOf: (date) => dayLabel(instantOf(date), lang),
     shortDay: (instant) => dayParts(instant, lang, false, false),
     reference: (ref) => referenceLabel(ref, lang),
-    phone: (phone) => (phone.startsWith('+98') ? formatPhone(phone, lang) : phone),
+    phone: formatPatientPhone,
     country: (code) => {
       if (!/^[A-Z]{2}$/.test(code)) return code
       try {

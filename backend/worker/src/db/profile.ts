@@ -1,0 +1,138 @@
+// A login's whole profile and the admin's look-up of logins (cr-11-T34; openapi.yaml /profile/,
+// /staff/admin/act/; R58, R99). A patient login's name and phone are those of its own (self)
+// record; a record with no login is never read here as a person to find.
+import {
+  nameKey,
+  normaliseEmail,
+  normaliseDigits,
+  normalisePatientNumber,
+} from '@clinic/shared/core'
+import type { ActRoleFilter } from '@clinic/shared/core'
+import type { D1Database } from '../bindings.js'
+import { all } from './run.js'
+import { selfNameSql, type ActableLoginRow } from './staff.js'
+
+const LIVE = 'p.deleted_at IS NULL AND p.merged_into IS NULL'
+const SELF = `LEFT JOIN login_patient me ON me.login_id = l.id AND me.relationship = 'self'
+  LEFT JOIN patient p ON p.id = me.patient_id AND ${LIVE}`
+
+export interface ProfileRow {
+  id: number
+  sign_in: string
+  email: string | null
+  role: ActableLoginRow['role']
+  name_fa: string
+  name_en: string
+  first_fa: string
+  last_fa: string
+  first_en: string
+  last_en: string
+  status: 'active' | 'disabled'
+  created_at: number
+  last_sign_in_at: number | null
+  title: 'doctor' | 'optometrist' | null
+  p_first: string | null
+  p_last: string | null
+  p_first_en: string | null
+  p_last_en: string | null
+  p_mobile: string | null
+  p_mobile_cc: string | null
+}
+
+export interface LinkedRow {
+  id: number
+  number: string
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+}
+
+export async function profileOf(
+  db: D1Database,
+  login: number,
+): Promise<{ row: ProfileRow; linked: LinkedRow[] } | null> {
+  const [own, linked] = await db.batch([
+    db
+      .prepare(
+        `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.first_fa, l.last_fa,
+           l.first_en, l.last_en, l.status, l.created_at, l.last_sign_in_at, d.title,
+           p.first_name AS p_first, p.last_name AS p_last, p.first_name_en AS p_first_en,
+           p.last_name_en AS p_last_en, p.mobile AS p_mobile, p.mobile_cc AS p_mobile_cc
+         FROM login l LEFT JOIN doctor d ON d.login_id = l.id ${SELF}
+         WHERE l.id = ?1`,
+      )
+      .bind(login),
+    db
+      .prepare(
+        `SELECT p.id, (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
+             AND n.alias_since IS NULL ORDER BY n.issued_at, n.rowid LIMIT 1) AS number,
+           p.first_name, p.last_name, p.first_name_en, p.last_name_en
+         FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
+         WHERE lp.login_id = ?1 AND ${LIVE} ORDER BY lp.id`,
+      )
+      .bind(login),
+  ])
+  const row = own?.results[0] as ProfileRow | undefined
+  return row === undefined ? null : { row, linked: (linked?.results ?? []) as LinkedRow[] }
+}
+
+/** BA-111: at most this many rows. */
+export const FOUND_LOGINS_MAX = 50
+
+interface StaffNames {
+  id: number
+  name_fa: string
+  name_en: string
+}
+
+/** The logins that match `q` (name in either script by the loose name of Q1, email, sign-in
+ *  number), kept to `role`; an empty `q` lists the role. By last name. */
+export async function findLogins(
+  db: D1Database,
+  q: string,
+  role: ActRoleFilter,
+  lang: 'fa' | 'en',
+): Promise<ActableLoginRow[]> {
+  const key = nameKey(q)
+  // Staff names are kept as typed, so their loose names are made here; there are few of them.
+  const staff =
+    key === ''
+      ? []
+      : (
+          await all<StaffNames>(
+            db,
+            "SELECT id, name_fa, name_en FROM login WHERE role <> 'patient'",
+          )
+        )
+          .filter((s) => nameKey(s.name_fa).includes(key) || nameKey(s.name_en).includes(key))
+          .map((s) => s.id)
+  const last =
+    lang === 'en'
+      ? "coalesce(nullif(p.last_name_en, ''), nullif(l.last_en, ''), nullif(p.last_name, ''), l.name_en)"
+      : "coalesce(nullif(p.last_name, ''), nullif(l.last_fa, ''), l.name_fa)"
+  const signIn = q === '' ? null : normaliseDigits(q).trim().toLowerCase()
+  return all<ActableLoginRow>(
+    db,
+    `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
+       l.last_sign_in_at, d.title, ${selfNameSql('l.id')} AS self_name,
+       (SELECT group_concat(n.number) FROM login_patient lp
+          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
+     FROM login l LEFT JOIN doctor d ON d.login_id = l.id ${SELF}
+     WHERE (?1 = ''
+         OR (?1 = 'doctor' AND l.role = 'doctor' AND coalesce(d.title, 'doctor') <> 'optometrist')
+         OR (?1 = 'optometrist' AND l.role = 'doctor' AND d.title = 'optometrist')
+         OR (?1 IN ('patient', 'assistant', 'admin') AND l.role = ?1))
+       AND (?2 IS NULL OR l.sign_in = ?2 OR l.sign_in = ?3 OR l.email = ?4
+         OR (?5 <> '' AND (instr(p.name_key, ?5) > 0 OR instr(p.name_key_en, ?5) > 0))
+         OR l.id IN (SELECT value FROM json_each(?6)))
+     ORDER BY ${last}, l.id LIMIT ?7`,
+    role,
+    signIn,
+    q === '' ? null : normalisePatientNumber(q),
+    q === '' ? null : normaliseEmail(q),
+    key,
+    JSON.stringify(staff),
+    FOUND_LOGINS_MAX,
+  )
+}

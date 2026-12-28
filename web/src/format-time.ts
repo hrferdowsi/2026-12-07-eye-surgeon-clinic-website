@@ -85,6 +85,15 @@ export function dayLabel(instant: Instant, lang: Lang): string {
   return `${p.weekday} ${p.day} ${p.month}`
 }
 
+/** (cr-11-T120, DS-162) A day under its week's heading: "شنبه ۲۱", "Saturday 12". */
+export function dayOfWeek(instant: Instant, lang: Lang): string {
+  const p = PARTS[lang](instant)
+  return `${p.weekday} ${p.day}`
+}
+
+/** The day's own instant: its first time, or its noon when it holds none. */
+export const dayStart = (day: DayVM): Instant => day.slots[0]?.startsAt ?? instantOf(day.date)
+
 /** "۱۶:۳۰", "16:30". */
 export function timeLabel(instant: Instant, lang: Lang): string {
   const p = PARTS[lang](instant)

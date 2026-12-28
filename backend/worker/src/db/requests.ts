@@ -43,8 +43,9 @@ export interface RequestDoneRecord {
   phone: string | null
 }
 
-/** D12: inserts unless `max` requests already arrived in [from, to) or a booking holds the
- *  reference. Every request comes from the web. */
+/** D12: inserts unless `max` requests already arrived in [from, to), a booking holds the
+ *  reference, or (cr-11, Q20) the form of this kind is off in the page's language. Every request
+ *  comes from the web. */
 export function insertRequestGuarded(
   db: D1Database,
   row: NewRequest,
@@ -59,7 +60,9 @@ export function insertRequestGuarded(
      SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
        ?20, ?21, ?22, ?23, ?24, ?25
      WHERE NOT EXISTS (SELECT 1 FROM booking WHERE reference = ?1)
-       AND (SELECT count(*) FROM request WHERE created_at >= ?17 AND created_at < ?18) < ?19`,
+       AND (SELECT count(*) FROM request WHERE created_at >= ?17 AND created_at < ?18) < ?19
+       AND NOT EXISTS (SELECT 1 FROM site_switch WHERE feature = ?4 AND place = 'public'
+         AND lang = ?15 AND is_on = 0)`,
     [
       row.reference,
       row.view_key,

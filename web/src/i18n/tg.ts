@@ -71,6 +71,7 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
   call: 'Ба кабинет занг занед',
   book: 'Сабт ба қабул',
   callAndBook: 'Занг ва сабт',
+  langKept: 'Забони интихобкардаи шумо дар ин дастгоҳ дар ёд мемонад.',
   autoNote: {
     text: 'Ин саҳифа бо забони тоҷикӣ кушода шуд. Забони дигарро аз ин ҷо интихоб кунед.',
     keep: 'Бо тоҷикӣ мондан',
@@ -171,19 +172,12 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
 
 export const placesTg: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}, Теҳрон, Эрон.`,
     alsoWritten: 'Ном инчунин чунин навишта мешавад:',
-    posts: 'Вазифаҳо',
-    training: 'Таҳсил',
-    note: 'Чанд сатр дар бораи ӯ',
-    operates: 'Ӯ чӣ ҷарроҳӣ мекунад',
-    sees: 'Беморонро дар куҷо қабул мекунад',
-    seesLine: (_city, hours) =>
-      `Кабинети духтур дар Теҳрон аст ва ${hours} кушода аст. Ҷарроҳиҳо дар беморхона анҷом дода мешаванд.`,
+    outside: 'Берун аз кабинет',
+    cliffAlt: (name) => `${name} дар болои сахрае дар лаби баҳр нишастааст.`,
     officeLink: 'Суроға, харита ва роҳ',
-    registration: 'Рақами Шӯрои тиббӣ',
     councilNumber: (n) => `Рақами Шӯрои тиббии Эрон: ${n}`,
-    publications: 'Мақолаҳо',
+    publications: (items) => `Мақолаҳо: ${items.join('; ')}`,
   },
   office: {
     address: 'Суроға',
@@ -218,12 +212,13 @@ export const mapTg: MapLabels = {
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
  *  are not given there: built from the same words (listed in the cycle report). */
 export const pageTextTg: PageText = {
-  about: (name, role) => `Дар бораи ${name} | ${role}, Теҳрон, Эрон`,
+  about: (name) => `Дар бораи ${name} | Ҷарроҳи чашм дар Теҳрон, Эрон`,
   office: (name) => `Кабинети ${name} | суроға, вақт ва роҳ, Теҳрон, Эрон`,
   // The role starts in lower case after the comma (cr-2-seo-p1-1).
   homeDescription: (name, role) =>
     `${name}, ${role.charAt(0).toLowerCase()}${role.slice(1)}. Ба қабул дар ин ҷо сабт шавед.`,
-  aboutDescription: (name) => `Таҳсил, вазифаҳо ва беморхонаҳои ${name}.`,
+  aboutDescription: (name, years) =>
+    `Ҳаёт ва кори ${name}, ҷарроҳи чашм: таҳсил дар Исфаҳон, феллоушип дар Теҳрон, беш аз ${years} сол дар тиб.`,
   officeDescription: (name) => `Суроға, телефон, рӯзу соатҳо, харита ва роҳ ба кабинети ${name}.`,
   clinicName: (name) => `Кабинети ${name}`,
 }

@@ -34,16 +34,16 @@ beforeAll(async () => {
 const page = (path: string) => readFileSync(join(outDir, 'public', path, 'index.html'), 'utf8')
 
 describe('static build', () => {
-  it('D1: each page inlines the public stylesheet byte for byte, and the manifest holds its hash', () => {
+  it('D1: each page inlines its group’s stylesheet byte for byte, and the manifest holds its hash', () => {
     for (const path of ['/fa/', '/en/', '/_test/', '/en/_test/']) {
       const html = page(path)
       const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'))
-      expect(css).toBe(result.css.public)
+      expect(css).toBe(result.css.reading)
     }
-    const hash = createHash('sha256').update(result.css.public).digest('base64')
+    const hash = createHash('sha256').update(result.css.reading).digest('base64')
     expect(result.manifest.csp.styleHashes).toContain(hash)
-    // public, staff and (cr-8-T6) portal
-    expect(result.manifest.csp.styleHashes).toHaveLength(3)
+    // (cr-11) public, staff, portal, and the built pages without and with a form
+    expect(result.manifest.csp.styleHashes).toHaveLength(new Set(Object.values(result.css)).size)
   })
 
   it('D1: the seen script is inlined on the home pages only and its hash is in the manifest', () => {
@@ -56,7 +56,7 @@ describe('static build', () => {
 
   it('contract BuildManifest.csp: every hash is the bare base64 SHA-256 the server accepts', () => {
     const hashes = [...result.manifest.csp.styleHashes, ...result.manifest.csp.scriptHashes]
-    expect(hashes).toHaveLength(4)
+    expect(hashes).toHaveLength(new Set(Object.values(result.css)).size + 1)
     for (const h of hashes) expect(h).toMatch(/^[A-Za-z0-9+/]{43}=$/)
   })
 

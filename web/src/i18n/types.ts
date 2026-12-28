@@ -47,6 +47,8 @@ export interface Dict {
   call: string
   book: string
   callAndBook: string
+  /** (cr-11-T121, DS-174) The line after the languages: with the script a choice is remembered. */
+  langKept: string
   /** (cr-4-7, DS-33) The note on a home page whose language was taken from the browser, and its
    *  close button's accessible name (content/messages.md, "First language (cr-4-7)"; the button's
    *  words are the design's drafts, changes/cr-4/designer.md). Persian never shows it: null. */
@@ -141,7 +143,8 @@ export interface PageText {
   about: (name: string, role: string) => string
   office: (name: string) => string
   homeDescription: (name: string, role: string) => string
-  aboutDescription: (name: string) => string
+  /** (cr-11-71, MK-97) `years`: his years in medicine, in the page's digits. */
+  aboutDescription: (name: string, years: string) => string
   officeDescription: (name: string) => string
   clinicName: (name: string) => string
 }

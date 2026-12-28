@@ -1,7 +1,7 @@
 // cr-11: helpers for the specs of the new names, phones, email and "Request a call" rules. The
 // forms are sent as a browser without script sends them, to the portal's seeded Worker
 // (cr8-support.ts), and what was stored is read from its database.
-import { expect, type APIResponse } from '@playwright/test'
+import { expect, type APIResponse, type Page } from '@playwright/test'
 import { Actor, freeSlot, handBackWebPlaces, q, sql, tokenIn } from './cr8-support.js'
 import { must } from './cr2-support.js'
 
@@ -141,4 +141,15 @@ export function stored(table: 'booking' | 'request', sent: Sent) {
     sql(`SELECT * FROM ${table} WHERE view_key = ${q(reference(sent.location))}`)[0],
     `the stored ${table}`,
   )
+}
+
+/** (cr-11-T119; R20e) The booking and request forms keep every optional field behind one line,
+ *  closed at first: presses it unless it is open already. */
+export async function openOptional(page: Page) {
+  const line = page
+    .getByRole('main')
+    .locator('details > summary')
+    .filter({ hasText: /^(Optional:|موارد اختیاری:)/ })
+  const open = await line.evaluate((el) => (el.parentElement as HTMLDetailsElement).open)
+  if (!open) await line.click()
 }

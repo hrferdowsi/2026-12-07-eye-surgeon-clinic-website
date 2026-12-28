@@ -222,15 +222,28 @@ export function LinkSection({
 
 /** The one visit panel of a reading page. `reason` hands the area to the booking form as the
  *  address fragment (R29), never as something typed. */
-export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string }): ReactElement {
+/** `wide` (cr-11-71): the about page's card, across the whole width under the account. */
+export function VisitPanel({
+  ctx,
+  reason,
+  wide = false,
+}: {
+  ctx: PageContext
+  reason?: string
+  wide?: boolean
+}): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
   const booking = paths.booking(lang)
-  return (
-    <div className="visit on-dark stack">
-      {config.identity.sprig ? <Branch /> : null}
+  const branch = config.identity.sprig ? <Branch /> : null
+  const head = (
+    <>
       <h2>{t.reading.visitHeading}</h2>
       <p>{t.reading.visitLead}</p>
+    </>
+  )
+  const ways = (
+    <>
       <div className="btn-row">
         <a className="btn" href={reason === undefined ? booking : `${booking}#${reason}`}>
           <Icon name="calendar" />
@@ -253,6 +266,19 @@ export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string 
         </a>
         <LanguagesLine ctx={ctx} />
       </p>
+    </>
+  )
+  return wide ? (
+    <aside className="visit visit--wide on-dark" aria-label={t.reading.asideArea}>
+      {branch}
+      <div className="stack">{head}</div>
+      <div className="stack">{ways}</div>
+    </aside>
+  ) : (
+    <div className="visit on-dark stack">
+      {branch}
+      {head}
+      {ways}
     </div>
   )
 }

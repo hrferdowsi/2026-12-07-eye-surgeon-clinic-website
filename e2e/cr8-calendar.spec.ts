@@ -40,7 +40,9 @@ test.beforeEach(async ({ page }) => {
 
 const deskOnScreen = async (page: Page) => {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
-  await expect(page).toHaveURL(/\/en\/staff\/day\/$/)
+  // (cr-11, Q9) Staff sign in to their home of cards; the day list is one step on.
+  await expect(page).toHaveURL(/\/en\/staff\/$/)
+  await page.goto('/en/staff/day/')
 }
 
 const rowOf = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name })
@@ -239,7 +241,8 @@ for (const view of VIEWS) {
   }) => {
     await page.setViewportSize(view.viewport)
     await uiSignIn(page, SEEDED.doctor, SEED_PASSWORD, '/en')
-    await expect(page).toHaveURL(/\/en\/staff\/day\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/$/)
+    await page.goto('/en/staff/day/')
 
     for (const [key, status] of SHOWN) {
       const b = seeded(key)

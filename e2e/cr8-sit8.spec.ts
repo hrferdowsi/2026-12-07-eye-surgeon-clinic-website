@@ -30,6 +30,7 @@ import {
   visitor,
   word,
 } from './cr8-support.js'
+import { openOptional } from './cr11-support.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
@@ -116,6 +117,9 @@ for (const prefix of ['', '/en']) {
     await expect(number).toHaveCount(1)
     await expect(number).not.toHaveAttribute('required', /.*/)
     await choose.click()
+    // (cr-11, R20e) The number is in the optional group, closed at first.
+    await expect(number).toBeHidden()
+    await openOptional(page)
     await expect(number).toBeVisible()
     await expect(offer).toBeHidden()
     await expect(choose).toBeHidden()

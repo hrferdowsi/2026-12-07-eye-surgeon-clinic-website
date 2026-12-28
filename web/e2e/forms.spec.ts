@@ -298,6 +298,7 @@ test('the age field shows only for a child, and the note counter counts', async 
   await expect(page.locator('#b-age')).toBeVisible()
   await page.locator('#details input[name="child"][value="no"]').check()
   await expect(page.locator('#b-age')).toBeHidden()
+  await page.locator('.optgroup > summary').click()
   await page.locator('#b-note').fill('abc')
   await expect(page.locator('#b-note-c')).toHaveText('۳ از ۳۰۰ حرف')
 })

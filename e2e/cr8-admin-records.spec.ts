@@ -144,8 +144,7 @@ test('BA-56, BA-46: only the admin, not acting, can delete', async () => {
   ] as const) {
     expect((await actor.post(actionPath(p.id, 'delete'), YES)).status(), who).toBe(403)
   }
-  const acting = await boss.post('/staff/admin/act/', {
-    login: String(loginIdOf(staff.email)),
+  const acting = await boss.post(`/staff/admin/act/${String(loginIdOf(staff.email))}/`, {
     reason: 'Sample: trying a delete',
   })
   expect(acting.status()).toBe(303)
@@ -234,8 +233,7 @@ test('R85, R97, BA-46: figures are refused to a doctor, an assistant, a patient,
     expect((await actor.post(FIGURES, form)).status(), who).toBe(403)
     expect([303, 403], `${who} GET`).toContain((await actor.get(FIGURES)).status())
   }
-  const acting = await boss.post('/staff/admin/act/', {
-    login: String(loginIdOf(staff.email)),
+  const acting = await boss.post(`/staff/admin/act/${String(loginIdOf(staff.email))}/`, {
     reason: 'Sample: trying the figures',
   })
   expect(acting.status()).toBe(303)

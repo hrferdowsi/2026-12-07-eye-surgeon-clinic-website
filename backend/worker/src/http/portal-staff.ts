@@ -1,6 +1,8 @@
 // What the cr-8 staff and admin routes share (cr-8-T10 to T12; openapi.yaml P8, P12, P13): the
 // session the guard set, who acts (the acted-as login while acting, R58), the once-only page of a
 // one-time password, the record forms' lists and the one-shot notice.
+import { takeSearch } from '../limits.js'
+import { searchLimitStatement } from '../db/index.js'
 import type { CoreLang, OneTimePasswordVM } from '@clinic/shared/core'
 import type { PortalSession } from '../auth/sessions.js'
 import type { D1PreparedStatement } from '../bindings.js'
@@ -73,4 +75,13 @@ export async function oneTimePage(
   const html =
     kind === 'signup' ? render.account.oneTimePassword(vm) : render.staffPortal.oneTimePassword(vm)
   return portalPage(200, html)
+}
+
+/** (cr-11-T78, Q17) May this signed-in login make one more plain search? When not, the audit log
+ *  says so, at most once a minute. */
+export async function searchAllowed(ctx: Ctx): Promise<boolean> {
+  const session = sessionOf(ctx)
+  if (await takeSearch(ctx.db, ctx.now, session.loginId)) return true
+  await searchLimitStatement(ctx.db, ctx.now, actorOf(session), actingAdminOf(session)).run()
+  return false
 }

@@ -175,11 +175,17 @@ for (const lang of ['fa', 'en'] as const) {
         // The answer is never delivered: the page waits 15 s and gives up.
       },
     )
-    await chooseTime(page, lang)
     const who = person()
-    await fillBooking(page, who)
-    await sendBooking(page)
-    await expect.poll(() => first).not.toBe('')
+    // Specs share the diary: if another one took the time first, the withheld answer is "taken"
+    // and no ticket, so another time is chosen.
+    for (let attempt = 0; attempt < 3 && !DONE.test(first); attempt += 1) {
+      first = ''
+      await chooseTime(page, lang)
+      await fillBooking(page, who)
+      await sendBooking(page)
+      await expect.poll(() => first).not.toBe('')
+    }
+    expect(first, 'the withheld answer is a ticket').toMatch(DONE)
     await page.clock.runFor(15_000)
     await expect(page.locator('[data-js-notice]')).toBeFocused()
     await expect(page.locator('#b-last')).toHaveValue(who.last)

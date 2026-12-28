@@ -116,12 +116,13 @@ for (const view of VIEWS) {
     const next = await bookedFor(p.id)
     const seen = await bookedFor(p.id)
     const missed = await bookedFor(p.id)
-    // Past visits: one attended, one not. Times differ so the unique slot index holds.
+    // Past visits: one attended, one not. Times differ so the unique slot index holds; `+ id`
+    // keeps them apart from another test's visit moved from the same time.
     sql(
-      `UPDATE booking SET starts_at = starts_at - 8640000, ends_at = ends_at - 8640000, visit_state = 'seen' WHERE id = ${String(seen.id)}`,
+      `UPDATE booking SET starts_at = starts_at - 8640000 + id, ends_at = ends_at - 8640000 + id, visit_state = 'seen' WHERE id = ${String(seen.id)}`,
     )
     sql(
-      `UPDATE booking SET starts_at = starts_at - 9504000, ends_at = ends_at - 9504000 WHERE id = ${String(missed.id)}`,
+      `UPDATE booking SET starts_at = starts_at - 9504000 + id, ends_at = ends_at - 9504000 + id WHERE id = ${String(missed.id)}`,
     )
     await page.setViewportSize(view.viewport)
     await uiSignIn(page, p.number, p.password, '/en')
@@ -385,11 +386,14 @@ for (const prefix of ['', '/en']) {
     await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, prefix)
     await expect(page).toHaveURL(new RegExp(`${prefix}/staff/admin/$`))
     const csrf = await page.locator('input[name="csrf"]').first().inputValue()
-    const answer = await page.request.post(`${prefix}/staff/admin/act/`, {
-      headers: { Origin: BASE, 'X-Forwarded-For': clientAddress() },
-      form: { csrf, login: String(loginId(staff.email)), reason: 'Checking a refusal' },
-      maxRedirects: 0,
-    })
+    const answer = await page.request.post(
+      `${prefix}/staff/admin/act/${String(loginId(staff.email))}/`,
+      {
+        headers: { Origin: BASE, 'X-Forwarded-For': clientAddress() },
+        form: { csrf, reason: 'Checking a refusal' },
+        maxRedirects: 0,
+      },
+    )
     expect(answer.status()).toBe(303)
     for (const [path, status] of [
       ['/password/', 403],

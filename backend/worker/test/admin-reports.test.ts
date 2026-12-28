@@ -261,13 +261,12 @@ describe('cr-8 sit 4: users search, names and locks (R84, R58, standards 13g)', 
     expect(exported.statusCode).toBe(200)
     expect(exported.body).toContain('"Sample Deskmade","Patient"')
 
-    expect((await admin.get('/en/staff/admin/act/')).statusCode).toBe(200)
+    expect((await admin.post('/en/staff/admin/act/', { role: 'patient' })).statusCode).toBe(200)
     const listed = vm(admin.calls, 'admin.act').users
     expect(listed.find((u) => u.id === own)?.name).toBe('Sample Deskmade')
     expect(listed.find((u) => u.id === guardian)?.name).toBe('guardian.sample@example.com')
 
-    const started = await admin.post('/staff/admin/act/', {
-      login: String(own),
+    const started = await admin.post(`/staff/admin/act/${String(own)}/`, {
       reason: 'Checking what the patient sees',
     })
     expect(started.statusCode).toBe(303)
@@ -405,8 +404,7 @@ describe('cr-8-T38: the audit log view (R88, BA-79, R58)', () => {
     const assistant = await portalAs(d1(), 'assistant', admin)
     const reason = 'Sample reason for checking the desk'
     expect(
-      (await admin.post('/staff/admin/act/', { login: String(assistant.loginId), reason }))
-        .statusCode,
+      (await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, { reason })).statusCode,
     ).toBe(303)
     expect(
       (await admin.post('/staff/closures/', { date: '2026-12-21', span: 'day' })).statusCode,

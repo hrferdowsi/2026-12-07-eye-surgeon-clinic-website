@@ -296,18 +296,14 @@ for (const view of VIEWS) {
   })
 }
 
-test('R58, BA-48: by direct request a start with an empty or non-numeric user is 422, and an unknown id 404', async () => {
+test('R58, BA-48: by direct request a start for a non-numeric or unknown id is 404', async () => {
   const boss = await admin()
-  for (const login of ['', 'abc']) {
-    const answer = await boss.post('/en/staff/admin/act/', { login, reason: 'Sample reason' })
-    expect(answer.status(), `login "${login}"`).toBe(422)
-    expect(await answer.text()).toContain('Sample reason')
+  // (cr-11-T34) The login is named in the address; `/admin/act/` itself is the look-up.
+  for (const login of ['abc', '999999999']) {
+    const answer = await boss.post(`/en/staff/admin/act/${login}/`, { reason: 'Sample reason' })
+    expect(answer.status(), `login "${login}"`).toBe(404)
   }
-  const unknown = await boss.post('/en/staff/admin/act/', {
-    login: '999999999',
-    reason: 'Sample reason',
-  })
-  expect(unknown.status()).toBe(404)
+  expect((await boss.get('/en/staff/admin/')).status(), 'no act started').toBe(200)
   await boss.close()
 })
 

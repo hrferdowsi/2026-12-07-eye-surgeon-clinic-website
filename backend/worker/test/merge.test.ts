@@ -9,7 +9,7 @@ import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
 import { insertAccount, signedIn, tehran, insertBooking } from './helpers/staff.js'
-import { useLocalD1, type TestWorker } from './helpers/worker.js'
+import { testWorker, useLocalD1, type TestWorker } from './helpers/worker.js'
 import { PORTAL_HASH, PORTAL_PASS } from './helpers/portal.js'
 
 const d1 = useLocalD1()
@@ -581,5 +581,39 @@ describe('bug cr-8-sit9-pen-01: `request` must be the request this action answer
       requestDoneStatements(admin.db, right, w, { archived: { id: p, at: NOW } }),
     )
     expect(await statusOf(admin, right)).toBe('done')
+  })
+})
+
+describe('cr-11-T24: a merge carries the agreement (Q8)', () => {
+  const agree = (t: TestWorker, id: number, at: number, source: string) =>
+    t.db
+      .prepare('UPDATE patient SET consent_at = ?2, consent_source = ?3 WHERE id = ?1')
+      .bind(id, at, source)
+      .run()
+  const agreement = (t: TestWorker, id: number) =>
+    row(t.db, `SELECT consent_at, consent_source FROM patient WHERE id = ${String(id)}`)
+
+  it('the kept record with none takes the other’s date and source together', async () => {
+    for (const [keepIs, otherIs] of [
+      ['keep', 'other'],
+      ['other', 'keep'],
+    ] as const) {
+      const t = await testWorker(d1())
+      const made = await twoRecords(t)
+      const keep = made[keepIs]
+      const other = made[otherIs]
+      await agree(t, other, NOW - 100, 'sign_up')
+      await t.db.batch(mergeStatements(t.db, keep, other, [], NOW))
+      expect(await agreement(t, keep)).toEqual({ consent_at: NOW - 100, consent_source: 'sign_up' })
+    }
+  })
+
+  it('an agreement already on the kept record is not changed, whatever the other has', async () => {
+    const t = await testWorker(d1())
+    const { keep, other } = await twoRecords(t)
+    await agree(t, keep, NOW - 200, 'booking')
+    await agree(t, other, NOW - 100, 'sign_up')
+    await t.db.batch(mergeStatements(t.db, keep, other, [], NOW))
+    expect(await agreement(t, keep)).toEqual({ consent_at: NOW - 200, consent_source: 'booking' })
   })
 })

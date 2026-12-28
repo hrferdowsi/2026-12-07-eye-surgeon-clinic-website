@@ -341,7 +341,7 @@ test('R58, BA-48: by direct request, acting as an admin or a closed account is 4
   const staff = await newStaff('assistant')
   const boss = await admin()
   const start = (login: number, reason: string) =>
-    boss.post('/en/staff/admin/act/', { login: String(login), reason })
+    boss.post(`/en/staff/admin/act/${String(login)}/`, { reason })
   expect((await start(loginIdOf(SEEDED.admin), 'Sample reason')).status()).toBe(409)
   expect((await start(999_999_999, 'Sample reason')).status()).toBe(404)
   expect((await start(loginIdOf(staff.email), '     ')).status()).toBe(422)

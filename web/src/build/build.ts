@@ -17,6 +17,7 @@ import {
 } from '@clinic/shared'
 import { createElement, type ReactElement } from 'react'
 import { now } from '../clock.js'
+import { yearsInMedicine } from './account.js'
 import type { PageContext } from '../components/context.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreLang, isCoreLang, keyAlternates, type Alternates } from '../i18n/langs.js'
@@ -29,7 +30,8 @@ import { TestPage } from '../pages/test-page.js'
 import { renderDocument, type ShellProps } from '../shell.js'
 import { fontFor, fontsOf } from '../styles/fonts.js'
 import { servedFonts } from './font-source.js'
-import { buildStylesheet } from '../styles/stylesheet.js'
+import { classesIn, pruneStylesheet } from '../styles/prune.js'
+import { buildStylesheet, taskStylesheet } from '../styles/stylesheet.js'
 import { ASSET_PREFIX, PublicDir, brotliSize, sha256Base64 } from './assets.js'
 import {
   BUDGETS,
@@ -99,7 +101,9 @@ export interface BuildResult {
   weights: PageWeight[]
   /** Brotli size of the shell page (the test page) per language (Persian and English). */
   shell: Record<CoreLang, number>
-  css: { public: string; staff: string; portal: string }
+  /** `public`: the pages the server renders; `reading` and `form`: the built pages without and with
+   *  a patient form (cr-11). */
+  css: { public: string; reading: string; form: string; staff: string; portal: string }
   report: string
 }
 
@@ -135,8 +139,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     LANGS.map((l) => [l, fontsOf(l).reduce((n, f) => n + (fontFiles.get(f.name)?.length ?? 0), 0)]),
   ) as Record<Lang, number>
 
-  const css = {
-    public: buildStylesheet('public', (n) => out.served(n)),
+  // Every page is built with the whole public stylesheet; each group then keeps what it can use.
+  const whole = buildStylesheet('public', (n) => out.served(n))
+  const served = {
+    public: taskStylesheet(whole),
     staff: buildStylesheet('staff', (n) => out.served(n)),
     portal: buildStylesheet('portal', (n) => out.served(n)),
   }
@@ -162,7 +168,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const summary = (lang: Lang) => areaSummaries(content[lang], config)
   writeRenderData(outDir, {
     version: 1,
-    css,
+    css: served,
     areas: { fa: summary('fa'), en: summary('en'), ar: summary('ar'), tg: summary('tg') },
     images: Object.fromEntries([...images].filter(([name]) => name.startsWith('licence'))),
     // (cr-7-T14, standards 13f) Tajik words from Node's ICU, for the Worker, whose Intl has none.
@@ -183,6 +189,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
 
   const pages: Page[] = []
   const shell = {} as Record<CoreLang, number>
+  const testPages = new Map<CoreLang, string>()
   for (const lang of LANGS) {
     const ctx: PageContext = {
       config,
@@ -197,7 +204,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const base: Omit<ShellProps, 'children' | 'title'> = {
       lang,
       rootIcons,
-      css: css.public,
+      css: whole,
       font: out.served(font.name),
       siteScript: siteJs,
     }
@@ -273,7 +280,9 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
           seo: seo(
             path(lang),
             alternates,
-            type === 'about' ? text.aboutDescription(name) : text.officeDescription(name),
+            type === 'about'
+              ? text.aboutDescription(name, yearsInMedicine(config, lang))
+              : text.officeDescription(name),
             true,
             { page: { type: 'WebPage', name: title } },
           ),
@@ -292,7 +301,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         title: coreDict(lang).testPage.heading,
         children: el(TestPage, { lang }),
       })
-      shell[lang] = brotliSize(testHtml)
+      testPages.set(lang, testHtml)
       if (opts.testPages === true)
         pages.push({
           path: paths.site(lang, '/_test/'),
@@ -317,6 +326,22 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         extra: null,
       })
   }
+
+  // (cr-11, standards 13h) A reading page does without the forms' rules, a form without the home's.
+  const css = { ...served, reading: whole, form: whole }
+  const formPage = (page: Page) => page.html.includes(formsJs)
+  const script = (name: 'site.js' | 'forms.js' | 'fields.js') => minifyScript(readScript(name))
+  const readingScripts = [seen, script('site.js')]
+  for (const [group, own, scripts] of [
+    ['reading', pages.filter((p) => !formPage(p)), readingScripts],
+    ['form', pages.filter(formPage), [...readingScripts, script('forms.js'), script('fields.js')]],
+  ] as const) {
+    const used = classesIn([...own.map((p) => p.html), ...testPages.values()], scripts)
+    css[group] = pruneStylesheet(whole, (name) => used.has(name))
+    for (const page of own) page.html = page.html.replace(whole, () => css[group])
+  }
+  for (const [lang, html] of testPages)
+    shell[lang] = brotliSize(html.replace(whole, () => css.reading))
 
   const weights: PageWeight[] = []
   for (const page of pages) {
@@ -377,7 +402,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     ) as Record<Lang, string>,
     assets: out.assets,
     csp: {
-      styleHashes: [css.public, css.staff, css.portal].map((c) => sha256Base64(c)),
+      styleHashes: [...new Set(Object.values(css))].map((c) => sha256Base64(c)),
       scriptHashes: [sha256Base64(seen)],
     },
     pages: pages.map(({ path, lang, type, alternates }) => ({

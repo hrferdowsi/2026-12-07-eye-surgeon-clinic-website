@@ -155,7 +155,6 @@ const fields = z.strictObject({
     role: entry(2, text),
     other_spellings: entry(2, z.array(z.string().min(1))),
     posts: entry(2, z.array(text)),
-    training: entry(2, z.array(text)),
     fellowship_line: optional(text),
     council_number: optional(z.string().regex(/^\d{3,8}$/)),
     publications: optional(z.array(text).min(1)),

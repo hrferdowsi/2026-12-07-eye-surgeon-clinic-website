@@ -110,7 +110,7 @@ describe('cr-8-T13: seed:worker', () => {
       expect(res.statusCode, l.key).toBe(303)
       const cookie = /^session=([^;]+)/.exec(String(res.headers['set-cookie']))?.[1] ?? ''
       const headers = { ...SAME, cookie: `session=${cookie}` }
-      // Follow the redirects to the role's landing page (/staff/ sends on to admin or day).
+      // Follow the redirects to the role's landing page (/staff/ sends the admin on).
       let location = res.headers.location ?? ''
       let page = await t.app.inject({ url: location, headers })
       while (page.statusCode === 303 && page.headers.location !== undefined) {
@@ -125,7 +125,7 @@ describe('cr-8-T13: seed:worker', () => {
             ? '/portal/'
             : l.role === 'admin'
               ? '/staff/admin/'
-              : '/staff/day/'
+              : '/staff/'
       expect(location.startsWith(landing) || location === landing, `${l.key} ${location}`).toBe(
         true,
       )

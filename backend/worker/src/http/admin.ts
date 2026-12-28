@@ -4,6 +4,7 @@
 // but the admin out of /staff/admin/; while acting, the acted-as role decides, so an acting admin
 // never reaches it.
 import {
+  one,
   portalPaths,
   staffLoginForm,
   toInstant,
@@ -38,6 +39,7 @@ import {
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { registerAdminFigures } from './admin-figures.js'
 import { registerAdminReports, usersWithForm } from './admin-reports.js'
+import { cardsFor, staffCounts } from './home.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actorOf,
@@ -159,9 +161,10 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
     openRequests(ctx, lang),
     activeLoginsPerRole(ctx.db),
   ])
+  const cards = cardsFor('admin', (await staffCounts(ctx, chrome)).counts)
   return portalPage(
     200,
-    portalRenderer(ctx).admin.home({ chrome, openRequests: openRequestsVM, counts }),
+    portalRenderer(ctx).admin.home({ chrome, openRequests: openRequestsVM, counts, cards }),
   )
 }
 
@@ -182,7 +185,7 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
   ) => {
     const [chrome, calendars] = await Promise.all([
       portalChrome(ctx, sessionOf(ctx), lang),
-      calendarsWithoutLogin(ctx.db),
+      calendarsWithoutLogin(ctx.db, ctx.now),
     ])
     return portalPage(
       status,
@@ -196,6 +199,7 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
             (c.id === 1 ? ctx.config.doctor.name[lang] : ''),
           role: 'doctor',
           title: c.title,
+          upcoming: c.upcoming,
         })),
         form: { token: freshToken(), ...form },
       }),
@@ -211,8 +215,19 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
     path,
     async ({ ctx, body }) => {
       const form = staffLoginForm(body)
+      // (cr-11, R56, BA-105) With a calendar that has no account, a doctor says which one they
+      // use: nothing is assumed, a direct POST included.
+      const unanswered =
+        one(body, 'role') === 'doctor' &&
+        one(body, 'doctor') === '' &&
+        (await calendarsWithoutLogin(ctx.db, ctx.now)).length > 0
+      const calendarErrors: FieldError[] = unanswered ? [{ field: 'doctor', code: 'required' }] : []
       if (!form.ok) {
-        return page(ctx, 422, { values: form.values, errors: form.errors, problem: null })
+        const errors = [...form.errors, ...calendarErrors]
+        return page(ctx, 422, { values: form.values, errors, problem: null })
+      }
+      if (unanswered) {
+        return page(ctx, 422, { values: form.values, errors: calendarErrors, problem: null })
       }
       const d = form.data
       const values = form.values

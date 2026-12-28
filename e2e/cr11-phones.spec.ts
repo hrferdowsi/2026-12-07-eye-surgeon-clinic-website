@@ -1,6 +1,6 @@
 // cr-11-T31: the phone in three parts (BA-95, BA-96, BA-139, BA-140; R20b), on the Worker.
 import { expect, test, type Page } from '@playwright/test'
-import { BASE, assistant, freeSlot, q, sql, visitor, word } from './cr8-support.js'
+import { BASE, assistant, clientAddress, freeSlot, q, sql, visitor, word } from './cr8-support.js'
 import {
   ALL_LANGS,
   fixtureMobile,
@@ -313,8 +313,6 @@ test('BA-95: a pasted 00964 number sets Iraq, a German number goes under "anothe
 test('BA-95: the office’s day list and the found booking show a foreign and an Iranian number with the code, left to right', async ({
   browser,
 }) => {
-  // The Persian pages write an Iranian number without its code (bug cr-11-T31-regression-1), so
-  // only the English pages are read here.
   // A number of this test's own: one number may hold only two coming visits.
   const iranian = fixtureMobile()
   const iraqi = `0770 ${iranian.slice(-7, -4)} ${iranian.slice(-4)}`
@@ -340,6 +338,78 @@ test('BA-95: the office’s day list and the found booking show a foreign and an
   }
   await desk.close()
   await context.close()
+})
+
+test('BA-95 (fa): the day list, the found booking, the record and the similar-record page show a patient’s number with its country code, left to right (bug cr-11-T31-regression-1)', async ({
+  page,
+}) => {
+  await page.context().setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
+  const desk = await assistant()
+  const iranian = fixtureMobile()
+  const omani = `9000 ${iranian.slice(-4)}`
+  const cases: [Fields, string][] = [
+    [{ tel: iranian }, `+98${iranian.slice(1)}`],
+    [
+      { tel_country: 'OM', tel_cc: '968', tel_was: 'IR', tel: omani },
+      `+968${omani.replace(/ /g, '')}`,
+    ],
+  ]
+  /** Every link to the number shows it with its code, in Latin digits, left to right. */
+  const expectShown = async (html: string, e164: string, where: string) => {
+    await page.setContent(html, { waitUntil: 'domcontentloaded' })
+    const tel = page.locator(`a[href="tel:${e164}"]`)
+    expect(await tel.count(), `${where}: ${e164}`).toBeGreaterThan(0)
+    for (const link of await tel.all()) {
+      expect((await link.textContent())?.replace(/\s/g, ''), where).toBe(e164)
+      // The number's own isolate is inside the link.
+      expect(
+        await link.evaluate(
+          (el) => (el.querySelector<HTMLElement>('[dir]') ?? el.closest<HTMLElement>('[dir]'))?.dir,
+        ),
+        where,
+      ).toBe('ltr')
+    }
+  }
+  for (const [fields, e164] of cases) {
+    const last = `Persian${word()}`
+    const row = stored('booking', await sendBooking({ last, ...fields }))
+    const found = await (await desk.post('/staff/find/', { q: String(row.reference) })).text()
+    await expectShown(found, e164, 'the found booking')
+
+    const [day] = sql(
+      `SELECT date(starts_at + 12600, 'unixepoch') AS date FROM booking WHERE reference = ${q(String(row.reference))}`,
+    )
+    const list = await (await desk.get(`/staff/day/${String(day?.date)}/`)).text()
+    await expectShown(list, e164, 'the day list')
+
+    const made = await desk.post(`/staff/bookings/${String(row.id)}/new-patient/`, {
+      first: 'Sample',
+      last,
+      tel: e164,
+      anyway: 'yes',
+    })
+    expect(made.status(), 'the record from the booking').toBe(303)
+    const [record] = sql(`SELECT id FROM patient WHERE last_name = ${q(last)}`)
+    const details = await desk.get(`/staff/patients/${String(record?.id)}/details/`)
+    await page.setContent(await details.text(), { waitUntil: 'domcontentloaded' })
+    const shown = page.getByRole('main').locator('bdi[dir="ltr"], a[href^="tel:"]')
+    expect(
+      (await shown.allTextContents()).map((t) => t.replace(/\s/g, '')),
+      'the record',
+    ).toContain(e164)
+
+    // A second record with the same number: the warning names the first one's phone or this one.
+    const similar = await desk.post('/staff/patients/new/', {
+      first: 'Sample',
+      last: `Other${word()}`,
+      tel: e164,
+    })
+    expect(similar.status(), 'the similar-record page').toBe(200)
+    await page.setContent(await similar.text(), { waitUntil: 'domcontentloaded' })
+    const words = (await page.getByRole('main').innerText()).replace(/\s/g, '')
+    expect(words, 'the similar-record page').toContain(e164)
+  }
+  await desk.close()
 })
 
 test('BA-140: an empty code and code 999 are refused beside the code, and every entry stays', async () => {

@@ -28,6 +28,7 @@ import {
   uiSignIn,
   visitor,
   word,
+  settled,
 } from './cr8-support.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
@@ -35,13 +36,7 @@ test.use({ baseURL: BASE, locale: 'fa' })
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 async function sound(page: Page, where: string) {
-  // The entry animation fades text in; measured midway, its contrast is not the page's.
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    await Promise.all(
-      document.getAnimations().map((a) => a.finished.catch((): undefined => undefined)),
-    )
-  })
+  await settled(page)
   const found = await new AxeBuilder({ page }).withTags(WCAG).analyze()
   expect(
     found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join()}`),

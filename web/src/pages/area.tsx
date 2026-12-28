@@ -1,6 +1,6 @@
 // The area page (design-spec S21, F2) and the simple reading pages built from the same parts:
 // the articles index, practical questions and the privacy notice ("Screens that reuse a template").
-import { paths } from '@clinic/shared/core'
+import { paths, type Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Layout } from '../components/layout.js'
 import { Notice } from '../components/notice.js'
@@ -165,7 +165,16 @@ export function ArticlesIndex({ ctx }: { ctx: ReadingContext }): ReactElement {
   )
 }
 
-/** Practical questions and the privacy notice: a page head and the reading column. */
+/** The address of each text page, by language. */
+export const TEXT_PATHS: Record<Exclude<PageKind, 'abroad'>, (lang: Lang) => string> = {
+  questions: paths.questions,
+  'other-cities': (lang) => paths.site(lang, '/other-cities/'),
+  privacy: paths.privacy,
+}
+
+/** Practical questions, patients from other cities (cr-11-36) and the privacy notice: a page head
+ *  and the reading column. The first two are one template, down to the page type of the phone's
+ *  action bar: the configuration has no type of its own for the second. */
 export function TextPage({
   ctx,
   kind,
@@ -179,11 +188,12 @@ export function TextPage({
   if (page === undefined) return null
   // Privacy is a key page (four languages, manager decision 4); questions Persian and English.
   const languages =
-    kind === 'privacy' ? keyAlternates(paths.privacy) : coreAlternates(paths.questions)
+    kind === 'privacy' ? keyAlternates(TEXT_PATHS[kind]) : coreAlternates(TEXT_PATHS[kind])
+  const questions = kind !== 'privacy'
   return (
     <Layout
       ctx={ctx}
-      pageType={kind}
+      pageType={questions ? 'questions' : kind}
       home={false}
       {...(kind === 'questions' ? { current: 'questions' } : {})}
       languages={languages}
@@ -191,7 +201,7 @@ export function TextPage({
         <PageHead
           ctx={ctx}
           crumbs={
-            kind === 'questions'
+            questions
               ? [
                   {
                     label: coreDict(coreLang(lang)).nav.articles,
@@ -207,7 +217,7 @@ export function TextPage({
     >
       <div className="wrap article-grid">
         <Prose blocks={page.blocks} p={{ config: ctx.config, lang }} />
-        {kind === 'questions' ? (
+        {questions ? (
           <aside className="aside stack-l" aria-label={t.reading.asideArea}>
             <VisitPanel ctx={ctx} />
           </aside>

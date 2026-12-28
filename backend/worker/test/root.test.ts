@@ -1,5 +1,5 @@
 // cr-11-T104: the Worker chooses the language of `/` (openapi.yaml Q18; R1a, BA-136, MK-95, D56),
-// from the four homes the build names; without them `/` is answered as before.
+// from the four homes the build names.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -135,16 +135,6 @@ describe('cr-11-T104: the language of / (BA-136, MK-95)', () => {
     expect((await t.app.inject({ url: '/fa/about/', headers })).statusCode).toBe(404)
     expect((await t.app.inject({ url: '/fa', headers })).statusCode).toBe(308)
     expect((await t.app.inject({ method: 'POST', url: '/' })).statusCode).toBe(405)
-  })
-
-  // cr-11-T118: until the build names the homes.
-  it('without homes in the manifest / is the built file, whatever the country', async () => {
-    const t = await chooser(fixtureManifest())
-    const res = await from(t, 'IQ', 'ar', { cookie: 'prefs=1.en' })
-    expect(res.statusCode).toBe(200)
-    expect(res.body).toBe('<!doctype html><p>page root</p>')
-    expect(res.headers['cache-control']).toBe('no-cache')
-    expect(res.headers['set-cookie']).toBeUndefined()
   })
 
   it('a home may be named as a file of the output or of the public folder, or as its address', () => {
