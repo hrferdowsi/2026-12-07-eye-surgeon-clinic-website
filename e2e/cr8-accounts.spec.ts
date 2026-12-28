@@ -132,9 +132,9 @@ for (const view of VIEWS) {
       await expect(page.getByText('این رمز فقط همین یک بار نشان داده می‌شود.')).toBeVisible()
 
       const shown = page.locator('[data-otp]')
-      const grouped = (await shown.innerText()).trim()
-      // Ten characters in two groups of five, none of 0, O, 1, l, I.
-      expect(grouped).toMatch(/^[^0O1lI\s]{5} [^0O1lI\s]{5}$/)
+      const otp = (await shown.innerText()).trim()
+      // Ten characters in one run (cr-11-T7), none of 0, O, 1, l, I.
+      expect(otp).toMatch(/^[^0O1lI\s]{10}$/)
       const look = await shown.evaluate((el) => ({
         size: parseFloat(getComputedStyle(el).fontSize),
         body: parseFloat(getComputedStyle(document.body).fontSize),
@@ -145,7 +145,6 @@ for (const view of VIEWS) {
       expect(look.font).toContain('monospace')
       expect(look.dir).toBe('ltr')
       expect(await sideways(page)).toBe(0)
-      const otp = grouped.replace(' ', '')
       const digits = await page.locator('[data-otp-number]').innerText()
       expect(digits, 'Persian digits on a Persian page').toMatch(/[۰-۹]/)
       const number = latinDigits(digits).replace(/\D/g, '')

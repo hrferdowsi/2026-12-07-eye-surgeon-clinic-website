@@ -232,7 +232,7 @@ for (const lang of ['ar', 'tg'] as const) {
     await submit.click()
     await expect(page).toHaveURL(new RegExp(`/${lang}/booking/done/`))
     const reference = must(
-      /(\d{4})\s(\d{4})/.exec(await page.locator('main').innerText()),
+      /(?<!\d)(\d{4})(\d{4})(?!\d)/.exec(await page.locator('main').innerText()),
       'reference',
     )
       .slice(1, 3)

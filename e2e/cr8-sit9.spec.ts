@@ -411,7 +411,7 @@ test('BA-84, BA-85: a doctor sets every stage with its date and place; operated 
 })
 
 for (const view of VIEWS) {
-  test(`R95, BA-86: the doctor's next check-up date and line show on the patient's home with a booking link, ${view.name}`, async ({
+  test(`R95, BA-86: the doctor's next check-up date and line show on the patient's home and its button opens the booking of a check-up, ${view.name}`, async ({
     page,
   }) => {
     const [desk, doc] = await Promise.all([assistant(), doctor()])
@@ -431,8 +431,9 @@ for (const view of VIEWS) {
     const card = page.getByRole('region', { name: 'Next step' })
     await expect(card).toContainText(note)
     await expect(card).toContainText('2027')
-    await expect(card.getByRole('link')).toHaveAttribute('href', '/en/portal/book/')
     expect(await sideways(page)).toBe(0)
+    await card.getByRole('button', { name: 'Book this check-up' }).click()
+    await expect(page.getByRole('main')).toContainText('Check-up after an operation')
   })
 }
 

@@ -88,7 +88,7 @@ for (const lang of XLANGS) {
     await expect(page).toHaveURL(new RegExp(`/${lang}/request/done/`))
     const main = page.locator('main')
     const text = await main.innerText()
-    expect(text).toMatch(/\d{4} \d{4}/)
+    expect(text).toMatch(/(?<!\d)\d{8}(?!\d)/)
     expect(text).toMatch(SCRIPT[lang])
     expect(await page.locator('body').innerText()).toMatch(OFFICE_LANGUAGES_LINE[lang])
     expect(text).not.toMatch(TWO_DAYS[lang])
@@ -161,7 +161,7 @@ for (const lang of XLANGS) {
       await page.locator('#a-consent').check()
       await page.locator('form button[type="submit"]').click()
       await expect(page).toHaveURL(new RegExp(`/${lang}/request/done/`))
-      await expect(page.locator('main')).toContainText(/\d{4} \d{4}/)
+      await expect(page.locator('main')).toContainText(/(?<!\d)\d{8}(?!\d)/)
     } finally {
       await ctx.close()
     }

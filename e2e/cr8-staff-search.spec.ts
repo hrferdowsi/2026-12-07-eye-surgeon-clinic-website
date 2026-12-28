@@ -31,7 +31,6 @@ const faWord = () => {
     letters.charAt(Math.floor(Math.random() * letters.length)),
   ).join('')
 }
-const grouped = (number: string) => `${number.slice(0, 3)} ${number.slice(3)}`
 
 async function open(page: Page, user = SEEDED.assistant) {
   await uiSignIn(page, user, SEED_PASSWORD, '/en')
@@ -91,7 +90,7 @@ for (const view of VIEWS) {
       expect(new URL(page.url()).search, term).toBe('')
     }
     const row = found(page, head)
-    await expect(row).toContainText(grouped(p.number))
+    await expect(row).toContainText(p.number)
     await expect(row).toContainText(/Born 19\d\d/)
     await expect(row).toContainText('Details checked')
     await expect(row.getByRole('link', { name: new RegExp(head) })).toBeVisible()
@@ -178,7 +177,7 @@ test('BA-53, BA-54, cr-8-sit2-functional-1: a surname stored with ی is found ty
   await expect(
     page.getByRole('heading', { level: 1, name: /similar details already exists/ }),
   ).toBeFocused()
-  await expect(found(page, stem)).toContainText(grouped(p.number))
+  await expect(found(page, stem)).toContainText(p.number)
   expect(sql(`SELECT count(*) AS n FROM patient WHERE last_name = ${q(`${stem}ائی`)}`)[0]?.n).toBe(
     0,
   )

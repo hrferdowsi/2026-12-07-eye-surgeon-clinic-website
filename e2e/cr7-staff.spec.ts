@@ -104,7 +104,7 @@ async function book(
   await form.locator('input[name="consent"]').check()
   await form.locator('button[type="submit"]').click()
   await expect(page).toHaveURL(/\/booking\/done\//)
-  const found = /(\d{4})\s(\d{4})/.exec(latin(await page.locator('main').innerText()))
+  const found = /(?<!\d)(\d{4})(\d{4})(?!\d)/.exec(latin(await page.locator('main').innerText()))
   expect(found, 'an eight-digit reference on the confirmation').not.toBeNull()
   return `${found?.[1] ?? ''}${found?.[2] ?? ''}`
 }

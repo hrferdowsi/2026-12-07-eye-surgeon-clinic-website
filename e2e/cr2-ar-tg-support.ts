@@ -97,7 +97,7 @@ export async function bookAt(
   await page.locator('[data-form-region="booking"] button[type="submit"]').click()
   await expect(page).toHaveURL(new RegExp(`/${lang}/booking/done/`))
   const body = await page.locator('main').innerText()
-  const digits = /(\d{4})\s(\d{4})/.exec(body)
+  const digits = /(?<!\d)(\d{4})(\d{4})(?!\d)/.exec(body)
   return {
     reference: must(digits, 'the eight-digit reference on the confirmation').slice(1, 3).join(''),
     doneUrl: page.url(),

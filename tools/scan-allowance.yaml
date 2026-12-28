@@ -3,29 +3,6 @@
 # fails on an entry that matches nothing: the task that removes a finding removes its entry here
 # in the same merge (the tech lead). Nothing is added without the tech lead's word.
 
-# ---- Separators in codes (BA-94, architecture 3.10): cr-11-T7 --------------------------------
-- {
-    rule: code-separator,
-    file: web/src/format-time.ts,
-    match: '${ref.slice(0, 4)} ${ref.slice(4)}',
-    task: cr-11-T7,
-  }
-- {
-    rule: code-separator,
-    file: web/src/pages/account/account.tsx,
-    match: '${password.slice(0, 5)} ${password.slice(5)}',
-    task: cr-11-T7,
-  }
-# The patient number, 3 + 4. portal-chrome.tsx is not among cr-11-T7's files.
-- {
-    rule: code-separator,
-    file: web/src/components/portal-chrome.tsx,
-    match: '${value.slice(0, 3)} ${value.slice(3)}',
-    task: cr-11-T7,
-  }
-# The reference on the built (preview) pages.
-- { rule: code-separator, file: out/, match: code element, task: cr-11-T7 }
-
 # ---- The old name of the sign-in (MK-54): cr-11-T27 -------------------------------------------
 - { rule: retired-name, file: out/, match: ورود بیماران, task: cr-11-T27 }
 - { rule: retired-name, file: out/, match: Patient sign-in, task: cr-11-T27 }
@@ -125,5 +102,24 @@
     rule: physical-css,
     file: web/src/styles/public.css,
     match: "@media (min-width: 60rem) [dir='ltr'] .hero__photo::after { background: linear-gradient( to right, var(--leaf-900) 6%, rgb(15 42 32 / 0.7) 38%, rgb(15 42 32 / 0) ) }",
+    task: none,
+  }
+# The arrow of a select (cr-11-T9): two strokes, a mirrored pair of positions.
+- {
+    rule: physical-css,
+    file: web/src/styles/parts.css,
+    match: 'select.input { background-image: linear-gradient( to top right, transparent calc(50% - 0.9px), currentColor calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.9px) ), linear-gradient( to bottom right, transparent calc(50% - 0.9px), currentColor calc(50% - 0.6px) calc(50% + 0.6px), transparent calc(50% + 0.9px) ) }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/parts.css,
+    match: 'select.input { background-position: right 21.5px center, right 15.5px center }',
+    task: none,
+  }
+- {
+    rule: physical-css,
+    file: web/src/styles/parts.css,
+    match: "[dir='rtl'] select.input { background-position: left 15.5px center, left 21.5px center }",
     task: none,
   }
