@@ -11,6 +11,8 @@ export interface PatientRow {
   first_name: string
   last_name: string
   name_key: string
+  first_name_en: string
+  last_name_en: string
   father_name: string
   national_code: string | null
   passport_no: string | null
@@ -50,7 +52,7 @@ const NUMBER = `(SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
 const ALLERGY = `EXISTS (SELECT 1 FROM note a WHERE a.patient_id = p.id AND a.kind = 'general'
   AND a.heading = 'allergies' AND a.withdrawn_at IS NULL)`
 const COLUMNS = `p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.name_key, p.father_name,
-  p.national_code, p.passport_no, p.nationality, p.birth_date, p.sex, p.mobile, p.landline,
+  p.first_name_en, p.last_name_en, p.national_code, p.passport_no, p.nationality, p.birth_date, p.sex, p.mobile, p.landline,
   p.email, p.province, p.city, p.address, p.postal_code, p.em_name, p.em_rel, p.em_tel, p.insurer,
   p.insurance_no, p.supp_insurer, p.supp_no, p.lang, p.referral_source, p.referral_name,
   p.verified, p.possible_duplicate, p.pathway_stage, p.archived_at, p.merged_into,
