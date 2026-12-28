@@ -159,8 +159,8 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto('/en/staff/admin/merge/')
-    await page.getByLabel('Record that stays (record number)').fill(keep.number)
-    await page.getByLabel('Record merged into it (record number)').fill(other.number)
+    await page.getByLabel('Record that stays (patient number)').fill(keep.number)
+    await page.getByLabel('Record merged into it (patient number)').fill(other.number)
     await page.getByRole('button', { name: 'Show side by side' }).click()
     const cells = (name: string) =>
       page

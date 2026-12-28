@@ -29,6 +29,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { fillName } from './names.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -110,7 +111,7 @@ for (const { prefix, lang } of LANGS) {
       await slots.nth(Math.floor(Math.random() * (await slots.count()))).check({ force: true })
       // The details are the next step of the page.
       await page.getByRole('link', { name: lang === 'en' ? 'Continue' : 'ادامه' }).click()
-      await form.locator('input[name="name"]').fill(name)
+      await fillName(form, name)
       await form.locator('input[name="tel"]').fill(mobile())
       await form.locator('input[name="child"][value="no"]').check({ force: true })
       await form.locator('input[name="consent"]').check({ force: true })

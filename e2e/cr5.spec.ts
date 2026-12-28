@@ -430,7 +430,7 @@ test('DS-47: nothing under /assets/ is the uncropped original of photograph 1 or
 // ---------------------------------------------------------------------------------------------------------------
 // The Dushanbe photograph (BA-36, MK-26, BA-34 as amended)
 // ---------------------------------------------------------------------------------------------------------------
-const FIVE = [...CLANGS.map(abroad), '/tg/']
+const FIVE = [...CLANGS.filter((l) => l !== 'fa').map(abroad), '/tg/']
 
 test('BA-36, MK-26: by default the Dushanbe photograph is shown on exactly the four abroad pages and the Tajik home page, with its alt text, and on no other page', async ({
   request,

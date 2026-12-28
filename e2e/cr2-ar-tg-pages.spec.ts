@@ -20,6 +20,7 @@ import {
   sitemapExtra,
   url,
 } from './cr2-ar-tg-support.js'
+import { fillName } from './names.js'
 
 for (const lang of XLANGS) {
   test(`cr-2-5 BA-5 R40: every key page answers 200 with lang="${lang}" dir="${dirOf[lang]}" and one h1 (${lang})`, async ({
@@ -382,7 +383,7 @@ test('cr-2 constraint (01-scope.md), cr-2-sit1-pen-01, cr-2-sit1-functional-3: I
       o.textContent = 'X'
       sel.appendChild(o)
     })
-    await page.locator('#a-name').fill('Regression Tester')
+    await fillName(page, 'Regression Tester')
     await page.locator('select[name="country"]').selectOption('IL')
     await page.locator('input[name="reason"]').first().check()
     await page.locator('#a-tel').fill('+972 50 123 4567')

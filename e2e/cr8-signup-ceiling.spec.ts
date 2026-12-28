@@ -8,7 +8,7 @@ async function signUp(page: Page, last: string) {
   await page.goto('/sign-up/')
   await page.getByLabel('نام', { exact: true }).fill('Sample')
   await page.getByLabel('نام خانوادگی', { exact: true }).fill(last)
-  await page.getByLabel('شمارهٔ موبایل', { exact: true }).fill(mobile())
+  await page.getByLabel('شماره', { exact: true }).fill(mobile())
   await page.getByLabel('با این شیوهٔ نگهداری اطلاعاتم موافقم.').check()
   await page.getByRole('button', { name: 'ساختن حساب' }).click()
 }

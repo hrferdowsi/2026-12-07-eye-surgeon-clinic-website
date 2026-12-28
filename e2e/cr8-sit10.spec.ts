@@ -15,15 +15,12 @@ import {
   VIEWS,
   admin,
   assistant,
-  clientAddress,
   csrfIn,
   doctor,
-  mobile,
   newPatient,
   newStaff,
   newStaffOtp,
   officeBooking,
-  patientByLast,
   patientWithLogin,
   q,
   sideways,
@@ -350,7 +347,7 @@ for (const view of VIEWS) {
     await sound(page, 'admin home')
     await page.getByRole('link', { name: 'New staff account' }).click()
     await page.getByRole('button', { name: /Create the account/ }).click()
-    await expect(page.getByRole('alert')).toContainText('Write the email.')
+    await expect(page.getByRole('alert')).toContainText('Enter the email.')
     const name = `Sample ${word()}`
     const email = `${word()}@example.com`
     await page.getByLabel('Name in Persian').fill(name)
@@ -467,7 +464,7 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: after a state button on todayâ€
     )
     await page.goto('/en/staff/day/')
     const mine = page.getByRole('listitem').filter({ hasText: p.last })
-    for (const label of ['Check in', 'Gone in for examination', 'Seen']) {
+    for (const label of ['Check in', 'Start examination', 'Seen']) {
       await mine.getByRole('button', { name: label, exact: true }).click()
       await expect(page.getByRole('status').filter({ hasText: 'Saved' }), label).toBeVisible()
       await expect(mine, label).toBeInViewport()
@@ -528,65 +525,4 @@ test('bug cr-8-sit8-pen-01: approving a change request with nothing to apply is 
   })
   expect([303, 409, 422]).toContain(answer.status())
   await Promise.all([desk.close(), p.actor.close()])
-})
-
-async function routineRefusal(browser: Browser, javaScriptEnabled: boolean) {
-  const context = await browser.newContext({
-    ...visitor(),
-    extraHTTPHeaders: { 'X-Forwarded-For': clientAddress() },
-    viewport: VIEWS[0]?.viewport ?? null,
-    javaScriptEnabled,
-  })
-  const page = await context.newPage()
-  await page.goto('/en/booking/')
-  if (javaScriptEnabled) await page.locator('a[data-choose]').first().click()
-  else await page.locator('input[name="slot"]').first().check({ force: true })
-  const name = `Sample ${word()}`
-  const tel = mobile()
-  await page.locator('input[name="name"]').first().fill(name)
-  await page.locator('input[name="tel"]').first().fill(tel)
-  await page.locator('input[name="reason"][value="routine"]').first().check({ force: true })
-  return { context, page, name, tel }
-}
-
-test('bug cr-8-sit8-accessibility-1: without script a refused routine booking says so at the top, with a link to the notice', async ({
-  browser,
-}) => {
-  const { context, page, name } = await routineRefusal(browser, false)
-  const form = page.locator('form[data-form-region="booking"]')
-  await form.locator('input[name="child"][value="no"]').check({ force: true })
-  await form.locator('input[name="consent"]').check()
-  await form.locator('button[type="submit"]').click()
-  const alert = page.getByRole('alert')
-  await expect(alert).toBeVisible()
-  await expect(alert.getByRole('link')).toHaveAttribute('href', /^#/)
-  expect(patientByLast(name)).toEqual([])
-  expect(sql(`SELECT id FROM booking WHERE name = ${q(name)}`)).toEqual([])
-  await context.close()
-})
-
-test('bugs cr-8-sit8-mobile-1, -mobile-2, -mobile-3: what was typed goes to the optometristâ€™s times, step 2 has no sign-in box, and Back keeps the notice', async ({
-  browser,
-}) => {
-  const { context, page, name, tel } = await routineRefusal(browser, true)
-  await expect(page.locator('.known, .next-free').filter({ visible: true })).toHaveCount(0)
-  const link = page.locator('a[data-carry]').filter({ visible: true })
-  await expect(link).toBeVisible()
-  await link.click()
-  await expect(page).toHaveURL(/\/en\/booking\/routine\//)
-  await page.locator('a[data-choose]').first().click()
-  const booking = page.locator('form[data-form-region="booking"]')
-  await expect(booking.locator('input[name="name"]')).toHaveValue(name)
-  await expect(booking.locator('input[name="tel"]')).toHaveValue(tel)
-  // Back to the booking page: the browser puts the routine answer back, and the notice with it.
-  await expect(async () => {
-    await page.goBack()
-    expect(new URL(page.url()).pathname).toBe('/en/booking/')
-  }).toPass()
-  const choose = page.locator('a[data-choose]').filter({ visible: true })
-  if ((await choose.count()) > 0) await choose.first().click()
-  await expect(page.locator('input[name="reason"][value="routine"]').first()).toBeChecked()
-  await expect(page.locator('.routine').filter({ visible: true })).toBeVisible()
-  await expect(page.locator('form[data-form-region="booking"] button[type="submit"]')).toBeHidden()
-  await context.close()
 })

@@ -9,6 +9,7 @@ import {
   TEHRAN_TIME_AR,
 } from './ar.js'
 import { must } from './cr2-support.js'
+import { fillName } from './names.js'
 
 export type XLang = 'ar' | 'tg'
 export const XLANGS: XLang[] = ['ar', 'tg']
@@ -88,7 +89,7 @@ export async function bookAt(
   await slot.first().click()
   const next = page.locator('[data-continue]')
   if (await next.isVisible()) await next.click()
-  await page.locator('#b-name').fill(opts.name ?? 'Regression Tester')
+  await fillName(page, opts.name ?? 'Regression Tester')
   await page.locator('#b-tel').fill(opts.phone)
   const details = page.locator('#details')
   await details.locator('input[name="child"][value="no"]').check()

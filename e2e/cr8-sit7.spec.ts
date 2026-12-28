@@ -181,7 +181,7 @@ for (const view of VIEWS) {
     await uiSignIn(page, p.number, p.password, '/en')
     await page.getByRole('link', { name: 'Add a child or another family member' }).click()
     await page.getByRole('button', { name: 'Add', exact: true }).click()
-    await expect(page.getByRole('alert')).toContainText('Write the first name.')
+    await expect(page.getByRole('alert')).toContainText('Enter the first name.')
     const last = word()
     await page.getByLabel('First name').fill('Sample')
     await page.getByLabel('Last name').fill(last)
@@ -237,9 +237,9 @@ for (const view of VIEWS) {
     await expect(page.getByRole('main')).toContainText(
       new RegExp(child.number.split('').join('\\s?')),
     )
-    await page.getByText('Correct the details').click()
+    await page.getByText('Edit details').click()
     await page.getByLabel('City').fill('Shiraz')
-    await page.getByRole('button', { name: 'Save the correction' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByRole('definition').filter({ hasText: 'Shiraz' })).toBeVisible()
     expect(await sideways(page)).toBe(0)
 
@@ -267,7 +267,7 @@ for (const view of VIEWS) {
       await expect(
         second
           .getByRole('main')
-          .getByText(/Correct the details|New one-time password|Unlink|Link to another account/),
+          .getByText(/Edit details|New one-time password|Unlink|Link to another account/),
       ).toHaveCount(0)
     }
     await other.close()

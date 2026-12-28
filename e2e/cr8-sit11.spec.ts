@@ -109,7 +109,7 @@ for (const view of VIEWS) {
     await dialog.getByLabel('Reason').fill('Sample: asked by the office')
     await dialog.getByLabel('I am sure.').check()
     await dialog.getByRole('button', { name: 'Archive it' }).click()
-    await expect(page.getByRole('button', { name: 'Bring the record back' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Restore the record' })).toBeVisible()
     await expect(askButton(page, 'Archive the record')).toHaveCount(0)
     expect(
       sql(`SELECT archived_at IS NOT NULL AS archived FROM patient WHERE id = ${String(p.id)}`),
@@ -166,8 +166,8 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto('/en/staff/admin/merge/')
-    await page.getByLabel('Record that stays (record number)').fill(keep.number)
-    await page.getByLabel('Record merged into it (record number)').fill(other.number)
+    await page.getByLabel('Record that stays (patient number)').fill(keep.number)
+    await page.getByLabel('Record merged into it (patient number)').fill(other.number)
     await page.getByRole('button', { name: 'Show side by side' }).click()
     const main = page.getByRole('main')
     await expect(main).toContainText('This cannot be undone.')
@@ -175,9 +175,11 @@ for (const view of VIEWS) {
     await expect(main.getByRole('table')).toContainText(other.last)
     expect(await sideways(page)).toBe(0)
     await page.getByRole('button', { name: 'Merge them' }).click()
-    await expect(page.getByRole('alert')).toContainText('confirm that you have looked')
+    await expect(page.getByRole('alert')).toContainText(
+      'confirm that you have checked both records',
+    )
     await expect(page.getByRole('alert')).toBeFocused()
-    await page.getByRole('checkbox', { name: /I am sure they are one person/ }).check()
+    await page.getByRole('checkbox', { name: /checked both records/ }).check()
     await page.getByRole('button', { name: 'Merge them' }).click()
     await expect(page).toHaveURL(new RegExp(`/en/staff/patients/${String(keep.id)}/`))
     expect(sql(`SELECT merged_into FROM patient WHERE id = ${String(other.id)}`)[0]).toEqual({
@@ -197,14 +199,14 @@ for (const view of VIEWS) {
     expect(archived.status()).toBe(303)
     const seenByDesk = await (await desk.get(`/en/staff/patients/${String(p.id)}/details/`)).text()
     expect(seenByDesk).not.toContain('Delete the record')
-    expect(seenByDesk).not.toContain('Bring the record back')
+    expect(seenByDesk).not.toContain('Restore the record')
     await Promise.all([desk.close(), boss.close()])
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto(`/en/staff/patients/${String(p.id)}/details/`)
-    await page.getByRole('button', { name: 'Bring the record back' }).click()
+    await page.getByRole('button', { name: 'Restore the record' }).click()
     await expect(askButton(page, 'Archive the record')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Bring the record back' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Restore the record' })).toHaveCount(0)
     expect(sql(`SELECT archived_at FROM patient WHERE id = ${String(p.id)}`)).toEqual([
       { archived_at: null },
     ])

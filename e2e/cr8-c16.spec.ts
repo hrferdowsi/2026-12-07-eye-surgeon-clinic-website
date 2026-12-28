@@ -89,7 +89,7 @@ for (const view of VIEWS) {
       await expect(page.getByLabel('User').locator(`option[value="${String(id)}"]`)).toHaveCount(0)
 
       const row = await usersRow(page, p.number)
-      await row.getByRole('link', { name: 'Work as them' }).click()
+      await row.getByRole('link', { name: 'Act as this user' }).click()
       await expect(page).toHaveURL(new RegExp(`/en/staff/admin/act/${String(id)}/$`))
       await expect(page.getByLabel('User')).toHaveValue(String(id))
       expect(await sideways(page)).toBe(0)
@@ -97,7 +97,7 @@ for (const view of VIEWS) {
       await page.getByRole('button', { name: 'Start', exact: true }).click()
       const banner = page.getByRole('region', { name: 'Acting as another user' })
       await expect(banner).toContainText(p.last)
-      await banner.getByRole('button', { name: 'Stop' }).click()
+      await banner.getByRole('button', { name: 'Stop acting' }).click()
       await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
     } finally {
       emptyList()

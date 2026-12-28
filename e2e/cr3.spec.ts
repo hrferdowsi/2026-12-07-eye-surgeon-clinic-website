@@ -273,9 +273,10 @@ for (const lang of ['fa', 'en'] as const) {
       'href',
       `${lp(lang)}/booking/#strabismus`,
     )
-    // Following it lands on the booking page with the strabismus reason chosen.
     await page.locator('.bar a.btn:not(.btn--line)').click()
     await expect(page).toHaveURL(new RegExp(`${lp(lang)}/booking/#strabismus$`))
+    await page.locator('label.slot:visible').first().click()
+    await page.locator('[data-continue]').click()
     await expect(
       page.locator('input[name="reason"][value="strabismus"]:visible').first(),
     ).toBeChecked()

@@ -45,7 +45,7 @@ async function search(page: Page, term: string, archived = false) {
   await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
   await expect(page).toHaveURL(/\/en\/staff\/find\/$/)
   if (!archived) return
-  await page.getByLabel('Archived records too').check()
+  await page.getByLabel('Include archived records').check()
   await page.getByRole('main').getByRole('button', { name: 'Find', exact: true }).click()
 }
 
@@ -118,7 +118,7 @@ test('BA-54, DS-61: the search under the sections of the day list finds the pati
   expect(page.url()).not.toContain(p.last)
 })
 
-test('BA-54, DS-61: an archived record appears only with "Archived records too", marked archived', async ({
+test('BA-54, DS-61: an archived record appears only with "Include archived records", marked archived', async ({
   page,
 }) => {
   const desk = await assistant()

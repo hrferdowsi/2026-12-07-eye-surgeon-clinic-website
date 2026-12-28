@@ -483,6 +483,7 @@ const OTHER_PAGES = [
   'office',
   'privacy',
   'questions',
+  'request',
   'sign-in',
 ]
 
@@ -618,12 +619,12 @@ for (const [nth, view] of VIEWS.entries()) {
     await form.locator(`label.slot:has(input[value="${date}T${clock}"])`).click()
     const next = form.getByRole('link', { name: 'Continue' })
     if (await next.isVisible()) await next.click()
-    await form.getByLabel("Patient's full name").fill(name)
-    await form.getByLabel(/^Mobile/).fill(mobile())
+    await form.locator('input[name="first"]').fill('Sample')
+    await form.locator('input[name="last"]').fill(name.replace('Sample ', ''))
+    await form.getByLabel('Number', { exact: true }).fill(mobile())
     await form.getByRole('group', { name: /child/i }).getByLabel('No').check()
     // The public page's own routine reason and question are cr-8-T20's: the server books the
     // routine reason whatever is picked here.
-    await form.getByRole('radio', { name: /^Something else/ }).check()
     await form.getByRole('checkbox').check()
     await form.getByRole('button', { name: /send|book/i }).click()
     await expect(page).toHaveURL(/\/en\/booking\/done\//)

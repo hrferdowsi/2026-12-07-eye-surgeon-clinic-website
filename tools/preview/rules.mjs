@@ -21,6 +21,8 @@ export const ROUTES = [
   [/^\/booking\/routine\/$/, state('booking-routine')],
   [/^\/booking\/done\/[\w-]{22}\/$/, state('ticket')],
   [/^\/booking\/done\/[\w-]{22}\/visit\.ics$/, `/${STATES}/visit.ics`],
+  [/^\/request\/$/, state('request')],
+  [/^\/request\/optometrist\/$/, state('request-optometrist')],
   [new RegExp(`^/request/done/${REQUEST_KEY}/$`), state('request-done')],
   [new RegExp(`^/request/done/${ABROAD_KEY}/$`), state('abroad-done')],
   [/^\/check\/$/, state('check')],
@@ -57,7 +59,6 @@ export const STAND_INS = [
  *  /staff/ without a session). A link to one goes straight to the target; the address itself
  *  holds a copy of the target page. */
 export const REDIRECTS = [
-  ['/request/', '/booking/#request'],
   ['/abroad/request/', '/abroad/'],
   ['/check/cancel/', '/check/'],
   ['/staff/', '/staff/sign-in/'],

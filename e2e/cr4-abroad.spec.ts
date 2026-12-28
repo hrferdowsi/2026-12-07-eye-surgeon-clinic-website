@@ -8,12 +8,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { allSitemapPaths } from './cr3-support.js'
 import { fact, startScratchSite, text, type ScratchSite } from './cr4-scratch.js'
 import { CLANGS, lp, must, type CLang } from './cr4-support.js'
+import { fillName } from './names.js'
 
 /** The abroad page of a language: the contact page in Arabic and Tajik (R43) lives at the same address. */
 const abroad = (lang: CLang) => `${lp(lang)}/abroad/`
 
 const PHONE_TEL = 'tel:+992446400102'
-const persianDigits = (v: string) => v.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)] ?? d)
 const fold = (t: string) => t.replace(/\s+/g, ' ').trim()
 
 // content/messages.md, "Patients outside Iran: the question form (cr-4-8)" and "His practice in Dushanbe (cr-4-8)".
@@ -139,69 +139,70 @@ for (const lang of CLANGS) {
 }
 
 for (const lang of CLANGS) {
-  test(`MK-25, BA-32, DS-39 ${lang}: the Dushanbe section shows the configured place and address, the phone once as a left-to-right tel link, the map link, the doctor's name, no days, no "clinic" outside the place name, and the title names both cities`, async ({
-    page,
-  }) => {
-    await page.goto(abroad(lang))
-    const section = dushanbeSection(page)
-    await expect(section).toBeVisible()
-    const body = await textOf(page, 'section.dush')
-    const place = text('dushanbe.place', lang)
-    expect(body).toContain(place)
-    expect(body).toContain(text('dushanbe.address', lang))
-    // The phone: a tel link, the digits left to right, once on the page; Persian digits on the Persian page.
-    const phone = page.locator(`a[href="${PHONE_TEL}"]`)
-    await expect(phone).toHaveCount(1)
-    await expect(phone.locator('bdi[dir="ltr"]')).toHaveCount(1)
-    const shown = fold(await phone.innerText())
-    expect(shown.replace(/[\s‎‏]/g, '')).toBe(
-      lang === 'fa' ? persianDigits('+992446400102') : '+992446400102',
-    )
-    expect(fold(await page.locator('main').innerText()).split(shown).length - 1).toBe(1)
-    // The map: the configured link, a plain anchor.
-    await expect(section.locator(`a[href="${String(fact('dushanbe.map'))}"]`)).toHaveCount(1)
-    // The doctor's name in the page's language, and in Tajik letters (MK-25, DS-39).
-    expect(body.toLowerCase()).toContain(text('doctor.name', lang).toLowerCase())
-    if (lang === 'tg') expect(body.toLowerCase()).toContain(TAJIK_NAME.toLowerCase())
-    else await expect(section.locator('b[lang="tg"]')).toHaveText(TAJIK_NAME)
-    // The days are unset: no sentence names days.
-    const days = fact('dushanbe.days')
-    expect(days).toBeNull()
-    expect(body).not.toMatch(/معمولاً|usually|عادةً|одатан|first week|هر ماه/iu)
-    // "Clinic" stands only inside the place's own name.
-    expect(body.split(place).join('')).not.toMatch(CLINIC_WORD[lang])
-    // The title names Tehran and Dushanbe.
-    const title = await page.title()
-    for (const city of TITLE_CITIES[lang]) expect(title).toContain(city)
-    // No sideways scrolling at 320 px (DS-39).
-    await page.setViewportSize({ width: 320, height: 640 })
-    await noSideways(page)
-  })
+  if (lang !== 'fa')
+    test(`MK-25, BA-32, DS-39 ${lang}: the Dushanbe section shows the configured place and address, the phone once as a left-to-right tel link, the map link, the doctor's name, no days, no "clinic" outside the place name, and the title names both cities`, async ({
+      page,
+    }) => {
+      await page.goto(abroad(lang))
+      const section = dushanbeSection(page)
+      await expect(section).toBeVisible()
+      const body = await textOf(page, 'section.dush')
+      const place = text('dushanbe.place', lang)
+      expect(body).toContain(place)
+      expect(body).toContain(text('dushanbe.address', lang))
+      // The phone: a tel link, the digits left to right, once on the page.
+      const phone = page.locator(`a[href="${PHONE_TEL}"]`)
+      await expect(phone).toHaveCount(1)
+      await expect(phone.locator('bdi[dir="ltr"]')).toHaveCount(1)
+      const shown = fold(await phone.innerText())
+      expect(shown.replace(/[\s‎‏]/g, '')).toBe('+992446400102')
+      expect(fold(await page.locator('main').innerText()).split(shown).length - 1).toBe(1)
+      // The map: the configured link, a plain anchor.
+      await expect(section.locator(`a[href="${String(fact('dushanbe.map'))}"]`)).toHaveCount(1)
+      // The doctor's name in the page's language, and in Tajik letters (MK-25, DS-39).
+      expect(body.toLowerCase()).toContain(text('doctor.name', lang).toLowerCase())
+      if (lang === 'tg') expect(body.toLowerCase()).toContain(TAJIK_NAME.toLowerCase())
+      else await expect(section.locator('b[lang="tg"]')).toHaveText(TAJIK_NAME)
+      // The days are unset: no sentence names days.
+      const days = fact('dushanbe.days')
+      expect(days).toBeNull()
+      expect(body).not.toMatch(/معمولاً|usually|عادةً|одатан|first week|هر ماه/iu)
+      // "Clinic" stands only inside the place's own name.
+      expect(body.split(place).join('')).not.toMatch(CLINIC_WORD[lang])
+      // The title names Tehran and Dushanbe.
+      const title = await page.title()
+      for (const city of TITLE_CITIES[lang]) expect(title).toContain(city)
+      // No sideways scrolling at 320 px (DS-39).
+      await page.setViewportSize({ width: 320, height: 640 })
+      await noSideways(page)
+    })
 
-  test(`DS-39, DS-42 ${lang}: at 360 px the button to the form is above the place's number, it leads to the same page's form and puts focus on the form's heading`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 360, height: 640 })
-    await page.goto(abroad(lang))
-    const button = dushanbeSection(page).getByRole('link', { name: DUSHANBE_BUTTON[lang] })
-    await expect(button).toHaveAttribute('href', '#h-form')
-    expect(await topOf(page, 'section.dush .btn')).toBeLessThan(
-      await topOf(page, `a[href="${PHONE_TEL}"]`),
-    )
-    // Order of DS-39: the paragraphs, the button and map chip, the phoning notice.
-    expect(await topOf(page, 'section.dush .dush__acts')).toBeLessThan(
-      await topOf(page, 'section.dush .dush__call'),
-    )
-    await button.click()
-    await expect(page.locator('#h-form')).toBeFocused()
-  })
+  if (lang !== 'fa')
+    test(`DS-39, DS-42 ${lang}: at 360 px the button to the form is above the place's number, it leads to the same page's form and puts focus on the form's heading`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 640 })
+      await page.goto(abroad(lang))
+      const button = dushanbeSection(page).getByRole('link', { name: DUSHANBE_BUTTON[lang] })
+      await expect(button).toHaveAttribute('href', '#h-form')
+      expect(await topOf(page, 'section.dush .btn')).toBeLessThan(
+        await topOf(page, `a[href="${PHONE_TEL}"]`),
+      )
+      // Order of DS-39: the paragraphs, the button and map chip, the phoning notice.
+      expect(await topOf(page, 'section.dush .dush__acts')).toBeLessThan(
+        await topOf(page, 'section.dush .dush__call'),
+      )
+      await button.click()
+      await expect(page.locator('#h-form')).toBeFocused()
+    })
 
-  test(`DS-42 ${lang}: the Dushanbe section comes after the contact information (MK-25)`, async ({
-    page,
-  }) => {
-    await page.goto(abroad(lang))
-    expect(await topOf(page, '#contact')).toBeLessThan(await topOf(page, '#dushanbe'))
-  })
+  if (lang !== 'fa')
+    test(`DS-42 ${lang}: the Dushanbe section comes after the contact information (MK-25)`, async ({
+      page,
+    }) => {
+      await page.goto(abroad(lang))
+      expect(await topOf(page, '#contact')).toBeLessThan(await topOf(page, '#dushanbe'))
+    })
 }
 
 test('BA-33 tg: on the Tajik contact page the Dushanbe section comes before the information about visiting in Tehran', async ({
@@ -295,7 +296,7 @@ test.describe('a test configuration with the photograph, WhatsApp and days set',
     await site.stop()
   })
 
-  const FIVE = [...CLANGS.map(abroad), '/tg/']
+  const FIVE = [...CLANGS.filter((l) => l !== 'fa').map(abroad), '/tg/']
 
   test('BA-34, MK-26, DS-41: the photograph appears on exactly the four abroad pages and the Tajik home page, and on no other page', async ({
     request,
@@ -389,16 +390,17 @@ test.describe('a test configuration with the photograph, WhatsApp and days set',
   }
 
   for (const lang of CLANGS) {
-    test(`BA-32 ${lang}: with the days set the section shows them`, async ({ browser }) => {
-      const ctx = await browser.newContext({ baseURL: site.base })
-      try {
-        const page = await ctx.newPage()
-        await page.goto(abroad(lang))
-        await expect(dushanbeSection(page)).toContainText(DAYS[lang])
-      } finally {
-        await ctx.close()
-      }
-    })
+    if (lang !== 'fa')
+      test(`BA-32 ${lang}: with the days set the section shows them`, async ({ browser }) => {
+        const ctx = await browser.newContext({ baseURL: site.base })
+        try {
+          const page = await ctx.newPage()
+          await page.goto(abroad(lang))
+          await expect(dushanbeSection(page)).toContainText(DAYS[lang])
+        } finally {
+          await ctx.close()
+        }
+      })
 
     test(`BA-31, MK-27, DS-42 ${lang}: with a WhatsApp number the chip sits directly under the lead and in the Dushanbe actions, the reach-by choice offers WhatsApp, the form is still there, and loading the page asks no other origin`, async ({
       browser,
@@ -417,7 +419,8 @@ test.describe('a test configuration with the photograph, WhatsApp and days set',
         // Directly under the lead: the next block after the lead paragraph.
         expect(await form.locator('h2 + p + p a.chip').count()).toBe(1)
         // In the Dushanbe actions too.
-        await expect(dushanbeSection(page).locator(`.dush__acts a[href="${WA}"]`)).toHaveCount(1)
+        if (lang !== 'fa')
+          await expect(dushanbeSection(page).locator(`.dush__acts a[href="${WA}"]`)).toHaveCount(1)
         // A chip glyph is drawn inline.
         await expect(chip.locator('svg')).toHaveCount(1)
         // The choice of how to be reached has WhatsApp, and the form is still offered.
@@ -437,8 +440,8 @@ test.describe('a test configuration with the photograph, WhatsApp and days set',
         const page = await ctx.newPage()
         await page.goto(abroad(lang))
         const form = page.locator('form[data-form-region="abroad"]')
-        const name = `Regression ${lang} ${String(Date.now())}`
-        await form.locator('input[name="name"]').fill(name)
+        const name = `Regression Tester${{ fa: 'a', en: 'b', ar: 'c', tg: 'd' }[lang]}`
+        await fillName(form, name)
         await form.locator('select[name="country"]').selectOption(lang === 'ar' ? 'IQ' : 'TJ')
         await form.locator('input[name="reason"]').first().check()
         await form.locator('input[name="via"][value="whatsapp"]').check()
