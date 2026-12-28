@@ -721,6 +721,13 @@ ul.facts > li > span {
     justify-content: start;
   }
 }
+/* (cr-11-T7) with digits of one width the English facts need 20 px more to share the row at 960 px */
+@media (min-width: 60rem) and (max-width: 63.99rem) {
+  .office-strip,
+  .office-strip .facts {
+    column-gap: 32px;
+  }
+}
 /* A photograph with its caption, as wide as its column */
 .shot img {
   width: 100%;
