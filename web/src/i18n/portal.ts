@@ -108,8 +108,6 @@ export interface PortalDict {
     signUpHeading: string
     contactLegend: string
     contactOptional: string
-    tel: string
-    telHint: string
     email: string
     privacy: string
     privacyLink: string
@@ -267,8 +265,6 @@ const fa: PortalDict = {
     signUpHeading: 'ساختن حساب بیمار',
     contactLegend: 'شمارهٔ موبایل یا ایمیل',
     contactOptional: '(دست‌کم یکی)',
-    tel: 'شمارهٔ موبایل',
-    telHint: 'با عددهای فارسی یا انگلیسی، هر طور راحت‌ترید.',
     email: 'ایمیل',
     privacy:
       'با ساختن حساب، یک پرونده به نام شما در مطب باز می‌شود. آنچه می‌نویسید فقط برای نوبت و درمان شما به کار می‌رود و به کسی داده نمی‌شود.',
@@ -501,8 +497,6 @@ const en: PortalDict = {
     signUpHeading: 'Create a patient account',
     contactLegend: 'Mobile number or email',
     contactOptional: '(at least one)',
-    tel: 'Mobile number',
-    telHint: 'In Persian or English digits, as you prefer.',
     email: 'Email',
     privacy:
       'Creating an account opens a record in your name at the office. What you write is used only for your visits and your care, and is not shared.',

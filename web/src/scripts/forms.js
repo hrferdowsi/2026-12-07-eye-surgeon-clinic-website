@@ -81,6 +81,7 @@
       const old = $('footer.foot')
       if (foot && old) old.replaceWith(document.importNode(foot, true))
       setup(next)
+      document.dispatchEvent(new Event('clinic:swap'))
       focus(
         $(
           '[data-focus="summary"], [data-focus="taken"], [data-focus="problem"], [data-focus]',
@@ -127,7 +128,7 @@
     // so nothing they see moves. A refused form opens on the step that needs work.
     const c = chosen()
     const typed = $$('input[type=text], input[type=tel], textarea', details).some(
-      (i) => i.value !== '',
+      (i) => i.value !== i.defaultValue,
     )
     const refused = $('.errsum, [data-focus]', form)
     if (refused || !(c || typed || form.contains(document.activeElement))) {
@@ -193,7 +194,7 @@
   // only; they are put back there into empty fields and dropped from storage at once. Without
   // script the link is a plain link.
   const CARRY = 'booking-carry'
-  const CARRIED = ['first', 'last', 'tel', 'patient_no']
+  const CARRIED = ['first', 'last', 'tel_country', 'tel_cc', 'tel', 'patient_no']
   const store = () => {
     try {
       return sessionStorage
@@ -209,7 +210,7 @@
       link.addEventListener('click', () => {
         const kept = {}
         CARRIED.forEach((n) => {
-          const i = $(`input[name=${n}]`, form)
+          const i = $(`[name=${n}]`, form)
           if (i && i.value !== '') kept[n] = i.value
         })
         try {
@@ -229,8 +230,9 @@
     }
     if (!kept || typeof kept !== 'object') return
     CARRIED.forEach((n) => {
-      const i = $(`input[name=${n}]`, form)
-      if (i && i.value === '' && typeof kept[n] === 'string') i.value = kept[n].slice(0, 200)
+      const i = $(`[name=${n}]`, form)
+      if (i && (i.value === '' || /^tel_/.test(n)) && typeof kept[n] === 'string')
+        i.value = kept[n].slice(0, 200)
     })
   }
 

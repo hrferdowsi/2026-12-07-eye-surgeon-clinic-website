@@ -1,6 +1,27 @@
 // English strings of the dynamic pages. Wording from design/mockups/booking.en.html,
 // abroad.en.html and the design spec's "Booking" and "Booking states" tables.
 import type { FormsDict, NameErrors } from './forms-types.js'
+import { phoneErrors, phoneWords } from './phone.js'
+
+/** content/messages.md, "The phone field in three parts"; `whole` and `mobile` are not among its
+ *  rows (cr-11-T17). */
+const phone = phoneWords({
+  legend: 'Phone number',
+  labels: ['Country', 'Country code', 'Number'],
+  iran: 'For example 0912 000 1234',
+  elsewhere: 'Enter the number without the country code.',
+  choose: 'Choose',
+  other: 'Another country',
+  sep: ', ',
+  digits: 'Digits only.',
+  noCode: 'Enter the country code, for example 98.',
+  country: 'Choose the country.',
+  noNumber: 'Enter the number.',
+  whole: 'Enter the full number.',
+  mobile: 'Enter the full mobile number.',
+  unknown: 'We do not know this country code. Check it, or call the office: {phone}',
+  mismatch: 'The country and the country code do not match. Check both.',
+})
 
 /** (cr-11-T16) content/messages.md, "Names (cr-11-3)"; the length is not among its rows. */
 export const names: NameErrors = {
@@ -21,10 +42,6 @@ const reason = {
   invalid: 'Choose a reason for the visit.',
 }
 const note = { too_long: 'The note is longer than 300 characters.' }
-const tel = {
-  required: 'Write the full phone number, for example 0912 000 1234.',
-  invalid: 'Write the full phone number, for example 0912 000 1234.',
-}
 const consent = (what: string) => ({
   required: `${what}, you need to agree to how your details are kept.`,
 })
@@ -50,6 +67,7 @@ export const formsEn: FormsDict = {
     privacy: (m) =>
       `What you write is used only by the office for your visit and your care, and is not shared. If you do not come, it is deleted ${m} months after the date of the visit; if you come, it stays in your patient record at the office. To have it deleted sooner, phone the office.`,
   },
+  phone,
   person: {
     patient: ["Patient's first name", "Patient's last name"],
     own: ['First name', 'Last name'],
@@ -80,9 +98,7 @@ export const formsEn: FormsDict = {
     detailsHeading: 'Patient details',
     yourTime: 'Your time:',
     changeTime: 'Change the time',
-    mobile: 'Mobile number',
-    mobileHint:
-      'For example 0912 000 1234. A number from another country starts with + and its country code. The office calls this number only if the time has to change.',
+    mobileMore: 'The office calls this number only if the time has to change.',
     child: 'Is this visit for a child?',
     yes: 'Yes',
     no: 'No',
@@ -132,8 +148,6 @@ export const formsEn: FormsDict = {
   request: {
     heading: 'Ask to be called',
     lead: 'Leave your number.',
-    phone: 'Phone number',
-    phoneHint: 'For example 0912 000 1234',
     days: 'Which days suit you?',
     send: 'Send the request',
     sending: 'Sending…',
@@ -193,10 +207,7 @@ export const formsEn: FormsDict = {
     otherCountry: 'Another country',
     whichCountry: 'Which country?',
     ifNotListed: '(if it is not in the list)',
-    phone: 'Phone number with country code',
-    phoneHint: 'Start with + and your country code.',
-    phoneHintCall:
-      'Start with + and your country code. The office reaches you by a phone call to this number.',
+    phoneMore: 'The office reaches you by a phone call to this number.',
     via: 'How should the office reach you?',
     ways: { call: 'Phone call', whatsapp: 'WhatsApp', email: 'Email' },
     email: 'Email address',
@@ -221,10 +232,7 @@ export const formsEn: FormsDict = {
     booking: {
       slot: { required: 'Choose a time.', invalid: 'Choose a time.' },
       ...names,
-      tel: {
-        required: 'Write the full mobile number, for example 0912 000 1234.',
-        invalid: 'Write the full mobile number, for example 0912 000 1234.',
-      },
+      ...phoneErrors(phone, true),
       child: { required: 'Say whether this visit is for a child.' },
       age: {
         required: "Write the child's age in years.",
@@ -238,7 +246,13 @@ export const formsEn: FormsDict = {
       note,
       consent: consent('To book'),
     },
-    request: { ...names, tel, reason, note, consent: consent('To send the request') },
+    request: {
+      ...names,
+      ...phoneErrors(phone),
+      reason,
+      note,
+      consent: consent('To send the request'),
+    },
     abroad: {
       ...names,
       country: {
@@ -250,10 +264,7 @@ export const formsEn: FormsDict = {
         too_short: 'Write the full name of the country.',
         too_long: 'The country name is longer than 60 characters.',
       },
-      tel: {
-        required: 'Write the number with + and your country code.',
-        invalid: 'Write the number with + and your country code.',
-      },
+      ...phoneErrors(phone, true),
       via: {
         required: 'Choose how the office should reach you.',
         invalid: 'Choose how the office should reach you.',
@@ -265,12 +276,9 @@ export const formsEn: FormsDict = {
     },
     check: {
       ref: { required: 'Write the reference.', invalid: 'The reference has eight digits.' },
-      tel: {
-        required: 'Write the mobile number.',
-        invalid: 'Write the full mobile number, for example 0912 000 1234.',
-      },
+      ...phoneErrors(phone),
     },
-    signup: { ...names },
+    signup: { ...names, ...phoneErrors(phone, true) },
   },
   fieldFallback: 'Check this field again.',
   errorPage: {

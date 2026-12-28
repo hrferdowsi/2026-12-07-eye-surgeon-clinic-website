@@ -204,3 +204,12 @@ export const pageTextAr: PageText = {
     `العنوان والهاتف والأيام والساعات والخريطة والطريق إلى عيادة ${name}.`,
   clinicName: (name) => `عيادة ${name}`,
 }
+
+/** (cr-11-T17; content-and-config.md, "Country names"; manager's decision 31) The everyday names of
+ *  four countries, in place of the platform's long forms, wherever a country is named. */
+export const countryNamesAr: Readonly<Record<string, string>> = {
+  SA: 'السعودية',
+  AE: 'الإمارات',
+  HK: 'هونغ كونغ',
+  MO: 'ماكاو',
+}

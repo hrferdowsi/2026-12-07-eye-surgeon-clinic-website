@@ -22,6 +22,8 @@ export interface FormCtx {
   prefix: string
   values: FormValues
   errors: readonly FieldError[]
+  /** (cr-11-T17) The office's number, on a form whose refusals may name it. */
+  phone?: { text: string; href: string }
 }
 
 export const fieldId = (f: FormCtx, field: FieldName) => `${f.prefix}-${field}`
@@ -40,6 +42,28 @@ export function values(f: FormCtx, field: FieldName): string[] {
 export function errorText(f: FormCtx, error: FieldError): string {
   const t = dict(f.lang).forms
   return t.errors[f.form][error.field]?.[error.code] ?? t.fieldFallback
+}
+
+/** The same sentence with the office's number in it whole, left to right; a link where `link`. */
+export function ErrorWords({
+  f,
+  e,
+  link = false,
+}: {
+  f: FormCtx
+  e: FieldError
+  link?: boolean
+}): ReactNode {
+  const [before = '', after] = errorText(f, e).split('{phone}')
+  if (after === undefined || f.phone === undefined) return before
+  const number = <bdi dir="ltr">{f.phone.text}</bdi>
+  return (
+    <>
+      {before}
+      {link ? <a href={f.phone.href}>{number}</a> : number}
+      {after}
+    </>
+  )
 }
 
 export function errorOf(f: FormCtx, field: FieldName): FieldError | undefined {
@@ -71,7 +95,9 @@ export function ErrorSummary({ f }: { f: FormCtx }): ReactElement | null {
       <ul>
         {f.errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${fieldId(f, e.field)}`}>{errorText(f, e)}</a>
+            <a href={`#${fieldId(f, e.field)}`}>
+              <ErrorWords f={f} e={e} />
+            </a>
           </li>
         ))}
       </ul>

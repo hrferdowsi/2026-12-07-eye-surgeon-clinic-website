@@ -34,7 +34,10 @@ beforeAll(async () => {
 
 const page = (variant: (typeof VARIANTS)[number], path: string) =>
   readFileSync(join(builds[variant].dir, 'public', path, 'index.html'), 'utf8')
-const options = (html: string) => [...html.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1])
+/** The list of the country the visitor lives in; the phone field has a list of its own. */
+const homeList = (html: string) => /<select[^>]*name="country".*?<\/select>/s.exec(html)?.[0] ?? ''
+const options = (html: string) =>
+  [...homeList(html).matchAll(/<option value="([^"]*)"/g)].map((m) => m[1])
 
 describe('the page for patients abroad', () => {
   it('R15: by default the form has no email field and no choice of way', () => {
@@ -154,7 +157,9 @@ describe('the page for patients abroad', () => {
 
   it('S6: countries are named in the page’s language and sorted by that name', () => {
     const names = [
-      ...page('sample', '/en/abroad/').matchAll(/<option value="[A-Z]{2}">([^<]*)</g),
+      ...homeList(page('sample', '/en/abroad/')).matchAll(
+        /<option value="[A-Z]{2}"[^>]*>([^<]*)</g,
+      ),
     ].map((m) => m[1] ?? '')
     expect(names).toContain('Germany')
     expect([...names].sort((a, b) => new Intl.Collator('en').compare(a, b))).toEqual(names)

@@ -1,7 +1,13 @@
 // The request to be called (design-spec S11, S12, F5; states 05, 06, 08, 14): the form on the
 // booking page, the page that holds only that form (a refused send), the request-received page,
 // and the notices forms.js takes from the page's templates (openapi.yaml rule 11).
-import { paths, type FormState, type Lang, type RequestDoneVM } from '@clinic/shared/core'
+import {
+  paths,
+  type FormState,
+  type Lang,
+  type PhoneOpensVM,
+  type RequestDoneVM,
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Sketch } from '../components/drawings.js'
 import {
@@ -10,7 +16,6 @@ import {
   DangerNotice,
   ErrorSummary,
   NoteField,
-  TextField,
   Token,
   Trap,
   type Choice,
@@ -19,6 +24,7 @@ import {
 import { languagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { EnglishName, NamePair } from '../components/name-pair.js'
+import { PhoneField, officePhone } from '../components/phone-field.js'
 import { formatPhone, hoursLine, officeDays, telHref } from '../format.js'
 import { referenceLabel } from '../format-time.js'
 import { coreDict, dict } from '../i18n/index.js'
@@ -85,10 +91,12 @@ export function RequestForm({
   ctx,
   form,
   back,
+  opens,
 }: {
   ctx: DynamicContext
   form: FormState<'failed' | 'switched_off'>
   back: boolean
+  opens?: PhoneOpensVM | undefined
 }): ReactElement {
   // The call request: Persian and English only (R43, manager decision 5; routes, cr-2-T9).
   const { config } = ctx
@@ -100,6 +108,7 @@ export function RequestForm({
     prefix: 'r',
     values: form.values,
     errors: form.errors,
+    phone: officePhone(config, lang),
   }
   return (
     <form
@@ -115,15 +124,7 @@ export function RequestForm({
       {form.problem === 'failed' ? <FailedNotice ctx={ctx} /> : null}
       <NamePair f={f} />
       <EnglishName f={f} />
-      <TextField
-        f={f}
-        field="tel"
-        label={t.request.phone}
-        hint={t.request.phoneHint}
-        kind="tel"
-        autoComplete="tel"
-        className="input input--tel"
-      />
+      <PhoneField f={f} config={config} opens={opens} />
       <ChoiceGroup
         f={f}
         field="reason"
@@ -161,10 +162,12 @@ export function RequestSection({
   ctx,
   form,
   back = true,
+  opens,
 }: {
   ctx: DynamicContext
   form: FormState<'failed' | 'switched_off'>
   back?: boolean
+  opens?: PhoneOpensVM | undefined
 }): ReactElement {
   const { config } = ctx
   const lang = coreLang(ctx.lang)
@@ -180,7 +183,7 @@ export function RequestSection({
           <a href={paths.abroad(lang)}>{config.booking.abroad_pointer[lang]}</a>
         </p>
       ) : null}
-      <RequestForm ctx={ctx} form={form} back={back} />
+      <RequestForm ctx={ctx} form={form} back={back} opens={opens} />
     </section>
   )
 }
@@ -232,13 +235,15 @@ export function FormNotices({ ctx }: { ctx: DynamicContext }): ReactElement {
 export function RequestFormPage({
   ctx,
   form,
+  opens,
 }: {
   ctx: DynamicContext
   form: FormState<'failed' | 'switched_off'>
+  opens?: PhoneOpensVM | undefined
 }): ReactElement {
   return (
     <>
-      <RequestSection ctx={ctx} form={form} back={false} />
+      <RequestSection ctx={ctx} form={form} back={false} opens={opens} />
       <FormNotices ctx={ctx} />
     </>
   )

@@ -19,7 +19,8 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
-import type { FormCtx } from '../../components/form-parts.js'
+import { ErrorWords, type FormCtx } from '../../components/form-parts.js'
+import { PhoneField, officePhone } from '../../components/phone-field.js'
 import { EnglishName, NamePair } from '../../components/name-pair.js'
 import { formatPhone } from '../../format.js'
 import {
@@ -32,6 +33,7 @@ import {
   otherLang,
   type PortalCtx,
 } from '../../components/portal-chrome.js'
+import { dict } from '../../i18n/index.js'
 import { portalDict, type PortalDict } from '../../i18n/portal.js'
 import { Notice } from '../../components/notice.js'
 
@@ -298,6 +300,8 @@ const FIELD_ID: Partial<Record<FieldName, string>> = {
   last: 'u-last',
   first_en: 'u-first_en',
   last_en: 'u-last_en',
+  tel_country: 'u-tel_country',
+  tel_cc: 'u-tel_cc',
   tel: 'u-tel',
   email: 'u-mail',
   consent: 'u-consent',
@@ -313,7 +317,14 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
     const v = f.values[k]
     return typeof v === 'string' ? v : ''
   }
-  const names: FormCtx = { lang, form: 'signup', prefix: 'u', values: f.values, errors: f.errors }
+  const names: FormCtx = {
+    lang,
+    form: 'signup',
+    prefix: 'u',
+    values: f.values,
+    errors: f.errors,
+    phone: officePhone(ctx.config, lang),
+  }
   // A8: neither given is one sentence for the group, not one per field.
   const neither = errorOf(e, 'tel')?.code === 'required' && errorOf(e, 'email')?.code === 'required'
   const summary = f.errors.filter((x) => !(neither && x.field === 'email'))
@@ -351,7 +362,14 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
               <ul>
                 {summary.map((x) => (
                   <li key={x.field}>
-                    <a href={`#${FIELD_ID[x.field] ?? ''}`}>{errorText(e, x)}</a>
+                    <a href={`#${FIELD_ID[x.field] ?? ''}`}>
+                      {/* the phone's refusals are its own words, on every form the same */}
+                      {!neither && x.field.startsWith('tel') ? (
+                        <ErrorWords f={names} e={x} />
+                      ) : (
+                        errorText(e, x)
+                      )}
+                    </a>
                   </li>
                 ))}
               </ul>
@@ -372,18 +390,13 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
             <legend className="label">
               {a.contactLegend} <span className="optional">{a.contactOptional}</span>
             </legend>
-            <TextInput
-              id="u-tel"
-              name="tel"
-              label={a.tel}
-              e={e}
-              value={val('tel')}
-              type="tel"
-              autoComplete="tel"
-              hint={a.telHint}
-              small
-              ltr
-              {...(neither ? { describedBy: 'u-contact-e' } : {})}
+            <PhoneField
+              f={neither ? { ...names, errors: [] } : names}
+              config={ctx.config}
+              opens={vm.phoneCountry}
+              mark={dict(lang).forms.booking.optional}
+              optional
+              describe={neither ? 'u-contact-e' : undefined}
             />
             <TextInput
               id="u-mail"

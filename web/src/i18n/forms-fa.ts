@@ -1,6 +1,27 @@
 // Persian strings of the dynamic pages (R2: ی and ک, half-spaces). Wording from
 // design/mockups/booking.fa.html and booking-states.fa.html.
 import type { FormsDict, NameErrors } from './forms-types.js'
+import { phoneErrors, phoneWords } from './phone.js'
+
+/** content/messages.md, "The phone field in three parts"; `whole` and `mobile` are not among its
+ *  rows (cr-11-T17). */
+const phone = phoneWords({
+  legend: 'شمارهٔ تماس',
+  labels: ['کشور', 'کد کشور', 'شماره'],
+  iran: 'مثل ۰۹۱۲۰۰۰۱۲۳۴',
+  elsewhere: 'شماره را بدون کد کشور بنویسید.',
+  choose: 'انتخاب کنید',
+  other: 'کشور دیگر',
+  sep: '، ',
+  digits: 'اینجا فقط عدد بنویسید.',
+  noCode: 'کد کشور را بنویسید، مثل ۹۸.',
+  country: 'کشور را انتخاب کنید.',
+  noNumber: 'شماره را بنویسید.',
+  whole: 'شماره را کامل بنویسید.',
+  mobile: 'شمارهٔ موبایل را کامل بنویسید.',
+  unknown: 'این کد کشور را نمی‌شناسیم. آن را بررسی کنید یا با مطب تماس بگیرید: {phone}',
+  mismatch: 'کشور و کد کشور با هم نمی‌خوانند. هر دو را بررسی کنید.',
+})
 
 /** (cr-11-T16) content/messages.md, "Names (cr-11-3)"; the length is not among its rows. */
 export const names: NameErrors = {
@@ -29,10 +50,6 @@ export const names: NameErrors = {
 }
 const reason = { required: 'علت مراجعه را انتخاب کنید.', invalid: 'علت مراجعه را انتخاب کنید.' }
 const note = { too_long: 'توضیح بیش از ۳۰۰ حرف است.' }
-const tel = {
-  required: 'شمارهٔ تماس را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-  invalid: 'شمارهٔ تماس را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-}
 const consent = (what: string) => ({
   required: `برای ${what}، موافقت با شیوهٔ نگهداری اطلاعات لازم است.`,
 })
@@ -58,6 +75,7 @@ export const formsFa: FormsDict = {
     privacy: (m) =>
       `آنچه می‌نویسید فقط برای نوبت و درمان شما در مطب به کار می‌رود و به کسی داده نمی‌شود. اگر به مطب نیایید، ${m} ماه پس از تاریخ نوبت پاک می‌شود؛ اگر بیایید، در پروندهٔ شما در مطب می‌ماند. برای پاک‌شدن زودتر، با مطب تماس بگیرید.`,
   },
+  phone,
   person: {
     patient: ['نام بیمار', 'نام خانوادگی بیمار'],
     own: ['نام', 'نام خانوادگی'],
@@ -93,8 +111,7 @@ export const formsFa: FormsDict = {
     detailsHeading: 'مشخصات بیمار',
     yourTime: 'نوبت شما:',
     changeTime: 'تغییر زمان',
-    mobile: 'شمارهٔ موبایل',
-    mobileHint: 'مثل ۰۹۱۲۰۰۰۱۲۳۴. مطب فقط اگر زمان نوبت باید تغییر کند با این شماره تماس می‌گیرد.',
+    mobileMore: 'مطب فقط اگر زمان نوبت باید تغییر کند با این شماره تماس می‌گیرد.',
     child: 'این نوبت برای کودک است؟',
     yes: 'بله',
     no: 'خیر',
@@ -144,8 +161,6 @@ export const formsFa: FormsDict = {
   request: {
     heading: 'درخواست تماس',
     lead: 'شماره‌تان را بگذارید.',
-    phone: 'شمارهٔ تماس',
-    phoneHint: 'مثل ۰۹۱۲۰۰۰۱۲۳۴',
     days: 'کدام روزها برای شما بهتر است؟',
     send: 'فرستادن درخواست تماس',
     sending: 'در حال فرستادن…',
@@ -205,10 +220,7 @@ export const formsFa: FormsDict = {
     otherCountry: 'کشور دیگر',
     whichCountry: 'کدام کشور؟',
     ifNotListed: '(اگر در فهرست نیست)',
-    phone: 'شمارهٔ تلفن با کد کشور',
-    phoneHint: 'با + و کد کشور شروع کنید.',
-    phoneHintCall:
-      'با + و کد کشور شروع کنید. مطب با تماس تلفنی به این شماره با شما در ارتباط خواهد بود.',
+    phoneMore: 'مطب با تماس تلفنی به این شماره با شما در ارتباط خواهد بود.',
     via: 'مطب چطور با شما تماس بگیرد؟',
     ways: { call: 'تماس تلفنی', whatsapp: 'واتس‌اپ', email: 'ایمیل' },
     email: 'نشانی ایمیل',
@@ -232,10 +244,7 @@ export const formsFa: FormsDict = {
     booking: {
       slot: { required: 'یک زمان انتخاب کنید.', invalid: 'یک زمان انتخاب کنید.' },
       ...names,
-      tel: {
-        required: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-        invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-      },
+      ...phoneErrors(phone, true),
       child: { required: 'بنویسید این نوبت برای کودک است یا نه.' },
       age: { required: 'سن کودک را به سال بنویسید.', invalid: 'سن کودک را به سال بنویسید.' },
       // (cr-8, R71; proposal)
@@ -244,7 +253,7 @@ export const formsFa: FormsDict = {
       note,
       consent: consent('گرفتن نوبت'),
     },
-    request: { ...names, tel, reason, note, consent: consent('فرستادن درخواست') },
+    request: { ...names, ...phoneErrors(phone), reason, note, consent: consent('فرستادن درخواست') },
     abroad: {
       ...names,
       country: { required: 'کشور را انتخاب کنید.', invalid: 'کشور را انتخاب کنید.' },
@@ -253,10 +262,7 @@ export const formsFa: FormsDict = {
         too_short: 'نام کشور را کامل بنویسید.',
         too_long: 'نام کشور بیش از ۶۰ حرف است.',
       },
-      tel: {
-        required: 'شماره را با + و کد کشور بنویسید.',
-        invalid: 'شماره را با + و کد کشور بنویسید.',
-      },
+      ...phoneErrors(phone, true),
       via: { required: 'یک راه تماس انتخاب کنید.', invalid: 'یک راه تماس انتخاب کنید.' },
       email: { required: 'نشانی ایمیل را بنویسید.', invalid: 'نشانی ایمیل را کامل بنویسید.' },
       reason,
@@ -265,12 +271,9 @@ export const formsFa: FormsDict = {
     },
     check: {
       ref: { required: 'کد پیگیری را بنویسید.', invalid: 'کد پیگیری هشت رقم است.' },
-      tel: {
-        required: 'شمارهٔ موبایل را بنویسید.',
-        invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
-      },
+      ...phoneErrors(phone),
     },
-    signup: { ...names },
+    signup: { ...names, ...phoneErrors(phone, true) },
   },
   fieldFallback: 'این خانه را دوباره ببینید.',
   errorPage: {

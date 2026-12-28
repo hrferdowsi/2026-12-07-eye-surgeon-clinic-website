@@ -38,6 +38,7 @@ import {
 import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { EnglishName, NamePair } from '../components/name-pair.js'
+import { PhoneField, officePhone } from '../components/phone-field.js'
 import { AgeLine } from '../components/reading.js'
 import { digits, formatPhone, telHref } from '../format.js'
 import { dayLabel, slotLabel, timeLabel, weekRange } from '../format-time.js'
@@ -367,7 +368,14 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
   const { lang, config } = ctx
   const t = dict(lang).forms.booking
   const b = vm.booking
-  const f: FormCtx = { lang, form: 'booking', prefix: 'b', values: b.values, errors: b.errors }
+  const f: FormCtx = {
+    lang,
+    form: 'booking',
+    prefix: 'b',
+    values: b.values,
+    errors: b.errors,
+    phone: officePhone(config, lang),
+  }
   const chosen = value(f, 'slot')
   const chosenSlot = vm.weeks
     .flatMap((w) => w.days.flatMap((d) => d.slots))
@@ -454,15 +462,7 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
         </p>
         <NamePair f={f} />
         <EnglishName f={f} />
-        <TextField
-          f={f}
-          field="tel"
-          label={t.mobile}
-          hint={t.mobileHint}
-          kind="tel"
-          autoComplete="tel"
-          className="input input--tel"
-        />
+        <PhoneField f={f} config={config} opens={vm.phoneCountry} more={t.mobileMore} />
         {w === undefined ? null : (
           <TextField
             f={f}
@@ -615,7 +615,7 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
           </Notice>
           {/* R43, DS-23: Arabic and Tajik pages show the way to the contact page instead. */}
           {isCoreLang(lang) ? (
-            <RequestSection ctx={ctx} form={vm.request} />
+            <RequestSection ctx={ctx} form={vm.request} opens={vm.phoneCountry} />
           ) : (
             <>
               <AbroadRoute ctx={ctx} />
@@ -651,7 +651,9 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
             <AbroadRoute ctx={ctx} />
           )}
           <CallLine ctx={ctx} />
-          {isCoreLang(lang) ? <RequestSection ctx={ctx} form={vm.request} /> : null}
+          {isCoreLang(lang) ? (
+            <RequestSection ctx={ctx} form={vm.request} opens={vm.phoneCountry} />
+          ) : null}
         </>
       )}
       <FormNotices ctx={ctx} />

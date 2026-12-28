@@ -2,10 +2,30 @@
 // check and abroad form". Machine-written: under the native-speaker review gate with ar.ts.
 // The call request's own strings are "Not used" (R43, manager decision 5) and are not here.
 import type { KeyFormsDict, NameErrors } from './forms-types.js'
+import { phoneErrors, phoneWords } from './phone.js'
 
 /** MK-14: the example number in the visitor's likely form (Iraq), a dummy number. The left-to-
  *  right mark keeps "+" before the digits inside Arabic text. */
-export const PHONE_EXAMPLE_AR = `${String.fromCharCode(0x200e)}+964 770 000 1234`
+
+/** content/messages.md, "The phone field in three parts"; `whole` and `mobile` are not among its
+ *  rows (cr-11-T17). */
+const phone = phoneWords({
+  legend: 'رقم الهاتف',
+  labels: ['البلد', 'رمز البلد', 'الرقم'],
+  iran: 'مثلًا 0912 000 1234',
+  elsewhere: 'اكتب الرقم دون رمز البلد.',
+  choose: 'اختر',
+  other: 'بلد آخر',
+  sep: '، ',
+  digits: 'أرقام فقط.',
+  noCode: 'اكتب رمز البلد، مثلًا 98.',
+  country: 'اختر البلد.',
+  noNumber: 'اكتب الرقم.',
+  whole: 'اكتب الرقم كاملًا.',
+  mobile: 'اكتب رقم الهاتف المحمول كاملًا.',
+  unknown: 'لا نعرف رمز البلد هذا. تحقّق منه أو اتصل بالعيادة: {phone}',
+  mismatch: 'البلد ورمز البلد غير متطابقين. تحقّق من الاثنين.',
+})
 
 /** (cr-11-T16) content/messages.md, "Names (cr-11-3)"; the length is not among its rows. */
 export const names: NameErrors = {
@@ -23,11 +43,10 @@ export const names: NameErrors = {
 }
 const reason = { required: 'اختر سبب الزيارة.', invalid: 'اختر سبب الزيارة.' }
 const note = { too_long: 'الملاحظة أطول من 300 حرف.' }
-const telLine = `اكتب رقم الهاتف كاملًا مع + ورمز البلد، مثلًا ${PHONE_EXAMPLE_AR}.`
-const tel = { required: telLine, invalid: telLine }
 const consent = (what: string) => ({ required: `${what}، عليك الموافقة على طريقة حفظ بياناتك.` })
 
 export const formsAr: KeyFormsDict = {
+  phone,
   person: {
     patient: ['اسم المريض', 'اسم عائلة المريض'],
     own: ['الاسم', 'اسم العائلة'],
@@ -58,8 +77,7 @@ export const formsAr: KeyFormsDict = {
     detailsHeading: 'بيانات المريض',
     yourTime: 'وقتك:',
     changeTime: 'تغيير الوقت',
-    mobile: 'رقم الهاتف المحمول',
-    mobileHint: `ابدأ بـ + ورمز بلدك، مثلًا ${PHONE_EXAMPLE_AR}. لا تتصل العيادة بهذا الرقم إلا إذا اضطرت إلى تغيير الوقت.`,
+    mobileMore: 'لا تتصل العيادة بهذا الرقم إلا إذا اضطرت إلى تغيير الوقت.',
     child: 'هل الزيارة لطفل؟',
     yes: 'نعم',
     no: 'لا',
@@ -156,9 +174,7 @@ export const formsAr: KeyFormsDict = {
     otherCountry: 'بلد آخر',
     whichCountry: 'أي بلد؟',
     ifNotListed: '(إذا لم يكن في القائمة)',
-    phone: 'رقم الهاتف مع رمز البلد',
-    phoneHint: `ابدأ بـ + ورمز بلدك، مثلًا ${PHONE_EXAMPLE_AR}.`,
-    phoneHintCall: `ابدأ بـ + ورمز بلدك، مثلًا ${PHONE_EXAMPLE_AR}. تتواصل العيادة معك باتصال هاتفي على هذا الرقم.`,
+    phoneMore: 'تتواصل العيادة معك باتصال هاتفي على هذا الرقم.',
     via: 'كيف تتواصل العيادة معك؟',
     ways: { call: 'اتصال هاتفي', whatsapp: 'واتساب', email: 'بريد إلكتروني' },
     email: 'عنوان البريد الإلكتروني',
@@ -182,14 +198,14 @@ export const formsAr: KeyFormsDict = {
     booking: {
       slot: { required: 'اختر وقتًا.', invalid: 'اختر وقتًا.' },
       ...names,
-      tel,
+      ...phoneErrors(phone, true),
       child: { required: 'حدّد ما إذا كانت الزيارة لطفل.' },
       age: { required: 'اكتب عمر الطفل بالسنوات.', invalid: 'اكتب عمر الطفل بالسنوات.' },
       reason,
       note,
       consent: consent('للحجز'),
     },
-    request: { ...names, tel, reason, note, consent: consent('لإرسال الطلب') },
+    request: { ...names, ...phoneErrors(phone), reason, note, consent: consent('لإرسال الطلب') },
     abroad: {
       ...names,
       country: { required: 'اختر البلد الذي تعيش فيه.', invalid: 'اختر البلد الذي تعيش فيه.' },
@@ -198,7 +214,7 @@ export const formsAr: KeyFormsDict = {
         too_short: 'اكتب اسم البلد كاملًا.',
         too_long: 'اسم البلد أطول من 60 حرفًا.',
       },
-      tel,
+      ...phoneErrors(phone, true),
       via: { required: 'اختر كيف تتواصل العيادة معك.', invalid: 'اختر كيف تتواصل العيادة معك.' },
       email: { required: 'اكتب بريدك الإلكتروني.', invalid: 'اكتب البريد الإلكتروني كاملًا.' },
       reason,
@@ -207,9 +223,9 @@ export const formsAr: KeyFormsDict = {
     },
     check: {
       ref: { required: 'اكتب رقم الحجز.', invalid: 'رقم الحجز من ثمانية أرقام.' },
-      tel,
+      ...phoneErrors(phone),
     },
-    signup: { ...names },
+    signup: { ...names, ...phoneErrors(phone, true) },
   },
   fieldFallback: 'تحقّق من هذه الخانة مرة أخرى.',
   errorPage: {

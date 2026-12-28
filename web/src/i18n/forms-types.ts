@@ -3,6 +3,7 @@
 // design spec's "Booking" and "Booking states" tables. Sentences that carry a configured value
 // take it as a parameter; the value itself comes from SiteConfig.
 import type { FieldErrorCode, FieldName, HeardFrom } from '@clinic/shared/core'
+import type { PhoneWords } from './phone.js'
 
 export type FormName = 'booking' | 'request' | 'abroad' | 'check' | 'signup'
 
@@ -50,6 +51,7 @@ export interface FormsDict {
   /** (cr-8-T20) absent on the Arabic and Tajik pages */
   cr8?: Cr8BookingWords
   person: PersonWords
+  phone: PhoneWords
   booking: {
     title: string
     heading: string
@@ -76,8 +78,8 @@ export interface FormsDict {
     detailsHeading: string
     yourTime: string
     changeTime: string
-    mobile: string
-    mobileHint: string
+    /** After the phone's hint (cr-11-T17). */
+    mobileMore: string
     child: string
     yes: string
     no: string
@@ -116,8 +118,6 @@ export interface FormsDict {
   request: {
     heading: string
     lead: string
-    phone: string
-    phoneHint: string
     days: string
     send: string
     sending: string
@@ -179,9 +179,8 @@ export interface FormsDict {
     otherCountry: string
     whichCountry: string
     ifNotListed: string
-    phone: string
-    phoneHint: string
-    phoneHintCall: string
+    /** After the phone's hint, when a call is the only way (cr-11-T17). */
+    phoneMore: string
     via: string
     ways: { call: string; whatsapp: string; email: string }
     email: string

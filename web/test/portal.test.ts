@@ -277,6 +277,9 @@ describe('cr-8-T7: the account pages', () => {
       'form_token',
       'last',
       'tel',
+      'tel_cc',
+      'tel_country',
+      'tel_was',
     ])
     expect(names(formAt(page('fa', 'password-first'), '/password/'))).toEqual([
       'again',
@@ -350,7 +353,7 @@ describe('cr-8-T7: the account pages', () => {
     expect(taken).toMatch(/id="u-last"[^>]*aria-invalid="true"/)
     const neither = page('en', 'signup-neither')
     expect(neither.match(/Write a mobile number or an email; one is enough\./g)).toHaveLength(2)
-    expect(neither).toMatch(/id="u-tel"[^>]*aria-describedby="u-tel-h u-contact-e"/)
+    expect(neither).toMatch(/id="u-tel"[^>]*aria-describedby="u-tel-h u-tel-s u-contact-e"/)
     expect(neither).toMatch(/id="u-mail"[^>]*aria-describedby="u-contact-e"/)
   })
 

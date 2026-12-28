@@ -26,7 +26,6 @@ const NOT_USED: Record<'ar' | 'tg', string[]> = {
   ar: ['اطلب اتصالًا', 'اترك رقمك'],
   tg: ['Дархости занг', 'Рақами худро гузоред'],
 }
-const EXAMPLE: Record<'ar' | 'tg', string> = { ar: '+964 770 000 1234', tg: '+992 90 000 1234' }
 const MONTHS = { ar: JALALI_MONTHS_AR, tg: JALALI_MONTHS_TG }
 
 for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
@@ -94,15 +93,6 @@ for (const lang of ['ar', 'tg'] as const) {
     expect(Object.values(dict(lang).weekdays).some((d) => legend.toLowerCase().includes(d))).toBe(
       true,
     )
-  })
-
-  test(`MK-14, BA-11: the ${lang} booking phone hint shows ${EXAMPLE[lang]} reading left to right`, async ({
-    page,
-  }) => {
-    await settled(page, state(lang, 'booking'))
-    const bdi = page.locator('#b-tel-h bdi[dir="ltr"]')
-    await expect(bdi).toHaveCount(1)
-    expect(((await bdi.textContent()) ?? '').replace('‎', '')).toBe(EXAMPLE[lang])
   })
 
   test(`BA-13, DS-24, DS-22: the ${lang} ticket gives the Gregorian date and time with the Tehran-time label in bold, the Jalali date from the dictionary, the address once and the office's language after the number`, async ({

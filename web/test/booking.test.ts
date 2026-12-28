@@ -145,7 +145,7 @@ describe('forms against the contract', () => {
     expect(html.indexOf('class="errsum')).toBeLessThan(html.indexOf('name="slot"'))
     expect(html).toContain('Complete 3 things')
     expect(html).toMatch(
-      /id="b-tel"[^>]*aria-invalid="true"[^>]*aria-describedby="b-tel-h b-tel-e"/,
+      /id="b-tel"[^>]*aria-invalid="true"[^>]*aria-describedby="b-tel-h b-tel-s b-tel-e"/,
     )
     expect(html).toContain('<a href="#b-age">Write the child&#x27;s age in years.</a>')
   })

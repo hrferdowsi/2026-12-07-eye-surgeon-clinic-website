@@ -5,6 +5,7 @@ import type {
   BookingPageVM,
   CheckVM,
   ErrorVM,
+  FieldError,
   FieldName,
   FormValues,
   FormState,
@@ -27,6 +28,8 @@ export const PERSON = {
   fa: { first: 'مریم', last: 'نمونه' },
   en: { first: 'Sample', last: 'Parent' },
 } as const
+
+const OMAN = { tel_was: 'IR', tel_country: 'OM', tel_cc: '968', tel: '9000 0011' } as const
 
 /** What was sent, as a refused form gets it back: never the token or the trap (shared-types.ts). */
 function sent(body: Readonly<Record<string, string | readonly string[]>>): FormValues {
@@ -87,6 +90,14 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
   const ticket = fixtureTicket(config)
   const pair = { ref: REFERENCE, tel: PHONES.mobile }
   const check = (vm: CheckVM) => (r: Renderer, lang: Lang) => r.check(vm, lang)
+  /** (cr-11-T17) A phone as the three-part field sends it, with a refusal beside one part. */
+  const phone = (country: string, cc: string, tel: string, error?: FieldError) =>
+    book(
+      booking({
+        values: { ...filled, tel_was: 'IR', tel_country: country, tel_cc: cc, tel },
+        errors: error === undefined ? [] : [error],
+      }),
+    )
   const req = (vm: RequestFormVM) => (r: Renderer, lang: Lang) => r.requestForm(vm, lang)
   const done = (vm: RequestDoneVM) => (r: Renderer, lang: Lang) => r.requestDone(vm, lang)
   const err = (vm: ErrorVM) => (r: Renderer, lang: Lang) => r.error(vm, lang)
@@ -163,6 +174,21 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
           ],
         }),
       ),
+    },
+    {
+      id: 'phone-unknown',
+      label: 'BA-140: a code that belongs to no country, beside the code',
+      render: phone('other', '999', '770 123 4567', { field: 'tel_cc', code: 'invalid' }),
+    },
+    {
+      id: 'phone-mismatch',
+      label: 'BA-140: without script, a country and the code of another',
+      render: phone('IQ', '992', '770 123 4567', { field: 'tel_cc', code: 'mismatch' }),
+    },
+    {
+      id: 'phone-digits',
+      label: 'BA-96: letters in the number, sent without script',
+      render: phone('IR', '98', '0912 abc', { field: 'tel', code: 'digits' }),
     },
     {
       id: 'phone-limit',
@@ -297,7 +323,13 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       render: req({
         kind: 'abroad',
         form: form(TOKEN, {
-          values: { ...sent(BODIES.abroad), ...PERSON.en, country: 'other', country_other: '' },
+          values: {
+            ...sent(BODIES.abroad),
+            ...PERSON.en,
+            ...OMAN,
+            country: 'other',
+            country_other: '',
+          },
           errors: [{ field: 'country_other', code: 'required' }],
         }),
       }),

@@ -44,6 +44,17 @@ export async function fillAbroad(page: Page, who: Who): Promise<void> {
   await page.locator('#a-consent').check()
 }
 
+/** (cr-11-T17) The phone in its three parts, as someone who fills every one of them. */
+export async function fillPhone(
+  page: Page,
+  prefix: string,
+  phone: { country: string; cc: string; tel: string },
+): Promise<void> {
+  await page.locator(`#${prefix}-tel_country`).selectOption(phone.country)
+  await page.locator(`#${prefix}-tel_cc`).fill(phone.cc)
+  await page.locator(`#${prefix}-tel`).fill(phone.tel)
+}
+
 /** Presses the send button of one form's region. */
 export const send = (page: Page, region: 'booking' | 'request' | 'abroad'): Promise<void> =>
   part(page, region).locator('button[type="submit"][data-sending]').click()

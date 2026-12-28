@@ -572,7 +572,7 @@ export function createRendererFrom({
         },
         (ctx) =>
           vm.kind === 'call'
-            ? createElement(RequestFormPage, { ctx, form: vm.form })
+            ? createElement(RequestFormPage, { ctx, form: vm.form, opens: vm.phoneCountry })
             : createElement(
                 'div',
                 { className: 'stack' },
