@@ -11,6 +11,13 @@
 // factor 3, mobile and touch, empty cache, bytes until 1.5 s after load (Tajik 215 kB, the others
 // 240 kB), then after a scroll to the end (350 kB). Needs nothing beyond localhost: Chromium is Playwright's. It leaves out/ built from
 // the shipped configuration.
+//
+// (cr-11-T30) Two parts, both run by default; CI runs them as two jobs:
+//   --only=types  the budgets by page type (tools/perf-types.mjs, tools/perf-budgets.mjs), on the
+//                 `filled` configuration. These are the limits that decide.
+//   --only=pages  everything above.
+// `--baseline=<file> --label=<text>` measures the page types only and writes their figures to
+// <file>, failing nothing: how tools/perf-main.json was made.
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,6 +29,8 @@ import { launch } from 'chrome-launcher'
 import lighthouse from 'lighthouse'
 import { chromium } from 'playwright'
 import { writeConfig } from '@clinic/shared/fixtures'
+import { PHONE_3X } from './perf-budgets.mjs'
+import { measureTypes, printTypes } from './perf-types.mjs'
 import { startWorker } from './worker-server.mjs'
 
 const pages = [
@@ -43,12 +52,18 @@ const limits = { score: 90, lcpMs: 2500, cls: 0.1, homeBytes: 350_000, tajikFont
 const desktop = { homeBytes: 200_000, tajikHomeBytes: 215_000, rootHtmlBytes: 25_000 }
 // cr-6 (D33): the same first load on a 360 px phone at 3x, at rest and after a scroll to the end.
 const phone3x = {
-  restBytes: 240_000,
-  tajikRestBytes: 215_000,
+  restBytes: PHONE_3X.home,
+  tajikRestBytes: PHONE_3X.homeTg,
   scrolledBytes: 350_000,
   settleMs: 1500,
 }
 const failures = []
+const option = (name) =>
+  process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
+const only = option('only')
+const baselineFile = option('baseline')
+if (only !== undefined && !['types', 'pages'].includes(only))
+  throw new Error('perf: --only is "types" or "pages"')
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
 /** The bytes of one answer as sent: compressed, without the headers. */
@@ -150,11 +165,29 @@ async function firstLoadOf(base, path, { width = 360, height = 640, locale, phon
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'clinic-perf-'))
-const chrome = await launch({
-  chromePath: chromium.executablePath(),
-  chromeFlags: ['--headless=new', '--no-sandbox'],
-})
-try {
+
+async function types() {
+  build({ SITE_CONFIG: writeConfig(scratch, 'filled') })
+  const result = await measureTypes()
+  printTypes(result)
+  if (baselineFile) {
+    const rows = Object.fromEntries(
+      result.rows.map((r) => {
+        const { html, scripts, fonts, images, everything, lcpMs, shift } = r
+        return [r.key, { html, scripts, fonts, images, everything, lcpMs, shift }]
+      }),
+    )
+    const slow = Object.fromEntries(
+      result.slow.map(({ key, fcpMs, lcpMs }) => [key, { fcpMs, lcpMs }]),
+    )
+    const source = option('label') ?? 'no label given'
+    writeFileSync(baselineFile, `${JSON.stringify({ source, rows, slow }, null, 2)}\n`)
+    console.log(`perf: ${result.failures.length} things over or not measured (not failed here):`)
+    for (const f of result.failures) console.log(`  ${f}`)
+  } else failures.push(...result.failures)
+}
+
+async function pageChecks() {
   // `consent` is the sample with the Dushanbe photo consent on, written to a scratch copy: the
   // shipped config/site.yaml is not changed. It runs only the 1280 px Tajik checks.
   for (const variant of ['sample', 'filled', 'consent']) {
@@ -251,14 +284,26 @@ try {
       await server.stop()
     }
   }
+}
+
+const chrome =
+  only === 'types' || baselineFile
+    ? null
+    : await launch({
+        chromePath: chromium.executablePath(),
+        chromeFlags: ['--headless=new', '--no-sandbox'],
+      })
+try {
+  if (only !== 'pages') await types()
+  if (chrome) await pageChecks()
 } finally {
-  chrome.kill()
+  chrome?.kill()
   rmSync(scratch, { recursive: true, force: true })
   // Put the shipped configuration's build back.
   build({})
 }
 if (failures.length > 0) {
-  console.error(`perf: ${failures.join('; ')}`)
+  console.error(`perf: ${String(failures.length)} failures\n  ${failures.join('\n  ')}`)
   process.exit(1)
 }
-console.log('perf: criterion 3 met on every page in both configurations')
+console.log(baselineFile ? 'perf: figures written, nothing judged' : 'perf: every limit met')
