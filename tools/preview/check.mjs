@@ -3,7 +3,7 @@
 // on a seeded one that the check can fail.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { INDEX, MOVED, NOTE, neverStored } from './rules.mjs'
+import { INDEX, MOVED, NOTE, neverStored, ROOT_STUB } from './rules.mjs'
 
 const served = (dir, path) => `/${relative(dir, path).split(sep).join('/')}`
 
@@ -131,7 +131,10 @@ export function ruleBreaks(dir, allowedEmails = []) {
   for (const { file, html } of pagesOf(dir)) {
     if (!NOINDEX.test(html)) problems.push(`${file}: no noindex`)
     // (cr-6-4) Only the stubs of moved pages (rules.mjs) may refresh, and only to the new address.
-    const stub = MOVED.find(([from]) => file.endsWith(from + 'index.html'))
+    const stub =
+      file === '/index.html'
+        ? ROOT_STUB
+        : MOVED.find(([from]) => file.endsWith(from + 'index.html'))
     const refresh = /http-equiv="refresh" content="0; url=([^"]*)"/i.exec(html)?.[1]
     if (/http-equiv="refresh"/i.test(html) && (stub === undefined || !refresh?.endsWith(stub[1])))
       problems.push(`${file}: a refresh`)

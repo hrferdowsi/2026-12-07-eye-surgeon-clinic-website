@@ -49,8 +49,8 @@ export const STAND_INS = [
   [
     '/sign-in/',
     {
-      fa: { title: 'ورود بیماران', text: 'صفحهٔ ورود در این پیش‌نمایش نیست.' },
-      en: { title: 'Patient sign-in', text: 'The sign-in page is not part of this preview.' },
+      fa: { title: 'ورود به حساب', text: 'صفحهٔ ورود در این پیش‌نمایش نیست.' },
+      en: { title: 'Sign in', text: 'The sign-in page is not part of this preview.' },
     },
   ],
 ]
@@ -68,6 +68,10 @@ export const REDIRECTS = [
  *  a static host cannot, so the preview holds a small page there that points to the new one.
  *  A later move is one more line. Made for each language in PREFIXES, where the new page is built. */
 export const MOVED = [['/cataract-lasik-glaucoma/lasik-prk/', '/laser-vision/lasik-prk/']]
+
+/** (cr-11-T118) `/` is no built page: the Worker answers it with one of the homes. A static host
+ *  cannot choose, so the preview's `/` leads to the Persian one. */
+export const ROOT_STUB = ['/', '/fa/']
 
 /** A form's action, and the page its answer leads to (the contract's 303, or the fixture of
  *  the answer when the answer has no address of its own). */

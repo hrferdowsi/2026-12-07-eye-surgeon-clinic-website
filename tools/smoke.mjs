@@ -11,7 +11,7 @@ const failures = []
 const get = (path) => fetch(base + path, { redirect: 'manual' })
 
 try {
-  for (const path of ['/', '/en/']) {
+  for (const path of ['/', '/fa/', '/en/']) {
     const res = await get(path)
     if (res.status !== 200) failures.push(`${path} answered ${String(res.status)}`)
     const policy = res.headers.get('content-security-policy') ?? ''
