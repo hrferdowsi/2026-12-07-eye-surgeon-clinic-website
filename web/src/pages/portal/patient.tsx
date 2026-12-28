@@ -390,12 +390,19 @@ export function PortalHomePage({
                   </p>
                 )}
                 {step.dueOn === null ? null : (
-                  <div className="btn-row">
-                    <a className="btn btn--s" href={portalPaths.portal.book(lang)}>
-                      <Icon name="calendar" />
-                      {t.bookCheckup}
-                    </a>
-                  </div>
+                  // (bug cr-8-audience-2-p3-1, MK-47) step 1 is sent for the open record with the
+                  // check-up reason, so the answer is the doctor's times, not an empty step 1.
+                  <form data-account="" method="post" action={portalPaths.portal.book(lang)}>
+                    <Csrf value={vm.chrome.csrf} />
+                    <input type="hidden" name="who" value={String(open.id)} />
+                    <input type="hidden" name="reason" value="post-op" />
+                    <div className="btn-row">
+                      <button className="btn btn--s" type="submit" data-sending={v.t.sending}>
+                        <Icon name="calendar" />
+                        {t.bookCheckup}
+                      </button>
+                    </div>
+                  </form>
                 )}
               </section>
             )}
