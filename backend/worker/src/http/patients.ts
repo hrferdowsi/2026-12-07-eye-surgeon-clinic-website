@@ -14,6 +14,7 @@ import {
   type FieldError,
   type FormValues,
   type FormBody,
+  type RecordEmailsVM,
   type RecordSection,
   type StaffNewPatientVM,
   type StaffRecordVM,
@@ -25,6 +26,7 @@ import {
   formTokenTaken,
   linkNewAndArriveStatement,
   linkStatement,
+  ownLoginEmail,
   patientById,
   takeFormToken,
   updatePatientStatement,
@@ -81,6 +83,21 @@ export async function recordOf(ctx: Ctx, pid: string | undefined): Promise<Patie
   return id === null ? null : patientById(ctx.db, id)
 }
 
+/** (cr-11-T4, bug cr-11-25; Q13) The record's email beside its own login's. For staff only: the
+ *  details section of the staff record is the one place this is built. */
+async function recordEmails(ctx: Ctx, p: PatientRow): Promise<RecordEmailsVM> {
+  const record = p.email ?? ''
+  const own = await ownLoginEmail(ctx.db, p.id, record)
+  const account = own === null ? null : (own.email ?? '')
+  return {
+    record,
+    account,
+    recordInUse: record !== '' && own?.held === 1,
+    canSettle:
+      account !== null && account !== record && allows(sessionOf(ctx).role, 'patients.edit'),
+  }
+}
+
 /** A record page (StaffRecordVM). A GET writes its `open` audit line as the page is read (P14). */
 export async function recordPage(
   ctx: Ctx,
@@ -90,10 +107,11 @@ export async function recordPage(
   status = 200,
 ): Promise<Response> {
   const session = sessionOf(ctx)
-  const [chrome, aliases, counts] = await Promise.all([
+  const [chrome, aliases, counts, emails] = await Promise.all([
     portalChrome(ctx, session, lang),
     aliasesOf(ctx.db, p.id, p.number),
     recordCounts(ctx.db, p.id, session.actingAs ?? session.loginId),
+    body.section === 'details' ? recordEmails(ctx, p) : null,
     ctx.request.method === 'GET' ? audit(ctx, 'open', { patient: p.id }).run() : null,
   ])
   const vm: StaffRecordVM = {
@@ -105,7 +123,7 @@ export async function recordPage(
     },
     sections: [...SECTIONS],
     counts,
-    body,
+    body: body.section === 'details' && emails !== null ? { ...body, emails } : body,
     admin: session.actingAs === null && session.role === 'admin',
   }
   return portalPage(status, portalRenderer(ctx).staffPortal.record(vm))
