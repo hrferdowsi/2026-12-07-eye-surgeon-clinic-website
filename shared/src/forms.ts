@@ -2,6 +2,7 @@
 // these: the server to decide 422, web/ only for the limits it prints (maxlength and hints).
 import type { SiteConfig } from './config.js'
 import { countryCodes } from './countries.js'
+import type { NameVM, Whom } from './cr11-types.js'
 import {
   Fields,
   LIMITS,
@@ -11,10 +12,11 @@ import {
   type FormBody,
   type FormResult,
 } from './form-fields.js'
-import { cleanText, lengthOf, parsePhone, parseReference, type ParsedPhone } from './text.js'
-import { isTehranDate } from './time.js'
-import type { HeardFrom, Reason, Reference, TehranDate, Weekday } from './types.js'
+import { phoneRules } from './phones.js'
+import { parsePhone, parseReference, type ParsedPhone } from './text.js'
+import type { HeardFrom, Reason, Reference, Weekday } from './types.js'
 
+export { closureForm, openingForm, type ClosureData, type OpeningData } from './days-forms.js'
 export {
   LIMITS,
   formToken,
@@ -40,7 +42,11 @@ export interface BookingData {
   token: string | null
   slot: string
   name: string
+  /** (cr-11, Q1) Null for a page from before cr-11, which sends one `name`. */
+  person: NameVM | null
   phone: ParsedPhone
+  /** (cr-11, Q4) */
+  email: string | null
   child: boolean
   age: number | null
   reason: Reason
@@ -50,10 +56,11 @@ export interface BookingData {
 
 /** POST /booking/ (BookingForm). Under-age, ceilings, limits and `taken` are the diary's, not here. */
 export function bookingForm(config: SiteConfig, body: FormBody): FormResult<BookingData> {
-  const f = new Fields(body)
+  const f = new Fields(body, phoneRules(config))
   const slot = f.slot()
-  const name = f.name()
+  const who = f.person()
   const phone = f.phone(['mobile', 'foreign'])
+  const email = f.email()
   const child = f.child()
   const reason = f.reason(config)
   const note = f.note()
@@ -64,7 +71,9 @@ export function bookingForm(config: SiteConfig, body: FormBody): FormResult<Book
   return f.result(() => ({
     token: formToken(body),
     slot: slot ?? '',
-    name: name ?? '',
+    name: who?.name ?? '',
+    person: who?.person ?? null,
+    email: email ?? null,
     phone: phone ?? { e164: '', iranian: false, kind: 'mobile' },
     child: child?.child ?? false,
     age: child?.age ?? null,
@@ -77,7 +86,11 @@ export function bookingForm(config: SiteConfig, body: FormBody): FormResult<Book
 export interface RequestData {
   token: string | null
   name: string
+  person: NameVM | null
   phone: ParsedPhone
+  email: string | null
+  /** (cr-11, R23) With `optometrist` the reason is `routine`. */
+  whom: Whom
   reason: Reason
   days: Weekday[]
   note: string
@@ -85,17 +98,23 @@ export interface RequestData {
 
 /** POST /request/ (RequestForm). Days that are not office days are dropped, not refused. */
 export function requestForm(config: SiteConfig, body: FormBody): FormResult<RequestData> {
-  const f = new Fields(body)
-  const name = f.name()
+  const f = new Fields(body, phoneRules(config))
+  const who = f.person()
   const phone = f.phone(['mobile', 'landline', 'foreign'])
-  const reason = f.reason(config)
+  const email = f.email()
+  const whom: Whom = one(body, 'whom') === 'optometrist' ? 'optometrist' : 'doctor'
+  if (f.sent('whom')) f.values.whom = whom
+  const reason = whom === 'optometrist' ? 'routine' : f.reason(config)
   const days = config.hours.days.filter((d) => many(body, 'days').includes(d))
   f.values.days = days
   const note = f.note()
   f.consent()
   return f.result(() => ({
     token: formToken(body),
-    name: name ?? '',
+    name: who?.name ?? '',
+    person: who?.person ?? null,
+    email: email ?? null,
+    whom,
     phone: phone ?? { e164: '', iranian: false, kind: 'mobile' },
     reason: reason ?? '',
     days,
@@ -106,6 +125,7 @@ export function requestForm(config: SiteConfig, body: FormBody): FormResult<Requ
 export interface AbroadData {
   token: string | null
   name: string
+  person: NameVM | null
   country: { code: string } | { other: string }
   reason: Reason
   via: 'call' | 'whatsapp' | 'email'
@@ -114,13 +134,11 @@ export interface AbroadData {
   note: string
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 /** POST /abroad/request/ (AbroadForm). */
 export function abroadForm(config: SiteConfig, body: FormBody): FormResult<AbroadData> {
-  const f = new Fields(body)
+  const f = new Fields(body, phoneRules(config))
   const ways = config.abroad.ways
-  const name = f.name()
+  const who = f.person()
   const code = f.choice('country', [...countryCodes(config), 'other'])
   const other =
     code === 'other'
@@ -131,16 +149,13 @@ export function abroadForm(config: SiteConfig, body: FormBody): FormResult<Abroa
   const via =
     ways.length === 1 && one(body, 'via') === '' && onlyWay ? onlyWay : f.choice('via', ways)
   const phone = f.phone(['mobile', 'foreign'], via !== 'email')
-  let email: string | null = null
-  if (ways.includes('email')) {
-    const v = f.sized('email', 0, LIMITS.emailMax, via === 'email')
-    if (v !== null && v !== '') email = EMAIL.test(v) ? v : f.fail('email', 'invalid')
-  }
+  const email = ways.includes('email') ? (f.email(via === 'email') ?? null) : null
   const note = f.note()
   f.consent()
   return f.result(() => ({
     token: formToken(body),
-    name: name ?? '',
+    name: who?.name ?? '',
+    person: who?.person ?? null,
     country: code === 'other' ? { other: other ?? '' } : { code: code ?? '' },
     reason: reason ?? '',
     via: via ?? 'call',
@@ -158,8 +173,8 @@ export interface CheckData {
 }
 
 /** POST /check/ and /check/cancel/ (CheckForm, CancelForm). */
-export function checkForm(body: FormBody): FormResult<CheckData> {
-  const f = new Fields(body)
+export function checkForm(body: FormBody, config?: SiteConfig): FormResult<CheckData> {
+  const f = new Fields(body, config && phoneRules(config))
   const raw = f.text('ref')
   const ref =
     raw === '' ? f.fail('ref', 'required') : (parseReference(raw) ?? f.fail('ref', 'invalid'))
@@ -186,39 +201,4 @@ export function findForm(body: FormBody): FormResult<FindQuery> {
     else f.fail('q', 'invalid')
   }
   return f.result(() => query ?? { kind: 'ref', ref: '' })
-}
-
-export interface ClosureData {
-  date: TehranDate
-  /** Null for the whole day. */
-  hours: { from: string; to: string } | null
-  note: string
-}
-
-/** POST /staff/closures/ (ClosureForm). `today` is the Tehran day now, from the caller's clock. */
-export function closureForm(body: FormBody, today: TehranDate): FormResult<ClosureData> {
-  const f = new Fields(body)
-  const dateRaw = f.digits('date')
-  const date =
-    dateRaw === ''
-      ? f.fail('date', 'required')
-      : isTehranDate(dateRaw) && dateRaw >= today
-        ? dateRaw
-        : f.fail('date', 'invalid')
-  const span = f.choice('span', ['day', 'hours'] as const)
-  let hours: ClosureData['hours'] = null
-  if (span === 'hours') {
-    const from = f.digits('from')
-    const to = f.digits('to')
-    const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/
-    if (from === '') f.fail('from', 'required')
-    else if (!hhmm.test(from)) f.fail('from', 'invalid')
-    if (to === '') f.fail('to', 'required')
-    else if (!hhmm.test(to) || (hhmm.test(from) && to <= from)) f.fail('to', 'invalid')
-    hours = { from, to }
-  }
-  const note = cleanText(one(body, 'note'))
-  f.values.note = note
-  if (lengthOf(note) > LIMITS.closureNoteMax) f.fail('note', 'too_long')
-  return f.result(() => ({ date: date ?? '', hours, note }))
 }

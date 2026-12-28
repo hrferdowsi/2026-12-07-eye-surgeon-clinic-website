@@ -16,6 +16,7 @@ import {
   type AdminRequestStatus,
   type AdminRequestVM,
   type AuthorVM,
+  type EmailProblem,
   type FieldError,
   type FormValues,
   type PersonRef,
@@ -987,7 +988,7 @@ export function RecordAdminForms({
   form: {
     values: FormValues
     errors: readonly FieldError[]
-    problem: 'already' | 'not_empty' | null
+    problem: 'already' | 'not_empty' | EmailProblem | null
   }
 }): ReactElement | null {
   const s = useStaff()
@@ -1118,11 +1119,12 @@ export function RecordAdminForms({
   return (
     <section className="stack" aria-labelledby="ad-h">
       <h2 id="ad-h">{w.heading}</h2>
-      {form.problem === null ? null : (
+      {/* (cr-11-T1) the three email problems (Q13) belong to the email, not to these forms */}
+      {form.problem === 'already' || form.problem === 'not_empty' ? (
         <Notice danger role="alert" focus>
           <p>{w.problems[form.problem]}</p>
         </Notice>
-      )}
+      ) : null}
       <div className="btn-row">
         {/* (DS-64) restore stands in the archived record's head (RecordArchived) */}
         {archived ? null : one('archive')}

@@ -158,7 +158,7 @@ export interface StaffDict {
     noneOfThese: string
     noneLead: string
     create: string
-    linkProblems: Record<'already_linked' | 'not_booked', string>
+    linkProblems: Record<'already_linked' | 'not_booked', string> & { search_limited?: string }
     // the doctors' hours (staff.fa.html#hours)
     hoursHeading: string
     colDoctor: string

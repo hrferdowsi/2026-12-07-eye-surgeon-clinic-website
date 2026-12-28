@@ -132,6 +132,8 @@ export interface PatientDict {
       taken: string
       phone_limit: (name: string) => string
       no_times: string
+      /** (cr-11-T1) Optional until the task that shows it brings the words. */
+      switched_off?: string
       token_reused: string
       failed: string
     }

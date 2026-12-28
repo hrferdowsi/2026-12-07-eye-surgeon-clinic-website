@@ -91,7 +91,7 @@ export interface Admin2Dict {
     sure: string
     confirm: string
     cancel: string
-    problems: Record<'same' | 'merged', string>
+    problems: Record<'same' | 'merged', string> & { search_limited?: string }
     errors: Partial<Record<string, Codes>>
   }
   record: {

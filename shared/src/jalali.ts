@@ -142,3 +142,12 @@ export function readDate(
   const date = lang === 'fa' ? fromJalali(y, m, d) : fromGregorian(y, m, d)
   return date === null ? { ok: false, empty: false } : { ok: true, date }
 }
+
+/** (cr-11, Q21) One day typed in one field, `y/m/d` with any digits and `/`, `-` or `.`: a year
+ *  under 1700 is Jalali, on every page. `YYYY-MM-DD`, what a date input sends, is the same rule. */
+export function parseDay(value: string): TehranDate | null {
+  const m = /^(\d{4})([/.-])(\d{1,2})\2(\d{1,2})$/.exec(normaliseDigits(value).trim())
+  if (m === null) return null
+  const [year, month, day] = [Number(m[1]), Number(m[3]), Number(m[4])]
+  return year < 1700 ? fromJalali(year, month, day) : fromGregorian(year, month, day)
+}

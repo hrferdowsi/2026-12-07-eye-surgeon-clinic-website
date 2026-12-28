@@ -101,7 +101,7 @@ export interface AdminDict {
     reasonHint: string
     start: string
     none: string
-    problems: Record<'admin' | 'disabled', string>
+    problems: Record<'admin' | 'disabled', string> & { search_limited?: string }
     errors: Partial<Record<'login' | 'reason', Codes>>
   }
 }

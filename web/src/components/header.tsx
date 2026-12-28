@@ -188,7 +188,7 @@ export function Header({
   const { config, lang } = ctx
   const t = dict(lang)
   const nav = menu(ctx)
-  const mark = config.identity.eye_mark ? <Mark /> : null
+  const mark = config.identity.mark ? <Mark /> : null
   return (
     <>
       <a className="skip" href="#main">

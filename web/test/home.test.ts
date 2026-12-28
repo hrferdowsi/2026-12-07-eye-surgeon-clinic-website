@@ -106,7 +106,7 @@ describe('home page and layout', () => {
     const config = testConfig('sample')
     const off = {
       ...config,
-      identity: { ...config.identity, sprig: false, strings: false, eye_mark: false },
+      identity: { ...config.identity, sprig: false, strings: false, mark: false },
     }
     const ctx: PageContext = {
       config: off,

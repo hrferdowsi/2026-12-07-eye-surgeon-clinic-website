@@ -169,14 +169,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const file = shareFile(lang)
     share[lang] = existsSync(file) ? out.emit(`share-${lang}.png`, readFileSync(file)) : null
   }
-  out.write(
-    '/favicon.svg',
-    favicon(config.identity.tab_icon, config.identity.tab_icon === 'letter' ? iconGlyph() : null),
-  )
-  // The plain-square fallback has no raster copy: with it, only the SVG is served and linked.
-  const rootIcons = config.identity.tab_icon === 'letter'
-  if (rootIcons)
-    for (const name of ROOT_ICONS) out.write(`/${name}`, readFileSync(new URL(name, SHARE_DIR)))
+  // (cr-11-T2) Always the letter until cr-11-T97 draws the icons of `identity.mark`.
+  out.write('/favicon.svg', favicon('letter', iconGlyph()))
+  const rootIcons = true
+  for (const name of ROOT_ICONS) out.write(`/${name}`, readFileSync(new URL(name, SHARE_DIR)))
 
   const pages: Page[] = []
   const shell = {} as Record<CoreLang, number>

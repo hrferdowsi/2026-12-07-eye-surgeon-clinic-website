@@ -29,6 +29,8 @@ const JALALI = {
   tg: /Бо тақвими эронӣ: чоршанбе, 25 Озар 1405/,
 }
 const PHONE = { ar: '+964', tg: '+992' }
+// The operator before seven digits: a Tajik number has nine digits (BA-140).
+const OPERATOR = { ar: '770', tg: '93' }
 
 for (const lang of ['ar', 'tg'] as const) {
   test(`cr-2-5 BA-13 R42 BA-17: a time booked in ${lang} shows the Gregorian date with the weekday and month in the page's language, the time in Latin digits with the Tehran-time label and the Jalali date; check finds it by +, by 00 and by other digits; cancel frees the time`, async ({
@@ -36,7 +38,7 @@ for (const lang of ['ar', 'tg'] as const) {
   }) => {
     await ownClient(page)
     const digits = uniqueDigits()
-    const phone = `${PHONE[lang]} 770 ${digits.slice(0, 3)} ${digits.slice(3)}`
+    const phone = `${PHONE[lang]} ${OPERATOR[lang]} ${digits.slice(0, 3)} ${digits.slice(3)}`
     const { reference, doneUrl } = await bookAt(page, lang, {
       day: DAY[lang],
       time: '16:00',
@@ -86,7 +88,7 @@ for (const lang of ['ar', 'tg'] as const) {
     expect(await ics.text()).toMatch(/DTSTART[^:]*:20261(?:214|216)T(?:160000|123000Z)/)
 
     // The same number in three spellings: with +, with 00, and (Arabic) in Arabic-Indic digits.
-    const tail = `770 ${digits.slice(0, 3)} ${digits.slice(3)}`
+    const tail = `${OPERATOR[lang]} ${digits.slice(0, 3)} ${digits.slice(3)}`
     const forms = [
       `00${PHONE[lang].slice(1)} ${tail}`,
       ...(lang === 'ar'
@@ -205,7 +207,7 @@ for (const lang of ['ar', 'tg'] as const) {
     context,
   }) => {
     const digits = uniqueDigits()
-    const phone = `${PHONE[lang]} 770 ${digits.slice(0, 3)} ${digits.slice(3)}`
+    const phone = `${PHONE[lang]} ${OPERATOR[lang]} ${digits.slice(0, 3)} ${digits.slice(3)}`
     await page.goto(`/${lang}/booking/`)
     await page
       .locator(`[data-form-region="booking"] label.slot:has(input[value="${DAY[lang]}T17:15"])`)
@@ -244,7 +246,7 @@ for (const lang of ['ar', 'tg'] as const) {
     browser,
   }) => {
     const digits = uniqueDigits()
-    const phone = `${PHONE[lang]} 770 ${digits.slice(0, 3)} ${digits.slice(3)}`
+    const phone = `${PHONE[lang]} ${OPERATOR[lang]} ${digits.slice(0, 3)} ${digits.slice(3)}`
     // The second visitor opens the booking page before the first books.
     const ctx = await browser.newContext()
     try {

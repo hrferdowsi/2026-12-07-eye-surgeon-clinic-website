@@ -341,7 +341,7 @@ describe('7: a new record at the desk ends on the day list (cr-8-audience-1-p1-4
       const id = await insertBooking(assistant.db, bookingRow(tehran(slot)))
       const res = await assistant.post(`/staff/bookings/${String(id)}/new-patient/`, {
         first: 'Sample',
-        last: `Desk${String(i)}`,
+        last: ['Desk', 'Counter'][i] ?? '',
         email: `desk${String(i)}@example.com`,
         consent: 'on',
         anyway: 'yes',

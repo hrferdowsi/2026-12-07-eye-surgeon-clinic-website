@@ -1,10 +1,14 @@
 // Field rules shared by the public and staff forms (openapi.yaml components.schemas, rules 5 to 7).
 import type { SiteConfig } from './config.js'
+import type { NameVM } from './cr11-types.js'
+import { DEFAULT_PHONE_RULES, phoneReader, type PhoneRules } from './phones.js'
 import {
   cleanText,
   lengthOf,
   normaliseDigits,
+  normaliseEmail,
   parsePhone,
+  personName,
   type ParsedPhone,
   type PhoneKind,
 } from './text.js'
@@ -58,12 +62,27 @@ export function trapFilled(body: FormBody): boolean {
   return one(body, 'company_site') !== ''
 }
 
+/** The three phone fields of the forms (Q2): each stands with `_country`, `_cc` and `_was`. */
+export type PhoneFieldName = 'tel' | 'landline' | 'em_tel'
+
+export interface NameFields {
+  first: FieldName
+  last: FieldName
+  /** Only letters of this script: the English spelling, and a staff account's Persian name. */
+  only?: 'persian' | 'latin'
+  /** `both`: each required. `pair`: both or neither. */
+  need: 'both' | 'pair'
+}
+
 /** Collects errors and the values to fill the form again, in field order. */
 export class Fields {
   readonly errors: FieldError[] = []
   readonly values: FormValues = {}
 
-  constructor(private readonly body: FormBody) {}
+  constructor(
+    private readonly body: FormBody,
+    private readonly phones: PhoneRules = DEFAULT_PHONE_RULES,
+  ) {}
 
   fail(field: FieldName, code: FieldErrorCode): null {
     this.errors.push({ field, code })
@@ -99,8 +118,56 @@ export class Fields {
     return v
   }
 
-  name(): string | null {
-    return this.sized('name', LIMITS.nameMin, LIMITS.nameMax, true)
+  /** True when the body carries the field, filled or not. */
+  sent(field: FieldName): boolean {
+    return this.body[field] !== undefined
+  }
+
+  /** (cr-11, Q1) A first and a last name; null with its errors when refused, and `null` without
+   *  one for an empty optional pair. What was typed goes back as typed. */
+  pair({ first, last, only, need }: NameFields): { first: string; last: string } | null {
+    const typed = [this.text(first), this.text(last)] as const
+    const parts = [personName(typed[0]), personName(typed[1])] as const
+    const empty = parts.map((p) => !p.ok && p.code === 'required')
+    if (need === 'pair' && empty[0] && empty[1]) return null
+    const codes = parts.map((p) =>
+      !p.ok ? p.code : only !== undefined && p.script !== only ? ('chars' as const) : null,
+    )
+    if (codes[0]) this.fail(first, codes[0])
+    if (codes[1]) this.fail(last, codes[1])
+    else if (!codes.includes('chars')) {
+      // `chars` wins over `script`, which is always on the last name.
+      const scripts = new Set(parts.flatMap((p) => (p.ok ? [p.script] : [])))
+      if (scripts.has('mixed') || scripts.size > 1) return this.fail(last, 'script')
+    }
+    const [f, l] = parts
+    return f.ok && l.ok && !codes[0] && !codes[1] ? { first: f.value, last: l.value } : null
+  }
+
+  /** (cr-11, Q1) The person of a form: `first` and `last`, and the optional English spelling. A
+   *  body with neither is a page from before cr-11: its one `name`, until cr-11-T63. */
+  person(): { name: string; person: NameVM | null } | null {
+    if (!this.sent('first') && !this.sent('last')) {
+      const name = this.sized('name', LIMITS.nameMin, LIMITS.nameMax, true)
+      return name === null ? null : { name, person: null }
+    }
+    const person = this.nameParts()
+    return person === null ? null : { name: `${person.first} ${person.last}`, person }
+  }
+
+  /** `first`, `last`, `first_en` and `last_en`. */
+  nameParts(): NameVM | null {
+    const own = this.pair({ first: 'first', last: 'last', need: 'both' })
+    const en = this.pair({ first: 'first_en', last: 'last_en', only: 'latin', need: 'pair' })
+    return own === null ? null : { ...own, firstEn: en?.first ?? '', lastEn: en?.last ?? '' }
+  }
+
+  /** (cr-11, Q4) An email that nobody has to give; undefined when empty. */
+  email(required = false): string | null | undefined {
+    const v = this.text('email')
+    if (v === '') return required ? this.fail('email', 'required') : undefined
+    if (lengthOf(v) > LIMITS.emailMax) return this.fail('email', 'too_long')
+    return normaliseEmail(v) ?? this.fail('email', 'invalid')
   }
 
   note(): string | null {
@@ -114,10 +181,37 @@ export class Fields {
   }
 
   phone(kinds: readonly PhoneKind[], required = true): ParsedPhone | null | undefined {
-    const v = this.text('tel')
-    if (v === '') return required ? this.fail('tel', 'required') : undefined
-    const p = parsePhone(v)
-    return p && kinds.includes(p.kind) ? p : this.fail('tel', 'invalid')
+    return this.phoneOf('tel', kinds, required)
+  }
+
+  /** (cr-11, Q2) A phone in three parts; undefined when it is empty and not required. The four
+   *  fields go back as sent. */
+  phoneOf(
+    field: PhoneFieldName,
+    kinds: readonly PhoneKind[],
+    required = false,
+  ): ParsedPhone | null | undefined {
+    const part = (name: 'country' | 'cc' | 'was'): string | undefined => {
+      const key: FieldName = `${field}_${name}`
+      return this.sent(key) ? this.text(key) : undefined
+    }
+    const [country, cc, was] = [part('country'), part('cc'), part('was')]
+    const number = this.text(field)
+    if (number === '') return required ? this.fail(field, 'required') : undefined
+    const r = phoneReader(this.phones)({
+      number,
+      ...(country === undefined ? {} : { country }),
+      ...(cc === undefined ? {} : { cc }),
+      ...(was === undefined ? {} : { was }),
+    })
+    if (!r.ok) {
+      // A page from before cr-11 sends the number alone and knows the one code `invalid`.
+      const old = country === undefined && cc === undefined && was === undefined
+      if (r.on === 'number') return this.fail(field, old ? 'invalid' : r.code)
+      return this.fail(`${field}_${r.on}`, r.code)
+    }
+    const p = parsePhone(r.e164)
+    return p && kinds.includes(p.kind) ? p : this.fail(field, 'invalid')
   }
 
   slot(): string | null {

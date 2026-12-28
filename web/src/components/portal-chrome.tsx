@@ -186,7 +186,7 @@ function OneShot({
   t: PortalDict
   text: string | null
 }): ReactElement | null {
-  const words = text ?? (chrome.notice === null ? null : t.notices[chrome.notice])
+  const words = text ?? (chrome.notice === null ? null : (t.notices[chrome.notice] ?? null))
   if (words === null) return null
   // (cr-9-T4, bug cr-8-accessibility-p2-1; design-spec "Keyboard order") A form whose page does
   // not change posts to its address with #done: the 303 keeps the fragment, so the answer lands

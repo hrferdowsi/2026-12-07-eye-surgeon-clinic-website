@@ -85,7 +85,7 @@ export function RequestForm({
   back,
 }: {
   ctx: DynamicContext
-  form: FormState<'failed'>
+  form: FormState<'failed' | 'switched_off'>
   back: boolean
 }): ReactElement {
   // The call request: Persian and English only (R43, manager decision 5; routes, cr-2-T9).
@@ -160,7 +160,7 @@ export function RequestSection({
   back = true,
 }: {
   ctx: DynamicContext
-  form: FormState<'failed'>
+  form: FormState<'failed' | 'switched_off'>
   back?: boolean
 }): ReactElement {
   const { config } = ctx
@@ -231,7 +231,7 @@ export function RequestFormPage({
   form,
 }: {
   ctx: DynamicContext
-  form: FormState<'failed'>
+  form: FormState<'failed' | 'switched_off'>
 }): ReactElement {
   return (
     <>

@@ -3,6 +3,7 @@
 // (design-spec.md, "Content", "(cr-8) The portal"). Words neither file gives are marked
 // "(proposal)" here and listed in build/cr-8/cycle-1-frontend-developer.md for marketing.
 import type {
+  AnyCr11Notice,
   CoreLang,
   DoctorTitle,
   PortalFieldErrorCode,
@@ -79,7 +80,8 @@ export interface PortalDict {
     ends: (minutes: string) => string
     stop: string
   }
-  notices: Record<PortalNotice, string>
+  /** (cr-11-T1) A cr-11 notice has words from the task that shows it; without them no notice. */
+  notices: Record<PortalNotice, string> & Partial<Record<AnyCr11Notice, string>>
   idle: { heading: string; text: string; stay: string; signOut: string }
   failed: { offline: string }
   account: {

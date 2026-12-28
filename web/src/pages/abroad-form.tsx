@@ -83,7 +83,7 @@ export function AbroadForm({
   form,
 }: {
   ctx: DynamicContext
-  form: FormState<'failed'>
+  form: FormState<'failed' | 'switched_off'>
 }): ReactElement {
   const { lang, config } = ctx
   const t = dict(lang).forms

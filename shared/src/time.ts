@@ -69,3 +69,10 @@ export function weekdayOf(date: TehranDate): Weekday {
   if (name === undefined) throw new Error(`not a Tehran date: ${date}`)
   return name
 }
+
+/** (cr-11, Q21) The day `months` months after a day; the month's last day when it has no such day. */
+export function monthsAhead(date: TehranDate, months: number): TehranDate {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number]
+  const lastDay = new Date(Date.UTC(y, m + months, 0)).getUTCDate()
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10)
+}

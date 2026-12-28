@@ -1,7 +1,7 @@
 // W8: found on the web (criterion 8; R18, R18a, R11, R14). The whole built site with the
 // fixture content, `sample` and `filled`; the renderer's pages from the gallery states; the two
 // committed sharing images against their template.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ALL_LANGS, loadConfig, paths, type Lang, type SiteConfig } from '@clinic/shared'
@@ -570,25 +570,6 @@ describe('found on the web', () => {
       ])
     }
   })
-
-  it('seo-8: with the plain-square tab icon only the SVG is served and linked', async () => {
-    const outDir = tmp()
-    const configPath = writeConfig(tmp(), 'sample')
-    const yaml = readFileSync(configPath, 'utf8')
-    expect(yaml).toMatch(/tab_icon:\n\s+value: letter/)
-    writeFileSync(configPath, yaml.replace(/(tab_icon:\n\s+value:) letter/, '$1 square'))
-    await buildSite({
-      productRoot: PRODUCT_ROOT,
-      configPath,
-      outDir,
-      contentDir: contentDir.sample,
-      images: () => [THEATRE],
-    })
-    expect(existsSync(join(outDir, 'public', 'favicon.ico'))).toBe(false)
-    expect(existsSync(join(outDir, 'public', 'apple-touch-icon.png'))).toBe(false)
-    const h = head(readFileSync(join(outDir, 'public', 'index.html'), 'utf8'))
-    expect(h).not.toMatch(/favicon\.ico|apple-touch-icon/)
-  }, 60_000)
 
   it('R18: text holding "</script>" cannot close the structured data', () => {
     expect(jsonLdText({ name: '</script><script>x()</script>' })).not.toContain('<')
