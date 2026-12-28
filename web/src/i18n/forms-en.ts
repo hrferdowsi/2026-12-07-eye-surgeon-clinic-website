@@ -1,11 +1,20 @@
 // English strings of the dynamic pages. Wording from design/mockups/booking.en.html,
 // abroad.en.html and the design spec's "Booking" and "Booking states" tables.
-import type { FormsDict } from './forms-types.js'
+import type { FormsDict, NameErrors } from './forms-types.js'
 
-const name = {
-  required: "Write the patient's name.",
-  too_short: "Write the patient's full name.",
-  too_long: 'The name is longer than 80 characters.',
+/** (cr-11-T16) content/messages.md, "Names (cr-11-3)"; the length is not among its rows. */
+export const names: NameErrors = {
+  first: {
+    required: 'Enter the first name.',
+    chars: 'Use only Persian, Arabic or English letters, with no numbers or symbols.',
+    too_long: 'The first name is longer than 40 letters.',
+  },
+  last: {
+    required: 'Enter the last name.',
+    chars: 'Use only Persian, Arabic or English letters, with no numbers or symbols.',
+    script: 'Enter both names in the same letters, both Persian or both English.',
+    too_long: 'The last name is longer than 40 letters.',
+  },
 }
 const reason = {
   required: 'Choose a reason for the visit.',
@@ -41,6 +50,10 @@ export const formsEn: FormsDict = {
     privacy: (m) =>
       `What you write is used only by the office for your visit and your care, and is not shared. If you do not come, it is deleted ${m} months after the date of the visit; if you come, it stays in your patient record at the office. To have it deleted sooner, phone the office.`,
   },
+  person: {
+    patient: ["Patient's first name", "Patient's last name"],
+    own: ['First name', 'Last name'],
+  },
   booking: {
     title: 'Book a visit',
     heading: 'Book a visit at the office',
@@ -67,7 +80,6 @@ export const formsEn: FormsDict = {
     detailsHeading: 'Patient details',
     yourTime: 'Your time:',
     changeTime: 'Change the time',
-    name: "Patient's full name",
     mobile: 'Mobile number',
     mobileHint:
       'For example 0912 000 1234. A number from another country starts with + and its country code. The office calls this number only if the time has to change.',
@@ -208,7 +220,7 @@ export const formsEn: FormsDict = {
   errors: {
     booking: {
       slot: { required: 'Choose a time.', invalid: 'Choose a time.' },
-      name,
+      ...names,
       tel: {
         required: 'Write the full mobile number, for example 0912 000 1234.',
         invalid: 'Write the full mobile number, for example 0912 000 1234.',
@@ -226,9 +238,9 @@ export const formsEn: FormsDict = {
       note,
       consent: consent('To book'),
     },
-    request: { name, tel, reason, note, consent: consent('To send the request') },
+    request: { ...names, tel, reason, note, consent: consent('To send the request') },
     abroad: {
-      name,
+      ...names,
       country: {
         required: 'Choose the country you live in.',
         invalid: 'Choose the country you live in.',
@@ -258,6 +270,7 @@ export const formsEn: FormsDict = {
         invalid: 'Write the full mobile number, for example 0912 000 1234.',
       },
     },
+    signup: { ...names },
   },
   fieldFallback: 'Check this field again.',
   errorPage: {

@@ -26,6 +26,7 @@ import {
   value,
   type FormCtx,
 } from '../components/form-parts.js'
+import { EnglishName, NamePair } from '../components/name-pair.js'
 import { WhatsAppChip } from '../components/whatsapp.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
@@ -119,7 +120,7 @@ export function AbroadForm({
           </p>
         </DangerNotice>
       ) : null}
-      <TextField f={f} field="name" label={t.booking.name} autoComplete="name" />
+      <NamePair f={f} />
       <div className="field">
         <label className="label" htmlFor={country}>
           {t.abroad.country}
@@ -202,6 +203,7 @@ export function AbroadForm({
           maxLength={254}
         />
       ) : null}
+      <EnglishName f={f} />
       <NoteField f={f} hint={t.abroad.noteHint} label={t.abroad.note} />
       <Consent f={f} months={config.booking.retention_months} kind="request" />
       <Trap />

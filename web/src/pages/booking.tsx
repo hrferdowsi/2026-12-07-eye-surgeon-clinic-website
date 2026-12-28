@@ -37,6 +37,7 @@ import {
 } from '../components/form-parts.js'
 import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
+import { EnglishName, NamePair } from '../components/name-pair.js'
 import { AgeLine } from '../components/reading.js'
 import { digits, formatPhone, telHref } from '../format.js'
 import { dayLabel, slotLabel, timeLabel, weekRange } from '../format-time.js'
@@ -451,7 +452,8 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
             {t.changeTime}
           </a>
         </p>
-        <TextField f={f} field="name" label={t.name} autoComplete="name" />
+        <NamePair f={f} />
+        <EnglishName f={f} />
         <TextField
           f={f}
           field="tel"

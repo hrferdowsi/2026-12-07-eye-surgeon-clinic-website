@@ -146,7 +146,11 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const siteJs = out.emit('site.js', minifyScript(readScript('site.js')))
   const siteJsSize = brotliSize(minifyScript(readScript('site.js')))
   const formsJs = out.emit('forms.js', minifyScript(readScript('forms.js')))
-  const formsJsSize = brotliSize(minifyScript(readScript('forms.js')))
+  // (cr-11-T16, T17) what the name and phone fields do: the public forms and sign-up
+  const fieldsJs = out.emit('fields.js', minifyScript(readScript('fields.js')))
+  const formsJsSize =
+    brotliSize(minifyScript(readScript('forms.js'))) +
+    brotliSize(minifyScript(readScript('fields.js')))
   // (cr-8-T6, T7) The portal's scripts: served for the pages the server renders; never on a
   // built public page.
   out.emit('session.js', minifyScript(readScript('session.js')))
@@ -308,7 +312,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     for (const built of readingPages(
       { ...ctx, content: content[lang] },
       base,
-      formsJs,
+      { formsScript: formsJs, scripts: [fieldsJs] },
       (path, alternates, d, extra) =>
         seo(path, alternates, d ?? ARTICLES_DESCRIPTION[coreLang(lang)](name), false, extra),
     ))

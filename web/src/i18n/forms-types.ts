@@ -4,7 +4,23 @@
 // take it as a parameter; the value itself comes from SiteConfig.
 import type { FieldErrorCode, FieldName, HeardFrom } from '@clinic/shared/core'
 
-export type FormName = 'booking' | 'request' | 'abroad' | 'check'
+export type FormName = 'booking' | 'request' | 'abroad' | 'check' | 'signup'
+
+/** (cr-11-T16, MK-52) The words of the name pair. */
+export interface PersonWords {
+  /** First and last name: the patient's (booking, request, abroad) and one's own (sign-up). */
+  patient: readonly [string, string]
+  own: readonly [string, string]
+  /** Which letters are read, before typing: Tajik only (manager decision 11). */
+  hint?: string
+  /** The English spelling: Persian only. */
+  english?: { open: string; labels: readonly [string, string]; hint: string }
+}
+/** The refusals of a name, the same on every form. */
+export type NameErrors = Pick<
+  Partial<Record<FieldName, Partial<Record<FieldErrorCode, string>>>>,
+  'first' | 'last' | 'first_en' | 'last_en'
+>
 
 /** (cr-8-T20; R71, R91, R92; F4's cr-8 note; state 17) The booking page's cr-8 words, Persian
  *  and English only: the Arabic and Tajik pages are unchanged until their strings exist (design
@@ -33,6 +49,7 @@ export interface Cr8BookingWords {
 export interface FormsDict {
   /** (cr-8-T20) absent on the Arabic and Tajik pages */
   cr8?: Cr8BookingWords
+  person: PersonWords
   booking: {
     title: string
     heading: string
@@ -59,7 +76,6 @@ export interface FormsDict {
     detailsHeading: string
     yourTime: string
     changeTime: string
-    name: string
     mobile: string
     mobileHint: string
     child: string

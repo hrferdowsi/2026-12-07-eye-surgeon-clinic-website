@@ -56,7 +56,7 @@ test('cr-8-T20, M2, R92, DS-71: with script on, the required inputs are unchange
 }) => {
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'booking'))
-    expect(await requiredIn(page)).toEqual(['child', 'consent', 'name', 'reason', 'tel'])
+    expect(await requiredIn(page)).toEqual(['child', 'consent', 'first', 'last', 'reason', 'tel'])
     await page.locator('input[name=slot]').first().check({ force: true })
     await page.locator('[data-continue]').click()
     await expect(page.locator('#details')).toBeVisible()
@@ -65,11 +65,11 @@ test('cr-8-T20, M2, R92, DS-71: with script on, the required inputs are unchange
     await page.locator('select[name=source]').selectOption('doctor')
     await expect(page.locator('[data-ref]')).toBeVisible()
     // DS-71: the routine reason replaces the button with the notice; typed entries stay.
-    await page.locator('form.booking input[name=name]').fill('Sample')
+    await page.locator('form.booking input[name=first]').fill('Sample')
     await page.locator('form.booking input[name=reason][value=routine]').check()
     await expect(page.locator('[data-routine]')).toBeVisible()
     await expect(page.locator('[data-submit]')).toBeHidden()
-    await expect(page.locator('form.booking input[name=name]')).toHaveValue('Sample')
+    await expect(page.locator('form.booking input[name=first]')).toHaveValue('Sample')
     await page.locator('form.booking input[name=reason][value=other]').check()
     await expect(page.locator('[data-routine]')).toBeHidden()
     await expect(page.locator('[data-submit]')).toBeVisible()
@@ -83,7 +83,7 @@ test('cr-8-T20, M2, R92: with script off, the name field is shown and the requir
   const page = await context.newPage()
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'booking'))
-    expect(await requiredIn(page)).toEqual(['child', 'consent', 'name', 'reason', 'tel'])
+    expect(await requiredIn(page)).toEqual(['child', 'consent', 'first', 'last', 'reason', 'tel'])
     await expect(page.locator('[data-ref]')).toBeVisible()
     await expect(page.locator('[data-routine]')).toBeHidden()
     await page.goto(gallery(lang, 'booking-routine-refused'))

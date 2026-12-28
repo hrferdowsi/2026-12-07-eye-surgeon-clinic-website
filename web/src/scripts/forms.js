@@ -193,7 +193,7 @@
   // only; they are put back there into empty fields and dropped from storage at once. Without
   // script the link is a plain link.
   const CARRY = 'booking-carry'
-  const CARRIED = ['name', 'tel', 'patient_no']
+  const CARRIED = ['first', 'last', 'tel', 'patient_no']
   const store = () => {
     try {
       return sessionStorage

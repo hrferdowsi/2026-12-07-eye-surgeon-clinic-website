@@ -95,7 +95,8 @@ describe('forms against the contract', () => {
     expect(forms(html)).toHaveLength(2)
     for (const name of [
       'slot',
-      'name',
+      'first',
+      'last',
       'tel',
       'child',
       'age',
@@ -153,7 +154,8 @@ describe('forms against the contract', () => {
     const html = state('taken').render(renderer, 'fa')
     expect(html).toContain('این زمان چند لحظه پیش گرفته شد.')
     expect(html.match(/<label class="choice"><input type="radio"[^>]*name="slot"/g)).toHaveLength(3)
-    expect(html).toContain('value="مریم نمونه"')
+    expect(html).toMatch(/name="first"[^>]*value="مریم"/)
+    expect(html).toMatch(/name="last"[^>]*value="نمونه"/)
   })
 
   it('R25d, state 03: nothing free, the request form first and no booking form', () => {

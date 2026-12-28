@@ -33,7 +33,7 @@ for (const lang of LANGS)
     page,
   }) => {
     for (const [id, select, input] of [
-      ['booking-chosen', 'select[name="source"]', 'input[name="name"]'],
+      ['booking-chosen', 'select[name="source"]', 'input[name="first"]'],
       ['record-new', 'select[name="rel"]', 'input[name="first"]'],
       ['portal-staff-visits', 'select[name="doctor"]', 'input[name="day"]'],
     ] as const) {

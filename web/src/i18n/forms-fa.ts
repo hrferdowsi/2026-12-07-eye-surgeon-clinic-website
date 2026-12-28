@@ -1,11 +1,31 @@
 // Persian strings of the dynamic pages (R2: ی and ک, half-spaces). Wording from
 // design/mockups/booking.fa.html and booking-states.fa.html.
-import type { FormsDict } from './forms-types.js'
+import type { FormsDict, NameErrors } from './forms-types.js'
 
-const name = {
-  required: 'نام بیمار را بنویسید.',
-  too_short: 'نام و نام خانوادگی بیمار را کامل بنویسید.',
-  too_long: 'نام بیش از ۸۰ حرف است.',
+/** (cr-11-T16) content/messages.md, "Names (cr-11-3)"; the length is not among its rows. */
+export const names: NameErrors = {
+  first: {
+    required: 'نام را بنویسید.',
+    chars: 'نام را فقط با حروف فارسی، عربی یا انگلیسی بنویسید، بدون عدد و نشانه.',
+    too_long: 'نام بیش از ۴۰ حرف است.',
+  },
+  last: {
+    required: 'نام خانوادگی را بنویسید.',
+    chars: 'نام را فقط با حروف فارسی، عربی یا انگلیسی بنویسید، بدون عدد و نشانه.',
+    script: 'نام و نام خانوادگی را با یک نوع حروف بنویسید، هر دو فارسی یا هر دو انگلیسی.',
+    too_long: 'نام خانوادگی بیش از ۴۰ حرف است.',
+  },
+  // The English spelling is both or neither, in Latin letters; its refusals have no row there.
+  first_en: {
+    required: 'نام به انگلیسی را هم بنویسید.',
+    chars: 'نام به انگلیسی را فقط با حروف انگلیسی بنویسید، بدون عدد و نشانه.',
+    too_long: 'نام به انگلیسی بیش از ۴۰ حرف است.',
+  },
+  last_en: {
+    required: 'نام خانوادگی به انگلیسی را هم بنویسید.',
+    chars: 'نام خانوادگی به انگلیسی را فقط با حروف انگلیسی بنویسید، بدون عدد و نشانه.',
+    too_long: 'نام خانوادگی به انگلیسی بیش از ۴۰ حرف است.',
+  },
 }
 const reason = { required: 'علت مراجعه را انتخاب کنید.', invalid: 'علت مراجعه را انتخاب کنید.' }
 const note = { too_long: 'توضیح بیش از ۳۰۰ حرف است.' }
@@ -38,6 +58,15 @@ export const formsFa: FormsDict = {
     privacy: (m) =>
       `آنچه می‌نویسید فقط برای نوبت و درمان شما در مطب به کار می‌رود و به کسی داده نمی‌شود. اگر به مطب نیایید، ${m} ماه پس از تاریخ نوبت پاک می‌شود؛ اگر بیایید، در پروندهٔ شما در مطب می‌ماند. برای پاک‌شدن زودتر، با مطب تماس بگیرید.`,
   },
+  person: {
+    patient: ['نام بیمار', 'نام خانوادگی بیمار'],
+    own: ['نام', 'نام خانوادگی'],
+    english: {
+      open: 'افزودن نام به انگلیسی (اختیاری)',
+      labels: ['نام به انگلیسی', 'نام خانوادگی به انگلیسی'],
+      hint: 'اگر گذرنامه دارید، مثل گذرنامه بنویسید. اگر ندارید، خالی بگذارید.',
+    },
+  },
   booking: {
     title: 'گرفتن نوبت',
     heading: 'گرفتن نوبت مطب',
@@ -64,7 +93,6 @@ export const formsFa: FormsDict = {
     detailsHeading: 'مشخصات بیمار',
     yourTime: 'نوبت شما:',
     changeTime: 'تغییر زمان',
-    name: 'نام و نام خانوادگی بیمار',
     mobile: 'شمارهٔ موبایل',
     mobileHint: 'مثل ۰۹۱۲۰۰۰۱۲۳۴. مطب فقط اگر زمان نوبت باید تغییر کند با این شماره تماس می‌گیرد.',
     child: 'این نوبت برای کودک است؟',
@@ -203,7 +231,7 @@ export const formsFa: FormsDict = {
   errors: {
     booking: {
       slot: { required: 'یک زمان انتخاب کنید.', invalid: 'یک زمان انتخاب کنید.' },
-      name,
+      ...names,
       tel: {
         required: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
         invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
@@ -216,9 +244,9 @@ export const formsFa: FormsDict = {
       note,
       consent: consent('گرفتن نوبت'),
     },
-    request: { name, tel, reason, note, consent: consent('فرستادن درخواست') },
+    request: { ...names, tel, reason, note, consent: consent('فرستادن درخواست') },
     abroad: {
-      name,
+      ...names,
       country: { required: 'کشور را انتخاب کنید.', invalid: 'کشور را انتخاب کنید.' },
       country_other: {
         required: 'نام کشور را بنویسید.',
@@ -242,6 +270,7 @@ export const formsFa: FormsDict = {
         invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
       },
     },
+    signup: { ...names },
   },
   fieldFallback: 'این خانه را دوباره ببینید.',
   errorPage: {

@@ -7,6 +7,8 @@ export interface Budgets {
   html: number
   /** Scripts on any public page, together (inlined and linked). */
   scripts: number
+  /** (cr-11-T16, standards 13h) A built page that holds a patient form: the abroad page. */
+  form: { html: number; scripts: number }
   /** (cr-11-T6, standards 13h) The font files a page in each language draws with, together. */
   fonts: Record<Lang, number>
   /** Home page first load: HTML, scripts, font and the images it fetches at once. */
@@ -16,6 +18,7 @@ export interface Budgets {
 export const BUDGETS: Budgets = {
   html: 25_000,
   scripts: 5_000,
+  form: { html: 28_000, scripts: 9_000 },
   fonts: { fa: 26_000, en: 34_000, ar: 60_000, tg: 65_000 },
   homeTotal: 200_000,
 }
@@ -36,10 +39,11 @@ export class BudgetError extends Error {}
 export function checkBudgets(weights: readonly PageWeight[], budgets: Budgets): string[] {
   const over: string[] = []
   for (const w of weights) {
-    if (w.html > budgets.html)
-      over.push(`${w.path}: HTML with CSS ${String(w.html)} B over ${String(budgets.html)} B`)
-    if (w.scripts > budgets.scripts)
-      over.push(`${w.path}: scripts ${String(w.scripts)} B over ${String(budgets.scripts)} B`)
+    const page = w.type === 'abroad' ? budgets.form : budgets
+    if (w.html > page.html)
+      over.push(`${w.path}: HTML with CSS ${String(w.html)} B over ${String(page.html)} B`)
+    if (w.scripts > page.scripts)
+      over.push(`${w.path}: scripts ${String(w.scripts)} B over ${String(page.scripts)} B`)
     if (w.fonts > budgets.fonts[w.lang])
       over.push(`${w.path}: fonts ${String(w.fonts)} B over ${String(budgets.fonts[w.lang])} B`)
     if (w.firstLoad !== null && w.firstLoad > budgets.homeTotal)

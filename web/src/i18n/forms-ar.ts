@@ -1,16 +1,25 @@
 // Arabic strings of the dynamic pages (cr-2-T6). Words: content/ui-ar-tg.md, "Booking, request,
 // check and abroad form". Machine-written: under the native-speaker review gate with ar.ts.
 // The call request's own strings are "Not used" (R43, manager decision 5) and are not here.
-import type { KeyFormsDict } from './forms-types.js'
+import type { KeyFormsDict, NameErrors } from './forms-types.js'
 
 /** MK-14: the example number in the visitor's likely form (Iraq), a dummy number. The left-to-
  *  right mark keeps "+" before the digits inside Arabic text. */
 export const PHONE_EXAMPLE_AR = `${String.fromCharCode(0x200e)}+964 770 000 1234`
 
-const name = {
-  required: 'اكتب اسم المريض.',
-  too_short: 'اكتب الاسم الكامل للمريض.',
-  too_long: 'الاسم أطول من 80 حرفًا.',
+/** (cr-11-T16) content/messages.md, "Names (cr-11-3)"; the length is not among its rows. */
+export const names: NameErrors = {
+  first: {
+    required: 'اكتب الاسم.',
+    chars: 'اكتب الاسم بحروف عربية أو فارسية أو إنجليزية، دون أرقام أو رموز.',
+    too_long: 'الاسم أطول من 40 حرفًا.',
+  },
+  last: {
+    required: 'اكتب اسم العائلة.',
+    chars: 'اكتب الاسم بحروف عربية أو فارسية أو إنجليزية، دون أرقام أو رموز.',
+    script: 'اكتب الاسم واسم العائلة بالحروف نفسها، كلاهما بالعربية أو كلاهما بالإنجليزية.',
+    too_long: 'اسم العائلة أطول من 40 حرفًا.',
+  },
 }
 const reason = { required: 'اختر سبب الزيارة.', invalid: 'اختر سبب الزيارة.' }
 const note = { too_long: 'الملاحظة أطول من 300 حرف.' }
@@ -19,6 +28,10 @@ const tel = { required: telLine, invalid: telLine }
 const consent = (what: string) => ({ required: `${what}، عليك الموافقة على طريقة حفظ بياناتك.` })
 
 export const formsAr: KeyFormsDict = {
+  person: {
+    patient: ['اسم المريض', 'اسم عائلة المريض'],
+    own: ['الاسم', 'اسم العائلة'],
+  },
   booking: {
     title: 'حجز موعد',
     heading: 'حجز موعد في العيادة',
@@ -45,7 +58,6 @@ export const formsAr: KeyFormsDict = {
     detailsHeading: 'بيانات المريض',
     yourTime: 'وقتك:',
     changeTime: 'تغيير الوقت',
-    name: 'الاسم الكامل للمريض',
     mobile: 'رقم الهاتف المحمول',
     mobileHint: `ابدأ بـ + ورمز بلدك، مثلًا ${PHONE_EXAMPLE_AR}. لا تتصل العيادة بهذا الرقم إلا إذا اضطرت إلى تغيير الوقت.`,
     child: 'هل الزيارة لطفل؟',
@@ -169,7 +181,7 @@ export const formsAr: KeyFormsDict = {
   errors: {
     booking: {
       slot: { required: 'اختر وقتًا.', invalid: 'اختر وقتًا.' },
-      name,
+      ...names,
       tel,
       child: { required: 'حدّد ما إذا كانت الزيارة لطفل.' },
       age: { required: 'اكتب عمر الطفل بالسنوات.', invalid: 'اكتب عمر الطفل بالسنوات.' },
@@ -177,9 +189,9 @@ export const formsAr: KeyFormsDict = {
       note,
       consent: consent('للحجز'),
     },
-    request: { name, tel, reason, note, consent: consent('لإرسال الطلب') },
+    request: { ...names, tel, reason, note, consent: consent('لإرسال الطلب') },
     abroad: {
-      name,
+      ...names,
       country: { required: 'اختر البلد الذي تعيش فيه.', invalid: 'اختر البلد الذي تعيش فيه.' },
       country_other: {
         required: 'اكتب اسم البلد.',
@@ -197,6 +209,7 @@ export const formsAr: KeyFormsDict = {
       ref: { required: 'اكتب رقم الحجز.', invalid: 'رقم الحجز من ثمانية أرقام.' },
       tel,
     },
+    signup: { ...names },
   },
   fieldFallback: 'تحقّق من هذه الخانة مرة أخرى.',
   errorPage: {

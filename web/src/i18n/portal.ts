@@ -11,6 +11,8 @@ import type {
   Role,
 } from '@clinic/shared/core'
 import type { FieldErrorCode } from '@clinic/shared/core'
+import { names as namesEn } from './forms-en.js'
+import { names as namesFa } from './forms-fa.js'
 
 export type PortalSection =
   | 'home'
@@ -104,8 +106,6 @@ export interface PortalDict {
     expired: string
     signUpTitle: string
     signUpHeading: string
-    first: string
-    last: string
     contactLegend: string
     contactOptional: string
     tel: string
@@ -265,8 +265,6 @@ const fa: PortalDict = {
     expired: 'این رمز یک‌بارمصرف دیگر کار نمی‌کند. با مطب تماس بگیرید تا رمز تازه‌ای به شما بدهند.',
     signUpTitle: 'ساختن حساب بیمار',
     signUpHeading: 'ساختن حساب بیمار',
-    first: 'نام',
-    last: 'نام خانوادگی',
     contactLegend: 'شمارهٔ موبایل یا ایمیل',
     contactOptional: '(دست‌کم یکی)',
     tel: 'شمارهٔ موبایل',
@@ -334,8 +332,7 @@ const fa: PortalDict = {
   },
   // (proposal) the field errors of the account forms, in the booking form's manner
   errors: {
-    first: { required: 'نام را بنویسید.', too_long: 'نام بیش از ۶۰ حرف است.' },
-    last: { required: 'نام خانوادگی را بنویسید.', too_long: 'نام خانوادگی بیش از ۶۰ حرف است.' },
+    ...namesFa,
     tel: {
       required: 'شمارهٔ موبایل یا ایمیل را بنویسید؛ یکی کافی است.',
       invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.',
@@ -502,8 +499,6 @@ const en: PortalDict = {
       'This one-time password no longer works. Phone the office and they will give you a new one.',
     signUpTitle: 'Create a patient account',
     signUpHeading: 'Create a patient account',
-    first: 'First name',
-    last: 'Last name',
     contactLegend: 'Mobile number or email',
     contactOptional: '(at least one)',
     tel: 'Mobile number',
@@ -567,8 +562,7 @@ const en: PortalDict = {
       'The password was wrong several times, so changing it is paused for a while. Try again later.',
   },
   errors: {
-    first: { required: 'Write your first name.', too_long: 'The first name is over 60 letters.' },
-    last: { required: 'Write your last name.', too_long: 'The last name is over 60 letters.' },
+    ...namesEn,
     tel: {
       required: 'Write a mobile number or an email; one is enough.',
       invalid: 'Write the whole mobile number, like 0912 000 1234.',

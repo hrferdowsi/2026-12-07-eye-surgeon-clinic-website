@@ -90,10 +90,10 @@ describe('cr-8-T20, DS-70: step 1 in order; the sign-in link comes before "Choos
 })
 
 describe('cr-8-T20, M2: required inputs are unchanged', () => {
-  it('slot, name, tel, child, reason and consent are required; the new fields are not', () => {
+  it('slot, first and last name, tel, child, reason and consent are required; the new fields are not', () => {
     for (const lang of CORE) {
       const req = new Set(required(page(lang, 'booking')))
-      expect([...req].sort()).toEqual(['child', 'consent', 'name', 'reason', 'tel'].sort())
+      expect([...req].sort()).toEqual(['child', 'consent', 'first', 'last', 'reason', 'tel'].sort())
       const f = form(page(lang, 'booking'))
       for (const name of ['patient_no', 'op', 'ref_name']) {
         expect(f).toContain(`name="${name}"`)

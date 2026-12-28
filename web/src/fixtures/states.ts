@@ -16,17 +16,23 @@ import type {
   TicketVM,
 } from '@clinic/shared/core'
 import { fromSlotValue, toInstant } from '@clinic/shared/core'
-import { BODIES, FIXED_NOW, NAMES, PHONES, TOKEN, TOKEN_2 } from '@clinic/shared/fixtures'
+import { BODIES, FIXED_NOW, PHONES, TOKEN, TOKEN_2 } from '@clinic/shared/fixtures'
 import { fixtureWeeks, freeSlots } from './weeks.js'
 
 export const VIEW_KEY = 'AAAAAAAAAAAAAAAAAAAAAA'
 export const REFERENCE = '48291735'
 
+/** (cr-11-T16) The people of the fixtures as the forms send them now: a first and a last name. */
+export const PERSON = {
+  fa: { first: 'مریم', last: 'نمونه' },
+  en: { first: 'Sample', last: 'Parent' },
+} as const
+
 /** What was sent, as a refused form gets it back: never the token or the trap (shared-types.ts). */
 function sent(body: Readonly<Record<string, string | readonly string[]>>): FormValues {
   const out: FormValues = {}
   for (const [k, v] of Object.entries(body))
-    if (k !== 'form_token' && k !== 'company_site')
+    if (k !== 'form_token' && k !== 'company_site' && k !== 'name')
       out[k as FieldName] = typeof v === 'string' ? v : [...v]
   return out
 }
@@ -65,7 +71,7 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
   const free = freeSlots(weeks)
   const first = free[0] ?? null
   const chosen = free[3]
-  const filled = { ...sent(BODIES.booking), slot: chosen?.value ?? '', name: NAMES.fa }
+  const filled = { ...sent(BODIES.booking), slot: chosen?.value ?? '', ...PERSON.fa }
   const booking = (
     extra: Partial<BookingPageVM['booking']> = {},
     top: Partial<BookingPageVM> = {},
@@ -256,7 +262,7 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       render: req({
         kind: 'call',
         form: form(TOKEN_2, {
-          values: { ...sent(BODIES.request), tel: '021' },
+          values: { ...sent(BODIES.request), ...PERSON.fa, tel: '021' },
           errors: [{ field: 'tel', code: 'invalid' }],
         }),
       }),
@@ -267,7 +273,10 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       label: 'Request refused by a limit: could not send, phone the office',
       render: req({
         kind: 'call',
-        form: form(TOKEN_2, { values: sent(BODIES.request), problem: 'failed' }),
+        form: form(TOKEN_2, {
+          values: { ...sent(BODIES.request), ...PERSON.fa },
+          problem: 'failed',
+        }),
       }),
     },
     {
@@ -288,7 +297,7 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       render: req({
         kind: 'abroad',
         form: form(TOKEN, {
-          values: { ...sent(BODIES.abroad), country: 'other', country_other: '' },
+          values: { ...sent(BODIES.abroad), ...PERSON.en, country: 'other', country_other: '' },
           errors: [{ field: 'country_other', code: 'required' }],
         }),
       }),

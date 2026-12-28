@@ -18,7 +18,7 @@ import { Notice } from './notice.js'
 export interface FormCtx {
   lang: Lang
   form: FormName
-  /** Id prefix, unique per form on a page ("b", "r", "a", "c"). */
+  /** Id prefix, unique per form on a page ("b", "r", "a", "c", "u"). */
   prefix: string
   values: FormValues
   errors: readonly FieldError[]
@@ -135,6 +135,10 @@ interface TextFieldProps {
   notRequired?: boolean
   /** data-* attributes for the field's wrapper, read by forms.js. */
   data?: Record<`data-${string}`, string>
+  /** Id of a hint that stands under more than this field. */
+  describe?: string
+  /** The language of what is typed, when it is not the page's. */
+  inputLang?: Lang
 }
 
 export function TextField(p: TextFieldProps): ReactElement {
@@ -143,6 +147,9 @@ export function TextField(p: TextFieldProps): ReactElement {
   const t = dict(f.lang).forms.booking
   const invalid = errorOf(f, field) !== undefined
   const kind = p.kind ?? 'text'
+  const described = [p.describe, describedBy(f, field, p.hint !== undefined)]
+    .filter((x) => x !== undefined)
+    .join(' ')
   return (
     <div className="field" {...p.data}>
       <label className="label" htmlFor={id}>
@@ -168,9 +175,11 @@ export function TextField(p: TextFieldProps): ReactElement {
         autoComplete={p.autoComplete}
         maxLength={p.maxLength}
         required={p.optional !== true && p.notRequired !== true}
+        lang={p.inputLang}
+        autoCapitalize={p.inputLang === undefined ? undefined : 'words'}
         defaultValue={value(f, field)}
         aria-invalid={invalid ? true : undefined}
-        aria-describedby={describedBy(f, field, p.hint !== undefined)}
+        aria-describedby={described === '' ? undefined : described}
       />
       <FieldError f={f} field={field} />
     </div>

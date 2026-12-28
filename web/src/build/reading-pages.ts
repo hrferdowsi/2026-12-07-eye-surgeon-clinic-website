@@ -25,13 +25,13 @@ export interface BuiltPage {
 
 type Base = Omit<ShellProps, 'children' | 'title'>
 
-/** `formsScript`: the served forms.js, for the abroad page when its form is on. */
+/** `formScripts`: the served forms.js and fields.js, for the abroad page when its form is on. */
 /** `seo`: the head data of a page from its path, counterpart and the file's sentence (null: the
  *  page has none of its own, the articles index). */
 export function readingPages(
   ctx: ReadingContext,
   base: Base,
-  formsScript: string,
+  formScripts: Required<Pick<ShellProps, 'formsScript' | 'scripts'>>,
   seo: (
     path: string,
     alternates: Alternates,
@@ -74,7 +74,7 @@ export function readingPages(
         title: `${title} | ${name}`,
         seo: seo(path, alternates, description, extra),
         bodyClass: 'has-bar',
-        ...(type === 'abroad' && config.abroad.form_on ? { formsScript } : {}),
+        ...(type === 'abroad' && config.abroad.form_on ? formScripts : {}),
         children: body,
       }),
     })

@@ -19,6 +19,8 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
+import type { FormCtx } from '../../components/form-parts.js'
+import { EnglishName, NamePair } from '../../components/name-pair.js'
 import { formatPhone } from '../../format.js'
 import {
   AccountFrame,
@@ -294,6 +296,8 @@ function TextInput({
 const FIELD_ID: Partial<Record<FieldName, string>> = {
   first: 'u-first',
   last: 'u-last',
+  first_en: 'u-first_en',
+  last_en: 'u-last_en',
   tel: 'u-tel',
   email: 'u-mail',
   consent: 'u-consent',
@@ -309,6 +313,7 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
     const v = f.values[k]
     return typeof v === 'string' ? v : ''
   }
+  const names: FormCtx = { lang, form: 'signup', prefix: 'u', values: f.values, errors: f.errors }
   // A8: neither given is one sentence for the group, not one per field.
   const neither = errorOf(e, 'tel')?.code === 'required' && errorOf(e, 'email')?.code === 'required'
   const summary = f.errors.filter((x) => !(neither && x.field === 'email'))
@@ -362,26 +367,7 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
               defaultValue=""
             />
           </div>
-          <div className="pairs">
-            <TextInput
-              id="u-first"
-              name="first"
-              label={a.first}
-              e={e}
-              value={val('first')}
-              autoComplete="given-name"
-              required
-            />
-            <TextInput
-              id="u-last"
-              name="last"
-              label={a.last}
-              e={e}
-              value={val('last')}
-              autoComplete="family-name"
-              required
-            />
-          </div>
+          <NamePair f={names} whose="own" />
           <fieldset className="field">
             <legend className="label">
               {a.contactLegend} <span className="optional">{a.contactOptional}</span>
@@ -415,6 +401,7 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
               <ErrorLine id="u-contact-e">{t.errors.tel?.required ?? ''}</ErrorLine>
             ) : null}
           </fieldset>
+          <EnglishName f={names} />
           <div className="stack-s">
             <p className="privacy-note">
               {a.privacy} <a href={paths.privacy(lang)}>{a.privacyLink}</a>

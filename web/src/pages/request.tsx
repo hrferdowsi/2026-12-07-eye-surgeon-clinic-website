@@ -18,6 +18,7 @@ import {
 } from '../components/form-parts.js'
 import { languagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
+import { EnglishName, NamePair } from '../components/name-pair.js'
 import { formatPhone, hoursLine, officeDays, telHref } from '../format.js'
 import { referenceLabel } from '../format-time.js'
 import { coreDict, dict } from '../i18n/index.js'
@@ -112,7 +113,8 @@ export function RequestForm({
       <Token token={form.token} />
       <ErrorSummary f={f} />
       {form.problem === 'failed' ? <FailedNotice ctx={ctx} /> : null}
-      <TextField f={f} field="name" label={t.booking.name} autoComplete="name" />
+      <NamePair f={f} />
+      <EnglishName f={f} />
       <TextField
         f={f}
         field="tel"
