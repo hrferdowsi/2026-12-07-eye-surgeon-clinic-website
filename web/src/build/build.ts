@@ -140,9 +140,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     staff: buildStylesheet('staff', (n) => out.served(n)),
     portal: buildStylesheet('portal', (n) => out.served(n)),
   }
-  // (D28) The root's font preload is added by its script, only when the visitor stays on Persian.
-  const rootFont = out.served(fontFor('fa').name)
-  const seen = seenScript(config.first_language.persian_if_listed, rootFont)
+  const seen = seenScript()
   const siteJs = out.emit('site.js', minifyScript(readScript('site.js')))
   const siteJsSize = brotliSize(minifyScript(readScript('site.js')))
   const formsJs = out.emit('forms.js', minifyScript(readScript('forms.js')))
@@ -249,9 +247,6 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
           { page: { type: 'WebPage', name: homeTitle } },
         ),
         seen,
-        // (cr-4-performance-p1-1, D28) no static font preload on `/`: the scanner would fetch it
-        // before a redirect; the seen script adds it for a visitor who stays.
-        preloadFont: paths.home(lang) !== '/',
         ...(hero === undefined ? {} : { hero }),
         bodyClass: 'has-bar',
         children: el(HomePage, { ctx }),
@@ -300,10 +295,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       shell[lang] = brotliSize(testHtml)
       if (opts.testPages === true)
         pages.push({
-          path: `${paths.home(lang)}_test/`,
+          path: paths.site(lang, '/_test/'),
           lang,
           type: 'test',
-          alternates: Object.fromEntries(CORE_LANGS.map((l) => [l, `${paths.home(l)}_test/`])),
+          alternates: Object.fromEntries(CORE_LANGS.map((l) => [l, paths.site(l, '/_test/')])),
           html: testHtml,
           scripts: siteJsSize,
           extra: null,
@@ -356,6 +351,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     serviceWorker({
       buildId,
       pages: listed.map((p) => p.path),
+      // (cr-11-T118) `/` is no built page: the Worker answers it with one of the homes.
+      fresh: ['/', ...LANGS.map(paths.home)],
       assets: ASSET_PREFIX,
       kill: opts.swKill === true,
     }),
@@ -369,11 +366,15 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       LANGS.map((l) => [
         l,
         {
-          notFound: `${PUBLIC}${paths.home(l)}404.html`,
-          fault: `${PUBLIC}${paths.home(l)}500.html`,
+          notFound: `${PUBLIC}${paths.site(l, '/404.html')}`,
+          fault: `${PUBLIC}${paths.site(l, '/500.html')}`,
         },
       ]),
     ) as BuildManifest['errorPages'],
+    // (cr-11-T118, Q18) The files the Worker answers `/` with (cr-11-T104).
+    homes: Object.fromEntries(
+      LANGS.map((l) => [l, `${PUBLIC}${paths.home(l)}index.html`]),
+    ) as Record<Lang, string>,
     assets: out.assets,
     csp: {
       styleHashes: [css.public, css.staff, css.portal].map((c) => sha256Base64(c)),
@@ -403,9 +404,10 @@ export class FontCheckError extends Error {}
 
 /** (cr-11-T6; architecture 3.7) What a page draws in the system font on purpose: Vazirmatn's
  *  non-Latin file has no Latin letters or digits and only some of ASCII, so a Latin name on a
- *  Persian page is the system's. A character outside this must be in the page's own fonts. */
+ *  Persian page is the system's, the masked part of an email (m•••@) with it. A character outside
+ *  this must be in the page's own fonts. */
 const SYSTEM_DRAWN: Partial<Record<Lang, RegExp>> = {
-  fa: /["-'*,;<>-@\\^-`{-~0-9\p{Script=Latin}©·…]/u,
+  fa: /["-'*,;<>-@\\^-`{-~0-9\p{Script=Latin}©·…•]/u,
 }
 
 /** BA-12, DS-8 (standards 13b, "Fonts"; cr-11-T6): every character a page draws is in a served font

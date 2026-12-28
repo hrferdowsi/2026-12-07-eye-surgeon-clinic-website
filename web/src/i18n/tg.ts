@@ -71,7 +71,10 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
   call: 'Ба кабинет занг занед',
   book: 'Сабт ба қабул',
   callAndBook: 'Занг ва сабт',
-  autoNote: { text: 'Забони саҳифа аз рӯи браузери шумо интихоб шуд.', keep: 'Бо тоҷикӣ мондан' },
+  autoNote: {
+    text: 'Ин саҳифа бо забони тоҷикӣ кушода шуд. Забони дигарро аз ин ҷо интихоб кунед.',
+    keep: 'Бо тоҷикӣ мондан',
+  },
   dushanbe: {
     heading: 'Қабули духтур Фирдавсӣ дар Душанбе',
     lead: 'Духтур Фирдавсӣ дар Душанбе низ беморонро қабул мекунад.',
@@ -94,7 +97,7 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
     abroad: 'Беморони берун аз Эрон',
     check: 'Санҷиши сабт',
     // content/messages.md, cr-8, "Confirmed from the design" (native review: to-confirm item 96)
-    signIn: 'Воридшавии беморон (бо забони англисӣ)',
+    signIn: 'Воридшавӣ (бо забони англисӣ)',
     privacy: 'Ҳифзи маълумот',
   },
   weekdays: {

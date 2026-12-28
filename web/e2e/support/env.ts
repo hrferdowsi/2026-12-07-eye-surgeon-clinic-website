@@ -24,6 +24,8 @@ export interface ManifestView {
   styleHashes: string[]
   scriptHashes: string[]
   assets: Record<string, string>
+  /** (cr-11-T118) The files `/` is answered with, by language. */
+  homes: Record<string, string>
 }
 
 const strings = (v: unknown): string[] =>
@@ -39,14 +41,18 @@ export function readManifest(dir: string): ManifestView {
   const publicDir = get('publicDir')
   if (typeof publicDir !== 'string' || typeof csp !== 'object' || csp === null)
     throw new Error('manifest.json: no publicDir or csp')
-  const assetMap: Record<string, string> = {}
-  if (typeof assets === 'object' && assets !== null)
-    for (const [k, v] of Object.entries(assets)) if (typeof v === 'string') assetMap[k] = v
+  const texts = (value: unknown): Record<string, string> =>
+    typeof value === 'object' && value !== null
+      ? Object.fromEntries(
+          Object.entries(value).filter((e): e is [string, string] => typeof e[1] === 'string'),
+        )
+      : {}
   return {
     publicDir,
     styleHashes: strings(Reflect.get(csp, 'styleHashes')),
     scriptHashes: strings(Reflect.get(csp, 'scriptHashes')),
-    assets: assetMap,
+    assets: texts(assets),
+    homes: texts(get('homes')),
   }
 }
 

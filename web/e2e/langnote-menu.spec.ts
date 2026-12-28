@@ -8,9 +8,9 @@ import { baseUrl } from './support/env.js'
 const base = baseUrl('sample')
 
 const CASES: { locale: string; home: string }[] = [
-  { locale: 'en-GB', home: '/en/' },
-  { locale: 'ar-IQ', home: '/ar/' },
-  { locale: 'tg-TJ', home: '/tg/' },
+  { locale: 'en-GB', home: 'en' },
+  { locale: 'ar-IQ', home: 'ar' },
+  { locale: 'tg-TJ', home: 'tg' },
 ]
 const SIZES = [
   { width: 360, height: 640 },
@@ -25,7 +25,7 @@ for (const { locale, home } of CASES)
       const context = await browser.newContext({ locale, viewport })
       const page = await context.newPage()
       await page.goto(`${base}/`, { waitUntil: 'load' })
-      await expect(page).toHaveURL(`${base}${home}`)
+      await expect(page.locator('html')).toHaveAttribute('lang', home)
       const note = page.locator('#langnote')
       await expect(note).toBeVisible()
 

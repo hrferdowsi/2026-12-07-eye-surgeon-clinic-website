@@ -52,21 +52,22 @@ export interface MenuArea extends NavItem {
   topics: NavItem[]
 }
 
-/** (cr-4-3, DS-34) A clinic link of the menu, with its icon. */
+/** (cr-4-3, DS-34) A page of the site in the menu, with its icon. */
 export interface ClinicItem extends NavItem {
   icon: IconName
 }
 
-type ClinicKey = 'about' | 'office' | 'abroad' | 'articles' | 'questions' | 'booking' | 'check'
+type ClinicKey =
+  'about' | 'office' | 'booking' | 'check' | 'abroad' | 'articles' | 'questions' | 'signin'
 
-/** The clinic links in the design's order (DS-34): Persian and English list the articles and
- *  the practical questions; Arabic and Tajik have neither (R40), and there "patients from abroad"
- *  is the contact page of that language (BA-23, BA-30). */
+/** (cr-11-T86, DS-132, MK-73) The site's own pages in the menu's order: Persian and English list
+ *  the articles and the practical questions; Arabic and Tajik have neither (R40), and there
+ *  "patients from abroad" is the contact page of that language (BA-23, BA-30). */
 const CLINIC: Record<Lang, readonly ClinicKey[]> = {
-  fa: ['about', 'office', 'abroad', 'articles', 'questions', 'booking', 'check'],
-  en: ['about', 'office', 'abroad', 'articles', 'questions', 'booking', 'check'],
-  ar: ['about', 'office', 'abroad', 'booking', 'check'],
-  tg: ['about', 'office', 'abroad', 'booking', 'check'],
+  fa: ['about', 'office', 'booking', 'check', 'abroad', 'articles', 'questions', 'signin'],
+  en: ['about', 'office', 'booking', 'check', 'abroad', 'articles', 'questions', 'signin'],
+  ar: ['about', 'office', 'booking', 'check', 'abroad', 'signin'],
+  tg: ['about', 'office', 'booking', 'check', 'abroad', 'signin'],
 }
 
 const ICONS: Record<ClinicKey, IconName> = {
@@ -77,7 +78,18 @@ const ICONS: Record<ClinicKey, IconName> = {
   questions: 'help',
   booking: 'calendar',
   check: 'calcheck',
+  signin: 'signin',
 }
+
+/** (cr-8-T8, R50, BA-38, BA-39, DS-56) The portal is Persian and English (P1): Arabic and Tajik
+ *  pages lead to the English sign-in and their words say it is in English. */
+const signInItem = (lang: Lang): NavItem => ({
+  key: 'signin',
+  label: dict(lang).nav.signIn,
+  ...(isCoreLang(lang)
+    ? { href: portalPaths.signIn(lang) }
+    : { href: portalPaths.signIn('en'), hrefLang: 'en' }),
+})
 
 function clinicItem(key: ClinicKey, lang: Lang): NavItem {
   const t = dict(lang)
@@ -98,11 +110,13 @@ function clinicItem(key: ClinicKey, lang: Lang): NavItem {
       return { key, label: t.book, href: paths.booking(lang) }
     case 'check':
       return { key, label: t.nav.check, href: paths.check(lang) }
+    case 'signin':
+      return signInItem(lang)
   }
 }
 
-/** (cr-4-2, DS-34) The header's menu: the area groups (six since cr-6-4) with their topics, then the clinic
- *  links with their icons. Everything is in the served HTML (BA-24). */
+/** (cr-4-2, DS-34; cr-11-T86, DS-132) The header's menu: the site's own pages with their icons, then
+ *  the area groups (six since cr-6-4) with their topics. Everything is in the served HTML (BA-24). */
 export function menu(ctx: PageContext): { areas: MenuArea[]; clinic: ClinicItem[] } {
   const { lang } = ctx
   return {
@@ -134,11 +148,7 @@ export function footerLinks(ctx: PageContext): { areas: NavItem[]; site: NavItem
       ? [{ key: 'articles', label: coreDict(lang).nav.articles, href: paths.articles(lang) }]
       : []),
     { key: 'check', label: t.check, href: paths.check(lang) },
-    // (cr-8-T8, R50, BA-38, BA-39, DS-56) The portal is Persian and English (P1): Arabic and
-    // Tajik pages lead to the English sign-in and their words say it is in English.
-    isCoreLang(lang)
-      ? { key: 'signin', label: t.signIn, href: portalPaths.signIn(lang) }
-      : { key: 'signin', label: t.signIn, href: portalPaths.signIn('en'), hrefLang: 'en' },
+    signInItem(lang),
     { key: 'privacy', label: t.privacy, href: paths.privacy(lang) },
   ]
   return { areas, site }

@@ -24,7 +24,7 @@ const SIGN_IN = WORKER_TARGET
       at: /^https?:\/\/[^/]+\/sign-in\/$/,
       user: 'شمارهٔ پرونده یا ایمیل',
       pass: 'رمز',
-      wrong: 'شمارهٔ پرونده، ایمیل یا رمز درست نیست',
+      wrong: 'نتوانستیم شما را وارد کنیم. شمارهٔ پرونده یا ایمیل، و رمز را دوباره بررسی کنید',
       locked: 'ورود برای مدتی بسته است',
       // Every cr-7 account is an admin (staff:sql), and an admin's home is the admin section (R50).
       home: /\/staff\/admin\/$/,

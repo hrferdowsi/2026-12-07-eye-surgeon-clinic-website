@@ -68,7 +68,7 @@ describe('the page for patients abroad', () => {
       // (cr-4-T14) The form's lead says to write here; only where the form is served.
       const t = lang === 'en' ? 'write here' : 'از اینجا بنویسید'
       expect(html).not.toContain(t)
-      expect(page('abroadOff', path)).not.toContain(t)
+      expect(page('abroadOff', `/${lang}/`)).not.toContain(t)
     }
     const renderer = createRenderer(builds.abroadOff.dir)
     const booking = renderer.booking(

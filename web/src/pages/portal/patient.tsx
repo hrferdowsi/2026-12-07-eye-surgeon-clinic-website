@@ -684,6 +684,8 @@ export function PortalDetailsPage({
   const r = v.t.record
   const d = vm.details
   const cfg = ctx.config.portal
+  const english = `${d.firstEn ?? ''} ${d.lastEn ?? ''}`.trim()
+  const emName = d.emName === '' ? `${d.emFirst ?? ''} ${d.emLast ?? ''}`.trim() : d.emName
   const changed = new Set<string>((vm.waiting?.rows ?? []).map((x) => x.field))
   const mark = (...fields: string[]) =>
     fields.some((f) => changed.has(f)) ? (
@@ -728,6 +730,14 @@ export function PortalDetailsPage({
         <dl className="kv narrow">
           {fact(t.number, <PatientNo value={vm.open.number} lang={lang} />)}
           {fact(t.name, <bdi>{fullName(d)}</bdi>, 'first', 'last')}
+          {english === '' && !changed.has('first_en') && !changed.has('last_en')
+            ? null
+            : fact(
+                t.nameEn,
+                english === '' ? null : <bdi dir="ltr">{english}</bdi>,
+                'first_en',
+                'last_en',
+              )}
           {fact(r.father, d.father, 'father')}
           {fact(r.nid, d.nid === '' ? null : <bdi dir="ltr">{v.digits(d.nid)}</bdi>, 'nid')}
           {fact(
@@ -778,8 +788,10 @@ export function PortalDetailsPage({
           )}
           {fact(
             r.emName.replace(/:.*$/, ''),
-            join(d.emName, d.emRel, d.emTel === null ? null : v.phone(d.emTel)),
+            join(emName, d.emRel, d.emTel === null ? null : v.phone(d.emTel)),
             'em_name',
+            'em_first',
+            'em_last',
             'em_rel',
             'em_tel',
           )}

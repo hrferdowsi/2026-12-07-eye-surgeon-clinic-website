@@ -25,7 +25,7 @@ import { writeConfig } from '@clinic/shared/fixtures'
 import { startWorker } from './worker-server.mjs'
 
 const pages = [
-  '/',
+  '/fa/',
   '/strabismus/children/',
   '/booking/',
   '/ar/',
@@ -33,13 +33,13 @@ const pages = [
   '/ar/booking/',
   '/tg/booking/',
 ]
-const homes = ['/', '/en/', '/ar/', '/tg/']
+const homes = ['/fa/', '/en/', '/ar/', '/tg/']
 const firstLoad = [...homes, '/ar/booking/', '/tg/booking/']
 const isArTg = (path) => /^\/(ar|tg)\//.test(path)
 const runs = 3
 const limits = { score: 90, lcpMs: 2500, cls: 0.1, homeBytes: 350_000, tajikFontBytes: 130_000 }
 // Standards section 10 as amended at the cr-4 test close: the Tajik home may be 215 kB at 1280 px
-// (two fonts and, with consent, the Dushanbe photo); a visit through `/` adds only the root HTML.
+// (two fonts and, with consent, the Dushanbe photo), also when `/` answers with it (cr-11-T118).
 const desktop = { homeBytes: 200_000, tajikHomeBytes: 215_000, rootHtmlBytes: 25_000 }
 // cr-6 (D33): the same first load on a 360 px phone at 3x, at rest and after a scroll to the end.
 const phone3x = {
@@ -136,12 +136,14 @@ async function firstLoadOf(base, path, { width = 360, height = 640, locale, phon
     await page.goto(base + path, { waitUntil: 'networkidle' })
   }
   const finalPath = new URL(page.url()).pathname
+  const lang = await page.getAttribute('html', 'lang')
   await browser.close()
   return {
     bytes,
     fontBytes,
     outside: [...outside],
     finalPath,
+    lang,
     fontFiles,
     ...(phone && { atRest, scrolled: rest }),
   }
@@ -177,14 +179,13 @@ try {
       const rootHtml = await sentBytes(base + '/')
       const via = await firstLoadOf(base, '/', { ...wide, locale: 'tg-TJ' })
       console.log(
-        `${variant} tg-TJ visit through / at 1280 px ${(via.bytes / 1000).toFixed(1)} kB, ended on ${via.finalPath}, fonts ${via.fontFiles.length}`,
+        `${variant} tg-TJ visit through / at 1280 px ${(via.bytes / 1000).toFixed(1)} kB, ended on ${via.finalPath} (${via.lang}), fonts ${via.fontFiles.length}`,
       )
-      if (via.finalPath !== '/tg/')
-        failures.push(`${variant} tg-TJ through /: ended on ${via.finalPath}`)
-      // Depends on the frontend change that removes the Persian font preload from `/` before a redirect.
-      if (via.bytes > desktop.tajikHomeBytes + desktop.rootHtmlBytes)
+      if (via.finalPath !== '/' || via.lang !== 'tg')
+        failures.push(`${variant} tg-TJ through /: ended on ${via.finalPath} in ${via.lang}`)
+      if (via.bytes > desktop.tajikHomeBytes)
         failures.push(
-          `${variant} tg-TJ through / at 1280 px: ${via.bytes} bytes, over 215 kB plus the root HTML (${desktop.rootHtmlBytes} bytes); fonts fetched: ${via.fontFiles.map((u) => new URL(u).pathname).join(', ')} (needs the cr-4 change that drops the font preload on / before a redirect)`,
+          `${variant} tg-TJ through / at 1280 px: ${via.bytes} bytes, over 215 kB; fonts fetched: ${via.fontFiles.map((u) => new URL(u).pathname).join(', ')}`,
         )
       if (rootHtml > desktop.rootHtmlBytes)
         failures.push(`${variant} /: root HTML ${rootHtml} bytes, over 25 kB`)

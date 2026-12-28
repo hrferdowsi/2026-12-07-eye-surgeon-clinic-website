@@ -172,7 +172,7 @@ test('robots.txt refuses everything, no sitemap is there, every page has noindex
   const emails = [...config.matchAll(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)].map(([email]) => email)
   assert.deepEqual(ruleBreaks(previewDir, emails), [])
   assert.equal(readFileSync(join(previewDir, 'robots.txt'), 'utf8'), 'User-agent: *\nDisallow: /\n')
-  assert.ok(page('/').includes(NOTE.fa.text) && page('/en/').includes(NOTE.en.text))
+  assert.ok(page('/fa/').includes(NOTE.fa.text) && page('/en/').includes(NOTE.en.text))
   assert.ok(page('/staff/day/').includes(NOTE.fa.text))
 })
 
@@ -218,7 +218,7 @@ test('the preview carries sw.js with an allow-list of built pages only (cr-4-T12
   assert.equal(worker.kill, false)
   assert.equal(worker.assets, '/assets/')
   assert.ok(worker.pages.length > 50, `${String(worker.pages.length)} pages`)
-  assert.ok(worker.pages.includes('/') && worker.pages.includes('/en/'))
+  assert.ok(worker.pages.includes('/fa/') && worker.pages.includes('/en/'))
   for (const path of worker.pages) {
     assert.ok(!path.startsWith('/preview/') && !path.includes('/preview/'), path)
     assert.doesNotMatch(path, /\/(booking|done|check|request|staff)(\/|$)|visit\.ics$/, path)

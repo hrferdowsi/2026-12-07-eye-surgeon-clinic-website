@@ -39,6 +39,8 @@ const PATHS = {
   /** (cr-4-3, DS-34, DS-36) The menu's clinic links, the footer's line for visitors outside
    *  Iran and the profile glyphs: `ICON` in design/src/build.mjs. */
   plane: ['M3 13.5 21 5l-4.5 15-4-6.5-9.5 0Z', 'm12.5 13.5 3.5-4'],
+  /** (cr-11-T86) The menu's group of areas. */
+  eye: ['M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z'],
   user: ['M4.8 20c.7-3.7 3.5-5.8 7.2-5.8s6.5 2.1 7.2 5.8'],
   doc: ['M6.5 3.5h8L18 7v13.5H6.5z', 'M14.2 3.6V7.3H18M9.5 12h5.5M9.5 15.5h5.5'],
   help: ['M9.5 9.7a2.6 2.6 0 1 1 3.8 2.3c-.9.5-1.3 1-1.3 1.9M12 16.7v.1'],
@@ -72,6 +74,8 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
       )
     case 'linkedin':
       return <rect x="4" y="4" width="16" height="16" rx="3" />
+    case 'eye':
+      return <circle cx="12" cy="12" r="2.8" />
     case 'pin':
       return <circle cx="12" cy="10" r="2.3" />
     case 'clock':

@@ -10,7 +10,7 @@ import { allSitemapPaths } from './cr3-support.js'
 import { fact, startScratchSite, text, type ScratchSite } from './cr4-scratch.js'
 import { CLANGS, lp, must, type CLang } from './cr4-support.js'
 
-const home = (lang: CLang) => `${lp(lang)}/`
+const home = (lang: CLang) => `/${lang}/`
 const about = (lang: CLang) => `${lp(lang)}/about/`
 const abroad = (lang: CLang) => `${lp(lang)}/abroad/`
 // stopgap cr-6-T1, replaced by cr-6-T6
@@ -199,7 +199,6 @@ test('MK-30: the print appears on the four home and four about pages and on no o
     expect(social, `${p} sharing image`).not.toMatch(/theatre-|exam-/)
     expect(ld, `${p} structured data`).not.toMatch(/theatre-|exam-/)
   }
-  // The root address serves the Persian home page; it is in the sitemap as `/`.
   expect(showing.sort()).toEqual(expected)
 })
 

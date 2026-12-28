@@ -90,7 +90,7 @@ describe('cr-8-T10: numbers (R59, BA-50)', () => {
 })
 
 describe('cr-8-T10: creating a record (R60, BA-51)', () => {
-  it('R60: saved with names and an email only; verified, with consent, audited by field name only', async () => {
+  it('R60, BA-110: saved with names and an email only; verified, no agreement date, audited by field name only', async () => {
     const s = await portalAs(d1(), 'assistant')
     const res = await s.post('/staff/patients/new/', BASE)
     expect(res.statusCode).toBe(303)
@@ -99,7 +99,12 @@ describe('cr-8-T10: creating a record (R60, BA-51)', () => {
       'SELECT id, verified, consent_by, email FROM patient',
     )
     expect(res.headers.location).toBe(`/staff/patients/${String(p?.id)}/details/`)
-    expect(p).toMatchObject({ verified: 1, consent_by: s.loginId, email: BASE.email })
+    // (cr-11, Q8) A `consent` sent by an old page is ignored.
+    expect(p).toMatchObject({ verified: 1, consent_by: null, email: BASE.email })
+    expect(await row(s.db, 'SELECT consent_at, consent_source FROM patient')).toEqual({
+      consent_at: null,
+      consent_source: null,
+    })
     const audit = await rows(
       s.db,
       "SELECT action, actor, patient_id, fields FROM audit WHERE action = 'patient_create'",

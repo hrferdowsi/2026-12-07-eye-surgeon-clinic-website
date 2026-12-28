@@ -213,9 +213,71 @@ describe('check: cancel', () => {
     expect(vmOf(t)).toEqual({
       step: 'form',
       form: { token: '', values: {}, errors: [], problem: null },
+      phoneCountry: { country: 'IR', remembered: false },
     })
     const get = await t.app.inject({ url: '/en/check/cancel/' })
     expect(get.statusCode).toBe(303)
     expect(get.headers.location).toBe('/en/check/')
+  })
+})
+
+describe('cr-11-T21: the details after the pair matched (R27, BA-101)', () => {
+  const EMAIL = 'sara.sample@example.com'
+  const person = {
+    name: '',
+    first: 'سارا',
+    last: 'نمونه‌فر',
+    email: EMAIL,
+    note: 'note text',
+  }
+
+  async function bookedWithEmail(t: TestApp) {
+    await post(t.app, '/booking/', { ...BODIES.booking, ...person })
+    const b = await row<{ reference: string }>(t.db, 'SELECT reference FROM booking')
+    if (!b) throw new Error('not booked')
+    return { ref: b.reference, tel: PHONES.mobile }
+  }
+
+  it('BA-101: result, confirm and cancelled show them, the email masked and nowhere else', async () => {
+    const t = await testApp()
+    const pair = await bookedWithEmail(t)
+    for (const [url, body, step] of [
+      ['/check/', pair, 'result'],
+      ['/check/cancel/', pair, 'confirm'],
+      ['/check/cancel/', { ...pair, confirm: 'yes' }, 'cancelled'],
+      ['/check/cancel/', pair, 'cancelled'],
+      ['/check/', pair, 'result'],
+    ] as const) {
+      const res = await post(t.app, url, body)
+      const vm = vmOf(t)
+      if (vm.step === 'form') throw new Error('not matched')
+      expect(vm.step).toBe(step)
+      expect(vm.ticket.details).toEqual({
+        name: { first: 'سارا', last: 'نمونه‌فر', firstEn: '', lastEn: '' },
+        phone: { e164: PHONES.mobile, cc: '98' },
+        email: 's•••@example.com',
+        emailMasked: true,
+      })
+      expect(vm.ticket.whom).toBe('doctor')
+      const all = res.body + JSON.stringify(vm)
+      expect(all).not.toContain(EMAIL)
+      expect(all).not.toContain('note text')
+    }
+  })
+
+  it('a wrong pair and the limited answer hold no detail', async () => {
+    const t = await testApp()
+    const pair = await bookedWithEmail(t)
+    let last = 0
+    for (let i = 0; i < 6; i += 1) {
+      const res = await post(t.app, '/check/', { ...pair, ref: wrongRef(pair.ref) })
+      last = res.statusCode
+      const vm = JSON.stringify(vmOf(t))
+      for (const detail of ['نمونه‌فر', EMAIL, 's•••', 'details']) expect(vm).not.toContain(detail)
+    }
+    expect(last).toBe(429)
+    const res = await post(t.app, '/check/', pair)
+    expect(res.statusCode).toBe(429)
+    expect(JSON.stringify(vmOf(t))).not.toContain('نمونه‌فر')
   })
 })

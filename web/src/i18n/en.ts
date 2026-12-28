@@ -30,7 +30,7 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
   book: 'Book a visit',
   callAndBook: 'Call and book',
   autoNote: {
-    text: "This page is in English because of your browser's language.",
+    text: 'This page opened in English. You can choose another language here.',
     keep: 'Keep English',
   },
   dushanbe: {
@@ -56,7 +56,7 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     articlesMenu: 'Articles',
     abroad: 'Patients from abroad',
     check: 'Check a booking',
-    signIn: 'Patient sign-in',
+    signIn: 'Sign in',
     privacy: 'Privacy',
   },
   weekdays: {

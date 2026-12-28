@@ -3,7 +3,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
+import { PRODUCT_ROOT, writeConfig } from '@clinic/shared/fixtures'
+import { ALL_LANGS } from '@clinic/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { BUDGETS, BudgetError } from '../src/build/budget.js'
 import { buildSite, type BuildResult } from '../src/build/build.js'
@@ -34,7 +35,7 @@ const page = (path: string) => readFileSync(join(outDir, 'public', path, 'index.
 
 describe('static build', () => {
   it('D1: each page inlines the public stylesheet byte for byte, and the manifest holds its hash', () => {
-    for (const path of ['/', '/en/', '/_test/', '/en/_test/']) {
+    for (const path of ['/fa/', '/en/', '/_test/', '/en/_test/']) {
       const html = page(path)
       const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'))
       expect(css).toBe(result.css.public)
@@ -46,7 +47,7 @@ describe('static build', () => {
   })
 
   it('D1: the seen script is inlined on the home pages only and its hash is in the manifest', () => {
-    const seen = /<script>([\s\S]*?)<\/script>/.exec(page('/'))?.[1] ?? ''
+    const seen = /<script>([\s\S]*?)<\/script>/.exec(page('/fa/'))?.[1] ?? ''
     expect(seen).toContain('sessionStorage')
     const hash = createHash('sha256').update(seen).digest('base64')
     expect(result.manifest.csp.scriptHashes).toEqual([hash])
@@ -60,7 +61,7 @@ describe('static build', () => {
   })
 
   it('architecture section 3.5: no inline style or event attribute in any page', () => {
-    for (const path of ['/', '/en/', '/_test/', '/en/_test/'])
+    for (const path of ['/fa/', '/en/', '/_test/', '/en/_test/'])
       expect(page(path)).not.toMatch(/<[a-zA-Z][^>]*?\s(?:style|on[a-z]+)\s*=/)
   })
 
@@ -94,7 +95,7 @@ describe('static build', () => {
   it('architecture section 3.2: assets are fingerprinted and text files have Brotli and gzip copies', () => {
     const site = result.manifest.assets['site.js'] ?? ''
     expect(site).toMatch(/^\/assets\/site\.[0-9a-f]{10}\.js$/)
-    for (const file of [site, '/index.html', '/en/index.html']) {
+    for (const file of [site, '/fa/index.html', '/en/index.html']) {
       expect(existsSync(join(outDir, 'public', `${file}.br`))).toBe(true)
       expect(existsSync(join(outDir, 'public', `${file}.gz`))).toBe(true)
     }
@@ -105,7 +106,7 @@ describe('static build', () => {
     const m = JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8')) as unknown
     expect(m).toMatchObject({ version: 1, publicDir: 'public' })
     expect(result.manifest.pages).toContainEqual({
-      path: '/',
+      path: '/fa/',
       lang: 'fa',
       type: 'home',
       counterpart: '/en/',
@@ -130,7 +131,7 @@ describe('static build', () => {
       budgets: { ...BUDGETS, html: 5_000 },
     })
     await expect(run).rejects.toThrow(BudgetError)
-    await expect(run).rejects.toThrow(/\/: HTML with CSS \d+ B over 5000 B/)
+    await expect(run).rejects.toThrow(/\/fa\/: HTML with CSS \d+ B over 5000 B/)
   })
 
   // T6: the real content set, as it is in product/content, with the real photographs.
@@ -278,26 +279,29 @@ function workerSettings(dir: string): {
   kill: boolean
   assets: string
   pages: string[]
+  fresh: string[]
 } {
   const js = readFileSync(join(dir, 'public', 'sw.js'), 'utf8')
   const json = /\/\*settings\*\/ (\{.*\})/.exec(js)?.[1] ?? 'null'
-  return JSON.parse(json) as { id: string; kill: boolean; assets: string; pages: string[] }
+  return JSON.parse(json) as ReturnType<typeof workerSettings>
 }
 
 describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service worker', () => {
-  it('cr-4-T7: the home pages inline the seen script with the configured persian_if_listed', () => {
-    const seen = /<script>([\s\S]*?)<\/script>/.exec(page('/'))?.[1] ?? ''
-    const font = /\/\*root_font\*\/ "([^"]+)"/.exec(seen)?.[1] ?? ''
-    expect(font).toMatch(/^\/assets\/vazirmatn-nl\.[^/]+\.woff2$/)
-    expect(seen).toBe(seenScript(testConfig('sample').first_language.persian_if_listed, font))
-    for (const path of ['/en/', '/ar/', '/tg/'])
-      expect(/<script>([\s\S]*?)<\/script>/.exec(page(path))?.[1], path).toBe(seen)
-  })
-
-  it('cr-4-performance-p1-1 (D28): `/` has no static font preload; the other homes keep theirs', () => {
-    expect(page('/')).not.toMatch(/<link rel="preload" as="font"/)
-    for (const path of ['/en/', '/ar/', '/tg/'])
-      expect(page(path), path).toMatch(/<link rel="preload" as="font"/)
+  it('cr-11-T118: the four homes inline the same seen script and preload their font; there is no file at `/`, and the manifest names the four that answer there', () => {
+    for (const lang of ALL_LANGS) {
+      const html = page(`/${lang}/`)
+      expect(/<script>([\s\S]*?)<\/script>/.exec(html)?.[1], lang).toBe(seenScript())
+      expect(html.match(/<link rel="preload" as="font"/g), lang).toHaveLength(1)
+      const file = result.manifest.homes?.[lang] ?? ''
+      expect(file).toBe(`public/${lang}/index.html`)
+      expect(readFileSync(join(outDir, file), 'utf8')).toBe(html)
+    }
+    expect(existsSync(join(outDir, 'public', 'index.html'))).toBe(false)
+    // (MK-95) "home" on a page is that language's own home, never the bare `/`
+    for (const p of result.manifest.pages) {
+      expect(page(p.path), p.path).not.toContain('href="/"')
+      if (p.type !== 'test') expect(page(p.path), p.path).toContain(`href="/${p.lang}/"`)
+    }
   })
 
   it('DS-33: the note is in the English, Arabic and Tajik home pages only, with a named close button', () => {
@@ -307,7 +311,7 @@ describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service w
         /<p class="langnote" id="langnote" role="status"><span>[^<]+<\/span><button type="button" class="langnote__x" aria-label="[^"]+">/,
       )
     }
-    for (const path of ['/', '/en/_test/', '/_test/'])
+    for (const path of ['/fa/', '/en/_test/', '/_test/'])
       expect(page(path), path).not.toContain('id="langnote"')
   })
 
@@ -322,7 +326,7 @@ describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service w
     const s = workerSettings(outDir)
     const built = result.manifest.pages.filter((p) => p.type !== 'test').map((p) => p.path)
     expect([...s.pages].sort()).toEqual([...built].sort())
-    for (const l of ['/', '/en/', '/ar/', '/tg/']) expect(s.pages).toContain(l)
+    expect(s.fresh).toEqual(['/', '/fa/', '/en/', '/ar/', '/tg/'])
     for (const p of s.pages) {
       expect(p, p).not.toMatch(/booking|request|check|staff|preview|done|visit\.ics|_test/)
       expect(p, p).toMatch(/^\/[a-z0-9/-]*$/)
@@ -342,7 +346,14 @@ describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service w
       '/en/booking/done/abc/',
     ])
       expect(
-        () => serviceWorker({ buildId: 'x', pages: ['/', bad], assets: '/assets/', kill: false }),
+        () =>
+          serviceWorker({
+            buildId: 'x',
+            pages: ['/', bad],
+            fresh: [],
+            assets: '/assets/',
+            kill: false,
+          }),
         bad,
       ).toThrow(/never-stored/)
   })

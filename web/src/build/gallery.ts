@@ -36,7 +36,7 @@ export function writeGallery(outDir: string): GalleryResult {
     writeFileSync(file, text)
   }
   for (const lang of LANGS) {
-    const base = `${paths.home(lang)}${GALLERY}/`
+    const base = paths.site(lang, `/${GALLERY}/`)
     for (const state of states) {
       if (state.coreOnly === true && !isCoreLang(lang)) continue
       const html = state.render(renderer, lang)
@@ -65,7 +65,7 @@ export function writePortalGallery(outDir: string): GalleryResult['pages'] {
   const config = readBuiltConfig(outDir)
   const pages: GalleryResult['pages'] = []
   for (const lang of CORE_LANGS) {
-    const base = `${paths.home(lang)}${GALLERY}/`
+    const base = paths.site(lang, `/${GALLERY}/`)
     const write = (id: string, label: string, html: string) => {
       const file = join(outDir, 'public', `${base}${id}/index.html`)
       mkdirSync(dirname(file), { recursive: true })

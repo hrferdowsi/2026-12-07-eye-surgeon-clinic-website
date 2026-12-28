@@ -305,10 +305,14 @@ html[lang='tg'] .addr-fa__text {
    never downloads another language's font file (DS-8). */
 .lang {
   position: relative;
-  /* (bug cr-10-accessibility-1, WCAG 1.4.4) Only with text enlarged past 20 px, by the browser or
-     by the page, on a screen under 768 px: the control takes a line of its own from the gutter,
-     so its panel starts there too and stays on screen. Otherwise 0. */
-  min-width: clamp(0px, min((1rem - 20px) * 999, (768px - 100vw) * 999), 100%);
+}
+/* (bug cr-10-accessibility-1, WCAG 1.4.4) On the home page from 480 px the panel hangs from the
+   control. Only with text enlarged past 20 px by the page, on a screen under 768 px, the control
+   takes a line of its own from the gutter, so its panel stays on screen. Otherwise 0. */
+@media (min-width: 30rem) {
+  .top--over .lang {
+    min-width: clamp(0px, min((1rem - 20px) * 999, (768px - 100vw) * 999), 100%);
+  }
 }
 .lang > summary,
 .top__signin {
@@ -324,10 +328,14 @@ html[lang='tg'] .addr-fa__text {
   line-height: 1.5;
   text-decoration: none;
   white-space: nowrap;
+  max-width: 100%;
 }
+/* (cr-11-T40, cr-11-32) Drawn as a button: a 1.5 px outline, cream at 40%. */
 .lang > summary {
   position: relative;
   z-index: 2;
+  border: 1.5px solid var(--outline);
+  --outline: rgb(250 244 234 / 0.4);
   list-style: none;
   cursor: pointer;
 }
@@ -365,8 +373,7 @@ html[lang='tg'] .addr-fa__text {
   z-index: 3;
   top: calc(100% + 6px);
   inset-inline-start: 0;
-  /* 11rem at the default size; larger text widens it by what the names need, no more */
-  min-width: min(11rem, 176px);
+  min-width: min(11rem, 100vw - 2 * var(--gut));
   max-width: calc(100vw - 2 * var(--gut));
   padding: 6px;
   border-radius: var(--r);
@@ -433,15 +440,42 @@ html[lang='tg'] .addr-fa__text {
   background: var(--leaf-900);
   border-block-end: 1px solid rgb(250 244 234 / 0.16);
 }
-.langbar .lang[open] {
-  /* Over the header (35) only while its panel is open, so the open menu's scrim covers the strip
-     and a tap there closes the menu (DS-35 a). */
+/* Over the header (35) only while its panel is open, so the open menu's scrim covers the strip
+   and a tap there closes the menu (DS-35 a). */
+.langbar:has(.lang[open]) {
   z-index: 36;
+}
+/* (cr-11-T40, decision 39) The panel hangs from the strip's own box, its end edge on the strip's,
+   so it is on screen in every language and at any text size. */
+.langbar .lang {
+  position: static;
+}
+.langbar .lang__panel {
+  inset-inline: auto 0;
+}
+/* The strip is as high as the control, so its outline is drawn 4 px inside: the target stays
+   44 px, the outline touches neither edge and no page moves down. */
+.langbar .lang > summary {
+  border-color: transparent;
+  background: none;
+}
+.langbar .lang > summary::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px -1.5px;
+  border: 1.5px solid var(--outline);
+  border-radius: inherit;
+}
+.langbar .lang[open] > summary::after {
+  background: rgb(250 244 234 / 0.14);
 }
 .langbar__in {
   position: relative;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   justify-content: flex-end;
   width: min(100% - 2 * var(--gut), 88rem);
   margin-inline: auto;
@@ -451,7 +485,7 @@ html[lang='tg'] .addr-fa__text {
    Tajik the sign-in words do not fit beside them: the icon and the "EN" tag show, and the words
    stay the link's name. */
 @media (max-width: 29.99rem) {
-  .top--over .menu summary span {
+  .top--over .menu > summary span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -461,7 +495,7 @@ html[lang='tg'] .addr-fa__text {
   .top--over .top__in {
     gap: 4px;
   }
-  .top--over .menu summary {
+  .top--over .menu > summary {
     padding-inline: 10px;
   }
   .lang > summary,
@@ -473,15 +507,24 @@ html[lang='tg'] .addr-fa__text {
   .lang > summary .icon:last-child {
     display: none;
   }
-  /* With the short sign-in link beside it, the Tajik control stands so near the end that a panel
-     from its start edge would pass a 320 px screen: in the strip the panel ends at the gutter. */
-  html[lang='tg'] .langbar .lang {
+  /* (decision 39) On the home page too the panel hangs from the row where room is short. */
+  .top--over .lang {
     position: static;
   }
-  html[lang='tg'] .langbar .lang__panel {
-    inset-inline: auto 0;
+  .top--over .lang__panel {
+    inset-inline: 0 auto;
   }
   html[lang='tg'] .top__signin-w {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* The Arabic words have no room beside the outlined control under 375 px: they stay the name. */
+@media (max-width: 23.43rem) {
+  html[lang='ar'] .top--over .top__signin-w {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -502,6 +545,9 @@ html[lang='tg'] .addr-fa__text {
 @media (max-width: 22.49rem) {
   .top--over .mark {
     display: none;
+  }
+  .top--over :is(.lang > summary, .top__signin) {
+    padding-inline: 5px;
   }
 }
 /* Phones: the strip adds 45 px above the header of every page but the home page. The page head
@@ -606,7 +652,7 @@ html[lang='tg'] .addr-fa__text {
 .top {
   z-index: 35;
 }
-.menu summary {
+.menu > summary {
   position: relative;
   z-index: 2;
 }
@@ -630,18 +676,21 @@ html[lang='tg'] .addr-fa__text {
   }
 }
 
-/* (cr-4-2, DS-34) The grouped menu: one panel under the header, as wide as the page's column on a
-   phone and no taller than the screen below the header, scrolling inside itself; the area groups
-   (the drawing and the area's name as the head, its topics under it behind a rule), then the
-   clinic links with their icons. Two columns of groups from 48rem, three from 70rem; a group is
-   never split, and the clinic links run as a row across the bottom under a hairline. */
+/* (cr-4-2, DS-34; cr-11-T86, DS-132 to DS-134) The menu: one panel under the header, as wide as the
+   page's column on a phone and no taller than the screen below the header, scrolling inside itself.
+   First the site's own pages, each with its icon; then the areas (the drawing and the area's name
+   as the head, its topics under it behind a rule). The areas are in the page twice: closed in a
+   native `details` below 64rem, open in three columns beside the pages from there. */
+/* The panel lies over the phone's action bar: focus on its last row need not scroll the page clear. */
+html:has(.menu[open]) {
+  scroll-padding-block-end: 0;
+}
 .menu__panel {
   inset-inline: 0;
   width: auto;
   max-height: calc(100dvh - 7.75rem);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 12px;
   border-radius: 20px;
   transform-origin: top center;
 }
@@ -655,15 +704,73 @@ html[lang='tg'] .addr-fa__text {
   line-height: 1.5;
   padding-block: 8px;
 }
+.menu__panel :is(a, summary) > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.msite {
+  display: grid;
+}
+.msite a {
+  gap: 12px;
+  padding-block: 6px;
+  line-height: 1.4;
+}
+.menu__panel .icon {
+  flex: none;
+  color: var(--action);
+}
+.mareas--narrow {
+  margin-block-start: 4px;
+  padding-block-start: 4px;
+  border-block-start: 1px solid var(--rule);
+}
+.mareas > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding-inline: 12px;
+  border-radius: 10px;
+  font-weight: 700;
+  line-height: 1.4;
+  cursor: pointer;
+  list-style: none;
+}
+.mareas > summary::-webkit-details-marker {
+  display: none;
+}
+.mareas > summary > .icon:last-child {
+  margin-inline-start: auto;
+  color: var(--ink-2);
+}
+.mareas[open] > summary {
+  background: var(--cream-2);
+}
+.mareas[open] > summary > .icon:last-child {
+  transform: rotate(180deg);
+}
+.mareas--narrow > .menu__groups {
+  padding-block-start: 8px;
+}
+.mareas--wide {
+  display: none;
+}
+.mlabel {
+  padding-inline: 12px;
+  margin-block-end: 4px;
+  font-size: var(--t-small);
+  font-weight: 700;
+  color: var(--ink-2);
+}
 .mgroup {
   break-inside: avoid;
   padding-block-end: 8px;
 }
 .mgroup__h {
   gap: 12px;
-  min-height: 52px;
+  min-height: 48px;
   font-weight: 700;
-  font-size: 1.0625rem;
 }
 .menu__panel .sketch {
   --sk-line: var(--ink);
@@ -673,8 +780,8 @@ html[lang='tg'] .addr-fa__text {
 .mgroup__h .sketch {
   flex: none;
   box-sizing: content-box;
-  width: 56px;
-  padding: 7px 8px;
+  width: 44px;
+  padding: 5px 6px;
   border-radius: 10px;
   background: var(--cream-2);
 }
@@ -682,70 +789,85 @@ html[lang='tg'] .addr-fa__text {
   background: var(--sheet);
 }
 .mgroup > ul {
-  margin-inline-start: 44px;
+  margin-inline-start: 36px;
   border-inline-start: 1.5px solid var(--rule);
   padding-inline-start: 4px;
 }
-.mgroup--site {
-  margin-block-start: 4px;
-  padding-block: 12px 0;
-  border-block-start: 1px solid var(--rule);
+@media (hover: hover) {
+  .mareas > summary:hover {
+    background: var(--cream-2);
+  }
 }
-.mgroup__label {
-  display: block;
-  padding-inline: 12px;
-  margin-block-end: 4px;
-  font-size: var(--t-small);
-  font-weight: 700;
-  color: var(--ink-2);
-}
-.mgroup--site > ul {
-  margin: 0;
-  border: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
-  gap: 0 8px;
-}
-.mgroup--site a {
-  gap: 10px;
-}
-.mgroup--site .icon {
-  flex: none;
-  color: var(--leaf-700);
-}
-.menu__panel a > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-/* Under 22.5rem the panel's padding is 8 px, so that at 320 px the squint area's English name
-   stays on one line beside its drawing (DS-28); the Tajik name takes two lines there, as it does
-   at 360 px in the design's own mockup (shots/cr-4/menu.home.tg.360.png). */
-@media (max-width: 22.49rem) {
-  .menu__panel {
-    padding: 8px;
+@media (prefers-reduced-motion: no-preference) {
+  .mareas > summary > .icon:last-child {
+    transition: transform 160ms var(--ease-out);
   }
 }
 @media (min-width: 48rem) {
   .menu__panel {
     inset-inline: auto 0;
-    width: min(46rem, 100%);
+    width: min(24rem, 100%);
+  }
+}
+@media (min-width: 64rem) {
+  .menu__panel {
+    width: min(74rem, 100%);
     padding: 20px;
   }
-  .menu__groups {
-    columns: 2;
-    column-gap: 24px;
+  .menu[open] > .menu__panel {
+    display: grid;
+    grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+    gap: 0 20px;
+    align-items: start;
   }
-  .mgroup--site {
-    column-span: all;
+  .msite {
+    align-self: stretch;
+    align-content: start;
+    padding-inline-end: 20px;
+    border-inline-end: 1px solid var(--rule);
+  }
+  .mareas--narrow {
+    display: none;
+  }
+  .mareas--wide {
+    display: block;
+    min-width: 0;
+  }
+  .mareas .menu__groups {
+    columns: 3;
+    column-gap: 12px;
+  }
+  .mareas--wide .mgroup__h {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+  /* the longest Tajik word of the areas, on one line with its neighbour */
+  .mareas--wide .mgroup__h:lang(tg) {
+    font-size: 0.875rem;
   }
 }
 @media (min-width: 70rem) {
-  .menu__panel {
-    width: min(64rem, 100%);
+  .menu[open] > .menu__panel {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
   }
-  .menu__groups {
-    columns: 3;
+}
+/* The drawings and names at their full size once a column holds them on one line. */
+@media (min-width: 75rem) {
+  .mareas .menu__groups {
+    column-gap: 20px;
+  }
+  .mareas--wide .mgroup__h:is(a) {
+    gap: 12px;
+    min-height: 52px;
+    padding-inline: 12px;
+    font-size: 1.0625rem;
+  }
+  .mareas--wide .mgroup__h .sketch {
+    width: 56px;
+    padding: 7px 8px;
+  }
+  .mareas--wide .mgroup > ul {
+    margin-inline-start: 44px;
   }
 }
 

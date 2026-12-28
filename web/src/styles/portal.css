@@ -674,6 +674,59 @@ html[lang='en'] .signin bdi {
 .portal-main > .notice {
   margin-block-end: -8px;
 }
+.helpbox {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--cream-2);
+}
+.helpbox h2 {
+  font-size: 1.0625rem;
+}
+.helpbox p {
+  line-height: 1.7;
+}
+.remember {
+  display: grid;
+  gap: 4px;
+}
+.remember .hint {
+  padding-inline-start: 34px;
+}
+/* (cr-11-T28; DS-110) A rule not met yet is drawn grey, one that is met in green and in ink. */
+.rules {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-small);
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+.rules li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.rules .icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  margin-block-start: 0.25em;
+  color: var(--edge);
+}
+.rules .ok {
+  color: var(--ink);
+}
+.rules .ok .icon {
+  color: var(--leaf-700);
+}
+.agree {
+  border-block-start: 1px solid var(--rule);
+  padding-block-start: var(--s4);
+}
 .signin__new {
   border-block-start: 1px solid var(--rule);
   padding-block-start: var(--s5);

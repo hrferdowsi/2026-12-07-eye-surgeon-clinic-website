@@ -6,7 +6,7 @@ import { baseUrl, type Variant } from './support/env.js'
 import { checkPage, scrollToEnd, settle } from './support/page-check.js'
 
 const LANGS = [
-  { lang: 'fa', path: '/', book: 'گرفتن نوبت' },
+  { lang: 'fa', path: '/fa/', book: 'گرفتن نوبت' },
   { lang: 'en', path: '/en/', book: 'Book a visit' },
 ] as const
 const VARIANTS: readonly Variant[] = ['sample', 'filled']
@@ -195,7 +195,7 @@ test('Motion "once per visit": with the seen key set the entrance does not run',
               ['lid', 'settle', 'rise-clip', 'rise', 'fade'].includes(a.animationName),
           ).length,
     )
-  await page.goto(`${baseUrl('sample')}/`)
+  await page.goto(`${baseUrl('sample')}/fa/`)
   expect(await entrance()).toBeGreaterThan(0)
   await page.reload()
   expect(await page.evaluate(() => document.documentElement.classList.contains('seen'))).toBe(true)
@@ -350,7 +350,7 @@ test('architecture section 0, font-delay companion: the shift measure sees a pro
 }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   await observeShift(page)
-  await page.goto(`${baseUrl('sample')}/`)
+  await page.goto(`${baseUrl('sample')}/fa/`)
   await page.evaluate(() => document.fonts.ready)
   // A shift is counted against the frame before it: let the page be drawn before moving it.
   await page.evaluate(
@@ -393,7 +393,7 @@ for (const { lang, path, book } of LANGS) {
     expect(stops.map((s) => s.split('|')[0])).toEqual(['', 'top', 'top', 'top', '', '', ''])
     expect(stops[0]).toContain(lang === 'fa' ? 'رفتن به متن' : 'Skip to the')
     expect(stops[1]).toContain(lang === 'fa' ? 'فارسی' : 'Engl')
-    expect(stops[2]).toContain(lang === 'fa' ? 'ورود بیماران' : 'Patient sign')
+    expect(stops[2]).toContain(lang === 'fa' ? 'ورود به حساب' : 'Sign in')
     expect(stops[4]).toContain(book)
     expect(stops[5]).toContain(call.slice(0, 10))
     for (const s of stops) expect(s.endsWith('|3px'), s).toBe(true)

@@ -98,7 +98,13 @@ for (const lang of LANGS)
   }) => {
     test.setTimeout(600_000)
     for (const path of PUBLIC_BUILT)
-      await check(browser, page, product, paths.site(lang, `/${path}`), 'built')
+      await check(
+        browser,
+        page,
+        product,
+        path === '' ? paths.home(lang) : paths.site(lang, `/${path}`),
+        'built',
+      )
   })
 
 /** Signs in in a context of its own and returns the session's cookies. */

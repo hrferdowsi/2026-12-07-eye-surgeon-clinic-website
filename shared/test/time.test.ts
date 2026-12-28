@@ -28,8 +28,8 @@ describe('Tehran time', () => {
 })
 
 describe('routes', () => {
-  it('builds Persian paths without a prefix and English under /en', () => {
-    expect(paths.home('fa')).toBe('/')
+  it('builds Persian paths without a prefix, its home excepted (cr-11, Q18), and English under /en', () => {
+    expect(paths.home('fa')).toBe('/fa/')
     expect(paths.home('en')).toBe('/en/')
     expect(paths.topic('en', 'strabismus', 'children')).toBe('/en/strabismus/children/')
     expect(paths.staff.newBooking('2026-12-14', '16:15')).toBe(
@@ -43,7 +43,7 @@ describe('routes', () => {
     expect(paths.booking('tg')).toBe('/tg/booking/')
     for (const lang of ALL_LANGS) {
       const p = prefix[lang]
-      expect(paths.home(lang)).toBe(`${p}/`)
+      expect(paths.home(lang)).toBe(`/${lang}/`)
       expect(paths.about(lang)).toBe(`${p}/about/`)
       expect(paths.office(lang)).toBe(`${p}/office/`)
       expect(paths.abroad(lang)).toBe(`${p}/abroad/`)

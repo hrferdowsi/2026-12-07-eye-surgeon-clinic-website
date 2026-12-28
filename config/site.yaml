@@ -421,11 +421,7 @@ abroad:
     source: 'R15'
 
 first_language:
-  persian_if_listed:
-    value: true
-    class: 2
-    source: 'changes/cr-4/request.md item cr-4-7, user decision 3; R1a; MK-23; build/manager-decisions.md cr-4 decision 3 (provisional, the question is with the user)'
-  # (cr-11, R1a, Q18) The language of `/` by country. `persian_if_listed` goes in cr-11-T118.
+  # (cr-11, R1a, Q18) The language of `/` by country.
   countries:
     value:
       fa: [IR, AF]

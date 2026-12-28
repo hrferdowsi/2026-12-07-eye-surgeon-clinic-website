@@ -9,6 +9,7 @@ import {
   portalPaths,
   tehranDate,
   type CHANGEABLE_FIELDS,
+  type CHANGEABLE_NAME_FIELDS,
   type AdminAuditVM,
   type AdminFiguresVM,
   type AdminMergeVM,
@@ -769,11 +770,16 @@ export function StaffChangeRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): R
  *  CHANGEABLE_FIELDS) must have its key here, or its value reads "Not recorded" on both sides:
  *  the type makes a missing one a type error. */
 const DETAIL_OF: Record<
-  (typeof CHANGEABLE_FIELDS)[number] | 'lang' | 'ref_name',
+  | (typeof CHANGEABLE_FIELDS)[number]
+  | (typeof CHANGEABLE_NAME_FIELDS)[number]
+  | 'lang'
+  | 'ref_name',
   keyof RecordDetailsVM
 > = {
   first: 'first',
   last: 'last',
+  first_en: 'firstEn',
+  last_en: 'lastEn',
   father: 'father',
   nid: 'nid',
   passport: 'passport',
@@ -788,6 +794,8 @@ const DETAIL_OF: Record<
   address: 'address',
   postal: 'postal',
   em_name: 'emName',
+  em_first: 'emFirst',
+  em_last: 'emLast',
   em_rel: 'emRel',
   em_tel: 'emTel',
   insurer: 'insurer',
@@ -799,6 +807,8 @@ const DETAIL_OF: Record<
 }
 const detailText = (d: RecordDetailsVM, field: string): string => {
   const k = (DETAIL_OF as Partial<Record<string, keyof RecordDetailsVM>>)[field]
+  // The one row of the emergency contact: a contact written in two names has no whole one.
+  if (field === 'em_name' && d.emName === '') return `${d.emFirst ?? ''} ${d.emLast ?? ''}`.trim()
   const v = k === undefined ? '' : d[k]
   return typeof v === 'string' ? v : ''
 }

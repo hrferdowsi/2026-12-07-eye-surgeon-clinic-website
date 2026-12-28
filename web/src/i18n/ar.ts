@@ -71,7 +71,10 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
   call: 'اتصل بالعيادة',
   book: 'حجز موعد',
   callAndBook: 'اتصال وحجز',
-  autoNote: { text: 'تظهر هذه الصفحة بالعربية بسبب لغة متصفحك.', keep: 'البقاء على العربية' },
+  autoNote: {
+    text: 'فُتحت هذه الصفحة بالعربية. يمكنك اختيار لغة أخرى من هنا.',
+    keep: 'البقاء على العربية',
+  },
   dushanbe: {
     heading: 'مقابلة الدكتور فردوسي في دوشنبه، طاجيكستان',
     lead: 'يستقبل الدكتور فردوسي المرضى أيضًا في دوشنبه.',
@@ -93,7 +96,7 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
     abroad: 'المرضى من خارج إيران',
     check: 'متابعة الحجز',
     // content/messages.md, cr-8, "Confirmed from the design" (native review: to-confirm item 96)
-    signIn: 'دخول المرضى (بالإنجليزية)',
+    signIn: 'تسجيل الدخول (بالإنجليزية)',
     privacy: 'الخصوصية',
   },
   weekdays: {

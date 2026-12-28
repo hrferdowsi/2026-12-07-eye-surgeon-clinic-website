@@ -485,6 +485,8 @@ const OTHER_PAGES = [
   'questions',
   'request',
   'sign-in',
+  // The Persian home (cr-11-T118).
+  'fa',
 ]
 
 for (const prefix of ['', '/en']) {

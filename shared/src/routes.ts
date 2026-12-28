@@ -7,7 +7,8 @@ const PREFIX: Record<Lang, string> = { fa: '', en: '/en', ar: '/ar', tg: '/tg' }
 const pre = (lang: Lang): string => PREFIX[lang]
 
 export const paths = {
-  home: (lang: Lang) => `${pre(lang)}/`,
+  /** (cr-11, Q18) `/` itself is no language's address: the Worker answers it with one of the four. */
+  home: (lang: Lang) => `/${lang}/`,
   about: (lang: Lang) => `${pre(lang)}/about/`,
   office: (lang: Lang) => `${pre(lang)}/office/`,
   abroad: (lang: Lang) => `${pre(lang)}/abroad/`,
@@ -30,8 +31,6 @@ export const paths = {
   check: (lang: Lang) => `${pre(lang)}/check/`,
   checkCancel: (lang: Lang) => `${pre(lang)}/check/cancel/`,
 
-  /** (cr-11, Q18) The Persian home's own address. `home('fa')` becomes it in cr-11-T118. */
-  homeFa: () => '/fa/',
   /** (cr-11, Q19) Language-free: site.js and account.js post here. */
   preferences: () => '/preferences/',
 

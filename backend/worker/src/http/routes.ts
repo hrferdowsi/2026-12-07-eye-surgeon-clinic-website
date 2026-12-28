@@ -5,7 +5,7 @@
 import type { FormBody, PortalRenderer, Renderer, SiteConfig } from '@clinic/shared/core'
 import type { RouteAccess } from '../access.js'
 import type { PortalSession } from '../auth/sessions.js'
-import type { D1Database } from '../bindings.js'
+import type { D1Database, Fetcher } from '../bindings.js'
 import type { Log } from './log.js'
 import type { Notify } from './notify.js'
 
@@ -23,6 +23,12 @@ export interface Ctx {
   now: number
   /** The keyed hash of the client's address (architecture section 7). */
   client(): Promise<string>
+  /** The value `__Host-visit` holds for a ticket (Q6): a keyed hash of its view key. */
+  visit(viewKey: string): Promise<string>
+  /** The visitor's country as Cloudflare tells it, for `/` only (Q18); null when it does not. */
+  country: string | null
+  /** env.ASSETS: the built files. */
+  assets: Fetcher
   /** The keyed hash of a phone number, for the per-phone limit (R27). */
   phone(e164: string): Promise<string>
   /** The keyed hashes of a user name from this client and from all clients (R30). */

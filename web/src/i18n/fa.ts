@@ -39,7 +39,7 @@ export const fa: Dict = {
     articlesMenu: 'نوشته‌ها',
     abroad: 'بیماران خارج از ایران',
     check: 'پیگیری نوبت',
-    signIn: 'ورود بیماران',
+    signIn: 'ورود به حساب',
     privacy: 'حریم خصوصی',
   },
   weekdays: {

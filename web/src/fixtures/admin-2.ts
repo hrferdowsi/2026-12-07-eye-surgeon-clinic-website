@@ -152,6 +152,11 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
           : '40 Second Lane, Sample Street, Tehran',
       },
       { field: 'postal', old: '', new: '1234567890' },
+      // (cr-11) The four names of CHANGEABLE_NAME_FIELDS.
+      { field: 'first_en' as PortalFieldName, old: '', new: 'Sample' },
+      { field: 'last_en' as PortalFieldName, old: 'Parrent', new: 'Parent' },
+      { field: 'em_first' as PortalFieldName, old: '', new: fa ? 'زهرا' : 'Zahra' },
+      { field: 'em_last' as PortalFieldName, old: '', new: fa ? 'نمونه' : 'Sample' },
       {
         field: 'province',
         old: config.portal.provinces[0]?.key ?? '',
@@ -257,6 +262,24 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
     differing: ['birth', 'tel', 'email', 'address'] as PortalFieldName[],
     moves: { visits: 1, notes: 0, messages: 0, payments: 0, links: 0 },
     form: mform({ values: { keep: String(mother.id), other: String(son.id) } }),
+  }
+  /** (cr-11) The English spelling differs, and the emergency contact written in two names. */
+  const compareNames: AdminMergeVM = {
+    ...compare,
+    keep: {
+      ...row(mother, true),
+      details: details(mother.first, mother.last, {
+        firstEn: 'Sample',
+        lastEn: 'Parent',
+        emFirst: fa ? 'زهرا' : 'Zahra',
+        emLast: fa ? 'نمونه' : 'Sample',
+      }),
+    },
+    other: {
+      ...row(son, false),
+      details: details(mother.first, mother.last, { firstEn: 'Sampel', lastEn: 'Parrent' }),
+    },
+    differing: ['first_en', 'last_en', 'em_name'] as PortalFieldName[],
   }
   const auditRows: AdminAuditVM['rows'] = [
     {
@@ -617,6 +640,11 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
             problem: 'same',
           }),
         }),
+    },
+    {
+      id: 'admin-merge-compare-names',
+      label: 'cr-11: two records whose English names differ',
+      render: (r) => r.admin.merge(compareNames),
     },
     {
       id: 'admin-merge-compare',

@@ -3,29 +3,6 @@
 # fails on an entry that matches nothing: the task that removes a finding removes its entry here
 # in the same merge (the tech lead). Nothing is added without the tech lead's word.
 
-# ---- The old name of the sign-in (MK-54): cr-11-T27 -------------------------------------------
-- { rule: retired-name, file: out/, match: ورود بیماران, task: cr-11-T27 }
-- { rule: retired-name, file: out/, match: Patient sign-in, task: cr-11-T27 }
-- { rule: retired-name, file: out/, match: دخول المرضى, task: cr-11-T27 }
-- { rule: retired-name, file: out/, match: Воридшавии беморон, task: cr-11-T27 }
-- { rule: retired-name, file: web/src/i18n/fa.ts, match: ورود بیماران, task: cr-11-T27 }
-- { rule: retired-name, file: web/src/i18n/en.ts, match: Patient sign-in, task: cr-11-T27 }
-- { rule: retired-name, file: web/src/i18n/ar.ts, match: دخول المرضى, task: cr-11-T27 }
-- { rule: retired-name, file: web/src/i18n/tg.ts, match: Воридшавии беморон, task: cr-11-T27 }
-- { rule: retired-name, file: web/src/i18n/forms-fa.ts, match: ورود بیماران, task: cr-11-T27 }
-- { rule: retired-name, file: web/src/i18n/forms-en.ts, match: Patient sign-in, task: cr-11-T27 }
-- { rule: retired-name, file: web/src/i18n/portal.ts, match: ورود بیماران, task: cr-11-T27 }
-- { rule: retired-name, file: web/src/i18n/portal.ts, match: Patient sign-in, task: cr-11-T27 }
-
-# ---- The retired flag of the first language (cr-11-T134): cr-11-T118 removes its readers -------
-- { rule: retired-word, file: out/, match: persian_if_listed, task: cr-11-T118 }
-- { rule: retired-word, file: config/site.yaml, match: persian_if_listed, task: cr-11-T118 }
-- { rule: retired-word, file: config/TO-CONFIRM.md, match: persian_if_listed, task: cr-11-T118 }
-- { rule: retired-word, file: shared/src/config.ts, match: persian_if_listed, task: cr-11-T118 }
-- { rule: retired-word, file: web/src/scripts/seen.js, match: persian_if_listed, task: cr-11-T118 }
-- { rule: retired-word, file: web/src/build/scripts.ts, match: persian_if_listed, task: cr-11-T118 }
-- { rule: retired-word, file: web/src/build/build.ts, match: persian_if_listed, task: cr-11-T118 }
-
 # ---- Physical left and right in web/src/styles (standards 13h) --------------------------------
 # No task removes these: each is one half of a pair written for [dir='rtl'] and [dir='ltr'], or a
 # drawn shape that must not be mirrored. A task that rewrites one removes its entry.

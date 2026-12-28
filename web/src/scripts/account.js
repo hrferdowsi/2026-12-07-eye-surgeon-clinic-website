@@ -33,6 +33,35 @@
     b.addEventListener('click', () => print())
   })
 
+  // (cr-11-T28, DS-110) A rule's tick comes on as it is met. The page cannot know the server's list
+  // of common passwords, so its line is met when nothing the page can see is against it.
+  const digit = (c) => ((c.codePointAt(0) - (/[۰-۹]/.test(c) ? 1776 : 1632)) % 10) + ''
+  $$('.rules').forEach((list) => {
+    const input = document.getElementById(list.dataset.for)
+    const check = () => {
+      const chars = [...input.value]
+      const v = input.value.toLowerCase().replace(/[۰-۹٠-٩]/g, digit)
+      const step = (a, b) => b.codePointAt(0) - a.codePointAt(0)
+      const run =
+        chars.length > 2 &&
+        [...v].every((c, i, all) => i < 2 || step(all[i - 1], c) === step(all[0], all[1]))
+      const met = {
+        length: (li) => chars.length >= +li.dataset.min && chars.length <= 128,
+        space: () => !/\s/.test(v),
+        personal: (li) =>
+          !li.dataset.own.split(/[^\p{L}\p{M}\d]+/u).some((w) => w.length > 2 && v.includes(w)),
+        common: () => !run && !/passw|qwert|12345|11111/.test(v),
+      }
+      $$('li', list).forEach((li) => {
+        const ok = v !== '' && met[li.dataset.rule](li)
+        li.classList.toggle('ok', ok)
+        li.querySelector('[data-met]').hidden = !ok
+      })
+    }
+    input.addEventListener('input', check)
+    check()
+  })
+
   const restore = []
   $$('form[data-account]').forEach((form) =>
     form.addEventListener('submit', (e) => {

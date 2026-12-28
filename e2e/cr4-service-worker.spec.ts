@@ -134,9 +134,32 @@ test('cr-4-9 (T8): the stylesheet and script files come from the cache offline t
   await firstVisit(page, '/en/')
   await page.reload()
   await controlled(page)
+  // The pictures are lazy, and neither the load event nor the first stored file says they have
+  // arrived: look at each, then wait until everything the page asked for is stored. Offline, only
+  // what the visitor opened can be shown.
+  const pictures = () =>
+    page.evaluate(async () => {
+      const shown = [...document.images].filter((i) => i.getClientRects().length > 0)
+      for (const picture of shown) {
+        picture.scrollIntoView({ block: 'center', behavior: 'instant' })
+        await picture.decode()
+      }
+      return shown.map((i) => new URL(i.currentSrc).pathname)
+    })
+  const seen = await pictures()
+  expect(seen.length, 'the home page has pictures').toBeGreaterThan(1)
   await expect
-    .poll(async () => (await cached(page)).filter((e) => e.path.startsWith('/assets/')).length)
-    .toBeGreaterThan(0)
+    .poll(async () => {
+      const kept = new Set((await cached(page)).map((e) => e.path))
+      const asked = await page.evaluate(() =>
+        performance
+          .getEntriesByType('resource')
+          .map((r) => new URL(r.name).pathname)
+          .filter((p) => p.startsWith('/assets/')),
+      )
+      return [...seen, ...asked].filter((p) => !kept.has(p))
+    })
+    .toEqual([])
   await context.setOffline(true)
   try {
     const failed: string[] = []
@@ -153,6 +176,7 @@ test('cr-4-9 (T8): the stylesheet and script files come from the cache offline t
       }, 0),
     )
     expect(styled).toBeGreaterThan(10)
+    await pictures()
     expect(failed.filter((u) => u.includes('/assets/'))).toEqual([])
   } finally {
     await context.setOffline(false)
@@ -349,53 +373,34 @@ test('cr-4-9 (T8): a site rebuilt with SW_KILL=1 (a real build) removes the work
   }
 })
 
-test('BA-26, cr-4-9 (T8): with the cache warm, `/` gives every visitor their own language, online and offline, and the stored copy is the Persian page', async ({
+test('BA-26, cr-11-T118 (D56): with the worker running, `/` comes from the network first, so a changed country shows its page; offline it is the page this device had last', async ({
   page,
   context,
 }) => {
-  await context.addInitScript(() => {
-    const m = /langs=([^&]*)/.exec(location.hash)
-    if (m !== null) {
-      const list = decodeURIComponent(m[1] ?? '').split(',')
-      Object.defineProperty(Navigator.prototype, 'languages', {
-        get: () => list,
-        configurable: true,
-      })
-    }
-  })
-  await firstVisit(page, '/#langs=fa')
-  expect(new URL(page.url()).pathname).toBe('/')
-  await holds(page, '/')
-  for (const path of ['/en/', '/ar/', '/tg/']) {
-    await page.goto(path)
-    await holds(page, path)
+  const lang = () => page.locator('html').getAttribute('lang')
+  await firstVisit(page, '/')
+  expect(await lang()).toBe('fa')
+  for (const [country, shows] of [
+    ['IQ', 'ar'],
+    ['TJ', 'tg'],
+  ] as const) {
+    await context.setExtraHTTPHeaders({ 'x-test-country': country })
+    await page.goto('/')
+    expect(new URL(page.url()).pathname, country).toBe('/')
+    expect(await lang(), country).toBe(shows)
   }
-  const root = await page.evaluate(async () => {
-    const res = await caches.match('/', { ignoreSearch: true })
-    return res === undefined ? '' : await res.text()
-  })
-  expect(root).toMatch(/<html[^>]*lang="fa"/)
-  const rows = [
-    ['fa-IR,fa', '/'],
-    ['ar-IQ,ar', '/ar/'],
-    ['tg-TJ', '/tg/'],
-    ['en-GB,en', '/en/'],
-    ['ru-RU,ru', '/en/'],
-    ['de-DE,fa', '/'],
-  ] as const
-  for (const offline of [false, true]) {
-    await context.setOffline(offline)
-    try {
-      for (const [list, ends] of rows) {
-        await page.goto('/about/')
-        await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-        await page.goto(`/#langs=${encodeURIComponent(list)}`)
-        await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
-        expect(new URL(page.url()).pathname, `${list} ${offline ? 'offline' : 'online'}`).toBe(ends)
-      }
-    } finally {
-      await context.setOffline(false)
-    }
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await (await caches.match('/'))?.text())?.includes('lang="tg"')),
+    )
+    .toBe(true)
+  await context.setOffline(true)
+  try {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+    expect(await lang(), 'offline').toBe('tg')
+  } finally {
+    await context.setOffline(false)
   }
 })
 
@@ -426,7 +431,7 @@ test('cr-4-9 (T8): the security policy reports no violation while the worker reg
   expect(consoleErrors.filter((m) => /Content Security Policy|worker|sw\.js/i.test(m))).toEqual([])
 })
 
-test('MK-24 (T8): with the worker running, public pages still set no cookie and storage holds only `lang` and the two tab flags', async ({
+test('MK-24 (T8): with the worker running, public pages still set no cookie and storage holds only the mark of the note and the tab flag', async ({
   page,
   context,
 }) => {
@@ -439,15 +444,15 @@ test('MK-24 (T8): with the worker running, public pages still set no cookie and 
     session: Object.keys(sessionStorage),
     cookie: document.cookie,
   }))
-  expect(kept.local.filter((k) => k !== 'lang')).toEqual([])
-  expect(kept.session.filter((k) => k !== 'seen' && k !== 'autoLang')).toEqual([])
+  expect(kept.local.filter((k) => k !== 'langNote')).toEqual([])
+  expect(kept.session.filter((k) => k !== 'seen')).toEqual([])
   expect(kept.cookie).toBe('')
   // The databases of the browser: no IndexedDB for the site.
   const dbs = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name))
   expect(dbs).toEqual([])
 })
 
-test('cr-4-9 (T8), storage refused: with local and session storage throwing, `/` still moves by the browser language, the pages work and no error is thrown', async ({
+test('cr-4-9 (T8), storage refused: with local and session storage throwing, `/` still follows the browser language, the pages work and no error is thrown', async ({
   browser,
   baseURL,
 }) => {
@@ -465,7 +470,7 @@ test('cr-4-9 (T8), storage refused: with local and session storage throwing, `/`
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.message))
     await page.goto('/')
-    await expect(page).toHaveURL(/\/ar\/$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.locator('#langnote')).toBeHidden()
     await page.locator('details.lang > summary').click()

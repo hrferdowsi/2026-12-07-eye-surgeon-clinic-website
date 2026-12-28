@@ -98,7 +98,10 @@ async function look(
     const res = await page.goto(url)
     expect(res?.status(), url).toBe(200)
     await page.evaluate(() => document.fonts.ready)
-    await page.locator('.top .menu summary').click()
+    await page.locator('.top .menu > summary').click()
+    // (cr-11-T86) below 64rem the areas are a closed group under the site's own pages
+    const group = page.locator('.mareas > summary')
+    if (await group.isVisible()) await group.click()
     return await page.evaluate(
       ({ name, places }) => {
         const vw = document.documentElement.clientWidth

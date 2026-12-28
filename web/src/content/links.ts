@@ -31,5 +31,8 @@ export function resolveLink(href: string, lang: Lang, config: SiteConfig): Resol
   if (!href.startsWith('/')) return { href, lang }
   const path = href.split('#')[0] ?? href
   const target: Lang = isCoreLang(lang) || keyPaths(config).has(path) ? lang : 'en'
-  return { href: paths.site(target, href), lang: target }
+  // (cr-11, Q18) "home" is the language's own home: `/` alone is no language's address.
+  const to =
+    path === '/' ? `${paths.home(target)}${href.slice(1)}` : paths.site(target, href)
+  return { href: to, lang: target }
 }

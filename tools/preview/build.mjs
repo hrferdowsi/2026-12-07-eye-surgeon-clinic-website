@@ -31,6 +31,7 @@ import { NEVER_STORED, minifyScript, serviceWorker } from '../../web/dist/build/
 import {
   INDEX,
   MOVED,
+  ROOT_STUB,
   NEXT,
   NOTE,
   REDIRECTS,
@@ -279,6 +280,8 @@ export async function buildPreview({ productRoot, configPath, previewDir }) {
         if (files.has(fileOf(pre + to)) && !files.has(fileOf(pre + from)))
           files.set(fileOf(pre + from), movedPage(pre + to, lang))
       }
+
+    files.set(fileOf(ROOT_STUB[0]), movedPage(ROOT_STUB[1], 'fa'))
 
     files.set(SCRIPT, minifyScript(here('client.js')))
     const worker = files.get('/sw.js')

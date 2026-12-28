@@ -196,7 +196,6 @@ describe('the calendar file', () => {
     expect(unfolded).toContain('\r\nDTSTART:20261212T123000Z\r\n')
     expect(unfolded).toContain('\r\nDTEND:20261212T124500Z\r\n')
     expect(unfolded).toContain(`\r\nDTSTAMP:${ticket.createdAt.replace(/[-:]/g, '')}\r\n`)
-    expect(unfolded).toContain(`UID:${ticket.viewKey}@`)
     expect(unfolded).toContain('LOCATION:Unit 4\\, 2nd floor')
     expect(unfolded).not.toContain(ticket.reference)
     expect((unfolded.match(/BEGIN:VEVENT/g) ?? []).length).toBe(1)

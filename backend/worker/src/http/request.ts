@@ -20,6 +20,7 @@ import { requestByViewKey } from '../db/index.js'
 import { isViewKey, submitRequest, type RequestInput } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { freshToken } from './booking.js'
+import { phoneOpens, rememberCountry, renewPrefs } from './preferences.js'
 import { withCr8Reasons } from './reasons.js'
 import { errorPage, html, seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -55,7 +56,10 @@ function form(ctx: Ctx, lang: Lang, kind: Kind, status: number, r: Refill): Resp
     kind,
     // (cr-11, Q5) The one asked for, as chosen; `doctor` when the body names no other.
     ...(kind === 'call'
-      ? { whom: r.values.whom === 'optometrist' ? ('optometrist' as const) : ('doctor' as const) }
+      ? {
+          whom: r.values.whom === 'optometrist' ? ('optometrist' as const) : ('doctor' as const),
+          phoneCountry: phoneOpens(ctx),
+        }
       : {}),
     form: {
       token: freshToken(),
@@ -81,7 +85,10 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: Kind): Promise<R
 
   const result = await submitRequest(ctx.db, ctx.config, ctx.now, checked.input, lang)
   if (result.kind === 'ceiling') return form(ctx, lang, kind, 429, { values, problem: 'failed' })
-  return seeOther(paths.requestDone(lang, result.viewKey))
+  const stored = seeOther(paths.requestDone(lang, result.viewKey))
+  // Q19: the built abroad form cannot show what is remembered, so without the tick it changes
+  // nothing.
+  return rememberCountry(ctx, body, stored, kind === 'call')
 }
 
 export function registerRequests(routes: RouteTable): void {
@@ -89,11 +96,13 @@ export function registerRequests(routes: RouteTable): void {
   // are unregistered, so every method answers the unknown-path 404.
   for (const lang of CORE_LANGS) {
     routes.get(paths.request(lang), ({ ctx }) =>
-      Promise.resolve(form(ctx, lang, 'call', 200, { values: {} })),
+      Promise.resolve(renewPrefs(ctx, form(ctx, lang, 'call', 200, { values: {} }))),
     )
     // (R20d) The same page with the optometrist chosen; only GET, the form posts to /request/.
     routes.get(`${paths.request(lang)}optometrist/`, ({ ctx }) =>
-      Promise.resolve(form(ctx, lang, 'call', 200, { values: { whom: 'optometrist' } })),
+      Promise.resolve(
+        renewPrefs(ctx, form(ctx, lang, 'call', 200, { values: { whom: 'optometrist' } })),
+      ),
     )
     routes.post(paths.request(lang), ({ ctx, body }) => post(ctx, body, lang, 'call'))
   }
