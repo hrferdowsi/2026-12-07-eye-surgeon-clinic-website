@@ -21,7 +21,8 @@ import {
 import type { D1Database } from '../bindings.js'
 import { bookingsStarting, closureRowsOverlapping } from '../db/index.js'
 import { allCalendars, doctorRef, type DoctorCal } from './doctors.js'
-import { gridFor, slotSecondsOf } from './hours.js'
+import { gridOn, slotSecondsOf } from './hours.js'
+import { staffWindow } from './staff-book.js'
 import { portalRows } from './visits.js'
 
 export type StaffDay = Omit<StaffDayVM, 'chrome'> & { doctor: StaffRef | null; doctors: StaffRef[] }
@@ -51,11 +52,12 @@ export async function staffDay(
   const from = seconds(instantOf(date))
   const to = seconds(instantOf(addDays(date, 1)))
   const length = slotSecondsOf(shown.hours)
-  const grid = gridFor(shown.hours, date)
-  const [bookings, closures] = await Promise.all([
+  const [bookings, closures, grid] = await Promise.all([
     bookingsStarting(db, from, to, doctorId),
     closureRowsOverlapping(db, from, to, shown.doctorId),
+    gridOn(db, shown, date),
   ])
+  const staffLast = staffWindow(config, now).lastDate
   const rows = await portalRows(db, config, lang, bookings)
   // Free and closed rows are the shown calendar's; a time is taken by that calendar's bookings.
   const booked = bookings.filter((b) => b.status === 'booked')
@@ -97,8 +99,8 @@ export async function staffDay(
         kind: 'free',
         slot: toSlotValue(startsAt),
         startsAt,
-        // Staff may book up to the start of a time and within the days-ahead limit (R34).
-        bookable: t >= now && date <= w.lastDate,
+        // Staff may book up to the start of a time and within their months ahead (R34, Q24).
+        bookable: t >= now && date <= staffLast,
       },
     })
   }

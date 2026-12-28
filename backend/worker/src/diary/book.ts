@@ -27,7 +27,7 @@ import {
   type WebGuards,
 } from '../db/index.js'
 import { ceilingReached, dayOf, daysOf, nearestFree } from './calendar.js'
-import { gridFor, mainCal, slotSecondsOf, type Cal } from './hours.js'
+import { gridOn, mainCal, slotSecondsOf, type Cal } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
 
 export type BookResult =
@@ -42,7 +42,8 @@ export type BookResult =
   | { kind: 'switched_off' }
 
 /** True when the time starting at `start` is a free grid time of the calendar (doctor 1 unless
- *  given, cr-8 R68) inside the days-ahead limit and not before `earliest`: the web's earliest is
+ *  given, cr-8 R68) not after `lastDate` (the days-ahead limit unless given) and not before
+ *  `earliest`: the web's earliest is
  *  now plus the hours-before limit, the staff's is now. */
 export async function isBookable(
   db: D1Database,
@@ -51,11 +52,12 @@ export async function isBookable(
   start: number,
   earliest = windowAt(config, now).earliest,
   cal: Cal = mainCal(config),
+  /** (cr-11, Q24) The staff may go further than the web. */
+  lastDate = windowAt(config, now).lastDate,
 ): Promise<boolean> {
-  const w = windowAt(config, now)
   const date = tehranDate(instantAt(start))
-  if (start < earliest || date > w.lastDate) return false
-  if (!gridFor(cal.hours, date).includes(start)) return false
+  if (start < earliest || date > lastDate) return false
+  if (!(await gridOn(db, cal, date)).includes(start)) return false
   const end = start + slotSecondsOf(cal.hours)
   const [booked, closed] = await Promise.all([
     bookedOverlapping(db, start, end, cal.doctorId),
