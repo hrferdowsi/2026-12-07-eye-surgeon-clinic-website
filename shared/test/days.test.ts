@@ -146,7 +146,7 @@ describe('paths of 1.27.2', () => {
   it('builds each address of the contract', () => {
     const { staff, admin, portal } = portalPaths
     expect([
-      paths.homeFa(),
+      paths.home('fa'),
       paths.preferences(),
       staff.daysOf('fa', TODAY, 'office'),
       staff.daysGo('en'),

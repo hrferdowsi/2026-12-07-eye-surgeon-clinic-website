@@ -53,7 +53,7 @@ describe('loadConfig', () => {
     expect(c.doctor.name.en).toBe('Dr Ahmadali Ferdousi')
     expect(c.doctor.other_spellings).toEqual(['Ahmad Ali Ferdosi'])
     expect(c.site.url).toBe('https://drferdousi.com')
-    expect(c.first_language.persian_if_listed).toBe(true)
+    expect(c.first_language).not.toHaveProperty('persian_if_listed')
     expect(c.menu.show_topics).toBe(true)
     expect(c.dushanbe.phone).toBe('+992446400102')
     expect(c.dushanbe.place?.en).toBe('Ibn Sina International Clinic')
