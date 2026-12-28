@@ -150,7 +150,7 @@ describe('cr-11-T25: the confirmation (R22, DS-107, DS-108, DS-165)', () => {
         `${t.google} ${t.googleHint} ${t.calendarFile} ${t.calendarFileHint}`,
       )
       expect(cal).toMatch(/<a href="[^"]*visit\.ics" download="visit-\d{4}-\d\d-\d\d\.ics">/)
-      expect(t.calendarFile + t.calendarFileHint).not.toMatch(/android|اندروید|أندرويد/i)
+      expect(t.calendarFile + t.calendarFileHint).not.toMatch(/android|اندروید|أندرو\u064Aد/i)
       const off = withoutGoogle.ticket(ticket, lang)
       expect(off).not.toContain('calendar.google.com')
       expect(off).toContain('visit.ics')
