@@ -312,7 +312,7 @@ test('BA-95: a pasted 00964 number sets Iraq, a German number goes under "anothe
 test('BA-95: the office’s day list and the found booking show a foreign and an Iranian number with the code, left to right', async ({
   browser,
 }) => {
-  // The Persian pages write an Iranian number without its code (bug cr-11-T31-regression-2), so
+  // The Persian pages write an Iranian number without its code (bug cr-11-T31-regression-1), so
   // only the English pages are read here.
   // A number of this test's own: one number may hold only two coming visits.
   const iranian = fixtureMobile()
