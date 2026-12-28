@@ -22,6 +22,7 @@ import {
   stored,
   textOf,
   valueIn,
+  openOptional,
 } from './cr11-support.js'
 import { must } from './cr2-support.js'
 
@@ -98,6 +99,7 @@ for (const lang of ['fa', 'en'] as const)
     await page.locator('#r-tel_cc').fill('964')
     const tel = mobile().slice(1)
     await page.locator('#r-tel').fill(`0${tel}`)
+    await openOptional(page)
     await page.locator('#r-email').fill(email)
     await page.locator('input[name="whom"][value="doctor"]').check()
     await page.locator('input[name="reason"][value="orbit"]').check()

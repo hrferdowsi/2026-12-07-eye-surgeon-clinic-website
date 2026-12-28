@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './cr7-support.js'
 import { must } from './cr2-support.js'
 import { faDigits, latinDigits, clientAddress, word } from './cr8-support.js'
-import { fixtureMobile, pre } from './cr11-support.js'
+import { fixtureMobile, openOptional, pre } from './cr11-support.js'
 
 type Lang = 'fa' | 'en'
 
@@ -99,6 +99,7 @@ async function bookOnPage(
   await page.locator('#b-first').fill(who.first)
   await page.locator('#b-last').fill(who.last)
   await page.locator('#b-tel').fill(who.tel)
+  await openOptional(page)
   await page.locator('#b-email').fill(who.email)
   await page.locator('input[name="child"][value="no"]').check()
   const orbit = page.locator('input[name="reason"][value="orbit"]')

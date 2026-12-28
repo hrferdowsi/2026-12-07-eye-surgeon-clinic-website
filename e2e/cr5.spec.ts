@@ -1,6 +1,7 @@
 // cr-5-T4: "Photographs of his work" (cr-5-1, cr-5-2, cr-5-5) and the Dushanbe photograph shown by default (cr-5-4).
 // One group of tests per criterion, the id in each name: MK-30 and DS-45 (photograph 1, the theatre print), MK-31 and
-// DS-46 (photograph 2, the examination figure on the about page), DS-47 (sizes, lazy loading, byte limits, no
+// DS-46 (photograph 2, the examination figure; since cr-11 on the office page only, and the about page is DS-176 to
+// DS-182), DS-47 (sizes, lazy loading, byte limits, no
 // metadata in any served photograph file of the site), BA-36 and MK-26 (the consent mark, set and unset).
 // DS-48 and the readable-text parts of MK-30 and MK-31 are a person's look at the served files, not automated.
 import sharp from 'sharp'
@@ -24,19 +25,6 @@ const THEATRE_ALT: Record<CLang, (name: string) => string> = {
   en: (n) => `${n} in surgical cap, mask and glasses, operating`,
   ar: (n) => `${n} بقبعة الجراحة والكمامة والنظارة، أثناء عملية`,
   tg: (n) => `${n} бо кулоҳ, ниқоб ва айнак, ҳангоми ҷарроҳӣ`,
-}
-const EXAM_ALT: Record<CLang, (name: string) => string> = {
-  fa: (n) => `${n} چشم پسری را با دستگاه معاینهٔ چشم (اسلیت‌لمپ) معاینه می‌کند.`,
-  en: (n) => `${n} examining a boy's eyes with an eye microscope (slit lamp).`,
-  ar: (n) => `${n} يفحص عينَي صبي بمجهر فحص العين (المصباح الشقّي).`,
-  tg: (n) => `${n} чашмони писарбачаеро бо микроскопи муоинаи чашм муоина мекунад.`,
-}
-// stopgap cr-6-T1, replaced by cr-6-T6: the cr-6 caption (content/messages.md, "Change request cr-6").
-const EXAM_CAPTION: Record<CLang, string> = {
-  fa: 'معاینهٔ چشم در مطب',
-  en: 'An eye examination at the office',
-  ar: 'فحص العين في العيادة',
-  tg: 'Муоинаи чашм дар кабинет',
 }
 // The four alt texts of the earlier print, retired with it (MK-30).
 const RETIRED_ALT = [
@@ -90,11 +78,9 @@ const widthOf = (file: string) => Number(/-(\d+)\.[0-9a-f]+\.\w+$/.exec(file)?.[
 // ---------------------------------------------------------------------------------------------------------------
 // Photograph 1: the theatre print (MK-30, DS-45)
 // ---------------------------------------------------------------------------------------------------------------
+// (cr-11-T87) The about page's print gave way to the photographs of the account (DS-178, below).
 for (const lang of CLANGS) {
-  for (const [where, path] of [
-    ['home page', home(lang)],
-    ['about page', about(lang)],
-  ] as const) {
+  for (const [where, path] of [['home page', home(lang)]] as const) {
     const alt = () => THEATRE_ALT[lang](text('doctor.name', lang))
 
     test(`MK-30, DS-45 ${lang} ${where}: the print is photograph 1 at 4:5 with the cr-5 alt and no caption (cr-10-5), lazy, sized, offered at 320w and 640w`, async ({
@@ -203,96 +189,65 @@ test('MK-30: the print appears on the four home and four about pages and on no o
 })
 
 // ---------------------------------------------------------------------------------------------------------------
-// Photograph 2: the examination figure on the about page (MK-31, DS-46)
+// The about page (cr-11-T87; DS-176, DS-178, DS-182; they replace DS-46 and DS-45 on this page)
 // ---------------------------------------------------------------------------------------------------------------
-for (const lang of CLANGS) {
-  const alt = () => EXAM_ALT[lang](text('doctor.name', lang))
+const AWAY: Record<CLang, string> = {
+  fa: 'بیرون از مطب',
+  en: 'Away from work',
+  ar: 'خارج العيادة',
+  tg: 'Берун аз кабинет',
+}
 
-  test(`MK-31, DS-46 ${lang}: the about page's "Where he sees patients" holds its paragraph, the office link, the figure with the cr-5 alt and caption, then the profile line`, async ({
+for (const lang of CLANGS) {
+  test(`DS-176 ${lang}: the about page is one account of five paragraphs and one heading, with no list or table and no area link`, async ({
     page,
   }) => {
     await page.goto(about(lang))
-    const figure = page.locator('figure.shot--exam')
-    await expect(figure).toHaveCount(1)
-    await expect(figure.locator('img')).toHaveAttribute('alt', alt())
-    await expect(figure.locator('figcaption')).toHaveText(EXAM_CAPTION[lang])
-    // Neither text names a place, the boy or a staff member (MK-31).
-    for (const t of [alt(), EXAM_CAPTION[lang]]) expect(t).not.toMatch(/رضوانی|درمانگاه|Rezvani/u)
-    // Not a link.
-    await expect(figure.locator('a')).toHaveCount(0)
-    // Order inside its section: paragraph, office link, figure, profile line.
-    const section = page.locator('div.prose', { has: figure })
-    await expect(section).toHaveCount(1)
-    const order = await section.evaluate((s) => {
-      const f = s.querySelector('figure.shot--exam')
-      const para = s.querySelector('h2 + p')
-      const link = s.querySelector('a[href*="office"]')
-      const social = s.querySelector('.social')
-      const profile = social
-      const top = (e: Element | null | undefined) =>
-        e === null || e === undefined ? NaN : e.getBoundingClientRect().top + window.scrollY
-      return { para: top(para), link: top(link), figure: top(f), profile: top(profile) }
-    })
-    expect(order.para).toBeLessThanOrEqual(order.link)
-    expect(order.link).toBeLessThan(order.figure)
-    expect(order.figure).toBeLessThan(order.profile)
+    const main = page.getByRole('main')
+    await expect(main.getByRole('heading', { level: 1 })).toHaveText(text('doctor.name', lang))
+    await expect(main.getByRole('heading', { level: 2, name: AWAY[lang] })).toBeVisible()
+    await expect(main.locator('table, ol.timeline, figure.shot--exam')).toHaveCount(0)
+    const account = main.locator('.life')
+    await expect(account.locator('.life__lead, .life__p')).toHaveCount(5)
+    await expect(account.locator(':scope > ul, :scope > ol, :scope > section ul')).toHaveCount(0)
+    await expect(account.locator('a[href*="strabismus"], a[href*="eyelids"]')).toHaveCount(0)
   })
 
-  test(`DS-46 ${lang}: the figure is 4:3 and 328 by 246 px at 360 px wide and 608 by 456 px at 1280 px`, async ({
+  test(`DS-178, DS-182 ${lang}: three photographs, each once; the cliff one lazy, sized, without a caption; his titles under the name`, async ({
     page,
   }) => {
-    for (const [vw, w, h] of [
-      [360, 328, 246],
-      [1280, 608, 456],
-    ] as const) {
-      await page.setViewportSize({ width: vw, height: 900 })
-      await page.goto(about(lang))
-      await loaded(page, 'figure.shot--exam img')
-      const size = await page.locator('figure.shot--exam img').evaluate((e) => ({
-        w: (e as HTMLElement).offsetWidth,
-        h: (e as HTMLElement).offsetHeight,
-      }))
-      expect(Math.abs(size.w - w), `${String(vw)}: width ${String(size.w)}`).toBeLessThanOrEqual(2)
-      expect(Math.abs(size.h - h), `${String(vw)}: height ${String(size.h)}`).toBeLessThanOrEqual(2)
-    }
-  })
-
-  test(`DS-46 ${lang}: the about page does not scroll sideways at 320, 360, 768 and 1280 px`, async ({
-    page,
-  }) => {
-    for (const width of WIDTHS) {
+    for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 800 })
       await page.goto(about(lang))
-      await loaded(page, 'figure.shot--exam img')
+      const main = page.getByRole('main')
+      const files = await main
+        .locator('img')
+        .evaluateAll((all) => all.map((i) => i.getAttribute('src') ?? ''))
+      expect(files).toHaveLength(3)
+      for (const name of ['portrait', 'theatre', 'cliff'])
+        expect(
+          files.filter((f) => f.includes(`/${name}`)),
+          name,
+        ).toHaveLength(1)
+      const cliff = main.locator('img[src*="/cliff"]')
+      await expect(cliff).toHaveAttribute('loading', 'lazy')
+      await expect(cliff).toHaveAttribute('width', /^\d+$/)
+      await expect(cliff).toHaveAttribute('height', /^\d+$/)
+      await expect(cliff).toHaveAttribute('alt', new RegExp(text('doctor.name', lang)))
+      await expect(main.locator('figcaption')).toHaveCount(0)
+      await expect(main.locator('img[src*="/theatre"]')).toHaveAttribute(
+        'alt',
+        THEATRE_ALT[lang](text('doctor.name', lang)),
+      )
+      await loaded(page, 'main img[src*="/cliff"]')
       await noSideways(page)
-    }
-  })
-
-  test(`DS-47 ${lang}: the examination image is lazy, sized, and offered at 640w and 960w in AVIF, WebP and JPEG`, async ({
-    page,
-  }) => {
-    await page.goto(about(lang))
-    const figure = page.locator('figure.shot--exam')
-    const img = figure.locator('img')
-    await expect(img).toHaveAttribute('loading', 'lazy')
-    const w = Number(must(await img.getAttribute('width'), 'width'))
-    const h = Number(must(await img.getAttribute('height'), 'height'))
-    expect(w / h).toBeCloseTo(4 / 3, 2)
-    const types = await figure
-      .locator('source')
-      .evaluateAll((els) => els.map((e) => e.getAttribute('type')))
-    expect(types).toEqual(['image/avif', 'image/webp'])
-    const sets = await figure
-      .locator('source, img')
-      .evaluateAll((els) => els.map((e) => e.getAttribute('srcset') ?? ''))
-    for (const s of sets) {
-      expect(s).toMatch(/\b640w\b/)
-      expect(s).toMatch(/\b960w\b/)
+      for (const title of text('doctor.fellowship_line', lang).split(' · '))
+        await expect(main.getByText(title).first()).toBeVisible()
     }
   })
 }
 
-test('MK-31, DS-46: the examination photograph is on the four about pages only, never on the first screen, and in no sharing image or structured data', async ({
+test('MK-31, DS-176: the examination photograph is on the four office pages and no other', async ({
   request,
 }) => {
   const pages = await imagesByPage(request)
@@ -300,19 +255,7 @@ test('MK-31, DS-46: the examination photograph is on the four about pages only, 
   for (const [p, { files }] of pages) {
     if (files.some((f) => f.includes('/assets/exam-'))) showing.push(p)
   }
-  // stopgap cr-6-T1, replaced by cr-6-T6: the four about and the four office pages (BA-37, DS-50).
-  expect(showing.sort()).toEqual([...CLANGS.map(about), ...CLANGS.map(office)].sort())
-})
-
-test('DS-46 en: a phone shows the figure below the first screen at 360 by 640', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 360, height: 640 })
-  await page.goto(about('en'))
-  const top = await page
-    .locator('figure.shot--exam')
-    .evaluate((e) => e.getBoundingClientRect().top + window.scrollY)
-  expect(top).toBeGreaterThanOrEqual(640)
+  expect(showing.sort()).toEqual(CLANGS.map(office).sort())
 })
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -507,7 +450,7 @@ test.describe('BA-34, BA-36, MK-26: a test configuration with the consent mark u
     request,
   }) => {
     for (const lang of CLANGS) {
-      expect(await (await request.get(`${site.base}${about(lang)}`)).text()).toContain(
+      expect(await (await request.get(`${site.base}${office(lang)}`)).text()).toContain(
         '/assets/exam-',
       )
       expect(await (await request.get(`${site.base}${home(lang)}`)).text()).toContain(
