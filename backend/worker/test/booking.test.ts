@@ -237,8 +237,13 @@ describe('booking: the ticket and the calendar file', () => {
     expect(ticket.headers['x-robots-tag']).toBe('noindex')
     const vm = lastVm(t.calls, 'ticket')
     expect(Object.keys(vm).sort()).toEqual(
-      ['abroad', 'createdAt', 'endsAt', 'reference', 'startsAt', 'status', 'viewKey'].sort(),
+      [
+        ...['abroad', 'createdAt', 'details', 'endsAt', 'reference', 'startsAt', 'status'],
+        ...['viewKey', 'whom', 'whomName'],
+      ].sort(),
     )
+    // (cr-11, Q6) This request carries no cookie.
+    expect(vm.details).toBeNull()
     expect(vm).toMatchObject({
       viewKey: key,
       startsAt: '2026-12-14T12:45:00Z',
@@ -266,14 +271,14 @@ describe('booking: the ticket and the calendar file', () => {
     expect(lastVm(t.calls, 'ticket').abroad).toBe(true)
   })
 
-  it('R22a: the calendar file is an attachment, no-store and noindex; cancelled answers 404', async () => {
+  it('R22a: the calendar file is inline with the Tehran date, no-store and noindex; cancelled answers 404', async () => {
     const t = await testApp()
     const res = await post(t.app, '/booking/', body())
     const key = viewKeyOf(res.headers.location)
     const ics = await t.app.inject({ url: `/booking/done/${key}/visit.ics` })
     expect(ics.statusCode).toBe(200)
     expect(ics.headers['content-type']).toBe('text/calendar; charset=utf-8')
-    expect(ics.headers['content-disposition']).toBe('attachment; filename="visit.ics"')
+    expect(ics.headers['content-disposition']).toBe('inline; filename="visit-2026-12-14.ics"')
     expect(ics.headers['cache-control']).toBe('no-store')
     expect(ics.headers['x-robots-tag']).toBe('noindex')
     expect(lastVm(t.calls, 'visitIcs').viewKey).toBe(key)
@@ -392,5 +397,109 @@ describe('booking: concurrency through the fetch handler (plan section 1, "Trans
     )
     expect(results.filter((r) => r.statusCode === 422)).toHaveLength(window)
     expect(results.filter((r) => r.statusCode === 429)).toHaveLength(10 - window)
+  })
+})
+
+describe('cr-11-T20: the details on the confirmation (R22, BA-100, Q6)', () => {
+  const PERSON = {
+    name: '',
+    first: 'سارا',
+    last: 'نمونه‌فر',
+    first_en: 'Sara',
+    last_en: 'Sample',
+    email: 'sara.sample@example.com',
+    note: 'note text',
+  }
+
+  async function bookOne(
+    t: Awaited<ReturnType<typeof testApp>>,
+    over: Record<string, string> = {},
+  ) {
+    const res = await post(t.app, '/booking/', body({ ...PERSON, ...over }))
+    expect(res.statusCode).toBe(303)
+    const set = res.headers['set-cookie'] ?? ''
+    const value =
+      /^visit=([A-Za-z0-9_-]{43}); Max-Age=3600; Path=\/; HttpOnly; SameSite=Strict/.exec(set)?.[1]
+    if (value === undefined) throw new Error('no visit cookie')
+    return { key: viewKeyOf(res.headers.location), cookie: `visit=${value}`, set }
+  }
+
+  async function ticket(t: Awaited<ReturnType<typeof testApp>>, key: string, cookie?: string) {
+    const res = await t.app.inject({
+      url: `/booking/done/${key}/`,
+      ...(cookie === undefined ? {} : { headers: { cookie } }),
+    })
+    expect(res.statusCode).toBe(200)
+    return lastVm(t.calls, 'ticket')
+  }
+
+  it('BA-100: the browser that booked sees them, a repeat of the token included; never the reason or note', async () => {
+    const t = await testApp()
+    const first = await bookOne(t)
+    const vm = await ticket(t, first.key, first.cookie)
+    expect(vm.details).toEqual({
+      name: { first: 'سارا', last: 'نمونه‌فر', firstEn: 'Sara', lastEn: 'Sample' },
+      phone: { e164: PHONES.mobile, cc: '98' },
+      email: 'sara.sample@example.com',
+      emailMasked: false,
+    })
+    expect(vm.whom).toBe('doctor')
+    expect(JSON.stringify(vm)).not.toContain('note text')
+    expect(JSON.stringify(vm)).not.toContain('strabismus')
+    const again = await bookOne(t)
+    expect(again).toMatchObject({ key: first.key, cookie: first.cookie })
+    expect(await count(t.db, 'booking')).toBe(1)
+    // Nothing of the cookie, the name, the number or the address reaches a log line.
+    for (const secret of [first.cookie.slice(6), 'نمونه‌فر', '9120000011', 'sara.sample']) {
+      expect(logText(t.logs)).not.toContain(secret)
+    }
+  })
+
+  it('BA-100: another browser, and the same one after an hour, see no detail', async () => {
+    const t = await testApp()
+    const { key, cookie } = await bookOne(t)
+    expect((await ticket(t, key)).details).toBeNull()
+    t.setNow(Date.parse(FIXED_NOW) + 3_599_000)
+    expect((await ticket(t, key, cookie)).details).not.toBeNull()
+    t.setNow(Date.parse(FIXED_NOW) + 3_600_000)
+    expect((await ticket(t, key, cookie)).details).toBeNull()
+  })
+
+  it('a forged, truncated or other booking’s cookie shows none, nor does a cancelled booking', async () => {
+    const t = await testApp()
+    const one = await bookOne(t)
+    const two = await bookOne(t, {
+      form_token: 'fixture-token-0000000009',
+      slot: '2026-12-14T16:30',
+      tel: '0912 000 0012',
+    })
+    const forged = `visit=${'A'.repeat(43)}`
+    for (const cookie of [forged, one.cookie.slice(0, -1), 'visit=', two.cookie]) {
+      expect((await ticket(t, one.key, cookie)).details).toBeNull()
+    }
+    await run(t.db, "UPDATE booking SET status = 'cancelled'")
+    expect((await ticket(t, one.key, one.cookie)).details).toBeNull()
+  })
+
+  it('Q6: in production the cookie is __Host-visit and Secure', async () => {
+    const t = await testApp(undefined, { production: true })
+    const res = await post(t.app, '/booking/', body(PERSON))
+    expect(res.headers['set-cookie']).toMatch(
+      /^__Host-visit=[A-Za-z0-9_-]{43}; Max-Age=3600; Path=\/; HttpOnly; Secure; SameSite=Strict$/,
+    )
+  })
+
+  it('Q6, cr-11-T23: a valid __Host-number cookie is on the page; a malformed one is absent', async () => {
+    const t = await testApp()
+    for (const [cookie, number] of [
+      ['number=2000011', '2000011'],
+      ['number=12', null],
+      ['number=2000011x', null],
+      ['number=۲۰۰۰۰۱۱', null],
+    ] as const) {
+      // A header value is bytes: the Persian digits go percent-encoded.
+      await t.app.inject({ url: '/booking/', headers: { cookie: encodeURI(cookie) } })
+      expect(lastVm(t.calls, 'booking').rememberedNumber, cookie).toBe(number)
+    }
   })
 })

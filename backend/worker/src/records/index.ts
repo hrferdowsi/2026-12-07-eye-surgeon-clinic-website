@@ -10,6 +10,7 @@ import {
   type RecordData,
   type RecordDetailsVM,
 } from '@clinic/shared/core'
+import { instantAt } from '@clinic/backend/pure'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { randomInt } from '../bytes.js'
 import {
@@ -185,6 +186,10 @@ export function detailsVM(p: PatientRow): RecordDetailsVM {
   return {
     firstEn: p.first_name_en,
     lastEn: p.last_name_en,
+    agreement:
+      p.consent_at === null
+        ? null
+        : { at: instantAt(p.consent_at), source: p.consent_source ?? 'staff_form' },
     nameCheck: p.name_check === 1,
     emFirst: em.first,
     emLast: em.last,

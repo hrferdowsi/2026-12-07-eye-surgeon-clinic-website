@@ -9,6 +9,8 @@ import { all, first } from './run.js'
 export interface PatientRow {
   id: number
   number: string
+  consent_at: number | null
+  consent_source: 'sign_up' | 'booking' | 'first_sign_in' | 'staff_form' | null
   first_name: string
   last_name: string
   name_key: string
@@ -68,6 +70,7 @@ const COLUMNS = `p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.name_ke
   p.email, p.province, p.city, p.address, p.postal_code, p.em_name, p.em_rel, p.em_tel, p.insurer,
   p.insurance_no, p.supp_insurer, p.supp_no, p.lang, p.referral_source, p.referral_name,
   p.verified, p.possible_duplicate, p.pathway_stage, p.archived_at, p.merged_into,
+  p.consent_at, p.consent_source,
   ${ALLERGY} AS allergy`
 
 /** The columns a record form writes (RecordForm), as stored. */
@@ -146,6 +149,8 @@ export interface NewPatientRow extends PatientFields {
   possible_duplicate: 0 | 1
   consent_at: number | null
   consent_by: number | null
+  /** (cr-11, Q8) Where the agreement was given; absent with `consent_at` null. */
+  consent_source?: 'sign_up' | 'booking' | 'first_sign_in' | null
   created_at: number
   created_by: number | null
   acting_admin: number | null
@@ -173,9 +178,13 @@ export function newPatientStatements(
     'created_by',
     'acting_admin',
   ] as const
-  const names = [...columns, ...CODE_COLUMNS]
+  const names = [...columns, 'consent_source', ...CODE_COLUMNS]
   const marks = names.map((_, i) => `?${String(i + 1)}`).join(', ')
-  const values: D1Value[] = [...columns.map((c) => row[c]), ...codes(row)]
+  const values: D1Value[] = [
+    ...columns.map((c) => row[c]),
+    row.consent_source ?? null,
+    ...codes(row),
+  ]
   return [
     db.prepare(`INSERT INTO patient (${names.join(', ')}) VALUES (${marks})`).bind(...values),
     db
@@ -528,4 +537,48 @@ export function likelyPatients(
     like.nameKey,
     like.hint,
   )
+}
+
+/** Q7: the names of the person behind a login, in both scripts: the login's own (staff) and its
+ *  self record's. */
+export async function ownNames(db: D1Database, loginId: number): Promise<string[]> {
+  const row = await first<Record<string, string | null>>(
+    db,
+    `SELECT l.name_fa, l.name_en, p.first_name, p.last_name, p.first_name_en, p.last_name_en
+     FROM login l
+     LEFT JOIN login_patient lp ON lp.login_id = l.id AND lp.relationship = 'self'
+     LEFT JOIN patient p ON p.id = lp.patient_id AND p.deleted_at IS NULL
+     WHERE l.id = ?1`,
+    loginId,
+  )
+  return Object.values(row ?? {}).filter((v): v is string => v !== null && v !== '')
+}
+
+export async function selfRecordWithoutAgreement(
+  db: D1Database,
+  loginId: number,
+): Promise<boolean> {
+  const row = await first<{ id: number }>(
+    db,
+    `SELECT p.id FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
+     WHERE lp.login_id = ?1 AND lp.relationship = 'self' AND p.consent_at IS NULL
+       AND p.deleted_at IS NULL`,
+    loginId,
+  )
+  return row !== null
+}
+
+/** Q8: the tick at the first sign-in, on the self record that has none. */
+export function firstSignInAgreementStatement(
+  db: D1Database,
+  loginId: number,
+  at: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE patient SET consent_at = ?2, consent_by = NULL, consent_source = 'first_sign_in'
+       WHERE consent_at IS NULL AND deleted_at IS NULL AND id IN
+         (SELECT patient_id FROM login_patient WHERE login_id = ?1 AND relationship = 'self')`,
+    )
+    .bind(loginId, at)
 }

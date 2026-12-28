@@ -13,6 +13,7 @@ import {
   bookingForm,
   paths,
   portalPaths,
+  tehranDate,
   trapFilled,
   type BookingCr8Data,
   type BookingData,
@@ -26,12 +27,15 @@ import {
   type SiteConfig,
   type SlotVM,
 } from '@clinic/shared/core'
+import { instantAt } from '@clinic/backend/pure'
 import type { D1Database } from '../bindings.js'
+import { sameText } from '../auth/sessions.js'
 import { randomBytes, toBase64Url } from '../bytes.js'
-import { bookingByViewKey } from '../db/index.js'
+import { bookingByViewKey, type BookingRecord } from '../db/index.js'
 import {
   book,
   calendar,
+  detailsOf,
   freeSlots,
   isViewKey,
   mainCal,
@@ -41,7 +45,9 @@ import {
   type Calendar,
 } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
+import { addCookie, hostName, readCookie, rememberedNumber, VISIT_SECONDS } from './cookies.js'
 import { tell } from './notify.js'
+import { phoneOpens, rememberCountry, renewPrefs } from './preferences.js'
 import { withCr8Reasons } from './reasons.js'
 import { errorPage, html, seeOther, answer } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -108,6 +114,8 @@ export async function bookingPage(
     request: emptyForm(''),
     calendar: kind,
     routineBookable: routine !== null,
+    rememberedNumber: rememberedNumber(ctx.request, ctx.production),
+    phoneCountry: phoneOpens(ctx),
   }
 }
 
@@ -119,6 +127,15 @@ async function page(
   kind: CalendarKind = 'main',
 ): Promise<Response> {
   return html(status, ctx.renderer.booking(await bookingPage(ctx, refill, kind), lang))
+}
+
+/** Q6, BA-100: the details only for the browser holding this booking's `__Host-visit`, and only
+ *  within the hour after it was made (the server's clock). Never once cancelled. */
+async function mayShowDetails(ctx: Ctx, b: BookingRecord): Promise<boolean> {
+  const sent = readCookie(ctx.request, hostName(ctx.production, 'visit'))
+  if (sent === null || b.status !== 'booked' || ctx.now - b.created_at >= VISIT_SECONDS)
+    return false
+  return sameText(sent, await ctx.visit(b.view_key))
 }
 
 /** The booking a ticket address names, or null (rule 4). */
@@ -174,7 +191,7 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): P
       if (!result.repeat) {
         const made = await bookingByViewKey(ctx.db, result.viewKey)
         if (made) {
-          const t = ticketOf(made)
+          const t = ticketOf(ctx.config, made)
           tell(ctx.log, () => {
             ctx.notify.bookingCreated({
               bookingId: made.id,
@@ -184,7 +201,14 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): P
           })
         }
       }
-      return seeOther(paths.bookingDone(lang, result.viewKey))
+      const booked = addCookie(
+        seeOther(paths.bookingDone(lang, result.viewKey)),
+        ctx.production,
+        'visit',
+        await ctx.visit(result.viewKey),
+        VISIT_SECONDS,
+      )
+      return rememberCountry(ctx, body, booked)
     }
     case 'token_reused':
       return again(409, { values, problem: 'token_reused', earlierViewKey: result.earlierViewKey })
@@ -204,7 +228,9 @@ export function registerBooking(routes: RouteTable): void {
   // (cr-8) The routine page exists in Persian and English only; /ar/ and /tg/ answer 404 (rule 4).
   for (const lang of CORE_LANGS) {
     routes.get(portalPaths.bookingRoutine(lang), ({ ctx }) =>
-      page(ctx, lang, 200, { values: { reason: 'routine' } }, 'routine'),
+      page(ctx, lang, 200, { values: { reason: 'routine' } }, 'routine').then((r) =>
+        renewPrefs(ctx, r),
+      ),
     )
     routes.post(portalPaths.bookingRoutine(lang), ({ ctx, body }) =>
       post(ctx, body, lang, 'routine'),
@@ -212,13 +238,17 @@ export function registerBooking(routes: RouteTable): void {
   }
 
   for (const lang of ALL_LANGS) {
-    routes.get(paths.booking(lang), ({ ctx }) => page(ctx, lang, 200))
+    routes.get(paths.booking(lang), ({ ctx }) =>
+      page(ctx, lang, 200).then((r) => renewPrefs(ctx, r)),
+    )
     routes.post(paths.booking(lang), ({ ctx, body }) => post(ctx, body, lang, 'main'))
 
     routes.get(paths.bookingDone(lang, ':viewKey'), async ({ ctx, params }) => {
       const b = await ticketBooking(ctx, params.viewKey)
       if (b === null) return errorPage(ctx.renderer, lang, 404, { 'x-robots-tag': 'noindex' })
-      return html(200, ctx.renderer.ticket(ticketOf(b), lang), true)
+      const ticket = ticketOf(ctx.config, b)
+      if (await mayShowDetails(ctx, b)) ticket.details = detailsOf(b, false)
+      return html(200, ctx.renderer.ticket(ticket, lang), true)
     })
 
     routes.get(paths.visitIcs(lang, ':viewKey'), async ({ ctx, params }) => {
@@ -226,9 +256,11 @@ export function registerBooking(routes: RouteTable): void {
       if (b === null || b.status === 'cancelled') {
         return errorPage(ctx.renderer, lang, 404, { 'x-robots-tag': 'noindex' })
       }
-      return answer(200, ctx.renderer.visitIcs(ticketOf(b), lang), {
+      // The Tehran date, in Latin digits. No patient data is in the file.
+      const day = tehranDate(instantAt(b.starts_at))
+      return answer(200, ctx.renderer.visitIcs(ticketOf(ctx.config, b), lang), {
         'content-type': 'text/calendar; charset=utf-8',
-        'content-disposition': 'attachment; filename="visit.ics"',
+        'content-disposition': `inline; filename="visit-${day}.ics"`,
         'x-robots-tag': 'noindex',
       })
     })

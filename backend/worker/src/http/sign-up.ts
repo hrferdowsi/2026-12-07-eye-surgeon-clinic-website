@@ -23,6 +23,7 @@ import { limitWindows, takeAttempt } from '../limits.js'
 import { createPatient, similarTo } from '../records/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { portalPage, portalRenderer, sessionFor } from './portal-kit.js'
+import { phoneOpens, rememberCountry } from './preferences.js'
 import { freshToken, LANGS, oneTimePage } from './portal-staff.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -48,6 +49,7 @@ function page(
         errors: form.errors ?? [],
         problem: form.problem ?? null,
       },
+      phoneCountry: phoneOpens(ctx),
     }),
   )
 }
@@ -151,6 +153,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           // R89, Art. 58: the agreement tick is the consent; the person consented for themselves.
           consent_at: ctx.now,
           consent_by: null,
+          consent_source: 'sign_up',
           created_at: ctx.now,
           created_by: null,
           acting_admin: null,
@@ -179,7 +182,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
           }),
         ],
       )
-      return oneTimePage(ctx, lang, 'signup', made.number, otp, null)
+      const shown = await oneTimePage(ctx, lang, 'signup', made.number, otp, null)
+      return rememberCountry(ctx, body, shown)
     },
     'public',
   )

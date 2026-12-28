@@ -69,6 +69,28 @@ export function referralFromBookingStatement(
     .bind(id, patientId)
 }
 
+/** Q8, BA-110: after a link statement in the same batch, the agreement the patient gave on the
+ *  public booking form goes onto the record just linked, when it has none. The record is named by
+ *  its id, or by its number when it was made earlier in the batch. */
+export function consentFromBookingStatement(
+  db: D1Database,
+  id: number,
+  patient: number | { number: string },
+): D1PreparedStatement {
+  const record =
+    typeof patient === 'number' ? '?2' : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
+  return db
+    .prepare(
+      `UPDATE patient
+       SET consent_at = (SELECT created_at FROM booking WHERE id = ?1), consent_by = NULL,
+         consent_source = 'booking'
+       WHERE id = ${record} AND consent_at IS NULL
+         AND EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND source = 'web'
+           AND patient_id = patient.id)`,
+    )
+    .bind(id, typeof patient === 'number' ? patient : patient.number)
+}
+
 /** As linkAndArriveStatement, for the record made earlier in the same batch (its number).
  *  (1.19.0, bug cr-8-functional-p1-01) `at` null: on another day than the booking's, the record
  *  only, as linkOnlyStatement; the visit stays `booked` with no arrival time. */

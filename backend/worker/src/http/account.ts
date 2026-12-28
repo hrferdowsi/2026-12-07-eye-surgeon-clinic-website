@@ -6,7 +6,9 @@
 import {
   cleanText,
   LIMITS,
+  normaliseDigits,
   normaliseOneTimePassword,
+  normalisePatientNumber,
   one,
   passwordForm,
   portalPaths,
@@ -14,10 +16,12 @@ import {
   type AccountProblem,
   type CoreLang,
   type FieldError,
+  type FormBody,
   type FormValues,
 } from '@clinic/shared/core'
 import { homeOf } from '../access.js'
 import { audit } from '../audit.js'
+import { checkPassword, officeWords } from '../auth/check-password.js'
 import { newSession, type PortalSession } from '../auth/sessions.js'
 import { PAUSE_SECONDS, signIn } from '../auth/sign-in.js'
 import {
@@ -26,13 +30,18 @@ import {
   deleteSessionStatement,
   loginById,
   noticeStatement,
+  ownNames,
+  selfRecordWithoutAgreement,
   setPasswordStatement,
   signedInStatement,
   takeSignInPlace,
   wrongSignInStatements,
+  firstSignInAgreementStatement,
 } from '../db/index.js'
 import { limitWindows, SIGN_IN_PAUSE } from '../limits.js'
 import { hashPassword, verifyPassword } from '../password.js'
+import { addCookie, carries, dropCookie, NUMBER_SECONDS, rememberedNumber } from './cookies.js'
+import { renewPrefs } from './preferences.js'
 import {
   accountRenderer,
   clearCookie,
@@ -57,9 +66,30 @@ function signInPage(
   status: number,
   problem: AccountProblem | null,
   user: string,
+  /** Q6: the number the field opens with, its tick on. */
+  remembered = rememberedNumber(ctx.request, ctx.production),
 ): Response {
-  const vm = { lang, testNotice: ctx.config.portal.test_notice, problem, user }
+  const vm = { lang, testNotice: ctx.config.portal.test_notice, problem, user, remembered }
   return portalPage(status, accountRenderer(ctx).signIn(vm))
+}
+
+/** Q6, BA-151: what a sign-in does to `__Host-number`. Only a patient's successful sign-in with
+ *  the tick sets or renews it (`signedIn`); any sign-in sent without the tick clears it; a
+ *  patient with another number clears it and theirs is not kept this time. */
+function rememberNumber(
+  ctx: Ctx,
+  remember: boolean,
+  response: Response,
+  signedIn: string | null = null,
+): Response {
+  const before = rememberedNumber(ctx.request, ctx.production)
+  const other = signedIn !== null && before !== null && before !== signedIn
+  if (!other && remember && signedIn !== null) {
+    return addCookie(response, ctx.production, 'number', signedIn, NUMBER_SECONDS)
+  }
+  return (other || !remember) && carries(ctx.request, ctx.production, 'number')
+    ? dropCookie(response, ctx.production, 'number')
+    : response
 }
 
 async function passwordPage(
@@ -70,6 +100,7 @@ async function passwordPage(
   form: { values: FormValues; errors: FieldError[]; problem: 'locked' | null },
 ): Promise<Response> {
   const vm = {
+    askAgreement: await asksAgreement(ctx, session),
     chrome: await portalChrome(ctx, session, lang),
     first: session.mustChange,
     staff: session.role !== 'patient',
@@ -77,6 +108,18 @@ async function passwordPage(
   }
   return portalPage(status, accountRenderer(ctx).password(vm))
 }
+
+/** Q8, BA-110: a patient choosing their first password, whose own record has no agreement. */
+async function asksAgreement(ctx: Ctx, session: PortalSession): Promise<boolean> {
+  return (
+    session.mustChange &&
+    session.role === 'patient' &&
+    selfRecordWithoutAgreement(ctx.db, session.loginId)
+  )
+}
+
+/** The new password as sign-in will compare it: NFC and Latin digits (PortalFields.secret). */
+const typedNew = (body: FormBody): string => normaliseDigits(one(body, 'new').normalize('NFC'))
 
 function sessionOfCtx(ctx: Ctx): PortalSession {
   if (ctx.session === null) throw new Error('account route reached without a session')
@@ -101,9 +144,9 @@ function registerSignIn(routes: RouteTable, lang: CoreLang): void {
       if (found.kind === 'ended') {
         // P5: the cookie is cleared, so `ended` shows once.
         const page = signInPage(ctx, lang, 200, 'ended', '')
-        return withCookie(page, clearCookie(ctx.production))
+        return renewPrefs(ctx, withCookie(page, clearCookie(ctx.production)))
       }
-      return signInPage(ctx, lang, 200, null, '')
+      return renewPrefs(ctx, signInPage(ctx, lang, 200, null, ''))
     },
     'public',
   )
@@ -112,9 +155,15 @@ function registerSignIn(routes: RouteTable, lang: CoreLang): void {
     path,
     async ({ ctx, body }) => {
       const user = cleanText(one(body, 'user')).slice(0, LIMITS.emailMax)
+      const remember = one(body, 'remember') === 'on'
+      // Every refusal: the field keeps the number only while the tick is on (Q6).
+      const refused = (status: number, problem: AccountProblem): Response => {
+        const kept = remember ? rememberedNumber(ctx.request, ctx.production) : null
+        return rememberNumber(ctx, remember, signInPage(ctx, lang, status, problem, user, kept))
+      }
       const form = signInForm(body)
       // Empty, absent or over-long: wrong, not counted, nothing written.
-      if (form === null) return signInPage(ctx, lang, 401, 'wrong', user)
+      if (form === null) return refused(401, 'wrong')
       const result = await signIn(ctx.db, ctx.config, ctx.now, ctx.staffKey, {
         user: form.user,
         pass: form.pass,
@@ -122,10 +171,10 @@ function registerSignIn(routes: RouteTable, lang: CoreLang): void {
       })
       if (result.kind === 'no_key') ctx.log.error({}, 'staff key missing')
       if (result.kind === 'wrong' || result.kind === 'no_key') {
-        return signInPage(ctx, lang, 401, 'wrong', user)
+        return refused(401, 'wrong')
       }
-      if (result.kind === 'expired') return signInPage(ctx, lang, 401, 'expired', user)
-      if (result.kind === 'locked') return signInPage(ctx, lang, 429, 'locked', user)
+      if (result.kind === 'expired') return refused(401, 'expired')
+      if (result.kind === 'locked') return refused(429, 'locked')
 
       // A new session id on every sign-in; an earlier one from this browser ends. One batch: the
       // place given back, the sign-in time, the session and its audit line.
@@ -143,7 +192,12 @@ function registerSignIn(routes: RouteTable, lang: CoreLang): void {
         }),
       ])
       const to = landingOf({ mustChange: login.must_change === 1, role: login.role }, lang)
-      return withCookie(seeOther(to), setCookie(ctx.production, fresh.token))
+      // Never for staff, and never while acting.
+      const acting = earlier.kind === 'ok' && earlier.session.actingAs !== null
+      const patient = login.role === 'patient' && !acting
+      const number = patient ? normalisePatientNumber(login.sign_in) : null
+      const signedIn = withCookie(seeOther(to), setCookie(ctx.production, fresh.token))
+      return rememberNumber(ctx, remember, signedIn, number)
     },
     'public',
   )
@@ -192,21 +246,48 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       if (session.actingAs !== null) return errorPage(ctx.renderer, lang, 403)
       const login = await loginById(ctx.db, session.loginId)
       if (login === null) throw new Error('password: the session names no login')
+      // The shared form reads the fields; the rule on `new`, and `again` beside it, are Q7's.
       const form = passwordForm(body, {
-        role: login.role,
+        role: 'patient',
         mustChange: session.mustChange,
-        avoid: [login.sign_in, login.email ?? ''],
+        avoid: [],
       })
+      const agreed = one(body, 'agree') === 'on'
       const again = (errors: FieldError[], status = 422, problem: 'locked' | null = null) =>
-        passwordPage(ctx, session, lang, status, { values: refill(form.values), errors, problem })
-      if (!form.ok) return again(form.errors)
+        passwordPage(ctx, session, lang, status, {
+          values: { ...refill(form.values), ...(agreed ? { agree: 'on' } : {}) },
+          errors,
+          problem,
+        })
+      const next = typedNew(body)
+      const repeated = normaliseDigits(one(body, 'again').normalize('NFC'))
+      const errors: FieldError[] = (form.ok ? [] : form.errors).filter(
+        (e) =>
+          (e.field !== 'new' || e.code === 'required') &&
+          !(e.field === 'again' && e.code === 'mismatch'),
+      )
+      if (next !== '') {
+        const refusal = checkPassword(next, {
+          signIn: login.sign_in,
+          email: login.email,
+          names: await ownNames(ctx.db, login.id),
+          office: officeWords(ctx.config),
+        })
+        if (refusal !== null) errors.push({ field: 'new', code: refusal })
+        else if (repeated !== '' && repeated !== next)
+          errors.push({ field: 'again', code: 'mismatch' })
+      }
+      const askAgreement = await asksAgreement(ctx, session)
+      if (askAgreement && !agreed) errors.push({ field: 'agree', code: 'required' })
+      if (errors.length > 0) return again(errors)
+      const current = one(body, 'current')
 
       let place: number | null = null
       if (session.mustChange) {
         // R53: not the one-time password itself (compared as one-time passwords are).
-        const typed = normaliseOneTimePassword(form.data.password)
+        const typed = normaliseOneTimePassword(next)
         if (await verifyPassword(typed, login.password_hash, ctx.staffKey)) {
-          return again([{ field: 'new', code: 'weak' }])
+          return again([{ field: 'new', code: 'personal' }])
         }
       } else {
         // The current password counts against R55's limits as a sign-in does.
@@ -220,7 +301,7 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
         })
         if (place === null) return again([], 429, 'locked')
         const right = await verifyPassword(
-          form.data.current ?? '',
+          normaliseDigits(current.normalize('NFC')),
           login.password_hash,
           ctx.staffKey,
         )
@@ -239,13 +320,17 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
 
       // Saved in one batch: the new hash (always the PBKDF2 form, so a cr-7 hash is rewritten),
       // every other session ended, the notice, the audit line.
-      const hash = await hashPassword(form.data.password, ctx.staffKey)
+      const hash = await hashPassword(next, ctx.staffKey)
       await ctx.db.batch([
         setPasswordStatement(ctx.db, login.id, hash),
+        ...(askAgreement ? [firstSignInAgreementStatement(ctx.db, login.id, ctx.now)] : []),
         deleteOtherSessionsStatement(ctx.db, login.id, session.id),
         ...(place === null ? [] : [deleteAttemptStatement(ctx.db, place)]),
         noticeStatement(ctx.db, session.id, 'password_changed'),
-        audit(ctx, 'password_change', { login: login.id, fields: ['password'] }),
+        audit(ctx, 'password_change', {
+          login: login.id,
+          fields: askAgreement ? ['password', 'agree'] : ['password'],
+        }),
       ])
       return seeOther(homeOf(login.role, lang))
     },
