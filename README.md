@@ -34,7 +34,7 @@ edited configuration.
 |---|---|
 | `npm run dev` | The frozen Node server: the public site and booking on `http://127.0.0.1:3000/` (`PORT`, `HOST` change it), without the portal (its "Sign in" link answers 404) |
 | `npm run test:e2e` | The regression suite against the Worker, as part of `npm test` and the pipeline (`test:e2e:worker` is the same command) |
-| `npm run test:perf` | The performance budget: builds, serves with the Worker locally and measures with Lighthouse; leaves `out/` built from the shipped configuration |
+| `npm run test:perf` | The performance budgets (about 15 minutes): builds, serves with the Worker locally, measures every page type against its limit (bytes, largest paint, layout shift, two slowed networks) and runs the home totals and Lighthouse; `-- --only=types` or `-- --only=pages` runs one half. Leaves `out/` built from the shipped configuration |
 | `npm run build` | Type-checks and builds the three packages and the static site into `OUT_DIR` (`out/`) |
 | `npm run scan` | The repository scans alone: secrets, real phone numbers, inline styles and scripts, other origins, changes to the append-only tables, separators in codes, retired names, second words for the office, physical left and right in the styles, a cache section in the Wrangler configuration, retired words and cookie names the contract does not hold (standards sections 12 and 13h). `npm run scan:built`, after the builds, also requires the built pages. What stands today and which task removes it is listed in `tools/scan-allowance.yaml` |
 | `npm run smoke` | After a build: starts the Worker locally on the real build and checks the home pages, `/healthz` and booking |
@@ -55,7 +55,7 @@ The facts shown on the site are in `config/site.yaml`; the texts in `content/`.
 
 `.github/workflows/ci.yml` runs `npm ci`, then `npm test` in three parts that run side by side
 (`npm run test:static`, `npm run test:web` in four parts, and the regression suite on the Worker in
-two halves), on Node 26. Other jobs run the dependency audit and `npm run test:perf`, scan the whole
+two halves), on Node 26. Other jobs run the dependency audit and `npm run test:perf` (two jobs, `audit-perf (types)` and `audit-perf (pages)`), scan the whole
 history for committed secrets with gitleaks and lint the workflows with actionlint. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
 
