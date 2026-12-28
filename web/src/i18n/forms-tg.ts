@@ -75,6 +75,13 @@ export const formsTg: KeyFormsDict = {
     noneFree: 'Вақти холӣ нест',
     closed: 'Баста',
     closedLine: 'Дар ин рӯз кабинет баста аст.',
+    closedDoctor: (doctor) => `${doctor} дар ин рӯз қабул надорад.`,
+    far: {
+      open: 'Гузаштан ба санаи дигар',
+      free: (n) => `${n} холӣ`,
+      end: (date) =>
+        `Онлайн то ${date} сабт шудан мумкин аст. Барои санаи баъдтар ба кабинет занг занед ё саволи худро фиристед.`,
+    },
     taken: ' банд',
     legendFree: 'Холӣ',
     legendTaken: 'Банд',

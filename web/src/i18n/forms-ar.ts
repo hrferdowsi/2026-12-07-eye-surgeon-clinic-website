@@ -70,6 +70,13 @@ export const formsAr: KeyFormsDict = {
     noneFree: 'لا يوجد وقت متاح',
     closed: 'مغلقة',
     closedLine: 'العيادة مغلقة في هذا اليوم.',
+    closedDoctor: (doctor) => `لا مواعيد مع ${doctor} في هذا اليوم.`,
+    far: {
+      open: 'الانتقال إلى تاريخ آخر',
+      free: (n) => `${n} متاح`,
+      end: (date) =>
+        `يمكنك الحجز عبر الإنترنت حتى ${date}. لموعد بعده، اتصل بالعيادة أو أرسل إليها سؤالك.`,
+    },
     taken: ' محجوز',
     legendFree: 'متاح',
     legendTaken: 'محجوز',

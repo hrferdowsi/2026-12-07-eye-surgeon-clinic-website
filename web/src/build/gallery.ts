@@ -15,7 +15,7 @@ import { brotliSize } from './assets.js'
 
 export const GALLERY = '_gallery'
 /** Standards section 10, the booking page with 45 days of times. */
-export const BOOKING_BUDGET = 40_000
+export const BOOKING_BUDGET = 32_000
 /** The fixture gallery's languages (cr-2-T8: Arabic and Tajik too, without the call request's
  *  states, which their pages do not offer, R43). */
 const LANGS: readonly Lang[] = ALL_LANGS

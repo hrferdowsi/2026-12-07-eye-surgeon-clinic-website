@@ -114,6 +114,13 @@ export const formsFa: FormsDict = {
     noneFree: 'نوبت خالی ندارد',
     closed: 'بسته',
     closedLine: 'مطب در این روز بسته است.',
+    closedDoctor: (doctor) => `${doctor} در این روز نوبت ندارد.`,
+    far: {
+      open: 'رفتن به تاریخ دیگر',
+      free: (n) => `${n} خالی`,
+      end: (date) =>
+        `آنلاین تا ${date} می‌توانید نوبت بگیرید. برای پس از آن، با مطب تماس بگیرید یا درخواست تماس بدهید.`,
+    },
     taken: ' پر',
     legendFree: 'خالی',
     legendTaken: 'پر',

@@ -101,6 +101,13 @@ export const formsEn: FormsDict = {
     noneFree: 'No free time',
     closed: 'Closed',
     closedLine: 'The office is closed on this day.',
+    closedDoctor: (doctor) => `${doctor} has no visits on this day.`,
+    far: {
+      open: 'Go to another date',
+      free: (n) => `${n} free`,
+      end: (date) =>
+        `You can book online up to ${date}. For a later date, call the office or request a call.`,
+    },
     taken: ' taken',
     legendFree: 'Free',
     legendTaken: 'Taken',

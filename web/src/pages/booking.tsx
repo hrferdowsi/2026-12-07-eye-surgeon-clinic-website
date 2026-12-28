@@ -44,12 +44,13 @@ import { OptionalGroup } from '../components/optional-group.js'
 import { PhoneField, officePhone } from '../components/phone-field.js'
 import { AgeLine } from '../components/reading.js'
 import { digits, formatPhone, telHref } from '../format.js'
-import { dayLabel, slotLabel, timeLabel, weekRange } from '../format-time.js'
+import { dayLabel, dayStart, slotLabel, timeLabel, weekRange } from '../format-time.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { FormNotices, reasonChoices } from './request.js'
 import { Notice } from '../components/notice.js'
+import { Weeks, weekHeadId } from '../components/weeks.js'
 import { WhomLinks, bookingPath, requestPath } from '../components/whom.js'
 
 const whomOf = (vm: BookingPageVM): Whom => (vm.calendar === 'routine' ? 'optometrist' : 'doctor')
@@ -79,11 +80,31 @@ function Slot({ slot, lang, chosen }: { slot: SlotVM; lang: Lang; chosen: string
   )
 }
 
-function Day({ day, lang, chosen }: { day: DayVM; lang: Lang; chosen: string }): ReactElement {
+/** Dr Ferdousi in the Arabic and Tajik pages, which offer no other calendar (R20d). */
+const DOCTOR = { ar: 'الدكتور فردوسي', tg: 'Духтур Фирдавсӣ' } as const
+
+/** (cr-11-T120, MK-93) A closed day says whose closure it is, and never why. */
+const closedLine =
+  (lang: Lang, whom: Whom) =>
+  (day: DayVM): string => {
+    const t = dict(lang).forms.booking
+    if (day.closedBy !== 'doctor') return t.closedLine
+    return t.closedDoctor(isCoreLang(lang) ? coreDict(lang).forms.whom[whom].name : DOCTOR[lang])
+  }
+
+function Day({
+  day,
+  lang,
+  chosen,
+  whom,
+}: {
+  day: DayVM
+  lang: Lang
+  chosen: string
+  whom: Whom
+}): ReactElement {
   const t = dict(lang).forms.booking
-  const first = day.slots[0]
-  // The day's label comes from its first time, or from the day itself when it holds none.
-  const label = dayLabel(first?.startsAt ?? `${day.date}T12:00:00Z`, lang)
+  const label = dayLabel(dayStart(day), lang)
   const free = day.slots.filter((s) => s.state === 'free').length
   const note =
     day.state === 'closed'
@@ -97,7 +118,7 @@ function Day({ day, lang, chosen }: { day: DayVM; lang: Lang; chosen: string }):
         {label} <small>{note}</small>
       </legend>
       {day.state === 'closed' ? (
-        <p>{t.closedLine}</p>
+        <p>{closedLine(lang, whom)(day)}</p>
       ) : (
         <div className="slots">
           {day.slots.map((s) => (
@@ -112,22 +133,24 @@ function Day({ day, lang, chosen }: { day: DayVM; lang: Lang; chosen: string }):
 function Week({
   week,
   index,
-  count,
+  weeks,
   lang,
   chosen,
+  whom,
 }: {
   week: WeekVM
   index: number
-  count: number
+  weeks: readonly WeekVM[]
   lang: Lang
   chosen: string
+  whom: Whom
 }): ReactElement {
   const t = dict(lang).forms.booking
   const id = `week-${String(index + 1)}`
   return (
     <div className="week-block" id={id} data-week={index}>
       <div className="week-head">
-        <h2 id={`${id}-h`}>
+        <h2 id={weekHeadId(index)} tabIndex={-1}>
           <small>{t.orAnother}</small>
           {t.week(weekRange(week.days, lang))}
         </h2>
@@ -137,7 +160,7 @@ function Week({
               {t.earlier}
             </a>
           ) : null}
-          {index < count - 1 ? (
+          {index < weeks.length - 1 ? (
             <a
               className="btn btn--line btn--s"
               href={`#week-${String(index + 2)}`}
@@ -147,10 +170,11 @@ function Week({
             </a>
           ) : null}
         </div>
+        {index === 0 ? <Weeks weeks={weeks} lang={lang} closedBy={closedLine(lang, whom)} /> : null}
       </div>
       <div className="days">
         {week.days.map((d) => (
-          <Day key={d.date} day={d} lang={lang} chosen={chosen} />
+          <Day key={d.date} day={d} lang={lang} chosen={chosen} whom={whom} />
         ))}
       </div>
     </div>
@@ -387,7 +411,15 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
       <Problem ctx={ctx} vm={vm} f={f} />
       <section className="step" id="time" aria-labelledby="week-1-h" data-step="1">
         {vm.weeks.map((w, i) => (
-          <Week key={i} week={w} index={i} count={vm.weeks.length} lang={lang} chosen={chosen} />
+          <Week
+            key={i}
+            week={w}
+            index={i}
+            weeks={vm.weeks}
+            lang={lang}
+            chosen={chosen}
+            whom={whom}
+          />
         ))}
         <p className="legend">
           <span>

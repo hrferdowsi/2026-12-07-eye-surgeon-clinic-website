@@ -66,6 +66,10 @@ export interface FormsDict {
     noneFree: string
     closed: string
     closedLine: string
+    /** (cr-11-T120, MK-93) A day closed for one doctor only. */
+    closedDoctor: (doctor: string) => string
+    /** (cr-11-T120, cr-11-69, MK-92) Going to a later date. */
+    far: { open: string; free: (n: string) => string; end: (date: string) => string }
     taken: string
     legendFree: string
     legendTaken: string
