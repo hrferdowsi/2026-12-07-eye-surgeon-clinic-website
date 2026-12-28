@@ -5,6 +5,7 @@ import {
   paths,
   type CheckVM,
   type FormState,
+  type Lang,
   type PhoneOpensVM,
   type TicketVM,
 } from '@clinic/shared/core'
@@ -15,9 +16,8 @@ import { LanguagesLine, Phone } from '../components/footer.js'
 import { slotLabel } from '../format-time.js'
 import { dict } from '../i18n/index.js'
 import type { DynamicContext } from './dynamic-context.js'
-import { OfficePhone } from './request.js'
+import { DoneHead, OfficePhone } from './request.js'
 import { Ticket } from './ticket.js'
-import { Notice } from '../components/notice.js'
 
 function CheckForm({
   ctx,
@@ -111,12 +111,34 @@ function Result({
           {t.tooLate} <OfficePhone ctx={ctx} />
         </p>
       ) : null}
-      {booked ? null : (
-        <p className="small">
-          <a href={paths.booking(lang)}>{t.bookAgain}</a>
-        </p>
-      )}
     </Ticket>
+  )
+}
+
+/** (cr-11-T26, DS-107) "Cancel the visit of Zainab Al-Harthy on Saturday 12 December, 16:30, with Dr
+ *  Ferdousi?" */
+function Question({ ctx, ticket }: { ctx: DynamicContext; ticket: TicketVM }): ReactElement {
+  const t = dict(ctx.lang).forms.check
+  const when = slotLabel(ticket.startsAt, ctx.lang)
+  const name = ticket.details?.name
+  if (name === undefined) return <h2 id="cx-h">{t.confirm(when)}</h2>
+  const [before, after] = t.confirmWho(when, ticket.whom ?? 'doctor')
+  return (
+    <h2 id="cx-h">
+      {before}
+      <bdi>{`${name.first} ${name.last}`.trim()}</bdi>
+      {after}
+    </h2>
+  )
+}
+
+function BookAgain({ lang }: { lang: Lang }): ReactElement {
+  return (
+    <div className="btn-row">
+      <a className="btn" href={paths.booking(lang)}>
+        {dict(lang).forms.check.bookAgain}
+      </a>
+    </div>
   )
 }
 
@@ -137,7 +159,10 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
       <div className="stack-l check" data-form-region="check">
         {vm.step === 'form' ? <CheckForm ctx={ctx} form={vm.form} opens={vm.phoneCountry} /> : null}
         {vm.step === 'result' ? (
-          <Result ctx={ctx} ticket={vm.ticket} canCancel={vm.canCancel} form={vm.form} />
+          <>
+            <Result ctx={ctx} ticket={vm.ticket} canCancel={vm.canCancel} form={vm.form} />
+            {vm.ticket.status === 'cancelled' ? <BookAgain lang={lang} /> : null}
+          </>
         ) : null}
         {vm.step === 'confirm' ? (
           <>
@@ -149,7 +174,7 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
               actions={false}
             />
             <section className="dialog" aria-labelledby="cx-h" data-focus="confirm" tabIndex={-1}>
-              <h2 id="cx-h">{t.confirm(slotLabel(vm.ticket.startsAt, lang))}</h2>
+              <Question ctx={ctx} ticket={vm.ticket} />
               <p>{t.confirmLead}</p>
               <div className="btn-row">
                 <form method="post" action={paths.checkCancel(lang)}>
@@ -171,10 +196,12 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
         ) : null}
         {vm.step === 'cancelled' ? (
           <>
-            <Notice line lang={lang} kind="success" role="status" focus="cancelled">
-              <b>{t.cancelledDone}</b> <a href={paths.booking(lang)}>{t.bookAgain}</a>.
-            </Notice>
+            {/* State 18: the heading says it is done; focus moves to it, as the notice's did. */}
+            <div role="status" data-focus="cancelled" tabIndex={-1}>
+              <DoneHead heading={t.cancelledDone} level={2} />
+            </div>
             <Ticket ctx={ctx} vm={vm.ticket} status />
+            <BookAgain lang={lang} />
           </>
         ) : null}
       </div>

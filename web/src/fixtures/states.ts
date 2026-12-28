@@ -29,6 +29,13 @@ export const PERSON = {
   en: { first: 'Sample', last: 'Parent' },
 } as const
 
+/** Whose details a ticket shows, by its page's language. */
+const PATIENT: Record<Lang, { first: string; last: string }> = {
+  ...PERSON,
+  ar: { first: 'أمينة', last: 'الطائي' },
+  tg: PERSON.en,
+}
+
 const OMAN = { tel_was: 'IR', tel_country: 'OM', tel_cc: '968', tel: '9000 0011' } as const
 
 /** What was sent, as a refused form gets it back: never the token or the trap (shared-types.ts). */
@@ -66,6 +73,9 @@ export function fixtureTicket(config: SiteConfig): TicketVM {
     status: 'booked',
     createdAt: FIXED_NOW,
     abroad: false,
+    whom: 'doctor',
+    whomName: '',
+    details: null,
   }
 }
 
@@ -92,8 +102,36 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     return vm as BookingPageVM
   }
   const ticket = fixtureTicket(config)
+  /** (cr-11-T25, Q6) The browser that booked, within the hour: the patient's details, with an email
+   *  of 36 characters. */
+  const mine = (lang: Lang, masked = false): TicketVM => {
+    const { first, last } = PATIENT[lang]
+    return {
+      ...ticket,
+      details: {
+        name: { first, last, firstEn: '', lastEn: '' },
+        phone:
+          lang === 'en' ? { e164: PHONES.foreign, cc: '968' } : { e164: PHONES.mobile, cc: '98' },
+        email: masked ? 'm•••@example.com' : 'test.patient.eye.office1@example.com',
+        emailMasked: masked,
+      },
+    }
+  }
   const pair = { ref: REFERENCE, tel: PHONES.mobile }
   const check = (vm: CheckVM) => (r: Renderer, lang: Lang) => r.check(vm, lang)
+  /** (cr-11-T26, R27) The matched pair shows the details, the email masked. */
+  const matched =
+    (step: 'result' | 'confirm' | 'cancelled', canCancel: boolean, extra: Partial<TicketVM> = {}) =>
+    (r: Renderer, lang: Lang) =>
+      r.check(
+        {
+          step,
+          ticket: { ...mine(lang, true), ...extra },
+          canCancel,
+          form: form('', { values: pair }),
+        },
+        lang,
+      )
   /** (cr-11-T17) A phone as the three-part field sends it, with a refusal beside one part. */
   const phone = (country: string, cc: string, tel: string, error?: FieldError) =>
     book(
@@ -267,6 +305,17 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       render: (r, lang) => r.ticket(ticket, lang),
     },
     {
+      id: 'ticket-details',
+      label: 'S10, 15 (R22, DS-107): the ticket in the browser that booked',
+      render: (r, lang) => r.ticket(mine(lang), lang),
+    },
+    {
+      id: 'ticket-optometrist',
+      label: 'S10 (DS-107): the ticket of a visit with the optometrist',
+      render: (r, lang) => r.ticket({ ...mine(lang), whom: 'optometrist' }, lang),
+      coreOnly: true,
+    },
+    {
       id: 'ticket-abroad',
       label: 'R22: a booking with a number that is not Iranian',
       render: (r, lang) => r.ticket({ ...ticket, abroad: true }, lang),
@@ -374,27 +423,33 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     {
       id: 'check-result',
       label: '11: the booking, with cancel',
-      render: check({ step: 'result', ticket, canCancel: true, form: form('', { values: pair }) }),
+      render: matched('result', true),
     },
     {
       id: 'check-too-late',
       label: '11: inside two hours, phone the office',
-      render: check({ step: 'result', ticket, canCancel: false, form: form('', { values: pair }) }),
+      render: matched('result', false),
     },
     {
       id: 'check-confirm',
       label: '11: asked once more',
-      render: check({ step: 'confirm', ticket, canCancel: true, form: form('', { values: pair }) }),
+      render: matched('confirm', true),
+    },
+    {
+      id: 'check-confirm-optometrist',
+      label: '11: asked once more, a visit with the optometrist',
+      render: matched('confirm', true, { whom: 'optometrist' }),
+      coreOnly: true,
+    },
+    {
+      id: 'check-found-cancelled',
+      label: '18: a booking that was cancelled before',
+      render: matched('result', false, { status: 'cancelled' }),
     },
     {
       id: 'check-cancelled',
-      label: '11: cancelled',
-      render: check({
-        step: 'cancelled',
-        ticket: { ...ticket, status: 'cancelled' },
-        canCancel: false,
-        form: form('', { values: pair }),
-      }),
+      label: '18: after cancelling',
+      render: matched('cancelled', false, { status: 'cancelled' }),
     },
     { id: 'not-found', label: '13 (R19): not found', render: err({ status: 404 }) },
     { id: 'fault', label: '13: a fault', render: err({ status: 500 }) },

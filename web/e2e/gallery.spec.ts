@@ -80,7 +80,7 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
       '.ticket dl',
       // DS-24 asks the Tajik ticket (the longest address) for the heading, reference, date and
       // time, address and number in the first 640 px; its closing paragraph follows below.
-      ...(lang === 'tg' ? [] : ['.ticket__body > p.small']),
+      ...(lang === 'tg' ? [] : ['.ticket__main > p.small']),
     ]) {
       const box = await page.locator(selector).boundingBox()
       expect(box, selector).not.toBeNull()

@@ -31,6 +31,8 @@ export interface Cr8BookingWords {
   signInLink: string
   newPatient: string
   patientNo: string
+  /** (cr-11-T27, R101, DS-173) Under a number this device remembered, before the sign-in link. */
+  patientNoKept: string
   reasonPostOp: string
   op: string
   opChoices: { yes: string; no: string; unsure: string }
@@ -137,7 +139,20 @@ export interface FormsDict {
     phoneOnlyIfChanged: string
     toCancel: string
     noSms: string
+    /** (cr-11-T25, DS-107) Whom the visit is with, under its time. The optometrist's words are null
+     *  on the Arabic and Tajik pages, which book Dr Ferdousi only. */
+    withDoctor: (name: string) => string
+    withOptometrist: string | null
+    name: string
+    mobile: string
+    /** (cr-11-T25, DS-108) The two calendar controls, each with its hint, and the event's title. */
+    google: string
+    googleHint: string
     calendarFile: string
+    calendarFileHint: string
+    eventTitle: Record<Whom, string>
+    /** (cr-11-T26, R22a) On every page that shows a cancelled visit. */
+    calendarRemove: string
     directions: string
     checkLink: string
     status: string
@@ -166,7 +181,10 @@ export interface FormsDict {
     cancelInfo: string
     cancelButton: string
     tooLate: string
+    /** (cr-11-T26, DS-107) The question names the patient, whose name stands between the two parts,
+     *  and whom the visit is with; without the details, only the time. */
     confirm: (when: string) => string
+    confirmWho: (when: string, whom: Whom) => readonly [string, string]
     confirmLead: string
     confirmYes: string
     confirmNo: string
