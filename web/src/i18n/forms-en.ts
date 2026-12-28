@@ -42,12 +42,12 @@ const reason = {
   invalid: 'Choose a reason for the visit.',
 }
 const email = {
-  invalid: 'Enter the whole email address, like name@example.com.',
-  too_long: 'Enter the whole email address, like name@example.com.',
+  invalid: 'Enter the full email address, for example name@example.com.',
+  too_long: 'Enter the full email address, for example name@example.com.',
 }
 const note = { too_long: 'The note is longer than 300 characters.' }
 const consent = (what: string) => ({
-  required: `${what}, you need to agree to how your details are kept.`,
+  required: `${what}, please tick the box to agree to how your details are kept.`,
 })
 
 export const formsEn: FormsDict = {
@@ -127,7 +127,7 @@ export const formsEn: FormsDict = {
     noteMax: 'Up to 300 characters',
     counter: '{n} of 300 characters',
     chooseFirst: 'To continue, choose a time.',
-    source: 'How did you hear of the doctor?',
+    source: 'How did you hear about Dr Ferdousi?',
     sourceNone: 'Choose one',
     sources: {
       acquaintance: 'Someone I know or a former patient',
@@ -171,14 +171,14 @@ export const formsEn: FormsDict = {
     sending: 'Sending…',
   },
   done: {
-    heading: 'This time is kept for you',
+    heading: 'Your visit is booked',
     cancelledHeading: 'This visit is cancelled',
     reference: 'Reference',
     persianCalendar: (d) => `In the Persian calendar: ${d}`,
     address: 'Office address',
     officePhone: 'Office phone',
-    nothingMore: 'Nothing more is needed.',
-    phoneOnlyIfChanged: 'The office phones only if the time has to change.',
+    nothingMore: 'You do not need to do anything else.',
+    phoneOnlyIfChanged: 'The office will phone only if the time has to change.',
     toCancel: 'To cancel, use “Check a booking” or phone the office.',
     noSms: 'No text message is sent. Take a screenshot of this page or write the reference down.',
     calendarFile: 'Download calendar file',
@@ -215,7 +215,7 @@ export const formsEn: FormsDict = {
     confirmYes: 'Cancel the visit',
     confirmNo: 'Keep the visit',
     cancelledDone: 'Your visit is cancelled.',
-    bookAgain: 'For a new one, book another time',
+    bookAgain: 'Book another visit',
   },
   abroad: {
     heading: 'Send the office your question',
@@ -236,7 +236,7 @@ export const formsEn: FormsDict = {
     send: 'Send question',
   },
   notice: {
-    summary: (n) => `Complete ${n} ${n === '1' ? 'thing' : 'things'}`,
+    summary: (n) => `${n} ${n === '1' ? 'field needs' : 'fields need'} your attention`,
     failed: 'This could not be sent. Phone the office:',
     failedRequest: 'The request could not be sent. Phone the office:',
     uncertain:
@@ -252,10 +252,10 @@ export const formsEn: FormsDict = {
       slot: { required: 'Choose a time.', invalid: 'Choose a time.' },
       ...names,
       ...phoneErrors(phone, true),
-      child: { required: 'Say whether this visit is for a child.' },
+      child: { required: 'Choose whether this visit is for a child.' },
       age: {
-        required: "Write the child's age in years.",
-        invalid: "Write the child's age in years.",
+        required: "Enter the child's age in years.",
+        invalid: "Enter the child's age in years.",
       },
       // (cr-8, R71; proposal)
       patient_no: {
@@ -281,8 +281,8 @@ export const formsEn: FormsDict = {
         invalid: 'Choose the country you live in.',
       },
       country_other: {
-        required: 'Write the name of the country.',
-        too_short: 'Write the full name of the country.',
+        required: 'Enter the name of the country.',
+        too_short: 'Enter the full name of the country.',
         too_long: 'The country name is longer than 60 characters.',
       },
       ...phoneErrors(phone, true),
@@ -290,13 +290,13 @@ export const formsEn: FormsDict = {
         required: 'Choose how the office should reach you.',
         invalid: 'Choose how the office should reach you.',
       },
-      email: { required: 'Write your email address.', invalid: 'Write the full email address.' },
+      email: { required: 'Enter your email address.', invalid: 'Enter the full email address.' },
       reason,
       note,
       consent: consent('To send the request'),
     },
     check: {
-      ref: { required: 'Write the reference.', invalid: 'The reference has eight digits.' },
+      ref: { required: 'Enter the reference.', invalid: 'The reference has eight digits.' },
       ...phoneErrors(phone),
     },
     signup: { ...names, ...phoneErrors(phone, true) },
@@ -306,7 +306,7 @@ export const formsEn: FormsDict = {
     notFound: 'This page was not found',
     notFoundLead: 'Check the address, or go on from here.',
     fault: 'Something went wrong',
-    faultLead: 'Something went wrong. Try again in a few minutes, or phone the office.',
+    faultLead: 'Try again in a few minutes, or phone the office.',
     home: 'Home page',
   },
 }

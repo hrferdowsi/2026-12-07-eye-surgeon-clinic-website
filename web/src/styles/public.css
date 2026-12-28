@@ -562,6 +562,9 @@ p > a:only-child {
   aspect-ratio: 1;
   border-radius: 50%;
   border: 1.5px solid rgb(250 244 234 / 0.4);
+  /* (cr-11-T84) A picture of the hours line: with enlarged text the letters stay in their circles,
+     and the line under them grows. */
+  font-size: min(1em, 5vw);
   font-weight: 600;
   color: var(--on-dark-2);
   position: relative;
@@ -1429,6 +1432,17 @@ ul.facts > li > span {
 .or .btn {
   max-inline-size: 100%;
   white-space: normal;
+}
+
+/* (cr-11-T84) The same beside the booking card, on dark. */
+.band__side .or__tel {
+  color: var(--on-dark);
+}
+.band__side .or__tel .icon {
+  color: var(--ochre);
+}
+.band__side .or__hours {
+  color: var(--on-dark-2);
 }
 
 /* (cr-11-T18, cr-11-T19; DS-106) Whom to see: two cards, a name and a line. On the booking page they are

@@ -77,9 +77,9 @@ describe('dates and the reference', () => {
   it('R22: a number that is not Iranian gets the configured variant, never the sentence about phoning', () => {
     const abroad = text(renderer.ticket({ ...ticket, abroad: true }, 'en'))
     expect(abroad).toContain(config.booking.abroad_ticket_line.en)
-    expect(abroad).not.toContain('The office phones only if the time has to change.')
+    expect(abroad).not.toContain('The office will phone only if the time has to change.')
     expect(text(renderer.ticket(ticket, 'en'))).toContain(
-      'The office phones only if the time has to change.',
+      'The office will phone only if the time has to change.',
     )
   })
 })
@@ -152,11 +152,11 @@ describe('forms against the contract', () => {
   it('R24, state 06: a refused form names each field’s problem and ties it to the field', () => {
     const html = state('invalid').render(renderer, 'en')
     expect(html.indexOf('class="errsum')).toBeLessThan(html.indexOf('name="slot"'))
-    expect(html).toContain('Complete 3 things')
+    expect(html).toContain('3 fields need your attention')
     expect(html).toMatch(
       /id="b-tel"[^>]*aria-invalid="true"[^>]*aria-describedby="b-tel-h b-tel-s b-tel-e"/,
     )
-    expect(html).toContain('<a href="#b-age">Write the child&#x27;s age in years.</a>')
+    expect(html).toContain('<a href="#b-age">Enter the child&#x27;s age in years.</a>')
   })
 
   it('R25c, state 04: the time was taken, the entries are kept and the three nearest times offered', () => {

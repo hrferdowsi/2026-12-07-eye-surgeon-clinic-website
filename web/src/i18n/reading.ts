@@ -68,7 +68,8 @@ export const readingFa: ReadingDict = {
     risks: 'خطرها',
   },
   visitHeading: 'برای معاینه نوبت بگیرید',
-  visitLead: 'زمان برای شما نگه داشته می‌شود؛ اگر لازم شود تغییر کند، مطب تماس می‌گیرد.',
+  visitLead:
+    'روز و ساعت را انتخاب کنید؛ نوبتتان همان لحظه ثبت می‌شود. مطب فقط اگر زمان نوبت باید تغییر کند با شما تماس می‌گیرد.',
   request: 'درخواست تماس',
   phone: 'تلفن:',
   asideTopic: 'نوبت و صفحه‌های مرتبط',
@@ -90,7 +91,7 @@ export const readingFa: ReadingDict = {
 }
 
 export const readingEn: ReadingDict = {
-  crumbs: 'Where you are',
+  crumbs: 'Breadcrumb',
   home: 'Home',
   toc: 'On this page',
   updated: (date) => `Updated ${date}`,
@@ -107,17 +108,18 @@ export const readingEn: ReadingDict = {
     risks: 'Risks',
   },
   visitHeading: 'Book an examination',
-  visitLead: 'The time is kept for you. The office phones only if it has to change.',
+  visitLead:
+    'Choose a day and time, and your visit is booked at once. The office will phone only if the time has to change.',
   request: 'Request a call',
   phone: 'Phone:',
   asideTopic: 'Booking and related pages',
   asideArea: 'Booking',
-  areaTopics: () => 'Pages on this subject',
+  areaTopics: () => 'Pages about this',
   relatedArticles: 'Related articles',
   relatedPages: 'Related pages',
   articlesHeading: 'Articles',
   questionsLink: 'Practical questions',
-  abroadAside: 'The office in short',
+  abroadAside: 'The office at a glance',
   abroadOffice: 'The office',
   abroadReach: 'Reaching the office',
   callFromIran: ['If you can take a call from Iran, you can also ', 'request a call', '.'],

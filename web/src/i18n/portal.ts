@@ -425,8 +425,8 @@ const en: PortalDict = {
       `. Everything you do is recorded as "admin as ${name}".`,
     ],
     // (proposal)
-    ends: (minutes) => `It ends by itself in ${minutes} minutes.`,
-    stop: 'Stop',
+    ends: (minutes) => `It ends automatically in ${minutes} minutes.`,
+    stop: 'Stop acting',
   },
   notices: {
     password_changed: 'Your new password is saved.',
@@ -458,10 +458,10 @@ const en: PortalDict = {
     account_linked: 'The account was linked to the record.',
   },
   idle: {
-    heading: 'Still here?',
+    heading: 'Are you still there?',
     // (proposal) the second sentence, as the Persian
     text: 'To keep your record safe, you will be signed out in 2 minutes. What you have typed and not sent stays if you continue.',
-    stay: 'I am continuing',
+    stay: 'Stay signed in',
     signOut: 'Sign out',
   },
   // (proposal)
@@ -485,7 +485,7 @@ const en: PortalDict = {
     create: 'Create a patient account',
     noAccountNeeded: 'You do not need an account to book.',
     bookPlain: 'Book with your name and phone number',
-    wrong: 'The patient number, email or password is not right. Try again, or phone the office.',
+    wrong: 'The patient number, email or password is not correct. Try again, or phone the office.',
     locked:
       'The password was wrong several times, so sign-in is paused for a while. Try again later, or phone the office.',
     ended:
@@ -509,7 +509,7 @@ const en: PortalDict = {
     tokenReused:
       'The one-time password is shown only once and is no longer here. If you do not have it, phone the office.',
     signInLink: 'Patient sign-in',
-    summary: (n) => `Complete ${n} ${n === '1' ? 'thing' : 'things'}`,
+    summary: (n) => `${n} ${n === '1' ? 'field needs' : 'fields need'} your attention`,
     otpTitle: 'One-time password',
     otpHeading: 'Your account is ready',
     otpHeadingStaff: 'One-time password',
@@ -558,36 +558,36 @@ const en: PortalDict = {
   errors: {
     ...namesEn,
     tel: {
-      required: 'Write a mobile number or an email; one is enough.',
-      invalid: 'Write the whole mobile number, like 0912 000 1234.',
+      required: 'Enter a mobile number or an email; one is enough.',
+      invalid: 'Enter the full mobile number, for example 0912 000 1234.',
     },
     email: {
-      required: 'Write a mobile number or an email; one is enough.',
-      invalid: 'Write the whole email address.',
+      required: 'Enter a mobile number or an email; one is enough.',
+      invalid: 'Enter the full email address.',
       too_long: 'The email address is too long.',
       taken: 'This email cannot be used. Please phone the office.',
     },
     consent: { required: 'To create the account, tick the agreement.' },
     current: {
-      required: 'Write your current password.',
-      invalid: 'The current password is not right.',
+      required: 'Enter your current password.',
+      invalid: 'The current password is not correct.',
     },
     new: {
-      required: 'Write a new password.',
+      required: 'Enter a new password.',
       too_short: 'The new password is too short.',
       too_long: 'The new password is too long.',
       weak: 'The new password must not be your patient number, your email or the one-time password.',
     },
     again: {
-      required: 'Write the new password again.',
+      required: 'Enter the new password again.',
       mismatch: 'The two passwords are not the same. Please type them again.',
     },
   },
   placeholder: 'This section is not built yet.',
   // W9
   refused: {
-    heading: 'This page is not open to this account',
-    lead: 'If you think you should see it, ask the office’s admin.',
+    heading: 'You do not have access to this page',
+    lead: 'If you think you should, ask the admin.',
     back: (section) => `Go to ${section}`,
   },
   pages: {

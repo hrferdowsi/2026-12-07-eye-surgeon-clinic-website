@@ -291,3 +291,36 @@ test('criterion 3 (layout shift): the booking page does not move when its fonts 
     }
   expect(moved).toEqual([])
 })
+
+test('cr-11-T84: at 320 px with 200% text the booking card fits: nothing past its box, the letters inside their circles', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  const wide: string[] = []
+  for (const lang of LANGS) {
+    await page.goto(`${baseUrl('sample')}${paths.home(lang)}`)
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+      return document.fonts.ready
+    })
+    const found = await page.locator('.band').evaluate((band) => {
+      const box = band.getBoundingClientRect()
+      const out: string[] = []
+      for (const el of band.querySelectorAll('h2, p, a, li, span, bdi')) {
+        const r = el.getBoundingClientRect()
+        if (r.left < box.left - 0.5 || r.right > box.right + 0.5) out.push(el.textContent)
+      }
+      const letters = document.createRange()
+      for (const li of band.querySelectorAll('.week li')) {
+        letters.selectNodeContents(li)
+        if (letters.getBoundingClientRect().width > li.clientWidth)
+          out.push(`circle ${li.textContent}`)
+      }
+      const root = document.documentElement
+      if (root.scrollWidth > root.clientWidth) out.push('the page scrolls sideways')
+      return out
+    })
+    wide.push(...found.map((f) => `${lang}: ${f}`))
+  }
+  expect(wide).toEqual([])
+})

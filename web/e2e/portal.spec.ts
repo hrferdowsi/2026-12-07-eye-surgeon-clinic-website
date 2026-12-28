@@ -102,7 +102,7 @@ test('DS-59: at 1280 by 800 the banner stays in view while scrolling and a focus
   expect(top).toBe('-800 static 800')
 })
 
-test('R55, 2.2.1: two minutes before the limit the warning takes focus; "I am continuing" keeps the session and returns focus', async ({
+test('R55, 2.2.1: two minutes before the limit the warning takes focus; "Stay signed in" keeps the session and returns focus', async ({
   page,
 }) => {
   await page.clock.install()
@@ -117,11 +117,11 @@ test('R55, 2.2.1: two minutes before the limit the warning takes focus; "I am co
   await page.clock.runFor(29_000)
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   await page.clock.runFor(1_500)
-  const dialog = page.getByRole('alertdialog', { name: 'Still here?' })
+  const dialog = page.getByRole('alertdialog', { name: 'Are you still there?' })
   await expect(dialog).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'I am continuing' })).toBeFocused()
+  await expect(dialog.getByRole('button', { name: 'Stay signed in' })).toBeFocused()
   expect(await page.evaluate(() => document.querySelector('dialog')?.matches(':modal'))).toBe(true)
-  await dialog.getByRole('button', { name: 'I am continuing' }).click()
+  await dialog.getByRole('button', { name: 'Stay signed in' }).click()
   await expect(page.getByRole('alertdialog')).toHaveCount(0)
   expect(keeps).toEqual(['csrf=fixture-csrf-0000000008'])
   await expect(visits).toBeFocused()

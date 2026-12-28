@@ -75,8 +75,8 @@ export interface Dict {
     areasHeading: string
     bookHeading: string
     bookLead: string
-    requestLine: string
-    requestButton: string
+    /** (cr-11-T84; MK-74) Before the hours line of the booking card. */
+    bookHours: string
     aboutHeading: string
     theatreAlt: (name: string) => string
     /** Empty where the page does not show other spellings (Persian). */
@@ -127,7 +127,7 @@ export interface Dict {
  *  test page; R43, manager decision 5). `dict(lang)` gives this; `coreDict(lang)` the whole. */
 export type KeyDict = Omit<Dict, 'testPage' | 'nav' | 'home' | 'reading' | 'forms'> & {
   nav: Omit<Dict['nav'], 'articles' | 'articlesMenu'>
-  home: Omit<Dict['home'], 'requestLine' | 'requestButton' | 'readHeading' | 'allArticles'>
+  home: Omit<Dict['home'], 'readHeading' | 'allArticles'>
   reading: KeyReadingDict
   forms: KeyFormsDict
 }

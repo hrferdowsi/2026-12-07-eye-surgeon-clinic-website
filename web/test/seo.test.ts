@@ -188,7 +188,7 @@ describe('found on the web', () => {
     // (cr-4-T2, standards 13a) The name is read from the configuration, as the page reads it.
     const name = built.sample.config.doctor.name
     const expected: Record<Lang, string> = {
-      fa: `${name.fa}، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت مطب را همین‌جا بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.`,
+      fa: `${name.fa}، جراح و فوق‌تخصص چشم: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت خود را آنلاین بگیرید. مطب: تهران، خیابان شریعتی، بین ظفر و میرداماد.`,
       en: `${name.en}, ophthalmic surgeon and oculoplastic specialist: eye, eyelid and eye socket surgery; strabismus subspecialist; LASIK and cataract surgeon. Book a visit here. Office: Shariati St, Tehran, Iran.`,
       ar: `${name.ar}، جرّاح عيون، اختصاص دقيق في جراحة الجفون ومحجر العين. احجز موعدًا هنا. العيادة: طهران، شارع شريعتي، إيران.`,
       tg: `${name.tg}, ҷарроҳи чашм, мутахассиси ҷарроҳии пилк ва косаи чашм. Ба қабул дар ин ҷо сабт шавед. Кабинет: Теҳрон, хиёбони Шариатӣ, Эрон.`,
