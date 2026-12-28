@@ -13,7 +13,16 @@ import {
   visitor,
   word,
 } from './cr8-support.js'
-import { pre, refusal, sendBooking, sendRequest, stored, textOf, valueIn } from './cr11-support.js'
+import {
+  handBackRequestPlace,
+  pre,
+  refusal,
+  sendBooking,
+  sendRequest,
+  stored,
+  textOf,
+  valueIn,
+} from './cr11-support.js'
 import { must } from './cr2-support.js'
 
 test.use({ baseURL: BASE })
@@ -97,6 +106,7 @@ for (const lang of ['fa', 'en'] as const)
     await page.locator('#r-consent').check()
     await page.locator('[data-form-region="request"] button[type="submit"]').click()
     await expect(page).toHaveURL(/\/request\/done\//)
+    handBackRequestPlace(page.url())
     const [row] = sql(`SELECT reference FROM request WHERE last_name = ${q(last)}`)
     const reference = String(must(row, 'the request').reference)
     expect(latinDigits(await page.locator('main').innerText())).toContain(reference)

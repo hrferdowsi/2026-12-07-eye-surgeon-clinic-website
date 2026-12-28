@@ -15,7 +15,7 @@ import {
   visitor,
   word,
 } from './cr8-support.js'
-import { pre } from './cr11-support.js'
+import { handBackRequestPlace, pre } from './cr11-support.js'
 import { must } from './cr2-support.js'
 
 test.use({ baseURL: BASE })
@@ -261,6 +261,7 @@ test('criterion 5, R28: with JavaScript off a request is made and a time booked,
   await fillForm(page, 'request', asking)
   await sendForm(page, 'request')
   await page.waitForURL(REQUEST_DONE)
+  handBackRequestPlace(page.url())
 
   await page.goto('/en/booking/')
   const slot = freeSlot(await page.content())
@@ -324,6 +325,7 @@ for (const [form, lang] of [
     await expect(page.locator('[data-js-notice]')).toBeFocused()
     await sendForm(page, form)
     await page.waitForURL(REQUEST_DONE)
+    handBackRequestPlace(page.url())
     expect(new URL(page.url()).pathname).toBe(first)
     expect(sql(`SELECT id FROM request WHERE last_name = ${q(who.last)}`)).toHaveLength(1)
     await context.close()
@@ -344,6 +346,7 @@ for (const [form, lang] of [
     await context.setOffline(false)
     await sendForm(page, form)
     await page.waitForURL(REQUEST_DONE)
+    handBackRequestPlace(page.url())
     expectNoTypedValue(seen, [who.last])
     await context.close()
   })
@@ -400,6 +403,7 @@ for (const lang of ['fa', 'en'] as const)
       await fillForm(made.page, form, person())
       await sendForm(made.page, form)
       await made.page.waitForURL(REQUEST_DONE)
+      handBackRequestPlace(made.page.url())
       outcomes.push(made.page.url())
     }
     await made.context.close()

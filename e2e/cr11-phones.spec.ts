@@ -4,6 +4,7 @@ import { BASE, assistant, freeSlot, q, sql, visitor, word } from './cr8-support.
 import {
   ALL_LANGS,
   fixtureMobile,
+  handBackRequestPlace,
   pre,
   refusal,
   sendBooking,
@@ -447,6 +448,7 @@ for (const script of [true, false])
         expect(sql(`SELECT id FROM request WHERE last_name = ${q(last)}`)).toEqual([])
       } else {
         await expect(page).toHaveURL(/\/request\/done\//)
+        handBackRequestPlace(page.url())
         expect(sql(`SELECT phone FROM request WHERE last_name = ${q(last)}`)).toEqual([
           { phone: want },
         ])

@@ -88,6 +88,14 @@ export async function sendBooking(fields: Fields, lang: AllLang = 'fa'): Promise
   throw new Error('no free time after 12 tries')
 }
 
+/** The portal server takes 40 call requests a day, and its day never ends, because the clock is
+ *  fixed. A test that sends one gives the place back: its own request is dated two days before.
+ *  Takes the confirmation's address or path. */
+export function handBackRequestPlace(address: string): void {
+  const key = must(/\/request\/done\/([^/]+)\/$/.exec(address)?.[1], address)
+  sql(`UPDATE request SET created_at = created_at - 172800 WHERE view_key = ${q(key)}`)
+}
+
 async function send(path: string, page: string, fields: Fields): Promise<Sent> {
   const guest = await Actor.make()
   const html = await (await guest.get(page)).text()
@@ -95,6 +103,8 @@ async function send(path: string, page: string, fields: Fields): Promise<Sent> {
     await guest.send(path, { form_token: tokenIn(html), consent: 'on', ...fields }),
   )
   await guest.close()
+  // The abroad form's confirmation is a request's too.
+  if (answer.status === 303) handBackRequestPlace(answer.location)
   return answer
 }
 

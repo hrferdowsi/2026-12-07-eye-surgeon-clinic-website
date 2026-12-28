@@ -2,7 +2,7 @@
 import { expect, test, type APIRequestContext } from '@playwright/test'
 import { allSitemapPaths } from './cr3-support.js'
 import { BASE, q, sql, visitor, word } from './cr8-support.js'
-import { textOf } from './cr11-support.js'
+import { handBackRequestPlace, textOf } from './cr11-support.js'
 import { must } from './cr2-support.js'
 
 test.use({ baseURL: BASE })
@@ -95,6 +95,7 @@ test('BA-121: a request from the Persian abroad page with Tajikistan and a +992 
     .locator('button[type="submit"]')
     .click()
   await expect(page).toHaveURL(/\/done\//)
+  handBackRequestPlace(page.url())
   expect(sql(`SELECT phone FROM request WHERE last_name = ${q(last)}`)).toEqual([
     { phone: '+992930000014' },
   ])
