@@ -26,8 +26,10 @@ routes = [
   { pattern = "www.drferdousi.com", custom_domain = true },
 ]
 
-# Plain, non-secret variable. The Worker refuses FAKE_NOW and DEV_CLIENT_HEADER when this is
-# "production" (standards 13f); .dev.vars sets "development" locally.
+# Plain, non-secret variable. When this is "production" the Worker refuses FAKE_NOW and
+# DEV_CLIENT_HEADER (standards 13f), and with cr-11-T104 DEV_COUNTRY_HEADER too (openapi.yaml Q18).
+# No DEV_ value and no FAKE_NOW is ever written here (tools/test/production-config.test.mjs);
+# .dev.vars sets "development" locally.
 [vars]
 ENVIRONMENT = "production"
 
