@@ -147,8 +147,8 @@ describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
       expect(first).toContain(`href="${portalPaths.staff.patient(lang, 11)}"`)
       expect(first).toContain(`<bdi class="code" dir="ltr">${shown[lang]}</bdi>`)
       expect(text(first)).toContain(dict(lang).patients.number)
-      // No other digits than the page's (the Latin name aside).
-      if (lang === 'fa') expect(text(first)).not.toMatch(/[0-9]/)
+      // No other digits than the page's (the Latin name and the phone number, R20b, aside).
+      if (lang === 'fa') expect(text(first).replace(/\+98[\d ]+/, '')).not.toMatch(/[0-9]/)
       else expect(text(first)).not.toMatch(/[۰-۹]/)
     }
   })

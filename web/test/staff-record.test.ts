@@ -78,7 +78,7 @@ describe('cr-8-T15b, DS-63: the same head on every section', () => {
         expect(words).toContain(`${t.patients.stage}: ${t.patients.stages.surgery_booked}`)
         expect(words).toContain(`${t.rec.number} ${n}`)
         expect(words).toContain(t.rec.age(lang === 'fa' ? '۳۸' : '38'))
-        expect(words).toContain(lang === 'fa' ? '۰۹۱۲ ۰۰۰ ۰۰۱۱' : '+98 912 000 0011')
+        expect(words).toContain('+98 912 000 0011')
         expect(words).toContain(t.rec.merged)
         expect(head).toContain('notice notice--danger')
         expect(words).toContain(t.rec.allergy)
