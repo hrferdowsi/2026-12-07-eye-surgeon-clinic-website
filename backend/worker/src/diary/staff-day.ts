@@ -13,6 +13,7 @@ import {
   toSlotValue,
   type CoreLang,
   type DayRowVM,
+  type Role,
   type SiteConfig,
   type StaffDayVM,
   type StaffRef,
@@ -44,6 +45,7 @@ export async function staffDay(
   date: TehranDate,
   doctorId: number | null = null,
   lang: CoreLang = 'fa',
+  role: Role = 'admin',
 ): Promise<StaffDay | null> {
   const cals = await allCalendars(db, config)
   const shown: DoctorCal | undefined = cals.find((c) => c.doctorId === (doctorId ?? 1))
@@ -58,7 +60,7 @@ export async function staffDay(
     gridOn(db, shown, date),
   ])
   const staffLast = staffWindow(config, now).lastDate
-  const rows = await portalRows(db, config, lang, bookings)
+  const rows = await portalRows(db, config, lang, bookings, role)
   // Free and closed rows are the shown calendar's; a time is taken by that calendar's bookings.
   const booked = bookings.filter((b) => b.status === 'booked')
   const bookedHere = booked.filter((b) => b.doctor_id === shown.doctorId)

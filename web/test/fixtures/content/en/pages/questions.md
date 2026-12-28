@@ -19,4 +19,5 @@ The office works with {{insurers}}.
 ## Who keeps this site? {#maintainer}
 
 - The site is kept by {{maintainer}}.
+- Coming from another city? See [patients from other cities](/other-cities/).
 - Office hours: {{office_hours}}

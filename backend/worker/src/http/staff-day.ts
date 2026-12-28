@@ -46,6 +46,7 @@ import {
   staffGet,
   staffPost,
 } from './staff-kit.js'
+import { sessionOf } from './portal-staff.js'
 import type { Ctx, RouteTable } from './routes.js'
 
 /** P15: at most this many of each kind. */
@@ -123,7 +124,7 @@ export async function dayPage(
 ): Promise<Response> {
   const [c, d] = await Promise.all([
     chrome(ctx, lang),
-    staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang),
+    staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang, sessionOf(ctx).role),
   ])
   if (d === null) return notFound(ctx, lang)
   return page(

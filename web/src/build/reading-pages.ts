@@ -1,12 +1,12 @@
 // The reading pages of one language, rendered to documents (W4): areas, topics, articles, the
-// articles index, practical questions, the privacy notice and the page for patients abroad
+// articles index, practical questions, patients from other cities (cr-11-36), the privacy notice and the page for patients abroad
 // (W12). A content page that does not exist (no pages/questions.md, say) is not built.
 import { paths, type Lang } from '@clinic/shared'
 import { createElement, type ReactElement } from 'react'
 import { coreDict } from '../i18n/index.js'
 import { coreAlternates, isCoreLang, keyAlternates, type Alternates } from '../i18n/langs.js'
 import { AbroadPage } from '../pages/abroad.js'
-import { AreaPage, ArticlesIndex, TextPage } from '../pages/area.js'
+import { AreaPage, ArticlesIndex, TEXT_PATHS, TextPage } from '../pages/area.js'
 import type { ReadingContext } from '../pages/reading-context.js'
 import { ArticlePage, TopicPage } from '../pages/topic.js'
 import { renderDocument, type ShellProps } from '../shell.js'
@@ -121,14 +121,14 @@ export function readingPages(
       null,
       createElement(ArticlesIndex, { ctx }),
     )
-  for (const kind of ['questions', 'privacy'] as const) {
+  for (const kind of ['questions', 'other-cities', 'privacy'] as const) {
     const doc = content.pages[kind]
     if (doc === undefined) continue
-    const href = kind === 'questions' ? paths.questions : paths.privacy
+    const href = TEXT_PATHS[kind]
     page(
       kind,
       href(lang),
-      kind === 'privacy' ? keyAlternates(paths.privacy) : coreAlternates(paths.questions),
+      kind === 'privacy' ? keyAlternates(href) : coreAlternates(href),
       doc.title,
       doc.description,
       createElement(TextPage, { ctx, kind }),

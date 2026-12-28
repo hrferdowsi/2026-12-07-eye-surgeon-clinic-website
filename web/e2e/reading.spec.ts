@@ -28,6 +28,7 @@ const TYPES = [
   { type: 'article', path: FIRST_ARTICLE },
   { type: 'articles', path: 'articles/' },
   { type: 'questions', path: 'questions/' },
+  { type: 'other-cities', path: 'other-cities/' },
   { type: 'privacy', path: 'privacy/' },
   { type: 'about', path: 'about/' },
   { type: 'office', path: 'office/' },

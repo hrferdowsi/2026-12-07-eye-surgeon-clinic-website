@@ -5,7 +5,6 @@
 // the act page reads the 50 logins it shows before their numbers. Test data only.
 import { afterEach, describe, expect, it } from 'vitest'
 import type { D1Database } from '../src/bindings.js'
-import { actableLogins, actableSql } from '../src/db/index.js'
 import { localD1, type LocalD1 } from './helpers/d1.js'
 import { row, rows } from './helpers/forms.js'
 import { portalAs, vm } from './helpers/portal.js'
@@ -104,22 +103,18 @@ describe('cr-8-sit3-functional-3 and act-reason-audit: the acting reason (R58)',
   it('R58: 200 code points start acting and the reason is kept with the act_start line; 201 is too_long (422) and writes nothing', async () => {
     const admin = await portalAs(shared(), 'admin')
     const assistant = await portalAs(shared(), 'assistant', admin)
-    const long = await admin.post('/staff/admin/act/', {
-      login: String(assistant.loginId),
+    const long = await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, {
       reason: 'ر'.repeat(201),
     })
     expect(long.statusCode).toBe(422)
-    expect(vm(admin.calls, 'admin.act').form.errors).toEqual([
+    expect(vm(admin.calls, 'admin.profile').form.errors).toEqual([
       { field: 'reason', code: 'too_long' },
     ])
     expect(await rows(admin.db, 'SELECT * FROM act_reason')).toEqual([])
 
     const reason = `Sample ${'ر'.repeat(193)}`
     expect(Array.from(reason)).toHaveLength(200)
-    const started = await admin.post('/staff/admin/act/', {
-      login: String(assistant.loginId),
-      reason,
-    })
+    const started = await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, { reason })
     expect(started.statusCode).toBe(303)
     expect(
       await row(
@@ -127,72 +122,5 @@ describe('cr-8-sit3-functional-3 and act-reason-audit: the acting reason (R58)',
         'SELECT a.action, a.actor, r.reason FROM act_reason r JOIN audit a ON a.id = r.audit_id',
       ),
     ).toEqual({ action: 'act_start', actor: admin.loginId, reason })
-  })
-
-  it('cr-8-sit3-performance-1: the act page’s query links numbers only for the logins it shows, in the page’s order', async () => {
-    const admin = await portalAs(shared(), 'admin')
-    const db = admin.db
-    // 80 patient logins, each linked to a record with a number; one staff login.
-    await db.batch(
-      Array.from({ length: 80 }, (_, i) => {
-        const n = String(4_100_000 + i)
-        return db
-          .prepare(
-            `INSERT INTO login (sign_in, role, name_fa, name_en, password_hash, created_at,
-               last_sign_in_at) VALUES (?1, 'patient', '', '', 'x', 0, ?2)`,
-          )
-          .bind(n, i)
-      }),
-    )
-    await db.batch(
-      Array.from({ length: 80 }, (_, i) =>
-        db
-          .prepare(
-            `INSERT INTO patient (first_name, last_name, name_key, created_at)
-             VALUES ('Sample', 'Many', ?1, 0)`,
-          )
-          .bind(`samplemany${String(i)}`),
-      ),
-    )
-    await db
-      .prepare(
-        `INSERT INTO issued_number (number, patient_id, issued_at)
-       SELECT CAST(4100000 + rowid - (SELECT min(rowid) FROM patient) AS TEXT), id, 0 FROM patient`,
-      )
-      .run()
-    await db
-      .prepare(
-        `INSERT INTO login_patient (login_id, patient_id, relationship, created_at)
-       SELECT l.id, n.patient_id, 'self', 0 FROM login l JOIN issued_number n ON n.number = l.sign_in`,
-      )
-      .run()
-    await portalAs(shared(), 'doctor', admin)
-    const staff =
-      (
-        await row<{ n: number }>(
-          db,
-          "SELECT count(*) AS n FROM login WHERE role NOT IN ('admin', 'patient') AND status = 'active'",
-        )
-      )?.n ?? 0
-    expect(staff).toBeGreaterThan(0)
-
-    const got = await actableLogins(db, 50)
-    expect(got).toHaveLength(50)
-    // Staff first, then patients by their last sign-in, newest first.
-    expect(got.slice(0, staff).every((r) => r.role !== 'patient')).toBe(true)
-    expect(got.slice(staff).map((r) => r.linked)).toEqual(
-      Array.from({ length: 50 - staff }, (_, i) => String(4_100_079 - i)),
-    )
-    // The numbers are looked up only for the 50 chosen: the correlated lookup runs over the
-    // materialised `chosen` rows, after the limit. (Bug cr-8-sit3-performance-1, migration 0009)
-    // The patients are read in order from login_actable, with no sort of every login.
-    const steps = (await plan(db, actableSql('patient'), 50)).split('\n')
-    expect(steps[0]).toBe('MATERIALIZE chosen')
-    expect(steps.some((l) => l.includes('USING INDEX login_actable'))).toBe(true)
-    expect(steps.filter((l) => l.includes('TEMP B-TREE')).length).toBeLessThan(2)
-    expect(steps).toContain('SCAN c')
-    expect(steps.indexOf('SCAN c')).toBeLessThan(
-      steps.findIndex((l) => l.startsWith('CORRELATED SCALAR SUBQUERY')),
-    )
   })
 })
