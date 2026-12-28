@@ -62,7 +62,7 @@ for (const lang of LANGS)
       )
       const site = footer.slice(footer.lastIndexOf('<nav'))
       expect(site, `${path}: "Site" does not repeat it`).not.toContain(`href="${href}"`)
-      const menu = /<nav class="menu__panel"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
+      const menu = /<nav class="menu__panel[^"]*"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? ''
       expect(menu, `${path}: the menu's clinic links`).toContain(`href="${href}"`)
     }
   })
