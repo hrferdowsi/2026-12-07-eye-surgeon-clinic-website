@@ -10,6 +10,7 @@ import { persianDate, whenLabel } from '../format-time.js'
 import { dict } from '../i18n/index.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { DoneHead, OfficePhone, TicketTop } from './request.js'
+import { Notice } from '../components/notice.js'
 
 /** R21a, DS-24: under the Gregorian date, the Persian-calendar date; the Persian page's own date
  *  already is one. */
@@ -88,10 +89,9 @@ export function TicketPage({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }): 
       <div className="stack after-ticket">
         {booked ? (
           <>
-            <p className="notice">
-              <Icon name="info" />
-              <span>{t.noSms}</span>
-            </p>
+            <Notice line lang={lang}>
+              {t.noSms}
+            </Notice>
             <div className="btn-row">
               <a
                 className="btn btn--line"

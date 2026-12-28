@@ -79,7 +79,7 @@ interface Group {
 
 /** The menu panel of a page, read from its HTML. */
 function menuOf(html: string): { groups: Group[]; clinic: { href: string; icon: boolean }[] } {
-  const panel = /<nav class="menu__panel"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1]
+  const panel = /<nav class="menu__panel[^"]*"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1]
   if (panel === undefined) throw new Error('no menu panel')
   const link = (a: string) => ({
     href: /href="([^"]*)"/.exec(a)?.[1] ?? '',
@@ -107,7 +107,7 @@ function menuOf(html: string): { groups: Group[]; clinic: { href: string; icon: 
 
 /** The same menu without its current-page marks. */
 const unmarked = (html: string) =>
-  (/<nav class="menu__panel"[^>]*>[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '').replace(
+  (/<nav class="menu__panel[^"]*"[^>]*>[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '').replace(
     / aria-current="\w+"/g,
     '',
   )

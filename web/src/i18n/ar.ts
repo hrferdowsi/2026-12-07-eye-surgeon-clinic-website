@@ -48,6 +48,12 @@ export const readingAr: KeyReadingDict = {
 export const ar: KeyDict = {
   dir: 'rtl',
   listSep: '، ',
+  messageKind: {
+    information: 'للعلم:',
+    success: 'تم:',
+    warning: 'تنبيه:',
+    error: 'خطأ:',
+  },
   and: ' و',
   skip: 'الانتقال إلى محتوى الصفحة',
   siteSections: 'أقسام الموقع',

@@ -17,6 +17,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { digits, formatPhone, telHref } from '../format.js'
 import { portalDict, type PortalDict, type PortalSection } from '../i18n/portal.js'
 import { Icon } from './icons.js'
+import { Notice } from './notice.js'
 
 export interface PortalCtx {
   config: SiteConfig
@@ -200,10 +201,16 @@ function OneShot({
   // not change posts to its address with #done: the 303 keeps the fragment, so the answer lands
   // here with focus (tabindex -1) instead of on the body.
   return (
-    <p className="notice" role="status" id="done" tabIndex={-1}>
-      <Icon name="check" />
-      <span>{words}</span>
-    </p>
+    <Notice
+      line
+      lang={chrome.lang}
+      kind={text === null && chrome.notice === 'act_ended' ? 'information' : 'success'}
+      role="status"
+      id="done"
+      target
+    >
+      {words}
+    </Notice>
   )
 }
 

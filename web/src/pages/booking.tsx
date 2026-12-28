@@ -44,6 +44,7 @@ import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { CallLine, FormNotices, reasonChoices, RequestSection } from './request.js'
+import { Notice } from '../components/notice.js'
 
 const slotId = (value: string) => `s-${value.replace(/[^0-9]/g, '')}`
 
@@ -189,44 +190,35 @@ function RoutineNotice({
   const w = dict(lang).forms.cr8
   if (w === undefined || !isCoreLang(lang)) return null
   return bookable ? (
-    <div
-      className="notice routine"
-      tabIndex={focus === true ? -1 : undefined}
-      data-focus={focus === true ? 'problem' : undefined}
-    >
-      <Icon name="info" />
-      <div className="stack-s">
-        <p>{w.routineNote}</p>
-        {here ? null : (
-          <div className="btn-row">
-            <a className="btn btn--s" href={portalPaths.bookingRoutine(lang)} data-carry="">
-              {w.routineTimes}
-            </a>
-          </div>
-        )}
-      </div>
-    </div>
-  ) : (
-    <div
-      className="notice notice--key routine"
-      tabIndex={focus === true ? -1 : undefined}
-      data-focus={focus === true ? 'problem' : undefined}
-    >
-      <Icon name="phone" />
-      <div className="stack-s">
-        <p>
-          {w.routineNote} {w.routinePhone}{' '}
-          <a href={telHref(config.office.phone)}>
-            <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
-          </a>
-        </p>
+    <Notice lang={lang} className="routine" focus={focus === true ? 'problem' : undefined}>
+      <p>{w.routineNote}</p>
+      {here ? null : (
         <div className="btn-row">
-          <a className="btn btn--line btn--s" href="#request">
-            {coreDict(lang).reading.request}
+          <a className="btn btn--s" href={portalPaths.bookingRoutine(lang)} data-carry="">
+            {w.routineTimes}
           </a>
         </div>
+      )}
+    </Notice>
+  ) : (
+    <Notice
+      lang={lang}
+      kind="warning"
+      className="routine"
+      focus={focus === true ? 'problem' : undefined}
+    >
+      <p>
+        {w.routineNote} {w.routinePhone}{' '}
+        <a href={telHref(config.office.phone)}>
+          <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
+        </a>
+      </p>
+      <div className="btn-row">
+        <a className="btn btn--line btn--s" href="#request">
+          {coreDict(lang).reading.request}
+        </a>
       </div>
-    </div>
+    </Notice>
   )
 }
 
@@ -248,7 +240,7 @@ function Problem({
     case 'taken':
       return (
         <div className="stack" id="taken">
-          <DangerNotice focus="taken">
+          <DangerNotice lang={lang} focus="taken">
             <p>
               <b>{t.booking.takenLead}</b> {t.booking.takenRest}
             </p>
@@ -276,7 +268,7 @@ function Problem({
       )
     case 'phone_limit':
       return (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>
             <b>{t.booking.phoneLimit}</b> {t.notice.failed}{' '}
             <a href={telHref(config.office.phone)}>
@@ -287,7 +279,7 @@ function Problem({
       )
     case 'token_reused':
       return (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>
             <b>{t.booking.tokenReused}</b>{' '}
             {b.earlierViewKey === null ? null : (
@@ -301,7 +293,7 @@ function Problem({
       return <RoutineNotice ctx={ctx} bookable={false} focus />
     case 'failed':
       return (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>
             {t.notice.failed}{' '}
             <a href={telHref(config.office.phone)}>
@@ -607,8 +599,7 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
           {routinePage ? (
             <RoutineNotice ctx={ctx} bookable={vm.routineBookable ?? true} here />
           ) : null}
-          <div className="notice notice--key" role="status">
-            <Icon name="info" />
+          <Notice lang={lang} role="status">
             <p>
               {vm.requestFirstCause === 'paused' ? (
                 config.booking.paused_line[lang]
@@ -619,7 +610,7 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
                 </>
               )}
             </p>
-          </div>
+          </Notice>
           {/* R43, DS-23: Arabic and Tajik pages show the way to the contact page instead. */}
           {isCoreLang(lang) ? (
             <RequestSection ctx={ctx} form={vm.request} />

@@ -14,6 +14,7 @@ import type { PageContext } from './context.js'
 import { Icon } from './icons.js'
 import { Picture } from './picture.js'
 import { WhatsAppChip } from './whatsapp.js'
+import { Notice } from './notice.js'
 
 /** The form the Dushanbe button leads to: the same language's abroad page, its heading. */
 export const formTarget = (lang: Lang, samePage: boolean): string =>
@@ -61,20 +62,17 @@ export function DushanbeCall({
 }): ReactElement {
   const say = dict(lang).dushanbe.sayName
   return (
-    <p className="notice notice--key dush__call">
-      <Icon name="phone" />
-      <span>
-        {children}
-        {say === null ? null : (
-          <span className="dush__say">
-            {say}{' '}
-            <b lang="tg" dir="ltr">
-              {config.doctor.name.tg}
-            </b>
-          </span>
-        )}
-      </span>
-    </p>
+    <Notice line lang={lang} className="dush__call">
+      {children}
+      {say === null ? null : (
+        <span className="dush__say">
+          {say}{' '}
+          <b lang="tg" dir="ltr">
+            {config.doctor.name.tg}
+          </b>
+        </span>
+      )}
+    </Notice>
   )
 }
 

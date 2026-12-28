@@ -21,6 +21,7 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
+import { StopNotice } from '../../components/notice.js'
 import { Count, PatientNo, SignInName } from '../../components/portal-chrome.js'
 import {
   ActionForm,
@@ -94,12 +95,11 @@ function RecordHead({ p }: { p: Patient }): ReactElement {
         )}
       </p>
       {p.allergy ? (
-        <p className="notice notice--danger">
-          <Icon name="alert" />
-          <span>
+        <StopNotice lang={lang} kind="allergy">
+          <p>
             <b>{w.allergy}</b> {w.allergyText}
-          </span>
-        </p>
+          </p>
+        </StopNotice>
       ) : null}
     </div>
   )
@@ -371,7 +371,7 @@ function IssueForm({
           </label>
           {refused ? (
             <p className="error" id={`${id}-checked-e`}>
-              <Icon name="alert" />
+              <Icon name="stop" />
               {w.issueError}
             </p>
           ) : null}
@@ -424,7 +424,7 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
     <section className="stack" aria-labelledby="rl-h">
       <h2 id="rl-h">{w.linksHeading}</h2>
       {problem === null ? null : (
-        <Notice danger role="alert">
+        <Notice kind="error" role="alert">
           <p>{w.problems[problem]}</p>
         </Notice>
       )}

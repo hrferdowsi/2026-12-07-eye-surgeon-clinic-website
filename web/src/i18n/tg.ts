@@ -49,6 +49,12 @@ export const readingTg: KeyReadingDict = {
 export const tg: KeyDict = {
   dir: 'ltr',
   listSep: ', ',
+  messageKind: {
+    information: 'Маълумот:',
+    success: 'Иҷро шуд:',
+    warning: 'Огоҳӣ:',
+    error: 'Хато:',
+  },
   and: ' ва ',
   skip: 'Гузаштан ба матни саҳифа',
   siteSections: 'Бахшҳои сайт',

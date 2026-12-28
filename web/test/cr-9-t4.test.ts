@@ -626,7 +626,7 @@ describe('bug cr-8-accessibility-p2-1 (Keyboard order): a send that keeps the pa
   it('the one-shot notice is the #done target, focusable, with role="status"', () => {
     for (const lang of LANGS)
       expect(page(lang, 'portal-patient-home-added')).toMatch(
-        /<p class="notice" role="status" id="done" tabindex="-1">/,
+        /<p class="notice notice--ok" role="status" id="done" tabindex="-1">/,
       )
   })
 })

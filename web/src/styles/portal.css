@@ -678,49 +678,10 @@ html[lang='en'] .signin bdi {
 .more > summary.btn::-webkit-details-marker {
   display: none;
 }
-/* (cr-8-T6, T7) The product's own parts of the portal, where the mockups used style attributes
-   or the public stylesheet. */
-/* the notice of the public stylesheet, which the staff one lacks */
-.notice {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--cream-2);
-  border: 1px solid var(--rule);
-  line-height: 1.7;
-}
-/* (bug cr-8-sit5-regression-4; DS-52, WCAG 1.4.10) the text of a notice may shrink and break a
-   long word (a name) rather than push the page sideways */
-.notice > span,
-.notice > p {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.notice .icon {
-  margin-block-start: 0.25em;
-  color: var(--leaf-700);
-  flex: none;
-}
-/* the danger notice of parts.css, which the rule above would otherwise override */
-.notice.notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.notice.notice--danger .icon {
-  color: var(--danger);
-}
 /* focus moved by script to a page's main region or heading (a refused form, a once-only page) */
 .portal-main:focus,
 .portal-main h1:focus {
   outline: none;
-}
-.notice--key {
-  background: var(--cream-2);
-  border-color: var(--rule);
-}
-.notice--key .icon {
-  color: var(--ink);
 }
 .trap {
   position: absolute;
@@ -793,10 +754,6 @@ html[lang='en'] .signin bdi {
     padding: 8px 16px;
   }
 }
-/* at 200% text a notice's phone number and links may wrap between their groups (DS-52) */
-.portal-main .notice > * {
-  min-width: 0;
-}
 .portal-main .notice bdi {
   white-space: normal;
 }
@@ -864,15 +821,6 @@ a.back {
 .tabs--rec {
   padding-inline: 0;
   margin-block-end: 16px;
-}
-/* DS-63: the allergy alert in the danger colours on every section (the staff stylesheet's
-   .notice would otherwise paint it cream). */
-.rechead .notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.rechead .notice--danger .icon {
-  color: var(--danger);
 }
 .btn-row > .rec-edit[open] {
   flex-basis: 100%;
@@ -1034,15 +982,6 @@ p.people__card {
   flex-wrap: wrap;
   gap: 4px 8px;
   align-items: center;
-}
-/* A problem on a patient page in the danger colours (the staff stylesheet's .notice would
-   otherwise paint it cream). */
-.portal-main .notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.portal-main .notice--danger .icon {
-  color: var(--danger);
 }
 
 /* (cr-8-T28) Text a patient or the office wrote wraps on the record page; names in the booking

@@ -999,26 +999,6 @@ ul.facts > li > span {
     align-self: start;
   }
 }
-.notice {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--cream-2);
-  border: 1px solid var(--rule);
-  line-height: 1.7;
-}
-.notice .icon {
-  margin-block-start: 0.25em;
-  color: var(--leaf-700);
-}
-.notice--key {
-  background: var(--cream-2);
-  border-color: var(--rule);
-}
-.notice--key .icon {
-  color: var(--ink);
-}
 .h-list {
   font-size: var(--t-h3);
 }

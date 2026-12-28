@@ -183,7 +183,7 @@ describe('cr-8-T15a criterion 2 (DS-62): the similar-patient page', () => {
       expect(main(html)).toContain(
         `<h1 tabindex="-1" data-focus="heading">${r.similarHeading}</h1>`,
       )
-      expect(main(html)).toMatch(/class="notice notice--danger" role="alert"/)
+      expect(main(html)).toMatch(/class="notice notice--warn" role="status"/)
       expect(text(main(html))).toContain(r.similarWarning)
       expect(html).not.toContain('class="psearch')
       expect(body(html)).not.toContain('<dialog')

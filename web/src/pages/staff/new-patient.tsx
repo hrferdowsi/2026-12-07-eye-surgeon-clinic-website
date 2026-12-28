@@ -249,7 +249,7 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
       <h1 tabIndex={-1} data-focus="heading">
         {r.similarHeading}
       </h1>
-      <Notice danger role="alert">
+      <Notice kind="warning" role="status">
         <p>{r.similarWarning}</p>
       </Notice>
       {/* (bug cr-8-sit3-mobile-1) A long name or email wraps: no sideways scroll at 320 px or

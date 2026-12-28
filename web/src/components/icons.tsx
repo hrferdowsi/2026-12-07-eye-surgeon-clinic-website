@@ -22,7 +22,11 @@ const PATHS = {
   check: ['M4.5 12.5l5 5 10-11'],
   menu: ['M4 7h16M4 12h16M4 17h16'],
   info: ['M12 11v5.5M12 7.6v.1'],
-  alert: ['M12 7.5v5.5M12 16.4v.1'],
+  /** (cr-11-T117) The four kinds of message: a circle with an i (`info`), a ticked circle, a
+   *  triangle and an octagon with a cross. */
+  ok: ['m8 12.4 2.8 2.8 5.2-6'],
+  warn: ['M12 4 2.8 19.5h18.4L12 4Z', 'M12 10v4.5M12 17v.1'],
+  stop: ['M8.5 3.5h7l5 5v7l-5 5h-7l-5-5v-7z', 'm9 9 6 6M15 9l-6 6'],
   lock: ['M8 10.5V8a4 4 0 0 1 8 0v2.5'],
   plus: ['M12 5v14M5 12h14'],
   /** (cr-4-7, DS-33) The note's close button. */
@@ -74,7 +78,7 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
     case 'globe':
     case 'help':
     case 'info':
-    case 'alert':
+    case 'ok':
       return <circle cx="12" cy="12" r="8.5" />
     case 'lock':
       return <rect x="5" y="10.5" width="14" height="9.5" rx="2" />

@@ -23,6 +23,7 @@ import { referenceLabel } from '../format-time.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
+import { Notice } from '../components/notice.js'
 
 /** The areas from the configuration and content, then "other" (contract: `name` is the reason). */
 export function reasonChoices(ctx: DynamicContext, prefix = 'b'): Choice[] {
@@ -71,7 +72,7 @@ export function CallLine({ ctx }: { ctx: DynamicContext }): ReactElement {
 
 function FailedNotice({ ctx }: { ctx: DynamicContext }): ReactElement {
   return (
-    <DangerNotice focus="problem">
+    <DangerNotice lang={ctx.lang} focus="problem">
       <p>
         {dict(ctx.lang).forms.notice.failedRequest} <OfficePhone ctx={ctx} />
       </p>
@@ -189,33 +190,33 @@ export function FormNotices({ ctx }: { ctx: DynamicContext }): ReactElement {
   return (
     <>
       <template data-notice="uncertain-booking">
-        <DangerNotice focus="notice">
+        <DangerNotice lang={ctx.lang} focus="notice">
           <p>
             <b>{t.uncertain}</b>
           </p>
         </DangerNotice>
       </template>
       <template data-notice="uncertain-request">
-        <DangerNotice focus="notice">
+        <DangerNotice lang={ctx.lang} focus="notice">
           <p>
             <b>{t.uncertainRequest}</b>
           </p>
         </DangerNotice>
       </template>
       <template data-notice="offline">
-        <DangerNotice role="status" focus="notice">
+        <Notice lang={ctx.lang} kind="warning" role="status" focus="notice" className="enter">
           <p>
             <b>{t.offline}</b>
           </p>
-        </DangerNotice>
+        </Notice>
       </template>
       <template data-notice="choose">
-        <DangerNotice role="status" focus="notice">
+        <Notice lang={ctx.lang} kind="warning" role="status" focus="notice" className="enter">
           <p>{dict(ctx.lang).forms.booking.chooseFirst}</p>
-        </DangerNotice>
+        </Notice>
       </template>
       <template data-notice="failed">
-        <DangerNotice focus="notice">
+        <DangerNotice lang={ctx.lang} focus="notice">
           <p>
             {t.failed} <OfficePhone ctx={ctx} />
           </p>

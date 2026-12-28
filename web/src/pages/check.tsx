@@ -5,12 +5,12 @@ import { paths, type CheckVM, type FormState, type TicketVM } from '@clinic/shar
 import type { ReactElement } from 'react'
 import { DangerNotice, ErrorSummary, TextField, type FormCtx } from '../components/form-parts.js'
 import { LanguagesLine, Phone } from '../components/footer.js'
-import { Icon } from '../components/icons.js'
 import { slotLabel } from '../format-time.js'
 import { dict } from '../i18n/index.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { OfficePhone } from './request.js'
 import { Ticket } from './ticket.js'
+import { Notice } from '../components/notice.js'
 
 function CheckForm({
   ctx,
@@ -26,7 +26,7 @@ function CheckForm({
     <form className="form" method="post" action={paths.check(lang)} noValidate>
       <ErrorSummary f={f} />
       {form.problem === null ? null : (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>{form.problem === 'not_found' ? t.notFound : t.limited}</p>
         </DangerNotice>
       )}
@@ -162,12 +162,9 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
         ) : null}
         {vm.step === 'cancelled' ? (
           <>
-            <p className="notice" role="status" data-focus="cancelled" tabIndex={-1}>
-              <Icon name="check" />
-              <span>
-                <b>{t.cancelledDone}</b> <a href={paths.booking(lang)}>{t.bookAgain}</a>.
-              </span>
-            </p>
+            <Notice line lang={lang} kind="success" role="status" focus="cancelled">
+              <b>{t.cancelledDone}</b> <a href={paths.booking(lang)}>{t.bookAgain}</a>.
+            </Notice>
             <Ticket ctx={ctx} vm={vm.ticket} status />
           </>
         ) : null}

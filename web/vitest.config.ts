@@ -13,7 +13,7 @@ export default defineConfig({
     ],
   },
   test: {
-    include: ['test/**/*.test.ts'],
+    include: ['test/**/*.test.{ts,tsx}'],
     passWithNoTests: true,
     // A test or hook here may run the static build: about 6 s for one build on the hosted
     // pipeline runner, and a hook builds up to three configurations (15 s measured there).

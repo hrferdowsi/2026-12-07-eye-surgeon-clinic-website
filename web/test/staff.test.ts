@@ -157,7 +157,8 @@ describe('staff pages', () => {
 
   it('W13: the notice after a correction or deletion is a status above the list; none when done is null', () => {
     const notice = (html: string) =>
-      /<div class="notice" role="status">[\s\S]*?<\/div><\/div>/.exec(body(html))?.[0] ?? ''
+      /<div class="notice notice--ok" role="status">[\s\S]*?<\/div><\/div>/.exec(body(html))?.[0] ??
+      ''
     expect(notice(page('day-corrected'))).toContain('اصلاح ثبت شد.')
     expect(notice(page('day-deleted'))).toContain('نوبت و مشخصات بیمار پاک شد.')
     expect(notice(page('requests-deleted'))).toContain('درخواست و مشخصات بیمار پاک شد.')

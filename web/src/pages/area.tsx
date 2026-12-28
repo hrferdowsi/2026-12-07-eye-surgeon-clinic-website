@@ -3,8 +3,9 @@
 import { paths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Layout } from '../components/layout.js'
+import { Notice } from '../components/notice.js'
 import { InlineText, Prose } from '../components/prose.js'
-import { LinkSection, Notice, PageHead, VisitPanel, type LinkItem } from '../components/reading.js'
+import { LinkSection, PageHead, VisitPanel, type LinkItem } from '../components/reading.js'
 import { resolveLink } from '../content/links.js'
 import type { Area, PageKind } from '../content/loader.js'
 import type { Block, Inline } from '../content/markdown.js'
@@ -111,7 +112,9 @@ export function AreaPage({ ctx, area }: { ctx: ReadingContext; area: Area }): Re
               items={listed.items}
             />
           )}
-          <Notice>{t.footer.general}</Notice>
+          <Notice line lang={ctx.lang}>
+            {t.footer.general}
+          </Notice>
         </div>
         <aside className="aside stack-l" aria-label={t.reading.asideArea}>
           <VisitPanel ctx={ctx} reason={area.id} />

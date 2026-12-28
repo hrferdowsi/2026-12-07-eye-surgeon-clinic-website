@@ -8,6 +8,9 @@ import type { KeyReadingDict, ReadingDict } from './reading.js'
 export interface Dict {
   dir: 'rtl' | 'ltr'
   listSep: string
+  /** (cr-11-T117; content/messages.md, "The first word of a message") Read by a screen reader
+   *  before the message, never seen. */
+  messageKind: Record<'information' | 'success' | 'warning' | 'error', string>
   and: string
   skip: string
   siteSections: string
