@@ -7,8 +7,10 @@ import { baseUrl, galleryPaths } from './support/env.js'
 /** Every gallery page of every language, and a few pages of the site itself. */
 const pages = (): string[] => [
   ...galleryPaths('sample'),
+  '/fa/',
+  ...['/en', '/ar', '/tg'].map((p) => `${p}/`),
   ...['', '/en', '/ar', '/tg'].flatMap((p) =>
-    ['/', '/about/', '/office/', '/strabismus/'].map((path) => `${p}${path}`),
+    ['/about/', '/office/', '/strabismus/'].map((path) => `${p}${path}`),
   ),
   '/articles/',
   '/en/articles/',

@@ -92,11 +92,12 @@ async function at320(page: Page, url: string, big: boolean): Promise<void> {
 
 for (const lang of LANGS) {
   const at = (path: string) => `${baseUrl('sample')}${prefix(lang)}${path}`
+  const home = `${baseUrl('sample')}/${lang}/`
 
   test(`DS-30: at 320 px with text at 200% the home page has no sideways scroll and the hero buttons fit the column (${lang})`, async ({
     page,
   }) => {
-    await at320(page, at('/'), true)
+    await at320(page, home, true)
     expect(await reachingPast(page)).toEqual([])
     const widths = await page
       .locator('.hero__actions .btn')
@@ -150,7 +151,7 @@ for (const lang of LANGS) {
       page,
     }) => {
       await page.setViewportSize({ width, height: 640 })
-      await page.goto(at('/'))
+      await page.goto(home)
       expect(
         await page
           .locator('.hero__actions .btn--line')

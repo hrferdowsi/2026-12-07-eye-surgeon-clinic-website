@@ -10,7 +10,7 @@ import { baseUrl } from './support/env.js'
 import { axe, settle, type Problems } from './support/page-check.js'
 
 const PAGES = {
-  fa: ['/', '/strabismus/children/'],
+  fa: ['/fa/', '/strabismus/children/'],
   en: ['/en/', '/en/office/'],
 } as const
 const WIDTHS = [360, 1280] as const
@@ -162,7 +162,7 @@ for (const [lang, paths] of Object.entries(PAGES))
         expect(await isOpen(page), 'a followed link').toBe(false)
       })
 
-      if (path !== '/' && path !== '/en/')
+      if (path !== '/fa/' && path !== '/en/')
         test(`cr-10-accessibility-3, DS-35 (a) ${lang}: a click on the strip above the header closes the open menu, with JavaScript on and off (${where})`, async ({
           browser,
         }) => {

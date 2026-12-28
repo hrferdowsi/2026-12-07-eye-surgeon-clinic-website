@@ -3,13 +3,16 @@
 // built pages and the fingerprinted files' prefix. It touches only same-origin GET requests for
 // those two; everything else (booking, outcomes and tickets, check, requests, staff, /preview/,
 // visit.ics, every POST) is never answered here and never stored. Fingerprinted files: cache
-// first. Pages: the stored copy at once, the network copy kept for next time. Nothing is fetched
+// first. Pages: the stored copy at once, the network copy kept for next time. (cr-11-T118, D56) `/`,
+// whose language follows the visitor's country, and the four homes: the network first, and the
+// copy this device had last when it fails or has not answered in 4 s. Nothing is fetched
 // ahead: only what the visitor opened. With `kill` (SW_KILL=1) it deletes its caches and leaves.
 ;(function () {
-  var S = /*settings*/ { id: 'dev', kill: false, assets: '/assets/', pages: [] }
+  var S = /*settings*/ { id: 'dev', kill: false, assets: '/assets/', pages: [], fresh: [] }
   var PAGES = 'pages-' + S.id
   var ASSETS = 'assets-' + S.id
   var MAX_PAGES = 60
+  var WAIT = 4000
   var allowed = new Set(S.pages)
 
   function dropAll(keep) {
@@ -111,13 +114,20 @@
         })
         .then(function (hit) {
           if (!hit) return fromNetwork(request, name, key)
-          if (name === PAGES)
-            e.waitUntil(
-              fromNetwork(request, name, key).catch(function () {
-                return undefined
-              }),
-            )
-          return hit
+          if (name !== PAGES) return hit
+          var answer = fromNetwork(request, name, key).catch(function () {
+            return hit
+          })
+          e.waitUntil(answer)
+          if (S.fresh.indexOf(url.pathname) < 0) return hit
+          return Promise.race([
+            answer,
+            new Promise(function (resolve) {
+              setTimeout(function () {
+                resolve(hit)
+              }, WAIT)
+            }),
+          ])
         }),
     )
   })

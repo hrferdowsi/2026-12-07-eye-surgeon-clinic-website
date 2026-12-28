@@ -168,11 +168,10 @@ function SignIn({ lang }: { lang: Lang }): ReactElement {
   )
 }
 
-/** (cr-4-7, DS-33) The note on an English, Arabic or Tajik home page whose language the root
- *  address took from the browser. Served in every such page, identical for every visitor (so a
- *  stored copy is too); the stylesheet hides it unless the `seen` script put `autolang` on <html>
- *  before paint, so without script it never shows and showing it moves nothing. Closing it keeps
- *  the page's language (site.js). */
+/** (cr-4-7, DS-33; cr-11-T118) The note on an English, Arabic or Tajik home page opened at `/`, whose
+ *  language the server chose. Served in every such page, identical for every visitor (so a stored
+ *  copy is too); the stylesheet hides it unless the `seen` script put `autolang` on <html> before
+ *  paint, so without script it never shows and showing it moves nothing. */
 function AutoNote({ lang }: { lang: Lang }): ReactElement | null {
   const note = dict(lang).autoNote
   if (note === null) return null

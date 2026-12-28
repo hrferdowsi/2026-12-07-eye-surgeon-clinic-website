@@ -35,6 +35,8 @@ export function relatedLinks(ctx: ReadingContext, related: readonly string[]): L
   const names = pageNames(ctx)
   return related.flatMap((path) => {
     const label = names.get(path)
-    return label === undefined ? [] : [{ href: paths.site(ctx.lang, path), label }]
+    return label === undefined
+      ? []
+      : [{ href: path === '/' ? paths.home(ctx.lang) : paths.site(ctx.lang, path), label }]
   })
 }

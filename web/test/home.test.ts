@@ -174,7 +174,7 @@ describe('home page and layout', () => {
         links.map((m) => m[2]),
         lang,
       ).toEqual(['fa', 'en', 'ar', 'tg'])
-      expect(links.map((m) => m[1])).toEqual(['/', '/en/', '/ar/', '/tg/'])
+      expect(links.map((m) => m[1])).toEqual(['/fa/', '/en/', '/ar/', '/tg/'])
       for (const m of links) expect(m[4]).toBe(m[2])
       expect(links.map((m) => m[3])).toEqual(['rtl', 'ltr', 'rtl', 'ltr'])
       expect(links.map((m) => m[6])).toEqual(['fa', 'en', 'ar', 'tg'].map((l) => NAMES[l]))

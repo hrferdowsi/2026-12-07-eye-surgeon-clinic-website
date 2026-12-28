@@ -62,13 +62,13 @@
     })
   }
   // (cr-4-T7, BA-28, DS-33) Following a language in the panel, or closing the note (which keeps
-  // the page's language), remembers that language for 365 days and ends the note. Only the code
-  // and its expiry are stored (contract, "What the browser keeps").
+  // the page's language), remembers that language for 365 days (until cr-11-T121 sends it to the
+  // server) and ends the note for good on this device (cr-11-T118).
   const root = document.documentElement
   const remember = (code) => {
     root.classList.remove('autolang')
     try {
-      sessionStorage.removeItem('autoLang')
+      localStorage.setItem('langNote', '1')
       localStorage.setItem('lang', JSON.stringify({ code, until: Date.now() + 365 * 864e5 }))
     } catch {
       // storage refused: the choice is not remembered; the link still works

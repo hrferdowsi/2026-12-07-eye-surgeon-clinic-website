@@ -75,7 +75,7 @@ async function fontsLoaded(page: Page, path: string): Promise<{ url: string; byt
   return fonts
 }
 
-for (const path of ['/', '/en/', '/ar/', '/ar/office/'])
+for (const path of ['/fa/', '/en/', '/ar/', '/ar/office/'])
   test(`DS-8: ${path} does not download the Tajik font files, with «Тоҷикӣ» in the open language panel`, async ({
     page,
   }) => {

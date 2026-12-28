@@ -402,7 +402,7 @@ test('DS-94: with JavaScript off a name leads to the same page in that language'
   }
 })
 
-for (const path of ['/', '/en/office/', '/ar/_gallery/booking/', '/strabismus/children/'])
+for (const path of ['/fa/', '/en/office/', '/ar/_gallery/booking/', '/strabismus/children/'])
   test(`DS-94 "Keyboard order": the control follows the skip link; Escape, Tab past the last name and Shift+Tab before the control close the panel (${path})`, async ({
     page,
   }) => {
@@ -443,7 +443,7 @@ for (const path of ['/', '/en/office/', '/ar/_gallery/booking/', '/strabismus/ch
     await expect(page.locator('a.skip')).toBeFocused()
   })
 
-for (const path of ['/', '/en/office/'])
+for (const path of ['/fa/', '/en/office/'])
   for (const named of [true, false])
     test(`DS-94: the menu and the language panel are never both open, ${named ? 'by their shared name' : 'by site.js where the browser does not know `name`'} (${path})`, async ({
       page,

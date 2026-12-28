@@ -530,7 +530,7 @@ describe('cr-8-T8: the footer sign-in link (R50, BA-38, BA-39, DS-56)', () => {
     )?.[1] ?? ''
   it('fa and en link to their own sign-in, after "Check a booking" and before "Privacy"', () => {
     for (const [path, href, words] of [
-      ['/', '/sign-in/', 'ورود به حساب'],
+      ['/fa/', '/sign-in/', 'ورود به حساب'],
       ['/en/', '/en/sign-in/', 'Sign in'],
       ['/office/', '/sign-in/', 'ورود به حساب'],
       ['/en/about/', '/en/sign-in/', 'Sign in'],

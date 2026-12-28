@@ -173,7 +173,7 @@ describe('found on the web', () => {
     const b = built.sample
     const site = b.config.site.url.replace(/\/$/, '')
     for (const lang of ['fa', 'en'] as const) {
-      const html = b.html(lang === 'fa' ? '/' : '/en/')
+      const html = b.html(lang === 'fa' ? '/fa/' : '/en/')
       const image = attr(html, /<meta property="og:image" content="([^"]*)"/) ?? ''
       expect(image).toBe(`${site}${b.result.manifest.assets[`share-${lang}.png`] ?? 'none'}`)
       expect(attr(html, /<meta property="og:title" content="([^"]*)"/)).toBe(titleOf(html))
@@ -243,6 +243,10 @@ describe('found on the web', () => {
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1])
     const expected = pagesOf(b).map((p) => `${site}${p.path}`)
     expect([...locs].sort()).toEqual([...expected].sort())
+    // (cr-11-T118, MK-95) `/` answers in a language of its own choosing: it is in no sitemap
+    expect(locs).toContain(`${site}/fa/`)
+    expect(locs).not.toContain(`${site}/`)
+    expect(xml).not.toContain(`href="${site}/"`)
     for (const type of ['home', 'about', 'office', 'area', 'topic', 'article', 'abroad'])
       for (const lang of ['fa', 'en'])
         expect(
@@ -259,7 +263,7 @@ describe('found on the web', () => {
   it('R18, R11, R14, seo-1: the JSON-LD on home, about and office parses and holds address, hours, the one office number, Ophthalmology, the configured coordinates and the other spellings', () => {
     const b = built.sample
     const o = b.config.office
-    for (const path of ['/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
+    for (const path of ['/fa/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
       const [data] = jsonLd(b.html(path)) as [{ '@graph': Record<string, unknown>[] }]
       const graph = data['@graph']
       const doctor = graph.find((g) => g['@type'] === 'Physician')
@@ -306,15 +310,15 @@ describe('found on the web', () => {
       const b = built[variant]
       const o = b.config.office
       const site = b.config.site.url.replace(/\/$/, '')
-      for (const path of ['/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
+      for (const path of ['/fa/', '/about/', '/office/', '/en/', '/en/about/', '/en/office/']) {
         const lang = path.startsWith('/en/') ? 'en' : 'fa'
         const [data] = jsonLd(b.html(path)) as [{ '@graph': Record<string, unknown>[] }]
         const graph = data['@graph']
         const byType = (t: string) => graph.find((g) => g['@type'] === t)
         const doctor = byType('Physician')
         const clinic = byType('MedicalClinic')
-        expect(doctor?.['@id'], path).toBe(`${site}/#doctor`)
-        expect(clinic?.['@id'], path).toBe(`${site}/#office`)
+        expect(doctor?.['@id'], path).toBe(`${site}/fa/#doctor`)
+        expect(clinic?.['@id'], path).toBe(`${site}/fa/#office`)
         for (const g of [doctor, clinic])
           expect(g?.address, path).toEqual({
             '@type': 'PostalAddress',
@@ -587,10 +591,10 @@ describe('found on the web', () => {
   })
 
   it('R18a: the verification tag is there when set and absent when unset', () => {
-    expect(head(built.filled.html('/'))).toContain(
+    expect(head(built.filled.html('/fa/'))).toContain(
       '<meta name="google-site-verification" content="sample-verification-0000"/>',
     )
-    expect(built.sample.html('/')).not.toContain('site-verification')
+    expect(built.sample.html('/fa/')).not.toContain('site-verification')
   })
 
   it('the tab icon is an SVG at /favicon.svg, the letter drawn as a path, linked from every page', () => {
