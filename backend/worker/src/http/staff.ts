@@ -10,6 +10,7 @@ import { registerPayments } from './payments.js'
 import { registerNotes } from './notes.js'
 import { registerMessages } from './messages.js'
 import { registerDoctors } from './doctors.js'
+import { registerProfile } from './profile.js'
 import { staffHomePage } from './home.js'
 import { registerLinks } from './links.js'
 import { registerPathway } from './pathway.js'
@@ -67,4 +68,6 @@ export function registerStaff(routes: RouteTable): void {
   registerAdminRecords(routes)
   // (cr-8-T16) Acting as another user: /staff/admin/act/ and /session/act/stop/.
   registerAct(routes)
+  // (cr-11-T34) /portal/profile/ and /staff/profile/.
+  registerProfile(routes)
 }

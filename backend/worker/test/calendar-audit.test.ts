@@ -62,8 +62,7 @@ describe('cr-8-sit3-pen-01: staff writes on the calendar and requests are audite
     const assistant = await portalAs(d1(), 'assistant', admin)
     const doctor = await addDoctor(admin)
     const request = await addRequest(admin.db)
-    const act = await admin.post('/staff/admin/act/', {
-      login: String(assistant.loginId),
+    const act = await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, {
       reason: 'Checking what the desk writes',
     })
     expect(act.statusCode).toBe(303)
@@ -148,8 +147,7 @@ describe('cr-8-sit3-pen-01: staff writes on the calendar and requests are audite
     const admin = await portalAs(d1(), 'admin')
     const assistant = await portalAs(d1(), 'assistant', admin)
     const request = await addRequest(admin.db)
-    const act = await admin.post('/staff/admin/act/', {
-      login: String(assistant.loginId),
+    const act = await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, {
       reason: 'Checking the request list',
     })
     expect(act.statusCode).toBe(303)

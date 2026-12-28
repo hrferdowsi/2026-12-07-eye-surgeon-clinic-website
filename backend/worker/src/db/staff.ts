@@ -411,49 +411,6 @@ export function displayName(
   return (lang === 'fa' ? r.name_fa : r.name_en) || r.self_name || r.sign_in
 }
 
-/** (cr-8-T16) The logins an admin may act as: active and not an admin's, staff first, then
- *  patients by their last sign-in (never signed in last); at most `max` (P15). (Bug
- *  cr-8-sit3-performance-1) Staff and patients are two reads: the patients are read in order from
- *  `login_actable` (migration 0009), so the work stays near the rows shown; only the chosen get
- *  their title and linked numbers. */
-export async function actableLogins(db: D1Database, max: number): Promise<ActableLoginRow[]> {
-  const staff = await all<ActableLoginRow>(db, actableSql('staff'), max)
-  if (staff.length >= max) return staff
-  return [...staff, ...(await all<ActableLoginRow>(db, actableSql('patient'), max - staff.length))]
-}
-
-/** (1.18.0, bug cr-8-c15-regression-1) One login as the act page lists it, whatever its role and
- *  status (the page names an admin or a closed one as a problem); null when there is none. */
-export async function actableLoginById(
-  db: D1Database,
-  id: number,
-): Promise<ActableLoginRow | null> {
-  return first<ActableLoginRow>(
-    db,
-    `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
-       l.last_sign_in_at, d.title, ${selfNameSql('l.id')} AS self_name,
-       (SELECT group_concat(n.number) FROM login_patient lp
-          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
-     FROM login l LEFT JOIN doctor d ON d.login_id = l.id
-     WHERE l.id = ?1`,
-    id,
-  )
-}
-
-/** Exported for the rows-read test only. In SQLite a NULL sorts last in DESC order. */
-export const actableSql = (who: 'staff' | 'patient'): string => `WITH chosen AS MATERIALIZED (
-       SELECT id, sign_in, email, role, name_fa, name_en, status, created_at, last_sign_in_at
-       FROM login WHERE status = 'active'
-         AND ${who === 'staff' ? "role IN ('doctor', 'assistant')" : "role = 'patient'"}
-       ORDER BY last_sign_in_at DESC, id LIMIT ?1
-     )
-     SELECT c.id, c.sign_in, c.email, c.role, c.name_fa, c.name_en, c.status, c.created_at,
-       c.last_sign_in_at, d.title, ${selfNameSql('c.id')} AS self_name,
-       (SELECT group_concat(n.number) FROM login_patient lp
-          JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = c.id) AS linked
-     FROM chosen c LEFT JOIN doctor d ON d.login_id = c.id
-     ORDER BY c.last_sign_in_at DESC, c.id`
-
 export async function touchSession(db: D1Database, id: number, at: number): Promise<void> {
   await changes(db, 'UPDATE session SET last_seen_at = ?2 WHERE id = ?1', id, at)
 }
