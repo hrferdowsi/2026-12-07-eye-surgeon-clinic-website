@@ -366,6 +366,23 @@ export async function hasSelfLink(db: D1Database, patientId: number): Promise<bo
   return (row?.n ?? 0) > 0
 }
 
+/** (cr-11-T4, Q13) The email of the record's own (`self`) login, and whether another login holds
+ *  the record's address; null when the record has no own login. */
+export function ownLoginEmail(
+  db: D1Database,
+  patientId: number,
+  recordEmail: string,
+): Promise<{ email: string | null; held: number } | null> {
+  return first(
+    db,
+    `SELECT l.email, EXISTS (SELECT 1 FROM login o WHERE o.email = ?2 AND o.id <> l.id) AS held
+     FROM login_patient lp JOIN login l ON l.id = lp.login_id
+     WHERE lp.patient_id = ?1 AND lp.relationship = 'self' ORDER BY lp.id LIMIT 1`,
+    patientId,
+    recordEmail,
+  )
+}
+
 /** The records a patient login may open (its links), not archived, oldest link first (DS-65). */
 export function patientsOfLogin(
   db: D1Database,

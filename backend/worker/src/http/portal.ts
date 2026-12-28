@@ -48,6 +48,7 @@ import { doctorRef } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { latestSharedOf } from '../notes/index.js'
 import { createPatient } from '../records/index.js'
+import { selfLinkEmailStatements } from '../records/links.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -383,6 +384,8 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
             by: login,
             actingAdmin,
           }),
+          // (cr-11-T4, Q13 a) A login adding itself: its email goes on the new record.
+          ...(d.rel === 'self' ? selfLinkEmailStatements(ctx, login, { number }) : []),
           audit(ctx, 'patient_create', { patient: { number } }),
           audit(ctx, 'link_add', { patient: { number }, login }),
           noticeFor(ctx, 'person_added'),
