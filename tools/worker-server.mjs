@@ -21,16 +21,24 @@ const freePort = () =>
     })
   })
 
-/** Starts `wrangler dev --local` on free ports and resolves when /healthz answers. */
-export async function startWorker() {
+/** Starts `wrangler dev --local` on free ports and resolves when /healthz answers. `vars`: more
+ *  `--var` values ("NAME:value"); `prepare` is given the database's directory after the
+ *  migrations and before the server starts. */
+export async function startWorker({ vars = [], prepare } = {}) {
   const persist = mkdtempSync(join(tmpdir(), 'clinic-worker-'))
-  const env = { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: 'true' }
+  const env = {
+    ...process.env,
+    WRANGLER_SEND_METRICS: 'false',
+    WRANGLER_HIDE_BANNER: 'true',
+    CI: 'true',
+  }
   const migrated = spawnSync(
     'npx',
     [...WRANGLER, 'd1', 'migrations', 'apply', 'DB', '--local', '--persist-to', persist],
     { cwd: PRODUCT, env, stdio: ['ignore', 'ignore', 'inherit'] },
   )
   if (migrated.status !== 0) throw new Error('worker-server: the migrations did not apply')
+  prepare?.(persist)
   const port = await freePort()
   const child = spawn(
     'npx',
@@ -39,6 +47,7 @@ export async function startWorker() {
       ...['dev', '--local', '--ip', '127.0.0.1', '--port', String(port)],
       ...['--inspector-port', String(await freePort()), '--persist-to', persist],
       ...['--var', 'ENVIRONMENT:development', '--var', 'LOG_LEVEL:warn'],
+      ...vars.flatMap((v) => ['--var', v]),
     ],
     // Its own process group: `wrangler dev` has children (workerd) that must stop with it.
     { cwd: PRODUCT, env, stdio: ['ignore', 'ignore', 'inherit'], detached: true },
