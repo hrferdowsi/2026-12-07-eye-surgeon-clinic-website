@@ -1,7 +1,7 @@
 // Parts of the reading pages (design-spec S3, S4, S21): the dark page head with breadcrumbs, the
 // notices at the top of the text, the contents chips, link lists and the one visit panel.
 import { paths } from '@clinic/shared/core'
-import { Fragment, type ReactElement, type ReactNode } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import { absolute, jsonLdText } from '../build/seo.js'
 import type { Inline } from '../content/markdown.js'
 import { LanguagesLine } from './footer.js'
@@ -12,6 +12,7 @@ import type { PageContext } from './context.js'
 import { Branch, Sketch, type Drawing } from './drawings.js'
 import { Icon } from './icons.js'
 import { InlineText } from './prose.js'
+import { Notice } from './notice.js'
 
 export interface Crumb {
   label: string
@@ -89,15 +90,6 @@ export function PageHead({
   )
 }
 
-export function Notice({ children }: { children: ReactNode }): ReactElement {
-  return (
-    <p className="notice">
-      <Icon name="info" />
-      <span>{children}</span>
-    </p>
-  )
-}
-
 /** R13: the configured two-part age line, on children's pages; nothing when unset (M5).
  *  (cr-2-T8) The Arabic and Tajik booking pages show it without the bold label: the content
  *  gives no Arabic or Tajik word for it (raised in the cycle report), and the configured line
@@ -107,14 +99,11 @@ export function AgeLine({ ctx }: { ctx: PageContext }): ReactElement | null {
   if (line === null || ctx.config.booking.minimum_age === null) return null
   const label = isCoreLang(ctx.lang) ? coreDict(ctx.lang).reading.ageLabel : null
   return (
-    <p className="notice notice--key">
-      <Icon name="info" />
-      <span>
-        {label === null ? null : <b>{label}</b>}
-        {label === null ? null : ' '}
-        {line.rule[ctx.lang]} {line.younger[ctx.lang]}
-      </span>
-    </p>
+    <Notice line lang={ctx.lang} kind="warning">
+      {label === null ? null : <b>{label}</b>}
+      {label === null ? null : ' '}
+      {line.rule[ctx.lang]} {line.younger[ctx.lang]}
+    </Notice>
   )
 }
 
@@ -138,7 +127,7 @@ export function InfoNotices({
   const p = { config: ctx.config, lang: ctx.lang }
   return (
     <>
-      <Notice>
+      <Notice line lang={ctx.lang}>
         <InlineText c={intro} p={p} /> {date === null ? null : t.updated(formatDay(date, ctx.lang))}
       </Notice>
       {author === null ? null : <p className="small">{t.author(author)}</p>}

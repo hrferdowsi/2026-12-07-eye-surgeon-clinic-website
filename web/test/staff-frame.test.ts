@@ -153,7 +153,13 @@ describe('cr-8-T14a, W13 (design-spec "Staff", bug cr-7-sit1-regression-1): the 
       ...main
         .replace(/<template\b[\s\S]*?<\/template>/g, '')
         .matchAll(/<(p|div)\b[^>]*role="status"[^>]*>([\s\S]*?)<\/\1>/g),
-    ].map((m) => (m[2] ?? '').replace(/<[^>]+>/g, '').trim())
+    ].map((m) =>
+      (m[2] ?? '')
+        // (cr-11-T117) the hidden word of the message's kind
+        .replace(/<span class="vh">[^<]*<\/span>/, '')
+        .replace(/<[^>]+>/g, '')
+        .trim(),
+    )
   }
   it('the fixture chrome is as the backend sends it: both StaffChromeVM and PortalChromeVM, with done set', () => {
     const chrome = portalStaffChromeOf('en', 'assistant')({ done: 'deleted' })

@@ -65,7 +65,7 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: after a row action the "Saved."
     // The answer to the POST is a 303 to the day, whose page carries the one-shot notice; the
     // page starts without the notice.
     const url = gallery(lang, 'portal-staff-visits-saved')
-    const words = lang === 'fa' ? 'ثبت شد.' : 'Saved.'
+    const words = lang === 'fa' ? 'انجام شد: ثبت شد.' : 'Done: Saved.'
     await page.route('**/staff/bookings/*/state/', (route) =>
       route.fulfill({ status: 303, headers: { location: url } }),
     )

@@ -40,7 +40,7 @@ test('R27: a booking is found with its reference and number, cancelled, and its 
   expect(await addressOnceInTicket(page, 'fa')).toEqual([])
   await page.locator('[data-form-region="check"] form button[type="submit"]').first().click()
   await expect(page.locator('[data-focus="confirm"]')).toBeVisible()
-  await page.locator('[data-focus="confirm"] .btn--danger').click()
+  await page.locator('[data-focus="confirm"] .btn:not(.btn--line)').click()
   await expect(page.locator('[data-focus="cancelled"]')).toBeVisible()
 
   await page.goto(bookingUrl(product.url, 'fa'))

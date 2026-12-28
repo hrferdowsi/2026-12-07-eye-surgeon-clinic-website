@@ -38,7 +38,7 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: on "Today"’s address a redire
     expect(before).toBeGreaterThan(0)
     await button.click()
     await expect(page.locator('main [role=status]')).toHaveText(
-      lang === 'fa' ? 'ثبت شد.' : 'Saved.',
+      lang === 'fa' ? 'انجام شد: ثبت شد.' : 'Done: Saved.',
     )
     // One fetch of the answer and no second load, which would lose a one-shot notice.
     expect(gets).toBe(1)

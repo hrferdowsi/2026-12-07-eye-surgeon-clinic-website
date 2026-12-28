@@ -370,7 +370,7 @@ export function VisitsSection({
     <section className="stack" aria-labelledby="pv-h">
       <h2 id="pv-h">{w.list}</h2>
       {body.form.problem === 'not_checked_in' ? (
-        <Notice danger role="alert" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{w.payment.noForm}</p>
         </Notice>
       ) : null}

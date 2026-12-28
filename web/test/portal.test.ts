@@ -83,10 +83,17 @@ describe('cr-8-T6: every PortalRenderer function', () => {
     // (cr-8-T40 part 2) The requests pages, merge, history and figures: admin-pages-2.test.ts.
     for (const name of ['adminRequests', 'changeRequests', 'merge', 'audit', 'figures'])
       built.add(name)
+    const later = new Set([
+      ...['home', 'suggest', 'linkLogin', 'newMessage', 'switches', 'switchConfirm'].map(
+        (n) => `staffPortal.${n}`,
+      ),
+      ...['profile', 'erase', 'sealed', 'sealedRecord'].map((n) => `admin.${n}`),
+    ])
     let count = 0
     for (const g of groups)
       for (const [name, fn] of Object.entries(renderer[g])) {
-        if (name === 'oneTimePassword') continue
+        // (cr-11 item 9) The functions cr-11 adds: cr-11-placeholders.test.ts.
+        if (name === 'oneTimePassword' || later.has(`${g}.${name}`)) continue
         expect(typeof fn, name).toBe('function')
         if (built.has(name)) {
           count += 1
@@ -233,7 +240,7 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     expect(page('fa', 'chrome-optometrist')).not.toContain('class="testline"')
     expect(page('fa', 'chrome-patient-notice')).toMatch(
       // (cr-9-T4) the notice is the #done target: id and tabindex follow role
-      /class="notice" role="status"[^>]*>[\s\S]*?رمز تازهٔ شما ثبت شد\./,
+      /class="notice notice--ok" role="status"[^>]*>[\s\S]*?رمز تازهٔ شما ثبت شد\./,
     )
     expect(page('en', 'chrome-patient-notice')).toContain('Your new password is saved.')
   })

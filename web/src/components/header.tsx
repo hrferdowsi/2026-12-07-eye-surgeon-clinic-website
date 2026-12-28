@@ -114,7 +114,7 @@ export function LangMenu({ lang, languages }: { lang: Lang; languages: Alternate
         <span>{here.name}</span>
         <Icon name="down" />
       </summary>
-      <ul className="lang__panel">
+      <ul className="lang__panel on-light">
         {langsOf(languages).map((l) => (
           <li key={l}>
             <a
@@ -232,7 +232,7 @@ export function Header({
               <Icon name="menu" />
               <span>{t.menu}</span>
             </summary>
-            <nav className="menu__panel" aria-label={t.siteSections}>
+            <nav className="menu__panel on-light" aria-label={t.siteSections}>
               <ul className="menu__groups">
                 {nav.areas.map((area) => (
                   <AreaGroup

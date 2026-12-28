@@ -182,7 +182,7 @@ describe('bug cr-8-sit2-accessibility-2: the sign-in refusal takes focus', () =>
   it('wrong, locked and expired: the message is focusable and marked for account.js; ended is not', () => {
     for (const lang of LANGS) {
       for (const id of ['portal-signin-wrong', 'portal-signin-locked', 'portal-signin-expired']) {
-        const n = tag(page(lang, id), /<div class="notice notice--danger"[^>]*>/)
+        const n = tag(page(lang, id), /<p class="notice notice--danger"[^>]*>/)
         expect(n).toContain('tabindex="-1"')
         expect(n).toContain('data-focus="summary"')
       }

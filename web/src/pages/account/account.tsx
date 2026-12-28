@@ -9,6 +9,7 @@ import {
   PORTAL_LIMITS,
   paths,
   portalPaths,
+  type CoreLang,
   type FieldError,
   type FieldName,
   type OneTimePasswordVM,
@@ -30,37 +31,12 @@ import {
   type PortalCtx,
 } from '../../components/portal-chrome.js'
 import { portalDict, type PortalDict } from '../../i18n/portal.js'
-
-/** A notice: danger with role="alert" for a refusal, plain with role="status" otherwise. */
-function Say({
-  danger = false,
-  role,
-  focus = false,
-  children,
-}: {
-  danger?: boolean
-  role?: 'alert' | 'status'
-  /** The page's one message after a refused send: account.js puts focus on it. */
-  focus?: boolean
-  children: ReactNode
-}): ReactElement {
-  return (
-    <div
-      className={danger ? 'notice notice--danger' : 'notice'}
-      role={role}
-      tabIndex={focus ? -1 : undefined}
-      data-focus={focus ? 'summary' : undefined}
-    >
-      <Icon name={danger ? 'alert' : 'info'} />
-      <p>{children}</p>
-    </div>
-  )
-}
+import { Notice } from '../../components/notice.js'
 
 function ErrorLine({ id, children }: { id: string; children: ReactNode }): ReactElement {
   return (
     <p className="error" id={id}>
-      <Icon name="alert" />
+      <Icon name="stop" />
       {children}
     </p>
   )
@@ -156,21 +132,20 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
           data-account=""
         >
           {vm.problem === 'ended' ? (
-            <p className="notice" role="status">
-              <Icon name="info" />
-              <span>{a.ended}</span>
-            </p>
+            <Notice line lang={lang} role="status">
+              {a.ended}
+            </Notice>
           ) : vm.problem === null ? null : (
             // (bug cr-8-sit2-accessibility-2) The refusal is the page's error summary: focus
             // goes to it, as on sign-up.
-            <Say danger role="alert" focus>
+            <Notice line lang={lang} kind="error" role="alert" focus="summary">
               {vm.problem === 'locked'
                 ? a.locked
                 : vm.problem === 'expired' || vm.problem === 'token_reused'
                   ? a.expired
                   : a.wrong}{' '}
               <OfficeTel ctx={ctx} />
-            </Say>
+            </Notice>
           )}
           <div className="field">
             <label className="label" htmlFor="s-user">
@@ -216,7 +191,7 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
           <p>
             {a.forgot} <OfficeTel ctx={ctx} />
           </p>
-          <OfflineNotice t={t} />
+          <OfflineNotice t={t} lang={lang} />
         </form>
         <section className="stack signin__new" aria-labelledby="su-h">
           <h2 id="su-h">{a.noAccount}</h2>
@@ -235,13 +210,12 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
 }
 
 /** A11: the words account.js shows when a form is sent offline. */
-function OfflineNotice({ t }: { t: PortalDict }): ReactElement {
+function OfflineNotice({ t, lang }: { t: PortalDict; lang: CoreLang }): ReactElement {
   return (
     <template data-notice="offline">
-      <div className="notice notice--danger" role="alert">
-        <Icon name="alert" />
+      <Notice lang={lang} kind="error" role="alert">
         <p>{t.failed.offline}</p>
-      </div>
+      </Notice>
     </template>
   )
 }
@@ -349,15 +323,15 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
       <div className="stack-l narrow-form">
         <h1>{a.signUpHeading}</h1>
         {f.problem === 'failed' ? (
-          <Say danger role="alert">
+          <Notice line lang={lang} kind="error" role="alert">
             {a.signUpFailed} <OfficeTel ctx={ctx} />
-          </Say>
+          </Notice>
         ) : null}
         {f.problem === 'token_reused' ? (
-          <Say role="status">
+          <Notice line lang={lang} role="status">
             {a.tokenReused} <OfficeTel ctx={ctx} />{' '}
             <a href={portalPaths.signIn(lang)}>{a.signInLink}</a>
-          </Say>
+          </Notice>
         ) : null}
         <form
           className="form"
@@ -473,7 +447,7 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
             </button>
           </div>
           <p className="small soft">{a.signUpAfter}</p>
-          <OfflineNotice t={t} />
+          <OfflineNotice t={t} lang={lang} />
         </form>
       </div>
     </AccountFrame>
@@ -501,12 +475,9 @@ function OtpSheet({
   const staffLogin = isStaffLogin(vm)
   return (
     <div className="otp noprint" role="group" aria-labelledby="otp-h">
-      <p id="otp-h" className="notice notice--key">
-        <Icon name="alert" />
-        <span>
-          <b>{a.once}</b> {staff ? (staffLogin ? a.giveItStaff : a.giveIt) : a.onceRest}
-        </span>
-      </p>
+      <Notice line lang={ctx.lang} kind="warning" id="otp-h">
+        <b>{a.once}</b> {staff ? (staffLogin ? a.giveItStaff : a.giveIt) : a.onceRest}
+      </Notice>
       <dl>
         <div>
           <dt>{staffLogin ? a.signInName : a.number}</dt>
@@ -664,9 +635,9 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
           data-account=""
         >
           {vm.form.problem === 'locked' ? (
-            <Say danger role="alert">
+            <Notice line lang={lang} kind="error" role="alert">
               {a.lockedPassword}
-            </Say>
+            </Notice>
           ) : null}
           <Csrf value={vm.chrome.csrf} />
           {vm.first ? null : (
@@ -710,7 +681,7 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
               </a>
             )}
           </div>
-          <OfflineNotice t={t} />
+          <OfflineNotice t={t} lang={lang} />
         </form>
       </div>
     </PortalFrame>

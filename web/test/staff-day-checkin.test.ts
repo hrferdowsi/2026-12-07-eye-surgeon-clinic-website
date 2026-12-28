@@ -269,7 +269,7 @@ describe('bug cr-8-sit2-mobile-2: the cancel dialog’s notice in the staff styl
     expect(css).toMatch(
       /\.notice \{\s*display: flex;[^}]*padding: 14px 16px;[^}]*border-radius: 14px;/,
     )
-    expect(css).toMatch(/\.notice\.notice--danger \{\s*background: var\(--danger-wash\)/)
-    expect(css.indexOf('.notice.notice--danger {')).toBeGreaterThan(css.indexOf('.notice {\n'))
+    expect(css).toMatch(/\.notice--danger \{\s*background: var\(--danger-wash\)/)
+    expect(css.indexOf('.notice--danger {')).toBeGreaterThan(css.indexOf('.notice {\n'))
   })
 })

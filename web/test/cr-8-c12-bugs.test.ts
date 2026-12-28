@@ -172,9 +172,9 @@ describe('bug cr-8-sit5-regression-4 (DS-52): a long name on the link page wraps
   it('the booking’s name may break, and a notice’s text may shrink', () => {
     for (const lang of LANGS)
       expect(body(page(lang, 'link-long-name'))).toMatch(/<b><bdi class="name-wrap">/)
-    const css = readFileSync(join(import.meta.dirname, '../src/styles/portal.css'), 'utf8')
+    const css = readFileSync(join(import.meta.dirname, '../src/styles/parts.css'), 'utf8')
     expect(css).toMatch(
-      /\.notice > span,\s*\.notice > p \{\s*min-width: 0;\s*overflow-wrap: anywhere;/,
+      /\.notice > :not\(\.icon, \.vh\) \{\s*min-width: 0;\s*overflow-wrap: anywhere;/,
     )
   })
 })

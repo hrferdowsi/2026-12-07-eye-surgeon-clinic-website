@@ -6,6 +6,12 @@ import type { Dict } from './types.js'
 export const fa: Dict = {
   dir: 'rtl',
   listSep: '، ',
+  messageKind: {
+    information: 'برای اطلاع:',
+    success: 'انجام شد:',
+    warning: 'هشدار:',
+    error: 'خطا:',
+  },
   and: ' و ',
   skip: 'رفتن به متن صفحه',
   siteSections: 'بخش‌های سایت',

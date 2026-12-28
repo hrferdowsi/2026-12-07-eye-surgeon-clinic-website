@@ -47,6 +47,7 @@ import { patientDict, type CardRel, type PatientDict } from '../../i18n/patient.
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { reasonName as staffReasonName } from '../staff/parts.js'
 import { staffView, type StaffView } from '../staff/view.js'
+import { Notice } from '../../components/notice.js'
 
 export type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
 
@@ -176,10 +177,9 @@ export function Frame({
       {/* (cr-9-T4, bug cr-8-audience-2-p1-4) P11: account.js puts this at the top of a form
           sent while offline, on the same page, so what was typed stays */}
       <template data-notice="offline">
-        <div className="notice notice--danger" role="alert">
-          <Icon name="alert" />
+        <Notice lang={p.lang} kind="error" role="alert">
           <p>{p.t.offline}</p>
-        </div>
+        </Notice>
       </template>
     </PortalFrame>
   )
@@ -218,12 +218,11 @@ export function Summary({
 }
 const errorText = (p: Page, e: FieldError) => p.t.errors[e.field]?.[e.code] ?? p.v.t.required
 
-export function Problem({ text }: { text: string }): ReactElement {
+export function Problem({ lang, text }: { lang: CoreLang; text: string }): ReactElement {
   return (
-    <div className="notice notice--danger" role="alert">
-      <Icon name="alert" />
+    <Notice lang={lang} kind="error" role="alert">
       <p>{text}</p>
-    </div>
+    </Notice>
   )
 }
 
@@ -291,10 +290,9 @@ export function PortalHomePage({
         <a href={portalPaths.portal.addPerson(lang)}>{t.addPerson}</a>
       </p>
       {open === null ? (
-        <p className="notice">
-          <Icon name="info" />
-          <span>{vm.allArchived === true ? t.allArchived : t.noPerson}</span>
-        </p>
+        <Notice line lang={lang}>
+          {vm.allArchived === true ? t.allArchived : t.noPerson}
+        </Notice>
       ) : (
         <div className="pgrid">
           <div className="stack">
@@ -544,12 +542,9 @@ export function PortalVisitsPage({
                     <span>{reasonName(p, x)}</span>
                   </p>
                   {x.cancellable ? null : (
-                    <p className="notice">
-                      <Icon name="info" />
-                      <span>
-                        {t.tooLate} <OfficeTel ctx={ctx} />
-                      </span>
-                    </p>
+                    <Notice line lang={lang}>
+                      {t.tooLate} <OfficeTel ctx={ctx} />
+                    </Notice>
                   )}
                 </div>
                 <div className="row__act">
@@ -629,12 +624,9 @@ export function PortalCancelPage({
       </h1>
       {vm.problem === 'too_late' || !vm.visit.cancellable ? (
         <>
-          <p className="notice" role="alert">
-            <Icon name="info" />
-            <span>
-              {t.tooLate} <OfficeTel ctx={ctx} />
-            </span>
-          </p>
+          <Notice line lang={lang} role="status">
+            {t.tooLate} <OfficeTel ctx={ctx} />
+          </Notice>
           <div className="btn-row">
             <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>
               {t.keep}
@@ -656,7 +648,7 @@ export function PortalCancelPage({
           </p>
           <p>{t.cancelOpens}</p>
           <div className="btn-row">
-            <button className="btn btn--danger" type="submit">
+            <button className="btn" type="submit">
               {t.cancelDo}
             </button>
             <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>
@@ -727,13 +719,10 @@ export function PortalDetailsPage({
     <Frame p={p} vm={vm} section="details" back="details">
       <h1>{heading(p, vm, t.detailsHeading)}</h1>
       {vm.waiting === null ? null : (
-        <p className="notice" role="status">
-          <Icon name="info" />
-          <span>
-            <b>{t.waiting}</b> {v.dayWithYear(tehranDate(vm.waiting.at))}.{' '}
-            {portalDict(lang).notices.change_sent}
-          </span>
-        </p>
+        <Notice line lang={lang} role="status">
+          <b>{t.waiting}</b> {v.dayWithYear(tehranDate(vm.waiting.at))}.{' '}
+          {portalDict(lang).notices.change_sent}
+        </Notice>
       )}
       {vm.open === null ? null : (
         <dl className="kv narrow">
@@ -896,7 +885,7 @@ function Field({
       )}
       {e === undefined ? null : (
         <p className="error" id={`${id}-e`}>
-          <Icon name="alert" />
+          <Icon name="stop" />
           {errorText(p, e)}
         </p>
       )}
@@ -1009,7 +998,7 @@ function Birth({ p, f, required }: { p: Page; f: F; required: boolean }): ReactE
       </div>
       {e === undefined ? null : (
         <p className="error" id={`${id}-e`}>
-          <Icon name="alert" />
+          <Icon name="stop" />
           {errorText(p, e)}
         </p>
       )}
@@ -1084,7 +1073,9 @@ export function PortalChangePage({
   return (
     <Frame p={p} vm={vm} section="details" back="details">
       <h1>{heading(p, vm, t.changeHeading)}</h1>
-      {vm.form.problem === null ? null : <Problem text={t.changeProblems[vm.form.problem]} />}
+      {vm.form.problem === null ? null : (
+        <Problem lang={lang} text={t.changeProblems[vm.form.problem]} />
+      )}
       <form
         data-account=""
         className="form"
@@ -1201,7 +1192,9 @@ export function PortalAddPersonPage({
   return (
     <Frame p={p} vm={vm} section="home" back="home">
       <h1>{t.addHeading}</h1>
-      {vm.form.problem === null ? null : <Problem text={t.addProblems[vm.form.problem]} />}
+      {vm.form.problem === null ? null : (
+        <Problem lang={lang} text={t.addProblems[vm.form.problem]} />
+      )}
       <form
         data-account=""
         className="form"
@@ -1245,7 +1238,7 @@ export function PortalAddPersonPage({
           </div>
           {relErr === undefined ? null : (
             <p className="error" id="a-rel-e">
-              <Icon name="alert" />
+              <Icon name="stop" />
               {errorText(p, relErr)}
             </p>
           )}

@@ -5,6 +5,10 @@
 :root {
   --danger: #8e1a22;
   --danger-wash: #f9e3de;
+  --info: #2c5372;
+  --info-wash: #dde7f0;
+  --warn: #7a5200;
+  --warn-wash: #fbe8bf;
   --s1: 4px;
   --s2: 8px;
   --s3: 12px;
@@ -27,14 +31,14 @@ h1 {
   width: 100%;
 }
 .btn--quiet {
-  background: none;
-  color: var(--crimson-deep);
-  border-color: transparent;
+  background: var(--sheet);
+  color: var(--ink);
+  border-color: var(--rule);
   padding-inline: 12px;
-  text-decoration: underline;
 }
 .btn--danger {
   background: var(--danger);
+  color: #fff;
 }
 .btn[aria-disabled='true'],
 .btn:disabled {
@@ -235,22 +239,22 @@ h1 {
   fill: var(--ink);
 }
 .map .north__a {
-  fill: var(--crimson);
+  fill: var(--leaf-700);
   stroke: var(--ink);
   stroke-width: 1.7;
   stroke-linejoin: round;
 }
 .map .pin {
-  fill: var(--crimson);
+  fill: var(--leaf-900);
   stroke: var(--sheet);
   stroke-width: 2;
 }
 .map .pin-dot {
-  fill: var(--sheet);
+  fill: var(--ochre);
 }
 .map .bldg {
-  fill: var(--rose-wash);
-  stroke: var(--crimson-deep);
+  fill: var(--leaf-wash);
+  stroke: var(--leaf-700);
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
 }
@@ -293,6 +297,8 @@ h1 {
 .field {
   display: grid;
   gap: 8px;
+  /* (cr-11-T9, bug cr-11-2) Laid out from the top: a field beside a taller one keeps its rows. */
+  align-content: start;
 }
 .label,
 legend.label {
@@ -346,25 +352,99 @@ textarea.input {
 .input[aria-invalid='true'] {
   border-color: var(--danger);
   border-width: 2px;
-  background: var(--danger-wash);
+  background-color: var(--danger-wash);
 }
+/* (cr-11-T9, DS-98, DS-152) One select, native: the closed control is an input with the icon set's
+   chevron at its end, drawn as two strokes in the text's colour (the pages' policy allows no image
+   from a data: address, and the strokes cost no request). States set background-color only, so the
+   chevron stays in every one of them. Phones, Safari and Firefox open the system's own list. */
 select.input {
   appearance: none;
   -webkit-appearance: none;
   background-image:
-    linear-gradient(45deg, transparent 50%, var(--ink) 50%),
-    linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-  background-size: 6px 6px;
+    linear-gradient(
+      to top right,
+      transparent calc(50% - 0.9px),
+      currentColor calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.9px)
+    ),
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.9px),
+      currentColor calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.9px)
+    );
+  background-size: 6.5px 6.5px;
   background-repeat: no-repeat;
+  /* A background has no logical side: the end edge is the right here and the left below. */
   background-position:
-    calc(100% - 20px) 55%,
-    calc(100% - 14px) 55%;
-  padding-inline-end: 2.5rem;
+    right 21.5px center,
+    right 15.5px center;
+  padding-inline-end: 2.75rem;
+  cursor: pointer;
+  text-overflow: ellipsis;
 }
 [dir='rtl'] select.input {
   background-position:
-    14px 55%,
-    20px 55%;
+    left 15.5px center,
+    left 21.5px center;
+}
+.input:disabled {
+  background-color: var(--cream-2);
+  border-color: var(--edge);
+  color: var(--ink-2);
+  opacity: 1;
+  cursor: not-allowed;
+}
+/* Where the browser lets its own list be styled (Chromium): the same edge and corner, 44 px options,
+   the chosen one told by weight, ground and tick. A list longer than the window shows a thin bar and
+   does not move the page behind it. */
+@supports (appearance: base-select) {
+  select.input,
+  select.input::picker(select) {
+    appearance: base-select;
+  }
+  select.input::picker(select) {
+    margin-block: 6px;
+    padding: 6px;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r);
+    background: var(--sheet);
+    color: var(--ink);
+    box-shadow: var(--shadow-2);
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge) transparent;
+    overscroll-behavior: contain;
+  }
+  select.input::picker-icon {
+    display: none;
+  }
+  select.input option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    line-height: 1.5;
+  }
+  select.input option:is(:hover, :focus-visible) {
+    background: var(--cream-2);
+    outline: none;
+  }
+  select.input option:checked {
+    background: var(--chosen);
+    font-weight: 700;
+  }
+  select.input option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--action);
+  }
+  select.input option:focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: -2px;
+  }
 }
 .error {
   display: flex;
@@ -433,7 +513,7 @@ select.input {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--crimson);
+  background: var(--action);
   transform: scale(0);
   transition: transform 180ms var(--ease-out);
 }
@@ -448,22 +528,22 @@ select.input {
   margin-top: -2px;
 }
 .choice input:checked {
-  border-color: var(--crimson);
+  border-color: var(--action);
   border-width: 2px;
 }
 .choice input:checked::after {
   transform: scale(1);
 }
 .choice input[type='checkbox']:checked {
-  background: var(--crimson);
+  background: var(--action);
 }
 .choice input[type='checkbox']:checked::after {
   transform: rotate(45deg) scale(1);
 }
 .choice:has(input:checked) {
-  border-color: var(--crimson);
-  box-shadow: inset 0 0 0 0.5px var(--crimson);
-  background: var(--rose-wash);
+  border-color: var(--chosen-edge);
+  box-shadow: inset 0 0 0 0.5px var(--chosen-edge);
+  background: var(--chosen);
   font-weight: 700;
 }
 .choice:has(input:focus-visible) {
@@ -495,7 +575,7 @@ select.input {
 }
 @media (hover: hover) and (pointer: fine) {
   .choice:not(.choice--plain):hover {
-    border-color: var(--crimson);
+    border-color: var(--action);
   }
 }
 .errsum {
@@ -514,12 +594,84 @@ select.input {
   display: inline-block;
   padding-block: 2px;
 }
+/* (cr-11-T117; design-spec "Messages (cr-11-59)", brand.md section 4) One message box with four
+   kinds, components/notice.tsx: its own ground, edge and icon outline each, the words always in
+   ink. Blue is information and nothing else; red an error, the allergy line and the last step of
+   merging; no box is ever solid ochre. */
+.notice {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--info-wash);
+  border: 1.5px solid var(--info);
+  line-height: 1.7;
+}
+/* a long word or number breaks rather than push the page sideways at 200% text (DS-52) */
+.notice > :not(.icon, .vh) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notice > .icon {
+  margin-block-start: 0.25em;
+  color: var(--info);
+  flex: none;
+}
+.notice--ok {
+  background: var(--leaf-wash);
+  border-color: var(--leaf-700);
+}
+.notice--ok > .icon {
+  color: var(--leaf-700);
+}
+.notice--warn {
+  background: var(--warn-wash);
+  border-color: var(--warn);
+}
+.notice--warn > .icon {
+  color: var(--warn);
+}
 .notice--danger {
   background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
+  border-color: var(--danger);
 }
-.notice--danger .icon {
+.notice--danger > .icon {
   color: var(--danger);
+}
+/* a message beside a control: small bold words in the kind's own colour */
+.say {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  margin: 0;
+  font-size: var(--t-small);
+  font-weight: 700;
+  line-height: 1.7;
+  color: var(--info);
+}
+.say .icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  margin-block-start: 0.3em;
+}
+.say--ok {
+  color: var(--leaf-700);
+}
+.say--warn {
+  color: var(--warn);
+}
+@media (forced-colors: active) {
+  .notice,
+  .errsum {
+    border: 2px solid CanvasText;
+  }
+  .notice > .icon,
+  .say .icon,
+  .error .icon,
+  .errsum .icon {
+    color: CanvasText;
+  }
 }
 .notice a,
 .privacy-note a,

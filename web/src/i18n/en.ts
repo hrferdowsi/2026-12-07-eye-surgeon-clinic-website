@@ -6,6 +6,12 @@ import type { Dict } from './types.js'
 export const en: Dict = {
   dir: 'ltr',
   listSep: ', ',
+  messageKind: {
+    information: 'Information:',
+    success: 'Done:',
+    warning: 'Warning:',
+    error: 'Error:',
+  },
   and: ' and ',
   skip: 'Skip to the page content',
   siteSections: 'Site sections',

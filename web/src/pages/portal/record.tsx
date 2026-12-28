@@ -108,7 +108,7 @@ export function PortalRecordPage({
             </p>
             {textError === undefined ? null : (
               <p className="error" id="r-text-e">
-                <Icon name="alert" />
+                <Icon name="stop" />
                 {t.errors.text?.[textError.code] ?? v.t.required}
               </p>
             )}
