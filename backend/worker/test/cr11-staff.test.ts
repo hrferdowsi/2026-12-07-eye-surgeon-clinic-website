@@ -169,13 +169,15 @@ describe('cr-11-T14: correcting a booking or a request', () => {
 
     const res = await s.post(`/staff/requests/${String(id)}/edit/`, { ...NAME, ...IRAN, note: '' })
     expect(res.statusCode).toBe(303)
-    expect(await row<Stored>(s.db, `SELECT * FROM request WHERE id = ${String(id)}`)).toMatchObject({
-      name: 'علی رضایی',
-      first_name: 'علی',
-      last_name_en: 'Rezaei',
-      name_check: 0,
-      phone_cc: '98',
-    })
+    expect(await row<Stored>(s.db, `SELECT * FROM request WHERE id = ${String(id)}`)).toMatchObject(
+      {
+        name: 'علی رضایی',
+        first_name: 'علی',
+        last_name_en: 'Rezaei',
+        name_check: 0,
+        phone_cc: '98',
+      },
+    )
   })
 
   it('a booking: a new body writes the pair; an old body keeps the split only while the name stands', async () => {

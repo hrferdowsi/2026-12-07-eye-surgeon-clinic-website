@@ -13,7 +13,7 @@ const IRAN = { tel: '0912 000 0011', tel_country: 'IR', tel_cc: '98', tel_was: '
 const OMAN = { tel: '9000 0011', tel_country: 'OM', tel_cc: '968', tel_was: 'IR' }
 
 /** A body as the cr-11 page sends it: the old one without its `name` and `tel`. */
-function fresh<T extends { name: string; tel?: string }>(old: T, over: Record<string, string>) {
+function fresh(old: object, over: Record<string, string>) {
   const rest: Record<string, unknown> = { ...old }
   delete rest.name
   delete rest.tel
@@ -106,7 +106,7 @@ describe('cr-11-T12: names, phones and email on the public forms', () => {
       whom: 'doctor',
       reason: 'eyelids',
     })
-    const arabic = { first: 'أمينة', last: 'الطائي', first_en: '', last_en: '' }
+    const arabic = { first: 'أم\u064Aنة', last: 'الطائ\u064A', first_en: '', last_en: '' }
     expect((await post(t.app, '/ar/abroad/request/', abroad(arabic))).statusCode).toBe(303)
     expect(await stored(t.db, 'request')).toMatchObject({
       // The shared name rule writes the Persian yeh for the Arabic one.

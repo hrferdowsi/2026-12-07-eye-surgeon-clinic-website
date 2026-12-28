@@ -109,9 +109,9 @@ describe('cr-11-T15: staff records', () => {
     })
   })
 
-  it('BA-116: «امینه الطایی» finds «أمينة الطائي», and the same name with another phone is listed as similar', async () => {
+  it('BA-116: «امینه الطایی» finds «أم\u064Aنة الطائ\u064A», and the same name with another phone is listed as similar', async () => {
     const s = await portalAs(d1(), 'assistant')
-    const first = { first: 'أمينة', last: 'الطائي', ...IRAN, ...CONSENT }
+    const first = { first: 'أم\u064Aنة', last: 'الطائ\u064A', ...IRAN, ...CONSENT }
     expect((await s.post('/staff/patients/new/', first)).statusCode).toBe(303)
     await s.post('/staff/find/', { q: 'امینه الطایی' })
     expect(staffVm(s.calls, 'staff.find').patients).toHaveLength(1)
@@ -139,7 +139,13 @@ describe('cr-11-T15: sign-up and add a person', () => {
         headers: { 'content-type': FORM, ...SAME },
         payload: encode(body),
       })
-    const bad = await signUp({ ...NAME, ...IRAN, tel_country: 'other', tel_cc: '999', consent: 'on' })
+    const bad = await signUp({
+      ...NAME,
+      ...IRAN,
+      tel_country: 'other',
+      tel_cc: '999',
+      consent: 'on',
+    })
     expect(bad.statusCode).toBe(422)
     expect((await signUp({ ...NAME, ...IRAN, consent: 'on' })).statusCode).toBe(200)
     expect(await newest(t.db)).toMatchObject({

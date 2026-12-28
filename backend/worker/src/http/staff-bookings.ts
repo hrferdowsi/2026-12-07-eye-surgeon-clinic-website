@@ -103,7 +103,9 @@ function withRecord(body: FormBody, record: PatientRow): FormBody {
   const values = recordValues(record)
   const paired = body.first !== undefined || body.last !== undefined
   const filled: Record<string, string | readonly string[] | undefined> = { ...body }
-  for (const key of paired ? (['first', 'last', 'first_en', 'last_en'] as const) : (['name'] as const)) {
+  for (const key of paired
+    ? (['first', 'last', 'first_en', 'last_en'] as const)
+    : (['name'] as const)) {
     filled[key] = one(body, key) || values[key]
   }
   if (one(body, 'tel') === '') {

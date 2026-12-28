@@ -153,8 +153,7 @@ export interface NewPatientRow extends PatientFields {
 
 /** (cr-11, Q2) The code beside each of the record's numbers, written in the same statement. */
 const CODE_COLUMNS = ['mobile_cc', 'landline_cc', 'em_tel_cc'] as const
-const codes = (f: PatientFields): (string | null)[] =>
-  [f.mobile, f.landline, f.em_tel].map(codeOf)
+const codes = (f: PatientFields): (string | null)[] => [f.mobile, f.landline, f.em_tel].map(codeOf)
 
 /** The insert of a record and of its number, for one batch: `RETURNING id`, then the number
  *  issued to `last_insert_rowid()`. A number already issued fails the batch on the primary key of

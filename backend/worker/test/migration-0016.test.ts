@@ -119,11 +119,7 @@ describe('cr-11-T43: earlier versions (D37, D51)', () => {
     await erase(1, 'all')
     for (const [type, id] of ENTRIES) {
       await expect(
-        run(
-          "UPDATE entry_version SET text = '' WHERE entry_type = ?1 AND entry_id = ?2",
-          type,
-          id,
-        ),
+        run("UPDATE entry_version SET text = '' WHERE entry_type = ?1 AND entry_id = ?2", type, id),
       ).rejects.toThrow(/append-only/)
     }
   })

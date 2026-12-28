@@ -282,8 +282,7 @@ export async function cancelByStaffBatch(
 const splitSet = (from: number): string =>
   ['first_name', 'last_name', 'first_name_en', 'last_name_en']
     .map(
-      (c, i) =>
-        `${c} = coalesce(?${String(from + i)}, CASE WHEN name = ?2 THEN ${c} ELSE '' END)`,
+      (c, i) => `${c} = coalesce(?${String(from + i)}, CASE WHEN name = ?2 THEN ${c} ELSE '' END)`,
     )
     .concat('name_check = 0')
     .join(', ')

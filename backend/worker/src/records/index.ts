@@ -164,11 +164,10 @@ export function ageOn(birth: string | null, today: string): number | null {
 
 /** The emergency contact's two names; a row written before them is split at the last space, one
  *  word being the first name, as migration 0015 does. */
-export function emergencyNames(p: {
-  em_name: string
-  em_first: string
-  em_last: string
-}): { first: string; last: string } {
+export function emergencyNames(p: { em_name: string; em_first: string; em_last: string }): {
+  first: string
+  last: string
+} {
   if (p.em_first !== '') return { first: p.em_first, last: p.em_last }
   const name = p.em_name.trim()
   const at = name.lastIndexOf(' ')

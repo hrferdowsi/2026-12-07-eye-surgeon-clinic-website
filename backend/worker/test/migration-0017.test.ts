@@ -8,7 +8,9 @@ import type { D1Database, D1Value } from '../src/bindings.js'
 import { MIGRATIONS, localD1, statementsOf, type LocalD1 } from './helpers/d1.js'
 import { rows } from './helpers/forms.js'
 
-const statements = statementsOf(readFileSync(join(MIGRATIONS, '0017_switches_openings.sql'), 'utf8'))
+const statements = statementsOf(
+  readFileSync(join(MIGRATIONS, '0017_switches_openings.sql'), 'utf8'),
+)
 
 /** The words of @clinic/shared: the type check fails when one is missing here or does not exist. */
 const WORDS: Record<PortalNotice | AnyCr11Notice, true> = {
