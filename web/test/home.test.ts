@@ -102,7 +102,7 @@ describe('home page and layout', () => {
     expect(html).toContain('<g class="mv">')
   })
 
-  it('R6: the identity switches remove the sprig, strings and mark', () => {
+  it('R6: the identity switches remove the sprig and mark', () => {
     const config = testConfig('sample')
     const off = {
       ...config,
@@ -117,11 +117,8 @@ describe('home page and layout', () => {
     }
     const html = renderToStaticMarkup(createElement(HomePage, { ctx }))
     expect(html).not.toContain('class="branch"')
-    // (cr-10-6) The strings, with the personal note, are on the about page only.
-    const about = (c: SiteConfig) =>
-      renderToStaticMarkup(createElement(AboutPage, { ctx: { ...ctx, config: c } }))
-    expect(about(config)).toContain('class="strings"')
-    expect(about(off)).not.toContain('class="strings"')
+    // (cr-11-71, DS-181) The strings left with the old about page: they are on no page.
+    expect(html).not.toContain('class="strings"')
     expect(html).not.toContain('class="mark"')
     expect(html).not.toContain('h-read')
   })

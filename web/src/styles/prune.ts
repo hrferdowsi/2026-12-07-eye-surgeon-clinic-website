@@ -74,7 +74,7 @@ export function pruneStylesheet(css: string, has: (className: string) => boolean
   const named = kept.replace(
     /@keyframes ([\w-]+)\s*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}\n?/g,
     (rule, name: string) =>
-      kept.replace(rule, '').match(new RegExp(`(?<![\\w-])${name}(?![\\w-])`)) === null ? '' : rule,
+      new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(kept.replace(rule, '')) ? rule : '',
   )
   // A block that held keyframes only is empty now.
   return keep(named, () => true)

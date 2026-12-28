@@ -1,6 +1,6 @@
 // W4: the reading pages in a browser: page checks on every type in both languages, with the
 // minimum age unset (`sample`) and set (`filled`); T2's first screen; the sticky visit panel; R9a.
-import { readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { testConfig } from '@clinic/shared/fixtures'
@@ -28,7 +28,10 @@ const TYPES = [
   { type: 'article', path: FIRST_ARTICLE },
   { type: 'articles', path: 'articles/' },
   { type: 'questions', path: 'questions/' },
-  { type: 'other-cities', path: 'other-cities/' },
+  // (cr-11-T29) from the day its words are in content/ (cr-11-T32); the same template as questions
+  ...(existsSync(join(REAL_CONTENT, 'en', 'pages', 'other-cities.md'))
+    ? [{ type: 'other-cities', path: 'other-cities/' } as const]
+    : []),
   { type: 'privacy', path: 'privacy/' },
   { type: 'about', path: 'about/' },
   { type: 'office', path: 'office/' },

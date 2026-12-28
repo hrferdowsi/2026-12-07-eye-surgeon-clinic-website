@@ -1,5 +1,5 @@
 // cr-5-T2 and cr-5-T3 (MK-30, MK-31, DS-45 to DS-47, D31): the user's photograph 1 in the theatre
-// print and photograph 2 in the about page's "Where he sees patients", built from the delivered
+// print and photograph 2 on the office page, built from the delivered
 // configuration and the real content: where each is referenced, its markup in four languages, and
 // the home byte total counting the print's 640 px AVIF.
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
@@ -14,9 +14,7 @@ import { buildSite, type BuildResult } from '../src/build/build.js'
 import { readAreas, readArticles } from '../src/build/content.js'
 import { dict } from '../src/i18n/index.js'
 import { EXAM, EXAM_ENTRY, PORTRAIT, THEATRE } from '../src/images/manifest.js'
-import { processImage, type ImageSet } from '../src/images/pipeline.js'
 import { PublicDir } from '../src/build/assets.js'
-import { AboutPage } from '../src/pages/about.js'
 import { OFFICE_EXAM_SIZES, OfficePage } from '../src/pages/office.js'
 import { REAL_CONTENT, sampleFixtureContent } from './support/content-fixture.js'
 
@@ -72,11 +70,11 @@ const ogImage = (page: string) =>
     .join('\n')
 
 describe('cr-5-T3: the examination photograph (MK-31, DS-46, DS-47)', () => {
-  it('MK-31, BA-37 (cr-6-T2): files of `exam` are referenced by exactly the four about and the four office pages, and by no sharing image, og:image or JSON-LD', () => {
+  it('MK-31, BA-37 (cr-11-72): files of `exam` are referenced by exactly the four office pages, and by no sharing image, og:image or JSON-LD', () => {
     const using = publicPages()
       .filter((p) => html(p).includes(`/assets/${EXAM}-`))
       .sort()
-    expect(using).toEqual(LANGS.flatMap((l) => [paths.about(l), paths.office(l)]).sort())
+    expect(using).toEqual(LANGS.map((l) => paths.office(l)).sort())
     for (const p of publicPages()) {
       const page = html(p)
       expect(jsonLd(page), p).not.toContain(`${EXAM}-`)
@@ -87,60 +85,12 @@ describe('cr-5-T3: the examination photograph (MK-31, DS-46, DS-47)', () => {
     expect(shares.some((f) => f.includes(EXAM))).toBe(false)
   })
 
-  it('DS-46: in four languages the section holds its paragraph, the office link, the figure with alt and caption, then the profile line', () => {
-    for (const lang of LANGS) {
-      const page = body(paths.about(lang))
-      const t = dict(lang)
-      const figure = figureOf(page, 'shot shot--exam')
-      const at = page.indexOf(figure)
-      // The section's own link (the header's menu links the office page too, earlier).
-      const office = page.lastIndexOf(`<p><a href="${paths.office(lang)}">`, at)
-      const heading = page.lastIndexOf('<h2>', at)
-      expect(page.slice(heading, office)).toMatch(/^<h2>[^<]+<\/h2><p>[^<]+<\/p>$/)
-      const profile = page.indexOf('<p class="social">')
-      expect(office, lang).toBeGreaterThan(-1)
-      expect(at, lang).toBeGreaterThan(office)
-      expect(profile, lang).toBeGreaterThan(at)
-      // Nothing but the office link's paragraph between the link and the figure.
-      expect(page.slice(office, at)).toMatch(/^<p><a href="[^"]+">[^<]+<\/a><\/p>$/)
-      expect(figure).toContain(`alt="${attr(t.photo.exam.alt(name(lang)))}"`)
-      expect(figure).toContain(`<figcaption>${t.photo.exam.caption}</figcaption>`)
-      expect(figure).not.toContain('<a ')
-      const img = /<img [^>]*>/.exec(figure)?.[0] ?? ''
-      expect(img).toContain('loading="lazy"')
-      expect(img).toContain('width="640" height="480"')
-      expect(img).toMatch(/srcSet="[^"]* 640w, [^"]* 960w"/i)
-      expect(img).not.toContain('fetchPriority')
-    }
-  })
-
   it('DS-47: no page preloads either photograph', () => {
     for (const p of publicPages()) {
       const links = (html(p).match(/<link rel="preload"[^>]*>/g) ?? []).join('\n')
       expect(links, p).not.toContain(`${EXAM}-`)
       expect(links, p).not.toContain('theatre-')
     }
-  })
-
-  it('DS-46: without the entry in a test build the about page draws no figure, no caption and no empty box', () => {
-    const config = testConfig('sample')
-    const content = sampleFixtureContent()
-    const render = (images: Map<string, ImageSet>) =>
-      renderToStaticMarkup(
-        createElement(AboutPage, {
-          ctx: {
-            config,
-            lang: 'en',
-            areas: readAreas(content, config, 'en'),
-            articles: readArticles(content, config, 'en'),
-            images,
-          },
-        }),
-      )
-    const out = render(new Map())
-    expect(out).not.toContain('shot--exam')
-    expect(out).not.toContain(dict('en').photo.exam.caption)
-    expect(out).not.toContain('<figure class="shot')
   })
 
   it('MK-31: the alt text names the doctor and the caption names no place, in four languages', () => {
@@ -225,13 +175,16 @@ describe('cr-5-T2: the theatre print (MK-30, DS-45, DS-47, D31)', () => {
     for (const lang of LANGS) {
       const t = dict(lang).home
       for (const p of [paths.home(lang), paths.about(lang)]) {
-        const figure = figureOf(body(p), 'snap')
+        const figure = figureOf(body(p), p === paths.home(lang) ? 'snap' : 'plate plate--theatre')
         expect(figure, p).toContain(`alt="${attr(t.theatreAlt(name(lang)))}"`)
         expect(figure, p).not.toContain('<figcaption')
         const img = /<img [^>]*>/.exec(figure)?.[0] ?? ''
         expect(img, p).toContain('loading="lazy"')
         expect(img, p).toContain('width="320" height="400"')
         expect(img, p).toMatch(/srcSet="[^"]* 320w, [^"]* 640w"/i)
+        expect(body(p).split('/assets/theatre-').length, p).toBe(
+          figure.split('/assets/theatre-').length,
+        )
       }
     }
     const using = publicPages()

@@ -124,7 +124,8 @@ export const PAGE_TEXT: Record<Lang, PageText> = {
     office: (name) => `مطب ${name} | نشانی، ساعت کار و مسیر، تهران`,
     homeDescription: (name, role) =>
       `${name}، ${role}: جراحی چشم، پلک و حدقه، فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت. نوبت خود را آنلاین بگیرید.`,
-    aboutDescription: (name) => `آموزش، سمت‌ها و بیمارستان‌های ${name}.`,
+    aboutDescription: (name, years) =>
+      `زندگی و کار ${name}، جراح چشم: تحصیل در اصفهان، فلوشیپ در تهران و بیش از ${years} سال در پزشکی.`,
     officeDescription: (name) => `نشانی، تلفن، روزها و ساعت‌ها، نقشه و مسیر مطب ${name}.`,
     clinicName: (name) => `مطب ${name}`,
   },
@@ -133,7 +134,8 @@ export const PAGE_TEXT: Record<Lang, PageText> = {
     office: (name) => `Office of ${name} | Address, hours and directions, Tehran, Iran`,
     homeDescription: (name, role) =>
       `${name}, ${role.toLowerCase()}: eye, eyelid and eye socket surgery; strabismus subspecialist; LASIK and cataract surgeon. Book a visit here.`,
-    aboutDescription: (name) => `Training, positions and hospitals of ${name}.`,
+    aboutDescription: (name, years) =>
+      `Life and work of ${name}, eye surgeon: training in Isfahan, a fellowship in Tehran, over ${years} years in medicine.`,
     officeDescription: (name) =>
       `Address, phone numbers, days and hours, map and directions for the office of ${name}.`,
     clinicName: (name) => `Office of ${name}`,
@@ -258,6 +260,11 @@ export function structuredData(
       geo,
       openingHoursSpecification: hours,
       location: { '@id': ids.office },
+      // (cr-11-46, BA-131) The one hospital he works at now, and the areas by name; no `alumniOf`.
+      ...(d.hospital_now === null
+        ? {}
+        : { hospitalAffiliation: { '@type': 'Hospital', name: d.hospital_now[lang] } }),
+      ...(services.length === 0 ? {} : { knowsAbout: services.map((s) => s.name) }),
       ...available,
       ...(portrait === null ? {} : { image: absolute(config, portrait) }),
       ...(config.sameAs.length === 0 ? {} : { sameAs: config.sameAs }),

@@ -1,5 +1,5 @@
 // The drawings (design-spec "Icons and drawings"), ported from design/src/build.mjs: the eye
-// sketches of the areas, the creeper sprig, the setar strings and the eye mark. All decorative.
+// sketches of the areas, the creeper sprig and the eye mark. All decorative.
 // The per-element values of the mockups (--from, --i) are classes here (.mv, .leaf.i0 to .i7).
 import type { ReactElement } from 'react'
 
@@ -159,24 +159,6 @@ export function Branch(): ReactElement {
         >
           <path className={`leaf c${String(c)} i${String(i)}`} d={LEAF} />
         </g>
-      ))}
-    </svg>
-  )
-}
-
-/** The setar strings, plucked once by site.js (Motion 14). */
-export function Strings(): ReactElement {
-  return (
-    <svg
-      className="strings"
-      data-in=""
-      viewBox="0 0 400 44"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {[8, 18, 28, 38].map((y) => (
-        <path key={y} d={`M0,${String(y)} Q200,${String(y - 12)} 400,${String(y)}`} />
       ))}
     </svg>
   )
