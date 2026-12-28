@@ -276,7 +276,15 @@ const fa: Admin2Dict = {
     why: 'اگر انجام نمی‌دهید، دلیل (بیمار آن را می‌بیند)',
     approve: 'تأیید: مشخصات تغییر کند',
     decline: 'انجام نشود',
-    fields: { tel: 'شمارهٔ موبایل', email: 'ایمیل' },
+    fields: {
+      tel: 'شمارهٔ موبایل',
+      email: 'ایمیل',
+      first_en: 'نام به انگلیسی',
+      last_en: 'نام خانوادگی به انگلیسی',
+      // (proposal)
+      em_first: 'تماس ضروری: نام',
+      em_last: 'تماس ضروری: نام خانوادگی',
+    },
   },
   merge: {
     title: 'یکی کردن دو پرونده',
@@ -596,7 +604,15 @@ const en: Admin2Dict = {
     why: 'If you decline, the reason (the patient sees it)',
     approve: 'Approve: change the details',
     decline: 'Decline',
-    fields: { tel: 'Mobile number', email: 'Email' },
+    fields: {
+      tel: 'Mobile number',
+      email: 'Email',
+      first_en: 'First name in English',
+      last_en: 'Last name in English',
+      // (proposal)
+      em_first: 'Emergency contact: first name',
+      em_last: 'Emergency contact: last name',
+    },
   },
   merge: {
     title: 'Merge two records',
