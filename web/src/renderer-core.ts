@@ -7,8 +7,10 @@ import {
   paths,
   type BuildManifest,
   type CoreLang,
+  type Cr11Renderer,
   type ErrorVM,
   type Lang,
+  type PortalChromeVM,
   type PortalRenderer,
   type Renderer,
   type SiteConfig,
@@ -22,6 +24,7 @@ import {
   type StaffWeekVM,
 } from '@clinic/shared/core'
 import { createElement, type ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { RenderData } from './render-data.js'
 import type { PageContext } from './components/context.js'
 import type { FooterPlace } from './components/footer.js'
@@ -90,6 +93,12 @@ import { adminDict } from './i18n/admin.js'
 import { admin2Dict } from './i18n/admin-2.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
+import {
+  CR11_PLACES,
+  PlaceholderPage,
+  PlaceholderPiece,
+  type Cr11Page,
+} from './pages/portal/placeholder.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
@@ -112,7 +121,9 @@ export interface StaffPagesRenderer {
   week(vm: WithChrome<StaffWeekVM>): string
 }
 /** What web/ gives the server: the contract's renderers, the staff ones widened (above). */
-export type WebRenderer = Omit<Renderer, 'staff'> & PortalRenderer & { staff: StaffPagesRenderer }
+export type WebRenderer = Omit<Renderer, 'staff'> &
+  PortalRenderer &
+  Cr11Renderer & { staff: StaffPagesRenderer }
 
 export interface RendererInputs {
   /** OUT_DIR/manifest.json, parsed: the served asset paths. */
@@ -268,7 +279,6 @@ export function createRendererFrom({
    *  "The patient page"). */
   const portalTitle = (lang: CoreLang, pick: (t: PortalDict) => string): string =>
     pick(portalDict(lang))
-  /** A page a later cr-8 task builds: the chrome, its heading and an empty main region. */
   const otp: PortalRenderer['account']['oneTimePassword'] = (vm) =>
     portalPage(
       vm.lang,
@@ -277,8 +287,20 @@ export function createRendererFrom({
       { session: vm.chrome !== null, account: true },
     )
 
+  /** (cr-11, item 9) A page a later cr-11 task builds: no name or number in its title. */
+  const later =
+    (page: Cr11Page) =>
+    (vm: { chrome: PortalChromeVM }): string =>
+      portalPage(
+        vm.chrome.lang,
+        CR11_PLACES[page].heading[vm.chrome.lang],
+        (ctx) => createElement(PlaceholderPage, { ctx, chrome: vm.chrome, page }),
+        { session: true, account: false },
+      )
+
   return {
     account: {
+      profile: later('profile'),
       signIn: (vm) =>
         portalPage(
           vm.lang,
@@ -375,6 +397,12 @@ export function createRendererFrom({
         ),
     },
     staffPortal: {
+      home: later('home'),
+      suggest: (vm) => renderToStaticMarkup(createElement(PlaceholderPiece, { lang: vm.lang })),
+      linkLogin: later('linkLogin'),
+      newMessage: later('newMessage'),
+      switches: later('switches'),
+      switchConfirm: later('switchConfirm'),
       link: (vm) =>
         staffDoc(
           vm.chrome,
@@ -451,6 +479,10 @@ export function createRendererFrom({
         ),
     },
     admin: {
+      profile: later('adminProfile'),
+      erase: later('erase'),
+      sealed: later('sealed'),
+      sealedRecord: later('sealedRecord'),
       // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
       home: (vm) =>
         staffDoc(
@@ -576,6 +608,12 @@ export function createRendererFrom({
       ),
     error,
     staff: {
+      days: later('days'),
+      closeDay: later('closeDay'),
+      openDay: later('openDay'),
+      unlink: later('unlink'),
+      move: later('move'),
+      hours: later('hours'),
       signIn: (vm) =>
         staffPage(
           t.signIn.heading,

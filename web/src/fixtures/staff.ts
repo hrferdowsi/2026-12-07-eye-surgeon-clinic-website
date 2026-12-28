@@ -35,7 +35,7 @@ import {
   type VisitStatus,
 } from '@clinic/shared/core'
 import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
-import type { WebRenderer } from '../renderer-core.js'
+import type { StaffPagesRenderer, WebRenderer } from '../renderer-core.js'
 import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
 import { adminStates2 } from './admin-2.js'
 import { portalChrome } from './portal.js'
@@ -44,13 +44,13 @@ import { fixtureWeeks } from './weeks.js'
 export interface StaffState {
   id: string
   label: string
-  render: (r: Pick<WebRenderer, 'staff'>) => string
+  render: (r: { staff: StaffPagesRenderer }) => string
 }
 /** (cr-8-T15a) A portal staff state may use the cr-8 staff renderers too. */
 export interface PortalStaffState {
   id: string
   label: string
-  render: (r: Pick<WebRenderer, 'staff' | 'staffPortal' | 'admin'>) => string
+  render: (r: { staff: StaffPagesRenderer } & Pick<WebRenderer, 'staffPortal' | 'admin'>) => string
 }
 
 /** What a state changes in the chrome (cr-7 names; the portal chrome maps them). */
