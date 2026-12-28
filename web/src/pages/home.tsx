@@ -19,7 +19,7 @@ import {
   telHref,
   weekFromSaturday,
 } from '../format.js'
-import { coreDict, dict } from '../i18n/index.js'
+import { coreDict, dict, tellsOfDushanbe } from '../i18n/index.js'
 import { isCoreLang, keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 
@@ -337,7 +337,7 @@ function HomeSection({
     case 'areas':
       return <Areas ctx={ctx} />
     case 'dushanbe':
-      return <DushanbePanel ctx={ctx} />
+      return tellsOfDushanbe(ctx.lang) ? <DushanbePanel ctx={ctx} lang={ctx.lang} /> : null
     case 'abroad':
       return <Abroad ctx={ctx} follow={SECTIONS[ctx.lang].indexOf('abroad') === 1} />
     case 'booking':

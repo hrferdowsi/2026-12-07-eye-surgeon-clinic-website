@@ -1,9 +1,9 @@
 // English interface strings. Wording from design/mockups/*.en.html.
 import { formsEn } from './forms-en.js'
 import { readingEn } from './reading.js'
-import type { Dict } from './types.js'
+import type { Dict, DushanbeWords } from './types.js'
 
-export const en: Dict = {
+export const en: Dict & { dushanbe: DushanbeWords } = {
   dir: 'ltr',
   listSep: ', ',
   cant: {

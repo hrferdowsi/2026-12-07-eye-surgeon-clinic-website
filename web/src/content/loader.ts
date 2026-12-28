@@ -176,6 +176,16 @@ export function loadContent(contentDir: string, config: SiteConfig): Record<Lang
         source.split('\n').forEach((l, n) => {
           if (rule.wrong.test(l)) problems.push(`${name}: line ${String(n + 1)}: ${rule.message}`)
         })
+      // (cr-11-T85, cr-11-49, BA-121) No Persian page tells of his practice in Dushanbe. The guard is
+      // for content files; the Persian about page names the city from the configuration.
+      if (lang === 'fa')
+        source.split('\n').forEach((l, n) => {
+          const found = /\{\{\s*dushanbe_\w*\s*\}\}|\{#dushanbe\}|#dushanbe\b/.exec(l)
+          if (found !== null)
+            problems.push(
+              `${name}: line ${String(n + 1)}: ${found[0]}: the Persian pages do not tell of Dushanbe (BA-121)`,
+            )
+        })
       const { fm, body, problems: fmProblems } = splitFile(source, where.kind)
       const parsed = parseBody(body)
       const own = [...fmProblems, ...parsed.problems]

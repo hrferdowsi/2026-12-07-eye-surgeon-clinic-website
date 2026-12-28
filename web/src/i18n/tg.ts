@@ -7,7 +7,7 @@ import type { MapLabels } from '../components/map.js'
 import { formsTg } from './forms-tg.js'
 import type { PlacesDict } from './places.js'
 import type { KeyReadingDict } from './reading.js'
-import type { KeyDict, PageText } from './types.js'
+import type { KeyDict, PageText, DushanbeWords } from './types.js'
 
 /** (cr-2, D18) What the visible text of a link to a page that exists only in English ends with
  *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
@@ -46,7 +46,7 @@ export const readingTg: KeyReadingDict = {
   utcOffset: '(UTC+3:30)',
 }
 
-export const tg: KeyDict = {
+export const tg: KeyDict & { dushanbe: DushanbeWords } = {
   dir: 'ltr',
   listSep: ', ',
   cant: {

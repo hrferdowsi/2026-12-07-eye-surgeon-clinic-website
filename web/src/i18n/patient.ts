@@ -427,7 +427,7 @@ const en: PatientDict = {
   past: 'Past visits',
   visited: 'Visited',
   noPast: 'No visit to the office is recorded yet.',
-  cancelOpens: 'The time becomes free for another patient.', // W9
+  cancelOpens: 'The time opens for another patient.', // W9
   cancelDo: 'Cancel the visit', // W9
   keep: 'Keep the visit', // W9
   changeAsk: 'Ask to change your details',

@@ -19,7 +19,7 @@ import { BlockEl, InlineText, Prose, type ProseContext } from '../components/pro
 import { PageHead } from '../components/reading.js'
 import { requestPath } from '../components/whom.js'
 import { cityLine, formatPhoneIntl, hoursLine, telHref } from '../format.js'
-import { coreDict, dict } from '../i18n/index.js'
+import { coreDict, dict, tellsOfDushanbe, type DushanbeLang } from '../i18n/index.js'
 import { isCoreLang, keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 import { AbroadForm } from './abroad-form.js'
@@ -46,11 +46,13 @@ const holdsPhone = (b: Block): boolean =>
  *  phoning sentence as the call notice, the photograph. */
 function DushanbeSection({
   ctx,
+  lang,
   p,
   heading,
   blocks,
 }: {
   ctx: ReadingContext
+  lang: DushanbeLang
   p: ProseContext
   heading: Block
   blocks: readonly Block[]
@@ -65,21 +67,21 @@ function DushanbeSection({
         .map((b, i) => (
           <BlockEl key={i} b={b} p={p} />
         ))}
-      <DushanbeActions config={ctx.config} lang={ctx.lang} to={formTarget(ctx.lang, true)} />
+      <DushanbeActions config={ctx.config} lang={lang} to={formTarget(lang, true)} />
       {call?.t === 'p' ? (
-        <DushanbeCall config={ctx.config} lang={ctx.lang}>
+        <DushanbeCall config={ctx.config} lang={lang}>
           {parts === null ? (
             <InlineText c={call.c} p={p} />
           ) : (
             <>
               <InlineText c={parts.before} p={p} />
-              <DushanbePhone config={ctx.config} lang={ctx.lang} paren={parts.paren} />
+              <DushanbePhone config={ctx.config} lang={lang} paren={parts.paren} />
               <InlineText c={parts.after} p={p} />
             </>
           )}
         </DushanbeCall>
       ) : null}
-      <DushanbePhoto ctx={ctx} />
+      <DushanbePhoto ctx={ctx} lang={lang} />
     </section>
   )
 }
@@ -110,12 +112,23 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
           <Prose
             blocks={page.blocks}
             p={prose}
-            section={{
-              id: 'dushanbe',
-              render: (heading, blocks) => (
-                <DushanbeSection ctx={ctx} p={prose} heading={heading} blocks={blocks} />
-              ),
-            }}
+            section={
+              // (cr-11-T85, BA-121) Not on the Persian page, whose content file may not hold it.
+              tellsOfDushanbe(lang)
+                ? {
+                    id: 'dushanbe',
+                    render: (heading, blocks) => (
+                      <DushanbeSection
+                        ctx={ctx}
+                        lang={lang}
+                        p={prose}
+                        heading={heading}
+                        blocks={blocks}
+                      />
+                    ),
+                  }
+                : undefined
+            }
           />
           <section className="prose" aria-labelledby="reach">
             <h2 id="reach">{t.reading.abroadReach}</h2>
