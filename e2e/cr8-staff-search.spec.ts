@@ -34,7 +34,7 @@ const faWord = () => {
 
 async function open(page: Page, user = SEEDED.assistant) {
   await uiSignIn(page, user, SEED_PASSWORD, '/en')
-  await expect(page).toHaveURL(/\/en\/staff\/day\/$/)
+  await expect(page).toHaveURL(/\/en\/staff\/$/)
 }
 
 /** Searches from the field under the sections; with `archived`, then ticks the results page's box

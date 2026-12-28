@@ -213,8 +213,9 @@ for (const view of VIEWS) {
       const homes = [
         [SEEDED.mother, /\/portal\/$/],
         [SEEDED.mother.toUpperCase(), /\/portal\/$/],
-        [SEEDED.doctor, /\/staff\/day\/$/],
-        [SEEDED.assistant, /\/staff\/day\/$/],
+        // (cr-11, Q9) The doctor's and the assistant's home of cards.
+        [SEEDED.doctor, /\/staff\/$/],
+        [SEEDED.assistant, /\/staff\/$/],
         [SEEDED.admin, /\/staff\/admin\/$/],
       ] as const
       for (const [user, home] of homes) {

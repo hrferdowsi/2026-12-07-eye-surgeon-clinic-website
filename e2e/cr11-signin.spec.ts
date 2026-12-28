@@ -433,7 +433,7 @@ test('BA-112: with the tick off, after a failed sign-in, or for a staff login, n
   ] as const) {
     await context.clearCookies()
     await signInWith(page, '/en', user, password, true)
-    await expect(page).toHaveURL(/\/staff\/day\/$/)
+    await expect(page).toHaveURL(/\/staff\/$/)
     expect(await numberCookie(context)).toBeUndefined()
   }
   await Promise.all([desk, p.actor, s.actor].map((a) => a.close()))

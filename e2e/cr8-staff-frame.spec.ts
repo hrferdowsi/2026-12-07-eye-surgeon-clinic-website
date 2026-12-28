@@ -37,8 +37,10 @@ const ROLES = [
 /** Signs in and waits for the role's own home (the admin's is the admin section). */
 async function signedIn(page: Page, user: string, prefix = '') {
   await uiSignIn(page, user, SEED_PASSWORD, prefix)
-  const home = user === SEEDED.admin ? 'admin' : 'day'
-  await expect(page).toHaveURL(new RegExp(`${prefix}/staff/${home}/$`))
+  // (cr-11, Q9) Staff sign in to their home of cards; the day list is one step on.
+  const home = user === SEEDED.admin ? 'admin/' : ''
+  await expect(page).toHaveURL(new RegExp(`${prefix}/staff/${home}$`))
+  if (user !== SEEDED.admin) await page.goto(`${prefix}/staff/day/`)
 }
 
 async function enlarge(page: Page) {
@@ -166,6 +168,7 @@ test('DS-52: a new staff login’s name does not widen a staff page at 200% text
   const staff = await newStaff('assistant')
   await page.setViewportSize({ width: 320, height: 800 })
   await uiSignIn(page, staff.email, staff.password, '/en')
+  await expect(page).toHaveURL(/\/en\/staff\/$/)
   await page.goto('/en/staff/day/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await enlarge(page)

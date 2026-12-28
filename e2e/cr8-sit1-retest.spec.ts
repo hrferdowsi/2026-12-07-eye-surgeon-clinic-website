@@ -29,7 +29,7 @@ async function enlarge(page: Page) {
 
 async function staffDay(page: Page, date: string) {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD)
-  await expect(page).toHaveURL(/\/staff\/day\/$/)
+  await expect(page).toHaveURL(/\/staff\/$/)
   await page.goto(`/staff/day/${date}/`)
 }
 
