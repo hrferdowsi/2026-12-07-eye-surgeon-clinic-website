@@ -243,7 +243,8 @@ export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string 
         ) : null}
       </div>
       <p className="visit__office">
-        <b>{t.officeLabel}</b> {`${cityLine(config, lang)}. ${hoursLine(config, lang)}.`}
+        <b>{t.officeLabel}</b>{' '}
+        {`${cityLine(config, lang)}. ${hoursLine(config, lang, 'full stop')}.`}
         <br />
         {`${t.reading.phone} `}
         <a href={telHref(config.office.phone)}>
