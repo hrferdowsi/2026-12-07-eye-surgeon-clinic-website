@@ -1,13 +1,15 @@
 // Regression suite for the delivered product (change request cr-1 and its flows).
-// It starts the product itself from the README: `npm run dev` (build, then serve), on
-// E2E_PORT (default 4120), with a scratch database and a fixed clock. Run from the repository
-// root: `npx playwright test -c e2e`. Chromium only; no retries.
+// It builds the site and serves it itself, on E2E_PORT (default 4120), with a scratch database
+// and a fixed clock. Run from the repository root: `npm run test:e2e`. Chromium only; no retries.
 //
-// cr-7-T9 (tech lead, a declared exception for this file): with E2E_TARGET=worker
-// (`npm run test:e2e:worker`) the same specs run against the Cloudflare Worker in Wrangler's local
-// mode (standards 13f, "Testing"). The site is built into out/ (the Worker bundles out/'s JSON),
-// the D1 migrations are applied to a scratch --persist-to directory, and `wrangler dev --local`
-// serves on E2E_PORT with the same fixed clock. Nothing remote is run.
+// cr-11-T10 (architecture D54; a declared exception for this file): the target is the Cloudflare
+// Worker in Wrangler's local mode, and nothing else; the Node server is frozen. The site is built
+// into out/ (the Worker bundles out/'s JSON), the D1 migrations are applied to a scratch
+// --persist-to directory, and `wrangler dev --local` serves. Nothing remote is run.
+//
+// Some specs (cr4-scratch.ts and those beside it, the service worker's kill switch) still build a
+// site from an edited configuration and serve it with the frozen Node server on a port of their
+// own: they test the shared renderer and the build. Their other tests use the Worker.
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -16,64 +18,9 @@ import { defineConfig } from '@playwright/test'
 
 const port = process.env.E2E_PORT ?? '4120'
 const scratch = mkdtempSync(join(tmpdir(), 'clinic-e2e-'))
-const worker = process.env.E2E_TARGET === 'worker'
+// The specs' helpers (cr7-support.ts and others) read this to start the right private server.
+process.env.E2E_TARGET = 'worker'
 const fakeNow = '2026-12-12T08:00:00+03:30'
-
-// These specs build and start their own Node server from an edited configuration (cr4-scratch.ts
-// and the service worker's kill switch). They test the shared renderer and the build, not the
-// Worker, so the Worker run leaves them to the Node run (plan section 1, "Tests against the Worker").
-const NODE_ONLY = [
-  'cr2-ar-tg-pages.spec.ts',
-  'cr2-office.spec.ts',
-  'cr4-abroad.spec.ts',
-  'cr4-menu-groups.spec.ts',
-  'cr4-optometrist.spec.ts',
-  'cr4-preview-docs.spec.ts',
-  'cr4-service-worker.spec.ts',
-  'cr5.spec.ts',
-]
-
-// cr-7: these need the Worker itself (the Cron Trigger, D1's concurrency), so the Node run leaves
-// them to the Worker run.
-const WORKER_ONLY = [
-  'cr7-worker.spec.ts',
-  // cr-8: the portal is served by the Worker only (architecture D40).
-  'cr8-accounts.spec.ts',
-  'cr8-acting.spec.ts',
-  'cr8-admin.spec.ts',
-  'cr8-admin-pages.spec.ts',
-  'cr8-admin-records.spec.ts',
-  'cr8-c16.spec.ts',
-  'cr8-messages.spec.ts',
-  'cr8-admin-reports.spec.ts',
-  'cr8-calendar.spec.ts',
-  'cr8-fix-r1.spec.ts',
-  'cr8-calendars.spec.ts',
-  'cr8-move.spec.ts',
-  'cr8-new-record.spec.ts',
-  'cr8-notes.spec.ts',
-  'cr8-permissions.spec.ts',
-  'cr8-payments.spec.ts',
-  'cr8-portal.spec.ts',
-  'cr8-portal-book.spec.ts',
-  'cr8-pathway.spec.ts',
-  'cr8-merge.spec.ts',
-  'cr8-record-sections.spec.ts',
-  'cr8-records.spec.ts',
-  'cr8-signup-ceiling.spec.ts',
-  'cr8-sit1-retest.spec.ts',
-  'cr8-sit4-retest.spec.ts',
-  'cr8-sit7.spec.ts',
-  'cr8-sit6-retest.spec.ts',
-  'cr8-sit9.spec.ts',
-  'cr8-sit11.spec.ts',
-  'cr8-staff-frame.spec.ts',
-  'cr8-staff-search.spec.ts',
-  'cr8-notes-routes.spec.ts',
-  'cr8-sit8.spec.ts',
-  'cr8-sit10.spec.ts',
-  'cr9-later.spec.ts',
-]
 
 // cr-8: the portal specs share a second Worker with its own database, seeded with the portal's test
 // logins (`seed:worker`, as `npm run dev:worker` does), so they neither change nor see the other
@@ -88,8 +35,10 @@ const cr8Env = {
   STAFF_PASSWORD_KEY: (process.env.E2E_CR8_KEY ??= randomBytes(32).toString('base64')),
 }
 
-// Wrangler's inspector would otherwise take port 9229; it stays next to E2E_PORT.
-const inspectorPort = String(Number(port) + 5)
+// Wrangler's inspector would otherwise take port 9229. Above E2E_PORT: +1 to +6 are the scratch
+// sites (cr4-scratch.ts and the specs beside it), +7 to +20 the private servers (cr7-support.ts),
+// +21 and +22 the portal's Worker and its inspector, so this one is +23.
+const inspectorPort = String(Number(port) + 23)
 
 const persist = join(scratch, 'd1')
 const workerServer = {
@@ -130,29 +79,8 @@ const portalServer = {
   env: cr8Env,
 }
 
-const nodeServer = {
-  command: 'npm run dev',
-  cwd: '..',
-  url: `http://127.0.0.1:${port}/healthz`,
-  reuseExistingServer: false,
-  timeout: 300_000,
-  env: {
-    NODE_ENV: 'development',
-    HOST: '127.0.0.1',
-    PORT: port,
-    OUT_DIR: join(scratch, 'out'),
-    DATABASE_PATH: join(scratch, 'clinic.db'),
-    BACKUP_DIR: join(scratch, 'backups'),
-    // The tests that look up a wrong pair give themselves their own client address (ownClient).
-    TRUSTED_PROXY: '127.0.0.1',
-    FAKE_NOW: fakeNow,
-    LOG_LEVEL: 'warn',
-  },
-}
-
 export default defineConfig({
   testDir: '.',
-  testIgnore: worker ? NODE_ONLY : WORKER_ONLY,
   outputDir: join(scratch, 'results'),
   retries: 0,
   forbidOnly: true,
@@ -161,5 +89,5 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, browserName: 'chromium', locale: 'fa' },
-  webServer: worker ? [workerServer, portalServer] : nodeServer,
+  webServer: [workerServer, portalServer],
 })
