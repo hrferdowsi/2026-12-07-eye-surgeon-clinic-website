@@ -6,14 +6,20 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
-import { portalPaths, type CoreLang, type PortalRenderer, type Renderer } from '@clinic/shared'
+import {
+  PASSWORD_MIN,
+  portalPaths,
+  type CoreLang,
+  type PortalRenderer,
+  type Renderer,
+} from '@clinic/shared'
 import { PATIENT_NUMBERS, PRODUCT_ROOT, portalScenario, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, type BuildResult } from '../src/build/build.js'
 import { minifyScript, readScript } from '../src/build/scripts.js'
 import { FIXTURE_OTP, PORTAL_CSRF, portalChrome, portalStates } from '../src/fixtures/portal.js'
 import { THEATRE } from '../src/images/manifest.js'
-import { sectionsOf } from '../src/components/portal-chrome.js'
+import { num, sectionsOf } from '../src/components/portal-chrome.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { dict } from '../src/i18n/index.js'
 import { createRenderer } from '../src/renderer.js'
@@ -268,7 +274,7 @@ describe('cr-8-T7: the account pages', () => {
   it('each POST form carries the contract fields (openapi.yaml SignInForm, SignUpForm, PasswordForm)', () => {
     const formAt = (html: string, action: string) =>
       forms(html).find((f) => f.includes(`action="${action}"`)) ?? ''
-    expect(names(formAt(page('fa', 'signin'), '/sign-in/'))).toEqual(['pass', 'user'])
+    expect(names(formAt(page('fa', 'signin'), '/sign-in/'))).toEqual(['pass', 'remember', 'user'])
     expect(names(formAt(page('en', 'signup'), '/en/sign-up/'))).toEqual([
       'company_site',
       'consent',
@@ -306,19 +312,22 @@ describe('cr-8-T7: the account pages', () => {
     expect(page('fa', 'signin')).toMatch(/autoComplete="username"/i)
   })
 
-  it('DS-56: sign-in in order: heading, user with hint, password, button, phone line with a call link, then apart the new account and booking lines', () => {
+  it('DS-123, MK-55: sign-in in order: heading, user with the slip hint, password, the tick with its hint, button; the help box with booking first, then the phone; then the new account', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'signin'))
+      const en = lang === 'fa' ? '' : '/en'
       const order = [
         at(html, '<h1>'),
         at(html, 'for="s-user"'),
         at(html, 'id="s-user-h"'),
         at(html, 'for="s-pass"'),
+        at(html, 'name="remember"'),
+        at(html, 'id="s-keep-h"'),
         at(html, 'type="submit"'),
-        at(html, lang === 'fa' ? 'رمز ندارید یا' : 'No password, or forgotten it?'),
-        html.indexOf('href="tel:', at(html, lang === 'fa' ? 'رمز ندارید یا' : 'No password')),
-        at(html, `href="${lang === 'fa' ? '' : '/en'}/sign-up/"`),
-        at(html, `href="${lang === 'fa' ? '' : '/en'}/booking/"`),
+        at(html, 'class="helpbox"'),
+        at(html, `<a class="btn" href="${en}/booking/"`),
+        html.indexOf('href="tel:', at(html, 'class="helpbox"')),
+        at(html, `<a class="btn btn--line" href="${en}/sign-up/"`),
       ]
       expect(order.every((v, i) => i === 0 || v > (order[i - 1] ?? 0))).toBe(true)
       // BA-43: no reset form, no email link.
@@ -327,8 +336,50 @@ describe('cr-8-T7: the account pages', () => {
     }
   })
 
-  it('A1 to A4: one sentence each, the paused button disabled', () => {
-    expect(page('fa', 'signin-wrong')).toContain('شمارهٔ پرونده، ایمیل یا رمز درست نیست.')
+  it('DS-122, MK-54: the heading and the title are the new name', () => {
+    expect(page('fa', 'signin')).toContain('<title>ورود به حساب | ')
+    expect(page('en', 'signin')).toContain('<title>Sign in | ')
+    expect(body(page('fa', 'signin'))).toContain('<h1>ورود به حساب</h1>')
+    expect(body(page('en', 'signin'))).toContain('<h1>Sign in</h1>')
+  })
+
+  it('DS-123, DS-173, BA-151: the tick is off with the shared-device hint; with a remembered number the field is filled, the tick on, and the hint says how to stop it; a wrong try keeps both', () => {
+    for (const lang of LANGS) {
+      const a = portalDict(lang).account
+      const tick = (id: string) =>
+        /<input[^>]*name="remember"[^>]*>/.exec(page(lang, id))?.[0] ?? ''
+      expect(tick('signin')).not.toContain('checked')
+      expect(page(lang, 'signin')).toContain(a.rememberHint)
+      for (const id of ['signin-remembered', 'signin-remembered-wrong']) {
+        expect(tick(id), id).toContain('checked=""')
+        expect(tick(id)).toContain('aria-describedby="s-keep-h"')
+        expect(page(lang, id)).toContain(a.keptHint)
+        expect(page(lang, id)).toContain(`value="${PATIENT_NUMBERS.mother}"`)
+      }
+    }
+  })
+
+  it('MK-55: the assistant and a one-time password are in no state of the page, the expired message excepted; "forget this number" nowhere', () => {
+    for (const lang of LANGS)
+      for (const id of [
+        'signin',
+        'signin-wrong',
+        'signin-locked',
+        'signin-ended',
+        'signin-remembered',
+        'signin-expired',
+      ]) {
+        const html = page(lang, id)
+        expect(html, id).not.toMatch(/منشی|assistant|کارکنان|staff sign in/i)
+        expect(html, id).not.toMatch(/فراموش کن|Forget this number/)
+        if (id !== 'signin-expired') expect(html, id).not.toMatch(/یک‌بارمصرف|one-time/i)
+      }
+  })
+
+  it('A1 to A4: one sentence each, a wrong try marks the password field, the paused button disabled', () => {
+    expect(page('fa', 'signin-wrong')).toContain('نتوانستیم شما را وارد کنیم.')
+    expect(page('fa', 'signin-wrong')).toMatch(/id="s-pass"[^>]*aria-invalid="true"/)
+    expect(body(page('fa', 'signin'))).not.toContain('aria-invalid')
     expect(page('fa', 'signin-wrong')).toContain(`value="${PATIENT_NUMBERS.mother}"`)
     expect(page('en', 'signin-locked')).toMatch(
       /<button class="btn btn--wide" type="submit"[^>]*disabled/,
@@ -402,8 +453,72 @@ describe('cr-8-T7: the account pages', () => {
     // The first-password page shows no sections and no "change password" (P7).
     expect(html).not.toContain('<nav class="tabs')
     expect(html).not.toContain('>تغییر رمز</a>')
-    expect(html).toContain('دست‌کم ۸ نویسه.')
-    expect(page('en', 'password-change')).toContain('At least 12 characters.')
+  })
+})
+
+describe('cr-11-T28: choosing a password (R53, DS-110, DS-119, Q7, Q8)', () => {
+  const rules = (html: string) => /<ul class="rules"[\s\S]*?<\/ul>/.exec(html)?.[0] ?? ''
+  it('DS-110: four rules under the new password from the start, unmet, tied to the field, the length from PASSWORD_MIN for every role', () => {
+    for (const lang of LANGS)
+      for (const id of ['password-first', 'password-change', 'password-change-errors']) {
+        const html = page(lang, id)
+        expect(rules(html).match(/<li /g), id).toHaveLength(4)
+        expect(rules(html)).not.toContain('class="ok"')
+        expect(html).toMatch(
+          /id="p-new"[^>]*aria-describedby="p-new-length p-new-space p-new-personal p-new-common/,
+        )
+        expect(rules(html)).toContain(portalDict(lang).account.rule.length(num(PASSWORD_MIN, lang)))
+        expect(html).toContain(portalDict(lang).account.ruleHint)
+      }
+    // Any other length comes out of the same words: none holds the number itself.
+    for (const lang of LANGS) {
+      expect(
+        portalDict(lang)
+          .account.rule.length('X')
+          .replace(/128|۱۲۸/, ''),
+      ).not.toMatch(/\d|[۰-۹]/)
+      expect(portalDict(lang).errors.new?.too_short).not.toMatch(/\d|[۰-۹]/)
+    }
+  })
+
+  it('Q7: each of the six refusals has its own sentence; `weak` has none', () => {
+    for (const lang of LANGS) {
+      const words = portalDict(lang).errors.new ?? {}
+      const six = ['space', 'too_short', 'too_long', 'repeat', 'personal', 'common'] as const
+      expect(new Set(six.map((k) => words[k])).size).toBe(6)
+      expect(Object.values(words).every((x) => x !== '')).toBe(true)
+      expect(Object.keys(words)).not.toContain('weak')
+      for (const code of six) {
+        const html = renderer.account.password({
+          chrome: portalChrome(lang, 'mother'),
+          first: true,
+          staff: false,
+          form: { token: '', values: {}, errors: [{ field: 'new', code }], problem: null },
+        })
+        expect(html).toMatch(
+          /id="p-new"[^>]*aria-invalid="true" aria-describedby="p-new-length p-new-space p-new-personal p-new-common p-new-e"/,
+        )
+        const said = /<p class="error" id="p-new-e">[\s\S]*?<\/p>/.exec(html)?.[0] ?? ''
+        expect(said).toContain((words[code] ?? '?').replace('{min}', num(PASSWORD_MIN, lang)))
+        expect(said).not.toContain('{min}')
+      }
+    }
+  })
+
+  it('DS-119, Q8: the notice and the tick only when the record holds no agreement', () => {
+    for (const lang of LANGS) {
+      expect(page(lang, 'password-first')).not.toContain('name="agree"')
+      expect(page(lang, 'password-change')).not.toContain('name="agree"')
+      const html = page(lang, 'password-first-agree')
+      expect(html).toMatch(/<input[^>]*name="agree"[^>]*value="on"|value="on"[^>]*name="agree"/)
+      expect(html).not.toMatch(/name="agree"[^>]*checked/)
+      expect(html).toContain(portalDict(lang).account.agreeNote)
+      expect(html).toContain(portalDict(lang).account.consent)
+      expect(at(html, 'name="agree"')).toBeLessThan(html.lastIndexOf('type="submit"'))
+      expect(page(lang, 'password-first-refused')).toMatch(
+        /id="p-agree"[^>]*aria-invalid="true" aria-describedby="p-agree-e"/,
+      )
+    }
   })
 })
 
@@ -415,10 +530,10 @@ describe('cr-8-T8: the footer sign-in link (R50, BA-38, BA-39, DS-56)', () => {
     )?.[1] ?? ''
   it('fa and en link to their own sign-in, after "Check a booking" and before "Privacy"', () => {
     for (const [path, href, words] of [
-      ['/', '/sign-in/', 'ورود بیماران'],
-      ['/en/', '/en/sign-in/', 'Patient sign-in'],
-      ['/office/', '/sign-in/', 'ورود بیماران'],
-      ['/en/about/', '/en/sign-in/', 'Patient sign-in'],
+      ['/', '/sign-in/', 'ورود به حساب'],
+      ['/en/', '/en/sign-in/', 'Sign in'],
+      ['/office/', '/sign-in/', 'ورود به حساب'],
+      ['/en/about/', '/en/sign-in/', 'Sign in'],
     ] as const) {
       const links = site(built(path))
       expect(links, path).toContain(`<a href="${href}">${words}</a>`)
@@ -436,7 +551,7 @@ describe('cr-8-T8: the footer sign-in link (R50, BA-38, BA-39, DS-56)', () => {
       )
     }
     expect(dict('ar').nav.signIn.endsWith(')')).toBe(true)
-    expect(dict('tg').nav.signIn).toBe('Воридшавии беморон (бо забони англисӣ)')
+    expect(dict('tg').nav.signIn).toBe('Воридшавӣ (бо забони англисӣ)')
   })
 })
 

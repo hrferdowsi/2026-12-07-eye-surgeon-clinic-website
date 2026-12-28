@@ -81,6 +81,8 @@ export interface PatientDict {
   declined: (reason: string) => string
   numberStays: string
   name: string
+  /** (cr-11) Shown when the record holds one or a change to it is waiting. */
+  nameEn: string
   notSet: string
   sees: string
   changeHint: string
@@ -240,6 +242,7 @@ const fa: PatientDict = {
   declined: (reason) => `مطب این تغییر را انجام نداد: ${reason}`,
   numberStays: 'شمارهٔ پرونده تغییر نمی‌کند.',
   name: 'نام و نام خانوادگی',
+  nameEn: 'نام به انگلیسی',
   notSet: 'ثبت نشده',
   sees: 'چه کسی این را می‌بیند: کارکنان مطب.',
   changeHint: 'فقط آنچه را عوض شده است تغییر دهید. تا مطب تأیید نکند، مشخصات قبلی می‌ماند.',
@@ -436,6 +439,7 @@ const en: PatientDict = {
   declined: (reason) => `The office did not make this change: ${reason}`,
   numberStays: 'The patient number does not change.', // W9
   name: 'Name',
+  nameEn: 'Name in English',
   notSet: 'Not given',
   sees: 'Who sees this: the office staff.',
   changeHint:

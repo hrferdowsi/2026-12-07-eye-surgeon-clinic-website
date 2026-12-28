@@ -2,6 +2,7 @@
 import {
   instantOf,
   type Lang,
+  type PhoneVM,
   type SiteConfig,
   type TehranDate,
   type Weekday,
@@ -51,6 +52,17 @@ export function formatPhone(e164: string, lang: Lang): string {
     : [n.slice(0, 2), n.slice(2, 6), n.slice(6)]
   if (PHONE_FORM[lang] === 'international') return `+98 ${groups.join(' ')}`
   return digits(`0${groups.join(' ')}`, lang)
+}
+
+/** (cr-11-T25, Q3) A patient's number with its country code, the same on every page: "+98 912 000
+ *  0000", "+968 9000 0000". Latin digits, left to right. */
+export function formatPhoneWithCode({ e164, cc }: PhoneVM): string {
+  const known = formatPhone(e164, 'en')
+  if (known !== e164 || !e164.startsWith(`+${cc}`)) return known
+  const n = e164.slice(cc.length + 1)
+  const size = n.length === 8 ? 4 : 3
+  const groups = n.match(new RegExp(`\\d{${String(size)}}(?!\\d{1,2}$)|\\d+`, 'g')) ?? [n]
+  return `+${cc} ${groups.join(' ')}`
 }
 
 export function telHref(e164: string): string {

@@ -93,7 +93,11 @@
         .register('/sw.js', { scope: '/', updateViaCache: 'none' })
         .then(() => navigator.serviceWorker.ready)
         .then((reg) => {
-          if (!first || !reg.active) return
+          if (!reg.active) return
+          // (cr-11-T25, D53) After a booking the office page is kept for the way there.
+          const office = document.querySelector('a[data-keep]')
+          if (office) reg.active.postMessage({ opened: [office.href] })
+          if (!first) return
           const opened = performance
             .getEntriesByType('resource')
             .map((r) => r.name)

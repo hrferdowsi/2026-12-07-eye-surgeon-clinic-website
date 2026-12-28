@@ -259,38 +259,66 @@ test('WCAG 1.4.10, 1.4.4: whom to see, the panel and "Request a call" fit at 320
   expect(wide).toEqual([])
 })
 
-test('criterion 3 (layout shift): the booking page does not move when its fonts and scripts arrive late, at 320 to 1280 px (it was 0.26 in Arabic at 412 px)', async ({
-  browser,
-}) => {
-  const moved: string[] = []
-  for (const lang of LANGS)
-    for (const width of [320, 360, 412, 1280]) {
-      const context = await browser.newContext({ viewport: { width, height: 823 } })
-      const page = await context.newPage()
-      await page.route(/\.(js|woff2)$/, async (route) => {
-        await new Promise((r) => setTimeout(r, 300))
-        await route.continue()
-      })
-      await page.addInitScript(() => {
-        Reflect.set(window, '__cls', 0)
-        new PerformanceObserver((list) => {
-          for (const e of list.getEntries())
-            Reflect.set(
-              window,
-              '__cls',
-              Number(Reflect.get(window, '__cls')) + Number(Reflect.get(e, 'value')),
-            )
-        }).observe({ type: 'layout-shift', buffered: true })
-      })
-      await page.goto(gallery(lang, 'booking'))
-      await page.evaluate(() => document.fonts.ready)
-      await page.waitForTimeout(100)
-      const cls = await page.evaluate(() => Number(Reflect.get(window, '__cls')))
-      if (cls > 0.05) moved.push(`${lang} ${String(width)}: ${cls.toFixed(3)}`)
-      await context.close()
-    }
-  expect(moved).toEqual([])
-})
+/** (cr-11-T18) The fonts a machine has while the web font is on its way. A Mac's own fonts hide
+ *  what Linux and Android show, so two more machines are played by renaming the fonts in the page:
+ *  one with Liberation Sans alone (Arial stands for it, their widths are the same), and one with
+ *  none of the fonts we match, whose system font is a wide one. */
+const MACHINES = {
+  'this machine': null,
+  'Linux with Liberation Sans': (name: string) =>
+    name === 'Liberation Sans' ? 'Arial' : name === 'Liberation Sans Bold' ? 'Arial Bold' : 'none',
+  'no font we know': () => 'none',
+} satisfies Record<string, ((name: string) => string) | null>
+
+for (const [machine, rename] of Object.entries(MACHINES))
+  test(`criterion 3 (layout shift): the booking page does not move when its fonts and scripts arrive late, at 320 to 1280 px (${machine})`, async ({
+    browser,
+  }) => {
+    const moved: string[] = []
+    for (const lang of LANGS)
+      for (const width of [320, 360, 412, 1280]) {
+        // Renaming a font changes the inlined stylesheet, which the policy's hash would refuse.
+        const context = await browser.newContext({
+          viewport: { width, height: 823 },
+          bypassCSP: rename !== null,
+        })
+        const page = await context.newPage()
+        await page.route(/\.(js|woff2)$/, async (route) => {
+          await new Promise((r) => setTimeout(r, 300))
+          await route.continue()
+        })
+        if (rename !== null)
+          await page.route(gallery(lang, 'booking'), async (route) => {
+            const response = await route.fetch()
+            const html = await response.text()
+            expect(html).toContain('local("Liberation Sans")')
+            await route.fulfill({
+              response,
+              body: html
+                .replace(/local\("([^"]*)"\)/g, (_, name: string) => `local("${rename(name)}")`)
+                .replaceAll('system-ui', 'Verdana,"DejaVu Sans"'),
+            })
+          })
+        await page.addInitScript(() => {
+          Reflect.set(window, '__cls', 0)
+          new PerformanceObserver((list) => {
+            for (const e of list.getEntries())
+              Reflect.set(
+                window,
+                '__cls',
+                Number(Reflect.get(window, '__cls')) + Number(Reflect.get(e, 'value')),
+              )
+          }).observe({ type: 'layout-shift', buffered: true })
+        })
+        await page.goto(gallery(lang, 'booking'))
+        await page.evaluate(() => document.fonts.ready)
+        await page.waitForTimeout(100)
+        const cls = await page.evaluate(() => Number(Reflect.get(window, '__cls')))
+        if (cls > 0.05) moved.push(`${lang} ${String(width)}: ${cls.toFixed(3)}`)
+        await context.close()
+      }
+    expect(moved).toEqual([])
+  })
 
 test('cr-11-T84: at 320 px with 200% text the booking card fits: nothing past its box, the letters inside their circles', async ({
   page,

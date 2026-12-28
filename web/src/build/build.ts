@@ -403,9 +403,10 @@ export class FontCheckError extends Error {}
 
 /** (cr-11-T6; architecture 3.7) What a page draws in the system font on purpose: Vazirmatn's
  *  non-Latin file has no Latin letters or digits and only some of ASCII, so a Latin name on a
- *  Persian page is the system's. A character outside this must be in the page's own fonts. */
+ *  Persian page is the system's, the masked part of an email (m•••@) with it. A character outside
+ *  this must be in the page's own fonts. */
 const SYSTEM_DRAWN: Partial<Record<Lang, RegExp>> = {
-  fa: /["-'*,;<>-@\\^-`{-~0-9\p{Script=Latin}©·…]/u,
+  fa: /["-'*,;<>-@\\^-`{-~0-9\p{Script=Latin}©·…•]/u,
 }
 
 /** BA-12, DS-8 (standards 13b, "Fonts"; cr-11-T6): every character a page draws is in a served font

@@ -152,6 +152,8 @@ interface TextFieldProps {
   field: FieldName
   label: string
   hint?: string
+  /** A link that ends the hint. */
+  hintLink?: { href: string; words: string }
   optional?: boolean
   kind?: 'text' | 'tel' | 'email' | 'numeric'
   autoComplete?: string
@@ -190,6 +192,12 @@ export function TextField(p: TextFieldProps): ReactElement {
       {p.hint === undefined ? null : (
         <p className="hint" id={`${id}-h`}>
           {ltrNumbers(p.hint)}
+          {p.hintLink === undefined ? null : (
+            <>
+              {' '}
+              <a href={p.hintLink.href}>{p.hintLink.words}</a>
+            </>
+          )}
         </p>
       )}
       <input

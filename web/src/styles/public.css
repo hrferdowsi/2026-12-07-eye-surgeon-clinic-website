@@ -1099,6 +1099,21 @@ ul.facts > li > span {
 .task h1 {
   font-size: clamp(1.625rem, 1.3rem + 1.5vw, 2.25rem);
 }
+/* (cr-11-T18) "Book a visit at the office" filled 326 of the 328 px a 360 px phone has in Tajik and 317
+   in English, so it took one line in one font and two in another. A step smaller, it takes one line
+   in every font we measured. At 320 px it takes two in all of them. */
+@media (min-width: 22.5rem) and (max-width: 25.99rem) {
+  html:is([lang='en'], [lang='tg']) #booking-h {
+    font-size: 1.45rem;
+  }
+}
+/* The same for the Tajik step names: with a wide system font (DejaVu Sans, Linux) "2. Маълумот" was
+   one line too long until the web font came. */
+@media (max-width: 25.99rem) {
+  html[lang='tg'] :is(.steps, .booking-phone .langs-line) {
+    font-size: 0.875rem;
+  }
+}
 /* (cr-4 test pass 1, DS-44; bug cr-4-mobile-p1-2) the steps wrap only when their words cannot
    share a row (Tajik at 320 px with text at 200%); at the default size nothing moves. */
 .steps {
@@ -1144,12 +1159,18 @@ ul.facts > li > span {
   font-weight: 800;
   margin-block-start: 4px;
 }
-/* (cr-11-T18) In Arabic "Tehran time" has a line of its own on phones: sharing one, the text took one
+/* (cr-11-T18) In Arabic and Tajik "Tehran time" has a line of its own on phones: sharing one, the text took one
    line in the fallback font and two in the web font, and the whole week moved (layout shift
    0.110 on a phone, limit 0.1). */
 @media (max-width: 47.99rem) {
-  .next-free b > span:lang(ar) {
+  .next-free b > span:is(:lang(ar), :lang(tg)) {
     display: block;
+  }
+}
+/* (cr-11-T18) At 320 px the Persian day and hour share one line in every font we measured. */
+@media (max-width: 22.49rem) {
+  .next-free b:lang(fa) {
+    font-size: 1.125rem;
   }
 }
 .next-free .branch {
@@ -1478,6 +1499,12 @@ ul.facts > li > span {
   font-size: var(--t-small);
   font-weight: 400;
   line-height: 1.6;
+  /* (cr-11-T18) the same number of lines in the fallback font and in the web font */
+  max-inline-size: 17.5rem;
+  text-wrap: balance;
+}
+html:is([lang='en'], [lang='tg']) .who small {
+  max-inline-size: 15.5rem;
 }
 .who a.choice::before {
   content: '';
@@ -1596,6 +1623,30 @@ ul.facts > li > span {
   background: var(--cream-2);
   border: 1px solid var(--rule);
   line-height: 1.8;
+}
+/* (cr-11-T18) the same number of lines in the fallback font and in the web font */
+.known p {
+  max-inline-size: 50rem;
+}
+@media (max-width: 29.99rem) {
+  .known p:lang(fa) {
+    max-inline-size: 20rem;
+  }
+}
+@media (max-width: 24.99rem) {
+  .known p:lang(en) {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 23.99rem) {
+  .known p:lang(fa) {
+    font-size: 1rem;
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .known p:lang(fa) {
+    max-inline-size: 32rem;
+  }
 }
 .known a {
   font-weight: 700;

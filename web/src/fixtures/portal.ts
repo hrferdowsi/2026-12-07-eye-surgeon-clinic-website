@@ -17,6 +17,7 @@ import {
   type OneTimePasswordVM,
   type PasswordVM,
   type PortalChromeVM,
+  type PortalFieldName,
   type PortalRenderer,
   type SignInVM,
   type SignUpVM,
@@ -252,6 +253,23 @@ export function portalStates(): PortalState[] {
     },
     { id: 'signin', label: 'S35: sign-in', render: (r, lang) => r.account.signIn(signIn(lang)) },
     {
+      id: 'signin-remembered',
+      label: 'S35b (DS-173): the device remembers the number',
+      render: (r, lang) => r.account.signIn(signIn(lang, { remembered: PATIENT_NUMBERS.mother })),
+    },
+    {
+      id: 'signin-remembered-wrong',
+      label: 'S35b, A1: a wrong try on a device that remembers the number',
+      render: (r, lang) =>
+        r.account.signIn(
+          signIn(lang, {
+            remembered: PATIENT_NUMBERS.mother,
+            problem: 'wrong',
+            user: PATIENT_NUMBERS.mother,
+          }),
+        ),
+    },
+    {
       id: 'signin-wrong',
       label: 'A1: wrong number, email or password',
       render: (r, lang) =>
@@ -379,18 +397,36 @@ export function portalStates(): PortalState[] {
         r.account.password(password(lang, 'mother', true, [{ field: 'again', code: 'mismatch' }])),
     },
     {
+      id: 'password-first-agree',
+      label: 'S38 (Q8, DS-119): first sign-in with no agreement on the record',
+      render: (r, lang) =>
+        r.account.password({ ...password(lang, 'mother', true), askAgreement: true }),
+    },
+    {
+      id: 'password-first-refused',
+      label: 'A13: a common password, and the agreement not ticked',
+      render: (r, lang) =>
+        r.account.password({
+          ...password(lang, 'mother', true, [
+            { field: 'new', code: 'common' },
+            { field: 'agree', code: 'required' },
+          ]),
+          askAgreement: true,
+        }),
+    },
+    {
       id: 'password-change',
-      label: 'S39: change password (staff: 12 characters)',
+      label: 'S39: change password',
       render: (r, lang) => r.account.password(password(lang, 'assistant', false)),
     },
     {
       id: 'password-change-errors',
-      label: 'S39: a wrong current password and a weak new one',
+      label: 'S39: a wrong current password and a new one that holds the name',
       render: (r, lang) =>
         r.account.password(
           password(lang, 'mother', false, [
             { field: 'current', code: 'invalid' },
-            { field: 'new', code: 'weak' },
+            { field: 'new', code: 'personal' },
           ]),
         ),
     },
@@ -696,6 +732,7 @@ function patientStates(): PortalState[] {
             rows: [
               { field: 'address', old: '', new: '' },
               { field: 'landline', old: '', new: '021 8800 0000' },
+              { field: 'last_en' as PortalFieldName, old: '', new: 'Sample' },
             ],
           },
           declined: {

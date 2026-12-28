@@ -52,6 +52,8 @@ interface Site {
   url: string
   /** Writes sw.js as a build with this id (and the kill switch) would. */
   release: (id: string, kill?: boolean) => void
+  /** Puts another page at an address of the backend's. */
+  serve: (path: string, html: string) => void
   close: () => Promise<void>
 }
 
@@ -79,7 +81,10 @@ async function site(): Promise<Site> {
   }
   release('one')
   const server: StaticServer = await startServer(root)
-  return { url: server.url, release, close: server.close }
+  const serve = (path: string, html: string) => {
+    writeFileSync(join(pub, path, 'index.html'), html)
+  }
+  return { url: server.url, release, serve, close: server.close }
 }
 
 /** Records policy violations, console errors and failed requests of every page in the context. */
@@ -173,6 +178,33 @@ test('a second visit to the home page and a topic page with the network off is s
   expect(loadErrors.length).toBeLessThanOrEqual(failed.length)
   expect(problems.filter((m) => !loadErrors.includes(m))).toEqual([])
   await ctx.close()
+  await s.close()
+})
+
+test('cr-11-T25, D53: after a booking the office page opens without a connection, and the ticket is in no cache', async ({
+  browser,
+}) => {
+  const s = await site()
+  const done = '/booking/done/k3y5ampl3k3y5ampl3k3y/'
+  // The confirmation itself, at its address, in place of the stand-in.
+  s.serve(done, readFileSync(join(SAMPLE, 'public', '_gallery', 'ticket', 'index.html'), 'utf8'))
+  for (const before of [[], ['/']]) {
+    const ctx = await context(browser)
+    const page = await ctx.newPage()
+    for (const p of before) {
+      await page.goto(`${s.url}${p}`)
+      await controlled(page)
+    }
+    await page.goto(`${s.url}${done}`)
+    await expect.poll(() => allHeld(page)).toContain(paths.office('fa'))
+    expect(await allHeld(page)).not.toContain(done)
+    await ctx.setOffline(true)
+    const res = await page.goto(`${s.url}${paths.office('fa')}`)
+    expect(res?.fromServiceWorker()).toBe(true)
+    await expect(page.locator('h1').first()).toBeVisible()
+    await ctx.setOffline(false)
+    await ctx.close()
+  }
   await s.close()
 })
 

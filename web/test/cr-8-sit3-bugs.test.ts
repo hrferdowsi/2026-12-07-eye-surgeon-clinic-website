@@ -206,7 +206,7 @@ describe('bug cr-8-sit2-functional-2: a staff login reissued (kind reset) reads 
       expect(slip).toContain('doctor2@example.com')
       expect(slip).not.toContain('doctor۲')
       for (const l of LANGS) {
-        expect(text(slip)).toContain(portalDict(l).account.slip.pageStaff)
+        expect(text(slip)).toContain(portalDict(l).account.slip.page)
         expect(text(slip)).not.toContain(portalDict(l).account.slip.number)
       }
       // A patient's reset keeps the patient wording.

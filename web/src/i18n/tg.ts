@@ -94,7 +94,7 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
     abroad: 'Беморони берун аз Эрон',
     check: 'Санҷиши сабт',
     // content/messages.md, cr-8, "Confirmed from the design" (native review: to-confirm item 96)
-    signIn: 'Воридшавии беморон (бо забони англисӣ)',
+    signIn: 'Воридшавӣ (бо забони англисӣ)',
     privacy: 'Ҳифзи маълумот',
   },
   weekdays: {

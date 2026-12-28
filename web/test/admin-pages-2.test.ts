@@ -57,6 +57,34 @@ const text = (html: string) =>
     .replace(/&quot;/g, '"')
     .replace(/\s+/g, ' ')
 
+describe('cr-11: the names in English letters and of the emergency contact', () => {
+  it('the merge page shows both values of a differing English name, and the contact written in two names', () => {
+    for (const lang of LANGS) {
+      const html = text(main(lang, 'admin-merge-compare-names'))
+      const words = admin2Dict(lang).change.fields
+      expect(html).toContain(`${words.first_en ?? '?'} Sample Sampel`)
+      expect(html).toContain(`${words.last_en ?? '?'} Parent Parrent`)
+      expect(html).toContain(lang === 'fa' ? 'زهرا نمونه' : 'Zahra Sample')
+    }
+  })
+
+  it('a change of any of the four names is a named row, with what it was and what is asked', () => {
+    for (const lang of LANGS) {
+      const d = admin2Dict(lang).change
+      const html = text(main(lang, 'change-requests'))
+      expect(html).toContain(`${d.fields.last_en ?? '?'} Parrent Parent`)
+      for (const f of ['first_en', 'last_en', 'em_first', 'em_last']) {
+        expect(html).toContain(d.fields[f] ?? '?')
+        expect(html).not.toContain(f)
+      }
+    }
+  })
+
+  it('the patient sees that a change to their English name is waiting', () => {
+    expect(text(main('fa', 'portal-patient-details'))).toMatch(/نام به انگلیسی ثبت نشده \S/)
+  })
+})
+
 describe('no page of cr-8-T40 part 2 is the placeholder any more', () => {
   it('each renders its own heading, not "This section is not built yet"', () => {
     for (const lang of LANGS) {

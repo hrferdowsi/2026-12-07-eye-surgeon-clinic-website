@@ -350,6 +350,8 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
     .flatMap((w) => w.days.flatMap((d) => d.slots))
     .find((s) => s.value === chosen)
   const w = dict(lang).forms.cr8
+  // (cr-11-T27, R101) The number this device remembered, unless something else was sent.
+  const kept = b.values.patient_no === undefined ? (vm.rememberedNumber ?? null) : null
   const whom = whomOf(vm)
   // "Saturday 12 December, 16:30, with Dr Ferdousi" (DS-107); forms.js adds the same words.
   const withThem = isCoreLang(lang) ? coreDict(lang).forms.whom[whom].withThem : ''
@@ -417,9 +419,15 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
         <PhoneField f={f} config={config} opens={vm.phoneCountry} more={t.mobileMore} />
         {w === undefined ? null : (
           <TextField
-            f={f}
+            f={kept === null ? f : { ...f, values: { ...f.values, patient_no: kept } }}
             field="patient_no"
             label={w.patientNo}
+            {...(kept === null || !isCoreLang(lang)
+              ? {}
+              : {
+                  hint: w.patientNoKept,
+                  hintLink: { href: portalPaths.signIn(lang), words: w.signInLink },
+                })}
             optional
             kind="numeric"
             autoComplete="off"

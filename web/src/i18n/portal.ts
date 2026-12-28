@@ -95,11 +95,18 @@ export interface PortalDict {
     show: string
     submit: string
     sending: string
-    forgot: string
+    remember: string
+    rememberHint: string
+    /** (cr-11-60, DS-173) While the device holds a number the tick is on, with this hint. */
+    keptHint: string
+    keptGone: string
+    helpHeading: string
+    helpText: string
+    helpBook: string
+    /** Before the office phone. */
+    helpPassword: string
     noAccount: string
     create: string
-    noAccountNeeded: string
-    bookPlain: string
     wrong: string
     locked: string
     ended: string
@@ -134,12 +141,11 @@ export interface PortalDict {
     giveIt: string
     /** (bug cr-8-sit2-functional-2) The same for a staff login. */
     giveItStaff: string
+    saveNumber: string
     print: string
     back: string
     slip: {
       page: string
-      /** A staff login's slip: the sign-in page, not the patient page. */
-      pageStaff: string
       number: string
       otp: string
       first: string
@@ -152,8 +158,14 @@ export interface PortalDict {
     current: string
     newPass: string
     again: string
-    hint: (min: string) => string
-    staffHint: (min: string) => string
+    /** (cr-11-T28; R53, DS-110) The rules, under the field from the start; the length comes from
+     *  PASSWORD_MIN. `ruleMet` is said, not drawn, of a line whose tick is on. */
+    rules: string
+    rule: { length: (min: string) => string; space: string; personal: string; common: string }
+    ruleMet: string
+    ruleHint: string
+    /** (DS-119, R17) At the first sign-in, when no agreement is recorded. */
+    agreeNote: string
     otherDevices: string
     save: string
     cancel: string
@@ -241,26 +253,29 @@ const fa: PortalDict = {
   },
   failed: { offline: 'به اینترنت وصل نیستید. پس از وصل‌شدن، دوباره دکمه را بزنید.' },
   account: {
-    signInTitle: 'ورود بیماران',
-    signInHeading: 'ورود بیماران',
+    signInTitle: 'ورود به حساب',
+    signInHeading: 'ورود به حساب',
     user: 'شمارهٔ پرونده یا ایمیل',
-    userHint:
-      'شمارهٔ پرونده روی برگه‌ای است که مطب به شما داده است. کارکنان مطب هم از همین‌جا وارد می‌شوند.',
+    userHint: 'شمارهٔ پرونده روی برگه‌ای است که مطب به شما داده است.',
     pass: 'رمز',
     show: 'رمز را هنگام نوشتن نشان بده',
     submit: 'ورود',
     sending: 'در حال ورود…',
-    forgot:
-      'رمز ندارید یا آن را فراموش کرده‌اید؟ با مطب تماس بگیرید؛ منشی به شما یک رمز یک‌بارمصرف می‌دهد.',
+    remember: 'شمارهٔ پرونده‌ام را در این دستگاه به یاد بسپار',
+    rememberHint:
+      'فقط شماره نگه داشته می‌شود، نه رمز. اگر دیگران هم از این دستگاه استفاده می‌کنند، تیک نزنید.',
+    keptHint: 'برای پاک کردن شماره از این دستگاه، تیک را بردارید.',
+    keptGone: 'شماره از این دستگاه پاک شد.',
+    helpHeading: 'نمی‌توانید وارد شوید؟',
+    helpText: 'باز هم می‌توانید نوبت بگیرید. فقط نام و شمارهٔ تلفن لازم است.',
+    helpBook: 'گرفتن نوبت',
+    helpPassword: 'برای رمز تازه، با مطب تماس بگیرید:',
     noAccount: 'هنوز حساب ندارید؟',
     create: 'ساختن حساب بیمار',
-    noAccountNeeded: 'برای گرفتن نوبت به حساب نیاز ندارید.',
-    bookPlain: 'گرفتن نوبت با نام و شمارهٔ تلفن',
-    wrong: 'شمارهٔ پرونده، ایمیل یا رمز درست نیست. دوباره امتحان کنید یا با مطب تماس بگیرید.',
-    locked:
-      'چند بار رمز نادرست وارد شد و ورود برای مدتی بسته است. کمی بعد دوباره امتحان کنید یا با مطب تماس بگیرید.',
+    wrong: 'نتوانستیم شما را وارد کنیم. شمارهٔ پرونده یا ایمیل، و رمز را دوباره بررسی کنید.',
+    locked: 'ورود برای مدتی بسته است، چون چند بار رمز نادرست وارد شد. کمی بعد دوباره امتحان کنید.',
     ended: 'برای حفظ امنیت پرونده، پس از مدتی بی‌کاری از حساب خارج شدید. دوباره وارد شوید.',
-    expired: 'این رمز یک‌بارمصرف دیگر کار نمی‌کند. با مطب تماس بگیرید تا رمز تازه‌ای به شما بدهند.',
+    expired: 'این رمز یک‌بارمصرف دیگر کار نمی‌کند. برای رمز تازه با مطب تماس بگیرید:',
     signUpTitle: 'ساختن حساب بیمار',
     signUpHeading: 'ساختن حساب بیمار',
     contactLegend: 'شمارهٔ موبایل یا ایمیل',
@@ -276,7 +291,7 @@ const fa: PortalDict = {
     signUpFailed: 'امروز از این‌جا نمی‌توان حساب تازه ساخت. با مطب تماس بگیرید.',
     tokenReused:
       'رمز یک‌بارمصرف فقط یک بار نشان داده می‌شود و دیگر این‌جا نیست. اگر آن را ندارید، با مطب تماس بگیرید.',
-    signInLink: 'ورود بیماران',
+    signInLink: 'ورود به حساب',
     // (proposal) as the booking form's summary
     summary: (n) => `${n} مورد را کامل کنید`,
     otpTitle: 'رمز یک‌بارمصرف',
@@ -298,13 +313,12 @@ const fa: PortalDict = {
     giveIt: 'آن را به بیمار بدهید یا برایش بنویسید.',
     // (proposal)
     giveItStaff: 'آن را به صاحب این ورود بدهید یا برایش بنویسید.',
+    saveNumber: 'این شماره را در گوشی خود، کنار نام مطب، ذخیره کنید.',
     print: 'چاپ برگهٔ ورود',
     // (proposal)
     back: 'بازگشت',
     slip: {
-      page: 'ورود به صفحهٔ بیمار:',
-      // (proposal)
-      pageStaff: 'صفحهٔ ورود:',
+      page: 'ورود به حساب:',
       number: 'شمارهٔ پرونده:',
       otp: 'رمز یک‌بارمصرف:',
       first: 'در اولین ورود، رمز تازه‌ای انتخاب کنید که فقط خودتان بدانید.',
@@ -318,8 +332,18 @@ const fa: PortalDict = {
     current: 'رمز فعلی',
     newPass: 'رمز تازه',
     again: 'تکرار رمز تازه',
-    hint: (min) => `دست‌کم ${min} نویسه. شمارهٔ پرونده، ایمیل یا همان رمز یک‌بارمصرف نباشد.`,
-    staffHint: (min) => `دست‌کم ${min} نویسه. ایمیل ورود یا همان رمز یک‌بارمصرف نباشد.`,
+    rules: 'شرط‌های رمز',
+    rule: {
+      length: (min) => `دست‌کم ${min} نویسه (تا ۱۲۸)`,
+      space: 'بدون فاصله',
+      personal: 'نه شمارهٔ پرونده، ایمیل، نام شما یا نام مطب',
+      common: 'نه رمزی که همه می‌گذارند، نه یک نویسهٔ تکراری یا یک رشتهٔ ساده',
+    },
+    // (proposal)
+    ruleMet: 'رعایت شده',
+    ruleHint:
+      'حروف، عدد و نشانه به هر خطی که می‌خواهید؛ حروف بزرگ یا نشانهٔ خاص لازم نیست. یک جملهٔ کوتاه که به یاد می‌ماند خوب است.',
+    agreeNote: 'مشخصات و پروندهٔ شما در مطب نگه داشته می‌شود و فقط برای درمان شما به کار می‌رود.',
     otherDevices: 'پس از تغییر رمز، این حساب در هر دستگاه دیگری که باز مانده است بسته می‌شود.',
     save: 'ثبت رمز تازه',
     cancel: 'انصراف',
@@ -340,12 +364,17 @@ const fa: PortalDict = {
       taken: 'این ایمیل را نمی‌توان به کار برد. با مطب تماس بگیرید.',
     },
     consent: { required: 'برای ساختن حساب، تیک موافقت را بزنید.' },
+    agree: { required: 'برای ادامه، تیک موافقت را بزنید.' },
     current: { required: 'رمز فعلی را بنویسید.', invalid: 'رمز فعلی درست نیست.' },
     new: {
       required: 'رمز تازه را بنویسید.',
-      too_short: 'رمز تازه کوتاه است.',
-      too_long: 'رمز تازه بیش از اندازه بلند است.',
-      weak: 'رمز تازه نباید شمارهٔ پرونده، ایمیل یا همان رمز یک‌بارمصرف باشد.',
+      space: 'رمز نباید فاصله داشته باشد.',
+      too_short: 'رمز باید دست‌کم {min} نویسه باشد.',
+      // (proposal)
+      too_long: 'رمز نباید بیش از ۱۲۸ نویسه باشد.',
+      repeat: 'رمز نباید یک نویسهٔ تکراری یا رشته‌ای ساده مثل ۱۲۳۴۵۶۷۸۹۰۱۲ باشد.',
+      personal: 'رمز نباید شمارهٔ پرونده، ایمیل یا نام شما باشد.',
+      common: 'این رمز را خیلی‌ها می‌گذارند؛ رمز دیگری انتخاب کنید.',
     },
     again: {
       required: 'رمز تازه را دوباره بنویسید.',
@@ -469,30 +498,32 @@ const en: PortalDict = {
     offline: 'You are not connected to the internet. Once you are, press the button again.',
   },
   account: {
-    signInTitle: 'Patient sign-in',
-    signInHeading: 'Patient sign-in',
+    signInTitle: 'Sign in',
+    signInHeading: 'Sign in',
     user: 'Patient number or email',
-    userHint:
-      'Your patient number is on the slip the office gave you. Office staff sign in here too.',
+    userHint: 'Your patient number is on the slip the office gave you.',
     pass: 'Password',
     show: 'Show the password as I type',
     submit: 'Sign in',
     // (proposal)
     sending: 'Signing in…',
-    forgot:
-      'No password, or forgotten it? Phone the office. The assistant will give you a one-time password.',
+    remember: 'Remember my patient number on this device',
+    rememberHint:
+      'Only the number is kept, never the password. Leave this empty if other people use this device.',
+    keptHint: 'To remove the number from this device, take the tick away.',
+    keptGone: 'The number is removed from this device.',
+    helpHeading: 'Can’t sign in?',
+    helpText: 'You can still book a visit. You only need your name and phone number.',
+    helpBook: 'Book a visit',
+    helpPassword: 'For a new password, phone the office:',
     noAccount: 'No account yet?',
     create: 'Create a patient account',
-    noAccountNeeded: 'You do not need an account to book.',
-    bookPlain: 'Book with your name and phone number',
-    wrong: 'The patient number, email or password is not correct. Try again, or phone the office.',
-    locked:
-      'The password was wrong several times, so sign-in is paused for a while. Try again later, or phone the office.',
+    wrong: 'We could not sign you in. Check your patient number or email, and your password.',
+    locked: 'Sign-in is paused for a while after several wrong passwords. Try again later.',
     ended:
       'To keep your record safe, you were signed out after a while without activity. Please sign in again.',
     // (proposal) A4, A5, A7 to A9 in English ("to be written" in the design)
-    expired:
-      'This one-time password no longer works. Phone the office and they will give you a new one.',
+    expired: 'This one-time password no longer works. For a new one, phone the office:',
     signUpTitle: 'Create a patient account',
     signUpHeading: 'Create a patient account',
     contactLegend: 'Mobile number or email',
@@ -508,7 +539,7 @@ const en: PortalDict = {
     signUpFailed: 'A new account cannot be created here today. Please phone the office.',
     tokenReused:
       'The one-time password is shown only once and is no longer here. If you do not have it, phone the office.',
-    signInLink: 'Patient sign-in',
+    signInLink: 'Sign in',
     summary: (n) => `${n} ${n === '1' ? 'field needs' : 'fields need'} your attention`,
     otpTitle: 'One-time password',
     otpHeading: 'Your account is ready',
@@ -526,12 +557,11 @@ const en: PortalDict = {
     giveIt: 'Give it to the patient or write it down for them.',
     // (proposal)
     giveItStaff: 'Give it to the person this sign-in belongs to, or write it down for them.',
+    saveNumber: 'Save this number in your phone, next to the office’s name.',
     print: 'Print the sign-in slip',
     back: 'Back',
     slip: {
-      page: 'Patient page:',
-      // (proposal)
-      pageStaff: 'Sign-in page:',
+      page: 'Sign in at:',
       number: 'Patient number:',
       otp: 'One-time password:',
       first: 'At your first sign-in, choose a new password that only you know.',
@@ -544,10 +574,18 @@ const en: PortalDict = {
     current: 'Current password',
     newPass: 'New password',
     again: 'New password again',
-    hint: (min) =>
-      `At least ${min} characters. Not your patient number, your email or the one-time password.`,
-    staffHint: (min) =>
-      `At least ${min} characters. Not your sign-in email or the one-time password.`,
+    rules: 'Password rules',
+    rule: {
+      length: (min) => `At least ${min} characters (up to 128)`,
+      space: 'No spaces',
+      personal: 'Not your patient number, email or name, and not the office’s name',
+      common: 'Not a common password, a repeated character or a plain run',
+    },
+    // (proposal)
+    ruleMet: 'met',
+    ruleHint:
+      'Any letters, digits and signs, in any script. No capitals or symbols are required; a short sentence you remember works well.',
+    agreeNote: 'The office keeps your details and your record, and uses them only for your care.',
     // (proposal)
     otherDevices: 'Once the password is changed, this account is signed out on every other device.',
     save: 'Save the new password',
@@ -568,15 +606,22 @@ const en: PortalDict = {
       taken: 'This email cannot be used. Please phone the office.',
     },
     consent: { required: 'To create the account, tick the agreement.' },
+    agree: { required: 'To go on, tick the agreement.' },
     current: {
       required: 'Enter your current password.',
       invalid: 'The current password is not correct.',
     },
     new: {
       required: 'Enter a new password.',
-      too_short: 'The new password is too short.',
-      too_long: 'The new password is too long.',
-      weak: 'The new password must not be your patient number, your email or the one-time password.',
+      // (proposal) the six refusals in English
+      space: 'The password must not have a space in it.',
+      too_short: 'The password must have at least {min} characters.',
+      too_long: 'The password must not have more than 128 characters.',
+      repeat:
+        'The password must not be one repeated character or a plain run such as 123456789012.',
+      personal:
+        'The password must not hold your patient number, email or name, or the office’s name.',
+      common: 'Many people use this password. Choose another one.',
     },
     again: {
       required: 'Enter the new password again.',
