@@ -29,6 +29,7 @@ const TEXT = new Set([
   '.mjs',
   '.cjs',
   '.json',
+  '.jsonc',
   '.md',
   '.yaml',
   '.yml',
@@ -38,6 +39,7 @@ const TEXT = new Set([
   '.xml',
   '.sql',
   '.svg',
+  '.toml',
   '.ics',
   '',
 ])
@@ -433,6 +435,61 @@ function dictionaryStrings(file, text, portalOnly) {
   return out
 }
 
+// cr-11-T134 (D56): the Worker's own cache stays off; a `[cache]` section would turn it on.
+const WRANGLER_FILE = /(^|\/)wrangler[\w.-]*\.(toml|jsonc?)$/
+const CACHE_SETTING =
+  /^\s*(?:\[\[?\s*)?(?:env\.[\w-]+\.)?["']?cache["']?\s*[\].=]|["']cache["']\s*:/m
+const withoutTomlComments = (text) =>
+  text.replace(/^((?:[^#"'\n]|"(?:[^"\\\n]|\\.)*"|'[^'\n]*')*)#.*$/gm, '$1')
+
+// cr-11-T134: words and names that are gone (cr-11-60, cr-11-78, cr-11-80, Q18). Tests may name
+// them to assert that they are refused, so tests are not read.
+const RETIRED_WORDS = [
+  /forget\s+this\s+number/i,
+  /persian_if_listed/,
+  /last_visit/,
+  /(?<!\$)\{since\}/,
+]
+
+// cr-11-T134: the cookies contract 1.27.3 holds (openapi.yaml), written here because the contract
+// is not in this repository. In production each name has the `__Host-` prefix, elsewhere none (P5,
+// Q6). A new cookie is added here only with its rule in the contract.
+const COOKIES = new Map([
+  ['session', 'P5'],
+  ['visit', 'Q6'],
+  ['number', 'Q6'],
+  ['prefs', 'Q19'], // also read for `/` by Q18
+])
+// P5 names `staff` as the cr-7 cookie that is no longer read. Only the frozen Node server (D54)
+// still sets it, so it is known there and nowhere else.
+const FROZEN_COOKIES = new Map([['staff', 'P5']])
+const FROZEN_SERVER = /^backend\/src\//
+const HOST_COOKIE = /__(?:Host|Secure)-[A-Za-z0-9_-]+/g
+// A name without the prefix, in code: the other side of `production ? '__Host-x' : 'x'`, a
+// Set-Cookie string, `document.cookie`, a call or a constant that has "cookie" in its name, and
+// `cookies.x`.
+const COOKIE_USES = [
+  /['"`]__Host-[\w-]+['"`]\s*:\s*['"`]([\w-]+)['"`]/g,
+  /['"`]([A-Za-z_][\w-]*)=[^'"`\n]*;\s*(?:Path|Max-Age|Expires|Domain|HttpOnly|Secure|SameSite)\b/gi,
+  /\bdocument\.cookie\s*\+?=\s*['"`]([\w-]+)=/g,
+  /\b\w*cookie\w*\(\s*(?:[\w.]+\s*,\s*)*['"`]([\w-]+)['"`]/gi,
+  /\b\w*cookie\w*\s*=\s*['"`]([\w-]+)['"`]/gi,
+  /\bcookies(?:\.|\[\s*['"`])([A-Za-z_][\w-]*)(?!\w|\s*\()/g,
+]
+const COOKIE_ATTRIBUTES = /^(?:path|max-age|expires|domain|httponly|secure|samesite)$/i
+function unknownCookies(file, text) {
+  const known = (name) =>
+    COOKIES.has(name) || (FROZEN_SERVER.test(file) && FROZEN_COOKIES.has(name))
+  const found = new Set()
+  for (const [name] of text.matchAll(HOST_COOKIE))
+    if (!(name.startsWith('__Host-') && known(name.slice('__Host-'.length)))) found.add(name)
+  if (isCode(file))
+    for (const re of COOKIE_USES)
+      for (const [, name] of text.matchAll(re))
+        if (!name.startsWith('__') && !COOKIE_ATTRIBUTES.test(name) && !known(name)) found.add(name)
+  return found
+}
+
 const origins = allowedOrigins()
 const hospital = hospitalNames()
 const phones = configPhones()
@@ -487,6 +544,19 @@ for (const { path, file } of files) {
       }
       if (!origins.has(origin)) report(file, `URL of another origin: ${origin}`)
     }
+  }
+  if (
+    WRANGLER_FILE.test(file) &&
+    CACHE_SETTING.test(file.endsWith('.toml') ? withoutTomlComments(text) : text)
+  )
+    report(file, 'a cache section in the Worker configuration (D56)')
+  if (!isTest(file)) {
+    for (const re of RETIRED_WORDS) {
+      const found = re.exec(text)?.[0]
+      if (found) listed('retired-word', file, found, 'a retired word (cr-11)')
+    }
+    for (const name of unknownCookies(file, text))
+      listed('cookie-name', file, name, 'a cookie name the contract does not hold')
   }
   const guarded = withoutErasureException(file, text)
   if (

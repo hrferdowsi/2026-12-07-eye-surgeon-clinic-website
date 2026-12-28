@@ -557,3 +557,70 @@ test('cr-11: the run over the builds fails when they are missing', () => {
   assert.equal(result.status, 1)
   assert.match(result.stderr, /not built/)
 })
+
+// cr-11-T134: the Worker's cache, the retired words and the cookie names of the contract.
+const h = '__Ho' + 'st-'
+
+test('cr-11-T134: a cache section in wrangler.toml fails; a comment and a header pass', () => {
+  for (const toml of [
+    '[cache]\nenabled = true\n',
+    '[env.preview.cache]\nenabled = true\n',
+    'cache = { enabled = true }\n',
+    'cache.enabled = true\n',
+  ])
+    fails({ 'wrangler.toml': toml }, /cache section/, toml)
+  fails({ 'wrangler.jsonc': '{ "cache": { "enabled": true } }\n' }, /cache section/, 'jsonc')
+  passes({ 'wrangler.toml': '# [cache] stays out\n[vars]\nCACHE_NOTE = "cache"\n' })
+})
+
+test('cr-11-T134: each retired word fails outside the tests', () => {
+  const words = [
+    ['Forget this ', 'number'].join(''),
+    'persian_' + 'if_listed',
+    'last_' + 'visit',
+    '{' + 'since}',
+  ]
+  for (const word of words) {
+    fails({ 'config/words.yaml': `a: '${word}'\n` }, /retired word/, word)
+    passes({ 'shared/test/a.test.ts': `export const a = '${word}'\n` }, word)
+  }
+  passes({ 'web/src/a.ts': 'export const a = (since: number) => `from ${since}`\n' })
+})
+
+test('cr-11-T134: the cookie names of the contract pass, with and without the prefix', () => {
+  for (const name of ['session', 'visit', 'number', 'prefs'])
+    passes(
+      {
+        'backend/worker/src/a.ts': [
+          `export const n = (p: boolean) => (p ? '${h}${name}' : '${name}')`,
+          `export const c = '${name}=1; Path=/; HttpOnly'`,
+          `export const NAME_COOKIE = '${name}'`,
+        ].join('\n'),
+      },
+      name,
+    )
+})
+
+test('cr-11-T134: a cookie name the contract does not hold fails', () => {
+  const bad = {
+    'the retired last visit': `export const a = '${h}last'\n`,
+    'another prefixed name': `export const a = '${h}lang'\n`,
+    'the secure prefix': `export const a = '__Sec${'ure'}-session'\n`,
+    'the partner of a prefixed name': `export const n = p ? '${h}visit' : 'seen'\n`,
+    'a Set-Cookie string': "export const a = 'last=1; Path=/; Secure'\n",
+    'document.cookie': "document.cookie = 'theme=dark'\n",
+    'a call': "reply.setCookie('lang', value)\n",
+    'a helper': "readCookie(request, 'lang')\n",
+    'a constant': "export const VISIT_COOKIE = 'last'\n",
+    'a read': "export const a = request.cookies['lang']\n",
+  }
+  for (const [what, code] of Object.entries(bad))
+    fails({ 'backend/worker/src/a.ts': code }, /cookie name/, what)
+  fails({ 'deploy/a.md': `${h}last\n` }, /cookie name/, 'in a document')
+})
+
+test('cr-11-T134: the retired staff cookie is known only in the frozen Node server', () => {
+  const code = `export const n = p ? '${h}staff' : 'staff'\n`
+  passes({ 'backend/src/http/staff.ts': code })
+  fails({ 'backend/worker/src/a.ts': code }, /cookie name/, 'in the Worker')
+})
