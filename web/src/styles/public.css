@@ -1141,11 +1141,11 @@ ul.facts > li > span {
   font-weight: 800;
   margin-block-start: 4px;
 }
-/* (cr-11-T18) "Tehran time" on a line of its own on phones: when the date and it shared a line, the
-   Arabic text took one line in the fallback font and two in the web font, and the whole week moved
-   (layout shift 0.110 on a phone, limit 0.1). */
+/* (cr-11-T18) In Arabic "Tehran time" has a line of its own on phones: sharing one, the text took one
+   line in the fallback font and two in the web font, and the whole week moved (layout shift
+   0.110 on a phone, limit 0.1). */
 @media (max-width: 47.99rem) {
-  .next-free b > span {
+  .next-free b > span:lang(ar) {
     display: block;
   }
 }
