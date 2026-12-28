@@ -78,8 +78,7 @@ test('R30: after signing out, and with a session the server no longer knows, sta
   await expect(page).toHaveURL(/\/staff\/day\/$/)
   // The companion of expectSignInOnly: signed in, the same page does show patient data.
   await expect(page.locator('main')).toContainText(SEEDED_NAMES[0])
-  await page.locator('.ptop .me > summary').click()
-  await page.locator('.me__out button').click()
+  await page.locator('.staff-top form button[type="submit"]').click()
   await expectSignInOnly(page)
   await page.goto(`${product.url}${paths.staff.today()}`)
   await expectSignInOnly(page)

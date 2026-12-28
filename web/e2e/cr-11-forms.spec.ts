@@ -195,7 +195,9 @@ for (const lang of LANGS)
         if (!document.body.matches('.portal')) return []
         const out: string[] = matchMedia('(pointer: coarse)').matches ? [] : ['not a touch screen']
         for (const el of document.querySelectorAll<HTMLElement>('button, .btn, a, summary')) {
-          if (!el.checkVisibility()) continue
+          // (cr-11-T88) the unseen first submit button of a form with a look-up (openapi Q16)
+          if (!el.checkVisibility() || el.matches('.vh[aria-hidden="true"][tabindex="-1"]'))
+            continue
           const words = `${el.getAttribute('aria-label') ?? ''}${el.textContent}`.trim()
           if (words === '') out.push(`no name: ${el.outerHTML.slice(0, 60)}`)
           if (el.matches('button, .btn') && el.getBoundingClientRect().height < 47.9)
