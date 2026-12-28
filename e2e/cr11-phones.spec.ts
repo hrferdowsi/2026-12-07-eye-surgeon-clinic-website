@@ -101,7 +101,12 @@ test('BA-139: the three parts stand in one row from left to right at 320, 360 an
       const [country, code, number] = await page.evaluate(() =>
         ['#a-tel_country', '#a-tel_cc', '#a-tel'].map((s) => {
           const r = document.querySelector(s)?.getBoundingClientRect()
-          return { left: r?.left ?? 0, right: r?.right ?? 0, top: r?.top ?? 0, bottom: r?.bottom ?? 0 }
+          return {
+            left: r?.left ?? 0,
+            right: r?.right ?? 0,
+            top: r?.top ?? 0,
+            bottom: r?.bottom ?? 0,
+          }
         }),
       )
       const where = `${lang} at ${String(width)}`
@@ -225,11 +230,14 @@ test('BA-139: at 320 px with text at 200% the longest country name of each langu
   for (const lang of ALL_LANGS) {
     await page.goto(`${pre(lang)}/abroad/`)
     await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
-    const longest = await page.locator('#a-tel_country option').evaluateAll((all) =>
-      (all as HTMLOptionElement[])
-        .filter((o) => o.value !== '' && o.value !== 'other')
-        .reduce((a, b) => ((b.textContent ?? '').length > (a.textContent ?? '').length ? b : a)).value,
-    )
+    const longest = await page
+      .locator('#a-tel_country option')
+      .evaluateAll(
+        (all) =>
+          (all as HTMLOptionElement[])
+            .filter((o) => o.value !== '' && o.value !== 'other')
+            .reduce((a, b) => (b.text.length > a.text.length ? b : a)).value,
+      )
     await page.locator('#a-tel_country').selectOption(longest)
     const line = page.locator('#a-tel-s')
     const name = await page.locator(`#a-tel_country option[value="${longest}"]`).innerText()

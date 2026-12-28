@@ -13,8 +13,6 @@ import {
   latinDigits,
   mobile,
   newPatient,
-  officeBooking,
-  onToday,
   patientByLast,
   patientWithLogin,
   q,
@@ -103,7 +101,9 @@ test('BA-91: the public booking refuses these beside the field and keeps what wa
     expect(valueIn(answer.html, 'b-last'), label).toBe(bad.last)
     if (bad.last !== '')
       expect(
-        sql(`SELECT id FROM booking WHERE first_name = ${q(bad.first)} AND last_name = ${q(bad.last)}`),
+        sql(
+          `SELECT id FROM booking WHERE first_name = ${q(bad.first)} AND last_name = ${q(bad.last)}`,
+        ),
         label,
       ).toEqual([])
   }
@@ -216,7 +216,13 @@ async function portalForms() {
     {
       name: 'patient record',
       send: (first, last) =>
-        answer(desk.post(`/staff/patients/${String(record.id)}/details/`, { first, last, tel: record.tel })),
+        answer(
+          desk.post(`/staff/patients/${String(record.id)}/details/`, {
+            first,
+            last,
+            tel: record.tel,
+          }),
+        ),
       kept: (a, b) => pair(a, b, 'patient', 'first_name', 'last_name'),
     },
     {
@@ -365,7 +371,7 @@ test('BA-92: a name typed in Latin letters takes the English spelling control aw
 
 test('BA-92: a filled English spelling is kept with the booking', async ({ browser }) => {
   // The record made from the booking and the English portal pages are not covered here: the
-  // office's new-record page has no fields for the spelling yet (bug cr-11-T31-regression-1).
+  // office's new-record page takes the spelling with a later task (cr-11-T114).
   const context = await browser.newContext(visitor())
   const page = await context.newPage()
   await toDetails(page)
@@ -447,7 +453,9 @@ test('BA-93: the day list, the record and the users export show the first name a
     csv.split('\n').find((l) => l.includes(email)),
     'the exported line',
   )
-  expect(line).toMatch(new RegExp(`${first} ${last}|${first}"?,"?${last}|سارا رضایی|سارا"?,"?رضایی`))
+  expect(line).toMatch(
+    new RegExp(`${first} ${last}|${first}"?,"?${last}|سارا رضایی|سارا"?,"?رضایی`),
+  )
   await Promise.all([desk.close(), boss.close()])
 })
 
@@ -457,20 +465,23 @@ test('BA-93: the day list, the record and the users export show the first name a
 function oneRun(text: string, code: string, where: string) {
   const plain = latinDigits(text)
   expect(plain, where).toContain(code)
-  const broken = new RegExp([...code].join('[\\s\\u00a0\\u200c\\-]?'), 'g')
+  const broken = new RegExp(Array.from(code).join('[\\s\\u00a0\\u200c\\-]?'), 'g')
   for (const [found] of plain.matchAll(broken)) expect(found, where).toBe(code)
 }
 
 /** What a person gets who selects the element and copies it. */
 const selected = (page: Page, selector: string) =>
-  page.locator(selector).first().evaluate((el) => {
-    const range = document.createRange()
-    range.selectNodeContents(el)
-    const selection = window.getSelection()
-    selection?.removeAllRanges()
-    selection?.addRange(range)
-    return selection?.toString().trim() ?? ''
-  })
+  page
+    .locator(selector)
+    .first()
+    .evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      const selection = window.getSelection()
+      selection?.removeAllRanges()
+      selection?.addRange(range)
+      return selection?.toString().trim() ?? ''
+    })
 
 test('BA-94: the reference is one run on the confirmation, the check page and the staff list, and is found when typed in two groups', async ({
   browser,
@@ -596,4 +607,3 @@ test('BA-94: the portal pages and the users export write the patient number as o
   oneRun(csv, p.number, 'the export')
   await Promise.all([desk, boss, p.actor].map((a) => a.close()))
 })
-
