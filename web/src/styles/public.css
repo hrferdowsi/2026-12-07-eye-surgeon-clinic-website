@@ -1107,6 +1107,13 @@ ul.facts > li > span {
     font-size: 1.45rem;
   }
 }
+/* The same for the Tajik step names: with a wide system font (DejaVu Sans, Linux) "2. Маълумот" was
+   one line too long until the web font came. */
+@media (max-width: 25.99rem) {
+  html[lang='tg'] :is(.steps, .booking-phone .langs-line) {
+    font-size: 0.875rem;
+  }
+}
 /* (cr-4 test pass 1, DS-44; bug cr-4-mobile-p1-2) the steps wrap only when their words cannot
    share a row (Tajik at 320 px with text at 200%); at the default size nothing moves. */
 .steps {
@@ -1152,12 +1159,18 @@ ul.facts > li > span {
   font-weight: 800;
   margin-block-start: 4px;
 }
-/* (cr-11-T18) In Arabic "Tehran time" has a line of its own on phones: sharing one, the text took one
+/* (cr-11-T18) In Arabic and Tajik "Tehran time" has a line of its own on phones: sharing one, the text took one
    line in the fallback font and two in the web font, and the whole week moved (layout shift
    0.110 on a phone, limit 0.1). */
 @media (max-width: 47.99rem) {
-  .next-free b > span:lang(ar) {
+  .next-free b > span:is(:lang(ar), :lang(tg)) {
     display: block;
+  }
+}
+/* (cr-11-T18) At 320 px the Persian day and hour share one line in every font we measured. */
+@media (max-width: 22.49rem) {
+  .next-free b:lang(fa) {
+    font-size: 1.125rem;
   }
 }
 .next-free .branch {
@@ -1618,6 +1631,21 @@ html:is([lang='en'], [lang='tg']) .who small {
 @media (max-width: 29.99rem) {
   .known p:lang(fa) {
     max-inline-size: 20rem;
+  }
+}
+@media (max-width: 24.99rem) {
+  .known p:lang(en) {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 23.99rem) {
+  .known p:lang(fa) {
+    font-size: 1rem;
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .known p:lang(fa) {
+    max-inline-size: 32rem;
   }
 }
 .known a {
