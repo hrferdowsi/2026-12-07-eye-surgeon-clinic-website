@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { parseConfig } from '../src/config.js'
 import { loadConfig, readBuiltConfig, writeBuiltConfig } from '../src/config-files.js'
 import { readYaml } from '../src/release.js'
-import { SAMPLE_CONFIG_PATH, writeConfig } from '../src/fixtures/index.js'
+import { configTree, SAMPLE_CONFIG_PATH, writeConfig } from '../src/fixtures/index.js'
 
 const dir = mkdtempSync(join(tmpdir(), 'clinic-config-'))
 
@@ -37,6 +37,14 @@ describe('loadConfig', () => {
       c.dushanbe.days,
     ]) {
       expect(unset).toBeNull()
+    }
+  })
+
+  it('cr-11-41: a file that names a retired photograph slot is refused', () => {
+    for (const slot of ['slot_3', 'slot_4']) {
+      const tree = configTree('sample') as { photos: { slots: { value: Record<string, unknown> } } }
+      tree.photos.slots.value[slot] = 'placeholder'
+      expect(() => parseConfig(tree, 'retired')).toThrow(new RegExp(slot))
     }
   })
 

@@ -41,7 +41,7 @@ edited configuration.
 | `npm audit --omit=dev --audit-level=high` | The dependency audit the pipeline runs |
 | `npm run release-check` | Refuses to pass while any fact in `config/site.yaml` is a sample or unconfirmed by the doctor, or the office map was drawn for other coordinates (R5, R14). Not part of `npm test`: it fails until the doctor has confirmed everything |
 | `npm run to-confirm` | Regenerates `config/TO-CONFIRM.md`, the list of facts awaiting the doctor (a test fails when it is stale) |
-| `npm run photo-check` | Checks that the committed photographs carry no metadata |
+| `npm run photo-check` | Checks that the committed photographs are the approved ones, byte for byte, without metadata (also in `npm test`) |
 | `npm run build:preview` | Writes the static preview into `out/preview` (see "Preview") |
 
 ## Configuration

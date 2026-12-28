@@ -54,9 +54,10 @@ export const PHOTO_LIMIT = 60_000
 
 export const HERO_SIZES = '(min-width: 60rem) 34rem, 60vw'
 
+/** (cr-11-54, DS-150) The full frame the user chose, v4b; every served portrait is made from it. */
 export const PORTRAIT: ImageEntry = {
   name: 'portrait',
-  source: 'content/photos/portrait-garden.jpg',
+  source: 'content/photos/portrait.png',
   rect: null,
   aspect: null,
   widths: [480, 720, 1080],
@@ -104,6 +105,23 @@ export const EXAM_ENTRY: ImageEntry = {
   sizes: '(min-width: 42rem) 38rem, 100vw',
   encoders: PHOTO,
   limit: { format: 'avif', width: 960, bytes: EXAM_LIMIT },
+}
+
+/** (cr-11-72; BA-156, DS-178, DS-179) The photograph beside "Away from work" on the about page: the
+ *  user's photograph a, cropped to 4:5 on this machine (125 px of sky off the top), pixels only. */
+export const CLIFF_LIMITS = { 480: 30_000, 720: 54_000 } as const
+
+export const CLIFF: ImageEntry = {
+  name: 'cliff',
+  source: 'content/photos/cliff.jpg',
+  rect: null,
+  aspect: 4 / 5,
+  widths: [480, 720],
+  fallbackWidth: 480,
+  sizes: '(min-width: 70rem) 21rem, (min-width: 30rem) 26rem, calc(100vw - 2rem)',
+  // 48 gives 57 750 bytes at 720 px; 44 leaves room for another machine's encoder.
+  encoders: { ...PHOTO, avif: { quality: 44, effort: 6 } },
+  limit: { format: 'avif', width: 720, bytes: CLIFF_LIMITS[720] },
 }
 
 /** Slot 5 (3:2) and the licence box images, when the configuration supplies them. */
@@ -163,9 +181,7 @@ function dushanbeEntry(source: string): ImageEntry {
 
 /** Every image a build of this configuration serves. */
 export function imageEntries(config: SiteConfig): ImageEntry[] {
-  const entries = [PORTRAIT, THEATRE, EXAM_ENTRY]
-  // Slot 5 only: the building's two photographs are retired (cr-11-41), whatever the configuration
-  // still names.
+  const entries = [PORTRAIT, THEATRE, EXAM_ENTRY, CLIFF]
   const { slot_5 } = config.photos.slots
   if (typeof slot_5 === 'object') entries.push(slotEntry('slot_5', slot_5.photo))
   const dushanbe = config.photos.dushanbe

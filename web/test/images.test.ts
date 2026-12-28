@@ -17,6 +17,8 @@ import {
   EXAM_ENTRY,
   EXAM_LIMIT,
   imageEntries,
+  CLIFF,
+  CLIFF_LIMITS,
   PORTRAIT,
   THEATRE,
   THEATRE_LIMIT,
@@ -29,6 +31,7 @@ let dir: string
 let portrait: ImageSet
 let theatre: ImageSet
 let exam: ImageSet
+let cliff: ImageSet
 
 beforeAll(async () => {
   dir = outDir()
@@ -36,6 +39,7 @@ beforeAll(async () => {
   portrait = await processImage(PORTRAIT, PRODUCT_ROOT, out.emit)
   theatre = await processImage(THEATRE, PRODUCT_ROOT, out.emit)
   exam = await processImage(EXAM_ENTRY, PRODUCT_ROOT, out.emit)
+  cliff = await processImage(CLIFF, PRODUCT_ROOT, out.emit)
 }, 60_000)
 
 /** The metadata a served file carries, read back with sharp; GPS lives inside EXIF. */
@@ -69,7 +73,7 @@ describe('image pipeline', () => {
   })
 
   it('R8, DS-16, DS-47: no output carries metadata (EXIF and its GPS, ICC, XMP, IPTC), both cr-5 photographs included', async () => {
-    const all = [...portrait.files, ...theatre.files, ...exam.files]
+    const all = [...portrait.files, ...theatre.files, ...exam.files, ...cliff.files]
     expect(theatre.files).toHaveLength(6)
     expect(exam.files).toHaveLength(6)
     for (const f of all) expect(await metadataOf(file(f.path)), f.path).toEqual(NONE)
@@ -101,6 +105,18 @@ describe('image pipeline', () => {
     for (const f of set.files) expect(await metadataOf(file(f.path)), f.path).toEqual(NONE)
   })
 
+  it('BA-156, DS-179: the cliff photograph at 480 by 600 and 720 by 900, its AVIF files within 30 and 54 kB', () => {
+    expect([...new Set(cliff.files.map((f) => `${String(f.width)}x${String(f.height)}`))]).toEqual([
+      '480x600',
+      '720x900',
+    ])
+    expect(cliff.files).toHaveLength(6)
+    for (const width of [480, 720] as const) {
+      const avif = cliff.files.find((f) => f.format === 'avif' && f.width === width)
+      expect(avif?.bytes).toBeLessThanOrEqual(CLIFF_LIMITS[width])
+    }
+  })
+
   it('R8: nothing is upscaled; a width above the source is left out', async () => {
     const wide: ImageEntry = {
       ...THEATRE,
@@ -127,25 +143,19 @@ describe('image pipeline', () => {
     )
   })
 
-  it('MK-7, cr-11-41: no entry is made from the retired building photographs, even where the configuration names them', () => {
-    const { slots } = testConfig('sample').photos
-    const named = [slots.slot_3, slots.slot_4].flatMap((s) =>
-      typeof s === 'object' ? [s.photo] : [],
-    )
-    for (const e of imageEntries(testConfig('sample'))) expect(named).not.toContain(e.source)
-  })
-
   it('R7, R8: configured slot photographs and the licence images join the manifest', () => {
     expect(imageEntries(testConfig('sample')).map((e) => e.name)).toEqual([
       'portrait',
       'theatre',
       'exam',
+      'cliff',
       'dushanbe',
     ])
     expect(imageEntries(testConfig('filled')).map((e) => e.name)).toEqual([
       'portrait',
       'theatre',
       'exam',
+      'cliff',
       'dushanbe',
       'licence-qr',
       'licence-side',
@@ -161,6 +171,7 @@ describe('image pipeline', () => {
       'portrait',
       'theatre',
       'exam',
+      'cliff',
     ])
   })
 
