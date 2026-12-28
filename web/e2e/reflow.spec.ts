@@ -58,12 +58,8 @@ for (const lang of LANGS) {
       for (const [path, selector, count] of [
         // cr-9-2: Instagram only; the LinkedIn placeholder (sample: true) is never rendered
         ['about/', 'main .social a', 1],
-        // (cr-11-T85) the Persian text no longer links the privacy page; its form does
-        [
-          'abroad/',
-          lang === 'fa' ? 'main a[href$="/privacy/"]' : 'main .prose a[href$="/privacy/"]',
-          1,
-        ],
+        // (cr-11-T32, T85) the page's text no longer links the privacy page; its form does
+        ['abroad/', 'main a[href$="/privacy/"]', 1],
       ] as const) {
         await page.goto(`${baseUrl('sample')}${prefix(lang)}/${path}`)
         await page.evaluate(() => document.fonts.ready)
