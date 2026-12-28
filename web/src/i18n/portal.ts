@@ -84,6 +84,34 @@ export interface PortalDict {
   }
   /** The patient search on the Patients page: never in the bar (cr-11-43, MK-71). */
   search: { label: string; find: string }
+  /** (cr-11-T88) content/messages.md, "The look-up that suggests as you type". */
+  combo: {
+    patients: { label: string; hint: string }
+    pick: { label: string; hint: string }
+    users: { label: string; hint: string }
+    logins: { label: string; hint: string }
+    list: Record<'patients' | 'users', string>
+    searching: string
+    found: Record<'patients' | 'users', (n: string, one: boolean) => string>
+    keys: string
+    more: (n: string) => string
+    none: Record<'patients' | 'logins' | 'users', (q: string) => string>
+    offer: Record<'create' | 'continue', string>
+    /** With {name} and {number}: the script fills them from the option chosen. */
+    chosen: string
+    clear: string
+    change: string
+    changeName: string
+    choose: string
+    failed: string
+    paused: string
+    search: string
+    number: string
+    born: string
+    tel: string
+    signIn: string
+    marks: Record<'unverified' | 'duplicate' | 'archived' | 'disabled', string>
+  }
   acting: {
     region: string
     text: (name: string, role: string) => string
@@ -219,6 +247,52 @@ const fa: PortalDict = {
     stop: (name) => `پایان کار به جای ${name}`,
   },
   search: { label: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده', find: 'یافتن' },
+  combo: {
+    patients: { label: 'جست‌وجوی بیمار', hint: 'نام، تلفن یا شمارهٔ پرونده' },
+    pick: {
+      label: 'بیمار',
+      hint: 'نام، تلفن یا شمارهٔ پرونده را بنویسید و بیمار را از فهرست انتخاب کنید.',
+    },
+    users: {
+      label: 'نام، ایمیل، شمارهٔ پرونده یا شمارهٔ ورود کاربر',
+      hint: 'با نوشتن، کاربران پیشنهاد می‌شوند.',
+    },
+    logins: {
+      label: 'صاحب حساب',
+      hint: 'نام، ایمیل یا شمارهٔ ورود را بنویسید و صاحب حساب را از فهرست انتخاب کنید.',
+    },
+    list: { patients: 'بیماران پیداشده', users: 'کاربران پیداشده' },
+    searching: 'در حال جست‌وجو…',
+    found: { patients: (n) => `${n} بیمار پیدا شد`, users: (n) => `${n} کاربر پیدا شد` },
+    keys: 'با کلیدهای بالا و پایین انتخاب کنید.',
+    more: (n) => `${n} مورد اول. برای دیدن همه «جست‌وجو» را بزنید.`,
+    none: {
+      patients: (q) => `بیماری برای «${q}» پیدا نشد. املا را بررسی کنید یا شماره را بنویسید.`,
+      users: (q) =>
+        `کاربری برای «${q}» پیدا نشد. املا را بررسی کنید یا با شمارهٔ پرونده جست‌وجو کنید. بیماری که حساب ندارد در این فهرست نیست.`,
+      logins: (q) =>
+        `کاربری برای «${q}» پیدا نشد. املا را بررسی کنید یا با شمارهٔ ورود جست‌وجو کنید. بیماری که حساب ندارد در این فهرست نیست.`,
+    },
+    offer: { create: 'ساختن پروندهٔ تازه', continue: 'ادامه بدون پرونده' },
+    chosen: '{name}، شمارهٔ پروندهٔ {number}، انتخاب شد.',
+    clear: 'پاک کردن جست‌وجو',
+    change: 'تغییر',
+    changeName: 'تغییر بیمار',
+    choose: 'بیمار را از فهرست انتخاب کنید.',
+    failed: 'پیشنهادها نمایش داده نشد. «جست‌وجو» را بزنید.',
+    paused: 'پیشنهادها برای یک دقیقه متوقف شد. «جست‌وجو» را بزنید.',
+    search: 'جست‌وجو',
+    number: 'شمارهٔ پرونده',
+    born: 'متولد',
+    tel: 'چهار رقم آخر تلفن',
+    signIn: 'ورود با',
+    marks: {
+      unverified: 'بررسی نشده',
+      duplicate: 'شاید تکراری',
+      archived: 'بایگانی‌شده',
+      disabled: 'غیرفعال',
+    },
+  },
   acting: {
     region: 'کار به جای کاربر دیگر',
     text: (name, role) => `به جای ${name} (${role}) کار می‌کنید`,
@@ -462,6 +536,55 @@ const en: PortalDict = {
     stop: (name) => `Stop acting as ${name}`,
   },
   search: { label: 'Search by name, phone or patient number', find: 'Find' },
+  combo: {
+    patients: { label: 'Find a patient', hint: 'Name, phone or patient number' },
+    pick: {
+      label: 'Patient',
+      hint: 'Enter a name, phone or patient number, then choose the patient from the list.',
+    },
+    users: {
+      label: 'The user’s name, email, patient number or sign-in number',
+      hint: 'Users are suggested as you type.',
+    },
+    logins: {
+      label: 'Account holder',
+      hint: 'Enter a name, email or sign-in number, then choose the account holder from the list.',
+    },
+    list: { patients: 'Matching patients', users: 'Matching users' },
+    searching: 'Searching…',
+    found: {
+      patients: (n, one) => `${n} ${one ? 'patient' : 'patients'} found`,
+      users: (n, one) => `${n} ${one ? 'user' : 'users'} found`,
+    },
+    keys: 'Use the up and down arrow keys to choose.',
+    more: (n) => `The first ${n}. Press Search to see all.`,
+    none: {
+      patients: (q) => `No patient found for "${q}". Check the spelling, or enter a number.`,
+      users: (q) =>
+        `No user found for "${q}". Check the spelling, or search by patient number. A patient without an account is not listed here.`,
+      logins: (q) =>
+        `No user found for "${q}". Check the spelling, or search by sign-in number. A patient without an account is not listed here.`,
+    },
+    offer: { create: 'Create a new record', continue: 'Continue without a record' },
+    chosen: '{name}, patient number {number}, chosen.',
+    clear: 'Clear search',
+    change: 'Change',
+    changeName: 'Change patient',
+    choose: 'Choose the patient from the list.',
+    failed: 'Suggestions could not be loaded. Press Search.',
+    paused: 'Suggestions are paused for a minute. Press Search.',
+    search: 'Search',
+    number: 'Patient number',
+    born: 'born',
+    tel: 'phone ending in',
+    signIn: 'Signs in with',
+    marks: {
+      unverified: 'Not checked',
+      duplicate: 'Possible duplicate',
+      archived: 'Archived',
+      disabled: 'Disabled',
+    },
+  },
   acting: {
     region: 'Acting as another user',
     text: (name, role) => `Acting as ${name} (${role})`,

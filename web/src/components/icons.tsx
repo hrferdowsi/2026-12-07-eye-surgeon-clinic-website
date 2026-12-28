@@ -34,6 +34,8 @@ const PATHS = {
   key: ['m11.5 11.5 8-8M16 7l2.5 2.5M19 4l1.5 1.5'],
   swap: ['M2.5 19c.5-3 2.7-4.8 5.5-4.8M16 4.5 20 8l-4 3.5M20 8h-7M20 15.5 16 19l4-3.5M12 19h8'],
   out: ['M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10M15 16l4-4-4-4M19 12H9'],
+  /** (cr-11-T88) The look-up's magnifier. */
+  search: ['m15 15 5 5'],
   /** The arrow of a way back: towards the start of the line, so mirrored on right-to-left pages. */
   back: ['M15 5l-7 7 7 7'],
   info: ['M12 11v5.5M12 7.6v.1'],
@@ -83,6 +85,8 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
       return <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
     case 'user':
       return <circle cx="12" cy="8" r="3.6" />
+    case 'search':
+      return <circle cx="10.5" cy="10.5" r="6" />
     case 'people':
       return <circle cx="9" cy="8.5" r="3.2" />
     case 'key':

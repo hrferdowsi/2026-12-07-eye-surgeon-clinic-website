@@ -1352,3 +1352,239 @@ dialog .ask__form {
     gap: 0;
   }
 }
+/* ---- (cr-11-T88, cr-11-52) The look-up: one combobox, and without script a field and a button.
+   The list opens under the field, exactly as wide, over the page. */
+.combo {
+  min-width: 0;
+}
+.combo__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.combo__box {
+  position: relative;
+  /* at 320 px the button goes under the field, so an option keeps its lines */
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.combo__box > .input {
+  width: 100%;
+  padding-inline: 2.75rem 3rem;
+  scroll-margin-block-start: 12px;
+}
+.combo__ic {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-start: 14px;
+  display: grid;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.combo__ic .icon {
+  width: 20px;
+  height: 20px;
+}
+.combo__clear {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.combo__clear .icon {
+  width: 18px;
+  height: 18px;
+}
+.combo__spin {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-end: 48px;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid var(--rule);
+  border-block-start-color: var(--action);
+  border-radius: 50%;
+}
+.combo [hidden] {
+  display: none;
+}
+.combo__pop {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 4px);
+  inset-inline: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+}
+.combo__list {
+  display: grid;
+  gap: 2px;
+  max-height: var(--combo-max, min(21rem, 40vh));
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The marks are read after the numbers and drawn beside the name. */
+.combo__opt,
+.combo__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 8px;
+  min-width: 0;
+  line-height: 1.5;
+}
+.combo__opt {
+  min-height: 56px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  cursor: pointer;
+}
+.combo__opt[aria-selected='true'] {
+  outline-color: var(--chosen-edge);
+  background: var(--chosen);
+}
+.combo__who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  white-space: normal;
+}
+.combo__who mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+.combo__marks {
+  display: flex;
+  order: 1;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.combo__marks:empty {
+  display: none;
+}
+.combo__meta {
+  display: flex;
+  order: 2;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+.combo__opt--act {
+  flex-wrap: nowrap;
+  min-height: 48px;
+  color: var(--action);
+  font-weight: 600;
+}
+.combo__opt--act .icon,
+.combo__msg .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.combo__msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+.combo__msg > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.combo__msg .icon {
+  margin-block-start: 2px;
+}
+.combo__msg--error {
+  color: var(--danger);
+}
+.combo__msg + .combo__list:not([hidden]) {
+  border-block-start: 1px solid var(--rule);
+}
+.combo__more {
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+/* One person chosen in a form: text and a way to change it, not a filled field. */
+.combo__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 56px;
+  margin-block-start: 8px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--chosen-edge);
+  border-radius: var(--r);
+  background: var(--chosen);
+}
+.combo__chosen > .combo__person {
+  flex: 1 1 12rem;
+}
+.combo__chosen :is([data-tel], .combo__marks) {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .combo__clear:hover {
+    background: var(--cream-2);
+    color: var(--ink);
+  }
+  .combo__opt:not([aria-selected='true']):hover {
+    background: var(--cream-2);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .combo__spin {
+    animation: combo-spin 800ms linear infinite;
+  }
+  @keyframes combo-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .combo__opt[aria-selected='true'] {
+    outline-color: Highlight;
+  }
+}
+/* The gallery's board of answers: the box in the page, not over it. */
+.combo__still {
+  max-width: 26rem;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+}
+.combo__still .combo__list {
+  max-height: none;
+}

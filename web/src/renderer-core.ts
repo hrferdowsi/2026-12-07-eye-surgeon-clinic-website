@@ -93,12 +93,8 @@ import { adminDict } from './i18n/admin.js'
 import { admin2Dict } from './i18n/admin-2.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
-import {
-  CR11_PLACES,
-  PlaceholderPage,
-  PlaceholderPiece,
-  type Cr11Page,
-} from './pages/portal/placeholder.js'
+import { CR11_PLACES, PlaceholderPage, type Cr11Page } from './pages/portal/placeholder.js'
+import { Suggestions } from './components/combo.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
@@ -401,7 +397,7 @@ export function createRendererFrom({
     },
     staffPortal: {
       home: later('home'),
-      suggest: (vm) => renderToStaticMarkup(createElement(PlaceholderPiece, { lang: vm.lang })),
+      suggest: (vm) => renderToStaticMarkup(createElement(Suggestions, { vm })),
       linkLogin: later('linkLogin'),
       newMessage: later('newMessage'),
       switches: later('switches'),
