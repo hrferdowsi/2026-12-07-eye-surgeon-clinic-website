@@ -213,15 +213,15 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       unreadReplies(ctx.db),
       staffList(ctx, lang),
     ])
-    const [threadVMs, replyVMs, patients] = await Promise.all([
+    const [threadVMs, replyVMs, patients, conversations] = await Promise.all([
       staffMessageVMs(ctx, lang, threads),
       patientMessageVMs(ctx, lang, replies),
       patientRefs(
         ctx,
         replies.map((r) => r.patient_id),
       ),
+      conversationList(ctx, lang, chrome, list, before),
     ])
-    const conversations = await conversationList(ctx, lang, chrome, list, before)
     const patientReplies = replyVMs.flatMap((vm, i) => {
       const p = patients.get(replies[i]?.patient_id ?? 0)
       return p === undefined ? [] : [{ ...vm, patient: p }]

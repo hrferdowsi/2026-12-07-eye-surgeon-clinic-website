@@ -8,23 +8,17 @@ import { placesTg } from './tg.js'
 
 export interface PlacesDict {
   about: {
-    /** The line under the name: role and city. */
-    roleLine: (role: string) => string
+    /** Before the other spelling of his name, a line of its own under his titles (DS-182). */
     alsoWritten: string
-    posts: string
-    training: string
-    note: string
-    operates: string
-    sees: string
-    /** The "where he sees patients" paragraph: the configured city and hours, no street
-     *  (cr-2-4a, DS-12; content/messages.md cr-2). */
-    seesLine: (city: string, hours: string) => string
+    /** (cr-11-71) The one heading of the page: his interests. */
+    outside: string
+    /** (cr-11-72, MK-98) The photograph beside it. */
+    cliffAlt: (name: string) => string
+    /** The link to the office page: in the footer, on the home page and on the abroad pages. */
     officeLink: string
-    /** Rendered only when the council number is set. */
-    registration: string
-    /** W7. */
+    /** W7. One plain line each, only when set. */
     councilNumber: (n: string) => string
-    publications: string
+    publications: (items: readonly string[]) => string
   }
   office: {
     address: string
@@ -53,19 +47,12 @@ export interface PlacesDict {
 
 const fa: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}، تهران.`,
     alsoWritten: 'نام دکتر این‌گونه هم نوشته می‌شود:',
-    posts: 'سمت‌ها',
-    training: 'آموزش',
-    note: 'چند خط دربارهٔ دکتر',
-    operates: 'چه چیزهایی را جراحی می‌کند',
-    sees: 'کجا بیمار می‌بیند',
-    seesLine: (city, hours) =>
-      `مطب دکتر در ${city} است و ${hours} باز است. جراحی‌ها در بیمارستان انجام می‌شود.`,
+    outside: 'بیرون از مطب',
+    cliffAlt: (name) => `${name} روی صخره‌ای بر فراز دریا نشسته است.`,
     officeLink: 'نشانی، نقشه و مسیر',
-    registration: 'نظام پزشکی',
     councilNumber: (n) => `شمارهٔ نظام پزشکی: ${n}`,
-    publications: 'مقاله‌ها',
+    publications: (items) => `مقاله‌ها: ${items.join('؛ ')}`,
   },
   office: {
     persianAddress: null,
@@ -86,19 +73,12 @@ const fa: PlacesDict = {
 
 const en: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}, Tehran, Iran.`,
     alsoWritten: 'Also written:',
-    posts: 'Positions',
-    training: 'Training',
-    note: 'A few lines about him',
-    operates: 'Operations he performs',
-    sees: 'Where he sees patients',
-    seesLine: (city, hours) =>
-      `His office is in ${city}, open on ${hours}. Operations are done in hospital.`,
+    outside: 'Away from work',
+    cliffAlt: (name) => `${name} sitting on a rocky cliff above the sea`,
     officeLink: 'Address, map and directions',
-    registration: 'Registration',
     councilNumber: (n) => `Medical Council number: ${n}`,
-    publications: 'Publications',
+    publications: (items) => `Publications: ${items.join('; ')}`,
   },
   office: {
     persianAddress: null,

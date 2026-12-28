@@ -70,6 +70,13 @@ export const formsAr: KeyFormsDict = {
     noneFree: 'لا يوجد وقت متاح',
     closed: 'مغلقة',
     closedLine: 'العيادة مغلقة في هذا اليوم.',
+    closedDoctor: (doctor) => `لا مواعيد مع ${doctor} في هذا اليوم.`,
+    far: {
+      open: 'الانتقال إلى تاريخ آخر',
+      free: (n) => `${n} متاح`,
+      end: (date) =>
+        `يمكنك الحجز عبر الإنترنت حتى ${date}. لموعد بعده، اتصل بالعيادة أو أرسل إليها سؤالك.`,
+    },
     taken: ' محجوز',
     legendFree: 'متاح',
     legendTaken: 'محجوز',
@@ -93,6 +100,8 @@ export const formsAr: KeyFormsDict = {
     emailHint: 'يمكن للعيادة أن تنشئ به صفحة المريض لك. لا يُرسل تأكيد الموعد بالبريد الإلكتروني.',
     note: 'ملاحظة',
     optional: '(اختياري)',
+    // no patient number on this form: the line names only fields it has (messages.md)
+    group: ['اختياري: البريد الإلكتروني، ملاحظة وغيرها', 'يمكنك ترك هذا القسم مغلقًا وحجز الموعد.'],
     noteMax: 'حتى 300 حرف',
     counter: '{n} من 300 حرف',
     chooseFirst: 'للمتابعة، اختر وقتًا.',

@@ -101,6 +101,13 @@ export const formsEn: FormsDict = {
     noneFree: 'No free time',
     closed: 'Closed',
     closedLine: 'The office is closed on this day.',
+    closedDoctor: (doctor) => `${doctor} has no visits on this day.`,
+    far: {
+      open: 'Go to another date',
+      free: (n) => `${n} free`,
+      end: (date) =>
+        `You can book online up to ${date}. For a later date, call the office or request a call.`,
+    },
     taken: ' taken',
     legendFree: 'Free',
     legendTaken: 'Taken',
@@ -125,6 +132,10 @@ export const formsEn: FormsDict = {
       'The office can use it to set up your patient page. Your booking is not confirmed by email.',
     note: 'Note',
     optional: '(optional)',
+    group: [
+      'Optional: patient number, email, note and more',
+      'You can leave this closed and still book.',
+    ],
     noteMax: 'Up to 300 characters',
     counter: '{n} of 300 characters',
     chooseFirst: 'To continue, choose a time.',
@@ -167,6 +178,10 @@ export const formsEn: FormsDict = {
     book: ['Would you rather choose a time yourself?', 'Book a visit'],
     abroad: ['Living outside Iran?', 'Send the office your question'],
     forDoctor: '(for the doctor)',
+    group: [
+      'Optional: email, note and more',
+      'You can leave this closed and still send the request.',
+    ],
     days: 'Which days suit you?',
     send: 'Request a call',
     sending: 'Sending…',

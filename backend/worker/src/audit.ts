@@ -40,6 +40,8 @@ export type AuditAction =
   | 'act_end'
   // (cr-11-T34, Q12) Another login's profile opened.
   | 'profile_open'
+  // (cr-11-T78, Q17) A login reached the limit of the plain searches.
+  | 'search_limit'
   // cr-8-T17b: a booking moved to another doctor at the same time (R68).
   | 'booking_move'
   // cr-8-sit3-pen-01 (openapi 1.11.0 P13, P14): every staff write on the calendar and requests,

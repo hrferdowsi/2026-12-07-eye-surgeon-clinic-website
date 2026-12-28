@@ -155,6 +155,13 @@ export function rowVM(p: PatientRow, matched: Matched[] = []): PatientRowVM {
   }
 }
 
+/** (cr-11-T78, Q17) A row found by a plain search: the last four digits of the phone only; the
+ *  whole number is read on the record, where opening is recorded. */
+export function searchRowVM(p: PatientRow): PatientRowVM {
+  const row = rowVM(p)
+  return { ...row, tel: null, ...(row.tel === null ? {} : { telEnd: row.tel.slice(-4) }) }
+}
+
 /** Whole years from a Gregorian birth date to the Tehran day `today`. */
 export function ageOn(birth: string | null, today: string): number | null {
   if (birth === null) return null

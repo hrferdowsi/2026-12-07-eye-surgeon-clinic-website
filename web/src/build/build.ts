@@ -17,6 +17,7 @@ import {
 } from '@clinic/shared'
 import { createElement, type ReactElement } from 'react'
 import { now } from '../clock.js'
+import { yearsInMedicine } from './account.js'
 import type { PageContext } from '../components/context.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreLang, isCoreLang, keyAlternates, type Alternates } from '../i18n/langs.js'
@@ -279,7 +280,9 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
           seo: seo(
             path(lang),
             alternates,
-            type === 'about' ? text.aboutDescription(name) : text.officeDescription(name),
+            type === 'about'
+              ? text.aboutDescription(name, yearsInMedicine(config, lang))
+              : text.officeDescription(name),
             true,
             { page: { type: 'WebPage', name: title } },
           ),

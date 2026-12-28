@@ -30,7 +30,7 @@ import {
   type ActableLoginRow,
 } from '../db/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
-import { LANGS, notFoundIn, sessionOf } from './portal-staff.js'
+import { LANGS, notFoundIn, searchAllowed, sessionOf } from './portal-staff.js'
 import { profileFacts } from './profile.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -157,6 +157,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
           users: [],
           searched: false,
           form: actForm(values, errors),
+        })
+      }
+      // (cr-11-T78, Q17)
+      if (!(await searchAllowed(ctx))) {
+        return actPage(ctx, lang, 429, {
+          users: [],
+          searched: false,
+          form: { ...actForm(values), problem: 'search_limited' },
         })
       }
       const rows = await findLogins(ctx.db, q, role as ActRoleFilter, lang)

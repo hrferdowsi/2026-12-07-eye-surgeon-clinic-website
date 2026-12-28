@@ -35,7 +35,7 @@ export function buildStylesheet(kind: StyleKind, served: (name: string) => strin
  *  (booking, request, check, the confirmation, an error) never has them; served-styles.test.ts
  *  reads every such page of the gallery and fails when one does. */
 const BUILT_ONLY =
-  /^(?:hero|top--over|sheet|sec|article-grid|prose|facts|split|areas?|band|week|about|snap|office-strip|shot|maps|bar|has-bar|phead|crumbs|progress|aside|h-list|toc|visit|pad|linklist--desc|services|addr-fa|langnote|autolang|dush)(?:$|__|--)/
+  /^(?:hero|top--over|sheet|sec|article-grid|prose|facts|split|areas?|band|week|about|life|plate|snap|office-strip|shot|maps|bar|has-bar|phead|crumbs|progress|aside|h-list|toc|visit|pad|linklist--desc|services|addr-fa|langnote|autolang|dush)(?:$|__|--)/
 
 /** The stylesheet of the public pages the server renders. */
 export function taskStylesheet(css: string): string {

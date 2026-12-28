@@ -107,8 +107,28 @@
       const out = $('[data-chosen-time]', form)
       if (c && out) out.textContent = (c.dataset.say || '') + out.dataset.chosenTime
     }
+    // (cr-11-T120, BA-150) The list of weeks stands in the heading row of the week on screen.
+    const far = $('.weeks', form)
     const showWeek = (week, anchor) =>
-      keep(anchor, () => weeks.forEach((w) => (w.hidden = w !== week)))
+      keep(anchor, () => {
+        weeks.forEach((w) => (w.hidden = w !== week))
+        const head = week && $('.week-head', week)
+        if (!far || !head) return
+        if (far.parentNode !== head) head.append(far)
+        $$('.weeks__wk', far).forEach((h, i) =>
+          weeks[i] === week
+            ? h.setAttribute('aria-current', 'true')
+            : h.removeAttribute('aria-current'),
+        )
+      })
+    const goTo = (week) => {
+      showWeek(week)
+      // (cr-9-T8, bug cr-9-accessibility-2; WCAG 2.1.1) with no time chosen Chromium keeps the
+      // last time that had focus as the group's Tab stop: one in the week now shown takes its
+      // place before focus goes to the week's heading
+      focus($('[name=slot]', week))
+      focus($('h2', week))
+    }
     // Step 2 shows the step indicator, the chosen time and the fields: the sign-in lines and
     // the next free time are step 1's (mockup booking.*.html#details; bug cr-8-sit8-mobile-3).
     // (cr-11, DS-105) So are whom to see and the panel under the times.
@@ -128,30 +148,27 @@
     // into the form, the page stays the one long form until another step or week is asked for,
     // so nothing they see moves. A refused form opens on the step that needs work.
     const c = chosen()
-    const typed = $$('input[type=text], input[type=tel], textarea', details).some(
-      (i) => i.value !== i.defaultValue,
-    )
+    const typed =
+      $$('input, textarea', details).some(
+        (i) => i.value !== i.defaultValue || i.checked !== i.defaultChecked,
+      ) || $('.optgroup[open]:not([data-kept])', details)
     const refused = $('.errsum, [data-focus]', form)
     if (refused || !(c || typed || form.contains(document.activeElement))) {
       showWeek((c && c.closest('[data-week]')) || weeks[0])
       showStep(c && refused ? 2 : 1)
       say()
     }
-    $$('[data-week] h2', form).forEach((h) => (h.tabIndex = -1))
 
     form.addEventListener('click', (e) => {
       const a = e.target.closest('a')
       if (!a) return
       if (a.dataset.pager) {
         e.preventDefault()
-        const week =
-          weeks[weeks.indexOf(a.closest('[data-week]')) + (a.dataset.pager === 'next' ? 1 : -1)]
-        showWeek(week)
-        // (cr-9-T8, bug cr-9-accessibility-2; WCAG 2.1.1) with no time chosen Chromium keeps the
-        // last time that had focus as the group's Tab stop: one in the week now shown takes its
-        // place before focus goes to the week's heading
-        focus($('[name=slot]', week))
-        focus($('h2', week))
+        goTo(weeks[weeks.indexOf(a.closest('[data-week]')) + (a.dataset.pager === 'next' ? 1 : -1)])
+      } else if (far && far.contains(a)) {
+        e.preventDefault()
+        far.open = false
+        goTo(weeks.find((w) => `#${w.id}-h` === a.hash))
       } else if (a.hasAttribute('data-continue')) {
         e.preventDefault()
         if (!chosen()) return void notice(form, 'choose')
@@ -164,6 +181,11 @@
         showStep(1)
         focus(chosen() || $('h2', time))
       }
+    })
+    form.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !far || !far.open || !far.contains(e.target)) return
+      far.open = false
+      focus($('summary', far))
     })
     form.addEventListener('change', (e) => {
       if (e.target.name === 'slot') say()
@@ -203,7 +225,12 @@
       }
       syncs.push(sync)
       const rect = field.getBoundingClientRect()
-      if (rect.bottom < 0 || rect.top > innerHeight || field.closest('[hidden]')) sync()
+      if (
+        rect.bottom < 0 ||
+        rect.top > innerHeight ||
+        field.closest('[hidden], details:not([open])')
+      )
+        sync()
       region.addEventListener('change', (e) => e.target.name === name && sync())
     }
     toggle('child', '[data-age]', (v) => v === 'yes')

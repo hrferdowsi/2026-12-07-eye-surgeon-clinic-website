@@ -141,7 +141,8 @@ export interface PageText {
   about: (name: string, role: string) => string
   office: (name: string) => string
   homeDescription: (name: string, role: string) => string
-  aboutDescription: (name: string) => string
+  /** (cr-11-71, MK-97) `years`: his years in medicine, in the page's digits. */
+  aboutDescription: (name: string, years: string) => string
   officeDescription: (name: string) => string
   clinicName: (name: string) => string
 }

@@ -66,6 +66,10 @@ export interface FormsDict {
     noneFree: string
     closed: string
     closedLine: string
+    /** (cr-11-T120, MK-93) A day closed for one doctor only. */
+    closedDoctor: (doctor: string) => string
+    /** (cr-11-T120, cr-11-69, MK-92) Going to a later date. */
+    far: { open: string; free: (n: string) => string; end: (date: string) => string }
     taken: string
     legendFree: string
     legendTaken: string
@@ -91,6 +95,9 @@ export interface FormsDict {
     emailHint: string
     note: string
     optional: string
+    /** (cr-11-T119, R20e) The line that opens the optional fields, and the line under it. It names
+     *  only fields the form of this language has. */
+    group: readonly [string, string]
     noteMax: string
     /** The live counter forms.js fills; `{n}` is the count in the page's digits. */
     counter: string
@@ -124,6 +131,7 @@ export interface FormsDict {
     abroad: readonly [string, string]
     /** After the reason's legend: the optometrist asks for none. */
     forDoctor: string
+    group: readonly [string, string]
     days: string
     send: string
     sending: string
