@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // `npm run test:perf` (T7; architecture section 8, criterion 3, M7). For the `sample` and the
-// `filled` configuration: build into a scratch directory, start the real server on a scratch
-// database, run Lighthouse with mobile settings three times on home, a topic and booking, and
+// `filled` configuration: build into out/, start the Worker in Wrangler's local mode on a scratch
+// database (cr-11-T10, D54), run Lighthouse with mobile settings three times on home, a topic and booking, and
 // print the median performance score, largest contentful paint and layout shift. Also measures
 // the first load of the home pages and the Arabic and Tajik booking pages (all bytes, fonts
 // included). All seven pages are measured in both configurations; any page that does not answer 200
@@ -9,17 +9,20 @@
 // from an Arabic or Tajik page goes to another origin or a Tajik page loads more than 130 kB of
 // font (standards 13b). (cr-6-T5) Also the 3x phone run: the four homes at 360 by 740, device scale
 // factor 3, mobile and touch, empty cache, bytes until 1.5 s after load (Tajik 215 kB, the others
-// 240 kB), then after a scroll to the end (350 kB). Needs nothing beyond localhost: Chromium is Playwright's.
-import { spawn, spawnSync } from 'node:child_process'
+// 240 kB), then after a scroll to the end (350 kB). Needs nothing beyond localhost: Chromium is Playwright's. It leaves out/ built from
+// the shipped configuration.
+import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parse, stringify } from 'yaml'
+import { request } from 'node:http'
 import { launch } from 'chrome-launcher'
 import lighthouse from 'lighthouse'
 import { chromium } from 'playwright'
 import { writeConfig } from '@clinic/shared/fixtures'
+import { startWorker } from './worker-server.mjs'
 
 const pages = [
   '/',
@@ -48,16 +51,30 @@ const phone3x = {
 const failures = []
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
-async function waitFor(base) {
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(`${base}/healthz`)).ok) return
-    } catch {
-      /* not up yet */
-    }
-    await new Promise((r) => setTimeout(r, 100))
+/** The bytes of one answer as sent: compressed, without the headers. */
+const sentBytes = (url) =>
+  new Promise((resolve, reject) => {
+    request(url, { headers: { 'accept-encoding': 'gzip' } }, (res) => {
+      let bytes = 0
+      res.on('data', (chunk) => (bytes += chunk.length))
+      res.on('end', () => resolve(bytes))
+    })
+      .on('error', reject)
+      .end()
+  })
+
+/** The Worker bundles out/, so each configuration is built there. */
+function build(env) {
+  for (const args of [
+    ['npm', 'run', 'build', '-w', 'web'],
+    [process.execPath, 'tools/assetsignore.mjs'],
+  ]) {
+    const built = spawnSync(args[0], args.slice(1), {
+      env: { ...process.env, OUT_DIR: 'out', ...env },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    })
+    if (built.status !== 0) throw new Error('perf: a build failed')
   }
-  throw new Error('perf: the server did not answer /healthz')
 }
 
 /** The first load of one page at 360 px: all bytes, the font bytes, and the origins asked. */
@@ -139,35 +156,16 @@ try {
   // `consent` is the sample with the Dushanbe photo consent on, written to a scratch copy: the
   // shipped config/site.yaml is not changed. It runs only the 1280 px Tajik checks.
   for (const variant of ['sample', 'filled', 'consent']) {
-    const outDir = join(scratch, `out-${variant}`)
     const configPath = writeConfig(scratch, variant === 'consent' ? 'sample' : variant)
     if (variant === 'consent') {
       const tree = parse(readFileSync(configPath, 'utf8'))
       tree.photos.dushanbe.consent_confirmed.value = true
       writeFileSync(configPath, stringify(tree))
     }
-    const built = spawnSync('npm', ['run', 'build', '-w', 'web'], {
-      env: { ...process.env, SITE_CONFIG: configPath, OUT_DIR: outDir },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    })
-    if (built.status !== 0) throw new Error(`perf: the ${variant} build failed`)
-    const port = String(40_000 + Math.floor(Math.random() * 20_000))
-    const base = `http://127.0.0.1:${port}`
-    const server = spawn(process.execPath, ['backend/dist/main.js'], {
-      env: {
-        ...process.env,
-        NODE_ENV: 'test',
-        HOST: '127.0.0.1',
-        PORT: port,
-        OUT_DIR: outDir,
-        DATABASE_PATH: join(scratch, `${variant}.db`),
-        BACKUP_DIR: join(scratch, 'backups'),
-        LOG_LEVEL: 'warn',
-      },
-      stdio: ['ignore', 'ignore', 'inherit'],
-    })
+    build({ SITE_CONFIG: configPath })
+    const server = await startWorker()
+    const { base } = server
     try {
-      await waitFor(base)
       // cr-4 (D28, D29): a Tajik visit through `/` and the Tajik home at 1280 px, everything fetched.
       const wide = { width: 1280, height: 800 }
       const tgHome = await firstLoadOf(base, '/tg/', wide)
@@ -176,11 +174,7 @@ try {
       )
       if (tgHome.bytes > desktop.tajikHomeBytes)
         failures.push(`${variant} /tg/ at 1280 px: ${tgHome.bytes} bytes, over 215 kB`)
-      const rootHtml = Number(
-        (await fetch(base + '/', { headers: { 'accept-encoding': 'gzip' } })).headers.get(
-          'content-length',
-        ) ?? 0,
-      )
+      const rootHtml = await sentBytes(base + '/')
       const via = await firstLoadOf(base, '/', { ...wide, locale: 'tg-TJ' })
       console.log(
         `${variant} tg-TJ visit through / at 1280 px ${(via.bytes / 1000).toFixed(1)} kB, ended on ${via.finalPath}, fonts ${via.fontFiles.length}`,
@@ -253,12 +247,14 @@ try {
         }
       }
     } finally {
-      server.kill('SIGTERM')
+      await server.stop()
     }
   }
 } finally {
   chrome.kill()
   rmSync(scratch, { recursive: true, force: true })
+  // Put the shipped configuration's build back.
+  build({})
 }
 if (failures.length > 0) {
   console.error(`perf: ${failures.join('; ')}`)

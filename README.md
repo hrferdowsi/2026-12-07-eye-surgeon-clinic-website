@@ -1,11 +1,12 @@
 # Dr Ferdousi: office website and booking
 
-The office's own site (Persian and English) with online booking and the staff pages.
+The office's own site (Persian, English, Arabic and Tajik) with online booking and the clinic portal.
 Plan, design and architecture live in the job folder beside this repository's working copy.
 
 ## Requirements
 
-Node.js 26 (`.nvmrc`) and npm 11. Nothing else: the database is a local SQLite file. The browser
+Node.js 26 (`.nvmrc`) and npm 11. Nothing else: the database is a local D1 that Wrangler keeps in a
+folder; no Cloudflare account or token is needed. The browser
 tests use Playwright's Chromium; install it once with `npm exec -w web -- playwright install chromium`
 (on Linux add `--with-deps`).
 
@@ -14,18 +15,29 @@ tests use Playwright's Chromium; install it once with `npm exec -w web -- playwr
 | Command | Does |
 |---|---|
 | `npm ci` | Installs everything from the lockfile |
-| `npm run dev` | Builds everything, then serves the public site and booking on `http://127.0.0.1:3000/` (`PORT`, `HOST` change it). The clinic portal is not served here; its "Sign in" link answers 404. For it, use `npm run dev:worker` (below) |
-| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, the preview build and its checks, the browser tests of `web/`, then the regression suite in `e2e/` (`npm run test:e2e` alone; it builds and serves the product on its own scratch port and database, `E2E_PORT`, default 4120) |
+| `npm run dev:worker` | Builds everything, then serves the public site, booking and the clinic portal on `http://localhost:8787/` with the Worker in Wrangler's local mode, after applying the migrations to a local database and seeding the test logins (see "Production") |
+| `npm test` | Format check, type check (which builds the packages lint needs), lint, repository scans, unit and integration tests, build, a smoke test of the served site, the preview build and its checks, the browser tests of `web/`, then the regression suite in `e2e/` against the Worker (`npm run test:e2e` alone; it builds and serves the product on its own scratch port and database, `E2E_PORT`, default 4120, and the 23 ports above it) |
+
+## The Node server is frozen
+
+The site runs on the Cloudflare Worker (`backend/worker/`). The Node server (`backend/src`,
+`npm run dev`, `deploy/`) is frozen at the last release, the cr-10 release on `main`, commit
+`b4272f3`. It gets no cr-11 change and serves no portal; `backend/src` changes only where
+`@clinic/backend/pure` needs it. No release, container or deployment has been changed. The pipeline
+no longer builds the container image. Some tests still use the frozen server: its unit tests in
+`backend/test`, the flow tests in `web/e2e/flows`, and the specs in `e2e/` that build a site from an
+edited configuration.
 
 ## Other commands
 
 | Command | Does |
 |---|---|
-| `npm run dev:worker` | The Worker (public site and clinic portal) on `http://localhost:8787/`, after applying the migrations to a local database and seeding the test logins (see "Production") |
-| `npm run test:e2e:worker` | The regression suite against the Worker. The portal's browser tests run only here, not in `npm test`; the pipeline runs both |
+| `npm run dev` | The frozen Node server: the public site and booking on `http://127.0.0.1:3000/` (`PORT`, `HOST` change it), without the portal (its "Sign in" link answers 404) |
+| `npm run test:e2e` | The regression suite against the Worker, as part of `npm test` and the pipeline (`test:e2e:worker` is the same command) |
+| `npm run test:perf` | The performance budget: builds, serves with the Worker locally and measures with Lighthouse; leaves `out/` built from the shipped configuration |
 | `npm run build` | Type-checks and builds the three packages and the static site into `OUT_DIR` (`out/`) |
 | `npm run scan` | The repository scans alone: secrets, real phone numbers, inline styles and scripts, other origins, SQL outside the database module (standards section 12) |
-| `npm run smoke` | After a build: starts the server on the real build and checks the home pages, `/healthz` and a clean stop |
+| `npm run smoke` | After a build: starts the Worker locally on the real build and checks the home pages, `/healthz` and booking |
 | `npm audit --omit=dev --audit-level=high` | The dependency audit the pipeline runs |
 | `npm run release-check` | Refuses to pass while any fact in `config/site.yaml` is a sample or unconfirmed by the doctor, or the office map was drawn for other coordinates (R5, R14). Not part of `npm test`: it fails until the doctor has confirmed everything |
 | `npm run to-confirm` | Regenerates `config/TO-CONFIRM.md`, the list of facts awaiting the doctor (a test fails when it is stale) |
@@ -42,10 +54,9 @@ The facts shown on the site are in `config/site.yaml`; the texts in `content/`.
 ## Pipeline
 
 `.github/workflows/ci.yml` runs `npm ci`, then `npm test` in three parts that run side by side
-(`npm run test:static`, `npm run test:web` in four parts, and the regression suite in two halves), then
-`npm run test:e2e:worker`, the dependency audit and `npm run test:perf`, on Node 26. Other jobs scan the
-whole history for committed secrets with gitleaks, build the container image and lint the workflows with
-actionlint. It needs no secret and no service. It runs only when GitHub Actions is turned on for
+(`npm run test:static`, `npm run test:web` in four parts, and the regression suite on the Worker in
+two halves), on Node 26. Other jobs run the dependency audit and `npm run test:perf`, scan the whole
+history for committed secrets with gitleaks and lint the workflows with actionlint. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
 
 ## Preview
