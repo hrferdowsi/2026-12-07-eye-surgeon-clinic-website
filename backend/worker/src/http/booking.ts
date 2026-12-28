@@ -103,7 +103,9 @@ export async function bookingPage(
       nearest: refill.nearest ?? [],
       earlierViewKey: refill.earlierViewKey ?? null,
     },
-    request: emptyForm(freshToken()),
+    // (cr-11-T13) The page holds no request form: its own page does. The field stays, empty,
+    // until the shared type drops it (cr-11-T63).
+    request: emptyForm(''),
     calendar: kind,
     routineBookable: routine !== null,
   }

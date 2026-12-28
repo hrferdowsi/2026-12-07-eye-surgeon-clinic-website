@@ -2,10 +2,11 @@
 // ported from backend/src/db/staff-records.ts). Every list is bounded: a day, a page of 50, or a
 // find capped at FIND_LIMIT. A change that writes more than one row is one batch, each dependent
 // write guarded in its own WHERE and its `changes` checked (standards 13f).
-import type { HeardFrom, Lang } from '@clinic/shared/core'
+import type { HeardFrom, Lang, NameVM } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import { freeFollowUpStatement, bookingInsert, type NewBooking } from './bookings.js'
 import type { NewClosure } from './closures.js'
+import { codeOf } from './phone.js'
 import { all, first, insertedId, uniqueColumn, type Inserted } from './run.js'
 
 /** (cr-8-sit3-pen-01; openapi 1.11.0 P13, P14) Statements run after a write in its batch: the
@@ -51,6 +52,14 @@ export interface BookingRow {
   surgery_hint: 'yes' | 'no' | 'unsure' | null
   referral_name: string | null
   booked_by: number | null
+  /** (cr-11) The split name ('' on a row no cr-11 form wrote), the code and the email. */
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+  name_check: number
+  phone_cc: string | null
+  email: string | null
 }
 
 export interface RequestRow {
@@ -72,6 +81,14 @@ export interface RequestRow {
   created_at: number
   closed_at: number | null
   booking_id: number | null
+  /** (cr-11) As on BookingRow; `whom` null reads as the doctor. */
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+  name_check: number
+  phone_cc: string | null
+  whom: 'doctor' | 'optometrist' | null
 }
 
 export const REQUESTS_PER_PAGE = 50
@@ -80,10 +97,12 @@ export const FIND_LIMIT = 50
 
 const BOOKING = `SELECT id, reference, starts_at, ends_at, status, confirmed_at, cancelled_by, name,
   phone, is_child, age, reason, note, heard_from, lang, source, doctor_id, patient_id, visit_state,
-  arrived_at, in_exam_at, seen_at, patient_number_hint, surgery_hint, referral_name, booked_by
+  arrived_at, in_exam_at, seen_at, patient_number_hint, surgery_hint, referral_name, booked_by,
+  first_name, last_name, first_name_en, last_name_en, name_check, phone_cc, email
   FROM booking`
 const REQUEST = `SELECT id, reference, kind, status, cause, name, phone, email, country,
-  country_other, reach_by, reason, preferred_days, note, lang, created_at, closed_at, booking_id
+  country_other, reach_by, reason, preferred_days, note, lang, created_at, closed_at, booking_id,
+  first_name, last_name, first_name_en, last_name_en, name_check, phone_cc, whom
   FROM request`
 
 export function bookingById(db: D1Database, id: number): Promise<BookingRow | null> {
@@ -257,17 +276,48 @@ export async function cancelByStaffBatch(
   return true
 }
 
+/** (cr-11, Q1) The split of the edited name, at ?from to ?from+3, and the mark "check the name"
+ *  cleared. A page from before cr-11 sends one name (values null): the split stands while the
+ *  name is unchanged (`name` on the right is the row's old one) and is emptied otherwise. */
+const splitSet = (from: number): string =>
+  ['first_name', 'last_name', 'first_name_en', 'last_name_en']
+    .map(
+      (c, i) => `${c} = coalesce(?${String(from + i)}, CASE WHEN name = ?2 THEN ${c} ELSE '' END)`,
+    )
+    .concat('name_check = 0')
+    .join(', ')
+const splitValues = (p: NameVM | null): (string | null)[] =>
+  p === null ? [null, null, null, null] : [p.first, p.last, p.firstEn, p.lastEn]
+
 export async function editBooking(
   db: D1Database,
   id: number,
-  details: { name: string; phone: string; is_child: 0 | 1; age: number | null; note: string },
+  details: {
+    name: string
+    person: NameVM | null
+    phone: string
+    is_child: 0 | 1
+    age: number | null
+    note: string
+  },
   after: After = [],
 ): Promise<void> {
   const write = db
     .prepare(
-      'UPDATE booking SET name = ?2, phone = ?3, is_child = ?4, age = ?5, note = ?6 WHERE id = ?1',
+      `UPDATE booking SET name = ?2, phone = ?3, is_child = ?4, age = ?5, note = ?6,
+         phone_cc = ?7, ${splitSet(8)}
+       WHERE id = ?1`,
     )
-    .bind(id, details.name, details.phone, details.is_child, details.age, details.note)
+    .bind(
+      id,
+      details.name,
+      details.phone,
+      details.is_child,
+      details.age,
+      details.note,
+      codeOf(details.phone),
+      ...splitValues(details.person),
+    )
   await changedWith(db, write, after)
 }
 
@@ -389,12 +439,22 @@ export async function markRequestClosed(
 export async function editRequest(
   db: D1Database,
   id: number,
-  details: { name: string; phone: string | null; note: string },
+  details: { name: string; person: NameVM | null; phone: string | null; note: string },
   after: After = [],
 ): Promise<void> {
   const write = db
-    .prepare('UPDATE request SET name = ?2, phone = ?3, note = ?4 WHERE id = ?1')
-    .bind(id, details.name, details.phone, details.note)
+    .prepare(
+      `UPDATE request SET name = ?2, phone = ?3, note = ?4, phone_cc = ?5, ${splitSet(6)}
+       WHERE id = ?1`,
+    )
+    .bind(
+      id,
+      details.name,
+      details.phone,
+      details.note,
+      codeOf(details.phone),
+      ...splitValues(details.person),
+    )
   await changedWith(db, write, after)
 }
 

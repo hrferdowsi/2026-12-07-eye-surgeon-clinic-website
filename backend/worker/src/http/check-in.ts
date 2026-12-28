@@ -6,6 +6,7 @@
 // with 403. (cr-8-T17b) A booking moves to another doctor (`visits.check_in`), and each 409 names
 // its problem on the day page (openapi 1.9.0). Every change is one guarded UPDATE with its audit
 // line in the same batch, written only when the update changed the row.
+import { nameValues } from './person-values.js'
 import { instantAt } from '@clinic/backend/pure'
 import {
   nameKey,
@@ -125,14 +126,15 @@ async function linkPage(
   )
 }
 
-/** The new-record form at the desk: name split at the last space, the booking's phone (R70),
+/** The new-record form at the desk: the booking's split name (else split at the last space), the booking's phone (R70),
  *  the new-account choice, and its referral (cr-8-T29-regression-4, R92). */
 function prefill(b: BookingRow): FormValues {
-  const name = b.name.trim()
-  const at = name.lastIndexOf(' ')
+  const person = nameValues(b)
   const values: FormValues = {
-    first: at === -1 ? name : name.slice(0, at),
-    last: at === -1 ? '' : name.slice(at + 1),
+    first: person.first,
+    last: person.last,
+    first_en: person.first_en,
+    last_en: person.last_en,
     tel: b.phone,
     // (1.19.0, bug cr-8-audience-1-p1-1, design F14) "make a new account" is chosen.
     login: 'new',

@@ -18,7 +18,7 @@ import {
   parseId,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
-import { patientById, patientIdByNumber, type AdminRequestRow } from '../db/index.js'
+import { codeOf, patientById, patientIdByNumber, type AdminRequestRow } from '../db/index.js'
 import {
   changeRowsOf,
   decideStatements,
@@ -144,14 +144,37 @@ function applyOf(
   })
   const newOf = (column: keyof typeof p, now: string) =>
     changes.find((c) => c.column === column)?.new ?? now
-  const names = changes.some((c) => c.column === 'first_name' || c.column === 'last_name')
-  return {
-    patient: p.id,
-    changes,
-    nameKey: names
-      ? nameKey(`${newOf('first_name', p.first_name)}${newOf('last_name', p.last_name)}`)
-      : null,
+  const changed = (...columns: (keyof typeof p)[]) =>
+    changes.some((c) => columns.includes(c.column))
+  // What follows from the changed columns, written in the same statement.
+  const derived: Apply['derived'] = []
+  if (changed('first_name', 'last_name')) {
+    const key = nameKey(`${newOf('first_name', p.first_name)}${newOf('last_name', p.last_name)}`)
+    derived.push({ column: 'name_key', value: key })
   }
+  if (changed('first_name_en', 'last_name_en')) {
+    const key = nameKey(
+      `${newOf('first_name_en', p.first_name_en)}${newOf('last_name_en', p.last_name_en)}`,
+    )
+    derived.push({ column: 'name_key_en', value: key })
+  }
+  if (changed('em_first', 'em_last')) {
+    const joined = `${newOf('em_first', p.em_first)} ${newOf('em_last', p.em_last)}`.trim()
+    derived.push({ column: 'em_name', value: joined }, { column: 'name_check', value: 0 })
+  } else if (changed('em_name')) {
+    // Asked by a page from before cr-11: the old split no longer says the name.
+    derived.push({ column: 'em_first', value: '' }, { column: 'em_last', value: '' })
+  }
+  for (const [column, code] of [
+    ['mobile', 'mobile_cc'],
+    ['landline', 'landline_cc'],
+    ['em_tel', 'em_tel_cc'],
+  ] as const) {
+    if (!changed(column)) continue
+    const number = newOf(column, '')
+    derived.push({ column: code, value: codeOf(number === '' ? null : number) })
+  }
+  return { patient: p.id, changes, derived }
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {

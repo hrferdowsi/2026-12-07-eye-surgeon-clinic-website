@@ -1,8 +1,9 @@
 // Queries on `booking` (architecture section 4; ported from backend/src/db/bookings.ts). Times are
 // UTC seconds. A booking is written by one guarded statement (plan section 1, "Transactions"):
 // the rules that limit it are checked inside the insert, not before it across an await.
-import type { AllLang } from '@clinic/shared/core'
+import type { AllLang, NameVM } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { codeOf } from './phone.js'
 import { all, first, guardedRun, type Inserted } from './run.js'
 
 export interface NewBooking {
@@ -12,7 +13,11 @@ export interface NewBooking {
   starts_at: number
   ends_at: number
   name: string
+  /** (cr-11, Q1) The split name; null or absent for a page from before cr-11. */
+  person?: NameVM | null
   phone: string
+  /** (cr-11, Q4) */
+  email?: string | null
   is_child: 0 | 1
   age: number | null
   reason: string
@@ -85,9 +90,10 @@ export function bookingInsert(
     .prepare(
       `INSERT INTO booking (reference, view_key, form_token, starts_at, ends_at, name, phone,
          is_child, age, reason, note, heard_from, lang, source, created_at, doctor_id,
-         patient_number_hint, surgery_hint, referral_name, booked_by, patient_id)
+         patient_number_hint, surgery_hint, referral_name, booked_by, patient_id,
+         first_name, last_name, first_name_en, last_name_en, phone_cc, email)
        SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?22,
-         ?23, ?24, ?25, ?26, ?27
+         ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31, ?32, ?33
        WHERE NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND doctor_id = ?22
                AND starts_at < ?5 AND ends_at > ?4
                AND starts_at > ?4 - ${String(MAX_VISIT_SECONDS)})
@@ -131,6 +137,12 @@ export function bookingInsert(
       row.referral_name ?? null,
       row.booked_by ?? null,
       row.patient_id ?? null,
+      row.person?.first ?? '',
+      row.person?.last ?? '',
+      row.person?.firstEn ?? '',
+      row.person?.lastEn ?? '',
+      codeOf(row.phone),
+      row.email ?? null,
     )
 }
 
@@ -266,6 +278,8 @@ export interface PortalBookingRow {
   starts_at: number
   ends_at: number
   name: string
+  /** (cr-11, Q1) The record's split name. */
+  person: NameVM
   phone: string
   is_child: 0 | 1
   age: number | null
@@ -294,7 +308,7 @@ export interface PortalBookingShared {
  *  record linked to the login, not archived or merged, under R26's per-record limit, and no
  *  request holding a reference. The form token goes on the first row only (it is unique). The
  *  partial unique index stays the last guard. At most 4 rows (PortalBookStep1Form), so at most
- *  8 + 10 x 4 = 48 bound values (D1 allows 100). */
+ *  10 + 15 x 4 = 70 bound values (D1 allows 100). */
 export function portalBookingsInsert(
   db: D1Database,
   shared: PortalBookingShared,
@@ -330,7 +344,9 @@ export function portalBookingsInsert(
       `SELECT ${ref} AS reference, ${bind(r.view_key)} AS view_key, ${token} AS form_token,
          ${start} AS starts_at, ${end} AS ends_at, ${bind(r.name)} AS name,
          ${bind(r.phone)} AS phone, ${bind(r.is_child)} AS is_child, ${bind(r.age)} AS age,
-         ${patient} AS patient_id`,
+         ${patient} AS patient_id, ${bind(r.person.first)} AS first_name,
+         ${bind(r.person.last)} AS last_name, ${bind(r.person.firstEn)} AS first_name_en,
+         ${bind(r.person.lastEn)} AS last_name_en, ${bind(codeOf(r.phone))} AS phone_cc`,
     )
     guards.push(
       `NOT EXISTS (SELECT 1 FROM booking WHERE status = 'booked' AND doctor_id = ?5
@@ -350,9 +366,11 @@ export function portalBookingsInsert(
     .prepare(
       `INSERT INTO booking (reference, view_key, form_token, starts_at, ends_at, name, phone,
          is_child, age, reason, note, heard_from, lang, source, created_at, doctor_id,
-         patient_number_hint, surgery_hint, referral_name, booked_by, patient_id)
+         patient_number_hint, surgery_hint, referral_name, booked_by, patient_id,
+         first_name, last_name, first_name_en, last_name_en, phone_cc)
        SELECT n.reference, n.view_key, n.form_token, n.starts_at, n.ends_at, n.name, n.phone,
-         n.is_child, n.age, ?1, '', NULL, ?3, 'web', ?4, ?5, NULL, ?2, NULL, ?6, n.patient_id
+         n.is_child, n.age, ?1, '', NULL, ?3, 'web', ?4, ?5, NULL, ?2, NULL, ?6, n.patient_id,
+         n.first_name, n.last_name, n.first_name_en, n.last_name_en, n.phone_cc
        FROM (${selects.join(' UNION ALL ')}) n
        WHERE ${guards.join(' AND ')}`,
     )
