@@ -421,8 +421,13 @@ for (const lang of LANGS)
         expect(phoneCountries(config)).toContain(code)
         await p.country.selectOption(code)
         await expect(p.line).toHaveText(at(lang, code))
-        const [c, k, n, line] = await Promise.all(
-          [p.country, p.code, p.number, p.line].map((x) => x.boundingBox()),
+        // One reading for all four: read one after the other, a page still settling moves between them.
+        const country = await p.country.evaluateHandle((x) => x)
+        const cc = await p.code.evaluateHandle((x) => x)
+        const number = await p.number.evaluateHandle((x) => x)
+        const [c, k, n, line] = await p.line.evaluate(
+          (l, others) => [...others, l].map((x) => x.getBoundingClientRect().toJSON() as DOMRect),
+          [country, cc, number],
         )
         if (!c || !k || !n || !line) throw new Error('a part is not shown')
         for (const box of [c, k, n]) expect(box.height).toBeGreaterThanOrEqual(44)
