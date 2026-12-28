@@ -313,7 +313,7 @@ describe('bug cr-8-audience-2-p1-6 (DS-66; patient.fa.html#book-time): the porta
 
 /** The patient sections bar: the link to the record section. */
 const recordTab = (html: string) =>
-  /<nav class="tabs tabs--wrap"[^>]*>[\s\S]*?<\/nav>/
+  /<nav class="tabs"[^>]*>[\s\S]*?<\/nav>/
     .exec(html)?.[0]
     .match(/<a\b[^>]*\/portal\/record\/"[\s\S]*?<\/a>/)?.[0] ?? ''
 describe('DS-89, BA-70, BA-89 (bug cr-8-sit9-mobile-4 item 3; P2, P14): the waiting question', () => {

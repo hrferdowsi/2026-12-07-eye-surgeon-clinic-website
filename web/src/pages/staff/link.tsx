@@ -7,7 +7,7 @@
 import { portalPaths, type PatientRowVM, type StaffLinkVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
-import { PatientNo } from '../../components/portal-chrome.js'
+import { BackLink, PatientNo } from '../../components/portal-chrome.js'
 import { Born, Csrf, Notice, StaffFrame, Tel, reasonName, type StaffCtx } from './parts.js'
 import { useStaff } from './view.js'
 
@@ -85,13 +85,11 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
   const results = vm.results
   const none = vm.likely.length === 0 && (results === null || results.length === 0)
   return (
-    <StaffFrame chrome={vm.chrome} tab="day" search={false}>
+    <StaffFrame chrome={vm.chrome} tab="day">
       <div className="stack">
-        <p>
-          <a className="back" href={portalPaths.staff.day(lang, b.startsAt.slice(0, 10))}>
-            {v.linkBack}
-          </a>
-        </p>
+        <BackLink href={portalPaths.staff.day(lang, b.startsAt.slice(0, 10))}>
+          {v.linkBack}
+        </BackLink>
         <h1 tabIndex={-1} data-focus={problem === null ? 'heading' : undefined}>
           {v.linkHeading}
         </h1>

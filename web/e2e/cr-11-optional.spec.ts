@@ -61,12 +61,14 @@ for (const lang of LANGS)
         .filter((c) => !c.required)
         .map((c) => c.name)
       // Part of a question that is asked: the phone's country and whom to see always hold an
-      // answer, and the age is needed for a child.
-      expect(before).toEqual(['tel_country', id === 'booking' ? 'age' : 'whom'])
+      // answer, and the age is needed for a child. (cr-11-T121) "Remember my country" is a tick
+      // beside that country.
+      expect(before).toEqual(['tel_country', 'remember_country', id === 'booking' ? 'age' : 'whom'])
       const group = form.locator('details.optgroup')
       await expect(group).toHaveCount(1)
       await expect(group).not.toHaveAttribute('open')
-      await expect(form.locator('details')).toHaveCount(1)
+      // The list of weeks (cr-11-T120) is the only other thing that opens.
+      await expect(form.locator('details:not(.weeks)')).toHaveCount(1)
     })
   }
 
@@ -75,11 +77,15 @@ for (const lang of ['fa', 'en'] as const)
     page,
   }) => {
     for (const [path, sel, tail] of [
-      [at(lang, 'portal-signup'), 'form[action$="/sign-up/"]', ['tel', 'email']],
+      [
+        at(lang, 'portal-signup'),
+        'form[action$="/sign-up/"]',
+        ['tel', 'remember_country', 'email'],
+      ],
       [
         `${baseUrl('sample')}${lang === 'fa' ? '' : '/en'}/abroad/`,
         '[data-form-region="abroad"]',
-        ['tel'],
+        ['tel', 'remember_country'],
       ],
     ] as const) {
       await page.goto(path)

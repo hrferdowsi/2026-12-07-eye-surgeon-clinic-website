@@ -17,7 +17,7 @@
 }
 @media (pointer: coarse) {
   .staff :is(button, .btn),
-  .staff .actas .btn {
+  .staff .acting .btn {
     min-height: 48px;
   }
 }
@@ -31,50 +31,288 @@
   padding: 6px var(--gut);
   text-align: center;
 }
-.actas {
-  background: var(--ink);
-  color: var(--on-dark);
-  --focus: var(--ochre);
-  border-block-end: 4px solid var(--ochre);
+/* (cr-11-T37, DS-121) The tag under the bar while the admin acts as someone: it has no close. */
+.acting {
+  background: var(--ochre);
+  color: var(--ink);
+  --focus: var(--ink);
 }
-.actas .wrap {
+.acting .wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding-block: 10px;
-  line-height: 1.7;
-}
-.actas p {
-  flex: 1 1 16rem;
-  display: flex;
-  gap: 10px;
-}
-.actas .icon {
-  color: var(--ochre);
-  margin-block-start: 0.25em;
-}
-.actas .btn {
-  background: var(--ochre);
-  color: var(--ink);
+  gap: 6px 16px;
   min-height: 44px;
+  padding-block: 4px;
+  font-size: var(--t-small);
+  font-weight: 700;
+  line-height: 1.5;
 }
-@media (min-width: 48rem) and (min-height: 40rem) {
-  .actas {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-  }
-  html:has(.actas) {
-    scroll-padding-block-start: 6rem;
-  }
+.acting p {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.acting .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.acting .btn {
+  min-height: 40px;
+  padding-inline: 14px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-dark);
+  font-size: var(--t-small);
 }
 @media (hover: hover) and (pointer: fine) {
-  .actas .btn:hover {
-    background: var(--cream);
+  .acting .btn:hover {
+    background: var(--leaf-900);
   }
 }
-/* header of every signed-in page; the patient search every staff page carries (R62) */
+.acting + .testline {
+  border-block-start: 1px solid var(--ink);
+}
+/* (cr-11-T37, DS-114) The bar: the office's name and the profile pill, 60 px high. */
+.ptop {
+  background: var(--leaf-900);
+  color: var(--on-dark);
+  --focus: var(--ochre);
+}
+.ptop .wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 60px;
+  padding-block: 6px;
+}
+.ptop__home {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 4px;
+  color: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.ptop__home > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ptop__home .icon {
+  flex: none;
+  color: var(--ochre);
+}
+/* (DS-120) The profile pill and its menu. The open pill is over the page, so a click anywhere else
+   is a click on it and closes the menu, without script too; the panel is over the pill. */
+.me {
+  position: relative;
+  flex: none;
+}
+.me > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-block: 4px;
+  padding-inline: 6px 12px;
+  border: 1.5px solid rgb(250 244 234 / 0.4);
+  border-radius: 999px;
+  color: inherit;
+  font-size: var(--t-small);
+  line-height: 1.3;
+  list-style: none;
+  cursor: pointer;
+}
+.me > summary::-webkit-details-marker {
+  display: none;
+}
+.me[open] > summary {
+  position: relative;
+  z-index: 41;
+  background: rgb(250 244 234 / 0.14);
+}
+.me[open] > summary::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+.me__av {
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ochre);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+.me__name {
+  display: grid;
+  max-width: 11rem;
+  overflow: hidden;
+}
+.me__name b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.me__name small {
+  color: var(--on-dark-2);
+  font-size: 0.75rem;
+}
+.me > summary > .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--on-dark-2);
+}
+.me[open] > summary > .icon {
+  transform: rotate(180deg);
+}
+.me__panel {
+  position: absolute;
+  z-index: 42;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  width: max-content;
+  min-width: min(16rem, 100vw - 2 * var(--gut));
+  max-width: min(22rem, 100vw - 2 * var(--gut));
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  --focus: var(--ink);
+}
+.me__panel > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.me__head {
+  margin-block-end: 6px;
+  padding: 10px 12px 8px;
+  border-block-end: 1px solid var(--rule);
+  line-height: 1.5;
+}
+.me__head > * {
+  display: block;
+}
+.me__panel bdi {
+  white-space: normal;
+}
+.me__head small {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.me__panel :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.me__panel .icon {
+  flex: none;
+  color: var(--leaf-700);
+}
+.me__panel .me__stop {
+  background: var(--ochre);
+  font-weight: 700;
+}
+.me__stop .icon {
+  color: inherit;
+}
+.me__out {
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--rule);
+}
+@media (hover: hover) and (pointer: fine) {
+  .me > summary:hover {
+    background: rgb(250 244 234 / 0.14);
+  }
+  .me__panel :is(a, button):not(.me__stop):hover {
+    background: var(--cream-2);
+  }
+}
+@media (max-width: 47.99rem) {
+  .me__name {
+    display: none;
+  }
+  .me > summary {
+    padding-inline-end: 8px;
+  }
+}
+@media (max-width: 29.99rem) {
+  .ptop__of {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .me > summary > .icon {
+    transition: transform 160ms var(--ease-out);
+  }
+}
+/* The sections row (DS-114), the one straight in the page: an icon beside each word from
+   48rem. */
+.ptop ~ .tabs:not(.tabs--sub) {
+  gap: 0;
+}
+.ptop ~ .tabs:not(.tabs--sub) a {
+  min-height: 52px;
+  padding-inline: 14px;
+}
+.ptop ~ .tabs .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--leaf-700);
+}
+@media (max-width: 47.99rem) {
+  .ptop ~ .tabs .icon {
+    display: none;
+  }
+}
+/* (DS-128) The way back above a heading. */
+.portal-main p > a.backlink,
+.staff-main p > a.backlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: 4px 8px;
+  color: var(--link);
+  font-weight: 600;
+}
+.backlink .icon {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+/* The header of the account pages: signed out, or before the first sign-in is finished. */
 .staff-top .wrap {
   flex-wrap: wrap;
   padding-block: 4px;
@@ -86,33 +324,10 @@
   gap: 0 8px;
   font-size: var(--t-small);
 }
-/* (cr-11, standards 13h) On a phone the name has the first row and the links the next: where the
-   row broke depended on the font, and the whole page moved when the web font came. */
-@media (max-width: 47.99rem) {
-  .staff-top__me:has(> :nth-child(2)),
-  .staff-top__me > span {
-    flex: 0 0 100%;
-  }
-}
-.tabs--wrap {
-  flex-wrap: wrap;
-  overflow: visible;
-}
 /* (cr-8-T14a) The tabs inside a section (staff.fa.html#requests, #hours): under the section row,
    on the page's own background. */
 .tabs--sub {
   background: none;
-}
-.psearch {
-  display: grid;
-  gap: 4px;
-  padding-block: 12px 0;
-  max-width: none;
-}
-.psearch > div {
-  display: flex;
-  gap: 8px;
-  max-width: 32rem;
 }
 .portal-main {
   padding-block: 16px 64px;
@@ -445,6 +660,10 @@ html[lang='fa'] .otp dd .code {
 .people a[aria-current] small {
   font-weight: 400;
 }
+/* (cr-11-T30) its own line, so what comes before it never wraps with it */
+.people small > span {
+  display: block;
+}
 .people b {
   display: flex;
   gap: 6px;
@@ -491,8 +710,7 @@ html[lang='fa'] .otp dd .code {
 }
 @media print {
   .testline,
-  .actas,
-  .psearch,
+  .acting,
   .noprint,
   .skip {
     display: none !important;
@@ -559,11 +777,6 @@ html[lang='fa'] .otp dd .code {
 .staff .row__meta,
 .staff .rechead h1 {
   overflow-wrap: anywhere;
-}
-.tabs--wrap a {
-  flex: 0 1 auto;
-  white-space: normal;
-  min-width: 0;
 }
 /* (cr-8-T45, bug cr-8-mobile-p1-2, DS-54) a patient link in a request's lines is a 24 px target
    too, as in a table cell. */
@@ -675,15 +888,20 @@ html[lang='en'] .signin bdi {
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* (cr-11-T30) The name wraps inside its place and the links stay beside it: in a wide fallback font
+   they went under it, and the page moved up when the web font came. */
+.staff-top .wrap:has(.staff-top__home) {
+  flex-wrap: nowrap;
+}
+.staff-top__home + .staff-top__me {
+  flex: none;
+  flex-wrap: nowrap;
+}
 .staff-top__home {
+  min-width: 0;
+  flex: 0 1 auto;
   font-size: 1rem !important;
   font-weight: 800;
-}
-.staff-top__me form {
-  display: contents;
-}
-.actas form {
-  display: contents;
 }
 .portal-main > .notice {
   margin-block-end: -8px;
@@ -782,6 +1000,7 @@ html[lang='en'] .signin bdi {
 }
 @media print {
   .staff-top,
+  .ptop,
   .tabs,
   .noprint,
   .portal-main > .notice {
@@ -834,20 +1053,12 @@ html[lang='en'] .signin bdi {
 }
 
 /* (bugs cr-8-sit3-mobile-2, accessibility-4, mobile-1) The staff pages in the portal chrome:
-   16 px under the tabs as .portal-main (so a focused heading's ring shows whole); a back link
-   at least 24 by 24 px (DS-54); the similar step's "record you want to create" line wraps. */
+   16 px under the tabs as .portal-main (so a focused heading's ring shows whole); the similar step's "record you want to create" line wraps. */
 .staff-main {
   padding-block-start: 16px;
 }
 .staff-main h1:focus-visible {
   scroll-margin-block-start: 16px;
-}
-a.back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  min-width: 24px;
-  padding-block: 3px;
 }
 .creating,
 .creating bdi {
@@ -968,6 +1179,13 @@ a.back {
   text-align: start;
   line-height: 1.5;
   cursor: pointer;
+}
+/* (cr-11-T30) What waits for the office has its first words on their own line in English on a phone:
+   in a wide fallback font the day went under them, and the page moved when the web font came. */
+@media (max-width: 29.99rem) {
+  .waits:lang(en) {
+    display: block;
+  }
 }
 p.people__card {
   cursor: default;
@@ -1155,4 +1373,240 @@ dialog .ask__form {
     grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
     gap: 0;
   }
+}
+/* ---- (cr-11-T88, cr-11-52) The look-up: one combobox, and without script a field and a button.
+   The list opens under the field, exactly as wide, over the page. */
+.combo {
+  min-width: 0;
+}
+.combo__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.combo__box {
+  position: relative;
+  /* at 320 px the button goes under the field, so an option keeps its lines */
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.combo__box > .input {
+  width: 100%;
+  padding-inline: 2.75rem 3rem;
+  scroll-margin-block-start: 12px;
+}
+.combo__ic {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-start: 14px;
+  display: grid;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.combo__ic .icon {
+  width: 20px;
+  height: 20px;
+}
+.combo__clear {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.combo__clear .icon {
+  width: 18px;
+  height: 18px;
+}
+.combo__spin {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-end: 48px;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid var(--rule);
+  border-block-start-color: var(--action);
+  border-radius: 50%;
+}
+.combo [hidden] {
+  display: none;
+}
+.combo__pop {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 4px);
+  inset-inline: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+}
+.combo__list {
+  display: grid;
+  gap: 2px;
+  max-height: var(--combo-max, min(21rem, 40vh));
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The marks are read after the numbers and drawn beside the name. */
+.combo__opt,
+.combo__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 8px;
+  min-width: 0;
+  line-height: 1.5;
+}
+.combo__opt {
+  min-height: 56px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  cursor: pointer;
+}
+.combo__opt[aria-selected='true'] {
+  outline-color: var(--chosen-edge);
+  background: var(--chosen);
+}
+.combo__who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  white-space: normal;
+}
+.combo__who mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+.combo__marks {
+  display: flex;
+  order: 1;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.combo__marks:empty {
+  display: none;
+}
+.combo__meta {
+  display: flex;
+  order: 2;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+.combo__opt--act {
+  flex-wrap: nowrap;
+  min-height: 48px;
+  color: var(--action);
+  font-weight: 600;
+}
+.combo__opt--act .icon,
+.combo__msg .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.combo__msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+.combo__msg > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.combo__msg .icon {
+  margin-block-start: 2px;
+}
+.combo__msg--error {
+  color: var(--danger);
+}
+.combo__msg + .combo__list:not([hidden]) {
+  border-block-start: 1px solid var(--rule);
+}
+.combo__more {
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+/* One person chosen in a form: text and a way to change it, not a filled field. */
+.combo__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 56px;
+  margin-block-start: 8px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--chosen-edge);
+  border-radius: var(--r);
+  background: var(--chosen);
+}
+.combo__chosen > .combo__person {
+  flex: 1 1 12rem;
+}
+.combo__chosen :is([data-tel], .combo__marks) {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .combo__clear:hover {
+    background: var(--cream-2);
+    color: var(--ink);
+  }
+  .combo__opt:not([aria-selected='true']):hover {
+    background: var(--cream-2);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .combo__spin {
+    animation: combo-spin 800ms linear infinite;
+  }
+  @keyframes combo-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .combo__opt[aria-selected='true'] {
+    outline-color: Highlight;
+  }
+}
+/* The gallery's board of answers: the box in the page, not over it. */
+.combo__still {
+  max-width: 26rem;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+}
+.combo__still .combo__list {
+  max-height: none;
 }

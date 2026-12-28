@@ -48,7 +48,7 @@ for (const lang of LANGS)
     expect(problems).toEqual([])
   })
 
-test('DS-59: the banner is first after the skip link, has no close control, and its Stop is a POST with the csrf value', async ({
+test('DS-121: the acting tag follows the bar, has no close control, and its Stop is a POST with the csrf value', async ({
   page,
 }) => {
   let sent = ''
@@ -59,7 +59,8 @@ test('DS-59: the banner is first after the skip link, has no close control, and 
   await page.goto(gallery('fa', 'portal-chrome-acting'))
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'رفتن به متن صفحه' })).toBeFocused()
-  await page.keyboard.press('Tab')
+  // The office's name and the profile pill, then the tag.
+  for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab')
   const stop = page.getByRole('region', { name: 'کار به جای کاربر دیگر' }).getByRole('button')
   await expect(stop).toHaveText('پایان')
   await expect(stop).toBeFocused()
@@ -69,37 +70,6 @@ test('DS-59: the banner is first after the skip link, has no close control, and 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/portal-chrome-admin/)
   expect(sent).toBe('csrf=fixture-csrf-0000000008')
-})
-
-test('DS-59: at 1280 by 800 the banner stays in view while scrolling and a focused control is not under it; at 360 it scrolls away', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto(gallery('en', 'portal-chrome-acting'))
-  await page.evaluate(() => {
-    const filler = document.createElement('div')
-    filler.style.height = '3000px'
-    const link = document.createElement('a')
-    link.href = '#x'
-    link.textContent = 'far link'
-    document.querySelector('main')?.append(filler, link)
-  })
-  const banner = page.getByRole('region', { name: 'Acting as another user' })
-  await page.getByRole('link', { name: 'far link' }).focus()
-  const box = await banner.boundingBox()
-  expect(box?.y).toBe(0)
-  const linkBox = await page.getByRole('link', { name: 'far link' }).boundingBox()
-  expect((linkBox?.y ?? 0) >= (box?.height ?? 0)).toBe(true)
-  await page.setViewportSize({ width: 360, height: 640 })
-  await page.waitForFunction(() => innerWidth === 360)
-  const top = await page.evaluate(() => {
-    scrollTo({ top: 800, behavior: 'instant' })
-    const banner = document.querySelector('.actas')
-    return banner === null
-      ? 0
-      : [banner.getBoundingClientRect().top, getComputedStyle(banner).position, scrollY].join(' ')
-  })
-  expect(top).toBe('-800 static 800')
 })
 
 test('R55, 2.2.1: two minutes before the limit the warning takes focus; "Stay signed in" keeps the session and returns focus', async ({
@@ -150,6 +120,7 @@ test('without script the portal page works: no dialog, sign-out is a form', asyn
   const page = await context.newPage()
   await page.goto(gallery('fa', 'portal-chrome-idle'))
   await expect(page.locator('dialog')).toHaveCount(0)
+  await page.locator('details.me > summary').click()
   await expect(page.getByRole('button', { name: 'خروج' })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: 'رمز را هنگام نوشتن نشان بده' })).toHaveCount(0)
   await page.goto(gallery('fa', 'portal-signin'))
@@ -281,7 +252,7 @@ test('DS-57: the staff slip prints alone on one page: no header, sections, sheet
   await expect(page.locator('.slip')).toBeHidden()
   await page.emulateMedia({ media: 'print' })
   await expect(page.locator('.slip')).toBeVisible()
-  for (const sel of ['.staff-top', '.tabs', '.testline', '.otp', 'h1', '.skip'])
+  for (const sel of ['.ptop', '.tabs', '.testline', '.otp', 'h1', '.skip'])
     await expect(page.locator(sel).first(), sel).toBeHidden()
   const pdf = await page.pdf({ format: 'A4' })
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g) ?? []).toHaveLength(1)

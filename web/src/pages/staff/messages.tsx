@@ -12,7 +12,7 @@ import {
   type StaffThreadVM,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
-import { Count } from '../../components/portal-chrome.js'
+import { BackLink, Count } from '../../components/portal-chrome.js'
 import { Icon } from '../../components/icons.js'
 import { notesDict } from '../../i18n/notes.js'
 import { Csrf, StaffFrame, Summary, type StaffForm } from './parts.js'
@@ -227,9 +227,7 @@ export function StaffThreadPage({ vm }: { vm: StaffThreadVM }): ReactElement {
   const first = vm.messages[0]
   return (
     <StaffFrame chrome={vm.chrome} tab="messages">
-      <p className="small">
-        <a href={portalPaths.staff.messages(lang)}>{w.inbox.back}</a>
-      </p>
+      <BackLink href={portalPaths.staff.messages(lang)}>{w.inbox.back}</BackLink>
       {/* (bug cr-8-sit10-accessibility-2) A new message opens its conversation: the page
           changed, so focus goes to its heading (design-spec "Keyboard order"). */}
       <h1 tabIndex={-1} data-focus={vm.chrome.notice === null ? undefined : 'heading'}>

@@ -23,7 +23,7 @@ export const CR11_PLACES = {
     heading: { fa: 'جدا کردن نوبت از پرونده', en: 'Unlink the visit from the record' },
   },
   move: { section: 'staffVisits', heading: { fa: 'تغییر زمان نوبت', en: 'Change the visit time' } },
-  home: { section: null, heading: { fa: 'خانه', en: 'Home' } },
+  home: { section: 'home', heading: { fa: 'خانه', en: 'Home' } },
   linkLogin: {
     section: 'patients',
     heading: { fa: 'وصل کردن پرونده به حساب', en: 'Link the record to an account' },

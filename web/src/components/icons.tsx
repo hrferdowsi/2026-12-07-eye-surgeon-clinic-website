@@ -21,6 +21,23 @@ const PATHS = {
   ],
   check: ['M4.5 12.5l5 5 10-11'],
   menu: ['M4 7h16M4 12h16M4 17h16'],
+  /** (cr-11-T37) The portal's sections and the profile menu. */
+  home: ['M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z'],
+  people: [
+    'M2.8 19.5c.6-3.3 3-5.2 6.2-5.2s5.6 1.9 6.2 5.2M15.5 5.6a3 3 0 0 1 0 5.8M17.6 14.6c2 .6 3.3 2.2 3.6 4.9',
+  ],
+  message: [
+    'M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-5 4v-4H6.5A2.5 2.5 0 0 1 4 14.5z',
+  ],
+  inbox: ['M4 13h4.5l1.5 2.5h4l1.5-2.5H20', 'M6 5h12l2 8v6H4v-6z'],
+  shield: ['M12 3.5 5 6.5v5.5c0 4.2 2.9 7.2 7 8.5 4.1-1.3 7-4.3 7-8.5V6.5z', 'm9 12 2 2 4-4.5'],
+  key: ['m11.5 11.5 8-8M16 7l2.5 2.5M19 4l1.5 1.5'],
+  swap: ['M2.5 19c.5-3 2.7-4.8 5.5-4.8M16 4.5 20 8l-4 3.5M20 8h-7M20 15.5 16 19l4-3.5M12 19h8'],
+  out: ['M10 4H5.5A1.5 1.5 0 0 0 4 5.5v13A1.5 1.5 0 0 0 5.5 20H10M15 16l4-4-4-4M19 12H9'],
+  /** (cr-11-T88) The look-up's magnifier. */
+  search: ['m15 15 5 5'],
+  /** The arrow of a way back: towards the start of the line, so mirrored on right-to-left pages. */
+  back: ['M15 5l-7 7 7 7'],
   info: ['M12 11v5.5M12 7.6v.1'],
   /** (cr-11-T117) The four kinds of message: a circle with an i (`info`), a ticked circle, a
    *  triangle and an octagon with a cross. */
@@ -58,6 +75,9 @@ const PATHS = {
 
 export type IconName = keyof typeof PATHS
 
+/** Drawn for left to right and turned over on right-to-left pages. */
+const DIRECTED: ReadonlySet<IconName> = new Set(['chev', 'signin', 'out', 'back'])
+
 function Extra({ name }: { name: IconName }): ReactElement | null {
   switch (name) {
     case 'calendar':
@@ -65,6 +85,14 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
       return <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
     case 'user':
       return <circle cx="12" cy="8" r="3.6" />
+    case 'search':
+      return <circle cx="10.5" cy="10.5" r="6" />
+    case 'people':
+      return <circle cx="9" cy="8.5" r="3.2" />
+    case 'key':
+      return <circle cx="8.5" cy="14.5" r="4" />
+    case 'swap':
+      return <circle cx="8" cy="8" r="3" />
     case 'instagram':
       return (
         <>
@@ -94,7 +122,7 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
 export function Icon({ name }: { name: IconName }): ReactElement {
   return (
     <svg
-      className={name === 'chev' || name === 'signin' ? 'icon icon--dir' : 'icon'}
+      className={DIRECTED.has(name) ? 'icon icon--dir' : 'icon'}
       viewBox="0 0 24 24"
       aria-hidden="true"
       focusable="false"

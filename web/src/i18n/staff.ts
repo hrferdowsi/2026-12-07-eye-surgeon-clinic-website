@@ -239,7 +239,6 @@ export interface StaffDict {
   /** (cr-8-T15a) Creating a record (S44, R60, R61; staff.fa.html#new, #similar; DS-62). */
   record: {
     heading: string
-    back: string
     lead: string
     first: string
     last: string
@@ -631,7 +630,7 @@ export const staffFa: StaffDict = {
     footnote:
       'وضعیت هر نوبت با نوشته نشان داده می‌شود: ثبت شده، حاضر در مطب، در حال معاینه، ویزیت شد، مراجعه نکرد، لغو شده. نوبتی که به پرونده وصل نیست «ویزیت شد» نمی‌شود؛ اول «پذیرش» را بزنید. «تازه» و «تأیید» مثل قبل است.',
     inOffice: (booked, here) => `${booked} نوبت، ${here} نفر در مطب`,
-    linkBack: 'بازگشت به نوبت‌های امروز',
+    linkBack: 'نوبت‌های امروز',
     linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
     likely: 'پرونده‌های مشابه',
     likelyNone: 'بیماری با این مشخصات پیدا نشد.',
@@ -741,7 +740,6 @@ export const staffFa: StaffDict = {
   },
   record: {
     heading: 'ساختن پروندهٔ تازه',
-    back: 'بازگشت',
     lead: 'فقط نام، نام خانوادگی و یکی از شمارهٔ موبایل یا ایمیل لازم است. بقیه را هر وقت بیمار گفت کامل کنید.',
     first: 'نام',
     last: 'نام خانوادگی',
@@ -1266,7 +1264,7 @@ export const staffEn: StaffDict = {
       'Each booking’s status is a word: Booked, Arrived, In examination, Seen, Did not attend, Cancelled. A booking not linked to a record cannot be marked “Seen”: press “Check in” first. “New” and “Confirm” work as before.',
     inOffice: (booked, here) => `${booked} bookings, ${here} in the office`,
     // (proposal)
-    linkBack: 'Back to today’s visits',
+    linkBack: 'Today’s visits',
     // (proposal)
     linkHeading: 'Which patient’s record does this booking belong to?',
     // (proposal)
@@ -1388,7 +1386,6 @@ export const staffEn: StaffDict = {
   },
   record: {
     heading: 'Create a new record', // M
-    back: 'Back',
     lead: 'Only the first name, last name and a mobile number or email are needed. You can add the rest later.',
     first: 'First name',
     last: 'Last name',

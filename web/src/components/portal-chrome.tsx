@@ -1,10 +1,10 @@
-// (cr-8-T6) The chrome of every signed-in portal page (design-spec "Portal parts (cr-8)", F11;
-// DS-53, DS-59; mockups patient.*.html, staff.*.html, admin.fa.html#acting). In order: the skip
-// link; the acting banner while the admin acts as someone (first in the reading order, no close
-// control, its Stop a POST); the header with the office, who is signed in and their role, the
-// other language, change password and sign-out (a POST, so it works without script); the test
-// line (R90); the sections of the role; the page with the one-shot notice (P12, role="status");
-// the idle warning's template for session.js (R55, WCAG 2.2.1).
+// (cr-8-T6; cr-11-T37, cr-11-20, cr-11-23, cr-11-24) The chrome of every signed-in portal page
+// (DS-114, DS-120, DS-121; mockups portal.*.html). In order: the skip link; the bar with the
+// office's name (to the home of cards) and the profile pill, and nothing else; the acting tag
+// while the admin acts as someone (no close control, its button a POST); the test line (R90); the
+// sections of the role; the page with the one-shot notice (P12, role="status"); the idle warning's
+// template for session.js (R55, WCAG 2.2.1). The menu is a native details, so it opens and signs
+// out without script; session.js adds Escape and closing when the focus leaves.
 import {
   paths,
   portalPaths,
@@ -16,7 +16,7 @@ import {
 import type { ReactElement, ReactNode } from 'react'
 import { digits, formatPhone, telHref } from '../format.js'
 import { portalDict, type PortalDict, type PortalSection } from '../i18n/portal.js'
-import { Icon } from './icons.js'
+import { Icon, type IconName } from './icons.js'
 import { Notice } from './notice.js'
 
 export interface PortalCtx {
@@ -102,6 +102,7 @@ export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
     ]
   const role = chrome.me.role
   const list: SectionLink[] = [
+    { key: 'home', href: portalPaths.staff.home(lang), count: 0 },
     { key: 'staffVisits', href: portalPaths.staff.today(lang), count: 0 },
     { key: 'patients', href: portalPaths.staff.find(lang), count: 0 },
     { key: 'messages', href: portalPaths.staff.messages(lang), count: c?.unread ?? 0 },
@@ -119,26 +120,133 @@ export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
   return list
 }
 
-function ActingBanner({
+const SECTION_ICON: Record<PortalSection, IconName> = {
+  home: 'home',
+  visits: 'calendar',
+  record: 'message',
+  details: 'user',
+  staffVisits: 'calendar',
+  patients: 'people',
+  messages: 'message',
+  requests: 'inbox',
+  hours: 'clock',
+  admin: 'shield',
+}
+
+/** The way back above a page's heading (DS-128): one 44 px line, the arrow and the place's name. */
+export function BackLink({ href, children }: { href: string; children: string }): ReactElement {
+  return (
+    <p>
+      <a className="backlink" href={href}>
+        <Icon name="back" />
+        {children}
+      </a>
+    </p>
+  )
+}
+
+/** The first letter of the person's own name, without «دکتر» or "Dr". */
+export const initialOf = (name: string, lang: CoreLang): string =>
+  num(name.replace(/^(دکتر|Dr\.?)\s+/, '').charAt(0), lang).toUpperCase()
+
+/** The profile pill and its menu (R99, BA-113). While the admin acts, the pill is still the
+ *  admin's own name and role; the acting tag names the other person. */
+function ProfileMenu({
   chrome,
   t,
+  minimal,
 }: {
   chrome: PortalChromeVM
   t: PortalDict
-}): ReactElement | null {
+  minimal: boolean
+}): ReactElement {
+  const { lang, me, acting, csrf } = chrome
+  const name = acting?.admin ?? me.name
+  const role = acting === null ? roleName(t, me.role, me.title) : t.roles.admin
+  // A login with no name on record is known by its sign-in number or email.
+  const shown =
+    name === me.signIn ? (
+      <SignInName value={name} lang={lang} />
+    ) : (
+      <bdi className="me__n">{name}</bdi>
+    )
+  return (
+    <details className="me" data-menu="">
+      <summary>
+        <span className="vh">
+          {t.menu.label} {num(name, lang)} {role}
+        </span>
+        <span className="me__av" aria-hidden="true">
+          {initialOf(name, lang)}
+        </span>
+        <span className="me__name" aria-hidden="true">
+          <b>{shown}</b> <small>{role}</small>
+        </span>
+        <Icon name="down" />
+      </summary>
+      <div className="me__panel">
+        <p className="me__head">
+          <b>{shown}</b>
+          <small>{role}</small>
+        </p>
+        {acting === null ? null : (
+          <form method="post" action={portalPaths.actStop(lang)}>
+            <Csrf value={csrf} />
+            <button className="me__stop" type="submit">
+              <Icon name="close" />
+              {t.menu.stop(acting.as)}
+            </button>
+          </form>
+        )}
+        {/* Until the first password is set every other page leads back here (P7). */}
+        {minimal ? null : (
+          <a
+            href={
+              me.role === 'patient'
+                ? portalPaths.portal.profile(lang)
+                : portalPaths.staff.profile(lang)
+            }
+          >
+            <Icon name="user" />
+            {t.menu.profile}
+          </a>
+        )}
+        {/* (bug cr-8-sit3-regression-2; openapi P13, BA-48) No password link while acting: the
+            page answers 403 then. */}
+        {minimal || acting !== null ? null : (
+          <a href={portalPaths.password(lang)}>
+            <Icon name="key" />
+            {t.changePassword}
+          </a>
+        )}
+        {!minimal && acting === null && me.role === 'admin' ? (
+          <a href={portalPaths.admin.act(lang)}>
+            <Icon name="swap" />
+            {t.menu.act}
+          </a>
+        ) : null}
+        <form className="me__out" method="post" action={portalPaths.signOut(lang)}>
+          <Csrf value={csrf} />
+          <button type="submit">
+            <Icon name="out" />
+            {t.signOut}
+          </button>
+        </form>
+      </div>
+    </details>
+  )
+}
+
+/** (R58, DS-121) The tag under the bar on every page while the admin acts as someone. */
+function ActingTag({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): ReactElement | null {
   const a = chrome.acting
   if (a === null) return null
-  const [before, who, after] = t.acting.text(a.as, t.roles[a.role])
   return (
-    <div className="actas" role="region" aria-label={t.acting.region} data-acting="">
+    <div className="acting" role="region" aria-label={t.acting.region} data-acting="">
       <div className="wrap">
         <p>
-          <Icon name="user" />
-          <span>
-            {before}
-            <b>{who}</b>
-            {after} {t.acting.ends(num(a.minutesLeft, chrome.lang))}
-          </span>
+          <Icon name="swap" />
+          <span>{t.acting.text(a.as, roleName(t, a.role, chrome.me.title))}</span>
         </p>
         <form method="post" action={portalPaths.actStop(chrome.lang)}>
           <Csrf value={chrome.csrf} />
@@ -214,48 +322,6 @@ function OneShot({
   )
 }
 
-/** (cr-8-T14b) The patient search under the sections of a staff page (R62, DS-61; staff.fa.html
- *  .psearch): one labelled field, sent by POST so the term never reaches an address. */
-function PatientSearch({
-  lang,
-  csrf,
-  t,
-}: {
-  lang: CoreLang
-  csrf: string
-  t: PortalDict
-}): ReactElement {
-  return (
-    <form
-      className="psearch wrap"
-      role="search"
-      method="post"
-      action={portalPaths.staff.find(lang)}
-      aria-labelledby="ps-label"
-    >
-      <Csrf value={csrf} />
-      <label className="label small" htmlFor="ps-q" id="ps-label">
-        {t.search.label}
-      </label>
-      <div>
-        <input
-          className="input"
-          id="ps-q"
-          name="q"
-          type="search"
-          inputMode="search"
-          autoComplete="off"
-          maxLength={80}
-          required
-        />
-        <button className="btn btn--line" type="submit">
-          {t.search.find}
-        </button>
-      </div>
-    </form>
-  )
-}
-
 export function PortalFrame({
   ctx,
   chrome,
@@ -264,15 +330,13 @@ export function PortalFrame({
   subnav = null,
   staffMain = false,
   notice = null,
-  search = null,
   children,
 }: {
   ctx: PortalCtx
   chrome: PortalChromeVM
   /** The current section (aria-current), or null on a page of none. */
   section: PortalSection | null
-  /** The first-password page (P7): no sections and no "change password" while it must be set.
-   *  "Change password" is also left out while the admin acts as someone (P13). */
+  /** The first-password page (P7): no sections, and only "sign out" in the menu. */
   minimal?: boolean
   /** (cr-8-T14a) The tabs inside the section, under its row (staff.fa.html#requests, #hours). */
   subnav?: ReactNode
@@ -280,59 +344,47 @@ export function PortalFrame({
   staffMain?: boolean
   /** (cr-8-T14a) The page's own one-shot sentence, shown in place of the generic notice. */
   notice?: string | null
-  /** (cr-8-T14b) The patient search under the sections (DS-61): on every staff page by default;
-   *  false where the page is itself the search or a form in progress (staff.fa.html#patients,
-   *  #new, #similar, #otp). */
-  search?: boolean | null
   children: ReactNode
 }): ReactElement {
   const { config, lang } = ctx
   const t = portalDict(lang)
-  const other = otherLang(lang)
-  const me = chrome.me
-  const patient = me.role === 'patient'
+  const patient = chrome.me.role === 'patient'
+  const office = (
+    <>
+      <Icon name="home" />
+      <span>
+        <span className="ptop__of">{t.officeOf} </span>
+        {config.doctor.name[lang]}
+      </span>
+    </>
+  )
   return (
     <>
       <a className="skip" href="#main">
         {t.skip}
       </a>
-      <ActingBanner chrome={chrome} t={t} />
-      <header className="staff-top on-dark">
+      <header className="ptop on-dark">
         <div className="wrap">
-          <b>{t.office(config.doctor.name[lang])}</b>
-          <span className="staff-top__me">
-            {patient ? (
-              <span>
-                {t.signedInAs} <SignInName value={me.signIn} lang={lang} />
-              </span>
-            ) : (
-              <span>
-                <bdi>{me.name}</bdi> · {roleName(t, me.role, me.title)}
-              </span>
-            )}
-            <a href={chrome.otherLangPath} lang={other} hrefLang={other}>
-              {portalDict(other).langName}
+          {minimal ? (
+            <span className="ptop__home">{office}</span>
+          ) : (
+            <a
+              className="ptop__home"
+              href={patient ? portalPaths.portal.home(lang) : portalPaths.staff.home(lang)}
+            >
+              {office}
             </a>
-            {/* (bug cr-8-sit3-regression-2; openapi 1.11.0 P13, BA-48) No password link while
-                acting: the page answers 403 then. */}
-            {minimal || chrome.acting !== null ? null : (
-              <a href={portalPaths.password(lang)}>{t.changePassword}</a>
-            )}
-            <form method="post" action={portalPaths.signOut(lang)}>
-              <Csrf value={chrome.csrf} />
-              <button type="submit">{t.signOut}</button>
-            </form>
-          </span>
+          )}
+          <ProfileMenu chrome={chrome} t={t} minimal={minimal} />
         </div>
       </header>
+      <ActingTag chrome={chrome} t={t} />
       {chrome.testNotice ? <p className="testline">{config.portal.test_line[lang]}</p> : null}
       {minimal ? null : (
-        <nav
-          className={patient ? 'tabs tabs--wrap' : 'tabs'}
-          aria-label={patient ? t.navPatient : t.navStaff}
-        >
+        <nav className="tabs" aria-label={patient ? t.navPatient : t.navStaff}>
           {sectionsOf(chrome).map((s) => (
             <a key={s.key} href={s.href} aria-current={s.key === section ? 'page' : undefined}>
+              <Icon name={SECTION_ICON[s.key]} />
               {t.sections[s.key]}
               {s.count > 0 ? <Count n={s.count} lang={lang} /> : null}
             </a>
@@ -340,9 +392,6 @@ export function PortalFrame({
         </nav>
       )}
       {minimal ? null : subnav}
-      {(search ?? (!patient && !minimal)) ? (
-        <PatientSearch lang={lang} csrf={chrome.csrf} t={t} />
-      ) : null}
       <main
         id="main"
         className={staffMain ? 'wrap staff-main' : 'wrap portal-main'}

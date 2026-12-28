@@ -108,7 +108,7 @@ function People({ p, vm, back }: { p: Page; vm: PortalBaseVM; back: Back }): Rea
   const line = (c: PersonCardVM) => (
     <small>
       {t.rels[cardRel(c.relationship)]} · {t.number} <PatientNo value={c.number} lang={lang} />
-      {c.verified ? null : <> · {t.unverified}</>}
+      {c.verified ? null : <span>{t.unverified}</span>}
     </small>
   )
   return (
@@ -722,7 +722,7 @@ export function PortalDetailsPage({
       <h1>{heading(p, vm, t.detailsHeading)}</h1>
       {vm.waiting === null ? null : (
         <Notice line lang={lang} role="status">
-          <b>{t.waiting}</b> {v.dayWithYear(tehranDate(vm.waiting.at))}.{' '}
+          <b className="waits">{t.waiting}</b> {v.dayWithYear(tehranDate(vm.waiting.at))}.{' '}
           {portalDict(lang).notices.change_sent}
         </Notice>
       )}

@@ -917,6 +917,13 @@ ul.facts > li > span {
   width: 1em;
   height: 1em;
 }
+/* (cr-11-T30) On a phone the third place, the page itself, has its own line in English: many share
+   the line in the web font and not in a wide fallback, and the page moved by 0.26. */
+@media (max-width: 29.99rem) {
+  .crumbs:lang(en) > a ~ a ~ span {
+    flex: 0 0 100%;
+  }
+}
 .phead h1 {
   font-size: var(--t-h1);
 }
@@ -1337,8 +1344,20 @@ html:is([lang='en'], [lang='tg']) .life > .life__lead {
    line in the fallback font and two in the web font, and the whole week moved (layout shift
    0.110 on a phone, limit 0.1). */
 @media (max-width: 47.99rem) {
-  .next-free b > span:is(:lang(ar), :lang(tg)) {
+  .next-free b > span:lang(ar) {
     display: block;
+  }
+}
+/* (cr-11-T120) In Tajik, the longest of the four, "Tehran time" has its own line at every width, and
+   from 48rem the day and the week's name are 28 px: at 32 px both took a line more in a wide
+   fallback font than in the web font, and the week moved (0.185 at 1280 px). */
+.next-free b > span:lang(tg) {
+  display: block;
+}
+@media (min-width: 48rem) {
+  .next-free b:lang(tg),
+  .week-head h2:lang(tg) {
+    font-size: min(var(--t-h2), 1.75rem);
   }
 }
 /* (cr-11-T18) At 320 px the Persian day and hour share one line in every font we measured. */

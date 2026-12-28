@@ -109,7 +109,7 @@ describe('cr-8-T6: every PortalRenderer function', () => {
         const html = (fn as (vm: unknown) => string)({ chrome })
         expect(html.startsWith('<!doctype html><html lang="en" dir="ltr">'), name).toBe(true)
         expect(html, name).toMatch(/<h1[^>]*>[^<]+<\/h1>/)
-        expect(html, name).toContain('class="staff-top on-dark"')
+        expect(html, name).toContain('class="ptop on-dark"')
         count += 1
       }
     // 9 patient pages, 11 staff pages besides the one-time password, 7 admin pages.
@@ -156,65 +156,64 @@ describe('cr-8-T6: the portal pages', () => {
 })
 
 describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
-  it('order: skip link, header (office, who and role, other language, change password, sign-out POST), test line, sections, page', () => {
+  it('(DS-114, DS-120) order: skip link, bar (the office to the home, then the menu: name and role, profile, change password, sign-out POST), test line, sections, page', () => {
     for (const lang of LANGS) {
+      const l = lang === 'fa' ? '' : '/en'
       const html = body(page(lang, 'chrome-assistant'))
-      const skip = at(html, 'class="skip" href="#main"')
-      const header = at(html, 'class="staff-top on-dark"')
-      const who = at(
-        html,
-        lang === 'fa' ? 'منشی نمونه</bdi> · منشی' : 'Sample Assistant</bdi> · Assistant',
-      )
-      const other = at(
-        html,
-        lang === 'fa' ? 'lang="en" hrefLang="en">English' : 'lang="fa" hrefLang="fa">فارسی',
-      )
-      const change = at(html, `href="${lang === 'fa' ? '' : '/en'}/password/"`)
-      const signOut = at(html, `action="${lang === 'fa' ? '' : '/en'}/sign-out/"`)
-      const test = at(html, 'class="testline"')
-      const nav = at(html, '<nav class="tabs"')
-      const main = at(html, '<main id="main"')
-      expect([skip, header, who, other, change, signOut, test, nav, main]).toEqual(
-        [skip, header, who, other, change, signOut, test, nav, main].slice().sort((a, b) => a - b),
-      )
+      const order = [
+        'class="skip" href="#main"',
+        'class="ptop on-dark"',
+        `class="ptop__home" href="${l}/staff/"`,
+        '<details class="me"',
+        `<small>${lang === 'fa' ? 'منشی' : 'Assistant'}</small>`,
+        `href="${l}/staff/profile/"`,
+        `href="${l}/password/"`,
+        `action="${l}/sign-out/"`,
+        'class="testline"',
+        '<nav class="tabs"',
+        '<main id="main"',
+      ].map((s) => at(html, s))
+      expect(order).toEqual(order.slice().sort((a, b) => a - b))
     }
   })
 
-  it('sign-out and Stop are POST forms with the csrf value; the banner has no close control', () => {
+  it('sign-out and Stop are POST forms with the csrf value; the tag has no close control', () => {
     const html = body(page('en', 'chrome-acting'))
     const all = forms(html)
-    const stop = all.find((f) => f.includes('action="/en/session/act/stop/"'))
-    const out = all.find((f) => f.includes('action="/en/sign-out/"'))
-    for (const f of [stop, out]) {
+    const stop = all.filter((f) => f.includes('action="/en/session/act/stop/"'))
+    const out = all.filter((f) => f.includes('action="/en/sign-out/"'))
+    // First in the menu and in the tag; the idle warning has a sign-out of its own.
+    expect(stop).toHaveLength(2)
+    for (const f of [...stop, ...out]) {
       expect(f).toContain('method="post"')
-      expect(names(f ?? '')).toEqual(['csrf'])
+      expect(names(f)).toEqual(['csrf'])
       expect(f).toContain(`value="${PORTAL_CSRF}"`)
     }
-    const banner = /<div class="actas"[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? ''
-    expect(banner).toContain('role="region"')
-    expect(banner).not.toMatch(/close|بستن|×|aria-label="Close"/i)
-    expect(banner).toContain('Dr Ahmadali Ferdousi (Doctor)')
-    expect(banner).toContain('admin as Dr Ahmadali Ferdousi')
+    const tag = /<div class="acting"[\s\S]*?<\/form>/.exec(html)?.[0] ?? ''
+    expect(tag).toContain('role="region"')
+    expect(tag).not.toMatch(/close|بستن|×|aria-label="Close"/i)
+    expect(tag).toContain('Acting as Dr Ahmadali Ferdousi (Doctor)')
   })
 
-  it('the banner is the first thing after the skip link (DS-59)', () => {
+  it('(DS-121) the acting tag is under the bar and above the test line; without acting there is none', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'chrome-acting'))
-      const afterSkip = html.slice(html.indexOf('</a>', at(html, 'class="skip"')) + 4)
-      expect(afterSkip.startsWith('<div class="actas"')).toBe(true)
+      const tag = at(html, 'class="acting"')
+      expect(tag).toBeGreaterThan(at(html, '</header>'))
+      expect(tag).toBeLessThan(at(html, '<nav class="tabs"'))
     }
-    expect(page('fa', 'chrome-assistant')).not.toContain('class="actas"')
+    expect(page('fa', 'chrome-assistant')).not.toContain('class="acting"')
   })
 
-  it('sections by role (DS-60): patient 4, doctor 4, assistant 5, admin 6; aria-current on the page', () => {
+  it('sections by role (DS-60, DS-114), the home first: patient 4, doctor 5, assistant 6, admin 7; aria-current on the page', () => {
     const tabs = (html: string) =>
       [...(/<nav class="tabs[^"]*"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? '').matchAll(/<a /g)].length
     expect(tabs(page('fa', 'chrome-patient'))).toBe(4)
-    expect(tabs(page('fa', 'chrome-optometrist'))).toBe(4)
-    expect(tabs(page('fa', 'chrome-assistant'))).toBe(5)
-    expect(tabs(page('fa', 'chrome-admin'))).toBe(6)
+    expect(tabs(page('fa', 'chrome-optometrist'))).toBe(5)
+    expect(tabs(page('fa', 'chrome-assistant'))).toBe(6)
+    expect(tabs(page('fa', 'chrome-admin'))).toBe(7)
     expect(page('en', 'chrome-assistant')).toMatch(
-      /href="\/en\/staff\/messages\/" aria-current="page">Messages/,
+      /href="\/en\/staff\/messages\/" aria-current="page"><svg[\s\S]*?<\/svg>Messages/,
     )
     expect(page('fa', 'chrome-optometrist')).toContain('بینایی‌سنج (اپتومتریست)')
   })
@@ -253,13 +252,12 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     expect(page('en', 'chrome-patient-notice')).toContain('Your new password is saved.')
   })
 
-  it("a patient's header shows the sign-in number in one run, in the page's digits, left to right", () => {
-    expect(page('fa', 'chrome-patient')).toContain(
-      'وارد شده با <bdi class="code" dir="ltr">۲۰۰۰۰۱۱</bdi>',
-    )
-    expect(page('en', 'chrome-patient')).toContain(
-      'Signed in as <bdi class="code" dir="ltr">2000011</bdi>',
-    )
+  it("a patient's menu shows the name and the role, not the sign-in number", () => {
+    const pill = (lang: 'fa' | 'en') =>
+      /<summary[\s\S]*?<\/summary>/.exec(page(lang, 'chrome-patient'))?.[0] ?? ''
+    expect(pill('fa')).toContain('<small>بیمار</small>')
+    expect(pill('en')).toContain('<small>Patient</small>')
+    expect(pill('en')).not.toContain('2000011')
   })
 
   it('the idle warning is a template with the limit, the keep path and the csrf value', () => {

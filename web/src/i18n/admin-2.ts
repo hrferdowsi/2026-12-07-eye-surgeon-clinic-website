@@ -288,7 +288,7 @@ const fa: Admin2Dict = {
   },
   merge: {
     title: 'یکی کردن دو پرونده',
-    back: 'بازگشت به درخواست‌ها',
+    back: 'درخواست‌ها',
     lead: 'شمارهٔ دو پرونده‌ای را که یک نفرند بنویسید. ابتدا دو پرونده کنار هم نشان داده می‌شوند.',
     keep: 'پرونده‌ای که می‌ماند (شمارهٔ پرونده)',
     other: 'پرونده‌ای که در آن یکی می‌شود (شمارهٔ پرونده)',
@@ -616,7 +616,7 @@ const en: Admin2Dict = {
   },
   merge: {
     title: 'Merge two records',
-    back: 'Back to the requests',
+    back: 'Requests',
     lead: 'Enter the numbers of two records that are the same person. The two are shown side by side first.',
     keep: 'Record that stays (patient number)',
     other: 'Record merged into it (patient number)',

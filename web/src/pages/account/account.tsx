@@ -36,7 +36,7 @@ import {
 } from '../../components/portal-chrome.js'
 import { dict } from '../../i18n/index.js'
 import { portalDict, type PortalDict } from '../../i18n/portal.js'
-import { Notice } from '../../components/notice.js'
+import { Notice, Say } from '../../components/notice.js'
 
 function ErrorLine({ id, children }: { id: string; children: ReactNode }): ReactElement {
   return (
@@ -238,7 +238,7 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
             e={{ t, lang, errors: [] }}
             after={<ShowPassword t={t} ids={['s-pass']} />}
           />
-          <Remember t={t} kept={kept !== null} />
+          <Remember t={t} lang={lang} kept={kept !== null} />
           <div className="btn-row">
             <button
               className="btn btn--wide"
@@ -281,7 +281,15 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
 /** (cr-11-T27; R101, DS-123, DS-173) Remember the patient number on this device: off at first; on,
  *  with the way to stop it, while the device holds one. Sent without the tick, the server forgets
  *  the number. */
-function Remember({ t, kept }: { t: PortalDict; kept: boolean }): ReactElement {
+function Remember({
+  t,
+  lang,
+  kept,
+}: {
+  t: PortalDict
+  lang: CoreLang
+  kept: boolean
+}): ReactElement {
   const a = t.account
   return (
     <div className="remember">
@@ -303,10 +311,9 @@ function Remember({ t, kept }: { t: PortalDict; kept: boolean }): ReactElement {
       {kept ? (
         <div role="status" data-forget="s-user">
           <template>
-            <p className="say say--ok">
-              <Icon name="ok" />
-              <span>{a.forgotten}</span>
-            </p>
+            <Say lang={lang} kind="success">
+              {a.forgotten}
+            </Say>
           </template>
         </div>
       ) : null}
@@ -695,7 +702,7 @@ export function OneTimePasswordPage({
       </AccountFrame>
     )
   return (
-    <PortalFrame ctx={ctx} chrome={vm.chrome} section="patients" search={false}>
+    <PortalFrame ctx={ctx} chrome={vm.chrome} section="patients">
       <div className="stack-l">
         <h1 tabIndex={-1} data-focus="" className="noprint">
           {a.otpHeadingStaff}

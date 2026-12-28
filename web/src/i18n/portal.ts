@@ -62,11 +62,11 @@ export interface PortalDict {
   /** The language's own name, for the other page's language link. */
   langName: string
   skip: string
-  office: (doctor: string) => string
+  /** Before the doctor's name in the bar; left out on a narrow phone. */
+  officeOf: string
   siteTitle: string
   roles: Record<Role, string>
   titles: Record<DoctorTitle, string>
-  signedInAs: string
   changePassword: string
   signOut: string
   navPatient: string
@@ -74,12 +74,47 @@ export interface PortalDict {
   sections: Record<PortalSection, string>
   /** "3 unread": the hidden words after a section's count. */
   countHidden: string
-  /** (cr-8-T14b) The patient search under the sections of every staff page (DS-61). */
+  /** (cr-11-T37, R99) The profile menu; content/messages.md, "The portal's home, cards and profile
+   *  menu". The label begins the pill's accessible name. */
+  menu: {
+    label: string
+    profile: string
+    act: string
+    stop: (name: string) => string
+  }
+  /** The patient search on the Patients page: never in the bar (cr-11-43, MK-71). */
   search: { label: string; find: string }
+  /** (cr-11-T88) content/messages.md, "The look-up that suggests as you type". */
+  combo: {
+    patients: { label: string; hint: string }
+    pick: { label: string; hint: string }
+    users: { label: string; hint: string }
+    logins: { label: string; hint: string }
+    list: Record<'patients' | 'users', string>
+    searching: string
+    found: Record<'patients' | 'users', (n: string, one: boolean) => string>
+    keys: string
+    more: (n: string) => string
+    none: Record<'patients' | 'logins' | 'users', (q: string) => string>
+    offer: Record<'create' | 'continue', string>
+    /** With {name} and {number}: the script fills them from the option chosen. */
+    chosen: string
+    clear: string
+    change: string
+    changeName: string
+    choose: string
+    failed: string
+    paused: string
+    search: string
+    number: string
+    born: string
+    tel: string
+    signIn: string
+    marks: Record<'unverified' | 'duplicate' | 'archived' | 'disabled', string>
+  }
   acting: {
     region: string
-    text: (name: string, role: string) => [string, string, string]
-    ends: (minutes: string) => string
+    text: (name: string, role: string) => string
     stop: string
   }
   /** (cr-11-T1) A cr-11 notice has words from the task that shows it; without them no notice. */
@@ -183,11 +218,10 @@ export interface PortalDict {
 const fa: PortalDict = {
   langName: 'فارسی',
   skip: 'رفتن به متن صفحه',
-  office: (doctor) => `مطب ${doctor}`,
+  officeOf: 'مطب',
   siteTitle: 'صفحهٔ بیمار',
   roles: { admin: 'مدیر', doctor: 'پزشک', assistant: 'منشی', patient: 'بیمار' },
   titles: { doctor: 'پزشک', optometrist: 'بینایی‌سنج (اپتومتریست)' },
-  signedInAs: 'وارد شده با',
   changePassword: 'تغییر رمز',
   signOut: 'خروج',
   navPatient: 'بخش‌های صفحهٔ بیمار',
@@ -206,15 +240,62 @@ const fa: PortalDict = {
   },
   // (proposal)
   countHidden: 'تازه',
+  menu: {
+    label: 'منوی حساب:',
+    profile: 'مشخصات من',
+    act: 'کار به جای کاربر',
+    stop: (name) => `پایان کار به جای ${name}`,
+  },
   search: { label: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده', find: 'یافتن' },
+  combo: {
+    patients: { label: 'جست‌وجوی بیمار', hint: 'نام، تلفن یا شمارهٔ پرونده' },
+    pick: {
+      label: 'بیمار',
+      hint: 'نام، تلفن یا شمارهٔ پرونده را بنویسید و بیمار را از فهرست انتخاب کنید.',
+    },
+    users: {
+      label: 'نام، ایمیل، شمارهٔ پرونده یا شمارهٔ ورود کاربر',
+      hint: 'با نوشتن، کاربران پیشنهاد می‌شوند.',
+    },
+    logins: {
+      label: 'صاحب حساب',
+      hint: 'نام، ایمیل یا شمارهٔ ورود را بنویسید و صاحب حساب را از فهرست انتخاب کنید.',
+    },
+    list: { patients: 'بیماران پیداشده', users: 'کاربران پیداشده' },
+    searching: 'در حال جست‌وجو…',
+    found: { patients: (n) => `${n} بیمار پیدا شد`, users: (n) => `${n} کاربر پیدا شد` },
+    keys: 'با کلیدهای بالا و پایین انتخاب کنید.',
+    more: (n) => `${n} مورد اول. برای دیدن همه «جست‌وجو» را بزنید.`,
+    none: {
+      patients: (q) => `بیماری برای «${q}» پیدا نشد. املا را بررسی کنید یا شماره را بنویسید.`,
+      users: (q) =>
+        `کاربری برای «${q}» پیدا نشد. املا را بررسی کنید یا با شمارهٔ پرونده جست‌وجو کنید. بیماری که حساب ندارد در این فهرست نیست.`,
+      logins: (q) =>
+        `کاربری برای «${q}» پیدا نشد. املا را بررسی کنید یا با شمارهٔ ورود جست‌وجو کنید. بیماری که حساب ندارد در این فهرست نیست.`,
+    },
+    offer: { create: 'ساختن پروندهٔ تازه', continue: 'ادامه بدون پرونده' },
+    chosen: '{name}، شمارهٔ پروندهٔ {number}، انتخاب شد.',
+    clear: 'پاک کردن جست‌وجو',
+    change: 'تغییر',
+    changeName: 'تغییر بیمار',
+    choose: 'بیمار را از فهرست انتخاب کنید.',
+    failed: 'پیشنهادها نمایش داده نشد. «جست‌وجو» را بزنید.',
+    paused: 'پیشنهادها برای یک دقیقه متوقف شد. «جست‌وجو» را بزنید.',
+    search: 'جست‌وجو',
+    number: 'شمارهٔ پرونده',
+    born: 'متولد',
+    tel: 'چهار رقم آخر تلفن',
+    signIn: 'ورود با',
+    marks: {
+      unverified: 'بررسی نشده',
+      duplicate: 'شاید تکراری',
+      archived: 'بایگانی‌شده',
+      disabled: 'غیرفعال',
+    },
+  },
   acting: {
     region: 'کار به جای کاربر دیگر',
-    text: (name, role) => [
-      'شما به جای ',
-      `${name} (${role})`,
-      ` کار می‌کنید. هر کاری انجام دهید به نام «مدیر به جای ${name}» ثبت می‌شود.`,
-    ],
-    ends: (minutes) => `پس از ${minutes} دقیقه خودبه‌خود پایان می‌یابد.`,
+    text: (name, role) => `به جای ${name} (${role}) کار می‌کنید`,
     stop: 'پایان',
   },
   notices: {
@@ -376,7 +457,8 @@ const fa: PortalDict = {
       // (proposal)
       too_long: 'رمز نباید بیش از ۱۲۸ نویسه باشد.',
       repeat: 'رمز نباید یک نویسهٔ تکراری یا رشته‌ای ساده مثل ۱۲۳۴۵۶۷۸۹۰۱۲ باشد.',
-      personal: 'رمز نباید شمارهٔ پرونده، ایمیل یا نام شما باشد.',
+      // (openapi Q7) also answers a new password that is the one-time password again
+      personal: 'رمز نباید شمارهٔ پرونده، ایمیل، نام شما، نام مطب یا همان رمز یک‌بارمصرف باشد.',
       common: 'این رمز را خیلی‌ها می‌گذارند؛ رمز دیگری انتخاب کنید.',
     },
     again: {
@@ -426,11 +508,10 @@ const fa: PortalDict = {
 const en: PortalDict = {
   langName: 'English',
   skip: 'Skip to the page content',
-  office: (doctor) => `Office of ${doctor}`,
+  officeOf: 'Office of',
   siteTitle: 'Patient page',
   roles: { admin: 'Admin', doctor: 'Doctor', assistant: 'Assistant', patient: 'Patient' },
   titles: { doctor: 'Doctor', optometrist: 'Optometrist' },
-  signedInAs: 'Signed in as',
   changePassword: 'Change password',
   signOut: 'Sign out',
   navPatient: 'Patient page sections',
@@ -448,16 +529,65 @@ const en: PortalDict = {
     admin: 'Admin',
   },
   countHidden: 'new',
+  menu: {
+    label: 'Account menu:',
+    profile: 'My profile',
+    act: 'Act as a user',
+    stop: (name) => `Stop acting as ${name}`,
+  },
   search: { label: 'Search by name, phone or patient number', find: 'Find' },
+  combo: {
+    patients: { label: 'Find a patient', hint: 'Name, phone or patient number' },
+    pick: {
+      label: 'Patient',
+      hint: 'Enter a name, phone or patient number, then choose the patient from the list.',
+    },
+    users: {
+      label: 'The user’s name, email, patient number or sign-in number',
+      hint: 'Users are suggested as you type.',
+    },
+    logins: {
+      label: 'Account holder',
+      hint: 'Enter a name, email or sign-in number, then choose the account holder from the list.',
+    },
+    list: { patients: 'Matching patients', users: 'Matching users' },
+    searching: 'Searching…',
+    found: {
+      patients: (n, one) => `${n} ${one ? 'patient' : 'patients'} found`,
+      users: (n, one) => `${n} ${one ? 'user' : 'users'} found`,
+    },
+    keys: 'Use the up and down arrow keys to choose.',
+    more: (n) => `The first ${n}. Press Search to see all.`,
+    none: {
+      patients: (q) => `No patient found for "${q}". Check the spelling, or enter a number.`,
+      users: (q) =>
+        `No user found for "${q}". Check the spelling, or search by patient number. A patient without an account is not listed here.`,
+      logins: (q) =>
+        `No user found for "${q}". Check the spelling, or search by sign-in number. A patient without an account is not listed here.`,
+    },
+    offer: { create: 'Create a new record', continue: 'Continue without a record' },
+    chosen: '{name}, patient number {number}, chosen.',
+    clear: 'Clear search',
+    change: 'Change',
+    changeName: 'Change patient',
+    choose: 'Choose the patient from the list.',
+    failed: 'Suggestions could not be loaded. Press Search.',
+    paused: 'Suggestions are paused for a minute. Press Search.',
+    search: 'Search',
+    number: 'Patient number',
+    born: 'born',
+    tel: 'phone ending in',
+    signIn: 'Signs in with',
+    marks: {
+      unverified: 'Not checked',
+      duplicate: 'Possible duplicate',
+      archived: 'Archived',
+      disabled: 'Disabled',
+    },
+  },
   acting: {
     region: 'Acting as another user',
-    text: (name, role) => [
-      'You are acting as ',
-      `${name} (${role})`,
-      `. Everything you do is recorded as "admin as ${name}".`,
-    ],
-    // (proposal)
-    ends: (minutes) => `It ends automatically in ${minutes} minutes.`,
+    text: (name, role) => `Acting as ${name} (${role})`,
     stop: 'Stop acting',
   },
   notices: {
@@ -624,7 +754,7 @@ const en: PortalDict = {
       repeat:
         'The password must not be one repeated character or a plain run such as 123456789012.',
       personal:
-        'The password must not hold your patient number, email or name, or the office’s name.',
+        'The password must not hold your patient number, email or name, or the office’s name, and must not be the one-time password again.',
       common: 'Many people use this password. Choose another one.',
     },
     again: {

@@ -70,6 +70,7 @@ test('cr-8-T20, M2, R92: with script on, the required inputs are unchanged; the 
     await page.locator('input[name=slot]').first().check({ force: true })
     await page.locator('[data-continue]').click()
     await expect(page.locator('#details')).toBeVisible()
+    await page.locator('.optgroup > summary').click()
     // R92: hidden until "another doctor or optometrist sent me".
     await expect(page.locator('[data-ref]')).toBeHidden()
     await page.locator('select[name=source]').selectOption('doctor')
@@ -93,6 +94,7 @@ test('cr-8-T20, M2, R92: with script off, the name field is shown and the requir
       'tel',
       'tel_cc',
     ])
+    await page.locator('.optgroup > summary').click()
     await expect(page.locator('[data-ref]')).toBeVisible()
   }
   await context.close()

@@ -90,7 +90,7 @@ describe('cr-8-T14a: every cr-7 staff state in the portal chrome', () => {
         const html = page(lang, `portal-staff-${id}`)
         expect(html, id).toContain(`<html lang="${lang}" dir="${lang === 'fa' ? 'rtl' : 'ltr'}"`)
         expect(html, id).toContain('class="staff portal"')
-        expect(html, id).toContain('class="staff-top__me"')
+        expect(html, id).toContain('<details class="me"')
         expect(html, id).toContain(`aria-label="${portalDict(lang).navStaff}"`)
         expect(html, id).toMatch(/<script[^>]+src="\/assets\/forms\.[^"]+\.js"/)
         expect(html, id).toMatch(/<script[^>]+src="\/assets\/session\.[^"]+\.js"/)
