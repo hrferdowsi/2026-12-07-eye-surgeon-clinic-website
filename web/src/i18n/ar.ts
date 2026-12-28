@@ -93,7 +93,7 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
     abroad: 'المرضى من خارج إيران',
     check: 'متابعة الحجز',
     // content/messages.md, cr-8, "Confirmed from the design" (native review: to-confirm item 96)
-    signIn: 'دخول المرضى (بالإنجليزية)',
+    signIn: 'تسجيل الدخول (بالإنجليزية)',
     privacy: 'الخصوصية',
   },
   weekdays: {

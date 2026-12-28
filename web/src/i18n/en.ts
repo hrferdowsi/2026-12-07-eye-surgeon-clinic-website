@@ -56,7 +56,7 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     articlesMenu: 'Articles',
     abroad: 'Patients from abroad',
     check: 'Check a booking',
-    signIn: 'Patient sign-in',
+    signIn: 'Sign in',
     privacy: 'Privacy',
   },
   weekdays: {

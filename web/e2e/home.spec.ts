@@ -393,7 +393,7 @@ for (const { lang, path, book } of LANGS) {
     expect(stops.map((s) => s.split('|')[0])).toEqual(['', 'top', 'top', 'top', '', '', ''])
     expect(stops[0]).toContain(lang === 'fa' ? 'رفتن به متن' : 'Skip to the')
     expect(stops[1]).toContain(lang === 'fa' ? 'فارسی' : 'Engl')
-    expect(stops[2]).toContain(lang === 'fa' ? 'ورود بیماران' : 'Patient sign')
+    expect(stops[2]).toContain(lang === 'fa' ? 'ورود به حساب' : 'Sign in')
     expect(stops[4]).toContain(book)
     expect(stops[5]).toContain(call.slice(0, 10))
     for (const s of stops) expect(s.endsWith('|3px'), s).toBe(true)

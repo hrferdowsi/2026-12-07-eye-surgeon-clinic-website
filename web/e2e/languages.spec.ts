@@ -205,10 +205,10 @@ for (const lang of ORDER) {
   }) => {
     const english = lang === 'ar' || lang === 'tg'
     const NAME: Record<Lang, string> = {
-      fa: 'ورود بیماران',
-      en: 'Patient sign-in',
-      ar: 'دخول المرضى (بالإنجل\u064Aزية)',
-      tg: 'Воридшавии беморон (бо забони англисӣ)',
+      fa: 'ورود به حساب',
+      en: 'Sign in',
+      ar: 'تسجيل الدخول (بالإنجل\u064Aزية)',
+      tg: 'Воридшавӣ (бо забони англисӣ)',
     }
     for (const c of cases(lang)) {
       await load(page, c.url, 1280)
@@ -332,7 +332,7 @@ test('DS-94, DS-97: the fit check fails on seeded overflow and on seeded overlap
   expect(await misfits(page)).toEqual([])
   const words = page.locator('.top__signin-w')
   await words.evaluate((el) => {
-    el.textContent = 'Patient sign-in and a great many more words than fit'
+    el.textContent = 'Sign in and a great many more words than fit'
   })
   expect((await misfits(page)).join()).toMatch(/top__signin past the edge/)
   expect(await reachingPast(page)).not.toEqual([])
