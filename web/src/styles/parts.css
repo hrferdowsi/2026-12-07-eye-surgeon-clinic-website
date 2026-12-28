@@ -293,6 +293,8 @@ h1 {
 .field {
   display: grid;
   gap: 8px;
+  /* (cr-11-T9, bug cr-11-2) Laid out from the top: a field beside a taller one keeps its rows. */
+  align-content: start;
 }
 .label,
 legend.label {
@@ -346,25 +348,99 @@ textarea.input {
 .input[aria-invalid='true'] {
   border-color: var(--danger);
   border-width: 2px;
-  background: var(--danger-wash);
+  background-color: var(--danger-wash);
 }
+/* (cr-11-T9, DS-98, DS-152) One select, native: the closed control is an input with the icon set's
+   chevron at its end, drawn as two strokes in the text's colour (the pages' policy allows no image
+   from a data: address, and the strokes cost no request). States set background-color only, so the
+   chevron stays in every one of them. Phones, Safari and Firefox open the system's own list. */
 select.input {
   appearance: none;
   -webkit-appearance: none;
   background-image:
-    linear-gradient(45deg, transparent 50%, var(--ink) 50%),
-    linear-gradient(135deg, var(--ink) 50%, transparent 50%);
-  background-size: 6px 6px;
+    linear-gradient(
+      to top right,
+      transparent calc(50% - 0.9px),
+      currentColor calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.9px)
+    ),
+    linear-gradient(
+      to bottom right,
+      transparent calc(50% - 0.9px),
+      currentColor calc(50% - 0.6px) calc(50% + 0.6px),
+      transparent calc(50% + 0.9px)
+    );
+  background-size: 6.5px 6.5px;
   background-repeat: no-repeat;
+  /* A background has no logical side: the end edge is the right here and the left below. */
   background-position:
-    calc(100% - 20px) 55%,
-    calc(100% - 14px) 55%;
-  padding-inline-end: 2.5rem;
+    right 21.5px center,
+    right 15.5px center;
+  padding-inline-end: 2.75rem;
+  cursor: pointer;
+  text-overflow: ellipsis;
 }
 [dir='rtl'] select.input {
   background-position:
-    14px 55%,
-    20px 55%;
+    left 15.5px center,
+    left 21.5px center;
+}
+.input:disabled {
+  background-color: var(--cream-2);
+  border-color: var(--edge);
+  color: var(--ink-2);
+  opacity: 1;
+  cursor: not-allowed;
+}
+/* Where the browser lets its own list be styled (Chromium): the same edge and corner, 44 px options,
+   the chosen one told by weight, ground and tick. A list longer than the window shows a thin bar and
+   does not move the page behind it. */
+@supports (appearance: base-select) {
+  select.input,
+  select.input::picker(select) {
+    appearance: base-select;
+  }
+  select.input::picker(select) {
+    margin-block: 6px;
+    padding: 6px;
+    border: 1.5px solid var(--edge);
+    border-radius: var(--r);
+    background: var(--sheet);
+    color: var(--ink);
+    box-shadow: var(--shadow-2);
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge) transparent;
+    overscroll-behavior: contain;
+  }
+  select.input::picker-icon {
+    display: none;
+  }
+  select.input option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    line-height: 1.5;
+  }
+  select.input option:is(:hover, :focus-visible) {
+    background: var(--cream-2);
+    outline: none;
+  }
+  select.input option:checked {
+    background: var(--chosen);
+    font-weight: 700;
+  }
+  select.input option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--action);
+  }
+  select.input option:focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: -2px;
+  }
 }
 .error {
   display: flex;

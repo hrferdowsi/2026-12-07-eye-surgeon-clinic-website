@@ -155,7 +155,7 @@ a {
 }
 /* A link in the page's text. A link with a class of its own (a card, a chip, a row of a list) says
    what it looks like there. */
-:where(main, footer) a:where(:not([class])) {
+:where(main, footer) a:where(:not([class]), .back) {
   color: var(--link);
   text-decoration-color: var(--link-rule);
 }

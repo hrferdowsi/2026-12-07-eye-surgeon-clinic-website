@@ -2,33 +2,16 @@
 // browser: red only where something failed or is deleted for good (DS-102, DS-103, MK-56), and
 // every link, button and summary readable on the ground it stands on (DS-127, DS-146).
 import { expect, test, type Page } from '@playwright/test'
-import { testConfig } from '@clinic/shared/fixtures'
-import { portalStates } from '../dist/fixtures/portal.js'
-import { galleryStates } from '../dist/fixtures/states.js'
-import { baseUrl } from './support/env.js'
+import { baseUrl, galleryPaths } from './support/env.js'
 
-const PUBLIC = galleryStates(testConfig('sample'))
-const PAGES: { lang: string; path: string }[] = [
-  ...(['fa', 'en'] as const).flatMap((lang) =>
-    [...PUBLIC, ...portalStates()].map((s) => ({
-      lang,
-      path: `${lang === 'fa' ? '' : '/en'}/_gallery/${s.id}/`,
-    })),
+/** Every gallery page of every language, and a few pages of the site itself. */
+const pages = (): string[] => [
+  ...galleryPaths('sample'),
+  ...['', '/en', '/ar', '/tg'].flatMap((p) =>
+    ['/', '/about/', '/office/', '/strabismus/'].map((path) => `${p}${path}`),
   ),
-  ...(['ar', 'tg'] as const).flatMap((lang) =>
-    PUBLIC.filter((s) => s.coreOnly !== true).map((s) => ({
-      lang,
-      path: `/${lang}/_gallery/${s.id}/`,
-    })),
-  ),
-  ...['fa', 'en', 'ar', 'tg'].flatMap((lang) =>
-    ['/', '/about/', '/office/', '/strabismus/'].map((p) => ({
-      lang,
-      path: `${lang === 'fa' ? '' : `/${lang}`}${p}`,
-    })),
-  ),
-  { lang: 'fa', path: '/articles/' },
-  { lang: 'en', path: '/en/articles/' },
+  '/articles/',
+  '/en/articles/',
 ]
 
 /** What is drawn in one of the three reds, away from the places red belongs. */
@@ -110,7 +93,7 @@ function weakText(page: Page): Promise<string[]> {
 /** A link in the page's text is underlined and takes the link colour of its ground. */
 function plainLinks(page: Page): Promise<string[]> {
   return page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>('main a:not([class]), footer a:not([class])')]
+    [...document.querySelectorAll<HTMLElement>('main a, footer a')]
       .filter((a) => a.checkVisibility() && a.textContent.trim() !== '')
       .flatMap((a) => {
         const c = getComputedStyle(a)
@@ -118,7 +101,7 @@ function plainLinks(page: Page): Promise<string[]> {
         const dark = a.closest('.on-dark') !== null
         const want = dark ? 'rgb(250, 244, 234)' : 'rgb(31, 77, 58)'
         return lined && c.color !== want && a.closest('.errsum') === null
-          ? [`"${a.textContent.trim().slice(0, 30)}" ${c.color}`]
+          ? [`a.${a.className} "${a.textContent.trim().slice(0, 30)}" ${c.color}`]
           : []
       }),
   )
@@ -132,7 +115,9 @@ for (let part = 0; part < PARTS; part += 1)
     test.setTimeout(180_000)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     const problems: string[] = []
-    for (const { path } of PAGES.filter((_, i) => i % PARTS === part))
+    const all = pages()
+    expect(all.length).toBeGreaterThan(400)
+    for (const path of all.filter((_, i) => i % PARTS === part))
       for (const width of [360, 1280]) {
         await page.setViewportSize({ width, height: 800 })
         const answer = await page.goto(`${baseUrl('sample')}${path}`)
