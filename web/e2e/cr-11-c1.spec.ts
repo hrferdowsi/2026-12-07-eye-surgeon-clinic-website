@@ -69,11 +69,10 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
           return Math.round((span.getBoundingClientRect().width / 20) * 100) / 100
         })
       }
-      await Promise.all(
-        ['400', '800'].map((w) =>
-          document.fonts.load(`${w} 17px ${getComputedStyle(document.body).fontFamily}`, digits),
-        ),
-      )
+      // The page's own font alone: the size-matched fallbacks are fonts of the machine, and where
+      // one is not installed (the pipeline's Linux) loading it is an error.
+      const [own = ''] = getComputedStyle(document.body).fontFamily.split(',')
+      await Promise.all(['400', '800'].map((w) => document.fonts.load(`${w} 17px ${own}`, digits)))
       return {
         even: ['400', '600', '800'].map((w) => new Set(widths(w, '')).size),
         natural: new Set(widths('400', 'normal')).size,
