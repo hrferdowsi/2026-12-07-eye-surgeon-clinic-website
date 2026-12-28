@@ -23,6 +23,7 @@ import {
   type RequestRow,
 } from '../db/index.js'
 import { audit } from '../audit.js'
+import { nameValues } from './person-values.js'
 import { promiseDays } from '../diary/index.js'
 import { seeOther } from './respond.js'
 import {
@@ -46,11 +47,11 @@ type Found = { kind: 'booking'; row: BookingRow } | { kind: 'request'; row: Requ
 
 function valuesOf(found: Found): FormValues {
   if (found.kind === 'request') {
-    return { name: found.row.name, tel: found.row.phone ?? '', note: found.row.note }
+    return { ...nameValues(found.row), tel: found.row.phone ?? '', note: found.row.note }
   }
   const b = found.row
   return {
-    name: b.name,
+    ...nameValues(b),
     tel: b.phone,
     child: b.is_child === 1 ? 'yes' : 'no',
     ...(b.age === null ? {} : { age: String(b.age) }),
@@ -119,14 +120,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const found = await find(ctx, kind, params.id)
       if (found === null) return notFound(ctx, lang)
       const hasEmail = found.kind === 'request' && found.row.email !== null
-      const form = staffEditForm(body, found.kind, hasEmail)
+      const form = staffEditForm(body, found.kind, hasEmail, ctx.config)
       if (!form.ok) return editPage(ctx, lang, 422, found, form.values, form.errors)
       const d = form.data
       if (found.kind === 'request') {
         await editRequest(
           ctx.db,
           found.row.id,
-          { name: d.name, phone: d.phone?.e164 ?? null, note: d.note },
+          { name: d.name, person: d.person, phone: d.phone?.e164 ?? null, note: d.note },
           // (1.12.0 P14, change request request-edit-delete-audit) Field names only.
           [audit(ctx, 'request_edit', { fields: ['name', 'phone', 'note'], afterChange: true })],
         )
@@ -136,6 +137,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           found.row.id,
           {
             name: d.name,
+            person: d.person,
             phone: d.phone?.e164 ?? found.row.phone,
             is_child: d.child?.child === true ? 1 : 0,
             age: d.child?.child === true ? d.child.age : null,

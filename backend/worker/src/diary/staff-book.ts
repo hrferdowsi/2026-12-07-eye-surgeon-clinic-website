@@ -11,6 +11,7 @@ import {
   toSlotValue,
   type DayVM,
   type HeardFrom,
+  type NameVM,
   type SiteConfig,
   type SurgeryHint,
   type SlotVM,
@@ -26,6 +27,7 @@ import {
   requestById,
   type BookingRow,
   type NewBooking,
+  type RequestRow,
 } from '../db/index.js'
 import { isBookable } from './book.js'
 import { daysOf } from './calendar.js'
@@ -125,6 +127,16 @@ export async function fixedSlot(
   return { kind: 'free', slot: { value: toSlotValue(startsAt), startsAt, state: 'free' } }
 }
 
+const splitOf = (r: RequestRow): NameVM | null =>
+  r.first_name === ''
+    ? null
+    : {
+        first: r.first_name,
+        last: r.last_name,
+        firstEn: r.first_name_en,
+        lastEn: r.last_name_en,
+      }
+
 export type StaffBookResult =
   { kind: 'booked'; id: number; date: TehranDate } | { kind: 'taken' } | { kind: 'no_request' }
 
@@ -166,7 +178,11 @@ export async function staffBook(
       starts_at: start,
       ends_at: start + slotSecondsOf(cal.hours),
       name: data.name,
+      // (cr-11) From a request, a page from before cr-11 that left the name as it was still
+      // carries its split; the form has no email field, so the request's goes with the visit.
+      person: data.person ?? (request?.name === data.name ? splitOf(request) : null),
       phone: data.phone.e164,
+      email: request?.email ?? null,
       is_child: data.child ? 1 : 0,
       age: data.child ? data.age : null,
       reason: data.reason,
