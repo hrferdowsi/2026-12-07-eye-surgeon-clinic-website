@@ -928,6 +928,15 @@ function bookStates(
       render: (r, lang) => r.portal.book(time(lang, ['12'])),
     },
     {
+      id: 'book-time-checkup',
+      label:
+        'bug cr-8-audience-2-p3-1, MK-47: the times after "Book this check-up", the check-up reason carried',
+      render: (r, lang) =>
+        r.portal.book(
+          time(lang, ['12'], { form: form({ values: { who: ['12'], reason: 'post-op' } }) }),
+        ),
+    },
+    {
       id: 'book-time-refused',
       label:
         'bug cr-8-sit9-accessibility-3: one person, sent with no time: the summary leads to the times, the error beside them',

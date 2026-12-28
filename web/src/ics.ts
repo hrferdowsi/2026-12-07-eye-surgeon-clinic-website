@@ -35,7 +35,7 @@ export function visitIcs(vm: TicketVM, lang: Lang, config: SiteConfig, host: str
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//clinic//visit//EN',
+    'PRODID:-//drferdousi.com//visit//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',

@@ -40,7 +40,6 @@ export interface PlacesDict {
     openInApp: string
     /** cr-1-13 (R14a): the heading of the services list in the band's second column. */
     services: string
-    look: string
     /** The credit around the source's name, which is set in Latin letters. */
     mapCredit: readonly [string, string]
     /** (cr-2, MK-12, DS-19) The label over the Persian address shown for a driver on the Arabic
@@ -81,7 +80,6 @@ const fa: PlacesDict = {
     directions: 'مسیر',
     openInApp: 'نشانی را در برنامهٔ نقشهٔ خود باز کنید.',
     services: 'در مطب',
-    look: 'ساختمان',
     mapCredit: ['نقشهٔ ساده، نه به مقیاس. دادهٔ نقشه: © مشارکت‌کنندگان ', ''],
   },
 }
@@ -96,7 +94,7 @@ const en: PlacesDict = {
     operates: 'What he operates on',
     sees: 'Where he sees patients',
     seesLine: (city, hours) =>
-      `His own office is in ${city}. It is open on ${hours}. Operations are done at hospital.`,
+      `His office is in ${city}, open on ${hours}. Operations are done in hospital.`,
     officeLink: 'Address, map and directions',
     registration: 'Registration',
     councilNumber: (n) => `Medical Council number: ${n}`,
@@ -115,7 +113,6 @@ const en: PlacesDict = {
     directions: 'Directions',
     openInApp: 'Open the address in your map app.',
     services: 'At the office',
-    look: 'The building',
     mapCredit: ['A simple map, not to scale. Map data: © ', ' contributors'],
   },
 }

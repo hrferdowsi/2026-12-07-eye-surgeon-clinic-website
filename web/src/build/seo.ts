@@ -130,7 +130,7 @@ export const PAGE_TEXT: Record<Lang, PageText> = {
   },
   en: {
     about: (name, role) => `About ${name} | ${role} in Tehran, Iran`,
-    office: (name) => `Office address, hours and directions | ${name}, Tehran, Iran`,
+    office: (name) => `Office of ${name} | Address, hours and directions, Tehran, Iran`,
     homeDescription: (name, role) =>
       `${name}, ${role.toLowerCase()}: eye, eyelid and eye socket surgery; strabismus subspecialist; LASIK and cataract surgeon. Book a visit here.`,
     aboutDescription: (name) => `Training, posts and hospitals of ${name}.`,
