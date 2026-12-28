@@ -171,6 +171,35 @@ export function translationUnits(root: string, tree: unknown): TranslationUnit[]
   return units
 }
 
+// ---------- Statements on Persian and English pages the doctor has not confirmed (cr-11-T32) ----------
+
+/** The pages whose statements wait for the doctor, and their items in the job's content/to-confirm.md. */
+export const PAGES_TO_CONFIRM: Record<string, string> = {
+  'content/en/topics/eyelids/turned-lids.md': 'item 100',
+  'content/fa/topics/eyelids/turned-lids.md': 'item 100',
+  'content/en/topics/eyelids/lid-lumps.md': 'item 101',
+  'content/fa/topics/eyelids/lid-lumps.md': 'item 101',
+  'content/en/pages/other-cities.md': 'item 102',
+  'content/fa/pages/other-cities.md': 'item 102',
+  'content/en/pages/abroad.md': 'item 113',
+}
+
+/** Those pages as units, confirmed by the same kind of record in the same file. A listed page that
+ *  does not exist is an error, so a renamed page cannot leave the check unseen. */
+export function statementUnits(root: string): TranslationUnit[] {
+  return Object.keys(PAGES_TO_CONFIRM)
+    .sort()
+    .map((unit) => ({ unit, sha256: sha256(readFileSync(join(root, unit))) }))
+}
+
+/** One line per page the doctor has not confirmed as it is now. */
+export function statementProblems(units: TranslationUnit[], records: ReviewRecord[]): string[] {
+  return unreviewed(units, records).map(
+    (u) =>
+      `${u.unit}: statements not confirmed by the doctor (content/to-confirm.md ${PAGES_TO_CONFIRM[u.unit] ?? ''}; current sha256 ${u.sha256})`,
+  )
+}
+
 /** Reads config/translations-reviewed.yaml; a missing or empty file has no records. */
 export function readReviews(path: string): ReviewRecord[] {
   if (!existsSync(path)) return []
@@ -210,7 +239,11 @@ export function translationProblems(units: TranslationUnit[], records: ReviewRec
 
 /** config/TO-CONFIRM.md, generated from the configuration (R5, M5) and, from cr-2, the units of
  *  the translation review gate not yet reviewed (R48). */
-export function toConfirmMarkdown(tree: unknown, notReviewed: TranslationUnit[] = []): string {
+export function toConfirmMarkdown(
+  tree: unknown,
+  notReviewed: TranslationUnit[] = [],
+  notConfirmed: TranslationUnit[] = [],
+): string {
   const entries = entriesOf(tree)
   const row = (e: ConfigEntry) =>
     `| \`${e.key}\` | ${show(e.value).replace(/\|/g, '\\|')} | ${e.source.replace(/\|/g, '\\|')} |`
@@ -260,6 +293,17 @@ export function toConfirmMarkdown(tree: unknown, notReviewed: TranslationUnit[] 
     '| Unit | Reviewer | Date |',
     '|---|---|---|',
     ...(notReviewed.length ? notReviewed.map((u) => `| \`${u.unit}\` | | |`) : ['| none | | |']),
+    '',
+    '## Pages whose statements are not yet confirmed',
+    '',
+    'Persian and English pages with statements the doctor has not confirmed. Each needs a record in',
+    '`config/translations-reviewed.yaml` too, with the hash the release check prints (cr-11-T32).',
+    '',
+    '| Page | content/to-confirm.md |',
+    '|---|---|',
+    ...(notConfirmed.length
+      ? notConfirmed.map((u) => `| \`${u.unit}\` | ${PAGES_TO_CONFIRM[u.unit] ?? ''} |`)
+      : ['| none | |']),
     '',
     '## Every item of business-plan.md section 9',
     '',

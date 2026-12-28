@@ -141,6 +141,21 @@ prints (R48).
 | `config:ar` | | |
 | `config:tg` | | |
 
+## Pages whose statements are not yet confirmed
+
+Persian and English pages with statements the doctor has not confirmed. Each needs a record in
+`config/translations-reviewed.yaml` too, with the hash the release check prints (cr-11-T32).
+
+| Page | content/to-confirm.md |
+|---|---|
+| `content/en/pages/abroad.md` | item 113 |
+| `content/en/pages/other-cities.md` | item 102 |
+| `content/en/topics/eyelids/lid-lumps.md` | item 101 |
+| `content/en/topics/eyelids/turned-lids.md` | item 100 |
+| `content/fa/pages/other-cities.md` | item 102 |
+| `content/fa/topics/eyelids/lid-lumps.md` | item 101 |
+| `content/fa/topics/eyelids/turned-lids.md` | item 100 |
+
 ## Every item of business-plan.md section 9
 
 | Item | Where it is held |
