@@ -6,6 +6,16 @@ import type { Dict } from './types.js'
 export const en: Dict = {
   dir: 'ltr',
   listSep: ', ',
+  cant: {
+    ask: "Can't find a time that suits you?",
+    ways: 'Call the office, or request a call and the office will call you.',
+    callOnly: 'Call the office.',
+    optometrist:
+      'The optometrist has no free time at the moment. Call the office or request a call.',
+    call: 'Call the office:',
+    hours: 'Office hours:',
+    go: 'Request a call',
+  },
   messageKind: {
     information: 'Information:',
     success: 'Done:',
@@ -67,7 +77,7 @@ export const en: Dict = {
     bookHeading: 'Book a time at the office here',
     bookLead: 'It is kept for you. The office phones only if it has to change.',
     requestLine: 'No time suits, or you would rather be called? Leave your number.',
-    requestButton: 'Ask to be called',
+    requestButton: 'Request a call',
     aboutHeading: 'About the doctor',
     theatreAlt: (name) => `${name} in surgical cap, mask and glasses, operating`,
     alsoWritten: (spellings) => `Also written: ${spellings}`,

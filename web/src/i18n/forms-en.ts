@@ -41,6 +41,10 @@ const reason = {
   required: 'Choose a reason for the visit.',
   invalid: 'Choose a reason for the visit.',
 }
+const email = {
+  invalid: 'Enter the whole email address, like name@example.com.',
+  too_long: 'Enter the whole email address, like name@example.com.',
+}
 const note = { too_long: 'The note is longer than 300 characters.' }
 const consent = (what: string) => ({
   required: `${what}, you need to agree to how your details are kept.`,
@@ -53,7 +57,6 @@ export const formsEn: FormsDict = {
     signInLink: 'Patient sign-in',
     newPatient: 'First visit, or no patient number? Book here with your name and phone number.',
     patientNo: 'Patient number, if you have one',
-    reasonRoutine: 'Glasses, contact lenses or a routine eye check',
     reasonPostOp: 'Check-up after an operation with Dr Ferdousi',
     op: 'Has a doctor told you that you may need an operation?',
     opChoices: { yes: 'Yes', no: 'No', unsure: 'Not sure' },
@@ -61,13 +64,23 @@ export const formsEn: FormsDict = {
     routineNote:
       'These examinations are done by the office’s optometrist, and Dr Ferdousi also sees you if needed.',
     routineTimes: 'Choose a time with the optometrist',
-    routinePhone: 'For these examinations, phone the office.',
-    routineNotBooked: 'This time was not booked',
-    routineWhat: 'What to do for this examination',
     privacy: (m) =>
       `What you write is used only by the office for your visit and your care, and is not shared. If you do not come, it is deleted ${m} months after the date of the visit; if you come, it stays in your patient record at the office. To have it deleted sooner, phone the office.`,
   },
   phone,
+  whom: {
+    legend: 'Who would you like to see?',
+    doctor: {
+      name: 'Dr Ferdousi',
+      line: 'Eye and eyelid conditions, squint, surgery and check-ups after it',
+      withThem: ', with Dr Ferdousi',
+    },
+    optometrist: {
+      name: 'The optometrist',
+      line: 'Glasses, contact lenses, a routine eye check',
+      withThem: ', with the optometrist',
+    },
+  },
   person: {
     patient: ["Patient's first name", "Patient's last name"],
     own: ['First name', 'Last name'],
@@ -106,6 +119,9 @@ export const formsEn: FormsDict = {
     ageHint: 'In years. For a child under one, write 0.',
     reason: 'Reason for the visit',
     reasonOther: 'Something else, or not sure',
+    email: 'Email',
+    emailHint:
+      'The office can use it to set up your patient page. Your booking is not confirmed by email.',
     note: 'Note',
     optional: '(optional)',
     noteMax: 'Up to 300 characters',
@@ -126,7 +142,6 @@ export const formsEn: FormsDict = {
     },
     send: 'Book this time',
     sending: 'Booking…',
-    or: 'No time suits, or you would rather be called? Leave your number.',
     callLine: 'Call the office:',
     noneFreeFirst: 'No time is free in the next 45 days.',
     takenLead: 'This time was taken a moment ago.',
@@ -146,12 +161,14 @@ export const formsEn: FormsDict = {
     consent: 'I agree to my details being kept in this way.',
   },
   request: {
-    heading: 'Ask to be called',
+    heading: 'Request a call',
     lead: 'Leave your number.',
+    book: ['Would you rather choose a time yourself?', 'Book a visit'],
+    abroad: ['Living outside Iran?', 'Send the office your question'],
+    forDoctor: '(for the doctor)',
     days: 'Which days suit you?',
-    send: 'Send the request',
+    send: 'Request a call',
     sending: 'Sending…',
-    back: 'Back to choosing a time',
   },
   done: {
     heading: 'This time is kept for you',
@@ -172,10 +189,12 @@ export const formsEn: FormsDict = {
     cancelled: 'cancelled',
   },
   requestDone: {
-    heading: 'Your request is with the office',
+    heading: 'Your request is sent',
     headingAbroad: 'Your request is with the office',
     workingDays: (h) => `Working days: ${h}`,
     tehran: 'Visits and operations are in Tehran.',
+    noCall: 'If nobody phones, or the number is wrong, phone the office and give the reference.',
+    book: 'Book a visit at a time you choose',
     home: 'Back to the home page',
   },
   check: {
@@ -243,6 +262,7 @@ export const formsEn: FormsDict = {
         invalid: 'A patient number has 7 digits. If you do not know it, leave it empty.',
       },
       reason,
+      email,
       note,
       consent: consent('To book'),
     },
@@ -250,6 +270,7 @@ export const formsEn: FormsDict = {
       ...names,
       ...phoneErrors(phone),
       reason,
+      email,
       note,
       consent: consent('To send the request'),
     },

@@ -75,7 +75,7 @@ for (const lang of KEY_LANGS) {
     await expect(page.locator('.band__side')).toHaveCount(0)
     // (cr-10-4) The band holds no privacy line; the booking form keeps its own notice.
     await expect(page.locator('.band .small.soft')).toHaveCount(0)
-    await expect(page.locator(`a[href*="#request"]`)).toHaveCount(0)
+    await expect(page.locator(`a[href*="/request/"]`)).toHaveCount(0)
     await expect(page.locator('.abroad .langs-line')).toHaveText(config.office.languages_line[lang])
   })
 

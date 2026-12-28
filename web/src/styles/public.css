@@ -1141,6 +1141,14 @@ ul.facts > li > span {
   font-weight: 800;
   margin-block-start: 4px;
 }
+/* (cr-11-T18) "Tehran time" on a line of its own on phones: when the date and it shared a line, the
+   Arabic text took one line in the fallback font and two in the web font, and the whole week moved
+   (layout shift 0.110 on a phone, limit 0.1). */
+@media (max-width: 47.99rem) {
+  .next-free b > span {
+    display: block;
+  }
+}
 .next-free .branch {
   position: absolute;
   z-index: -1;
@@ -1172,6 +1180,18 @@ ul.facts > li > span {
 }
 .week-head h2 {
   font-size: var(--t-h2);
+}
+/* (cr-11-T18) Where the week's name and its pager share a row in one font and not in another, the
+   pager has its own row in both, so nothing moves when the web font arrives. */
+@media (max-width: 21rem) {
+  .week-head h2 {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 29.99rem) {
+  html:not(:lang(fa)) .week-head h2 {
+    flex-basis: 100%;
+  }
 }
 .week-head small {
   display: block;
@@ -1363,6 +1383,131 @@ ul.facts > li > span {
 .or .btn {
   justify-self: start;
 }
+/* (cr-11-T18, cr-11-61; DS-164) "Can't find a time that suits you?": the office number as a call link,
+   the hours in small text, the second action. At 200% text the number is one box that moves to the
+   next line whole and breaks between its groups only where the line is narrower than itself. */
+.or,
+.or > * {
+  min-width: 0;
+}
+.or__call .or__tel {
+  display: inline-flex;
+  text-align: start;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-inline-size: 100%;
+  color: var(--link);
+  font-weight: 700;
+  line-height: 1.6;
+}
+.or__tel .icon {
+  flex: none;
+  color: var(--leaf-700);
+}
+.or__tel > span {
+  min-width: 0;
+}
+.or__tel bdi {
+  display: inline-block;
+  text-decoration: underline 1px;
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: bottom;
+}
+/* Where the times were (nothing free), and a message above the form. */
+.who + .stack {
+  margin-block-start: 24px;
+}
+.booking > .notice {
+  margin-block-end: 24px;
+}
+.or__hours {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.or .btn {
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+/* (cr-11-T18, cr-11-T19; DS-106) Whom to see: two cards, a name and a line. On the booking page they are
+   links with the look of the radio button beside them; the current one is the page's own. */
+.who {
+  margin-block-start: var(--s4);
+}
+.who .choice {
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 64px;
+  padding: 12px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+.who .choice input,
+.who a.choice::before {
+  margin-block-start: 0.3em;
+}
+.who .choice > span {
+  min-width: 0;
+}
+.who b,
+.who small {
+  display: block;
+}
+.who b {
+  line-height: 1.5;
+}
+.who small {
+  margin-block-start: 2px;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+  line-height: 1.6;
+}
+.who a.choice::before {
+  content: '';
+  box-sizing: border-box;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--edge);
+  border-radius: 50%;
+  background: var(--sheet);
+}
+.who a.choice[aria-current] {
+  border-color: var(--chosen-edge);
+  box-shadow: inset 0 0 0 0.5px var(--chosen-edge);
+  background: var(--chosen);
+}
+.who a.choice[aria-current]::before {
+  border: 2px solid var(--action);
+  background: radial-gradient(circle, var(--action) 5px, var(--sheet) 5.5px);
+}
+@media (min-width: 40rem) {
+  .who .choices {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.who + .known {
+  margin-block-start: var(--s4);
+}
+/* The optometrist asks for no reason (R20d); the server ignores one that was chosen before. */
+.form:has(.who input:not([value='doctor']):checked) .for-doctor {
+  display: none;
+}
+
+/* (cr-11-T19; request.*.html) The two ways out, under the lead of "Request a call". */
+.ways {
+  margin-block: var(--s4) var(--s5);
+}
+.ways a {
+  display: inline-block;
+  padding-block: 3px;
+}
+.ways > span + span::before {
+  content: '· ';
+}
 
 /* the product's own parts of the task pages, where the mockups used style attributes */
 .trap {
@@ -1374,11 +1519,6 @@ ul.facts > li > span {
 }
 .call-line {
   margin-block-start: var(--s4);
-}
-.request {
-  margin-block-start: var(--s6);
-  padding-block-start: var(--s5);
-  border-block-start: 1px solid var(--rule);
 }
 .after-ticket {
   margin-block-start: var(--s5);
@@ -1452,14 +1592,6 @@ ul.facts > li > span {
 .known + .next-free {
   margin-block-start: 12px;
 }
-/* a notice's text may shrink and break a long number at 200% text (DS-52) */
-.routine > .stack-s {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.routine bdi {
-  white-space: normal;
-}
 .known--new {
   display: block;
   padding: 0;
@@ -1470,9 +1602,4 @@ ul.facts > li > span {
 }
 html:is([lang='en'], [lang='tg']) .known {
   line-height: 1.6;
-}
-/* the optometrist's notice of state 17: its sentence and its button, one under the other */
-.routine .stack-s {
-  display: grid;
-  gap: 12px;
 }

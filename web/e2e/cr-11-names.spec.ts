@@ -13,7 +13,7 @@ const at = (lang: Lang) => `${baseUrl('sample')}${lang === 'fa' ? '' : `/${lang}
 /** The forms with a name: the page, the prefix of its ids and the form's selector. */
 const FORMS = [
   ['booking', '/_gallery/booking/', 'b', 'form.booking', LANGS],
-  ['request', '/_gallery/request-invalid/', 'r', '[data-form-region="request"]', ['fa', 'en']],
+  ['request', '/_gallery/request/', 'r', '[data-form-region="request"]', ['fa', 'en']],
   ['abroad', '/abroad/', 'a', '[data-form-region="abroad"]', LANGS],
   ['signup', '/_gallery/portal-signup/', 'u', 'form[action$="/sign-up/"]', ['fa', 'en']],
 ] as const
@@ -82,7 +82,6 @@ for (const script of [true, false])
       const control = page.locator(form).first().locator('.addname > summary')
       const first = page.locator(`#${prefix}-first_en`)
       const last = page.locator(`#${prefix}-last_en`)
-      // The refused request page holds no English spelling, so its control is closed as well.
       await expect(first).toBeHidden()
       await expect(control).toHaveText('افزودن نام به انگلیسی (اختیاری)')
       expect((await control.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)

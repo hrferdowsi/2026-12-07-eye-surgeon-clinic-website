@@ -1,19 +1,14 @@
-// The request to be called (design-spec S11, S12, F5; states 05, 06, 08, 14): the form on the
-// booking page, the page that holds only that form (a refused send), the request-received page,
-// and the notices forms.js takes from the page's templates (openapi.yaml rule 11).
-import {
-  paths,
-  type FormState,
-  type Lang,
-  type PhoneOpensVM,
-  type RequestDoneVM,
-} from '@clinic/shared/core'
+// "Request a call" (design-spec S11a, S12a, F5; states 05, 06, 08, 14): the page with its form, the
+// request-received page, and the notices forms.js takes from the page's templates (openapi.yaml
+// rule 11).
+import { paths, type Lang, type RequestDoneVM, type RequestFormVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Sketch } from '../components/drawings.js'
 import {
   ChoiceGroup,
   Consent,
   DangerNotice,
+  EmailField,
   ErrorSummary,
   NoteField,
   Token,
@@ -28,9 +23,10 @@ import { PhoneField, officePhone } from '../components/phone-field.js'
 import { formatPhone, hoursLine, officeDays, telHref } from '../format.js'
 import { referenceLabel } from '../format-time.js'
 import { coreDict, dict } from '../i18n/index.js'
-import { coreLang } from '../i18n/langs.js'
+import { coreLang, isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { Notice } from '../components/notice.js'
+import { WhomRadios } from '../components/whom.js'
 
 /** The areas from the configuration and content, then "other" (contract: `name` is the reason). */
 export function reasonChoices(ctx: DynamicContext, prefix = 'b'): Choice[] {
@@ -42,14 +38,10 @@ export function reasonChoices(ctx: DynamicContext, prefix = 'b'): Choice[] {
       after:
         a.drawing === null ? undefined : <Sketch drawing={a.drawing} id={`${prefix}-${a.id}-`} />,
     })),
-    // (cr-8-T20, R91, DS-84) the routine and check-up reasons, before "other"; Persian and
-    // English only until the Arabic and Tajik strings exist. Not areas (BA-82).
-    ...(cr8 === undefined
-      ? []
-      : [
-          { value: 'routine', label: cr8.reasonRoutine },
-          { value: 'post-op', label: cr8.reasonPostOp },
-        ]),
+    // (cr-8-T20, R91, DS-84) The check-up after an operation, before "other"; Persian and English
+    // only until the Arabic and Tajik strings exist. Not an area (BA-82). (cr-11-T18, DS-106) The
+    // routine eye check is no reason: whoever wants one chooses the optometrist.
+    ...(cr8 === undefined ? [] : [{ value: 'post-op', label: cr8.reasonPostOp }]),
     { value: 'other', label: dict(ctx.lang).forms.booking.reasonOther },
   ]
 }
@@ -87,17 +79,8 @@ function FailedNotice({ ctx }: { ctx: DynamicContext }): ReactElement {
   )
 }
 
-export function RequestForm({
-  ctx,
-  form,
-  back,
-  opens,
-}: {
-  ctx: DynamicContext
-  form: FormState<'failed' | 'switched_off'>
-  back: boolean
-  opens?: PhoneOpensVM | undefined
-}): ReactElement {
+function RequestForm({ ctx, vm }: { ctx: DynamicContext; vm: RequestFormVM }): ReactElement {
+  const { form } = vm
   // The call request: Persian and English only (R43, manager decision 5; routes, cr-2-T9).
   const { config } = ctx
   const lang = coreLang(ctx.lang)
@@ -124,13 +107,17 @@ export function RequestForm({
       {form.problem === 'failed' ? <FailedNotice ctx={ctx} /> : null}
       <NamePair f={f} />
       <EnglishName f={f} />
-      <PhoneField f={f} config={config} opens={opens} />
+      <PhoneField f={f} config={config} opens={vm.phoneCountry} />
+      <WhomRadios f={f} lang={lang} whom={vm.whom} />
       <ChoiceGroup
         f={f}
         field="reason"
         legend={t.booking.reason}
         choices={reasonChoices(ctx, 'r')}
+        mark={t.request.forDoctor}
+        className="for-doctor"
       />
+      <EmailField f={f} />
       <ChoiceGroup
         f={f}
         field="days"
@@ -148,43 +135,7 @@ export function RequestForm({
           {t.request.send}
         </button>
       </div>
-      {back ? (
-        <p>
-          <a href="#time">{t.request.back}</a>
-        </p>
-      ) : null}
     </form>
-  )
-}
-
-/** The request section of the booking page (S11). */
-export function RequestSection({
-  ctx,
-  form,
-  back = true,
-  opens,
-}: {
-  ctx: DynamicContext
-  form: FormState<'failed' | 'switched_off'>
-  back?: boolean
-  opens?: PhoneOpensVM | undefined
-}): ReactElement {
-  const { config } = ctx
-  const lang = coreLang(ctx.lang)
-  const t = coreDict(lang).forms.request
-  return (
-    <section id="request" className="request stack" aria-labelledby="request-h">
-      <h2 id="request-h" tabIndex={-1}>
-        {t.heading}
-      </h2>
-      <p className="lead">{`${t.lead} ${config.booking.request_promise[lang]}`}</p>
-      {config.abroad.form_on ? (
-        <p>
-          <a href={paths.abroad(lang)}>{config.booking.abroad_pointer[lang]}</a>
-        </p>
-      ) : null}
-      <RequestForm ctx={ctx} form={form} back={back} opens={opens} />
-    </section>
   )
 }
 
@@ -231,19 +182,33 @@ export function FormNotices({ ctx }: { ctx: DynamicContext }): ReactElement {
   )
 }
 
-/** A refused request: a page holding only the request form (openapi.yaml /request/ 422, 429). */
+/** (cr-11-T19; R23, S11a, DS-105) "Request a call": a page of its own, in Persian and English. The
+ *  server answers GET with an empty form and a refused send with what was typed (openapi.yaml
+ *  /request/). */
 export function RequestFormPage({
   ctx,
-  form,
-  opens,
+  vm,
 }: {
   ctx: DynamicContext
-  form: FormState<'failed' | 'switched_off'>
-  opens?: PhoneOpensVM | undefined
+  vm: RequestFormVM
 }): ReactElement {
+  const { config } = ctx
+  const lang = coreLang(ctx.lang)
+  const t = coreDict(lang).forms.request
   return (
     <>
-      <RequestSection ctx={ctx} form={form} back={false} opens={opens} />
+      <h1 id="request-h">{t.heading}</h1>
+      <p className="lead">{`${t.lead} ${config.booking.request_promise[lang]}`}</p>
+      <p className="ways">
+        <span>
+          {t.book[0]} <a href={paths.booking(lang)}>{t.book[1]}</a>
+        </span>{' '}
+        <span>
+          {t.abroad[0]} <a href={paths.abroad(lang)}>{t.abroad[1]}</a>
+        </span>
+      </p>
+      <RequestForm ctx={ctx} vm={vm} />
+      <CallLine ctx={ctx} />
       <FormNotices ctx={ctx} />
     </>
   )
@@ -288,15 +253,11 @@ export function RequestDonePage({
   const { lang, config } = ctx
   const t = dict(lang).forms
   const abroad = vm.promise === 'abroad_answer'
+  // (cr-11-T19, S12a) What follows a call request; the other answers keep their page.
+  const call = vm.kind === 'call' && !abroad ? coreDict(coreLang(lang)).forms.requestDone : null
   return (
     <>
-      <DoneHead
-        heading={
-          vm.kind === 'call' && !abroad
-            ? coreDict(coreLang(lang)).forms.requestDone.heading
-            : t.requestDone.headingAbroad
-        }
-      />
+      <DoneHead heading={call === null ? t.requestDone.headingAbroad : call.heading} />
       <div className="ticket">
         <TicketTop refNo={vm.reference} lang={lang} />
         <div className="ticket__body">
@@ -318,8 +279,24 @@ export function RequestDonePage({
             </div>
           </dl>
           {abroad ? <p className="small">{t.requestDone.tehran}</p> : null}
+          {call === null ? null : <p className="small">{call.noCall}</p>}
         </div>
       </div>
+      {call === null || !isCoreLang(lang) ? null : (
+        <div className="stack after-ticket">
+          <Notice lang={lang}>
+            <p>{t.done.noSms}</p>
+          </Notice>
+          <ul className="linklist">
+            <li>
+              <a href={paths.booking(lang)}>
+                {call.book}
+                <Icon name="chev" />
+              </a>
+            </li>
+          </ul>
+        </div>
+      )}
       <p className="after-ticket">
         <a href={paths.home(lang)}>{t.requestDone.home}</a>
       </p>

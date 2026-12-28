@@ -27,6 +27,8 @@ export interface ReadingDict {
   abroadOffice: string
   /** cr-1-5: the abroad page's section on reaching the office (mockups/abroad.en.html, #reach). */
   abroadReach: string
+  /** (cr-11-T19; abroad.*.html) The sentence with the link to "Request a call". */
+  callFromIran: readonly [before: string, link: string, after: string]
   utcOffset: string
 }
 
@@ -40,6 +42,7 @@ export type KeyReadingDict = Omit<
   | 'ageLabel'
   | 'parts'
   | 'request'
+  | 'callFromIran'
   | 'asideTopic'
   | 'relatedArticles'
   | 'relatedPages'
@@ -78,6 +81,11 @@ export const readingFa: ReadingDict = {
   abroadAside: 'مطب به‌طور خلاصه',
   abroadOffice: 'مطب',
   abroadReach: 'رسیدن به مطب',
+  callFromIran: [
+    'اگر می‌توانید به تماسی از ایران جواب بدهید، ',
+    'درخواست تماس',
+    ' هم می‌توانید بفرستید.',
+  ],
   utcOffset: 'به وقت تهران (UTC+۳:۳۰)',
 }
 
@@ -100,7 +108,7 @@ export const readingEn: ReadingDict = {
   },
   visitHeading: 'Book an examination',
   visitLead: 'The time is kept for you. The office phones only if it has to change.',
-  request: 'Ask to be called',
+  request: 'Request a call',
   phone: 'Phone:',
   asideTopic: 'Booking and related pages',
   asideArea: 'Booking',
@@ -112,5 +120,6 @@ export const readingEn: ReadingDict = {
   abroadAside: 'The office in short',
   abroadOffice: 'The office',
   abroadReach: 'Reaching the office',
+  callFromIran: ['If you can take a call from Iran, you can also ', 'request a call', '.'],
   utcOffset: '(UTC+3:30)',
 }

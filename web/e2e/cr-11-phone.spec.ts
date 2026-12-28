@@ -77,8 +77,8 @@ const FORMS: {
   },
   {
     name: 'request',
-    id: 'request-invalid',
-    url: (l) => gallery(l, 'request-invalid'),
+    id: 'request',
+    url: (l) => gallery(l, 'request'),
     prefix: 'r',
     langs: ['fa', 'en'],
     fill: (page) => fill.fillRequest(page, { ...PERSON.en, tel: '' }),

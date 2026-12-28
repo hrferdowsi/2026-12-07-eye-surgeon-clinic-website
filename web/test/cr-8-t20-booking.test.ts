@@ -1,7 +1,6 @@
 // (cr-8-T20) The public booking page's cr-8 parts, from the gallery states, in Persian and English
 // (and unchanged in Arabic and Tajik): DS-70 (order of step 1, the sign-in link before "Choose
-// this time"), M2 (required inputs unchanged), DS-71 and DS-84 (the reasons, the question, state
-// 17), R92 (the referrer's name), BA-82 (routine is no area), message 8 revised.
+// this time"), M2 (required inputs unchanged), DS-84 (the reasons and the question), R92 (the referrer's name), BA-82 (routine is no area), message 8 revised.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -106,19 +105,17 @@ describe('cr-8-T20, M2: required inputs are unchanged', () => {
 })
 
 describe('cr-8-T20, DS-84, R71, R92: step 2', () => {
-  it('the patient number comes after the phone; the reasons end routine, check-up, other; the question follows them', () => {
+  it('the patient number comes after the phone; the reasons end check-up, other, without the routine one (cr-11, DS-106); the question follows them', () => {
     for (const lang of CORE) {
       const f = form(page(lang, 'booking'))
       const w = words(lang)
       expect(f.indexOf('name="patient_no"')).toBeGreaterThan(f.indexOf('name="tel"'))
-      const routine = f.indexOf('value="routine"')
       const postOp = f.indexOf('value="post-op"')
       const other = f.indexOf('name="reason" value="other"')
-      expect(routine).toBeGreaterThan(0)
-      expect(postOp).toBeGreaterThan(routine)
+      expect(postOp).toBeGreaterThan(0)
+      expect(f).not.toContain('value="routine"')
       expect(other).toBeGreaterThan(postOp)
       expect(f.indexOf('name="op"')).toBeGreaterThan(other)
-      expect(f).toContain(w.reasonRoutine)
       expect(f).toContain(w.reasonPostOp)
       expect(f).toContain(w.op)
       for (const v of ['yes', 'no', 'unsure']) expect(f).toContain(`name="op" value="${v}"`)
@@ -142,61 +139,11 @@ describe('cr-8-T20, DS-84, R71, R92: step 2', () => {
       expect(html).not.toMatch(/href="[^"]*\/routine\/"[^>]*class="mgroup/)
     }
   })
-  it('the request form has the two reasons too', () => {
+  it('"Request a call" has the check-up reason and not the routine one', () => {
     for (const lang of CORE) {
-      const req = /<form[^>]*data-form-region="request"[\s\S]*?<\/form>/.exec(page(lang, 'booking'))
-      expect(req?.[0] ?? '').toContain('value="routine"')
+      const req = /<form[^>]*data-form-region="request"[\s\S]*?<\/form>/.exec(page(lang, 'request'))
+      expect(req?.[0] ?? '').not.toContain('value="routine"')
       expect(req?.[0] ?? '').toContain('value="post-op"')
-    }
-  })
-})
-
-describe('cr-8-T20, DS-71: state 17 and /booking/routine/', () => {
-  it('on the main page the routine notice is in place, hidden until the reason is chosen', () => {
-    for (const lang of CORE) {
-      const f = form(page(lang, 'booking'))
-      expect(f).toMatch(/<div data-routine="" hidden="">/)
-      expect(f).toMatch(/<div class="btn-row" data-submit="">/)
-    }
-  })
-  it('refused (422 routine): the notice is shown and takes focus, the button is gone, entries stay', () => {
-    for (const lang of CORE) {
-      const f = form(page(lang, 'booking-routine-refused'))
-      const w = words(lang)
-      expect(f).toMatch(/<div data-routine="">/)
-      expect(f).toMatch(/<div class="btn-row" data-submit="" hidden="">/)
-      expect(f).toContain(w.routineNote)
-      expect(f).toContain(`href="${portalPaths.bookingRoutine(lang)}"`)
-      expect(f).toContain(w.routineTimes)
-      expect(f).toContain('data-focus="problem"')
-      expect(f).toMatch(/<input[^>]*name="reason" checked="" value="routine"/)
-    }
-  })
-  it('refused with nobody’s routine hours: the office phone and "ask to be called"', () => {
-    for (const lang of CORE) {
-      const f = form(page(lang, 'booking-routine-refused-phone'))
-      expect(f).toContain(words(lang).routinePhone)
-      expect(f).toMatch(/href="tel:\+98/)
-      expect(f).toContain('href="#request"')
-      expect(f).not.toContain(`href="${portalPaths.bookingRoutine(lang)}"`)
-    }
-  })
-  it('/booking/routine/ posts to itself, says who sees the patient, and has no button to itself', () => {
-    for (const lang of CORE) {
-      const html = page(lang, 'booking-routine')
-      expect(html).toContain(`action="${portalPaths.bookingRoutine(lang)}"`)
-      expect(html).toContain('name="calendar" value="routine"')
-      expect(html).toContain(words(lang).routineNote)
-      expect(html).not.toContain(`href="${portalPaths.bookingRoutine(lang)}"`)
-      expect(html).not.toContain('data-routine=""')
-      expect(html).not.toContain('data-submit=""')
-    }
-  })
-  it('/booking/routine/ with no routine hours: the office number in place of times, no form', () => {
-    for (const lang of CORE) {
-      const html = page(lang, 'booking-routine-phone')
-      expect(html).toContain(words(lang).routinePhone)
-      expect(html).not.toContain('<form class="booking"')
     }
   })
 })

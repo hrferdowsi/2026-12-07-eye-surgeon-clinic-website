@@ -1,7 +1,7 @@
 // The built page for patients abroad (design-spec S6, F7; R15, R15a): the text of
 // pages/abroad.md, then the form of choices when the configuration switches it on, beside a panel
 // with the office in short. Phone numbers are in international form in both languages (R15).
-import { paths } from '@clinic/shared/core'
+import { paths, type CoreLang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import type { Block } from '../content/markdown.js'
 import {
@@ -17,13 +17,25 @@ import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { BlockEl, InlineText, Prose, type ProseContext } from '../components/prose.js'
 import { PageHead } from '../components/reading.js'
+import { requestPath } from '../components/whom.js'
 import { cityLine, formatPhoneIntl, hoursLine, telHref } from '../format.js'
-import { dict } from '../i18n/index.js'
+import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang, keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 import { AbroadForm } from './abroad-form.js'
 import type { ReadingContext } from './reading-context.js'
 import { FormNotices } from './request.js'
+
+function CallFromIran({ lang }: { lang: CoreLang }): ReactElement {
+  const [before, link, after] = coreDict(lang).reading.callFromIran
+  return (
+    <p>
+      {before}
+      <a href={requestPath(lang)}>{link}</a>
+      {after}
+    </p>
+  )
+}
 
 /** The phoning sentence: the section's paragraph that holds the place's number. */
 const holdsPhone = (b: Block): boolean =>
@@ -110,6 +122,8 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
             <p>
               <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
             </p>
+            {/* (cr-11-T19, R23, DS-105) Persian and English only */}
+            {isCoreLang(lang) ? <CallFromIran lang={lang} /> : null}
           </section>
           {config.abroad.form_on ? (
             <AbroadForm ctx={ctx} form={{ token: '', values: {}, errors: [], problem: null }} />

@@ -42,6 +42,10 @@ export const names: NameErrors = {
   },
 }
 const reason = { required: 'اختر سبب الزيارة.', invalid: 'اختر سبب الزيارة.' }
+const email = {
+  invalid: 'اكتب عنوان البريد الإلكتروني كاملًا، مثل name@example.com.',
+  too_long: 'اكتب عنوان البريد الإلكتروني كاملًا، مثل name@example.com.',
+}
 const note = { too_long: 'الملاحظة أطول من 300 حرف.' }
 const consent = (what: string) => ({ required: `${what}، عليك الموافقة على طريقة حفظ بياناتك.` })
 
@@ -85,6 +89,8 @@ export const formsAr: KeyFormsDict = {
     ageHint: 'بالسنوات. للطفل دون السنة اكتب 0.',
     reason: 'سبب الزيارة',
     reasonOther: 'شيء آخر، أو لست متأكدًا',
+    email: 'البريد الإلكتروني',
+    emailHint: 'يمكن للعيادة أن تنشئ به صفحة المريض لك. لا يُرسل تأكيد الموعد بالبريد الإلكتروني.',
     note: 'ملاحظة',
     optional: '(اختياري)',
     noteMax: 'حتى 300 حرف',
@@ -202,10 +208,18 @@ export const formsAr: KeyFormsDict = {
       child: { required: 'حدّد ما إذا كانت الزيارة لطفل.' },
       age: { required: 'اكتب عمر الطفل بالسنوات.', invalid: 'اكتب عمر الطفل بالسنوات.' },
       reason,
+      email,
       note,
       consent: consent('للحجز'),
     },
-    request: { ...names, ...phoneErrors(phone), reason, note, consent: consent('لإرسال الطلب') },
+    request: {
+      ...names,
+      ...phoneErrors(phone),
+      reason,
+      email,
+      note,
+      consent: consent('لإرسال الطلب'),
+    },
     abroad: {
       ...names,
       country: { required: 'اختر البلد الذي تعيش فيه.', invalid: 'اختر البلد الذي تعيش فيه.' },

@@ -2,7 +2,7 @@
 // Wording from design/mockups/booking.*.html, booking-states.fa.html, abroad.en.html and the
 // design spec's "Booking" and "Booking states" tables. Sentences that carry a configured value
 // take it as a parameter; the value itself comes from SiteConfig.
-import type { FieldErrorCode, FieldName, HeardFrom } from '@clinic/shared/core'
+import type { FieldErrorCode, FieldName, HeardFrom, Whom } from '@clinic/shared/core'
 import type { PhoneWords } from './phone.js'
 
 export type FormName = 'booking' | 'request' | 'abroad' | 'check' | 'signup'
@@ -31,18 +31,12 @@ export interface Cr8BookingWords {
   signInLink: string
   newPatient: string
   patientNo: string
-  reasonRoutine: string
   reasonPostOp: string
   op: string
   opChoices: { yes: string; no: string; unsure: string }
   refName: string
   routineNote: string
   routineTimes: string
-  routinePhone: string
-  /** (bug cr-8-sit8-accessibility-1) State 17 without script: the error summary heading and its
-   *  link to the notice. */
-  routineNotBooked: string
-  routineWhat: string
   /** Message 8 as revised for cr-8 (cr-8-11). */
   privacy: (months: string) => string
 }
@@ -50,6 +44,9 @@ export interface Cr8BookingWords {
 export interface FormsDict {
   /** (cr-8-T20) absent on the Arabic and Tajik pages */
   cr8?: Cr8BookingWords
+  /** (cr-11-T18, cr-11-T19; MK-66) Whom to see: Persian and English only. `withThem` ends the chosen
+   *  time ("Saturday 12 December, 16:30, with Dr Ferdousi"). */
+  whom: { legend: string } & Record<Whom, { name: string; line: string; withThem: string }>
   person: PersonWords
   phone: PhoneWords
   booking: {
@@ -87,6 +84,9 @@ export interface FormsDict {
     ageHint: string
     reason: string
     reasonOther: string
+    /** (cr-11-T18, MK-53) */
+    email: string
+    emailHint: string
     note: string
     optional: string
     noteMax: string
@@ -98,7 +98,6 @@ export interface FormsDict {
     sources: Record<HeardFrom, string>
     send: string
     sending: string
-    or: string
     callLine: string
     noneFreeFirst: string
     takenLead: string
@@ -118,10 +117,14 @@ export interface FormsDict {
   request: {
     heading: string
     lead: string
+    /** (cr-11-T19; request.*.html) The two ways out, under the lead: a question, then its link. */
+    book: readonly [string, string]
+    abroad: readonly [string, string]
+    /** After the reason's legend: the optometrist asks for none. */
+    forDoctor: string
     days: string
     send: string
     sending: string
-    back: string
   }
   done: {
     heading: string
@@ -146,6 +149,9 @@ export interface FormsDict {
     headingAbroad: string
     workingDays: (hours: string) => string
     tehran: string
+    /** (cr-11-T19) What to do when nobody calls, and the way to a time of one's own. */
+    noCall: string
+    book: string
     home: string
   }
   check: {
@@ -211,7 +217,7 @@ export interface FormsDict {
 
 /** (cr-2-T6) The forms dictionary of Arabic and Tajik: no call request (R43, manager decision 5;
  *  the rows marked "Not used" in content/ui-ar-tg.md). */
-export type KeyFormsDict = Omit<FormsDict, 'request' | 'booking' | 'requestDone'> & {
-  booking: Omit<FormsDict['booking'], 'or'>
-  requestDone: Omit<FormsDict['requestDone'], 'heading'>
+export type KeyFormsDict = Omit<FormsDict, 'request' | 'booking' | 'requestDone' | 'whom'> & {
+  booking: FormsDict['booking']
+  requestDone: Omit<FormsDict['requestDone'], 'heading' | 'noCall' | 'book'>
 }

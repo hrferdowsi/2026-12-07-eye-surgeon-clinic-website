@@ -49,6 +49,15 @@ export const readingTg: KeyReadingDict = {
 export const tg: KeyDict = {
   dir: 'ltr',
   listSep: ', ',
+  cant: {
+    ask: 'Вақти мувофиқ наёфтед?',
+    ways: 'Ба кабинет занг занед ё саволи худро ба кабинет фиристед.',
+    callOnly: 'Ба кабинет занг занед.',
+    optometrist: 'Ҳоло барои оптометрист вақти холӣ нест. Ба кабинет занг занед.',
+    call: 'Ба кабинет занг занед:',
+    hours: 'Вақти кори кабинет:',
+    go: 'Саволи худро ба кабинет фиристед',
+  },
   messageKind: {
     information: 'Маълумот:',
     success: 'Иҷро шуд:',

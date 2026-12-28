@@ -202,13 +202,32 @@ export function TextField(p: TextFieldProps): ReactElement {
         maxLength={p.maxLength}
         required={p.optional !== true && p.notRequired !== true}
         lang={p.inputLang}
-        autoCapitalize={p.inputLang === undefined ? undefined : 'words'}
+        autoCapitalize={kind === 'email' ? 'none' : p.inputLang === undefined ? undefined : 'words'}
+        spellCheck={kind === 'email' ? false : undefined}
         defaultValue={value(f, field)}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={described === '' ? undefined : described}
       />
       <FieldError f={f} field={field} />
     </div>
+  )
+}
+
+/** (cr-11-T18, R20c, MK-53) The optional email address of the booking and the call request. */
+export function EmailField({ f }: { f: FormCtx }): ReactElement {
+  const t = dict(f.lang).forms.booking
+  return (
+    <TextField
+      f={f}
+      field="email"
+      label={t.email}
+      hint={t.emailHint}
+      optional
+      kind="email"
+      autoComplete="email"
+      maxLength={254}
+      className="input input--tel"
+    />
   )
 }
 
@@ -275,6 +294,8 @@ export function ChoiceGroup({
   multiple = false,
   row = false,
   optional = false,
+  mark,
+  className,
 }: {
   f: FormCtx
   field: FieldName
@@ -283,23 +304,26 @@ export function ChoiceGroup({
   multiple?: boolean
   row?: boolean
   optional?: boolean
+  /** Small words after the legend, in place of "(optional)". */
+  mark?: string
+  className?: string
 }): ReactElement {
   const chosen = values(f, field)
   const id = fieldId(f, field)
   const invalid = errorOf(f, field) !== undefined
   return (
     <fieldset
-      className="field"
+      className={className === undefined ? 'field' : `field ${className}`}
       id={id}
       aria-describedby={invalid ? `${id}-e` : undefined}
       tabIndex={invalid ? -1 : undefined}
     >
       <legend className="label">
         {legend}
-        {optional ? (
+        {optional || mark !== undefined ? (
           <>
             {' '}
-            <span className="optional">{dict(f.lang).forms.booking.optional}</span>
+            <span className="optional">{mark ?? dict(f.lang).forms.booking.optional}</span>
           </>
         ) : null}
       </legend>

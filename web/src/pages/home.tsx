@@ -10,6 +10,7 @@ import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
+import { requestPath } from '../components/whom.js'
 import {
   cityLine,
   formatPhone,
@@ -175,7 +176,7 @@ function RequestRoute({ lang }: { lang: CoreLang }): ReactElement {
     <>
       <p>{t.requestLine}</p>
       <div className="btn-row">
-        <a className="btn btn--line" href={`${paths.booking(lang)}#request`}>
+        <a className="btn btn--line" href={requestPath(lang)}>
           {t.requestButton}
         </a>
       </div>

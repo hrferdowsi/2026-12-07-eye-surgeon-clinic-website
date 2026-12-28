@@ -567,12 +567,14 @@ export function createRendererFrom({
               : dict(lang).forms.abroad.heading,
           pageType: vm.kind === 'call' ? 'request' : 'abroad',
           languages:
-            vm.kind === 'call' ? coreAlternates(paths.booking) : keyAlternates(paths.abroad),
+            vm.kind === 'call' ? coreAlternates(paths.request) : keyAlternates(paths.abroad),
+          // (cr-11-T19, R23) not in search results, and not in the sitemap
+          noindex: vm.kind === 'call',
           forms: true,
         },
         (ctx) =>
           vm.kind === 'call'
-            ? createElement(RequestFormPage, { ctx, form: vm.form, opens: vm.phoneCountry })
+            ? createElement(RequestFormPage, { ctx, vm })
             : createElement(
                 'div',
                 { className: 'stack' },

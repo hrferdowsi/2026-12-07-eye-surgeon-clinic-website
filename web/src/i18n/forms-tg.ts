@@ -44,6 +44,10 @@ const reason = {
   required: 'Сабаби қабулро интихоб кунед.',
   invalid: 'Сабаби қабулро интихоб кунед.',
 }
+const email = {
+  invalid: 'Суроғаи почтаро пурра нависед, мисли name@example.com.',
+  too_long: 'Суроғаи почтаро пурра нависед, мисли name@example.com.',
+}
 const note = { too_long: 'Эзоҳ аз 300 аломат дарозтар аст.' }
 const consent = (what: string) => ({
   required: `${what} бояд ба тарзи нигоҳ доштани маълумоти худ розӣ шавед.`,
@@ -91,6 +95,9 @@ export const formsTg: KeyFormsDict = {
     ageHint: 'Бо сол. Барои кӯдаки то яксола 0 нависед.',
     reason: 'Сабаби қабул',
     reasonOther: 'Чизи дигар ё боварӣ надорам',
+    email: 'Почтаи электронӣ',
+    emailHint:
+      'Кабинет бо он метавонад саҳифаи беморро барои шумо созад. Тасдиқи сабт бо почтаи электронӣ фиристода намешавад.',
     note: 'Эзоҳ',
     optional: '(ихтиёрӣ)',
     noteMax: 'То 300 аломат',
@@ -211,6 +218,7 @@ export const formsTg: KeyFormsDict = {
       child: { required: 'Нишон диҳед, ки оё қабул барои кӯдак аст.' },
       age: { required: 'Синни кӯдакро бо сол нависед.', invalid: 'Синни кӯдакро бо сол нависед.' },
       reason,
+      email,
       note,
       consent: consent('Барои сабт'),
     },
@@ -218,6 +226,7 @@ export const formsTg: KeyFormsDict = {
       ...names,
       ...phoneErrors(phone),
       reason,
+      email,
       note,
       consent: consent('Барои фиристодани дархост'),
     },

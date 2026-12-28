@@ -109,12 +109,11 @@ for (const lang of ['fa', 'en'] as const) {
   }) => {
     const seen = watch(page)
     await page.goto(`${base}${paths.home(lang)}`)
-    // The live site redirects /request/ to the form on the booking page; the preview links there.
     await page
-      .locator(`main a[href="${paths.booking(lang)}#request"]:visible`)
+      .locator(`main a[href="${paths.request(lang)}"]:visible`)
       .first()
       .click()
-    await expect(page).toHaveURL(`${base}${paths.booking(lang)}#request`)
+    await expect(page).toHaveURL(`${base}${paths.request(lang)}`)
     await fillRequest(page, { ...PERSON[lang], tel: PEOPLE[lang].tel })
     await send(page, 'request')
     await expect(page).toHaveURL(`${base}${paths.requestDone(lang, REQUEST_DONE)}`)

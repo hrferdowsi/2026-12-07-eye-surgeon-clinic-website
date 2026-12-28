@@ -36,7 +36,7 @@ const CASES: FormCase[] = [
   },
   {
     name: 'request',
-    url: '/_gallery/booking/',
+    url: '/_gallery/request/',
     action: /\/request\/$/,
     region: 'request',
     fill: fillRequest,
@@ -140,7 +140,7 @@ test('rule 11: a 422 replaces only the region, focuses the summary, inserts no s
   )
   await page.goto(`${base()}/_gallery/booking/`)
   const before = await page.locator('style, script').count()
-  const outside = await page.locator('.or').evaluate((el) => el.outerHTML)
+  const outside = await page.locator('.or').evaluate((el) => el.innerHTML)
   await fillBooking(page)
   await submit(page, 'booking')
   await expect(page.locator('.errsum')).toBeFocused()
@@ -149,7 +149,7 @@ test('rule 11: a 422 replaces only the region, focuses the summary, inserts no s
   await expect(
     page.locator('form[data-form-region="booking"] input[name="form_token"]'),
   ).toHaveValue('fresh-token-0000000099')
-  expect(await page.locator('.or').evaluate((el) => el.outerHTML)).toBe(outside)
+  expect(await page.locator('.or').evaluate((el) => el.innerHTML)).toBe(outside)
   await expect(page.locator('#details')).toBeVisible()
 })
 
@@ -258,6 +258,7 @@ test('criterion 9: with the script blocked every form still posts; with it, hidd
   })
   await page.goto(`${base()}/_gallery/booking/`)
   await expect(page.locator('#details')).toBeVisible()
+  await page.goto(`${base()}/_gallery/request/`)
   await fillRequest(page)
   await submit(page, 'request')
   await page.waitForURL(/request-done/)
@@ -282,6 +283,7 @@ test('criterion 9: with the script blocked every form still posts; with it, hidd
 test('R29: the reason is chosen from the address fragment', async ({ page }) => {
   await page.goto(`${base()}/_gallery/booking/#eyelids`)
   await expect(page.locator('#details input[name="reason"][value="eyelids"]')).toBeChecked()
+  await page.goto(`${base()}/_gallery/request/#eyelids`)
   await expect(
     page.locator('[data-form-region="request"] input[name="reason"][value="eyelids"]'),
   ).toBeChecked()

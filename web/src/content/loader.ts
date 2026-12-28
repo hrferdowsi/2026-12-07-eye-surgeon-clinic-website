@@ -259,7 +259,8 @@ export function sitePaths(content: Content): Set<string> {
     '/office/',
     '/booking/',
     '/check/',
-    ...(isCoreLang(content.lang) ? ['/articles/'] : []),
+    // (cr-11-T19) "Request a call": Persian and English only, as the articles
+    ...(isCoreLang(content.lang) ? ['/articles/', '/request/'] : []),
   ]
   return new Set([
     ...fixed,

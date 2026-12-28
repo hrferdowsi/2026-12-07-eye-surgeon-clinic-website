@@ -105,13 +105,14 @@
     const say = () => {
       const c = chosen()
       const out = $('[data-chosen-time]', form)
-      if (c && out) out.textContent = c.dataset.say || ''
+      if (c && out) out.textContent = (c.dataset.say || '') + out.dataset.chosenTime
     }
     const showWeek = (week, anchor) =>
       keep(anchor, () => weeks.forEach((w) => (w.hidden = w !== week)))
     // Step 2 shows the step indicator, the chosen time and the fields: the sign-in lines and
     // the next free time are step 1's (mockup booking.*.html#details; bug cr-8-sit8-mobile-3).
-    const firstOnly = $$('.known, .next-free')
+    // (cr-11, DS-105) So are whom to see and the panel under the times.
+    const firstOnly = $$('.known, .next-free, .who:not(fieldset), .or')
     const showStep = (n, anchor) =>
       keep(anchor, () => {
         time.hidden = n !== 1
@@ -137,7 +138,6 @@
       say()
     }
     $$('[data-week] h2', form).forEach((h) => (h.tabIndex = -1))
-    carry(form)
 
     form.addEventListener('click', (e) => {
       const a = e.target.closest('a')
@@ -189,53 +189,6 @@
     })
   }
 
-  // (DS-71 "what was typed stays"; bug cr-8-sit8-mobile-1) State 17's "Choose a time with the
-  // optometrist" takes the name, mobile and patient number to /booking/routine/ for this tab
-  // only; they are put back there into empty fields and dropped from storage at once. Without
-  // script the link is a plain link.
-  const CARRY = 'booking-carry'
-  const CARRIED = ['first', 'last', 'tel_country', 'tel_cc', 'tel', 'patient_no']
-  const store = () => {
-    try {
-      return sessionStorage
-    } catch {
-      return null
-    }
-  }
-  const carry = (form) => {
-    const s = store()
-    if (!s) return
-    const link = $('a[data-carry]', form)
-    if (link)
-      link.addEventListener('click', () => {
-        const kept = {}
-        CARRIED.forEach((n) => {
-          const i = $(`[name=${n}]`, form)
-          if (i && i.value !== '') kept[n] = i.value
-        })
-        try {
-          s.setItem(CARRY, JSON.stringify(kept))
-        } catch {
-          // Storage full or refused: the link still opens the page.
-        }
-      })
-    const cal = $('input[name=calendar]', form)
-    if (!cal || cal.value !== 'routine') return
-    let kept = null
-    try {
-      kept = JSON.parse(s.getItem(CARRY) || 'null')
-      s.removeItem(CARRY)
-    } catch {
-      return
-    }
-    if (!kept || typeof kept !== 'object') return
-    CARRIED.forEach((n) => {
-      const i = $(`[name=${n}]`, form)
-      if (i && (i.value === '' || /^tel_/.test(n)) && typeof kept[n] === 'string')
-        i.value = kept[n].slice(0, 200)
-    })
-  }
-
   // Fields shown only for one answer: the age for a child, the other country, the hours of a
   // closure. At start a field already on screen stays until the reader answers (late script).
   const toggles = (region) => {
@@ -256,12 +209,8 @@
     toggle('child', '[data-age]', (v) => v === 'yes')
     toggle('country', '[data-country-other]', (v) => v === 'other')
     toggle('span', '[data-hours]', (v) => v === 'hours')
-    // (cr-8-T20) R92: the referrer's name for "another doctor or optometrist sent me"; state 17:
-    // on the main booking page the routine reason puts the optometrist's notice in place of the
-    // button (DS-71); what was typed stays.
+    // (cr-8-T20) R92: the referrer's name for "another doctor or optometrist sent me"
     toggle('source', '[data-ref]', (v) => v === 'doctor')
-    toggle('reason', '[data-routine]', (v) => v === 'routine')
-    toggle('reason', '[data-submit]', (v) => v !== 'routine')
     // The browser may put earlier answers back after this ran (Back to the page, Android
     // Chromium): show the fields for the answers it put back (bug cr-8-sit8-mobile-2).
     if (syncs.length > 0)

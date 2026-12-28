@@ -48,6 +48,15 @@ export const readingAr: KeyReadingDict = {
 export const ar: KeyDict = {
   dir: 'rtl',
   listSep: '، ',
+  cant: {
+    ask: 'لم تجد وقتًا يناسبك؟',
+    ways: 'اتصل بالعيادة، أو أرسل إليها سؤالك.',
+    callOnly: 'اتصل بالعيادة.',
+    optometrist: 'لا يوجد حاليًا وقت متاح لدى أخصائي البصريات. اتصل بالعيادة.',
+    call: 'اتصل بالعيادة:',
+    hours: 'مواعيد العيادة:',
+    go: 'أرسل سؤالك إلى العيادة',
+  },
   messageKind: {
     information: 'للعلم:',
     success: 'تم:',

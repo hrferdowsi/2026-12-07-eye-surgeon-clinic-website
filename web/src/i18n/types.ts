@@ -8,6 +8,17 @@ import type { KeyReadingDict, ReadingDict } from './reading.js'
 export interface Dict {
   dir: 'rtl' | 'ltr'
   listSep: string
+  /** (cr-11-T18, cr-11-61; MK-85) "Can't find a time that suits you?": the question, then the ways;
+   *  `callOnly` where the second way is not offered; `go` is the second action. */
+  cant: {
+    ask: string
+    ways: string
+    callOnly: string
+    optometrist: string
+    call: string
+    hours: string
+    go: string
+  }
   /** (cr-11-T117; content/messages.md, "The first word of a message") Read by a screen reader
    *  before the message, never seen. */
   messageKind: Record<'information' | 'success' | 'warning' | 'error', string>
