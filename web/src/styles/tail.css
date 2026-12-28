@@ -305,10 +305,14 @@ html[lang='tg'] .addr-fa__text {
    never downloads another language's font file (DS-8). */
 .lang {
   position: relative;
-  /* (bug cr-10-accessibility-1, WCAG 1.4.4) Only with text enlarged past 20 px, by the browser or
-     by the page, on a screen under 768 px: the control takes a line of its own from the gutter,
-     so its panel starts there too and stays on screen. Otherwise 0. */
-  min-width: clamp(0px, min((1rem - 20px) * 999, (768px - 100vw) * 999), 100%);
+}
+/* (bug cr-10-accessibility-1, WCAG 1.4.4) On the home page from 480 px the panel hangs from the
+   control. Only with text enlarged past 20 px by the page, on a screen under 768 px, the control
+   takes a line of its own from the gutter, so its panel stays on screen. Otherwise 0. */
+@media (min-width: 30rem) {
+  .top--over .lang {
+    min-width: clamp(0px, min((1rem - 20px) * 999, (768px - 100vw) * 999), 100%);
+  }
 }
 .lang > summary,
 .top__signin {
@@ -324,10 +328,14 @@ html[lang='tg'] .addr-fa__text {
   line-height: 1.5;
   text-decoration: none;
   white-space: nowrap;
+  max-width: 100%;
 }
+/* (cr-11-T40, cr-11-32) Drawn as a button: a 1.5 px outline, cream at 40%. */
 .lang > summary {
   position: relative;
   z-index: 2;
+  border: 1.5px solid var(--outline);
+  --outline: rgb(250 244 234 / 0.4);
   list-style: none;
   cursor: pointer;
 }
@@ -365,8 +373,7 @@ html[lang='tg'] .addr-fa__text {
   z-index: 3;
   top: calc(100% + 6px);
   inset-inline-start: 0;
-  /* 11rem at the default size; larger text widens it by what the names need, no more */
-  min-width: min(11rem, 176px);
+  min-width: min(11rem, 100vw - 2 * var(--gut));
   max-width: calc(100vw - 2 * var(--gut));
   padding: 6px;
   border-radius: var(--r);
@@ -433,15 +440,42 @@ html[lang='tg'] .addr-fa__text {
   background: var(--leaf-900);
   border-block-end: 1px solid rgb(250 244 234 / 0.16);
 }
-.langbar .lang[open] {
-  /* Over the header (35) only while its panel is open, so the open menu's scrim covers the strip
-     and a tap there closes the menu (DS-35 a). */
+/* Over the header (35) only while its panel is open, so the open menu's scrim covers the strip
+   and a tap there closes the menu (DS-35 a). */
+.langbar:has(.lang[open]) {
   z-index: 36;
+}
+/* (cr-11-T40, decision 39) The panel hangs from the strip's own box, its end edge on the strip's,
+   so it is on screen in every language and at any text size. */
+.langbar .lang {
+  position: static;
+}
+.langbar .lang__panel {
+  inset-inline: auto 0;
+}
+/* The strip is as high as the control, so its outline is drawn 4 px inside: the target stays
+   44 px, the outline touches neither edge and no page moves down. */
+.langbar .lang > summary {
+  border-color: transparent;
+  background: none;
+}
+.langbar .lang > summary::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 3px -1.5px;
+  border: 1.5px solid var(--outline);
+  border-radius: inherit;
+}
+.langbar .lang[open] > summary::after {
+  background: rgb(250 244 234 / 0.14);
 }
 .langbar__in {
   position: relative;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   justify-content: flex-end;
   width: min(100% - 2 * var(--gut), 88rem);
   margin-inline: auto;
@@ -473,15 +507,24 @@ html[lang='tg'] .addr-fa__text {
   .lang > summary .icon:last-child {
     display: none;
   }
-  /* With the short sign-in link beside it, the Tajik control stands so near the end that a panel
-     from its start edge would pass a 320 px screen: in the strip the panel ends at the gutter. */
-  html[lang='tg'] .langbar .lang {
+  /* (decision 39) On the home page too the panel hangs from the row where room is short. */
+  .top--over .lang {
     position: static;
   }
-  html[lang='tg'] .langbar .lang__panel {
-    inset-inline: auto 0;
+  .top--over .lang__panel {
+    inset-inline: 0 auto;
   }
   html[lang='tg'] .top__signin-w {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* The Arabic words have no room beside the outlined control under 375 px: they stay the name. */
+@media (max-width: 23.43rem) {
+  html[lang='ar'] .top--over .top__signin-w {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -502,6 +545,9 @@ html[lang='tg'] .addr-fa__text {
 @media (max-width: 22.49rem) {
   .top--over .mark {
     display: none;
+  }
+  .top--over :is(.lang > summary, .top__signin) {
+    padding-inline: 5px;
   }
 }
 /* Phones: the strip adds 45 px above the header of every page but the home page. The page head
