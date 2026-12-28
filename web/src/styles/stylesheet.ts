@@ -2,6 +2,7 @@
 // <style> element by the shell, and its SHA-256 goes into the policy (D1).
 import { readFileSync } from 'node:fs'
 import { fontFaces } from './fonts.js'
+import { pruneStylesheet } from './prune.js'
 
 export type StyleKind = 'public' | 'staff' | 'portal'
 
@@ -27,4 +28,16 @@ export function minify(css: string): string {
 export function buildStylesheet(kind: StyleKind, served: (name: string) => string): string {
   const parts = PARTS[kind].map((name) => readFileSync(new URL(name, dir), 'utf8'))
   return minify([fontFaces(served), ...parts].join('\n'))
+}
+
+/** (cr-11, standards 13h) Classes that stand on built pages only: the home page, the page heads, the
+ *  reading pages, the office page, the phone's action bar and Dushanbe. A page the server renders
+ *  (booking, request, check, the confirmation, an error) never has them; served-styles.test.ts
+ *  reads every such page of the gallery and fails when one does. */
+const BUILT_ONLY =
+  /^(?:hero|top--over|sheet|sec|article-grid|prose|facts|split|areas?|band|week|about|snap|office-strip|shot|maps|bar|has-bar|phead|crumbs|progress|aside|h-list|toc|visit|pad|linklist--desc|services|addr-fa|langnote|autolang|dush)(?:$|__|--)/
+
+/** The stylesheet of the public pages the server renders. */
+export function taskStylesheet(css: string): string {
+  return pruneStylesheet(css, (name) => !BUILT_ONLY.test(name))
 }

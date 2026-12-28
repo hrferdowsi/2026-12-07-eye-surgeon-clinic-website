@@ -2,6 +2,7 @@
 // fixtures: every PortalRenderer function exists; the chrome's order (DS-53, DS-59); the forms
 // against openapi.yaml (P4: no password refilled); DS-56 order; DS-57's password; the budgets
 // (standards section 10: HTML with its stylesheet 25 kB, scripts 5 kB, session.js 1 kB).
+import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -122,7 +123,8 @@ describe('cr-8-T6: every PortalRenderer function', () => {
 describe('cr-8-T6: the portal pages', () => {
   it('are noindex, load no site.js or seen.js, and use the portal stylesheet whose hash is in the policy', () => {
     const portalCss = build.css.portal
-    expect(build.manifest.csp.styleHashes).toHaveLength(3)
+    const hash = createHash('sha256').update(portalCss).digest('base64')
+    expect(build.manifest.csp.styleHashes).toContain(hash)
     for (const [id, html] of pages) {
       expect(html, id).toContain('<meta name="robots" content="noindex"/>')
       expect(html, id).not.toMatch(/site\.[0-9a-f]+\.js/)

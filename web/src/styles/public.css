@@ -1546,8 +1546,21 @@ html:is([lang='en'], [lang='tg']) .who small {
   display: inline-block;
   padding-block: 3px;
 }
-.ways > span + span::before {
-  content: '· ';
+/* (cr-11, standards 13h) On a phone each question has its line and its link the next: where the
+   lines broke depended on the font, and the form moved when the web font came. */
+@media (max-width: 47.99rem) {
+  .ways > span,
+  .ways > span > a {
+    display: block;
+  }
+  .ways > span > a {
+    width: fit-content;
+  }
+}
+@media (min-width: 48rem) {
+  .ways > span + span::before {
+    content: '· ';
+  }
 }
 
 /* the product's own parts of the task pages, where the mockups used style attributes */
