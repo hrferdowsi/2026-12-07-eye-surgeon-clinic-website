@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { BudgetError } from '../src/build/budget.js'
+import { BUDGETS, BudgetError } from '../src/build/budget.js'
 import { buildSite, type BuildResult } from '../src/build/build.js'
 import { seenScript, serviceWorker } from '../src/build/scripts.js'
 import { THEATRE } from '../src/images/manifest.js'
@@ -113,7 +113,7 @@ describe('static build', () => {
       outDir: tmp(),
       contentDir: fixtureContent(join(tmp(), 'content')),
       images,
-      budgets: { html: 5_000, scripts: 5_000, homeTotal: 200_000 },
+      budgets: { ...BUDGETS, html: 5_000 },
     })
     await expect(run).rejects.toThrow(BudgetError)
     await expect(run).rejects.toThrow(/\/: HTML with CSS \d+ B over 5000 B/)
