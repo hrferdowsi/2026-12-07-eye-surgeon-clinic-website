@@ -1009,6 +1009,18 @@ html:is([lang='en'], [lang='tg']) .privacy-note {
   overflow: hidden;
   clip-path: inset(50%);
 }
+/* (cr-11-T25; DS-107) The Tajik address takes five lines on a phone: a little smaller there, so that
+   the reference, time, address and phone stay on the first screen with a wider fallback font too. */
+@media (max-width: 29.99rem) {
+  .ticket__when b:lang(tg) {
+    font-size: 1.25rem;
+    line-height: 1.4;
+  }
+  .ticket dl:lang(tg) {
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+}
 /* (cr-11-T25; DS-107) The patient's details: label beside value, over it on a phone; a long address
    wraps inside the padding, also where a <bdi dir="ltr"> stays on one line elsewhere. */
 .ticket .ticket__who > div {
