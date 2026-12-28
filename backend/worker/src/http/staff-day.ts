@@ -27,11 +27,12 @@ import {
   requestRowByReference,
   requestsByPhone,
   searchPatients,
+  type PatientLookup,
   type BookingRow,
   type RequestRow,
 } from '../db/index.js'
 import { promiseDays, staffDay } from '../diary/index.js'
-import { rowVM } from '../records/index.js'
+import { searchRowVM } from '../records/index.js'
 import { seeOther } from './respond.js'
 import {
   chrome,
@@ -46,11 +47,31 @@ import {
   staffGet,
   staffPost,
 } from './staff-kit.js'
-import { sessionOf } from './portal-staff.js'
+import { searchAllowed, sessionOf } from './portal-staff.js'
 import type { Ctx, RouteTable } from './routes.js'
 
 /** P15: at most this many of each kind. */
 const FOUND_MAX = 50
+
+/** The records a query looks for; null for a booking reference, which names no record. */
+export function lookupOf(q: PatientQuery): PatientLookup | null {
+  switch (q.kind) {
+    case 'ref':
+      return null
+    case 'number':
+      return { by: 'number', number: q.number }
+    case 'nid':
+      return { by: 'nid', nid: q.nid }
+    case 'phone':
+      return { by: 'phone', e164: q.phone.e164 }
+    case 'email':
+      return { by: 'email', email: q.email }
+    case 'passport':
+      return { by: 'passport', passport: q.passport }
+    default:
+      return { by: 'name', key: q.key }
+  }
+}
 
 /** R36: a reference names at most one booking or request; a phone number every one that holds
  *  it. (cr-8, R62) Patients by number, national code, phone, email, passport or loose name. */
@@ -66,27 +87,16 @@ async function found(
     ])
     return { bookings: b ? [b] : [], requests: r ? [r] : [], patients: [] }
   }
-  const lookup =
-    q.kind === 'number'
-      ? ({ by: 'number', number: q.number } as const)
-      : q.kind === 'nid'
-        ? ({ by: 'nid', nid: q.nid } as const)
-        : q.kind === 'phone'
-          ? ({ by: 'phone', e164: q.phone.e164 } as const)
-          : q.kind === 'email'
-            ? ({ by: 'email', email: q.email } as const)
-            : q.kind === 'passport'
-              ? ({ by: 'passport', passport: q.passport } as const)
-              : ({ by: 'name', key: q.key } as const)
+  const lookup = lookupOf(q)
   const [bookings, requests, patients] = await Promise.all([
     q.kind === 'phone' ? bookingsByPhone(db, q.phone.e164) : Promise.resolve([]),
     q.kind === 'phone' ? requestsByPhone(db, q.phone.e164) : Promise.resolve([]),
-    searchPatients(db, lookup, archived, FOUND_MAX),
+    lookup === null ? Promise.resolve([]) : searchPatients(db, lookup, archived, FOUND_MAX),
   ])
   return {
     bookings: bookings.slice(0, FOUND_MAX),
     requests: requests.slice(0, FOUND_MAX),
-    patients: patients.map((p) => rowVM(p)),
+    patients: patients.map(searchRowVM),
   }
 }
 
@@ -222,6 +232,18 @@ function register(routes: RouteTable, lang: CoreLang): void {
       )
     }
     const { query, archived } = form.data
+    // (cr-11-T78, Q17) Over the limit: the same page, no rows, the typed words kept.
+    if (!(await searchAllowed(ctx))) {
+      return page(
+        429,
+        ctx.renderer.staff.find({
+          ...vm,
+          form: { ...vm.form, problem: 'search_limited' },
+          patients: [],
+          archived,
+        }),
+      )
+    }
     const { bookings, requests, patients } = await found(ctx.db, query, archived)
     const promise = await promiseDays(ctx.db, ctx.config, requests)
     return page(
