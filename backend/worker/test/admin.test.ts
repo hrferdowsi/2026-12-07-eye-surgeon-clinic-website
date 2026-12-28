@@ -80,6 +80,8 @@ describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
     expect(vm(admin.calls, 'admin.newUser').calendarsWithoutLogin.map((c) => c.id)).toContain(1)
     const res = await admin.post('/staff/admin/users/new/', {
       ...OPTOMETRIST,
+      // (cr-11, R56) A calendar has no account yet, so the form says which one is used.
+      doctor: 'new',
       form_token: 'new-user-token-01',
     })
     expect(res.statusCode).toBe(200)
@@ -101,7 +103,7 @@ describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
       { actor: admin.loginId },
     ])
     // The same email again: 409 `email_taken`; the same token again: no password.
-    const again = await admin.post('/staff/admin/users/new/', OPTOMETRIST)
+    const again = await admin.post('/staff/admin/users/new/', { ...OPTOMETRIST, doctor: 'new' })
     expect(again.statusCode).toBe(409)
     expect(vm(admin.calls, 'admin.newUser').form.problem).toBe('email_taken')
     const signIn = await admin.app.inject({

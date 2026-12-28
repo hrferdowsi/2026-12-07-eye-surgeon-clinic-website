@@ -77,7 +77,7 @@ function backOf(lang: CoreLang, body: Readonly<Record<string, unknown>>, b: Book
 }
 
 async function rowOf(ctx: Ctx, lang: CoreLang, b: BookingRow): Promise<PortalBookingRow> {
-  const [row] = await portalRows(ctx.db, ctx.config, lang, [b])
+  const [row] = await portalRows(ctx.db, ctx.config, lang, [b], sessionOf(ctx).role)
   if (row === undefined) throw new Error('portalRows: no row')
   return row
 }
