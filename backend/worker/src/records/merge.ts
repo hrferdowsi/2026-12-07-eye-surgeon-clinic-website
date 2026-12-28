@@ -97,6 +97,11 @@ export function mergeStatements(
     s(`UPDATE patient SET pathway_stage = coalesce((SELECT e.stage FROM pathway_event e
          WHERE e.patient_id = ?1 ORDER BY e.at DESC, e.id DESC LIMIT 1), pathway_stage)
        WHERE id = ?1 AND ${LIVE}`),
+    // (cr-11, Q8) An agreement is carried, date, source and recorder together, only to a record
+    // that has none. Each SET reads the row as it was before this update.
+    s(`UPDATE patient SET (consent_at, consent_source, consent_by) =
+         (SELECT o.consent_at, o.consent_source, o.consent_by FROM patient o WHERE o.id = ?2)
+       WHERE id = ?1 AND consent_at IS NULL AND ${LIVE}`),
     // Last: the tombstone. After it the guard is false, so nothing above can run twice.
     s(`UPDATE patient SET merged_into = ?1, archived_at = coalesce(archived_at, ?3)
        WHERE id = ?2 AND ${LIVE}`),
