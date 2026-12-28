@@ -20,6 +20,8 @@ import {
   staffWorker,
   USER,
 } from './helpers/staff.js'
+import { insertPatient, link } from './helpers/portal.js'
+import { post } from './helpers/forms.js'
 import { useLocalD1, type Injected, type Rendered, type TestWorker } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -87,6 +89,7 @@ async function addOneTime(
   return { id, otp }
 }
 
+const logLines = (t: TestWorker) => t.logs.join('\n')
 const PATIENT_PASS = 'patient pw 1'
 const PATIENT = PATIENT_NUMBERS.adult
 
@@ -355,6 +358,7 @@ describe('cr-8-T4: sign-in for every role (R50, BA-38)', () => {
         testNotice: true,
         problem: 'wrong',
         user: body.user,
+        remembered: null,
       })
     }
   })
@@ -702,7 +706,7 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     }
   }
 
-  it('BA-42: a patient: 7 characters refused (too_short), 8 accepted; the passwords never come back', async () => {
+  it('BA-42, BA-103: a patient: 7 characters refused (too_short), 8 accepted; the passwords never come back', async () => {
     const t = await staffApp()
     await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email: PORTAL_EMAILS.mother })
     const { change } = await changeAs(t, PATIENT, PATIENT_PASS)
@@ -712,32 +716,30 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     expect(vm.form.errors).toEqual([{ field: 'new', code: 'too_short' }])
     expect(vm.form.values).toEqual({})
     expect(JSON.stringify(vm)).not.toContain(PATIENT_PASS)
-    const ok = await change({ current: PATIENT_PASS, new: '12345678', again: '12345678' })
+    const ok = await change({ current: PATIENT_PASS, new: 'kite-9fz', again: 'kite-9fz' })
     expect(ok.statusCode).toBe(303)
     expect(ok.headers.location).toBe('/portal/')
-    expect((await signIn(t, { user: PATIENT, pass: '12345678' })).statusCode).toBe(303)
+    expect((await signIn(t, { user: PATIENT, pass: 'kite-9fz' })).statusCode).toBe(303)
   })
 
-  it('BA-42: staff: 11 characters refused, 12 accepted; mismatch is reported on again', async () => {
+  it('BA-103: staff: the same 8 as a patient; mismatch is reported on again', async () => {
     const t = await staffApp()
     const { change } = await changeAs(t, USER, PASS)
-    expect(
-      (await change({ current: PASS, new: 'a'.repeat(11), again: 'a'.repeat(11) })).statusCode,
-    ).toBe(422)
+    expect((await change({ current: PASS, new: 'kite-9f', again: 'kite-9f' })).statusCode).toBe(422)
     expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
       { field: 'new', code: 'too_short' },
     ])
-    expect(
-      (await change({ current: PASS, new: 'b'.repeat(12), again: 'c'.repeat(12) })).statusCode,
-    ).toBe(422)
+    expect((await change({ current: PASS, new: 'kite-9fz', again: 'kite-9fy' })).statusCode).toBe(
+      422,
+    )
     expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
       { field: 'again', code: 'mismatch' },
     ])
-    const ok = await change({ current: PASS, new: 'b'.repeat(12), again: 'b'.repeat(12) })
+    const ok = await change({ current: PASS, new: 'kite-9fz', again: 'kite-9fz' })
     expect(ok.headers.location).toBe('/staff/')
   })
 
-  it('BA-42: the sign-in or the email (any case) as the new password is weak', async () => {
+  it('BA-42, Q7: the sign-in or the email (any case) as the new password is personal', async () => {
     const t = await staffApp()
     await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email: PORTAL_EMAILS.mother })
     const patient = await changeAs(t, PATIENT, PATIENT_PASS)
@@ -745,9 +747,11 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     expect(
       (await patient.change({ current: PATIENT_PASS, new: email, again: email })).statusCode,
     ).toBe(422)
-    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([{ field: 'new', code: 'weak' }])
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+      { field: 'new', code: 'personal' },
+    ])
     // A patient number has 7 digits, under the 8 of R53, so it is refused as too short first
-    // (shared passwordForm); a sign-in long enough to pass the length is weak.
+    // (Q7's order); a sign-in long enough to pass the length is personal.
     expect(
       (await patient.change({ current: PATIENT_PASS, new: PATIENT, again: PATIENT })).statusCode,
     ).toBe(422)
@@ -761,17 +765,21 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     expect(
       (await staff.change({ current: 'desk password 1', new: upper, again: upper })).statusCode,
     ).toBe(422)
-    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([{ field: 'new', code: 'weak' }])
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+      { field: 'new', code: 'personal' },
+    ])
   })
 
-  it('BA-42: after a one-time password, the one-time password itself as the new one is weak; then the change clears must_change', async () => {
+  it('BA-42: after a one-time password, the one-time password itself as the new one is refused; then the change clears must_change', async () => {
     const t = await staffApp()
     const { otp } = await addOneTime(t, PATIENT, { role: 'patient' })
     const s = await signedIn(t, PATIENT, otp)
     const same = await s.post('/password/', { new: otp.toUpperCase(), again: otp.toUpperCase() })
     expect(same.statusCode).toBe(422)
-    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([{ field: 'new', code: 'weak' }])
-    const ok = await s.post('/password/', { new: 'a new one!', again: 'a new one!' })
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+      { field: 'new', code: 'personal' },
+    ])
+    const ok = await s.post('/password/', { new: 'a-new-one!', again: 'a-new-one!' })
     expect(ok.headers.location).toBe('/portal/')
     expect(
       await row(
@@ -793,7 +801,7 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     const { s, change } = await changeAs(t, USER, PASS)
     expect(await count(t.db, 'session')).toBe(2)
     expect(
-      (await change({ current: PASS, new: 'x'.repeat(12), again: 'x'.repeat(12) })).statusCode,
+      (await change({ current: PASS, new: 'green-kite-12', again: 'green-kite-12' })).statusCode,
     ).toBe(303)
     expect(await count(t.db, 'session')).toBe(1)
     expect((await other.get('/password/')).headers.location).toBe('/sign-in/')
@@ -806,15 +814,15 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     for (let i = 0; i < 5; i += 1) {
       const res = await change({
         current: `wrong-${String(i)}`,
-        new: 'y'.repeat(12),
-        again: 'y'.repeat(12),
+        new: 'brown-kite-12',
+        again: 'brown-kite-12',
       })
       expect(res.statusCode).toBe(422)
       expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
         { field: 'current', code: 'invalid' },
       ])
     }
-    const locked = await change({ current: PASS, new: 'y'.repeat(12), again: 'y'.repeat(12) })
+    const locked = await change({ current: PASS, new: 'brown-kite-12', again: 'brown-kite-12' })
     expect(locked.statusCode).toBe(429)
     expect(vmOf(t.calls, 'account.password').form.problem).toBe('locked')
   })
@@ -833,8 +841,8 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     const before = await row(t.db, 'SELECT password_hash FROM login WHERE id = 1')
     const res = await s.post('/password/', {
       current: PASS,
-      new: 'z'.repeat(12),
-      again: 'z'.repeat(12),
+      new: 'black-kite-12',
+      again: 'black-kite-12',
     })
     expect(res.statusCode).toBe(403)
     expect(await row(t.db, 'SELECT password_hash FROM login WHERE id = 1')).toEqual(before)
@@ -846,7 +854,7 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     await insertAccount(t.db, 'old', await hashCr7Password(cr7, STAFF_KEY))
     const { change } = await changeAs(t, 'old', cr7.toUpperCase())
     expect(
-      (await change({ current: cr7, new: 'the new password', again: 'the new password' }))
+      (await change({ current: cr7, new: 'the-new-password', again: 'the-new-password' }))
         .statusCode,
     ).toBe(303)
     const stored = await row<{ password_hash: string }>(
@@ -854,7 +862,7 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
       "SELECT password_hash FROM login WHERE sign_in = 'old'",
     )
     expect(stored?.password_hash).toMatch(/^pbkdf2-sha256\$100000\$/)
-    expect((await signIn(t, { user: 'old', pass: 'the new password' })).statusCode).toBe(303)
+    expect((await signIn(t, { user: 'old', pass: 'the-new-password' })).statusCode).toBe(303)
     expect((await signIn(t, { user: 'old', pass: cr7 })).statusCode).toBe(401)
   })
 })
@@ -889,5 +897,186 @@ describe('cr-8-T4: failing closed (standards 13f and 13g)', () => {
     const t = await staffApp({ portal: false })
     expect((await t.app.inject({ url: '/sign-in/' })).statusCode).toBe(500)
     expect((await t.app.inject({ url: '/booking/' })).statusCode).toBe(200)
+  })
+})
+
+describe('cr-11-T22: one rule for every role (BA-103)', () => {
+  for (const role of ['patient', 'assistant', 'doctor', 'admin'] as const) {
+    it(`BA-103: ${role}: each refusal by its code, 7 refused, 8 and 128 accepted, 129 refused`, async () => {
+      const t = await staffApp()
+      const user = role === 'patient' ? PATIENT : `${role}.sample@example.com`
+      await addLogin(t, user, PATIENT_PASS, {
+        role,
+        ...(role === 'patient' ? {} : { email: user }),
+      })
+      const s = await signedIn(t, user, PATIENT_PASS)
+      let current = PATIENT_PASS
+      const change = (next: string) => s.post('/password/', { current, new: next, again: next })
+      for (const [next, code] of [
+        ['kite-9f', 'too_short'],
+        [`${'kx7#mQ2v'.repeat(16)}!`, 'too_long'],
+        ['12345678', 'repeat'],
+        ['aaaaaaaa', 'repeat'],
+        ['kite 9fzq', 'space'],
+      ] as const) {
+        expect((await change(next)).statusCode, next).toBe(422)
+        expect(vmOf(t.calls, 'account.password').form.errors).toEqual([{ field: 'new', code }])
+      }
+      for (const next of ['kite-9fz', 'kx7#mQ2v'.repeat(16)]) {
+        expect((await change(next)).statusCode).toBe(303)
+        current = next
+      }
+    })
+  }
+
+  it('Q7: the name of the record is refused; sign-in still takes an older, shorter password', async () => {
+    const t = await staffApp()
+    const id = await addLogin(t, PATIENT, 'old5x', { role: 'patient' })
+    const record = { number: PATIENT, first: 'Mitra', last: 'Testfield', key: 'mitratestfield' }
+    await link(t.db, id, await insertPatient(t.db, record), 'self')
+    const s = await signedIn(t, PATIENT, 'old5x')
+    const res = await s.post('/password/', {
+      current: 'old5x',
+      new: 'testfield-9',
+      again: 'testfield-9',
+    })
+    expect(res.statusCode).toBe(422)
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+      { field: 'new', code: 'personal' },
+    ])
+  })
+})
+
+describe('cr-11-T23: the remembered patient number (Q6, BA-112, BA-151)', () => {
+  const OTHER = '2000016'
+  const remember = 'on'
+  const NUMBER_COOKIE = /(?:^|\n)number=([^;]*); Max-Age=(\d+);[^\n]*/
+
+  /** What the answer does to the number cookie: the value set, '' to clear, null when nothing. */
+  function numberSet(res: { headers: Record<string, string | undefined> }): string | null {
+    return NUMBER_COOKIE.exec(res.headers['set-cookie'] ?? '')?.[1] ?? null
+  }
+
+  async function app() {
+    const t = await staffApp()
+    const email = PORTAL_EMAILS.mother
+    await addLogin(t, PATIENT, PATIENT_PASS, { role: 'patient', email })
+    await addLogin(t, OTHER, PATIENT_PASS, { role: 'patient' })
+    return t
+  }
+
+  const send = (t: TestWorker, body: Record<string, string>, cookie?: string) =>
+    signIn(t, body, '127.0.0.1', { ...SAME, ...(cookie === undefined ? {} : { cookie }) })
+
+  it('BA-112: the tick and a successful patient sign-in set the 7 digits alone, Lax, 365 days', async () => {
+    const t = await app()
+    const res = await send(t, { user: PORTAL_EMAILS.mother, pass: PATIENT_PASS, remember })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers['set-cookie']?.split('\n')).toContain(
+      `number=${PATIENT}; Max-Age=31536000; Path=/; HttpOnly; SameSite=Lax`,
+    )
+    expect(logLines(t)).not.toContain(PATIENT)
+  })
+
+  it('BA-112: nothing is stored without the tick, after a failed sign-in, or for staff', async () => {
+    const t = await app()
+    for (const body of [
+      { user: PATIENT, pass: PATIENT_PASS },
+      { user: PATIENT, pass: 'wrong-password', remember },
+      { user: USER, pass: PASS, remember },
+    ]) {
+      expect(numberSet(await send(t, body)), body.user).toBeNull()
+    }
+    // A staff sign-in with the tick on leaves a patient's number as it is.
+    expect(
+      numberSet(await send(t, { user: USER, pass: PASS, remember }, `number=${PATIENT}`)),
+    ).toBe(null)
+  })
+
+  it('BA-151: sent without the tick it is cleared, right password, wrong or none', async () => {
+    const t = await app()
+    for (const body of [
+      { user: PATIENT, pass: PATIENT_PASS },
+      { user: PATIENT, pass: 'wrong-password' },
+      { user: '', pass: '' },
+    ]) {
+      const res = await send(t, body, `number=${PATIENT}`)
+      expect(numberSet(res), body.pass).toBe('')
+      if (res.statusCode !== 303) {
+        expect(vmOf(t.calls, 'account.signIn').remembered).toBeNull()
+      }
+    }
+  })
+
+  it('BA-151: a second patient leaves neither number; theirs is kept the next time', async () => {
+    const t = await app()
+    const first = await send(t, { user: OTHER, pass: PATIENT_PASS, remember }, `number=${PATIENT}`)
+    expect(first.statusCode).toBe(303)
+    expect(numberSet(first)).toBe('')
+    const next = await send(t, { user: OTHER, pass: PATIENT_PASS, remember })
+    expect(numberSet(next)).toBe(OTHER)
+  })
+
+  it('Q6: the page is filled with the number, a wrong password with the tick keeps it, and there is no forget route', async () => {
+    const t = await app()
+    const headers = { cookie: `number=${PATIENT}` }
+    const page = await t.app.inject({ url: '/sign-in/', headers })
+    expect(page.statusCode).toBe(200)
+    expect(page.headers['set-cookie']).toBeUndefined()
+    expect(vmOf(t.calls, 'account.signIn').remembered).toBe(PATIENT)
+    await send(t, { user: PATIENT, pass: 'wrong-password', remember }, headers.cookie)
+    expect(vmOf(t.calls, 'account.signIn').remembered).toBe(PATIENT)
+    for (const url of ['/sign-in/forget-number/', '/en/sign-in/forget-number/']) {
+      expect((await t.app.inject({ url, headers })).statusCode).toBe(404)
+      expect((await post(t.app, url, {}, { headers: { ...SAME, ...headers } })).statusCode).toBe(
+        404,
+      )
+    }
+  })
+})
+
+describe('cr-11-T24: agreement at the first sign-in (Q8, BA-110)', () => {
+  const next = { new: 'kite-9fz', again: 'kite-9fz' }
+
+  async function firstSignIn(consent: number | null) {
+    const t = await staffApp()
+    const { otp, id } = await addOneTime(t, PATIENT, { role: 'patient' })
+    const record = { number: PATIENT, first: 'Mitra', last: 'Testfield', key: 'mitratestfield' }
+    const patient = await insertPatient(t.db, record)
+    await link(t.db, id, patient, 'self')
+    await t.db.prepare('UPDATE patient SET consent_at = ?1').bind(consent).run()
+    return { t, s: await signedIn(t, PATIENT, otp) }
+  }
+
+  const stored = (t: TestWorker) =>
+    row(t.db, 'SELECT consent_at, consent_by, consent_source FROM patient')
+
+  it('BA-110: asked for when missing; without the tick refused and nothing changes', async () => {
+    const { t, s } = await firstSignIn(null)
+    await s.get('/password/')
+    expect(vmOf(t.calls, 'account.password').askAgreement).toBe(true)
+    const before = await row(t.db, 'SELECT password_hash FROM login WHERE must_change = 1')
+    const refused = await s.post('/password/', next)
+    expect(refused.statusCode).toBe(422)
+    expect(vmOf(t.calls, 'account.password').form.errors).toEqual([
+      { field: 'agree', code: 'required' },
+    ])
+    expect(await row(t.db, 'SELECT password_hash FROM login WHERE must_change = 1')).toEqual(before)
+    expect(await stored(t)).toMatchObject({ consent_at: null, consent_source: null })
+
+    expect((await s.post('/password/', { ...next, agree: 'on' })).statusCode).toBe(303)
+    expect(await stored(t)).toEqual({
+      consent_at: NOW,
+      consent_by: null,
+      consent_source: 'first_sign_in',
+    })
+  })
+
+  it('not asked of a record that has its agreement', async () => {
+    const { t, s } = await firstSignIn(7)
+    await s.get('/password/')
+    expect(vmOf(t.calls, 'account.password').askAgreement).toBe(false)
+    expect((await s.post('/password/', next)).statusCode).toBe(303)
+    expect(await stored(t)).toMatchObject({ consent_at: 7 })
   })
 })

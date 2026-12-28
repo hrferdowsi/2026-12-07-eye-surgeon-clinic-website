@@ -204,6 +204,9 @@ export function appOf(worker: Worker, env: Env, origin: string): App {
       response.headers.forEach((value, key) => {
         headers[key] = value
       })
+      // Every Set-Cookie, one a line: a Record would keep only the last of them.
+      const cookies = response.headers.getSetCookie()
+      if (cookies.length > 0) headers['set-cookie'] = cookies.join('\n')
       const bytes = new Uint8Array(await response.arrayBuffer())
       const body = new TextDecoder().decode(bytes)
       return {
@@ -254,6 +257,8 @@ export interface TestWorkerOptions {
   keepDb?: boolean
   extend?: (routes: RouteTable) => void
   env?: Partial<Env>
+  /** (cr-11-T104) Another build manifest than the fixture's. */
+  manifest?: BuildManifest
   /** (cr-8) false: no portal renderer (a portal page is then a fault, 500). */
   portal?: false
 }
@@ -286,7 +291,7 @@ export async function testWorker(
     renderer: stubRenderer(calls),
     ...(options.portal === false ? {} : { portal: stubPortal(calls) }),
     config,
-    manifest: fixtureManifest(),
+    manifest: options.manifest ?? fixtureManifest(),
     clock,
     ...(options.notify === undefined ? {} : { notify: options.notify }),
     sink: (line) => logs.push(line),

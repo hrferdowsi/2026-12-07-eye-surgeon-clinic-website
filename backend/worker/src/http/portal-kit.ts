@@ -13,6 +13,7 @@ import {
 } from '../auth/sessions.js'
 import { chromeCounts, doctorTitle, questionsWaitingFor, takeNotice } from '../db/index.js'
 import { ceilingReached, requestCeilingReached } from '../diary/index.js'
+import { readCookie } from './cookie.js'
 import { html } from './respond.js'
 import type { Ctx } from './routes.js'
 
@@ -42,12 +43,7 @@ export function withCookie(response: Response, cookie: string): Response {
 
 /** The value of the session cookie the request carries, or null. */
 export function cookieOf(request: Request, production: boolean): string | null {
-  const name = cookieName(production)
-  for (const part of (request.headers.get('cookie') ?? '').split(';')) {
-    const at = part.indexOf('=')
-    if (at > 0 && part.slice(0, at).trim() === name) return part.slice(at + 1).trim()
-  }
-  return null
+  return readCookie(request, cookieName(production))
 }
 
 /** The session the request's cookie names. */

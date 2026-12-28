@@ -426,6 +426,9 @@ describe('cr-8-T17: the public booking (R91/BA-81, R71/BA-64, R92/BA-83)', () =>
       doctor_id: optometrist,
       booked_by: null,
     })
+    // (cr-11-T20, BA-100) The confirmation says whom the visit is with.
+    await t.app.inject({ url: String(res.headers.location) })
+    expect(lastVm(t.calls, 'ticket')).toMatchObject({ whom: 'optometrist', whomName: '' })
     // Doctor 1's time on the routine page is not the optometrist's: taken (409).
     const wrong = await book(t, '/booking/routine/', {
       slot: `${SATURDAY}T16:00`,
@@ -454,7 +457,10 @@ describe('cr-8-T17: the public booking (R91/BA-81, R71/BA-64, R92/BA-83)', () =>
     expect([known.statusCode, unknown.statusCode]).toEqual([303, 303])
     const strip = (h: Record<string, unknown>) =>
       Object.fromEntries(
-        Object.entries(h).filter(([k]) => k !== 'location' && k !== 'content-length'),
+        Object.entries(h).filter(
+          // (cr-11, Q6) The visit cookie is keyed on the view key, as the address is.
+          ([k]) => k !== 'location' && k !== 'content-length' && k !== 'set-cookie',
+        ),
       )
     expect(strip(known.headers)).toEqual(strip(unknown.headers))
     expect(String(known.headers.location)).toMatch(/^\/booking\/done\/[^/]+\/$/)

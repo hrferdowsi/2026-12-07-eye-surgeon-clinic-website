@@ -52,6 +52,10 @@ describe('cr-8-T12: self sign-up (R52, BA-41)', () => {
       relationship: 'self',
     })
     expect(await rows(t.db, "SELECT action FROM audit WHERE action = 'sign_up'")).toHaveLength(1)
+    // (cr-11-T24) The tick of this form is the agreement, and where it was given is recorded.
+    expect(await row(t.db, 'SELECT consent_source FROM patient')).toEqual({
+      consent_source: 'sign_up',
+    })
     // Sent again: no password (P12); a GET of the done path shows nothing.
     const again = await signUp(t, { ...BODY, form_token: 'signup-token-0001' })
     expect(again.statusCode).toBe(409)

@@ -788,7 +788,7 @@ describe('cr-8-T5: audit lines of sign-in, sign-out and password change (R88, P1
     const ok = await post({ user: email, pass: PASSWORD })
     expect(ok.statusCode).toBe(303)
     const s = await signedIn(t, '2000011', PASSWORD)
-    const next = 'another password 2'
+    const next = 'another-password-2'
     expect(
       (await s.post('/password/', { current: PASSWORD, new: next, again: next })).statusCode,
     ).toBe(303)
