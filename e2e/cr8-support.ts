@@ -150,6 +150,7 @@ export class Actor {
   }
 
   send(path: string, form: Record<string, string>): Promise<APIResponse> {
+    if (path.endsWith('/staff/find/')) handBackSearches()
     return this.http.post(path, { form, maxRedirects: 0 })
   }
 
@@ -409,3 +410,10 @@ export const settled = (page: Page) =>
         .map((a) => a.finished.catch((): undefined => undefined)),
     )
   })
+
+/** (cr-11, Q17) A login has 30 plain searches a minute and 300 an hour. The portal server's clock is
+ *  fixed, so neither ever passes and every spec shares the seeded logins: the count is emptied
+ *  before a search. No spec here tests the limit itself. */
+export function handBackSearches(): void {
+  sql("DELETE FROM attempt WHERE kind = 'search'")
+}
