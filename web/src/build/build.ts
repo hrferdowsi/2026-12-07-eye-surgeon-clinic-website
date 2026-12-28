@@ -350,8 +350,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     '/sw.js',
     serviceWorker({
       buildId,
+      pages: listed.map((p) => p.path),
       // (cr-11-T118) `/` is no built page: the Worker answers it with one of the homes.
-      pages: ['/', ...listed.map((p) => p.path)],
       fresh: ['/', ...LANGS.map(paths.home)],
       assets: ASSET_PREFIX,
       kill: opts.swKill === true,

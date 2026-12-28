@@ -13,7 +13,7 @@
   var ASSETS = 'assets-' + S.id
   var MAX_PAGES = 60
   var WAIT = 4000
-  var allowed = new Set(S.pages)
+  var allowed = new Set(S.pages.concat(S.fresh))
 
   function dropAll(keep) {
     return caches.keys().then(function (keys) {

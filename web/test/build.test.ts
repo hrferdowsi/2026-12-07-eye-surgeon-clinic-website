@@ -325,7 +325,7 @@ describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service w
   it('standards 13c: the allow-list is every public built page in every language, and no patient, staff or preview address', () => {
     const s = workerSettings(outDir)
     const built = result.manifest.pages.filter((p) => p.type !== 'test').map((p) => p.path)
-    expect([...s.pages].sort()).toEqual(['/', ...built].sort())
+    expect([...s.pages].sort()).toEqual([...built].sort())
     expect(s.fresh).toEqual(['/', '/fa/', '/en/', '/ar/', '/tg/'])
     for (const p of s.pages) {
       expect(p, p).not.toMatch(/booking|request|check|staff|preview|done|visit\.ics|_test/)

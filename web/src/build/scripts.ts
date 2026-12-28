@@ -34,9 +34,9 @@ export interface WorkerSettings {
   buildId: string
   /** The public built pages, by served path, the worker may store (an allow-list). */
   pages: readonly string[]
-  /** (cr-11-T118, D56) Those of them asked for from the network first: `/`, whose language follows
-   *  the visitor's country and choice, and the four homes. */
-  fresh: readonly string[]
+  /** (cr-11-T118, D56) What is asked for from the network first: `/`, which is no built page and
+   *  whose language follows the visitor's country and choice, and the four homes. */
+  fresh?: readonly string[]
   /** The fingerprinted files' path prefix ("/assets/"). */
   assets: string
   /** SW_KILL=1: the worker deletes its caches and unregisters itself. */
@@ -57,7 +57,7 @@ export function serviceWorker(s: WorkerSettings): string {
     kill: s.kill,
     assets: s.assets,
     pages: s.kill ? [] : [...s.pages].sort(),
-    fresh: s.kill ? [] : s.fresh,
+    fresh: s.kill ? [] : (s.fresh ?? []),
   })
   return minifyScript(
     fill(readScript('sw.js'), /\/\*settings\*\/ \{[^\n]*\}/, `/*settings*/ ${settings}`, 'sw.js'),
