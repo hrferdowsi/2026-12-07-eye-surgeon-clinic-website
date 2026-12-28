@@ -26,12 +26,13 @@ import {
   type Lang,
   type SiteConfig,
   type SlotVM,
+  type SwitchesVM,
 } from '@clinic/shared/core'
 import { instantAt } from '@clinic/backend/pure'
 import type { D1Database } from '../bindings.js'
 import { sameText } from '../auth/sessions.js'
 import { randomBytes, toBase64Url } from '../bytes.js'
-import { bookingByViewKey, type BookingRecord } from '../db/index.js'
+import { bookingByToken, bookingByViewKey, type BookingRecord } from '../db/index.js'
 import {
   book,
   calendar,
@@ -47,6 +48,7 @@ import {
 import { limitWindows, takeAttempt } from '../limits.js'
 import { addCookie, hostName, readCookie, rememberedNumber, VISIT_SECONDS } from './cookie.js'
 import { tell } from './notify.js'
+import { servicesOf, type Services } from './online.js'
 import { phoneOpens, rememberCountry, renewPrefs } from './preferences.js'
 import { withCr8Reasons } from './reasons.js'
 import { errorPage, html, seeOther, answer } from './respond.js'
@@ -89,18 +91,22 @@ const NO_TIMES: Calendar = {
   weeks: [],
 }
 
-/** The booking page model: the diary now, a fresh token on each form (rule 12). */
-export async function bookingPage(
+/** The booking page model: the diary now, a fresh token on each form (rule 12). (cr-11, Q20) While
+ *  the form is off, or the list cannot be read, the diary is not asked: no times. */
+async function bookingPage(
   ctx: Ctx,
-  refill: Refill = {},
-  kind: CalendarKind = 'main',
+  switches: SwitchesVM,
+  refill: Refill,
+  kind: CalendarKind,
 ): Promise<BookingPageVM> {
+  const open = switches.booking === 'on'
   const [main, routine] = await Promise.all([
-    kind === 'main' ? calendar(ctx.db, ctx.config, ctx.now) : Promise.resolve(null),
-    routineTimes(ctx.db, ctx.config, ctx.now),
+    open && kind === 'main' ? calendar(ctx.db, ctx.config, ctx.now) : Promise.resolve(null),
+    open ? routineTimes(ctx.db, ctx.config, ctx.now) : Promise.resolve(null),
   ])
   return {
     ...(main ?? routine?.times ?? NO_TIMES),
+    switches,
     booking: {
       token: freshToken(),
       values: refill.values ?? {},
@@ -119,14 +125,18 @@ export async function bookingPage(
   }
 }
 
+/** (cr-11, Q20) An unreadable list makes every answer of the form a 503. */
 async function page(
   ctx: Ctx,
   lang: Lang,
   status: number,
-  refill?: Refill,
+  refill: Refill = {},
   kind: CalendarKind = 'main',
+  services?: Services,
 ): Promise<Response> {
-  return html(status, ctx.renderer.booking(await bookingPage(ctx, refill, kind), lang))
+  const { switches, unknown } = services ?? (await servicesOf(ctx, 'public', lang))
+  const vm = await bookingPage(ctx, switches, refill, kind)
+  return html(unknown ? 503 : status, ctx.renderer.booking(vm, lang))
 }
 
 /** Q6, BA-100: the details only for the browser holding this booking's `__Host-visit`, and only
@@ -168,12 +178,22 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): P
   const form = fieldRules(ctx.config, body, kind)
   const values = form.values
   const again = (status: number, refill: Refill) => page(ctx, lang, status, refill, kind)
+  // (cr-11, Q20) Read first: without the list nothing is taken, and the limit is not counted.
+  const services = await servicesOf(ctx, 'public', lang)
+  if (services.unknown) return page(ctx, lang, 503, { values }, kind, services)
   // Rule 16: (2) per-client limit, (3) trap, (4) field rules, then the diary.
   const window = limitWindows(ctx.config).booking
   if (!(await takeAttempt(ctx.db, ctx.now, 'booking', await ctx.client(), window))) {
     return again(429, { values, problem: 'failed' })
   }
   if (trapFilled(body)) return again(422, { values, problem: 'failed' })
+  // (cr-11, Q20) Off: only a token already accepted goes on, to step 5 of rule 16.
+  if (services.switches.booking === 'off') {
+    const token = form.ok ? form.data.token : null
+    if (token === null || (await bookingByToken(ctx.db, token)) === null) {
+      return page(ctx, lang, 409, { values, problem: 'switched_off' }, kind, services)
+    }
+  }
   if (!form.ok) {
     return form.routine
       ? again(422, { values, problem: 'routine' })
@@ -221,6 +241,8 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): P
       return again(422, { values, problem: 'phone_limit' })
     case 'taken':
       return again(409, { values, problem: 'taken', nearest: result.nearest })
+    case 'switched_off':
+      return again(409, { values, problem: 'switched_off' })
   }
 }
 

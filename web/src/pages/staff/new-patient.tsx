@@ -7,6 +7,7 @@
 // open the record", and "It is someone else: create a new record" apart below, as the outlined
 // button, which sends the same fields again with `anyway=yes`. Focus goes to its heading.
 import {
+  parsePhone,
   portalPaths,
   type FieldName,
   type PatientRowVM,
@@ -242,8 +243,9 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
       ? portalPaths.staff.newPatient(lang)
       : portalPaths.staff.newPatientAtDesk(lang, vm.bookingId)
   const tel = str('tel')
-  // An email is shown as typed; a phone number in the page's digits.
-  const contact = tel === '' ? str('email') : s.digits(tel)
+  // An email is shown as typed; a phone number with its code (R20b), as typed until it reads as one.
+  const number = parsePhone(tel)
+  const contact = tel === '' ? str('email') : number === null ? s.digits(tel) : s.phone(number.e164)
   return (
     <StaffFrame chrome={vm.chrome} tab="patients" search={false}>
       <h1 tabIndex={-1} data-focus="heading">

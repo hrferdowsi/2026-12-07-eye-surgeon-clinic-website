@@ -239,13 +239,13 @@ describe('request: from abroad', () => {
     expect(rows(t)[0]).toMatchObject({ country: 'other', country_other: 'Atlantis' })
   })
 
-  it('R15a: switched off, POST and GET on /abroad/request/ answer 404; on, GET answers 303', async () => {
+  it('cr-11: abroad.form_on is no longer read; GET answers 303 and a POST is taken', async () => {
     const off = await testApp(undefined, { variant: 'abroadOff' })
     for (const url of ['/abroad/request/', '/en/abroad/request/']) {
-      expect((await off.app.inject({ url })).statusCode).toBe(404)
-      expect((await post(off.app, url, abroad())).statusCode).toBe(404)
+      expect((await off.app.inject({ url })).statusCode).toBe(303)
+      expect((await post(off.app, url, abroad())).statusCode).toBe(303)
     }
-    expect(count(off.db, 'request')).toBe(0)
+    expect(count(off.db, 'request')).toBe(1)
     const on = await testApp()
     const res = await on.app.inject({ url: '/abroad/request/' })
     expect(res.statusCode).toBe(303)

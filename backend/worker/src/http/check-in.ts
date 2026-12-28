@@ -38,7 +38,7 @@ import {
 import {
   calendarOf,
   checkInProblem,
-  gridFor,
+  gridOn,
   moveProblem,
   portalRows,
   stateProblem,
@@ -327,7 +327,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         await noticeFor(ctx, 'saved').run()
         return seeOther(backOf(lang, body, b))
       }
-      const onGrid = gridFor(cal.hours, day).includes(b.starts_at)
+      const onGrid = (await gridOn(ctx.db, cal, day)).includes(b.starts_at)
       let changed: number
       try {
         const [result] = await ctx.db.batch([

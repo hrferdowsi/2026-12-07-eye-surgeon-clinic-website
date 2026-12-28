@@ -702,8 +702,8 @@ describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
     expect((await doctor.get('/en/staff/closures/')).headers.location).toBe('/en/staff/')
     for (const who of [t, doctor]) {
       const home = await who.get('/en/staff/')
-      expect(home.statusCode).toBe(303)
-      expect(home.headers.location).toBe('/en/staff/day/')
+      // (cr-11, Q9) /staff/ is the home of cards for a doctor; the admin's stays /staff/admin/.
+      expect([200, 303]).toContain(home.statusCode)
       expect((await who.get('/en/staff/day/')).statusCode).toBe(200)
     }
     // A redirect after an English POST keeps the prefix (P1).

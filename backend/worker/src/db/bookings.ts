@@ -120,7 +120,10 @@ export function bookingInsert(
                  AND ends_at > ?17) < ?16)
          AND (?18 IS NULL OR (SELECT count(*) FROM booking
                WHERE source = 'web' AND created_at >= ?19 AND created_at < ?20) < ?18)
-         AND (?21 IS NULL OR EXISTS (SELECT 1 FROM request WHERE id = ?21))`,
+         AND (?21 IS NULL OR EXISTS (SELECT 1 FROM request WHERE id = ?21))
+         -- (cr-11, Q20) A web booking only while the public form of its page's language is on.
+         AND (?16 IS NULL OR NOT EXISTS (SELECT 1 FROM site_switch WHERE feature = 'booking'
+               AND place = 'public' AND lang = ?13 AND is_on = 0))`,
     )
     .bind(
       row.reference,
@@ -343,7 +346,10 @@ export function portalBookingsInsert(
     return `?${String(values.length)}`
   }
   const selects: string[] = []
+  // (cr-11, Q20) Only while booking in the portal is on in the language of the page (?3).
   const guards: string[] = [
+    `NOT EXISTS (SELECT 1 FROM site_switch WHERE feature = 'booking' AND place = 'portal'
+       AND lang = ?3 AND is_on = 0)`,
     `(SELECT count(*) FROM booking WHERE source = 'web' AND created_at >= ${bind(shared.ceiling.from)}
        AND created_at < ${bind(shared.ceiling.to)}) + ${String(rows.length)} <= ${bind(shared.ceiling.max)}`,
   ]
@@ -441,4 +447,20 @@ export function latestPortalBookings(
      ORDER BY b.starts_at, b.id`,
     login,
   )
+}
+
+/** (cr-11, Q20) A linked record of the login has a booked visit still to come. */
+export async function hasBookedVisit(db: D1Database, login: number, now: number): Promise<boolean> {
+  const row = await first<{ found: number }>(
+    db,
+    `SELECT EXISTS (SELECT 1 FROM login_patient lp
+       JOIN patient p ON p.id = lp.patient_id AND p.deleted_at IS NULL AND p.merged_into IS NULL
+         AND p.archived_at IS NULL
+       JOIN booking b ON b.patient_id = p.id AND b.status = 'booked' AND b.visit_state IS NULL
+         AND b.ends_at > ?2
+       WHERE lp.login_id = ?1) AS found`,
+    login,
+    now,
+  )
+  return row?.found === 1
 }
