@@ -1279,7 +1279,6 @@ ul.facts > li > span {
   border: 1.5px solid var(--edge);
   background: var(--sheet);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
   transition:
     transform 140ms var(--ease-out),
     background-color 160ms ease,

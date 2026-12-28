@@ -16,7 +16,7 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
-import { PatientNo } from '../../components/portal-chrome.js'
+import { Code, PatientNo } from '../../components/portal-chrome.js'
 import { ActionForm, Csrf, LangName, Tel, reasonName, type StaffCtx } from './parts.js'
 import { visitsDict } from '../../i18n/visits.js'
 import { useStaff } from './view.js'
@@ -223,7 +223,7 @@ export function VisitRow({
           {p === null ? (
             <span>
               {t.row.reference('')}
-              <bdi dir="ltr">{s.reference(b.reference)}</bdi>
+              <Code>{s.reference(b.reference)}</Code>
             </span>
           ) : null}
           {b.referralName === '' ? null : (

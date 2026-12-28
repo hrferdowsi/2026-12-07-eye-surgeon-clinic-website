@@ -160,7 +160,7 @@ export function weekRange(days: readonly DayVM[], lang: Lang): string {
     : `${a.day} ${a.month} ${to} ${b.day} ${b.month}`
 }
 
-/** R22: the reference grouped 4+4 in the page's digits. */
+/** (cr-11-T7, R2a, DS-101) The reference in the page's digits, one run: a gap for the eye is CSS. */
 export function referenceLabel(ref: Reference, lang: Lang): string {
-  return digits(`${ref.slice(0, 4)} ${ref.slice(4)}`, lang)
+  return digits(ref, lang)
 }

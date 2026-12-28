@@ -139,8 +139,8 @@ describe('bug cr-8-audience-1-p2-2 (1.20.0 StaffAdminRequestsVM.subject): a refu
         expect(form, `${lang}/${id}`).toContain('raise__subject')
         const t = text(form)
         expect(t).toContain(`${PORTAL_NAMES.mother.first} ${PORTAL_NAMES.mother.last}`)
-        // the patient number, grouped, in the page's digits
-        expect(form).toMatch(/<bdi dir="ltr">[0-9۰-۹ ]{7,8}<\/bdi>/)
+        // the patient number, one run, in the page's digits
+        expect(form).toMatch(/<bdi class="code" dir="ltr">[0-9۰-۹]{7}<\/bdi>/)
       }
   })
   it('a general request names no record', () => {

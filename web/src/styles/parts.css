@@ -609,11 +609,11 @@ html:is([lang='en'], [lang='tg']) .privacy-note {
 .ref {
   font-size: 1.875rem;
   font-weight: 800;
-  word-spacing: 0.12em;
+  letter-spacing: 0.06em;
   line-height: 1.2;
   direction: ltr;
   unicode-bidi: isolate;
-  font-variant-numeric: tabular-nums;
+  -webkit-user-select: all;
   user-select: all;
   color: var(--ochre);
 }

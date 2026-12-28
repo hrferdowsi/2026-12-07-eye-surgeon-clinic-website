@@ -18,7 +18,7 @@ import {
 import type { ReactElement } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
-import { Csrf, OfficeTel, type PortalCtx } from '../../components/portal-chrome.js'
+import { Code, Csrf, OfficeTel, type PortalCtx } from '../../components/portal-chrome.js'
 import { dayLabel, slotLabel, timeLabel, weekRange } from '../../format-time.js'
 import { dict } from '../../i18n/index.js'
 import { cardRel, Frame, fullName, reasonName, Summary, usePage, type Page } from './patient.js'
@@ -510,7 +510,7 @@ export function PortalBookDonePage({
               <bdi>{fullName(x.person)}</bdi> · {t.withDoctor(x.doctor.name)}
             </p>
             <p className="small">
-              {b.reference} <bdi dir="ltr">{v.reference(x.reference)}</bdi>
+              {b.reference} <Code>{v.reference(x.reference)}</Code>
             </p>
           </li>
         ))}

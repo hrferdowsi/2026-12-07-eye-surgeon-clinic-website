@@ -272,7 +272,7 @@
     Menlo,
     Consolas,
     monospace;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   direction: ltr;
   unicode-bidi: isolate;
   text-align: start;
@@ -282,6 +282,13 @@
 }
 [dir='rtl'] .otp dd {
   text-align: end;
+}
+/* The number in the page's own digits: the fixed-width faces above have no Persian ones. */
+.otp dd .code {
+  letter-spacing: inherit;
+}
+html[lang='fa'] .otp dd .code {
+  font-family: 'Vazirmatn', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2', system-ui, sans-serif;
 }
 .slip-only {
   display: none;
@@ -298,7 +305,6 @@
   border-collapse: collapse;
   font-size: 1rem;
   line-height: 1.6;
-  font-variant-numeric: tabular-nums;
 }
 .tbl caption {
   text-align: start;

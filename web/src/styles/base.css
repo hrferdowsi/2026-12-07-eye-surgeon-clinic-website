@@ -64,6 +64,9 @@ body {
     'Noto Sans Arabic',
     Tahoma,
     sans-serif;
+  /* (cr-11-T7, cr-11-16) Every digit one width: times, dates, phones, codes, counts and amounts stand
+     in line wherever they are; a field takes it with `font: inherit`. */
+  font-variant-numeric: tabular-nums;
   overflow-x: clip;
 }
 html:is([lang='en'], [lang='tg']) body {
@@ -158,6 +161,20 @@ bdi {
 }
 .sys {
   font-family: system-ui, sans-serif;
+}
+/* (cr-11-T7, R2a, DS-101) A code (reference, patient or sign-in number, one-time password): one run in
+   the text, spaced for the eye only; one press selects it whole. */
+.code {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  -webkit-user-select: all;
+  user-select: all;
+}
+.code--otp {
+  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.14em;
 }
 :focus-visible {
   outline: 3px solid var(--focus);
