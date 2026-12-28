@@ -395,14 +395,17 @@ for (const lang of CLANGS) {
         }
       }
       heights[width] = must((await header.boundingBox())?.height, 'header height')
-      // Opened: the five areas first, the squint area first, by its name, on one line.
+      // Opened: the areas, the squint area first, by its name, on one line.
       await summary.click()
-      const links = page.locator('header details.menu nav a.mgroup__h')
+      // (cr-11-T86, DS-132) Below 1024 px the areas are one closed row under the site's pages.
+      if (width < 1024) await page.locator('header details.mareas > summary').click()
+      const links = page.locator('header details.menu nav a.mgroup__h:visible')
       await expect(links.first()).toBeVisible()
       for (const [i, n] of areaNames(lang).entries())
         await expect(links.nth(i), `${String(width)} px`).toHaveText(n)
       await expect(links.first()).toHaveText(squint)
-      if (lang === 'tg')
+      // (cr-11-T86) Three columns from 1024 px: up to 1199 px the name may take two lines.
+      if (lang === 'tg' || (width >= 1024 && width < 1200))
         expect(
           await lineCount(links.first()),
           `${String(width)} px: the name on two lines at most`,

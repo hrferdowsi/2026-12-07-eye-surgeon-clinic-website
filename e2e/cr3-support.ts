@@ -9,6 +9,8 @@ export type CLang = 'fa' | 'en' | 'ar' | 'tg'
 export const CLANGS: CLang[] = ['fa', 'en', 'ar', 'tg']
 /** The address prefix of a language: Persian has none. */
 export const lp = (lang: CLang) => (lang === 'fa' ? '' : `/${lang}`)
+/** (cr-11-T118, Q18) A language's own home. `/` is no language's address: the server chooses one of these. */
+export const homeOf = (lang: CLang) => `/${lang}/`
 
 const CONTENT = fileURLToPath(new URL('../content/', import.meta.url))
 

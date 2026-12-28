@@ -1,9 +1,9 @@
 // Shared helpers for the cr-4 specs (cr-4-T16, first round): the language list, the menu, the hours line.
 import { expect, type Browser, type BrowserContext, type Page } from '@playwright/test'
-import { CLANGS, lp, type CLang } from './cr3-support.js'
+import { CLANGS, homeOf, lp, type CLang } from './cr3-support.js'
 import { must } from './cr2-support.js'
 
-export { CLANGS, lp, must }
+export { CLANGS, homeOf, lp, must }
 export type { CLang }
 
 /** DS-94: the names of the four languages, each in its own script, in this order. */
@@ -109,6 +109,13 @@ export async function visitor(
   })
   if (v.languages !== undefined) {
     const list = v.languages
+    // (cr-11, Q18) `/` is chosen by the server from Accept-Language, and `locale` sends the first only.
+    if (list.length > 1) {
+      const accept = list.map((l, i) => (i === 0 ? l : `${l};q=${String((10 - i) / 10)}`)).join(',')
+      await ctx.route(`${new URL(base).origin}/`, (route) =>
+        route.continue({ headers: { ...route.request().headers(), 'accept-language': accept } }),
+      )
+    }
     await ctx.addInitScript((l: string[]) => {
       Object.defineProperty(Navigator.prototype, 'languages', { get: () => l, configurable: true })
     }, list)
