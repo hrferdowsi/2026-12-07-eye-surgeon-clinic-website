@@ -386,14 +386,11 @@ for (const prefix of ['', '/en']) {
     await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, prefix)
     await expect(page).toHaveURL(new RegExp(`${prefix}/staff/admin/$`))
     const csrf = await page.locator('input[name="csrf"]').first().inputValue()
-    const answer = await page.request.post(
-      `${prefix}/staff/admin/act/${String(loginId(staff.email))}/`,
-      {
-        headers: { Origin: BASE, 'X-Forwarded-For': clientAddress() },
-        form: { csrf, reason: 'Checking a refusal' },
-        maxRedirects: 0,
-      },
-    )
+    const answer = await page.request.post(`${prefix}/staff/admin/act/`, {
+      headers: { Origin: BASE, 'X-Forwarded-For': clientAddress() },
+      form: { csrf, login: String(loginId(staff.email)), reason: 'Checking a refusal' },
+      maxRedirects: 0,
+    })
     expect(answer.status()).toBe(303)
     for (const [path, status] of [
       ['/password/', 403],
