@@ -64,6 +64,41 @@ describe('reading pages', () => {
         expect(types).toContain(`${lang}:${type}`)
   })
 
+  // cr-11-T29 (cr-11-36, MK-64)
+  it('cr-11-T29: the other-cities page is built in Persian and English, in the sitemap with hreflang for the two, and reached from practical questions', () => {
+    const { dir, result } = builds.sample
+    expect(result.manifest.pages.filter((p) => p.path.includes('other-cities'))).toEqual([
+      {
+        path: '/other-cities/',
+        lang: 'fa',
+        type: 'other-cities',
+        counterpart: '/en/other-cities/',
+      },
+      {
+        path: '/en/other-cities/',
+        lang: 'en',
+        type: 'other-cities',
+        counterpart: '/other-cities/',
+      },
+    ])
+    const xml = readFileSync(join(dir, 'public', 'sitemap.xml'), 'utf8')
+    for (const path of ['/other-cities/', '/en/other-cities/']) {
+      const url =
+        xml.split('<url>').find((u) => new RegExp(`<loc>https://[^/]+${path}</loc>`).test(u)) ?? ''
+      const listed = [...url.matchAll(/hreflang="([^"]+)" href="https:\/\/[^/"]+([^"]*)"/g)]
+      expect(listed.map((m) => [m[1], m[2]])).toEqual([
+        ['fa', '/other-cities/'],
+        ['en', '/en/other-cities/'],
+        ['x-default', '/en/other-cities/'],
+      ])
+      const html = page('sample', path)
+      expect(html.match(/<h1/g)).toHaveLength(1)
+      expect(html).toContain(`href="${path.replace('other-cities', 'request')}"`)
+      expect(html.match(/rel="alternate" hreflang="(ar|tg)"/g)).toBeNull()
+      expect(page('sample', path.replace('other-cities', 'questions'))).toContain(`href="${path}"`)
+    }
+  })
+
   it('contract, general information: the first paragraph is the notice beside the date, shown once', () => {
     const html = page('sample', '/en/strabismus/children/')
     const sentence = 'This is general information and does not replace an examination.'

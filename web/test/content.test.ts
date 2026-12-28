@@ -2,9 +2,11 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { testConfig } from '@clinic/shared/fixtures'
+import { parseConfig } from '@clinic/shared'
+import { configTree, testConfig } from '@clinic/shared/fixtures'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ContentError, loadContent } from '../src/content/loader.js'
+import { resolveLink } from '../src/content/links.js'
 import { parseBody } from '../src/content/markdown.js'
 import { prune } from '../src/content/prune.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -38,7 +40,12 @@ describe('content loader', () => {
     const c = loadContent(dir, config)
     expect(c.fa.topics.map((t) => t.slug)).toEqual(['children'])
     expect(c.en.areas.map((a) => a.id)).toEqual(config.areas.list.map((a) => a.id))
-    expect(Object.keys(c.en.pages).sort()).toEqual(['abroad', 'privacy', 'questions'])
+    expect(Object.keys(c.en.pages).sort()).toEqual([
+      'abroad',
+      'other-cities',
+      'privacy',
+      'questions',
+    ])
   })
 
   it('criterion 1: a file without its counterpart fails, naming both paths', () => {
@@ -108,6 +115,51 @@ describe('content loader', () => {
       writeFileSync(join(dir, lang, 'topics', 'retina', 'x.md'), readFileSync(topic(lang)))
     }
     expect(failure()).toContain('topics/retina: not an area in the configuration')
+  })
+
+  // cr-11-T29 (content-and-config.md cr-11): the new page's name and the request page's.
+  it('cr-11-T29: a topic named request or other-cities fails, naming the file', () => {
+    for (const name of ['request', 'other-cities'])
+      for (const lang of ['fa', 'en'] as const)
+        writeFileSync(
+          join(dir, lang, 'topics', 'strabismus', `${name}.md`),
+          readFileSync(topic(lang)),
+        )
+    const message = failure()
+    for (const name of ['request', 'other-cities'])
+      expect(message).toContain(`en/topics/strabismus/${name}.md: topic "${name}" is a reserved`)
+  })
+
+  it('cr-11-T29: an area named request or other-cities is refused by the configuration', () => {
+    for (const id of ['request', 'other-cities']) {
+      const tree = configTree('sample') as { areas: { list: { value: { id: string }[] } } }
+      const [first] = tree.areas.list.value
+      if (first !== undefined) first.id = id
+      expect(() => parseConfig(tree, 'test'), id).toThrow(/areas\.list\.0\.id: an area may not/)
+    }
+  })
+
+  it('cr-11-T29, D18: from Arabic and Tajik files both pages are the English ones, and the text says so', () => {
+    const abroad = (lang: string) => join(dir, lang, 'pages', 'abroad.md')
+    for (const href of ['/request/', '/other-cities/'])
+      for (const lang of ['ar', 'tg'] as const)
+        expect(resolveLink(href, lang, config)).toEqual({ href: `/en${href}`, lang: 'en' })
+    edit(
+      abroad('ar'),
+      (s) => `${s}\n[طلب (بالإنجليزية)](/request/) [مدن (بالإنجليزية)](/other-cities/)\n`,
+    )
+    edit(abroad('tg'), (s) => `${s}\n[Дархост](/request/)\n`)
+    const message = failure()
+    expect(message).not.toContain('ar/pages')
+    expect(message).toContain('tg/pages/abroad.md: link "/request/" leads to the English page')
+  })
+
+  it('cr-11-T29: the other-cities page is Persian and English only', () => {
+    writeFileSync(
+      join(dir, 'tg', 'pages', 'other-cities.md'),
+      readFileSync(join(dir, 'en', 'pages', 'other-cities.md')),
+    )
+    expect(failure()).toContain('tg/pages/other-cities.md: not a key page')
   })
 
   it('every problem is listed in one error, not only the first', () => {
