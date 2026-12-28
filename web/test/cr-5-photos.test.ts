@@ -15,6 +15,7 @@ import { readAreas, readArticles } from '../src/build/content.js'
 import { dict } from '../src/i18n/index.js'
 import { EXAM, EXAM_ENTRY, PORTRAIT, THEATRE } from '../src/images/manifest.js'
 import { PublicDir } from '../src/build/assets.js'
+import { processImage } from '../src/images/pipeline.js'
 import { OFFICE_EXAM_SIZES, OfficePage } from '../src/pages/office.js'
 import { REAL_CONTENT, sampleFixtureContent } from './support/content-fixture.js'
 
