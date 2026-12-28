@@ -20,6 +20,7 @@ import {
   closuresOverlapping,
   insertBookingGuarded,
   referenceUsed,
+  switchesOff,
   upcomingForPhone,
   type NewBooking,
   type TokenBooking,
@@ -37,6 +38,8 @@ export type BookResult =
   | { kind: 'paused' }
   | { kind: 'phone_limit' }
   | { kind: 'taken'; nearest: SlotVM[] }
+  /** (cr-11, Q20) The public form was turned off before the insert. */
+  | { kind: 'switched_off' }
 
 /** True when the time starting at `start` is a free grid time of the calendar (doctor 1 unless
  *  given, cr-8 R68) inside the days-ahead limit and not before `earliest`: the web's earliest is
@@ -159,6 +162,7 @@ export async function book(
       throw new Error(`booking: unique constraint on ${result.column}`)
     }
     // Refused by its own guard: in rule order, the first that holds now is the answer.
+    if ((await switchesOff(db))['booking.public'].includes(lang)) return { kind: 'switched_off' }
     if (await referenceUsed(db, row.reference)) continue
     if (await ceilingReached(db, config, now)) return { kind: 'paused' }
     if (await phoneLimited()) return { kind: 'phone_limit' }
