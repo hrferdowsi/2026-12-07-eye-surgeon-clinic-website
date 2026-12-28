@@ -151,6 +151,42 @@ for (const [path, prefix, langs] of FORMS)
       await expect(tick).toBeHidden()
     })
 
+for (const [path, prefix, langs, next] of [
+  ['/_gallery/booking/', 'b', LANGS, 'input[name="child"][value="no"]'],
+  ['/_gallery/request/', 'r', ['fa', 'en'], '#r-email'],
+] as const)
+  for (const lang of langs)
+    test(`bug cr-11-T121-regression-1: a whole foreign number moves nothing under the press that leaves it (${path}, ${lang})`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 640 })
+      await page.goto(root(lang) + path)
+      if (prefix === 'b') {
+        await page.locator('label.slot').first().click()
+        await page.locator('[data-continue]').click()
+      } else {
+        // The email is in the group of what is not required.
+        await page.locator('.optgroup > summary').click()
+      }
+      const number = page.locator(`#${prefix}-tel`)
+      const tick = page.locator(`#${prefix}-remember_country`)
+      await number.pressSequentially('+964 770 123 4567')
+      await expect(tick).toBeVisible()
+      const top = () => page.locator(next).evaluate((e) => e.getBoundingClientRect().top + scrollY)
+      const before = await top()
+      await number.blur()
+      await expect(page.locator(`#${prefix}-tel_country`)).toHaveValue('IQ')
+      expect(Math.abs((await top()) - before)).toBeLessThanOrEqual(1)
+      // Back to a number of Iran while it is typed: the tick goes at once too.
+      await number.fill('')
+      await number.pressSequentially('0098 912 000 1234')
+      await expect(tick).toBeHidden()
+      const iran = await top()
+      await number.blur()
+      await expect(page.locator(`#${prefix}-tel_country`)).toHaveValue('IR')
+      expect(Math.abs((await top()) - iran)).toBeLessThanOrEqual(1)
+    })
+
 for (const script of [true, false])
   test(`BA-137: a remembered country opens the field with its tick on (script ${script ? 'on' : 'off'})`, async ({
     browser,
