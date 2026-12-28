@@ -3,6 +3,9 @@
 # "local-only-not-a-secret"). Never reuse it anywhere else; the real secrets are Worker secrets
 # set by the user (deploy/CLOUDFLARE.md), never files.
 ENVIRONMENT=development
+# Local and test only: the request header the Worker takes the country from (openapi.yaml Q18).
+# wrangler.toml never holds it.
+DEV_COUNTRY_HEADER=x-test-country
 CLIENT_HASH_KEY=bG9jYWwtb25seS1ub3QtYS1zZWNyZXQtMDAwMDAwMDA=
 STAFF_PASSWORD_KEY=bG9jYWwtb25seS1ub3QtYS1zZWNyZXQtMTExMTExMTE=
 # The password of every login in the local portal seed (standards 13g); local test data only.
