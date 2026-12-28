@@ -4,7 +4,7 @@
 import { portalPaths } from '@clinic/shared'
 import { expect, test } from '@playwright/test'
 import { patientDict } from '../dist/i18n/patient.js'
-import { baseUrl } from './support/env.js'
+import { baseUrl, galleryPaths } from './support/env.js'
 
 const LANGS = ['fa', 'en'] as const
 type L = (typeof LANGS)[number]
@@ -120,3 +120,35 @@ for (const lang of LANGS)
       }
     }
   })
+
+test('cr-11-T7: every digit a gallery page draws, on any element and in any field, has the one width', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  const other = () =>
+    page.evaluate(() => {
+      const digit = /[0-9\u06f0-\u06f9\u0660-\u0669]/
+      return [...document.querySelectorAll('body *')]
+        .filter(
+          (el) =>
+            [...el.childNodes].some((n) => n.nodeType === 3 && digit.test(n.textContent ?? '')) ||
+            el.matches('input:not([type=radio], [type=checkbox], [type=hidden]), select, textarea'),
+        )
+        .filter((el) => el.closest('svg, script, style, .trap') === null)
+        .filter((el) => getComputedStyle(el).fontVariantNumeric !== 'tabular-nums')
+        .map((el) => `${el.tagName}.${el.getAttribute('class') ?? ''}`)
+    })
+  const wrong = new Set<string>()
+  for (const path of galleryPaths('sample')) {
+    await page.goto(baseUrl('sample') + path)
+    for (const el of await other()) wrong.add(`${el} ${path}`)
+  }
+  expect([...wrong]).toEqual([])
+  // and the check can fail: the shorthand that hid this on the one-time password sheet
+  await page.goto(`${baseUrl('sample')}/_gallery/portal-otp-desk/`)
+  await page.evaluate(() => {
+    const dd = document.querySelector<HTMLElement>('.otp dd')
+    if (dd !== null) dd.style.font = '700 28px monospace'
+  })
+  expect(await other()).not.toEqual([])
+})

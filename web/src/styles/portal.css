@@ -294,6 +294,8 @@
     Menlo,
     Consolas,
     monospace;
+  /* the shorthand above sets it back to normal (cr-11-T7) */
+  font-variant-numeric: tabular-nums;
   letter-spacing: 0.14em;
   direction: ltr;
   unicode-bidi: isolate;
@@ -739,6 +741,8 @@ html[lang='en'] .signin bdi {
     Menlo,
     Consolas,
     monospace;
+  /* the shorthand above sets it back to normal (cr-11-T7) */
+  font-variant-numeric: tabular-nums;
 }
 @media print {
   .staff-top,

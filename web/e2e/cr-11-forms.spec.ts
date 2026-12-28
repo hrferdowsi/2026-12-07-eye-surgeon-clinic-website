@@ -84,10 +84,8 @@ test('DS-98, DS-152: by keyboard, the open list has 44 px options, marks the cho
   const select = page.locator('select[name="source"]')
   await select.scrollIntoViewIfNeeded()
   await select.focus()
-  test.skip(
-    !(await page.evaluate(() => CSS.supports('appearance', 'base-select'))),
-    'this browser opens the system list',
-  )
+  // the product's list, not the system's: Playwright's own Chromium draws it
+  expect(await page.evaluate(() => CSS.supports('appearance', 'base-select'))).toBe(true)
   await page.keyboard.press('Space')
   const first = select.locator('option').first()
   await expect(first).toBeVisible()
