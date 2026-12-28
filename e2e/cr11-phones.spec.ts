@@ -361,7 +361,13 @@ test('BA-95 (fa): the day list, the found booking, the record and the similar-re
     expect(await tel.count(), `${where}: ${e164}`).toBeGreaterThan(0)
     for (const link of await tel.all()) {
       expect((await link.textContent())?.replace(/\s/g, ''), where).toBe(e164)
-      expect(await link.evaluate((el) => el.closest<HTMLElement>('[dir]')?.dir), where).toBe('ltr')
+      // The number's own isolate is inside the link.
+      expect(
+        await link.evaluate(
+          (el) => (el.querySelector<HTMLElement>('[dir]') ?? el.closest<HTMLElement>('[dir]'))?.dir,
+        ),
+        where,
+      ).toBe('ltr')
     }
   }
   for (const [fields, e164] of cases) {
