@@ -167,6 +167,12 @@ export async function portalBook(
         starts_at: start,
         ends_at: start + length,
         name: `${p.first_name} ${p.last_name}`.trim(),
+        person: {
+          first: p.first_name,
+          last: p.last_name,
+          firstEn: p.first_name_en,
+          lastEn: p.last_name_en,
+        },
         phone: p.mobile ?? p.landline ?? fallback,
         is_child: age !== null && age < 18 ? 1 : 0,
         age: age !== null && age < 18 ? age : null,

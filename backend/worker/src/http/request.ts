@@ -4,6 +4,7 @@ import {
   ALL_LANGS,
   CORE_LANGS,
   abroadForm,
+  one,
   paths,
   requestForm,
   trapFilled,
@@ -12,6 +13,7 @@ import {
   type FormValues,
   type Lang,
   type RequestDoneVM,
+  type RequestFormVM,
   type SiteConfig,
 } from '@clinic/shared/core'
 import { requestByViewKey } from '../db/index.js'
@@ -34,10 +36,14 @@ type Checked =
   | { ok: true; input: RequestInput; values: FormValues }
   | { ok: false; errors: FieldError[]; values: FormValues }
 
-/** Rule 16 step 4 for either form. (cr-8-T17) `Reason` gains `routine` and `post-op`. */
+/** Rule 16 step 4 for either form. (cr-8-T17) `Reason` gains `routine` and `post-op`. (cr-11, Q5)
+ *  With the optometrist the reason sent is ignored and the form rule stores `routine`. */
 function check(config: SiteConfig, body: FormBody, kind: Kind): Checked {
   if (kind === 'call') {
-    const r = withCr8Reasons(body, (b) => requestForm(config, b))
+    const r =
+      one(body, 'whom') === 'optometrist'
+        ? requestForm(config, body)
+        : withCr8Reasons(body, (b) => requestForm(config, b))
     return r.ok ? { ok: true, input: { kind, data: r.data }, values: r.values } : r
   }
   const r = withCr8Reasons(body, (b) => abroadForm(config, b))
@@ -45,8 +51,12 @@ function check(config: SiteConfig, body: FormBody, kind: Kind): Checked {
 }
 
 function form(ctx: Ctx, lang: Lang, kind: Kind, status: number, r: Refill): Response {
-  const vm = {
+  const vm: RequestFormVM = {
     kind,
+    // (cr-11, Q5) The one asked for, as chosen; `doctor` when the body names no other.
+    ...(kind === 'call'
+      ? { whom: r.values.whom === 'optometrist' ? ('optometrist' as const) : ('doctor' as const) }
+      : {}),
     form: {
       token: freshToken(),
       values: r.values,
@@ -54,7 +64,8 @@ function form(ctx: Ctx, lang: Lang, kind: Kind, status: number, r: Refill): Resp
       problem: r.problem ?? null,
     },
   }
-  return html(status, ctx.renderer.requestForm(vm, lang))
+  // (cr-11, R23) The "ask to be called" page is not for search engines.
+  return html(status, ctx.renderer.requestForm(vm, lang), kind === 'call')
 }
 
 async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: Kind): Promise<Response> {
@@ -77,8 +88,12 @@ export function registerRequests(routes: RouteTable): void {
   // R43: the call request exists for Persian and English only; /ar/request/ and /tg/request/
   // are unregistered, so every method answers the unknown-path 404.
   for (const lang of CORE_LANGS) {
-    routes.get(paths.request(lang), () =>
-      Promise.resolve(seeOther(`${paths.booking(lang)}#request`)),
+    routes.get(paths.request(lang), ({ ctx }) =>
+      Promise.resolve(form(ctx, lang, 'call', 200, { values: {} })),
+    )
+    // (R20d) The same page with the optometrist chosen; only GET, the form posts to /request/.
+    routes.get(`${paths.request(lang)}optometrist/`, ({ ctx }) =>
+      Promise.resolve(form(ctx, lang, 'call', 200, { values: { whom: 'optometrist' } })),
     )
     routes.post(paths.request(lang), ({ ctx, body }) => post(ctx, body, lang, 'call'))
   }

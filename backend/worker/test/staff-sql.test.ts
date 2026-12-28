@@ -177,6 +177,11 @@ describe('cr-7-T4: staff:sql', () => {
       role: 'admin',
       must_change: 1,
     })
+    // (cr-11-T15) The one word is a first name, marked to be checked.
+    expect(await row(t.db, 'SELECT last_fa, name_check FROM login')).toEqual({
+      last_fa: '',
+      name_check: 1,
+    })
   }, 120_000)
 
   it('cr-8-T12 (cycle 4): --new-key with a key file present refuses and never overwrites the key', () => {

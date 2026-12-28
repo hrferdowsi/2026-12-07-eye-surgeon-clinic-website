@@ -150,8 +150,9 @@ const NULLABLE = new Set<string>([
 export interface Apply {
   patient: number
   changes: { column: keyof PatientRow; old: string; new: string }[]
-  /** The record's new name key when the first or last name changes, else null. */
-  nameKey: string | null
+  /** (cr-11) Columns that follow from the changes (name keys, codes, the split): set in the
+   *  same statement, not compared and not listed. */
+  derived: { column: keyof PatientRow; value: string | number | null }[]
 }
 
 /** True when every old value of the change still matches the record (else 409 stale). */
@@ -211,7 +212,7 @@ export function decideStatements(
   // (bug cr-8-sit8-pen-01) Nothing to apply: the request is only marked done, never with an
   // `UPDATE patient SET` of no columns.
   if (apply === null || d.decision !== 'done') return { head, apply: null }
-  if (apply.changes.length === 0 && apply.nameKey === null) return { head, apply: null }
+  if (apply.changes.length === 0) return { head, apply: null }
   {
     const values: D1Value[] = [apply.patient, id, w.at, w.author]
     const sets = apply.changes.map((c) => {
@@ -219,9 +220,9 @@ export function decideStatements(
       const at = `?${String(values.length)}`
       return `${c.column} = ${NULLABLE.has(c.column) ? `nullif(${at}, '')` : at}`
     })
-    if (apply.nameKey !== null) {
-      values.push(apply.nameKey)
-      sets.push(`name_key = ?${String(values.length)}`)
+    for (const d of apply.derived) {
+      values.push(d.value)
+      sets.push(`${d.column} = ?${String(values.length)}`)
     }
     const write = db
       .prepare(

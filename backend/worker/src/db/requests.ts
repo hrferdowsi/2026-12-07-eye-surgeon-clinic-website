@@ -1,8 +1,9 @@
 // Queries on `request` (architecture section 4; R23, R25b, R15; D12; ported from
 // backend/src/db/requests.ts). A request is written by one guarded statement: the daily ceiling
 // and the cross-table reference are checked inside the insert.
-import type { AllLang } from '@clinic/shared/core'
+import type { AllLang, NameVM, Whom } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
+import { codeOf } from './phone.js'
 import { first, guardedInsert, type Inserted } from './run.js'
 
 export type RequestKind = 'call' | 'abroad'
@@ -14,8 +15,12 @@ export interface NewRequest {
   kind: RequestKind
   cause: 'chosen' | 'none_free' | 'paused'
   name: string
+  /** (cr-11, Q1) The split name; null or absent for a page from before cr-11. */
+  person?: NameVM | null
   phone: string | null
   email: string | null
+  /** (cr-11, Q5) Null for a request from abroad. */
+  whom?: Whom | null
   country: string | null
   country_other: string | null
   reach_by: 'call' | 'whatsapp' | 'email'
@@ -49,8 +54,10 @@ export function insertRequestGuarded(
     db,
     'request',
     `INSERT INTO request (reference, view_key, form_token, kind, cause, name, phone, email,
-       country, country_other, reach_by, reason, preferred_days, note, lang, created_at)
-     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16
+       country, country_other, reach_by, reason, preferred_days, note, lang, created_at,
+       first_name, last_name, first_name_en, last_name_en, phone_cc, whom)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
+       ?20, ?21, ?22, ?23, ?24, ?25
      WHERE NOT EXISTS (SELECT 1 FROM booking WHERE reference = ?1)
        AND (SELECT count(*) FROM request WHERE created_at >= ?17 AND created_at < ?18) < ?19`,
     [
@@ -73,6 +80,12 @@ export function insertRequestGuarded(
       ceiling.from,
       ceiling.to,
       ceiling.max,
+      row.person?.first ?? '',
+      row.person?.last ?? '',
+      row.person?.firstEn ?? '',
+      row.person?.lastEn ?? '',
+      codeOf(row.phone),
+      row.whom ?? null,
     ],
   )
 }

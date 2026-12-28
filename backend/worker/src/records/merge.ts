@@ -37,6 +37,13 @@ export async function mergeCounts(db: D1Database, other: number): Promise<MergeC
 const LIVE = `EXISTS (SELECT 1 FROM patient k WHERE k.id = ?1 AND k.merged_into IS NULL AND k.deleted_at IS NULL)
   AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ?2 AND o.merged_into IS NULL AND o.deleted_at IS NULL AND o.id <> ?1)`
 
+const MOVES_WITH: Readonly<Record<string, readonly string[]>> = {
+  mobile: ['mobile_cc'],
+  landline: ['landline_cc'],
+  em_tel: ['em_tel_cc'],
+  em_name: ['em_first', 'em_last'],
+}
+
 /** The merge's statements, in order; `columns` are the record columns whose value is taken from
  *  `other` (each a fixed column name of COLUMN_OF, never typed by a user). The tombstone update
  *  comes last but one; put the audit lines after it. */
@@ -46,18 +53,25 @@ export function mergeStatements(
   other: number,
   columns: readonly string[],
   at: number,
+  /** (cr-11) The kept record's loose names after the pick. */
+  keys: { name_key: string; name_key_en: string } | null = null,
 ): D1PreparedStatement[] {
   // Only the statements that use ?3 bind it (D1 refuses a value bound to no parameter).
   const s = (sql: string) =>
     sql.includes('?3') ? db.prepare(sql).bind(keep, other, at) : db.prepare(sql).bind(keep, other)
-  const picks = columns.map((c) => `${c} = (SELECT o.${c} FROM patient o WHERE o.id = ?2)`)
-  const names = columns.some((c) => c === 'first_name' || c === 'last_name')
-    ? [`name_key = (SELECT o.name_key FROM patient o WHERE o.id = ?2)`]
-    : []
+  // (cr-11) A number moves with its code, the emergency contact's name with its split.
+  const moved = columns.flatMap((c) => [c, ...(MOVES_WITH[c] ?? [])])
+  const picks = moved.map((c) => `${c} = (SELECT o.${c} FROM patient o WHERE o.id = ?2)`)
+  const names = keys === null ? [] : ['name_key = ?3', 'name_key_en = ?4']
+  const update = `UPDATE patient SET ${[...picks, ...names].join(', ')} WHERE id = ?1 AND ${LIVE}`
   return [
     ...(picks.length === 0
       ? []
-      : [s(`UPDATE patient SET ${[...picks, ...names].join(', ')} WHERE id = ?1 AND ${LIVE}`)]),
+      : [
+          keys === null
+            ? s(update)
+            : db.prepare(update).bind(keep, other, keys.name_key, keys.name_key_en),
+        ]),
     s(`UPDATE booking SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE note SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE patient_message SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),

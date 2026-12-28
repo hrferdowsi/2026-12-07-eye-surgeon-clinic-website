@@ -27,19 +27,27 @@ import {
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import { bookFollowUpStatement, openFollowUp, unbookedFollowUp } from '../diary/pathway.js'
-import { bookingById, confirmBooking, patientById, requestById } from '../db/index.js'
+import {
+  bookingById,
+  confirmBooking,
+  patientById,
+  requestById,
+  type PatientRow,
+} from '../db/index.js'
 import {
   calendarOf,
   cancelByStaff,
   doctorRef,
   firstFreeFrom,
   fixedSlot,
+  routineCalendar,
   staffBook,
   staffChoices,
   type DoctorCal,
 } from '../diary/index.js'
 import { rowVM } from '../records/index.js'
 import { tell } from './notify.js'
+import { nameValues } from './person-values.js'
 import { noticeFor } from './portal-staff.js'
 import { withCr8Reasons } from './reasons.js'
 import { seeOther } from './respond.js'
@@ -79,6 +87,35 @@ type FormInput = Omit<StaffBookingFormVM, 'chrome' | 'form' | 'doctor' | 'patien
   values?: FormValues
   errors?: FieldError[]
   problem?: StaffBookingFormVM['form']['problem']
+}
+
+const recordValues = (p: PatientRow) => ({
+  name: `${p.first_name} ${p.last_name}`.trim(),
+  first: p.first_name,
+  last: p.last_name,
+  first_en: p.first_name_en,
+  last_en: p.last_name_en,
+})
+
+/** A record fills the name and the phone the office left empty: the pair when the body has the
+ *  cr-11 fields, the one name otherwise. */
+function withRecord(body: FormBody, record: PatientRow): FormBody {
+  const values = recordValues(record)
+  const paired = body.first !== undefined || body.last !== undefined
+  const filled: Record<string, string | readonly string[] | undefined> = { ...body }
+  for (const key of paired
+    ? (['first', 'last', 'first_en', 'last_en'] as const)
+    : (['name'] as const)) {
+    filled[key] = one(body, key) || values[key]
+  }
+  if (one(body, 'tel') === '') {
+    // The stored number carries its own code: the three-part fields are not read with it.
+    delete filled.tel_country
+    delete filled.tel_cc
+    delete filled.tel_was
+    filled.tel = record.mobile ?? record.landline ?? ''
+  }
+  return filled
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
@@ -270,7 +307,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         doctor: String(cal.doctorId),
         follow_up: String(f.id),
         patient: String(record.id),
-        name: `${record.first_name} ${record.last_name}`.trim(),
+        ...recordValues(record),
         tel: record.mobile ?? record.landline ?? '',
         reason: f.kind === 'post_op' ? 'post-op' : '',
       },
@@ -283,14 +320,23 @@ function register(routes: RouteTable, lang: CoreLang): void {
   staffGet(routes, bookRequestPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
     const r = id === null ? null : await requestById(ctx.db, id)
-    const cal = await calendarOf(ctx.db, ctx.config, 1)
-    if (r === null || cal === null) return notFound(ctx, lang)
+    if (r === null) return notFound(ctx, lang)
+    // (cr-11, Q5) A request for the optometrist opens on their times, when they have hours.
+    const chosen = r.whom === 'optometrist' ? await routineCalendar(ctx.db, ctx.config) : null
+    const cal = chosen ?? (await calendarOf(ctx.db, ctx.config, 1))
+    if (cal === null) return notFound(ctx, lang)
     return form(ctx, 200, {
       cal,
       fixedSlot: null,
       choices: await staffChoices(ctx.db, ctx.config, ctx.now, null, cal),
       requestId: r.id,
-      values: { name: r.name, tel: r.phone ?? '', reason: r.reason, note: r.note },
+      values: {
+        ...nameValues(r),
+        tel: r.phone ?? '',
+        reason: r.reason,
+        note: r.note,
+        ...(chosen === null ? {} : { doctor: String(chosen.doctorId) }),
+      },
     })
   })
   onlyMethods(routes, bookRequestPath, false)
@@ -323,14 +369,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ) {
         return notFound(ctx, lang)
       }
-      const sent: FormBody =
-        record === null
-          ? body
-          : {
-              ...body,
-              name: one(body, 'name') || `${record.first_name} ${record.last_name}`,
-              tel: one(body, 'tel') || (record.mobile ?? record.landline ?? ''),
-            }
+      const sent: FormBody = record === null ? body : withRecord(body, record)
       // (cr-8) The calendar: `doctor` names it, doctor 1 when empty; an unknown one is a field error.
       const doctorText = one(body, 'doctor')
       const doctorId = doctorText === '' ? 1 : parseId(doctorText)

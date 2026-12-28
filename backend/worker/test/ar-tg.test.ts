@@ -119,8 +119,8 @@ describe('cr-2-T9: paths and methods on /ar and /tg', () => {
       expect(t.calls.at(-1)).toEqual({ name: 'error', vm: { status: 404 }, lang: 'en' })
     }
     expect(await count(t.db, 'request')).toBe(0)
-    expect((await t.app.inject({ url: '/en/request/' })).statusCode).toBe(303)
-    expect((await t.app.inject({ url: '/request/' })).statusCode).toBe(303)
+    expect((await t.app.inject({ url: '/en/request/' })).statusCode).toBe(200)
+    expect((await t.app.inject({ url: '/request/' })).statusCode).toBe(200)
   })
 
   it("cr-2-sit2-pen-01: a call request's done page is 404 under /ar and /tg, 200 under / and /en; abroad is 200 in all four", async () => {

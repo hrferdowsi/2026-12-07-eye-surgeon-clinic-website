@@ -388,6 +388,10 @@ describe('change request follow-up-book-link (contract 1.17.0): GET /{plang}/sta
     expect(vm.form.values).toEqual({
       slot: '2026-12-14T16:00',
       doctor: '1',
+      first: 'سارا',
+      last: 'نمونه',
+      first_en: '',
+      last_en: '',
       follow_up: String(fid),
       patient: String(p),
       name: 'سارا نمونه',
