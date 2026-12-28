@@ -5,7 +5,7 @@ import { fa } from './fa.js'
 import { tg } from './tg.js'
 import type { Dict, KeyDict } from './types.js'
 
-export type { BuildingSlot, Dict, KeyDict, PageText } from './types.js'
+export type { Dict, KeyDict, PageText } from './types.js'
 
 const DICTS: Record<Lang, KeyDict> = { fa, en, ar, tg }
 const CORE: Record<CoreLang, Dict> = { fa, en }

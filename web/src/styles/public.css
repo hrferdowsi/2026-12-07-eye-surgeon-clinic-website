@@ -721,12 +721,7 @@ ul.facts > li > span {
     justify-content: start;
   }
 }
-/* cr-2 (DS-15): the building's two photographs on the office page */
-.shots {
-  display: grid;
-  gap: 24px;
-  align-items: start;
-}
+/* A photograph with its caption, as wide as its column */
 .shot img {
   width: 100%;
   height: auto;
@@ -750,12 +745,6 @@ ul.facts > li > span {
   font-size: var(--t-small);
   line-height: 1.7;
   color: var(--ink-2);
-}
-@media (min-width: 48rem) {
-  .shots {
-    grid-template-columns: 1.45fr 1fr;
-    gap: 32px;
-  }
 }
 .maps {
   display: flex;

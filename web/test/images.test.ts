@@ -1,5 +1,5 @@
-// W2: the image pipeline, the Picture component and the photograph slot. cr-2-4c (DS-15, DS-16):
-// the building's two photographs, their sizes, byte budgets and the absence of metadata.
+// W2: the image pipeline and the Picture component. (cr-11-41) The building's two photographs are
+// retired: no build serves a file made from them.
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,16 +10,13 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { PublicDir } from '../src/build/assets.js'
-import { BuildingShot } from '../src/components/photo-slot.js'
 import { Picture, PreloadImage } from '../src/components/picture.js'
 import {
   DUSHANBE,
   DUSHANBE_SIZES,
   EXAM_ENTRY,
   EXAM_LIMIT,
-  FRONT_LIMIT,
   imageEntries,
-  PANEL_LIMIT,
   PORTRAIT,
   THEATRE,
   THEATRE_LIMIT,
@@ -32,14 +29,6 @@ let dir: string
 let portrait: ImageSet
 let theatre: ImageSet
 let exam: ImageSet
-let front: ImageSet
-let panel: ImageSet
-
-const entry = (name: string) => {
-  const found = imageEntries(testConfig('sample')).find((e) => e.name === name)
-  if (found === undefined) throw new Error(`${name}: not in the manifest`)
-  return found
-}
 
 beforeAll(async () => {
   dir = outDir()
@@ -47,8 +36,6 @@ beforeAll(async () => {
   portrait = await processImage(PORTRAIT, PRODUCT_ROOT, out.emit)
   theatre = await processImage(THEATRE, PRODUCT_ROOT, out.emit)
   exam = await processImage(EXAM_ENTRY, PRODUCT_ROOT, out.emit)
-  front = await processImage(entry('slot_3'), PRODUCT_ROOT, out.emit)
-  panel = await processImage(entry('slot_4'), PRODUCT_ROOT, out.emit)
 }, 60_000)
 
 /** The metadata a served file carries, read back with sharp; GPS lives inside EXIF. */
@@ -81,18 +68,16 @@ describe('image pipeline', () => {
     }
   })
 
-  it('R8, DS-16, DS-47: no output carries metadata (EXIF and its GPS, ICC, XMP, IPTC), the building photographs and both cr-5 photographs included', async () => {
-    const all = [...portrait.files, ...theatre.files, ...exam.files, ...front.files, ...panel.files]
+  it('R8, DS-16, DS-47: no output carries metadata (EXIF and its GPS, ICC, XMP, IPTC), both cr-5 photographs included', async () => {
+    const all = [...portrait.files, ...theatre.files, ...exam.files]
     expect(theatre.files).toHaveLength(6)
     expect(exam.files).toHaveLength(6)
-    expect(front.files).toHaveLength(6)
-    expect(panel.files).toHaveLength(3)
     for (const f of all) expect(await metadataOf(file(f.path)), f.path).toEqual(NONE)
   })
 
   it('DS-16 companion: a source carrying EXIF with GPS, an ICC profile and XMP comes out of the pipeline without them', async () => {
     const src = mkdtempSync(join(tmpdir(), 'web-meta-'))
-    const tagged = await sharp(file(panel.src))
+    const tagged = await sharp(file(exam.src))
       .withExif({
         IFD0: { Make: 'PhoneMaker', Model: 'Phone' },
         IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '35/1 45/1 48/1' },
@@ -109,28 +94,11 @@ describe('image pipeline', () => {
     expect(seeded.icc).toBeDefined()
     expect(seeded.xmp).toBeDefined()
     const set = await processImage(
-      { ...entry('slot_4'), name: 'tagged', source: 'tagged.jpg' },
+      { ...EXAM_ENTRY, name: 'tagged', source: 'tagged.jpg' },
       src,
       new PublicDir(dir).emit,
     )
     for (const f of set.files) expect(await metadataOf(file(f.path)), f.path).toEqual(NONE)
-  })
-
-  it('DS-15, DS-16: the front at 600 and 900 px (15:11), the 900 px AVIF at most 35 kB; the panel at 492 px, at most 12 kB', () => {
-    const sizes = (set: ImageSet) => [
-      ...new Set(set.files.map((f) => `${String(f.width)}x${String(f.height)}`)),
-    ]
-    expect(sizes(front)).toEqual(['600x440', '900x660'])
-    expect(sizes(panel)).toEqual(['492x382'])
-    expect([front.width, front.height]).toEqual([600, 440])
-    expect(FRONT_LIMIT).toBe(35_000)
-    expect(PANEL_LIMIT).toBe(12_000)
-    const avif = (set: ImageSet, width: number) =>
-      set.files.find((f) => f.format === 'avif' && f.width === width)?.bytes
-    expect(avif(front, 900)).toBeLessThanOrEqual(35_000)
-    expect(avif(panel, 492)).toBeLessThanOrEqual(12_000)
-    for (const f of [...front.files, ...panel.files])
-      expect(file(f.path).length, f.path).toBe(f.bytes)
   })
 
   it('R8: nothing is upscaled; a width above the source is left out', async () => {
@@ -159,21 +127,25 @@ describe('image pipeline', () => {
     )
   })
 
+  it('MK-7, cr-11-41: no entry is made from the retired building photographs, even where the configuration names them', () => {
+    const { slots } = testConfig('sample').photos
+    const named = [slots.slot_3, slots.slot_4].flatMap((s) =>
+      typeof s === 'object' ? [s.photo] : [],
+    )
+    for (const e of imageEntries(testConfig('sample'))) expect(named).not.toContain(e.source)
+  })
+
   it('R7, R8: configured slot photographs and the licence images join the manifest', () => {
     expect(imageEntries(testConfig('sample')).map((e) => e.name)).toEqual([
       'portrait',
       'theatre',
       'exam',
-      'slot_3',
-      'slot_4',
       'dushanbe',
     ])
     expect(imageEntries(testConfig('filled')).map((e) => e.name)).toEqual([
       'portrait',
       'theatre',
       'exam',
-      'slot_3',
-      'slot_4',
       'dushanbe',
       'licence-qr',
       'licence-side',
@@ -189,8 +161,6 @@ describe('image pipeline', () => {
       'portrait',
       'theatre',
       'exam',
-      'slot_3',
-      'slot_4',
     ])
   })
 
@@ -232,10 +202,8 @@ describe('image pipeline', () => {
 })
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el)
-/** (cr-4-T2, standards 13a) The English name, from the configuration. */
-const NAME_EN = testConfig('sample').doctor.name.en
 
-describe('Picture and the building photographs', () => {
+describe('Picture', () => {
   it('M7: Picture takes width, height, srcset and sizes from the pipeline only', () => {
     const out = html(createElement(Picture, { image: portrait, alt: 'portrait' }))
     expect(out).toContain(`width="${String(portrait.width)}" height="${String(portrait.height)}"`)
@@ -258,24 +226,5 @@ describe('Picture and the building photographs', () => {
     expect(link).toContain(`imageSrcSet="${avif?.srcset ?? ''}"`)
     expect(link).toContain(`imageSizes="${portrait.sizes}"`)
     expect(link).toContain('fetchPriority="high"')
-  })
-
-  it('DS-15: a building photograph is a figure with its alternative text and caption; unset, nothing', () => {
-    const out = html(
-      createElement(BuildingShot, {
-        slot: 'slot_4',
-        lang: 'en',
-        name: NAME_EN,
-        image: panel,
-      }),
-    )
-    expect(out).toMatch(/^<figure class="shot shot--panel"><picture>/)
-    expect(out).toContain(`alt="${NAME_EN}&#x27;s panel above the building&#x27;s entrance"`)
-    expect(out).toContain('<figcaption>Look for this panel above the entrance</figcaption>')
-    expect(out).toContain(panel.src)
-    const unset = html(
-      createElement(BuildingShot, { slot: 'slot_3', lang: 'fa', name: 'x', image: undefined }),
-    )
-    expect(unset).toBe('')
   })
 })

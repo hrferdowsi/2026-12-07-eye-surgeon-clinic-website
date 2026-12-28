@@ -106,40 +106,6 @@ export const EXAM_ENTRY: ImageEntry = {
   limit: { format: 'avif', width: 960, bytes: EXAM_LIMIT },
 }
 
-/** cr-2-4c (design "Photographs", DS-15, DS-16): the building's front at 600 and 900 px, 15:11,
- *  the 900 px AVIF at most 35 000 bytes; the doctor's panel at 492 px, at most 12 000 bytes.
- *  Both are the designer's crops, already free of metadata; the pipeline writes them anew. */
-export const FRONT_LIMIT = 35_000
-export const PANEL_LIMIT = 12_000
-
-function frontEntry(source: string): ImageEntry {
-  return {
-    name: 'slot_3',
-    source,
-    rect: null,
-    aspect: 15 / 11,
-    widths: [600, 900],
-    fallbackWidth: 600,
-    sizes: '(min-width: 60rem) 38rem, 100vw',
-    encoders: PHOTO,
-    limit: { format: 'avif', width: 900, bytes: FRONT_LIMIT },
-  }
-}
-
-function panelEntry(source: string): ImageEntry {
-  return {
-    name: 'slot_4',
-    source,
-    rect: null,
-    aspect: 492 / 382,
-    widths: [492],
-    fallbackWidth: 492,
-    sizes: '(min-width: 60rem) 26rem, 100vw',
-    encoders: PHOTO,
-    limit: { format: 'avif', width: 492, bytes: PANEL_LIMIT },
-  }
-}
-
 /** Slot 5 (3:2) and the licence box images, when the configuration supplies them. */
 function slotEntry(name: string, source: string): ImageEntry {
   return {
@@ -198,12 +164,10 @@ function dushanbeEntry(source: string): ImageEntry {
 /** Every image a build of this configuration serves. */
 export function imageEntries(config: SiteConfig): ImageEntry[] {
   const entries = [PORTRAIT, THEATRE, EXAM_ENTRY]
-  for (const [slot, state] of Object.entries(config.photos.slots)) {
-    if (typeof state !== 'object') continue
-    if (slot === 'slot_3') entries.push(frontEntry(state.photo))
-    else if (slot === 'slot_4') entries.push(panelEntry(state.photo))
-    else entries.push(slotEntry(slot, state.photo))
-  }
+  // Slot 5 only: the building's two photographs are retired (cr-11-41), whatever the configuration
+  // still names.
+  const { slot_5 } = config.photos.slots
+  if (typeof slot_5 === 'object') entries.push(slotEntry('slot_5', slot_5.photo))
   const dushanbe = config.photos.dushanbe
   if (dushanbe.consent_confirmed) entries.push(dushanbeEntry(dushanbe.file))
   const box = config.licence.box

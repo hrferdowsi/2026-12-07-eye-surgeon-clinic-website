@@ -158,7 +158,7 @@ describe('cr-5-T3: the examination photograph (MK-31, DS-46, DS-47)', () => {
     expect(dict('tg').photo.exam.caption).toBe('Муоинаи чашм дар кабинет')
   })
 
-  it('DS-50 (cr-6-T2): in four languages "At the office" ends with the figure, after the services, the optometrist line and the office number; office sizes, lazy, not a link, outside "The building"', () => {
+  it('DS-50 (cr-6-T2): in four languages "At the office" ends with the figure, after the services, the optometrist line and the office number; office sizes, lazy, not a link', () => {
     for (const lang of LANGS) {
       const page = body(paths.office(lang))
       const t = dict(lang)
@@ -178,9 +178,7 @@ describe('cr-5-T3: the examination photograph (MK-31, DS-46, DS-47)', () => {
       expect(number, lang).toBeGreaterThan(more)
       expect(at, lang).toBeGreaterThan(number)
       expect(page.slice(at + figure.length, end), lang).toBe('</div></div>')
-      // Not in "The building" (MK-7): this build has no building photographs, so the section is
-      // absent and the one exam figure is the column's (the count above); `office.test.ts` pins
-      // the building's two figures.
+      // (cr-11-41) No section about the building follows it.
       expect(page.indexOf('id="h-look"'), lang).toBe(-1)
       expect(figure).toContain(`alt="${attr(t.photo.exam.alt(name(lang)))}"`)
       expect(figure).toContain(`<figcaption>${t.photo.exam.caption}</figcaption>`)
