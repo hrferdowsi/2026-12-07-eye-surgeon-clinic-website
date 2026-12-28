@@ -55,8 +55,8 @@ describe('booking: the page', () => {
     expect(vm.mode).toBe('times')
     expect(slotState(vm, SLOT)).toBe('free')
     expect(vm.booking.token).toMatch(/^[A-Za-z0-9_-]{22}$/)
-    expect(vm.request.token).toMatch(/^[A-Za-z0-9_-]{22}$/)
-    expect(vm.booking.token).not.toBe(vm.request.token)
+    // (cr-11-T13) The request form has its own page: none is built here.
+    expect(vm.request.token).toBe('')
   })
 
   it('rule 3: another method answers 405 naming GET, HEAD and POST', async () => {

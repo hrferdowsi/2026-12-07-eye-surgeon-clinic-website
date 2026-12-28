@@ -167,11 +167,11 @@ describe('request: to be called', () => {
     expect((await rows(t))[0]?.cause).toBe('paused')
   })
 
-  it('rule 3: GET answers 303 to the request form on the booking page', async () => {
+  it('(cr-11) GET answers the request page itself', async () => {
     const t = await testApp()
     const res = await t.app.inject({ url: '/en/request/' })
-    expect(res.statusCode).toBe(303)
-    expect(res.headers.location).toBe('/en/booking/#request')
+    expect(res.statusCode).toBe(200)
+    expect(lastVm(t.calls, 'requestForm').kind).toBe('call')
   })
 })
 
