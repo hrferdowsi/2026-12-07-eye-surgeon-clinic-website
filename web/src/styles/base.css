@@ -72,6 +72,7 @@ body {
     400 var(--t-body)/1.9 'Vazirmatn',
     'Vazirmatn fallback 1',
     'Vazirmatn fallback 2',
+    'Vazirmatn fallback 3',
     system-ui,
     'Geeza Pro',
     'Noto Sans Arabic',
@@ -85,7 +86,8 @@ body {
 html:is([lang='en'], [lang='tg']) body {
   font-family:
     'Atkinson Hyperlegible Next', 'Atkinson fallback 1', 'Atkinson fallback 2',
-    'Atkinson Hyperlegible', system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    'Atkinson fallback 3', 'Atkinson fallback 4', 'Atkinson Hyperlegible', system-ui, 'Segoe UI',
+    Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.6;
 }
 /* (cr-2, D19, DS-8) Arabic: the Persian file draws the letters, the English one the Latin digits
@@ -93,10 +95,12 @@ html:is([lang='en'], [lang='tg']) body {
 html[lang='ar'] body {
   font-family:
     'Vazirmatn', 'Atkinson Hyperlegible Next', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2',
-    system-ui, 'Geeza Pro', 'Noto Sans Arabic', Tahoma, sans-serif;
+    'Vazirmatn fallback 3', system-ui, 'Geeza Pro', 'Noto Sans Arabic', Tahoma, sans-serif;
 }
 html[lang='tg'] body {
-  font-family: 'Noto Sans', system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family:
+    'Noto Sans', 'Noto fallback 1', 'Noto fallback 2', system-ui, 'Segoe UI', Roboto, Helvetica,
+    Arial, sans-serif;
 }
 ::selection {
   background: var(--leaf-wash);

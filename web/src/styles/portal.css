@@ -312,7 +312,9 @@
   letter-spacing: inherit;
 }
 html[lang='fa'] .otp dd .code {
-  font-family: 'Vazirmatn', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2', system-ui, sans-serif;
+  font-family:
+    'Vazirmatn', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2', 'Vazirmatn fallback 3', system-ui,
+    sans-serif;
 }
 .slip-only {
   display: none;

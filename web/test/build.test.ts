@@ -75,6 +75,20 @@ describe('static build', () => {
     const fallbacks = faces.filter((f) => f.includes('fallback'))
     expect(fallbacks.length).toBeGreaterThanOrEqual(4)
     for (const face of fallbacks) expect(face).toMatch(/size-adjust:[\d.]+%;ascent-override/)
+    // (cr-11-T18) every family has one on Linux and on Android, and the page's stack names it
+    for (const family of ['Vazirmatn', 'Atkinson', 'Noto'])
+      for (const local of ['Liberation Sans', 'Roboto'])
+        expect(
+          fallbacks.some((f) => {
+            const name = /font-family:"([^"]+)"/.exec(f)?.[1] ?? ''
+            return (
+              name.startsWith(`${family} fallback`) &&
+              f.includes(`local("${local}")`) &&
+              result.css.public.split(name).length > 3
+            )
+          }),
+          `${family}: ${local}`,
+        ).toBe(true)
   })
 
   it('architecture section 3.2: assets are fingerprinted and text files have Brotli and gzip copies', () => {
