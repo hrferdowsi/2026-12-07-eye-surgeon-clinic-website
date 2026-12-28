@@ -48,6 +48,7 @@ import { readForm } from './http/body.js'
 import { registerBooking } from './http/booking.js'
 import { registerCheck } from './http/check.js'
 import { registerPreferences } from './http/preferences.js'
+import { registerRoot } from './http/root.js'
 import { consoleSink, errorFields, logger, threshold, type Log, type Sink } from './http/log.js'
 import { silentNotify, type Notify } from './http/notify.js'
 import { registerRequests } from './http/request.js'
@@ -127,6 +128,11 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerSignUp(routes)
   registerStaff(routes)
   registerPreferences(routes)
+  // cr-11-T118: a build from before it names no `homes`, and `/` is then answered as a built file.
+  // The tech lead removes this condition when both are merged.
+  if (deps.manifest.homes !== undefined) {
+    registerRoot(routes, deps.manifest.homes, deps.manifest.publicDir)
+  }
   deps.extend?.(routes)
 
   // Outside production without CLIENT_HASH_KEY, one random key for this isolate (as the Node
