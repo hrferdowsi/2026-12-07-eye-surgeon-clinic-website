@@ -135,7 +135,13 @@ describe('the account (BA-152, MK-78, DS-176)', () => {
         'leading',
         ' best',
       ],
-      ar: ['المناصب', 'بضعة أسطر عنه', 'ما يجريه من عمليات', 'أين يستقبل المرضى', 'الأفضل'],
+      ar: [
+        'المناصب',
+        'بضعة أسطر عنه',
+        'ما \u064Aجر\u064Aه من عمل\u064Aات',
+        'أ\u064Aن \u064Aستقبل المرضى',
+        'الأفضل',
+      ],
       tg: [
         'Вазифаҳо',
         'Чанд сатр дар бораи ӯ',
@@ -245,7 +251,7 @@ describe('his years in medicine (BA-153, MK-97)', () => {
           {
             fa: `بیش از ${n} سال`,
             en: `more than ${n} years`,
-            ar: `أكثر من ${n} عام`,
+            ar: `أ\u0643ثر من ${n} عام`,
             tg: `беш аз ${n} сол`,
           }[lang],
         )
@@ -255,7 +261,12 @@ describe('his years in medicine (BA-153, MK-97)', () => {
   })
 
   it('the first paragraph opens with his standing as a surgeon', () => {
-    const opens = { fa: 'جراح چشم', en: 'is an eye surgeon', ar: 'جرّاح عيون', tg: 'ҷарроҳи чашм' }
+    const opens = {
+      fa: 'جراح چشم',
+      en: 'is an eye surgeon',
+      ar: 'جرّاح ع\u064Aون',
+      tg: 'ҷарроҳи чашм',
+    }
     for (const lang of LANGS) {
       const [first = ''] = (sample.doctor.account.lead?.[lang] ?? '').split('. ')
       expect(first).toContain(opens[lang])
@@ -282,7 +293,7 @@ describe('the built page', () => {
       const html = readFileSync(join(dir, 'public', paths.about(lang), 'index.html'), 'utf8')
       const words = html.replace(/<style>[\s\S]*?<\/style>/, '').replace(/<svg[\s\S]*?<\/svg>/g, '')
       for (const n of [...anyDigits(1979), ...anyDigits(1358)]) expect(words, lang).not.toContain(n)
-      expect(words).not.toMatch(/بیست‌ساله|twenty|عشرين|бистсола/i)
+      expect(words).not.toMatch(/بیست‌ساله|twenty|عشر\u064Aن|бистсола/i)
       const n = digits('50', lang)
       expect(/<meta name="description" content="([^"]*)"/.exec(html)?.[1], lang).toContain(n)
       expect(/<meta property="og:description" content="([^"]*)"/.exec(html)?.[1], lang).toContain(n)
@@ -292,7 +303,10 @@ describe('the built page', () => {
   })
 
   it('MK-97, MK-78: marketing’s title and description, 160 characters or less with the office line', () => {
-    const title = { ar: 'جرّاح عيون في طهران، إيران', tg: 'Ҷарроҳи чашм дар Теҳрон, Эрон' }
+    const title = {
+      ar: 'جرّاح ع\u064Aون ف\u064A طهران، إ\u064Aران',
+      tg: 'Ҷарроҳи чашм дар Теҳрон, Эрон',
+    }
     for (const lang of LANGS) {
       const html = readFileSync(join(dir, 'public', paths.about(lang), 'index.html'), 'utf8')
       const description = /<meta name="description" content="([^"]*)"/.exec(html)?.[1] ?? ''

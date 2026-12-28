@@ -21,7 +21,7 @@
     const empty = pop.firstElementChild
     let at = -1
     let last = 0
-    let pausedUntil = 0
+    let pausedUntil = 0 // performance.now(), never the visitor's clock
     let asking, timer, saying
 
     const attrs = {
@@ -37,7 +37,10 @@
       clearTimeout(saying)
       live.textContent = ''
       if (text)
-        saying = setTimeout(() => (live.textContent = text), Math.max(0, last + 400 - Date.now()))
+        saying = setTimeout(
+          () => (live.textContent = text),
+          Math.max(0, last + 400 - performance.now()),
+        )
     }
     const mark = (i) => {
       at = i
@@ -123,7 +126,7 @@
           piece = new DOMParser()
             .parseFromString(await res.text(), 'text/html')
             .querySelector('[data-suggest]')
-        if (paused && asking === mine) pausedUntil = Date.now() + 60000
+        if (paused && asking === mine) pausedUntil = performance.now() + 60000
       } catch {
         // No connection, or no answer in three seconds.
       }
@@ -136,7 +139,7 @@
     }
     const typed = () => {
       stop()
-      last = Date.now()
+      last = performance.now()
       say('')
       mark(-1)
       clear.hidden = input.value === ''

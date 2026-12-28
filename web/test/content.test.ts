@@ -146,7 +146,8 @@ describe('content loader', () => {
         expect(resolveLink(href, lang, config)).toEqual({ href: `/en${href}`, lang: 'en' })
     edit(
       abroad('ar'),
-      (s) => `${s}\n[طلب (بالإنجليزية)](/request/) [مدن (بالإنجليزية)](/other-cities/)\n`,
+      (s) =>
+        `${s}\n[طلب (بالإنجل\u064Aز\u064Aة)](/request/) [مدن (بالإنجل\u064Aز\u064Aة)](/other-cities/)\n`,
     )
     edit(abroad('tg'), (s) => `${s}\n[Дархост](/request/)\n`)
     const message = failure()

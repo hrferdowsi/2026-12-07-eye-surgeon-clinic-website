@@ -45,7 +45,9 @@ describe('cr-11-T119: the optional group', () => {
       'Optional: patient number, email, note and more',
       'You can leave this closed and still book.',
     ])
-    expect(line('ar')[0]).toBe('اختياري: البريد الإلكتروني، ملاحظة وغيرها')
+    expect(line('ar')[0]).toBe(
+      'اخت\u064Aار\u064A: البر\u064Aد الإل\u0643ترون\u064A، ملاحظة وغ\u064Aرها',
+    )
     expect(line('tg')[0]).toBe('Ихтиёрӣ: почтаи электронӣ, эзоҳ ва ғайра')
   })
 })
