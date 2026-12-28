@@ -1,28 +1,65 @@
 // Tajik strings of the dynamic pages (cr-2-T6). Words: content/ui-ar-tg.md, "Booking, request,
 // check and abroad form". Machine-written: under the native-speaker review gate with tg.ts.
 // The call request's own strings are "Not used" (R43, manager decision 5) and are not here.
-import type { KeyFormsDict } from './forms-types.js'
+import type { KeyFormsDict, NameErrors } from './forms-types.js'
+import { phoneErrors, phoneWords } from './phone.js'
 
 /** MK-14: the example number in the visitor's likely form (Tajikistan), a dummy number. */
-export const PHONE_EXAMPLE_TG = '+992 90 000 1234'
 
-const name = {
-  required: 'Номи беморро нависед.',
-  too_short: 'Ному насаби пурраи беморро нависед.',
-  too_long: 'Ном аз 80 аломат дарозтар аст.',
+/** content/messages.md, "The phone field in three parts"; `whole` and `mobile` are not among its
+ *  rows (cr-11-T17). */
+const phone = phoneWords({
+  legend: 'Рақами телефон',
+  labels: ['Кишвар', 'Рамзи кишвар', 'Рақам'],
+  iran: 'Масалан 0912 000 1234',
+  elsewhere: 'Рақамро бе рамзи кишвар нависед.',
+  choose: 'Интихоб кунед',
+  other: 'Кишвари дигар',
+  sep: ', ',
+  digits: 'Танҳо рақам.',
+  noCode: 'Рамзи кишварро нависед, масалан 98.',
+  country: 'Кишварро интихоб кунед.',
+  noNumber: 'Рақамро нависед.',
+  whole: 'Рақамро пурра нависед.',
+  mobile: 'Рақами телефони мобилиро пурра нависед.',
+  unknown: 'Мо ин рамзи кишварро намешиносем. Онро санҷед ё ба кабинет занг занед: {phone}',
+  mismatch: 'Кишвар ва рамзи кишвар ба ҳам мувофиқ нестанд. Ҳардуро санҷед.',
+})
+
+/** (cr-11-T16) content/messages.md, "Names (cr-11-3)"; the length is not among its rows. */
+export const names: NameErrors = {
+  first: {
+    required: 'Номро нависед.',
+    chars: 'Номро бо ҳарфҳои лотинӣ ё форсӣ нависед, бе рақам ва аломат.',
+    too_long: 'Ном аз 40 ҳарф дарозтар аст.',
+  },
+  last: {
+    required: 'Насабро нависед.',
+    chars: 'Номро бо ҳарфҳои лотинӣ ё форсӣ нависед, бе рақам ва аломат.',
+    script: 'Ном ва насабро бо як навъи ҳарф нависед, ҳар ду лотинӣ ё ҳар ду форсӣ.',
+    too_long: 'Насаб аз 40 ҳарф дарозтар аст.',
+  },
 }
 const reason = {
   required: 'Сабаби қабулро интихоб кунед.',
   invalid: 'Сабаби қабулро интихоб кунед.',
 }
+const email = {
+  invalid: 'Суроғаи почтаро пурра нависед, мисли name@example.com.',
+  too_long: 'Суроғаи почтаро пурра нависед, мисли name@example.com.',
+}
 const note = { too_long: 'Эзоҳ аз 300 аломат дарозтар аст.' }
-const telLine = `Рақами пурраи телефонро бо + ва рамзи кишвар нависед, масалан ${PHONE_EXAMPLE_TG}.`
-const tel = { required: telLine, invalid: telLine }
 const consent = (what: string) => ({
   required: `${what} бояд ба тарзи нигоҳ доштани маълумоти худ розӣ шавед.`,
 })
 
 export const formsTg: KeyFormsDict = {
+  phone,
+  person: {
+    patient: ['Номи бемор', 'Насаби бемор'],
+    own: ['Ном', 'Насаб'],
+    hint: 'Бо ҳарфҳои лотинӣ, мисли шиноснома, ё бо ҳарфҳои форсӣ.',
+  },
   booking: {
     title: 'Сабт ба қабул',
     heading: 'Сабт ба қабули кабинет',
@@ -50,9 +87,7 @@ export const formsTg: KeyFormsDict = {
     detailsHeading: 'Маълумоти бемор',
     yourTime: 'Вақти шумо:',
     changeTime: 'Иваз кардани вақт',
-    name: 'Ному насаби пурраи бемор',
-    mobile: 'Рақами телефони мобилӣ',
-    mobileHint: `Бо + ва рамзи кишвари худ оғоз кунед, масалан ${PHONE_EXAMPLE_TG}. Кабинет танҳо дар ҳолати тағйир ёфтани вақт ба ин рақам занг мезанад.`,
+    mobileMore: 'Кабинет танҳо дар ҳолати тағйир ёфтани вақт ба ин рақам занг мезанад.',
     child: 'Оё қабул барои кӯдак аст?',
     yes: 'Ҳа',
     no: 'Не',
@@ -60,6 +95,9 @@ export const formsTg: KeyFormsDict = {
     ageHint: 'Бо сол. Барои кӯдаки то яксола 0 нависед.',
     reason: 'Сабаби қабул',
     reasonOther: 'Чизи дигар ё боварӣ надорам',
+    email: 'Почтаи электронӣ',
+    emailHint:
+      'Кабинет бо он метавонад саҳифаи беморро барои шумо созад. Тасдиқи сабт бо почтаи электронӣ фиристода намешавад.',
     note: 'Эзоҳ',
     optional: '(ихтиёрӣ)',
     noteMax: 'То 300 аломат',
@@ -151,9 +189,7 @@ export const formsTg: KeyFormsDict = {
     otherCountry: 'Кишвари дигар',
     whichCountry: 'Кадом кишвар?',
     ifNotListed: '(агар дар рӯйхат набошад)',
-    phone: 'Рақами телефон бо рамзи кишвар',
-    phoneHint: `Бо + ва рамзи кишвари худ оғоз кунед, масалан ${PHONE_EXAMPLE_TG}.`,
-    phoneHintCall: `Бо + ва рамзи кишвари худ оғоз кунед, масалан ${PHONE_EXAMPLE_TG}. Кабинет бо занги телефонӣ ба ин рақам бо шумо тамос мегирад.`,
+    phoneMore: 'Кабинет бо занги телефонӣ ба ин рақам бо шумо тамос мегирад.',
     via: 'Кабинет бо шумо чӣ тавр тамос гирад?',
     ways: { call: 'Занги телефонӣ', whatsapp: 'WhatsApp', email: 'Почтаи электронӣ' },
     email: 'Суроғаи почтаи электронӣ',
@@ -177,17 +213,25 @@ export const formsTg: KeyFormsDict = {
   errors: {
     booking: {
       slot: { required: 'Вақтро интихоб кунед.', invalid: 'Вақтро интихоб кунед.' },
-      name,
-      tel,
+      ...names,
+      ...phoneErrors(phone, true),
       child: { required: 'Нишон диҳед, ки оё қабул барои кӯдак аст.' },
       age: { required: 'Синни кӯдакро бо сол нависед.', invalid: 'Синни кӯдакро бо сол нависед.' },
       reason,
+      email,
       note,
       consent: consent('Барои сабт'),
     },
-    request: { name, tel, reason, note, consent: consent('Барои фиристодани дархост') },
+    request: {
+      ...names,
+      ...phoneErrors(phone),
+      reason,
+      email,
+      note,
+      consent: consent('Барои фиристодани дархост'),
+    },
     abroad: {
-      name,
+      ...names,
       country: {
         required: 'Кишвари зисти худро интихоб кунед.',
         invalid: 'Кишвари зисти худро интихоб кунед.',
@@ -197,7 +241,7 @@ export const formsTg: KeyFormsDict = {
         too_short: 'Номи пурраи кишварро нависед.',
         too_long: 'Номи кишвар аз 60 аломат дарозтар аст.',
       },
-      tel,
+      ...phoneErrors(phone, true),
       via: {
         required: 'Интихоб кунед, ки кабинет бо шумо чӣ тавр тамос гирад.',
         invalid: 'Интихоб кунед, ки кабинет бо шумо чӣ тавр тамос гирад.',
@@ -212,8 +256,9 @@ export const formsTg: KeyFormsDict = {
     },
     check: {
       ref: { required: 'Рақами сабтро нависед.', invalid: 'Рақами сабт ҳашт рақам дорад.' },
-      tel,
+      ...phoneErrors(phone),
     },
+    signup: { ...names, ...phoneErrors(phone, true) },
   },
   fieldFallback: 'Ин майдонро боз санҷед.',
   errorPage: {

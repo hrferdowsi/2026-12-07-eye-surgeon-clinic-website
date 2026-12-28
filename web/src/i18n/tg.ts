@@ -7,7 +7,7 @@ import type { MapLabels } from '../components/map.js'
 import { formsTg } from './forms-tg.js'
 import type { PlacesDict } from './places.js'
 import type { KeyReadingDict } from './reading.js'
-import type { KeyDict, PageText } from './types.js'
+import type { KeyDict, PageText, DushanbeWords } from './types.js'
 
 /** (cr-2, D18) What the visible text of a link to a page that exists only in English ends with
  *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
@@ -36,7 +36,7 @@ export const readingTg: KeyReadingDict = {
   toc: 'Дар ин саҳифа',
   visitHeading: 'Ба муоина сабт шавед',
   visitLead:
-    'Вақт барои шумо нигоҳ дошта мешавад. Кабинет танҳо дар ҳолати тағйир ёфтани он занг мезанад.',
+    'Рӯз ва соатро интихоб кунед, қабули шумо дарҳол сабт мешавад. Кабинет танҳо дар сурате занг мезанад, ки вақт бояд тағйир ёбад.',
   phone: 'Телефон:',
   asideArea: 'Сабт',
   areaTopics: () => 'Саҳифаҳо дар ин мавзӯъ (бо забони англисӣ)',
@@ -46,9 +46,18 @@ export const readingTg: KeyReadingDict = {
   utcOffset: '(UTC+3:30)',
 }
 
-export const tg: KeyDict = {
+export const tg: KeyDict & { dushanbe: DushanbeWords } = {
   dir: 'ltr',
   listSep: ', ',
+  cant: {
+    ask: 'Вақти мувофиқ наёфтед?',
+    ways: 'Ба кабинет занг занед ё саволи худро ба кабинет фиристед.',
+    callOnly: 'Ба кабинет занг занед.',
+    optometrist: 'Ҳоло барои оптометрист вақти холӣ нест. Ба кабинет занг занед.',
+    call: 'Ба кабинет занг занед:',
+    hours: 'Вақти кори кабинет:',
+    go: 'Саволи худро ба кабинет фиристед',
+  },
   messageKind: {
     information: 'Маълумот:',
     success: 'Иҷро шуд:',
@@ -103,9 +112,10 @@ export const tg: KeyDict = {
   home: {
     portraitAlt: (name) => `${name} дар боғ, дар назди баргҳои сурхи тирамоҳ`,
     areasHeading: 'Соҳаҳои табобат',
-    bookHeading: 'Ба қабули кабинет аз ҳамин ҷо сабт шавед',
+    bookHeading: 'Онлайн ба қабул сабт шавед',
+    bookHours: 'Вақти кори кабинет:',
     bookLead:
-      'Вақт барои шумо нигоҳ дошта мешавад. Кабинет танҳо дар ҳолати тағйир ёфтани он занг мезанад.',
+      'Рӯз ва соатро интихоб кунед, қабули шумо дарҳол сабт мешавад. Кабинет танҳо дар сурате занг мезанад, ки вақт бояд тағйир ёбад.',
     aboutHeading: 'Дар бораи духтур',
     theatreAlt: (name) => `${name} бо кулоҳ, ниқоб ва айнак, ҳангоми ҷарроҳӣ`,
     alsoWritten: (spellings) => `Ном инчунин чунин навишта мешавад: ${spellings}`,

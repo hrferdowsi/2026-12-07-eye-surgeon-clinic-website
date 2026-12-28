@@ -7,7 +7,7 @@ import type { MapLabels } from '../components/map.js'
 import { formsAr } from './forms-ar.js'
 import type { PlacesDict } from './places.js'
 import type { KeyReadingDict } from './reading.js'
-import type { KeyDict, PageText } from './types.js'
+import type { KeyDict, PageText, DushanbeWords } from './types.js'
 
 /** (cr-2, D18) What the visible text of a link to a page that exists only in English ends with
  *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
@@ -35,7 +35,8 @@ export const readingAr: KeyReadingDict = {
   home: 'الرئيسية',
   toc: 'في هذه الصفحة',
   visitHeading: 'احجز موعدًا للفحص',
-  visitLead: 'يُحجز الوقت لك. لا تتصل العيادة إلا إذا اضطرت إلى تغييره.',
+  visitLead:
+    'اختر اليوم والساعة ويُثبَّت موعدك فورًا. لا تتصل بك العيادة إلا إذا اضطرت إلى تغيير الموعد.',
   phone: 'الهاتف:',
   asideArea: 'الحجز',
   areaTopics: () => 'صفحات عن هذا الموضوع (بالإنجليزية)',
@@ -45,9 +46,18 @@ export const readingAr: KeyReadingDict = {
   utcOffset: '(UTC+3:30)',
 }
 
-export const ar: KeyDict = {
+export const ar: KeyDict & { dushanbe: DushanbeWords } = {
   dir: 'rtl',
   listSep: '، ',
+  cant: {
+    ask: 'لم تجد وقتًا يناسبك؟',
+    ways: 'اتصل بالعيادة، أو أرسل إليها سؤالك.',
+    callOnly: 'اتصل بالعيادة.',
+    optometrist: 'لا يوجد حاليًا وقت متاح لدى أخصائي البصريات. اتصل بالعيادة.',
+    call: 'اتصل بالعيادة:',
+    hours: 'مواعيد العيادة:',
+    go: 'أرسل سؤالك إلى العيادة',
+  },
   messageKind: {
     information: 'للعلم:',
     success: 'تم:',
@@ -101,8 +111,10 @@ export const ar: KeyDict = {
   home: {
     portraitAlt: (name) => `${name} في حديقة، بجانب أوراق خريفية حمراء`,
     areasHeading: 'مجالات الاختصاص',
-    bookHeading: 'احجز موعدًا في العيادة من هنا',
-    bookLead: 'يُحجز الوقت لك. لا تتصل العيادة إلا إذا اضطرت إلى تغييره.',
+    bookHeading: 'احجز موعدك عبر الإنترنت',
+    bookHours: 'مواعيد العيادة:',
+    bookLead:
+      'اختر اليوم والساعة ويُثبَّت موعدك فورًا. لا تتصل بك العيادة إلا إذا اضطرت إلى تغيير الموعد.',
     aboutHeading: 'عن الطبيب',
     theatreAlt: (name) => `${name} بقبعة الجراحة والكمامة والنظارة، أثناء عملية`,
     alsoWritten: (spellings) => `يُكتب الاسم أيضًا: ${spellings}`,
@@ -203,4 +215,13 @@ export const pageTextAr: PageText = {
   officeDescription: (name) =>
     `العنوان والهاتف والأيام والساعات والخريطة والطريق إلى عيادة ${name}.`,
   clinicName: (name) => `عيادة ${name}`,
+}
+
+/** (cr-11-T17; content-and-config.md, "Country names"; manager's decision 31) The everyday names of
+ *  four countries, in place of the platform's long forms, wherever a country is named. */
+export const countryNamesAr: Readonly<Record<string, string>> = {
+  SA: 'السعودية',
+  AE: 'الإمارات',
+  HK: 'هونغ كونغ',
+  MO: 'ماكاو',
 }

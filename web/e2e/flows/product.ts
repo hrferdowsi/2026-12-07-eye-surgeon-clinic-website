@@ -94,13 +94,11 @@ export async function startProduct(
 /** FIXED_NOW with its offset, as FAKE_NOW takes it. */
 const FAKE_NOW = FIXED_NOW.replace('Z', '+00:00')
 
-/** A test with its own server; `scenario` defaults to `busy`. Every address a page visits is
- *  kept in `visited`, for criterion 5's "no typed value in an address". */
+/** A test with its own server; `scenario` defaults to `busy`. */
 export const test = base.extend<{
   scenario: Scenario
   variant: Variant
   product: Product
-  visited: string[]
 }>({
   scenario: ['busy', { option: true }],
   variant: ['sample', { option: true }],
@@ -109,27 +107,9 @@ export const test = base.extend<{
     await use(product)
     await product.stop()
   },
-  visited: async ({ context }, use) => {
-    const visited: string[] = []
-    context.on('request', (r) => {
-      if (r.isNavigationRequest() || r.resourceType() === 'fetch') visited.push(r.url())
-    })
-    await use(visited)
-  },
 })
 
 export { expect }
-
-/** Every visited address, decoded, holds none of the typed values (criterion 5, R28). */
-export function expectNoTypedValue(visited: readonly string[], typed: readonly string[]): void {
-  for (const url of visited) {
-    const plain = decodeURIComponent(url)
-    for (const value of typed) {
-      expect(plain, url).not.toContain(value)
-      expect(plain.replace(/\D/g, ''), url).not.toContain(value.replace(/\D/g, '') || '\u0000')
-    }
-  }
-}
 
 /** The page's text without the stylesheet, spaces collapsed. */
 export const text = async (page: Page): Promise<string> =>

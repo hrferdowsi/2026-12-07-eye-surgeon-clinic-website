@@ -1,8 +1,7 @@
-// (cr-8-T20) The public booking page's cr-8 parts in a browser, from the gallery: DS-70 (at 360 by
-// 640 px in the real fonts "Choose this time" ends inside the first screen, fa and en; the
-// sign-in link comes before it in Tab order), M2 with script on and off, R92 (the referrer's
-// name follows "another doctor or optometrist sent me"), DS-71 (the routine reason puts the
-// optometrist's notice in place of the button, entries kept), no sideways scroll at 320 and 360
+// (cr-8-T20) The public booking page's cr-8 parts in a browser, from the gallery: DS-70 (the
+// sign-in link comes before "Choose this time" in Tab order; since cr-11, DS-106, whom to see
+// stands first, so what the first screen of 360 by 640 px shows is whom to see), M2 with script on and off, R92 (the referrer's
+// name follows "another doctor or optometrist sent me"), no sideways scroll at 320 and 360
 // px with 200% text.
 import { expect, test, type Page } from '@playwright/test'
 import { baseUrl } from './support/env.js'
@@ -19,7 +18,7 @@ const requiredIn = (page: Page) =>
     return [...new Set(names)].sort()
   })
 
-test('cr-8-T20, DS-70: at 360 by 640 the "Choose this time" button ends inside the first screen (real fonts), after the sign-in link', async ({
+test('cr-8-T20, DS-70, cr-11 DS-106: at 360 by 640 whom to see ends inside the first screen (real fonts); "Choose this time" comes after the sign-in link', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 })
@@ -38,7 +37,10 @@ test('cr-8-T20, DS-70: at 360 by 640 the "Choose this time" button ends inside t
       type: 'DS-70',
       description: `${lang}: "Choose this time" ends at ${String(Math.round(bottom))} px`,
     })
-    expect(bottom).toBeLessThanOrEqual(640)
+    const whom = await page
+      .locator('.who')
+      .evaluate((el) => el.getBoundingClientRect().bottom + scrollY)
+    expect(whom).toBeLessThanOrEqual(640)
     // The sign-in link is reached by Tab before the button.
     const link = page.locator('.known a')
     const order = await page.evaluate(() => {
@@ -51,12 +53,20 @@ test('cr-8-T20, DS-70: at 360 by 640 the "Choose this time" button ends inside t
   }
 })
 
-test('cr-8-T20, M2, R92, DS-71: with script on, the required inputs are unchanged; the name and the routine notice follow the choices', async ({
+test('cr-8-T20, M2, R92: with script on, the required inputs are unchanged; the name follows the choice', async ({
   page,
 }) => {
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'booking'))
-    expect(await requiredIn(page)).toEqual(['child', 'consent', 'name', 'reason', 'tel'])
+    expect(await requiredIn(page)).toEqual([
+      'child',
+      'consent',
+      'first',
+      'last',
+      'reason',
+      'tel',
+      'tel_cc',
+    ])
     await page.locator('input[name=slot]').first().check({ force: true })
     await page.locator('[data-continue]').click()
     await expect(page.locator('#details')).toBeVisible()
@@ -64,31 +74,26 @@ test('cr-8-T20, M2, R92, DS-71: with script on, the required inputs are unchange
     await expect(page.locator('[data-ref]')).toBeHidden()
     await page.locator('select[name=source]').selectOption('doctor')
     await expect(page.locator('[data-ref]')).toBeVisible()
-    // DS-71: the routine reason replaces the button with the notice; typed entries stay.
-    await page.locator('form.booking input[name=name]').fill('Sample')
-    await page.locator('form.booking input[name=reason][value=routine]').check()
-    await expect(page.locator('[data-routine]')).toBeVisible()
-    await expect(page.locator('[data-submit]')).toBeHidden()
-    await expect(page.locator('form.booking input[name=name]')).toHaveValue('Sample')
-    await page.locator('form.booking input[name=reason][value=other]').check()
-    await expect(page.locator('[data-routine]')).toBeHidden()
-    await expect(page.locator('[data-submit]')).toBeVisible()
   }
 })
 
-test('cr-8-T20, M2, R92: with script off, the name field is shown and the required inputs are unchanged; state 17 is the server’s answer', async ({
+test('cr-8-T20, M2, R92: with script off, the name field is shown and the required inputs are unchanged', async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
   const page = await context.newPage()
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'booking'))
-    expect(await requiredIn(page)).toEqual(['child', 'consent', 'name', 'reason', 'tel'])
+    expect(await requiredIn(page)).toEqual([
+      'child',
+      'consent',
+      'first',
+      'last',
+      'reason',
+      'tel',
+      'tel_cc',
+    ])
     await expect(page.locator('[data-ref]')).toBeVisible()
-    await expect(page.locator('[data-routine]')).toBeHidden()
-    await page.goto(gallery(lang, 'booking-routine-refused'))
-    await expect(page.locator('[data-routine] .routine')).toBeVisible()
-    await expect(page.locator('[data-submit]')).toBeHidden()
   }
   await context.close()
 })
@@ -103,9 +108,11 @@ for (const width of [320, 360])
       for (const id of [
         'booking',
         'booking-routine-refused',
-        'booking-routine-refused-phone',
         'booking-routine',
         'booking-routine-phone',
+        'booking-routine-none',
+        'request',
+        'request-optometrist',
       ]) {
         await page.goto(gallery(lang, id))
         await page.evaluate(() => {

@@ -41,7 +41,7 @@ test('cr-8-T15b, R54, BA-43: the password form opens by keyboard; "checked=yes" 
   expect(sent[1]).toContain('csrf=')
 })
 
-test('cr-8-T15b, S48: with script off, "Correct the details" opens by keyboard and shows the filled form', async ({
+test('cr-8-T15b, S48: with script off, "Edit details" opens by keyboard and shows the filled form', async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false })
@@ -49,7 +49,7 @@ test('cr-8-T15b, S48: with script off, "Correct the details" opens by keyboard a
   try {
     for (const [lang, edit, first] of [
       ['fa', 'اصلاح مشخصات', 'نام'],
-      ['en', 'Correct the details', 'First name'],
+      ['en', 'Edit details', 'First name'],
     ] as const) {
       await page.goto(gallery(lang, 'record-details'))
       const field = page.getByLabel(first, { exact: true })

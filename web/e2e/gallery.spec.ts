@@ -3,7 +3,9 @@
 import { expect, test } from '@playwright/test'
 import { BODIES, testConfig } from '@clinic/shared/fixtures'
 import { galleryStates } from '../dist/fixtures/states.js'
+import { PERSON } from '../dist/fixtures/states.js'
 import { baseUrl } from './support/env.js'
+import { fillName } from './support/fill.js'
 import { shortAtEnd } from './support/motion.js'
 import { checkPage, settle } from './support/page-check.js'
 
@@ -105,7 +107,7 @@ for (const lang of ['fa', 'en'] as const) {
     const value = await slot.getAttribute('value')
     await page.locator('label.slot').nth(2).click()
     await expect(slot).toBeChecked()
-    await page.locator('#b-name').fill(BODIES.booking.name)
+    await fillName(page, 'b', PERSON.fa)
     await page.locator('#b-tel').fill(BODIES.booking.tel)
     await page.locator('input[name="child"][value="no"]').check()
     await page.locator('input[name="reason"]').first().check()

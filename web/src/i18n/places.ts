@@ -88,10 +88,10 @@ const en: PlacesDict = {
   about: {
     roleLine: (role) => `${role}, Tehran, Iran.`,
     alsoWritten: 'Also written:',
-    posts: 'Posts',
+    posts: 'Positions',
     training: 'Training',
     note: 'A few lines about him',
-    operates: 'What he operates on',
+    operates: 'Operations he performs',
     sees: 'Where he sees patients',
     seesLine: (city, hours) =>
       `His office is in ${city}, open on ${hours}. Operations are done in hospital.`,

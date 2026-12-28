@@ -52,7 +52,7 @@ const workerServer = {
     `npx --no-install wrangler dev --local --ip 127.0.0.1 --port ${port} --persist-to ${persist}` +
       ` --inspector-port ${inspectorPort}` +
       ` --var ENVIRONMENT:development --var FAKE_NOW:${fakeNow}` +
-      ' --var DEV_CLIENT_HEADER:x-forwarded-for --var LOG_LEVEL:warn',
+      ' --var DEV_CLIENT_HEADER:x-forwarded-for --var DEV_COUNTRY_HEADER:x-test-country --var LOG_LEVEL:warn',
   ].join(' && '),
   cwd: '..',
   url: `http://127.0.0.1:${port}/healthz`,
@@ -69,7 +69,7 @@ const portalServer = {
     `npx --no-install wrangler dev --local --ip 127.0.0.1 --port ${cr8Port} --persist-to ${cr8Persist}` +
       ` --inspector-port ${String(Number(cr8Port) + 1)}` +
       ` --var ENVIRONMENT:development --var FAKE_NOW:${fakeNow}` +
-      ' --var DEV_CLIENT_HEADER:x-forwarded-for --var STAFF_PASSWORD_KEY:$STAFF_PASSWORD_KEY' +
+      ' --var DEV_CLIENT_HEADER:x-forwarded-for --var DEV_COUNTRY_HEADER:x-test-country --var STAFF_PASSWORD_KEY:$STAFF_PASSWORD_KEY' +
       ' --var LOG_LEVEL:warn',
   ].join(' && '),
   cwd: '..',

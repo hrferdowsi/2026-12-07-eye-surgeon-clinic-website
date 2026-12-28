@@ -6,10 +6,11 @@ import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
 import { Branch, Sketch } from '../components/drawings.js'
 import { DushanbePanel } from '../components/dushanbe.js'
-import { LanguagesLine, Phone } from '../components/footer.js'
+import { LanguagesLine, languagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
+import { CallTheOffice, secondAction } from '../components/cant-find.js'
 import {
   cityLine,
   formatPhone,
@@ -18,7 +19,7 @@ import {
   telHref,
   weekFromSaturday,
 } from '../format.js'
-import { coreDict, dict } from '../i18n/index.js'
+import { coreDict, dict, tellsOfDushanbe } from '../i18n/index.js'
 import { isCoreLang, keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 
@@ -147,7 +148,7 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
                 </li>
               ))}
             </ol>
-            <p>{hoursLine(config, lang)}</p>
+            <p>{`${t.home.bookHours} ${hoursLine(config, lang)}`}</p>
             <div className="btn-row">
               <a className="btn" href={paths.booking(lang)}>
                 <Icon name="calendar" />
@@ -156,30 +157,32 @@ function Booking({ ctx }: { ctx: PageContext }): ReactElement {
               </a>
             </div>
           </div>
-          {/* DS-18: Arabic and Tajik pages offer no call request (R43, manager decision 5), so
-              their band is one column. */}
-          {isCoreLang(lang) ? (
-            <div className="band__side stack">
-              <RequestRoute lang={lang} />
-            </div>
-          ) : null}
+          <CantFindASide ctx={ctx} />
         </div>
       </div>
     </section>
   )
 }
 
-function RequestRoute({ lang }: { lang: CoreLang }): ReactElement {
-  const t = coreDict(lang).home
+/** (cr-11-T84, cr-11-61; MK-85) The booking page's sentence, call link and second action, beside the
+ *  card; the hours are in the first column. In Arabic and Tajik the office's language is said. */
+function CantFindASide({ ctx }: { ctx: PageContext }): ReactElement {
+  const t = dict(ctx.lang).cant
+  const to = secondAction(ctx)
+  const spoken = languagesLine(ctx)
   return (
-    <>
-      <p>{t.requestLine}</p>
-      <div className="btn-row">
-        <a className="btn btn--line" href={`${paths.booking(lang)}#request`}>
-          {t.requestButton}
-        </a>
-      </div>
-    </>
+    <div className="band__side stack">
+      <p>{`${t.ask} ${to === null ? t.callOnly : t.ways}`}</p>
+      <CallTheOffice ctx={ctx} />
+      {spoken === null ? null : <p className="or__hours">{spoken}</p>}
+      {to === null ? null : (
+        <div className="btn-row">
+          <a className="btn btn--line" href={to}>
+            {t.go}
+          </a>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -334,7 +337,7 @@ function HomeSection({
     case 'areas':
       return <Areas ctx={ctx} />
     case 'dushanbe':
-      return <DushanbePanel ctx={ctx} />
+      return tellsOfDushanbe(ctx.lang) ? <DushanbePanel ctx={ctx} lang={ctx.lang} /> : null
     case 'abroad':
       return <Abroad ctx={ctx} follow={SECTIONS[ctx.lang].indexOf('abroad') === 1} />
     case 'booking':

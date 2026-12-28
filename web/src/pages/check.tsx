@@ -1,9 +1,16 @@
 // Check or cancel a booking (design-spec F6, state 11; R27; openapi.yaml /check/ and
 // /check/cancel/): the reference and the phone number together, the ticket with its state, the
 // cancel question asked once more, and the cancelled notice. Every answer is a POST's own page.
-import { paths, type CheckVM, type FormState, type TicketVM } from '@clinic/shared/core'
+import {
+  paths,
+  type CheckVM,
+  type FormState,
+  type PhoneOpensVM,
+  type TicketVM,
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { DangerNotice, ErrorSummary, TextField, type FormCtx } from '../components/form-parts.js'
+import { HiddenPhone, PhoneField, officePhone } from '../components/phone-field.js'
 import { LanguagesLine, Phone } from '../components/footer.js'
 import { slotLabel } from '../format-time.js'
 import { dict } from '../i18n/index.js'
@@ -15,13 +22,22 @@ import { Notice } from '../components/notice.js'
 function CheckForm({
   ctx,
   form,
+  opens,
 }: {
   ctx: DynamicContext
   form: FormState<'not_found' | 'limited'>
+  opens: PhoneOpensVM | undefined
 }): ReactElement {
-  const { lang } = ctx
+  const { lang, config } = ctx
   const t = dict(lang).forms.check
-  const f: FormCtx = { lang, form: 'check', prefix: 'c', values: form.values, errors: form.errors }
+  const f: FormCtx = {
+    lang,
+    form: 'check',
+    prefix: 'c',
+    values: form.values,
+    errors: form.errors,
+    phone: officePhone(config, lang),
+  }
   return (
     <form className="form" method="post" action={paths.check(lang)} noValidate>
       <ErrorSummary f={f} />
@@ -39,14 +55,7 @@ function CheckForm({
         autoComplete="off"
         className="input input--tel input--ref"
       />
-      <TextField
-        f={f}
-        field="tel"
-        label={t.tel}
-        kind="tel"
-        autoComplete="tel"
-        className="input input--tel"
-      />
+      <PhoneField f={f} config={config} opens={opens} legend={t.tel} />
       <div className="btn-row">
         <button className="btn" type="submit">
           {t.show}
@@ -62,7 +71,7 @@ function Pair({ form }: { form: FormState<never> }): ReactElement {
   return (
     <>
       <input type="hidden" name="ref" value={one(form.values.ref)} />
-      <input type="hidden" name="tel" value={one(form.values.tel)} />
+      <HiddenPhone values={form.values} />
     </>
   )
 }
@@ -126,7 +135,7 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
         <LanguagesLine ctx={ctx} />
       </p>
       <div className="stack-l check" data-form-region="check">
-        {vm.step === 'form' ? <CheckForm ctx={ctx} form={vm.form} /> : null}
+        {vm.step === 'form' ? <CheckForm ctx={ctx} form={vm.form} opens={vm.phoneCountry} /> : null}
         {vm.step === 'result' ? (
           <Result ctx={ctx} ticket={vm.ticket} canCancel={vm.canCancel} form={vm.form} />
         ) : null}

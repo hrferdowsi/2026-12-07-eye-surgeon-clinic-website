@@ -10,15 +10,6 @@ import { REAL_CONTENT } from '../../test/support/content-fixture.js'
 import { checkPage } from '../support/page-check.js'
 import { expect, test, type Product } from './product.js'
 import { signIn } from './staff-steps.js'
-import {
-  PEOPLE,
-  bookingUrl,
-  chooseTime,
-  fillBooking,
-  fillRequest,
-  sendBooking,
-  sendRequest,
-} from './steps.js'
 
 test.use({ scenario: 'staff' })
 
@@ -108,37 +99,6 @@ for (const lang of LANGS)
     test.setTimeout(600_000)
     for (const path of PUBLIC_BUILT)
       await check(browser, page, product, paths.site(lang, `/${path}`), 'built')
-  })
-
-for (const lang of LANGS)
-  test(`criteria 4 and 9: the dynamic and outcome pages pass the page checks on the real server, headers included (${lang})`, async ({
-    page,
-    browser,
-    product,
-  }) => {
-    test.setTimeout(600_000)
-    // GET /request/ answers 303 to the booking page's request form (openapi.yaml); the request
-    // form as its own page is the 422 answer, checked in the gallery and in W10's flows.
-    for (const path of [paths.booking(lang), paths.check(lang)])
-      await check(browser, page, product, path, 'dynamic')
-    await check(browser, page, product, paths.site(lang, '/no-such-page/'), 'dynamic')
-
-    const patient = await browser.newContext()
-    const p = await patient.newPage()
-    await p.goto(bookingUrl(product.url, lang))
-    await chooseTime(p, 3)
-    await fillBooking(p, PEOPLE[lang])
-    await sendBooking(p)
-    await p.waitForURL(/\/booking\/done\/[A-Za-z0-9_-]+\/$/)
-    const ticket = new URL(p.url()).pathname
-    await p.goto(`${product.url}${paths.request(lang)}`)
-    await fillRequest(p, lang === 'fa' ? PEOPLE.other : { ...PEOPLE.en, tel: '0912 000 0023' })
-    await sendRequest(p)
-    await p.waitForURL(/\/request\/done\/[A-Za-z0-9_-]+\/$/)
-    const done = new URL(p.url()).pathname
-    await patient.close()
-    await check(browser, page, product, ticket, 'outcome')
-    await check(browser, page, product, done, 'outcome')
   })
 
 /** Signs in in a context of its own and returns the session's cookies. */

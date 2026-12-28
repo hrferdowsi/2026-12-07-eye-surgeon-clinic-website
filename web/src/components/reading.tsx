@@ -13,6 +13,7 @@ import { Branch, Sketch, type Drawing } from './drawings.js'
 import { Icon } from './icons.js'
 import { InlineText } from './prose.js'
 import { Notice } from './notice.js'
+import { requestPath } from './whom.js'
 
 export interface Crumb {
   label: string
@@ -237,13 +238,14 @@ export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string 
         </a>
         {/* R43, manager decision 5: no call request on Arabic and Tajik pages. */}
         {isCoreLang(lang) ? (
-          <a className="btn btn--line" href={`${booking}#request`}>
+          <a className="btn btn--line" href={requestPath(lang)}>
             {coreDict(lang).reading.request}
           </a>
         ) : null}
       </div>
       <p className="visit__office">
-        <b>{t.officeLabel}</b> {`${cityLine(config, lang)}. ${hoursLine(config, lang)}.`}
+        <b>{t.officeLabel}</b>{' '}
+        {`${cityLine(config, lang)}. ${hoursLine(config, lang, 'full stop')}.`}
         <br />
         {`${t.reading.phone} `}
         <a href={telHref(config.office.phone)}>

@@ -26,7 +26,6 @@ const NOT_USED: Record<'ar' | 'tg', string[]> = {
   ar: ['اطلب اتصالًا', 'اترك رقمك'],
   tg: ['Дархости занг', 'Рақами худро гузоред'],
 }
-const EXAMPLE: Record<'ar' | 'tg', string> = { ar: '+964 770 000 1234', tg: '+992 90 000 1234' }
 const MONTHS = { ar: JALALI_MONTHS_AR, tg: JALALI_MONTHS_TG }
 
 for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
@@ -71,7 +70,7 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
   })
 
 for (const lang of ['ar', 'tg'] as const) {
-  test(`DS-23, MK-16, R43: the ${lang} booking page has no request form; under the week the abroad sentence and one button to the contact page; the legend says Tehran time; the call line ends with the office's language`, async ({
+  test(`DS-23, MK-16, R43: the ${lang} booking page has no request form (R43); under the week "Can't find a time" with one button to the form for patients abroad (DS-164, MK-85); the legend says Tehran time; the call line ends with the office's language`, async ({
     page,
   }) => {
     for (const id of ['booking', 'no-free-time', 'paused', 'taken', 'invalid', 'under-age']) {
@@ -79,11 +78,20 @@ for (const lang of ['ar', 'tg'] as const) {
       await expect(page.locator('#request, form[action*="/request/"]'), id).toHaveCount(0)
       const body = await page.evaluate(() => document.body.innerText)
       for (const words of NOT_USED[lang]) expect(body, id).not.toContain(words)
-      const route = page.locator('.or')
+      // With no free time at all the same content stands where the times were.
+      const route = page.locator(
+        id === 'no-free-time' || id === 'paused' ? 'main .stack:has(> .or__call)' : '.or',
+      )
       await expect(route, id).toHaveCount(1)
-      await expect(route.locator('p'), id).toHaveText(config.booking.abroad_pointer[lang])
-      await expect(route.locator('a'), id).toHaveAttribute('href', paths.abroad(lang))
-      await expect(page.locator('.call-line'), id).toContainText(config.office.languages_line[lang])
+      await expect(route.locator('a.btn'), id).toHaveAttribute(
+        'href',
+        `${paths.abroad(lang)}#h-form`,
+      )
+      await expect(route.locator('.or__tel'), id).toHaveAttribute(
+        'href',
+        `tel:${config.office.phone}`,
+      )
+      await expect(route, id).toContainText(config.office.languages_line[lang])
     }
     await settled(page, state(lang, 'booking'))
     await expect(page.locator('.legend')).toContainText('(UTC+3:30)')
@@ -94,15 +102,6 @@ for (const lang of ['ar', 'tg'] as const) {
     expect(Object.values(dict(lang).weekdays).some((d) => legend.toLowerCase().includes(d))).toBe(
       true,
     )
-  })
-
-  test(`MK-14, BA-11: the ${lang} booking phone hint shows ${EXAMPLE[lang]} reading left to right`, async ({
-    page,
-  }) => {
-    await settled(page, state(lang, 'booking'))
-    const bdi = page.locator('#b-tel-h bdi[dir="ltr"]')
-    await expect(bdi).toHaveCount(1)
-    expect(((await bdi.textContent()) ?? '').replace('‎', '')).toBe(EXAMPLE[lang])
   })
 
   test(`BA-13, DS-24, DS-22: the ${lang} ticket gives the Gregorian date and time with the Tehran-time label in bold, the Jalali date from the dictionary, the address once and the office's language after the number`, async ({

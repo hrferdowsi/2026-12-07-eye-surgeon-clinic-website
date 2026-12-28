@@ -14,9 +14,10 @@ import { Layout } from '../components/layout.js'
 import { coordinatesText, OfficeMap } from '../components/map.js'
 import { Picture } from '../components/picture.js'
 import { PageHead } from '../components/reading.js'
+import { requestPath } from '../components/whom.js'
 import { clock, officeDays } from '../format.js'
 import { dict } from '../i18n/index.js'
-import { keyAlternates } from '../i18n/langs.js'
+import { isCoreLang, keyAlternates } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
 import { EXAM } from '../images/manifest.js'
 
@@ -79,6 +80,12 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
           <Icon name="calendar" />
           {t.book}
         </a>
+        {/* (cr-11-T19, R23, DS-105) Persian and English only */}
+        {isCoreLang(lang) ? (
+          <a className="btn btn--line" href={requestPath(lang)}>
+            {t.cant.go}
+          </a>
+        ) : null}
       </div>
     </div>
   )
