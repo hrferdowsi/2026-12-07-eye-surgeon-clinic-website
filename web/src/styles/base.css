@@ -178,6 +178,17 @@ bdi {
   unicode-bidi: isolate;
   white-space: nowrap;
 }
+/* (cr-11-T7) Digits of one width make an English phone number a tenth wider: 310 px at 200% text,
+   more than a 320 px screen has. There, and only where the line is too short for the whole number,
+   it breaks between its groups; everywhere else it stays on one line. */
+@media (max-width: 22.49rem) {
+  :where(a, .small) > bdi[dir='ltr'] {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal;
+    text-decoration: inherit;
+  }
+}
 .sys {
   font-family: system-ui, sans-serif;
 }
