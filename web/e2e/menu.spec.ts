@@ -1,7 +1,7 @@
 // (cr-4-4, cr-4-T4) DS-35, the menu's behaviour, the user's bug cr-4-4 (the menu and the language
 // panel open together, overlapping). (a) A tap or click anywhere outside the panel closes it, with
 // JavaScript on and off. (b) Escape closes it and focus is on the menu button. (c) Tab past the
-// panel's last link, or Shift+Tab back past its first, closes it. (d) Pressing the button again
+// panel's last stop, or Shift+Tab back past its first, closes it. (d) Pressing the button again
 // closes it. (e) While it is open a dark scrim covers the rest of the page and nothing else in the
 // header opens. (f) Links in the closed menu are not Tab stops. At 360 and 1280 px, Persian and
 // English, on the home page and on an inner page; axe with the menu open.
@@ -18,6 +18,7 @@ const WIDTHS = [360, 1280] as const
 const MENU = 'header details.menu'
 const BUTTON = `${MENU} > summary`
 const LINKS = `${MENU} nav a`
+const WIDE = `${MENU} .mareas--wide`
 
 const isOpen = (page: Page) => page.locator(MENU).evaluate((d) => (d as HTMLDetailsElement).open)
 
@@ -126,9 +127,12 @@ for (const [lang, paths] of Object.entries(PAGES))
         await expect(button).toBeFocused()
         // (c) Tab past the last link.
         await page.keyboard.press('Enter')
-        const count = await page.locator(LINKS).count()
+        // (cr-11-T86, BA-120) The rendered links, then below 64rem the closed group's row.
+        const stops = page.locator(`${MENU} nav :is(a, summary):visible`)
+        const count = await stops.count()
+        expect(count).toBe(width < 1024 ? 9 : 8 + (await page.locator(`${WIDE} a`).count()))
         for (let i = 0; i < count; i++) await page.keyboard.press('Tab')
-        await expect(page.locator(LINKS).last()).toBeFocused()
+        await expect(stops.last()).toBeFocused()
         await page.keyboard.press('Tab')
         expect(await isOpen(page), '(c) Tab past the last link').toBe(false)
         expect(

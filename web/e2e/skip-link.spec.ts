@@ -14,7 +14,7 @@ const PAGES = [
 ] as const
 
 const CONTROLS = {
-  menu: '.top .menu summary',
+  menu: '.top .menu > summary',
   // (cr-10, DS-94, DS-97) in the header's row on the home page, in the strip above it elsewhere
   language: '.lang > summary',
   signin: '.top__signin',

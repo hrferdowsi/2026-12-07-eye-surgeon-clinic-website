@@ -37,7 +37,7 @@ for (const lang of ['ar', 'tg'] as const)
       await page.setViewportSize({ width, height: 640 })
       await page.goto(`${baseUrl('sample')}${paths.office(lang)}`)
       const rows = await page.evaluate(() => {
-        const boxes = ['.top .brand', '.top .menu summary'].map((s) => {
+        const boxes = ['.top .brand', '.top .menu > summary'].map((s) => {
           const el = document.querySelector(s)
           if (el === null) throw new Error(`no ${s}`)
           return el.getBoundingClientRect()

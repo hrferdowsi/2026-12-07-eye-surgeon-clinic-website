@@ -34,7 +34,7 @@
   font-size: 1rem;
 }
 @media (max-width: 29.99rem) {
-  .top:not(.top--over) .menu summary span {
+  .top:not(.top--over) .menu > summary span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -68,7 +68,7 @@
     white-space: normal;
   }
 }
-.menu summary {
+.menu > summary {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -85,10 +85,10 @@
 .menu {
   position: relative;
 }
-.menu summary {
+.menu > summary {
   list-style: none;
 }
-.menu summary::-webkit-details-marker {
+.menu > summary::-webkit-details-marker {
   display: none;
 }
 .menu__panel {
@@ -118,7 +118,7 @@
   font-weight: 700;
 }
 @media (hover: hover) {
-  .menu summary:hover {
+  .menu > summary:hover {
     background: rgb(250 244 234 / 0.14);
   }
   .menu__panel a:hover {
