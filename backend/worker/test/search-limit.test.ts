@@ -24,7 +24,7 @@ async function record(t: Signed): Promise<number> {
     last: 'Searched',
     key: 'samplesearched',
   })
-  await run(t.db, `UPDATE patient SET mobile = '+989121234567' WHERE id = ${String(p)}`)
+  await run(t.db, `UPDATE patient SET mobile = '+989120000012' WHERE id = ${String(p)}`)
   return p
 }
 const booking = (t: Signed) => insertBooking(t.db, bookingRow(tehran('2026-12-14T16:00'), {}))
@@ -33,10 +33,10 @@ describe('cr-11-T78: a plain search shows the last four digits (BA-54)', () => {
   it('on the Patients page, by every form; never the whole phone on a patient row', async () => {
     const t = await portalAs(d1(), 'assistant')
     await record(t)
-    for (const q of ['3800015', 'Sample Searched', '09121234567', '+989121234567']) {
+    for (const q of ['3800015', 'Sample Searched', '09120000012', '+989120000012']) {
       expect((await t.post('/staff/find/', { q })).statusCode, q).toBe(200)
       const found = (last(t, 'staff.find') as StaffFindVM).patients
-      expect(found?.map((p) => [p.number, p.tel, p.telEnd])).toEqual([['3800015', null, '4567']])
+      expect(found?.map((p) => [p.number, p.tel, p.telEnd])).toEqual([['3800015', null, '0012']])
     }
   })
 
@@ -44,10 +44,10 @@ describe('cr-11-T78: a plain search shows the last four digits (BA-54)', () => {
     const t = await portalAs(d1(), 'assistant')
     await record(t)
     const link = `/staff/bookings/${String(await booking(t))}/link/`
-    for (const q of ['3800015', '۰۹۱۲۱۲۳۴۵۶۷', 'sample searched']) {
+    for (const q of ['3800015', '۰۹۱۲۰۰۰۰۰۱۲', 'sample searched']) {
       expect((await t.post(link, { q })).statusCode, q).toBe(200)
       const found = (last(t, 'staffPortal.link') as StaffLinkVM).results
-      expect(found?.map((p) => [p.number, p.tel, p.telEnd])).toEqual([['3800015', null, '4567']])
+      expect(found?.map((p) => [p.number, p.tel, p.telEnd])).toEqual([['3800015', null, '0012']])
     }
   })
 })

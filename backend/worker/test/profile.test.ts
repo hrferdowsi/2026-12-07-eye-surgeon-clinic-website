@@ -32,7 +32,7 @@ async function office() {
   await run(
     admin.db,
     `UPDATE patient SET first_name_en = 'Maryam', last_name_en = 'Karimi',
-       name_key_en = 'maryamkarimi', mobile = '+989121112233' WHERE id = ${String(record)}`,
+       name_key_en = 'maryamkarimi', mobile = '+989120000011' WHERE id = ${String(record)}`,
   )
   await link(admin.db, patient.loginId, record)
   await run(
@@ -59,7 +59,7 @@ describe('cr-11-T34: my profile (BA-113)', () => {
       role: 'patient',
       title: null,
       signIn: patient.signIn,
-      phone: { e164: '+989121112233', cc: '98' },
+      phone: { e164: '+989120000011', cc: '98' },
       linked: [{ id: record, number: '3400011', firstEn: 'Maryam' }],
     })
   })
@@ -98,7 +98,7 @@ describe('cr-11-T34: the look-up for acting (BA-111)', () => {
     }
     const one = (id: number) => [303, `/staff/admin/act/${String(id)}/`]
     // Arabic yeh and kaf are read as the Persian letters.
-    expect(await to({ q: 'كريمي' })).toEqual(one(patient.loginId))
+    expect(await to({ q: '\u0643\u0631\u064A\u0645\u064A' })).toEqual(one(patient.loginId))
     expect(await to({ q: 'karimi' })).toEqual(one(patient.loginId))
     expect(await to({ q: patient.signIn })).toEqual(one(patient.loginId))
     expect(await to({ q: 'SARA.sample@example.com' })).toEqual(one(assistant.loginId))
