@@ -372,9 +372,7 @@ test('cr-8-sit3-pen-01: every booking, closure, hours and edit write made while 
   const actor = loginId(staff.email)
   const acting = loginId(SEEDED.admin)
   expect(
-    (
-      await boss.post('/staff/admin/act/', { login: String(actor), reason: 'Trace of writes' })
-    ).status(),
+    (await boss.post(`/staff/admin/act/${String(actor)}/`, { reason: 'Trace of writes' })).status(),
   ).toBe(303)
   const csrf = must(
     /name="csrf" value="([^"]+)"/.exec(await (await boss.get('/staff/day/')).text())?.[1],
@@ -439,13 +437,9 @@ test('cr-8-sit3-functional-2: an account made at the desk signs in with the emai
 test('cr-8-sit3-functional-3: an acting reason of 200 characters is taken and 201 refused', async () => {
   const staff = await newStaff('assistant')
   const boss = await admin()
-  const form = { login: String(loginId(staff.email)) }
-  expect(
-    (await boss.post('/staff/admin/act/', { ...form, reason: 'r'.repeat(201) })).status(),
-  ).toBe(422)
-  expect(
-    (await boss.post('/staff/admin/act/', { ...form, reason: 'r'.repeat(200) })).status(),
-  ).toBe(303)
+  const path = `/staff/admin/act/${String(loginId(staff.email))}/`
+  expect((await boss.post(path, { reason: 'r'.repeat(201) })).status()).toBe(422)
+  expect((await boss.post(path, { reason: 'r'.repeat(200) })).status()).toBe(303)
   await Promise.all([boss.close(), staff.actor.close()])
 })
 
