@@ -29,6 +29,7 @@ import {
   type StaffForm,
 } from './parts.js'
 import { useStaff, type WithChrome } from './view.js'
+import { Code } from '../../components/portal-chrome.js'
 
 export function StaffBookingFormPage({
   ctx,
@@ -257,7 +258,7 @@ export function StaffEditPage({
                 {reasonName(ctx, t, target.booking.reason)}
                 {t.sep}
                 {t.row.reference('')}
-                <bdi dir="ltr">{s.reference(target.booking.reference)}</bdi>. {t.edit.fixed}
+                <Code>{s.reference(target.booking.reference)}</Code>. {t.edit.fixed}
               </>
             ) : (
               <>

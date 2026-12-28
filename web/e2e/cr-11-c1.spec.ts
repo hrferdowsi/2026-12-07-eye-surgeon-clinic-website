@@ -43,3 +43,79 @@ for (const script of [true, false])
     }
     await context.close()
   })
+
+/** The ten digits of a page's language, and the pages that show codes, times and amounts. */
+const DIGITS = { fa: '۰۱۲۳۴۵۶۷۸۹', en: '0123456789', ar: '0123456789', tg: '0123456789' } as const
+const OFFICE = { fa: '/office/', en: '/en/office/', ar: '/ar/office/', tg: '/tg/office/' } as const
+
+for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
+  test(`cr-11-T7, cr-11-16: the ten digits have one width in the page's own font, at every weight, in text and in a field (${lang})`, async ({
+    page,
+  }) => {
+    await page.goto(`${baseUrl('sample')}${OFFICE[lang]}`)
+    const got = await page.evaluate(async (digits) => {
+      await document.fonts.ready
+      const field = document.createElement('input')
+      field.className = 'input input--tel'
+      const line = document.createElement('p')
+      document.querySelector('main')?.append(line, field)
+      const widths = (weight: string, numeric: string) => {
+        line.style.fontWeight = weight
+        line.style.fontVariantNumeric = numeric
+        return Array.from(digits).map((d) => {
+          const span = document.createElement('span')
+          span.textContent = d.repeat(20)
+          line.replaceChildren(span)
+          return Math.round((span.getBoundingClientRect().width / 20) * 100) / 100
+        })
+      }
+      // The page's own font alone: the size-matched fallbacks are fonts of the machine, and where
+      // one is not installed (the pipeline's Linux) loading it is an error.
+      const [own = ''] = getComputedStyle(document.body).fontFamily.split(',')
+      await Promise.all(['400', '800'].map((w) => document.fonts.load(`${w} 17px ${own}`, digits)))
+      return {
+        even: ['400', '600', '800'].map((w) => new Set(widths(w, '')).size),
+        natural: new Set(widths('400', 'normal')).size,
+        field: getComputedStyle(field).fontVariantNumeric,
+        faces: [...document.fonts].filter((f) => f.status === 'loaded').length,
+      }
+    }, DIGITS[lang])
+    expect(got.even).toEqual([1, 1, 1])
+    expect(got.field).toBe('tabular-nums')
+    expect(got.faces).toBeGreaterThan(0)
+    // The companion: without the setting the digits of Vazirmatn and Atkinson differ, so the
+    // check above can fail (Noto Sans is even by nature).
+    if (lang !== 'tg') expect(got.natural).toBeGreaterThan(1)
+  })
+
+/** What a person gets who selects the whole of an element and copies it. */
+const selected = (el: Element) => {
+  const s = getSelection()
+  s?.selectAllChildren(el)
+  return s?.toString().trim() ?? ''
+}
+
+for (const lang of LANGS)
+  test(`BA-94, DS-101: every code on a page is one run, and selecting it gives no space (${lang})`, async ({
+    page,
+  }) => {
+    for (const [id, code, what] of [
+      ['ticket', '.ref', /^[0-9۰-۹]{8}$/],
+      ['check-result', '.ref', /^[0-9۰-۹]{8}$/],
+      ['portal-patient-book-done', '.code', /^[0-9۰-۹]{7,8}$/],
+      ['portal-staff-visits', '.code', /^[0-9۰-۹]{7,8}$/],
+      ['admin-requests', '.code', /^[0-9۰-۹]{7,8}$/],
+      ['record-visits', '.code', /^[0-9۰-۹]{7,8}$/],
+      ['portal-patient-home', '.people .code', /^[0-9۰-۹]{7}$/],
+      ['portal-otp-signup', '[data-otp-number]', /^[0-9۰-۹]{7}$/],
+      ['portal-otp-signup', '[data-otp]', /^[0-9a-z]{10}$/],
+    ] as const) {
+      await page.goto(gallery(lang, id))
+      const all = page.locator(code)
+      expect(await all.count(), `${id} ${code}`).toBeGreaterThan(0)
+      for (const el of await all.all()) {
+        expect(await el.evaluate(selected), `${id} ${code}`).toMatch(what)
+        expect(await el.evaluate((e) => e.textContent), `${id} ${code}`).toMatch(what)
+      }
+    }
+  })

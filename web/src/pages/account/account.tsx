@@ -482,10 +482,6 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
 
 // ---------- The one-time password, shown once (S37, R51, DS-57) ----------
 
-/** "k7mp4tqx9r" as "k7mp4 tqx9r": two groups of five, the space not part of the password. */
-export const groupOtp = (password: string): string =>
-  password.length === 10 ? `${password.slice(0, 5)} ${password.slice(5)}` : password
-
 /** (bug cr-8-sit2-functional-2) A staff login's password: a new staff login (`staff`), or a
  *  reissue (`reset`) whose sign-in is an email, not a seven-digit patient number (R50, R56). */
 export const isStaffLogin = (vm: Pick<OneTimePasswordVM, 'kind' | 'signIn'>): boolean =>
@@ -525,12 +521,12 @@ function OtpSheet({
         <div>
           <dt>{a.otp}</dt>
           <dd lang="en" data-otp="">
-            {groupOtp(vm.password)}
+            {vm.password}
           </dd>
         </div>
       </dl>
       <p className="small">
-        {a.otpUse} {a.otpDays} {a.otpSpace}
+        {a.otpUse} {a.otpDays}
       </p>
       <div className="btn-row noprint">
         <button
@@ -571,12 +567,17 @@ function Slip({ ctx, vm }: { ctx: PortalCtx; vm: OneTimePasswordVM }): ReactElem
         </p>
         <p>
           {staffLogin ? `${portalDict(lang).account.signInName}:` : s.number}{' '}
-          <bdi dir="ltr">
-            {staffLogin ? vm.signIn : <PatientNo value={vm.signIn} lang={lang} />}
-          </bdi>
+          {staffLogin ? (
+            <bdi dir="ltr">{vm.signIn}</bdi>
+          ) : (
+            <PatientNo value={vm.signIn} lang={lang} />
+          )}
         </p>
         <p>
-          {s.otp} <bdi dir="ltr">{groupOtp(vm.password)}</bdi>
+          {s.otp}{' '}
+          <bdi className="code code--otp" dir="ltr" lang="en">
+            {vm.password}
+          </bdi>
         </p>
         <p>{s.first}</p>
         <p>

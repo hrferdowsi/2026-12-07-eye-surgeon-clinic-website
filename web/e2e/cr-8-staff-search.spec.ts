@@ -2,7 +2,7 @@
 // off, the search under the sections and the search page's own form send the term by POST, and
 // neither the request's address nor the page's address afterwards holds it (criterion 2); the
 // search is reached by Tab after the sections, its label visible and its focus ring shown; the
-// number reads 3+4 left to right in the page's digits (criterion 1).
+// number is one run, left to right in the page's digits (criterion 1).
 import { expect, test, type Browser } from '@playwright/test'
 import { baseUrl } from './support/env.js'
 
@@ -79,12 +79,12 @@ test('cr-8-T14b, DS-61: the search follows the sections by Tab, with a visible l
   expect(ring).toBe(true)
 })
 
-test('cr-8-T14b criterion 1: the patient number reads 3+4 left to right in the page digits', async ({
+test('cr-8-T14b criterion 1: the patient number is one run, left to right in the page digits', async ({
   page,
 }) => {
   for (const [lang, shown] of [
-    ['fa', '۲۰۰ ۰۰۱۱'],
-    ['en', '200 0011'],
+    ['fa', '۲۰۰۰۰۱۱'],
+    ['en', '2000011'],
   ] as const) {
     await page.goto(gallery(lang, 'portal-staff-patients'))
     const n = page.locator('.rows bdi[dir="ltr"]', { hasText: shown }).first()

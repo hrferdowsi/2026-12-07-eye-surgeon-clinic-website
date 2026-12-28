@@ -25,7 +25,7 @@ import type { Lang } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
-import { Count, PortalFrame } from '../../components/portal-chrome.js'
+import { Code, Count, PortalFrame } from '../../components/portal-chrome.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { telHref } from '../../format.js'
 import { timeLabel } from '../../format-time.js'
@@ -442,7 +442,7 @@ export function BookingMain({
         {b.source === 'staff' ? <span>{t.row.byOffice}</span> : null}
         <span>
           {t.row.reference('')}
-          <bdi dir="ltr">{s.reference(b.reference)}</bdi>
+          <Code>{s.reference(b.reference)}</Code>
         </span>
       </p>
       {b.note === '' ? null : (
@@ -553,7 +553,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
         )}
         <span>
           {t.row.reference('')}
-          <bdi dir="ltr">{s.reference(r.reference)}</bdi>
+          <Code>{s.reference(r.reference)}</Code>
         </span>
       </p>
       {r.note === '' ? null : (

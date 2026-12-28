@@ -27,8 +27,8 @@ import { HomePage } from '../pages/home.js'
 import { OfficePage } from '../pages/office.js'
 import { TestPage } from '../pages/test-page.js'
 import { renderDocument, type ShellProps } from '../shell.js'
-import { FONTS, fontFor, fontsOf } from '../styles/fonts.js'
-import { fontSource } from './font-source.js'
+import { fontFor, fontsOf } from '../styles/fonts.js'
+import { servedFonts } from './font-source.js'
 import { buildStylesheet } from '../styles/stylesheet.js'
 import { ASSET_PREFIX, PublicDir, brotliSize, sha256Base64 } from './assets.js'
 import {
@@ -128,7 +128,12 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   rmSync(join(outDir, PUBLIC), { recursive: true, force: true })
   const out = new PublicDir(join(outDir, PUBLIC))
 
-  for (const font of FONTS) out.emit(font.name, readFileSync(fontSource(font)))
+  const fontFiles = await servedFonts()
+  for (const [file, bytes] of fontFiles) out.emit(file, bytes)
+  // What a page in each language fetches: every file it may draw with (BA-8, DS-8).
+  const fontBytes = Object.fromEntries(
+    LANGS.map((l) => [l, fontsOf(l).reduce((n, f) => n + (fontFiles.get(f.name)?.length ?? 0), 0)]),
+  ) as Record<Lang, number>
 
   const css = {
     public: buildStylesheet('public', (n) => out.served(n)),
@@ -194,8 +199,6 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       font: out.served(font.name),
       siteScript: siteJs,
     }
-    // The first load's font bytes: every file the page's language may draw with (BA-8, DS-8).
-    const fontBytes = fontsOf(lang).reduce((n, f) => n + readFileSync(fontSource(f)).length, 0)
     const homes = keyAlternates(paths.home)
     const text = PAGE_TEXT[lang]
     const describe = (sentence: string) =>
@@ -250,7 +253,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         children: el(HomePage, { ctx }),
       }),
       scripts: siteJsSize + seenSize,
-      extra: fontBytes + heroBytes + theatreBytes,
+      extra: fontBytes[lang] + heroBytes + theatreBytes,
     })
 
     for (const [type, page, path] of [
@@ -322,14 +325,16 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const html = brotliSize(page.html)
     weights.push({
       path: page.path,
+      lang: page.lang,
       type: page.type,
       html,
       scripts: page.scripts,
+      fonts: fontBytes[page.lang],
       firstLoad: page.extra === null ? null : html + page.scripts + page.extra,
     })
   }
 
-  checkFonts(pages)
+  checkFonts(pages, fontFiles)
 
   const listed = pages.filter((p) => p.type !== 'test')
   out.write(paths.sitemap(), sitemap(config, listed))
@@ -378,7 +383,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     })),
   }
   writeFileSync(join(outDir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`)
-  weights.push(...writeErrorPages(outDir, out, manifest, siteJsSize))
+  weights.push(...writeErrorPages(outDir, out, manifest, siteJsSize, fontBytes))
 
   const text = [
     report(weights),
@@ -392,20 +397,35 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
 
 export class FontCheckError extends Error {}
 
-/** BA-12, DS-8 (standards 13b, "Fonts"): every character an Arabic or Tajik page draws is in a
- *  font file its stylesheet assigns to that language; otherwise the build fails, naming the page
- *  and the characters. Persian and English pages are as before cr-2 and are not checked here. */
-export function checkFonts(pages: readonly Pick<Page, 'path' | 'lang' | 'html'>[]): void {
+/** (cr-11-T6; architecture 3.7) What a page draws in the system font on purpose: Vazirmatn's
+ *  non-Latin file has no Latin letters or digits and only some of ASCII, so a Latin name on a
+ *  Persian page is the system's. A character outside this must be in the page's own fonts. */
+const SYSTEM_DRAWN: Partial<Record<Lang, RegExp>> = {
+  fa: /["-'*,;<>-@\\^-`{-~0-9\p{Script=Latin}©·…]/u,
+}
+
+/** BA-12, DS-8 (standards 13b, "Fonts"; cr-11-T6): every character a page draws is in a served font
+ *  file its stylesheet assigns to that language; otherwise the build fails, naming the page and
+ *  the characters. */
+export function checkFonts(
+  pages: readonly Pick<Page, 'path' | 'lang' | 'html'>[],
+  files: ReadonlyMap<string, Buffer>,
+): void {
   const problems: string[] = []
   const cmaps = new Map<Lang, Set<number>[]>()
   for (const page of pages) {
-    if (isCoreLang(page.lang)) continue
     let fonts = cmaps.get(page.lang)
     if (fonts === undefined) {
-      fonts = fontsOf(page.lang).map((f) => woff2Cmap(readFileSync(fontSource(f))))
+      fonts = fontsOf(page.lang).map((f) => {
+        const bytes = files.get(f.name)
+        if (bytes === undefined) throw new FontCheckError(`${f.name}: not a served font`)
+        return woff2Cmap(bytes)
+      })
       cmaps.set(page.lang, fonts)
     }
-    const missing = missingGlyphs(drawnText(page.html, page.lang), fonts)
+    const missing = missingGlyphs(drawnText(page.html, page.lang), fonts).filter(
+      (c) => SYSTEM_DRAWN[page.lang]?.test(c) !== true,
+    )
     if (missing.length > 0)
       problems.push(`${page.path}: ${missing.map((c) => `${c} (U+${hex(c)})`).join(', ')}`)
   }

@@ -69,9 +69,9 @@ describe('dates and the reference', () => {
     )
   })
 
-  it('R22: the reference is grouped 4+4 in the page’s digits', () => {
-    expect(renderer.ticket(ticket, 'fa')).toContain('<b class="ref">۴۸۲۹ ۱۷۳۵</b>')
-    expect(renderer.ticket(ticket, 'en')).toContain('<b class="ref">4829 1735</b>')
+  it('BA-94, DS-101 (R2a): the reference is one run in the page’s digits', () => {
+    expect(renderer.ticket(ticket, 'fa')).toContain('<b class="ref">۴۸۲۹۱۷۳۵</b>')
+    expect(renderer.ticket(ticket, 'en')).toContain('<b class="ref">48291735</b>')
   })
 
   it('R22: a number that is not Iranian gets the configured variant, never the sentence about phoning', () => {
