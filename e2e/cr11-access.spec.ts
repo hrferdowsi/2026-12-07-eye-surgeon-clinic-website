@@ -159,7 +159,9 @@ for (const lang of ['fa', 'en'] as const) {
     for (const secret of [who.first, who.last, who.tel.slice(1), who.email, made.reference])
       expect(made.path, 'the address holds nothing of the patient').not.toContain(secret)
 
-    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.evaluate(() => {
+      window.scrollTo(0, 0)
+    })
     const ref = digitsOf(lang, made.reference)
     const firstScreen = [
       page.getByRole('heading', { level: 1 }),
