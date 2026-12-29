@@ -31,7 +31,9 @@ import {
   deleteClosure,
   deleteOpeningStatement,
   insertRunStatement,
+  markVisitsStatement,
   openingById,
+  passMarksStatement,
   saveNotice,
   upsertOpeningsStatement,
   type DayClosureRow,
@@ -368,16 +370,16 @@ async function close({ ctx, body, session }: StaffInput, lang: CoreLang): Promis
       errors,
     )
   }
-  const { date, toDate, hours, note } = form.data
+  const { date, toDate, hours, stand, note } = form.data
   const spans = spansOf({ date, toDate, doctorId, hours })
+  // A visit is at most 120 minutes, so none that reaches into the run starts before `from`.
+  const from = (spans[0]?.starts_at ?? 0) - 7200
+  const to = spans.at(-1)?.ends_at ?? 0
+  const run = { note, created_by: actorOf(session), created_at: ctx.now, doctor_id: doctorId }
   // (cr-8-sit3-pen-01, P14) The audit line is written in the closure's batch: one for a run.
   const [made] = await ctx.db.batch([
-    insertRunStatement(
-      ctx.db,
-      spans,
-      { note, created_by: actorOf(session), created_at: ctx.now, doctor_id: doctorId },
-      ownLogin(session),
-    ),
+    // (Q22) Not answered: the run is written only when no booked visit stands inside.
+    insertRunStatement(ctx.db, spans, run, ownLogin(session), stand === null ? { from, to } : null),
     audit(ctx, 'closure_create', {
       about: [
         ...(date === toDate ? [`day=${date}`] : [`from=${date}`, `to=${toDate}`]),
@@ -386,8 +388,17 @@ async function close({ ctx, body, session }: StaffInput, lang: CoreLang): Promis
       ],
       afterRows: spans.length,
     }),
+    // After the audit line, which counts the rows of the statement before it.
+    ...(stand === false ? [markVisitsStatement(ctx.db, run, from, to)] : []),
   ])
-  if (made?.meta.changes !== spans.length) return forbidden(ctx, lang)
+  if (made?.meta.changes !== spans.length) {
+    const closing = { date, toDate, doctorId, hours }
+    const data = await monthData(ctx.db, ctx.config, ctx.now, date, toDate)
+    if (stand !== null || visitsInside(data, closing).length === 0) return forbidden(ctx, lang)
+    return closePage(ctx, session, lang, 422, closing, { ...form.values, doctor: doctorText }, [
+      { field: 'stand', code: 'choose' },
+    ])
+  }
   await saveNotice(ctx.db, session.id, 'day_closed')
   // `back` is an enum, never a path: only `day` changes the answer (no open redirect).
   return seeOther(
@@ -419,7 +430,8 @@ async function reopenDay(input: StaffInput, lang: CoreLang): Promise<Response> {
   const calendars = await allCalendars(ctx.db, ctx.config)
   if (!mayChange(session, calendars, found.doctor_id)) return forbidden(ctx, lang)
   const line = audit(ctx, 'closure_reopen', { about: closureAbout(found), afterChange: true })
-  if (!(await deleteClosure(ctx.db, found.id, [line]))) return notFound(ctx, lang)
+  const pass = passMarksStatement(ctx.db, found.id)
+  if (!(await deleteClosure(ctx.db, found.id, [line], [pass]))) return notFound(ctx, lang)
   await saveNotice(ctx.db, session.id, 'day_reopened')
   const date = tehranDate(instantAt(found.starts_at))
   return seeOther(portalPaths.staff.daysOf(lang, date, found.doctor_id ?? 'office'))

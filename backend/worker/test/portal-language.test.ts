@@ -38,6 +38,8 @@ const pathOfPattern = (pattern: string): string =>
     .replace(':op', 'edit')
     .replace(':mark', 'called')
     .replace(':kind', 'bookings')
+    // (cr-11-T144) Doctor 1 has no hours page (404): the second calendar.
+    .replace(':did', '2')
     .replace(/:\w+/g, '1')
 
 describe('BA-162: a GET of every path that takes a form, in either language', () => {
@@ -46,6 +48,11 @@ describe('BA-162: a GET of every path that takes a form, in either language', ()
     await insertPatient(t.db, { number: '2700001', first: 'Sample', last: 'One', key: 'sampleone' })
     await insertBooking(t.db, bookingRow(tehran('2026-12-14T16:00'), {}))
     await addRequest(t.db)
+    await t.db
+      .prepare(
+        "INSERT INTO doctor (title, name_fa, name_en, active, created_at) VALUES ('optometrist', 'نمونه', 'Sample', 1, 0)",
+      )
+      .run()
     const patterns = table
       .list()
       .filter((r) => r.method === 'POST' && isPortalPath(pathOfPattern(r.pattern)))
