@@ -8,6 +8,7 @@ import { portalPaths, type CoreLang } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
+import { portalChrome } from '../src/fixtures/portal.js'
 import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { adminDict } from '../src/i18n/admin.js'
@@ -17,6 +18,7 @@ import { fixtureContent } from './support/content-fixture.js'
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-admin-'))
 const LANGS: CoreLang[] = ['fa', 'en']
 const pages = new Map<string, string>()
+let renderer: ReturnType<typeof createRenderer>
 
 beforeAll(async () => {
   const outDir = tmp()
@@ -28,12 +30,32 @@ beforeAll(async () => {
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
-  const renderer = createRenderer(outDir)
+  renderer = createRenderer(outDir)
   const config = testConfig('sample')
   for (const lang of LANGS)
     for (const s of portalStaffStates(config, lang))
       pages.set(`${lang}/${s.id}`, s.render(renderer))
 }, 300_000)
+
+/** The new account sent as a doctor's with `doctor` as the calendar: refused for it when empty,
+ *  else for the email. The calendar is the one of the state `admin-new-user`. */
+const calendarPage = (lang: CoreLang, doctor: string): string => {
+  const chrome = portalChrome(lang, 'admin', {}, portalPaths.admin.newUser)
+  return renderer.admin.newUser({
+    chrome,
+    calendarsWithoutLogin: [{ id: 1, name: 'Dr Sample', role: 'doctor', title: 'doctor' }],
+    form: {
+      token: 't',
+      values: { role: 'doctor', doctor },
+      errors: [
+        doctor === ''
+          ? { field: 'doctor', code: 'required' }
+          : { field: 'email', code: 'required' },
+      ],
+      problem: null,
+    },
+  })
+}
 
 const page = (lang: CoreLang, id: string) => {
   const html = pages.get(`${lang}/${id}`)
@@ -114,6 +136,20 @@ describe('cr-8-T40, S61, R56: a new staff account', () => {
       expect(taken).toMatch(/role="alert" tabindex="-1" data-focus="summary"/)
       expect(taken).toContain(w.newUser.problems.email_taken)
       expect(taken).toContain('value="assistant@example.com"')
+    }
+  })
+  it('bug cr-11-T52-regression-1, BA-105: a new calendar has a value of its own; none is chosen; not answering is refused in words', () => {
+    for (const lang of LANGS) {
+      const n = adminDict(lang).newUser
+      const m = main(page(lang, 'admin-new-user'))
+      const select = /<select[^>]*name="doctor"[^>]*>.*?<\/select>/s.exec(m)?.[0] ?? ''
+      expect(select).toContain(`<option value="" selected="">${n.calendarChoose}</option>`)
+      expect(select).toContain(`<option value="new">${n.calendarNew}</option>`)
+      const refused = main(calendarPage(lang, ''))
+      expect(refused).toContain(n.errors.doctor?.required)
+      expect(refused).toMatch(/<select[^>]*id="nu-doctor"[^>]*aria-invalid="true"/)
+      // Another field refused: the new calendar stays chosen.
+      expect(main(calendarPage(lang, 'new'))).toContain('<option value="new" selected="">')
     }
   })
 })
