@@ -7,6 +7,7 @@
 // open the record", and "It is someone else: create a new record" apart below, as the outlined
 // button, which sends the same fields again with `anyway=yes`. Focus goes to its heading.
 import {
+  normaliseEmail,
   paths,
   phoneReader,
   phoneRules,
@@ -33,7 +34,7 @@ import {
   val,
   type StaffForm,
 } from './parts.js'
-import { RecordFields } from './record-fields.js'
+import { RecordEmail, RecordFields } from './record-fields.js'
 import { useStaff } from './view.js'
 
 const RELS = ['mother', 'father', 'guardian', 'spouse', 'child', 'other'] as const
@@ -165,10 +166,24 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
 }
 
 /** One similar record (DS-62): the row of the search results with what matched, and its link. */
-function SimilarRow({ p, first }: { p: PatientRowVM; first: boolean }): ReactElement {
+function SimilarRow({
+  vm,
+  p,
+  first,
+}: {
+  vm: StaffSimilarVM
+  p: PatientRowVM
+  first: boolean
+}): ReactElement {
   const s = useStaff()
   const r = s.t.record
   const t = s.t.patients
+  // (cr-11-T70, R105, DS-130) The typed email is added only by the press of the second button, and
+  // only to a record that has none. An archived record takes no email (404), so it has no button.
+  // From check-in the press also links the booking (/link/).
+  const typed = vm.form.values.email
+  const email = typeof typed === 'string' && normaliseEmail(typed) !== null ? typed : ''
+  const adds = email !== '' && p.email === '' && !p.archived
   return (
     <li className="row row--plain row--stack">
       <div className="row__main">
@@ -192,6 +207,7 @@ function SimilarRow({ p, first }: { p: PatientRowVM; first: boolean }): ReactEle
           </span>
           <Born p={p} />
           {p.tel === null ? null : <Tel phone={p.tel} />}
+          <RecordEmail email={p.email} />
           {p.matched.length === 0 ? null : (
             <span>
               <b>{r.matched}</b> {p.matched.map((m) => r.matchedWhat[m]).join(s.t.sep)}
@@ -206,6 +222,28 @@ function SimilarRow({ p, first }: { p: PatientRowVM; first: boolean }): ReactEle
         >
           {r.open}
         </a>
+        {adds ? (
+          <form
+            className="act"
+            method="post"
+            action={
+              vm.bookingId === null
+                ? portalPaths.staff.recordEmail(s.lang, p.id)
+                : portalPaths.staff.link(s.lang, vm.bookingId)
+            }
+          >
+            <Csrf value={vm.chrome.csrf} />
+            {vm.bookingId === null ? (
+              <input type="hidden" name="op" value="add" />
+            ) : (
+              <input type="hidden" name="patient" value={String(p.id)} />
+            )}
+            <input type="hidden" name="email" value={email} />
+            <button className="btn btn--line btn--s" type="submit" data-sending={s.t.sending}>
+              {r.openAndAdd}
+            </button>
+          </form>
+        ) : null}
       </div>
     </li>
   )
@@ -237,8 +275,7 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
     ...sent('cc'),
     ...sent('was'),
   })
-  const contact =
-    tel === '' ? str('email') : number.ok ? formatPhoneWithCode(number) : s.digits(tel)
+  const phone = tel === '' ? '' : number.ok ? formatPhoneWithCode(number) : s.digits(tel)
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
       <h1 tabIndex={-1} data-focus="heading">
@@ -250,22 +287,24 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
       {/* (bug cr-8-sit3-mobile-1) A long name or email wraps: no sideways scroll at 320 px or
           at 200% text. */}
       <p className="creating">
-        {r.creating}{' '}
+        <span>{r.creating}</span>{' '}
         <b>
           <bdi>
             {str('first')} {str('last')}
           </bdi>
         </b>
-        {contact === '' ? null : (
-          <>
-            {' · '}
-            <bdi dir="ltr">{contact}</bdi>
-          </>
-        )}
+        {[phone, str('email')]
+          .filter((x) => x !== '')
+          .map((x) => (
+            <span key={x}>
+              <span className="creating__sep"> · </span>
+              <bdi dir="ltr">{x}</bdi>
+            </span>
+          ))}
       </p>
       <ol className="rows">
         {vm.similar.map((p, i) => (
-          <SimilarRow key={p.id} p={p} first={i === 0} />
+          <SimilarRow key={p.id} vm={vm} p={p} first={i === 0} />
         ))}
       </ol>
       <form method="post" action={action} className="btn-row">

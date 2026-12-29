@@ -31,6 +31,7 @@ import {
   type AuthorVM,
   type FollowUpVM,
   type PathwayEventVM,
+  type EmailProblem,
   type StaffLinkVM,
   type StaffMessageVM,
   type VisitWithMoneyVM,
@@ -1225,6 +1226,7 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
           similar: PATIENT_ROWS.filter((p) => p.id === 11).map((p) => ({
             ...p,
             matched: ['name'] as const,
+            email: '',
           })),
           form: {
             token: 'fixture-token-new-record-4',
@@ -1241,6 +1243,32 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
         }),
     },
     {
+      id: 'record-similar-desk',
+      label: 'cr-11-T70, R105: at check-in the second button links the booking and adds the email',
+      render: (r) =>
+        r.staffPortal.similar({
+          chrome,
+          similar: PATIENT_ROWS.filter((p) => p.id === 11 || p.id === 16).map((p) => ({
+            ...p,
+            matched: ['name'] as const,
+            // The archived one has none either: a link to it is refused (404), so no button.
+            email: '',
+          })),
+          form: {
+            token: 'fixture-token-new-record-5',
+            values: {
+              first: PORTAL_NAMES.mother.first,
+              last: PORTAL_NAMES.mother.last,
+              email: 'maryam.sample@example.com',
+              login: 'new',
+            },
+            errors: [],
+            problem: null,
+          },
+          bookingId: desk.id,
+        }),
+    },
+    {
       id: 'record-similar',
       label: 'cr-8-T15a, S45 (R61, DS-62): a similar patient exists',
       render: (r) =>
@@ -1249,6 +1277,8 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
           similar: PATIENT_ROWS.filter((p) => p.id === 11 || p.id === 16).map((p) => ({
             ...p,
             matched: p.id === 11 ? (['name', 'tel'] as const) : (['name'] as const),
+            // (cr-11-T70, R105) One record without an email, one with another.
+            email: p.id === 11 ? '' : 'sample.other@example.com',
           })),
           form: {
             token: 'fixture-token-new-record-3',
@@ -1261,6 +1291,7 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
               tel_cc: '98',
               tel_was: 'IR',
               tel: '0912 000 0011',
+              email: 'maryam.sample@example.com',
               em_first: 'زهرا',
               em_last: 'نمونه',
               login: 'new',
@@ -1353,7 +1384,7 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
   })
   const detailsBody = (
     canEdit: boolean,
-    f = form(),
+    f: DetailsForm = form(),
     extra: Partial<Extract<StaffRecordVM['body'], { section: 'details' }>> = {},
   ): StaffRecordVM['body'] => ({
     section: 'details',
@@ -1363,8 +1394,28 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     ...lists,
     ...extra,
   })
-  const emails = (record: string, account: string | null) => ({
-    emails: { record, account, recordInUse: false, canSettle: false },
+  const emails = (
+    record: string,
+    account: string | null,
+    extra: { recordInUse?: boolean; canSettle?: boolean } = {},
+  ) => ({
+    emails: { record, account, recordInUse: false, canSettle: false, ...extra },
+  })
+  /** (cr-11-T68, Q13) Two emails that differ, for a role that settles them; a refused press. */
+  const settle = { canSettle: true }
+  const [recordMail, accountMail] = ['maryam.record@example.com', 'maryam.account@example.com']
+  const refusedEmail = (
+    problem: EmailProblem,
+    op: 'both' | 'add',
+    email: string,
+    now: ReturnType<typeof emails>,
+  ): PortalStaffState => ({
+    id: `record-emails-refused-${problem.replaceAll('_', '-')}`,
+    label: `cr-11-T68, MK-70: refused, ${problem} (409)`,
+    render: (r) =>
+      r.staffPortal.record(
+        vm('assistant', detailsBody(true, { ...form(), values: { op, email }, problem }, now)),
+      ),
   })
   const self = {
     login: { id: 41, signIn: PATIENT_NUMBERS.mother, email: '', status: 'active' as const },
@@ -1401,7 +1452,7 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
           vm(
             'assistant',
             detailsBody(true, form(), {
-              ...emails('', 'maryam.account@example.com'),
+              ...emails('', accountMail, settle),
               details: { ...details, nameCheck: true, agreement: null },
             }),
           ),
@@ -1420,6 +1471,50 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
           ),
         ),
     },
+    {
+      id: 'record-emails-settle',
+      label: 'cr-11-T68, DS-129: two emails, each with "use this for both"',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', detailsBody(true, form(), emails(recordMail, accountMail, settle))),
+        ),
+    },
+    {
+      id: 'record-emails-taken',
+      label: 'cr-11-T68, R104: another account has the record’s email, so no button beside it',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            detailsBody(
+              true,
+              form(),
+              emails(recordMail, accountMail, { recordInUse: true, canSettle: true }),
+            ),
+          ),
+        ),
+    },
+    {
+      id: 'record-emails-same',
+      label: 'cr-11-T68, DS-129: the same email in both is one row',
+      render: (r) =>
+        r.staffPortal.record(
+          vm('assistant', detailsBody(true, form(), emails(recordMail, recordMail))),
+        ),
+    },
+    refusedEmail(
+      'email_changed',
+      'both',
+      'maryam.earlier@example.com',
+      emails(recordMail, accountMail, settle),
+    ),
+    refusedEmail(
+      'email_in_use',
+      'both',
+      recordMail,
+      emails(recordMail, accountMail, { recordInUse: true, canSettle: true }),
+    ),
+    refusedEmail('has_email', 'add', recordMail, emails(recordMail, null)),
     {
       id: 'record-details-postal',
       label: 'cr-11-T49: only a postal code; only a parent’s account, so no email of their own',
@@ -2725,8 +2820,8 @@ function visitStates(
     chrome,
     booking: unlinked,
     likely: [
-      { ...adult, matched: ['name', 'tel', 'number_hint'] },
-      { ...loose, matched: ['name'] },
+      { ...adult, matched: ['name', 'tel', 'number_hint'], email: 'maryam.record@example.com' },
+      { ...loose, matched: ['name'], email: '' },
     ],
     results: null,
     form: { token: '', values: {}, errors: [], problem: null },

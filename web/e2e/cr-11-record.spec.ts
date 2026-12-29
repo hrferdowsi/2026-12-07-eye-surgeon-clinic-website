@@ -14,6 +14,10 @@ const STATES = [
   'record-details-admin-archived',
   'record-links',
   // (cr-11-T130) The months wrap by the width of their names.
+  'record-emails-settle',
+  'record-emails-taken',
+  'record-similar',
+  'portal-staff-patients',
   'portal-staff-booking-month',
   'portal-staff-booking-month-chosen',
 ]

@@ -3,6 +3,7 @@
 // "W9" and listed in the cycle report for the designer. (cr-8-T14a) R38 is superseded: the staff
 // pages exist in English too (staffEn, below; mockups/staff.en.html).
 import type {
+  EmailProblem,
   CoreLang,
   Lang,
   FieldErrorCode,
@@ -350,6 +351,9 @@ export interface StaffDict {
     errors: Partial<Record<string, Errors>>
     similarHeading: string
     similarWarning: string
+    /** (cr-11-T70, MK-70) A listed record without an email, and the second button beside it. */
+    noEmail: string
+    openAndAdd: string
     creating: string
     matched: string
     matchedWhat: Record<PatientRowVM['matched'][number], string>
@@ -376,6 +380,12 @@ export interface StaffDict {
     /** (cr-11-T49, R104; messages.md) Two emails that differ. */
     recordEmail: string
     accountEmail: string
+    /** (cr-11-T68, MK-70; messages.md, "One patient, two emails") */
+    emails: {
+      both: string
+      differ: string
+      problems: Record<EmailProblem, string>
+    }
     /** (cr-11-T49, Q8; messages.md) */
     agreement: string
     referral: string
@@ -1011,6 +1021,8 @@ export const staffFa: StaffDict = {
       number_hint: 'شمارهٔ پرونده',
     },
     open: 'همین بیمار است: باز کردن پرونده',
+    noEmail: 'ایمیل: ثبت نشده',
+    openAndAdd: 'باز کردن پرونده و افزودن ایمیل',
     anyway: 'فرد دیگری است: ساختن پروندهٔ تازه',
     backToForm: 'بازگشت به فرم',
   },
@@ -1038,6 +1050,18 @@ export const staffFa: StaffDict = {
     nameEn: 'نام به انگلیسی',
     recordEmail: 'ایمیل پرونده',
     accountEmail: 'ایمیل حساب',
+    emails: {
+      both: 'استفاده از این برای هر دو',
+      differ:
+        'دو ایمیل متفاوت ثبت شده است. از بیمار بپرسید کدام را به کار می‌برد و همان را انتخاب کنید. تا آن وقت، ورود با ایمیل حساب یا شمارهٔ پرونده است.',
+      problems: {
+        email_changed:
+          'این ایمیل در این فاصله تغییر کرده است. صفحه را تازه کنید و دوباره بررسی کنید.',
+        email_in_use:
+          'حساب دیگری این ایمیل را دارد؛ برای همین نمی‌توان آن را برای این حساب ثبت کرد.',
+        has_email: 'این ایمیل از قبل در این پرونده ثبت شده است.',
+      },
+    },
     agreement: 'موافقت بیمار',
     referral: 'معرف',
     edit: 'اصلاح مشخصات',
@@ -1704,6 +1728,8 @@ export const staffEn: StaffDict = {
       number_hint: 'patient number',
     },
     open: 'It is this patient: open the record', // M
+    noEmail: 'Email: not recorded',
+    openAndAdd: 'Open the record and add the email',
     anyway: 'It is someone else: create a new record', // M
     backToForm: 'Back to the form',
   },
@@ -1731,6 +1757,18 @@ export const staffEn: StaffDict = {
     nameEn: 'Name in English',
     recordEmail: 'Record email',
     accountEmail: 'Account email',
+    emails: {
+      both: 'Use this for both',
+      differ:
+        'Two different emails are recorded. Ask the patient which one they use, then choose it. Until then, they sign in with the account email or their patient number.',
+      problems: {
+        email_changed:
+          'This email has changed since you opened the page. Refresh the page and check it again.',
+        email_in_use:
+          'Another account already uses this email, so it cannot be used for this account.',
+        has_email: 'This record already has this email.',
+      },
+    },
     agreement: 'Patient’s agreement',
     referral: 'Referred by',
     edit: 'Edit details',
