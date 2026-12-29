@@ -45,7 +45,7 @@ export function historyStates(lang: CoreLang): PortalStaffState[] {
               'doctor=1',
               'doctor=2',
             ]),
-            line(42, 'opening_delete', ['day=2026-12-20', 'hours=09:00-12:00', 'doctor=2']),
+            line(42, 'opening_delete', ['day=2026-12-20', 'hours=09:00-12:00', 'doctor=4']),
             line(40, 'hours_set', [
               'hours',
               'slot_minutes',

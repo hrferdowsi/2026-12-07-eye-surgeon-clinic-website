@@ -86,9 +86,13 @@ describe('cr-11-T157, Q21: a calendar line in words', () => {
     expect(en).toContain(
       `(Monday 21 December 2026 to Wednesday 23 December 2026, 17:00 to 18:00, ${name('en')})`,
     )
-    expect(en).toContain(`(Sunday 20 December 2026, 09:00 to 12:00, ${name('en')}, doctor 2)`)
     expect(en).toContain(
-      'Working hours (doctor 2, Saturday 16:00 to 17:00, Tuesday 16:30 to 19:00, each visit 15 minutes)',
+      `(Sunday 20 December 2026, 09:00 to 12:00, ${name('en')}, Sample Optometrist)`,
+    )
+    // a doctor the page does not name stays a number
+    expect(en).toContain('Opened day removed (Sunday 20 December 2026, 09:00 to 12:00, doctor 4)')
+    expect(en).toContain(
+      'Working hours (Sample Optometrist, Saturday 16:00 to 17:00, Tuesday 16:30 to 19:00, each visit 15 minutes)',
     )
     const fa = main('fa', 'admin-audit-calendar')
     expect(fa).toContain('همهٔ مطب')
