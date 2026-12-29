@@ -34,8 +34,10 @@ export interface PlacesDict {
     openInApp: string
     /** cr-1-13 (R14a): the heading of the services list in the band's second column. */
     services: string
-    /** The credit around the source's name, which is set in Latin letters. */
-    mapCredit: readonly [string, string]
+    /** (cr-11-33, DS-126, MK-61) "Getting here": only the lines whose facts are known. No parking and
+     *  no driving line until the user gives the facts. In Arabic and Tajik the Persian address
+     *  beside the map is what a driver is shown. */
+    reach: { heading: string; metro: string; bus: string; taxi: string | null }
     /** (cr-2, MK-12, DS-19) The label over the Persian address shown for a driver on the Arabic
      *  and Tajik office pages; null where the page's own address is the Persian one or none is
      *  shown (Persian, English). */
@@ -67,7 +69,13 @@ const fa: PlacesDict = {
     directions: 'مسیر',
     openInApp: 'نشانی را در برنامهٔ نقشهٔ خود باز کنید.',
     services: 'در مطب',
-    mapCredit: ['نقشهٔ ساده، نه به مقیاس. دادهٔ نقشه: © مشارکت‌کنندگان ', ''],
+    reach: {
+      heading: 'رسیدن به مطب',
+      metro:
+        'با مترو: خط ۱، ایستگاه دکتر شریعتی. از ایستگاه تا مطب چند دقیقه پیاده است. به آن سوی خیابان شریعتی بروید، کمی به سمت شمال بروید و وارد خیابان زیبا (کودکان میناب) شوید. پلاک ۵۸ دست راست است.',
+      bus: 'با اتوبوس: ایستگاه مینا، در خیابان شریعتی، در همان سمتِ مطب. کمی به سمت شمال بروید و به دست راست، وارد خیابان زیبا (کودکان میناب) شوید. پلاک ۵۸ دست راست است.',
+      taxi: 'تاکسی: به راننده بگویید خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب).',
+    },
   },
 }
 
@@ -93,7 +101,13 @@ const en: PlacesDict = {
     directions: 'Directions',
     openInApp: 'Open the address in your map app.',
     services: 'At the office',
-    mapCredit: ['A simple map, not to scale. Map data: © ', ' contributors'],
+    reach: {
+      heading: 'Getting here',
+      metro:
+        "By metro: Line 1, Dr Shariati station. It is a few minutes' walk to the office. Cross Shariati St, walk a little way north, and turn right into Ziba St (Koodakan-e Minab). No. 58 is on your right.",
+      bus: 'By bus: Mina stop on Shariati St, on the same side as the office. Walk a little way north and turn right into Ziba St (Koodakan-e Minab). No. 58 is on your right.',
+      taxi: 'Taxi: tell the driver "Khiaban-e Shariati, between Zafar and Mirdamad, Khiaban-e Ziba (Koodakan-e Minab)".',
+    },
   },
 }
 

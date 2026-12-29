@@ -154,6 +154,28 @@ describe('static build', () => {
     expect(hits).toEqual([])
   }, 120_000)
 
+  // (cr-11-T57; cr-11-33; marketing plan T8, MK-61) The user brought the station back in two places:
+  // "Getting here" and the drawn map. No other page names it.
+  it('MK-61: the metro is named on the office pages and on no other built page', async () => {
+    const real = await buildReal()
+    const named = textFiles(real.outDir)
+      .filter((f) => f.endsWith('.html') && !f.includes('_gallery'))
+      .filter((f) =>
+        /مترو|metro|метро/i.test(
+          readFileSync(f, 'utf8')
+            .replace(/<style\b[\s\S]*?<\/style>/g, '')
+            .replace(/ class="[^"]*"/g, ''),
+        ),
+      )
+      .map((f) => f.slice(real.outDir.length).replace(/^\/public/, ''))
+    expect(named.sort()).toEqual([
+      '/ar/office/index.html',
+      '/en/office/index.html',
+      '/office/index.html',
+      '/tg/office/index.html',
+    ])
+  }, 120_000)
+
   // cr-1-T6 criterion 3 (standards section 13a): no claim, reviewer, offer or price markup.
   it('seo-3: no JSON-LD on any built page holds author, reviewedBy, FAQPage, AggregateRating, Review, Offer, Product or price', async () => {
     const real = await buildReal()
@@ -188,7 +210,7 @@ describe('static build', () => {
   })
 })
 
-/** What cr-1 removed: the second phone, the building's name, the station, the old Persian map
+/** What cr-1 removed: the second phone, the building's name, the old Persian map
  *  label, the before-you-travel section and the old Persian role (changes/cr-1/request.md); the
  *  earlier theatre print's alternative text (cr-5, content/messages.md); and the cr-5 captions of
  *  the examination photograph (cr-6, content/messages.md). Each
@@ -198,8 +220,6 @@ const RETIRED_TEXT = [
   ['۰۹۰۱ ۲۴۰', ' ۵۳۹۹'],
   ['ساختمان پزشکان', ' مینا'],
   ['Mina Medical', ' Building'],
-  ['متر', 'و'],
-  ['Met', 'ro'],
   ['نزدیک', ' ایستگاه'],
   ['گوگل', ' مپس'],
   ['پیش از', ' سفر'],

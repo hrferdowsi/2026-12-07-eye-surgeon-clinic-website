@@ -250,9 +250,9 @@ describe('cr-11-T39, T72 (R100, BA-108, BA-117, DS-115): one booking, one item, 
   })
   it('free times that follow one another are one folded line with their count and span', () => {
     const html = body(page('en', 'portal-staff-visits-busy'))
-    expect(text(html)).toContain('3 free times (20:00 to 20:30)')
+    expect(text(html)).toContain('3 open times (20:00 to 20:30)')
     expect(html.match(/class="vfold"/g)).toHaveLength(1)
-    expect(text(page('en', 'portal-staff-visits'))).toContain('1 free time (17:00)')
+    expect(text(page('en', 'portal-staff-visits'))).toContain('1 open time (17:00)')
     expect(text(page('fa', 'portal-staff-visits'))).toContain('۱ زمان خالی (۱۷:۰۰)')
   })
   it('the menu names the patient, and the seven words of the key are on the page', () => {

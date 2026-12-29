@@ -1267,8 +1267,9 @@ export const staffEn: StaffDict = {
     arrivedSince: (time) => `Arrived, since ${time}`,
     paymentNone: 'Payment: not recorded',
     notChecked: '(not checked)',
-    freeTimes: (n, span, one) => (one ? `1 free time (${span})` : `${n} free times (${span})`),
-    freeOpen: 'open',
+    freeTimes: (n, span, one) => (one ? `1 open time (${span})` : `${n} open times (${span})`),
+    // MK-35 refuses the design's word for them: "Open", as `day.free`; so the action is "show".
+    freeOpen: 'show',
     span: (from, to) => `${from} to ${to}`,
     heading: (day) => `Visits on ${day}`,
     todayCount: (booked, here) => `Today · ${booked} booked, ${here} in the office`,

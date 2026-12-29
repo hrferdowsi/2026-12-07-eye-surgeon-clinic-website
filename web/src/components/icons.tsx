@@ -68,6 +68,10 @@ const PATHS = {
   ],
   bars: ['M4 20h16M7 16v-5M12 16V7M17 16v-8'],
   history: ['M12 7.5V12l3 2M3.5 12h2M12 20.5v-2'],
+  /** (cr-11-T57) "Getting here". */
+  metro: ['M5.5 11h13M9 20.5l1.5-4M15 20.5l-1.5-4M9 14v.1M15 14v.1'],
+  bus: ['M4.5 11h15M8 20v-3M16 20v-3M3 8h1.5M19.5 8H21', 'M8.5 14v.1M15.5 14v.1'],
+  car: ['M4 16v-3l2-5.5h12l2 5.5v3M4 16h16M4 16v2.5M20 16v2.5M7.5 13v.1M16.5 13v.1'],
   help: ['M9.5 9.7a2.6 2.6 0 1 1 3.8 2.3c-.9.5-1.3 1-1.3 1.9M12 16.7v.1'],
   calcheck: ['M3.5 10h17M8 3v4M16 3v4M9 15l2.2 2.2 3.9-4.2'],
   map: ['M9 5 3.5 7v12L9 17l6 2 5.5-2V5L15 7 9 5ZM9 5v12M15 7v12'],
@@ -88,6 +92,10 @@ const DIRECTED: ReadonlySet<IconName> = new Set(['chev', 'signin', 'out', 'back'
 
 function Extra({ name }: { name: IconName }): ReactElement | null {
   switch (name) {
+    case 'metro':
+      return <rect x="5.5" y="3.5" width="13" height="13" rx="3" />
+    case 'bus':
+      return <rect x="4.5" y="4" width="15" height="13" rx="3" />
     case 'calendar':
     case 'calcheck':
       return <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
