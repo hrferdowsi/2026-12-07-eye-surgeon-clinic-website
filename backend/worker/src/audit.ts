@@ -97,6 +97,8 @@ export type AuditAction =
   | 'patient_archive'
   | 'patient_restore'
   | 'patient_delete'
+  // cr-11-T44: the patient's information deleted because they asked (R103).
+  | 'patient_erase'
 
 export interface AuditCtx {
   db: D1Database

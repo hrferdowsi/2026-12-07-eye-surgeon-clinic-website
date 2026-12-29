@@ -250,7 +250,7 @@ export async function newRecord(
   }
   // R61: the similar step, unless the person chose "someone else: create anyway".
   if (!d.anyway) {
-    const similar = await similarTo(ctx.db, fields)
+    const similar = await similarTo(ctx.db, fields, true)
     if (similar.length > 0) {
       return portalPage(
         200,

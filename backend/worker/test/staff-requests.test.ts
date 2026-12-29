@@ -1,6 +1,7 @@
 // Ported from backend/test/staff-requests.test.ts (cr-7-T4): the request list, the promise day,
 // marks, and bookings taken by phone (R31, R32, R34), through the Worker on local D1.
 import { seconds } from '@clinic/backend/pure'
+import { jalaliOf } from '@clinic/shared/core'
 import { BODIES, FIXED_NOW, NAMES, PHONES, SLOT, testConfig } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { dayTimes } from '../../test/helpers/hours.js'
@@ -263,7 +264,10 @@ describe('staff bookings taken by phone (R34, criterion 7)', () => {
       requestId: id,
       form: { values: { name: NAMES.fa2, tel: PHONES.mobile3, reason: 'eyelids', note: 'n' } },
     })
-    expect(vm.choices.length).toBeGreaterThan(10)
+    // (cr-11-T115, Q24) The free times of one month, the month of today, of thirteen.
+    expect(vm.choices.length).toBeGreaterThan(0)
+    expect(new Set(vm.choices.map((d) => jalaliOf(d.date).month))).toEqual(new Set([9]))
+    expect(vm.months).toHaveLength(13)
     expect((await s.get('/staff/requests/999/book/')).statusCode).toBe(404)
 
     const res = await s.post('/staff/bookings/', staffBody({ request_id: String(id) }))
@@ -359,7 +363,7 @@ describe('staff bookings taken by phone (R34, criterion 7)', () => {
     expect(refused.fixedSlot?.value).toBe('2026-12-14T16:30')
     const noSlot = await s.post('/staff/bookings/', staffBody({ slot: '' }))
     expect(noSlot.statusCode).toBe(422)
-    expect(staffVm(s.calls, 'staff.bookingForm').choices.length).toBeGreaterThan(10)
+    expect(staffVm(s.calls, 'staff.bookingForm').choices.length).toBeGreaterThan(0)
     expect((await s.get('/staff/bookings/')).headers.location).toBe('/staff/day/')
   })
 })

@@ -20,6 +20,7 @@ import {
   type LoginRow,
 } from '../db/index.js'
 import { generateOneTimePassword, hashPassword } from '../password.js'
+import { linkableVisit } from './email.js'
 
 /** R51: a one-time password is valid 7 days. */
 export const OTP_SECONDS = 7 * 86_400
@@ -71,19 +72,25 @@ export function reissueStatements(
 /** (cr-11-T4, bug cr-11-25; openapi.yaml Q13 a and d, R104) A login and a record joined by a
  *  `self` link: the side without an email takes the other's; two different ones stay. The login
  *  takes none that another login holds (tested inside the write). One audit line for a change, by
- *  field name. For the batch of the link, after linkStatement; never for another relationship. */
+ *  field name. For the batch of the link, after linkStatement; never for another relationship.
+ *  (cr-11-T69) With `visit`, they meet because that booking is being linked to the record: these
+ *  stand before the link statement and write only while the link can still be made. */
 export function selfLinkEmailStatements(
   ctx: AuditCtx,
   loginId: number,
   patient: number | { number: string },
+  visit: number | null = null,
 ): D1PreparedStatement[] {
   const record =
     typeof patient === 'number' ? '?2' : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
   const recordEmail = `(SELECT email FROM patient WHERE id = ${record})`
   const key = typeof patient === 'number' ? patient : patient.number
-  // Only while the link stands: a batch that lost its race writes nothing here.
+  // Only while the `self` link stands: a batch that lost its race writes nothing here.
   const linked = `EXISTS (SELECT 1 FROM login_patient WHERE login_id = ?1
-    AND patient_id = ${record} AND relationship = 'self')`
+    AND patient_id = ${record} AND relationship = 'self')${
+      visit === null ? '' : ` AND ${linkableVisit(record)}`
+    }`
+  const bound = visit === null ? [loginId, key] : [loginId, key, visit]
   const line = () =>
     audit(ctx, 'patient_edit', { patient, login: loginId, fields: ['email'], afterChange: true })
   return [
@@ -93,7 +100,7 @@ export function selfLinkEmailStatements(
          WHERE id = ${record} AND coalesce(email, '') = ''
            AND (SELECT email FROM login WHERE id = ?1) IS NOT NULL AND ${linked}`,
       )
-      .bind(loginId, key),
+      .bind(...bound),
     line(),
     ctx.db
       .prepare(
@@ -101,7 +108,7 @@ export function selfLinkEmailStatements(
          WHERE id = ?1 AND email IS NULL AND coalesce(${recordEmail}, '') <> ''
            AND NOT EXISTS (SELECT 1 FROM login WHERE email = ${recordEmail}) AND ${linked}`,
       )
-      .bind(loginId, key),
+      .bind(...bound),
     line(),
   ]
 }

@@ -142,7 +142,7 @@ describe('cr-8-sit3-pen-01: staff writes on the calendar and requests are audite
     const who = { actor: assistant.loginId, acting_admin: null }
     expect(await linesAfter(assistant, start)).toEqual([
       { action: 'booking_cancel', ...who, fields: 'status' },
-      { action: 'closure_create', ...who, fields: 'day=2026-12-19,hours=17:00-17:15,office' },
+      { action: 'closure_create', ...who, fields: 'day=2026-12-19,hours=17:00-17:15,doctor=1' },
       { action: 'request_mark', ...who, fields: 'status' },
     ])
   })
