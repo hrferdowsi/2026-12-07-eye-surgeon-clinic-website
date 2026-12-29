@@ -38,6 +38,7 @@ import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic
 import type { StaffPagesRenderer, WebRenderer } from '../renderer-core.js'
 import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
 import { adminStates2 } from './admin-2.js'
+import { historyStates } from './history.js'
 import { hoursStates } from './hours.js'
 import { messageStates } from './messages.js'
 import { portalChrome } from './portal.js'
@@ -2506,6 +2507,7 @@ function visitStates(
     },
     // (cr-11-T145) the doctors' table and a doctor's weekly hours
     ...hoursStates(lang, dr1, opt),
+    ...historyStates(lang),
   ]
 }
 
