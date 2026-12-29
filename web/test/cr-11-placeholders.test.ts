@@ -63,7 +63,7 @@ describe('item 9: a page for every function of Cr11Renderer', () => {
           const g = group as keyof Cr11Renderer
           const chrome = portalChrome(lang, 'admin')
           // built: combo.test.ts (cr-11-T88); cr-11-home.test.ts (cr-11-T38); cr-11-hours.test.ts
-          if (['suggest', 'home', 'profile', 'hours'].includes(name)) continue
+          if (['suggest', 'home', 'profile', 'hours', 'newMessage'].includes(name)) continue
           const place = Object.entries(CR11_PLACES).find(([k]) => k === name)?.[1]
           const html = call(g, name, { chrome })
           expect(html).toMatch(/^<!doctype html>/i)

@@ -55,6 +55,25 @@ export function historyStates(lang: CoreLang): PortalStaffState[] {
               'slot_minutes=15',
             ]),
             line(38, 'suggest_limit'),
+            // (Q20) the lines of the list of online services, as the server splits them
+            line(36, 'switches', ['booking.public:ar=0', 'tg=0']),
+            line(34, 'switches', ['call.public:fa=1', 'en=1']),
+            line(32, 'switches', ['booking.portal:fa=1', 'en=0']),
+          ],
+          // (1.27.7) the doctors the lines name; one whose calendar is gone stays a number
+          doctors: [
+            {
+              id: 1,
+              name: lang === 'fa' ? 'دکتر احمدعلی فردوسی' : 'Dr Ahmadali Ferdousi',
+              role: 'doctor',
+              title: 'doctor',
+            },
+            {
+              id: 2,
+              name: lang === 'fa' ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+              role: 'doctor',
+              title: 'optometrist',
+            },
           ],
           page: 1,
           pages: 1,

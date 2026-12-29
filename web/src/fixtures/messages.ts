@@ -8,10 +8,12 @@ import {
   type CoreLang,
   type FormState,
   type PatientMessageVM,
+  type PatientSuggestionVM,
   type PersonRef,
   type PortalChromeVM,
   type StaffMessageVM,
   type StaffMessagesVM,
+  type StaffNewMessageVM,
   type StaffRef,
   type StaffThreadVM,
 } from '@clinic/shared/core'
@@ -85,6 +87,7 @@ export function messageStates(given: Given): PortalStaffState[] {
       mine: false,
       at: '2026-12-09T16:15:00Z',
       unread: true,
+      about: patient,
     },
     {
       kind: 'colleague',
@@ -120,6 +123,7 @@ export function messageStates(given: Given): PortalStaffState[] {
       mine: false,
       at: '2026-12-05T08:30:00Z',
       unread: false,
+      lang: 'en',
     },
   ]
   const unread = { patients: 2, colleagues: 1 }
@@ -128,6 +132,8 @@ export function messageStates(given: Given): PortalStaffState[] {
     items: rows,
     unread,
     earlier: null,
+    // (1.27.7) `staff-messages-before` is the list without it
+    today: '2026-12-10',
     ...extra,
   })
   const only = (kind: ConversationVM['kind']) => rows.filter((c) => c.kind === kind)
@@ -153,6 +159,29 @@ export function messageStates(given: Given): PortalStaffState[] {
     id,
     label,
     render: ((r) => r.staffPortal.messages(page(extra))) as PortalStaffState['render'],
+  })
+  const nobody: StaffNewMessageVM['patient'] = { q: '', chosen: null, results: null, more: false }
+  const chosen: PatientSuggestionVM = {
+    ...patient,
+    birthYear: 1968,
+    birth: null,
+    telEnd: '0000',
+    verified: true,
+    possibleDuplicate: false,
+    archived: false,
+  }
+  const noForm: StaffNewMessageVM['form'] = { token: '', values: {}, errors: [], problem: null }
+  const write = (id: string, label: string, extra: Partial<StaffNewMessageVM> = {}) => ({
+    id,
+    label,
+    render: ((r) =>
+      r.staffPortal.newMessage({
+        chrome: chromeOf('assistant'),
+        staff: [dr, opt, admin],
+        patient: nobody,
+        form: noForm,
+        ...extra,
+      })) as PortalStaffState['render'],
   })
   const conversation = (id: string, label: string, extra: Partial<StaffThreadVM> = {}) => ({
     id,
@@ -248,13 +277,54 @@ export function messageStates(given: Given): PortalStaffState[] {
     list('staff-messages-empty', 'cr-8-T35, S55: no conversation', {
       conversations: listOf({ items: [], unread: { patients: 0, colleagues: 0 } }),
     }),
-    list('staff-messages-refused', 'cr-8-T35, S55: a new message without addressee or text', {
-      form: formOf({
+    {
+      id: 'staff-messages-before',
+      label: '1.27.7 not in yet: rows with their day only',
+      render: (r) => {
+        const conversations = structuredClone(listOf())
+        delete conversations.today
+        for (const c of conversations.items) {
+          delete c.about
+          delete c.lang
+        }
+        return r.staffPortal.messages(page({ conversations }))
+      },
+    },
+    write('message-new', 'cr-11-T91, DS-145: a new message to a colleague'),
+    write('message-new-found', 'cr-11-T91, Q16: the look-up by its button, without script', {
+      patient: { ...nobody, q: patient.last, results: [chosen, { ...chosen, ...latin }] },
+      form: { ...noForm, values: { to: String(dr.id), text: LONG[lang] } },
+    }),
+    write('message-new-chosen', 'cr-11-T91: about a chosen patient', {
+      patient: { ...nobody, chosen },
+      form: { ...noForm, values: { to: String(dr.id), patient: String(chosen.id) } },
+    }),
+    write('message-new-refused', 'cr-11-T91 (422): nobody to send to and no text', {
+      patient: { ...nobody, chosen },
+      form: {
+        ...noForm,
+        values: { patient: String(chosen.id) },
         errors: [
           { field: 'to', code: 'required' },
           { field: 'text', code: 'required' },
         ],
-      }),
+      },
+    }),
+    write('message-new-choose', 'cr-11-T91, Q16 (422): a name typed and nobody chosen', {
+      patient: { ...nobody, q: patient.last, results: [chosen] },
+      form: {
+        ...noForm,
+        values: { to: 'all', text: LONG[lang] },
+        errors: [{ field: 'patient', code: 'choose' }],
+      },
+    }),
+    write('message-new-limited', 'cr-11-T91, Q17 (429): too many searches', {
+      patient: { ...nobody, q: patient.last },
+      form: {
+        ...noForm,
+        values: { to: String(dr.id), text: LONG[lang] },
+        problem: 'search_limited',
+      },
     }),
     conversation('staff-thread', 'DS-118, BA-69: a conversation with a colleague'),
     conversation(

@@ -73,6 +73,7 @@ import {
 import { PortalBookDonePage, PortalBookPage } from './pages/portal/book.js'
 import { PortalRecordPage } from './pages/portal/record.js'
 import { StaffRecordPage } from './pages/staff/record.js'
+import { StaffNewMessagePage } from './pages/staff/message-new.js'
 import { StaffMessagesPage, StaffThreadPage } from './pages/staff/messages.js'
 import { StaffFollowUpsPage } from './pages/staff/follow-ups.js'
 import { visitsDict } from './i18n/visits.js'
@@ -413,7 +414,14 @@ export function createRendererFrom({
         ),
       suggest: (vm) => renderToStaticMarkup(createElement(Suggestions, { vm })),
       linkLogin: later('linkLogin'),
-      newMessage: later('newMessage'),
+      // (cr-11-T91) a new message to a colleague
+      newMessage: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => notesDict(vm.chrome.lang).inbox.new,
+          () => createElement(StaffNewMessagePage, { vm }),
+          ['combo'],
+        ),
       switches: later('switches'),
       switchConfirm: later('switchConfirm'),
       link: (vm) =>

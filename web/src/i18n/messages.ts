@@ -23,6 +23,15 @@ export interface MessagesDict {
   seesColleague: (names: string) => string
   seesAll: string
   seesPatient: string
+  /** A row's time, when it is not today. */
+  yesterday: string
+  /** After a colleague's row: the patient the conversation is about. */
+  about: (name: string) => string
+  /** A patient's account in the other language of the portal, on their row. */
+  language: Record<CoreLang, string>
+  /** (cr-11-T91) The page of a new message. */
+  aboutPatient: string
+  cancel: string
 }
 
 const list = (locale: string) => {
@@ -48,6 +57,11 @@ const fa: MessagesDict = {
   seesColleague: (names) => `چه کسی این را می‌بیند: ${names}، و مدیر سایت. بیمار نمی‌بیند.`,
   seesAll: 'چه کسی این را می‌بیند: همهٔ کارکنان مطب. بیمار نمی‌بیند.',
   seesPatient: 'چه کسی این را می‌بیند: بیمار (و هر کس با حساب او وارد شود) و کارکنان مطب.',
+  yesterday: 'دیروز',
+  about: (name) => `دربارهٔ ${name}`,
+  language: { fa: 'فارسی', en: 'انگلیسی' },
+  aboutPatient: 'دربارهٔ بیمار',
+  cancel: 'انصراف',
 }
 
 const en: MessagesDict = {
@@ -71,6 +85,11 @@ const en: MessagesDict = {
   seesAll: 'Who sees this: all office staff. The patient does not.',
   seesPatient:
     'Who sees this: the patient (and anyone who signs in to their account) and the office staff.',
+  yesterday: 'Yesterday',
+  about: (name) => `about ${name}`,
+  language: { fa: 'Persian', en: 'English' },
+  aboutPatient: 'About a patient',
+  cancel: 'Cancel',
 }
 
 export const messagesDict = (lang: CoreLang): MessagesDict => (lang === 'fa' ? fa : en)

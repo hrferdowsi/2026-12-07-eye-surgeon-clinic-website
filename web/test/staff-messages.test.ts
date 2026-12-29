@@ -123,20 +123,42 @@ describe('cr-11-T47, DS-117, BA-109: the list of conversations', () => {
       expect(rows(m)).toHaveLength(0)
     }
   })
-  it('a new message about no patient: its box has the who-sees line, joined by aria-describedby; refused, the form is open with its summary', () => {
+  it('cr-11-T91: a new message is a link to its own page, not a form in the list', () => {
     for (const lang of LANGS) {
-      const w = notesDict(lang)
-      const ok = main(page(lang, 'staff-messages'))
-      expect(ok).toMatch(/<details class="more msgs-new">/)
-      expect(ok).toContain(`<p class="sees" id="nm-sees">`)
-      expect(ok).toMatch(/<textarea[^>]*aria-describedby="nm-sees nm-c"/)
-      expect(ok).not.toContain('name="patient"')
-      const bad = main(page(lang, 'staff-messages-refused'))
-      expect(bad).toMatch(/<details class="more msgs-new" open="">/)
-      expect(bad).toContain('data-focus="summary"')
-      expect(bad).toContain('href="#nm-to"')
-      expect(bad).toContain(w.to.required)
+      const m = main(page(lang, 'staff-messages'))
+      expect(m).toContain(`href="${portalPaths.staff.newMessage(lang)}"`)
+      expect(m).not.toContain('<form')
     }
+  })
+  it('1.27.7: the time today, "yesterday", else the day; without the server’s day, the day', () => {
+    const times = (lang: CoreLang, id: string) =>
+      rows(main(page(lang, id))).map((r) => /<time[^>]*>([^<]*)/.exec(r)?.[1])
+    const yesterday = messagesDict('fa').yesterday
+    expect(times('fa', 'staff-messages').slice(0, 4)).toEqual([
+      '۰۸:۱۵',
+      yesterday,
+      yesterday,
+      '۱۷ آذر',
+    ])
+    expect(times('en', 'staff-messages').slice(0, 4)).toEqual([
+      '08:15',
+      'Yesterday',
+      'Yesterday',
+      '8 December',
+    ])
+    expect(times('en', 'staff-messages-before').slice(0, 2)).toEqual(['10 December', '9 December'])
+  })
+  it('1.27.7: whom a colleagues’ conversation is about, and an account in the other language', () => {
+    const kinds = (lang: CoreLang, id: string) =>
+      rows(main(page(lang, id))).map((r) =>
+        text(/<span class="conv__kind">[\s\S]*?<\/span>/.exec(r)?.[0] ?? '').trim(),
+      )
+    expect(kinds('fa', 'staff-messages')[2]).toMatch(/^همکار · دربارهٔ .+ ·$/)
+    expect(kinds('en', 'staff-messages')[2]).toMatch(/^Colleague · about .+ ·$/)
+    expect(kinds('fa', 'staff-messages')[5]).toBe('بیمار · انگلیسی ·')
+    // English is this page's own language: nothing to say
+    expect(kinds('en', 'staff-messages')[5]).toBe('Patient ·')
+    expect(kinds('en', 'staff-messages-before')[2]).toBe('Colleague ·')
   })
 })
 
@@ -253,6 +275,61 @@ describe('DS-76, change request record-section-counts (1.16.0): counts on the re
         page(lang, 'record-messages'),
       )?.[0]
       expect(plain).not.toContain('class="count"')
+    }
+  })
+})
+
+describe('cr-11-T91, DS-145: the page of a new message', () => {
+  const field = (html: string, name: string) =>
+    new RegExp(`<(?:select|input|textarea)[^>]*name="${name}"[^>]*>`).exec(html)?.[0] ?? ''
+  it('to whom, about a patient, the text with the who-sees line of T47', () => {
+    for (const lang of LANGS) {
+      const w = notesDict(lang)
+      const m = main(page(lang, 'message-new'))
+      expect(m).toContain(`action="${portalPaths.staff.newMessage(lang)}"`)
+      expect(m).toContain(`>${w.inbox.new}</h1>`)
+      for (const [name, label] of [
+        ['to', w.messages.to],
+        ['patient_q', messagesDict(lang).aboutPatient],
+        ['text', w.messages.label],
+      ] as const) {
+        const id = / id="([^"]+)"/.exec(field(m, name))?.[1] ?? 'none'
+        const words = new RegExp(`<label[^>]*for="${id}"[^>]*>([\\s\\S]*?)</label>`).exec(m)?.[1]
+        expect(text(words ?? ''), name).toContain(label)
+      }
+      expect(field(m, 'text')).toMatch(/aria-describedby="mn-sees mn-c"/)
+      expect(text(m)).toContain(text(w.messages.sees))
+      // the first submit button is the one that sends: Enter in a field never starts a search
+      expect(/<button[^>]*type="submit"[^>]*>/.exec(m)?.[0]).not.toContain('name="find"')
+      expect(page(lang, 'message-new')).toMatch(/\/assets\/combo\.[0-9a-f]+\.js/)
+    }
+  })
+  it('a refusal keeps the text, the addressee and the chosen patient', () => {
+    for (const lang of LANGS) {
+      const chosen = main(page(lang, 'message-new-refused'))
+      expect(field(chosen, 'patient')).toContain('value="11"')
+      expect(field(chosen, 'to')).toContain('aria-invalid="true"')
+      expect(field(chosen, 'text')).toContain('aria-invalid="true"')
+      const typed = main(page(lang, 'message-new-choose'))
+      expect(typed).toContain('<option value="all" selected="">')
+      expect(/<textarea[^>]*>([^<]*)/.exec(typed)?.[1]?.length).toBeGreaterThan(50)
+      expect(field(typed, 'patient_q')).toContain('aria-invalid="true"')
+      expect(text(typed)).toContain(portalDict(lang).combo.choose)
+    }
+  })
+  it('1.27.7: an edit and a withdrawal in a patient’s conversation come back to it; a colleague’s say nothing', () => {
+    const from = '<input type="hidden" name="from" value="messages"/>'
+    const forms = (html: string) =>
+      (html.match(/<form[\s\S]*?<\/form>/g) ?? []).filter((f) =>
+        /action="[^"]*\/(edit|withdraw)\/"/.test(f),
+      )
+    for (const lang of LANGS) {
+      const patient = forms(main(page(lang, 'staff-patient-thread')))
+      expect(patient.length).toBeGreaterThan(1)
+      for (const f of patient) expect(f).toContain(from)
+      const colleague = forms(main(page(lang, 'staff-thread')))
+      expect(colleague.length).toBeGreaterThan(0)
+      for (const f of colleague) expect(f).not.toContain(from)
     }
   })
 })

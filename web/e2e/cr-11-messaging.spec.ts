@@ -12,7 +12,10 @@ const gallery = (lang: L, id: string) =>
 const STATES = [
   'staff-messages',
   'staff-messages-empty',
-  'staff-messages-refused',
+  'message-new',
+  'message-new-found',
+  'message-new-refused',
+  'message-new-choose',
   'staff-thread',
   'staff-thread-long',
   'staff-thread-edit-refused',
