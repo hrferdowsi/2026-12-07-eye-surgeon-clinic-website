@@ -157,7 +157,7 @@ for (const lang of LANGS) {
   }) => {
     for (const [id, sel] of [
       ['admin-act-refused', '.errsum'],
-      ['admin-act-limited', 'main [role=alert]'],
+      ['admin-act-limited', 'main .notice[role=status]'],
       ['admin-act-found', '#af-h'],
       ['admin-profile-refused', '.errsum'],
     ] as const) {

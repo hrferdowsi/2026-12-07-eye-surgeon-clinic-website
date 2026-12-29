@@ -65,7 +65,7 @@ export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
       </div>
       <Summary f={f} />
       {vm.form.problem === 'search_limited' ? (
-        <Notice kind="warning" role="alert" focus>
+        <Notice kind="warning" role="status" focus>
           <p>{a.limited}</p>
         </Notice>
       ) : null}

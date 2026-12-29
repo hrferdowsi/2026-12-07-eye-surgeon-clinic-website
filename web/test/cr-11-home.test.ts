@@ -166,7 +166,7 @@ describe('R58, BA-111, DS-121: finding the user to act as', () => {
       expect(bad).toContain('data-focus="summary"')
       expect(bad).toContain(a.errors.q.required)
       const slow = main(page(lang, 'admin-act-limited'))
-      expect(slow).toContain('role="alert"')
+      expect(slow).toContain('role="status"')
       expect(slow).toContain(a.limited)
     }
   })

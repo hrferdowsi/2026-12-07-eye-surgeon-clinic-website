@@ -1319,7 +1319,6 @@ details > .vlist {
 .v__name a {
   display: inline-block;
   padding-block: 3px;
-  color: var(--ink);
 }
 .v bdi {
   white-space: normal;
@@ -1357,7 +1356,7 @@ details > .vlist {
   border-color: var(--leaf-700);
   background: var(--leaf-wash);
 }
-.v--done :is(.v__time, .v__name, .v__name a) {
+.v--done :is(.v__time, .v__name) {
   color: var(--ink-2);
 }
 .v--cancelled .v__name {
@@ -1875,7 +1874,6 @@ details[open] > .vfold .vfold__do {
 .found li a:not(.btn) {
   display: inline-block;
   padding-block: 4px;
-  color: var(--ink);
   font-weight: 700;
 }
 .found small {
