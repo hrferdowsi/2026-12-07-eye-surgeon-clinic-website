@@ -1,17 +1,20 @@
-// A form that takes a chosen person (cr-11-T80; openapi.yaml Q16; R106 c, BA-125): the field sends
+// A form that takes a chosen person (cr-11-T80, T81; openapi.yaml Q16; R106 c, BA-125): the field sends
 // its value, the typed text, and the buttons `find` and `clear`. A search here is a plain search:
 // it has that limit (Q17), not the look-up's, and its rows carry no whole phone.
 import {
   cleanText,
   normaliseDigits,
+  readLookup,
   parsePhone,
   patientSearchForm,
+  type CoreLang,
+  type LoginSuggestionVM,
   type PatientRowVM,
   type PatientSuggestionVM,
   type PickSent,
   type PickVM,
 } from '@clinic/shared/core'
-import { searchPatients, type PatientRow } from '../db/index.js'
+import { foundLoginChoices, searchPatients, type PatientRow } from '../db/index.js'
 import { searchAllowed } from './portal-staff.js'
 import type { Ctx } from './routes.js'
 import { lookupOf } from './staff-day.js'
@@ -52,29 +55,56 @@ export function suggestionOfRow(r: PatientRowVM): PatientSuggestionVM {
   }
 }
 
+/** A field before anything was typed, or with `chosen` already filled in. */
+export function emptyPick<T>(q = '', chosen: T | null = null): PickVM<T> {
+  return { q, chosen, results: null, more: false }
+}
+
+/** What the field holds when the page is shown again: nothing after `clear`. */
+const shownQ = (sent: PickSent): string => (sent.act === 'clear' ? '' : sent.q.slice(0, 80))
+
 /** The field as the page shows it again. With `search`, the rows of what was typed (none chosen);
- *  `limited`: the search limit is reached and nothing was read. Archived records are not offered. */
+ *  `limited`: the search limit is reached and nothing was read. Archived records are offered only
+ *  where `archived` says so (a merge), and `except` (the merge's other field) never. */
 export async function patientPick(
   ctx: Ctx,
   sent: PickSent,
   chosen: PatientRow | null,
   search: boolean,
+  { archived = false, except = null as number | null } = {},
 ): Promise<{ pick: PickVM<PatientSuggestionVM>; limited: boolean }> {
-  const q = sent.act === 'clear' ? '' : sent.q.slice(0, 80)
-  const pick: PickVM<PatientSuggestionVM> = {
-    q,
-    chosen: chosen === null ? null : suggestionOf(chosen),
-    results: null,
-    more: false,
-  }
+  const q = shownQ(sent)
+  const pick = emptyPick(q, chosen === null ? null : suggestionOf(chosen))
   if (!search) return { pick, limited: false }
   const form = patientSearchForm({ q })
   // Too little to search for: no rows, and nothing counted.
   const lookup = form.ok ? lookupOf(form.data.query) : null
   if (lookup === null) return { pick: { ...pick, results: [] }, limited: false }
   if (!(await searchAllowed(ctx))) return { pick, limited: true }
-  const found = await searchPatients(ctx.db, lookup, false, FOUND_MAX + 1)
+  const found = (await searchPatients(ctx.db, lookup, archived, FOUND_MAX + 2)).filter(
+    (p) => p.id !== except,
+  )
   const results = found.slice(0, FOUND_MAX).map(suggestionOf)
+  return { pick: { ...pick, results, more: found.length > FOUND_MAX }, limited: false }
+}
+
+/** The same for a field that takes a patient login (linking a record). */
+export async function loginPick(
+  ctx: Ctx,
+  lang: CoreLang,
+  sent: PickSent,
+  chosen: LoginSuggestionVM | null,
+  search: boolean,
+): Promise<{ pick: PickVM<LoginSuggestionVM>; limited: boolean }> {
+  const q = shownQ(sent)
+  const pick = emptyPick(q, chosen)
+  if (!search) return { pick, limited: false }
+  const query = readLookup(q)
+  if (query === null) return { pick: { ...pick, results: [] }, limited: false }
+  if (!(await searchAllowed(ctx))) return { pick, limited: true }
+  const ask = { query, typed: normaliseDigits(q).trim(), patientsOnly: true, role: '' as const }
+  const found = await foundLoginChoices(ctx.db, ask, lang, FOUND_MAX + 1)
+  const results = found.slice(0, FOUND_MAX)
   return { pick: { ...pick, results, more: found.length > FOUND_MAX }, limited: false }
 }
 
