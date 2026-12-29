@@ -234,7 +234,10 @@ describe('cr-11: what a row of the list says (contract 1.27.7)', () => {
   it('an edit or withdrawal sent from the messages page answers there', async () => {
     const { assistant, p } = await office()
     await talk(assistant, p, assistant.loginId, 1000, 'Sample')
-    const { id } = (await row(assistant.db, 'SELECT id FROM patient_message')) as { id: number }
+    const [{ id } = { id: 0 }] = await rows<{ id: number }>(
+      assistant.db,
+      'SELECT id FROM patient_message',
+    )
     const page = `/staff/messages/patient/${String(p)}/`
     const op = (name: string, body: Record<string, string>) =>
       assistant.post(`/staff/talk/${String(id)}/${name}/`, body)
