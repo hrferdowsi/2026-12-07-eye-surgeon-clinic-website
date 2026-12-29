@@ -119,6 +119,8 @@ const NOTICES: readonly (PortalNotice | AnyCr11Notice)[] = [
   'day_opened',
   'day_reopened',
   'opening_removed',
+  'erase_asked',
+  'erased',
 ]
 
 /** The chrome of a portal page (DS-53). On a GET it takes the session's one-shot notice (P12).

@@ -24,7 +24,7 @@ const PATIENT: Row = { admin: 'yes', doctor: 'no', assistant: 'no', patient: 'li
 const STAFF_AUTHOR: Row = { admin: 'yes', doctor: 'author', assistant: 'author', patient: 'no' }
 
 /** (cr-11) The contract's actions, the new ones included until cr-11-T63 folds them in. */
-export type Action = PortalAction | Extract<Cr11Action, 'own.profile'> | Cr11Action2
+export type Action = PortalAction | Cr11Action | Cr11Action2
 
 /** The table, row by row. The admin column allows every action (user note 2). */
 export const PERMISSIONS: Readonly<Record<Action, Row>> = {
@@ -38,6 +38,8 @@ export const PERMISSIONS: Readonly<Record<Action, Row>> = {
   'portal.reply': PATIENT,
   'portal.change_request': PATIENT,
   'portal.add_person': { ...PATIENT, patient: 'own' },
+  // (cr-11-T45, R103) Ask the office to delete the open record's information.
+  'portal.erase_request': PATIENT,
   'portal.satisfaction': PATIENT,
   // Calendar of every doctor: view. Weekly hours (never doctor 1's), closed and opened days: the
   // desk, and a doctor for their own calendar (cr-11-T108, R68a).
@@ -89,6 +91,8 @@ export const PERMISSIONS: Readonly<Record<Action, Row>> = {
   'admin.act': ADMIN,
   'admin.merge': ADMIN,
   'admin.archive': ADMIN,
+  // (cr-11-T45, R103) Delete a patient's information; open sealed records.
+  'admin.erase': ADMIN,
   'admin.audit': ADMIN,
   'admin.figures': ADMIN,
 }

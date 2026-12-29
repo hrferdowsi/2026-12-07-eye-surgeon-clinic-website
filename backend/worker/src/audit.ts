@@ -99,6 +99,8 @@ export type AuditAction =
   | 'patient_delete'
   // cr-11-T44: the patient's information deleted because they asked (R103).
   | 'patient_erase'
+  // cr-11-T45: the admin opened a sealed record (R103).
+  | 'sealed_open'
 
 export interface AuditCtx {
   db: D1Database
