@@ -291,10 +291,16 @@ export function DoneHead({ heading, level = 1 }: { heading: string; level?: 1 | 
 }
 
 export function TicketTop({ refNo, lang }: { refNo: string; lang: Lang }): ReactElement {
+  const code = referenceLabel(refNo, lang)
   return (
     <div className="ticket__top">
       <span>{dict(lang).forms.done.reference}</span>
-      <b className="ref">{referenceLabel(refNo, lang)}</b>
+      {/* One run of text (cr-11-4); where eight digits do not fit it breaks between the fours. */}
+      <b className="ref">
+        {code.slice(0, 4)}
+        <wbr />
+        {code.slice(4)}
+      </b>
     </div>
   )
 }
