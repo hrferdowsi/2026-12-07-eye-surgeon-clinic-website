@@ -1,5 +1,5 @@
-// Header of every public page (design-spec "What is on each screen", Header): skip link, mark
-// (with the name and role off the home page), call and book, and the menu in a native `details`,
+// Header of every public page (design-spec "What is on each screen", Header): skip link, the leaves mark
+// (alone on the home page, else with the name and role; cr-11-T97, one switch), call and book, and the menu in a native `details`,
 // which works without script. (cr-3, DS-28) The row of page links is retired: the menu is the
 // header's one navigation, in every language at every width. (cr-10-1, DS-94) The languages are
 // one control that opens a panel, and (cr-10-8, DS-97) the patients' sign-in link is always on
@@ -232,7 +232,17 @@ export function Header({
       <header className={home ? 'top on-dark top--over' : 'top on-dark'}>
         <div className="wrap top__in">
           {home ? (
-            <span className="brand">{mark}</span>
+            // Alone there, as his name is the page's heading; nothing at all when it is off.
+            mark === null ? null : (
+              <a
+                className="brand"
+                href={paths.home(lang)}
+                aria-current="page"
+                aria-label={config.doctor.name[lang]}
+              >
+                {mark}
+              </a>
+            )
           ) : (
             <a className="brand" href={paths.home(lang)}>
               {mark}

@@ -57,7 +57,7 @@ const text = (html: string) =>
     .replace(/\s+/g, ' ')
 /** The free row of a day list (the one with "Free"). */
 const freeRow = (html: string) =>
-  [...body(html).matchAll(/<li class="row row--free">([\s\S]*?)<\/li>/g)]
+  [...body(html).matchAll(/<li class="v v--free"[^>]*>([\s\S]*?)<\/li>/g)]
     .map((m) => m[1] ?? '')
     .find((r) => r.includes('/staff/closures/')) ?? ''
 

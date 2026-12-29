@@ -3,7 +3,9 @@
 import { paths } from '@clinic/shared/core'
 import { Fragment, type ReactElement } from 'react'
 import { absolute, jsonLdText } from '../build/seo.js'
-import type { Inline } from '../content/markdown.js'
+import type { Block, Inline } from '../content/markdown.js'
+import { questionsOf } from '../content/questions.js'
+import { BookByPhone, bookingOff, CantFind } from './cant-find.js'
 import { LanguagesLine } from './footer.js'
 import { cityLine, formatDay, formatPhone, hoursLine, telHref } from '../format.js'
 import { coreDict, dict } from '../i18n/index.js'
@@ -11,7 +13,7 @@ import { coreLang, isCoreLang } from '../i18n/langs.js'
 import type { PageContext } from './context.js'
 import { Branch, Sketch, type Drawing } from './drawings.js'
 import { Icon } from './icons.js'
-import { InlineText } from './prose.js'
+import { BlockEl, InlineText, Prose } from './prose.js'
 import { Notice } from './notice.js'
 import { requestPath } from './whom.js'
 
@@ -236,13 +238,16 @@ export function VisitPanel({
   const t = dict(lang)
   const booking = paths.booking(lang)
   const branch = config.identity.sprig ? <Branch /> : null
+  const off = bookingOff(ctx)
   const head = (
     <>
       <h2>{t.reading.visitHeading}</h2>
-      <p>{t.reading.visitLead}</p>
+      {off ? null : <p>{t.reading.visitLead}</p>}
     </>
   )
-  const ways = (
+  const ways = off ? (
+    <BookByPhone ctx={ctx} />
+  ) : (
     <>
       <div className="btn-row">
         <a className="btn" href={reason === undefined ? booking : `${booking}#${reason}`}>
@@ -250,7 +255,7 @@ export function VisitPanel({
           {t.book}
         </a>
         {/* R43, manager decision 5: no call request on Arabic and Tajik pages. */}
-        {isCoreLang(lang) ? (
+        {isCoreLang(lang) && ctx.switches?.call !== 'off' ? (
           <a className="btn btn--line" href={requestPath(lang)}>
             {coreDict(lang).reading.request}
           </a>
@@ -279,6 +284,45 @@ export function VisitPanel({
       {branch}
       {head}
       {ways}
+    </div>
+  )
+}
+
+/** (cr-11-T51, DS-125) Practical questions, each a native disclosure: it opens without script, and
+ *  the browser's own search in the page opens the answer it finds. The answer holds the address's
+ *  fragment, so a link to a question opens it too. Under the list, the booking page's box. */
+export function QuestionList({
+  ctx,
+  blocks,
+}: {
+  ctx: PageContext
+  blocks: readonly Block[]
+}): ReactElement {
+  const p = { config: ctx.config, lang: ctx.lang }
+  const { before, questions } = questionsOf(blocks, ctx)
+  return (
+    <div className="stack-l">
+      {before.length === 0 ? null : <Prose blocks={before} p={p} />}
+      <ul className="qa">
+        {questions.map((q) => (
+          <li key={q.id}>
+            <details>
+              <summary>
+                <h2>
+                  <InlineText c={q.heading} p={p} />
+                </h2>
+                <Icon name="down" />
+              </summary>
+              <div id={q.id} className="prose">
+                {q.answer.map((b, i) => (
+                  <BlockEl key={i} b={b} p={p} />
+                ))}
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+      <CantFind ctx={ctx} />
     </div>
   )
 }

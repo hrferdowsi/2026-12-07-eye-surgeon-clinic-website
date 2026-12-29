@@ -14,6 +14,7 @@ import { adminDict } from '../src/i18n/admin.js'
 import { admin2Dict } from '../src/i18n/admin-2.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { notesDict } from '../src/i18n/notes.js'
+import { homeDict } from '../src/i18n/home.js'
 import { patientDict } from '../src/i18n/patient.js'
 import { staffDict } from '../src/i18n/staff.js'
 import { visitsDict } from '../src/i18n/visits.js'
@@ -368,7 +369,7 @@ describe('DS-89, BA-70, BA-89 (bug cr-8-sit9-mobile-4 item 3; P2, P14): the wait
     for (const lang of LANGS) {
       const m = page(lang, 'portal-patient-home-surgery')
       expect(m).not.toContain('pcard--key')
-      expect(text(m)).toContain(patientDict(lang).noQuestions)
+      expect(text(m)).toContain(homeDict(lang).patient.messages.none)
       const all = pages.get(`${lang}/portal-patient-home-questions`) ?? ''
       expect(/<title>[^<]*<\/title>/.exec(all)?.[0]).not.toContain('QSTART')
       expect(all).not.toMatch(/(href|action)="[^"]*QSTART/)
@@ -512,7 +513,7 @@ describe('bug cr-8-audience-1-p1-2 (design-spec "Row buttons", "Who sees which c
     for (const lang of LANGS) {
       const m = page(lang, 'portal-staff-visits')
       const w = visitsDict(lang).payment
-      const rows = m.match(/<li class="row[^"]*">[\s\S]*?<\/li>/g) ?? []
+      const rows = m.match(/<li class="visit"[^>]*>[\s\S]*?<\/li>/g) ?? []
       const pays = rows.filter((r) => /\/visits\/#pay-\d+"/.test(r))
       expect(pays).toHaveLength(3)
       for (const r of pays)

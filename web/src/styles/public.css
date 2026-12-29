@@ -20,7 +20,7 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-inline-end: auto;
   text-decoration: none;
   line-height: 1.3;
@@ -47,23 +47,20 @@
   font-size: 0.8125rem;
   color: var(--on-dark-2);
 }
+/* (cr-11-56, DS-151) 28 px high, 40.6 wide, at every width from 320 px. The leaves are cream; the
+   iris is ochre, and its width, 12 px, is the clear space on every side. */
 .mark {
-  width: 34px;
-  height: 34px;
+  width: 40.6px;
+  height: 28px;
   flex: none;
 }
-.mark .ln {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
+.mark path {
+  fill: currentColor;
 }
-.mark .ir {
+.mark circle {
   fill: var(--ochre);
 }
 @media (max-width: 22.49rem) {
-  .top:not(.top--over) .mark {
-    display: none;
-  }
   .hero__actions .btn--line {
     white-space: normal;
   }
@@ -595,6 +592,27 @@ p > a:only-child {
   }
 }
 
+/* (cr-11-T122, DS-190) The card while online booking is off: one column. */
+.band--one {
+  display: block;
+}
+@media (min-width: 60rem) {
+  .band--one > .stack {
+    max-width: 38rem;
+  }
+}
+/* The number is one box: it moves whole to the next line, and breaks between its groups only where
+   the line is narrower than itself (DS-192). */
+.btn--tel > span {
+  min-width: 0;
+}
+.btn--tel bdi {
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: bottom;
+}
+
 /* ---------- about ---------- */
 .about {
   display: grid;
@@ -1039,6 +1057,64 @@ ul.facts > li > span {
   font-weight: 600;
   line-height: 1.7;
   color: var(--leaf-900);
+}
+/* (cr-11-29, DS-125) Practical questions: one disclosure each, a 52 px summary with a chevron. */
+.qa {
+  display: grid;
+  gap: 8px;
+}
+.qa details {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.qa summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 13px;
+  list-style: none;
+  cursor: pointer;
+}
+.qa summary::-webkit-details-marker {
+  display: none;
+}
+.qa h2 {
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+.qa summary .icon {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--action);
+  transition: transform 160ms var(--ease-out);
+}
+.qa details[open] > summary .icon {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .qa summary:hover {
+    background: var(--leaf-wash);
+  }
+}
+/* A link to a question lands on its answer: its question stays in view above it. */
+.qa details > div {
+  padding: 4px 16px 16px;
+  scroll-margin-top: 96px;
+}
+@media print {
+  .qa details::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+  .qa summary .icon {
+    display: none;
+  }
 }
 .visit {
   position: relative;

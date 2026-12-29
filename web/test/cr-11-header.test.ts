@@ -29,12 +29,18 @@ const items = (html: string) =>
   ].map((m) => (m[1] ?? '').replace(/<[^>]+>/g, ''))
 
 describe('cr-11-T37: the profile menu', () => {
-  it('holds profile, password, for the admin "act as a user", and sign out last', () => {
-    expect(items(draw('fa', 'assistant'))).toEqual(['مشخصات من', 'تغییر رمز', 'خروج'])
-    expect(items(draw('en', 'mother'))).toEqual(['My profile', 'Change password', 'Sign out'])
+  it('holds profile, password, the other language, for the admin "act as a user", and sign out last', () => {
+    expect(items(draw('fa', 'assistant'))).toEqual(['مشخصات من', 'تغییر رمز', 'English', 'خروج'])
+    expect(items(draw('en', 'mother'))).toEqual([
+      'My profile',
+      'Change password',
+      'فارسی',
+      'Sign out',
+    ])
     expect(items(draw('en', 'admin'))).toEqual([
       'My profile',
       'Change password',
+      'فارسی',
       'Act as a user',
       'Sign out',
     ])
@@ -45,18 +51,49 @@ describe('cr-11-T37: the profile menu', () => {
   it('while acting: the admin on the pill, "stop" first, no password and no second act (P13)', () => {
     const acting = { admin: 'Arash Kiani', as: 'Dr Test', role: 'doctor' as const, minutesLeft: 9 }
     const html = draw('en', 'drFerdousi', { acting })
-    expect(items(html)).toEqual(['Stop acting as Dr Test', 'My profile', 'Sign out'])
+    expect(items(html)).toEqual(['Stop acting as Dr Test', 'My profile', 'فارسی', 'Sign out'])
     expect(html).toMatch(/<span class="vh">Account menu: Arash Kiani Admin<\/span>/)
     expect(html).toContain('<span>Acting as Dr Test (Doctor)</span>')
     // The doctor's own sections: no "Admin".
     expect(html).not.toContain('/staff/admin/')
   })
 
-  it('until the first password is set: sign out alone, and the office is not a link (P7)', () => {
-    const html = draw('fa', 'assistant', {}, true)
-    expect(items(html)).toEqual(['خروج'])
-    expect(html).not.toContain('<a class="ptop__home"')
-    expect(html).not.toContain('<nav')
+  it('until the first password is set: the office is not a link, then the language and sign out (P7, DS-193 e)', () => {
+    for (const lang of ['fa', 'en'] as const) {
+      const html = draw(lang, 'assistant', { otherLangPath: '/x/' }, true)
+      const b = bar(html)
+      expect(html).not.toContain('<details')
+      expect(html).not.toContain('<nav')
+      expect(b.match(/<a\b/g)).toHaveLength(1)
+      expect(b).toContain(
+        lang === 'fa'
+          ? '<a class="ptop__lang" href="/x/" lang="en" dir="ltr" hrefLang="en">English</a><form class="ptop__out" action='
+          : '<a class="ptop__lang" href="/x/" lang="fa" dir="rtl" hrefLang="fa">فارسی</a><form class="ptop__out" action=',
+      )
+      expect(b).toMatch(
+        lang === 'fa' ? /<button type="submit">خروج</ : /<button type="submit">Sign out</,
+      )
+    }
+  })
+
+  it('BA-162, DS-193: one plain link to the page’s twin; lang and dir on the word, not on the row', () => {
+    for (const who of ['mother', 'assistant', 'drFerdousi', 'admin'] as const)
+      for (const lang of ['fa', 'en'] as const) {
+        const html = draw(lang, who, { otherLangPath: '/other/page/' })
+        const rows = html.match(/<a class="me__lang"[\s\S]*?<\/a>/g) ?? []
+        expect(rows).toHaveLength(1)
+        const other = lang === 'fa' ? 'en' : 'fa'
+        expect(rows[0]).toMatch(
+          new RegExp(
+            `^<a class="me__lang" href="/other/page/" hrefLang="${other}"><svg[^>]*aria-hidden="true"`,
+          ),
+        )
+        expect(rows[0]).toMatch(
+          lang === 'fa'
+            ? /<\/svg><span lang="en" dir="ltr">English<\/span><\/a>$/
+            : /<\/svg><span lang="fa" dir="rtl">فارسی<\/span><\/a>$/,
+        )
+      }
   })
 
   it('nothing else is in the bar: the office, the pill and its panel, no language link', () => {
@@ -65,7 +102,7 @@ describe('cr-11-T37: the profile menu', () => {
       const outside = b.replace(/<details[\s\S]*<\/details>/, '')
       expect(outside.match(/<a\b/g)).toHaveLength(1)
       expect(outside).not.toMatch(/<button|<input|<form/)
-      expect(b).not.toContain('hrefLang')
+      expect(outside).not.toContain('hrefLang')
     }
   })
 

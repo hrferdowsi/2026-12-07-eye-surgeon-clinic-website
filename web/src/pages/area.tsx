@@ -5,7 +5,13 @@ import type { ReactElement } from 'react'
 import { Layout } from '../components/layout.js'
 import { Notice } from '../components/notice.js'
 import { InlineText, Prose } from '../components/prose.js'
-import { LinkSection, PageHead, VisitPanel, type LinkItem } from '../components/reading.js'
+import {
+  LinkSection,
+  PageHead,
+  QuestionList,
+  VisitPanel,
+  type LinkItem,
+} from '../components/reading.js'
 import { resolveLink } from '../content/links.js'
 import type { Area, PageKind } from '../content/loader.js'
 import type { Block, Inline } from '../content/markdown.js'
@@ -216,7 +222,11 @@ export function TextPage({
       }
     >
       <div className="wrap article-grid">
-        <Prose blocks={page.blocks} p={{ config: ctx.config, lang }} />
+        {kind === 'questions' ? (
+          <QuestionList ctx={ctx} blocks={page.blocks} />
+        ) : (
+          <Prose blocks={page.blocks} p={{ config: ctx.config, lang }} />
+        )}
         {questions ? (
           <aside className="aside stack-l" aria-label={t.reading.asideArea}>
             <VisitPanel ctx={ctx} />

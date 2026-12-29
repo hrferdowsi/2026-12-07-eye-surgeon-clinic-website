@@ -107,12 +107,11 @@ describe('bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1 (R54, R58; admin.fa.ht
       expect(m.match(/data-focus="summary"/g)?.length).toBe(1)
     }
   })
-  it('the act page from a row lists that one login, chosen', () => {
+  it('(cr-11-T38) "Act as this user" on a row opens that login’s profile, with the reason', () => {
     for (const lang of LANGS) {
-      const m = page(lang, 'admin-act-one')
-      const options = m.match(/<option /g) ?? []
-      expect(options.length).toBe(2)
-      expect(m).toContain('<option value="41" selected="">')
+      const to = `${portalPaths.admin.act(lang)}41/`
+      expect(row(page(lang, 'admin-users'), 41)).toContain(`href="${to}"`)
+      expect(formAt(page(lang, 'admin-profile'), to)).toContain('name="reason"')
     }
   })
 })

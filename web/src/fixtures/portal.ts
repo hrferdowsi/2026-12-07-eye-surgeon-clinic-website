@@ -6,6 +6,7 @@ import {
   portalPaths,
   type CoreLang,
   type FieldError,
+  type HomeCardVM,
   type PersonCardVM,
   type PortalBaseVM,
   type PortalBookVM,
@@ -15,6 +16,7 @@ import {
   type RecordDetailsVM,
   type StaffRef,
   type OneTimePasswordVM,
+  type ProfileFactsVM,
   type PasswordVM,
   type PortalChromeVM,
   type PortalFieldName,
@@ -30,6 +32,7 @@ import {
   portalScenario,
   testConfig,
 } from '@clinic/shared/fixtures'
+import { homeCards } from './home.js'
 import { fixtureWeeks, freeSlots } from './weeks.js'
 import type { WebRenderer } from '../renderer-core.js'
 
@@ -130,7 +133,7 @@ export interface PortalState {
   id: string
   label: string
   /** `error`: the error page in the portal chrome (bug cr-8-sit4-accessibility-1). */
-  render: (r: PortalRenderer & Pick<WebRenderer, 'error'>, lang: CoreLang) => string
+  render: (r: PortalRenderer & Pick<WebRenderer, 'error' | 'account'>, lang: CoreLang) => string
 }
 
 /** Every portal gallery state; each is written in Persian and in English. */
@@ -178,6 +181,47 @@ export function portalStates(): PortalState[] {
           chrome: portalChrome(lang, 'admin', {}, portalPaths.admin.home),
           openRequests: [],
           counts: { admin: 1, doctor: 3, assistant: 1, patient: 3 },
+          cards: homeCards(['visits', 'patients', 'users'], { visits: 2 }),
+        }),
+    },
+    // (cr-11-T38, R99, DS-120) the signed-in person's own profile
+    {
+      id: 'profile-staff',
+      label: 'cr-11-T38: the assistant’s own profile',
+      render: (r, lang) =>
+        r.account.profile({
+          chrome: portalChrome(lang, 'assistant', {}, portalPaths.staff.profile),
+          profile: profileOf('assistant'),
+        }),
+    },
+    {
+      id: 'profile-patient',
+      label: 'cr-11-T38: a patient’s own profile, with no English name',
+      render: (r, lang) =>
+        r.account.profile({
+          chrome: portalChrome(lang, 'mother', {}, portalPaths.portal.profile),
+          profile: profileOf('mother'),
+        }),
+    },
+    {
+      id: 'profile-acting',
+      label: 'cr-11-T38: the profile while the admin acts, without "change password"',
+      render: (r, lang) =>
+        r.account.profile({
+          chrome: portalChrome(
+            lang,
+            'mother',
+            {
+              acting: {
+                admin: login('admin').name[lang],
+                as: login('mother').name[lang],
+                role: 'patient',
+                minutesLeft: 30,
+              },
+            },
+            portalPaths.portal.profile,
+          ),
+          profile: profileOf('mother'),
         }),
     },
     {
@@ -448,6 +492,27 @@ function messagesVM(
 }
 
 /** The placeholder home needs only the chrome; the rest of PortalHomeVM is the later task's. */
+const profileOf = (who: Who): ProfileFactsVM => {
+  const l = login(who)
+  const [first = '', ...rest] = l.name.fa.split(' ')
+  const [firstEn = '', ...restEn] = l.name.en.split(' ')
+  const patient = who === 'mother'
+  return {
+    id: 5,
+    nameFa: { first, last: rest.join(' ') },
+    nameEn: patient ? { first: '', last: '' } : { first: firstEn, last: restEn.join(' ') },
+    role: l.role,
+    title: l.title,
+    signIn: patient ? PATIENT_NUMBERS.mother : (l.email ?? ''),
+    email: l.email ?? '',
+    phone: null,
+    status: 'active',
+    createdAt: '2026-09-23T08:00:00Z',
+    lastSignInAt: '2026-12-09T18:08:00Z',
+    linked: [],
+  }
+}
+
 function homeVM(chrome: PortalChromeVM): Parameters<PortalRenderer['portal']['home']>[0] {
   return {
     chrome,
@@ -459,6 +524,10 @@ function homeVM(chrome: PortalChromeVM): Parameters<PortalRenderer['portal']['ho
     satisfaction: null,
   }
 }
+
+/** (cr-11-T38) A patient's cards, in the server's order. */
+const patientCards = (messages: number): HomeCardVM[] =>
+  homeCards(['book', 'messages', 'records', 'my_visits', 'details', 'people'], { messages })
 
 /** (cr-8-T27) The patient page in the states of patient.fa.html (P1 to P12): the mother's account
  *  with her own record open and her son's, unchecked, beside it. */
@@ -552,6 +621,7 @@ function patientStates(): PortalState[] {
           ...base(lang, home, { questionsWaiting: 1 }),
           next: visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'),
           questionsWaiting: 1,
+          cards: patientCards(1),
           // (cr-9-T4, DS-89) the oldest waiting question, quoted
           question: {
             text:
@@ -581,6 +651,7 @@ function patientStates(): PortalState[] {
           ...base(lang, home, { questionsWaiting: 3 }),
           next: null,
           questionsWaiting: 3,
+          cards: patientCards(3),
           question: {
             text: `QSTART ${(lang === 'fa' ? 'لطفاً نتیجهٔ آزمایش خون را بفرستید. ' : 'Please send the blood test result. ').repeat(12)}QEND`,
             author: {
@@ -605,6 +676,7 @@ function patientStates(): PortalState[] {
           ...base(lang, home),
           next: null,
           questionsWaiting: 0,
+          cards: patientCards(0),
           nextStep: {
             dueOn: null,
             note: '',
@@ -624,6 +696,7 @@ function patientStates(): PortalState[] {
           ...base(lang, home, { notice: 'thanks' }),
           next: visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'),
           questionsWaiting: 0,
+          cards: patientCards(0),
           nextStep: null,
           satisfaction: null,
         }),
@@ -637,6 +710,7 @@ function patientStates(): PortalState[] {
           ...base(lang, home),
           next: null,
           questionsWaiting: 0,
+          cards: patientCards(0),
           nextStep: null,
           satisfaction: null,
         }),
@@ -652,6 +726,7 @@ function patientStates(): PortalState[] {
           open: list[1] ?? null,
           next: null,
           questionsWaiting: 0,
+          cards: patientCards(0),
           nextStep: null,
           satisfaction: null,
         })
@@ -668,6 +743,7 @@ function patientStates(): PortalState[] {
           allArchived: true,
           next: null,
           questionsWaiting: 0,
+          cards: patientCards(0),
           nextStep: null,
           satisfaction: null,
         }),

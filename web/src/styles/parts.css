@@ -141,6 +141,7 @@ h1 {
 }
 .map text {
   font-size: 16px;
+  font-variant-numeric: tabular-nums;
   fill: var(--ink);
 }
 .map .t-soft {
@@ -166,6 +167,23 @@ h1 {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.map .ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.map :is(.stop__box, .metro) {
+  fill: var(--leaf-700);
+}
+.map .stop__bus {
+  fill: none;
+  stroke: var(--on-dark);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.map :is(.stop__wheel, .metro-m) {
+  fill: var(--on-dark);
+}
 .map .north__n {
   fill: var(--ink);
 }
@@ -188,13 +206,6 @@ h1 {
   stroke: var(--leaf-700);
   stroke-width: 1.5;
   stroke-dasharray: 4 3;
-}
-.map__credit {
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-  padding: 6px 14px;
-  border-block-start: 1px solid var(--rule);
-  line-height: 1.6;
 }
 /* licence box (R7) */
 .licence {

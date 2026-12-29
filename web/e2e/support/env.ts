@@ -1,4 +1,4 @@
-// The two builds and servers the global setup started, and what the tests read from a build.
+// The three builds and servers the global setup started, and what the tests read from a build.
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -11,7 +11,8 @@ function required(name: string): string {
   return value
 }
 
-export function baseUrl(variant: Variant): string {
+/** `markoff` is the sample with one value changed: `identity.mark` is false (cr-11-T97). */
+export function baseUrl(variant: Variant | 'markoff'): string {
   return required(`E2E_${variant.toUpperCase()}`)
 }
 

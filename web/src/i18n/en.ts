@@ -16,6 +16,10 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     hours: 'Office hours:',
     go: 'Request a call',
   },
+  bookingOff: {
+    heading: 'Book your visit by phone',
+    text: 'You cannot book online here at the moment. To book a visit, call the office',
+  },
   messageKind: {
     information: 'Information:',
     success: 'Done:',

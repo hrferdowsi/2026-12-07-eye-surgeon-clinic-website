@@ -3,6 +3,7 @@
 // (W12). A content page that does not exist (no pages/questions.md, say) is not built.
 import { paths, type Lang } from '@clinic/shared'
 import { createElement, type ReactElement } from 'react'
+import { plainQuestion, questionsOf } from '../content/questions.js'
 import { coreDict } from '../i18n/index.js'
 import { coreAlternates, isCoreLang, keyAlternates, type Alternates } from '../i18n/langs.js'
 import { AbroadPage } from '../pages/abroad.js'
@@ -51,6 +52,7 @@ export function readingPages(
     body: ReactElement,
     date?: string | null,
     service?: ServiceArea,
+    node?: PageNode,
   ) => {
     // seo-3: topics and articles are MedicalWebPage with the date they show; articles are og:type article
     const extra = {
@@ -62,6 +64,7 @@ export function readingPages(
           }),
       // (cr-9-3) an area page carries the service it is about
       ...(service === undefined ? {} : { service }),
+      ...(node === undefined ? {} : { page: node }),
     }
     out.push({
       path,
@@ -132,6 +135,18 @@ export function readingPages(
       doc.title,
       doc.description,
       createElement(TextPage, { ctx, kind }),
+      undefined,
+      undefined,
+      // (cr-11-T51, MK-63) the questions the page shows, from the same list
+      kind === 'questions'
+        ? {
+            type: ['WebPage', 'FAQPage'],
+            name: doc.title,
+            questions: questionsOf(doc.blocks, ctx).questions.map((q) =>
+              plainQuestion(q, config, lang),
+            ),
+          }
+        : undefined,
     )
   }
   const abroad = content.pages.abroad

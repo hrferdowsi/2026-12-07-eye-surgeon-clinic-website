@@ -13,18 +13,17 @@
 // focus back on the button. A refused one opens again at once. Without script the button opens
 // the same question in place.
 // (cr-11-T37, BA-113) The profile menu: Escape closes it and returns focus to the pill; it also
-// closes when the focus moves on to the page. A click outside closes it without script.
+// closes when the focus moves on to the page, or at a click outside. (cr-11-T39) So does the
+// menu of a visit's other actions.
 ;(() => {
-  document.querySelectorAll('details[data-menu]').forEach((d) => {
-    d.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || !d.open) return
+  // (cr-11-T39) From the document, so that a visit's menu works after forms.js puts a new list in.
+  const close = (e) =>
+    document.querySelectorAll('details[data-menu][open]').forEach((d) => {
+      if (e.key !== 'Escape' && d.contains(e.target)) return
       d.open = false
-      d.querySelector('summary').focus()
+      if (e.key === 'Escape') d.querySelector('summary').focus()
     })
-    d.addEventListener('focusout', (e) => {
-      if (e.relatedTarget && !d.contains(e.relatedTarget)) d.open = false
-    })
-  })
+  for (const n of ['click', 'focusin', 'keydown']) document.addEventListener(n, close)
 })()
 ;(() => {
   document.querySelectorAll('details[data-ask]').forEach((d) => {

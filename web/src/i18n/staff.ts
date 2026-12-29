@@ -96,12 +96,35 @@ export interface StaffDict {
   visit: {
     status: {
       booked: string
-      arrived: (time: string) => string
+      arrived: string
       in_exam: string
       seen: string
       no_show: string
     }
+    /** (cr-11-T39, DS-115) Under the visit's time, once the patient is here. */
+    arrivedAt: (time: string) => string
     notLinked: string
+    more: string
+    menuFor: (name: string) => string
+    openVisitRecord: string
+    /** The column headings from 64rem, and the labels of what "More" holds. */
+    heads: Record<'time' | 'patient' | 'status' | 'with' | 'phone', string>
+    facts: Record<
+      'typed' | 'reason' | 'payment' | 'reference' | 'source' | 'referral' | 'email' | 'note',
+      string
+    >
+    notRecorded: string
+    /** The record page's visits (R70, cr-8-T20), in one line. */
+    arrivedSince: (time: string) => string
+    paymentNone: string
+    notChecked: string
+    freeTimes: (n: string, span: string, one: boolean) => string
+    freeOpen: string
+    /** The free times' first and last start. */
+    span: (from: string, to: string) => string
+    heading: (day: string) => string
+    todayCount: (booked: string, here: string) => string
+    key: { status: string; marks: string }
     possibleSurgery: string
     stage: string
     number: string
@@ -109,8 +132,6 @@ export interface StaffDict {
     referral: string
     doctor: string
     payment: { paid: string; part: string; unpaid: string }
-    /** (bug cr-8-sit6-functional-2) a checked-in row with no payment recorded (the mockup). */
-    paymentNone: string
     /** (bug cr-8-sit6-functional-1; R80, BA-73) the doctor's mark on the day row. */
     fee: {
       free: string
@@ -128,7 +149,6 @@ export interface StaffDict {
     move: string
     moveTo: string
     moveDo: string
-    another: string
     goDate: string
     year: string
     month: string
@@ -137,8 +157,6 @@ export interface StaffDict {
     allDoctors: string
     show: string
     problems: Record<'not_booked' | 'already' | 'not_linked' | 'order' | 'taken', string>
-    footnote: string
-    inOffice: (booked: string, here: string) => string
     // the link page (DS-68)
     linkBack: string
     linkHeading: string
@@ -220,6 +238,8 @@ export interface StaffDict {
     days: string
     via: string
     callBy: string
+    /** A request nobody has called yet. (The day list's mark is `day.newTag`.) */
+    newTag: string
     called: string
     markCalled: string
     toBooking: string
@@ -543,7 +563,7 @@ export const staffFa: StaffDict = {
   },
   day: {
     counts: (booked, free) => `${booked}\u00a0نوبت گرفته‌شده، ${free}\u00a0نوبت خالی`,
-    unconfirmed: (n) => `${n}\u00a0تازه`,
+    unconfirmed: (n) => `${n}\u00a0تأیید نشده`,
     previous: 'روز قبل',
     today: 'امروز',
     next: 'روز بعد',
@@ -553,7 +573,7 @@ export const staffFa: StaffDict = {
     find: 'یافتن',
     free: 'خالی',
     confirmed: 'تأیید شده',
-    newTag: 'تازه',
+    newTag: 'تأیید نشده',
     confirm: 'تأیید',
     cancel: 'لغو',
     edit: 'اصلاح',
@@ -571,12 +591,37 @@ export const staffFa: StaffDict = {
   visit: {
     status: {
       booked: 'ثبت شده',
-      arrived: (time) => `حاضر در مطب، از ${time}`,
+      arrived: 'حاضر در مطب',
       in_exam: 'در حال معاینه',
       seen: 'ویزیت شد',
       no_show: 'مراجعه نکرد',
     },
-    notLinked: 'به پرونده وصل نیست',
+    arrivedAt: (time) => `رسید ${time}`,
+    notLinked: 'بدون پرونده',
+    more: 'بیشتر',
+    menuFor: (name) => `کارهای دیگر برای ${name}`,
+    openVisitRecord: 'باز کردن پرونده',
+    heads: { time: 'ساعت', patient: 'بیمار', status: 'وضعیت', with: 'با', phone: 'تلفن' },
+    facts: {
+      typed: 'شمارهٔ پرونده‌ای که بیمار نوشته',
+      reason: 'علت',
+      payment: 'پرداخت',
+      reference: 'کد پیگیری',
+      source: 'ثبت',
+      referral: 'معرف',
+      email: 'ایمیل',
+      note: 'یادداشت بیمار',
+    },
+    notRecorded: 'ثبت نشده',
+    arrivedSince: (time) => `حاضر در مطب، از ${time}`,
+    paymentNone: 'پرداخت: ثبت نشده',
+    notChecked: '(بررسی نشده)',
+    freeTimes: (n, span) => `${n} زمان خالی (${span})`,
+    freeOpen: 'باز کردن',
+    span: (from, to) => `${from} تا ${to}`,
+    heading: (day) => `نوبت‌های ${day}`,
+    todayCount: (booked, here) => `امروز · ${booked} نوبت، ${here} نفر در مطب`,
+    key: { status: 'وضعیت هر نوبت یک برچسب است:', marks: 'و فقط وقتی کاری لازم است:' },
     possibleSurgery: 'احتمال جراحی',
     stage: 'مسیر جراحی',
     number: 'شمارهٔ پرونده',
@@ -585,7 +630,6 @@ export const staffFa: StaffDict = {
     // (proposal)
     doctor: 'پزشک:',
     payment: { paid: 'پرداخت شد', part: 'بخشی پرداخت شد', unpaid: 'پرداخت نشد' },
-    paymentNone: 'پرداخت: ثبت نشده',
     fee: {
       free: 'بدون هزینه',
       adjust: 'تغییر مبلغ ویزیت',
@@ -604,7 +648,6 @@ export const staffFa: StaffDict = {
     moveTo: 'پزشک تازه',
     // (proposal)
     moveDo: 'جابه‌جا کن',
-    another: 'تاریخ یا پزشک دیگر',
     goDate: 'رفتن به تاریخ',
     // (proposal)
     year: 'سال',
@@ -613,7 +656,7 @@ export const staffFa: StaffDict = {
     // (proposal)
     day: 'روز',
     doctorField: 'پزشک',
-    allDoctors: 'همه',
+    allDoctors: 'همهٔ پزشکان',
     show: 'نمایش',
     problems: {
       // (proposal)
@@ -627,9 +670,6 @@ export const staffFa: StaffDict = {
       // (proposal)
       taken: 'این پزشک در آن ساعت نوبت دیگری دارد، یا آن ساعت کار نمی‌کند؛ نوبت جابه‌جا نشد.',
     },
-    footnote:
-      'وضعیت هر نوبت با نوشته نشان داده می‌شود: ثبت شده، حاضر در مطب، در حال معاینه، ویزیت شد، مراجعه نکرد، لغو شده. نوبتی که به پرونده وصل نیست «ویزیت شد» نمی‌شود؛ اول «پذیرش» را بزنید. «تازه» و «تأیید» مثل قبل است.',
-    inOffice: (booked, here) => `${booked} نوبت، ${here} نفر در مطب`,
     linkBack: 'نوبت‌های امروز',
     linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
     likely: 'پرونده‌های مشابه',
@@ -724,6 +764,7 @@ export const staffFa: StaffDict = {
     days: 'روزهای بهتر:',
     via: 'راه تماس:',
     callBy: 'تماس تا:',
+    newTag: 'تازه',
     called: 'تماس گرفته شد',
     markCalled: 'تماس گرفته شد',
     toBooking: 'تبدیل به نوبت',
@@ -1173,7 +1214,7 @@ export const staffEn: StaffDict = {
   },
   day: {
     counts: (booked, free) => `${booked}\u00a0booked, ${free}\u00a0open`,
-    unconfirmed: (n) => `${n}\u00a0new`,
+    unconfirmed: (n) => `${n}\u00a0not confirmed`,
     previous: 'Previous day', // M
     today: 'Today', // M
     next: 'Next day', // M
@@ -1183,7 +1224,7 @@ export const staffEn: StaffDict = {
     find: 'Find', // M
     free: 'Open', // M (MK-35: not "Free")
     confirmed: 'Confirmed',
-    newTag: 'New', // M
+    newTag: 'Not confirmed yet', // M
     confirm: 'Confirm', // M
     cancel: 'Cancel', // M
     edit: 'Correct', // M
@@ -1201,12 +1242,38 @@ export const staffEn: StaffDict = {
   visit: {
     status: {
       booked: 'Booked',
-      arrived: (time) => `Arrived, since ${time}`,
+      arrived: 'In the office',
       in_exam: 'In examination',
       seen: 'Seen',
       no_show: 'Did not attend',
     },
-    notLinked: 'Not linked to a record',
+    arrivedAt: (time) => `arrived ${time}`,
+    notLinked: 'No record yet',
+    more: 'More',
+    menuFor: (name) => `More for ${name}`,
+    openVisitRecord: 'Open the record',
+    heads: { time: 'Time', patient: 'Patient', status: 'Status', with: 'With', phone: 'Phone' },
+    facts: {
+      typed: 'Patient number the patient typed',
+      reason: 'Reason',
+      payment: 'Payment',
+      reference: 'Reference',
+      source: 'Source',
+      referral: 'Referred by',
+      email: 'Email',
+      note: 'Patient’s note',
+    },
+    notRecorded: 'Not recorded',
+    arrivedSince: (time) => `Arrived, since ${time}`,
+    paymentNone: 'Payment: not recorded',
+    notChecked: '(not checked)',
+    freeTimes: (n, span, one) => (one ? `1 open time (${span})` : `${n} open times (${span})`),
+    // MK-35 refuses the design's word for them: "Open", as `day.free`; so the action is "show".
+    freeOpen: 'show',
+    span: (from, to) => `${from} to ${to}`,
+    heading: (day) => `Visits on ${day}`,
+    todayCount: (booked, here) => `Today · ${booked} booked, ${here} in the office`,
+    key: { status: 'Each visit has one status tag:', marks: 'and only when something is needed:' },
     possibleSurgery: 'Possible operation',
     stage: 'Surgical pathway',
     number: 'Patient number',
@@ -1215,7 +1282,6 @@ export const staffEn: StaffDict = {
     // (proposal)
     doctor: 'Doctor:',
     payment: { paid: 'Paid', part: 'Partly paid', unpaid: 'Not paid' },
-    paymentNone: 'Payment: not recorded',
     fee: {
       free: 'No charge',
       adjust: 'Fee adjusted',
@@ -1234,7 +1300,6 @@ export const staffEn: StaffDict = {
     moveTo: 'New doctor',
     // (proposal)
     moveDo: 'Move',
-    another: 'Another date or doctor',
     goDate: 'Go to date',
     // (proposal)
     year: 'Year',
@@ -1243,7 +1308,7 @@ export const staffEn: StaffDict = {
     // (proposal)
     day: 'Day',
     doctorField: 'Doctor',
-    allDoctors: 'All',
+    allDoctors: 'All doctors',
     show: 'Show',
     problems: {
       // (proposal)
@@ -1259,10 +1324,6 @@ export const staffEn: StaffDict = {
       taken:
         'That doctor has another booking at this time, or does not work then. The booking was not moved.',
     },
-    // (proposal) as the Persian
-    footnote:
-      'Each booking’s status is a word: Booked, Arrived, In examination, Seen, Did not attend, Cancelled. A booking not linked to a record cannot be marked “Seen”: press “Check in” first. “New” and “Confirm” work as before.',
-    inOffice: (booked, here) => `${booked} bookings, ${here} in the office`,
     // (proposal)
     linkBack: 'Today’s visits',
     // (proposal)
@@ -1371,6 +1432,7 @@ export const staffEn: StaffDict = {
     days: 'Better days:',
     via: 'Way to reach them:',
     callBy: 'Call by:',
+    newTag: 'New', // M
     called: 'Called',
     markCalled: 'Called',
     toBooking: 'Turn into a booking',

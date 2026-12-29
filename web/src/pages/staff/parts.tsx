@@ -50,6 +50,7 @@ export type StaffTab =
   | 'hours'
   | 'messages'
   | 'admin'
+  | 'home'
   | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
@@ -192,6 +193,7 @@ const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   hours: 'hours',
   messages: 'messages',
   admin: 'admin',
+  home: 'home',
 }
 
 interface SubLink {
@@ -479,7 +481,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
     <div className="row__main">
       <p className="row__name">
         <bdi>{r.name}</bdi>
-        {r.status === 'new' ? <span className="tag tag--new">{t.day.newTag}</span> : null}
+        {r.status === 'new' ? <span className="tag tag--new">{t.requests.newTag}</span> : null}
         {r.status === 'called' ? (
           <span className="tag">
             <Icon name="check" />

@@ -81,7 +81,7 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
           {t.book}
         </a>
         {/* (cr-11-T19, R23, DS-105) Persian and English only */}
-        {isCoreLang(lang) ? (
+        {isCoreLang(lang) && ctx.switches?.call !== 'off' ? (
           <a className="btn btn--line" href={requestPath(lang)}>
             {t.cant.go}
           </a>
@@ -184,6 +184,22 @@ function Ways({ ctx }: { ctx: PageContext }): ReactElement {
           </h2>
           <p>{config.office.location_line[lang]}</p>
           <p>{o.openInApp}</p>
+          {/* (cr-11-33, DS-126, MK-61) only the lines whose facts are known */}
+          <div className="stack-s">
+            <h3 id="h-reach" className="h-list">
+              {o.reach.heading}
+            </h3>
+            <ul className="facts">
+              {(['metro', 'bus', 'taxi'] as const).map((k) =>
+                o.reach[k] === null ? null : (
+                  <li key={k}>
+                    <Icon name={k === 'taxi' ? 'car' : k} />
+                    <span>{o.reach[k]}</span>
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
           {steps === null ? null : (
             <div className="prose">
               <ol>

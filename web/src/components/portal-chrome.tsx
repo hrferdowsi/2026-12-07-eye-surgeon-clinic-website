@@ -1,6 +1,7 @@
 // (cr-8-T6; cr-11-T37, cr-11-20, cr-11-23, cr-11-24) The chrome of every signed-in portal page
 // (DS-114, DS-120, DS-121; mockups portal.*.html). In order: the skip link; the bar with the
-// office's name (to the home of cards) and the profile pill, and nothing else; the acting tag
+// office's name (to the home of cards) and the profile pill, and nothing else (the first-password
+// page has the other language and "sign out" there instead of the pill, DS-193); the acting tag
 // while the admin acts as someone (no close control, its button a POST); the test line (R90); the
 // sections of the role; the page with the one-shot notice (P12, role="status"); the idle warning's
 // template for session.js (R55, WCAG 2.2.1). The menu is a native details, so it opens and signs
@@ -88,6 +89,14 @@ interface SectionLink {
   count: number
 }
 
+/** (cr-11-T38, BA-106) The home of cards of whoever's view this is. */
+export const homeOf = ({ lang, me }: Pick<PortalChromeVM, 'lang' | 'me'>): string =>
+  me.role === 'patient'
+    ? portalPaths.portal.home(lang)
+    : me.role === 'admin'
+      ? portalPaths.admin.home(lang)
+      : portalPaths.staff.home(lang)
+
 /** The sections a role may open ("Who sees which control (cr-8)"; DS-60). */
 export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
   const lang = chrome.lang
@@ -102,7 +111,7 @@ export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
     ]
   const role = chrome.me.role
   const list: SectionLink[] = [
-    { key: 'home', href: portalPaths.staff.home(lang), count: 0 },
+    { key: 'home', href: homeOf(chrome), count: 0 },
     { key: 'staffVisits', href: portalPaths.staff.today(lang), count: 0 },
     { key: 'patients', href: portalPaths.staff.find(lang), count: 0 },
     { key: 'messages', href: portalPaths.staff.messages(lang), count: c?.unread ?? 0 },
@@ -116,7 +125,7 @@ export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
   ]
   if (role !== 'doctor')
     list.push({ key: 'hours', href: portalPaths.staff.doctors(lang), count: 0 })
-  if (role === 'admin') list.push({ key: 'admin', href: portalPaths.admin.home(lang), count: 0 })
+  if (role === 'admin') list.push({ key: 'admin', href: portalPaths.admin.users(lang), count: 0 })
   return list
 }
 
@@ -149,17 +158,43 @@ export function BackLink({ href, children }: { href: string; children: string })
 export const initialOf = (name: string, lang: CoreLang): string =>
   num(name.replace(/^(دکتر|Dr\.?)\s+/, '').charAt(0), lang).toUpperCase()
 
+/** (cr-11-T155, R107, BA-162, DS-193) The other language's own name. `lang` and `dir` are on the
+ *  word, so a row of the menu keeps the page's direction and its icon stands under the others. */
+function OtherWord({ lang }: { lang: CoreLang }): ReactElement {
+  const other = otherLang(lang)
+  return (
+    <span lang={other} dir={other === 'fa' ? 'rtl' : 'ltr'}>
+      {portalDict(other).langName}
+    </span>
+  )
+}
+
+/** The bar of the first-password page (P7, DS-193 e): no menu, because every other page leads back
+ *  here; the page in the other language, then sign out. */
+function MinimalLinks({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): ReactElement {
+  const other = otherLang(chrome.lang)
+  return (
+    <>
+      <a
+        className="ptop__lang"
+        href={chrome.otherLangPath}
+        lang={other}
+        dir={other === 'fa' ? 'rtl' : 'ltr'}
+        hrefLang={other}
+      >
+        {portalDict(other).langName}
+      </a>
+      <form className="ptop__out" method="post" action={portalPaths.signOut(chrome.lang)}>
+        <Csrf value={chrome.csrf} />
+        <button type="submit">{t.signOut}</button>
+      </form>
+    </>
+  )
+}
+
 /** The profile pill and its menu (R99, BA-113). While the admin acts, the pill is still the
  *  admin's own name and role; the acting tag names the other person. */
-function ProfileMenu({
-  chrome,
-  t,
-  minimal,
-}: {
-  chrome: PortalChromeVM
-  t: PortalDict
-  minimal: boolean
-}): ReactElement {
+function ProfileMenu({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): ReactElement {
   const { lang, me, acting, csrf } = chrome
   const name = acting?.admin ?? me.name
   const role = acting === null ? roleName(t, me.role, me.title) : t.roles.admin
@@ -198,28 +233,29 @@ function ProfileMenu({
             </button>
           </form>
         )}
-        {/* Until the first password is set every other page leads back here (P7). */}
-        {minimal ? null : (
-          <a
-            href={
-              me.role === 'patient'
-                ? portalPaths.portal.profile(lang)
-                : portalPaths.staff.profile(lang)
-            }
-          >
-            <Icon name="user" />
-            {t.menu.profile}
-          </a>
-        )}
+        <a
+          href={
+            me.role === 'patient'
+              ? portalPaths.portal.profile(lang)
+              : portalPaths.staff.profile(lang)
+          }
+        >
+          <Icon name="user" />
+          {t.menu.profile}
+        </a>
         {/* (bug cr-8-sit3-regression-2; openapi P13, BA-48) No password link while acting: the
             page answers 403 then. */}
-        {minimal || acting !== null ? null : (
+        {acting !== null ? null : (
           <a href={portalPaths.password(lang)}>
             <Icon name="key" />
             {t.changePassword}
           </a>
         )}
-        {!minimal && acting === null && me.role === 'admin' ? (
+        <a className="me__lang" href={chrome.otherLangPath} hrefLang={otherLang(lang)}>
+          <Icon name="globe" />
+          <OtherWord lang={lang} />
+        </a>
+        {acting === null && me.role === 'admin' ? (
           <a href={portalPaths.admin.act(lang)}>
             <Icon name="swap" />
             {t.menu.act}
@@ -336,7 +372,7 @@ export function PortalFrame({
   chrome: PortalChromeVM
   /** The current section (aria-current), or null on a page of none. */
   section: PortalSection | null
-  /** The first-password page (P7): no sections, and only "sign out" in the menu. */
+  /** The first-password page (P7): no sections and no menu; the language and "sign out" in the bar. */
   minimal?: boolean
   /** (cr-8-T14a) The tabs inside the section, under its row (staff.fa.html#requests, #hours). */
   subnav?: ReactNode
@@ -366,16 +402,13 @@ export function PortalFrame({
       <header className="ptop on-dark">
         <div className="wrap">
           {minimal ? (
-            <span className="ptop__home">{office}</span>
+            <span className="ptop__home ptop__home--cut">{office}</span>
           ) : (
-            <a
-              className="ptop__home"
-              href={patient ? portalPaths.portal.home(lang) : portalPaths.staff.home(lang)}
-            >
+            <a className="ptop__home" href={homeOf(chrome)}>
               {office}
             </a>
           )}
-          <ProfileMenu chrome={chrome} t={t} minimal={minimal} />
+          {minimal ? <MinimalLinks chrome={chrome} t={t} /> : <ProfileMenu chrome={chrome} t={t} />}
         </div>
       </header>
       <ActingTag chrome={chrome} t={t} />

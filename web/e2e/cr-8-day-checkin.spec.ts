@@ -1,6 +1,6 @@
 // (cr-8-T19) The day list and check-in in a browser, from the gallery: DS-69 (on a 360 by 640
 // screen the first visit's row starts inside the first 640 px, in the real fonts, fa and en);
-// the move control and "another date or doctor" open by keyboard with no script; the link page
+// the menu and its move control open by keyboard with no script; the link page
 // puts focus on its heading and "check in" is reached by Tab; a refused change takes focus;
 // bug cr-8-sit2-mobile-2: the cancel dialog's warning is a padded box with its icon beside the
 // text, in the portal document and in the cr-7 staff document.
@@ -20,7 +20,7 @@ test('cr-8-T19 criterion 3, DS-69: at 360 by 640 the first visit’s row starts 
       await page.goto(gallery(lang, `${who}-visits`))
       await page.evaluate(() => document.fonts.ready)
       const top = await page
-        .locator('ol.rows > li.row')
+        .locator('ol.vlist > li.visit')
         .first()
         .evaluate((el) => {
           return el.getBoundingClientRect().top + window.scrollY
@@ -29,20 +29,20 @@ test('cr-8-T19 criterion 3, DS-69: at 360 by 640 the first visit’s row starts 
     }
 })
 
-test('cr-8-T19: with script off, the move control and "another date or doctor" open by keyboard', async ({
+test('cr-8-T19: with script off, the date fields are in view and the move control opens by keyboard', async ({
   browser,
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: 'block' })
   const page = await context.newPage()
   await page.goto(gallery('en', 'portal-staff-visits'))
-  const more = page.locator('details.more').first().locator('summary')
-  await more.focus()
-  await page.keyboard.press('Enter')
   await expect(page.getByLabel('Month')).toBeVisible()
-  const move = page.locator('details.move summary').first()
+  const visit = page.locator('.v--wide', { hasText: 'سارا نادری' })
+  await visit.locator('.vmenu > summary').focus()
+  await page.keyboard.press('Enter')
+  const move = visit.locator('details.move summary')
   await move.focus()
   await page.keyboard.press('Enter')
-  await expect(page.getByLabel('New doctor').first()).toBeVisible()
+  await expect(visit.getByLabel('New doctor')).toBeVisible()
   await context.close()
 })
 

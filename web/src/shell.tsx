@@ -32,8 +32,6 @@ export interface ShellProps {
   /** The hero image, preloaded from the same set as its picture. */
   hero?: ImageSet
   bodyClass?: string
-  /** seo-8: /favicon.ico and /apple-touch-icon.png are served (the letter icon). */
-  rootIcons?: boolean
   /** Built public pages only (W8): canonical, the hreflang pair and x-default, sharing tags,
    *  structured data, the verification tag. Its description replaces `description`. */
   seo?: Seo
@@ -89,9 +87,10 @@ function Document(p: ShellProps): ReactElement {
         ) : p.description === undefined ? null : (
           <meta name="description" content={p.description} />
         )}
-        {p.rootIcons === true ? <link rel="icon" href="/favicon.ico" sizes="48x48" /> : null}
+        {/* (seo-8; cr-11-T97) On every page, the built ones and those the server renders. */}
+        <link rel="icon" href="/favicon.ico" sizes="48x48" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        {p.rootIcons === true ? <link rel="apple-touch-icon" href="/apple-touch-icon.png" /> : null}
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="theme-color" content="#0F2A20" />
         {p.seen === undefined ? null : <script>{p.seen}</script>}
         <link rel="preload" as="font" type="font/woff2" href={p.font} crossOrigin="anonymous" />

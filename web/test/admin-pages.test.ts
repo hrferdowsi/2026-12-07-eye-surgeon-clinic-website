@@ -1,6 +1,6 @@
-// (cr-8-T40 part 1) The admin's home, users, new staff account and acting (S59 to S61, DS-80;
-// R56, R58, R84; admin.fa.html #home, #users, #user-new, #act-start), from the gallery states, in
-// Persian and English.
+// (cr-8-T40 part 1) The admin's users and new staff account (S60, S61, DS-80; R56, R84;
+// admin.fa.html #users, #user-new), from the gallery states, in Persian and English. The home and
+// acting as a user are in cr-11-home.test.ts.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -40,23 +40,6 @@ const page = (lang: CoreLang, id: string) => {
   return html
 }
 const main = (html: string) => html.slice(html.indexOf('<main'), html.indexOf('</main>'))
-
-describe('cr-8-T40, S59: the admin home', () => {
-  it('the open requests with kind, raiser and reason; the tasks; the admin section current', () => {
-    for (const lang of LANGS) {
-      const w = adminDict(lang)
-      const html = page(lang, 'admin-home')
-      const m = main(html)
-      expect(m).toContain(`<h1>${w.home.title}</h1>`)
-      expect(m.match(/<li class="row"/g)?.length).toBe(2)
-      expect(m).toContain(w.kinds.archive)
-      expect(m).toContain(`href="${portalPaths.admin.users(lang)}"`)
-      expect(m).toContain(`href="${portalPaths.admin.act(lang)}"`)
-      expect(html).toMatch(new RegExp(`href="${portalPaths.admin.home(lang)}" aria-current="page"`))
-      expect(main(page(lang, 'admin-home-empty'))).toContain(w.home.none)
-    }
-  })
-})
 
 describe('cr-8-T40, S60, DS-80: the users table', () => {
   it('a captioned table with column headers in a focusable, named scrolling region', () => {
@@ -130,20 +113,6 @@ describe('cr-8-T40, S61, R56: a new staff account', () => {
       expect(taken).toMatch(/role="alert" tabindex="-1" data-focus="summary"/)
       expect(taken).toContain(w.newUser.problems.email_taken)
       expect(taken).toContain('value="assistant@example.com"')
-    }
-  })
-})
-
-describe('cr-8-T40, R58: acting as a user', () => {
-  it('only staff and patients who are not admins and not closed; the reason required with its limit', () => {
-    for (const lang of LANGS) {
-      const m = main(page(lang, 'admin-act'))
-      expect(m.match(/<option value="\d+">/g)?.length).toBe(3)
-      expect(m).not.toContain('<option value="6">')
-      expect(m).toMatch(/<textarea[^>]*name="reason"[^>]*aria-describedby="as-reason-h"/)
-      const bad = main(page(lang, 'admin-act-refused'))
-      expect(bad).toContain('data-focus="summary"')
-      expect(bad).toContain(adminDict(lang).act.errors.reason?.too_short)
     }
   })
 })

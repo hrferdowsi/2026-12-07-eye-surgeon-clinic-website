@@ -20,6 +20,8 @@ const PATHS = {
     'M4 12h10.5M11 8.5l3.5 3.5-3.5 3.5',
   ],
   check: ['M4.5 12.5l5 5 10-11'],
+  /** (cr-11-T39) The menu of a visit's other actions. */
+  dots: ['M5.5 12h.1M12 12h.1M18.5 12h.1'],
   menu: ['M4 7h16M4 12h16M4 17h16'],
   /** (cr-11-T37) The portal's sections and the profile menu. */
   home: ['M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z'],
@@ -60,6 +62,16 @@ const PATHS = {
   eye: ['M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z'],
   user: ['M4.8 20c.7-3.7 3.5-5.8 7.2-5.8s6.5 2.1 7.2 5.8'],
   doc: ['M6.5 3.5h8L18 7v13.5H6.5z', 'M14.2 3.6V7.3H18M9.5 12h5.5M9.5 15.5h5.5'],
+  /** (cr-11-T38) The cards of the home: check-ups after an operation, figures, history. */
+  repeat: [
+    'M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4.5v4h-4M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 19.5v-4h4',
+  ],
+  bars: ['M4 20h16M7 16v-5M12 16V7M17 16v-8'],
+  history: ['M12 7.5V12l3 2M3.5 12h2M12 20.5v-2'],
+  /** (cr-11-T57) "Getting here". */
+  metro: ['M5.5 11h13M9 20.5l1.5-4M15 20.5l-1.5-4M9 14v.1M15 14v.1'],
+  bus: ['M4.5 11h15M8 20v-3M16 20v-3M3 8h1.5M19.5 8H21', 'M8.5 14v.1M15.5 14v.1'],
+  car: ['M4 16v-3l2-5.5h12l2 5.5v3M4 16h16M4 16v2.5M20 16v2.5M7.5 13v.1M16.5 13v.1'],
   help: ['M9.5 9.7a2.6 2.6 0 1 1 3.8 2.3c-.9.5-1.3 1-1.3 1.9M12 16.7v.1'],
   calcheck: ['M3.5 10h17M8 3v4M16 3v4M9 15l2.2 2.2 3.9-4.2'],
   map: ['M9 5 3.5 7v12L9 17l6 2 5.5-2V5L15 7 9 5ZM9 5v12M15 7v12'],
@@ -80,6 +92,10 @@ const DIRECTED: ReadonlySet<IconName> = new Set(['chev', 'signin', 'out', 'back'
 
 function Extra({ name }: { name: IconName }): ReactElement | null {
   switch (name) {
+    case 'metro':
+      return <rect x="5.5" y="3.5" width="13" height="13" rx="3" />
+    case 'bus':
+      return <rect x="4.5" y="4" width="15" height="13" rx="3" />
     case 'calendar':
     case 'calcheck':
       return <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
@@ -108,6 +124,7 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
       return <circle cx="12" cy="10" r="2.3" />
     case 'clock':
     case 'globe':
+    case 'history':
     case 'help':
     case 'info':
     case 'ok':
