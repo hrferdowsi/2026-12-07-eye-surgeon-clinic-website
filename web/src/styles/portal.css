@@ -408,9 +408,13 @@
   color: var(--ink-2);
   line-height: 1.7;
 }
-/* On a phone the number and the age share a line and each other fact has its own: a wide fallback
-   font put one of them a line lower, and the record moved by 0.17 when the web font came. */
+/* On a phone the name has its own line, the number and the age share one, and each other fact has its
+   own: a wide fallback font put a mark or a number a line lower, and the record moved by 0.17 when
+   the web font came. */
 @media (max-width: 47.99rem) {
+  .rechead h1 .name-wrap {
+    flex-basis: 100%;
+  }
   .rechead__meta {
     display: grid;
     grid-template-columns: auto 1fr;
