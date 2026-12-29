@@ -94,7 +94,9 @@ describe.each(LANGS)('cr-11-T68, DS-129: the record’s emails (%s)', (lang) => 
     ] as const) {
       const id = /aria-describedby="([^"]+)"/.exec(row?.html ?? '')?.[1] ?? 'none'
       expect(row?.html).toContain(`<bdi dir="ltr" id="${id}">${address}</bdi>`)
-      expect(row?.html).toContain(`action="${portalPaths.staff.recordEmail(lang, 11)}" method="post"`)
+      expect(row?.html).toContain(
+        `action="${portalPaths.staff.recordEmail(lang, 11)}" method="post"`,
+      )
       expect(row?.html).toContain('<input type="hidden" name="op" value="both"/>')
       expect(row?.html).toContain(`<input type="hidden" name="email" value="${address}"/>`)
       expect(row?.html).toContain('name="csrf"')
