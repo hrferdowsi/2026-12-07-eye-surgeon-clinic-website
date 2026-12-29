@@ -305,20 +305,20 @@
 }
 /* The sections row (DS-114), the one straight in the page: an icon beside each word from
    48rem. */
-.ptop ~ .tabs:not(.tabs--sub) {
+header:not(.staff-top) ~ .tabs:not(.tabs--sub) {
   gap: 0;
 }
-.ptop ~ .tabs:not(.tabs--sub) a {
+header:not(.staff-top) ~ .tabs:not(.tabs--sub) a {
   min-height: 52px;
   padding-inline: 14px;
 }
-.ptop ~ .tabs .icon {
+header:not(.staff-top) ~ .tabs .icon {
   width: 20px;
   height: 20px;
   color: var(--leaf-700);
 }
 @media (max-width: 47.99rem) {
-  .ptop ~ .tabs .icon {
+  header:not(.staff-top) ~ .tabs .icon {
     display: none;
   }
 }
@@ -367,6 +367,10 @@
 }
 .portal-main h1 {
   font-size: 1.5rem;
+}
+/* (bug cr-11-sit1-accessibility-3) A word longer than the line breaks: 320 px, 200% text. */
+:is(.portal-main, .staff-main) h1 {
+  overflow-wrap: break-word;
 }
 .portal-main h2 {
   font-size: 1.25rem;
