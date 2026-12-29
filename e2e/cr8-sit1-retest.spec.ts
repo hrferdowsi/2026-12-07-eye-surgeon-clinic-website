@@ -14,7 +14,7 @@ import {
   word,
 } from './cr8-support.js'
 import { fillName } from './names.js'
-import { openTimes, openVisitMenu, visitRow } from './visits-list.js'
+import { openTimes, openVisitMenu, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa', viewport: { width: 360, height: 740 } })
 test.beforeEach(async ({ page }) => {
@@ -69,7 +69,7 @@ for (const width of [320, 360]) {
     const b = await guestBooking()
     await staffDay(page, b.date)
     await enlarge(page)
-    await expect(page.getByRole('listitem').filter({ hasText: b.name })).toBeVisible()
+    await expect(visitRow(page, b.name)).toBeVisible()
     expect(await sideways(page)).toBe(0)
   })
 

@@ -31,7 +31,7 @@ import {
   word,
 } from './cr8-support.js'
 import { openOptional } from './cr11-support.js'
-import { openVisit, openVisitMenu } from './visits-list.js'
+import { openVisit, openVisitMenu, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
@@ -87,7 +87,7 @@ async function dayRow(page: Page, date: string, name: string) {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
   await expect(page).toHaveURL(/\/en\/staff\//)
   await page.goto(`/en/staff/day/${date}/`)
-  const row = page.getByRole('listitem').filter({ hasText: name })
+  const row = visitRow(page, name)
   await expect(row).toBeVisible()
   return row
 }
@@ -416,6 +416,9 @@ test('BA-70: a question shows as waiting on the patient home; a reply of 1,001 c
     const page = await home()
     expect(page).toContain(`Dr ${doc.name.split(' ')[1] ?? ''} has asked you:`)
     expect(page).toContain(text)
+    // The card of messages says so instead of "Nothing new" (DS-113).
+    expect(page).toContain('1 waiting for your answer')
+    expect(page).not.toContain(none)
     expect(page).toMatch(/Messages and medical record<span class="count">1</)
   }
   await waiting()
@@ -563,7 +566,7 @@ for (const view of VIEWS) {
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
     await expect(row).toContainText('In the office')
     if (before > 200) expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
-    const stale = second.getByRole('listitem').filter({ hasText: patient.last })
+    const stale = visitRow(second, patient.last)
     await openVisit(stale)
     await stale.getByRole('button', { name: /^Check in/ }).click()
     await expect(second.getByText(/already been checked in/i)).toBeVisible()
