@@ -28,7 +28,7 @@ async function follow(t: TestWorker, path: string, method = 'GET') {
   let url = path
   for (let hops = 0; hops < 8; hops++) {
     const res = await t.app.inject({ method, url })
-    const to = res.headers['location']
+    const to = res.headers.location
     if (res.statusCode < 300 || res.statusCode >= 400 || to === undefined) return res
     url = to
   }

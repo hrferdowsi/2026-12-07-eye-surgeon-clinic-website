@@ -14,14 +14,14 @@ import { useLocalD1 } from './helpers/worker.js'
 const d1 = useLocalD1()
 type Signed = Awaited<ReturnType<typeof portalAs>>
 
-const last = <T>(t: Signed, name: string): T => {
+const last = (t: Signed, name: string): unknown => {
   const found = t.calls.filter((c) => c.name === name).at(-1)
   if (found === undefined) throw new Error(`nothing rendered with ${name}`)
-  return found.vm as T
+  return found.vm
 }
-const message = (t: Signed) => last<StaffNewMessageVM>(t, 'staffPortal.newMessage')
-const linking = (t: Signed) => last<StaffLinkLoginVM>(t, 'staffPortal.linkLogin')
-const merge = (t: Signed) => last<AdminMergeVM>(t, 'admin.merge')
+const message = (t: Signed) => last(t, 'staffPortal.newMessage') as StaffNewMessageVM
+const linking = (t: Signed) => last(t, 'staffPortal.linkLogin') as StaffLinkLoginVM
+const merge = (t: Signed) => last(t, 'admin.merge') as AdminMergeVM
 
 const count = async (t: Signed, table: 'staff_message' | 'login_patient') =>
   (await rows(t.db, `SELECT 1 FROM ${table}`)).length
@@ -82,7 +82,7 @@ describe('cr-11-T81: a new message about a chosen patient', () => {
     const thread = `/staff/messages/${String((made as { id: number }).id)}/`
     expect(res.headers.location).toBe(thread)
     expect((await doctor.get(thread)).statusCode).toBe(200)
-    expect(last<StaffThreadVM>(doctor, 'staffPortal.thread')).toBeDefined()
+    expect((last(doctor, 'staffPortal.thread') as StaffThreadVM).messages).toHaveLength(1)
     expect((await other.get(thread)).statusCode).toBe(404)
     expect(await rows(s.db, "SELECT patient_id FROM audit WHERE action = 'message_send'")).toEqual([
       { patient_id: id },

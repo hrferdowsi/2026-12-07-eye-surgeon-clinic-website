@@ -272,7 +272,9 @@ function registerNewMessage(routes: RouteTable, lang: CoreLang): void {
       }
 
       // The message's own fields; this page starts a thread and takes no other `patient`.
-      const { thread: _thread, patient: _patient, ...fields } = body
+      const fields = Object.fromEntries(
+        Object.entries(body).filter(([name]) => name !== 'thread' && name !== 'patient'),
+      )
       const form = staffMessageForm(fields)
       const errors: FieldError[] = form.ok ? [] : [...form.errors]
       if (sent.error !== null) errors.push({ field: 'patient', code: sent.error })

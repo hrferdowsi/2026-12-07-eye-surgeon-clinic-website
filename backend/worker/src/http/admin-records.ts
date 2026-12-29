@@ -169,19 +169,19 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
         search: readonly ('keep' | 'other')[],
         errors: FieldError[] = [],
       ) => {
-        let limited = false
-        const field = async (name: 'keep' | 'other', opposite: 'keep' | 'other') => {
+        const field = (name: 'keep' | 'other', opposite: 'keep' | 'other') => {
           const searching = search.includes(name)
           const row = searching || sent[name].act === 'clear' ? null : records[name]
-          const found = await patientPick(ctx, sent[name], isLive(row) ? row : null, searching, {
+          return patientPick(ctx, sent[name], isLive(row) ? row : null, searching, {
             archived: true,
             except: records[opposite]?.id ?? null,
           })
-          limited ||= found.limited
-          return found.pick
         }
         // One after the other: each search is counted.
-        const pick = { keep: await field('keep', 'other'), other: await field('other', 'keep') }
+        const first = await field('keep', 'other')
+        const second = await field('other', 'keep')
+        const limited = first.limited || second.limited
+        const pick = { keep: first.pick, other: second.pick }
         return mergePage(ctx, lang, limited ? 429 : status, {
           values,
           errors: limited ? [] : errors,

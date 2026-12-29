@@ -300,7 +300,6 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
   routes.post(
     path,
     async ({ ctx, params, body }) => {
-      const session = sessionOf(ctx)
       const p = await recordOf(ctx, params.pid)
       if (!isLive(p)) return notFoundIn(ctx, lang)
       const op = one(body, 'op')
