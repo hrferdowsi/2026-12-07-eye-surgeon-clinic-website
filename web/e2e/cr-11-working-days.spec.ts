@@ -100,7 +100,7 @@ test('R33a: opening a day sends each ticked doctor', async ({ page }) => {
   await page.goto(gallery('en', 'open-day'))
   await page.locator('input[name=doctors][value="3"]').check()
   let body = ''
-  await page.route('**/staff/openings/', (route) => {
+  await page.route('**/staff/closures/openings/', (route) => {
     body = route.request().postData() ?? ''
     return route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' })
   })
@@ -120,8 +120,8 @@ test('DS-168: a list of the days ahead on a phone, seven columns from 48rem', as
     await page.setViewportSize({ width: 360, height: 800 })
     await page.goto(gallery(lang, 'days'))
     const seen = page.locator('.month .md').filter({ visible: true })
-    // 21, 23, 25, 26, 28 and 30 Azar; December has five more ordinary days
-    await expect(seen).toHaveCount(lang === 'fa' ? 6 : 9)
+    // 21, 23, 25, 26, 28 and 30 Azar; December four more working days
+    await expect(seen).toHaveCount(lang === 'fa' ? 6 : 10)
     await expect(page.locator('.month__wd').first()).toBeHidden()
     await page.setViewportSize({ width: 800, height: 800 })
     await expect(seen).toHaveCount(lang === 'fa' ? 30 : 31)
