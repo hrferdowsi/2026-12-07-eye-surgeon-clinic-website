@@ -373,7 +373,7 @@ for (const { lang, path, book } of LANGS) {
     await page.setViewportSize({ width: 360, height: 640 })
     await load(page, `${baseUrl('sample')}${path}`)
     const stops: string[] = []
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 8; i++) {
       await page.keyboard.press('Tab')
       stops.push(
         await page.evaluate(() => {
@@ -387,15 +387,15 @@ for (const { lang, path, book } of LANGS) {
     }
     // On the home page the action bar waits below the screen, hidden, until the hero's own call
     // and book have scrolled away (Motion 7), so the keyboard reaches the hero's pair instead.
-    // (cr-10, DS-94, DS-97) The header's stops are the language control, the sign-in link and the
-    // menu button.
+    // (cr-10, DS-94, DS-97) The header's stops are the mark (cr-11-T97), the language control, the
+    // sign-in link and the menu button.
     const call = lang === 'fa' ? 'تماس با مطب' : 'Call the office'
-    expect(stops.map((s) => s.split('|')[0])).toEqual(['', 'top', 'top', 'top', '', '', ''])
+    expect(stops.map((s) => s.split('|')[0])).toEqual(['', 'top', 'top', 'top', 'top', '', '', ''])
     expect(stops[0]).toContain(lang === 'fa' ? 'رفتن به متن' : 'Skip to the')
-    expect(stops[1]).toContain(lang === 'fa' ? 'فارسی' : 'Engl')
-    expect(stops[2]).toContain(lang === 'fa' ? 'ورود به حساب' : 'Sign in')
-    expect(stops[4]).toContain(book)
-    expect(stops[5]).toContain(call.slice(0, 10))
+    expect(stops[2]).toContain(lang === 'fa' ? 'فارسی' : 'Engl')
+    expect(stops[3]).toContain(lang === 'fa' ? 'ورود به حساب' : 'Sign in')
+    expect(stops[5]).toContain(book)
+    expect(stops[6]).toContain(call.slice(0, 10))
     for (const s of stops) expect(s.endsWith('|3px'), s).toBe(true)
   })
 }
