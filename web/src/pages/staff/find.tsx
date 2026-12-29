@@ -114,12 +114,15 @@ export function PortalFindPage({
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
       <div className="vbar">
-        <h1
-          tabIndex={focusHeading ? -1 : undefined}
-          data-focus={focusHeading ? 'heading' : undefined}
-        >
-          {t.patients.heading} <small>{t.patients.hint}</small>
-        </h1>
+        <div className="vbar__head">
+          <h1
+            tabIndex={focusHeading ? -1 : undefined}
+            data-focus={focusHeading ? 'heading' : undefined}
+          >
+            {t.patients.heading}
+          </h1>
+          <p>{t.patients.hint}</p>
+        </div>
         {s.acts ? (
           <a className="btn btn--line btn--s" href={create}>
             <Icon name="plus" />

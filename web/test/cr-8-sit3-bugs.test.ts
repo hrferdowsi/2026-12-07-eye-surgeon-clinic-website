@@ -103,7 +103,7 @@ describe('bugs cr-8-sit3-accessibility-1, -2, -3: the Patients page', () => {
     for (const lang of LANGS) {
       const t = dict(lang).patients
       const html = page(lang, 'portal-staff-patients-start')
-      expect(body(html)).toMatch(new RegExp(`<h1[^>]*>${t.heading} <small>[^<]+</small></h1>`))
+      expect(body(html)).toMatch(new RegExp(`<h1[^>]*>${t.heading}</h1><p>[^<]+</p>`))
       expect(body(html)).toContain(`action="${portalPaths.staff.find(lang)}"`)
       expect(body(html)).toContain(`href="${portalPaths.staff.newPatient(lang)}"`)
       expect(body(html)).toMatch(

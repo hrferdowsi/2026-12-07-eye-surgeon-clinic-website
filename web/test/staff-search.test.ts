@@ -186,7 +186,7 @@ describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
       expect(html).toContain(`<p class="hint" id="f-q-h">${w.patients.hint}</p>`)
       expect(html).toMatch(/<script[^>]*combo\.[0-9a-f]+\.js/)
       expect(page(lang, 'record-new')).not.toMatch(/<script[^>]*combo\./)
-      const bar = /<div class="vbar">([\s\S]*?)<\/div>/.exec(html)?.[1] ?? ''
+      const bar = /<div class="vbar">([\s\S]*?)<form/.exec(html)?.[1] ?? ''
       expect(bar).toContain(`href="${portalPaths.staff.newPatient(lang)}"`)
       if (pages.has(`${lang}/portal-doctor-patients-none`))
         expect(page(lang, 'portal-doctor-patients-none')).not.toContain(dict(lang).patients.create)

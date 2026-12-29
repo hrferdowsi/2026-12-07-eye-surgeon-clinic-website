@@ -85,3 +85,34 @@ test('cr-11-T48, DS-100: the English spelling opens by keyboard', async ({ page 
   await page.keyboard.press('Enter')
   await expect(field).toBeVisible()
 })
+
+test('DS-52: the pages of the look-up, the forms and the record do not scroll sideways at 320 px and 200% text', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  const wide: string[] = []
+  for (const lang of ['fa', 'en'] as const)
+    for (const id of [
+      'record-new',
+      'record-new-errors',
+      'portal-staff-patients',
+      'portal-staff-booking-new',
+      'portal-staff-booking-chosen',
+      'portal-staff-requests',
+      'record-details',
+      'record-details-account-email',
+      'record-links',
+      'record-links-tick',
+    ]) {
+      const response = await page.goto(gallery(lang, id))
+      expect(response?.status(), id).toBe(200)
+      const past = await page.evaluate(async () => {
+        document.documentElement.style.fontSize = '200%'
+        for (const d of document.querySelectorAll('main details')) d.setAttribute('open', '')
+        await document.fonts.ready
+        return document.documentElement.scrollWidth - document.documentElement.clientWidth
+      })
+      if (past > 0) wide.push(`${lang} ${id}: ${String(past)}`)
+    }
+  expect(wide).toEqual([])
+})

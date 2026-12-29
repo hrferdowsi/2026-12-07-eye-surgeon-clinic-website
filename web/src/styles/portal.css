@@ -1226,6 +1226,19 @@ html[lang='en'] .signin bdi {
   font-size: var(--t-small);
   font-weight: 400;
 }
+/* (cr-11-T48) A line under the heading that is not read as part of its name. */
+.vbar__head {
+  display: grid;
+  /* clear of the heading's focus ring after a search */
+  gap: 8px;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.vbar__head > p {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.4;
+}
 .vctl,
 .vgo {
   display: flex;
@@ -2414,6 +2427,11 @@ dialog .ask__form {
 .new-record,
 .rec-edit > .form {
   max-width: 44rem;
+}
+/* DS-52: the address of the privacy page breaks rather than push the page at 320 px and 200% text. */
+.new-record bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 /* Its legend takes no margin of its own, as the label beside it does (parts.css .pairs). */
 @media (min-width: 40rem) {
