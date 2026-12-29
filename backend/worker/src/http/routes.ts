@@ -19,12 +19,15 @@ import type { Notify } from './notify.js'
 export type PortalPagesRenderer = PortalRenderer &
   Pick<Cr11Renderer, 'account' | 'staffPortal' | 'admin'>
 
+/** The public and cr-7 staff pages, with the cr-11 staff pages beside them (web's renderer). */
+export type PageRenderer = Renderer & { staff: Cr11Renderer['staff'] }
+
 /** What a handler gets about its request. */
 export interface Ctx {
   request: Request
   db: D1Database
   config: SiteConfig
-  renderer: Renderer
+  renderer: PageRenderer
   /** (cr-8) The portal pages (web's PortalRenderer, cr-8-T6, T7); null only in tests without it. */
   portal: PortalPagesRenderer | null
   notify: Notify

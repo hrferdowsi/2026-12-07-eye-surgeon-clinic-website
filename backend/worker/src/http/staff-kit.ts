@@ -8,12 +8,11 @@
 import {
   isTehranDate,
   type CoreLang,
-  type PortalAction,
   type PortalChromeVM,
   type StaffChromeVM,
   type TehranDate,
 } from '@clinic/shared/core'
-import type { RouteAccess } from '../access.js'
+import type { Action, RouteAccess } from '../access.js'
 import type { PortalSession } from '../auth/sessions.js'
 import { newRequestCount, saveNotice, takeNotice } from '../db/index.js'
 import { portalChrome } from './portal-kit.js'
@@ -75,7 +74,7 @@ export const forbidden = (ctx: Ctx, lang: CoreLang = 'fa'): Response =>
 export function staffGet(
   routes: RouteTable,
   pattern: string,
-  action: PortalAction,
+  action: Action,
   handler: StaffHandler,
 ): void {
   routes.get(pattern, (input) => handler({ ...input, session: sessionOf(input.ctx) }), action)
@@ -85,7 +84,7 @@ export function staffGet(
 export function staffPost(
   routes: RouteTable,
   pattern: string,
-  action: PortalAction,
+  action: Action,
   handler: StaffHandler,
 ): void {
   routes.post(pattern, (input) => handler({ ...input, session: sessionOf(input.ctx) }), action)

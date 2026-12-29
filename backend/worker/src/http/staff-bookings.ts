@@ -18,6 +18,7 @@ import {
   portalPaths,
   staffBookingForm,
   tehranDate,
+  toSlotValue,
   type CoreLang,
   type FieldError,
   type FormBody,
@@ -145,6 +146,12 @@ async function bookable(ctx: Ctx, value: string): Promise<PatientRow | null> {
   return record?.archived_at === null && record.merged_into === null ? record : null
 }
 
+const visitAbout = (startsAt: number, endsAt: number): string[] => {
+  // Tehran's clock.
+  const [from, to] = [toSlotValue(instantAt(startsAt)), toSlotValue(instantAt(endsAt))]
+  return [`day=${from.slice(0, 10)}`, `hours=${from.slice(11, 16)}-${to.slice(11, 16)}`, 'office']
+}
+
 function register(routes: RouteTable, lang: CoreLang): void {
   const L = (path: string) => inLang(lang, path)
   const dayOf = (startsAt: number) => L(paths.staff.day(tehranDate(instantAt(startsAt))))
@@ -241,7 +248,15 @@ function register(routes: RouteTable, lang: CoreLang): void {
           fields: ['status'],
           afterChange: true,
         }),
-        ...(free === 'closed' ? [audit(ctx, 'closure_create', { afterChange: true })] : []),
+        // (cr-11-T108) The closure is of the whole office, over the visit's own time.
+        ...(free === 'closed'
+          ? [
+              audit(ctx, 'closure_create', {
+                about: visitAbout(found.starts_at, found.ends_at),
+                afterChange: true,
+              }),
+            ]
+          : []),
       ],
     )
     if (result.kind === 'none') return notFound(ctx, lang)

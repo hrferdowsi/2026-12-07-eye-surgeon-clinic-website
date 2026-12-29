@@ -115,6 +115,10 @@ const NOTICES: readonly (PortalNotice | AnyCr11Notice)[] = [
   'email_set',
   'email_added',
   'email_record_only',
+  'day_closed',
+  'day_opened',
+  'day_reopened',
+  'opening_removed',
 ]
 
 /** The chrome of a portal page (DS-53). On a GET it takes the session's one-shot notice (P12).

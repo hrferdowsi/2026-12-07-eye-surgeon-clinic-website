@@ -108,9 +108,13 @@ describe('cr-8-sit3-pen-01: staff writes on the calendar and requests are audite
       { action: 'booking_cancel', ...who, fields: 'status' },
       { action: 'booking_create', ...who, fields: '' },
       { action: 'booking_delete', ...who, fields: '' },
-      { action: 'closure_create', ...who, fields: '' },
-      { action: 'closure_reopen', ...who, fields: '' },
-      { action: 'hours_set', ...who, fields: 'hours,slot_minutes' },
+      { action: 'closure_create', ...who, fields: 'day=2026-12-21,office' },
+      { action: 'closure_reopen', ...who, fields: 'day=2026-12-21,office' },
+      {
+        action: 'hours_set',
+        ...who,
+        fields: `hours,slot_minutes,doctor=${String(doctor)},sat=16:00-17:00,slot_minutes=15`,
+      },
       { action: 'request_mark', ...who, fields: 'status' },
     ])
 
@@ -138,7 +142,7 @@ describe('cr-8-sit3-pen-01: staff writes on the calendar and requests are audite
     const who = { actor: assistant.loginId, acting_admin: null }
     expect(await linesAfter(assistant, start)).toEqual([
       { action: 'booking_cancel', ...who, fields: 'status' },
-      { action: 'closure_create', ...who, fields: '' },
+      { action: 'closure_create', ...who, fields: 'day=2026-12-19,hours=17:00-17:15,office' },
       { action: 'request_mark', ...who, fields: 'status' },
     ])
   })

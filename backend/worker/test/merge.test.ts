@@ -232,7 +232,8 @@ describe('cr-8-T34: archive and restore (R64, BA-56)', () => {
       doctor: '1',
       patient: String(p),
     })
-    expect(staffBooking.statusCode).toBe(404)
+    // (cr-11-T80, Q16) The form again: an archived record is nobody to book for.
+    expect(staffBooking.statusCode).toBe(422)
     await patient.get('/portal/')
     expect((last(patient, 'portal.home') as PortalHomeVM).allArchived).toBe(true)
     expect(

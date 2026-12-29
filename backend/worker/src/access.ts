@@ -17,12 +17,14 @@ const ALL: Row = { admin: 'yes', doctor: 'yes', assistant: 'yes', patient: 'yes'
 const STAFF: Row = { admin: 'yes', doctor: 'yes', assistant: 'yes', patient: 'no' }
 const ADMIN: Row = { admin: 'yes', doctor: 'no', assistant: 'no', patient: 'no' }
 const DESK: Row = { admin: 'yes', doctor: 'no', assistant: 'yes', patient: 'no' }
+/** (cr-11, Q21) The desk for every calendar, a doctor for their own, decided in the statement. */
+const OWN_CALENDAR: Row = { admin: 'yes', doctor: 'own', assistant: 'yes', patient: 'no' }
 const CLINICAL: Row = { admin: 'yes', doctor: 'yes', assistant: 'no', patient: 'no' }
 const PATIENT: Row = { admin: 'yes', doctor: 'no', assistant: 'no', patient: 'linked' }
 const STAFF_AUTHOR: Row = { admin: 'yes', doctor: 'author', assistant: 'author', patient: 'no' }
 
 /** (cr-11) The contract's actions, the new ones included until cr-11-T63 folds them in. */
-export type Action = PortalAction | Extract<Cr11Action, 'own.profile'>
+export type Action = PortalAction | Extract<Cr11Action, 'own.profile'> | 'calendar.days'
 
 /** The table, row by row. The admin column allows every action (user note 2). */
 export const PERMISSIONS: Readonly<Record<Action, Row>> = {
@@ -37,9 +39,11 @@ export const PERMISSIONS: Readonly<Record<Action, Row>> = {
   'portal.change_request': PATIENT,
   'portal.add_person': { ...PATIENT, patient: 'own' },
   'portal.satisfaction': PATIENT,
-  // Calendar of every doctor: view. Doctors' hours and closures: admin and assistant.
+  // Calendar of every doctor: view. Weekly hours (never doctor 1's), closed and opened days: the
+  // desk, and a doctor for their own calendar (cr-11-T108, R68a).
   'calendar.view': STAFF,
-  'calendar.hours': DESK,
+  'calendar.hours': OWN_CALENDAR,
+  'calendar.days': OWN_CALENDAR,
   // Search patients; open a record. Create; change details; link logins.
   'patients.search': STAFF,
   'patients.open': STAFF,

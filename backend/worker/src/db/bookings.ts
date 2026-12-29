@@ -464,3 +464,40 @@ export async function hasBookedVisit(db: D1Database, login: number, now: number)
   )
   return row?.found === 1
 }
+
+export interface DayVisitRow {
+  id: number
+  doctor_id: number
+  starts_at: number
+  ends_at: number
+  closure_id: number | null
+  name: string
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+  phone: string
+  phone_cc: string | null
+}
+
+/** (cr-11-T108) The booked visits starting in [from, to), of every calendar. */
+export function visitsStartingStatement(
+  db: D1Database,
+  from: number,
+  to: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `SELECT id, doctor_id, starts_at, ends_at, closure_id, name, first_name, last_name,
+         first_name_en, last_name_en, phone, phone_cc FROM booking
+       WHERE status = 'booked' AND starts_at >= ?1 AND starts_at < ?2 ORDER BY starts_at, id`,
+    )
+    .bind(from, to)
+}
+
+/** (cr-11, Q22) How many booked visits each closure has marked: read on booking_closure. */
+export const markedVisitsStatement = (db: D1Database): D1PreparedStatement =>
+  db.prepare(
+    `SELECT closure_id, count(*) AS n FROM booking
+     WHERE closure_id IS NOT NULL AND status = 'booked' GROUP BY closure_id`,
+  )

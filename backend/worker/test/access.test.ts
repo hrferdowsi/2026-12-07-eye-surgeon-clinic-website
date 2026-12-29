@@ -137,6 +137,13 @@ interface Case {
   body?: Record<string, string>
   /** Where the action's name does not say which area the path is in. */
   area?: 'portal'
+  /** (cr-11-T108) Someone else's: a role whose policy is `own` is refused (BA-147). */
+  foreign?: boolean
+}
+
+const may = (role: Role, c: Case): boolean => {
+  const policy = policyOf(role, c.action)
+  return policy !== 'no' && !(c.foreign === true && policy === 'own')
 }
 
 const CASES: Case[] = [
@@ -240,8 +247,9 @@ const CASES: Case[] = [
     setup: async (t) => `/staff/requests/${String(await addRequest(t.db))}/called/`,
   },
   {
-    action: 'calendar.hours',
+    action: 'calendar.days',
     method: 'POST',
+    foreign: true,
     setup: async (t) =>
       `/staff/closures/${String(
         await insertClosure(t.db, {
@@ -253,7 +261,25 @@ const CASES: Case[] = [
         }),
       )}/reopen/`,
   },
-  { action: 'calendar.hours', method: 'GET', setup: () => Promise.resolve('/staff/closures/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/closures/') },
+  {
+    action: 'calendar.view',
+    method: 'GET',
+    setup: () => Promise.resolve('/staff/closures/2026-12-14/office/'),
+  },
+  {
+    action: 'calendar.view',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/closures/go/'),
+    body: { who: 'office', date: '2026-12-14' },
+  },
+  {
+    action: 'calendar.days',
+    method: 'POST',
+    foreign: true,
+    setup: () => Promise.resolve('/staff/closures/openings/'),
+    body: { date: '2026-12-17', doctors: '1', from: '10:00', to: '12:00' },
+  },
   // cr-8-T10 to T12: records, links, one-time passwords, the portal's people, the admin.
   {
     action: 'patients.create',
@@ -395,8 +421,9 @@ const CASES: Case[] = [
       `/staff/admin/users/${String(await insertAccount(t.db, 'staff.sample@example.com', HASH, { role: 'assistant', email: 'staff.sample@example.com' }))}/disable/`,
   },
   {
-    action: 'calendar.hours',
+    action: 'calendar.days',
     method: 'POST',
+    foreign: true,
     setup: () => Promise.resolve('/staff/closures/'),
     body: { date: '2026-12-14', span: 'hours', from: '16:00', to: '17:00' },
   },
@@ -406,6 +433,7 @@ const CASES: Case[] = [
   {
     action: 'calendar.hours',
     method: 'POST',
+    foreign: true,
     setup: async (t) => `/staff/doctors/${String(await secondDoctor(t))}/hours/`,
     body: { sat_opens: '16:00', sat_closes: '17:00', slot_minutes: '15' },
   },
@@ -589,7 +617,7 @@ const CASES: Case[] = [
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/week/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/requests/') },
-  { action: 'calendar.hours', method: 'GET', setup: () => Promise.resolve('/en/staff/closures/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/closures/') },
   {
     action: 'visits.check_in',
     method: 'GET',
@@ -641,7 +669,7 @@ describe('cr-8-T5: the permission table, through the fetch handler (R87, BA-46)'
     for (const role of ROLES) {
       // P8: the table, inside the role's area (an admin reaches the portal's actions only while
       // acting as a patient, cr-8-T16).
-      const allowed = policyOf(role, c.action) !== 'no' && inArea(role, areaOfCase(c))
+      const allowed = may(role, c) && inArea(role, areaOfCase(c))
       it(`R87: ${c.action} ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
         await check(await as(role), c, role, allowed)
       })
@@ -697,7 +725,7 @@ describe('cr-8-T16: the permission table again, as an admin acting as each role 
       // every /staff/admin/ path (403, GET included).
       const area = areaOfCase(c)
       const refusedWhileActing = c.action === 'own.password' || area === 'admin'
-      const allowed = !refusedWhileActing && policyOf(role, c.action) !== 'no' && inArea(role, area)
+      const allowed = !refusedWhileActing && may(role, c) && inArea(role, area)
       it(`R58: ${c.action} acting as ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
         await check(await actingAs(role), c, role, allowed, area === 'admin' ? 403 : 'home')
       })

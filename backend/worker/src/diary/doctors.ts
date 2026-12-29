@@ -21,6 +21,15 @@ export interface DoctorCal extends Cal {
   doctor: DoctorRow
 }
 
+/** The calendars of doctor rows with their hours rows. */
+export function calendarsFrom(
+  config: SiteConfig,
+  list: readonly DoctorRow[],
+  rows: readonly HoursRow[],
+): DoctorCal[] {
+  return list.map((d) => ({ doctorId: d.id, doctor: d, hours: hoursFrom(config, d, rows) }))
+}
+
 /** A calendar by doctor id, or null when there is no such doctor (404). */
 export async function calendarOf(
   db: D1Database,
@@ -39,7 +48,7 @@ export async function allCalendars(db: D1Database, config: SiteConfig): Promise<
     db,
     list.map((d) => d.id),
   )
-  return list.map((d) => ({ doctorId: d.id, doctor: d, hours: hoursFrom(config, d, rows) }))
+  return calendarsFrom(config, list, rows)
 }
 
 /** R91, openapi `/{lang}/booking/routine/`: the first active doctor with the title that

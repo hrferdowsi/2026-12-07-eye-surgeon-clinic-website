@@ -55,7 +55,7 @@ export const HOME_CARDS: Readonly<Record<Role, readonly HomeCardKey[]>> = {
     'history',
     'act',
   ],
-  doctor: ['visits', 'patients', 'messages', 'follow_ups', 'my_requests'],
+  doctor: ['visits', 'patients', 'messages', 'follow_ups', 'my_requests', 'my_days'],
   assistant: ['visits', 'patients', 'messages', 'requests', 'follow_ups', 'hours'],
   patient: ['book', 'messages', 'records', 'my_visits', 'details', 'people'],
 }

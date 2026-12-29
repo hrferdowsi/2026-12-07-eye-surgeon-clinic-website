@@ -81,7 +81,7 @@ describe('cr-11-T33: the cards (BA-106)', () => {
     await doctor.get('/staff/')
     let home = last(doctor, 'staffPortal.home') as StaffHomeVM
     expect(keys(home.cards)).toEqual(
-      ['follow_ups', 'messages', 'my_requests', 'patients', 'visits'].sort(),
+      ['follow_ups', 'messages', 'my_days', 'my_requests', 'patients', 'visits'].sort(),
     )
     expect(countOf(home.cards, 'visits')).toBe(0)
     expect(home.nextVisits).toEqual([])
