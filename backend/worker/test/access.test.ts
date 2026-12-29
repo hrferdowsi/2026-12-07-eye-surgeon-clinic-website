@@ -573,6 +573,19 @@ const CASES: Case[] = [
     },
     body: { doctor: '2' },
   },
+  // cr-11-T116 (Q22, BA-158): a visit moved to another time; admin and assistant only.
+  {
+    action: 'visits.check_in',
+    method: 'GET',
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/time/`,
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    // No time chosen: 422 for a role allowed; nothing changes.
+    setup: async (t) => `/en/staff/bookings/${String(await booking(t))}/time/`,
+    body: {},
+  },
   // cr-8-T25: payments (admin, assistant), fees (admin, doctor), the record's visits section.
   {
     action: 'payments.record',

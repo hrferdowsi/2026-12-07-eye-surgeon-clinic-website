@@ -439,13 +439,31 @@ export function noticeStatement(
   db: D1Database,
   sessionId: number,
   notice: Notice,
+  /** (cr-11-T116) The visit the notice speaks of (`visit_moved`). */
+  bookingId: number | null = null,
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO staff_notice (session_id, notice) VALUES (?1, ?2)
-       ON CONFLICT (session_id) DO UPDATE SET notice = excluded.notice`,
+      `INSERT INTO staff_notice (session_id, notice, booking_id) VALUES (?1, ?2, ?3)
+       ON CONFLICT (session_id) DO UPDATE SET notice = excluded.notice,
+         booking_id = excluded.booking_id`,
     )
-    .bind(sessionId, notice)
+    .bind(sessionId, notice, bookingId)
+}
+
+/** (cr-11-T116) Takes a waiting `visit_moved` notice with the visit it names, in one statement;
+ *  null when there is none. */
+export async function takeMovedNotice(
+  db: D1Database,
+  sessionId: number,
+): Promise<{ booking: number | null } | null> {
+  const rows = await all<{ booking: number | null }>(
+    db,
+    `DELETE FROM staff_notice WHERE session_id = ?1 AND notice = 'visit_moved'
+     RETURNING booking_id AS booking`,
+    sessionId,
+  )
+  return rows[0] ?? null
 }
 
 export async function saveNotice(db: D1Database, sessionId: number, notice: Notice): Promise<void> {
