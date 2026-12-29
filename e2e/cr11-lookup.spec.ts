@@ -59,11 +59,15 @@ const TIMES = {
     fa: ['2027-10-02', '1630'],
     en: ['2027-10-02', '1645'],
   },
-  failed: ['2027-10-04', '1600'],
   /** Nothing is saved at these two. */
   look: ['2027-10-06', '1600'],
   refused: ['2027-10-06', '1615'],
 } as const
+
+/** The day of a saved visit: one week later for each repetition of a run with `--repeat-each`,
+ *  which shares the database. */
+const dayFor = (date: string, repeat: number) =>
+  new Date(Date.parse(date) + repeat * 7 * 86_400_000).toISOString().slice(0, 10)
 
 const findPath = (lang: Lang) => `${prefix(lang)}/staff/find/`
 const main = (page: Page) => page.getByRole('main')
@@ -456,10 +460,11 @@ for (const lang of LANGS) {
 
   test(`BA-125, BA-127 (${lang}): on the phone visit Enter fills the field with name and number, focus is on "change", change empties it again, and the visit is saved for that record`, async ({
     page,
-  }) => {
+  }, info) => {
     const { last, made } = await records(2)
     const wanted = made[0]
-    const [date, time] = TIMES.chosen[lang]
+    const [day, time] = TIMES.chosen[lang]
+    const date = dayFor(day, info.repeatEachIndex)
     await deskOnScreen(page, 'assistant', lang)
     await page.goto(visitPath(lang, date, time))
     const { field, list } = lookup(page, lang, 'pick')
@@ -830,9 +835,10 @@ test.describe('with scripts off', () => {
   for (const lang of LANGS) {
     test(`BA-130, BA-125 (${lang}): on the phone visit Search gives a row to choose, the rest of the form stays and the visit is saved for that record`, async ({
       page,
-    }) => {
+    }, info) => {
       const { last, made } = await records(1)
-      const [date, time] = TIMES.noScript[lang]
+      const [day, time] = TIMES.noScript[lang]
+      const date = dayFor(day, info.repeatEachIndex)
       await deskOnScreen(page, 'assistant', lang)
       await page.goto(visitPath(lang, date, time))
       const { plain } = lookup(page, lang, 'pick')
