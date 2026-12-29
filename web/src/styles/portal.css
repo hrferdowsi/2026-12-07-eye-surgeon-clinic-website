@@ -408,6 +408,18 @@
   color: var(--ink-2);
   line-height: 1.7;
 }
+/* On a phone the number and the age share a line and each other fact has its own: a wide fallback
+   font put one of them a line lower, and the record moved by 0.17 when the web font came. */
+@media (max-width: 47.99rem) {
+  .rechead__meta {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  .rechead__meta > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
 .kv {
   display: grid;
   grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);

@@ -1370,6 +1370,12 @@ html:is([lang='en'], [lang='tg']) .life > .life__lead {
   html[lang='tg'] :is(.steps, .booking-phone .langs-line) {
     font-size: 0.875rem;
   }
+  /* Two lines in every font: it took one in the web font and two in DejaVu Sans. */
+  html[lang='tg'] .booking-phone .langs-line {
+    display: block;
+    max-inline-size: 15rem;
+    text-wrap: balance;
+  }
 }
 /* (cr-4 test pass 1, DS-44; bug cr-4-mobile-p1-2) the steps wrap only when their words cannot
    share a row (Tajik at 320 px with text at 200%); at the default size nothing moves. */

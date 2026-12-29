@@ -56,6 +56,8 @@ function builtPages(): string[] {
 test('BA-19, R29: area and topic pages book with their area; every other page books plainly', async ({
   browser,
 }) => {
+  // Some 800 pages since cr-11-T122 built each one in every state of its services.
+  test.setTimeout(360_000)
   const expected = areaPages()
   const built = builtPages()
   expect(expected.size, 'area and topic pages in content/').toBeGreaterThan(20)
