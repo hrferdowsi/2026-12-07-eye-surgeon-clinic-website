@@ -12,6 +12,8 @@ import {
   type CoreLang,
   type DayRowVM,
   type FormState,
+  type NextVisitVM,
+  type ProfileFactsVM,
   type PatientRowVM,
   type PortalChromeVM,
   type PortalNotice,
@@ -26,7 +28,6 @@ import {
   type StaffLinkVM,
   type StaffMessageVM,
   type VisitWithMoneyVM,
-  type AdminRequestVM,
   type AdminUsersVM,
   type UserRowVM,
   type StaffNewPatientVM,
@@ -39,6 +40,7 @@ import type { StaffPagesRenderer, WebRenderer } from '../renderer-core.js'
 import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
 import { adminStates2 } from './admin-2.js'
 import { portalChrome } from './portal.js'
+import { ADMIN_CARDS, homeCards } from './home.js'
 import { fixtureWeeks } from './weeks.js'
 
 export interface StaffState {
@@ -2779,24 +2781,36 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
       lastSignInAt: '2026-11-21T08:00:00Z',
     },
   ]
-  const request: AdminRequestVM = {
-    id: 11,
-    kind: 'archive',
-    status: 'open',
-    raisedBy: { login: sec, actingAdmin: null },
-    at: '2026-12-11T08:40:00Z',
-    patient: {
-      id: 42,
-      number: PATIENT_NUMBERS.adult,
-      first: fa ? 'سارا' : 'Sara',
-      last: fa ? 'نمونه' : 'Sample',
-    },
-    otherPatient: null,
-    reason: fa ? 'بیمار دو بار حساب ساخته است.' : 'The patient made two accounts.',
-    rows: [],
-    reply: '',
-    history: [],
-    can: { decide: true },
+  const nextVisits: NextVisitVM[] = [
+    ['2026-12-12T13:15:00Z', 'سارا', 'نمونه', 'Sara', 'Sample'],
+    ['2026-12-12T13:30:00Z', 'رضا', 'آزمون', 'Reza', 'Azmoun'],
+    ['2026-12-12T13:45:00Z', 'مینا', 'نمونه', '', ''],
+  ].map(([startsAt = '', first = '', last = '', firstEn = '', lastEn = ''], i) => ({
+    bookingId: 301 + i,
+    startsAt,
+    name: { first, last, firstEn, lastEn },
+    doctor: dr,
+  }))
+  const profile: ProfileFactsVM = {
+    id: 41,
+    nameFa: { first: 'مریم', last: 'نمونه' },
+    nameEn: { first: 'Maryam', last: 'Sample' },
+    role: 'patient',
+    title: null,
+    signIn: PATIENT_NUMBERS.adult,
+    email: 'patient@example.com',
+    phone: { e164: PHONES.mobile, cc: '98' },
+    status: 'active',
+    createdAt: '2026-10-04T08:00:00Z',
+    lastSignInAt: '2026-12-11T16:20:00Z',
+    linked: [
+      {
+        id: 42,
+        number: PATIENT_NUMBERS.adult,
+        first: fa ? 'مریم' : 'Maryam',
+        last: fa ? 'نمونه' : 'Sample',
+      },
+    ],
   }
   const usersVM = (extra: Partial<AdminUsersVM> = {}): AdminUsersVM => ({
     chrome,
@@ -2808,33 +2822,58 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
     ...extra,
   })
   return [
+    // (cr-11-T38, R98, DS-113) the homes of cards: the admin's with work waiting and with none
     {
       id: 'admin-home',
-      label: 'cr-8-T40, S59: the admin home, open requests and tasks',
+      label: 'cr-11-T38: the admin home of cards, what waits first',
       render: (r) =>
         r.admin.home({
           chrome,
-          openRequests: [
-            request,
-            {
-              ...request,
-              id: 12,
-              kind: 'general',
-              raisedBy: { login: dr, actingAdmin: null },
-              patient: null,
-            },
-          ],
+          openRequests: [],
           counts: { admin: 1, doctor: 3, assistant: 2, patient: 214 },
+          cards: homeCards(ADMIN_CARDS, { visits: 8, messages: 3, requests: 4 }),
         }),
     },
     {
       id: 'admin-home-empty',
-      label: 'cr-8-T40: no open request',
+      label: 'cr-11-T38: the admin home with nothing waiting',
       render: (r) =>
         r.admin.home({
           chrome,
           openRequests: [],
           counts: { admin: 1, doctor: 1, assistant: 1, patient: 0 },
+          cards: homeCards(ADMIN_CARDS),
+        }),
+    },
+    {
+      id: 'assistant-home',
+      label: 'cr-11-T38: the assistant home, the next visit on its card',
+      render: (r) =>
+        r.staffPortal.home({
+          chrome: portalStaffChromeOf(lang, 'assistant')(),
+          cards: homeCards(['visits', 'patients', 'messages', 'requests', 'follow_ups', 'hours'], {
+            visits: 8,
+            messages: 2,
+            requests: 3,
+          }),
+          nextVisits: nextVisits.slice(0, 1),
+          services: { off: [], allOff: false },
+          mustChange: null,
+        }),
+    },
+    {
+      id: 'doctor-home',
+      label: 'cr-11-T38: the doctor home, three next visits; two keys whose pages are not built',
+      render: (r) =>
+        r.staffPortal.home({
+          chrome: portalStaffChromeOf(lang, 'drFerdousi')(),
+          cards: homeCards(
+            ['visits', 'patients', 'messages', 'follow_ups', 'my_requests', 'services', 'my_days'],
+            { visits: 8, messages: 1, my_requests: 1 },
+          ),
+          nextVisits,
+          services: { off: [], allOff: false },
+          mustChange: null,
         }),
     },
     {
@@ -2941,37 +2980,118 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
           },
         }),
     },
+    // (cr-11-T38, BA-111, DS-121) find, look, reason, start
     {
       id: 'admin-act',
-      label: 'cr-8-T40, R58: start acting as a user, with a reason',
-      render: (r) => r.admin.act({ chrome, users, form: empty }),
+      label: 'cr-11-T38: acting as a user, before a search',
+      render: (r) => r.admin.act({ chrome, users: [], searched: false, form: empty }),
     },
     {
-      id: 'admin-act-one',
-      label:
-        'bug cr-8-c15-regression-1 (1.18.0): "Work as them" from a users row, that login chosen',
-      render: (r) =>
-        r.admin.act({
-          chrome,
-          users: users.filter((u) => u.id === 41),
-          form: { ...empty, values: { login: '41' } },
-        }),
-    },
-    {
-      id: 'admin-act-refused',
-      label: 'cr-8-T40, R58: no user and a short reason',
+      id: 'admin-act-found',
+      label: 'cr-11-T38: the users found, one closed and one an admin',
       render: (r) =>
         r.admin.act({
           chrome,
           users,
+          searched: true,
+          form: { ...empty, values: { q: fa ? 'نمونه' : 'sample', role: '' } },
+        }),
+    },
+    {
+      id: 'admin-act-none',
+      label: 'cr-11-T38: no user found',
+      render: (r) =>
+        r.admin.act({
+          chrome,
+          users: [],
+          searched: true,
+          form: { ...empty, values: { q: fa ? 'رضایی' : 'rezaei', role: 'patient' } },
+        }),
+    },
+    {
+      id: 'admin-act-refused',
+      label: 'cr-11-T38 (422): neither a name nor a role',
+      render: (r) =>
+        r.admin.act({
+          chrome,
+          users: [],
+          searched: false,
+          form: { ...empty, values: { q: '' }, errors: [{ field: 'q', code: 'required' }] },
+        }),
+    },
+    {
+      id: 'admin-act-limited',
+      label: 'cr-11-T38 (429): too many searches in a short time',
+      render: (r) =>
+        r.admin.act({
+          chrome,
+          users: [],
+          searched: false,
+          form: { ...empty, values: { q: fa ? 'نمونه' : 'sample' }, problem: 'search_limited' },
+        }),
+    },
+    {
+      id: 'admin-profile',
+      label: 'cr-11-T38: a patient login’s profile, with the reason and the start button',
+      render: (r) => r.admin.profile({ chrome, profile, canAct: true, form: empty }),
+    },
+    {
+      id: 'admin-profile-refused',
+      label: 'cr-11-T38 (422): a short reason',
+      render: (r) =>
+        r.admin.profile({
+          chrome,
+          profile,
+          canAct: true,
           form: {
             ...empty,
             values: { reason: 'abc' },
-            errors: [
-              { field: 'login', code: 'required' },
-              { field: 'reason', code: 'too_short' },
-            ],
+            errors: [{ field: 'reason', code: 'too_short' }],
           },
+        }),
+    },
+    {
+      id: 'admin-profile-admin',
+      label: 'cr-11-T38: the profile of an admin, no form',
+      render: (r) =>
+        r.admin.profile({
+          chrome,
+          profile: {
+            ...profile,
+            id: 9,
+            nameFa: { first: 'مدیر', last: 'دوم' },
+            nameEn: { first: 'Second', last: 'Admin' },
+            role: 'admin',
+            signIn: 'admin2@example.com',
+            email: 'admin2@example.com',
+            phone: null,
+            linked: [],
+          },
+          canAct: false,
+          form: empty,
+        }),
+    },
+    {
+      id: 'admin-profile-closed',
+      label: 'cr-11-T38: the profile of a closed account with no names, no form',
+      render: (r) =>
+        r.admin.profile({
+          chrome,
+          profile: {
+            ...profile,
+            id: 6,
+            nameFa: { first: '', last: '' },
+            nameEn: { first: '', last: '' },
+            role: 'assistant',
+            signIn: '90006',
+            email: '',
+            phone: null,
+            status: 'disabled',
+            lastSignInAt: null,
+            linked: [],
+          },
+          canAct: false,
+          form: empty,
         }),
     },
   ]

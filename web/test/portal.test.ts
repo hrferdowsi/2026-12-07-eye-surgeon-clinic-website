@@ -7,13 +7,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
-import {
-  PASSWORD_MIN,
-  portalPaths,
-  type CoreLang,
-  type PortalRenderer,
-  type Renderer,
-} from '@clinic/shared'
+import { PASSWORD_MIN, portalPaths, type CoreLang } from '@clinic/shared'
 import { PATIENT_NUMBERS, PRODUCT_ROOT, portalScenario, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, type BuildResult } from '../src/build/build.js'
@@ -23,11 +17,12 @@ import { THEATRE } from '../src/images/manifest.js'
 import { num, sectionsOf } from '../src/components/portal-chrome.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { dict } from '../src/i18n/index.js'
+import type { WebRenderer } from '../src/renderer-core.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-portal-'))
-let renderer: Renderer & PortalRenderer
+let renderer: WebRenderer
 let outDir: string
 let build: BuildResult
 const pages = new Map<string, string>()

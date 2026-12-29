@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStates } from '../src/fixtures/portal.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { homeDict } from '../src/i18n/home.js'
 import { patientDict } from '../src/i18n/patient.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -60,15 +61,16 @@ const ALL = [
 ] as const
 
 describe('cr-8-T27, DS-65: people on this account', () => {
-  it('every page starts with the people; the open one has a tick and is announced as open', () => {
+  it('every page starts with the people (the home after its heading, cr-11-T38); the open one has a tick and is announced as open', () => {
     for (const lang of LANGS) {
       const t = patientDict(lang)
       for (const id of ALL) {
         const m = main(page(lang, id))
-        const nav = m.indexOf(`<nav aria-label="${t.people}">`)
+        const nav = m.indexOf(`<nav aria-label="${t.people}" id="people" tabindex="-1">`)
         expect(m.indexOf('<nav'), id).toBe(nav)
         expect(nav, id).toBeGreaterThan(-1)
-        expect(nav, id).toBeLessThan(m.indexOf('<h1'))
+        if (id.startsWith('home')) expect(m.indexOf('<h1'), id).toBeLessThan(nav)
+        else expect(nav, id).toBeLessThan(m.indexOf('<h1'))
         expect(m).toMatch(/<p class="people__card" aria-current="true">/)
         expect(m).toContain(`<span class="vh">${t.openHidden}</span>`)
       }
@@ -99,11 +101,11 @@ describe('cr-8-T27, DS-65: people on this account', () => {
       expect(words).toContain(t.unverified)
     }
   })
-  it('every heading names the open person; no page title holds a name or number', () => {
+  it('every heading names the open person (the home beside its heading); no page title holds a name or number', () => {
     for (const lang of LANGS)
       for (const id of ALL) {
         const html = page(lang, id)
-        const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? ''
+        const h1 = /<h1[^>]*>([\s\S]*?)<\/h1>(<p>[\s\S]*?<\/p><\/div>)?/.exec(html)?.[0] ?? ''
         if (id !== 'add') expect(text(h1), id).toContain(NAME)
         const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? ''
         expect(title).not.toContain('مریم')
@@ -113,24 +115,32 @@ describe('cr-8-T27, DS-65: people on this account', () => {
 })
 
 describe('cr-8-T27, DS-82: the home', () => {
-  it('in order: people, next visit, questions, next step, the question after a visit, the record, book and phone', () => {
+  it('in order: the open record, people, next visit, what waits, the other cards, then the question, next step, satisfaction, record and phone', () => {
     for (const lang of LANGS) {
       const t = patientDict(lang)
-      const words = text(main(page(lang, 'home')))
-      // The people list is named by its aria-label; the first card's name stands for it. "Book a
-      // visit" is the last control (the next step's button reads "Book this check-up").
+      const w = homeDict(lang)
+      const m = main(page(lang, 'home'))
+      const at = (x: string) => m.indexOf(x)
       const order = [
-        'مریم',
-        t.nextOf(NAME),
-        t.questions,
-        t.nextStep,
-        t.satisfaction.box,
-        t.record,
-        t.book,
-        t.phone,
-      ].map((w, i) => (i === 6 ? words.lastIndexOf(w) : words.indexOf(w)))
+        at('class="phead-p"'),
+        at('id="people"'),
+        at(`<b>${w.patient.next}`),
+        at(`<b>${w.patient.messages.name}`),
+        at(`<b>${w.patient.book.name}`),
+        at(`<b>${w.patient.visits.name}`),
+        at(`<b>${w.patient.details.name}`),
+        at('id="h-q"'),
+        at('id="h-step"'),
+        at(t.satisfaction.box),
+        at('id="h-rec"'),
+        m.lastIndexOf(t.phone),
+      ]
       for (const i of order) expect(i).toBeGreaterThan(-1)
       expect([...order].sort((a, b) => a - b)).toEqual(order)
+      // one card for the record page, though the server sends `messages` and `records`
+      expect(
+        m.match(new RegExp(`class="card[^"]*" href="${portalPaths.portal.record(lang)}"`, 'g')),
+      ).toHaveLength(1)
     }
   })
   it('P1, P2: no visit with a booking button; no question in plain words; no next-step card', () => {
@@ -138,7 +148,7 @@ describe('cr-8-T27, DS-82: the home', () => {
       const t = patientDict(lang)
       const m = main(page(lang, 'home-empty'))
       expect(text(m)).toContain(t.noVisit)
-      expect(text(m)).toContain(t.noQuestions)
+      expect(text(m)).toContain(homeDict(lang).patient.messages.none)
       expect(m).not.toContain('pcard--key')
       expect(text(m)).not.toContain(t.nextStep)
       expect(m).toContain(`href="${portalPaths.portal.book(lang)}"`)

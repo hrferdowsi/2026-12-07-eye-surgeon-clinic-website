@@ -60,6 +60,12 @@ const PATHS = {
   eye: ['M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z'],
   user: ['M4.8 20c.7-3.7 3.5-5.8 7.2-5.8s6.5 2.1 7.2 5.8'],
   doc: ['M6.5 3.5h8L18 7v13.5H6.5z', 'M14.2 3.6V7.3H18M9.5 12h5.5M9.5 15.5h5.5'],
+  /** (cr-11-T38) The cards of the home: check-ups after an operation, figures, history. */
+  repeat: [
+    'M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4.5v4h-4M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 19.5v-4h4',
+  ],
+  bars: ['M4 20h16M7 16v-5M12 16V7M17 16v-8'],
+  history: ['M12 7.5V12l3 2M3.5 12h2M12 20.5v-2'],
   help: ['M9.5 9.7a2.6 2.6 0 1 1 3.8 2.3c-.9.5-1.3 1-1.3 1.9M12 16.7v.1'],
   calcheck: ['M3.5 10h17M8 3v4M16 3v4M9 15l2.2 2.2 3.9-4.2'],
   map: ['M9 5 3.5 7v12L9 17l6 2 5.5-2V5L15 7 9 5ZM9 5v12M15 7v12'],
@@ -108,6 +114,7 @@ function Extra({ name }: { name: IconName }): ReactElement | null {
       return <circle cx="12" cy="10" r="2.3" />
     case 'clock':
     case 'globe':
+    case 'history':
     case 'help':
     case 'info':
     case 'ok':

@@ -50,6 +50,7 @@ export type StaffTab =
   | 'hours'
   | 'messages'
   | 'admin'
+  | 'home'
   | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
@@ -192,6 +193,7 @@ const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   hours: 'hours',
   messages: 'messages',
   admin: 'admin',
+  home: 'home',
 }
 
 interface SubLink {

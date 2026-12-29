@@ -808,10 +808,10 @@ html[lang='fa'] .otp dd .code {
 /* (cr-8-T45, bug cr-8-mobile-p1-2, DS-54) a patient link in a request's lines is a 24 px target
    too, as in a table cell. */
 .rechead__meta a,
-.portal-main li > a:only-child,
+.portal-main li > a:only-child:not(.card),
 .tbl a:not(.btn),
 .portal-main h2 > a,
-.portal-main p > a:not(.btn),
+.portal-main p > a:not(.btn, .backlink),
 .staff-main .entry p > a:not(.btn) {
   display: inline-block;
   padding-block: 3px;
@@ -1186,6 +1186,231 @@ html[lang='en'] .signin bdi {
 @media (max-width: 63.99rem) {
   .row__act--full {
     grid-column: 1 / -1;
+  }
+}
+/* (cr-11-T38, DS-113) The home of cards: one column at 320 px, two from 30rem, three from 60rem,
+   four from 80rem. */
+.phead-p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.phead-p h1 {
+  font-size: 1.5rem;
+}
+.phead-p p {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.phead-p bdi,
+.card bdi,
+.found bdi,
+.profile bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.staff-main > .phead-p {
+  margin-block: 8px 16px;
+}
+.staff-main > .stack:has(> h1) + :not(.notice) {
+  margin-block-start: 20px;
+}
+.cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+}
+@media (min-width: 60rem) {
+  .cards {
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  }
+}
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-content: start;
+  height: 100%;
+  min-height: 7.25rem;
+  padding: 16px;
+  padding-inline-end: 44px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--sheet);
+  color: var(--ink);
+  line-height: 1.5;
+  text-decoration: none;
+  box-shadow: var(--shadow-1);
+}
+.card:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.card__ic {
+  grid-row: 1 / 3;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--leaf-wash);
+  color: var(--leaf-700);
+}
+.card__ic .icon {
+  width: 24px;
+  height: 24px;
+}
+.card b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.card .line {
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+.card .count {
+  font-size: 0.75rem;
+}
+.card > .icon {
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-2);
+}
+.card--act {
+  box-shadow:
+    var(--shadow-1),
+    inset var(--bar-start) 0 0 var(--wait);
+}
+.card--act .card__ic {
+  background: var(--wait);
+  color: var(--ink);
+}
+.card--wide {
+  grid-column: 1 / -1;
+}
+@media (min-width: 60rem) {
+  .card--wide {
+    grid-column: span 2;
+  }
+}
+.card--next {
+  --focus: var(--ink);
+  border-color: var(--leaf-800);
+  background: var(--leaf-800);
+  color: var(--on-dark);
+}
+.card--next .card__ic {
+  background: rgb(250 244 234 / 0.14);
+  color: var(--ochre);
+}
+.card--next .line,
+.card--next > .icon {
+  color: var(--on-dark-2);
+}
+.card--next .when {
+  display: block;
+  color: var(--on-dark);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    border-color: var(--leaf-700);
+    background: var(--cream);
+  }
+  .card--next:hover {
+    background: var(--leaf-700);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition:
+      transform 140ms var(--ease-out),
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+  .card:active {
+    transform: scale(0.985);
+  }
+}
+/* (cr-11-T38, R99, DS-121) The profile page, and the acting pages' list of users. */
+.profile {
+  display: grid;
+  gap: 16px;
+  max-width: 36rem;
+}
+.profile__who {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.profile__who > p {
+  min-width: 0;
+}
+.profile__who b {
+  display: block;
+  font-size: 1.25rem;
+}
+.profile .me__av {
+  width: 56px;
+  height: 56px;
+  font-size: 1.5rem;
+}
+.write h2 {
+  font-size: 1.125rem;
+}
+.filters > .filters__wide {
+  flex: 2 1 16rem;
+  max-width: 28rem;
+}
+.found li > div > .tag {
+  margin-inline-start: 4px;
+}
+.found {
+  display: grid;
+  gap: 8px;
+}
+.found li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.found li a:not(.btn) {
+  display: inline-block;
+  padding-block: 4px;
+  color: var(--ink);
+  font-weight: 700;
+}
+.found small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
+}
+/* enlarged text: the button goes under the name */
+@media (max-width: 24rem) {
+  .found li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .found .btn {
+    justify-self: start;
   }
 }
 /* (cr-8-T27) The patient page (patient.fa.html): a person card that switches is a button styled

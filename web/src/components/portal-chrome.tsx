@@ -89,6 +89,14 @@ interface SectionLink {
   count: number
 }
 
+/** (cr-11-T38, BA-106) The home of cards of whoever's view this is. */
+export const homeOf = ({ lang, me }: Pick<PortalChromeVM, 'lang' | 'me'>): string =>
+  me.role === 'patient'
+    ? portalPaths.portal.home(lang)
+    : me.role === 'admin'
+      ? portalPaths.admin.home(lang)
+      : portalPaths.staff.home(lang)
+
 /** The sections a role may open ("Who sees which control (cr-8)"; DS-60). */
 export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
   const lang = chrome.lang
@@ -103,7 +111,7 @@ export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
     ]
   const role = chrome.me.role
   const list: SectionLink[] = [
-    { key: 'home', href: portalPaths.staff.home(lang), count: 0 },
+    { key: 'home', href: homeOf(chrome), count: 0 },
     { key: 'staffVisits', href: portalPaths.staff.today(lang), count: 0 },
     { key: 'patients', href: portalPaths.staff.find(lang), count: 0 },
     { key: 'messages', href: portalPaths.staff.messages(lang), count: c?.unread ?? 0 },
@@ -117,7 +125,7 @@ export function sectionsOf(chrome: PortalChromeVM): SectionLink[] {
   ]
   if (role !== 'doctor')
     list.push({ key: 'hours', href: portalPaths.staff.doctors(lang), count: 0 })
-  if (role === 'admin') list.push({ key: 'admin', href: portalPaths.admin.home(lang), count: 0 })
+  if (role === 'admin') list.push({ key: 'admin', href: portalPaths.admin.users(lang), count: 0 })
   return list
 }
 
@@ -396,10 +404,7 @@ export function PortalFrame({
           {minimal ? (
             <span className="ptop__home ptop__home--cut">{office}</span>
           ) : (
-            <a
-              className="ptop__home"
-              href={patient ? portalPaths.portal.home(lang) : portalPaths.staff.home(lang)}
-            >
+            <a className="ptop__home" href={homeOf(chrome)}>
               {office}
             </a>
           )}

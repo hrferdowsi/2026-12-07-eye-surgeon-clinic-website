@@ -61,10 +61,9 @@ describe('item 9: a page for every function of Cr11Renderer', () => {
         for (const lang of LANGS) {
           const g = group as keyof Cr11Renderer
           const chrome = portalChrome(lang, 'admin')
-          // (cr-11-T88) built: combo.test.ts
-          if (name === 'suggest') continue
-          const key = group === 'admin' && name === 'profile' ? 'adminProfile' : name
-          const place = Object.entries(CR11_PLACES).find(([k]) => k === key)?.[1]
+          // built: combo.test.ts (cr-11-T88); cr-11-home.test.ts (cr-11-T38)
+          if (['suggest', 'home', 'profile'].includes(name)) continue
+          const place = Object.entries(CR11_PLACES).find(([k]) => k === name)?.[1]
           const html = call(g, name, { chrome })
           expect(html).toMatch(/^<!doctype html>/i)
           expect(html).toContain(`<html lang="${lang}"`)

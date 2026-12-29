@@ -35,7 +35,7 @@ test('cr-8-T40: refused admin forms put focus on their summary, whose links reac
     await expect(page.locator('.errsum')).toBeFocused()
     await page.locator('.errsum a[href="#nu-email"]').click()
     await expect(page.locator('#nu-email')).toBeFocused()
-    await page.goto(gallery(lang, 'admin-act-refused'))
+    await page.goto(gallery(lang, 'admin-profile-refused'))
     await expect(page.locator('.errsum')).toBeFocused()
     await page.locator('.errsum a[href="#as-reason"]').click()
     await expect(page.locator('#as-reason')).toBeFocused()
@@ -57,6 +57,13 @@ test('cr-8-T40, DS-52: no sideways scroll of the page at 360 px with 200% text',
       'admin-new-user',
       'admin-new-user-refused',
       'admin-act',
+      'admin-act-found',
+      'admin-act-refused',
+      'admin-profile',
+      'admin-profile-refused',
+      'admin-profile-closed',
+      'assistant-home',
+      'doctor-home',
     ]) {
       await page.goto(gallery(lang, id))
       const px = await page.evaluate(async () => {
