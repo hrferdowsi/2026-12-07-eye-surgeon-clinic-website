@@ -670,6 +670,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => (vm.requestId === null ? d.bookingForm.heading : d.bookingForm.headingRequest),
           (ctx) => createElement(StaffBookingFormPage, { ctx, vm }),
+          ['combo', 'fields'],
         ),
       confirm: (vm) =>
         staffDoc(
@@ -682,6 +683,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => (vm.target.kind === 'booking' ? d.edit.booking : d.edit.request),
           (ctx) => createElement(StaffEditPage, { ctx, vm }),
+          ['fields'],
         ),
       closures: (vm) =>
         staffDoc(

@@ -2352,6 +2352,22 @@ dialog .ask__form {
 .row.row--find {
   grid-template-columns: minmax(0, 1fr);
 }
+/* (cr-11-T50) A call request: its menu opens from the row's buttons. */
+.row--call .row__act {
+  position: relative;
+}
+/* (cr-11-T50, Q16, DS-145) A visit for a chosen record takes that record's name and phone, so when
+   the script has chosen somebody the empty fields for them go away; a form the server drew with
+   the person chosen has them filled, until the script chooses another. A refused one stays. */
+.staff-form:not(.staff-form--known):has([data-picked]:not([hidden]))
+  .visitor:not(:has([aria-invalid])),
+.staff-form:has([data-picked]:not([hidden])):has([data-live]:not(:empty))
+  .visitor:not(:has([aria-invalid])) {
+  display: none;
+}
+.visitor > * + * {
+  margin-block-start: 20px;
+}
 /* (cr-11-T48) A record's form: two fields side by side leave a phone its one row (DS-158). */
 .new-record,
 .rec-edit > .form {

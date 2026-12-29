@@ -45,10 +45,14 @@ export function StaffNames({
   f,
   labels,
   required = true,
+  english = 'offered',
 }: {
   f: StaffForm
   labels?: readonly [string, string]
   required?: boolean
+  /** `kept`: a form that does not ask for the English spelling shows it only when it is written,
+   *  so that saving never loses it. */
+  english?: 'offered' | 'kept'
 }): ReactElement {
   const { t, lang } = useStaff()
   const r = t.record
@@ -75,7 +79,7 @@ export function StaffNames({
           required={required}
         />
       </div>
-      {lang === 'en' && !used ? null : (
+      {(lang === 'en' || english === 'kept') && !used ? null : (
         <details className="addname" data-english="" open={used} hidden={latin && !used}>
           <summary>
             <Icon name="plus" />

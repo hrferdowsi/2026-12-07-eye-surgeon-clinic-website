@@ -91,7 +91,11 @@ describe('cr-8-sit11-mobile-3 (DS-84, R91): the staff booking form', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'staff-follow-up-book')
       expect(m).toMatch(/<option(?=[^>]*value="post-op")(?=[^>]*selected="")/)
-      expect(m.match(/<option[^>]*selected=""/g)?.length).toBe(1)
+      const reasons = m.slice(
+        m.indexOf('name="reason"'),
+        m.indexOf('</select>', m.indexOf('name="reason"')),
+      )
+      expect(reasons.match(/<option[^>]*selected=""/g)?.length).toBe(1)
       expect(m).toContain('name="follow_up" value="73"')
     }
   })

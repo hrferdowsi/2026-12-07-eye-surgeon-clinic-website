@@ -4,22 +4,31 @@
 // found with name, number (page digits, left to right), birth year, the last four digits of the
 // phone (cr-11-T48, DS-116: the whole number is on the record only) and the marks;
 // then the bookings and requests the same term found, as on the cr-7 page.
-import { portalPaths, type PatientRowVM, type StaffFindVM } from '@clinic/shared/core'
+import {
+  paths,
+  portalPaths,
+  type PatientRowVM,
+  type RequestRowVM,
+  type StaffFindVM,
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { Combo } from '../../components/combo.js'
 import { Code, PatientNo } from '../../components/portal-chrome.js'
 import { portalDict } from '../../i18n/portal.js'
 import {
+  ActionForm,
   BookingActions,
   Born,
   BookingMain,
   Csrf,
+  LangName,
   Notice,
-  RequestRow,
   StaffFrame,
   Summary,
+  Tel,
   message,
+  reasonName,
   val,
   type StaffCtx,
   type StaffForm,
@@ -202,11 +211,130 @@ export function PortalFindPage({
           </h2>
           <ol className="rows">
             {vm.requests.map((r) => (
-              <RequestRow key={r.id} ctx={ctx} r={r} csrf={vm.chrome.csrf} />
+              <CallRow key={r.id} ctx={ctx} r={r} csrf={vm.chrome.csrf} />
             ))}
           </ol>
         </section>
       )}
     </StaffFrame>
+  )
+}
+
+/** (cr-11-T50; BA-97; staff.*.html#requests) A request to be called, in the portal chrome: at most
+ *  one filled button, "Turn into a booking" beside it, and the rest in the row's menu. */
+export function CallRow({
+  ctx,
+  r,
+  csrf,
+}: {
+  ctx: StaffCtx
+  r: RequestRowVM
+  csrf: string
+}): ReactElement {
+  const s = useStaff()
+  const { t } = s
+  const q = t.requests
+  const country =
+    r.country === null ? null : 'other' in r.country ? r.country.other : s.country(r.country.code)
+  const mark = (to: 'called' | 'closed', label: string, cls: string) => (
+    <ActionForm
+      action={s.path(paths.staff.markRequest(r.id, to))}
+      csrf={csrf}
+      label={label}
+      className={cls}
+    />
+  )
+  return (
+    <li className="row row--call">
+      <span className="row__time small">
+        {s.shortDay(r.createdAt)}
+        <br />
+        {s.time(r.createdAt)}
+      </span>
+      <div className="row__main">
+        <p className="row__name">
+          <bdi>{r.name}</bdi>
+          {r.status === 'new' ? <span className="tag tag--new">{q.newTag}</span> : null}
+          {r.status === 'called' ? (
+            <span className="tag">
+              <Icon name="check" />
+              {q.called}
+            </span>
+          ) : null}
+          {r.status === 'closed' ? (
+            <span className="tag tag--off">
+              {r.bookingId === null ? q.closedTag : t.row.booked}
+            </span>
+          ) : null}
+          {r.abroad ? <span className="tag">{t.row.abroad}</span> : null}
+          {r.nameCheck === true ? <span className="tag tag--off">{t.row.nameCheck}</span> : null}
+          {r.cause === 'none_free' ? <span className="tag tag--held">{q.noneFree}</span> : null}
+          {r.cause === 'paused' ? <span className="tag tag--held">{q.paused}</span> : null}
+        </p>
+        <p className="row__meta">
+          {r.phone === null ? null : <Tel phone={r.phone} />}
+          {r.email === null ? null : (
+            <span>
+              {t.row.email} <bdi dir="ltr">{r.email}</bdi>
+            </span>
+          )}
+          {r.whom === undefined ? null : <span>{t.row.whom[r.whom]}</span>}
+          <span>{reasonName(ctx, t, r.reason)}</span>
+          {r.lang === 'fa' && country === null ? null : (
+            <span>
+              <LangName lang={r.lang} />
+              {country === null ? null : (
+                <>
+                  {t.sep}
+                  {country}
+                </>
+              )}
+            </span>
+          )}
+          {r.abroad ? (
+            <span>
+              {q.via} {q.ways[r.via]}
+            </span>
+          ) : null}
+          {r.preferredDays.length === 0 ? null : (
+            <span>
+              {q.days} {r.preferredDays.map((d) => t.weekdays[d]).join(t.sep)}
+            </span>
+          )}
+          {r.promiseDay === null || r.abroad ? null : (
+            <span>
+              {q.callBy} {s.dayOf(r.promiseDay)}
+            </span>
+          )}
+          <span>
+            {t.visit.facts.reference} <Code>{s.reference(r.reference)}</Code>
+          </span>
+        </p>
+        {r.note === '' ? null : (
+          <p className="row__note">
+            {t.row.note} <bdi dir="auto">{r.note}</bdi>
+          </p>
+        )}
+      </div>
+      {s.acts ? (
+        <div className="row__act">
+          {r.status === 'new' ? mark('called', q.markCalled, 'btn btn--s') : null}
+          {r.status === 'closed' ? null : (
+            <a className="btn btn--line btn--s" href={s.path(paths.staff.bookRequest(r.id))}>
+              {q.toBooking}
+            </a>
+          )}
+          <details className="vmenu" data-menu="">
+            <summary aria-label={t.visit.menuFor(r.name)}>
+              <Icon name="dots" />
+            </summary>
+            <div className="me__panel">
+              <a href={s.path(paths.staff.edit('requests', r.id))}>{q.edit}</a>
+              {r.status === 'closed' ? null : mark('closed', q.close, '')}
+            </div>
+          </details>
+        </div>
+      ) : null}
+    </li>
   )
 }

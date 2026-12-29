@@ -13,6 +13,7 @@ import type {
   RecordSection,
   Relationship,
   Weekday,
+  Whom,
 } from '@clinic/shared/core'
 import { formsEn, names as namesEn } from './forms-en.js'
 import { formsFa, names as namesFa } from './forms-fa.js'
@@ -251,6 +252,10 @@ export interface StaffDict {
     /** (bug cr-8-T29-regression-3; messages.md "Reasons", R91, R94) */
     routine: string
     postOp: string
+    /** (cr-11-T50, T49; BA-93) A name split at its last space by the migration. */
+    nameCheck: string
+    /** (cr-11-T50, BA-97) Whom the patient asked to see. */
+    whom: Record<Whom, string>
   }
   requests: {
     heading: string
@@ -263,6 +268,8 @@ export interface StaffDict {
     markCalled: string
     toBooking: string
     close: string
+    /** (cr-11-T50; staff.*.html#requests) In the row's menu. */
+    edit: string
     /** W9. */
     closedTag: string
     /** W9: R26 cause. */
@@ -428,7 +435,8 @@ export interface StaffDict {
     /** W9: no free time is left to choose. */
     noFree: string
     taken: string
-    name: string
+    /** (cr-11-T50, DS-100) */
+    names: readonly [string, string]
     tel: string
     child: string
     yes: string
@@ -442,7 +450,7 @@ export interface StaffDict {
     optional: string
     submit: string
     cancel: string
-    errors: Partial<Record<'slot' | 'name' | 'tel' | 'child' | 'age' | 'reason' | 'note', Errors>>
+    errors: Partial<Record<string, Errors>>
     /** W9: the error summary heading. */
     summary: (n: string) => string
   }
@@ -482,7 +490,7 @@ export interface StaffDict {
     deleteRequest: string
     /** W9: a request kept with an email only. */
     telOptional: string
-    errors: Partial<Record<'name' | 'tel' | 'age' | 'note' | 'child', Errors>>
+    errors: Partial<Record<string, Errors>>
   }
   closures: {
     heading: string
@@ -537,6 +545,39 @@ export interface StaffDict {
 const required = 'این خانه را پر کنید.'
 const unknownFa = 'این کد کشور را نمی‌شناسیم. آن را بررسی کنید.'
 const unknownEn = 'We do not know this country code. Check it.'
+/** (cr-11-T50) Who a booking or a request is for. */
+const visitorFa = {
+  ...namesFa,
+  ...phoneRefusals(
+    formsFa,
+    'tel',
+    { required: 'شمارهٔ تماس را بنویسید.', invalid: 'شمارهٔ تماس را کامل بنویسید.' },
+    unknownFa,
+  ),
+}
+/** The English spelling has no refusals of its own among the forms' words. */
+const spellingEn = {
+  first_en: {
+    required: 'Enter the first name in English too.',
+    chars: 'Use only English letters for the first name in English.',
+    too_long: 'The first name in English is longer than 40 letters.',
+  },
+  last_en: {
+    required: 'Enter the last name in English too.',
+    chars: 'Use only English letters for the last name in English.',
+    too_long: 'The last name in English is longer than 40 letters.',
+  },
+}
+const visitorEn = {
+  ...namesEn,
+  ...spellingEn,
+  ...phoneRefusals(
+    formsEn,
+    'tel',
+    { required: 'Enter the phone number.', invalid: 'Enter the full phone number.' },
+    unknownEn,
+  ),
+}
 
 export const staffFa: StaffDict = {
   required,
@@ -788,6 +829,8 @@ export const staffFa: StaffDict = {
     other: 'مورد دیگر',
     routine: 'عینک، لنز تماسی یا معاینهٔ معمول چشم',
     postOp: 'معاینهٔ پس از عمل با دکتر فردوسی',
+    nameCheck: 'نام را بررسی کنید', // for marketing
+    whom: { doctor: formsFa.whom.doctor.name, optometrist: formsFa.whom.optometrist.name },
   },
   requests: {
     heading: 'درخواست‌های تماس',
@@ -799,6 +842,7 @@ export const staffFa: StaffDict = {
     markCalled: 'تماس گرفته شد',
     toBooking: 'تبدیل به نوبت',
     close: 'بستن درخواست',
+    edit: 'اصلاح درخواست',
     closedTag: 'بسته شد',
     noneFree: 'نوبت خالی نبود',
     paused: 'نوبت‌گیری سایت بسته بود',
@@ -1062,7 +1106,7 @@ export const staffFa: StaffDict = {
     onlyFree: 'فقط ساعت‌های خالی در فهرست هستند.',
     noFree: 'تا ۴۵ روز آینده ساعت خالی‌ای نمانده است.',
     taken: 'این ساعت چند لحظه پیش گرفته شد. ساعت دیگری انتخاب کنید.',
-    name: 'نام و نام خانوادگی بیمار',
+    names: formsFa.person.patient,
     tel: 'شمارهٔ تماس',
     child: 'این نوبت برای کودک است؟',
     yes: 'بله',
@@ -1077,12 +1121,7 @@ export const staffFa: StaffDict = {
     cancel: 'انصراف',
     errors: {
       slot: { required: 'یک ساعت خالی انتخاب کنید.', invalid: 'یک ساعت خالی انتخاب کنید.' },
-      name: {
-        required: 'نام بیمار را بنویسید.',
-        too_short: 'نام بیمار را کامل بنویسید.',
-        too_long: 'نام بیش از ۸۰ حرف است.',
-      },
-      tel: { required: 'شمارهٔ تماس را بنویسید.', invalid: 'شمارهٔ تماس را کامل بنویسید.' },
+      ...visitorFa,
       child: { required: 'بنویسید این نوبت برای کودک است یا نه.' },
       age: { required: 'سن کودک را به سال بنویسید.', invalid: 'سن کودک را به سال بنویسید.' },
       reason: { required: 'علت مراجعه را انتخاب کنید.', invalid: 'علت مراجعه را انتخاب کنید.' },
@@ -1123,12 +1162,7 @@ export const staffFa: StaffDict = {
     deleteRequest: 'پاک‌کردن این درخواست و مشخصات بیمار',
     telOptional: '(اگر بیمار ایمیل داده است، اختیاری)',
     errors: {
-      name: {
-        required: 'نام بیمار را بنویسید.',
-        too_short: 'نام بیمار را کامل بنویسید.',
-        too_long: 'نام بیش از ۸۰ حرف است.',
-      },
-      tel: { required: 'شمارهٔ تماس را بنویسید.', invalid: 'شمارهٔ تماس را کامل بنویسید.' },
+      ...visitorFa,
       child: { required: 'بنویسید این نوبت برای کودک است یا نه.' },
       age: { required: 'سن کودک را به سال بنویسید.', invalid: 'سن کودک را به سال بنویسید.' },
       note: { too_long: 'یادداشت بیش از ۳۰۰ حرف است.' },
@@ -1484,6 +1518,8 @@ export const staffEn: StaffDict = {
     other: 'Something else',
     routine: 'Glasses, contact lenses or a routine eye check',
     postOp: 'Check-up after an operation with Dr Ferdousi',
+    nameCheck: 'Check the name',
+    whom: { doctor: formsEn.whom.doctor.name, optometrist: formsEn.whom.optometrist.name },
   },
   requests: {
     heading: 'Call requests',
@@ -1495,6 +1531,7 @@ export const staffEn: StaffDict = {
     markCalled: 'Called',
     toBooking: 'Turn into a booking',
     close: 'Close the request',
+    edit: 'Correct the request',
     closedTag: 'Closed',
     noneFree: 'No time was open',
     paused: 'Online booking was closed',
@@ -1594,17 +1631,7 @@ export const staffEn: StaffDict = {
     tokenReused: 'This form was already sent. Find the record with the search.',
     errors: {
       ...namesEn,
-      // The English spelling has no refusals of its own among the forms' words.
-      first_en: {
-        required: 'Enter the first name in English too.',
-        chars: 'Use only English letters for the first name in English.',
-        too_long: 'The first name in English is longer than 40 letters.',
-      },
-      last_en: {
-        required: 'Enter the last name in English too.',
-        chars: 'Use only English letters for the last name in English.',
-        too_long: 'The last name in English is longer than 40 letters.',
-      },
+      ...spellingEn,
       em_first: { ...namesEn.first, required: 'Enter the emergency contact’s first name.' },
       em_last: { ...namesEn.last, required: 'Enter the emergency contact’s last name.' },
       ...phoneRefusals(
@@ -1766,7 +1793,7 @@ export const staffEn: StaffDict = {
     onlyFree: 'Only open times are in the list.',
     noFree: 'No open time is left in the next 45 days.',
     taken: 'This time was taken a moment ago. Choose another time.',
-    name: 'Patient’s full name',
+    names: formsEn.person.patient,
     tel: 'Phone number',
     child: 'Is this booking for a child?',
     yes: 'Yes', // M
@@ -1781,12 +1808,7 @@ export const staffEn: StaffDict = {
     cancel: 'Back',
     errors: {
       slot: { required: 'Choose an open time.', invalid: 'Choose an open time.' },
-      name: {
-        required: 'Enter the patient’s name.',
-        too_short: 'Enter the patient’s full name.',
-        too_long: 'The name is longer than 80 characters.',
-      },
-      tel: { required: 'Enter the phone number.', invalid: 'Enter the full phone number.' },
+      ...visitorEn,
       child: { required: 'Choose whether this booking is for a child.' },
       age: {
         required: 'Enter the child’s age in years.',
@@ -1834,12 +1856,7 @@ export const staffEn: StaffDict = {
     deleteRequest: 'Delete this request and the patient’s details',
     telOptional: '(optional if the patient gave an email)',
     errors: {
-      name: {
-        required: 'Enter the patient’s name.',
-        too_short: 'Enter the patient’s full name.',
-        too_long: 'The name is longer than 80 characters.',
-      },
-      tel: { required: 'Enter the phone number.', invalid: 'Enter the full phone number.' },
+      ...visitorEn,
       child: { required: 'Choose whether this booking is for a child.' },
       age: {
         required: 'Enter the child’s age in years.',

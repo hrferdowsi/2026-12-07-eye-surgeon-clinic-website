@@ -15,6 +15,8 @@ import {
   type NextVisitVM,
   type ProfileFactsVM,
   type PatientRowVM,
+  type PatientSuggestionVM,
+  type PickVM,
   type PortalChromeVM,
   type PortalNotice,
   type RequestRowVM,
@@ -140,6 +142,39 @@ export const SEARCH_ROWS: PatientRowVM[] = PATIENT_ROWS.map((p) => ({
   tel: null,
   ...(p.tel === null ? {} : { telEnd: p.tel.slice(-4) }),
 }))
+
+/** (cr-11-T50, Q16) A row as the look-up shows it, chosen or found. */
+const suggestionOf = (p: PatientRowVM): PatientSuggestionVM => ({
+  id: p.id,
+  number: p.number,
+  first: p.first,
+  last: p.last,
+  birthYear: p.birthYear,
+  birth: p.birth ?? null,
+  telEnd: (p.tel ?? '').slice(-4),
+  verified: p.verified,
+  possibleDuplicate: p.possibleDuplicate,
+  archived: p.archived,
+})
+const PICKED = ((): PatientSuggestionVM => {
+  const [first] = PATIENT_ROWS
+  if (first === undefined) throw new Error('no patient rows')
+  return suggestionOf(first)
+})()
+const pickOf = (extra: Partial<PickVM<PatientSuggestionVM>>): PickVM<PatientSuggestionVM> => ({
+  q: '',
+  chosen: null,
+  results: null,
+  more: false,
+  ...extra,
+})
+/** A name of the fixtures in the two fields a form has (Q1). */
+const split = (name: string) => {
+  const at = name.lastIndexOf(' ')
+  return at === -1
+    ? { first: name, last: '' }
+    : { first: name.slice(0, at), last: name.slice(at + 1) }
+}
 
 const DAY = '2026-12-12'
 const cr7Chrome: ChromeOf = (extra = {}): StaffChromeVM => ({
@@ -321,7 +356,7 @@ export function staffStates(
   }))
 
   const requests: RequestRowVM[] = [
-    request({ note: 'از شیراز می‌آیم؛ شنبه‌ها می‌توانم.' }),
+    request({ note: 'از شیراز می‌آیم؛ شنبه‌ها می‌توانم.', whom: 'doctor', nameCheck: true }),
     request({
       kind: 'abroad',
       name: NAMES.en2,
@@ -605,7 +640,74 @@ export function staffStates(
           fixedSlot: firstFree,
           choices: [],
           requestId: null,
+          pick: pickOf({}),
           form: formState(),
+        }),
+    },
+    {
+      id: 'booking-found',
+      label:
+        'cr-11-T50, Q16: text typed and nobody chosen: refused beside the field, with the rows',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({ q: 'نمونه', results: [PICKED] }),
+          form: formState({
+            values: { child: 'no', reason: 'eyelids' },
+            errors: [{ field: 'patient', code: 'choose' }],
+          }),
+        }),
+    },
+    {
+      id: 'booking-nobody',
+      label: 'cr-11-T50, DS-145: nobody found; the form goes on without a record',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({ q: 'کریمیان', results: [] }),
+          form: formState(),
+        }),
+    },
+    {
+      id: 'booking-chosen',
+      label: 'cr-11-T50, DS-145: a patient chosen: the name and the phone of the record',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({ chosen: PICKED }),
+          form: formState({
+            values: {
+              patient: String(PICKED.id),
+              first: PICKED.first,
+              last: PICKED.last,
+              tel: PHONES.mobile2,
+            },
+          }),
+        }),
+    },
+    {
+      id: 'booking-limited',
+      label: 'cr-11-T50, Q17: too many searches (429); what was typed is kept',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({ q: 'نمونه' }),
+          form: formState({
+            problem: 'search_limited' as const,
+            values: { child: 'no' },
+          }),
         }),
     },
     {
@@ -617,7 +719,10 @@ export function staffStates(
           fixedSlot: null,
           choices: weeks.flatMap((w) => w.days),
           requestId: 1,
-          form: formState({ values: { name: NAMES.fa2, tel: '0912 000 0012', reason: 'eyelids' } }),
+          pick: pickOf({}),
+          form: formState({
+            values: { ...split(NAMES.fa2), tel: PHONES.mobile2, reason: 'eyelids' },
+          }),
         }),
     },
     {
@@ -629,9 +734,19 @@ export function staffStates(
           fixedSlot: null,
           choices: weeks.slice(0, 1).flatMap((w) => w.days),
           requestId: null,
+          pick: pickOf({}),
           form: formState({
             problem: 'taken' as const,
-            values: { name: NAMES.fa, tel: '0912', child: 'yes', age: '', reason: 'strabismus' },
+            values: {
+              ...split(NAMES.fa),
+              tel_country: 'IR',
+              tel_cc: '98',
+              tel_was: 'IR',
+              tel: '0912',
+              child: 'yes',
+              age: '',
+              reason: 'strabismus',
+            },
             errors: [
               { field: 'tel', code: 'invalid' },
               { field: 'age', code: 'required' },
@@ -711,9 +826,20 @@ export function staffStates(
           chrome: chrome(),
           target: { kind: 'booking', booking: confirmed },
           form: formState({
-            values: { name: 'ح', tel: '', child: 'no', note: '' },
+            values: {
+              first: '',
+              last: 'نمونه۲',
+              tel_country: 'AE',
+              tel_cc: '98',
+              tel_was: 'IR',
+              tel: '',
+              child: 'no',
+              note: '',
+            },
             errors: [
-              { field: 'name', code: 'too_short' },
+              { field: 'first', code: 'required' },
+              { field: 'last', code: 'chars' },
+              { field: 'tel_cc', code: 'mismatch' },
               { field: 'tel', code: 'required' },
             ],
           }),
@@ -727,7 +853,7 @@ export function staffStates(
           chrome: chrome(),
           target: { kind: 'booking', booking: confirmed },
           form: formState({
-            values: { name: confirmed.name, tel: confirmed.phone, note: '' },
+            values: { ...split(confirmed.name), tel: confirmed.phone, note: '' },
             errors: [{ field: 'child', code: 'required' }],
           }),
         }),
@@ -2430,13 +2556,15 @@ function moneyStates(
           requestId: null,
           doctor: dr,
           patient,
+          pick: { q: '', chosen: suggestionOf(patient), results: null, more: false },
           form: formOf({
             values: {
               slot: '2026-12-28T16:30',
               doctor: String(dr.id),
               follow_up: '73',
               patient: String(patient.id),
-              name: `${patient.first} ${patient.last}`,
+              first: patient.first,
+              last: patient.last,
               tel: patient.tel ?? '',
               reason: 'post-op',
             },
