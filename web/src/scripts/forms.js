@@ -83,9 +83,12 @@
     if (!navigator.onLine) return void notice(region, 'offline')
     const done = busy(form, $('button[type=submit][data-sending]', form))
     try {
-      const doc = await post(form, (res) =>
-        res.redirected ? void location.assign(res.url) : parse(res),
-      )
+      const doc = await post(form, (res) => {
+        if (!res.redirected) return parse(res)
+        // The browser opens that page itself: what fetch has of it is let go.
+        res.body.cancel()
+        location.assign(res.url)
+      })
       if (!doc) return
       const next = part(`[data-form-region="${region.dataset.formRegion}"]`, doc)
       done()
@@ -245,10 +248,9 @@
     toggle('source', '[data-ref]', 'doctor')
     // The browser may put earlier answers back after this ran (Back to the page, Android
     // Chromium): show the fields for the answers it put back (bug cr-8-sit8-mobile-2).
-    if (syncs.length > 0)
-      addEventListener('pageshow', () => {
-        if (region.isConnected) syncs.forEach((sync) => sync())
-      })
+    addEventListener('pageshow', () => {
+      if (region.isConnected) syncs.forEach((sync) => sync())
+    })
   }
 
   // Each region once: steps, conditional fields, counters, the empty token, the reason (R29).
@@ -358,23 +360,19 @@
     // The controls a keyboard reaches: disclosures, form buttons and links, not those in a closed
     // disclosure or (cr-11-T72) in the drawing of a visit this width does not show.
     const reach = (li) =>
-      $$('summary, button[type=submit], a[href]', li).filter(
-        (el) => !el.checkVisibility || el.checkVisibility(),
-      )
+      $$('summary, button[type=submit], a[href]', li).filter((el) => el.checkVisibility?.() ?? true)
     const swap = (doc, url, row, sender) => {
       const fresh = part('[data-staff-main]', doc)
       if (!fresh) return false
       const at = row ? $$(ROW, main).indexOf(row) : -1
-      const id = row && row.dataset.row
+      const id = row?.dataset.row
       const which = row && sender && row.matches('li.entry') ? reach(row).indexOf(sender) : -1
       const opened = row && $('.v--narrow[open]', row)
       const y = scrollY
       main.replaceChildren(...fresh.childNodes)
       if (url) history.replaceState(null, '', url)
       if (doc.title) document.title = doc.title
-      $$('[data-print]', main).forEach((b) => {
-        b.hidden = false
-      })
+      $$('[data-print]', main).forEach((b) => (b.hidden = false))
       $$('form', main).forEach(toggles)
       scrollTo(scrollX, y)
       $$('[role=status]', main).forEach((n) => {
