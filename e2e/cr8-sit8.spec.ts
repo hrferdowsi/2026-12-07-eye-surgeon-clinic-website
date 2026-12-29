@@ -664,20 +664,16 @@ test('WCAG 3.3.1 (bugs cr-8-sit5-accessibility-1, -sit6-accessibility-1): a refu
   const [row] = sql(`SELECT id FROM doctor WHERE login_id = ${String(loginId(made.email))}`)
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
   await expect(page).toHaveURL(/\/en\/staff\//)
-  await page.goto('/en/staff/doctors/')
-  const form = page.locator(`#h-${String(row?.id)}`)
-  await form.locator('summary').click()
-  await form.locator('input[name="sat_opens"]').fill('25:99')
-  await form.locator('input[name="slot_minutes"]').fill('x')
-  await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
-  for (const [name, value] of [
-    ['sat_opens', '25:99'],
-    ['slot_minutes', 'x'],
-  ] as const) {
-    const input = form.locator(`input[name="${name}"]`)
-    await expect(input).toHaveValue(value)
-    await expect(input).toHaveAttribute('aria-invalid', 'true')
-    await expect(input).toHaveAttribute('aria-describedby', /.+/)
-  }
+  await page.goto(`/en/staff/doctors/${String(row?.id)}/hours/`)
+  const form = page.getByRole('main').locator('form.hoursform')
+  await form.getByRole('checkbox', { name: 'Saturday' }).check()
+  await form.locator('select[name="sat_opens"]').selectOption('16:00')
+  await form.locator('select[name="slot_minutes"]').selectOption('20')
+  await form.getByRole('button', { name: 'Save', exact: true }).click()
+  const missing = form.locator('select[name="sat_closes"]')
+  await expect(missing).toHaveAttribute('aria-invalid', 'true')
+  await expect(missing).toHaveAttribute('aria-describedby', /.+/)
+  await expect(missing).toBeFocused()
+  await expect(form.locator('select[name="sat_opens"]')).toHaveValue('16:00')
+  await expect(form.locator('select[name="slot_minutes"]')).toHaveValue('20')
 })

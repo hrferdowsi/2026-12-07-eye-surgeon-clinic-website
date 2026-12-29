@@ -19,8 +19,7 @@ import {
   uiSignIn,
 } from './cr8-support.js'
 import { must } from './cr2-support.js'
-import { openMenu } from './profile-menu.js'
-import { visitRow } from './visits-list.js'
+import { openMenu, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {

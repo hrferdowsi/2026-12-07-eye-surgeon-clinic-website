@@ -25,6 +25,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { fillName } from './names.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -443,14 +444,15 @@ test('cr-8-sit4-accessibility-2: after "this time was taken" the focus is on the
       form_token: tokenIn(booking),
     })
     if (taken.status() !== 303) continue
-    await page.getByRole('textbox', { name: /name/i }).fill(`Sample ${word()}`)
-    await page.getByRole('textbox', { name: /mobile|phone/i }).fill(mobile())
+    await fillName(page, `Sample ${word()}`)
+    await page.locator('#n-tel').fill(mobile())
+    await page.locator('#n-reason').selectOption({ index: 1 })
     // The child question; the form also asks about an operation (DS-84), with a "No" of its own.
     await page
       .getByRole('group', { name: 'Is this booking for a child?' })
       .getByRole('radio', { name: 'No', exact: true })
       .check()
-    await page.locator('form.staff-form button[type="submit"]').click()
+    await page.getByRole('button', { name: 'Save the booking' }).click()
     await expect(
       page.getByRole('alert').filter({ hasText: 'This time was taken a moment ago' }),
     ).toBeFocused()

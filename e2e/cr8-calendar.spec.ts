@@ -32,6 +32,7 @@ import {
   type Booking,
 } from './cr8-support.js'
 import { must } from './cr2-support.js'
+import { fillName } from './names.js'
 import { openTimes, openVisit, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
@@ -88,11 +89,12 @@ async function saveSaturday(page: Page, doctor: string) {
   await page.goto('/en/staff/doctors/')
   const line = page.getByRole('row').filter({ hasText: doctor })
   await expect(line).toContainText('No hours recorded')
-  await page.getByText(`Record working hours: ${doctor}`).click()
-  const saturday = page.getByRole('group', { name: 'Saturday' }).filter({ visible: true })
-  await saturday.getByLabel('From').fill('16:00')
-  await saturday.getByLabel('To').fill('17:00')
-  await page.getByRole('button', { name: 'Save the hours' }).filter({ visible: true }).click()
+  await page.getByRole('link', { name: `Record working hours: ${doctor}` }).click()
+  await expect(page).toHaveURL(/\/staff\/doctors\/\d+\/hours\/$/)
+  await page.getByRole('checkbox', { name: 'Saturday' }).check()
+  await page.locator('select[name="sat_opens"]').selectOption('16:00')
+  await page.locator('select[name="sat_closes"]').selectOption('17:00')
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('main').getByRole('status')).toContainText('Saved')
   return line
 }
@@ -119,8 +121,8 @@ async function openDoctorDay(page: Page, date: string, doctor: string) {
 }
 
 async function fillBooking(page: Page, name: string) {
-  await page.getByLabel('Patient’s full name').fill(name)
-  await page.getByLabel('Phone number').fill(mobile())
+  await fillName(page, name)
+  await page.locator('#n-tel').fill(mobile())
   await page.getByRole('group', { name: 'Is this booking for a child?' }).getByLabel('No').check()
   await page.getByLabel('Reason for the visit').selectOption('orbit')
 }
@@ -367,8 +369,6 @@ async function createFromCheckIn(page: Page, b: Booking) {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create a new record')
 }
 
-const consent = (page: Page) =>
-  page.getByLabel('The patient agrees to the office keeping these details in their record.')
 const create = (page: Page) => page.getByRole('button', { name: 'Create the record' }).click()
 
 for (const view of VIEWS) {
@@ -381,14 +381,13 @@ for (const view of VIEWS) {
     await deskOnScreen(page)
     await createFromCheckIn(page, b)
 
-    await expect(page.getByLabel('First name')).toHaveValue('Sample')
-    await expect(page.getByLabel('Last name')).toHaveValue(last)
-    expect(
-      (await page.getByLabel('Mobile number').first().inputValue()).replace(/\D/g, ''),
-    ).toMatch(new RegExp(`${b.tel.slice(1)}$`))
+    await expect(page.getByLabel('First name', { exact: true })).toHaveValue('Sample')
+    await expect(page.getByLabel('Last name', { exact: true })).toHaveValue(last)
+    expect((await page.locator('#p-tel').inputValue()).replace(/\D/g, '')).toMatch(
+      new RegExp(`${b.tel.slice(1)}$`),
+    )
     expect(await sideways(page)).toBe(0)
     await page.getByLabel('Create an account for this patient').check()
-    await consent(page).check()
     await create(page)
 
     // The number and the password, once.
@@ -427,7 +426,6 @@ test('BA-63: a similar record is warned about before a second one is made (R61)'
   const b = await officeBooking(`Sample ${last}`, old.tel)
   await deskOnScreen(page)
   await createFromCheckIn(page, b)
-  await consent(page).check()
   await create(page)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'A patient with similar details already exists',
@@ -448,7 +446,6 @@ test('BA-63: for a child, the new record is linked to the guardian’s login', a
   await page.getByLabel('Link to a guardian’s or companion’s account').check()
   await page.getByLabel('Patient number or email of the guardian’s account').fill(parent.number)
   await page.getByLabel('Guardian’s relationship to the patient').selectOption('mother')
-  await consent(page).check()
   await create(page)
 
   await expect(page).not.toHaveURL(/new-patient/)

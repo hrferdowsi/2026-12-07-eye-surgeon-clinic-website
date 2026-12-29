@@ -15,7 +15,7 @@ import {
 } from '@clinic/shared/core'
 import { allows } from '../access.js'
 import { doctors, homeCounts, type HomeVisitRow } from '../db/index.js'
-import { dayOf, doctorRef } from '../diary/index.js'
+import { dayOf, doctorRef, mustChangeFor } from '../diary/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { actorOf, sessionOf } from './portal-staff.js'
 import type { Ctx } from './routes.js'
@@ -135,8 +135,8 @@ export async function staffHomePage(ctx: Ctx, lang: CoreLang): Promise<Response>
           ]
     }),
     ...status,
-    // The visits that must change: cr-11-T112.
-    mustChange: null,
+    // (cr-11-T112, Q22) Null for a doctor.
+    mustChange: await mustChangeFor(ctx.db, session.role, ctx.now),
   }
   return portalPage(200, portalRenderer(ctx).staffPortal.home(vm))
 }

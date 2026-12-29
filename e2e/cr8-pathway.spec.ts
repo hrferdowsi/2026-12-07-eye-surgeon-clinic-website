@@ -75,8 +75,8 @@ for (const view of VIEWS) {
     await expect(page.getByRole('main')).toContainText(shown)
     handBackSearches()
     await page.goto('/en/staff/find/')
-    await page.getByRole('searchbox').first().fill(p.last)
-    await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
+    await page.locator('#f-q').fill(p.last)
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
     await expect(
       page.getByRole('main').getByRole('listitem').filter({ hasText: p.last }),
     ).toContainText(shown)

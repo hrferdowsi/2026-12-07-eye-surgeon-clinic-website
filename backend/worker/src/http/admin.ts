@@ -39,6 +39,7 @@ import {
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { registerAdminFigures } from './admin-figures.js'
 import { registerAdminReports, usersWithForm } from './admin-reports.js'
+import { mustChangeFor } from '../diary/index.js'
 import { cardsFor, staffCounts } from './home.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -171,6 +172,7 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
       counts,
       cards,
       ...home.status,
+      mustChange: await mustChangeFor(ctx.db, 'admin', ctx.now),
     }),
   )
 }

@@ -232,6 +232,7 @@ for (const view of VIEWS) {
     await signedIn(page, sender.email, sender.password)
     await page.goto(`/en/staff/messages/${id}/`)
     const message = page.getByRole('listitem').filter({ hasText: text })
+    await message.locator('summary').first().click()
     await message.getByText('Edit', { exact: true }).first().click()
     await message.getByRole('textbox', { name: 'Edit' }).fill('   ')
     const answered = page.waitForResponse(

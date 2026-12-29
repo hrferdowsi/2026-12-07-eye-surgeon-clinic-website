@@ -212,9 +212,9 @@ test('BA-136: the pages of staff show no country taken from the connection', asy
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
   await expect(page).toHaveURL(/\/en\/staff\/$/)
   await page.goto('/en/staff/patients/new/')
-  // The record's phone is one field: no country list, and nothing filled in from Iraq.
+  // The record's phone starts with Iran's code, whatever country the connection comes from.
   await expect(page.locator('input[name="tel"]')).toHaveValue('')
-  await expect(page.locator('select[name="tel_country"], input[name="tel_cc"]')).toHaveCount(0)
+  await expect(page.locator('input[name="tel_cc"]')).toHaveValue('98')
   await context.close()
 })
 
