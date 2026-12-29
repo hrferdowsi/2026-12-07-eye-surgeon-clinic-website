@@ -1,7 +1,7 @@
 // (cr-11-T148, cr-11-T123; BA-148, BA-159, MK-86, MK-87, MK-101, DS-190) What stands in place of a
 // form while its service is off in the page's language: an information message, the office number
 // large, the hours, and what the page adds under them.
-import type { SwitchesVM } from '@clinic/shared/core'
+import type { FormValues, SwitchesVM } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { formatPhone, formatPhoneIntl, hoursLine, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
@@ -18,6 +18,41 @@ export function officeNumber(ctx: ClosedContext, international = false): string 
   const { phone } = ctx.config.office
   return international ? formatPhoneIntl(phone, ctx.lang) : formatPhone(phone, ctx.lang)
 }
+
+/** (cr-11-T123; BA-159, openapi 409 and 503) Above a form whose service went off before it was sent:
+ *  a warning with the number, which takes the focus, with script (forms.js) and without. The entries
+ *  stay under it and there is nothing to send. */
+export function Refused({
+  ctx,
+  sentence,
+  international = false,
+}: {
+  ctx: ClosedContext
+  sentence: string
+  international?: boolean
+}): ReactElement {
+  return (
+    <Notice
+      lang={ctx.lang}
+      kind="warning"
+      role="alert"
+      focus="problem"
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+      autoFocus
+      className="enter refused"
+    >
+      <p>
+        {`${sentence} `}
+        <a href={telHref(ctx.config.office.phone)}>
+          <bdi dir="ltr">{officeNumber(ctx, international)}</bdi>
+        </a>
+      </p>
+    </Notice>
+  )
+}
+
+/** A form came back because its service is not on: it said so, or its state could not be read. */
+export const sentBack = (values: FormValues): boolean => Object.keys(values).length > 0
 
 export function Closed({
   ctx,

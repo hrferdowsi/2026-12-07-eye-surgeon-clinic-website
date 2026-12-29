@@ -1009,7 +1009,7 @@ html:has(.menu[open]) {
   font-weight: 700;
 }
 .dush__ask bdi,
-.closed .notice bdi {
+.refused bdi {
   display: inline-block;
   max-inline-size: 100%;
   white-space: normal;
@@ -1028,6 +1028,10 @@ html:has(.menu[open]) {
 .closed .notice,
 .closed > p {
   margin: 0;
+}
+/* Under the heading of the booking and request pages. */
+.closed--page {
+  margin-block-start: 24px;
 }
 .closed__tel {
   display: inline-flex;

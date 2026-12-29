@@ -8,6 +8,7 @@
 // Dr Ferdousi's times, /booking/routine/ the optometrist's, who asks for no reason. The call request
 // is a page of its own: the panel under the times links to it once.
 import {
+  fromSlotValue,
   paths,
   portalPaths,
   type BookingPageVM,
@@ -19,6 +20,7 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { CallTheOffice, CantFind, OfficeHours, secondAction } from '../components/cant-find.js'
+import { Closed, Refused, sentBack } from '../components/closed.js'
 import { Branch } from '../components/drawings.js'
 import {
   ChoiceGroup,
@@ -50,6 +52,7 @@ import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { FormNotices, reasonChoices } from './request.js'
 import { Notice } from '../components/notice.js'
+import { serviceOn, withSwitches } from '../components/service.js'
 import { Weeks, weekHeadId } from '../components/weeks.js'
 import { WhomLinks, bookingPath, requestPath } from '../components/whom.js'
 
@@ -137,6 +140,7 @@ function Week({
   lang,
   chosen,
   whom,
+  callOnly,
 }: {
   week: WeekVM
   index: number
@@ -144,6 +148,7 @@ function Week({
   lang: Lang
   chosen: string
   whom: Whom
+  callOnly: boolean
 }): ReactElement {
   const t = dict(lang).forms.booking
   const id = `week-${String(index + 1)}`
@@ -170,7 +175,9 @@ function Week({
             </a>
           ) : null}
         </div>
-        {index === 0 ? <Weeks weeks={weeks} lang={lang} closedBy={closedLine(lang, whom)} /> : null}
+        {index === 0 ? (
+          <Weeks weeks={weeks} lang={lang} closedBy={closedLine(lang, whom)} callOnly={callOnly} />
+        ) : null}
       </div>
       <div className="days">
         {week.days.map((d) => (
@@ -342,7 +349,7 @@ function AgeField({
         <>
           <ErrorLine id={`${id}-e`}>{`${line.rule[lang]} ${line.younger[lang]}`}</ErrorLine>
           <div className="btn-row">
-            {isCoreLang(lang) ? (
+            {isCoreLang(lang) && serviceOn(ctx, 'call') ? (
               <a className="btn btn--line" href={requestPath(lang)}>
                 {coreDict(lang).reading.request}
               </a>
@@ -370,7 +377,17 @@ const OPTIONAL = [
   'ref_name',
 ] as const
 
-function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): ReactElement {
+/** `closed`: booking went off, or its state could not be read, before this form was sent. The page
+ *  has no times then: the warning, then everything that was typed, and no way to send it. */
+function BookingForm({
+  ctx,
+  vm,
+  closed = false,
+}: {
+  ctx: DynamicContext
+  vm: BookingPageVM
+  closed?: boolean
+}): ReactElement {
   const { lang, config } = ctx
   const t = dict(lang).forms.booking
   const b = vm.booking
@@ -383,9 +400,9 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
     phone: officePhone(config, lang),
   }
   const chosen = value(f, 'slot')
-  const chosenSlot = vm.weeks
-    .flatMap((w) => w.days.flatMap((d) => d.slots))
-    .find((s) => s.value === chosen)
+  const chosenAt =
+    vm.weeks.flatMap((w) => w.days.flatMap((d) => d.slots)).find((s) => s.value === chosen)
+      ?.startsAt ?? (closed ? fromSlotValue(chosen) : null)
   const w = dict(lang).forms.cr8
   // (cr-11-T27, R101) The number this device remembered, unless something else was sent.
   const kept = b.values.patient_no === undefined ? (vm.rememberedNumber ?? null) : null
@@ -401,65 +418,76 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
       action={bookingPath(lang, whom)}
       noValidate
       data-form-region="booking"
+      data-closed={closed ? '' : undefined}
       aria-labelledby="booking-h"
     >
+      {closed ? <Refused ctx={ctx} sentence={dict(lang).bookingOff.refused} /> : null}
       <Token token={b.token} />
       <input type="hidden" name="calendar" value={vm.calendar ?? 'main'} />
       {/* The optometrist's page asks for no reason; the server sets this one there itself (Q5). */}
       {whom === 'optometrist' ? <input type="hidden" name="reason" value="routine" /> : null}
       <ErrorSummary f={f} />
       <Problem ctx={ctx} vm={vm} f={f} />
-      <section className="step" id="time" aria-labelledby="week-1-h" data-step="1">
-        {vm.weeks.map((w, i) => (
-          <Week
-            key={i}
-            week={w}
-            index={i}
-            weeks={vm.weeks}
-            lang={lang}
-            chosen={chosen}
-            whom={whom}
-          />
-        ))}
-        <p className="legend">
-          <span>
-            <i />
-            {t.legendFree}
-          </span>
-          <span>
-            <i className="i-taken" />
-            {t.legendTaken}
-          </span>
-          <span>
-            <i className="i-yours" />
-            {t.legendYours}
-          </span>
-          <span>{t.legendLength(digits(String(config.booking.slot_minutes), lang))}</span>
-        </p>
-        <div className="sticky-next on-dark" role="status">
-          <p data-chosen={t.yourChoice}>{t.chosenPrompt}</p>
-          <a className="btn" href="#details" data-continue="">
-            {t.continue}
-            <Icon name="chev" />
-          </a>
-        </div>
-      </section>
+      {closed ? (
+        <input type="hidden" name="slot" value={chosen} />
+      ) : (
+        <section className="step" id="time" aria-labelledby="week-1-h" data-step="1">
+          {vm.weeks.map((w, i) => (
+            <Week
+              key={i}
+              week={w}
+              index={i}
+              weeks={vm.weeks}
+              lang={lang}
+              chosen={chosen}
+              whom={whom}
+              callOnly={secondAction(ctx, whom) === null}
+            />
+          ))}
+          <p className="legend">
+            <span>
+              <i />
+              {t.legendFree}
+            </span>
+            <span>
+              <i className="i-taken" />
+              {t.legendTaken}
+            </span>
+            <span>
+              <i className="i-yours" />
+              {t.legendYours}
+            </span>
+            <span>{t.legendLength(digits(String(config.booking.slot_minutes), lang))}</span>
+          </p>
+          <div className="sticky-next on-dark" role="status">
+            <p data-chosen={t.yourChoice}>{t.chosenPrompt}</p>
+            <a className="btn" href="#details" data-continue="">
+              {t.continue}
+              <Icon name="chev" />
+            </a>
+          </div>
+        </section>
+      )}
       <section className="step form" id="details" aria-labelledby="details-h" data-step="2">
         <h2 id="details-h" tabIndex={-1}>
           {t.detailsHeading}
         </h2>
         <AgeLine ctx={ctx} />
-        <p className="chosen">
-          <span>
-            {t.yourTime}{' '}
-            <b data-chosen-time={withThem}>
-              {chosenSlot === undefined ? '' : slotLabel(chosenSlot.startsAt, lang) + withThem}
-            </b>
-          </span>
-          <a href="#time" data-change="">
-            {t.changeTime}
-          </a>
-        </p>
+        {closed && chosenAt === null ? null : (
+          <p className="chosen">
+            <span>
+              {t.yourTime}{' '}
+              <b data-chosen-time={withThem}>
+                {chosenAt === null ? '' : slotLabel(chosenAt, lang) + withThem}
+              </b>
+            </span>
+            {closed ? null : (
+              <a href="#time" data-change="">
+                {t.changeTime}
+              </a>
+            )}
+          </p>
+        )}
         <NamePair f={f} />
         <PhoneField f={f} config={config} opens={vm.phoneCountry} more={t.mobileMore} keep />
         <ChoiceGroup
@@ -540,11 +568,13 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
         </OptionalGroup>
         <Consent f={f} months={config.booking.retention_months} kind="booking" />
         <Trap />
-        <div className="btn-row">
-          <button className="btn btn--wide" type="submit" data-sending={t.sending}>
-            {t.send}
-          </button>
-        </div>
+        {closed ? null : (
+          <div className="btn-row">
+            <button className="btn btn--wide" type="submit" data-sending={t.sending}>
+              {t.send}
+            </button>
+          </div>
+        )}
       </section>
     </form>
   )
@@ -561,7 +591,12 @@ function NoTimes({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): React
       <Notice lang={lang} role="status">
         <p>
           {vm.requestFirstCause === 'paused' ? (
-            config.booking.paused_line[lang]
+            // (cr-11-T123, R26a) That line invites a Persian or English reader to leave a number.
+            isCoreLang(lang) && to === null ? (
+              `${t.bookingOff.text}.`
+            ) : (
+              config.booking.paused_line[lang]
+            )
           ) : (
             <>
               <b>{t.forms.booking.noneFreeFirst}</b> {to === null ? t.cant.callOnly : t.cant.ways}
@@ -582,12 +617,58 @@ function NoTimes({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): React
   )
 }
 
-export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): ReactElement {
+/** (cr-11-T123; BA-148, MK-86, DS-190) `/booking/` and `/booking/routine/` while online booking is off
+ *  in the page's language, or while nobody can say whether it is: the message, the number, the hours,
+ *  the second action, and the way to a booking already made. */
+function BookingClosed({ ctx }: { ctx: DynamicContext }): ReactElement {
+  const { lang } = ctx
+  const t = dict(lang)
+  const to = secondAction(ctx)
+  const [before, link, after] = t.bookingOff.existing
+  return (
+    <div className="closed closed--page">
+      <Closed ctx={ctx} service="booking" sentence={`${t.bookingOff.text}.`}>
+        {to === null ? null : (
+          <div className="btn-row">
+            <a className="btn btn--line" href={to}>
+              {t.cant.go}
+            </a>
+          </div>
+        )}
+        <p className="small">
+          {before}
+          <a href={paths.check(lang)}>{link}</a>
+          {after}
+        </p>
+      </Closed>
+    </div>
+  )
+}
+
+export function BookingPage({
+  ctx: page,
+  vm,
+}: {
+  ctx: DynamicContext
+  vm: BookingPageVM
+}): ReactElement {
+  const ctx = withSwitches(page, vm.switches)
   const { lang } = ctx
   const t = dict(lang).forms.booking
   const cr8 = dict(lang).forms.cr8
   const whom = whomOf(vm)
   const paused = vm.mode === 'request_first' && vm.requestFirstCause === 'paused'
+  if (vm.booking.problem === 'switched_off' || !serviceOn(ctx, 'booking'))
+    return (
+      <>
+        <h1 id="booking-h">{t.heading}</h1>
+        {sentBack(vm.booking.values) ? (
+          <BookingForm ctx={ctx} vm={vm} closed />
+        ) : (
+          <BookingClosed ctx={ctx} />
+        )}
+      </>
+    )
   const none =
     vm.mode === 'request_first' || (whom === 'optometrist' && vm.routineBookable === false)
   return (
@@ -599,7 +680,8 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
         <span>{dict(lang).home.officePhone}</span> <Phone ctx={ctx} />
         <LanguagesLine ctx={ctx} />
       </p>
-      <ol className="steps" aria-label={t.steps}>
+      {/* data-offer: what forms.js takes away when a send is refused because booking went off */}
+      <ol className="steps" aria-label={t.steps} data-offer="">
         {t.stepLabels.map((label, i) => (
           <li key={label} aria-current={i === 0 ? 'step' : undefined} data-step-label={i + 1}>
             <span>{label}</span>

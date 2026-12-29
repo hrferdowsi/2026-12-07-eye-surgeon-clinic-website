@@ -36,17 +36,27 @@ export interface Dict {
     ways: string
     callOnly: string
     optometrist: string
+    /** (cr-11-T123) The same with no second way. */
+    optometristOnly: string
     call: string
     hours: string
     go: string
   }
   /** (cr-11-T122; content/messages.md, "Online services switched off", A) While online booking is off
    *  in the page's language: the home card's heading, and the sentence without its last mark: a
-   *  full stop, or a colon where the number follows. */
-  bookingOff: { heading: string; text: string }
+   *  full stop, or a colon where the number follows. (cr-11-T123) On the booking page, the line to
+   *  a booking already made: before the link, its words, after it. `refused`: a booking sent from a
+   *  page opened before the change, the number after it. */
+  bookingOff: {
+    heading: string
+    text: string
+    existing: readonly [string, string, string]
+    refused: string
+  }
   /** (cr-11-T148; the same, C) While the form for patients abroad is off in the page's language: the
-   *  heading and the sentence in place of the form. */
-  abroadOff: { heading: string; text: string }
+   *  heading and the sentence in place of the form; (cr-11-T123) `refused`: a question sent from a
+   *  page opened before the change, the number after it. */
+  abroadOff: { heading: string; text: string; refused: string }
   /** (cr-11-T117; content/messages.md, "The first word of a message") Read by a screen reader
    *  before the message, never seen. */
   messageKind: Record<'information' | 'success' | 'warning' | 'error', string>

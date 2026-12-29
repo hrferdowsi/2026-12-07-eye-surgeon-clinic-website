@@ -5,6 +5,8 @@
   const $ = (sel, root = document) => root.querySelector(sel)
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)]
   const WAIT = 15000
+  const FIRST = '.known, .next-free, .who:not(fieldset), .or'
+  const OFFERS = `[data-offer], ${FIRST}`
   // The page's digits (R2, R41): Persian on Persian pages, Latin on English, Arabic and Tajik ones.
   // (cr-9-T8) only Persian pages take Persian digits: every other language is 'en'
   const num = new Intl.NumberFormat(document.documentElement.lang === 'fa' ? 'fa-IR' : 'en', {
@@ -75,6 +77,9 @@
       $$('script, style', fresh).forEach((n) => n.remove())
       const next = document.importNode(fresh, true)
       region.replaceWith(next)
+      // (cr-11-T123, BA-159) The service went off before this send: what offers it around the form
+      // goes with it. The answer has no times and nothing to send.
+      if (next.hasAttribute('data-closed')) $$(OFFERS).forEach((el) => (el.hidden = true))
       // DS-2, DS-22: a check result's footer gives the link and not the address (the ticket
       // does), so the footer follows the answer too.
       const foot = $('footer.foot', doc)
@@ -132,7 +137,7 @@
     // Step 2 shows the step indicator, the chosen time and the fields: the sign-in lines and
     // the next free time are step 1's (mockup booking.*.html#details; bug cr-8-sit8-mobile-3).
     // (cr-11, DS-105) So are whom to see and the panel under the times.
-    const firstOnly = $$('.known, .next-free, .who:not(fieldset), .or')
+    const firstOnly = $$(FIRST)
     const showStep = (n, anchor) =>
       keep(anchor, () => {
         time.hidden = n !== 1
@@ -249,7 +254,8 @@
   // Each region once: steps, conditional fields, counters, the empty token, the reason (R29).
   const setup = (region) => {
     const form = region.tagName === 'FORM' ? region : null
-    if (form && region.dataset.formRegion === 'booking') booking(form)
+    // A refused form without times has no steps.
+    if (form && region.dataset.formRegion === 'booking' && $('#time', form)) booking(form)
     toggles(region)
     $$('textarea[data-counter]', region).forEach((t) => {
       const out = document.getElementById(t.dataset.counter)

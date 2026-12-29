@@ -16,6 +16,7 @@ import { LanguagesLine, Phone } from '../components/footer.js'
 import { slotLabel } from '../format-time.js'
 import { dict } from '../i18n/index.js'
 import type { DynamicContext } from './dynamic-context.js'
+import { serviceOn } from '../components/service.js'
 import { DoneHead, OfficePhone } from './request.js'
 import { Ticket } from './ticket.js'
 
@@ -132,11 +133,12 @@ function Question({ ctx, ticket }: { ctx: DynamicContext; ticket: TicketVM }): R
   )
 }
 
-function BookAgain({ lang }: { lang: Lang }): ReactElement {
+/** (cr-11-T123) While online booking is off the words offer no time; the page behind them says to call. */
+function BookAgain({ lang, on }: { lang: Lang; on: boolean }): ReactElement {
   return (
     <div className="btn-row">
       <a className="btn" href={paths.booking(lang)}>
-        {dict(lang).forms.check.bookAgain}
+        {on ? dict(lang).forms.check.bookAgain : dict(lang).book}
       </a>
     </div>
   )
@@ -161,7 +163,9 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
         {vm.step === 'result' ? (
           <>
             <Result ctx={ctx} ticket={vm.ticket} canCancel={vm.canCancel} form={vm.form} />
-            {vm.ticket.status === 'cancelled' ? <BookAgain lang={lang} /> : null}
+            {vm.ticket.status === 'cancelled' ? (
+              <BookAgain lang={lang} on={serviceOn(vm, 'booking')} />
+            ) : null}
           </>
         ) : null}
         {vm.step === 'confirm' ? (
@@ -201,7 +205,7 @@ export function CheckPage({ ctx, vm }: { ctx: DynamicContext; vm: CheckVM }): Re
               <DoneHead heading={t.cancelledDone} level={2} />
             </div>
             <Ticket ctx={ctx} vm={vm.ticket} status />
-            <BookAgain lang={lang} />
+            <BookAgain lang={lang} on={serviceOn(vm, 'booking')} />
           </>
         ) : null}
       </div>

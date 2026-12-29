@@ -112,6 +112,7 @@ export const formsEn: FormsDict = {
       free: (n) => `${n} free`,
       end: (date) =>
         `You can book online up to ${date}. For a later date, call the office or request a call.`,
+      endCall: (date) => `You can book online up to ${date}. For a later date, call the office.`,
     },
     taken: ' taken',
     legendFree: 'Free',
@@ -182,6 +183,13 @@ export const formsEn: FormsDict = {
     lead: 'Leave your number.',
     book: ['Would you rather choose a time yourself?', 'Book a visit'],
     abroad: ['Living outside Iran?', 'Send the office your question'],
+    abroadOff: ['Living outside Iran? See ', 'the page for patients from abroad', '.'],
+    off: {
+      orBook: 'You cannot request a call here at the moment. Call the office, or book online.',
+      callOnly: 'You cannot request a call here at the moment. Call the office.',
+      refused:
+        'Your request was not sent, because you can no longer request a call here. Call the office:',
+    },
     forDoctor: '(for the doctor)',
     group: [
       'Optional: email, note and more',

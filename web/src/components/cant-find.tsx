@@ -61,7 +61,9 @@ export function CantFind({
   const t = dict(ctx.lang).cant
   const to = secondAction(ctx, whom)
   const line = none
-    ? t.optometrist
+    ? to === null
+      ? t.optometristOnly
+      : t.optometrist
     : bookingOff(ctx)
       ? `${dict(ctx.lang).bookingOff.text}.`
       : `${t.ask} ${to === null ? t.callOnly : t.ways}`

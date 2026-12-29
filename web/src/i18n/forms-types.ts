@@ -69,7 +69,13 @@ export interface FormsDict {
     /** (cr-11-T120, MK-93) A day closed for one doctor only. */
     closedDoctor: (doctor: string) => string
     /** (cr-11-T120, cr-11-69, MK-92) Going to a later date. */
-    far: { open: string; free: (n: string) => string; end: (date: string) => string }
+    far: {
+      open: string
+      free: (n: string) => string
+      end: (date: string) => string
+      /** (cr-11-T123) The same with no second way. */
+      endCall: (date: string) => string
+    }
     taken: string
     legendFree: string
     legendTaken: string
@@ -129,6 +135,12 @@ export interface FormsDict {
     /** (cr-11-T19; request.*.html) The two ways out, under the lead: a question, then its link. */
     book: readonly [string, string]
     abroad: readonly [string, string]
+    /** (cr-11-T123; content/messages.md, "Online services switched off", B and C) The way of a
+     *  patient abroad while the form there is off: before the link, its words, after it. */
+    abroadOff: readonly [string, string, string]
+    /** While call requests are off: the page's sentence with booking on and without it, and a request
+     *  sent from a page opened before the change, the number after it. */
+    off: { orBook: string; callOnly: string; refused: string }
     /** After the reason's legend: the optometrist asks for none. */
     forDoctor: string
     group: readonly [string, string]

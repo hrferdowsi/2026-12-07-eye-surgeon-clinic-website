@@ -12,6 +12,7 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     callOnly: 'Call the office.',
     optometrist:
       'The optometrist has no free time at the moment. Call the office or request a call.',
+    optometristOnly: 'The optometrist has no free time at the moment. Call the office.',
     call: 'Call the office:',
     hours: 'Office hours:',
     go: 'Request a call',
@@ -19,10 +20,15 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
   bookingOff: {
     heading: 'Book your visit by phone',
     text: 'You cannot book online here at the moment. To book a visit, call the office',
+    existing: ['Already have a booking? See it or cancel it in ', '"Check a booking"', '.'],
+    refused:
+      'This visit was not booked, because you can no longer book online here. To book, call the office:',
   },
   abroadOff: {
     heading: 'Call the office',
     text: 'The question form is not on this page at the moment. Please call the office.',
+    refused:
+      'Your question was not sent, because you can no longer send one from this page. Call the office:',
   },
   messageKind: {
     information: 'Information:',
