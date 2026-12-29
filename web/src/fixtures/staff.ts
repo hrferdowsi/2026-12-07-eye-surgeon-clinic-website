@@ -21,7 +21,6 @@ import {
   type SiteConfig,
   type StaffChromeVM,
   type StaffDayVM,
-  type StaffDoctorsVM,
   type AuthorVM,
   type FollowUpVM,
   type PathwayEventVM,
@@ -39,6 +38,7 @@ import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic
 import type { StaffPagesRenderer, WebRenderer } from '../renderer-core.js'
 import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
 import { adminStates2 } from './admin-2.js'
+import { hoursStates } from './hours.js'
 import { messageStates } from './messages.js'
 import { portalChrome } from './portal.js'
 import { ADMIN_CARDS, homeCards } from './home.js'
@@ -53,7 +53,7 @@ export interface StaffState {
 export interface PortalStaffState {
   id: string
   label: string
-  render: (r: { staff: StaffPagesRenderer } & Pick<WebRenderer, 'staffPortal' | 'admin'>) => string
+  render: (r: Pick<WebRenderer, 'staff' | 'staffPortal' | 'admin'>) => string
 }
 
 /** What a state changes in the chrome (cr-7 names; the portal chrome maps them). */
@@ -2370,38 +2370,6 @@ function visitStates(
     form: { token: '', values: {}, errors: [], problem: null },
     ...extra,
   })
-  const doctors = (form: StaffDoctorsVM['form']): StaffDoctorsVM => ({
-    chrome,
-    doctors: [
-      {
-        doctor: dr1,
-        active: true,
-        configured: true,
-        hours: (['sat', 'mon', 'wed'] as const).map((d) => ({
-          day: d,
-          opens: '16:00',
-          closes: '19:30',
-        })),
-        slotMinutes: 15,
-      },
-      // (bug cr-8-sit6-accessibility-1) a second doctor whose saved hours a refusal of the
-      // optometrist's form must leave alone.
-      {
-        doctor: {
-          id: 2,
-          name: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
-          role: 'doctor',
-          title: 'doctor',
-        },
-        active: true,
-        configured: true,
-        hours: [{ day: 'sat', opens: '16:00', closes: '19:00' }],
-        slotMinutes: 15,
-      },
-      { doctor: opt, active: true, configured: false, hours: [], slotMinutes: 20 },
-    ],
-    form,
-  })
   const p = who === 'assistant' ? 'portal-staff' : 'portal-doctor'
   const states: PortalStaffState[] = [
     {
@@ -2536,36 +2504,8 @@ function visitStates(
           link({ form: { token: '', values: {}, errors: [], problem: 'already_linked' } }),
         ),
     },
-    {
-      id: 'doctors',
-      label: 'cr-8-T19, S43: the doctors’ hours',
-      render: (r) =>
-        r.staffPortal.doctors(doctors({ token: '', values: {}, errors: [], problem: null })),
-    },
-    {
-      id: 'doctors-invalid',
-      label: 'cr-8-T19: hours refused (422)',
-      render: (r) =>
-        r.staffPortal.doctors(
-          doctors({
-            token: '',
-            // (contract 1.14.0) every field as typed, and the doctor the form was for.
-            values: {
-              doctor: '3',
-              sat_opens: '25:99',
-              sat_closes: '19:00',
-              fri_opens: '1600',
-              slot_minutes: '7',
-            },
-            errors: [
-              { field: 'sat_opens', code: 'invalid' },
-              { field: 'fri_closes', code: 'required' },
-              { field: 'slot_minutes', code: 'invalid' },
-            ],
-            problem: null,
-          }),
-        ),
-    },
+    // (cr-11-T145) the doctors' table and a doctor's weekly hours
+    ...hoursStates(lang, dr1, opt),
   ]
 }
 

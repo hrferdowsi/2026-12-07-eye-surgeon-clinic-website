@@ -48,8 +48,6 @@ const text = (html: string) =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/&#x27;|&#39;/g, "'")
     .replace(/\s+/g, ' ')
-const details = (html: string, id: string) =>
-  new RegExp(`<details class="more" id="${id}"[\\s\\S]*?</details>`).exec(body(html))?.[0] ?? ''
 /** The day's booking rows by their time. */
 const row = (html: string, hhmm: string) =>
   [...body(html).matchAll(/<li class="visit"[^>]*>([\s\S]*?)<\/li>/g)]
@@ -58,51 +56,6 @@ const row = (html: string, hhmm: string) =>
 const faTime = (hhmm: string) => hhmm.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)] ?? d)
 const rowOf = (lang: CoreLang, html: string, hhmm: string) =>
   row(html, lang === 'fa' ? faTime(hhmm) : hhmm)
-
-describe('bugs cr-8-sit5-accessibility-1, cr-8-sit6-accessibility-1, -mobile-1 (R68, WCAG 3.3.1): the hours refill', () => {
-  it('only the form of values.doctor is open and refilled; the other doctor’s form shows its saved hours', () => {
-    for (const lang of LANGS) {
-      const html = page(lang, 'doctors-invalid')
-      const opt = details(html, 'h-3')
-      const other = details(html, 'h-2')
-      expect(opt).toContain('open=""')
-      expect(opt).toContain('value="25:99"')
-      expect(opt).toContain('value="1600"')
-      expect(opt).toMatch(/id="h3-slot"[^>]*value="7"/)
-      expect(other).not.toBe('')
-      expect(other).not.toContain('open=""')
-      expect(other).not.toContain('25:99')
-      expect(other).toMatch(/id="h2-sat-o"[^>]*value="16:00"/)
-      expect(other).toMatch(/id="h2-slot"[^>]*value="15"/)
-      expect(other).not.toContain('aria-invalid')
-    }
-  })
-  it('each error sits beside its own field, tied to it; the summary names the doctor and links to each field', () => {
-    for (const lang of LANGS) {
-      const html = page(lang, 'doctors-invalid')
-      const opt = details(html, 'h-3')
-      const he = dict(lang).visit.hoursErrors
-      const sat = dict(lang).weekdays.sat
-      const fri = dict(lang).weekdays.fri
-      for (const [id, words] of [
-        ['h3-sat-o', he.opens(sat)],
-        ['h3-fri-c', he.required(fri)],
-        ['h3-slot', he.slot_minutes],
-      ] as const) {
-        expect(opt).toMatch(
-          new RegExp(`id="${id}"[^>]*aria-invalid="true" aria-describedby="${id}-e"`),
-        )
-        expect(opt).toContain(`id="${id}-e"`)
-        expect(text(opt)).toContain(words)
-        expect(body(html)).toContain(`<a href="#${id}">`)
-      }
-      const name = lang === 'fa' ? 'بینایی‌سنج نمونه' : 'Sample Optometrist'
-      expect(text(html)).toContain(he.of(name))
-      // The old one-sentence-for-all is gone.
-      expect(text(html)).not.toContain(he.hours)
-    }
-  })
-})
 
 describe('bugs cr-8-sit6-functional-1, -regression-1 (R80, BA-73): the doctor’s mark on the day row', () => {
   it('"No charge" and "Fee adjusted" with the doctor and the percentage, in both languages', () => {

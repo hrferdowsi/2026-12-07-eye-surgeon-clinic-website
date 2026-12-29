@@ -16,6 +16,7 @@ const PARTS: Record<StyleKind, readonly string[]> = {
     'staff.css',
     'portal.css',
     'portal-messages.css',
+    'portal-hours.css',
     'staff-motion.css',
   ],
 }
