@@ -112,6 +112,33 @@
   flex: none;
   color: var(--ochre);
 }
+/* (cr-11-T155, DS-193) The first-password bar: the name is cut, the two links stay whole. */
+.ptop__home--cut > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ptop__lang,
+.ptop__out button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ptop__out {
+  flex: none;
+  margin-inline-start: -8px;
+}
 /* (DS-120) The profile pill and its menu. The open pill is over the page, so a click anywhere else
    is a click on it and closes the menu, without script too; the panel is over the pill. */
 .me {
@@ -889,18 +916,16 @@ html[lang='en'] .signin bdi {
   clip-path: inset(50%);
 }
 /* (cr-11-T30) The name wraps inside its place and the links stay beside it: in a wide fallback font
-   they went under it, and the page moved up when the web font came. */
-.staff-top .wrap:has(.staff-top__home) {
-  flex-wrap: nowrap;
-}
+   they went under it, and the page moved up when the web font came. (bug cr-11-T37-techlead-1,
+   DS-52) It gives way down to 7rem; with enlarged text the links then take a line of their own,
+   and break between them if even that is too narrow. */
 .staff-top__home + .staff-top__me {
-  flex: none;
-  flex-wrap: nowrap;
-}
-.staff-top__home {
-  min-width: 0;
   flex: 0 1 auto;
-  font-size: 1rem !important;
+}
+.staff-top .staff-top__home {
+  min-width: 0;
+  flex: 1 1 7rem;
+  font-size: 1rem;
   font-weight: 800;
 }
 .portal-main > .notice {

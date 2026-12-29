@@ -170,3 +170,170 @@ test('1.4.4: at 320 px with the text at 200% the bar and the open menu lose noth
     await expectNoSideScroll(page)
   }
 })
+
+// ---------- cr-11-T155: the portal's other language (R107, BA-162, DS-193) ----------
+
+const WORD = { fa: 'English', en: 'فارسی' }
+const big = (page: Page) =>
+  page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%'
+    return document.fonts.ready.then(() => undefined)
+  })
+
+for (const lang of LANGS) {
+  test(`DS-193 (${lang}): the language row is in the column of the others, whole, and nothing covers a row`, async ({
+    page,
+  }) => {
+    test.slow()
+    for (const id of [
+      'portal-chrome-admin',
+      'portal-chrome-assistant',
+      'portal-chrome-acting',
+      'portal-chrome-patient',
+    ])
+      for (const [width, large] of [
+        [320, false],
+        [360, false],
+        [1280, false],
+        [320, true],
+        [360, true],
+      ] as const) {
+        const where = `${id} ${String(width)} ${large ? '200%' : ''}`
+        await page.setViewportSize({ width, height: 640 })
+        await page.goto(gallery(lang, id))
+        if (large) await big(page)
+        await pill(page).click()
+        const row = panel(page).locator('a.me__lang')
+        await expect(row).toHaveAccessibleName(WORD[lang])
+        const [box, icon, word, other, inner] = await Promise.all([
+          row.boundingBox(),
+          row.locator('.icon').boundingBox(),
+          row.locator('span').boundingBox(),
+          panel(page).getByRole('link').first().locator('.icon').boundingBox(),
+          panel(page).evaluate((el) => {
+            const r = el.getBoundingClientRect()
+            return { x: r.x, right: r.right, room: el.clientWidth }
+          }),
+        ])
+        if (!box || !icon || !word || !other) throw new Error('no box')
+        expect(box.height, where).toBeGreaterThanOrEqual(44)
+        expect(box.width, where).toBeGreaterThanOrEqual(inner.room - 13)
+        expect(Math.abs(icon.x - other.x), where).toBeLessThanOrEqual(1)
+        if (lang === 'fa') expect(icon.x, where).toBeGreaterThanOrEqual(word.x + word.width)
+        else expect(icon.x + icon.width, where).toBeLessThanOrEqual(word.x)
+        expect(inner.x, where).toBeGreaterThanOrEqual(0)
+        expect(inner.right, where).toBeLessThanOrEqual(width)
+        await expectNoSideScroll(page)
+        for (const item of await panel(page).locator('a, button').all())
+          await item.click({ trial: true })
+      }
+  })
+
+  test(`DS-193, BA-162 (${lang}): pressed with a pointer or from the keyboard, with script or without, the row opens the twin`, async ({
+    browser,
+  }) => {
+    for (const javaScriptEnabled of [true, false]) {
+      const context = await browser.newContext({ javaScriptEnabled })
+      const page = await context.newPage()
+      await page.goto(gallery(lang, 'portal-chrome-assistant'))
+      const twin = await page.locator('a.me__lang').getAttribute('href')
+      expect(twin).toBe(lang === 'fa' ? '/en/staff/messages/' : '/staff/messages/')
+      const follows = async (press: () => Promise<void>) => {
+        await page.goto(gallery(lang, 'portal-chrome-assistant'))
+        await pill(page).click()
+        const sent = page.waitForRequest((r) => new URL(r.url()).pathname === twin)
+        await press()
+        expect((await sent).method()).toBe('GET')
+      }
+      await follows(() => page.locator('a.me__lang').click())
+      await follows(async () => {
+        await panel(page).getByRole('link').nth(1).focus()
+        await page.keyboard.press('Tab')
+        await expect(page.locator('a.me__lang')).toBeFocused()
+        expect(
+          await page.locator('a.me__lang').evaluate((el) => getComputedStyle(el).outlineStyle),
+        ).toBe('solid')
+        await page.keyboard.press('Enter')
+      })
+      await context.close()
+    }
+  })
+
+  test(`DS-193 e (${lang}): the first-password bar holds the office, the language and sign out`, async ({
+    page,
+  }) => {
+    for (const [width, large] of [
+      [320, false],
+      [360, false],
+      [1280, false],
+      [320, true],
+    ] as const) {
+      await page.setViewportSize({ width, height: 640 })
+      await page.goto(gallery(lang, 'portal-password-first'))
+      if (large) await big(page)
+      const bar = page.locator('header.ptop')
+      await expect(bar.locator('.me')).toHaveCount(0)
+      const link = bar.getByRole('link', { name: WORD[lang], exact: true })
+      const out = bar.getByRole('button', { name: OUT[lang], exact: true })
+      const [a, b, name] = await Promise.all([
+        link.boundingBox(),
+        out.boundingBox(),
+        bar.locator('.ptop__home').boundingBox(),
+      ])
+      if (!a || !b || !name) throw new Error('no box')
+      for (const box of [a, b]) {
+        expect(box.height).toBeGreaterThanOrEqual(44)
+        expect(box.width).toBeGreaterThanOrEqual(44)
+        expect(box.x).toBeGreaterThanOrEqual(0)
+        expect(box.x + box.width).toBeLessThanOrEqual(width)
+      }
+      const order = lang === 'fa' ? [b, a, name] : [name, a, b]
+      expect(order.map((o) => o.x)).toEqual(order.map((o) => o.x).toSorted((x, y) => x - y))
+      expect(Math.round(lang === 'fa' ? a.x - b.x - b.width : b.x - a.x - a.width)).toBe(8)
+      if (!large) expect(name.width).toBeGreaterThanOrEqual(64)
+      await expectNoSideScroll(page)
+    }
+    await expectAxeClean(page, `${lang}/password-first`)
+  })
+
+  test(`DS-193 (${lang}): with the text at 200% the hidden skip link does not reach the pill, and nothing covers it`, async ({
+    page,
+  }) => {
+    for (const width of [320, 360]) {
+      await page.setViewportSize({ width, height: 640 })
+      await page.goto(gallery(lang, 'portal-chrome-assistant'))
+      await big(page)
+      const skip = await page.locator('a.skip').boundingBox()
+      if (skip === null) throw new Error('no box')
+      expect(skip.y + skip.height).toBeLessThanOrEqual(0)
+      await pill(page).click({ trial: true })
+    }
+  })
+}
+
+// ---------- bug cr-11-T37-techlead-1: the bar of a signed-out page (DS-51, DS-52, WCAG 1.4.4) ----------
+
+for (const lang of LANGS)
+  for (const width of [320, 360])
+    test(`DS-52 (${lang}): at ${String(width)} px, also with the text at 200%, nothing in the signed-out bar passes the edge`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 })
+      for (const id of ['portal-signin', 'portal-signup'])
+        for (const large of [false, true]) {
+          await page.goto(gallery(lang, id))
+          if (large) await big(page)
+          const parts = page.locator('.staff-top .wrap, .staff-top a, .staff-top__me')
+          expect(await parts.count()).toBeGreaterThan(3)
+          for (const part of await parts.all()) {
+            const box = await part.boundingBox()
+            if (box === null) throw new Error('no box')
+            expect(box.x, `${id} ${String(large)}`).toBeGreaterThanOrEqual(0)
+            expect(box.x + box.width, `${id} ${String(large)}`).toBeLessThanOrEqual(width)
+            expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+          }
+          // The name stays readable: it gives way, but not to a column of letters.
+          expect((await page.locator('.staff-top__home').boundingBox())?.width).toBeGreaterThan(100)
+          await expectNoSideScroll(page)
+        }
+    })
