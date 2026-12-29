@@ -8,6 +8,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { OfficeMap } from '../components/map.js'
+import { Decor } from '../components/drawings.js'
 import { PrintButton, VisitSlip } from '../components/slip.js'
 import { LinkList } from '../components/reading.js'
 import { formatPhoneWithCode } from '../format.js'
@@ -217,6 +218,11 @@ export function TicketPage({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }): 
           </>
         ) : null}
         <LinkList items={[{ href: paths.check(lang), label: t.checkLink }]} />
+        {booked && ctx.config.identity.sprig ? (
+          <div className="done-leaves">
+            <Decor name="leaves" light />
+          </div>
+        ) : null}
       </div>
       {booked ? (
         <VisitSlip

@@ -13,6 +13,7 @@
 }
 @media print {
   main:has(> .slip--visit) {
+    display: block;
     width: auto;
     max-width: none;
     margin: 0;
