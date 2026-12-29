@@ -133,6 +133,14 @@ export const PATIENT_ROWS: PatientRowVM[] = [
   },
 ]
 
+/** (cr-11-T48, Q17) The same people as a plain search sends them: the last four digits of the
+ *  phone, never the whole number. */
+export const SEARCH_ROWS: PatientRowVM[] = PATIENT_ROWS.map((p) => ({
+  ...p,
+  tel: null,
+  ...(p.tel === null ? {} : { telEnd: p.tel.slice(-4) }),
+}))
+
 const DAY = '2026-12-12'
 const cr7Chrome: ChromeOf = (extra = {}): StaffChromeVM => ({
   username: 'office',
@@ -502,7 +510,7 @@ export function staffStates(
           searched: true,
           bookings: [],
           requests: [],
-          patients: PATIENT_ROWS.filter((p) => !p.archived),
+          patients: SEARCH_ROWS.filter((p) => !p.archived),
           archived: false,
         }),
     },
@@ -530,7 +538,7 @@ export function staffStates(
           searched: true,
           bookings: [fresh],
           requests: [],
-          patients: PATIENT_ROWS,
+          patients: SEARCH_ROWS,
           archived: true,
         }),
     },
@@ -541,6 +549,20 @@ export function staffStates(
         r.staff.find({
           chrome: chrome(),
           form: formState({ values: { q: 'ناشناس' } }),
+          searched: true,
+          bookings: [],
+          requests: [],
+          patients: [],
+          archived: false,
+        }),
+    },
+    {
+      id: 'patients-limited',
+      label: 'cr-11-T48, Q17: too many searches (429): the words, no rows, what was typed kept',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: { token: '', values: { q: 'نمونه' }, errors: [], problem: 'search_limited' },
           searched: true,
           bookings: [],
           requests: [],
@@ -860,6 +882,16 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
     birth_year: '1368',
     birth_month: '12',
     birth_day: '31',
+    landline_country: 'AE',
+    landline_cc: '98',
+    landline: '04 000 0000',
+    landline_was: 'IR',
+    em_first: 'زهرا',
+    em_last: '',
+    em_tel_country: 'IR',
+    em_tel_cc: '98',
+    em_tel: '0912',
+    em_tel_was: 'IR',
     login: 'new',
   }
   return [
@@ -883,7 +915,6 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
               tel: '09120001234',
               login: 'guardian',
               guardian: 'Maryam',
-              consent: 'yes',
             },
             errors: [{ field: 'guardian', code: 'invalid' }],
             problem: null,
@@ -893,11 +924,37 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
     {
       id: 'record-new-desk',
       label: 'cr-8-T15a, S44 (R70): create a record at check-in, from the booking',
-      render: (r) => r.staffPortal.newPatient({ ...empty, booking: desk }),
+      render: (r) =>
+        r.staffPortal.newPatient({
+          ...empty,
+          booking: desk,
+          // As check-in sends them: the stored number whole, the English spelling with the name.
+          form: {
+            ...empty.form,
+            values: {
+              first: 'سارا',
+              last: 'نادری',
+              first_en: 'Sara',
+              last_en: 'Naderi',
+              tel: PHONES.mobile3,
+              login: 'new',
+            },
+          },
+        }),
+    },
+    {
+      id: 'record-new-started',
+      label: 'cr-11-T48, BA-126: opened from the look-up, with the name typed there',
+      render: (r) =>
+        r.staffPortal.newPatient({
+          ...empty,
+          form: { ...empty.form, values: { first: 'سارا', last: 'نادری' } },
+        }),
     },
     {
       id: 'record-new-errors',
-      label: 'cr-8-T15a, S44: sent back: name, contact, national code, date and agreement',
+      label:
+        'cr-8-T15a, S44, cr-11-T48: sent back: names, the three phones, national code and date',
       render: (r) =>
         r.staffPortal.newPatient({
           ...empty,
@@ -910,7 +967,9 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
               { field: 'email', code: 'required' },
               { field: 'nid', code: 'checksum' },
               { field: 'birth', code: 'invalid' },
-              { field: 'consent', code: 'required' },
+              { field: 'landline_cc', code: 'mismatch' },
+              { field: 'em_last', code: 'required' },
+              { field: 'em_tel', code: 'invalid' },
             ],
             problem: null,
           },
@@ -932,7 +991,6 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
               first: 'مریم',
               last: 'حسینی‌تهرانی‌نمونه‌زاده‌پوربهرامی',
               email: 'maryam.hosseini.tehrani1368.sample@example.com',
-              consent: 'on',
               login: 'new',
             },
             errors: [],
@@ -956,8 +1014,14 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
             values: {
               first: PORTAL_NAMES.mother.first,
               last: PORTAL_NAMES.mother.last,
+              first_en: 'Maryam',
+              last_en: 'Nemouneh',
+              tel_country: 'IR',
+              tel_cc: '98',
+              tel_was: 'IR',
               tel: '0912 000 0011',
-              consent: 'on',
+              em_first: 'زهرا',
+              em_last: 'نمونه',
               login: 'new',
             },
             errors: [],

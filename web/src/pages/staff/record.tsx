@@ -128,7 +128,7 @@ function Sections({ vm }: { vm: StaffRecordVM }): ReactElement {
 
 /** The form's values from the stored details: the date in the page's calendar (P16). */
 function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
-  const phone = (x: Phone | null) => (x === null ? '' : s.phone(x))
+  const phone = (x: Phone | null) => x ?? ''
   const date =
     d.birth === null
       ? null
@@ -142,6 +142,8 @@ function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
   return {
     first: d.first,
     last: d.last,
+    first_en: d.firstEn ?? '',
+    last_en: d.lastEn ?? '',
     tel: phone(d.tel),
     email: d.email,
     father: d.father,
@@ -158,7 +160,8 @@ function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
     city: d.city,
     address: d.address,
     postal: d.postal,
-    em_name: d.emName,
+    em_first: d.emFirst ?? '',
+    em_last: d.emLast ?? '',
     em_rel: d.emRel,
     em_tel: phone(d.emTel),
     insurer: d.insurer,

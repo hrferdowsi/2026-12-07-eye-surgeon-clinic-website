@@ -2344,6 +2344,42 @@ dialog .ask__form {
     outline-color: Highlight;
   }
 }
+/* (cr-11-T48, DS-116) The Patients page: the field, its button and the tick on one row from 40rem. */
+.filters--lookup {
+  margin-block: 12px 28px;
+}
+/* A patient found: the name and its marks, then the facts beside them from 64rem. */
+.row.row--find {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* (cr-11-T48) A record's form: two fields side by side leave a phone its one row (DS-158). */
+.new-record,
+.rec-edit > .form {
+  max-width: 44rem;
+}
+/* Its legend takes no margin of its own, as the label beside it does (parts.css .pairs). */
+@media (min-width: 40rem) {
+  .pairs > .tel3:nth-child(n + 3) {
+    margin-block-start: 12px;
+  }
+}
+.new-head h1 {
+  font-size: 1.375rem;
+}
+.filters--lookup > .combo {
+  flex: 1 1 100%;
+  max-width: none;
+}
+@media (min-width: 40rem) {
+  .filters--lookup > .combo {
+    flex: 1 1 22rem;
+    max-width: 36rem;
+  }
+  .filters--lookup > .choice {
+    flex: 0 1 auto;
+    min-height: 48px;
+  }
+}
 /* The gallery's board of answers: the box in the page, not over it. */
 .combo__still {
   max-width: 26rem;
