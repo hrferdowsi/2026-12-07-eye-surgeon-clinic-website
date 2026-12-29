@@ -21,6 +21,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { SWITCH_NAME_AR } from './ar.js'
 import { fixtureMobile, handBackRequestPlace } from './cr11-support.js'
 import { shippedConfig } from './cr4-scratch.js'
 import { must } from './cr2-support.js'
@@ -252,7 +253,7 @@ test('BA-28, BA-137: a language chosen in the list is shown at / after the brows
 }) => {
   for (const [name, lang, country] of [
     ['فارسی', 'fa', 'DE'],
-    ['العربية', 'ar', 'IR'],
+    [SWITCH_NAME_AR, 'ar', 'IR'],
     ['English', 'en', 'IR'],
   ] as const) {
     const first = await device(browser, { country })

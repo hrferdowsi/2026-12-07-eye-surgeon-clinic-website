@@ -10,6 +10,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { stringify } from 'yaml'
 import { WCAG_TAGS } from '../web/e2e/support/page-check.js'
 import { ROOT, shippedConfig, text, type Tree } from './cr4-scratch.js'
+import { ABOUT_AR, ABOUT_GONE_AR } from './ar.js'
 import { allSitemapPaths } from './cr3-support.js'
 import { must } from './cr2-support.js'
 
@@ -47,12 +48,7 @@ const WORDS: Record<
     medicine: (n) => `more than ${n} years of experience in medicine`,
     family: 'family',
   },
-  ar: {
-    surgeon: 'جرّاح عيون',
-    university: 'جامعة الشهيد بهشتي للعلوم الطبية',
-    medicine: (n) => `أكثر من ${n} عامًا من الخبرة في الطب`,
-    family: 'عائلت',
-  },
+  ar: ABOUT_AR,
   tg: {
     surgeon: 'ҷарроҳи чашм',
     university: 'Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ',
@@ -64,7 +60,7 @@ const WORDS: Record<
 const GONE: Record<Lang, string[]> = {
   fa: ['کجا بیمار می‌بیند', 'چه چیزهایی را جراحی می‌کند', 'یکی از شهرستان‌های استان اصفهان'],
   en: ['Where he sees patients', 'Operations he performs', 'county hospital'],
-  ar: ['أين يستقبل المرضى'],
+  ar: ABOUT_GONE_AR,
   tg: ['Беморонро дар куҷо қабул мекунад'],
 }
 const PRAISE =
