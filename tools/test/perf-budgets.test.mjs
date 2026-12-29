@@ -116,6 +116,13 @@ test('the largest page of each content kind, and every type and language in the 
       new Set(Object.keys(TYPES)),
     )
     assert.equal(new Set(list.map((p) => p.key)).size, list.length, 'keys are unique')
+    // (cr-11-T149) The phone booking form, judged as a portal page: 9 000 bytes of scripts.
+    for (const lang of ['fa', 'en']) {
+      const form = list.find((p) => p.key === `staff phone booking ${lang}`)
+      assert.equal(form?.type, 'portal')
+      assert.match(form.path, /\/staff\/bookings\/new\/2026-12-16\/1900\/$/)
+      assert.equal(limitsFor(form.type, lang).scripts, 9000)
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
