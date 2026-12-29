@@ -100,12 +100,14 @@ export async function deleteClosure(
   db: D1Database,
   id: number,
   after: readonly D1PreparedStatement[] = [],
+  before: readonly D1PreparedStatement[] = [],
 ): Promise<boolean> {
-  const [result] = await db.batch([
+  const results = await db.batch([
+    ...before,
     db.prepare('DELETE FROM closure WHERE id = ?1').bind(id),
     ...after,
   ])
-  return result?.meta.changes === 1
+  return results[before.length]?.meta.changes === 1
 }
 
 export interface DayClosureRow extends ClosureRow {
@@ -132,19 +134,112 @@ export function closuresStartingStatement(
 }
 
 /** (cr-11-T108, Q21) A run: one closure for each day, in one statement. With `ownLogin` (a
- *  doctor), only for the calendar that login holds. */
+ *  doctor), only for the calendar that login holds. (cr-11-T112, Q22) With `noVisits`, the
+ *  question was not answered: nothing is written when a booked visit stands inside. */
 export function insertRunStatement(
   db: D1Database,
   spans: readonly Span[],
   row: Pick<NewClosure, 'note' | 'created_by' | 'created_at'> & { doctor_id: number | null },
   ownLogin: number | null,
+  noVisits: { from: number; to: number } | null,
 ): D1PreparedStatement {
   return db
     .prepare(
       `INSERT INTO closure (starts_at, ends_at, note, created_by, created_at, doctor_id)
        SELECT json_extract(j.value, '$.starts_at'), json_extract(j.value, '$.ends_at'),
          ?2, ?3, ?4, ?5 FROM json_each(?1) j
-       WHERE ?6 IS NULL OR EXISTS (SELECT 1 FROM doctor WHERE id = ?5 AND login_id = ?6)`,
+       WHERE (?6 IS NULL OR EXISTS (SELECT 1 FROM doctor WHERE id = ?5 AND login_id = ?6))
+         AND (?7 IS NULL OR NOT EXISTS (SELECT 1 FROM booking b
+           WHERE b.status = 'booked' AND b.starts_at >= ?7 AND b.starts_at < ?8
+             AND (?5 IS NULL OR b.doctor_id = ?5)
+             AND EXISTS (SELECT 1 FROM json_each(?1) k
+               WHERE b.starts_at < json_extract(k.value, '$.ends_at')
+                 AND b.ends_at > json_extract(k.value, '$.starts_at'))))`,
     )
-    .bind(JSON.stringify(spans), row.note, row.created_by, row.created_at, row.doctor_id, ownLogin)
+    .bind(
+      JSON.stringify(spans),
+      row.note,
+      row.created_by,
+      row.created_at,
+      row.doctor_id,
+      ownLogin,
+      noVisits?.from ?? null,
+      noVisits?.to ?? null,
+    )
+}
+
+/** The closures that lie over `booking`'s time. A closure lies within one Tehran day, so the
+ *  lower bound lets closure_starts seek. */
+const OVER_BOOKING = `c.starts_at >= booking.starts_at - 86400 AND c.starts_at < booking.ends_at
+  AND c.ends_at > booking.starts_at`
+
+/** (cr-11-T112, Q22) "These visits cannot take place": every booked visit not yet arrived inside
+ *  the run just written (the same author, moment and calendar) is marked with the closure of its
+ *  day. For the batch of insertRunStatement, so a visit booked meanwhile is among them. `from` is
+ *  the earliest a visit reaching into the run can start, `to` the end of the run. */
+export function markVisitsStatement(
+  db: D1Database,
+  run: { created_at: number; created_by: number | null; doctor_id: number | null },
+  from: number,
+  to: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET closure_id = (SELECT c.id FROM closure c WHERE ${OVER_BOOKING}
+         AND c.created_at = ?1 AND c.created_by IS ?2 AND c.doctor_id IS ?3
+         ORDER BY c.starts_at, c.id LIMIT 1)
+       WHERE status = 'booked' AND visit_state IS NULL AND closure_id IS NULL
+         AND starts_at >= ?4 AND starts_at < ?5 AND (?3 IS NULL OR doctor_id = ?3)`,
+    )
+    .bind(run.created_at, run.created_by, run.doctor_id, from, to)
+}
+
+/** (cr-11-T112, Q22) The marks of a closure that is about to go pass to another one over the same
+ *  visit, of the office or of its doctor; with none, the mark goes. For one batch, before the
+ *  delete. */
+export function passMarksStatement(db: D1Database, closureId: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET closure_id = (SELECT c.id FROM closure c WHERE ${OVER_BOOKING}
+         AND c.id <> ?1 AND (c.doctor_id IS NULL OR c.doctor_id = booking.doctor_id)
+         ORDER BY c.starts_at, c.id LIMIT 1)
+       WHERE closure_id = ?1`,
+    )
+    .bind(closureId)
+}
+
+/** A mark counts while the visit is booked and the patient has not arrived. */
+const MARKED = `closure_id IS NOT NULL AND status = 'booked' AND visit_state IS NULL`
+
+export interface MarkRow {
+  id: number
+  closure_id: number
+}
+
+/** Every marked visit, read on booking_closure. */
+export const marksStatement = (db: D1Database): D1PreparedStatement =>
+  db.prepare(`SELECT id, closure_id FROM booking WHERE ${MARKED}`)
+
+/** How many marked visits start at or after `from`, and the start of the first. */
+export async function marksFrom(
+  db: D1Database,
+  from: number,
+): Promise<{ n: number; first: number | null }> {
+  const row = await first<{ n: number; first: number | null }>(
+    db,
+    `SELECT count(*) AS n, min(starts_at) AS first FROM booking
+     WHERE ${MARKED} AND starts_at >= ?1`,
+    from,
+  )
+  return row ?? { n: 0, first: null }
+}
+
+/** (cr-11-T112) Whether this booking's time must change. */
+export async function bookingMustChange(db: D1Database, id: number): Promise<boolean> {
+  const row = await first<{ found: number }>(
+    db,
+    `SELECT EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND ${MARKED}) AS found`,
+    id,
+  )
+  return row?.found === 1
 }
