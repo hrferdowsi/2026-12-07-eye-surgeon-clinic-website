@@ -4,7 +4,6 @@
 // `erase` mark of /{plang}/staff/admin-requests/). The batch itself is erase.test.ts. Test data
 // only: names marked Sample, example.com emails, 0912 000 00xx phones.
 import type {
-  AdminAuditVM,
   AdminEraseVM,
   AdminSealedRecordVM,
   AdminSealedVM,
@@ -166,10 +165,9 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
     expect((await admin.get(erasePath(patient))).statusCode).toBe(404)
     expect((await admin.get(`/staff/patients/${String(patient)}/details/`)).statusCode).toBe(404)
 
-    await admin.get('/staff/admin/audit/')
-    const lines = model(admin.calls, 'admin.audit') as AdminAuditVM
-    expect(lines.rows.filter((l) => l.action === 'patient_erase').map((l) => l.fields)).toEqual([
-      ['asked_by=desk'],
+    // How it was asked is kept with the deletion.
+    expect(await rows(admin.db, 'SELECT asked_by FROM patient_erasure')).toEqual([
+      { asked_by: 'desk' },
     ])
   })
 })
