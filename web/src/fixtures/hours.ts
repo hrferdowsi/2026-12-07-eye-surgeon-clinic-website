@@ -8,6 +8,7 @@ import {
   type StaffHoursVM,
   type StaffRef,
 } from '@clinic/shared/core'
+import { dayStates } from './days.js'
 import { portalChrome } from './portal.js'
 import type { PortalStaffState } from './staff.js'
 
@@ -123,5 +124,7 @@ export function hoursStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): Porta
         errors: [{ field: 'slot_minutes', code: 'invalid' }],
       },
     }),
+    // (cr-11-T126, cr-11-T127) the working days and their two forms
+    ...dayStates(lang, dr1, opt),
   ]
 }
