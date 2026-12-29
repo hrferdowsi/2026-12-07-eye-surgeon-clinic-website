@@ -108,7 +108,7 @@ describe('cr-11-T77: what finds a record (BA-124)', () => {
       '0012345679',
       'P9988776',
       'marker@example.com',
-      '8888',
+      '4321',
       '8888 4321',
       // A merged number finds the kept record.
       '3234567',
