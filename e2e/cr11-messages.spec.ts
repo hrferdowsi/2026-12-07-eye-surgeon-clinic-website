@@ -1,6 +1,8 @@
 // (cr-11-T60) The messages as a messaging app (R102, BA-109; BA-69, R75 to R77) as each role, and
 // BA-107 on every portal page type at 360, 768, 1024 and 1280 px in Persian and English. Every
-// test makes the logins, records, bookings and messages it changes.
+// test makes the logins, records, bookings and messages it changes. No test here makes a doctor's
+// login: every one adds a calendar, and past 100 calendars the booking pages fail (bug
+// cr-11-T60-regression-1), so "the doctor" is the seeded one and the others are assistants.
 //
 // The server's clock stands still, so "newest first" needs times set in the database: a test puts
 // its own lines a few seconds after the server's now, which also keeps them on the list's first
@@ -14,6 +16,7 @@ import {
   SEEDED,
   SEED_PASSWORD,
   assistant,
+  doctor,
   freeSlot,
   loginIdOf,
   newPatient,
@@ -114,13 +117,20 @@ async function replyFrom(patient: { actor: Actor; id: number }, seconds: number)
   return text
 }
 
+/** The seeded doctor, signed in. */
+const seededDoctor = async () => ({
+  email: SEEDED.doctor,
+  password: SEED_PASSWORD,
+  actor: await doctor(),
+})
+
 /** A doctor's own inbox: two threads with an assistant and one patient's reply between them in
  *  time, and a thread between two others that the doctor must not see. */
 async function inbox() {
   const [desk, doc, other] = await Promise.all([
     newStaff('assistant'),
-    newStaff('doctor'),
-    newStaff('doctor'),
+    seededDoctor(),
+    newStaff('assistant'),
   ])
   const front = await assistant()
   const patient = await patientWithLogin(front)
@@ -250,9 +260,9 @@ for (const lang of LANGS) {
     }) => {
       const front = await assistant()
       const [me, one, two] = await Promise.all([
-        newStaff(role),
-        newStaff('doctor'),
-        newStaff('doctor'),
+        role === 'doctor' ? seededDoctor() : newStaff('assistant'),
+        newStaff('assistant'),
+        newStaff('assistant'),
       ])
       const patient = await newPatient(front)
       const hidden = await threadFrom(one.actor, String(loginIdOf(two.email)), 50, patient.id)
@@ -294,7 +304,7 @@ for (const lang of LANGS) {
   test(`BA-109, R75 (${lang}), assistant: a message's menu gives edit, earlier versions and withdraw by keyboard; another's message has no menu`, async ({
     browser,
   }) => {
-    const [me, doc] = await Promise.all([newStaff('assistant'), newStaff('doctor')])
+    const [me, doc] = await Promise.all([newStaff('assistant'), newStaff('assistant')])
     const mine = await threadFrom(me.actor, String(loginIdOf(doc.email)), 60)
     const theirs = `Answer ${word()}`
     expect(
@@ -349,12 +359,12 @@ for (const lang of LANGS) {
   test(`BA-109, R102 (${lang}), patient: with one record the conversation is there at once, with its reply box and no list`, async ({
     browser,
   }) => {
-    const [front, doc] = await Promise.all([assistant(), newStaff('doctor')])
+    const [front, doc] = await Promise.all([assistant(), doctor()])
     const patient = await patientWithLogin(front)
     const asked = `Question ${word()}`
     expect(
       (
-        await doc.actor.post(`/en/staff/patients/${String(patient.id)}/talk/`, {
+        await doc.post(`/en/staff/patients/${String(patient.id)}/talk/`, {
           text: asked,
           question: 'yes',
         })
@@ -378,7 +388,7 @@ for (const lang of LANGS) {
       await expect(page).toHaveURL(`${BASE}${w.prefix}/portal/`)
       await context.close()
     }
-    await Promise.all([front.close(), doc.actor.close(), patient.actor.close()])
+    await Promise.all([front.close(), doc.close(), patient.actor.close()])
   })
 }
 
@@ -445,7 +455,7 @@ test('BA-107: the check of buttons, links, plain text and the header can fail', 
 
 /** A record with a booking, a note, a message about it and a line of its conversation. */
 async function filled() {
-  const [front, doc] = await Promise.all([assistant(), newStaff('doctor')])
+  const [front, doc] = await Promise.all([assistant(), seededDoctor()])
   const patient = await patientWithLogin(front)
   const booking = await officeBooking()
   expect(
