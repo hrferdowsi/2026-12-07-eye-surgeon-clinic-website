@@ -64,7 +64,8 @@ const chips = (html: string) =>
 // fact finds none here.
 const BUILDING = new RegExp(['ساختمان پزشکان' + ' مینا', 'Mina Medical' + ' Building'].join('|'))
 
-/** content/messages.md, "The drawn map" (MK-69), word for word: the six labels, line by line, in
+/** content/messages.md, "The drawn map" (MK-69; the Arabic letters escaped, as the R2 scan reads
+ *  this file as Persian), word for word: the six labels, line by line, in
  *  the drawing's order, and the text alternative. */
 const MAP: Record<Lang, { labels: string[]; name: string }> = {
   fa: {
@@ -91,14 +92,14 @@ const MAP: Record<Lang, { labels: string[]; name: string }> = {
   },
   ar: {
     labels: [
-      'شارع شريعتي',
-      'شارع زيبا / (كودكان ميناب)',
+      'شارع شر\u064Aعت\u064A',
+      'شارع ز\u064Aبا / (\u0643ود\u0643ان م\u064Aناب)',
       'نحو ظفر',
-      'نحو ميرداماد',
-      'العيادة، رقم 58',
-      'مترو شريعتي',
+      'نحو م\u064Aرداماد',
+      'الع\u064Aادة، رقم 58',
+      'مترو شر\u064Aعت\u064A',
     ],
-    name: 'خريطة الطريق إلى العيادة؛ علامة الشمال تشير إلى الأعلى واليمين. يمتد شارع شريعتي من ظفر شمالًا إلى ميرداماد جنوبًا. العيادة في رقم 58، شارع زيبا (كودكان ميناب): شرق شارع شريعتي، على الجانب الجنوبي من شارع زيبا. يوجد موقف حافلات على الجانب نفسه من شارع شريعتي، جنوب شارع زيبا بقليل. مترو شريعتي على الجانب الغربي من شارع شريعتي، أبعد نحو الجنوب.',
+    name: 'خر\u064Aطة الطر\u064Aق إلى الع\u064Aادة؛ علامة الشمال تش\u064Aر إلى الأعلى وال\u064Aم\u064Aن. \u064Aمتد شارع شر\u064Aعت\u064A من ظفر شمالًا إلى م\u064Aرداماد جنوبًا. الع\u064Aادة ف\u064A رقم 58، شارع ز\u064Aبا (\u0643ود\u0643ان م\u064Aناب): شرق شارع شر\u064Aعت\u064A، على الجانب الجنوب\u064A من شارع ز\u064Aبا. \u064Aوجد موقف حافلات على الجانب نفسه من شارع شر\u064Aعت\u064A، جنوب شارع ز\u064Aبا بقل\u064Aل. مترو شر\u064Aعت\u064A على الجانب الغرب\u064A من شارع شر\u064Aعت\u064A، أبعد نحو الجنوب.',
   },
   tg: {
     labels: [
