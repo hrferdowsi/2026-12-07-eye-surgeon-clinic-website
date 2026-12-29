@@ -132,8 +132,10 @@ export function layoutFaults(page: Page): Promise<string[]> {
     }
     for (const el of document.querySelectorAll('[role=button]:not(button), [onclick]'))
       if (shown(el)) faults.push(`something else that acts as a button: ${named(el)}`)
+    // A button that sends a form is what changes data. A field's own control (clear the field) is
+    // a button that sends nothing.
     for (const b of document.querySelectorAll('button')) {
-      if (!shown(b)) continue
+      if (!shown(b) || b.type !== 'submit') continue
       const s = getComputedStyle(b)
       const edge = ['Top', 'Bottom'].some(
         (side) =>

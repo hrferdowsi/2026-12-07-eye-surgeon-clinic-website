@@ -2,9 +2,10 @@
 // BA-107 on every portal page type at 360, 768, 1024 and 1280 px in Persian and English. Every
 // test makes the logins, records, bookings and messages it changes.
 //
-// The server's clock stands still, so "newest first" needs times set in the database: each test
-// puts its own lines a few seconds after the server's now, which also keeps them on the list's
-// first page whatever the other tests have written.
+// The server's clock stands still, so "newest first" needs times set in the database: a test puts
+// its own lines a few seconds after the server's now, which also keeps them on the list's first
+// page whatever the other tests have written, and moves them a day back when it ends, so that they
+// push nobody else's off it.
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import {
@@ -65,7 +66,22 @@ async function signedIn(
   return { context, page }
 }
 
-/** A staff message sent by `from`, `seconds` after now; gives the thread's id. */
+/** The threads and records whose lines this test dated after now. */
+const threads: number[] = []
+const talks: number[] = []
+test.afterEach(() => {
+  const back = String(NOW - 86_400)
+  for (const id of threads.splice(0))
+    sql(
+      `UPDATE staff_message SET created_at = ${back} WHERE coalesce(thread_id, id) = ${String(id)}`,
+    )
+  for (const id of talks.splice(0)) {
+    sql(`UPDATE patient_message SET created_at = ${back} WHERE patient_id = ${String(id)}`)
+    sql(`UPDATE patient SET last_message_at = ${back} WHERE id = ${String(id)}`)
+  }
+})
+
+/** A staff message sent by `from`, `seconds` after now (0: as sent); gives the thread's id. */
 async function threadFrom(from: Actor, to: string, seconds: number, patient?: number) {
   const text = `Note ${word()}`
   const sent = await from.post('/en/staff/messages/', {
@@ -77,7 +93,10 @@ async function threadFrom(from: Actor, to: string, seconds: number, patient?: nu
   const id = Number(
     must(sql(`SELECT id FROM staff_message WHERE text = ${q(text)}`)[0], 'the message').id,
   )
-  sql(`UPDATE staff_message SET created_at = ${String(NOW + seconds)} WHERE id = ${String(id)}`)
+  if (seconds > 0) {
+    sql(`UPDATE staff_message SET created_at = ${String(NOW + seconds)} WHERE id = ${String(id)}`)
+    threads.push(id)
+  }
   return { id, text }
 }
 
@@ -86,9 +105,12 @@ async function replyFrom(patient: { actor: Actor; id: number }, seconds: number)
   const text = `Reply ${word()}`
   const sent = await patient.actor.post('/en/portal/record/reply/', { text })
   expect(sent.status(), 'the reply is sent').toBe(303)
-  const at = String(NOW + seconds)
-  sql(`UPDATE patient_message SET created_at = ${at} WHERE text = ${q(text)}`)
-  sql(`UPDATE patient SET last_message_at = ${at} WHERE id = ${String(patient.id)}`)
+  if (seconds > 0) {
+    const at = String(NOW + seconds)
+    sql(`UPDATE patient_message SET created_at = ${at} WHERE text = ${q(text)}`)
+    sql(`UPDATE patient SET last_message_at = ${at} WHERE id = ${String(patient.id)}`)
+    talks.push(patient.id)
+  }
   return text
 }
 
@@ -379,6 +401,11 @@ async function holds(page: Page, path: string, followed = new Set<string>()) {
     const there = await page.request.get(href)
     expect.soft(there.status(), `${path}: the link to ${href}`).toBeLessThan(400)
   }
+  await drawnHolds(page, path)
+}
+
+/** The same for the page as it stands, one that a form's answer drew included. */
+async function drawnHolds(page: Page, path: string) {
   for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 800 })
     await settled(page)
@@ -395,6 +422,27 @@ async function holds(page: Page, path: string, followed = new Set<string>()) {
   }
 }
 
+test('BA-107: the check of buttons, links, plain text and the header can fail', async ({
+  page,
+}) => {
+  await page.setContent(`<header><input type="search"><button style="border:1px solid">Search</button></header>
+    <main><a>Nowhere</a><button style="border:0;background:none">Save</button>
+    <p style="text-decoration:underline">Plain</p><span style="cursor:pointer">Press</span>
+    <div onclick="1">Acts</div><form method="post" action="/x/"><input name="a"></form></main>`)
+  const found = (await layoutFaults(page)).join('\n')
+  for (const fault of [
+    'a link that leads nowhere',
+    'something else that acts as a button',
+    'a button not drawn as one: button "Save"',
+    'plain text underlined',
+    'plain text with a pointer',
+    'a form with no button to send it',
+    'a field in the header',
+    'a search control in the header',
+  ])
+    expect(found).toContain(fault)
+})
+
 /** A record with a booking, a note, a message about it and a line of its conversation. */
 async function filled() {
   const [front, doc] = await Promise.all([assistant(), newStaff('doctor')])
@@ -407,15 +455,22 @@ async function filled() {
       })
     ).status(),
   ).toBe(303)
+  const noted = word()
   expect(
     (
-      await doc.actor.post(`/en/staff/patients/${String(patient.id)}/care/`, { text: word() })
+      await doc.actor.post(`/en/staff/patients/${String(patient.id)}/care/`, { text: noted })
     ).status(),
   ).toBe(303)
-  const thread = await threadFrom(front, String(loginIdOf(doc.email)), 1, patient.id)
-  await replyFrom(patient, 2)
+  const note = Number(must(sql(`SELECT id FROM note WHERE text = ${q(noted)}`)[0], 'the note').id)
+  const thread = await threadFrom(front, String(loginIdOf(doc.email)), 0, patient.id)
+  for (const [actor, path] of [
+    [doc.actor, `/en/staff/notes/${String(note)}/edit/`],
+    [front, `/en/staff/messages/${String(thread.id)}/edit/`],
+  ] as const)
+    expect((await actor.post(path, { text: word() })).status(), path).toBe(303)
+  await replyFrom(patient, 0)
   const close = () => Promise.all([front, doc.actor, patient.actor].map((a) => a.close()))
-  return { front, doc, patient, booking, thread, close }
+  return { front, doc, patient, booking, note, thread, close }
 }
 
 type Filled = Awaited<ReturnType<typeof filled>>
@@ -439,6 +494,8 @@ const STAFF_PAGES: Record<string, (f: Filled) => string[] | Promise<string[]>> =
     '/staff/messages/patients/',
     `/staff/messages/${String(f.thread.id)}/`,
     `/staff/messages/patient/${String(f.patient.id)}/`,
+    `/staff/messages/${String(f.thread.id)}/versions/`,
+    `/staff/notes/${String(f.note)}/versions/`,
   ],
   'a record and its sections': (f) => [
     '/staff/patients/new/',
@@ -559,6 +616,7 @@ for (const lang of LANGS) {
     await expect(main.getByRole('link').filter({ hasText: patient.last })).toBeVisible()
     await expect(main.getByRole('checkbox', { name: en ? /archived/i : /بایگانی/ })).toBeVisible()
     expect(page.url(), 'nothing typed in the address').not.toContain(patient.last)
+    await drawnHolds(page, 'the Patients page with a result')
     await context.close()
   })
 }
