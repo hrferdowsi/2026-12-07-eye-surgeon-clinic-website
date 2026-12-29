@@ -58,7 +58,10 @@ const searchBox = (page: Page) => page.locator('input[name="q"]').first()
 
 async function search(page: Page, term: string) {
   await searchBox(page).fill(term)
+  // The page may already be at /staff/find/, so wait for the answer to the search itself.
+  const answered = page.waitForResponse((r) => r.request().method() === 'POST')
   await searchBox(page).press('Enter')
+  await answered
   await expect(page).toHaveURL(/\/staff\/find\/$/)
 }
 
@@ -133,7 +136,7 @@ for (const { prefix, lang } of LANGS) {
     await desk.close()
     sql(`UPDATE patient SET birth_date = '1988-04-02' WHERE id = ${String(p.id)}`)
     const year = lang === 'fa' ? faDigits('1367') : '1988'
-    await page.goto(`${prefix}/staff/day/`)
+    await page.goto(`${prefix}/staff/find/`)
     await search(page, p.last)
     await expect(page.getByRole('main')).toContainText(year)
     await page.goto(`${prefix}/staff/patients/new/`)
@@ -151,7 +154,7 @@ for (const { prefix, lang } of LANGS) {
     page,
   }) => {
     await deskOnScreen(page, prefix)
-    await page.goto(`${prefix}/staff/day/`)
+    await page.goto(`${prefix}/staff/find/`)
     await search(page, word())
     const heading = page.getByRole('heading', { level: 1 })
     await expect(heading).toHaveText(lang === 'en' ? 'Patients' : 'بیماران')
@@ -191,14 +194,14 @@ for (const view of VIEWS) {
     await context.close()
   })
 
-  test(`cr-8-sit3-accessibility-4, ${view.name}: the "Back" link on the English new-record page is at least 24 by 24 px`, async ({
+  test(`cr-8-sit3-accessibility-4, ${view.name}: the back link on the English new-record page is at least 24 by 24 px`, async ({
     page,
   }) => {
     await page.setViewportSize(view.viewport)
     await deskOnScreen(page, '/en')
     await page.goto('/en/staff/patients/new/')
     const box = must(
-      await page.getByRole('main').getByRole('link', { name: 'Back' }).boundingBox(),
+      await page.getByRole('main').getByRole('link', { name: 'Home' }).boundingBox(),
       'the link',
     )
     expect(box.height).toBeGreaterThanOrEqual(24)

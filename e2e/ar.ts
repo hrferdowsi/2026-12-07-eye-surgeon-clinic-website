@@ -49,3 +49,12 @@ export const OLD_DESCRIPTIONS_AR = [
 
 // cr-5: the Arabic alt text of the earlier theatre print, retired with it (MK-30). Kept here because tools/scan.mjs (R2) exempts this file.
 export const RETIRED_THEATRE_ALT_AR = 'بثوب الجراحة والكمامة، أثناء عملية'
+
+// cr-11: the words the about page's spec looks for.
+export const ABOUT_AR = {
+  surgeon: 'جرّاح عيون',
+  university: 'جامعة الشهيد بهشتي للعلوم الطبية',
+  medicine: (n: string) => `أكثر من ${n} عامًا من الخبرة في الطب`,
+  family: 'عائلت',
+}
+export const ABOUT_GONE_AR = ['أين يستقبل المرضى']

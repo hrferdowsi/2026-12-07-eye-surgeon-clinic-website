@@ -72,6 +72,7 @@ for (const view of VIEWS) {
     await page.goto(`/en/staff/patients/${String(p.id)}/`)
     await expect(page.getByRole('main')).toContainText(shown)
     handBackSearches()
+    await page.goto('/en/staff/find/')
     await page.getByRole('searchbox').first().fill(p.last)
     await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
     await expect(

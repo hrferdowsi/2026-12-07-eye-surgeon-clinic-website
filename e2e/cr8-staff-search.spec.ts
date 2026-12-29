@@ -38,11 +38,11 @@ async function open(page: Page, user = SEEDED.assistant) {
   await expect(page).toHaveURL(/\/en\/staff\/$/)
 }
 
-/** Searches from the field under the sections; with `archived`, then ticks the results page's box
+/** Searches from the field of the Patients page; with `archived`, then ticks the results page's box
  *  and searches again. */
 async function search(page: Page, term: string, archived = false) {
   handBackSearches()
-  await page.goto('/en/staff/day/')
+  await page.goto('/en/staff/find/')
   await page.getByRole('searchbox', { name: LABEL }).fill(term)
   await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
   await expect(page).toHaveURL(/\/en\/staff\/find\/$/)
@@ -110,20 +110,6 @@ for (const view of VIEWS) {
     expect(await sideways(page)).toBe(0)
   })
 }
-
-test('BA-54, DS-61: the search under the sections of the day list finds the patient without the term in the address', async ({
-  page,
-}) => {
-  const desk = await assistant()
-  const p = await newPatient(desk)
-  await desk.close()
-  await open(page)
-  handBackSearches()
-  await page.getByRole('searchbox', { name: LABEL }).fill(p.last)
-  await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
-  await expect(found(page, p.last)).toBeVisible()
-  expect(page.url()).not.toContain(p.last)
-})
 
 test('BA-54, DS-61: an archived record appears only with "Include archived records", marked archived', async ({
   page,

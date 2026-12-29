@@ -6,6 +6,7 @@ import type { Browser, Locator, Page } from '@playwright/test'
 import { ownClient } from './cr2-support.js'
 import { expect, test, WORKER_TARGET, type Account, type Clinic } from './cr7-support.js'
 import { fillName } from './names.js'
+import { signOutFromMenu } from './profile-menu.js'
 
 const SIZES = [
   { name: 'phone 360', viewport: { width: 360, height: 740 }, n: 0 },
@@ -176,7 +177,7 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'ورود', exact: true }).click()
       await expect(page).toHaveURL(SIGN_IN.home)
       await expect(page.getByRole('navigation', { name: 'بخش‌های صفحهٔ کارکنان' })).toBeVisible()
-      await page.getByRole('button', { name: 'خروج' }).click()
+      await signOutFromMenu(page, 'خروج')
       await expect(page).toHaveURL(SIGN_IN.at)
       await page.goto('/staff/day/')
       await expect(page).toHaveURL(SIGN_IN.at)
@@ -220,6 +221,7 @@ for (const size of SIZES) {
       await act(page, row(page, name).getByRole('button', { name: 'تأیید' }))
       await expect(row(page, name)).toContainText('تأیید شده')
 
+      await page.goto('/staff/find/')
       await page.getByRole('searchbox', { name: SIGN_IN.find }).fill(reference)
       await page.getByRole('button', { name: 'یافتن', exact: true }).click()
       await expect(page).toHaveURL(/\/staff\/find\/$/)
