@@ -43,7 +43,7 @@ const options = (html: string) =>
 it('cr-11-T148: a build that asks for no states writes and names none', () => {
   // The build of every state has its own check (cr-11-states.test.ts).
   expect(existsSync(join(builds.sample.dir, 'public', '_state'))).toBe(false)
-  expect(Object.values(builds.sample.result.manifest.states).flat()).toEqual([])
+  expect(builds.sample.result.manifest.states).toEqual({ fa: [], en: [], ar: [], tg: [] })
 })
 
 describe('the page for patients abroad', () => {
