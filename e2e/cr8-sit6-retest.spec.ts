@@ -294,7 +294,8 @@ for (const acting of [false, true]) {
     expect(lines()).toMatchObject([{ action: 'request_edit', acting_admin: adminId }])
     const gone = await who.send(`/staff/requests/${String(r.id)}/delete/`, { csrf, confirm: 'yes' })
     expect(gone.status()).toBe(303)
-    expect(sql(`SELECT id FROM request WHERE id = ${String(r.id)}`)).toHaveLength(0)
+    // By name: another spec's next request may be given the deleted row's id.
+    expect(sql(`SELECT id FROM request WHERE name = ${q(r.name)}`)).toHaveLength(0)
     expect(lines().map((l) => l.action)).toEqual(
       expect.arrayContaining(['request_edit', 'request_delete']),
     )
