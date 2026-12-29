@@ -141,7 +141,7 @@ test('without desktop fonts: their names go, a stand-in of the asked width takes
 
 test('the widths are swept on a Mac, for a Persian or Arabic page on a phone only', () => {
   assert.equal(deviceWidths('fa', true, 'darwin').length, 7)
-  assert.equal(deviceWidths('ar', true, 'darwin').filter((w) => w.judged).length, 4)
+  assert.equal(deviceWidths('ar', true, 'darwin').filter((w) => w.judged).length, 3)
   for (const [lang, phone, platform] of [
     ['en', true, 'darwin'],
     ['fa', false, 'darwin'],

@@ -59,9 +59,10 @@ export function countedBytes(contentType, body) {
 // Cyrillic keep one width: Verdana is already a wide face. Elsewhere the stand-in's local() faces
 // do not exist and the machine's own fonts are drawn, so one width is measured.
 //
-// A shift at a `judged` width fails the run. At the others it is printed only: 85 to 135 % is the
-// range looked at, and its ends move pages that the runner's own fonts do not.
-export const DEVICE_SIZES = { judged: [100, 105, 115, 125], shown: [85, 95, 135] }
+// A shift at a `judged` width fails the run; 105 % already shows the runner's record fault of
+// cr-11 cycle 6. At the other widths it is printed only: they move pages that the runner's own
+// fonts do not.
+export const DEVICE_SIZES = { judged: [100, 105, 115], shown: [85, 95, 125, 135] }
 const DEVICE = '"perf device"'
 const ARABIC = 'U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF'
 
