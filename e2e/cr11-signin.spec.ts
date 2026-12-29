@@ -24,7 +24,7 @@ import {
   type StaffRole,
 } from './cr8-support.js'
 import { sendBooking, stored, textOf } from './cr11-support.js'
-import { signOutFromMenu } from './profile-menu.js'
+import { signOutFromMenu } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {

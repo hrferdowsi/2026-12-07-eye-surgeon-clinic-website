@@ -30,7 +30,7 @@ import {
   word,
   settled,
 } from './cr8-support.js'
-import { openVisit } from './visits-list.js'
+import { openVisit, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
@@ -163,7 +163,9 @@ for (const view of VIEWS) {
     browser,
   }) => {
     const from = await newStaff('assistant')
-    const to = await newStaff('doctor')
+    // An admin: "To" lists the first 100 active logins, admins first, and late in a full run the
+    // suite's own accounts push a newer doctor or assistant past that.
+    const to = await newStaff('admin')
     const a = await signedIn(browser, from.email, from.password, view.viewport)
     await a.page.goto('/en/staff/messages/')
     await a.page.locator('summary', { hasText: 'New message to a colleague' }).click()
@@ -463,7 +465,7 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: after a state button on todayâ€
       view.viewport,
     )
     await page.goto('/en/staff/day/')
-    const mine = page.getByRole('listitem').filter({ hasText: p.last })
+    const mine = visitRow(page, p.last)
     for (const label of ['Check in', 'Start examination', 'Seen']) {
       await openVisit(mine)
       await mine.getByRole('button', { name: label, exact: true }).click()

@@ -6,8 +6,7 @@ import type { Browser, Locator, Page } from '@playwright/test'
 import { ownClient } from './cr2-support.js'
 import { expect, test, WORKER_TARGET, type Account, type Clinic } from './cr7-support.js'
 import { fillName } from './names.js'
-import { signOutFromMenu } from './profile-menu.js'
-import { openTimes, openVisitMenu, visitRow } from './visits-list.js'
+import { openTimes, openVisitMenu, signOutFromMenu, visitRow } from './portal-page.js'
 
 const SIZES = [
   { name: 'phone 360', viewport: { width: 360, height: 740 }, n: 0 },
@@ -297,7 +296,9 @@ for (const size of SIZES) {
 
       const name = `نگه‌داشته ${size.n === 0 ? 'الف' : 'ب'}`
       await bookByPhone(page, date, later, name, phone(4))
-      // The form that closes hours is cr-11-T127's: until then it is sent as that form will.
+      // The form that closes hours is cr-11-T127's, and the pages it answers with are not built:
+      // until then it is sent as that form will, and its effect is read on the day list, which is
+      // where the visit inside must stay, to be cancelled by a person.
       const closed = await page.request.post('/staff/closures/', {
         headers: { Origin: clinic.base },
         form: {
@@ -312,7 +313,11 @@ for (const size of SIZES) {
       expect(closed.status()).toBe(303)
       expect(await offered(visitor, date, size.n === 0 ? '16:45' : '18:45')).toBe(false)
       await page.goto(`/staff/day/${date}/`)
+      await expect(row(page, name)).toContainText(fa(later))
       await expect(row(page, name)).not.toContainText('لغو شده')
+      await expect(row(page, fa(size.n === 0 ? '16:45' : '18:45'))).toContainText('بسته')
+      await openVisitMenu(row(page, name))
+      await expect(row(page, name).getByRole('link', { name: 'لغو' })).toBeVisible()
       await visitor.context().close()
     })
 

@@ -32,7 +32,7 @@ import {
   type Booking,
 } from './cr8-support.js'
 import { must } from './cr2-support.js'
-import { openTimes, openVisit, visitRow } from './visits-list.js'
+import { openTimes, openVisit, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -219,7 +219,7 @@ function seeded(key: string) {
 }
 
 const seededRow = (page: Page, b: { time: string; name: string }) =>
-  page.getByRole('listitem').filter({ hasText: b.time }).filter({ hasText: b.name })
+  visitRow(page, b.time).filter({ hasText: b.name })
 
 /** Who a seeded row names on the list of every doctor, where it is not Dr Ferdousi. */
 const OTHER_DOCTOR: Record<string, string> = {
@@ -257,9 +257,7 @@ for (const view of VIEWS) {
         hasText: OTHER_DOCTOR[key] ?? 'Dr Ahmadali Ferdousi',
       })
       await expect(row, key).toHaveCount(1)
-      await expect(row.locator('.tag').filter({ hasText: status, visible: true }), key).toHaveCount(
-        1,
-      )
+      await expect(row.getByText(status).filter({ visible: true }), key).toHaveCount(1)
       if (b.patient === null) {
         await expect(row.getByRole('link', { name: b.name }), key).toHaveCount(0)
         // A cancelled row carries no such mark in the mockup.
