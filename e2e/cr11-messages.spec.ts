@@ -72,7 +72,21 @@ async function signedIn(
 /** The threads and records whose lines this test dated after now. */
 const threads: number[] = []
 const talks: number[] = []
+/** The visits this test booked: the diary's first free times, which other specs' days are made of,
+ *  so they are moved to the past when the test ends. */
+const visits: number[] = []
+async function booked() {
+  const b = await officeBooking()
+  visits.push(b.id)
+  return b
+}
 test.afterEach(() => {
+  for (const id of visits.splice(0)) {
+    const at = Date.parse('2020-01-01T08:00:00+03:30') / 1000 + id
+    sql(
+      `UPDATE booking SET starts_at = ${String(at)}, ends_at = ${String(at + 1)} WHERE id = ${String(id)}`,
+    )
+  }
   const back = String(NOW - 86_400)
   for (const id of threads.splice(0))
     sql(
@@ -457,7 +471,7 @@ test('BA-107: the check of buttons, links, plain text and the header can fail', 
 async function filled() {
   const [front, doc] = await Promise.all([assistant(), seededDoctor()])
   const patient = await patientWithLogin(front)
-  const booking = await officeBooking()
+  const booking = await booked()
   expect(
     (
       await front.post(`/staff/bookings/${String(booking.id)}/link/`, {
@@ -517,7 +531,7 @@ const STAFF_PAGES: Record<string, (f: Filled) => string[] | Promise<string[]>> =
     const slot = freeSlot(await (await f.front.get('/booking/')).text())
     const [date = '', time = ''] = slot.split('T')
     // (Checking in is a POST: for a booking with no record it answers with the link page.)
-    const open = await officeBooking()
+    const open = await booked()
     return [
       `/staff/bookings/new/${date}/${time.replace(':', '')}/`,
       `/staff/bookings/${String(open.id)}/link/`,
