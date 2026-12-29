@@ -61,7 +61,8 @@ jobs:
   # The regression suite in e2e/ against the Cloudflare Worker, which Playwright starts itself with
   # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
   # remote Wrangler command). The Node server is frozen (D54), so this is the only run of the
-  # suite, in two halves. Needs no secret.
+  # suite, in two halves. Needs no secret. WebKit too: the language choice is checked in both
+  # engines (BA-136).
   e2e:
     timeout-minutes: 30
     strategy:
@@ -81,7 +82,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: web
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
