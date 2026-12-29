@@ -43,10 +43,12 @@ export function absolute(config: SiteConfig, path: string): string {
 /** The page itself in the structured data (seo-2, seo-3): `WebPage` on home, about and office,
  *  `MedicalWebPage` with the date the page shows on topic and article pages. */
 export interface PageNode {
-  type: 'WebPage' | 'MedicalWebPage'
+  type: 'WebPage' | 'MedicalWebPage' | readonly ['WebPage', 'FAQPage']
   name: string
   /** The front-matter `date` the page shows (YYYY-MM-DD); never the build time. */
   dateModified?: string | null
+  /** (cr-11-T51, MK-63) "Practical questions" only: the questions and answers the page shows. */
+  questions?: readonly { name: string; text: string }[]
 }
 
 /** (cr-9-3) An area of practice as a service: its configured id and its name in the page's
@@ -183,6 +185,15 @@ function pageNode(
     inLanguage: lang,
     about: { '@id': entityIds(config).doctor },
     ...(page.dateModified == null ? {} : { dateModified: page.dateModified }),
+    ...(page.questions === undefined
+      ? {}
+      : {
+          mainEntity: page.questions.map((q) => ({
+            '@type': 'Question',
+            name: q.name,
+            acceptedAnswer: { '@type': 'Answer', text: q.text },
+          })),
+        }),
   }
 }
 

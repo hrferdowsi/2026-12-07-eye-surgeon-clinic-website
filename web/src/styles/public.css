@@ -1037,6 +1037,64 @@ ul.facts > li > span {
   line-height: 1.7;
   color: var(--leaf-900);
 }
+/* (cr-11-29, DS-125) Practical questions: one disclosure each, a 52 px summary with a chevron. */
+.qa {
+  display: grid;
+  gap: 8px;
+}
+.qa details {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.qa summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 13px;
+  list-style: none;
+  cursor: pointer;
+}
+.qa summary::-webkit-details-marker {
+  display: none;
+}
+.qa h2 {
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+.qa summary .icon {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--action);
+  transition: transform 160ms var(--ease-out);
+}
+.qa details[open] > summary .icon {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .qa summary:hover {
+    background: var(--leaf-wash);
+  }
+}
+/* A link to a question lands on its answer: its question stays in view above it. */
+.qa details > div {
+  padding: 4px 16px 16px;
+  scroll-margin-top: 96px;
+}
+@media print {
+  .qa details::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+  .qa summary .icon {
+    display: none;
+  }
+}
 .visit {
   position: relative;
   overflow: hidden;

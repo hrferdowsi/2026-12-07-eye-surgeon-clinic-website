@@ -2,7 +2,7 @@
 // Body; R17): the text can never disagree with the configuration. An unset (class 3) value is
 // null, and the paragraph or list item holding it is left out (prune.ts).
 import type { Lang, SiteConfig } from '@clinic/shared/core'
-import { digits, hoursLine } from '../format.js'
+import { digits, formatPhone, formatPhoneIntl, hoursLine } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { coreLang } from '../i18n/langs.js'
 
@@ -67,4 +67,16 @@ export function tokenValue(name: TokenName, config: SiteConfig, lang: Lang): Tok
     case 'dushanbe_days':
       return config.dushanbe.days === null ? null : text(config.dushanbe.days[lang])
   }
+}
+
+/** A phone token as the page writes it. `formatPhone` already gives the international form on
+ *  English, Arabic and Tajik pages. */
+export function shownPhone(
+  value: TokenValue & { kind: 'phone' },
+  lang: Lang,
+  international = false,
+): string {
+  return international || value.international === true
+    ? formatPhoneIntl(value.e164, lang)
+    : formatPhone(value.e164, lang)
 }

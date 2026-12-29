@@ -177,7 +177,8 @@ describe('static build', () => {
   }, 120_000)
 
   // cr-1-T6 criterion 3 (standards section 13a): no claim, reviewer, offer or price markup.
-  it('seo-3: no JSON-LD on any built page holds author, reviewedBy, FAQPage, AggregateRating, Review, Offer, Product or price', async () => {
+  // (cr-11-T51, MK-63) `FAQPage` on the two pages of practical questions, and on no other.
+  it('seo-3, MK-63: no JSON-LD on any built page holds author, reviewedBy, AggregateRating, Review, Offer, Product or price, and FAQPage is on practical questions only', async () => {
     const real = await buildReal()
     const pages = textFiles(real.outDir).filter((f) => f.endsWith('.html'))
     let blocks = 0
@@ -188,7 +189,11 @@ describe('static build', () => {
       }),
     )
     expect(blocks).toBeGreaterThan(40)
-    expect(hits).toEqual([])
+    const under = join(real.outDir, 'public')
+    expect(hits.map((h) => h.replace(under, '')).sort()).toEqual([
+      '/en/questions/index.html: FAQPage',
+      '/questions/index.html: FAQPage',
+    ])
   }, 120_000)
 
   it('the forbidden-markup check can fail: it finds each key and type in a block that holds them', () => {
