@@ -28,7 +28,7 @@ const numbers = async (t: Signed, q: string, more: Record<string, string> = {}) 
 
 /** A marker in every column that no suggestion may show. */
 const MARKERS = [
-  '+989121234567',
+  '+989120004567',
   '+982188884321',
   'marker@example.com',
   '0012345679',
@@ -45,15 +45,15 @@ const MARKERS = [
   'surgery_booked',
 ]
 
-/** BA-124's seed: أمينة الطائي, 09121234567, number 1234567; and one archived, one merged, one
+/** BA-124's seed: the Arabic name, 09120004567, number 1234567; and one archived, one merged, one
  *  sealed (deleted). */
 async function seed(t: Signed) {
   const amina = await insertPatient(t.db, {
     number: '1234567',
-    first: 'أمينة',
-    last: 'الطائي',
+    first: '\u0623\u0645\u064A\u0646\u0629',
+    last: '\u0627\u0644\u0637\u0627\u0626\u064A',
     key: 'امینهالطائی',
-    mobile: '+989121234567',
+    mobile: '+989120004567',
     email: 'marker@example.com',
     nid: '0012345679',
   })
@@ -101,9 +101,9 @@ describe('cr-11-T77: what finds a record (BA-124)', () => {
       '۱۲۳۴',
       '4567',
       '۴۵۶۷',
-      '0912123',
-      '+98912123',
-      '0098912123',
+      '0912000456',
+      '+98912000456',
+      '0098912000456',
       '1234567',
       '0012345679',
       'P9988776',
@@ -171,8 +171,8 @@ describe('cr-11-T77: what finds a record (BA-124)', () => {
       {
         id: amina,
         number: '1234567',
-        first: 'أمينة',
-        last: 'الطائي',
+        first: '\u0623\u0645\u064A\u0646\u0629',
+        last: '\u0627\u0644\u0637\u0627\u0626\u064A',
         firstEn: 'Amina',
         lastEn: 'Altaei',
         birthYear: 1987,
