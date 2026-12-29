@@ -557,6 +557,27 @@ test('BA-151: taking the tick off empties the remembered number and says so; aft
 
 // ---------- a slow `/` with the service worker (BA-26, D56) ----------
 
+/** Any free port; or, where E2E_PROXY_PORT narrows the range, that port or the one after it (the
+ *  two projects run this test at once). */
+async function listenOnProxyPort(server: Server) {
+  const first = Number(process.env.E2E_PROXY_PORT ?? '0')
+  const ports = first === 0 ? [0] : [first, first + 1]
+  for (const port of ports) {
+    const listening = await new Promise<boolean>((done) => {
+      const busy = () => {
+        done(false)
+      }
+      server.once('error', busy)
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', busy)
+        done(true)
+      })
+    })
+    if (listening) return
+  }
+  throw new Error(`no free proxy port from ${String(first)}`)
+}
+
 /** Passes every request on to the Worker as from `from.country`; `/` waits `from.ms` first. The
  *  proxy sets the header, so the requests the service worker sends carry it too. */
 async function slowProxy(from: {
@@ -585,7 +606,7 @@ async function slowProxy(from: {
     if (req.url === '/' && from.ms > 0) setTimeout(pass, from.ms).unref()
     else pass()
   })
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  await listenOnProxyPort(server)
   return { url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`, server }
 }
 
