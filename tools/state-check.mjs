@@ -10,6 +10,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import * as AR from './state-words/ar/words.mjs'
 
 /** A state's letter and the public row it turns off; a state's code has them in this order. */
 export const LETTERS = [
@@ -65,23 +66,7 @@ export const SENTENCES = {
     'D.b:"How do I book?"':
       'You cannot book online here at the moment. To book a visit, call the office: {phone}',
   },
-  ar: {
-    'A.b:card heading': 'احجز موعدك بالهاتف',
-    'A.b:card sentence': 'لا يمكنك الحجز عبر الإنترنت من هنا حاليًا. لحجز موعد، اتصل بالعيادة.',
-    'A.b:hours': 'مواعيد العيادة: {hours}',
-    'A.b:call button': 'اتصل بالعيادة: {phone}',
-    'C.a:heading': 'اتصل بالعيادة',
-    'C.a:in place of the form':
-      'نموذج الأسئلة غير متاح في هذه الصفحة حاليًا. يُرجى الاتصال بالعيادة.',
-    'A.b:second action, while the form is on': 'أرسل سؤالك إلى العيادة',
-    'C.a:hours': 'مواعيد العيادة: {hours}',
-    'C.a:call line': 'اتصل بالعيادة: {phone}',
-    'C.a:home lead':
-      'يُجرى الفحص والجراحة في طهران، ويستقبل الدكتور فردوسي المرضى أيضًا في دوشنبه. التواريخ في هذه الصفحات ميلادية، والأوقات بتوقيت طهران.',
-    'C.a:footer': 'تعيش خارج إيران؟ المرضى من خارج إيران',
-    'C.a:Dushanbe on the home page': 'لمعرفة موعد وجوده القادم في دوشنبه، اتصل بالعيادة: {phone}',
-    'C.a:cannot find a time': 'لم تجد وقتًا يناسبك؟ اتصل بالعيادة.',
-  },
+  ar: AR.sentences,
   tg: {
     'A.b:card heading': 'Бо телефон ба қабул сабт шавед',
     'A.b:card sentence':
@@ -129,7 +114,7 @@ export const FORBIDDEN = {
     rule: 'promises that a visit is booked online (BA-159)',
     fa: ['همان لحظه ثبت می‌شود', 'نوبت خود را آنلاین بگیرید'],
     en: ['booked at once', 'booked at that moment', 'Book your visit online'],
-    ar: ['ويُثبَّت موعدك فورًا', 'احجز موعدك عبر الإنترنت'],
+    ar: AR.phrases.b,
     tg: ['қабули шумо дарҳол сабт мешавад', 'Онлайн ба қабул сабт шавед'],
   },
   c: {
@@ -142,7 +127,7 @@ export const FORBIDDEN = {
     rule: 'says that something can be sent (BA-159, BA-161)',
     fa: ['پرسش خود را برای مطب بفرستید', 'فرستادن پرسش', 'از اینجا بنویسید'],
     en: ['Send the office your question', 'Send question', 'write here'],
-    ar: ['أرسل سؤالك', 'إليها سؤالك', 'أرسل السؤال', 'فاكتب هنا'],
+    ar: AR.phrases.a,
     tg: ['Саволи худро ба кабинет фиристед', 'Фиристодани савол', 'аз ин ҷо нависед'],
   },
 }

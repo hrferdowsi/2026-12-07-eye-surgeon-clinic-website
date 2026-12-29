@@ -209,10 +209,11 @@ test('FAQPage data that is not the visible questions, in a state and in the norm
 })
 
 test('(BA-160) a claim of its own: off everywhere, no time free, on elsewhere', () => {
+  const arabic = { ar: '<p>يمكنك الحجز بالفارسية.</p>' }
   const claims = [
     ['b', 'en', '<p>Online booking is not available anywhere.</p>'],
     ['b', 'fa', '<p>هیچ زمان خالی نیست.</p>'],
-    ['b', 'ar', '<p>يمكنك الحجز بالفارسية.</p>'],
+    ['b', 'ar', arabic.ar],
     ['a', 'tg', '<img alt="Ба форсӣ фиристед" src="x">'],
     // Marketing's sentence for another state: booking is not what is off here.
     ['c', 'en', `<p>${SENTENCES.en['A.b:card sentence']}</p>`],
