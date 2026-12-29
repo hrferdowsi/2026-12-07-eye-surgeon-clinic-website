@@ -2368,6 +2368,50 @@ dialog .ask__form {
 .visitor > * + * {
   margin-block-start: 20px;
 }
+/* (cr-11-T49; staff.*.html#rec-details) A record's section: its heading, its outlined buttons that
+   open a form in place, and an account's buttons level with the text above them. */
+.rec > h2 {
+  font-size: 1.25rem;
+}
+.more > summary.btn--line {
+  color: var(--action);
+}
+/* A name in the other script starts where the page's own lines start. */
+[dir='ltr'] .rechead h1 .name-wrap {
+  text-align: left;
+}
+[dir='rtl'] .rechead h1 .name-wrap {
+  text-align: right;
+}
+.rec .entry__act {
+  gap: 8px;
+  margin-inline-start: 0;
+}
+/* On a phone each fact of an account has its own line, for the reason .rechead gives. */
+@media (max-width: 47.99rem) {
+  .rec .entry__head > * {
+    flex-basis: 100%;
+  }
+  .rec .entry__head > .tag {
+    flex-basis: auto;
+  }
+}
+/* Two buttons that share a line in one font and not in the other stand under each other. */
+@media (max-width: 22.4rem) {
+  .rec .entry__act {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+@media (max-width: 24.99rem) {
+  [dir='ltr'] .rec .entry__act {
+    flex-direction: column;
+    align-items: start;
+  }
+}
+.rec + .btn-row {
+  margin-block-start: 12px;
+}
 /* (cr-11-T48) A record's form: two fields side by side leave a phone its one row (DS-158). */
 .new-record,
 .rec-edit > .form {

@@ -370,6 +370,14 @@ export interface StaffDict {
     allergyText: string
     notSet: string
     emergency: string
+    /** (cr-11-T49, BA-93, R2b) The terms of a name to check and of the English spelling. */
+    name: string
+    nameEn: string
+    /** (cr-11-T49, R104; messages.md) Two emails that differ. */
+    recordEmail: string
+    accountEmail: string
+    /** (cr-11-T49, Q8; messages.md) */
+    agreement: string
     referral: string
     edit: string
     save: string
@@ -1023,6 +1031,11 @@ export const staffFa: StaffDict = {
     allergyText: 'در یادداشت‌های کادر درمان ثبت شده است.', // W9
     notSet: 'ثبت نشده',
     emergency: 'تماس ضروری',
+    name: 'نام و نام خانوادگی',
+    nameEn: 'نام به انگلیسی',
+    recordEmail: 'ایمیل پرونده',
+    accountEmail: 'ایمیل حساب',
+    agreement: 'موافقت بیمار',
     referral: 'معرف',
     edit: 'اصلاح مشخصات',
     save: 'ثبت اصلاح',
@@ -1710,6 +1723,11 @@ export const staffEn: StaffDict = {
     allergyText: 'recorded in the care team notes.', // W9
     notSet: 'Not recorded',
     emergency: 'Emergency contact',
+    name: 'First and last name',
+    nameEn: 'Name in English',
+    recordEmail: 'Record email',
+    accountEmail: 'Account email',
+    agreement: 'Patient’s agreement',
     referral: 'Referred by',
     edit: 'Edit details',
     save: 'Save changes',

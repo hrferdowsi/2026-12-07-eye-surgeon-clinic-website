@@ -246,3 +246,57 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
     }
   })
 })
+
+describe('cr-11-T49 (cr-11-25, R104, BA-93, DS-127): details that read right', () => {
+  /** What stands under a term of the list; null without the term. */
+  const fact = (html: string, term: string) => {
+    const at = html.indexOf(`<dt>${term}</dt>`)
+    return at === -1
+      ? null
+      : text(html.slice(at + term.length + 9, html.indexOf('</dd>', at))).trim()
+  }
+  it('the email of the record or of its own account; "not recorded" only without both', () => {
+    for (const lang of LANGS) {
+      const { rec, record } = dict(lang)
+      const own = main(page(lang, 'record-details-account-email'))
+      expect(fact(own, record.email)).toBe('maryam.account@example.com')
+      const two = main(page(lang, 'record-details-two-emails'))
+      expect(fact(two, rec.recordEmail)).toBe('maryam.record@example.com')
+      expect(fact(two, rec.accountEmail)).toBe('maryam.account@example.com')
+      expect(fact(two, record.email)).toBeNull()
+      // Only a parent's account: theirs stands among the linked accounts.
+      const none = main(page(lang, 'record-details-postal'))
+      expect(fact(none, record.email)).toBe(rec.notSet)
+      expect(none).not.toContain('parent.sample@example.com')
+      expect(main(page(lang, 'record-links'))).toContain('parent.sample@example.com')
+    }
+  })
+  it('a postal code has its own term, and the address says it is not recorded', () => {
+    for (const lang of LANGS) {
+      const { rec, record } = dict(lang)
+      const m = main(page(lang, 'record-details-postal'))
+      expect(fact(m, record.address)).toBe(rec.notSet)
+      expect(fact(m, record.postal)).toBe(lang === 'fa' ? '۱۲۳۴۵۶۷۸۹۰' : '1234567890')
+    }
+  })
+  it('the agreement and "check the name" are shown; the English spelling too', () => {
+    for (const lang of LANGS) {
+      const { rec, row } = dict(lang)
+      const m = main(page(lang, 'record-details'))
+      expect(fact(m, rec.agreement)).toContain(lang === 'fa' ? '۱۴۰۵' : '2026')
+      expect(fact(m, rec.nameEn)).toBe('Maryam Nemounehzadeh')
+      expect(text(m)).not.toContain(row.nameCheck)
+      const check = main(page(lang, 'record-details-account-email'))
+      expect(fact(check, rec.agreement)).toBe(rec.notSet)
+      expect(fact(check, rec.name)).toContain(row.nameCheck)
+    }
+  })
+  it('BA-107: every action on a linked account is drawn as a button', () => {
+    for (const lang of LANGS) {
+      const m = main(page(lang, 'record-links'))
+      const acts = [...m.matchAll(/<div class="entry__act">[\s\S]*?<\/li>/g)].map((x) => x[0])
+      expect(acts).toHaveLength(2)
+      for (const a of acts) expect(a).toMatch(/<summary class="btn btn--quiet btn--s">/)
+    }
+  })
+})

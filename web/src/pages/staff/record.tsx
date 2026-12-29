@@ -12,6 +12,7 @@
 import {
   jalaliOf,
   portalPaths,
+  tehranDate,
   type FormValues,
   type LinkVM,
   type Phone,
@@ -186,15 +187,32 @@ function Fact({ term, children }: { term: string; children: ReactNode }): ReactE
 }
 
 /** Parts joined by " · ", empty ones left out. */
-function joined(s: StaffView, parts: ReactNode[]): ReactNode {
+function joined(parts: ReactNode[]): ReactNode {
   const kept = parts.filter((x) => x !== null && x !== '' && x !== false)
   if (kept.length === 0) return null
   return kept.map((x, i) => (
     <span key={i}>
-      {i === 0 ? '' : s.t.sep}
+      {i === 0 ? '' : ' · '}
       {x}
     </span>
   ))
+}
+
+/** (cr-11-25, R104, Q13) "Not recorded" only when neither the record nor its own account has an
+ *  email. Two that differ stand under a label each; settling them is cr-11-T68's. */
+function Emails({ body }: { body: Details }): ReactElement {
+  const { t } = useStaff()
+  const record = body.emails?.record ?? body.details.email
+  const account = body.emails?.account ?? ''
+  const mail = (x: string) => (x === '' ? null : <bdi dir="ltr">{x}</bdi>)
+  if (record !== '' && account !== '' && record !== account)
+    return (
+      <>
+        <Fact term={t.rec.recordEmail}>{mail(record)}</Fact>
+        <Fact term={t.rec.accountEmail}>{mail(account)}</Fact>
+      </>
+    )
+  return <Fact term={t.record.email}>{mail(record === '' ? account : record)}</Fact>
 }
 
 function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElement {
@@ -223,10 +241,26 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
   }
   const refused = f.errors.length > 0
   const pid = vm.patient.id
+  const english = `${d.firstEn ?? ''} ${d.lastEn ?? ''}`.trim()
+  const emergency = `${d.emFirst ?? ''} ${d.emLast ?? ''}`.trim() || d.emName
   return (
-    <section className="stack" aria-labelledby="rd-h">
+    <section className="stack rec" aria-labelledby="rd-h">
       <h2 id="rd-h">{t.rec.sections.details}</h2>
       <dl className="kv">
+        {/* (BA-93) A name the migration split at its last space. */}
+        {d.nameCheck === true ? (
+          <Fact term={t.rec.name}>
+            <bdi>
+              {d.first} {d.last}
+            </bdi>{' '}
+            <span className="tag tag--off">{t.row.nameCheck}</span>
+          </Fact>
+        ) : null}
+        {english === '' ? null : (
+          <Fact term={t.rec.nameEn}>
+            <bdi lang="en">{english}</bdi>
+          </Fact>
+        )}
         <Fact term={r.father}>{d.father}</Fact>
         <Fact term={r.nid}>{d.nid === '' ? null : <bdi dir="ltr">{s.digits(d.nid)}</bdi>}</Fact>
         {d.passport === '' ? null : (
@@ -243,27 +277,29 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
             <Tel phone={d.landline} />
           </Fact>
         )}
-        <Fact term={r.email}>{d.email === '' ? null : <bdi dir="ltr">{d.email}</bdi>}</Fact>
+        <Emails body={body} />
         <Fact term={r.address}>
-          {joined(s, [
-            [province, d.city, d.address].filter((x) => x !== '').join(t.sep),
-            d.postal === '' ? null : <bdi dir="ltr">{s.digits(d.postal)}</bdi>,
-          ])}
+          {[province, d.city, d.address].filter((x) => x !== '').join(t.sep)}
         </Fact>
+        {d.postal === '' ? null : (
+          <Fact term={r.postal}>
+            <bdi dir="ltr">{s.digits(d.postal)}</bdi>
+          </Fact>
+        )}
         <Fact term={t.rec.emergency}>
-          {joined(s, [
-            [d.emName, d.emRel].filter((x) => x !== '').join(t.sep),
+          {joined([
+            [emergency, d.emRel].filter((x) => x !== '').join(t.sep),
             d.emTel === null ? null : <Tel phone={d.emTel} />,
           ])}
         </Fact>
         <Fact term={r.insurer}>
-          {joined(s, [
+          {joined([
             d.insurer === '' ? '' : listLabel(d.insurer, config.portal.insurers.basic),
             d.insuranceNo === '' ? null : <bdi dir="ltr">{s.digits(d.insuranceNo)}</bdi>,
           ])}
         </Fact>
         <Fact term={r.supp}>
-          {joined(s, [
+          {joined([
             d.supp === '' ? '' : listLabel(d.supp, config.portal.insurers.supplementary),
             d.suppNo === '' ? null : <bdi dir="ltr">{s.digits(d.suppNo)}</bdi>,
           ])}
@@ -282,6 +318,12 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
           )}
         </Fact>
         <Fact term={r.lang}>{d.lang === '' ? null : r.langs[d.lang]}</Fact>
+        {/* (Q8, BA-110) Given by the patient, never by the staff. */}
+        {d.agreement === undefined ? null : (
+          <Fact term={t.rec.agreement}>
+            {d.agreement === null ? null : s.date(tehranDate(d.agreement.at))}
+          </Fact>
+        )}
       </dl>
       {body.canEdit ? (
         <div className="btn-row">
@@ -346,7 +388,7 @@ function IssueForm({
   }
   return (
     <details className="more issue" open={refused}>
-      <summary>{w.issue}</summary>
+      <summary className="btn btn--quiet btn--s">{w.issue}</summary>
       <form
         className="form issue__form"
         method="post"
@@ -424,7 +466,7 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
   const addRefused = f.errors.length > 0 || body.form.problem === 'already_linked'
   const problem = body.form.problem
   return (
-    <section className="stack" aria-labelledby="rl-h">
+    <section className="stack rec" aria-labelledby="rl-h">
       <h2 id="rl-h">{w.linksHeading}</h2>
       {problem === null ? null : (
         <Notice kind="error" role="alert">
@@ -442,6 +484,11 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
                 <span>
                   {w.signInWith} <SignInName value={l.login.signIn} lang={lang} />
                 </span>
+                {l.login.email === '' || l.login.email === l.login.signIn ? null : (
+                  <span>
+                    {t.row.email} <bdi dir="ltr">{l.login.email}</bdi>
+                  </span>
+                )}
                 {l.login.status === 'active' ? null : (
                   <span className={l.login.status === 'must_change' ? 'tag' : 'tag tag--bad'}>
                     {w.status[l.login.status]}

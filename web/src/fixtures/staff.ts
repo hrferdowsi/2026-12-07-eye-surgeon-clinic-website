@@ -1198,6 +1198,12 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     address: lang === 'fa' ? 'خیابان نمونه، پلاک ۷' : '7 Sample Street',
     postal: '1234567890',
     emName: lang === 'fa' ? 'زهرا نمونه' : 'Zahra Sample',
+    emFirst: lang === 'fa' ? 'زهرا' : 'Zahra',
+    emLast: lang === 'fa' ? 'نمونه' : 'Sample',
+    firstEn: 'Maryam',
+    lastEn: 'Nemounehzadeh',
+    nameCheck: false,
+    agreement: { at: '2026-12-01T06:30:00Z', source: 'booking' },
     emRel: lang === 'fa' ? 'خواهر' : 'sister',
     emTel: PHONES.mobile2,
     insurer: config.portal.insurers.basic[0]?.key ?? '',
@@ -1230,12 +1236,20 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     problem: null,
     ...extra,
   })
-  const detailsBody = (canEdit: boolean, f = form()): StaffRecordVM['body'] => ({
+  const detailsBody = (
+    canEdit: boolean,
+    f = form(),
+    extra: Partial<Extract<StaffRecordVM['body'], { section: 'details' }>> = {},
+  ): StaffRecordVM['body'] => ({
     section: 'details',
     details,
     form: f,
     canEdit,
     ...lists,
+    ...extra,
+  })
+  const emails = (record: string, account: string | null) => ({
+    emails: { record, account, recordInUse: false, canSettle: false },
   })
   const self = {
     login: { id: 41, signIn: PATIENT_NUMBERS.mother, email: '', status: 'active' as const },
@@ -1263,6 +1277,48 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     form: { token: 'fixture-token-links', values: {}, errors: [], problem: null, ...f },
   })
   return [
+    {
+      id: 'record-details-account-email',
+      label:
+        'cr-11-T49, cr-11-25: no email on the record, one on its own account; agreement missing',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            detailsBody(true, form(), {
+              ...emails('', 'maryam.account@example.com'),
+              details: { ...details, nameCheck: true, agreement: null },
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-details-two-emails',
+      label: 'cr-11-T49, R104: the record’s email and the account’s, which differ',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'drFerdousi',
+            detailsBody(false, form(), {
+              ...emails('maryam.record@example.com', 'maryam.account@example.com'),
+            }),
+          ),
+        ),
+    },
+    {
+      id: 'record-details-postal',
+      label: 'cr-11-T49: only a postal code; only a parent’s account, so no email of their own',
+      render: (r) =>
+        r.staffPortal.record(
+          vm(
+            'assistant',
+            detailsBody(true, form(), {
+              ...emails('', null),
+              details: { ...details, province: '', city: '', address: '' },
+            }),
+          ),
+        ),
+    },
     {
       id: 'record-details-admin',
       label: 'cr-8-T40 part 2, R64, BA-56: the admin’s archive and delete forms on the details',
