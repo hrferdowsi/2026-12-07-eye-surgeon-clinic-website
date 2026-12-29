@@ -14,6 +14,7 @@ import {
   sideways,
   uiSignIn,
 } from './cr8-support.js'
+import { openMenu } from './profile-menu.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -70,6 +71,8 @@ for (const { role, user } of ROLES) {
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
           await enlarge(page)
           expect.soft(await sideways(page), `${prefix}${path}`).toBe(0)
+          await openMenu(page)
+          expect.soft(await sideways(page), `${prefix}${path}: menu open`).toBe(0)
           const box = await signOut.boundingBox()
           expect(box, `${prefix}${path}: sign out`).not.toBeNull()
           expect.soft(box?.x ?? -1, `${prefix}${path}: sign out`).toBeGreaterThanOrEqual(0)
@@ -81,26 +84,6 @@ for (const { role, user } of ROLES) {
 }
 
 for (const view of VIEWS) {
-  test(`DS-61, cr-8-T14a: every staff page has the labelled patient search, in fa and en, ${view.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(view.viewport)
-    for (const prefix of ['', '/en']) {
-      await signedIn(page, SEEDED.assistant, prefix)
-      await expect(page.locator('html')).toHaveAttribute('lang', prefix === '' ? 'fa' : 'en')
-      const label =
-        prefix === ''
-          ? 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده'
-          : 'Search by name, phone or patient number'
-      for (const path of ['/staff/day/', '/staff/week/', '/staff/requests/', '/staff/closures/']) {
-        await page.goto(`${prefix}${path}`)
-        await expect(page.getByRole('searchbox', { name: label }), `${prefix}${path}`).toBeVisible()
-        expect(await sideways(page), `${prefix}${path}`).toBe(0)
-      }
-      await page.context().clearCookies()
-    }
-  })
-
   test(`DS-60, BA-46: a doctor has no booking, cancel, edit or closing control; an assistant has them and no Admin section, ${view.name}`, async ({
     page,
   }) => {

@@ -25,6 +25,7 @@ import {
   type StaffRole,
 } from './cr8-support.js'
 import { sendBooking, stored, textOf } from './cr11-support.js'
+import { signOutFromMenu } from './profile-menu.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -290,7 +291,7 @@ async function signInWith(page: Page, prefix: Prefix, user: string, pass: string
 }
 
 async function signOut(page: Page, prefix: Prefix) {
-  await page.getByRole('button', { name: PAGE[prefix].signOut }).click()
+  await signOutFromMenu(page, PAGE[prefix].signOut)
   await expect(page).toHaveURL(/\/sign-in\/$/)
 }
 

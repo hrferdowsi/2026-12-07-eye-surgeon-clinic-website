@@ -76,6 +76,26 @@ async function fillForm(page: Page, form: 'request' | 'abroad', who: Person) {
 const sendForm = (page: Page, form: 'request' | 'abroad') =>
   page.locator(`[data-form-region="${form}"] button[type="submit"]`).click()
 
+/** Waits for the answer to a sent booking: true for a ticket, false for "taken". The public times
+ *  are one list for every spec that books on this server, so another test may take the chosen time
+ *  between the page and the send; the caller then chooses again. */
+async function booked(page: Page): Promise<boolean> {
+  await expect(page.locator('.ticket__when').or(page.locator('[data-focus="taken"]'))).toBeVisible()
+  return DONE.test(page.url())
+}
+
+/** Books one free time for `who` through the page; returns the time. */
+async function bookFreeTime(page: Page, lang: L, who: Person): Promise<string> {
+  let slot = ''
+  await expect(async () => {
+    slot = await chooseTime(page, lang)
+    await fillBooking(page, who)
+    await sendBooking(page)
+    expect(await booked(page), `${slot} was free when the page was made`).toBe(true)
+  }).toPass({ timeout: 90_000 })
+  return slot
+}
+
 /** The addresses the browser asked a page for. None may hold what was typed. */
 function addresses(page: Page): string[] {
   const seen: string[] = []
@@ -109,10 +129,7 @@ for (const lang of ['fa', 'en'] as const)
     const { context, page } = await newVisitor(browser)
     const who = person()
     const seen = addresses(page)
-    const slot = await chooseTime(page, lang)
-    await fillBooking(page, who)
-    await sendBooking(page)
-    await page.waitForURL(DONE)
+    const slot = await bookFreeTime(page, lang, who)
     const ticket = page.locator('.ticket__when')
     for (const part of dayWords(slot, lang === 'fa' ? 'fa-IR-u-ca-persian' : 'en-GB'))
       await expect(ticket.locator('b')).toContainText(part)
@@ -142,13 +159,17 @@ for (const lang of ['fa', 'en'] as const) {
   }) => {
     const one = await newVisitor(browser)
     const two = await newVisitor(browser)
-    const slot = await chooseTime(one.page, lang)
-    await chooseTime(two.page, lang, slot)
     const [first, second] = [person(), person()]
-    await fillBooking(one.page, first)
-    await fillBooking(two.page, second)
-    await sendBooking(one.page)
-    await one.page.waitForURL(DONE)
+    let slot = ''
+    // Both pages hold the same free time, then one sends before the other.
+    await expect(async () => {
+      slot = await chooseTime(one.page, lang)
+      await chooseTime(two.page, lang, slot)
+      await fillBooking(one.page, first)
+      await fillBooking(two.page, second)
+      await sendBooking(one.page)
+      expect(await booked(one.page), `${slot} was free when both pages were made`).toBe(true)
+    }).toPass({ timeout: 90_000 })
     await sendBooking(two.page)
     await expect(two.page.locator('[data-focus="taken"]')).toBeFocused()
     await expect(two.page.locator('#b-first')).toHaveValue(second.first)
@@ -209,7 +230,7 @@ for (const lang of ['fa', 'en'] as const) {
     await expect(page.locator('#b-last')).toHaveValue(who.last)
     await context.setOffline(false)
     await sendBooking(page)
-    await page.waitForURL(DONE)
+    if (!(await booked(page))) await bookFreeTime(page, lang, who)
     await context.close()
   })
 }
@@ -222,10 +243,7 @@ test('R27: a Persian booking is found with its reference and number, cancelled, 
   const { context, page } = await newVisitor(browser)
   const seen = addresses(page)
   const [first, second] = [person(), person()]
-  const slot = await chooseTime(page, 'fa')
-  await fillBooking(page, first)
-  await sendBooking(page)
-  await page.waitForURL(DONE)
+  const slot = await bookFreeTime(page, 'fa', first)
   const reference = () =>
     String(
       must(
@@ -269,12 +287,14 @@ test('criterion 5, R28: with JavaScript off a request is made and a time booked,
   await page.waitForURL(REQUEST_DONE)
   handBackRequestPlace(page.url())
 
-  await page.goto('/en/booking/')
-  const slot = freeSlot(await page.content())
-  await page.locator(`label.slot:has(input[value="${slot}"])`).click()
-  await fillBooking(page, booking)
-  await sendBooking(page)
-  await page.waitForURL(DONE)
+  await expect(async () => {
+    await page.goto('/en/booking/')
+    const slot = freeSlot(await page.content())
+    await page.locator(`label.slot:has(input[value="${slot}"])`).click()
+    await fillBooking(page, booking)
+    await sendBooking(page)
+    expect(await booked(page), `${slot} was free when the page was made`).toBe(true)
+  }).toPass({ timeout: 90_000 })
   expectNoTypedValue(seen, [asking.last, asking.tel, booking.last, booking.tel])
   await context.close()
 })
@@ -399,10 +419,7 @@ for (const lang of ['fa', 'en'] as const)
   }) => {
     test.setTimeout(600_000)
     const made = await newVisitor(browser)
-    await chooseTime(made.page, lang)
-    await fillBooking(made.page, person())
-    await sendBooking(made.page)
-    await made.page.waitForURL(DONE)
+    await bookFreeTime(made.page, lang, person())
     const outcomes = [made.page.url()]
     for (const form of ['request', 'abroad'] as const) {
       await made.page.goto(`${pre(lang)}/${form}/`)
