@@ -7,7 +7,8 @@ Plan, design and architecture live in the job folder beside this repository's wo
 
 Node.js 26 (`.nvmrc`) and npm 11. Nothing else: the database is a local D1 that Wrangler keeps in a
 folder; no Cloudflare account or token is needed. The browser
-tests use Playwright's Chromium; install it once with `npm exec -w web -- playwright install chromium`
+tests of `web/` use Playwright's Chromium, and the end-to-end tests in `e2e/` use Chromium and WebKit;
+install both once with `npm exec -w web -- playwright install chromium webkit`
 (on Linux add `--with-deps`).
 
 ## The three commands (from this directory)
