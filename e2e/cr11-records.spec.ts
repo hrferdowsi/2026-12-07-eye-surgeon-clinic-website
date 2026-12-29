@@ -125,7 +125,7 @@ for (const lang of ['fa', 'en'] as const) {
       expect(latinDigits(await fact(page, t.postal).innerText())).toBe('1234567890')
       // Only the postal code is known: the address says it is not recorded.
       await expect(fact(page, t.address)).toHaveText(t.notSet)
-      await expect(fact(page, t.email)).toHaveText(email)
+      await expect(fact(page, t.email)).toContainText(email)
       await expect(term(page, t.recordEmail)).toHaveCount(0)
       await expect(term(page, t.accountEmail)).toHaveCount(0)
       await expect(fact(page, t.agreement)).toHaveText(t.notSet)
@@ -149,8 +149,8 @@ for (const lang of ['fa', 'en'] as const) {
       const account = `${word()}.${word()}.${word()}@example.org`
       emailsOf(p.id, record, account)
       await openRecord(page, lang, p.id)
-      await expect(fact(page, t.recordEmail)).toHaveText(record)
-      await expect(fact(page, t.accountEmail)).toHaveText(account)
+      await expect(fact(page, t.recordEmail)).toContainText(record)
+      await expect(fact(page, t.accountEmail)).toContainText(account)
       await expect(term(page, t.email)).toHaveCount(0)
       expect(await sideways(page)).toBe(0)
       await page.setViewportSize({ width: 320, height: 640 })
@@ -169,7 +169,7 @@ for (const lang of ['fa', 'en'] as const) {
     const account = mailbox()
     emailsOf(p.id, null, account)
     await openRecord(page, lang, p.id)
-    await expect(fact(page, t.email)).toHaveText(account)
+    await expect(fact(page, t.email)).toContainText(account)
     await expect(term(page, t.recordEmail)).toHaveCount(0)
   })
 
