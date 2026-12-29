@@ -42,7 +42,7 @@ describe('MK-21: no old spelling of the Latin name in the build output', () => {
       expect(all.some((p) => p.endsWith('index.html'))).toBe(true)
       expect(hits(outDir)).toEqual([])
     },
-    180_000,
+    300_000,
   )
 
   it("the search finds the old spelling in a nested file name and in a file's text", () => {

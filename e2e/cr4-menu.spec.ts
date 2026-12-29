@@ -96,7 +96,8 @@ for (const { lang, width, height } of CASES) {
     test(`${tag} (c): Tab past the last link closes the menu`, async ({ page }) => {
       await page.goto(home)
       await openMenu(page)
-      await menuPanel(page).getByRole('link').last().focus()
+      // (cr-11-T86) The last stop is the closed row of areas below 1024 px, a link from there.
+      await menuPanel(page).locator('a, summary').filter({ visible: true }).last().focus()
       await page.keyboard.press('Tab')
       await expect.poll(() => isMenuOpen(page)).toBe(false)
     })

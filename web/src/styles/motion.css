@@ -133,49 +133,6 @@
     }
   }
 
-  /* 2. The setar strings: plucked once when they come into view (class set by site.js) */
-  @keyframes pluck {
-    0% {
-      transform: scaleY(1);
-    }
-    12% {
-      transform: scaleY(-0.82);
-    }
-    26% {
-      transform: scaleY(0.62);
-    }
-    42% {
-      transform: scaleY(-0.4);
-    }
-    58% {
-      transform: scaleY(0.24);
-    }
-    74% {
-      transform: scaleY(-0.12);
-    }
-    88% {
-      transform: scaleY(0.06);
-    }
-    100% {
-      transform: scaleY(0.02);
-    }
-  }
-  .strings.in path {
-    animation: pluck 1400ms linear both;
-  }
-  .strings.in path:nth-child(2) {
-    animation-delay: 70ms;
-    animation-duration: 1250ms;
-  }
-  .strings.in path:nth-child(3) {
-    animation-delay: 150ms;
-    animation-duration: 1100ms;
-  }
-  .strings.in path:nth-child(4) {
-    animation-delay: 210ms;
-    animation-duration: 950ms;
-  }
-
   /* 3. Choosing a time: the summary bar comes up from below, and its text is swapped by site.js */
   @supports selector(:has(*)) {
     .sticky-next {
@@ -405,7 +362,7 @@
       z-index: 40;
       inset: 0 0 auto;
       height: 4px;
-      background: var(--crimson);
+      background: var(--action);
       transform-origin: 100% 50%;
       animation: grow linear both;
       animation-timeline: scroll(root);

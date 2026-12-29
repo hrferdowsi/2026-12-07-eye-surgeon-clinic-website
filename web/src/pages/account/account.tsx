@@ -6,9 +6,11 @@
 // script-only parts, "show the password", "copy" and "print", are hidden until account.js shows
 // them.
 import {
+  PASSWORD_MIN,
   PORTAL_LIMITS,
   paths,
   portalPaths,
+  type CoreLang,
   type FieldError,
   type FieldName,
   type OneTimePasswordVM,
@@ -18,6 +20,9 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
+import { ErrorWords, type FormCtx } from '../../components/form-parts.js'
+import { PhoneField, officePhone } from '../../components/phone-field.js'
+import { EnglishName, NamePair } from '../../components/name-pair.js'
 import { formatPhone } from '../../format.js'
 import {
   AccountFrame,
@@ -29,38 +34,14 @@ import {
   otherLang,
   type PortalCtx,
 } from '../../components/portal-chrome.js'
+import { dict } from '../../i18n/index.js'
 import { portalDict, type PortalDict } from '../../i18n/portal.js'
-
-/** A notice: danger with role="alert" for a refusal, plain with role="status" otherwise. */
-function Say({
-  danger = false,
-  role,
-  focus = false,
-  children,
-}: {
-  danger?: boolean
-  role?: 'alert' | 'status'
-  /** The page's one message after a refused send: account.js puts focus on it. */
-  focus?: boolean
-  children: ReactNode
-}): ReactElement {
-  return (
-    <div
-      className={danger ? 'notice notice--danger' : 'notice'}
-      role={role}
-      tabIndex={focus ? -1 : undefined}
-      data-focus={focus ? 'summary' : undefined}
-    >
-      <Icon name={danger ? 'alert' : 'info'} />
-      <p>{children}</p>
-    </div>
-  )
-}
+import { Notice, Say } from '../../components/notice.js'
 
 function ErrorLine({ id, children }: { id: string; children: ReactNode }): ReactElement {
   return (
     <p className="error" id={id}>
-      <Icon name="alert" />
+      <Icon name="stop" />
       {children}
     </p>
   )
@@ -68,10 +49,13 @@ function ErrorLine({ id, children }: { id: string; children: ReactNode }): React
 
 interface Errs {
   t: PortalDict
+  lang: CoreLang
   errors: readonly FieldError[]
 }
 const errorOf = (e: Errs, field: FieldName) => e.errors.find((x) => x.field === field)
-const errorText = (e: Errs, err: FieldError) => e.t.errors[err.field]?.[err.code] ?? ''
+/** {min} is the length of PASSWORD_MIN (Q7), so no sentence holds the number itself. */
+const errorText = (e: Errs, err: FieldError) =>
+  (e.t.errors[err.field]?.[err.code] ?? '').replace('{min}', num(PASSWORD_MIN, e.lang))
 
 /** "Show the password as I type" (3.3.8): a tick account.js reveals; without script it is not
  *  shown (F10). `ids` are the password inputs it switches. */
@@ -84,13 +68,18 @@ function ShowPassword({ t, ids }: { t: PortalDict; ids: string[] }): ReactElemen
   )
 }
 
+/** (DS-110) The rules' lines; the field is described by each of them, not by their list, whose name
+ *  would stand for all four. */
+const RULES = ['length', 'space', 'personal', 'common'] as const
+
 /** A password input: paste allowed, the autocomplete the field asks for, never refilled (P4). */
 function PasswordField({
   id,
   name,
   label,
   autoComplete,
-  hint,
+  rules,
+  wrong = false,
   e,
   after,
 }: {
@@ -98,12 +87,18 @@ function PasswordField({
   name: FieldName
   label: string
   autoComplete: 'current-password' | 'new-password'
-  hint?: string
+  /** (DS-110) The rules of a new password, described by the field. */
+  rules?: ReactNode
+  /** (DS-123, A1) A refused sign-in marks the field without saying which part was wrong. */
+  wrong?: boolean
   e: Errs
   after?: ReactNode
 }): ReactElement {
   const err = errorOf(e, name)
-  const described = [hint === undefined ? '' : `${id}-h`, err === undefined ? '' : `${id}-e`]
+  const described = [
+    rules === undefined ? '' : RULES.map((r) => `${id}-${r}`).join(' '),
+    err === undefined ? '' : `${id}-e`,
+  ]
     .filter((s) => s !== '')
     .join(' ')
   return (
@@ -119,17 +114,55 @@ function PasswordField({
         autoComplete={autoComplete}
         maxLength={256}
         required
-        aria-invalid={err === undefined ? undefined : true}
+        aria-invalid={err === undefined && !wrong ? undefined : true}
         aria-describedby={described === '' ? undefined : described}
       />
-      {hint === undefined ? null : (
-        <p className="hint" id={`${id}-h`}>
-          {hint}
-        </p>
-      )}
+      {rules}
       {err === undefined ? null : <ErrorLine id={`${id}-e`}>{errorText(e, err)}</ErrorLine>}
       {after}
     </div>
+  )
+}
+
+/** (cr-11-T28; R53, DS-110) The four rules, there before anything is typed and without script.
+ *  account.js ticks a line as it is met: the length, no space, and the last two as far as the page
+ *  can know them (its own reader's name and sign-in, the office's name; a repeated character, a
+ *  plain run). The server decides (Q7). `data-own` holds only what the page already shows. */
+function Rules({
+  ctx,
+  id,
+  own,
+}: {
+  ctx: PortalCtx
+  id: string
+  own: readonly string[]
+}): ReactElement {
+  const a = portalDict(ctx.lang).account
+  const line = (kind: (typeof RULES)[number], words: string, data: Record<string, string> = {}) => (
+    <li id={`${id}-${kind}`} data-rule={kind} {...data}>
+      <Icon name="check" />
+      <span>
+        {words}
+        <span className="vh" data-met="" hidden>
+          {`: ${a.ruleMet}`}
+        </span>
+      </span>
+    </li>
+  )
+  return (
+    <>
+      <ul className="rules" data-for={id} aria-label={a.rules}>
+        {line('length', a.rule.length(num(PASSWORD_MIN, ctx.lang)), {
+          'data-min': String(PASSWORD_MIN),
+        })}
+        {line('space', a.rule.space)}
+        {line('personal', a.rule.personal, {
+          'data-own': own.join(' ').toLowerCase(),
+        })}
+        {line('common', a.rule.common)}
+      </ul>
+      <p className="hint">{a.ruleHint}</p>
+    </>
   )
 }
 
@@ -140,6 +173,8 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
   const t = portalDict(lang)
   const a = t.account
   const locked = vm.problem === 'locked'
+  const expired = vm.problem === 'expired' || vm.problem === 'token_reused'
+  const kept = vm.remembered ?? null
   return (
     <AccountFrame
       ctx={ctx}
@@ -156,21 +191,21 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
           data-account=""
         >
           {vm.problem === 'ended' ? (
-            <p className="notice" role="status">
-              <Icon name="info" />
-              <span>{a.ended}</span>
-            </p>
+            <Notice line lang={lang} role="status">
+              {a.ended}
+            </Notice>
           ) : vm.problem === null ? null : (
             // (bug cr-8-sit2-accessibility-2) The refusal is the page's error summary: focus
             // goes to it, as on sign-up.
-            <Say danger role="alert" focus>
-              {vm.problem === 'locked'
-                ? a.locked
-                : vm.problem === 'expired' || vm.problem === 'token_reused'
-                  ? a.expired
-                  : a.wrong}{' '}
-              <OfficeTel ctx={ctx} />
-            </Say>
+            <Notice line lang={lang} kind="error" role="alert" focus="summary">
+              {vm.problem === 'locked' ? a.locked : expired ? a.expired : a.wrong}
+              {expired ? (
+                <>
+                  {' '}
+                  <OfficeTel ctx={ctx} />
+                </>
+              ) : null}
+            </Notice>
           )}
           <div className="field">
             <label className="label" htmlFor="s-user">
@@ -187,7 +222,7 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
               dir="ltr"
               maxLength={254}
               required
-              defaultValue={vm.user}
+              defaultValue={vm.user === '' ? (kept ?? '') : vm.user}
               aria-describedby="s-user-h"
             />
             <p className="hint" id="s-user-h">
@@ -199,9 +234,11 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
             name="pass"
             label={a.pass}
             autoComplete="current-password"
-            e={{ t, errors: [] }}
+            wrong={vm.problem === 'wrong'}
+            e={{ t, lang, errors: [] }}
             after={<ShowPassword t={t} ids={['s-pass']} />}
           />
+          <Remember t={t} lang={lang} kept={kept !== null} />
           <div className="btn-row">
             <button
               className="btn btn--wide"
@@ -213,11 +250,21 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
               {a.submit}
             </button>
           </div>
-          <p>
-            {a.forgot} <OfficeTel ctx={ctx} />
-          </p>
-          <OfflineNotice t={t} />
+          <OfflineNotice t={t} lang={lang} />
         </form>
+        <section className="helpbox" aria-labelledby="hb-h">
+          <h2 id="hb-h">{a.helpHeading}</h2>
+          <p>{a.helpText}</p>
+          <div className="btn-row">
+            <a className="btn" href={paths.booking(lang)}>
+              <Icon name="calendar" />
+              {a.helpBook}
+            </a>
+          </div>
+          <p className="small soft">
+            {a.helpPassword} <OfficeTel ctx={ctx} />
+          </p>
+        </section>
         <section className="stack signin__new" aria-labelledby="su-h">
           <h2 id="su-h">{a.noAccount}</h2>
           <div className="btn-row">
@@ -225,23 +272,62 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
               {a.create}
             </a>
           </div>
-          <p className="small soft">
-            {a.noAccountNeeded} <a href={paths.booking(lang)}>{a.bookPlain}</a>
-          </p>
         </section>
       </div>
     </AccountFrame>
   )
 }
 
+/** (cr-11-T27; R101, DS-123, DS-173) Remember the patient number on this device: off at first; on,
+ *  with the way to stop it, while the device holds one. Sent without the tick, the server forgets
+ *  the number. */
+function Remember({
+  t,
+  lang,
+  kept,
+}: {
+  t: PortalDict
+  lang: CoreLang
+  kept: boolean
+}): ReactElement {
+  const a = t.account
+  return (
+    <div className="remember">
+      <label className="choice choice--plain">
+        <input
+          type="checkbox"
+          name="remember"
+          value="on"
+          id="s-keep"
+          defaultChecked={kept}
+          aria-describedby="s-keep-h"
+        />
+        <span>{a.remember}</span>
+      </label>
+      <p className="hint" id="s-keep-h">
+        {kept ? a.keptHint : a.rememberHint}
+      </p>
+      {/* (cr-11-T121, BA-151) account.js empties the field and says so here as the tick goes off. */}
+      {kept ? (
+        <div role="status" data-forget="s-user">
+          <template>
+            <Say lang={lang} kind="success">
+              {a.forgotten}
+            </Say>
+          </template>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 /** A11: the words account.js shows when a form is sent offline. */
-function OfflineNotice({ t }: { t: PortalDict }): ReactElement {
+function OfflineNotice({ t, lang }: { t: PortalDict; lang: CoreLang }): ReactElement {
   return (
     <template data-notice="offline">
-      <div className="notice notice--danger" role="alert">
-        <Icon name="alert" />
+      <Notice lang={lang} kind="error" role="alert">
         <p>{t.failed.offline}</p>
-      </div>
+      </Notice>
     </template>
   )
 }
@@ -320,6 +406,10 @@ function TextInput({
 const FIELD_ID: Partial<Record<FieldName, string>> = {
   first: 'u-first',
   last: 'u-last',
+  first_en: 'u-first_en',
+  last_en: 'u-last_en',
+  tel_country: 'u-tel_country',
+  tel_cc: 'u-tel_cc',
   tel: 'u-tel',
   email: 'u-mail',
   consent: 'u-consent',
@@ -330,10 +420,18 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
   const t = portalDict(lang)
   const a = t.account
   const f = vm.form
-  const e: Errs = { t, errors: f.errors }
+  const e: Errs = { t, lang, errors: f.errors }
   const val = (k: FieldName) => {
     const v = f.values[k]
     return typeof v === 'string' ? v : ''
+  }
+  const names: FormCtx = {
+    lang,
+    form: 'signup',
+    prefix: 'u',
+    values: f.values,
+    errors: f.errors,
+    phone: officePhone(ctx.config, lang),
   }
   // A8: neither given is one sentence for the group, not one per field.
   const neither = errorOf(e, 'tel')?.code === 'required' && errorOf(e, 'email')?.code === 'required'
@@ -349,15 +447,15 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
       <div className="stack-l narrow-form">
         <h1>{a.signUpHeading}</h1>
         {f.problem === 'failed' ? (
-          <Say danger role="alert">
+          <Notice line lang={lang} kind="error" role="alert">
             {a.signUpFailed} <OfficeTel ctx={ctx} />
-          </Say>
+          </Notice>
         ) : null}
         {f.problem === 'token_reused' ? (
-          <Say role="status">
+          <Notice line lang={lang} role="status">
             {a.tokenReused} <OfficeTel ctx={ctx} />{' '}
             <a href={portalPaths.signIn(lang)}>{a.signInLink}</a>
-          </Say>
+          </Notice>
         ) : null}
         <form
           className="form"
@@ -372,7 +470,14 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
               <ul>
                 {summary.map((x) => (
                   <li key={x.field}>
-                    <a href={`#${FIELD_ID[x.field] ?? ''}`}>{errorText(e, x)}</a>
+                    <a href={`#${FIELD_ID[x.field] ?? ''}`}>
+                      {/* the phone's refusals are its own words, on every form the same */}
+                      {!neither && x.field.startsWith('tel') ? (
+                        <ErrorWords f={names} e={x} />
+                      ) : (
+                        errorText(e, x)
+                      )}
+                    </a>
                   </li>
                 ))}
               </ul>
@@ -388,42 +493,19 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
               defaultValue=""
             />
           </div>
-          <div className="pairs">
-            <TextInput
-              id="u-first"
-              name="first"
-              label={a.first}
-              e={e}
-              value={val('first')}
-              autoComplete="given-name"
-              required
-            />
-            <TextInput
-              id="u-last"
-              name="last"
-              label={a.last}
-              e={e}
-              value={val('last')}
-              autoComplete="family-name"
-              required
-            />
-          </div>
+          <NamePair f={names} whose="own" />
           <fieldset className="field">
             <legend className="label">
               {a.contactLegend} <span className="optional">{a.contactOptional}</span>
             </legend>
-            <TextInput
-              id="u-tel"
-              name="tel"
-              label={a.tel}
-              e={e}
-              value={val('tel')}
-              type="tel"
-              autoComplete="tel"
-              hint={a.telHint}
-              small
-              ltr
-              {...(neither ? { describedBy: 'u-contact-e' } : {})}
+            <PhoneField
+              f={neither ? { ...names, errors: [] } : names}
+              config={ctx.config}
+              opens={vm.phoneCountry}
+              mark={dict(lang).forms.booking.optional}
+              optional
+              keep
+              describe={neither ? 'u-contact-e' : undefined}
             />
             <TextInput
               id="u-mail"
@@ -441,6 +523,7 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
               <ErrorLine id="u-contact-e">{t.errors.tel?.required ?? ''}</ErrorLine>
             ) : null}
           </fieldset>
+          <EnglishName f={names} />
           <div className="stack-s">
             <p className="privacy-note">
               {a.privacy} <a href={paths.privacy(lang)}>{a.privacyLink}</a>
@@ -473,7 +556,7 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
             </button>
           </div>
           <p className="small soft">{a.signUpAfter}</p>
-          <OfflineNotice t={t} />
+          <OfflineNotice t={t} lang={lang} />
         </form>
       </div>
     </AccountFrame>
@@ -481,10 +564,6 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
 }
 
 // ---------- The one-time password, shown once (S37, R51, DS-57) ----------
-
-/** "k7mp4tqx9r" as "k7mp4 tqx9r": two groups of five, the space not part of the password. */
-export const groupOtp = (password: string): string =>
-  password.length === 10 ? `${password.slice(0, 5)} ${password.slice(5)}` : password
 
 /** (bug cr-8-sit2-functional-2) A staff login's password: a new staff login (`staff`), or a
  *  reissue (`reset`) whose sign-in is an email, not a seven-digit patient number (R50, R56). */
@@ -505,12 +584,9 @@ function OtpSheet({
   const staffLogin = isStaffLogin(vm)
   return (
     <div className="otp noprint" role="group" aria-labelledby="otp-h">
-      <p id="otp-h" className="notice notice--key">
-        <Icon name="alert" />
-        <span>
-          <b>{a.once}</b> {staff ? (staffLogin ? a.giveItStaff : a.giveIt) : a.onceRest}
-        </span>
-      </p>
+      <Notice line lang={ctx.lang} kind="warning" id="otp-h">
+        <b>{a.once}</b> {staff ? (staffLogin ? a.giveItStaff : a.giveIt) : a.onceRest}
+      </Notice>
       <dl>
         <div>
           <dt>{staffLogin ? a.signInName : a.number}</dt>
@@ -525,13 +601,14 @@ function OtpSheet({
         <div>
           <dt>{a.otp}</dt>
           <dd lang="en" data-otp="">
-            {groupOtp(vm.password)}
+            {vm.password}
           </dd>
         </div>
       </dl>
       <p className="small">
-        {a.otpUse} {a.otpDays} {a.otpSpace}
+        {a.otpUse} {a.otpDays}
       </p>
+      {staff ? null : <p className="small">{a.saveNumber}</p>}
       <div className="btn-row noprint">
         <button
           className="btn btn--line btn--s"
@@ -563,7 +640,7 @@ function Slip({ ctx, vm }: { ctx: PortalCtx; vm: OneTimePasswordVM }): ReactElem
     return (
       <div lang={lang} dir={lang === 'fa' ? 'rtl' : 'ltr'} className="slip__lang">
         <p>
-          {staffLogin ? s.pageStaff : s.page}{' '}
+          {s.page}{' '}
           <bdi dir="ltr">
             {host}
             {portalPaths.signIn(lang)}
@@ -571,13 +648,19 @@ function Slip({ ctx, vm }: { ctx: PortalCtx; vm: OneTimePasswordVM }): ReactElem
         </p>
         <p>
           {staffLogin ? `${portalDict(lang).account.signInName}:` : s.number}{' '}
-          <bdi dir="ltr">
-            {staffLogin ? vm.signIn : <PatientNo value={vm.signIn} lang={lang} />}
-          </bdi>
+          {staffLogin ? (
+            <bdi dir="ltr">{vm.signIn}</bdi>
+          ) : (
+            <PatientNo value={vm.signIn} lang={lang} />
+          )}
         </p>
         <p>
-          {s.otp} <bdi dir="ltr">{groupOtp(vm.password)}</bdi>
+          {s.otp}{' '}
+          <bdi className="code code--otp" dir="ltr" lang="en">
+            {vm.password}
+          </bdi>
         </p>
+        {staffLogin ? null : <p>{portalDict(lang).account.saveNumber}</p>}
         <p>{s.first}</p>
         <p>
           {s.phone} <bdi dir="ltr">{formatPhone(ctx.config.office.phone, lang)}</bdi>
@@ -619,7 +702,7 @@ export function OneTimePasswordPage({
       </AccountFrame>
     )
   return (
-    <PortalFrame ctx={ctx} chrome={vm.chrome} section="patients" search={false}>
+    <PortalFrame ctx={ctx} chrome={vm.chrome} section="patients">
       <div className="stack-l">
         <h1 tabIndex={-1} data-focus="" className="noprint">
           {a.otpHeadingStaff}
@@ -644,9 +727,13 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
   const { lang } = ctx
   const t = portalDict(lang)
   const a = t.account
-  const e: Errs = { t, errors: vm.form.errors }
-  const min = vm.staff ? PORTAL_LIMITS.staffPasswordMin : PORTAL_LIMITS.patientPasswordMin
-  const hint = vm.staff ? a.staffHint(num(min, lang)) : a.hint(num(min, lang))
+  const e: Errs = { t, lang, errors: vm.form.errors }
+  const { me } = vm.chrome
+  const doctor = ctx.config.doctor.name
+  // The words of a name, and the sign-in: a number whole, an email's first part.
+  const own = [me.name, me.signIn.replace(/@.*$/, ''), doctor.fa, doctor.en]
+  const ask = vm.askAgreement === true
+  const agreeErr = errorOf(e, 'agree')
   const ids = vm.first ? ['p-new', 'p-again'] : ['p-current', 'p-new', 'p-again']
   const home =
     vm.chrome.me.role === 'patient' ? portalPaths.portal.home(lang) : portalPaths.staff.home(lang)
@@ -663,9 +750,9 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
           data-account=""
         >
           {vm.form.problem === 'locked' ? (
-            <Say danger role="alert">
+            <Notice line lang={lang} kind="error" role="alert">
               {a.lockedPassword}
-            </Say>
+            </Notice>
           ) : null}
           <Csrf value={vm.chrome.csrf} />
           {vm.first ? null : (
@@ -682,7 +769,7 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
             name="new"
             label={a.newPass}
             autoComplete="new-password"
-            hint={hint}
+            rules={<Rules ctx={ctx} id="p-new" own={own} />}
             e={e}
           />
           <PasswordField
@@ -694,6 +781,30 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
             after={<ShowPassword t={t} ids={ids} />}
           />
           {vm.first ? null : <p className="small soft">{a.otherDevices}</p>}
+          {/* (Q8, DS-119) Once, for a patient whose record holds no agreement. */}
+          {ask ? (
+            <div className="stack-s agree">
+              <p className="small">
+                {a.agreeNote} <a href={paths.privacy(lang)}>{a.privacyLink}</a>
+              </p>
+              <label className="choice choice--plain">
+                <input
+                  type="checkbox"
+                  name="agree"
+                  id="p-agree"
+                  value="on"
+                  required
+                  defaultChecked={vm.form.values.agree === 'on'}
+                  aria-invalid={agreeErr === undefined ? undefined : true}
+                  aria-describedby={agreeErr === undefined ? undefined : 'p-agree-e'}
+                />
+                <span>{a.consent}</span>
+              </label>
+              {agreeErr === undefined ? null : (
+                <ErrorLine id="p-agree-e">{errorText(e, agreeErr)}</ErrorLine>
+              )}
+            </div>
+          ) : null}
           <div className="btn-row">
             <button
               className={vm.first ? 'btn btn--wide' : 'btn'}
@@ -709,7 +820,7 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
               </a>
             )}
           </div>
-          <OfflineNotice t={t} />
+          <OfflineNotice t={t} lang={lang} />
         </form>
       </div>
     </PortalFrame>

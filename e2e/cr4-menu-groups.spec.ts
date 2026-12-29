@@ -18,10 +18,22 @@ const AREA_SLUGS = [
   'laser-vision',
 ]
 const CLINIC: Record<CLang, string[]> = {
-  fa: ['about', 'office', 'abroad', 'articles', 'questions', 'booking', 'check'],
-  en: ['about', 'office', 'abroad', 'articles', 'questions', 'booking', 'check'],
-  ar: ['about', 'office', 'abroad', 'booking', 'check'],
-  tg: ['about', 'office', 'abroad', 'booking', 'check'],
+  fa: ['about', 'office', 'booking', 'check', 'abroad', 'articles', 'questions', 'sign-in'],
+  en: ['about', 'office', 'booking', 'check', 'abroad', 'articles', 'questions', 'sign-in'],
+  ar: ['about', 'office', 'booking', 'check', 'abroad'],
+  tg: ['about', 'office', 'booking', 'check', 'abroad'],
+}
+/** (cr-11-T86, DS-132) The site's own pages in the menu's order. Arabic and Tajik end with the English
+ *  sign-in, the one link that leaves their language (R50). */
+const clinicOf = (lang: CLang) => [
+  ...CLINIC[lang].map((c) => `${lp(lang)}/${c}/`),
+  ...(lang === 'ar' || lang === 'tg' ? ['/en/sign-in/'] : []),
+]
+
+/** (cr-11-T86) Below 1024 px the areas are one closed row under the site's pages. */
+async function openAreas(page: Page) {
+  const row = menuPanel(page).locator('details.mareas > summary')
+  if (await row.isVisible()) await row.click()
 }
 
 /** Opens the menu and waits until its opening animation has ended, so sizes are the final ones. */
@@ -45,12 +57,12 @@ async function openSettled(page: Page) {
 async function readMenu(page: Page) {
   return menuPanel(page).evaluate((nav) => {
     const href = (a: Element) => a.getAttribute('href') ?? ''
-    const groups = [...nav.querySelectorAll('li.mgroup:not(.mgroup--site)')].map((g) => ({
+    const groups = [...nav.querySelectorAll('.mareas--wide li.mgroup')].map((g) => ({
       head: href(must(g.querySelector('a.mgroup__h'))),
       name: (g.querySelector('a.mgroup__h span')?.textContent ?? '').trim(),
       topics: [...g.querySelectorAll(':scope > ul a')].map(href),
     }))
-    const clinic = [...nav.querySelectorAll('li.mgroup--site a')].map(href)
+    const clinic = [...nav.querySelectorAll('ul.msite a')].map(href)
     function must<T>(v: T | null): T {
       if (v === null) throw new Error('missing menu part')
       return v
@@ -93,7 +105,7 @@ for (const lang of ['fa', 'en'] as const) {
         menu.groups.map((g) => g.head),
         start,
       ).toEqual(AREA_SLUGS.map((s) => `${lp(lang)}/${s}/`))
-      expect(menu.clinic, start).toEqual(CLINIC[lang].map((c) => `${lp(lang)}/${c}/`))
+      expect(menu.clinic, start).toEqual(clinicOf(lang))
     }
     await page.goto(`${lp(lang)}/`)
     await openMenu(page)
@@ -112,7 +124,7 @@ for (const lang of ['fa', 'en'] as const) {
 }
 
 for (const lang of ['ar', 'tg'] as const) {
-  test(`BA-23 ${lang}: six areas, no topic links, the clinic links with the contact page, nothing outside /${lang}/`, async ({
+  test(`BA-23 ${lang}: six areas, no topic links, the clinic links with the contact page, nothing outside /${lang}/ but the English sign-in`, async ({
     page,
   }) => {
     for (const start of [`/${lang}/`, `/${lang}/strabismus/`, `/${lang}/office/`]) {
@@ -127,14 +139,14 @@ for (const lang of ['ar', 'tg'] as const) {
         menu.groups.flatMap((g) => g.topics),
         `${start}: no topic links`,
       ).toEqual([])
-      expect(menu.clinic, start).toEqual(CLINIC[lang].map((c) => `/${lang}/${c}/`))
+      expect(menu.clinic, start).toEqual(clinicOf(lang))
       const all = await menuPanel(page)
         .locator('a')
         .evaluateAll((a) => a.map((x) => x.getAttribute('href') ?? ''))
       expect(
         all.filter((h) => !h.startsWith(`/${lang}/`)),
-        `${start}: no link leaves ${lang}`,
-      ).toEqual([])
+        `${start}: only the sign-in leaves ${lang}`,
+      ).toEqual(['/en/sign-in/'])
     }
   })
 }
@@ -156,7 +168,7 @@ for (const lang of CLANGS) {
         const hrefs = await page
           .locator('header details.menu nav a')
           .evaluateAll((a) => a.map((x) => x.getAttribute('href') ?? ''))
-        const expected = lang === 'fa' || lang === 'en' ? 5 + 16 + 7 : 5 + 5
+        const expected = lang === 'fa' || lang === 'en' ? 5 + 16 + 8 : 5 + 6
         expect(hrefs.length, start).toBeGreaterThanOrEqual(expected)
         // The summary opens the details with no script.
         await menuButton(page).click()
@@ -179,21 +191,22 @@ for (const lang of ['fa', 'en', 'ar'] as const) {
       await page.setViewportSize({ width, height: 700 })
       await page.goto(`${lp(lang)}/office/`)
       await openSettled(page)
+      await openAreas(page)
       const m = await page.evaluate(() => {
         const nav = document.querySelector('header details.menu nav')
         if (nav === null) throw new Error('no menu panel')
-        const heads = [...nav.querySelectorAll('a.mgroup__h')].map((a) =>
-          Math.round(a.getBoundingClientRect().left),
-        )
-        const small = [...nav.querySelectorAll('a')]
+        const shown = [...nav.querySelectorAll('a')].filter((a) => a.checkVisibility())
+        const heads = shown
+          .filter((a) => a.matches('.mgroup__h'))
+          .map((a) => Math.round(a.getBoundingClientRect().left))
+        const small = shown
           .map((a) => ({ h: a.getBoundingClientRect().height, t: a.textContent }))
           .filter((l) => l.h < 43.5)
         const panel = nav.getBoundingClientRect()
         const headerEl = document.querySelector('header.top')
         if (headerEl === null) throw new Error('no header')
         const header = headerEl.getBoundingClientRect()
-        const links = [...nav.querySelectorAll('a')]
-        const last = links[links.length - 1] as HTMLElement
+        const last = shown[shown.length - 1] as HTMLElement
         last.scrollIntoView({ block: 'end' })
         const lr = last.getBoundingClientRect()
         const doc = document.documentElement
@@ -211,8 +224,8 @@ for (const lang of ['fa', 'en', 'ar'] as const) {
       expect(m.overflow, 'sideways scroll').toBeLessThanOrEqual(0)
       expect(m.panelW).toBeLessThanOrEqual(width)
       expect(m.lastVisible, 'the last link can be scrolled into view').toBe(true)
-      // Three columns from 1120 px, two from 768 px, one below (DS-34). Arabic has no topics but the same grid.
-      expect(m.columns).toBe(width >= 1120 ? 3 : width >= 768 ? 2 : 1)
+      // Three columns from 1024 px, one below (DS-133). Arabic has no topics but the same grid.
+      expect(m.columns).toBe(width >= 1024 ? 3 : 1)
     })
   }
 }
@@ -227,9 +240,12 @@ test('DS-34 at 200% text on a phone (360 px, fa and en): no sideways scroll and 
       document.documentElement.style.fontSize = '200%'
     })
     await openMenu(page)
+    await openAreas(page)
     const r = await page.evaluate(() => {
       const doc = document.documentElement
-      const links = [...document.querySelectorAll('header details.menu nav a')] as HTMLElement[]
+      const links = (
+        [...document.querySelectorAll('header details.menu nav a')] as HTMLElement[]
+      ).filter((a) => a.checkVisibility())
       const cutSideways = links.filter((a) => {
         const b = a.getBoundingClientRect()
         return b.left < -1 || b.right > innerWidth + 1
@@ -238,7 +254,7 @@ test('DS-34 at 200% text on a phone (360 px, fa and en): no sideways scroll and 
     })
     expect(r.overflow, lang).toBeLessThanOrEqual(0)
     expect(r.cutSideways, lang).toBe(0)
-    const last = menuPanel(page).locator('a').last()
+    const last = menuPanel(page).locator('a').filter({ visible: true }).last()
     await last.scrollIntoViewIfNeeded()
     await expect(last).toBeInViewport()
   }
@@ -249,15 +265,16 @@ test('DS-31, DS-34 en: choosing a topic in the menu opens it, the next page mark
 }) => {
   await page.goto('/en/')
   await openMenu(page)
+  await openAreas(page)
   await menuPanel(page).getByRole('link', { name: 'Lazy eye', exact: true }).click()
   await expect(page).toHaveURL(/\/en\/strabismus\/lazy-eye\/$/)
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(menuPanel(page)).toBeHidden()
   await openMenu(page)
-  await expect(menuPanel(page).locator('a[aria-current="page"]')).toHaveAttribute(
-    'href',
-    '/en/strabismus/lazy-eye/',
-  )
+  await openAreas(page)
+  await expect(
+    menuPanel(page).locator('a[aria-current="page"]').filter({ visible: true }),
+  ).toHaveAttribute('href', '/en/strabismus/lazy-eye/')
 })
 
 test.describe('BA-25 with menu.show_topics switched off in a test configuration', () => {
@@ -281,12 +298,13 @@ test.describe('BA-25 with menu.show_topics switched off in a test configuration'
       const ctx = await browser.newContext({ baseURL: site.base, locale: 'fa' })
       try {
         const page = await ctx.newPage()
-        await page.goto(`${lp(lang)}/`)
+        // The scratch site is the frozen Node server's, which has no page at `/` (cr-11-T118).
+        await page.goto(`/${lang}/`)
         await openMenu(page)
         const menu = await readMenu(page)
         expect(menu.groups).toHaveLength(AREA_SLUGS.length) // stopgap cr-6: six areas
         expect(menu.groups.flatMap((g) => g.topics)).toEqual([])
-        expect(menu.clinic).toEqual(CLINIC[lang].map((c) => `${lp(lang)}/${c}/`))
+        expect(menu.clinic).toEqual(clinicOf(lang))
         if (lang === 'fa' || lang === 'en') {
           const topics = await areaPageTopics(page, `${lp(lang)}/strabismus/`)
           expect(topics).toContain(`${lp(lang)}/strabismus/lazy-eye/`)

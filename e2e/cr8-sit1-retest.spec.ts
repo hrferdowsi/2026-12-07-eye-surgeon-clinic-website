@@ -13,6 +13,8 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { fillName } from './names.js'
+import { openTimes, openVisitMenu, visitRow } from './visits-list.js'
 
 test.use({ baseURL: BASE, locale: 'fa', viewport: { width: 360, height: 740 } })
 test.beforeEach(async ({ page }) => {
@@ -28,7 +30,7 @@ async function enlarge(page: Page) {
 
 async function staffDay(page: Page, date: string) {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD)
-  await expect(page).toHaveURL(/\/staff\/day\/$/)
+  await expect(page).toHaveURL(/\/staff\/$/)
   await page.goto(`/staff/day/${date}/`)
 }
 
@@ -37,10 +39,7 @@ test('cr-8-sit1-accessibility-1: the staff cancel dialog opens with focus on its
 }) => {
   const b = await guestBooking()
   await staffDay(page, b.date)
-  const opener = page
-    .getByRole('listitem')
-    .filter({ hasText: b.name })
-    .getByRole('link', { name: 'لغو' })
+  const opener = (await openVisitMenu(visitRow(page, b.name))).getByRole('link', { name: 'لغو' })
   await opener.focus()
   await page.keyboard.press('Enter')
   const dialog = page.getByRole('alertdialog')
@@ -53,6 +52,7 @@ test('cr-8-sit1-accessibility-2: a refused staff form opens with focus on its er
 }) => {
   const b = await guestBooking()
   await staffDay(page, b.date)
+  await openTimes(page)
   await page.getByRole('link', { name: 'ثبت نوبت تلفنی' }).first().click()
   await page.getByLabel('نام و نام خانوادگی بیمار').fill(`Sample ${word()}`)
   await page.getByLabel('شمارهٔ تماس').fill('12')
@@ -96,7 +96,7 @@ test('cr-8-sit1-accessibility-6: the booking confirmation opens with focus on it
   await page.locator('label.slot:visible').last().click()
   const next = page.locator('[data-continue]')
   if (await next.isVisible()) await next.click()
-  await form.locator('input[name="name"]').fill(`Sample ${word()}`)
+  await fillName(form, `Sample ${word()}`)
   await form.locator('input[name="tel"]').fill(mobile())
   await form.locator('input[name="child"][value="no"]').check()
   await form.locator('input[name="reason"][value="orbit"]').check()

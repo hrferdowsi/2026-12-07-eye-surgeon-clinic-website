@@ -58,7 +58,8 @@ for (const lang of LANGS) {
       for (const [path, selector, count] of [
         // cr-9-2: Instagram only; the LinkedIn placeholder (sample: true) is never rendered
         ['about/', 'main .social a', 1],
-        ['abroad/', 'main .prose a[href$="/privacy/"]', 1],
+        // (cr-11-T32, T85) the page's text no longer links the privacy page; its form does
+        ['abroad/', 'main a[href$="/privacy/"]', 1],
       ] as const) {
         await page.goto(`${baseUrl('sample')}${prefix(lang)}/${path}`)
         await page.evaluate(() => document.fonts.ready)
@@ -87,11 +88,12 @@ async function at320(page: Page, url: string, big: boolean): Promise<void> {
 
 for (const lang of LANGS) {
   const at = (path: string) => `${baseUrl('sample')}${prefix(lang)}${path}`
+  const home = `${baseUrl('sample')}/${lang}/`
 
   test(`DS-30: at 320 px with text at 200% the home page has no sideways scroll and the hero buttons fit the column (${lang})`, async ({
     page,
   }) => {
-    await at320(page, at('/'), true)
+    await at320(page, home, true)
     expect(await reachingPast(page)).toEqual([])
     const widths = await page
       .locator('.hero__actions .btn')
@@ -145,7 +147,7 @@ for (const lang of LANGS) {
       page,
     }) => {
       await page.setViewportSize({ width, height: 640 })
-      await page.goto(at('/'))
+      await page.goto(home)
       expect(
         await page
           .locator('.hero__actions .btn--line')

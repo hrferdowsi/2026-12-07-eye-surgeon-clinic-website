@@ -451,3 +451,181 @@ describe('cr-8-sit3-functional-2: a login made by staff takes the record’s ema
     }
   })
 })
+
+describe('cr-11-T4, bug cr-11-25: one email for a record and its own login (Q13 a, d; BA-114)', () => {
+  let made = 0
+
+  /** A record, a patient login to link to it, and an assistant who links them. */
+  async function pair(recordEmail: string | null, loginEmail: string | null, on = d1()) {
+    made += 1
+    const desk = await portalAs(on, 'assistant')
+    const patient = await portalAs(on, 'patient', desk)
+    await desk.db
+      .prepare('UPDATE login SET email = ?2 WHERE id = ?1')
+      .bind(patient.loginId, loginEmail)
+      .run()
+    const pid = await insertPatient(desk.db, {
+      number: String(2_500_000 + made),
+      first: 'Sample',
+      last: 'Email',
+      key: 'sampleemail',
+      email: recordEmail,
+    })
+    return { desk, patient, pid }
+  }
+
+  const add = (p: Awaited<ReturnType<typeof pair>>, rel: string) =>
+    p.desk.post(`/en/staff/patients/${String(p.pid)}/links/`, {
+      op: 'add',
+      login: p.patient.signIn,
+      rel,
+    })
+
+  const emails = async (p: Awaited<ReturnType<typeof pair>>) => ({
+    record: (
+      await row<{ email: string | null }>(
+        p.desk.db,
+        `SELECT email FROM patient WHERE id = ${String(p.pid)}`,
+      )
+    )?.email,
+    login: (
+      await row<{ email: string | null }>(
+        p.desk.db,
+        `SELECT email FROM login WHERE id = ${String(p.patient.loginId)}`,
+      )
+    )?.email,
+  })
+
+  const edits = (p: Awaited<ReturnType<typeof pair>>) =>
+    rows(
+      p.desk.db,
+      "SELECT patient_id, target_login, fields FROM audit WHERE action = 'patient_edit'",
+    )
+
+  const section = async (p: Awaited<ReturnType<typeof pair>>) => {
+    await p.desk.get(`/en/staff/patients/${String(p.pid)}/details/`)
+    const body = vm(p.desk.calls, 'staffPortal.record').body
+    return body.section === 'details' ? body.emails : undefined
+  }
+
+  it('a login with an email fills a record that has none, audited by field name', async () => {
+    const p = await pair(null, 'own@example.com')
+    expect((await add(p, 'self')).statusCode).toBe(303)
+    expect(await emails(p)).toEqual({ record: 'own@example.com', login: 'own@example.com' })
+    expect(await edits(p)).toEqual([
+      { patient_id: p.pid, target_login: p.patient.loginId, fields: 'email' },
+    ])
+    expect(await section(p)).toEqual({
+      record: 'own@example.com',
+      account: 'own@example.com',
+      recordInUse: false,
+      canSettle: false,
+    })
+  })
+
+  it('a guardian link never gives or takes an email', async () => {
+    const p = await pair(null, 'parent@example.com')
+    expect((await add(p, 'mother')).statusCode).toBe(303)
+    expect(await emails(p)).toEqual({ record: null, login: 'parent@example.com' })
+    expect(await edits(p)).toEqual([])
+    expect(await section(p)).toEqual({
+      record: '',
+      account: null,
+      recordInUse: false,
+      canSettle: false,
+    })
+    const q = await pair('ward@example.com', null)
+    await add(q, 'father')
+    expect(await emails(q)).toEqual({ record: 'ward@example.com', login: null })
+  })
+
+  it('a login without an email takes the record’s', async () => {
+    const p = await pair('record@example.com', null)
+    await add(p, 'self')
+    expect(await emails(p)).toEqual({ record: 'record@example.com', login: 'record@example.com' })
+    expect(await edits(p)).toEqual([
+      { patient_id: p.pid, target_login: p.patient.loginId, fields: 'email' },
+    ])
+  })
+
+  it('not when another login holds it: it stays on the record only', async () => {
+    const p = await pair('held@example.com', null)
+    const other = await portalAs(d1(), 'patient', p.desk)
+    await p.desk.db
+      .prepare("UPDATE login SET email = 'held@example.com' WHERE id = ?1")
+      .bind(other.loginId)
+      .run()
+    expect((await add(p, 'self')).statusCode).toBe(303)
+    expect(await emails(p)).toEqual({ record: 'held@example.com', login: null })
+    expect(await edits(p)).toEqual([])
+    expect(await section(p)).toEqual({
+      record: 'held@example.com',
+      account: '',
+      recordInUse: true,
+      canSettle: true,
+    })
+  })
+
+  it('two different emails stay as they are; staff see both, a doctor cannot settle them', async () => {
+    const p = await pair('record2@example.com', 'account2@example.com')
+    await add(p, 'self')
+    expect(await emails(p)).toEqual({
+      record: 'record2@example.com',
+      login: 'account2@example.com',
+    })
+    expect(await edits(p)).toEqual([])
+    expect(await section(p)).toEqual({
+      record: 'record2@example.com',
+      account: 'account2@example.com',
+      recordInUse: false,
+      canSettle: true,
+    })
+    const doctor = await portalAs(d1(), 'doctor', p.desk)
+    await doctor.get(`/en/staff/patients/${String(p.pid)}/details/`)
+    const body = vm(doctor.calls, 'staffPortal.record').body
+    expect(body.section === 'details' && body.emails?.canSettle).toBe(false)
+  })
+
+  it('a refused details form carries them too', async () => {
+    const p = await pair(null, 'kept@example.com')
+    await add(p, 'self')
+    const res = await p.desk.post(`/en/staff/patients/${String(p.pid)}/details/`, {})
+    expect(res.statusCode).toBe(422)
+    const body = vm(p.desk.calls, 'staffPortal.record').body
+    expect(body.section === 'details' && body.emails?.account).toBe('kept@example.com')
+  })
+
+  it('no patient page carries them', async () => {
+    const p = await pair('mine@example.com', 'other@example.com')
+    await add(p, 'self')
+    const before = p.patient.calls.length
+    for (const path of ['', 'details/', 'visits/', 'details/change/']) {
+      await p.patient.get(`/en/portal/${path}`)
+    }
+    const seen = p.patient.calls.slice(before)
+    expect(seen.map((c) => c.name)).toContain('portal.details')
+    const text = JSON.stringify(seen.map((c) => c.vm))
+    expect(text).not.toMatch(/recordInUse|canSettle|"emails"/)
+  })
+
+  it('a login that adds itself puts its email on the new record', async () => {
+    const s = await portalAs(d1(), 'patient')
+    await s.db
+      .prepare("UPDATE login SET email = 'me@example.com' WHERE id = ?1")
+      .bind(s.loginId)
+      .run()
+    const res = await s.post('/en/portal/people/new/', {
+      ...SON,
+      rel: 'self',
+      form_token: 'add-self-email-token-01',
+    })
+    expect(res.statusCode).toBe(303)
+    expect(await rows(s.db, 'SELECT email FROM patient')).toEqual([{ email: 'me@example.com' }])
+    expect(
+      await rows(s.db, "SELECT target_login, fields FROM audit WHERE action = 'patient_edit'"),
+    ).toEqual([{ target_login: s.loginId, fields: 'email' }])
+    // A person added for someone else gets none.
+    await s.post('/en/portal/people/new/', { ...SON, form_token: 'add-son-email-token-01' })
+    expect(await rows(s.db, 'SELECT id FROM patient WHERE email IS NULL')).toHaveLength(1)
+  })
+})

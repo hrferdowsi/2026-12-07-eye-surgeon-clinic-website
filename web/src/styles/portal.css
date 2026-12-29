@@ -1,4 +1,26 @@
 /* (cr-8-T6) Ported from design/src/site.css, the block marked (cr-8) (design-spec "Portal parts (cr-8)"). Edit here; the design file is the reference, not the source. No new colour, type size, radius, shadow or motion. */
+/* The ochre bar at the start edge of a thing that waits: an accent beside its words, inside an
+   ordinary border. A shadow has no logical side, so the direction is named once here. */
+:root {
+  --bar-start: 4px;
+}
+[dir='rtl'] {
+  --bar-start: -4px;
+}
+/* (cr-11-T9, DS-124) The portal's small text is 15 px and its tags 14 px; on a touch screen every
+   button is 48 px high, the small ones too. */
+.staff {
+  --t-small: 0.9375rem;
+}
+.staff .tag {
+  font-size: 0.875rem;
+}
+@media (pointer: coarse) {
+  .staff :is(button, .btn, .vmenu > summary, .seg a, .vfold),
+  .staff .acting .btn {
+    min-height: 48px;
+  }
+}
 /* the line that marks a test portal (R90) and the banner while the admin acts as someone (R58) */
 .testline {
   background: var(--ochre);
@@ -9,50 +31,315 @@
   padding: 6px var(--gut);
   text-align: center;
 }
-.actas {
-  background: var(--ink);
-  color: var(--on-dark);
-  --focus: var(--ochre);
-  border-block-end: 4px solid var(--ochre);
+/* (cr-11-T37, DS-121) The tag under the bar while the admin acts as someone: it has no close. */
+.acting {
+  background: var(--ochre);
+  color: var(--ink);
+  --focus: var(--ink);
 }
-.actas .wrap {
+.acting .wrap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  padding-block: 10px;
-  line-height: 1.7;
-}
-.actas p {
-  flex: 1 1 16rem;
-  display: flex;
-  gap: 10px;
-}
-.actas .icon {
-  color: var(--ochre);
-  margin-block-start: 0.25em;
-}
-.actas .btn {
-  background: var(--ochre);
-  color: var(--ink);
+  gap: 6px 16px;
   min-height: 44px;
+  padding-block: 4px;
+  font-size: var(--t-small);
+  font-weight: 700;
+  line-height: 1.5;
 }
-@media (min-width: 48rem) and (min-height: 40rem) {
-  .actas {
-    position: sticky;
-    top: 0;
-    z-index: 30;
-  }
-  html:has(.actas) {
-    scroll-padding-block-start: 6rem;
-  }
+.acting p {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.acting .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.acting .btn {
+  min-height: 40px;
+  padding-inline: 14px;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--on-dark);
+  font-size: var(--t-small);
 }
 @media (hover: hover) and (pointer: fine) {
-  .actas .btn:hover {
-    background: var(--cream);
+  .acting .btn:hover {
+    background: var(--leaf-900);
   }
 }
-/* header of every signed-in page; the patient search every staff page carries (R62) */
+.acting + .testline {
+  border-block-start: 1px solid var(--ink);
+}
+/* (cr-11-T37, DS-114) The bar: the office's name and the profile pill, 60 px high. */
+.ptop {
+  background: var(--leaf-900);
+  color: var(--on-dark);
+  --focus: var(--ochre);
+}
+.ptop .wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 60px;
+  padding-block: 6px;
+}
+.ptop__home {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 4px;
+  color: inherit;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-decoration: none;
+}
+.ptop__home > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ptop__home .icon {
+  flex: none;
+  color: var(--ochre);
+}
+/* (cr-11-T155, DS-193) The first-password bar: the name is cut, the two links stay whole. */
+.ptop__home--cut > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ptop__lang,
+.ptop__out button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.ptop__out {
+  flex: none;
+  margin-inline-start: -8px;
+}
+/* (DS-120) The profile pill and its menu. The open pill is over the page, so a click anywhere else
+   is a click on it and closes the menu, without script too; the panel is over the pill. */
+.me {
+  position: relative;
+  flex: none;
+}
+.me > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-block: 4px;
+  padding-inline: 6px 12px;
+  border: 1.5px solid rgb(250 244 234 / 0.4);
+  border-radius: 999px;
+  color: inherit;
+  font-size: var(--t-small);
+  line-height: 1.3;
+  list-style: none;
+  cursor: pointer;
+}
+.me > summary::-webkit-details-marker {
+  display: none;
+}
+.me[open] > summary {
+  position: relative;
+  z-index: 41;
+  background: rgb(250 244 234 / 0.14);
+}
+.me[open] > summary::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+}
+.me__av {
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--ochre);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+.me__name {
+  display: grid;
+  max-width: 11rem;
+  overflow: hidden;
+}
+.me__name b {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.me__name small {
+  color: var(--on-dark-2);
+  font-size: 0.75rem;
+}
+.me > summary > .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--on-dark-2);
+}
+.me[open] > summary > .icon {
+  transform: rotate(180deg);
+}
+.me__panel {
+  position: absolute;
+  z-index: 42;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  width: max-content;
+  min-width: min(16rem, 100vw - 2 * var(--gut));
+  max-width: min(22rem, 100vw - 2 * var(--gut));
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+  color: var(--ink);
+  --focus: var(--ink);
+}
+.me__panel > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.me__head {
+  margin-block-end: 6px;
+  padding: 10px 12px 8px;
+  border-block-end: 1px solid var(--rule);
+  line-height: 1.5;
+}
+.me__head > * {
+  display: block;
+}
+.me__panel bdi {
+  white-space: normal;
+}
+.me__head small {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.me__panel :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.me__panel .icon {
+  flex: none;
+  color: var(--leaf-700);
+}
+.me__panel .me__stop {
+  background: var(--ochre);
+  font-weight: 700;
+}
+.me__stop .icon {
+  color: inherit;
+}
+.me__out {
+  margin-block-start: 6px;
+  padding-block-start: 6px;
+  border-block-start: 1px solid var(--rule);
+}
+@media (hover: hover) and (pointer: fine) {
+  .me > summary:hover {
+    background: rgb(250 244 234 / 0.14);
+  }
+  .me__panel :is(a, button):not(.me__stop):hover {
+    background: var(--cream-2);
+  }
+}
+@media (max-width: 47.99rem) {
+  .me__name {
+    display: none;
+  }
+  .me > summary {
+    padding-inline-end: 8px;
+  }
+}
+@media (max-width: 29.99rem) {
+  .ptop__of {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .me > summary > .icon {
+    transition: transform 160ms var(--ease-out);
+  }
+}
+/* The sections row (DS-114), the one straight in the page: an icon beside each word from
+   48rem. */
+.ptop ~ .tabs:not(.tabs--sub) {
+  gap: 0;
+}
+.ptop ~ .tabs:not(.tabs--sub) a {
+  min-height: 52px;
+  padding-inline: 14px;
+}
+.ptop ~ .tabs .icon {
+  width: 20px;
+  height: 20px;
+  color: var(--leaf-700);
+}
+@media (max-width: 47.99rem) {
+  .ptop ~ .tabs .icon {
+    display: none;
+  }
+}
+/* (DS-128) The way back above a heading. */
+.portal-main p > a.backlink,
+.staff-main p > a.backlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-block: 0;
+  padding-inline: 4px 8px;
+  color: var(--link);
+  font-weight: 600;
+}
+.backlink .icon {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+/* The header of the account pages: signed out, or before the first sign-in is finished. */
 .staff-top .wrap {
   flex-wrap: wrap;
   padding-block: 4px;
@@ -64,25 +351,10 @@
   gap: 0 8px;
   font-size: var(--t-small);
 }
-.tabs--wrap {
-  flex-wrap: wrap;
-  overflow: visible;
-}
 /* (cr-8-T14a) The tabs inside a section (staff.fa.html#requests, #hours): under the section row,
    on the page's own background. */
 .tabs--sub {
   background: none;
-}
-.psearch {
-  display: grid;
-  gap: 4px;
-  padding-block: 12px 0;
-  max-width: none;
-}
-.psearch > div {
-  display: flex;
-  gap: 8px;
-  max-width: 32rem;
 }
 .portal-main {
   padding-block: 16px 64px;
@@ -136,11 +408,33 @@
   color: var(--ink-2);
   line-height: 1.7;
 }
+/* On a phone the name has its own line, the number and the age share one, and each other fact has its
+   own: a wide fallback font put a mark or a number a line lower, and the record moved by 0.17 when
+   the web font came. */
+@media (max-width: 47.99rem) {
+  .rechead h1 .name-wrap {
+    flex-basis: 100%;
+  }
+  .rechead__meta {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  .rechead__meta > :nth-child(n + 3) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
 .kv {
   display: grid;
   grid-template-columns: minmax(9rem, auto) minmax(0, 1fr);
   gap: 8px 16px;
   line-height: 1.7;
+}
+/* (cr-11, standards 13h) A width of its own, not the longest label's, which changes with the font. */
+@media (min-width: 48rem) {
+  .kv {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  }
 }
 .kv dt {
   color: var(--ink-2);
@@ -197,8 +491,8 @@
   border-color: var(--leaf-700);
 }
 .entry--ask {
-  background: var(--rose-wash);
-  border: 2px solid var(--crimson);
+  background: var(--cream-2);
+  box-shadow: inset var(--bar-start) 0 0 var(--wait);
 }
 .entry--gone > p:not(.entry__head) {
   text-decoration: line-through;
@@ -272,7 +566,9 @@
     Menlo,
     Consolas,
     monospace;
-  letter-spacing: 0.08em;
+  /* the shorthand above sets it back to normal (cr-11-T7) */
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.14em;
   direction: ltr;
   unicode-bidi: isolate;
   text-align: start;
@@ -282,6 +578,15 @@
 }
 [dir='rtl'] .otp dd {
   text-align: end;
+}
+/* The number in the page's own digits: the fixed-width faces above have no Persian ones. */
+.otp dd .code {
+  letter-spacing: inherit;
+}
+html[lang='fa'] .otp dd .code {
+  font-family:
+    'Vazirmatn', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2', 'Vazirmatn fallback 3', system-ui,
+    sans-serif;
 }
 .slip-only {
   display: none;
@@ -298,7 +603,6 @@
   border-collapse: collapse;
   font-size: 1rem;
   line-height: 1.6;
-  font-variant-numeric: tabular-nums;
 }
 .tbl caption {
   text-align: start;
@@ -364,8 +668,8 @@
   color: var(--leaf-700);
 }
 .path li[aria-current] {
-  background: var(--rose-wash);
-  border-color: var(--crimson);
+  background: var(--chosen);
+  border-color: var(--chosen-edge);
   color: var(--ink);
   font-weight: 700;
 }
@@ -382,6 +686,7 @@
   border: 1.5px solid var(--edge);
   border-radius: var(--r);
   background: var(--sheet);
+  color: inherit;
   text-decoration: none;
   line-height: 1.5;
 }
@@ -391,12 +696,16 @@
   font-size: var(--t-small);
 }
 .people a[aria-current] {
-  border: 2px solid var(--crimson);
-  background: var(--rose-wash);
+  border: 2px solid var(--chosen-edge);
+  background: var(--chosen);
   font-weight: 700;
 }
 .people a[aria-current] small {
   font-weight: 400;
+}
+/* (cr-11-T30) its own line, so what comes before it never wraps with it */
+.people small > span {
+  display: block;
 }
 .people b {
   display: flex;
@@ -413,8 +722,8 @@
   min-width: 0;
 }
 .pcard--key {
-  border: 2px solid var(--crimson);
-  background: var(--rose-wash);
+  background: var(--cream-2);
+  box-shadow: inset var(--bar-start) 0 0 var(--wait);
 }
 .pgrid {
   display: grid;
@@ -437,25 +746,14 @@
   background: var(--cream-2);
   border: 1px solid var(--rule);
 }
-.pairs {
-  display: grid;
-  gap: 8px;
-}
-@media (min-width: 40rem) {
-  .pairs {
-    grid-template-columns: 1fr 1fr;
-    gap: 12px 16px;
-  }
-}
 @media (hover: hover) and (pointer: fine) {
   .people a:hover {
-    border-color: var(--crimson);
+    border-color: var(--action);
   }
 }
 @media print {
   .testline,
-  .actas,
-  .psearch,
+  .acting,
   .noprint,
   .skip {
     display: none !important;
@@ -495,7 +793,7 @@
 }
 .known a {
   font-weight: 700;
-  color: var(--crimson-deep);
+  color: var(--link);
   display: inline-block;
   padding-block: 3px;
 }
@@ -523,18 +821,13 @@
 .staff .rechead h1 {
   overflow-wrap: anywhere;
 }
-.tabs--wrap a {
-  flex: 0 1 auto;
-  white-space: normal;
-  min-width: 0;
-}
 /* (cr-8-T45, bug cr-8-mobile-p1-2, DS-54) a patient link in a request's lines is a 24 px target
    too, as in a table cell. */
 .rechead__meta a,
-.portal-main li > a:only-child,
+.portal-main li > a:only-child:not(.card),
 .tbl a:not(.btn),
 .portal-main h2 > a,
-.portal-main p > a:not(.btn),
+.portal-main p > a:not(.btn, .backlink),
 .staff-main .entry p > a:not(.btn) {
   display: inline-block;
   padding-block: 3px;
@@ -550,7 +843,7 @@
   overflow-wrap: break-word;
 }
 .rechead__meta a {
-  color: var(--crimson-deep);
+  color: var(--link);
   font-weight: 600;
 }
 html[lang='en'] .signin bdi {
@@ -609,7 +902,7 @@ html[lang='en'] .signin bdi {
   align-items: center;
   min-height: 44px;
   font-weight: 600;
-  color: var(--crimson-deep);
+  color: var(--link);
   text-decoration: underline;
   text-underline-offset: 0.4em;
   cursor: pointer;
@@ -626,49 +919,10 @@ html[lang='en'] .signin bdi {
 .more > summary.btn::-webkit-details-marker {
   display: none;
 }
-/* (cr-8-T6, T7) The product's own parts of the portal, where the mockups used style attributes
-   or the public stylesheet. */
-/* the notice of the public stylesheet, which the staff one lacks */
-.notice {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--cream-2);
-  border: 1px solid var(--rule);
-  line-height: 1.7;
-}
-/* (bug cr-8-sit5-regression-4; DS-52, WCAG 1.4.10) the text of a notice may shrink and break a
-   long word (a name) rather than push the page sideways */
-.notice > span,
-.notice > p {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.notice .icon {
-  margin-block-start: 0.25em;
-  color: var(--leaf-700);
-  flex: none;
-}
-/* the danger notice of parts.css, which the rule above would otherwise override */
-.notice.notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.notice.notice--danger .icon {
-  color: var(--danger);
-}
 /* focus moved by script to a page's main region or heading (a refused form, a once-only page) */
 .portal-main:focus,
 .portal-main h1:focus {
   outline: none;
-}
-.notice--key {
-  background: var(--rose-wash);
-  border-color: #e9bdb5;
-}
-.notice--key .icon {
-  color: var(--crimson);
 }
 .trap {
   position: absolute;
@@ -677,18 +931,74 @@ html[lang='en'] .signin bdi {
   overflow: hidden;
   clip-path: inset(50%);
 }
-.staff-top__home {
-  font-size: 1rem !important;
+/* (cr-11-T30) The name wraps inside its place and the links stay beside it: in a wide fallback font
+   they went under it, and the page moved up when the web font came. (bug cr-11-T37-techlead-1,
+   DS-52) It gives way down to 7rem; with enlarged text the links then take a line of their own,
+   and break between them if even that is too narrow. */
+.staff-top__home + .staff-top__me {
+  flex: 0 1 auto;
+}
+.staff-top .staff-top__home {
+  min-width: 0;
+  flex: 1 1 7rem;
+  font-size: 1rem;
   font-weight: 800;
-}
-.staff-top__me form {
-  display: contents;
-}
-.actas form {
-  display: contents;
 }
 .portal-main > .notice {
   margin-block-end: -8px;
+}
+.helpbox {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--cream-2);
+}
+.helpbox h2 {
+  font-size: 1.0625rem;
+}
+.helpbox p {
+  line-height: 1.7;
+}
+.remember {
+  display: grid;
+  gap: 4px;
+}
+.remember .hint {
+  padding-inline-start: 34px;
+}
+/* (cr-11-T28; DS-110) A rule not met yet is drawn grey, one that is met in green and in ink. */
+.rules {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+  font-size: var(--t-small);
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+.rules li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.rules .icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  margin-block-start: 0.25em;
+  color: var(--edge);
+}
+.rules .ok {
+  color: var(--ink);
+}
+.rules .ok .icon {
+  color: var(--leaf-700);
+}
+.agree {
+  border-block-start: 1px solid var(--rule);
+  padding-block-start: var(--s4);
 }
 .signin__new {
   border-block-start: 1px solid var(--rule);
@@ -726,9 +1036,12 @@ html[lang='en'] .signin bdi {
     Menlo,
     Consolas,
     monospace;
+  /* the shorthand above sets it back to normal (cr-11-T7) */
+  font-variant-numeric: tabular-nums;
 }
 @media print {
   .staff-top,
+  .ptop,
   .tabs,
   .noprint,
   .portal-main > .notice {
@@ -740,10 +1053,6 @@ html[lang='en'] .signin bdi {
     border-radius: 12px;
     padding: 8px 16px;
   }
-}
-/* at 200% text a notice's phone number and links may wrap between their groups (DS-52) */
-.portal-main .notice > * {
-  min-width: 0;
 }
 .portal-main .notice bdi {
   white-space: normal;
@@ -785,20 +1094,12 @@ html[lang='en'] .signin bdi {
 }
 
 /* (bugs cr-8-sit3-mobile-2, accessibility-4, mobile-1) The staff pages in the portal chrome:
-   16 px under the tabs as .portal-main (so a focused heading's ring shows whole); a back link
-   at least 24 by 24 px (DS-54); the similar step's "record you want to create" line wraps. */
+   16 px under the tabs as .portal-main (so a focused heading's ring shows whole); the similar step's "record you want to create" line wraps. */
 .staff-main {
   padding-block-start: 16px;
 }
 .staff-main h1:focus-visible {
   scroll-margin-block-start: 16px;
-}
-a.back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  min-width: 24px;
-  padding-block: 3px;
 }
 .creating,
 .creating bdi {
@@ -812,15 +1113,6 @@ a.back {
 .tabs--rec {
   padding-inline: 0;
   margin-block-end: 16px;
-}
-/* DS-63: the allergy alert in the danger colours on every section (the staff stylesheet's
-   .notice would otherwise paint it cream). */
-.rechead .notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.rechead .notice--danger .icon {
-  color: var(--danger);
 }
 .btn-row > .rec-edit[open] {
   flex-basis: 100%;
@@ -912,6 +1204,709 @@ a.back {
     grid-column: 1 / -1;
   }
 }
+/* ---- (cr-11-T39, T72; R100, DS-115; staff.*.html#day) The visits list. Each booking is drawn twice:
+   the plain line from 64rem and on paper, the row that opens below it; no script chooses. */
+.vbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 16px 12px;
+}
+.vbar h1 {
+  flex: 1 1 16rem;
+  min-width: 0;
+  font-size: 1.375rem;
+  line-height: 1.4;
+}
+.vbar h1 small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+.vctl,
+.vgo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1.5px solid var(--action);
+  border-radius: var(--r);
+}
+.seg a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 12px;
+  background: var(--sheet);
+  color: var(--action);
+  font-weight: 600;
+  text-decoration: none;
+}
+.seg a:focus-visible {
+  outline-offset: -4px;
+}
+.seg > * + * {
+  border-inline-start: 1.5px solid var(--action);
+}
+.seg [aria-current] {
+  background: var(--leaf-wash);
+  color: var(--ink);
+}
+.vdate {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.vgo .input {
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding-block: 4px;
+}
+.vdate .input {
+  width: 3.25rem;
+  padding-inline: 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.vdate .input:last-child {
+  width: 4.5rem;
+}
+.vgo select.input {
+  flex: 1 1 9rem;
+  max-width: 14rem;
+}
+.vctl > .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+.vhead {
+  display: none;
+}
+.vlist {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.vlist > li {
+  min-width: 0;
+}
+details > .vlist {
+  margin-block-start: 8px;
+}
+.v {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+  line-height: 1.6;
+}
+.v--wide {
+  display: none;
+}
+.v__time {
+  font-size: 1.125rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.v__time small {
+  display: block;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.v__name {
+  min-width: 0;
+  font-weight: 700;
+}
+.v__name a {
+  display: inline-block;
+  padding-block: 3px;
+}
+.v bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.v__with,
+.v__tel {
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.v__tel a {
+  display: inline-block;
+  padding-block: 3px;
+  color: var(--link);
+}
+.v__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.v__more {
+  gap: 4px 16px;
+  margin-block: 4px 6px;
+  font-size: var(--t-small);
+}
+.v__act {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.v--now {
+  border-color: var(--leaf-700);
+  background: var(--leaf-wash);
+}
+.v--done :is(.v__time, .v__name) {
+  color: var(--ink-2);
+}
+.v--cancelled .v__name {
+  text-decoration: line-through;
+}
+.v__sum {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr) 28px;
+  gap: 4px 12px;
+  align-items: center;
+  min-height: 56px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  list-style: none;
+  cursor: pointer;
+}
+.v__sum::-webkit-details-marker,
+.vfold::-webkit-details-marker,
+.vmenu > summary::-webkit-details-marker {
+  display: none;
+}
+.v__sum:focus-visible {
+  outline-offset: -4px;
+}
+.v__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: center;
+  min-width: 0;
+}
+/* Large text on a small screen: the time above the name, so neither is squeezed. A container's rem
+   follows the reader's text size, which a media query's does not. */
+.vlist {
+  container-type: inline-size;
+}
+@container (max-width: 17rem) {
+  .v__sum {
+    grid-template-columns: minmax(0, 1fr) 28px;
+  }
+  .v__sum .v__head {
+    grid-row: 2;
+  }
+  .v__sum .v__chev {
+    grid-row: 1 / 3;
+    grid-column: 2;
+  }
+  .v--free {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .v .tag {
+    white-space: normal;
+  }
+}
+.v__chev {
+  display: grid;
+  place-content: center;
+  width: 28px;
+  height: 28px;
+  color: var(--ink-2);
+}
+.v__chev .icon {
+  width: 20px;
+  height: 20px;
+}
+.v--narrow[open] > .v__sum .v__chev .icon {
+  transform: rotate(180deg);
+}
+.v__body {
+  display: grid;
+  gap: 4px;
+  padding: 0 14px 12px;
+}
+.v__body .v__act {
+  margin-block-start: 6px;
+}
+.v--free {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 14px;
+  border-style: dashed;
+  background: none;
+  color: var(--ink-2);
+}
+.v--free .v__act {
+  grid-column: 1 / -1;
+}
+.vmenu > summary {
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--action);
+  border-radius: var(--r);
+  color: var(--action);
+  list-style: none;
+  cursor: pointer;
+}
+.vmenu > summary .icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 3;
+}
+.vmenu > .me__panel {
+  inset-block-start: calc(100% + 4px);
+  min-width: min(13rem, 100%);
+  max-width: min(22rem, 100vw - 4 * var(--gut));
+}
+.vmenu .act {
+  display: block;
+}
+.vmenu .move > summary {
+  font-size: 1rem;
+  font-weight: 400;
+  display: flex;
+  align-items: center;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.vmenu .move__form {
+  padding: 4px 12px 8px;
+}
+.vmenu .move__form .btn {
+  width: auto;
+  border: 1.5px solid var(--action);
+  color: var(--action);
+}
+.vfold {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px dashed var(--edge);
+  border-radius: 14px;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+.vfold .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+details[open] > .vfold .vfold__do {
+  display: none;
+}
+.tagkey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  margin-block-start: var(--s4);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.7;
+}
+@media (max-width: 29.99rem) {
+  .vctl,
+  .vgo {
+    width: 100%;
+  }
+  .seg {
+    flex: 1 1 0;
+  }
+  .seg a {
+    flex: 1 1 auto;
+    padding-inline: 6px;
+  }
+  .vgo select.input {
+    max-width: none;
+  }
+}
+@media (min-width: 64rem) {
+  .v--narrow {
+    display: none;
+  }
+  .vhead,
+  .v--wide {
+    display: grid;
+    grid-template-columns:
+      4.5rem minmax(9rem, 1.3fr) minmax(8rem, 0.9fr) minmax(7rem, 0.9fr) minmax(9rem, 0.8fr)
+      15rem;
+    gap: 4px 12px;
+  }
+  .vhead {
+    padding: 8px 12px;
+    border-block-end: 1px solid var(--rule);
+    color: var(--ink-2);
+    font-size: var(--t-small);
+    font-weight: 700;
+  }
+  .v--wide {
+    align-items: center;
+    padding: 10px 12px;
+  }
+  .v--wide > * {
+    grid-row: 1;
+  }
+  .v--wide > .v__act {
+    grid-column: 6;
+    justify-content: flex-end;
+  }
+  .v--wide > .v__marks {
+    grid-column: 2 / 7;
+    grid-row: 2;
+  }
+  .v--wide > .more {
+    grid-column: 2 / 7;
+    grid-row: 3;
+  }
+  .v .more > summary {
+    min-height: 36px;
+    font-size: var(--t-small);
+  }
+  .v--free {
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    padding: 8px 12px;
+  }
+  .v--free .v__act {
+    grid-column: auto;
+  }
+  .vctl {
+    justify-content: flex-end;
+  }
+  .vgo {
+    flex-wrap: nowrap;
+  }
+  .vgo select.input {
+    flex: 0 1 11rem;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .v__sum:hover .v__chev,
+  .vfold:hover {
+    color: var(--ink);
+  }
+  .seg a:hover,
+  .vmenu > summary:hover {
+    background: var(--leaf-wash);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v__chev .icon {
+    transition: transform 160ms var(--ease-out);
+  }
+}
+/* R36, T72: paper is narrower than 64rem. It holds the plain line, with "More" standing open. */
+@media print {
+  .v--narrow,
+  .v__act,
+  .v .more > summary {
+    display: none !important;
+  }
+  .vbar {
+    padding-block: 0 4pt;
+  }
+  .vbar h1 {
+    font-size: 13pt;
+  }
+  .vlist {
+    gap: 0;
+  }
+  .v--wide {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 8pt;
+    padding: 3pt 0;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    background: none;
+    line-height: 1.35;
+    break-inside: avoid;
+  }
+  .v--wide > :is(.v__marks, .more) {
+    grid-column: 2 / -1;
+  }
+  .v .more::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+  .v__more {
+    display: block;
+    margin: 0;
+    font-size: 8.5pt;
+  }
+  .v__more :is(dt, dd) {
+    display: inline;
+    margin: 0;
+    font-size: inherit;
+    font-weight: 400;
+  }
+  .v__more dt::after {
+    content: ': ';
+  }
+  .v__more dd::after {
+    content: ' · ';
+  }
+  .v__time {
+    font-size: 10pt;
+  }
+  .v a {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+/* (cr-11-T38, DS-113) The home of cards: one column at 320 px, two from 30rem, three from 60rem,
+   four from 80rem. */
+.phead-p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.phead-p h1 {
+  font-size: 1.5rem;
+}
+.phead-p p {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.phead-p bdi,
+.card bdi,
+.found bdi,
+.profile bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.staff-main > .phead-p {
+  margin-block: 8px 16px;
+}
+.staff-main > .stack:has(> h1) + :not(.notice) {
+  margin-block-start: 20px;
+}
+.cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+}
+@media (min-width: 60rem) {
+  .cards {
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  }
+}
+.card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-content: start;
+  height: 100%;
+  min-height: 7.25rem;
+  padding: 16px;
+  padding-inline-end: 44px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--sheet);
+  color: var(--ink);
+  line-height: 1.5;
+  text-decoration: none;
+  box-shadow: var(--shadow-1);
+}
+.card:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.card__ic {
+  grid-row: 1 / 3;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--leaf-wash);
+  color: var(--leaf-700);
+}
+.card__ic .icon {
+  width: 24px;
+  height: 24px;
+}
+.card b {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.card .line {
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+.card .count {
+  font-size: 0.75rem;
+}
+.card > .icon {
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: 14px;
+  width: 20px;
+  height: 20px;
+  color: var(--ink-2);
+}
+.card--act {
+  box-shadow:
+    var(--shadow-1),
+    inset var(--bar-start) 0 0 var(--wait);
+}
+.card--act .card__ic {
+  background: var(--wait);
+  color: var(--ink);
+}
+.card--wide {
+  grid-column: 1 / -1;
+}
+@media (min-width: 60rem) {
+  .card--wide {
+    grid-column: span 2;
+  }
+}
+.card--next {
+  --focus: var(--ink);
+  border-color: var(--leaf-800);
+  background: var(--leaf-800);
+  color: var(--on-dark);
+}
+.card--next .card__ic {
+  background: rgb(250 244 234 / 0.14);
+  color: var(--ochre);
+}
+.card--next .line,
+.card--next > .icon {
+  color: var(--on-dark-2);
+}
+.card--next .when {
+  display: block;
+  color: var(--on-dark);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.4;
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    border-color: var(--leaf-700);
+    background: var(--cream);
+  }
+  .card--next:hover {
+    background: var(--leaf-700);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    transition:
+      transform 140ms var(--ease-out),
+      border-color 160ms ease,
+      background-color 160ms ease;
+  }
+  .card:active {
+    transform: scale(0.985);
+  }
+}
+/* (cr-11-T38, R99, DS-121) The profile page, and the acting pages' list of users. */
+.profile {
+  display: grid;
+  gap: 16px;
+  max-width: 36rem;
+}
+.profile__who {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+.profile__who > p {
+  min-width: 0;
+}
+.profile__who b {
+  display: block;
+  font-size: 1.25rem;
+}
+.profile .me__av {
+  width: 56px;
+  height: 56px;
+  font-size: 1.5rem;
+}
+.write h2 {
+  font-size: 1.125rem;
+}
+.filters > .filters__wide {
+  flex: 2 1 16rem;
+  max-width: 28rem;
+}
+.found li > div > .tag {
+  margin-inline-start: 4px;
+}
+.found {
+  display: grid;
+  gap: 8px;
+}
+.found li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.found li a:not(.btn) {
+  display: inline-block;
+  padding-block: 4px;
+  font-weight: 700;
+}
+.found small {
+  display: block;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  overflow-wrap: anywhere;
+}
+/* enlarged text: the button goes under the name */
+@media (max-width: 24rem) {
+  .found li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .found .btn {
+    justify-self: start;
+  }
+}
 /* (cr-8-T27) The patient page (patient.fa.html): a person card that switches is a button styled
    as the cards (DS-65); the next visit as the mockup's dark panel; "Not recorded" in the ordinary
    weight; the office phone beside "Book a visit". */
@@ -929,12 +1924,19 @@ a.back {
   line-height: 1.5;
   cursor: pointer;
 }
+/* (cr-11-T30) What waits for the office has its first words on their own line in English on a phone:
+   in a wide fallback font the day went under them, and the page moved when the web font came. */
+@media (max-width: 29.99rem) {
+  .waits:lang(en) {
+    display: block;
+  }
+}
 p.people__card {
   cursor: default;
 }
 .people__card[aria-current] {
-  border: 2px solid var(--crimson);
-  background: var(--rose-wash);
+  border: 2px solid var(--chosen-edge);
+  background: var(--chosen);
   font-weight: 700;
 }
 .people__card[aria-current] small {
@@ -942,7 +1944,7 @@ p.people__card {
 }
 @media (hover: hover) and (pointer: fine) {
   button.people__card:hover {
-    border-color: var(--crimson);
+    border-color: var(--action);
   }
 }
 .pnext {
@@ -983,15 +1985,6 @@ p.people__card {
   gap: 4px 8px;
   align-items: center;
 }
-/* A problem on a patient page in the danger colours (the staff stylesheet's .notice would
-   otherwise paint it cream). */
-.portal-main .notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.portal-main .notice--danger .icon {
-  color: var(--danger);
-}
 
 /* (cr-8-T28) Text a patient or the office wrote wraps on the record page; names in the booking
    steps and the done page wrap too; a time list is no wider than its column (DS-52). */
@@ -1031,7 +2024,7 @@ p.people__card {
   border-block-start: 3px solid var(--rule);
 }
 .portal-main .steps [aria-current] {
-  border-color: var(--crimson);
+  border-color: var(--action);
   color: var(--ink);
   font-weight: 700;
 }
@@ -1103,4 +2096,261 @@ dialog .ask__form {
 .archived__form {
   display: inline;
   margin-inline-start: 8px;
+}
+/* (cr-11, standards 13h) Rows whose break depended on the font, so that the page under them moved when
+   the web font came: on a phone the search field has a row of its own and the day's controls stand
+   in two columns; the record's sections stand in columns of one width. */
+@media (max-width: 47.99rem) {
+  .filters > :is(.find__q, .choice) {
+    flex: 0 0 100%;
+    max-width: none;
+  }
+  .daybar__nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+@media (min-width: 48rem) {
+  .tabs--rec {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: 0;
+  }
+}
+/* ---- (cr-11-T88, cr-11-52) The look-up: one combobox, and without script a field and a button.
+   The list opens under the field, exactly as wide, over the page. */
+.combo {
+  min-width: 0;
+}
+.combo__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.combo__box {
+  position: relative;
+  /* at 320 px the button goes under the field, so an option keeps its lines */
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.combo__box > .input {
+  width: 100%;
+  padding-inline: 2.75rem 3rem;
+  scroll-margin-block-start: 12px;
+}
+.combo__ic {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-start: 14px;
+  display: grid;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+.combo__ic .icon {
+  width: 20px;
+  height: 20px;
+}
+.combo__clear {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-content: center;
+  width: 44px;
+  height: 44px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.combo__clear .icon {
+  width: 18px;
+  height: 18px;
+}
+.combo__spin {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-end: 48px;
+  width: 20px;
+  height: 20px;
+  border: 2.5px solid var(--rule);
+  border-block-start-color: var(--action);
+  border-radius: 50%;
+}
+.combo [hidden] {
+  display: none;
+}
+.combo__pop {
+  position: absolute;
+  z-index: 30;
+  inset-block-start: calc(100% + 4px);
+  inset-inline: 0;
+  overflow: hidden;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+}
+.combo__list {
+  display: grid;
+  gap: 2px;
+  max-height: var(--combo-max, min(21rem, 40vh));
+  padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* The marks are read after the numbers and drawn beside the name. */
+.combo__opt,
+.combo__person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  gap: 0 8px;
+  min-width: 0;
+  line-height: 1.5;
+}
+.combo__opt {
+  min-height: 56px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  cursor: pointer;
+}
+.combo__opt[aria-selected='true'] {
+  outline-color: var(--chosen-edge);
+  background: var(--chosen);
+}
+.combo__who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  white-space: normal;
+}
+.combo__who mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.3em;
+}
+.combo__marks {
+  display: flex;
+  order: 1;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.combo__marks:empty {
+  display: none;
+}
+.combo__meta {
+  display: flex;
+  order: 2;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+.combo__opt--act {
+  flex-wrap: nowrap;
+  min-height: 48px;
+  color: var(--action);
+  font-weight: 600;
+}
+.combo__opt--act .icon,
+.combo__msg .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.combo__msg {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 14px;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+.combo__msg > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.combo__msg .icon {
+  margin-block-start: 2px;
+}
+.combo__msg--error {
+  color: var(--danger);
+}
+.combo__msg + .combo__list:not([hidden]) {
+  border-block-start: 1px solid var(--rule);
+}
+.combo__more {
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.6;
+}
+/* One person chosen in a form: text and a way to change it, not a filled field. */
+.combo__chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 56px;
+  margin-block-start: 8px;
+  padding: 8px 12px;
+  border: 1.5px solid var(--chosen-edge);
+  border-radius: var(--r);
+  background: var(--chosen);
+}
+.combo__chosen > .combo__person {
+  flex: 1 1 12rem;
+}
+.combo__chosen :is([data-tel], .combo__marks) {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .combo__clear:hover {
+    background: var(--cream-2);
+    color: var(--ink);
+  }
+  .combo__opt:not([aria-selected='true']):hover {
+    background: var(--cream-2);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .combo__spin {
+    animation: combo-spin 800ms linear infinite;
+  }
+  @keyframes combo-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .combo__opt[aria-selected='true'] {
+    outline-color: Highlight;
+  }
+}
+/* The gallery's board of answers: the box in the page, not over it. */
+.combo__still {
+  max-width: 26rem;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+}
+.combo__still .combo__list {
+  max-height: none;
 }

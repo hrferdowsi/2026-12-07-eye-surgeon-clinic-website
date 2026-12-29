@@ -14,32 +14,45 @@ import {
   one,
   parseId,
   paths,
+  pickSent,
   portalPaths,
   staffBookingForm,
   tehranDate,
+  toSlotValue,
   type CoreLang,
   type FieldError,
   type FormBody,
   type FormValues,
   type HeardFrom,
   type PatientRowVM,
+  type PatientSuggestionVM,
+  type PickVM,
   type StaffBookingFormVM,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import { bookFollowUpStatement, openFollowUp, unbookedFollowUp } from '../diary/pathway.js'
-import { bookingById, confirmBooking, patientById, requestById } from '../db/index.js'
+import {
+  bookingById,
+  confirmBooking,
+  patientById,
+  requestById,
+  type PatientRow,
+} from '../db/index.js'
 import {
   calendarOf,
   cancelByStaff,
   doctorRef,
   firstFreeFrom,
   fixedSlot,
+  routineCalendar,
   staffBook,
   staffChoices,
   type DoctorCal,
 } from '../diary/index.js'
 import { rowVM } from '../records/index.js'
 import { tell } from './notify.js'
+import { nameValues } from './person-values.js'
+import { patientPick, suggestionOfRow, typedPerson } from './pick.js'
 import { noticeFor } from './portal-staff.js'
 import { withCr8Reasons } from './reasons.js'
 import { seeOther } from './respond.js'
@@ -73,12 +86,70 @@ const HEARD_FROM: readonly HeardFrom[] = [
   'other',
 ]
 
-type FormInput = Omit<StaffBookingFormVM, 'chrome' | 'form' | 'doctor' | 'patient'> & {
+type FormInput = Omit<StaffBookingFormVM, 'chrome' | 'form' | 'doctor' | 'patient' | 'pick'> & {
   cal: DoctorCal
   patient?: PatientRowVM | null
+  /** (Q16) The look-up; without it, the record booked for is what is chosen. */
+  pick?: PickVM<PatientSuggestionVM>
   values?: FormValues
   errors?: FieldError[]
   problem?: StaffBookingFormVM['form']['problem']
+}
+
+const recordValues = (p: PatientRow) => ({
+  name: `${p.first_name} ${p.last_name}`.trim(),
+  first: p.first_name,
+  last: p.last_name,
+  first_en: p.first_name_en,
+  last_en: p.last_name_en,
+})
+
+/** (cr-11-T80, Q16) The visit takes the chosen record's name and phone; what was sent beside it is
+ *  ignored. A record without one of them leaves what was typed. */
+function withRecord(body: FormBody, record: PatientRow): FormBody {
+  const values = recordValues(record)
+  const filled: Record<string, string | readonly string[] | undefined> = { ...body }
+  // A page from before cr-11 sends the one `name`.
+  if (body.name !== undefined) filled.name = values.name
+  else if (values.last !== '') {
+    for (const key of ['first', 'last', 'first_en', 'last_en'] as const) filled[key] = values[key]
+  }
+  const tel = record.mobile ?? record.landline
+  if (tel !== null) {
+    // The stored number carries its own code: the three-part fields are not read with it.
+    delete filled.tel_country
+    delete filled.tel_cc
+    delete filled.tel_was
+    filled.tel = tel
+  }
+  return filled
+}
+
+/** (Q16 `clear`) The choice and the typed text go; a typed name is put into the two name fields
+ *  when both are empty. */
+function withoutChoice(body: FormBody, q: string): FormBody {
+  const cleared: Record<string, string | readonly string[] | undefined> = { ...body }
+  delete cleared.patient
+  delete cleared.patient_q
+  const person = typedPerson(q)
+  if (person !== null && 'last' in person && !one(body, 'first') && !one(body, 'last')) {
+    cleared.first = person.first
+    cleared.last = person.last
+  }
+  return cleared
+}
+
+/** A record that may be booked for: live and not archived. */
+async function bookable(ctx: Ctx, value: string): Promise<PatientRow | null> {
+  const id = parseId(value)
+  const record = id === null ? null : await patientById(ctx.db, id)
+  return record?.archived_at === null && record.merged_into === null ? record : null
+}
+
+const visitAbout = (startsAt: number, endsAt: number): string[] => {
+  // Tehran's clock.
+  const [from, to] = [toSlotValue(instantAt(startsAt)), toSlotValue(instantAt(endsAt))]
+  return [`day=${from.slice(0, 10)}`, `hours=${from.slice(11, 16)}-${to.slice(11, 16)}`, 'office']
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
@@ -95,6 +166,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
         requestId: vm.requestId,
         doctor: doctorRef(ctx.config, vm.cal.doctor, lang),
         patient: vm.patient ?? null,
+        pick: vm.pick ?? {
+          q: '',
+          chosen: vm.patient ? suggestionOfRow(vm.patient) : null,
+          results: null,
+          more: false,
+        },
         form: {
           token: '',
           values: vm.values ?? {},
@@ -171,7 +248,15 @@ function register(routes: RouteTable, lang: CoreLang): void {
           fields: ['status'],
           afterChange: true,
         }),
-        ...(free === 'closed' ? [audit(ctx, 'closure_create', { afterChange: true })] : []),
+        // (cr-11-T108) The closure is of the whole office, over the visit's own time.
+        ...(free === 'closed'
+          ? [
+              audit(ctx, 'closure_create', {
+                about: visitAbout(found.starts_at, found.ends_at),
+                afterChange: true,
+              }),
+            ]
+          : []),
       ],
     )
     if (result.kind === 'none') return notFound(ctx, lang)
@@ -270,7 +355,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         doctor: String(cal.doctorId),
         follow_up: String(f.id),
         patient: String(record.id),
-        name: `${record.first_name} ${record.last_name}`.trim(),
+        ...recordValues(record),
         tel: record.mobile ?? record.landline ?? '',
         reason: f.kind === 'post_op' ? 'post-op' : '',
       },
@@ -283,14 +368,24 @@ function register(routes: RouteTable, lang: CoreLang): void {
   staffGet(routes, bookRequestPath, 'visits.check_in', async ({ ctx, params }) => {
     const id = idOf(params.id)
     const r = id === null ? null : await requestById(ctx.db, id)
-    const cal = await calendarOf(ctx.db, ctx.config, 1)
-    if (r === null || cal === null) return notFound(ctx, lang)
+    if (r === null) return notFound(ctx, lang)
+    // (cr-11, Q5) A request for the optometrist opens on their times, when they have hours.
+    const chosen =
+      r.whom === 'optometrist' ? await routineCalendar(ctx.db, ctx.config, ctx.now) : null
+    const cal = chosen ?? (await calendarOf(ctx.db, ctx.config, 1))
+    if (cal === null) return notFound(ctx, lang)
     return form(ctx, 200, {
       cal,
       fixedSlot: null,
       choices: await staffChoices(ctx.db, ctx.config, ctx.now, null, cal),
       requestId: r.id,
-      values: { name: r.name, tel: r.phone ?? '', reason: r.reason, note: r.note },
+      values: {
+        ...nameValues(r),
+        tel: r.phone ?? '',
+        reason: r.reason,
+        note: r.note,
+        ...(chosen === null ? {} : { doctor: String(chosen.doctorId) }),
+      },
     })
   })
   onlyMethods(routes, bookRequestPath, false)
@@ -305,17 +400,26 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (requestId !== null && (await requestById(ctx.db, requestId)) === null) {
         return notFound(ctx, lang)
       }
-      // (cr-8) The record booked for (P9: unknown, archived or merged is 404); its name and phone
-      // fill the form where the office left them empty.
-      const patientId = parseId(one(body, 'patient'))
-      const record = patientId === null ? null : await patientById(ctx.db, patientId)
-      if (patientId !== null && !(record?.archived_at === null && record.merged_into === null)) {
-        return notFound(ctx, lang)
-      }
+      // (cr-11-T80, Q16) The record booked for: chosen, searched for or cleared. An unknown,
+      // archived, merged or sealed one is refused.
+      const picked = pickSent(body, 'patient')
+      const record =
+        picked.act === 'find' || picked.act === 'clear' ? null : await bookable(ctx, picked.value)
+      const patientId = record?.id ?? null
+      // Only the form sent as usual books; `find`, `clear` and `pick` save nothing.
+      const saving = picked.act === null
+      const refused: FieldError[] = [
+        ...((picked.value !== '' && saving && record === null) ||
+        (picked.act === 'pick' && record === null)
+          ? [{ field: 'patient' as const, code: 'invalid' as const }]
+          : []),
+        ...(picked.error === null ? [] : [{ field: 'patient' as const, code: picked.error }]),
+      ]
       // (cr-8-T32, R94) Booking a follow-up from the list: an open one of this record, else 404.
       const followUpText = one(body, 'follow_up')
       const followUp = followUpText === '' ? null : parseId(followUpText)
       if (
+        saving &&
         followUpText !== '' &&
         (followUp === null ||
           patientId === null ||
@@ -324,13 +428,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
         return notFound(ctx, lang)
       }
       const sent: FormBody =
-        record === null
-          ? body
-          : {
-              ...body,
-              name: one(body, 'name') || `${record.first_name} ${record.last_name}`,
-              tel: one(body, 'tel') || (record.mobile ?? record.landline ?? ''),
-            }
+        picked.act === 'clear'
+          ? withoutChoice(body, picked.q)
+          : record === null
+            ? body
+            : withRecord(body, record)
       // (cr-8) The calendar: `doctor` names it, doctor 1 when empty; an unknown one is a field error.
       const doctorText = one(body, 'doctor')
       const doctorId = doctorText === '' ? 1 : parseId(doctorText)
@@ -353,21 +455,29 @@ function register(routes: RouteTable, lang: CoreLang): void {
         ...(parsed.ok ? [] : parsed.errors),
         ...(cr8.ok ? [] : cr8.errors),
         ...(cal === null ? [{ field: 'doctor' as const, code: 'invalid' as const }] : []),
+        ...refused,
       ]
       // openapi 1.9.0: `routine` is refused on doctor 1 as on the public page, 422 problem `routine`.
       const routine = parsed.ok && parsed.data.reason === 'routine' && main.doctorId === 1
       const patient = record === null ? null : rowVM(record)
-      if (!parsed.ok || !cr8.ok || errors.length > 0 || routine) {
-        // The time stays set while it is still free; otherwise every free time is offered.
+      // The form again, everything typed kept: the time stays set while it is still free;
+      // otherwise every free time is offered.
+      const again = async (
+        status: number,
+        fieldErrors: FieldError[],
+        problem: StaffBookingFormVM['form']['problem'],
+        pick?: PickVM<PatientSuggestionVM>,
+      ) => {
         const value = typeof parsed.values.slot === 'string' ? parsed.values.slot : ''
         const asked = fromSlotValue(value)
         const slot =
           asked === null
             ? null
             : await fixedSlot(ctx.db, ctx.config, ctx.now, tehranDate(asked), value.slice(11), main)
-        return form(ctx, 422, {
+        return form(ctx, status, {
           cal: main,
           patient,
+          ...(pick === undefined ? {} : { pick }),
           fixedSlot: slot?.kind === 'free' ? slot.slot : null,
           choices:
             slot?.kind === 'free'
@@ -375,9 +485,31 @@ function register(routes: RouteTable, lang: CoreLang): void {
               : await staffChoices(ctx.db, ctx.config, ctx.now, null, main),
           requestId,
           values,
-          errors,
-          problem: routine ? 'routine' : null,
+          errors: fieldErrors,
+          problem,
         })
+      }
+      if (!saving) {
+        const { pick, limited } = await patientPick(ctx, picked, record, picked.act === 'find')
+        if (limited) return again(429, [], 'search_limited', pick)
+        // P14: the form now shows the record's phone.
+        if (picked.act === 'pick' && record !== null) {
+          await audit(ctx, 'open', { patient: record.id }).run()
+        }
+        return again(refused.length > 0 ? 422 : 200, refused, null, pick)
+      }
+      if (!parsed.ok || !cr8.ok || errors.length > 0 || routine) {
+        // Text typed and nobody chosen: the rows of that text, to choose from.
+        const found = picked.error === 'choose' ? await patientPick(ctx, picked, null, true) : null
+        return again(
+          422,
+          errors,
+          found?.limited === true ? 'search_limited' : routine ? 'routine' : null,
+          found?.pick ??
+            (record === null
+              ? { q: picked.q, chosen: null, results: null, more: false }
+              : undefined),
+        )
       }
       const result = await staffBook(ctx.db, ctx.config, ctx.now, parsed.data, {
         cal: main,

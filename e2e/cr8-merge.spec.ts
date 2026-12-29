@@ -160,7 +160,9 @@ test('BA-56: archive needs "sure" and a reason; the record leaves the search and
     child: 'no',
     reason: 'orbit',
   })
-  expect(byStaff.status()).toBe(404)
+  // (cr-11, Q16) A chosen record that takes no booking is a field error, not a missing page.
+  expect(byStaff.status()).toBe(422)
+  expect(count('booking', p.id), 'nothing is booked').toBe(1)
   const inPortal = await p.actor.post('/en/portal/book/confirm/', {
     who: String(p.id),
     slot,

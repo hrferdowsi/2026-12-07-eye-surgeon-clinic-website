@@ -1,6 +1,6 @@
 // (cr-8-T7) The account pages' script (design F10): optional and deferred; every form posts and
 // works without it. It holds no sentence: the words are the page's (data-sending, data-copied,
-// <template data-notice>). It shows the "show the password" tick (3.3.8), "copy" and "print the
+// <template>). It shows the "show the password" tick (3.3.8), "copy" and "print the
 // sign-in slip"; renames the button while a form is sent and refuses a second press; keeps an
 // offline send on the page with A11; and on a refused form puts focus on its summary or first
 // field in error, unless the reader has already moved it.
@@ -18,6 +18,23 @@
     )
     wrap.hidden = false
   })
+  // (cr-11-T121, BA-151) Taking away the tick of a remembered number: the field empties, the server
+  // forgets the number, and the page says so once it has. Focus stays on the tick.
+  $$('[data-forget]').forEach((say) => {
+    const box = say.parentElement.querySelector('input')
+    const forget = () => {
+      if (box.checked) return
+      box.removeEventListener('change', forget)
+      document.getElementById(say.dataset.forget).value = ''
+      fetch('/preferences/', { method: 'POST', body: new URLSearchParams({ number: 'off' }) }).then(
+        (res) => res.ok && say.append(say.querySelector('template').content.cloneNode(true)),
+        () => {
+          // Not sent: the form does the same when it is sent without the tick.
+        },
+      )
+    }
+    box.addEventListener('change', forget)
+  })
   $$('[data-copy]').forEach((b) => {
     if (!navigator.clipboard) return
     b.hidden = false
@@ -31,6 +48,35 @@
   $$('[data-print]').forEach((b) => {
     b.hidden = false
     b.addEventListener('click', () => print())
+  })
+
+  // (cr-11-T28, DS-110) A rule's tick comes on as it is met. The page cannot know the server's list
+  // of common passwords, so its line is met when nothing the page can see is against it.
+  const digit = (c) => ((c.codePointAt(0) - (/[۰-۹]/.test(c) ? 1776 : 1632)) % 10) + ''
+  $$('.rules').forEach((list) => {
+    const input = document.getElementById(list.dataset.for)
+    const check = () => {
+      const chars = [...input.value]
+      const v = input.value.toLowerCase().replace(/[۰-۹٠-٩]/g, digit)
+      const step = (a, b) => b.codePointAt(0) - a.codePointAt(0)
+      const run =
+        chars.length > 2 &&
+        [...v].every((c, i, all) => i < 2 || step(all[i - 1], c) === step(all[0], all[1]))
+      const met = {
+        length: (li) => chars.length >= +li.dataset.min && chars.length <= 128,
+        space: () => !/\s/.test(v),
+        personal: (li) =>
+          !li.dataset.own.split(/[^\p{L}\p{M}\d]+/u).some((w) => w.length > 2 && v.includes(w)),
+        common: () => !run && !/passw|qwert|12345|11111/.test(v),
+      }
+      $$('li', list).forEach((li) => {
+        const ok = v !== '' && met[li.dataset.rule](li)
+        li.classList.toggle('ok', ok)
+        li.querySelector('[data-met]').hidden = !ok
+      })
+    }
+    input.addEventListener('input', check)
+    check()
   })
 
   const restore = []

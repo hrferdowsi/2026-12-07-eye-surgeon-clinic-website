@@ -38,7 +38,12 @@ for (const lang of XLANGS) {
       expect(await links.allInnerTexts(), url(lang, p)).toEqual(SWITCH_NAMES)
       // The same page in each language.
       const hrefs = await links.evaluateAll((els) => els.map((e) => e.getAttribute('href')))
-      expect(hrefs, url(lang, p)).toEqual([`/${p}`, `/en/${p}`, `/ar/${p}`, `/tg/${p}`])
+      expect(hrefs, url(lang, p)).toEqual([
+        p === '' ? '/fa/' : `/${p}`,
+        `/en/${p}`,
+        `/ar/${p}`,
+        `/tg/${p}`,
+      ])
       for (const h of hrefs) {
         const res = await page.request.get(must(h, 'href'))
         expect(res.status(), `${url(lang, p)} -> ${String(h)}`).toBe(200)

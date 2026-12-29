@@ -13,6 +13,7 @@ import {
   sideways,
   uiSignIn,
   word,
+  settled,
 } from './cr8-support.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
@@ -30,6 +31,7 @@ async function record(page: Page, user: string) {
 }
 
 async function sound(page: Page, where: string) {
+  await settled(page)
   const found = await new AxeBuilder({ page }).withTags(WCAG).analyze()
   expect(
     found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join()}`),
@@ -84,7 +86,7 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     const { section } = await record(page, SEEDED.doctor)
     await section('private')
-    await expect(page.getByRole('main')).toContainText('only you, and the site administrator')
+    await expect(page.getByRole('main')).toContainText('only you, and the site admin')
     const text = `Private ${word()}`
     await page.getByRole('textbox', { name: 'Private note' }).fill(text)
     await page.getByRole('button', { name: 'Save private note' }).click()

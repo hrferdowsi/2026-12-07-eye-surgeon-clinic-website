@@ -292,8 +292,7 @@ describe('cr-8-T25: payments on a visit (R79, BA-72)', () => {
     const v = await visit(admin, '2026-12-12T17:00', 'in_exam')
     expect(
       (
-        await admin.post('/staff/admin/act/', {
-          login: String(assistant.loginId),
+        await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, {
           reason: 'Checking the payments desk',
         })
       ).statusCode,

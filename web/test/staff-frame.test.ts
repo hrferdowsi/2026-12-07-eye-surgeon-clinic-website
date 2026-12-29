@@ -90,7 +90,7 @@ describe('cr-8-T14a: every cr-7 staff state in the portal chrome', () => {
         const html = page(lang, `portal-staff-${id}`)
         expect(html, id).toContain(`<html lang="${lang}" dir="${lang === 'fa' ? 'rtl' : 'ltr'}"`)
         expect(html, id).toContain('class="staff portal"')
-        expect(html, id).toContain('class="staff-top__me"')
+        expect(html, id).toContain('<details class="me"')
         expect(html, id).toContain(`aria-label="${portalDict(lang).navStaff}"`)
         expect(html, id).toMatch(/<script[^>]+src="\/assets\/forms\.[^"]+\.js"/)
         expect(html, id).toMatch(/<script[^>]+src="\/assets\/session\.[^"]+\.js"/)
@@ -153,7 +153,13 @@ describe('cr-8-T14a, W13 (design-spec "Staff", bug cr-7-sit1-regression-1): the 
       ...main
         .replace(/<template\b[\s\S]*?<\/template>/g, '')
         .matchAll(/<(p|div)\b[^>]*role="status"[^>]*>([\s\S]*?)<\/\1>/g),
-    ].map((m) => (m[2] ?? '').replace(/<[^>]+>/g, '').trim())
+    ].map((m) =>
+      (m[2] ?? '')
+        // (cr-11-T117) the hidden word of the message's kind
+        .replace(/<span class="vh">[^<]*<\/span>/, '')
+        .replace(/<[^>]+>/g, '')
+        .trim(),
+    )
   }
   it('the fixture chrome is as the backend sends it: both StaffChromeVM and PortalChromeVM, with done set', () => {
     const chrome = portalStaffChromeOf('en', 'assistant')({ done: 'deleted' })
@@ -307,7 +313,7 @@ describe('cr-8-T14a: budgets (standards section 10; a portal page)', () => {
   // when the whole suite ran in parallel: the time limit is the test's, the budget is unchanged.
   it('HTML with its inlined stylesheet under 25 kB Brotli on every state', () => {
     for (const [id, html] of pages) expect(br(html), id).toBeLessThan(25_000)
-  }, 120_000)
+  }, 300_000)
   it('forms.js and session.js together under 5 kB Brotli', () => {
     const js = (name: string) => {
       const served = build.manifest.assets[name]

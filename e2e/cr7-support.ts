@@ -82,7 +82,7 @@ function startWorker(scratch: string, port: number, inspector: number) {
       ...['--inspector-port', String(inspector), '--persist-to', persist, '--test-scheduled'],
       ...['--var', 'ENVIRONMENT:development', '--var', `FAKE_NOW:${FAKE_NOW}`],
       ...['--var', 'DEV_CLIENT_HEADER:x-forwarded-for', '--var', `STAFF_PASSWORD_KEY:${key}`],
-      ...['--var', 'LOG_LEVEL:warn'],
+      ...['--var', 'DEV_COUNTRY_HEADER:x-test-country', '--var', 'LOG_LEVEL:warn'],
     ],
     { cwd: ROOT, env, stdio: 'ignore', detached: true },
   )

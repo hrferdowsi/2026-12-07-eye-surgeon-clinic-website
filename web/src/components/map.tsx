@@ -5,24 +5,20 @@
 // (config/map-drawing.yaml, a test keeps the two equal), where the pin's tip is at PIN; other
 // coordinates move the pin by their distance in metres. The release check fails while the
 // configured coordinates differ from the drawing's, so a moved office is redrawn, not just re-pinned.
-// cr-1 (cr-1-4, cr-1-5; Decisions cr-1 11): no station and no building name; the office is
-// labelled by its number, and the drawing is 50 units shorter. No coordinate above y = 200 moved.
-// cr-2-4b (S5, DS-14): the building is on the south side of Ziba St, so the pin (four fifths of its
-// old size) and the dashed box are below the street line, the street's name above it, the office's
-// labels beside the pin; the drawing is 12 units taller. The drawn-for coordinates are unchanged.
-// cr-2 test pass 1 (DS-25): labels moved, not reworded, so none leaves the frame or meets another
-// label, an arrow or the box under the 1.4.12 text spacing.
+// (cr-11-T57; cr-11-55; BA-134, MK-69, DS-149) The user's own corrections: two streets, the bus stop
+// without words, the metro, the north sign turned 30 degrees clockwise, no credit and no other
+// name. Never mirrored: east is on the right in every language. Every copy is this component:
+// the office page in four languages and the confirmation with its ticket, on screen and on paper.
 import type { Lang, SiteConfig } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { digits } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { mapAr } from '../i18n/ar.js'
-import { places } from '../i18n/places.js'
 import { mapTg } from '../i18n/tg.js'
 
 export const DRAWN_FOR = { lat: 35.76342180918459, lng: 51.444962346314256 } as const
-export const VIEW = { width: 360, height: 262 } as const
-export const PIN = { x: 193, y: 204 } as const
+export const VIEW = { width: 360, height: 356 } as const
+export const PIN = { x: 270, y: 167 } as const
 const METRES_PER_DEGREE = 111_320
 
 /** The pin's tip in drawing units for the configured coordinates. */
@@ -36,91 +32,77 @@ export function pinAt(coordinates: { lat: number; lng: number }): { x: number; y
   return { x: round(PIN.x + east), y: round(PIN.y - north) }
 }
 
+/** The drawing's words: content/messages.md, "The drawn map" (MK-69). A list is one label's lines. */
 export interface MapLabels {
+  /** The text alternative. */
   name: string
   shariati: string
-  ziba: string
+  ziba: readonly [string, string]
   zafar: string
   mirdamad: string
-  office: string
-  unit: string
+  office: readonly string[]
+  metro: readonly string[]
 }
 
-// The drawing's own labels (design src/build.mjs MAPT).
 const LABELS: Record<Lang, MapLabels> = {
   fa: {
-    name: 'نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، در ضلع جنوبی خیابان، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد. شمال در بالای نقشه است.',
+    name: 'نقشهٔ راه مطب؛ نشانهٔ شمال رو به بالا و راست است. خیابان شریعتی از ظفر در شمال به میرداماد در جنوب می‌رود. مطب در پلاک ۵۸ خیابان زیبا (کودکان میناب) است: شرق خیابان شریعتی، ضلع جنوبی خیابان زیبا. یک ایستگاه اتوبوس در همان سمت خیابان شریعتی، کمی جنوب‌تر از خیابان زیبا است. مترو شریعتی در سمت غرب خیابان شریعتی، باز هم جنوب‌تر است.',
     shariati: 'خیابان شریعتی',
-    ziba: 'خیابان زیبا (کودکان میناب)',
-    zafar: 'به سوی ظفر',
-    mirdamad: 'به سوی میرداماد',
-    office: 'مطب، پلاک ۵۸',
-    unit: 'طبقهٔ دوم، واحد ۴',
+    ziba: ['خیابان زیبا', '(کودکان میناب)'],
+    zafar: 'به سمت ظفر',
+    mirdamad: 'به سمت میرداماد',
+    office: ['مطب، پلاک ۵۸'],
+    metro: ['مترو شریعتی'],
   },
   en: {
-    name: 'Simple map: the office is at No. 58 Ziba St (Koodakan-e Minab), on the south side of the street, a short way in from Shariati St, between Zafar and Mirdamad. North is at the top.',
+    name: 'Map of the way to the office; the north sign points up and to the right. Shariati St runs from Zafar in the north to Mirdamad in the south. The office is at No. 58 Ziba St (Koodakan-e Minab), east of Shariati St, on the south side of Ziba St. A bus stop is on the same side of Shariati St, a little south of Ziba St. Shariati metro is on the west side of Shariati St, further south.',
     shariati: 'Shariati St',
-    ziba: 'Ziba St (Koodakan-e Minab)',
-    zafar: 'to Zafar',
-    mirdamad: 'to Mirdamad',
-    office: 'Office, No. 58',
-    unit: '2nd floor, unit 4',
+    ziba: ['Ziba St', '(Koodakan-e Minab)'],
+    zafar: 'To Zafar',
+    mirdamad: 'To Mirdamad',
+    office: ['Office, No. 58'],
+    metro: ['Shariati', 'metro'],
   },
   // (cr-2) In the Arabic and Tajik dictionaries, under their review gate.
   ar: mapAr,
   tg: mapTg,
 }
 
-/** (DS-14) Street names too long for the 221 units of Ziba street are set on two lines, broken
- *  before the bracket: the Tajik one is 232 units in Noto Sans and ran past the drawing's edge;
- *  (DS-25) the English one ran past it under the 1.4.12 text spacing. */
-const ZIBA_TWO_LINES: Record<Lang, boolean> = { fa: false, en: true, ar: false, tg: true }
-
-/** (DS-14, DS-25) Where Shariati street's name is centred along the street: the Tajik name is
- *  the longest (120 units in Noto Sans, 141 in a system font before the font arrives, more under
- *  the 1.4.12 text spacing), so it is centred 25 units lower, inside the drawing's top edge. */
-const SHARIATI_MID: Record<Lang, number> = { fa: 70, en: 70, ar: 70, tg: 95 }
-
-/** (DS-25; design src/build.mjs MAPP) Label positions with room for the 1.4.12 text spacing:
- *  the x of "to Zafar", the x and y of the office's second line, and (cr-10-7, DS-96) the x of the
- *  two lines of "to Mirdamad", which is too long for one line left of Shariati street.
- *  Arabic's second office line takes the English place (280, 220), not the design's (284, 212): in
- *  the product under the 1.4.12 spacing that line is 154 units wide, so at 284 it ran a unit past
- *  the right edge and its em box met the dashed box (e2e/office.spec.ts; noted for the designer). */
-interface Place {
-  zafarX: number
-  toX: number
-  nameX: number
-  unitX: number
-  unitY: number
-}
-const PLACE: Record<Lang, Place> = {
-  fa: { zafarX: 52, toX: 66, nameX: 66, unitX: 282, unitY: 212 },
-  en: { zafarX: 52, toX: 83, nameX: 56, unitX: 280, unitY: 220 },
-  ar: { zafarX: 52, toX: 81, nameX: 66, unitX: 280, unitY: 220 },
-  tg: { zafarX: 49, toX: 81, nameX: 55, unitX: 282, unitY: 212 },
-}
-
-function ZibaName({ name, lang }: { name: string; lang: Lang }): ReactElement | string {
-  const cut = name.indexOf(' (')
-  if (!ZIBA_TWO_LINES[lang] || cut < 0) return name
+/** One label, a line to each <tspan>. */
+function Lines({
+  x,
+  lines,
+  dy,
+}: {
+  x: number
+  lines: readonly string[]
+  dy: number
+}): ReactElement {
   return (
     <>
-      <tspan x="248" dy="-18">
-        {name.slice(0, cut)}
-      </tspan>
-      <tspan x="248" dy="18">
-        {name.slice(cut + 1)}
-      </tspan>
+      {lines.map((line, i) => (
+        <tspan key={line} x={x} dy={i === 0 ? undefined : dy}>
+          <Figures text={line} />
+        </tspan>
+      ))}
+    </>
+  )
+}
+
+/** Latin figures in an Arabic label keep their own direction. */
+function Figures({ text }: { text: string }): ReactElement {
+  const cut = text.search(/[0-9]+$/)
+  if (cut <= 0) return <>{text}</>
+  return (
+    <>
+      {text.slice(0, cut)}
+      <tspan className="ltr">{text.slice(cut)}</tspan>
     </>
   )
 }
 
 export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }): ReactElement {
   const l = LABELS[lang]
-  const at = PLACE[lang]
-  const cut = l.mirdamad.lastIndexOf(' ')
-  const [before, after] = places(lang).office.mapCredit
   const { x, y } = pinAt(config.office.coordinates)
   return (
     <figure className="map">
@@ -129,57 +111,64 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
         role="img"
         aria-label={l.name}
       >
-        <path className="st" d="M131,161 H352" />
-        <path className="st st--main" d="M120,10 V252" />
-        <text
-          x="120"
-          y={SHARIATI_MID[lang]}
-          textAnchor="middle"
-          transform={`rotate(-90 120 ${String(SHARIATI_MID[lang])})`}
-          dy="5"
-        >
+        <path className="st" d="M131,124 H352" />
+        <path className="st st--main" d="M120,10 V346" />
+        <text x="120" y="226" textAnchor="middle" transform="rotate(-90 120 226)" dy="5">
           {l.shariati}
         </text>
-        <text x="248" y="141" textAnchor="middle" className="t-soft">
-          <ZibaName name={l.ziba} lang={lang} />
+        <text x="236" y="88" textAnchor="middle" className="t-soft">
+          <Lines x={236} lines={l.ziba} dy={18} />
         </text>
-        <path className="ar" d="M102,36 V18 m-5,6 5,-6 5,6" />
-        <text x={at.zafarX} y="32" textAnchor="middle" className="t-soft">
+        <path className="ar" d="M120,38 V20 m-5,6 5,-6 5,6" />
+        <text x="54" y="34" textAnchor="middle" className="t-soft">
           {l.zafar}
         </text>
-        <path className="ar" d="M102,214 V232 m-5,-6 5,6 5,-6" />
-        <text x={at.toX} y="230" textAnchor="middle" className="t-soft">
-          {l.mirdamad.slice(0, cut)}
+        <path className="ar" d="M120,322 V340 m-5,-6 5,6 5,-6" />
+        {/* It runs away from the arrow, to the right, in every language. */}
+        <text
+          x="136"
+          y="336"
+          textAnchor={dict(lang).dir === 'rtl' ? 'end' : 'start'}
+          className="t-soft"
+        >
+          {l.mirdamad}
         </text>
-        <text x={at.nameX} y="251" textAnchor="middle" className="t-soft">
-          {l.mirdamad.slice(cut + 1)}
-        </text>
-        <rect className="bldg" x={x - 17} y={y - 24} width="34" height="26" rx="3" />
+        <rect className="bldg" x={x - 20} y={y - 31} width="40" height="34" rx="3" />
         <path
           className="pin"
           data-pin={`${String(x)},${String(y)}`}
           d={`M${String(x)},${String(y)} c-8,-9.6 -12,-14.4 -12,-20.8 a12,12 0 0 1 24,0 c0,6.4 -4,11.2 -12,20.8Z`}
         />
         <circle className="pin-dot" cx={x} cy={Math.round((y - 20.8) * 10) / 10} r="4" />
-        <text x="282" y="192" textAnchor="middle" className="t-b">
-          {l.office}
+        <text x="270" y="192" textAnchor="middle" className="t-b">
+          <Lines x={270} lines={l.office} dy={20} />
         </text>
-        <text x={at.unitX} y={at.unitY} textAnchor="middle" className="t-soft">
-          {l.unit}
+        <rect className="stop__box" x="136" y="204" width="26" height="22" rx="5" />
+        <path
+          className="stop__bus"
+          d="M142,209.5 h14 a1.5,1.5 0 0 1 1.5,1.5 v9 a1.5,1.5 0 0 1 -1.5,1.5 h-14 a1.5,1.5 0 0 1 -1.5,-1.5 v-9 a1.5,1.5 0 0 1 1.5,-1.5 Z M142,216.5 h14 M143.5,221.5 v1.8 M154.5,221.5 v1.8"
+        />
+        <circle className="stop__wheel" cx="144.5" cy="219" r="1.1" />
+        <circle className="stop__wheel" cx="153.5" cy="219" r="1.1" />
+        <rect className="metro" x="41" y="244" width="26" height="22" rx="5" />
+        <path
+          className="metro-m"
+          d="M46,262 V248 h2.6 l5.4,8 5.4,-8 H62 V262 h-3.2 v-8.6 l-4.8,7 -4.8,-7 V262 Z"
+        />
+        <text x="54" y="284" textAnchor="middle" className="t-soft">
+          <Lines x={54} lines={l.metro} dy={18} />
         </text>
-        {/* (cr-10-7, DS-96) North: a drawn N, so no font changes it; the words are in the name. */}
+        {/* North, 30 degrees clockwise: a drawn N, so no font changes it; the words are in the name. */}
         <g className="north" aria-hidden="true">
-          <path className="north__n" d="M319,22 V8 h4.2 l5.6,8 V8 H333 V22 h-4.2 l-5.6,-8 V22 Z" />
-          <path className="north__a" d="M326,27 L335.5,50 L326,44.5 L316.5,50 Z" />
+          <g transform="rotate(30 324 32)">
+            <path
+              className="north__n"
+              d="M317,25 V11 h4.2 l5.6,8 V11 H331 V25 h-4.2 l-5.6,-8 V25 Z"
+            />
+            <path className="north__a" d="M324,30 L333.5,53 L324,47.5 L314.5,53 Z" />
+          </g>
         </g>
       </svg>
-      <figcaption className="map__credit">
-        {before}
-        <span lang="en" dir="ltr" className="sys">
-          OpenStreetMap
-        </span>
-        {after}
-      </figcaption>
     </figure>
   )
 }

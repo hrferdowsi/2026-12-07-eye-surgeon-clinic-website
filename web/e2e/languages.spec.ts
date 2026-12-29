@@ -205,10 +205,10 @@ for (const lang of ORDER) {
   }) => {
     const english = lang === 'ar' || lang === 'tg'
     const NAME: Record<Lang, string> = {
-      fa: 'ورود بیماران',
-      en: 'Patient sign-in',
-      ar: 'دخول المرضى (بالإنجل\u064Aزية)',
-      tg: 'Воридшавии беморон (бо забони англисӣ)',
+      fa: 'ورود به حساب',
+      en: 'Sign in',
+      ar: 'تسجيل الدخول (بالإنجل\u064Aزية)',
+      tg: 'Воридшавӣ (бо забони англисӣ)',
     }
     for (const c of cases(lang)) {
       await load(page, c.url, 1280)
@@ -245,12 +245,50 @@ for (const lang of ORDER)
       expect(await rowWithWiderName(page, 8), at).toBeLessThanOrEqual(61)
     }
     if (lang !== 'tg') return
-    // The check sees the fault: the name at its old size had 1.4 px to spare at 768 px.
+    // The check sees the fault: a name twice as large does not fit. (cr-11-T97: the role line is
+    // not shown here, so the old size, 1rem, fits now.)
     await page.setViewportSize({ width: 768, height: 800 })
     await page.locator('.top .brand b').evaluate((el) => {
-      if (el instanceof HTMLElement) el.style.fontSize = '1rem'
+      if (el instanceof HTMLElement) el.style.fontSize = '2rem'
     })
     expect(await rowWithWiderName(page, 8)).toBeGreaterThan(61)
+  })
+
+for (const lang of ORDER)
+  test(`cr-11-T40, DS-94, DS-142 ${lang}: the control is outlined like a button at 320, 360 and 1280 px, its outline clear of the strip's edges, the target 44 px`, async ({
+    page,
+  }) => {
+    for (const width of [320, 360, 1280])
+      for (const url of [paths.home(lang), paths.office(lang)]) {
+        const at = `${url} at ${String(width)} px`
+        await load(page, url, width)
+        const seen = await page.locator(CONTROL).evaluate((el) => {
+          // In the strip the outline is the control's own ::after, inside its 44 px.
+          const strip = el.closest('.langbar')
+          const s = getComputedStyle(el, strip === null ? null : '::after')
+          const r = el.getBoundingClientRect()
+          const inset =
+            strip === null ? 0 : parseFloat(s.top) + parseFloat(getComputedStyle(el).borderTopWidth)
+          const bar = (strip ?? el.closest('.top__in'))?.getBoundingClientRect()
+          return {
+            line: `${s.borderTopWidth} ${s.borderTopStyle} ${s.borderTopColor}`,
+            radius: s.borderTopLeftRadius,
+            globe: el.querySelector('svg')?.checkVisibility() ?? false,
+            height: r.height,
+            above: r.top + inset - (bar?.top ?? 0),
+            below: (bar?.bottom ?? 0) - (r.bottom - inset),
+          }
+        })
+        expect(seen, at).toMatchObject({
+          // 1.5 px, which a screen of one dot per pixel draws as 1.
+          line: expect.stringMatching(/^1(\.5)?px solid rgba\(250, 244, 234, 0\.4\)$/),
+          radius: '10px',
+          globe: true,
+        })
+        expect(seen.height, at).toBeGreaterThanOrEqual(44)
+        expect(seen.above, `${at}: clear of the upper edge`).toBeGreaterThanOrEqual(3)
+        expect(seen.below, `${at}: clear of the lower edge`).toBeGreaterThanOrEqual(3)
+      }
   })
 
 /** The bug's old rules, to show the check below sees the fault. */
@@ -332,7 +370,10 @@ test('DS-94, DS-97: the fit check fails on seeded overflow and on seeded overlap
   expect(await misfits(page)).toEqual([])
   const words = page.locator('.top__signin-w')
   await words.evaluate((el) => {
-    el.textContent = 'Patient sign-in and a great many more words than fit'
+    el.textContent = 'Sign in and a great many more words than fit'
+    // Without the limit that lets enlarged words wrap (cr-11-T40).
+    const link = el.closest<HTMLElement>('.top__signin')
+    if (link !== null) link.style.maxWidth = 'none'
   })
   expect((await misfits(page)).join()).toMatch(/top__signin past the edge/)
   expect(await reachingPast(page)).not.toEqual([])
@@ -362,7 +403,7 @@ test('DS-94: with JavaScript off a name leads to the same page in that language'
   }
 })
 
-for (const path of ['/', '/en/office/', '/ar/_gallery/booking/', '/strabismus/children/'])
+for (const path of ['/fa/', '/en/office/', '/ar/_gallery/booking/', '/strabismus/children/'])
   test(`DS-94 "Keyboard order": the control follows the skip link; Escape, Tab past the last name and Shift+Tab before the control close the panel (${path})`, async ({
     page,
   }) => {
@@ -372,6 +413,12 @@ for (const path of ['/', '/en/office/', '/ar/_gallery/booking/', '/strabismus/ch
     const links = page.locator(`${PANEL} a`)
     await page.keyboard.press('Tab')
     await expect(page.locator('a.skip')).toBeFocused()
+    // (cr-11-T97) On the home page the mark, a link, stands between the two.
+    const home = path === '/fa/'
+    if (home) {
+      await page.keyboard.press('Tab')
+      await expect(page.locator('.top .brand')).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await expect(control).toBeFocused()
     expect(await control.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
@@ -400,10 +447,10 @@ for (const path of ['/', '/en/office/', '/ar/_gallery/booking/', '/strabismus/ch
     await expect(panel).toBeVisible()
     await page.keyboard.press('Shift+Tab')
     await expect(panel).toBeHidden()
-    await expect(page.locator('a.skip')).toBeFocused()
+    await expect(page.locator(home ? '.top .brand' : 'a.skip')).toBeFocused()
   })
 
-for (const path of ['/', '/en/office/'])
+for (const path of ['/fa/', '/en/office/'])
   for (const named of [true, false])
     test(`DS-94: the menu and the language panel are never both open, ${named ? 'by their shared name' : 'by site.js where the browser does not know `name`'} (${path})`, async ({
       page,

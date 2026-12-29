@@ -193,7 +193,7 @@ test('bug cr-8-sit10-mobile-6: in the users filter each date stays together from
   }
 })
 
-test('bug cr-8-sit10-regression-2, DS-70: a Wednesday next free time keeps "Choose this time" inside 360 by 640', async ({
+test('bug cr-8-sit10-regression-2, DS-70: a Wednesday next free time takes two lines at most at 360 px', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 })
@@ -206,10 +206,13 @@ test('bug cr-8-sit10-regression-2, DS-70: a Wednesday next free time keeps "Choo
       })
     })
     if (lang === 'en') await expect(page.locator('.next-free b')).toContainText('Wednesday')
-    const bottom = await page
-      .locator('.next-free .btn')
-      .evaluate((el) => el.getBoundingClientRect().bottom + scrollY)
-    expect(bottom).toBeLessThanOrEqual(640)
+    // (cr-11-T18, DS-106) Whom to see stands above the panel now, so the button is no longer in the
+    // first screen; what these bugs were about stays: the longest date takes two lines, not three.
+    const lines = await page.locator('.next-free b').evaluate((el) => {
+      const height = parseFloat(getComputedStyle(el).lineHeight)
+      return Math.round(el.getBoundingClientRect().height / height)
+    })
+    expect(lines).toBeLessThanOrEqual(2)
   }
 })
 

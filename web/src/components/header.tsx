@@ -1,5 +1,5 @@
-// Header of every public page (design-spec "What is on each screen", Header): skip link, mark
-// (with the name and role off the home page), call and book, and the menu in a native `details`,
+// Header of every public page (design-spec "What is on each screen", Header): skip link, the leaves mark
+// (alone on the home page, else with the name and role; cr-11-T97, one switch), call and book, and the menu in a native `details`,
 // which works without script. (cr-3, DS-28) The row of page links is retired: the menu is the
 // header's one navigation, in every language at every width. (cr-10-1, DS-94) The languages are
 // one control that opens a panel, and (cr-10-8, DS-97) the patients' sign-in link is always on
@@ -7,8 +7,10 @@
 // other page.
 // (cr-4-4, DS-35) The menu's scrim is its button's own pseudo-element, so a tap outside the panel
 // closes it without script; site.js adds Escape, focus leaving the panel and following a link.
-// (cr-4-2, DS-34) The panel is grouped: the area groups (six since cr-6-4), each headed by the area's drawing and
-// name with its topics under it (Persian and English), then the clinic links with their icons.
+// (cr-11-T86, DS-132 to DS-134) The panel lists the site's own pages first, then the areas as one
+// group: each headed by its drawing and name with its topics under it (Persian and English). The
+// group is in the page twice and the stylesheet shows one: closed in a native `details` below
+// 64rem, open beside the pages from there. No script opens or chooses.
 import { paths, portalPaths, type Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { formatPhone, telHref } from '../format.js'
@@ -43,8 +45,11 @@ function AreaGroup({
   area,
   current,
   topic,
+  id,
 }: {
   area: MenuArea
+  /** The drawing's id: the group is in the page twice, an id once. */
+  id: string
   current?: string
   topic?: string
 }): ReactElement {
@@ -56,7 +61,7 @@ function AreaGroup({
         href={area.href}
         aria-current={here ? (topic === undefined ? 'page' : 'true') : undefined}
       >
-        {area.drawing === null ? null : <Sketch drawing={area.drawing} id={`mk-${area.key}`} />}
+        {area.drawing === null ? null : <Sketch drawing={area.drawing} id={id} />}
         <span>{area.label}</span>
       </a>
       {area.topics.length === 0 ? null : (
@@ -80,7 +85,11 @@ function AreaGroup({
 function ClinicLink({ item, current }: { item: ClinicItem; current?: string }): ReactElement {
   return (
     <li>
-      <a href={item.href} aria-current={item.key === current ? 'page' : undefined}>
+      <a
+        href={item.href}
+        hrefLang={item.hrefLang}
+        aria-current={item.key === current ? 'page' : undefined}
+      >
         <Icon name={item.icon} />
         <span>{item.label}</span>
       </a>
@@ -114,7 +123,7 @@ export function LangMenu({ lang, languages }: { lang: Lang; languages: Alternate
         <span>{here.name}</span>
         <Icon name="down" />
       </summary>
-      <ul className="lang__panel">
+      <ul className="lang__panel on-light">
         {langsOf(languages).map((l) => (
           <li key={l}>
             <a
@@ -130,12 +139,16 @@ export function LangMenu({ lang, languages }: { lang: Lang; languages: Alternate
             </a>
           </li>
         ))}
+        {/* (cr-11-T121, DS-174) True only with the script, which shows it (site.js). */}
+        <li className="lang__keep" hidden>
+          {dict(lang).langKept}
+        </li>
       </ul>
     </details>
   )
 }
 
-/** (cr-10-8, DS-97) "Patient sign-in" in the header of every public page. Arabic and Tajik lead to
+/** (cr-10-8, DS-97) "Sign in" in the header of every public page. Arabic and Tajik lead to
  *  the English page: the accessible name says so in the page's words, the "EN" tag to the eye. */
 function SignIn({ lang }: { lang: Lang }): ReactElement {
   const label = dict(lang).nav.signIn
@@ -159,11 +172,10 @@ function SignIn({ lang }: { lang: Lang }): ReactElement {
   )
 }
 
-/** (cr-4-7, DS-33) The note on an English, Arabic or Tajik home page whose language the root
- *  address took from the browser. Served in every such page, identical for every visitor (so a
- *  stored copy is too); the stylesheet hides it unless the `seen` script put `autolang` on <html>
- *  before paint, so without script it never shows and showing it moves nothing. Closing it keeps
- *  the page's language (site.js). */
+/** (cr-4-7, DS-33; cr-11-T118) The note on an English, Arabic or Tajik home page opened at `/`, whose
+ *  language the server chose. Served in every such page, identical for every visitor (so a stored
+ *  copy is too); the stylesheet hides it unless the `seen` script put `autolang` on <html> before
+ *  paint, so without script it never shows and showing it moves nothing. */
 function AutoNote({ lang }: { lang: Lang }): ReactElement | null {
   const note = dict(lang).autoNote
   if (note === null) return null
@@ -188,7 +200,20 @@ export function Header({
   const { config, lang } = ctx
   const t = dict(lang)
   const nav = menu(ctx)
-  const mark = config.identity.eye_mark ? <Mark /> : null
+  const mark = config.identity.mark ? <Mark /> : null
+  const areas = (list: 'n' | 'w') => (
+    <ul className="menu__groups" aria-labelledby={`mg-${list}`}>
+      {nav.areas.map((area) => (
+        <AreaGroup
+          key={area.key}
+          area={area}
+          id={`m${list}-${area.key}`}
+          {...(current === undefined ? {} : { current })}
+          {...(topic === undefined ? {} : { topic })}
+        />
+      ))}
+    </ul>
+  )
   return (
     <>
       <a className="skip" href="#main">
@@ -207,7 +232,17 @@ export function Header({
       <header className={home ? 'top on-dark top--over' : 'top on-dark'}>
         <div className="wrap top__in">
           {home ? (
-            <span className="brand">{mark}</span>
+            // Alone there, as his name is the page's heading; nothing at all when it is off.
+            mark === null ? null : (
+              <a
+                className="brand"
+                href={paths.home(lang)}
+                aria-current="page"
+                aria-label={config.doctor.name[lang]}
+              >
+                {mark}
+              </a>
+            )
           ) : (
             <a className="brand" href={paths.home(lang)}>
               {mark}
@@ -232,31 +267,30 @@ export function Header({
               <Icon name="menu" />
               <span>{t.menu}</span>
             </summary>
-            <nav className="menu__panel" aria-label={t.siteSections}>
-              <ul className="menu__groups">
-                {nav.areas.map((area) => (
-                  <AreaGroup
-                    key={area.key}
-                    area={area}
+            <nav className="menu__panel on-light" aria-label={t.siteSections}>
+              <ul className="msite" aria-label={t.footer.site}>
+                {nav.clinic.map((item) => (
+                  <ClinicLink
+                    key={item.key}
+                    item={item}
                     {...(current === undefined ? {} : { current })}
-                    {...(topic === undefined ? {} : { topic })}
                   />
                 ))}
-                <li className="mgroup mgroup--site">
-                  <span className="mgroup__label" id="mg-site">
-                    {t.footer.site}
-                  </span>
-                  <ul aria-labelledby="mg-site">
-                    {nav.clinic.map((item) => (
-                      <ClinicLink
-                        key={item.key}
-                        item={item}
-                        {...(current === undefined ? {} : { current })}
-                      />
-                    ))}
-                  </ul>
-                </li>
               </ul>
+              <details className="mareas mareas--narrow">
+                <summary>
+                  <Icon name="eye" />
+                  <span id="mg-n">{t.home.areasHeading}</span>
+                  <Icon name="down" />
+                </summary>
+                {areas('n')}
+              </details>
+              <div className="mareas mareas--wide">
+                <p className="mlabel" id="mg-w">
+                  {t.home.areasHeading}
+                </p>
+                {areas('w')}
+              </div>
             </nav>
           </details>
           {home ? <AutoNote lang={lang} /> : null}

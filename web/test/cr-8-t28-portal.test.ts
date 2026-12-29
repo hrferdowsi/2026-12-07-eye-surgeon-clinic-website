@@ -87,7 +87,8 @@ describe('cr-8-T28, #book: step 1, who and why', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'book-routine-phone')
       expect(text(m)).toContain(patientDict(lang).booking.routinePhone)
-      expect(m).toMatch(/role="alert" tabindex="-1" data-focus="problem"/)
+      // (cr-11-T117) a warning, not an error of the form: a status
+      expect(m).toMatch(/notice--warn" role="status" tabindex="-1" data-focus="problem"/)
       expect(m).toMatch(/href="tel:\+98/)
     }
   })

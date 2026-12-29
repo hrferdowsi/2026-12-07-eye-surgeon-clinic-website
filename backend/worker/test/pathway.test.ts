@@ -388,6 +388,10 @@ describe('change request follow-up-book-link (contract 1.17.0): GET /{plang}/sta
     expect(vm.form.values).toEqual({
       slot: '2026-12-14T16:00',
       doctor: '1',
+      first: 'سارا',
+      last: 'نمونه',
+      first_en: '',
+      last_en: '',
       follow_up: String(fid),
       patient: String(p),
       name: 'سارا نمونه',
@@ -434,10 +438,17 @@ describe('change request follow-up-book-link (contract 1.17.0): GET /{plang}/sta
 
   it('no free time within 45 days: 303 to the day list at the due date, or today when it has passed; nothing written', async () => {
     const { doctor, assistant, p } = await office()
-    const far = await followUp(doctor, p, '2027-06-01')
+    // (cr-11, Q24) Due inside the staff's 12 months: its first free time is found.
+    const month6 = await followUp(doctor, p, '2027-06-01')
+    expect((await assistant.get(`/staff/follow-ups/${String(month6)}/book/`)).statusCode).toBe(200)
+    expect(formOf(assistant).fixedSlot?.value.startsWith('2027-06-')).toBe(true)
+    const opened = () => rows(doctor.db, "SELECT id FROM audit WHERE action = 'open'")
+    const before = await opened()
+    // Due after them: the day list at the due date.
+    const far = await followUp(doctor, p, '2028-06-01')
     const res = await assistant.get(`/en/staff/follow-ups/${String(far)}/book/`)
     expect(res.statusCode).toBe(303)
-    expect(res.headers.location).toBe('/en/staff/day/2027-06-01/')
+    expect(res.headers.location).toBe('/en/staff/day/2028-06-01/')
     // Every time of the next 46 days closed: today's day list.
     await doctor.db
       .prepare(
@@ -449,7 +460,7 @@ describe('change request follow-up-book-link (contract 1.17.0): GET /{plang}/sta
     const closed = await assistant.get(`/staff/follow-ups/${String(late)}/book/`)
     expect(closed.statusCode).toBe(303)
     expect(closed.headers.location).toBe('/staff/day/2026-12-12/')
-    expect(await rows(doctor.db, "SELECT id FROM audit WHERE action = 'open'")).toEqual([])
+    expect(await opened()).toEqual(before)
   })
 
   it('unknown, cleared or booked follow-up, a merged record, other methods, and roles', async () => {

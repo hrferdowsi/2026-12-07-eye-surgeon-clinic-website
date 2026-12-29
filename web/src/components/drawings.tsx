@@ -1,5 +1,5 @@
 // The drawings (design-spec "Icons and drawings"), ported from design/src/build.mjs: the eye
-// sketches of the areas, the creeper sprig, the setar strings and the eye mark. All decorative.
+// sketches of the areas, the creeper sprig and the leaves mark. All decorative.
 // The per-element values of the mockups (--from, --i) are classes here (.mv, .leaf.i0 to .i7).
 import type { ReactElement } from 'react'
 
@@ -164,30 +164,13 @@ export function Branch(): ReactElement {
   )
 }
 
-/** The setar strings, plucked once by site.js (Motion 14). */
-export function Strings(): ReactElement {
-  return (
-    <svg
-      className="strings"
-      data-in=""
-      viewBox="0 0 400 44"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {[8, 18, 28, 38].map((y) => (
-        <path key={y} d={`M0,${String(y)} Q200,${String(y - 12)} 400,${String(y)}`} />
-      ))}
-    </svg>
-  )
-}
-
-/** The eye mark of the header. */
+/** (cr-11-T97; brand.md 2a, DS-151) The logo in the public header: two leaves half a turn apart
+ *  around a round iris (design/icons/mark.svg). Never mirrored, turned or animated. */
 export function Mark(): ReactElement {
   return (
-    <svg className="mark" viewBox="0 0 34 34" aria-hidden="true" focusable="false">
-      <path className="ln" d="M3,17 Q17,4 31,17 Q17,30 3,17Z" />
-      <circle className="ir" cx="17" cy="17" r="5.5" />
+    <svg className="mark" viewBox="3 12 58 40" aria-hidden="true" focusable="false">
+      <path d="M4 34A31 31 0 0 1 56 22A48 48 0 0 0 4 34ZM60 30A31 31 0 0 1 8 42A48 48 0 0 0 60 30Z" />
+      <circle cx="32" cy="32" r="8.5" />
     </svg>
   )
 }

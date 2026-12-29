@@ -24,7 +24,7 @@ for (const { lang, locale } of LOCALES) {
       try {
         const page = await ctx.newPage()
         await page.goto('/')
-        await expect(page).toHaveURL(new RegExp(`/${lang}/$`))
+        await expect(page.locator('html')).toHaveAttribute('lang', lang)
         const note = page.locator('#langnote')
         await expect(note).toBeVisible()
         await openMenu(page)

@@ -120,7 +120,7 @@ export function Box({
       </p>
       {e === undefined ? null : (
         <p className="error" id={`${id}-e`}>
-          <Icon name="alert" />
+          <Icon name="stop" />
           {f.messages.text?.[e.code] ?? w.text.required}
         </p>
       )}
@@ -182,7 +182,7 @@ export function Controls({
               />
               {e === undefined || f === undefined ? null : (
                 <p className="error" id={`${boxId}-e`}>
-                  <Icon name="alert" />
+                  <Icon name="stop" />
                   {f.messages.text?.[e.code] ?? w.text.required}
                 </p>
               )}
@@ -235,7 +235,7 @@ export function Head({ children }: { children: ReactNode }): ReactElement {
 
 function problemOf(w: NotesDict, problem: 'withdrawn' | null): ReactElement | null {
   return problem === null ? null : (
-    <Notice danger role="alert">
+    <Notice kind="error" role="alert">
       <p>{w.problems[problem]}</p>
     </Notice>
   )
@@ -451,7 +451,7 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
           </select>
           {toErr === undefined ? null : (
             <p className="error" id="sm-to-e">
-              <Icon name="alert" />
+              <Icon name="stop" />
               {w.to.required}
             </p>
           )}

@@ -52,26 +52,6 @@ doctor:
         tg: 'Ҷарроҳи беморхонаи чашми «Нигоҳ»'
     class: 2
     source: 'marketing-plan.md section 3 message 2; business-plan.md section 9 items 4 and 5'
-  training:
-    value:
-      - fa: 'متولد ۱۳۳۸ در بادرود، استان اصفهان'
-        en: 'Born in 1959 in Badrud, Isfahan Province'
-        ar: 'وُلد عام 1959 في بادرود، محافظة أصفهان'
-        tg: 'Соли 1959 дар Бодруд, вилояти Исфаҳон таваллуд шудааст'
-      - fa: 'دبیرستان در کاشان'
-        en: 'School in Kashan'
-        ar: 'الدراسة الثانوية في كاشان'
-        tg: 'Мактаби миёна дар Кошон'
-      - fa: 'دکترای پزشکی، دانشگاه علوم پزشکی اصفهان'
-        en: 'Medical degree, Isfahan University of Medical Sciences'
-        ar: 'شهادة الطب، جامعة أصفهان للعلوم الطبية'
-        tg: 'Дипломи духтурӣ, Донишгоҳи улуми тиббии Исфаҳон'
-      - fa: 'فلوشیپ اربیت و پلاستیک، دانشگاه علوم پزشکی شهید بهشتی'
-        en: 'Orbit & Plastic Fellowship, Shahid Beheshti University of Medical Sciences'
-        ar: 'زمالة في جراحة محجر العين والجراحة الترميمية للعين، جامعة الشهيد بهشتي للعلوم الطبية'
-        tg: 'Феллоушип дар ҷарроҳии орбита ва ҷарроҳии пластикии чашм, Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ'
-    class: 2
-    source: '01-scope.md change 5; changes/cr-1/request.md item cr-1-3 (fellowship entry)'
   fellowship_line:
     value:
       fa: 'فوق‌تخصص استرابیسم و جراح لیزیک و کاتاراکت · فلوشیپ اربیت و پلاستیک'
@@ -96,12 +76,70 @@ doctor:
     source: 'business-plan.md section 9 item 13'
   personal_note:
     value:
-      fa: 'به موسیقی سنتی ایرانی، طبیعت، باغبانی و مستندهای تاریخی ایران علاقه دارد و بیشتر وقت آزادش را با خانواده‌اش می‌گذراند.'
-      en: 'He enjoys traditional Iranian music, nature, gardening and historical documentaries about Iran, and spends most of his free time with his family.'
-      ar: 'يحب الموسيقى الإيرانية التقليدية والطبيعة والبستنة والأفلام الوثائقية عن تاريخ إيران، ويقضي معظم وقت فراغه مع عائلته.'
-      tg: 'Ӯ мусиқии анъанавии эронӣ, табиат, боғдорӣ ва филмҳои мустанади таърихи Эронро дӯст медорад ва бештари вақти холии худро бо оилааш мегузаронад.'
+      fa: 'بیش از هر چیز دوست دارد وقتش را در کنار خانواده بگذراند. به طبیعت و باغبانی علاقه دارد و اهل سفر است؛ هم برای دیدن طبیعت و هم برای دیدن بناهای تاریخی. تاریخ ایران را هم دوست دارد و از شنیدن موسیقی سنتی ایرانی لذت می‌برد.'
+      en: 'Above all, he likes to spend his time with his family. He enjoys nature and gardening, and he likes to travel, for the scenery and for the historic places. He is also fond of the history of Iran and of traditional Iranian music.'
+      ar: 'أكثر ما يحبه أن يقضي وقته مع عائلته. يحب الطبيعة والبستنة، ويحب السفر لرؤية المناظر الطبيعية والأماكن التاريخية. ويحب كذلك تاريخ إيران والاستماع إلى الموسيقى الإيرانية التقليدية.'
+      tg: 'Беш аз ҳама дӯст медорад, ки вақташро бо оилааш гузаронад. Ба табиат ва боғдорӣ шавқ дорад ва сафарро дӯст медорад, ҳам барои дидани табиат ва ҳам барои дидани ҷойҳои таърихӣ. Таърихи Эрон ва мусиқии анъанавии эрониро низ дӯст медорад.'
     class: 2
-    source: '01-scope.md change 4'
+    source: 'changes/cr-11 item cr-11-71; content/to-confirm.md items 114, 119, 126 and 128'
+  # (cr-11-71) The about page's five paragraphs, in this order; a null text leaves its paragraph out.
+  # Word for word from content/messages.md, "The about page: one account of his life and work".
+  account:
+    lead:
+      value:
+        fa: 'دکتر احمدعلی فردوسی جراح چشم و عضو هیئت علمی دانشگاه علوم پزشکی شهید بهشتی است. انحراف چشم، پلک، مجرای اشکی، حدقه و آب مروارید را جراحی می‌کند و سال‌هاست که هم در ایران و هم در خارج از کشور به اتاق عمل می‌رود. فلوشیپ خود را در تهران گذرانده، در بیمارستان‌های دانشگاهی این شهر کار کرده و بیش از {years} سال تجربه در پزشکی دارد. امروز هم همچنان بیمار می‌بیند و جراحی می‌کند.'
+        en: "Dr Ahmadali Ferdousi is an eye surgeon and a member of the faculty of Shahid Beheshti University of Medical Sciences. He performs squint, eyelid, tear duct, eye socket and cataract surgery, and for many years he has operated both in Iran and abroad. He completed his fellowship in Tehran, has worked in the city's teaching hospitals, and has more than {years} years of experience in medicine. Today he is still seeing patients and operating."
+        ar: 'الدكتور أحمد علي فردوسي جرّاح عيون وعضو في الهيئة التدريسية لجامعة الشهيد بهشتي للعلوم الطبية. يُجري عمليات الحَوَل والجفون والقناة الدمعية ومحجر العين والماء الأبيض، وهو يعمل جرّاحًا في إيران وخارجها منذ سنوات طويلة. أتمّ زمالته في طهران، وعمل في مستشفياتها الجامعية، وله أكثر من {years} عامًا من الخبرة في الطب. وما زال اليوم يعاين المرضى ويُجري العمليات.'
+        tg: 'Духтур Аҳмадалӣ Фирдавсӣ ҷарроҳи чашм ва узви ҳайати илмии Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ аст. Ӯ ғилайии чашм, пилк, мачрои ашк, косаи чашм ва катарактаро ҷарроҳӣ мекунад ва солҳост, ки ҳам дар Эрон ва ҳам берун аз он ба утоқи ҷарроҳӣ медарояд. Феллоушипро дар Теҳрон гузаштааст, дар беморхонаҳои донишгоҳии ин шаҳр кор кардааст ва беш аз {years} сол таҷриба дар тиб дорад. Имрӯз ҳам беморонро мебинад ва ҷарроҳӣ мекунад.'
+      class: 2
+      source: 'changes/cr-11 item cr-11-71; content/to-confirm.md items 109 (faculty member), 111, 112 and 125; items 115 and 128 (ar, tg)'
+    isfahan:
+      value:
+        fa: 'سال ۱۳۳۸ در بادرود، در استان اصفهان، به دنیا آمد و در کاشان به دبیرستان رفت. پزشکی عمومی و پس از آن تخصص چشم‌پزشکی را در دانشگاه علوم پزشکی اصفهان گذراند و کارش را در بیمارستان فیض همان شهر آغاز کرد.'
+        en: "He was born in 1959 in Badrud, in Isfahan Province, and went to secondary school in Kashan. He studied medicine and then trained as an eye specialist at Isfahan University of Medical Sciences, and began his career at the city's Feiz Hospital."
+        ar: 'وُلد عام 1959 في بادرود بمحافظة أصفهان، ودرس المرحلة الثانوية في كاشان. درس الطب ثم تخصّص في طب العيون في جامعة أصفهان للعلوم الطبية، وبدأ عمله في مستشفى فيض في المدينة نفسها.'
+        tg: 'Ӯ соли 1959 дар Бодруд, вилояти Исфаҳон, ба дунё омад ва дар Кошон мактаби миёна хонд. Тибби умумӣ ва баъд ихтисоси чашмпизишкиро дар Донишгоҳи улуми тиббии Исфаҳон хонд ва кори худро дар беморхонаи Файзи ҳамон шаҳр оғоз кард.'
+      class: 2
+      source: 'changes/cr-11 item cr-11-71; content/to-confirm.md items 114 and 125; items 115 and 128 (ar, tg)'
+    tehran:
+      value:
+        fa: 'سپس به تهران آمد و در دانشگاه علوم پزشکی شهید بهشتی فلوشیپ اربیت و پلاستیک گرفت؛ رشته‌ای که به جراحی حدقه، پلک و بافت‌های اطراف چشم می‌پردازد. در بیمارستان‌های دانشگاهی امام حسین و لبافی‌نژاد کار کرد. در بیمارستان چشم مورفیلدز انگلستان هم دوره‌ای آموزشی و مشاهده‌ای گذراند و از نزدیک با شیوه‌های تشخیص و درمان در آنجا آشنا شد. در بیمارستان صدر جراحی کرده است و امروز بخش مهمی از جراحی‌هایش را در بیمارستان نگاه تهران انجام می‌دهد.'
+        en: 'Then came Tehran. At Shahid Beheshti University of Medical Sciences he completed the Orbit & Plastic Fellowship, which covers surgery of the eye socket, the eyelids and the tissues around the eye. He worked in the teaching hospitals Imam Hossein and Labbafinejad. An observership at Moorfields Eye Hospital in England gave him a close view of how eye conditions are diagnosed and treated there. He has operated at Sadr Hospital, and today he does a large part of his operations at Negah Eye Hospital in Tehran.'
+        ar: 'ثم انتقل إلى طهران، وأتمّ في جامعة الشهيد بهشتي للعلوم الطبية زمالة في جراحة محجر العين والجراحة الترميمية للعين. وعمل في المستشفيين الجامعيين الإمام الحسين ولبافي نجاد. وأمضى فترة تدريبية بصفة مراقب في مستشفى مورفيلدز للعيون في إنجلترا، اطّلع فيها عن قرب على أساليب التشخيص والعلاج هناك. وقد أجرى عمليات في مستشفى صدر، ويُجري اليوم جزءًا كبيرًا من عملياته في مستشفى نگاه للعيون في طهران.'
+        tg: 'Сипас ба Теҳрон омад ва дар Донишгоҳи улуми тиббии Шаҳид Беҳиштӣ «Феллоушип дар ҷарроҳии орбита ва ҷарроҳии пластикии чашм»-ро ба анҷом расонд. Дар беморхонаҳои донишгоҳии Имом Ҳусейн ва Лаббофинажод кор кард. Дар беморхонаи чашми Мурфилдси Англия низ давраи омӯзиширо ба сифати мушоҳид гузашт ва бо усулҳои ташхису табобат дар он ҷо аз наздик шинос шуд. Дар беморхонаи Садр ҷарроҳӣ кардааст ва имрӯз қисми зиёди ҷарроҳиҳояшро дар беморхонаи чашми «Нигоҳ»-и Теҳрон анҷом медиҳад.'
+      class: 2
+      source: 'changes/cr-11 item cr-11-71; content/to-confirm.md items 108 (the fellowship), 113 (the hospitals, the observership) and 126; items 115 and 128 (ar, tg)'
+    travel:
+      value:
+        fa: 'سال‌های زیادی از کارش هم در سفر گذشته است. چندین سال، تقریباً هر ماه، سه روز به سلیمانیه و اربیل در اقلیم کردستان عراق می‌رفت تا بیماران آنجا را درمان و جراحی کند. حدود ۱۵ سال هم هست که با بیمارستان ابن‌سینا در شهر دوشنبه، پایتخت تاجیکستان، همکاری می‌کند و هنوز تقریباً هر دو ماه یک بار، یک هفته آنجا بیمار می‌بیند و جراحی می‌کند. حاصل این سفرها، در کنار کار در ایران، تجربهٔ کار با بیماران سه کشور است.'
+        en: 'Many of his working years have also been spent travelling. For several years he went to Sulaymaniyah and Erbil, in the Kurdistan Region of Iraq, for three days almost every month, to treat and operate on patients there. For about 15 years he has also worked with the Ibn Sina hospital in Dushanbe, the capital of Tajikistan, and he still spends a week there roughly every two months, seeing patients and operating. Together with his work in Iran, these journeys have given him experience with patients in three countries.'
+        ar: 'وقضى سنوات كثيرة من عمله في السفر أيضًا. فعلى مدى عدة سنوات كان يذهب كل شهر تقريبًا، لثلاثة أيام، إلى السليمانية وأربيل في إقليم كردستان العراق، ليعالج المرضى هناك ويُجري لهم العمليات. وهو يتعاون أيضًا منذ نحو 15 عامًا مع مستشفى ابن سينا في دوشنبه، عاصمة طاجيكستان، وما زال يقضي هناك أسبوعًا كل شهرين تقريبًا، يعاين المرضى ويُجري العمليات. وقد منحته هذه الأسفار، إلى جانب عمله في إيران، خبرة العمل مع مرضى من ثلاثة بلدان.'
+        tg: 'Солҳои зиёди кори ӯ дар сафар ҳам гузаштааст. Чанд сол, тақрибан ҳар моҳ, се рӯз ба Сулаймония ва Эрбили Иқлими Курдистони Ироқ мерафт, то беморони он ҷоро табобат ва ҷарроҳӣ кунад. Тақрибан 15 сол аст, ки бо беморхонаи Ибни Сино дар Душанбе, пойтахти Тоҷикистон, низ ҳамкорӣ мекунад ва ҳоло ҳам қариб ҳар ду моҳ як ҳафта дар он ҷо беморонро мебинад ва ҷарроҳӣ мекунад. Ин сафарҳо, дар баробари кор дар Эрон, ба ӯ таҷрибаи кор бо беморони се кишварро додаанд.'
+      class: 2
+      source: 'changes/cr-11 item cr-11-71; content/to-confirm.md items 110 (Dushanbe; closed by the user), 113 and 114; items 115 and 128 (ar, tg)'
+    view:
+      value:
+        fa: 'باور دارد که پزشکی با دانش و مهارت کامل نمی‌شود؛ تعهد، مسئولیت، دقت و توجه به حالِ بیمار هم می‌خواهد. در همهٔ این سال‌ها کوشیده است با دانش روز پیش برود، و در جراحی هم به کارِ چشم و پلک توجه دارد و هم به ظاهرِ آن.'
+        en: 'He believes that knowledge and skill are not enough in medicine: it also takes commitment, responsibility, care over detail and attention to the patient as a person. Through all these years he has worked to keep up with new knowledge in his field. When he operates, he cares for both how the eyes and eyelids work and how they appear.'
+        ar: 'يؤمن بأن الطب لا يكتمل بالمعرفة والمهارة وحدهما، بل يحتاج أيضًا إلى الالتزام والمسؤولية والدقة والاهتمام بالمريض كإنسان. وقد حرص طوال هذه السنوات على مواكبة الجديد في مجاله. وفي عملياته يهتم بعمل العينين والجفون وبمظهرها معًا.'
+        tg: 'Ӯ бовар дорад, ки дар тиб дониш ва маҳорат кифоя нест: ӯҳдадорӣ, масъулият, диққат ва таваҷҷуҳ ба ҳоли бемор низ лозим аст. Дар ҳамаи ин солҳо кӯшидааст, ки аз донишҳои нави соҳааш бохабар бошад. Дар ҷарроҳӣ ҳам ба кори чашм ва пилк ва ҳам ба намуди онҳо таваҷҷуҳ дорад.'
+      class: 2
+      source: 'changes/cr-11 item cr-11-71; content/to-confirm.md item 126; items 115 and 128 (ar, tg)'
+  # Only to work out {years} (shared/src/years.ts). The year itself is shown nowhere (BA-153).
+  medicine_since:
+    value: 1979
+    class: 1
+    confirmed: true
+    source: 'changes/cr-11/plan.md, cr-11-80: the user, 2026-12-27; content/to-confirm.md item 124 (closed)'
+  # `hospitalAffiliation` of the structured data, nowhere else.
+  hospital_now:
+    value:
+      fa: 'بیمارستان چشم‌پزشکی نگاه'
+      en: 'Negah Eye Hospital'
+      ar: 'مستشفى نگاه للعيون'
+      tg: 'Беморхонаи чашми «Нигоҳ»'
+    class: 2
+    source: 'changes/cr-11 item cr-11-46; content/to-confirm.md items 113 and 115'
   approach_line:
     value:
       fa: 'جراحی‌های دکتر فردوسی هم به کارِ چشم و پلک توجه دارد و هم به ظاهرِ آن.'
@@ -286,10 +324,15 @@ booking:
     value: 6
     class: 1
     source: 'R37; a request never closed is deleted this many months after arrival (manager decision, 2026-12-08)'
+  # (cr-11, R33) How far staff may book, open and close days; patients keep days_ahead.
+  staff_months_ahead:
+    value: 12
+    class: 1
+    source: 'changes/cr-11 item cr-11-67; R33a, R68a'
   request_promise:
     value:
       fa: 'مطب در یکی از دو روز کاری بعدی با شما تماس می‌گیرد.'
-      en: 'The office will phone you on one of its next two working days.'
+      en: 'The office will call you on one of its next two working days.'
     class: 1
     source: 'R23; business-plan.md section 9 item 11; Persian and English only (cr-2, manager decision 5)'
   abroad_answer:
@@ -358,10 +401,38 @@ abroad:
     source: 'R15'
 
 first_language:
-  persian_if_listed:
+  # (cr-11, R1a, Q18) The language of `/` by country.
+  countries:
+    value:
+      fa: [IR, AF]
+      tg: [TJ]
+      ar: [DZ, BH, KM, DJ, EG, IQ, JO, KW, LB, LY, MR, MA, OM, PS, QA, SA, SO, SD, SY, TN, AE, YE]
+    class: 1
+    source: 'R1a; changes/cr-11 item cr-11-65; architecture 3.11 (ar: the 22 members of the Arab League)'
+  elsewhere:
+    value: browser
+    class: 1
+    confirmed: true
+    source: 'R1a; cr-11-77: the user, 2026-12-27'
+
+# (cr-11, R20b) The phone field: the countries that come first in its list, and the countries whose
+# own numbers may begin with 0.
+phone:
+  countries:
+    value: [IR, IQ, AF, TJ, TR, AE, SA, KW, QA, BH, OM]
+    class: 2
+    source: 'R20b; changes/cr-11 item cr-11-63'
+  keeps_leading_zero:
+    value: [TJ, IT, VA, SM, CI, BJ, CG, GA, BF]
+    class: 1
+    source: 'research/cr-11-phone-codes.md (libphonenumber v9.0.46)'
+
+# (cr-11, R22a) false removes the "Add to Google Calendar" link; the calendar file stays.
+calendar:
+  google_link:
     value: true
     class: 2
-    source: 'changes/cr-4/request.md item cr-4-7, user decision 3; R1a; MK-23; build/manager-decisions.md cr-4 decision 3 (provisional, the question is with the user)'
+    source: 'R22a; changes/cr-11 item cr-11-19'
 
 menu:
   show_topics:
@@ -412,10 +483,11 @@ areas:
     source: '01-scope.md change 3; changes/cr-1/request.md item cr-1-12 (R12a); business-plan.md section 9 item 9; changes/cr-6/request.md cr-6-4'
 
 identity:
-  eye_mark:
+  # (cr-11-56) The one switch of the mark in the header and of the browser-tab icons.
+  mark:
     value: true
     class: 2
-    source: 'R6; business-plan.md section 9 item 14'
+    source: 'R6; changes/cr-11 item cr-11-56; business-plan.md section 9 item 14; content/to-confirm.md item 116'
   sprig:
     value: true
     class: 2
@@ -424,10 +496,6 @@ identity:
     value: true
     class: 2
     source: 'R6; business-plan.md section 9 item 14'
-  tab_icon:
-    value: letter
-    class: 2
-    source: 'R6; business-plan.md section 9 item 14 (letter or square)'
 
 links:
   whatsapp:
@@ -458,11 +526,9 @@ licence:
 photos:
   slots:
     value:
-      slot_3: { photo: content/photos/building-front.jpg }
-      slot_4: { photo: content/photos/doctor-panel.jpg }
       slot_5: placeholder
     class: 2
-    source: "R8; changes/cr-2/request.md items cr-2-2 and cr-2-4c (the designer's crops); design-spec.md Photographs, DS-15; business-plan.md section 9 item 16"
+    source: 'R8; changes/cr-11 item cr-11-41 (slots 3 and 4 are retired); business-plan.md section 9 item 16'
   dushanbe:
     file:
       value: content/photos/dushanbe-visit.webp
@@ -478,6 +544,11 @@ photos:
 # { fa, en } (the portal is Persian and English only). Class 2 values wait for the doctor
 # (business-plan.md section 9 item 27).
 portal:
+  # (cr-11, R103) Whether a deletion may take the medical part; the user or a lawyer decides.
+  medical_records_may_be_deleted:
+    value: false
+    class: 2
+    source: 'R103; changes/cr-11 item cr-11-18; content/to-confirm.md item 105'
   test_notice:
     value: true
     class: 1

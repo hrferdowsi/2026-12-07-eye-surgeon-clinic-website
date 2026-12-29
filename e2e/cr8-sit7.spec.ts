@@ -83,7 +83,9 @@ for (const view of VIEWS) {
       await expect(people.getByRole('listitem')).toHaveCount(2)
       await expect(people.locator('[aria-current="true"]')).toContainText(parent.last)
       await expect(people.getByRole('button')).toContainText(child.last)
-      await expect(page.getByRole('heading', { level: 1 })).toContainText(parent.last)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        w.lang === 'fa' ? 'خانه' : 'Home',
+      )
       expect(await sideways(page)).toBe(0)
       // No payment or staff-only word on the patient's page (DS-82, MK-47).
       await expect(page.getByRole('main')).not.toContainText(/پرداخت|Payment|Surgical pathway/)
@@ -116,12 +118,13 @@ for (const view of VIEWS) {
     const next = await bookedFor(p.id)
     const seen = await bookedFor(p.id)
     const missed = await bookedFor(p.id)
-    // Past visits: one attended, one not. Times differ so the unique slot index holds.
+    // Past visits: one attended, one not. Times differ so the unique slot index holds; `+ id`
+    // keeps them apart from another test's visit moved from the same time.
     sql(
-      `UPDATE booking SET starts_at = starts_at - 8640000, ends_at = ends_at - 8640000, visit_state = 'seen' WHERE id = ${String(seen.id)}`,
+      `UPDATE booking SET starts_at = starts_at - 8640000 + id, ends_at = ends_at - 8640000 + id, visit_state = 'seen' WHERE id = ${String(seen.id)}`,
     )
     sql(
-      `UPDATE booking SET starts_at = starts_at - 9504000, ends_at = ends_at - 9504000 WHERE id = ${String(missed.id)}`,
+      `UPDATE booking SET starts_at = starts_at - 9504000 + id, ends_at = ends_at - 9504000 + id WHERE id = ${String(missed.id)}`,
     )
     await page.setViewportSize(view.viewport)
     await uiSignIn(page, p.number, p.password, '/en')
@@ -181,7 +184,7 @@ for (const view of VIEWS) {
     await uiSignIn(page, p.number, p.password, '/en')
     await page.getByRole('link', { name: 'Add a child or another family member' }).click()
     await page.getByRole('button', { name: 'Add', exact: true }).click()
-    await expect(page.getByRole('alert')).toContainText('Write the first name.')
+    await expect(page.getByRole('alert')).toContainText('Enter the first name.')
     const last = word()
     await page.getByLabel('First name').fill('Sample')
     await page.getByLabel('Last name').fill(last)
@@ -192,7 +195,7 @@ for (const view of VIEWS) {
     expect(await sideways(page)).toBe(0)
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(page).toHaveURL(/\/en\/portal\/$/)
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(last)
+    await expect(page.getByRole('main')).toContainText(`Open record: Sample ${last}`)
     await expect(page.locator('[aria-current="true"]').filter({ hasText: last })).toContainText(
       'The office has not checked the details yet',
     )
@@ -237,9 +240,9 @@ for (const view of VIEWS) {
     await expect(page.getByRole('main')).toContainText(
       new RegExp(child.number.split('').join('\\s?')),
     )
-    await page.getByText('Correct the details').click()
+    await page.getByText('Edit details').click()
     await page.getByLabel('City').fill('Shiraz')
-    await page.getByRole('button', { name: 'Save the correction' }).click()
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByRole('definition').filter({ hasText: 'Shiraz' })).toBeVisible()
     expect(await sideways(page)).toBe(0)
 
@@ -267,7 +270,7 @@ for (const view of VIEWS) {
       await expect(
         second
           .getByRole('main')
-          .getByText(/Correct the details|New one-time password|Unlink|Link to another account/),
+          .getByText(/Edit details|New one-time password|Unlink|Link to another account/),
       ).toHaveCount(0)
     }
     await other.close()
@@ -385,11 +388,14 @@ for (const prefix of ['', '/en']) {
     await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, prefix)
     await expect(page).toHaveURL(new RegExp(`${prefix}/staff/admin/$`))
     const csrf = await page.locator('input[name="csrf"]').first().inputValue()
-    const answer = await page.request.post(`${prefix}/staff/admin/act/`, {
-      headers: { Origin: BASE, 'X-Forwarded-For': clientAddress() },
-      form: { csrf, login: String(loginId(staff.email)), reason: 'Checking a refusal' },
-      maxRedirects: 0,
-    })
+    const answer = await page.request.post(
+      `${prefix}/staff/admin/act/${String(loginId(staff.email))}/`,
+      {
+        headers: { Origin: BASE, 'X-Forwarded-For': clientAddress() },
+        form: { csrf, reason: 'Checking a refusal' },
+        maxRedirects: 0,
+      },
+    )
     expect(answer.status()).toBe(303)
     for (const [path, status] of [
       ['/password/', 403],

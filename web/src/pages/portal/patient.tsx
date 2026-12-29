@@ -13,6 +13,7 @@ import {
   type CoreLang,
   type FieldError,
   type FormValues,
+  type HomeCardVM,
   type PersonCardVM,
   type Phone,
   type PortalAddPersonVM,
@@ -33,6 +34,7 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
+import { Card, Cards, HomeHead } from '../../components/cards.js'
 import { Icon } from '../../components/icons.js'
 import { formatPhone, telHref } from '../../format.js'
 import {
@@ -43,10 +45,12 @@ import {
   PortalFrame,
   type PortalCtx,
 } from '../../components/portal-chrome.js'
+import { homeDict } from '../../i18n/home.js'
 import { patientDict, type CardRel, type PatientDict } from '../../i18n/patient.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { reasonName as staffReasonName } from '../staff/parts.js'
 import { staffView, type StaffView } from '../staff/view.js'
+import { Notice } from '../../components/notice.js'
 
 export type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
 
@@ -107,11 +111,11 @@ function People({ p, vm, back }: { p: Page; vm: PortalBaseVM; back: Back }): Rea
   const line = (c: PersonCardVM) => (
     <small>
       {t.rels[cardRel(c.relationship)]} · {t.number} <PatientNo value={c.number} lang={lang} />
-      {c.verified ? null : <> · {t.unverified}</>}
+      {c.verified ? null : <span>{t.unverified}</span>}
     </small>
   )
   return (
-    <nav aria-label={t.people}>
+    <nav aria-label={t.people} id="people" tabIndex={-1}>
       <ul className="people">
         {vm.people.map((c) =>
           c.open ? (
@@ -159,27 +163,30 @@ export function Frame({
   vm,
   section,
   back,
+  head,
   children,
 }: {
   p: Page
   vm: PortalBaseVM
   section: PortalSection
   back: Back
+  /** (cr-11-T38) The home's heading, before the people. */
+  head?: ReactNode
   children: ReactNode
 }): ReactElement {
   return (
     <PortalFrame ctx={p.ctx} chrome={vm.chrome} section={section}>
       <div className="stack">
+        {head}
         <People p={p} vm={vm} back={back} />
         {children}
       </div>
       {/* (cr-9-T4, bug cr-8-audience-2-p1-4) P11: account.js puts this at the top of a form
           sent while offline, on the same page, so what was typed stays */}
       <template data-notice="offline">
-        <div className="notice notice--danger" role="alert">
-          <Icon name="alert" />
+        <Notice lang={p.lang} kind="error" role="alert">
           <p>{p.t.offline}</p>
-        </div>
+        </Notice>
       </template>
     </PortalFrame>
   )
@@ -218,12 +225,11 @@ export function Summary({
 }
 const errorText = (p: Page, e: FieldError) => p.t.errors[e.field]?.[e.code] ?? p.v.t.required
 
-export function Problem({ text }: { text: string }): ReactElement {
+export function Problem({ lang, text }: { lang: CoreLang; text: string }): ReactElement {
   return (
-    <div className="notice notice--danger" role="alert">
-      <Icon name="alert" />
+    <Notice lang={lang} kind="error" role="alert">
       <p>{text}</p>
-    </div>
+    </Notice>
   )
 }
 
@@ -271,6 +277,54 @@ export const quote = (text: string): string => {
   return chars.length <= 200 ? text : `${chars.slice(0, 200).join('')}…`
 }
 
+/** (cr-11-T38, R98, DS-113) One card of the patient's home. Messages and the record are one page,
+ *  so the server's `records` is the same card as `messages`; "people" only with more than one. */
+function PatientCard({
+  p,
+  c,
+  people,
+}: {
+  p: Page
+  c: HomeCardVM
+  people: number
+}): ReactElement | null {
+  const { lang, v } = p
+  const w = homeDict(lang).patient
+  const count = c.count ?? 0
+  switch (c.key) {
+    case 'messages':
+      return (
+        <Card
+          lang={lang}
+          waits={count > 0}
+          count={count}
+          href={portalPaths.portal.record(lang)}
+          icon="message"
+          name={w.messages.name}
+          line={count > 0 ? w.messages.line(v.n(count)) : w.messages.none}
+        />
+      )
+    case 'book':
+      return <Card lang={lang} href={portalPaths.portal.book(lang)} icon="plus" {...w.book} />
+    case 'my_visits':
+      return <Card lang={lang} href={portalPaths.portal.visits(lang)} icon="repeat" {...w.visits} />
+    case 'details':
+      return <Card lang={lang} href={portalPaths.portal.details(lang)} icon="user" {...w.details} />
+    case 'people':
+      return people < 2 ? null : (
+        <Card
+          lang={lang}
+          href="#people"
+          icon="people"
+          name={w.people.name}
+          line={w.people.line(v.n(people))}
+        />
+      )
+    default:
+      return null
+  }
+}
+
 export function PortalHomePage({
   ctx,
   vm,
@@ -282,158 +336,172 @@ export function PortalHomePage({
 }): ReactElement {
   const p = usePage(ctx, vm.chrome, areas)
   const { t, v, lang } = p
+  const w = homeDict(lang)
   const open = vm.open
   const step = nextStepOf(p, vm.nextStep)
+  const waiting = vm.questionsWaiting > 0
+  const under = waiting || step !== null || vm.satisfaction !== null || vm.latestShared != null
   return (
-    <Frame p={p} vm={vm} section="home" back="home">
-      <h1>{heading(p, vm, t.homeHeading)}</h1>
+    <Frame
+      p={p}
+      vm={vm}
+      section="home"
+      back="home"
+      head={
+        <HomeHead
+          title={w.title}
+          line={open === null ? undefined : <bdi>{w.openRecord(fullName(open))}</bdi>}
+        />
+      }
+    >
       <p>
         <a href={portalPaths.portal.addPerson(lang)}>{t.addPerson}</a>
       </p>
       {open === null ? (
-        <p className="notice">
-          <Icon name="info" />
-          <span>{vm.allArchived === true ? t.allArchived : t.noPerson}</span>
-        </p>
+        <Notice line lang={lang}>
+          {vm.allArchived === true ? t.allArchived : t.noPerson}
+        </Notice>
       ) : (
-        <div className="pgrid">
-          <div className="stack">
+        <>
+          <Cards>
             {vm.next === null ? (
-              <section className="pcard" aria-labelledby="h-next">
-                <h2 id="h-next">{t.next}</h2>
-                <p>{t.noVisit}</p>
-                <div className="btn-row">
-                  <a className="btn btn--s" href={portalPaths.portal.book(lang)}>
-                    <Icon name="calendar" />
-                    {t.book}
-                  </a>
-                </div>
-              </section>
-            ) : (
-              <section className="pnext on-dark" aria-labelledby="h-next">
-                <h2 id="h-next" className="vh">
-                  {t.next}
-                </h2>
-                <p>
-                  <bdi>{t.nextOf(fullName(open))}</bdi>
-                  <b>
-                    <VisitWhen p={p} visit={vm.next} />
-                  </b>
-                  <span className="small">
-                    {t.withDoctor(vm.next.doctor.name)} · {reasonName(p, vm.next)}
-                  </span>
-                </p>
-                <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>
-                  {t.seeOrCancel}
-                </a>
-              </section>
-            )}
-            <section
-              className={vm.questionsWaiting > 0 ? 'pcard pcard--key' : 'pcard'}
-              aria-labelledby="h-q"
-            >
-              <h2 id="h-q">
-                {t.questions}
-                {vm.questionsWaiting > 0 ? (
-                  <>
-                    {' '}
-                    <Count n={vm.questionsWaiting} lang={lang} />
-                  </>
-                ) : null}
-              </h2>
-              {vm.questionsWaiting > 0 ? (
-                <>
-                  {/* (cr-9-T4, DS-89, BA-70, BA-89; state P14) the oldest question quoted,
-                      who asked it, and how many more; its text only here and on the record */}
-                  {vm.question == null ? (
-                    <p>{t.questionsWaiting(v.n(vm.questionsWaiting))}</p>
-                  ) : (
-                    <p>
-                      <b>
-                        <bdi>{t.asked(askedBy(p, vm.question.author))}</bdi>
-                      </b>{' '}
-                      <bdi dir="auto">{quote(vm.question.text)}</bdi>
-                    </p>
-                  )}
-                  {vm.question != null && vm.questionsWaiting > 1 ? (
-                    <p className="small soft">{t.andMore(v.n(vm.questionsWaiting - 1))}</p>
-                  ) : null}
-                  <div className="btn-row">
-                    <a className="btn btn--s" href={portalPaths.portal.record(lang)}>
-                      {t.answer}
-                    </a>
-                  </div>
-                </>
-              ) : (
-                <p className="soft">{t.noQuestions}</p>
-              )}
-            </section>
-            {step === null ? null : (
-              <section className="pcard" aria-labelledby="h-step">
-                <h2 id="h-step">{t.nextStep}</h2>
-                {step.surgery === null ? null : (
-                  <p>
-                    {t.surgery} <b>{v.dayWithYear(step.surgery.date)}</b>
-                    {step.place === '' ? null : (
-                      <>
-                        {v.t.sep}
-                        <bdi>{step.place}</bdi>
-                      </>
-                    )}
-                  </p>
-                )}
-                {step.line === '' ? null : <p>{step.line}</p>}
-                {step.dueOn === null ? null : <p>{t.checkup(v.dayWithYear(step.dueOn))}</p>}
-                {step.note === '' ? null : (
-                  <p>
-                    <bdi dir="auto">{step.note}</bdi>
-                  </p>
-                )}
-                {step.dueOn === null ? null : (
+              // (patient.fa.html#states, P1) nothing booked: not a link but a card with its button
+              <li className="card--wide">
+                <section className="pcard" aria-labelledby="h-next">
+                  <h2 id="h-next">{w.patient.next}</h2>
+                  <p>{t.noVisit}</p>
                   <div className="btn-row">
                     <a className="btn btn--s" href={portalPaths.portal.book(lang)}>
                       <Icon name="calendar" />
-                      {t.bookCheckup}
+                      {t.book}
                     </a>
                   </div>
-                )}
-              </section>
+                </section>
+              </li>
+            ) : (
+              <Card
+                lang={lang}
+                wide
+                next
+                href={portalPaths.portal.visits(lang)}
+                icon="calendar"
+                name={w.patient.next}
+                line={
+                  <>
+                    <span className="when">
+                      <VisitWhen p={p} visit={vm.next} />
+                    </span>
+                    {w.patient.withDoctor(vm.next.doctor.name)} · {reasonName(p, vm.next)} ·{' '}
+                    {w.patient.seeOrCancel}
+                  </>
+                }
+              />
             )}
-          </div>
-          <div className="stack">
-            {vm.satisfaction === null ? null : <Satisfaction p={p} vm={vm} s={vm.satisfaction} />}
-            <section className="pcard" aria-labelledby="h-rec">
-              <h2 id="h-rec">{t.record}</h2>
-              {vm.latestShared == null ? null : (
-                <p>
-                  {t.latest}{' '}
-                  {vm.latestShared.heading === '' ? null : (
-                    <>
-                      <b>
-                        <bdi dir="auto">{headingOf(p, vm.latestShared.heading)}</bdi>
-                      </b>
+            {(vm.cards ?? []).map((c) => (
+              <PatientCard key={c.key} p={p} c={c} people={vm.people.length} />
+            ))}
+          </Cards>
+          {under ? (
+            <div className="pgrid">
+              <div className="stack">
+                {waiting ? (
+                  <section className="pcard pcard--key" aria-labelledby="h-q">
+                    <h2 id="h-q">
+                      {t.questions} <Count n={vm.questionsWaiting} lang={lang} />
+                    </h2>
+                    {/* (cr-9-T4, DS-89, BA-70, BA-89; state P14) the oldest question quoted,
+                        who asked it, and how many more; its text only here and on the record */}
+                    {vm.question == null ? (
+                      <p>{t.questionsWaiting(v.n(vm.questionsWaiting))}</p>
+                    ) : (
+                      <p>
+                        <b>
+                          <bdi>{t.asked(askedBy(p, vm.question.author))}</bdi>
+                        </b>{' '}
+                        <bdi dir="auto">{quote(vm.question.text)}</bdi>
+                      </p>
+                    )}
+                    {vm.question != null && vm.questionsWaiting > 1 ? (
+                      <p className="small soft">{t.andMore(v.n(vm.questionsWaiting - 1))}</p>
+                    ) : null}
+                    <div className="btn-row">
+                      <a className="btn btn--s" href={portalPaths.portal.record(lang)}>
+                        {t.answer}
+                      </a>
+                    </div>
+                  </section>
+                ) : null}
+                {step === null ? null : (
+                  <section className="pcard" aria-labelledby="h-step">
+                    <h2 id="h-step">{t.nextStep}</h2>
+                    {step.surgery === null ? null : (
+                      <p>
+                        {t.surgery} <b>{v.dayWithYear(step.surgery.date)}</b>
+                        {step.place === '' ? null : (
+                          <>
+                            {v.t.sep}
+                            <bdi>{step.place}</bdi>
+                          </>
+                        )}
+                      </p>
+                    )}
+                    {step.line === '' ? null : <p>{step.line}</p>}
+                    {step.dueOn === null ? null : <p>{t.checkup(v.dayWithYear(step.dueOn))}</p>}
+                    {step.note === '' ? null : (
+                      <p>
+                        <bdi dir="auto">{step.note}</bdi>
+                      </p>
+                    )}
+                    {step.dueOn === null ? null : (
+                      // (bug cr-8-audience-2-p3-1, MK-47) step 1 is sent for the open record with the
+                      // check-up reason, so the answer is the doctor's times, not an empty step 1.
+                      <form data-account="" method="post" action={portalPaths.portal.book(lang)}>
+                        <Csrf value={vm.chrome.csrf} />
+                        <input type="hidden" name="who" value={String(open.id)} />
+                        <input type="hidden" name="reason" value="post-op" />
+                        <div className="btn-row">
+                          <button className="btn btn--s" type="submit" data-sending={v.t.sending}>
+                            <Icon name="calendar" />
+                            {t.bookCheckup}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </section>
+                )}
+              </div>
+              <div className="stack">
+                {vm.satisfaction === null ? null : (
+                  <Satisfaction p={p} vm={vm} s={vm.satisfaction} />
+                )}
+                {vm.latestShared == null ? null : (
+                  <section className="pcard" aria-labelledby="h-rec">
+                    <h2 id="h-rec">{t.record}</h2>
+                    <p>
+                      {t.latest}{' '}
+                      {vm.latestShared.heading === '' ? null : (
+                        <>
+                          <b>
+                            <bdi dir="auto">{headingOf(p, vm.latestShared.heading)}</bdi>
+                          </b>
+                          {v.t.sep}
+                        </>
+                      )}
+                      <bdi>{vm.latestShared.author.name}</bdi>
                       {v.t.sep}
-                    </>
-                  )}
-                  <bdi>{vm.latestShared.author.name}</bdi>
-                  {v.t.sep}
-                  {v.dayWithYear(tehranDate(vm.latestShared.sharedAt))}
-                </p>
-              )}
-              <p>
-                <a href={portalPaths.portal.record(lang)}>{t.recordLink}</a>
-              </p>
-            </section>
-          </div>
-        </div>
+                      {v.dayWithYear(tehranDate(vm.latestShared.sharedAt))}
+                    </p>
+                    <p>
+                      <a href={portalPaths.portal.record(lang)}>{t.recordLink}</a>
+                    </p>
+                  </section>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </>
       )}
       <div className="btn-row">
-        {open === null ? null : (
-          <a className="btn" href={portalPaths.portal.book(lang)}>
-            <Icon name="calendar" />
-            {t.book}
-          </a>
-        )}
         <a className="btn btn--line btn--wrap" href={telHref(ctx.config.office.phone)}>
           <Icon name="phone" />
           {t.phone} <bdi dir="ltr">{formatPhone(ctx.config.office.phone, lang)}</bdi>
@@ -537,12 +605,9 @@ export function PortalVisitsPage({
                     <span>{reasonName(p, x)}</span>
                   </p>
                   {x.cancellable ? null : (
-                    <p className="notice">
-                      <Icon name="info" />
-                      <span>
-                        {t.tooLate} <OfficeTel ctx={ctx} />
-                      </span>
-                    </p>
+                    <Notice line lang={lang}>
+                      {t.tooLate} <OfficeTel ctx={ctx} />
+                    </Notice>
                   )}
                 </div>
                 <div className="row__act">
@@ -622,12 +687,9 @@ export function PortalCancelPage({
       </h1>
       {vm.problem === 'too_late' || !vm.visit.cancellable ? (
         <>
-          <p className="notice" role="alert">
-            <Icon name="info" />
-            <span>
-              {t.tooLate} <OfficeTel ctx={ctx} />
-            </span>
-          </p>
+          <Notice line lang={lang} role="status">
+            {t.tooLate} <OfficeTel ctx={ctx} />
+          </Notice>
           <div className="btn-row">
             <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>
               {t.keep}
@@ -649,7 +711,7 @@ export function PortalCancelPage({
           </p>
           <p>{t.cancelOpens}</p>
           <div className="btn-row">
-            <button className="btn btn--danger" type="submit">
+            <button className="btn" type="submit">
               {t.cancelDo}
             </button>
             <a className="btn btn--line" href={portalPaths.portal.visits(lang)}>
@@ -685,6 +747,8 @@ export function PortalDetailsPage({
   const r = v.t.record
   const d = vm.details
   const cfg = ctx.config.portal
+  const english = `${d.firstEn ?? ''} ${d.lastEn ?? ''}`.trim()
+  const emName = d.emName === '' ? `${d.emFirst ?? ''} ${d.emLast ?? ''}`.trim() : d.emName
   const changed = new Set<string>((vm.waiting?.rows ?? []).map((x) => x.field))
   const mark = (...fields: string[]) =>
     fields.some((f) => changed.has(f)) ? (
@@ -720,18 +784,23 @@ export function PortalDetailsPage({
     <Frame p={p} vm={vm} section="details" back="details">
       <h1>{heading(p, vm, t.detailsHeading)}</h1>
       {vm.waiting === null ? null : (
-        <p className="notice" role="status">
-          <Icon name="info" />
-          <span>
-            <b>{t.waiting}</b> {v.dayWithYear(tehranDate(vm.waiting.at))}.{' '}
-            {portalDict(lang).notices.change_sent}
-          </span>
-        </p>
+        <Notice line lang={lang} role="status">
+          <b className="waits">{t.waiting}</b> {v.dayWithYear(tehranDate(vm.waiting.at))}.{' '}
+          {portalDict(lang).notices.change_sent}
+        </Notice>
       )}
       {vm.open === null ? null : (
         <dl className="kv narrow">
           {fact(t.number, <PatientNo value={vm.open.number} lang={lang} />)}
           {fact(t.name, <bdi>{fullName(d)}</bdi>, 'first', 'last')}
+          {english === '' && !changed.has('first_en') && !changed.has('last_en')
+            ? null
+            : fact(
+                t.nameEn,
+                english === '' ? null : <bdi dir="ltr">{english}</bdi>,
+                'first_en',
+                'last_en',
+              )}
           {fact(r.father, d.father, 'father')}
           {fact(r.nid, d.nid === '' ? null : <bdi dir="ltr">{v.digits(d.nid)}</bdi>, 'nid')}
           {fact(
@@ -782,8 +851,10 @@ export function PortalDetailsPage({
           )}
           {fact(
             r.emName.replace(/:.*$/, ''),
-            join(d.emName, d.emRel, d.emTel === null ? null : v.phone(d.emTel)),
+            join(emName, d.emRel, d.emTel === null ? null : v.phone(d.emTel)),
             'em_name',
+            'em_first',
+            'em_last',
             'em_rel',
             'em_tel',
           )}
@@ -889,7 +960,7 @@ function Field({
       )}
       {e === undefined ? null : (
         <p className="error" id={`${id}-e`}>
-          <Icon name="alert" />
+          <Icon name="stop" />
           {errorText(p, e)}
         </p>
       )}
@@ -1002,7 +1073,7 @@ function Birth({ p, f, required }: { p: Page; f: F; required: boolean }): ReactE
       </div>
       {e === undefined ? null : (
         <p className="error" id={`${id}-e`}>
-          <Icon name="alert" />
+          <Icon name="stop" />
           {errorText(p, e)}
         </p>
       )}
@@ -1077,7 +1148,9 @@ export function PortalChangePage({
   return (
     <Frame p={p} vm={vm} section="details" back="details">
       <h1>{heading(p, vm, t.changeHeading)}</h1>
-      {vm.form.problem === null ? null : <Problem text={t.changeProblems[vm.form.problem]} />}
+      {vm.form.problem === null ? null : (
+        <Problem lang={lang} text={t.changeProblems[vm.form.problem]} />
+      )}
       <form
         data-account=""
         className="form"
@@ -1194,7 +1267,9 @@ export function PortalAddPersonPage({
   return (
     <Frame p={p} vm={vm} section="home" back="home">
       <h1>{t.addHeading}</h1>
-      {vm.form.problem === null ? null : <Problem text={t.addProblems[vm.form.problem]} />}
+      {vm.form.problem === null ? null : (
+        <Problem lang={lang} text={t.addProblems[vm.form.problem]} />
+      )}
       <form
         data-account=""
         className="form"
@@ -1238,7 +1313,7 @@ export function PortalAddPersonPage({
           </div>
           {relErr === undefined ? null : (
             <p className="error" id="a-rel-e">
-              <Icon name="alert" />
+              <Icon name="stop" />
               {errorText(p, relErr)}
             </p>
           )}

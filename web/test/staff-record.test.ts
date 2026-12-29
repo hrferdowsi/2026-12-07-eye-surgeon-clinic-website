@@ -69,7 +69,7 @@ describe('cr-8-T15b, DS-63: the same head on every section', () => {
   it('name, not checked, the pathway stage, the number, the age, the phone, the earlier number and the allergy alert', () => {
     for (const lang of LANGS) {
       const t = dict(lang)
-      const n = lang === 'fa' ? '۲۰۰ ۰۰۱۱' : '200 0011'
+      const n = lang === 'fa' ? '۲۰۰۰۰۱۱' : '2000011'
       for (const id of SECTIONS) {
         const head = main(page(lang, id)).split('<nav')[0] ?? ''
         expect(head).toMatch(/<h1>[\s\S]*مریم[\s\S]*<\/h1>/)
@@ -78,7 +78,7 @@ describe('cr-8-T15b, DS-63: the same head on every section', () => {
         expect(words).toContain(`${t.patients.stage}: ${t.patients.stages.surgery_booked}`)
         expect(words).toContain(`${t.rec.number} ${n}`)
         expect(words).toContain(t.rec.age(lang === 'fa' ? '۳۸' : '38'))
-        expect(words).toContain(lang === 'fa' ? '۰۹۱۲ ۰۰۰ ۰۰۱۱' : '+98 912 000 0011')
+        expect(words).toContain('+98 912 000 0011')
         expect(words).toContain(t.rec.merged)
         expect(head).toContain('notice notice--danger')
         expect(words).toContain(t.rec.allergy)

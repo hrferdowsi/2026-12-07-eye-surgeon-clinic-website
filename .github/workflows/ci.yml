@@ -58,14 +58,20 @@ jobs:
         working-directory: web
       - run: npm run test:web -- --shard=${{ matrix.shard }}
 
-  # The regression suite in e2e/ starts the product itself; it runs in two halves.
-  test-regression:
+  # The regression suite in e2e/ against the Cloudflare Worker, which Playwright starts itself with
+  # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
+  # remote Wrangler command). The Node server is frozen (D54), so this is the only run of the
+  # suite, in two halves. Needs no secret. WebKit too: the language choice is checked in both
+  # engines (BA-136).
+  e2e:
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         shard: ['1/2', '2/2']
     runs-on: ubuntu-24.04
+    env:
+      WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,38 +82,20 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: web
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
-  # The same regression suite against the Cloudflare Worker, which Playwright starts itself with
-  # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
-  # remote Wrangler command). Needs no secret.
-  e2e-worker:
-    timeout-minutes: 45
-    runs-on: ubuntu-24.04
-    env:
-      WRANGLER_SEND_METRICS: 'false'
-      E2E_PORT: '4120'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-        working-directory: web
-      - run: npm run test:e2e:worker
-
-  # Dependency audit and the performance budget run apart from `test`, so neither job
-  # nears its time limit.
+  # Dependency audit and the performance budgets run apart from `test`, so no job nears its time
+  # limit. Two jobs (cr-11-T30): `types` measures every page type against its budget and judges
+  # layout shift; `pages` is the older set (home totals, the 3x phone, Lighthouse).
   audit-perf:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [types, pages]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,10 +107,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
+        if: matrix.part == 'types'
       - run: npx playwright install --with-deps chromium
         working-directory: web
       # Builds the site, then measures it.
-      - run: npm run test:perf --if-present
+      - run: npm run test:perf --if-present -- --only=${{ matrix.part }}
 
   secrets:
     runs-on: ubuntu-24.04
@@ -136,17 +125,6 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ github.token }}
-
-  image:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Builds the production image only; nothing is pushed anywhere.
-      - run: docker build -f deploy/Dockerfile -t clinic:ci .
-      - run: docker run --rm --entrypoint sh clinic:ci -c 'test "$(id -un)" = node && ! test -e node_modules/sharp'
 
   # Lints every workflow in .github/workflows (ci, deploy, preview). The tool is the release
   # binary of rhysd/actionlint, checked against the sha256 its release publishes. No secret.

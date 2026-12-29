@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { createPatient } from '../src/records/index.js'
 import { count, row, rows } from './helpers/forms.js'
 import { insertPatient, NOW, portalAs, vm } from './helpers/portal.js'
-import { staffVm } from './helpers/staff.js'
+import { bookingRow } from './helpers/rows.js'
+import { insertBooking, staffVm, tehran } from './helpers/staff.js'
 import { useLocalD1 } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -42,6 +43,9 @@ describe('cr-8-T10: numbers (R59, BA-50)', () => {
         first_name: 'Sample',
         last_name: 'Retry',
         name_key: 'sampleretry',
+        first_name_en: '',
+        last_name_en: '',
+        name_key_en: '',
         father_name: '',
         national_code: null,
         passport_no: null,
@@ -56,6 +60,8 @@ describe('cr-8-T10: numbers (R59, BA-50)', () => {
         address: '',
         postal_code: '',
         em_name: '',
+        em_first: '',
+        em_last: '',
         em_rel: '',
         em_tel: null,
         insurer: '',
@@ -85,7 +91,7 @@ describe('cr-8-T10: numbers (R59, BA-50)', () => {
 })
 
 describe('cr-8-T10: creating a record (R60, BA-51)', () => {
-  it('R60: saved with names and an email only; verified, with consent, audited by field name only', async () => {
+  it('R60, BA-110: saved with names and an email only; verified, no agreement date, audited by field name only', async () => {
     const s = await portalAs(d1(), 'assistant')
     const res = await s.post('/staff/patients/new/', BASE)
     expect(res.statusCode).toBe(303)
@@ -94,7 +100,12 @@ describe('cr-8-T10: creating a record (R60, BA-51)', () => {
       'SELECT id, verified, consent_by, email FROM patient',
     )
     expect(res.headers.location).toBe(`/staff/patients/${String(p?.id)}/details/`)
-    expect(p).toMatchObject({ verified: 1, consent_by: s.loginId, email: BASE.email })
+    // (cr-11, Q8) A `consent` sent by an old page is ignored.
+    expect(p).toMatchObject({ verified: 1, consent_by: null, email: BASE.email })
+    expect(await row(s.db, 'SELECT consent_at, consent_source FROM patient')).toEqual({
+      consent_at: null,
+      consent_source: null,
+    })
     const audit = await rows(
       s.db,
       "SELECT action, actor, patient_id, fields FROM audit WHERE action = 'patient_create'",
@@ -365,5 +376,49 @@ describe('cr-8-T10: details and verify (P9, P14, BA-52)', () => {
       possible_duplicate: 0,
     })
     expect((await s.get(`/staff/patients/${String(id)}/details/verify/`)).statusCode).toBe(303)
+  })
+})
+
+describe('cr-11-T82: a new record started from what was typed (BA-126)', () => {
+  const START = { start: 'on' }
+  const values = (s: Awaited<ReturnType<typeof portalAs>>) =>
+    vm(s.calls, 'staffPortal.newPatient').form
+
+  it('a name splits at its last space, one word is the last name, a phone goes to the phone; nothing is saved', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    for (const [q, expected] of [
+      ['سارا نمونه فر', { first: 'سارا نمونه', last: 'فر' }],
+      ['Sample', { first: '', last: 'Sample' }],
+      ['۰۹۱۲ ۰۰۰ ۰۰۵۱', { tel: '0912 000 0051' }],
+      ['1234567', {}],
+      ['sample@example.com', {}],
+      ['', {}],
+    ] as const) {
+      const res = await s.post('/staff/patients/new/', { ...START, q })
+      expect(res.statusCode, q).toBe(200)
+      expect(values(s), q).toMatchObject({ errors: [], problem: null, values: expected })
+      expect(Object.keys(values(s).values), q).toEqual(Object.keys(expected))
+    }
+    expect(await count(s.db, 'patient')).toBe(0)
+    expect(await rows(s.db, "SELECT action FROM audit WHERE action <> 'sign_in'")).toEqual([])
+    expect(JSON.stringify(s.logs)).not.toContain('Sample')
+  })
+
+  it('at the desk it goes over what the booking gives; a doctor is refused', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await insertBooking(s.db, bookingRow(tehran('2026-12-14T16:00'), {}))
+    const path = `/staff/bookings/${String(id)}/new-patient/`
+    expect((await s.post(path, { ...START, q: 'Typed Sample' })).statusCode).toBe(200)
+    expect(values(s).values).toMatchObject({
+      first: 'Typed',
+      last: 'Sample',
+      login: 'new',
+      tel: expect.any(String) as string,
+    })
+    expect(await count(s.db, 'patient')).toBe(0)
+    const doctor = await portalAs(d1(), 'doctor', s)
+    for (const target of [path, '/staff/patients/new/']) {
+      expect((await doctor.post(target, { ...START, q: 'Sample' })).statusCode).toBe(403)
+    }
   })
 })

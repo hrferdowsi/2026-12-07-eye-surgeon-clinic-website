@@ -7,10 +7,12 @@ import { addDays, instantAt, seconds, windowAt } from '@clinic/backend/pure'
 import {
   fromSlotValue,
   instantOf,
+  monthsAhead,
   tehranDate,
   toSlotValue,
   type DayVM,
   type HeardFrom,
+  type NameVM,
   type SiteConfig,
   type SurgeryHint,
   type SlotVM,
@@ -26,15 +28,19 @@ import {
   requestById,
   type BookingRow,
   type NewBooking,
+  type RequestRow,
 } from '../db/index.js'
 import { isBookable } from './book.js'
 import { daysOf } from './calendar.js'
-import { gridFor, mainCal, slotSecondsOf, type Cal } from './hours.js'
+import { gridOn, mainCal, slotSecondsOf, type Cal } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
 
-/** The staff window: the web's, without the hours-before limit (openapi.yaml /staff/bookings/). */
-function staffWindow(config: SiteConfig, now: number) {
-  return { ...windowAt(config, now), earliest: now }
+/** The staff window (openapi.yaml /staff/bookings/; Q24): no hours-before limit, and up to
+ *  `booking.staff_months_ahead` months. */
+export function staffWindow(config: SiteConfig, now: number) {
+  const w = windowAt(config, now)
+  const lastDate = monthsAhead(w.today, config.booking.staff_months_ahead)
+  return { ...w, earliest: now, lastDate, to: seconds(instantOf(addDays(lastDate, 1))) }
 }
 
 /** Free grid times for the staff, by day: every day of the window, or only `date`; of doctor 1
@@ -46,7 +52,9 @@ export async function staffChoices(
   date: TehranDate | null = null,
   cal: Cal = mainCal(config),
 ): Promise<DayVM[]> {
-  const w = staffWindow(config, now)
+  // Without a date the form lists the days-ahead limit only, as before; a year of times in one
+  // page waits for the month-by-month form (cr-11-T115).
+  const w = { ...windowAt(config, now), earliest: now }
   const days =
     date === null
       ? await daysOf(db, config, w, cal)
@@ -117,13 +125,25 @@ export async function fixedSlot(
   if (asked === null) return { kind: 'none' }
   const start = seconds(asked)
   const w = staffWindow(config, now)
-  if (start < now || date > w.lastDate || !gridFor(cal.hours, date).includes(start)) {
+  if (start < now || date > w.lastDate || !(await gridOn(db, cal, date)).includes(start)) {
     return { kind: 'none' }
   }
-  if (!(await isBookable(db, config, now, start, now, cal))) return { kind: 'taken', date }
+  if (!(await isBookable(db, config, now, start, now, cal, w.lastDate))) {
+    return { kind: 'taken', date }
+  }
   const startsAt = instantAt(start)
   return { kind: 'free', slot: { value: toSlotValue(startsAt), startsAt, state: 'free' } }
 }
+
+const splitOf = (r: RequestRow): NameVM | null =>
+  r.first_name === ''
+    ? null
+    : {
+        first: r.first_name,
+        last: r.last_name,
+        firstEn: r.first_name_en,
+        lastEn: r.last_name_en,
+      }
 
 export type StaffBookResult =
   { kind: 'booked'; id: number; date: TehranDate } | { kind: 'taken' } | { kind: 'no_request' }
@@ -154,7 +174,8 @@ export async function staffBook(
   const start = asked === null ? null : seconds(asked)
   const request = data.requestId === null ? null : await requestById(db, data.requestId)
   if (data.requestId !== null && request === null) return { kind: 'no_request' }
-  if (start === null || !(await isBookable(db, config, now, start, now, cal))) {
+  const { lastDate } = staffWindow(config, now)
+  if (start === null || !(await isBookable(db, config, now, start, now, cal, lastDate))) {
     return { kind: 'taken' }
   }
 
@@ -166,7 +187,11 @@ export async function staffBook(
       starts_at: start,
       ends_at: start + slotSecondsOf(cal.hours),
       name: data.name,
+      // (cr-11) From a request, a page from before cr-11 that left the name as it was still
+      // carries its split; the form has no email field, so the request's goes with the visit.
+      person: data.person ?? (request?.name === data.name ? splitOf(request) : null),
       phone: data.phone.e164,
+      email: request?.email ?? null,
       is_child: data.child ? 1 : 0,
       age: data.child ? data.age : null,
       reason: data.reason,

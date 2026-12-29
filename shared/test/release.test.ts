@@ -9,6 +9,8 @@ import {
   readYaml,
   releaseProblems,
   SECTION_9_ITEMS,
+  statementProblems,
+  statementUnits,
   toConfirmMarkdown,
   translationProblems,
   translationUnits,
@@ -175,13 +177,37 @@ describe('review gate for Arabic and Tajik text (R48, MK-9, BA-16)', () => {
   })
 })
 
+describe('pages with statements the doctor has not confirmed (cr-11-T32)', () => {
+  const units = statementUnits(PRODUCT_ROOT)
+
+  it('names the three new pages in both languages and the English page for patients abroad', () => {
+    const problems = statementProblems(units, [])
+    expect(problems.map((p) => p.split(':')[0])).toEqual([
+      'content/en/pages/abroad.md',
+      'content/en/pages/other-cities.md',
+      'content/en/topics/eyelids/lid-lumps.md',
+      'content/en/topics/eyelids/turned-lids.md',
+      'content/fa/pages/other-cities.md',
+      'content/fa/topics/eyelids/lid-lumps.md',
+      'content/fa/topics/eyelids/turned-lids.md',
+    ])
+    expect(problems[0]).toContain('item 113')
+  })
+
+  it('a confirmed page passes until its text changes', () => {
+    const done = units.map((u) => ({ ...u, reviewer: 'The doctor', date: '2026-12-29' }))
+    expect(statementProblems(units, done)).toEqual([])
+    const changed = units.map((u, i) => (i === 0 ? { ...u, sha256: '0'.repeat(64) } : u))
+    expect(statementProblems(changed, done)).toHaveLength(1)
+  })
+})
+
 describe('config/TO-CONFIRM.md (R5, M5)', () => {
+  const reviews = readReviews(join(PRODUCT_ROOT, 'config', 'translations-reviewed.yaml'))
   const list = toConfirmMarkdown(
     tree,
-    unreviewed(
-      translationUnits(PRODUCT_ROOT, tree),
-      readReviews(join(PRODUCT_ROOT, 'config', 'translations-reviewed.yaml')),
-    ),
+    unreviewed(translationUnits(PRODUCT_ROOT, tree), reviews),
+    unreviewed(statementUnits(PRODUCT_ROOT), reviews),
   )
 
   it('R48: lists every unreviewed Arabic and Tajik unit with reviewer and date blank', () => {

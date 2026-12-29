@@ -23,6 +23,7 @@ import { limitWindows, takeAttempt } from '../limits.js'
 import { createPatient, similarTo } from '../records/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { portalPage, portalRenderer, sessionFor } from './portal-kit.js'
+import { phoneOpens, rememberCountry } from './preferences.js'
 import { freshToken, LANGS, oneTimePage } from './portal-staff.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -48,6 +49,7 @@ function page(
         errors: form.errors ?? [],
         problem: form.problem ?? null,
       },
+      phoneCountry: phoneOpens(ctx),
     }),
   )
 }
@@ -81,7 +83,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
   routes.post(
     path,
     async ({ ctx, body }) => {
-      const form = signUpForm(body)
+      const form = signUpForm(body, ctx.config)
       const values = form.values
       const window = limitWindows(ctx.config).signup
       if (!(await takeAttempt(ctx.db, ctx.now, 'signup', await ctx.client(), window))) {
@@ -111,6 +113,9 @@ function register(routes: RouteTable, lang: CoreLang): void {
         first_name: d.first,
         last_name: d.last,
         name_key: nameKey(`${d.first}${d.last}`),
+        first_name_en: d.firstEn,
+        last_name_en: d.lastEn,
+        name_key_en: nameKey(`${d.firstEn}${d.lastEn}`),
         father_name: '',
         national_code: null,
         passport_no: null,
@@ -125,6 +130,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         address: '',
         postal_code: '',
         em_name: '',
+        em_first: '',
+        em_last: '',
         em_rel: '',
         em_tel: null,
         insurer: '',
@@ -146,6 +153,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           // R89, Art. 58: the agreement tick is the consent; the person consented for themselves.
           consent_at: ctx.now,
           consent_by: null,
+          consent_source: 'sign_up',
           created_at: ctx.now,
           created_by: null,
           acting_admin: null,
@@ -174,7 +182,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
           }),
         ],
       )
-      return oneTimePage(ctx, lang, 'signup', made.number, otp, null)
+      const shown = await oneTimePage(ctx, lang, 'signup', made.number, otp, null)
+      return rememberCountry(ctx, body, shown)
     },
     'public',
   )

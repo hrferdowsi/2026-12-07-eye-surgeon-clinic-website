@@ -12,7 +12,6 @@ type Errors = Partial<Record<FieldErrorCode | PortalFieldErrorCode, string>>
 export type CardRel = 'self' | 'child' | 'spouse' | 'parent' | 'other'
 
 export interface PatientDict {
-  homeHeading: (name: string) => string
   visitsHeading: (name: string) => string
   detailsHeading: (name: string) => string
   changeHeading: (name: string) => string
@@ -28,14 +27,10 @@ export interface PatientDict {
   addPerson: string
   noPerson: string
   allArchived: string
-  next: string
-  nextOf: (name: string) => string
   withDoctor: (doctor: string) => string
-  seeOrCancel: string
   noVisit: string
   book: string
   questions: string
-  noQuestions: string
   questionsWaiting: (n: string) => string
   /** (cr-9-T4, DS-89, MK-50) The oldest waiting question, quoted: who asked, and the rest. */
   asked: (who: string) => string
@@ -81,6 +76,8 @@ export interface PatientDict {
   declined: (reason: string) => string
   numberStays: string
   name: string
+  /** (cr-11) Shown when the record holds one or a change to it is waiting. */
+  nameEn: string
   notSet: string
   sees: string
   changeHint: string
@@ -132,6 +129,8 @@ export interface PatientDict {
       taken: string
       phone_limit: (name: string) => string
       no_times: string
+      /** (cr-11-T1) Optional until the task that shows it brings the words. */
+      switched_off?: string
       token_reused: string
       failed: string
     }
@@ -165,7 +164,6 @@ export interface PatientDict {
 }
 
 const fa: PatientDict = {
-  homeHeading: (name) => `صفحهٔ بیمار: ${name}`, // W9 (DS-65: the heading names the open person)
   visitsHeading: (name) => `نوبت‌های ${name}`,
   detailsHeading: (name) => `مشخصات ${name}`,
   changeHeading: (name) => `درخواست تغییر مشخصات ${name}`,
@@ -186,14 +184,10 @@ const fa: PatientDict = {
   addPerson: 'افزودن فرزند یا عضو دیگر خانواده',
   noPerson: 'هنوز پرونده‌ای به این حساب وصل نیست. یک نفر را اضافه کنید یا با مطب تماس بگیرید.', // W9
   allArchived: 'پرونده‌های این حساب بایگانی شده است. برای باز کردن دوباره با مطب تماس بگیرید.', // W9
-  next: 'نوبت بعدی',
-  nextOf: (name) => `نوبت بعدی ${name}`,
   withDoctor: (doctor) => `با ${doctor}`,
-  seeOrCancel: 'دیدن یا لغو نوبت',
   noVisit: 'نوبتی ثبت نشده است.',
   book: 'گرفتن نوبت',
   questions: 'پرسش‌هایی که منتظر پاسخ شماست',
-  noQuestions: 'پرسشی منتظر پاسخ شما نیست.',
   questionsWaiting: (n) => `${n} پرسش منتظر پاسخ شماست.`, // W9
   asked: (who) => `${who} از شما پرسیده است:`,
   drShort: (surname) => `دکتر ${surname}`,
@@ -238,6 +232,7 @@ const fa: PatientDict = {
   declined: (reason) => `مطب این تغییر را انجام نداد: ${reason}`,
   numberStays: 'شمارهٔ پرونده تغییر نمی‌کند.',
   name: 'نام و نام خانوادگی',
+  nameEn: 'نام به انگلیسی',
   notSet: 'ثبت نشده',
   sees: 'چه کسی این را می‌بیند: کارکنان مطب.',
   changeHint: 'فقط آنچه را عوض شده است تغییر دهید. تا مطب تأیید نکند، مشخصات قبلی می‌ماند.',
@@ -360,7 +355,6 @@ const fa: PatientDict = {
 }
 
 const en: PatientDict = {
-  homeHeading: (name) => `Patient page: ${name}`, // W9
   visitsHeading: (name) => `Visits: ${name}`, // W9
   detailsHeading: (name) => `Details: ${name}`, // W9
   changeHeading: (name) => `Ask to change the details: ${name}`, // W9
@@ -381,14 +375,10 @@ const en: PatientDict = {
   addPerson: 'Add a child or another family member',
   noPerson: 'No record is linked to this account yet. Add a person, or phone the office.', // W9
   allArchived: 'The records on this account are archived. Phone the office to open them again.', // W9
-  next: 'Next visit',
-  nextOf: (name) => `Next visit for ${name}`,
   withDoctor: (doctor) => `with ${doctor}`,
-  seeOrCancel: 'See or cancel the visit',
   noVisit: 'No visit is booked.',
   book: 'Book a visit',
   questions: 'Questions waiting for your answer',
-  noQuestions: 'No question is waiting for your answer.',
   questionsWaiting: (n) => `${n} waiting for your answer.`, // W9
   asked: (who) => `${who} has asked you:`,
   drShort: (surname) => `Dr ${surname}`,
@@ -434,14 +424,15 @@ const en: PatientDict = {
   declined: (reason) => `The office did not make this change: ${reason}`,
   numberStays: 'The patient number does not change.', // W9
   name: 'Name',
+  nameEn: 'Name in English',
   notSet: 'Not given',
   sees: 'Who sees this: the office staff.',
   changeHint:
-    'Change only what is different. Until the office approves, your details stay as they are.', // W9
+    'Change only what is different. Your details stay as they are until the office approves.', // W9
   send: 'Send the request', // W9
   cancelForm: 'Cancel',
   changeProblems: {
-    nothing_changed: 'Nothing has changed. Write what is different.', // W9
+    nothing_changed: 'Nothing has changed. Enter what is different.', // W9
     already_waiting:
       'A change request is still waiting for the office. Send a new one after the office answers.', // W9
   },
@@ -454,7 +445,7 @@ const en: PatientDict = {
     token_reused: 'This form was already sent. See the people on this account.', // W9
     failed: 'This could not be sent. Try again in a few minutes, or phone the office.', // 1.14.0, cr-8-sit5-pen-01
   },
-  summary: (n) => `${n} to complete`,
+  summary: (n) => `${n} ${n === '1' ? 'field needs' : 'fields need'} your attention`,
   offline:
     'You are not connected to the internet. What you wrote stays here. Send again when you are connected.',
   booking: {
@@ -527,21 +518,21 @@ const en: PatientDict = {
       'You can only read these notes. If something is wrong, write to the office in a message.',
   },
   errors: {
-    first: { required: 'Write the first name.', too_long: 'The first name is over 60 letters.' },
-    last: { required: 'Write the last name.', too_long: 'The last name is over 60 letters.' },
-    tel: { invalid: 'Write the whole mobile number, like 0912 000 1234.' },
-    email: { invalid: 'Write the whole email address.' },
+    first: { required: 'Enter the first name.', too_long: 'The first name is over 60 letters.' },
+    last: { required: 'Enter the last name.', too_long: 'The last name is over 60 letters.' },
+    tel: { invalid: 'Enter the full mobile number, for example 0912 000 1234.' },
+    email: { invalid: 'Enter the full email address.' },
     nid: {
-      invalid: 'This national code is not right. Check the 10 digits.',
-      checksum: 'This national code is not right. Check the 10 digits.',
+      invalid: 'This national code is not valid. Check the 10 digits.',
+      checksum: 'This national code is not valid. Check the 10 digits.',
     },
     birth: {
-      required: 'Write the date of birth.', // W9
+      required: 'Enter the date of birth.', // W9
       invalid: 'This date does not exist. Check the day, month and year.',
     },
-    landline: { invalid: 'Write the landline with its area code.' },
-    postal: { invalid: 'The postcode has 10 digits.' },
-    em_tel: { invalid: 'Write the whole emergency contact number.' },
+    landline: { invalid: 'Enter the landline with its area code.' },
+    postal: { invalid: 'The postal code has 10 digits.' },
+    em_tel: { invalid: 'Enter the full emergency contact number.' },
     rel: { required: 'Choose how this person is related to you.' }, // W9
     answer: { required: 'Choose one of the three answers.' }, // W9
     comment: { too_long: 'This is over 300 characters.' }, // W9

@@ -7,7 +7,7 @@ import type { MapLabels } from '../components/map.js'
 import { formsAr } from './forms-ar.js'
 import type { PlacesDict } from './places.js'
 import type { KeyReadingDict } from './reading.js'
-import type { KeyDict, PageText } from './types.js'
+import type { KeyDict, PageText, DushanbeWords } from './types.js'
 
 /** (cr-2, D18) What the visible text of a link to a page that exists only in English ends with
  *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
@@ -35,7 +35,8 @@ export const readingAr: KeyReadingDict = {
   home: 'الرئيسية',
   toc: 'في هذه الصفحة',
   visitHeading: 'احجز موعدًا للفحص',
-  visitLead: 'يُحجز الوقت لك. لا تتصل العيادة إلا إذا اضطرت إلى تغييره.',
+  visitLead:
+    'اختر اليوم والساعة ويُثبَّت موعدك فورًا. لا تتصل بك العيادة إلا إذا اضطرت إلى تغيير الموعد.',
   phone: 'الهاتف:',
   asideArea: 'الحجز',
   areaTopics: () => 'صفحات عن هذا الموضوع (بالإنجليزية)',
@@ -45,9 +46,28 @@ export const readingAr: KeyReadingDict = {
   utcOffset: '(UTC+3:30)',
 }
 
-export const ar: KeyDict = {
+export const ar: KeyDict & { dushanbe: DushanbeWords } = {
   dir: 'rtl',
   listSep: '، ',
+  cant: {
+    ask: 'لم تجد وقتًا يناسبك؟',
+    ways: 'اتصل بالعيادة، أو أرسل إليها سؤالك.',
+    callOnly: 'اتصل بالعيادة.',
+    optometrist: 'لا يوجد حاليًا وقت متاح لدى أخصائي البصريات. اتصل بالعيادة.',
+    call: 'اتصل بالعيادة:',
+    hours: 'مواعيد العيادة:',
+    go: 'أرسل سؤالك إلى العيادة',
+  },
+  bookingOff: {
+    heading: 'احجز موعدك بالهاتف',
+    text: 'لا يمكنك الحجز عبر الإنترنت من هنا حاليًا. لحجز موعد، اتصل بالعيادة',
+  },
+  messageKind: {
+    information: 'للعلم:',
+    success: 'تم:',
+    warning: 'تنبيه:',
+    error: 'خطأ:',
+  },
   and: ' و',
   skip: 'الانتقال إلى محتوى الصفحة',
   siteSections: 'أقسام الموقع',
@@ -55,7 +75,11 @@ export const ar: KeyDict = {
   call: 'اتصل بالعيادة',
   book: 'حجز موعد',
   callAndBook: 'اتصال وحجز',
-  autoNote: { text: 'تظهر هذه الصفحة بالعربية بسبب لغة متصفحك.', keep: 'البقاء على العربية' },
+  langKept: 'تُحفظ اللغة التي تختارها على هذا الجهاز.',
+  autoNote: {
+    text: 'فُتحت هذه الصفحة بالعربية. يمكنك اختيار لغة أخرى من هنا.',
+    keep: 'البقاء على العربية',
+  },
   dushanbe: {
     heading: 'مقابلة الدكتور فردوسي في دوشنبه، طاجيكستان',
     lead: 'يستقبل الدكتور فردوسي المرضى أيضًا في دوشنبه.',
@@ -77,7 +101,7 @@ export const ar: KeyDict = {
     abroad: 'المرضى من خارج إيران',
     check: 'متابعة الحجز',
     // content/messages.md, cr-8, "Confirmed from the design" (native review: to-confirm item 96)
-    signIn: 'دخول المرضى (بالإنجليزية)',
+    signIn: 'تسجيل الدخول (بالإنجليزية)',
     privacy: 'الخصوصية',
   },
   weekdays: {
@@ -95,8 +119,10 @@ export const ar: KeyDict = {
   home: {
     portraitAlt: (name) => `${name} في حديقة، بجانب أوراق خريفية حمراء`,
     areasHeading: 'مجالات الاختصاص',
-    bookHeading: 'احجز موعدًا في العيادة من هنا',
-    bookLead: 'يُحجز الوقت لك. لا تتصل العيادة إلا إذا اضطرت إلى تغييره.',
+    bookHeading: 'احجز موعدك عبر الإنترنت',
+    bookHours: 'مواعيد العيادة:',
+    bookLead:
+      'اختر اليوم والساعة ويُثبَّت موعدك فورًا. لا تتصل بك العيادة إلا إذا اضطرت إلى تغيير الموعد.',
     aboutHeading: 'عن الطبيب',
     theatreAlt: (name) => `${name} بقبعة الجراحة والكمامة والنظارة، أثناء عملية`,
     alsoWritten: (spellings) => `يُكتب الاسم أيضًا: ${spellings}`,
@@ -129,16 +155,6 @@ export const ar: KeyDict = {
       linkedin: { text: 'لينكدإن', name: 'الدكتور فردوسي على لينكدإن' },
     },
   },
-  building: {
-    slot_3: {
-      alt: () => 'مبنى العيادة من الجهة المقابلة للشارع، مع لافتة صيدلية ولوحات الأطباء فوق المدخل',
-      caption: 'المبنى رقم 58 من الجهة المقابلة',
-    },
-    slot_4: {
-      alt: (name) => `لوحة ${name} فوق مدخل المبنى`,
-      caption: 'ابحث عن هذه اللوحة فوق المدخل',
-    },
-  },
   photo: {
     exam: {
       alt: (name) => `${name} يفحص عينَي صبي بمجهر فحص العين (المصباح الشقّي).`,
@@ -156,18 +172,12 @@ export const ar: KeyDict = {
 
 export const placesAr: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}، طهران، إيران.`,
     alsoWritten: 'يُكتب الاسم أيضًا:',
-    posts: 'المناصب',
-    training: 'الدراسة',
-    note: 'بضعة أسطر عنه',
-    operates: 'ما يجريه من عمليات',
-    sees: 'أين يستقبل المرضى',
-    seesLine: (_city, hours) => `عيادة الطبيب في طهران، وتفتح ${hours}. تُجرى العمليات في المستشفى.`,
+    outside: 'خارج العيادة',
+    cliffAlt: (name) => `${name} جالس على صخرة مرتفعة فوق البحر`,
     officeLink: 'العنوان والخريطة والطريق',
-    registration: 'رقم النظام الطبي',
     councilNumber: (n) => `رقم النظام الطبي في إيران: ${n}`,
-    publications: 'المنشورات',
+    publications: (items) => `المنشورات: ${items.join('؛ ')}`,
   },
   office: {
     address: 'العنوان',
@@ -182,30 +192,45 @@ export const placesAr: PlacesDict = {
     directions: 'الطريق',
     openInApp: 'افتح العنوان في تطبيق الخرائط لديك.',
     services: 'في العيادة',
-    look: 'المبنى',
-    mapCredit: ['خريطة مبسّطة، ليست بمقياس رسم. بيانات الخريطة: © المساهمون في ', ''],
+    reach: {
+      heading: 'الوصول إلى العيادة',
+      metro:
+        'بالمترو: الخط 1، محطة الدكتور شريعتي. المسافة إلى العيادة بضع دقائق سيرًا. اعبر شارع شريعتي، وسر قليلًا نحو الشمال، ثم انعطف يمينًا إلى شارع زيبا (كودكان ميناب). الرقم 58 على يمينك.',
+      bus: 'بالحافلة: موقف مينا في شارع شريعتي، على جانب العيادة نفسه. سر قليلًا نحو الشمال، ثم انعطف يمينًا إلى شارع زيبا (كودكان ميناب). الرقم 58 على يمينك.',
+      taxi: null,
+    },
   },
 }
 
 /** The office map's labels (design/src/build.mjs, MAPT, ar). */
 export const mapAr: MapLabels = {
-  name: 'خريطة مبسّطة: العيادة في شارع زيبا (كودكان ميناب)، رقم 58، على الجانب الجنوبي من الشارع، بعد مدخله من شارع شريعتي بقليل، بين ظفر وميرداماد. الشمال في أعلى الخريطة.',
+  name: 'خريطة الطريق إلى العيادة؛ علامة الشمال تشير إلى الأعلى واليمين. يمتد شارع شريعتي من ظفر شمالًا إلى ميرداماد جنوبًا. العيادة في رقم 58، شارع زيبا (كودكان ميناب): شرق شارع شريعتي، على الجانب الجنوبي من شارع زيبا. يوجد موقف حافلات على الجانب نفسه من شارع شريعتي، جنوب شارع زيبا بقليل. مترو شريعتي على الجانب الغربي من شارع شريعتي، أبعد نحو الجنوب.',
   shariati: 'شارع شريعتي',
-  ziba: 'شارع زيبا (كودكان ميناب)',
-  zafar: 'إلى ظفر',
-  mirdamad: 'إلى ميرداماد',
-  office: 'العيادة، رقم 58',
-  unit: 'الطابق الثاني، الوحدة 4',
+  ziba: ['شارع زيبا', '(كودكان ميناب)'],
+  zafar: 'نحو ظفر',
+  mirdamad: 'نحو ميرداماد',
+  office: ['العيادة، رقم 58'],
+  metro: ['مترو شريعتي'],
 }
 
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
  *  are not given there: built from the same words (listed in the cycle report). */
 export const pageTextAr: PageText = {
-  about: (name, role) => `عن ${name} | ${role}، طهران، إيران`,
+  about: (name) => `عن ${name} | جرّاح عيون في طهران، إيران`,
   office: (name) => `عيادة ${name} | العنوان والمواعيد والطريق، طهران، إيران`,
   homeDescription: (name, role) => `${name}، ${role}. احجز موعدًا هنا.`,
-  aboutDescription: (name) => `الدراسة والمناصب والمستشفيات لـ${name}.`,
+  aboutDescription: (name, years) =>
+    `حياة ${name}، جرّاح العيون، وعمله: الدراسة في أصفهان والزمالة في طهران وأكثر من ${years} عامًا في الطب.`,
   officeDescription: (name) =>
     `العنوان والهاتف والأيام والساعات والخريطة والطريق إلى عيادة ${name}.`,
   clinicName: (name) => `عيادة ${name}`,
+}
+
+/** (cr-11-T17; content-and-config.md, "Country names"; manager's decision 31) The everyday names of
+ *  four countries, in place of the platform's long forms, wherever a country is named. */
+export const countryNamesAr: Readonly<Record<string, string>> = {
+  SA: 'السعودية',
+  AE: 'الإمارات',
+  HK: 'هونغ كونغ',
+  MO: 'ماكاو',
 }

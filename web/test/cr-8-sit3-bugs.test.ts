@@ -160,9 +160,9 @@ describe('bugs cr-8-sit3-accessibility-4, mobile-1, mobile-3: the new record', (
   it('-4: the Back link has the class that gives it 24 by 24 px; mobile-3: the form is noValidate', () => {
     for (const lang of LANGS) {
       const html = page(lang, 'record-new')
-      expect(tag(html, /<a class="back"[^>]*>/)).not.toBe('')
+      expect(tag(html, /<a class="backlink"[^>]*>/)).not.toBe('')
       expect(tag(html, /<form class="form staff-form new-record"[^>]*>/)).toContain('noValidate=""')
-      expect(html).toMatch(/a\.back \{[^}]*min-height: 24px/)
+      expect(html).toMatch(/a\.backlink[^{]*\{[^}]*min-height: 44px/)
     }
   })
   it('mobile-1: the "record you want to create" line wraps; an email is shown as typed', () => {
@@ -182,7 +182,7 @@ describe('bug cr-8-sit2-accessibility-2: the sign-in refusal takes focus', () =>
   it('wrong, locked and expired: the message is focusable and marked for account.js; ended is not', () => {
     for (const lang of LANGS) {
       for (const id of ['portal-signin-wrong', 'portal-signin-locked', 'portal-signin-expired']) {
-        const n = tag(page(lang, id), /<div class="notice notice--danger"[^>]*>/)
+        const n = tag(page(lang, id), /<p class="notice notice--danger"[^>]*>/)
         expect(n).toContain('tabindex="-1"')
         expect(n).toContain('data-focus="summary"')
       }
@@ -206,7 +206,7 @@ describe('bug cr-8-sit2-functional-2: a staff login reissued (kind reset) reads 
       expect(slip).toContain('doctor2@example.com')
       expect(slip).not.toContain('doctor۲')
       for (const l of LANGS) {
-        expect(text(slip)).toContain(portalDict(l).account.slip.pageStaff)
+        expect(text(slip)).toContain(portalDict(l).account.slip.page)
         expect(text(slip)).not.toContain(portalDict(l).account.slip.number)
       }
       // A patient's reset keeps the patient wording.

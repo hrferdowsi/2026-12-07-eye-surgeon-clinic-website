@@ -1,5 +1,5 @@
 // Ported from backend/test/closures.test.ts (cr-7-T4): closing a day or hours, the list with the
-// bookings inside, reopening (R33, criterion 7), through the Worker on local D1.
+// bookings inside, reopening (R33, criterion 7; cr-11-T108), through the Worker on local D1.
 import { BODIES, NAMES, PHONES, SLOT } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
 import { count, lastVm, post, row } from './helpers/forms.js'
@@ -25,7 +25,7 @@ describe('closures (R33, criterion 7)', () => {
     const s = await staffTest()
     const res = await s.post('/staff/closures/', { date: MONDAY, span: 'day', note: 'away' })
     expect(res.statusCode).toBe(303)
-    expect(res.headers.location).toBe('/staff/closures/')
+    expect(res.headers.location).toBe(`/staff/closures/${MONDAY}/office/`)
     expect(await row(s.db, 'SELECT starts_at, ends_at, note, created_by FROM closure')).toEqual({
       starts_at: tehran(`${MONDAY}T00:00`),
       ends_at: tehran(`${MONDAY}T00:00`) + 86_400,
@@ -48,10 +48,10 @@ describe('closures (R33, criterion 7)', () => {
     expect(await count(s.db, 'booking')).toBe(0)
 
     await s.get('/staff/closures/')
-    const id = staffVm(s.calls, 'staff.closures').items[0]?.id ?? 0
+    const id = staffVm(s.calls, 'staff.days').closures[0]?.days[0]?.id ?? 0
     const reopened = await s.post(`/staff/closures/${String(id)}/reopen/`)
     expect(reopened.statusCode).toBe(303)
-    expect(reopened.headers.location).toBe('/staff/closures/')
+    expect(reopened.headers.location).toBe(`/staff/closures/${MONDAY}/office/`)
     expect((await post(s.app, '/booking/', BODIES.booking)).statusCode).toBe(303)
     expect((await s.post(`/staff/closures/${String(id)}/reopen/`)).statusCode).toBe(404)
     expect((await s.get(`/staff/closures/${String(id)}/reopen/`)).headers.location).toBe(
@@ -75,18 +75,17 @@ describe('closures (R33, criterion 7)', () => {
     })
     await s.post('/staff/closures/', { date: '2026-12-16', span: 'day' })
     await s.get('/staff/closures/')
-    const vm = staffVm(s.calls, 'staff.closures')
-    expect(vm.items.map((c) => [c.wholeDay, c.bookings.map((b) => b.id)])).toEqual([
-      [false, [inside]],
-      [true, []],
+    const vm = staffVm(s.calls, 'staff.days')
+    expect(vm.closures.map((c) => [c.from, c.hours])).toEqual([
+      [MONDAY, { from: '2026-12-14T12:30:00Z', to: '2026-12-14T13:30:00Z' }],
+      ['2026-12-16', null],
     ])
-    expect(vm.items[0]).toMatchObject({
-      startsAt: '2026-12-14T12:30:00Z',
-      endsAt: '2026-12-14T13:30:00Z',
+    expect(vm.days.find((d) => d.date === MONDAY)).toMatchObject({
+      state: 'part_closed',
+      closedBy: 'office',
+      visits: 2,
     })
-    expect(vm.officeDays[0]).toBe('2026-12-12')
-    expect(vm.officeDays).toContain(MONDAY)
-    expect(vm.officeDays).not.toContain('2026-12-15')
+    expect(inside).toBeGreaterThan(0)
     // The day list shows the booking in its place and closed rows for the rest of the span.
     await s.get(`/staff/day/${MONDAY}/`)
     expect(
@@ -118,7 +117,7 @@ describe('closures (R33, criterion 7)', () => {
     for (const [body, errors] of cases) {
       const res = await s.post('/staff/closures/', body)
       expect(res.statusCode, JSON.stringify(body)).toBe(422)
-      expect(staffVm(s.calls, 'staff.closures').form.errors).toEqual(errors)
+      expect(staffVm(s.calls, 'staff.closeDay').form.errors).toEqual(errors)
     }
     expect(await row(s.db, 'SELECT count(*) AS n FROM closure')).toEqual({ n: 0 })
     // Today is allowed.

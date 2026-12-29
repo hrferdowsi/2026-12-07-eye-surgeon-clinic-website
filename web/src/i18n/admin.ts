@@ -21,18 +21,6 @@ export interface AdminDict {
   kinds: Record<AdminRequestKind, string>
   requestStatus: Record<AdminRequestStatus, string>
   from: (name: string, role: string) => string
-  home: {
-    title: string
-    open: string
-    none: string
-    all: string
-    reply: string
-    tasks: string
-    taskUsers: string
-    taskNew: string
-    taskAct: string
-    people: string
-  }
   users: {
     title: string
     q: string
@@ -94,15 +82,10 @@ export interface AdminDict {
     errors: Partial<Record<'name_fa' | 'name_en' | 'role' | 'title' | 'email' | 'doctor', Codes>>
   }
   act: {
-    title: string
-    who: string
-    choose: string
     reason: string
     reasonHint: string
-    start: string
-    none: string
     problems: Record<'admin' | 'disabled', string>
-    errors: Partial<Record<'login' | 'reason', Codes>>
+    errors: Partial<Record<'reason', Codes>>
   }
 }
 
@@ -116,7 +99,7 @@ const fa: AdminDict = {
     history: 'سابقهٔ دسترسی و تغییرات',
   },
   optional: '(اختیاری)',
-  back: 'بازگشت به کاربران',
+  back: 'کاربران',
   cancel: 'انصراف',
   titles: { doctor: 'پزشک', optometrist: 'بینایی‌سنج' },
   statuses: {
@@ -134,18 +117,6 @@ const fa: AdminDict = {
   },
   requestStatus: { open: 'باز', done: 'انجام شد', declined: 'انجام نشد' },
   from: (name, role) => `از ${name}، ${role}`,
-  home: {
-    title: 'مدیریت',
-    open: 'درخواست‌های باز',
-    none: 'درخواست بازی نیست.',
-    all: 'همهٔ درخواست‌ها، از هر نقش',
-    reply: 'پاسخ',
-    tasks: 'کارهای مدیر',
-    taskUsers: 'کاربران: ساختن، بستن حساب، رمز یک‌بارمصرف',
-    taskNew: 'حساب تازه برای کارکنان',
-    taskAct: 'کار به جای یک کاربر',
-    people: 'حساب‌ها',
-  },
   users: {
     title: 'کاربران',
     q: 'نام، شماره یا ایمیل',
@@ -227,19 +198,13 @@ const fa: AdminDict = {
     },
   },
   act: {
-    title: 'کار به جای یک کاربر',
-    who: 'کاربر',
-    choose: 'انتخاب کنید',
     reason: 'دلیل (لازم)',
     reasonHint: 'حداکثر ۲۰۰ حرف. در سابقهٔ دسترسی و تغییرات ثبت می‌شود.',
-    start: 'شروع',
-    none: 'کاربری نیست که بتوان به جایش کار کرد.',
     problems: {
       admin: 'به جای مدیر دیگر نمی‌توان کار کرد.',
       disabled: 'این حساب بسته است.',
     },
     errors: {
-      login: { required: 'کاربر را انتخاب کنید.', invalid: 'کاربر را انتخاب کنید.' },
       reason: {
         required: 'دلیل را بنویسید.',
         too_short: 'دلیل را کامل‌تر بنویسید (دست‌کم ۵ حرف).',
@@ -259,7 +224,7 @@ const en: AdminDict = {
     history: 'Access and change history',
   },
   optional: '(optional)',
-  back: 'Back to users',
+  back: 'Users',
   cancel: 'Cancel',
   titles: { doctor: 'Doctor', optometrist: 'Optometrist' },
   statuses: {
@@ -277,19 +242,6 @@ const en: AdminDict = {
   },
   requestStatus: { open: 'Open', done: 'Done', declined: 'Not done' },
   from: (name, role) => `From ${name}, ${role}`,
-  home: {
-    // "Administration" is too wide for 360 px at 200% text
-    title: 'Admin',
-    open: 'Open requests',
-    none: 'No open request.',
-    all: 'All requests, from every role',
-    reply: 'Reply',
-    tasks: 'Administrator tasks',
-    taskUsers: 'Users: create, close an account, one-time password',
-    taskNew: 'New staff account',
-    taskAct: 'Act as a user',
-    people: 'Accounts',
-  },
   users: {
     title: 'Users',
     q: 'Name, number or email',
@@ -303,7 +255,7 @@ const en: AdminDict = {
     day: 'Day',
     show: 'Show',
     caption: (n, total) => `${n} of ${total} users`,
-    captionNote: 'The export gives these rows and is recorded in the history.',
+    captionNote: 'The export contains these rows and is recorded in the history.',
     export: 'Export for Excel',
     cols: {
       name: 'Name',
@@ -321,7 +273,7 @@ const en: AdminDict = {
     disable: 'Close account',
     enable: 'Reopen account',
     newUser: 'New staff account',
-    note: 'Staff accounts are closed, not deleted: they can no longer sign in and their name stays on what they wrote. The last active administrator cannot be closed. You cannot act as another administrator.',
+    note: 'Staff accounts are closed, not deleted: they can no longer sign in and their name stays on what they wrote. The last active admin cannot be closed. You cannot act as another admin.',
     page: (n, of) => `Page ${n} of ${of}`,
     prev: 'Previous page',
     next: 'Next page',
@@ -331,14 +283,14 @@ const en: AdminDict = {
       from: { invalid: 'This date does not exist.' },
       to: { invalid: 'This date does not exist.' },
     },
-    actAs: 'Work as them',
+    actAs: 'Act as this user',
     password: 'New password',
     passwordNote:
       'The account’s current password stops working, and it is signed out wherever it is open. No text or email is sent: you give the password to them yourself.',
     staffTick: 'I have checked that the person asking owns this account.',
     problems: {
       self: 'You cannot close your own account.',
-      last_admin: 'The last active administrator cannot be closed.',
+      last_admin: 'The last active admin cannot be closed.',
     },
   },
   newUser: {
@@ -358,32 +310,26 @@ const en: AdminDict = {
       token_reused: 'This form was already sent; see the users list.',
     },
     errors: {
-      name_fa: { required: 'Write the name in Persian.', too_long: 'Up to 80 characters.' },
-      name_en: { required: 'Write the name in English.', too_long: 'Up to 80 characters.' },
+      name_fa: { required: 'Enter the name in Persian.', too_long: 'Up to 80 characters.' },
+      name_en: { required: 'Enter the name in English.', too_long: 'Up to 80 characters.' },
       role: { required: 'Choose the role.', invalid: 'Choose the role.' },
       title: { invalid: 'Choose the title.' },
       email: {
-        required: 'Write the email.',
-        invalid: 'Write the email in full, like name@example.com.',
+        required: 'Enter the email.',
+        invalid: 'Enter the email in full, for example name@example.com.',
         taken: 'This email belongs to another account.',
       },
       doctor: { invalid: 'This calendar cannot be given.' },
     },
   },
   act: {
-    title: 'Act as a user',
-    who: 'User',
-    choose: 'Choose',
     reason: 'Reason (required)',
     reasonHint: 'Up to 200 characters. Recorded in the access and change history.',
-    start: 'Start',
-    none: 'There is no user you can act as.',
     problems: {
-      admin: 'You cannot act as another administrator.',
+      admin: 'You cannot act as another admin.',
       disabled: 'This account is closed.',
     },
     errors: {
-      login: { required: 'Choose the user.', invalid: 'Choose the user.' },
       reason: {
         required: 'Write the reason.',
         too_short: 'Write a fuller reason (at least 5 characters).',

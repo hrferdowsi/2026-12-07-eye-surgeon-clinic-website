@@ -52,9 +52,9 @@ const details = (html: string, id: string) =>
   new RegExp(`<details class="more" id="${id}"[\\s\\S]*?</details>`).exec(body(html))?.[0] ?? ''
 /** The day's booking rows by their time. */
 const row = (html: string, hhmm: string) =>
-  [...body(html).matchAll(/<li class="row[^"]*">([\s\S]*?)<\/li>/g)]
+  [...body(html).matchAll(/<li class="visit"[^>]*>([\s\S]*?)<\/li>/g)]
     .map((m) => m[1] ?? '')
-    .find((r) => r.includes(`row__time">${hhmm}<`) || r.includes(`row__time">${hhmm}`)) ?? ''
+    .find((r) => r.includes(`v__time">${hhmm}<`)) ?? ''
 const faTime = (hhmm: string) => hhmm.replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)] ?? d)
 const rowOf = (lang: CoreLang, html: string, hhmm: string) =>
   row(html, lang === 'fa' ? faTime(hhmm) : hhmm)
@@ -125,15 +125,16 @@ describe('bugs cr-8-sit6-functional-2, -regression-3 (R79, DS-77): the payment w
     expect(staffEn.visit.payment.unpaid).toBe('Not paid')
     expect(staffEn.visit.payment.part).toBe('Partly paid')
   })
-  it('a recorded "not paid" reads so; a checked-in row with no payment reads "Payment: not recorded"', () => {
+  it('a recorded "not paid" reads so; a checked-in row with no payment says that none is recorded', () => {
     for (const lang of LANGS) {
       const html = page(lang, 'portal-staff-visits')
       const v = dict(lang).visit
+      const none = `${v.facts.payment} ${v.notRecorded}`
       expect(text(rowOf(lang, html, '16:30'))).toContain(v.payment.unpaid)
-      expect(text(rowOf(lang, html, '16:30'))).not.toContain(v.paymentNone)
-      expect(text(rowOf(lang, html, '16:15'))).toContain(v.paymentNone)
+      expect(text(rowOf(lang, html, '16:30'))).not.toContain(none)
+      expect(text(rowOf(lang, html, '16:15'))).toContain(none)
       // A booked row has no payment words.
-      expect(text(rowOf(lang, html, '16:45'))).not.toContain(v.paymentNone)
+      expect(text(rowOf(lang, html, '16:45'))).not.toContain(none)
     }
   })
 })
@@ -172,9 +173,9 @@ describe('bug cr-8-sit5-regression-4 (DS-52): a long name on the link page wraps
   it('the booking’s name may break, and a notice’s text may shrink', () => {
     for (const lang of LANGS)
       expect(body(page(lang, 'link-long-name'))).toMatch(/<b><bdi class="name-wrap">/)
-    const css = readFileSync(join(import.meta.dirname, '../src/styles/portal.css'), 'utf8')
+    const css = readFileSync(join(import.meta.dirname, '../src/styles/parts.css'), 'utf8')
     expect(css).toMatch(
-      /\.notice > span,\s*\.notice > p \{\s*min-width: 0;\s*overflow-wrap: anywhere;/,
+      /\.notice > :not\(\.icon, \.vh\) \{\s*min-width: 0;\s*overflow-wrap: anywhere;/,
     )
   })
 })
@@ -191,9 +192,9 @@ describe('suggestions of SIT round 5', () => {
     const css = readFileSync(join(import.meta.dirname, '../src/styles/portal.css'), 'utf8')
     expect(css).toMatch(/\.move > summary \{[^}]*min-height: 44px;/)
   })
-  it('cr-8-sit5-accessibility-6: "Another date or doctor" is not printed', () => {
+  it('cr-8-sit5-accessibility-6: the date and doctor form is not printed', () => {
     for (const lang of LANGS)
-      expect(body(page(lang, 'portal-staff-visits'))).toContain('<details class="more noprint">')
+      expect(body(page(lang, 'portal-staff-visits'))).toContain('<div class="vctl noprint">')
   })
   it('cr-8-sit5-accessibility-3, -mobile-3, -regression-2: a row action uses the answer it fetched', () => {
     const js = readFileSync(join(import.meta.dirname, '../src/scripts/forms.js'), 'utf8')

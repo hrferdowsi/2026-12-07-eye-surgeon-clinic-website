@@ -6,6 +6,7 @@ children: true
 date: "2026-12-08"
 related:
   - /strabismus/children/
+  - /strabismus/lazy-eye/
   - /articles/child-squint-anaesthesia/
 ---
 

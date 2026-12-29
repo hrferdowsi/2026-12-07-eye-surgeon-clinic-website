@@ -1,0 +1,689 @@
+{
+  "source": "main b4272f3, measured 2026-12-28 on an Apple silicon Mac",
+  "rows": {
+    "home fa": {
+      "html": 22495,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 22366,
+      "everything": 93962,
+      "lcpMs": 608,
+      "shift": 0.0011654296875
+    },
+    "article fa": {
+      "html": 21179,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 864,
+      "everything": 71144,
+      "lcpMs": 396,
+      "shift": 0.006749267578125
+    },
+    "topic fa": {
+      "html": 21956,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 864,
+      "everything": 71921,
+      "lcpMs": 396,
+      "shift": 0.0013397836685180664
+    },
+    "area fa": {
+      "html": 20331,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 864,
+      "everything": 70296,
+      "lcpMs": 388,
+      "shift": 0.0016119936837090388
+    },
+    "questions fa": {
+      "html": 20220,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 864,
+      "everything": 70185,
+      "lcpMs": 388,
+      "shift": 0.004820658365885417
+    },
+    "about fa": {
+      "html": 21826,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 22366,
+      "everything": 93293,
+      "lcpMs": 396,
+      "shift": 0.0018066000223159791
+    },
+    "office fa": {
+      "html": 21544,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 864,
+      "everything": 71509,
+      "lcpMs": 408,
+      "shift": 0.0014677644305759008
+    },
+    "abroad fa": {
+      "html": 24932,
+      "scripts": 5911,
+      "fonts": 47972,
+      "images": 12834,
+      "everything": 91649,
+      "lcpMs": 416,
+      "shift": 0.0014677644305759008
+    },
+    "booking fa": {
+      "html": 25420,
+      "scripts": 5911,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 79303,
+      "lcpMs": 432,
+      "shift": 0.017721290906270344
+    },
+    "check fa": {
+      "html": 18602,
+      "scripts": 5911,
+      "fonts": 47972,
+      "images": 864,
+      "everything": 73349,
+      "lcpMs": 560,
+      "shift": 0.0050119003719753695
+    },
+    "home en": {
+      "html": 21990,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 22366,
+      "everything": 79481,
+      "lcpMs": 600,
+      "shift": 0.0072
+    },
+    "article en": {
+      "html": 20339,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 864,
+      "everything": 56328,
+      "lcpMs": 380,
+      "shift": 0.07400593736436631
+    },
+    "topic en": {
+      "html": 21030,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 864,
+      "everything": 57019,
+      "lcpMs": 384,
+      "shift": 0.007844176610310873
+    },
+    "area en": {
+      "html": 19601,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 864,
+      "everything": 55590,
+      "lcpMs": 384,
+      "shift": 0.003294382837083604
+    },
+    "questions en": {
+      "html": 19476,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 864,
+      "everything": 55465,
+      "lcpMs": 384,
+      "shift": 0.03962678992748261
+    },
+    "about en": {
+      "html": 21001,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 22366,
+      "everything": 78492,
+      "lcpMs": 664,
+      "shift": 0.025444511731465655
+    },
+    "office en": {
+      "html": 20990,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 864,
+      "everything": 56979,
+      "lcpMs": 384,
+      "shift": 0.046480429437425405
+    },
+    "abroad en": {
+      "html": 24047,
+      "scripts": 5911,
+      "fonts": 33996,
+      "images": 12834,
+      "everything": 76788,
+      "lcpMs": 404,
+      "shift": 0.04649133480919732
+    },
+    "booking en": {
+      "html": 24479,
+      "scripts": 5911,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 64386,
+      "lcpMs": 424,
+      "shift": 0.1568544385433197
+    },
+    "check en": {
+      "html": 18067,
+      "scripts": 5911,
+      "fonts": 33996,
+      "images": 864,
+      "everything": 58838,
+      "lcpMs": 552,
+      "shift": 0.024542303085327146
+    },
+    "home ar": {
+      "html": 21847,
+      "scripts": 1129,
+      "fonts": 81968,
+      "images": 22366,
+      "everything": 127310,
+      "lcpMs": 584,
+      "shift": 0.0020825822353363038
+    },
+    "area ar": {
+      "html": 19598,
+      "scripts": 1129,
+      "fonts": 81968,
+      "images": 864,
+      "everything": 103559,
+      "lcpMs": 404,
+      "shift": 0.0038320363362630205
+    },
+    "about ar": {
+      "html": 21294,
+      "scripts": 1129,
+      "fonts": 81968,
+      "images": 22366,
+      "everything": 126757,
+      "lcpMs": 680,
+      "shift": 0.1292382312350803
+    },
+    "office ar": {
+      "html": 21377,
+      "scripts": 1129,
+      "fonts": 81968,
+      "images": 864,
+      "everything": 105338,
+      "lcpMs": 412,
+      "shift": 0.0038174828423394097
+    },
+    "abroad ar": {
+      "html": 24596,
+      "scripts": 5911,
+      "fonts": 81968,
+      "images": 12834,
+      "everything": 125309,
+      "lcpMs": 440,
+      "shift": 0.005196651518344879
+    },
+    "booking ar": {
+      "html": 23737,
+      "scripts": 5911,
+      "fonts": 81968,
+      "images": 0,
+      "everything": 111616,
+      "lcpMs": 660,
+      "shift": 0.011824811299641927
+    },
+    "check ar": {
+      "html": 18141,
+      "scripts": 5911,
+      "fonts": 81968,
+      "images": 864,
+      "everything": 106884,
+      "lcpMs": 596,
+      "shift": 0.00706060791015625
+    },
+    "home tg": {
+      "html": 22870,
+      "scripts": 1129,
+      "fonts": 126580,
+      "images": 34336,
+      "everything": 184915,
+      "lcpMs": 596,
+      "shift": 0.0008910714626312255
+    },
+    "area tg": {
+      "html": 19828,
+      "scripts": 1129,
+      "fonts": 126580,
+      "images": 864,
+      "everything": 148401,
+      "lcpMs": 440,
+      "shift": 0.004818009853363037
+    },
+    "about tg": {
+      "html": 21575,
+      "scripts": 1129,
+      "fonts": 126580,
+      "images": 22366,
+      "everything": 171650,
+      "lcpMs": 436,
+      "shift": 0.004845645904541015
+    },
+    "office tg": {
+      "html": 21639,
+      "scripts": 1129,
+      "fonts": 126580,
+      "images": 864,
+      "everything": 150212,
+      "lcpMs": 436,
+      "shift": 0.002498361790180206
+    },
+    "abroad tg": {
+      "html": 25012,
+      "scripts": 5911,
+      "fonts": 126580,
+      "images": 864,
+      "everything": 158367,
+      "lcpMs": 436,
+      "shift": 0.003091192388534546
+    },
+    "booking tg": {
+      "html": 24133,
+      "scripts": 5911,
+      "fonts": 126580,
+      "images": 0,
+      "everything": 156624,
+      "lcpMs": 1040,
+      "shift": 0.03717511664496528
+    },
+    "check tg": {
+      "html": 18312,
+      "scripts": 5911,
+      "fonts": 126580,
+      "images": 864,
+      "everything": 151667,
+      "lcpMs": 408,
+      "shift": 0.014340759277343752
+    },
+    "booking-routine fa": {
+      "html": 23027,
+      "scripts": 5911,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 76910,
+      "lcpMs": 432,
+      "shift": 0.017721290906270344
+    },
+    "sign-in fa": {
+      "html": 11574,
+      "scripts": 1070,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 60616,
+      "lcpMs": 364,
+      "shift": 0.047953090667724615
+    },
+    "sign-up fa": {
+      "html": 11644,
+      "scripts": 1070,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 60686,
+      "lcpMs": 364,
+      "shift": 0.24270405832926434
+    },
+    "portal home fa": {
+      "html": 12771,
+      "scripts": 2109,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 62852,
+      "lcpMs": 380,
+      "shift": 0.03536760997772217
+    },
+    "portal visits fa": {
+      "html": 12032,
+      "scripts": 2109,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 62113,
+      "lcpMs": 368,
+      "shift": 0.18298115921020508
+    },
+    "portal record fa": {
+      "html": 12347,
+      "scripts": 2109,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 62428,
+      "lcpMs": 368,
+      "shift": 0.04663212730884552
+    },
+    "portal details fa": {
+      "html": 12054,
+      "scripts": 2109,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 62135,
+      "lcpMs": 356,
+      "shift": 0.03536760997772217
+    },
+    "portal book fa": {
+      "html": 12394,
+      "scripts": 2109,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 62475,
+      "lcpMs": 372,
+      "shift": 0.07276304244995117
+    },
+    "staff day fa": {
+      "html": 12676,
+      "scripts": 5821,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 66469,
+      "lcpMs": 368,
+      "shift": 0.03263271236419678
+    },
+    "staff find fa": {
+      "html": 11640,
+      "scripts": 5821,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 65433,
+      "lcpMs": 364,
+      "shift": 0.18991067186991376
+    },
+    "staff patient fa": {
+      "html": 12186,
+      "scripts": 5821,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 65979,
+      "lcpMs": 364,
+      "shift": 0.03263723659515381
+    },
+    "staff messages fa": {
+      "html": 12164,
+      "scripts": 5821,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 65957,
+      "lcpMs": 352,
+      "shift": 0.03263271236419678
+    },
+    "staff closures fa": {
+      "html": 12387,
+      "scripts": 5821,
+      "fonts": 47972,
+      "images": 0,
+      "everything": 66180,
+      "lcpMs": 368,
+      "shift": 0.03531426175435384
+    },
+    "booking-routine en": {
+      "html": 22113,
+      "scripts": 5911,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 62020,
+      "lcpMs": 404,
+      "shift": 0.16753984751701353
+    },
+    "sign-in en": {
+      "html": 11275,
+      "scripts": 1070,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 46341,
+      "lcpMs": 360,
+      "shift": 0.013323796060350208
+    },
+    "sign-up en": {
+      "html": 11326,
+      "scripts": 1070,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 46392,
+      "lcpMs": 356,
+      "shift": 0.05074243418375651
+    },
+    "portal home en": {
+      "html": 12372,
+      "scripts": 2109,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 48477,
+      "lcpMs": 368,
+      "shift": 0.021847637951374052
+    },
+    "portal visits en": {
+      "html": 11720,
+      "scripts": 2109,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 47825,
+      "lcpMs": 364,
+      "shift": 0.02839324164390564
+    },
+    "portal record en": {
+      "html": 11955,
+      "scripts": 2109,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 48060,
+      "lcpMs": 364,
+      "shift": 0.025805060291290285
+    },
+    "portal details en": {
+      "html": 11758,
+      "scripts": 2109,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 47863,
+      "lcpMs": 356,
+      "shift": 0.04788390265570747
+    },
+    "portal book en": {
+      "html": 12031,
+      "scripts": 2109,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 48136,
+      "lcpMs": 368,
+      "shift": 0.00556672837999132
+    },
+    "staff day en": {
+      "html": 12275,
+      "scripts": 5821,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 52092,
+      "lcpMs": 360,
+      "shift": 0.21802375592125786
+    },
+    "staff find en": {
+      "html": 11334,
+      "scripts": 5821,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 51151,
+      "lcpMs": 360,
+      "shift": 0.01695742607116699
+    },
+    "staff patient en": {
+      "html": 11867,
+      "scripts": 5821,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 51684,
+      "lcpMs": 364,
+      "shift": 0.23334642963409427
+    },
+    "staff messages en": {
+      "html": 11831,
+      "scripts": 5821,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 51648,
+      "lcpMs": 360,
+      "shift": 0.08085352897644044
+    },
+    "staff closures en": {
+      "html": 12024,
+      "scripts": 5821,
+      "fonts": 33996,
+      "images": 0,
+      "everything": 51841,
+      "lcpMs": 364,
+      "shift": 0.032348728179931646
+    },
+    "booking done fa": {
+      "html": 18781,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 864,
+      "everything": 68746,
+      "lcpMs": 636,
+      "shift": 0.012316195487976075
+    },
+    "booking done en": {
+      "html": 18193,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 864,
+      "everything": 54182,
+      "lcpMs": 556,
+      "shift": 0.0061888011932373045
+    },
+    "booking done ar": {
+      "html": 18256,
+      "scripts": 1129,
+      "fonts": 81968,
+      "images": 864,
+      "everything": 102217,
+      "lcpMs": 632,
+      "shift": 0.00808337835073471
+    },
+    "booking done tg": {
+      "html": 18576,
+      "scripts": 1129,
+      "fonts": 126580,
+      "images": 864,
+      "everything": 147149,
+      "lcpMs": 976,
+      "shift": 0.11167143630981445
+    },
+    "request done fa": {
+      "html": 18436,
+      "scripts": 1129,
+      "fonts": 47972,
+      "images": 864,
+      "everything": 68401,
+      "lcpMs": 640,
+      "shift": 0.012394312540690103
+    },
+    "request done en": {
+      "html": 17886,
+      "scripts": 1129,
+      "fonts": 33996,
+      "images": 864,
+      "everything": 53875,
+      "lcpMs": 548,
+      "shift": 0.010753147337171767
+    }
+  },
+  "slow": {
+    "home fa": {
+      "fcpMs": 2460,
+      "lcpMs": 5264
+    },
+    "topic fa": {
+      "fcpMs": 2352,
+      "lcpMs": 2400
+    },
+    "office fa": {
+      "fcpMs": 2408,
+      "lcpMs": 2460
+    },
+    "booking fa": {
+      "fcpMs": 2400,
+      "lcpMs": 2444
+    },
+    "home en": {
+      "fcpMs": 2472,
+      "lcpMs": 5236
+    },
+    "topic en": {
+      "fcpMs": 2392,
+      "lcpMs": 2436
+    },
+    "office en": {
+      "fcpMs": 2404,
+      "lcpMs": 2420
+    },
+    "booking en": {
+      "fcpMs": 2380,
+      "lcpMs": 2400
+    },
+    "home ar": {
+      "fcpMs": 2472,
+      "lcpMs": 5228
+    },
+    "office ar": {
+      "fcpMs": 2380,
+      "lcpMs": 2400
+    },
+    "booking ar": {
+      "fcpMs": 2356,
+      "lcpMs": 5260
+    },
+    "home tg": {
+      "fcpMs": 2436,
+      "lcpMs": 5556
+    },
+    "office tg": {
+      "fcpMs": 2376,
+      "lcpMs": 2432
+    },
+    "booking tg": {
+      "fcpMs": 2356,
+      "lcpMs": 4924
+    },
+    "request fa": {
+      "fcpMs": 4440,
+      "lcpMs": 4480
+    },
+    "sign-in fa": {
+      "fcpMs": 2308,
+      "lcpMs": 2308
+    },
+    "request en": {
+      "fcpMs": 4380,
+      "lcpMs": 4396
+    },
+    "sign-in en": {
+      "fcpMs": 2260,
+      "lcpMs": 2260
+    },
+    "booking done fa": {
+      "fcpMs": 2368,
+      "lcpMs": 5188
+    },
+    "booking done en": {
+      "fcpMs": 2348,
+      "lcpMs": 4912
+    },
+    "booking done ar": {
+      "fcpMs": 2384,
+      "lcpMs": 5192
+    },
+    "booking done tg": {
+      "fcpMs": 2364,
+      "lcpMs": 4768
+    }
+  }
+}

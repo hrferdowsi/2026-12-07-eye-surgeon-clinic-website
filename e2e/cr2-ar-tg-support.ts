@@ -9,6 +9,7 @@ import {
   TEHRAN_TIME_AR,
 } from './ar.js'
 import { must } from './cr2-support.js'
+import { fillName } from './names.js'
 
 export type XLang = 'ar' | 'tg'
 export const XLANGS: XLang[] = ['ar', 'tg']
@@ -88,7 +89,7 @@ export async function bookAt(
   await slot.first().click()
   const next = page.locator('[data-continue]')
   if (await next.isVisible()) await next.click()
-  await page.locator('#b-name').fill(opts.name ?? 'Regression Tester')
+  await fillName(page, opts.name ?? 'Regression Tester')
   await page.locator('#b-tel').fill(opts.phone)
   const details = page.locator('#details')
   await details.locator('input[name="child"][value="no"]').check()
@@ -97,7 +98,7 @@ export async function bookAt(
   await page.locator('[data-form-region="booking"] button[type="submit"]').click()
   await expect(page).toHaveURL(new RegExp(`/${lang}/booking/done/`))
   const body = await page.locator('main').innerText()
-  const digits = /(\d{4})\s(\d{4})/.exec(body)
+  const digits = /(?<!\d)(\d{4})(\d{4})(?!\d)/.exec(body)
   return {
     reference: must(digits, 'the eight-digit reference on the confirmation').slice(1, 3).join(''),
     doneUrl: page.url(),

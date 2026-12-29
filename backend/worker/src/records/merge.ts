@@ -37,6 +37,13 @@ export async function mergeCounts(db: D1Database, other: number): Promise<MergeC
 const LIVE = `EXISTS (SELECT 1 FROM patient k WHERE k.id = ?1 AND k.merged_into IS NULL AND k.deleted_at IS NULL)
   AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ?2 AND o.merged_into IS NULL AND o.deleted_at IS NULL AND o.id <> ?1)`
 
+const MOVES_WITH: Readonly<Record<string, readonly string[]>> = {
+  mobile: ['mobile_cc'],
+  landline: ['landline_cc'],
+  em_tel: ['em_tel_cc'],
+  em_name: ['em_first', 'em_last'],
+}
+
 /** The merge's statements, in order; `columns` are the record columns whose value is taken from
  *  `other` (each a fixed column name of COLUMN_OF, never typed by a user). The tombstone update
  *  comes last but one; put the audit lines after it. */
@@ -46,18 +53,25 @@ export function mergeStatements(
   other: number,
   columns: readonly string[],
   at: number,
+  /** (cr-11) The kept record's loose names after the pick. */
+  keys: { name_key: string; name_key_en: string } | null = null,
 ): D1PreparedStatement[] {
   // Only the statements that use ?3 bind it (D1 refuses a value bound to no parameter).
   const s = (sql: string) =>
     sql.includes('?3') ? db.prepare(sql).bind(keep, other, at) : db.prepare(sql).bind(keep, other)
-  const picks = columns.map((c) => `${c} = (SELECT o.${c} FROM patient o WHERE o.id = ?2)`)
-  const names = columns.some((c) => c === 'first_name' || c === 'last_name')
-    ? [`name_key = (SELECT o.name_key FROM patient o WHERE o.id = ?2)`]
-    : []
+  // (cr-11) A number moves with its code, the emergency contact's name with its split.
+  const moved = columns.flatMap((c) => [c, ...(MOVES_WITH[c] ?? [])])
+  const picks = moved.map((c) => `${c} = (SELECT o.${c} FROM patient o WHERE o.id = ?2)`)
+  const names = keys === null ? [] : ['name_key = ?3', 'name_key_en = ?4']
+  const update = `UPDATE patient SET ${[...picks, ...names].join(', ')} WHERE id = ?1 AND ${LIVE}`
   return [
     ...(picks.length === 0
       ? []
-      : [s(`UPDATE patient SET ${[...picks, ...names].join(', ')} WHERE id = ?1 AND ${LIVE}`)]),
+      : [
+          keys === null
+            ? s(update)
+            : db.prepare(update).bind(keep, other, keys.name_key, keys.name_key_en),
+        ]),
     s(`UPDATE booking SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE note SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE patient_message SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
@@ -83,6 +97,11 @@ export function mergeStatements(
     s(`UPDATE patient SET pathway_stage = coalesce((SELECT e.stage FROM pathway_event e
          WHERE e.patient_id = ?1 ORDER BY e.at DESC, e.id DESC LIMIT 1), pathway_stage)
        WHERE id = ?1 AND ${LIVE}`),
+    // (cr-11, Q8) An agreement is carried, date, source and recorder together, only to a record
+    // that has none. Each SET reads the row as it was before this update.
+    s(`UPDATE patient SET (consent_at, consent_source, consent_by) =
+         (SELECT o.consent_at, o.consent_source, o.consent_by FROM patient o WHERE o.id = ?2)
+       WHERE id = ?1 AND consent_at IS NULL AND ${LIVE}`),
     // Last: the tombstone. After it the guard is false, so nothing above can run twice.
     s(`UPDATE patient SET merged_into = ?1, archived_at = coalesce(archived_at, ?3)
        WHERE id = ?2 AND ${LIVE}`),
@@ -230,7 +249,9 @@ export function deleteStatements(db: D1Database, id: number, at: number): D1Prep
          postal_code = '', em_name = '', em_rel = '', em_tel = NULL, insurer = '',
          insurance_no = '', supp_insurer = '', supp_no = '', lang = NULL, referral_source = NULL,
          referral_name = '', consent_at = NULL, consent_by = NULL, verified = 0,
-         possible_duplicate = 0, pathway_stage = 'none', deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
+         possible_duplicate = 0, pathway_stage = 'none', first_name_en = '', last_name_en = '',
+         name_key_en = '', name_check = 0, mobile_cc = NULL, landline_cc = NULL, em_first = '',
+         em_last = '', em_tel_cc = NULL, consent_source = NULL, last_message_at = NULL, deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
        WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${EMPTY}`),
     s(`DELETE FROM login_patient WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE booking SET patient_id = NULL WHERE patient_id = ?1 AND ${done}`),

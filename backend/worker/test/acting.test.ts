@@ -27,7 +27,7 @@ async function adminAnd(role: 'assistant' | 'doctor' | 'patient') {
   const admin = await portalAs(d1(), 'admin')
   const other = await portalAs(d1(), role, admin)
   const act = (login: number, reason = REASON) =>
-    admin.post('/staff/admin/act/', { login: String(login), reason })
+    admin.post(`/staff/admin/act/${String(login)}/`, { reason })
   return { admin, other, act }
 }
 
@@ -35,9 +35,8 @@ describe('cr-8-T16: acting starts with a reason and shows on every page (R58, BA
   it('R58/BA-48: no act without a reason (422); acting as an assistant the chrome carries `acting` on every page after a reload; a check-in shows [admin] as [assistant] in the record’s audit lines', async () => {
     const { admin, other, act } = await adminAnd('assistant')
     expect((await admin.get('/staff/admin/act/')).statusCode).toBe(200)
-    const list = vm(admin.calls, 'admin.act')
-    expect(list.users.map((u) => u.id)).toContain(other.loginId)
-    expect(list.users.some((u) => u.role === 'admin')).toBe(false)
+    // (cr-11, BA-111) No rows before a search.
+    expect(vm(admin.calls, 'admin.act')).toMatchObject({ users: [], searched: false })
 
     for (const [reason, code] of [
       ['', 'required'],
@@ -45,7 +44,7 @@ describe('cr-8-T16: acting starts with a reason and shows on every page (R58, BA
     ] as const) {
       const res = await act(other.loginId, reason)
       expect(res.statusCode).toBe(422)
-      expect(vm(admin.calls, 'admin.act').form.errors).toEqual([{ field: 'reason', code }])
+      expect(vm(admin.calls, 'admin.profile').form.errors).toEqual([{ field: 'reason', code }])
     }
     expect(
       await rows(admin.db, 'SELECT acting_as FROM session WHERE acting_as IS NOT NULL'),
@@ -105,10 +104,10 @@ describe('cr-8-T16: what acting may not do, and how it ends (BA-48, P13)', () =>
       .run()
 
     expect((await act(second.loginId)).statusCode).toBe(409)
-    expect(vm(admin.calls, 'admin.act').form.problem).toBe('admin')
+    expect(vm(admin.calls, 'admin.profile').form.problem).toBe('admin')
     expect((await act(admin.loginId)).statusCode).toBe(409)
     expect((await act(disabled.loginId)).statusCode).toBe(409)
-    expect(vm(admin.calls, 'admin.act').form.problem).toBe('disabled')
+    expect(vm(admin.calls, 'admin.profile').form.problem).toBe('disabled')
     expect((await act(999_999)).statusCode).toBe(404)
 
     expect((await act(other.loginId)).statusCode).toBe(303)

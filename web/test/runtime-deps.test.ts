@@ -20,6 +20,7 @@ const BUILD_ONLY = [
   'sharp',
   'markdown-it',
   'yaml',
+  'subset-font',
   'vazirmatn',
   '@fontsource-variable/atkinson-hyperlegible-next',
 ]

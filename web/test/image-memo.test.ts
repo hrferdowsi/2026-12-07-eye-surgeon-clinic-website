@@ -8,7 +8,8 @@ import { PRODUCT_ROOT } from '@clinic/shared/fixtures'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PublicDir } from '../src/build/assets.js'
 import { PORTRAIT, type ImageEntry } from '../src/images/manifest.js'
-import { clearImageMemo, memoStats, processImage, type ImageSet } from '../src/images/pipeline.js'
+import { clearImageMemo, memoStats } from '../src/build/memo.js'
+import { processImage, type ImageSet } from '../src/images/pipeline.js'
 
 // Small widths keep the encodes cheap; the source and settings are the portrait's.
 const ENTRY: ImageEntry = {

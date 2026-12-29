@@ -3,7 +3,9 @@
 import { expect, test } from '@playwright/test'
 import { BODIES, testConfig } from '@clinic/shared/fixtures'
 import { galleryStates } from '../dist/fixtures/states.js'
+import { PERSON } from '../dist/fixtures/states.js'
 import { baseUrl } from './support/env.js'
+import { fillName } from './support/fill.js'
 import { shortAtEnd } from './support/motion.js'
 import { checkPage, settle } from './support/page-check.js'
 
@@ -42,6 +44,9 @@ test.describe('page checks', () => {
             'booking-routine',
             'booking-next-wednesday',
             'booking-next-long',
+            // (cr-11-T121) the two that show what this device remembers: no time is chosen
+            'booking-remembered',
+            'phone-remembered',
           ].includes(id)
             ? { hiddenByDesign: '.sticky-next' }
             : {}
@@ -55,7 +60,13 @@ test.describe('page checks', () => {
         browser,
       }) => {
         const url = `${baseUrl('sample')}${prefixOf(lang)}/_gallery/${id}/`
-        const options = ['booking', 'booking-next-wednesday', 'booking-next-long'].includes(id)
+        const options = [
+          'booking',
+          'booking-next-wednesday',
+          'booking-next-long',
+          'booking-remembered',
+          'phone-remembered',
+        ].includes(id)
           ? { hiddenByDesign: '.sticky-next' }
           : {}
         expect(await checkPage(browser, url, options)).toEqual([])
@@ -78,7 +89,7 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
       '.ticket dl',
       // DS-24 asks the Tajik ticket (the longest address) for the heading, reference, date and
       // time, address and number in the first 640 px; its closing paragraph follows below.
-      ...(lang === 'tg' ? [] : ['.ticket__body > p.small']),
+      ...(lang === 'tg' ? [] : ['.ticket__main > p.small']),
     ]) {
       const box = await page.locator(selector).boundingBox()
       expect(box, selector).not.toBeNull()
@@ -105,7 +116,7 @@ for (const lang of ['fa', 'en'] as const) {
     const value = await slot.getAttribute('value')
     await page.locator('label.slot').nth(2).click()
     await expect(slot).toBeChecked()
-    await page.locator('#b-name').fill(BODIES.booking.name)
+    await fillName(page, 'b', PERSON.fa)
     await page.locator('#b-tel').fill(BODIES.booking.tel)
     await page.locator('input[name="child"][value="no"]').check()
     await page.locator('input[name="reason"]').first().check()

@@ -178,7 +178,7 @@ test('R32: an action with no answer in 15 s shows the not-saved notice and leave
   await expect(notice).toBeFocused()
   await expect(button).toBeVisible()
   await expect(button).not.toHaveAttribute('aria-disabled', 'true')
-  await expect(row.locator('.tag--new')).toHaveText('تازه')
+  await expect(row.locator('.tag--new')).toHaveText('تأیید نشده')
   await expect(page).toHaveURL(gallery('staff-day'))
 })
 

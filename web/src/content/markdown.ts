@@ -12,7 +12,7 @@ export type Inline =
   | { t: 'text'; v: string }
   | { t: 'token'; name: TokenName }
   | { t: 'em' | 'strong'; c: Inline[] }
-  /** `href` is a site path without the language prefix (`/booking/#request`) or `tel:`. */
+  /** `href` is a site path without the language prefix (`/request/`) or `tel:`. */
   | { t: 'link'; href: string; c: Inline[] }
   | { t: 'br' }
 

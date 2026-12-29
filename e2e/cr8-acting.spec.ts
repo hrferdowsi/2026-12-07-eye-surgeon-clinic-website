@@ -20,6 +20,8 @@ import {
   sql,
   uiSignIn,
 } from './cr8-support.js'
+import { openMenu } from './profile-menu.js'
+import { openVisit } from './visits-list.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -33,11 +35,12 @@ async function csrfOf(page: Page) {
   return page.locator('input[name="csrf"]').first().inputValue()
 }
 
-/** The admin, signed in on screen, sends the act form. Gives the answer's status. */
+/** The admin, signed in on screen, starts an act (cr-11-T34, BA-111: the reason goes to the
+ *  login's own address; `/admin/act/` is now the look-up). Gives the answer's status. */
 async function act(page: Page, login: number, reason: string, prefix = '/en') {
-  const answer = await page.request.post(`${prefix}/staff/admin/act/`, {
+  const answer = await page.request.post(`${prefix}/staff/admin/act/${String(login)}/`, {
     headers: { Origin: BASE, 'X-Forwarded-For': clientAddress() },
-    form: { csrf: await csrfOf(page), login: String(login), reason },
+    form: { csrf: await csrfOf(page), reason },
     maxRedirects: 0,
   })
   return answer.status()
@@ -79,23 +82,29 @@ for (const view of VIEWS) {
       '/en/staff/patients/new/',
     ]) {
       await page.goto(path)
-      await expect(banner(page), path).toContainText(`You are acting as ${staff.name}`)
-      await expect(banner(page), path).toContainText(`admin as ${staff.name}`)
-      await expect(banner(page).getByRole('button'), path).toHaveText('Stop')
+      await expect(banner(page), path).toContainText(`Acting as ${staff.name} (Assistant)`)
+      await expect(banner(page).getByRole('button'), path).toHaveText('Stop acting')
       await expect(nav, path).toHaveCount(0)
       expect(await sideways(page), path).toBe(0)
     }
     await page.reload()
     await expect(banner(page)).toBeVisible()
 
-    // The first things a keyboard meets: the skip link, then the banner's button.
+    // DS-114, DS-121: the skip link, the bar (the office link and the profile pill), then the tag.
     await page.goto('/en/staff/week/')
     await page.keyboard.press('Tab')
     await expect(page.locator('a.skip')).toBeFocused()
     await page.keyboard.press('Tab')
-    await expect(banner(page).getByRole('button', { name: 'Stop' })).toBeFocused()
+    // Its words are the doctor's name; "Office of" is left out under 480 px (DS-114).
+    const home = page.getByRole('banner').getByRole('link').first()
+    await expect(home).toContainText('Dr Ahmadali Ferdousi')
+    await expect(home).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('banner').locator('summary')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(banner(page).getByRole('button', { name: 'Stop acting' })).toBeFocused()
 
-    await banner(page).getByRole('button', { name: 'Stop' }).click()
+    await banner(page).getByRole('button', { name: 'Stop acting' }).click()
     await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
     await page.goto('/en/staff/day/')
     await expect(banner(page)).toHaveCount(0)
@@ -104,7 +113,7 @@ for (const view of VIEWS) {
   })
 }
 
-test('DS-59: at 1280 by 800 the banner stays on screen while scrolling and never covers a focused control; at 360 it scrolls with the page', async ({
+test('DS-59, DS-121: the acting tag never covers a focused control at 1280 by 800, and at 360 it scrolls with the page', async ({
   page,
 }) => {
   const staff = await newStaff('assistant')
@@ -112,13 +121,9 @@ test('DS-59: at 1280 by 800 the banner stays on screen while scrolling and never
   await adminOnScreen(page)
   expect(await act(page, loginId(staff.email), 'Looking at the form')).toBe(303)
   await page.goto('/en/staff/patients/new/')
-  await page.evaluate(() => {
-    window.scrollTo(0, document.documentElement.scrollHeight)
-  })
-  await expect(banner(page)).toBeInViewport()
-
-  // A field that has scrolled up under the banner, reached with Shift+Tab from the one after it,
-  // comes clear of the banner. The window is placed so that the field starts 10 px from its top.
+  // (cr-11) DS-121's tag replaces DS-59's banner and, as drawn, is not held at the top of the
+  // window. A field reached with Shift+Tab from the one after it must still be on screen and clear
+  // of the tag. The window is placed so that the field starts 10 px from its top.
   const field = page.locator('[name="supp_no"]')
   await field.evaluate((el) => {
     window.scrollBy(0, el.getBoundingClientRect().top - 10)
@@ -126,6 +131,7 @@ test('DS-59: at 1280 by 800 the banner stays on screen while scrolling and never
   })
   await page.keyboard.press('Shift+Tab')
   await expect(field).toBeFocused()
+  await expect(field).toBeInViewport()
   await expect
     .poll(
       () =>
@@ -219,7 +225,8 @@ test('BA-48: acting, the admin cannot open the password change page and no link 
   const staff = await newStaff('assistant')
   await adminOnScreen(page)
   const link = (name: string) => page.getByRole('banner').getByRole('link', { name })
-  // Before acting the header has the link, so its absence below means something.
+  // Before acting the menu has the link, so its absence below means something.
+  await openMenu(page)
   await expect(link('Change password')).toBeVisible()
   expect(await act(page, loginId(staff.email), 'Helping at the desk')).toBe(303)
   for (const [prefix, name] of [
@@ -229,6 +236,7 @@ test('BA-48: acting, the admin cannot open the password change page and no link 
     for (const path of ['/staff/day/', '/staff/week/']) {
       await page.goto(`${prefix}${path}`)
       await expect(page.locator('[data-acting]')).toBeVisible()
+      await openMenu(page)
       // The page is server-rendered and its banner is on screen: no need to wait long.
       await expect.soft(link(name), `${prefix}${path}`).toHaveCount(0, { timeout: 2_000 })
     }
@@ -276,20 +284,19 @@ for (const view of VIEWS) {
     expect(await act(page, id, reason)).toBe(303)
 
     await page.goto(`/en/staff/day/${b.date}/`)
-    await page
-      .getByRole('listitem')
-      .filter({ hasText: b.name })
-      .getByRole('button', { name: 'Check in' })
-      .click()
-    await expect(banner(page)).toContainText(`You are acting as ${staff.name}`)
+    const booked = page.getByRole('listitem').filter({ hasText: b.name })
+    await openVisit(booked)
+    await booked.getByRole('button', { name: 'Check in' }).click()
+    await expect(banner(page)).toContainText(`Acting as ${staff.name}`)
     // R70 (1.14.0): before the booking's own day it is only linked; the check-in is its own step.
     await page.getByRole('button', { name: 'It is this patient: link' }).click()
     const row = page.getByRole('listitem').filter({ hasText: `${p.first} ${p.last}` })
+    await openVisit(row)
     await row.getByRole('button', { name: 'Check in' }).click()
-    await expect(row).toContainText(/Arrived, since/)
+    await expect(row).toContainText(/In the office/)
     await page.reload()
-    await expect(banner(page)).toContainText(`admin as ${staff.name}`)
-    await expect(row).toContainText(/Arrived, since/)
+    await expect(banner(page)).toContainText(`Acting as ${staff.name}`)
+    await expect(row).toContainText(/In the office/)
     expect(await sideways(page)).toBe(0)
 
     // Both names on the line of the check-in (the record's page is a placeholder: cr-8-T37).
@@ -299,7 +306,7 @@ for (const view of VIEWS) {
       ),
     ).toEqual([{ actor: id, acting_admin: loginId(SEEDED.admin) }])
     expect(actLines(id)).toEqual({ reasons: [reason], ends: 0 })
-    await banner(page).getByRole('button', { name: 'Stop' }).click()
+    await banner(page).getByRole('button', { name: 'Stop acting' }).click()
     await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
     expect(actLines(id)).toEqual({ reasons: [reason], ends: 1 })
     await staff.actor.close()
@@ -314,7 +321,7 @@ test('BA-48: an act ends by itself after 30 minutes and the admin is back in the
   const id = loginId(staff.email)
   expect(await act(page, id, 'Short visit')).toBe(303)
   await page.goto('/en/staff/day/')
-  await expect(banner(page)).toContainText('30 minutes')
+  await expect(banner(page)).toContainText(`Acting as ${staff.name}`)
   // The server's clock is fixed for the run: the start is moved back instead.
   sql(`UPDATE session SET acting_since = acting_since - 1801 WHERE acting_as = ${String(id)}`)
   // P13: the next page is the admin's home, saying the act has ended.
@@ -340,7 +347,7 @@ test('BA-49: acting as a patient shows the banner to the admin and none to the p
   expect(await act(page, loginId(p.number), 'The patient cannot find a visit')).toBe(303)
   for (const path of ['/en/portal/', '/en/portal/visits/', '/en/portal/details/']) {
     await page.goto(path)
-    await expect(banner(page), path).toContainText('You are acting as')
+    await expect(banner(page), path).toContainText('Acting as ')
   }
   const own = await browser.newContext({
     baseURL: BASE,

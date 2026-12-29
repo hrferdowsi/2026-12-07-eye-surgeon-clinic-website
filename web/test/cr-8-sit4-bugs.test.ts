@@ -57,7 +57,7 @@ const text = (html: string) =>
     .replace(/\s+/g, ' ')
 /** The free row of a day list (the one with "Free"). */
 const freeRow = (html: string) =>
-  [...body(html).matchAll(/<li class="row row--free">([\s\S]*?)<\/li>/g)]
+  [...body(html).matchAll(/<li class="v v--free"[^>]*>([\s\S]*?)<\/li>/g)]
     .map((m) => m[1] ?? '')
     .find((r) => r.includes('/staff/closures/')) ?? ''
 
@@ -120,17 +120,18 @@ describe('bug cr-8-T29-regression-3 (BA-61, R69, R91, R94): the routine and post
 
 describe('bug cr-8-sit4-accessibility-1 (DS-59, R58): the error page keeps the portal chrome', () => {
   for (const status of [403, 404] as const)
-    it(`a ${String(status)} while acting: banner first with "Stop", sections, "Sign out"`, () => {
+    it(`a ${String(status)} while acting: the tag with "Stop", sections, "Sign out"`, () => {
       for (const lang of LANGS) {
         const t = portalDict(lang)
         const html = body(page(lang, `portal-error-acting-${String(status)}`))
         const banner = html.indexOf('data-acting=""')
         expect(banner).toBeGreaterThan(-1)
-        // After the skip link, before the header: the first thing a screen reader meets.
-        expect(banner).toBeLessThan(html.indexOf('class="staff-top'))
+        // (cr-11-T37, DS-121) The tag stands under the bar, above everything else.
+        expect(banner).toBeGreaterThan(html.indexOf('</header>'))
+        expect(banner).toBeLessThan(html.indexOf('<nav'))
         expect(html).toContain(`>${t.acting.stop}<`)
         expect(html).toContain(`aria-label="${t.navStaff}"`)
-        expect(html).toContain(`>${t.signOut}</button>`)
+        expect(html).toContain(`</svg>${t.signOut}</button>`)
         expect(html).toContain(`href="${portalPaths.staff.today(lang)}"`)
         // Not the public site: no "Book a visit" button, no public footer.
         expect(html).not.toContain('class="foot')

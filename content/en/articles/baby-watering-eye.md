@@ -6,6 +6,7 @@ children: true
 date: "2026-12-08"
 related:
   - /tear-ducts/babies-children/
+  - /articles/office-visit/
 ---
 
 This is general information and does not replace an examination.

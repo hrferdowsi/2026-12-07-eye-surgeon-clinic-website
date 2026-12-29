@@ -48,6 +48,9 @@ import { doctorRef } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { latestSharedOf } from '../notes/index.js'
 import { createPatient } from '../records/index.js'
+import { selfLinkEmailStatements } from '../records/links.js'
+import { cardsFor } from './home.js'
+import { servicesOf } from './online.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -110,7 +113,7 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
   const session = sessionOf(ctx)
   const base = await portalBase(ctx, session, lang)
   const open = base.open
-  const [visit, extras, archived, cals, shared, waiting] = await Promise.all([
+  const [visit, extras, archived, cals, shared, waiting, services] = await Promise.all([
     open === null ? Promise.resolve(null) : nextVisitOf(ctx.db, open.id, ctx.now),
     open === null
       ? Promise.resolve(null)
@@ -119,6 +122,7 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
     doctors(ctx.db),
     open === null ? Promise.resolve(null) : latestSharedOf(ctx.db, open.id),
     open === null ? Promise.resolve(null) : oldestQuestion(ctx.db, open.id),
+    servicesOf(ctx, 'portal', lang),
   ])
   // (1.20.0, DS-89, BA-89) The oldest waiting question, of the open record only.
   let question: PortalHomeVM['question'] = null
@@ -190,6 +194,9 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
       nextStep,
       satisfaction,
       latestShared,
+      // (cr-11, Q9, R98) The only count of a patient's cards is the questions waiting.
+      cards: cardsFor('patient', { messages: waiting?.n ?? 0 }),
+      switches: services.switches,
     }),
   )
 }
@@ -343,6 +350,9 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
           first_name: d.first,
           last_name: d.last,
           name_key: nameKey(`${d.first}${d.last}`),
+          first_name_en: d.firstEn,
+          last_name_en: d.lastEn,
+          name_key_en: nameKey(`${d.firstEn}${d.lastEn}`),
           father_name: '',
           national_code: null,
           passport_no: null,
@@ -357,6 +367,8 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
           address: '',
           postal_code: '',
           em_name: '',
+          em_first: '',
+          em_last: '',
           em_rel: '',
           em_tel: null,
           insurer: '',
@@ -383,6 +395,8 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
             by: login,
             actingAdmin,
           }),
+          // (cr-11-T4, Q13 a) A login adding itself: its email goes on the new record.
+          ...(d.rel === 'self' ? selfLinkEmailStatements(ctx, login, { number }) : []),
           audit(ctx, 'patient_create', { patient: { number } }),
           audit(ctx, 'link_add', { patient: { number }, login }),
           noticeFor(ctx, 'person_added'),

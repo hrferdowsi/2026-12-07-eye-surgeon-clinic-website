@@ -14,6 +14,7 @@ import { adminDict } from '../src/i18n/admin.js'
 import { admin2Dict } from '../src/i18n/admin-2.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { notesDict } from '../src/i18n/notes.js'
+import { homeDict } from '../src/i18n/home.js'
 import { patientDict } from '../src/i18n/patient.js'
 import { staffDict } from '../src/i18n/staff.js'
 import { visitsDict } from '../src/i18n/visits.js'
@@ -139,8 +140,8 @@ describe('bug cr-8-audience-1-p2-2 (1.20.0 StaffAdminRequestsVM.subject): a refu
         expect(form, `${lang}/${id}`).toContain('raise__subject')
         const t = text(form)
         expect(t).toContain(`${PORTAL_NAMES.mother.first} ${PORTAL_NAMES.mother.last}`)
-        // the patient number, grouped, in the page's digits
-        expect(form).toMatch(/<bdi dir="ltr">[0-9۰-۹ ]{7,8}<\/bdi>/)
+        // the patient number, one run, in the page's digits
+        expect(form).toMatch(/<bdi class="code" dir="ltr">[0-9۰-۹]{7}<\/bdi>/)
       }
   })
   it('a general request names no record', () => {
@@ -313,7 +314,7 @@ describe('bug cr-8-audience-2-p1-6 (DS-66; patient.fa.html#book-time): the porta
 
 /** The patient sections bar: the link to the record section. */
 const recordTab = (html: string) =>
-  /<nav class="tabs tabs--wrap"[^>]*>[\s\S]*?<\/nav>/
+  /<nav class="tabs"[^>]*>[\s\S]*?<\/nav>/
     .exec(html)?.[0]
     .match(/<a\b[^>]*\/portal\/record\/"[\s\S]*?<\/a>/)?.[0] ?? ''
 describe('DS-89, BA-70, BA-89 (bug cr-8-sit9-mobile-4 item 3; P2, P14): the waiting question', () => {
@@ -368,7 +369,7 @@ describe('DS-89, BA-70, BA-89 (bug cr-8-sit9-mobile-4 item 3; P2, P14): the wait
     for (const lang of LANGS) {
       const m = page(lang, 'portal-patient-home-surgery')
       expect(m).not.toContain('pcard--key')
-      expect(text(m)).toContain(patientDict(lang).noQuestions)
+      expect(text(m)).toContain(homeDict(lang).patient.messages.none)
       const all = pages.get(`${lang}/portal-patient-home-questions`) ?? ''
       expect(/<title>[^<]*<\/title>/.exec(all)?.[0]).not.toContain('QSTART')
       expect(all).not.toMatch(/(href|action)="[^"]*QSTART/)
@@ -512,7 +513,7 @@ describe('bug cr-8-audience-1-p1-2 (design-spec "Row buttons", "Who sees which c
     for (const lang of LANGS) {
       const m = page(lang, 'portal-staff-visits')
       const w = visitsDict(lang).payment
-      const rows = m.match(/<li class="row[^"]*">[\s\S]*?<\/li>/g) ?? []
+      const rows = m.match(/<li class="visit"[^>]*>[\s\S]*?<\/li>/g) ?? []
       const pays = rows.filter((r) => /\/visits\/#pay-\d+"/.test(r))
       expect(pays).toHaveLength(3)
       for (const r of pays)
@@ -626,7 +627,7 @@ describe('bug cr-8-accessibility-p2-1 (Keyboard order): a send that keeps the pa
   it('the one-shot notice is the #done target, focusable, with role="status"', () => {
     for (const lang of LANGS)
       expect(page(lang, 'portal-patient-home-added')).toMatch(
-        /<p class="notice" role="status" id="done" tabindex="-1">/,
+        /<p class="notice notice--ok" role="status" id="done" tabindex="-1">/,
       )
   })
 })

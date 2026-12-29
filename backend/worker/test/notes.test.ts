@@ -282,8 +282,7 @@ describe('cr-8-T26: edits, versions and withdrawal (R75, BA-68)', () => {
     const pid = await record(admin)
     expect(
       (
-        await admin.post('/staff/admin/act/', {
-          login: String(assistant.loginId),
+        await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, {
           reason: 'Checking the desk notes',
         })
       ).statusCode,

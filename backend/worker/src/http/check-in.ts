@@ -6,11 +6,13 @@
 // with 403. (cr-8-T17b) A booking moves to another doctor (`visits.check_in`), and each 409 names
 // its problem on the day page (openapi 1.9.0). Every change is one guarded UPDATE with its audit
 // line in the same batch, written only when the update changed the row.
+import { nameValues } from './person-values.js'
 import { instantAt } from '@clinic/backend/pure'
 import {
   nameKey,
   one,
   parseId,
+  patientSearchForm,
   portalPaths,
   tehranDate,
   type CoreLang,
@@ -26,6 +28,7 @@ import {
   linkOnlyStatement,
   moveStatement,
   referralFromBookingStatement,
+  consentFromBookingStatement,
   patientById,
   searchPatients,
   visitStateStatement,
@@ -36,19 +39,26 @@ import {
 import {
   calendarOf,
   checkInProblem,
-  gridFor,
+  gridOn,
   moveProblem,
   portalRows,
   stateProblem,
   type PortalBookingRow,
 } from '../diary/index.js'
-import { rowVM } from '../records/index.js'
+import { rowVM, searchRowVM } from '../records/index.js'
 import { newRecord, newRecordPage } from './patients.js'
-import { forbiddenIn, LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
+import {
+  forbiddenIn,
+  LANGS,
+  noticeFor,
+  notFoundIn,
+  searchAllowed,
+  sessionOf,
+} from './portal-staff.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
-import { dayPage } from './staff-day.js'
+import { dayPage, lookupOf } from './staff-day.js'
 import { getRedirect, idOf, onlyMethods } from './staff-kit.js'
 
 const STATES: readonly VisitStateValue[] = ['in_exam', 'seen', 'no_show', 'booked']
@@ -75,7 +85,7 @@ function backOf(lang: CoreLang, body: Readonly<Record<string, unknown>>, b: Book
 }
 
 async function rowOf(ctx: Ctx, lang: CoreLang, b: BookingRow): Promise<PortalBookingRow> {
-  const [row] = await portalRows(ctx.db, ctx.config, lang, [b])
+  const [row] = await portalRows(ctx.db, ctx.config, lang, [b], sessionOf(ctx).role)
   if (row === undefined) throw new Error('portalRows: no row')
   return row
 }
@@ -104,7 +114,7 @@ async function linkPage(
   extra: {
     results?: PatientRowVM[] | null
     values?: FormValues
-    problem?: 'already_linked' | 'not_booked' | null
+    problem?: 'already_linked' | 'not_booked' | 'search_limited' | null
   } = {},
 ): Promise<Response> {
   const [chrome, booking, likely] = await Promise.all([
@@ -125,14 +135,15 @@ async function linkPage(
   )
 }
 
-/** The new-record form at the desk: name split at the last space, the booking's phone (R70),
+/** The new-record form at the desk: the booking's split name (else split at the last space), the booking's phone (R70),
  *  the new-account choice, and its referral (cr-8-T29-regression-4, R92). */
 function prefill(b: BookingRow): FormValues {
-  const name = b.name.trim()
-  const at = name.lastIndexOf(' ')
+  const person = nameValues(b)
   const values: FormValues = {
-    first: at === -1 ? name : name.slice(0, at),
-    last: at === -1 ? '' : name.slice(at + 1),
+    first: person.first,
+    last: person.last,
+    first_en: person.first_en,
+    last_en: person.last_en,
     tel: b.phone,
     // (1.19.0, bug cr-8-audience-1-p1-1, design F14) "make a new account" is chosen.
     login: 'new',
@@ -195,15 +206,18 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (b === null) return notFoundIn(ctx, lang)
       const patientText = one(body, 'patient')
       if (patientText === '') {
-        // Without `patient`: search again (R62's rules on `q`; at most 50, P15).
-        const q = one(body, 'q').trim().slice(0, 80)
+        // Without `patient`: search again, `q` read as /staff/find/ reads it (cr-11-T78); at
+        // most 50 (P15). A search of fewer than two characters finds nothing and is not counted.
+        const values = { q: one(body, 'q').trim().slice(0, 80) }
+        const form = patientSearchForm(body)
+        if (!form.ok) return linkPage(ctx, lang, b, 200, { results: [], values })
+        if (!(await searchAllowed(ctx))) {
+          return linkPage(ctx, lang, b, 429, { values, problem: 'search_limited' })
+        }
+        const lookup = lookupOf(form.data.query)
         const results =
-          q.length < 2
-            ? []
-            : (await searchPatients(ctx.db, { by: 'name', key: nameKey(q) }, false, 50)).map((p) =>
-                rowVM(p),
-              )
-        return linkPage(ctx, lang, b, 200, { results, values: { q } })
+          lookup === null ? [] : (await searchPatients(ctx.db, lookup, false, 50)).map(searchRowVM)
+        return linkPage(ctx, lang, b, 200, { results, values })
       }
       const patientId = parseId(patientText)
       const p = patientId === null ? null : await patientById(ctx.db, patientId)
@@ -219,6 +233,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         audit(ctx, 'visit_link', { patient: p.id, afterChange: true }),
         // (cr-8-T29-regression-4, R92) The record keeps the booking's referral when it has none.
         referralFromBookingStatement(ctx.db, b.id, p.id),
+        consentFromBookingStatement(ctx.db, b.id, p.id),
       ])
       if (changed?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b
@@ -263,7 +278,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         const problem = b.status !== 'booked' ? 'not_booked' : 'already_linked'
         return linkPage(ctx, lang, b, 409, { problem })
       }
-      return newRecord(ctx, lang, body, await deskBooking(ctx, b))
+      return newRecord(ctx, lang, body, await deskBooking(ctx, b), prefill(b))
     },
     'patients.create',
   )
@@ -323,7 +338,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         await noticeFor(ctx, 'saved').run()
         return seeOther(backOf(lang, body, b))
       }
-      const onGrid = gridFor(cal.hours, day).includes(b.starts_at)
+      const onGrid = (await gridOn(ctx.db, cal, day)).includes(b.starts_at)
       let changed: number
       try {
         const [result] = await ctx.db.batch([

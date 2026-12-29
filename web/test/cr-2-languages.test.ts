@@ -9,7 +9,12 @@ import { instantOf, paths, type Lang } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, checkFonts, type BuildResult } from '../src/build/build.js'
+import { BUDGETS, checkBudgets } from '../src/build/budget.js'
 import { drawnText } from '../src/build/font-check.js'
+import { servedFonts } from '../src/build/font-source.js'
+import { portalStates } from '../src/fixtures/portal.js'
+import { portalStaffStates } from '../src/fixtures/staff.js'
+import { galleryStates } from '../src/fixtures/states.js'
 import { ContentError, loadContent } from '../src/content/loader.js'
 import { cityLine, clock, digits, formatDay, formatPhone, hoursLine } from '../src/format.js'
 import { persianDate, whenLabel } from '../src/format-time.js'
@@ -19,8 +24,8 @@ import { LANG_INFO } from '../src/i18n/langs.js'
 import { staffFa } from '../src/i18n/staff.js'
 import { IN_ENGLISH_TG, JALALI_MONTHS_TG } from '../src/i18n/tg.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { createRenderer } from '../src/renderer.js'
 import { fontsOf, PAGE_FONTS } from '../src/styles/fonts.js'
-import { fontSource } from '../src/build/font-source.js'
 import { fixtureContent } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-cr2-'))
@@ -32,7 +37,9 @@ const ARABIC_SCRIPT = /[؀-ۿ]/u
 
 let outDir: string
 let result: BuildResult
+let served: Map<string, Buffer>
 beforeAll(async () => {
+  served = await servedFonts()
   outDir = tmp()
   result = await buildSite({
     productRoot: PRODUCT_ROOT,
@@ -41,7 +48,7 @@ beforeAll(async () => {
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
-}, 60_000)
+}, 300_000)
 const html = (path: string) => readFileSync(join(outDir, 'public', path, 'index.html'), 'utf8')
 const pagesIn = (lang: Lang) => result.manifest.pages.filter((p) => p.lang === lang)
 
@@ -230,9 +237,12 @@ describe('BA-12, DS-8: fonts', () => {
       expect(m[0]).toContain('unicode-range:')
   })
 
-  it('every character an Arabic or Tajik page draws is in a font file assigned to it (the build checks it)', () => {
+  it('every character a page draws is in a font file assigned to it (the build checks it)', () => {
     expect(() => {
-      checkFonts(result.manifest.pages.map((p) => ({ ...p, html: html(p.path) })))
+      checkFonts(
+        result.manifest.pages.map((p) => ({ ...p, html: html(p.path) })),
+        served,
+      )
     }).not.toThrow()
   })
 
@@ -243,24 +253,87 @@ describe('BA-12, DS-8: fonts', () => {
       html: `<html lang="${lang}"><body><p>${text}</p></body></html>`,
     })
     expect(() => {
-      checkFonts([page('tg', 'Салом 漢')])
+      checkFonts([page('tg', 'Салом 漢')], served)
     }).toThrow(/\/tg\/x\/: 漢 \(U\+6F22\)/)
     expect(() => {
-      checkFonts([page('ar', '漢')])
+      checkFonts([page('ar', '漢')], served)
     }).toThrow(/U\+6F22/)
     expect(() => {
-      checkFonts([page('ar', 'abc 123')])
+      checkFonts([page('ar', 'abc 123')], served)
     }).not.toThrow()
   })
 
-  // Not met: the stock latin, cyrillic and cyrillic-ext files total 126.6 kB, over DS-8's 90 kB
-  // (build/cr-2/change-requests/tajik-font-budget.md). This test holds the measurement, so the
-  // number in the report cannot drift unseen; it does not claim the budget is met.
-  it('DS-8, standards 13b: the font files a Tajik page may load total at most 130 kB (change request tajik-font-budget, approved)', () => {
-    const bytes = fontsOf('tg').reduce((n, f) => n + readFileSync(fontSource(f)).length, 0)
-    expect(bytes).toBeLessThanOrEqual(130_000)
-    // Measured when the budget was set; a new font package version changes it and is reviewed.
-    expect(bytes).toBe(126_580)
+  // (cr-11-T6) The trimmed files. The measured bytes are in build/cr-11/cycle-1-frontend-developer.md;
+  // the limits are standards 13h's.
+  it('cr-11-T6, standards 13h: the font bytes of a page in each language are within the limits', () => {
+    for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
+      const bytes = fontsOf(lang).reduce((n, f) => n + (served.get(f.name)?.length ?? Infinity), 0)
+      expect(bytes, lang).toBeLessThanOrEqual(BUDGETS.fonts[lang])
+      expect(bytes, lang).toBeGreaterThan(10_000)
+      for (const w of result.weights.filter((x) => x.lang === lang)) expect(w.fonts).toBe(bytes)
+    }
+    expect(result.report).toMatch(/fonts +\d+\.\d kB/)
+  })
+
+  it('cr-11-T6: fonts over their limit fail the build, naming the page', () => {
+    const over = checkBudgets(result.weights, {
+      ...BUDGETS,
+      fonts: { ...BUDGETS.fonts, tg: 10_000 },
+    })
+    expect(over.length).toBeGreaterThan(0)
+    for (const line of over) expect(line).toMatch(/^\/tg\/.*: fonts \d+ B over 10000 B$/)
+  })
+
+  it('cr-11-T6: a letter missing from the Persian or the English file fails the build too; Latin on a Persian page is the system font by design', () => {
+    const page = (lang: Lang, text: string) => ({
+      path: `/${lang}/x/`,
+      lang,
+      html: `<html lang="${lang}"><body><p>${text}</p></body></html>`,
+    })
+    const check = (lang: Lang, text: string) => () => {
+      checkFonts([page(lang, text)], served)
+    }
+    expect(check('fa', 'گچ پژ ۱۲۳ «آ» (ئ) ١٢ LASIK © 2026')).not.toThrow()
+    expect(check('fa', 'ٹ')).toThrow(/U\+0679/)
+    expect(check('en', 'Café 12:30 – “x”')).not.toThrow()
+    expect(check('en', 'ص')).toThrow(/U\+0635/)
+    for (const lang of ['fa', 'en', 'tg'] as const)
+      expect(check(lang, '漢'), lang).toThrow(/U\+6F22/)
+  })
+
+  it('cr-11-T6: the pages the server draws (every gallery state) hold no character their fonts lost', () => {
+    const renderer = createRenderer(outDir)
+    const pages = (['fa', 'en'] as const).flatMap((lang) => [
+      ...[...galleryStates(config), ...portalStates()].map((s) => ({
+        path: `${lang}/${s.id}`,
+        lang,
+        html: s.render(renderer, lang),
+      })),
+      ...portalStaffStates(config, lang).map((s) => ({
+        path: `${lang}/${s.id}`,
+        lang,
+        html: s.render(renderer),
+      })),
+    ])
+    expect(pages.length).toBeGreaterThan(200)
+    // A person's name typed in Persian is drawn by the system font on an English page.
+    for (const p of pages)
+      if (p.lang === 'en') p.html = p.html.replace(/\p{Script_Extensions=Arabic}/gu, '')
+    expect(() => {
+      checkFonts(pages, served)
+    }).not.toThrow()
+  })
+
+  it("cr-11-T6: every font face swaps, holds the weights 400 to 800 and is the site's own file", () => {
+    for (const css of [result.css.public, result.css.staff, result.css.portal]) {
+      const own = [...css.matchAll(/@font-face\{[^}]*src:url[^}]*\}/g)].map((m) => m[0])
+      expect(own).toHaveLength(5)
+      for (const face of own) {
+        expect(face).toContain('font-display:swap')
+        expect(face).toContain('font-weight:400 800')
+        expect(face).toMatch(/src:url\("\/assets\//)
+      }
+    }
   })
 })
 

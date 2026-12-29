@@ -40,7 +40,8 @@ export const FIXED_PARTS = [
   'risks',
 ] as const
 export type FixedPart = (typeof FIXED_PARTS)[number]
-export const PAGE_KINDS = ['questions', 'privacy', 'abroad'] as const
+/** (cr-11-36) `other-cities`: patients from other cities in Iran, Persian and English only. */
+export const PAGE_KINDS = ['questions', 'privacy', 'abroad', 'other-cities'] as const
 export type PageKind = (typeof PAGE_KINDS)[number]
 
 interface Doc extends FrontMatter {
@@ -71,6 +72,9 @@ export interface Content {
 }
 
 export class ContentError extends Error {}
+
+/** (cr-11-T29) Two pages a content link names by these words; no topic may take them. */
+const RESERVED_TOPICS: readonly string[] = ['request', 'other-cities']
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 // U+064A (Arabic yeh) and U+0643 (Arabic kaf): Persian text uses U+06CC and U+06A9 (R2).
@@ -176,6 +180,16 @@ export function loadContent(contentDir: string, config: SiteConfig): Record<Lang
         source.split('\n').forEach((l, n) => {
           if (rule.wrong.test(l)) problems.push(`${name}: line ${String(n + 1)}: ${rule.message}`)
         })
+      // (cr-11-T85, cr-11-49, BA-121) No Persian page tells of his practice in Dushanbe. The guard is
+      // for content files; the Persian about page names the city from the configuration.
+      if (lang === 'fa')
+        source.split('\n').forEach((l, n) => {
+          const found = /\{\{\s*dushanbe_\w*\s*\}\}|\{#dushanbe\}|#dushanbe\b/.exec(l)
+          if (found !== null)
+            problems.push(
+              `${name}: line ${String(n + 1)}: ${found[0]}: the Persian pages do not tell of Dushanbe (BA-121)`,
+            )
+        })
       const { fm, body, problems: fmProblems } = splitFile(source, where.kind)
       const parsed = parseBody(body)
       const own = [...fmProblems, ...parsed.problems]
@@ -201,6 +215,8 @@ export function loadContent(contentDir: string, config: SiteConfig): Record<Lang
         } else if (where.kind === 'topic') {
           if (!areaIds.includes(where.area ?? ''))
             own.push(`topics/${where.area ?? ''}: not an area in the configuration`)
+          if (RESERVED_TOPICS.includes(where.slug))
+            own.push(`topic "${where.slug}" is a reserved name: the site has a page of that name`)
           checkFixedParts(rest, own)
           content.topics.push({ ...doc, blocks: rest, intro: first.c, area: where.area ?? '' })
         } else content.articles.push({ ...doc, blocks: rest, intro: first.c })
@@ -259,7 +275,8 @@ export function sitePaths(content: Content): Set<string> {
     '/office/',
     '/booking/',
     '/check/',
-    ...(isCoreLang(content.lang) ? ['/articles/'] : []),
+    // (cr-11-T19) "Request a call": Persian and English only, as the articles
+    ...(isCoreLang(content.lang) ? ['/articles/', '/request/'] : []),
   ]
   return new Set([
     ...fixed,

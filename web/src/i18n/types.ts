@@ -1,16 +1,49 @@
 // The typed dictionary (standards section 5; criterion 1): every interface string a visitor reads.
 // A key missing in one language fails the type check. Facts (names, numbers, addresses) are not
 // here: they come from SiteConfig and are passed in where a sentence holds one.
-import type { Weekday } from '@clinic/shared/core'
+import type { Lang, Weekday } from '@clinic/shared/core'
 import type { FormsDict, KeyFormsDict } from './forms-types.js'
 import type { KeyReadingDict, ReadingDict } from './reading.js'
 
-/** The office page's two building photographs (cr-2-4c, DS-15), by their configured slot. */
-export type BuildingSlot = 'slot_3' | 'slot_4'
+/** (cr-4-T15, R15b, DS-39, DS-40) His practice in Dushanbe: content/messages.md, "His practice in
+ *  Dushanbe (cr-4-8)", and the design's drafted label (design spec, "(cr-4) Words this design
+ *  needs"). `callLine` is the sentence around the place's number: the text before it and after
+ *  it. `sayName` is the label before his name in Tajik letters; null on the Tajik page, whose
+ *  sentence already names him so. (cr-11-T85) Not in Persian: the Persian page has no such part. */
+export interface DushanbeWords {
+  heading: string
+  lead: string
+  button: string
+  map: string
+  callLine: (place: string) => [before: string, after: string]
+  sayName: string | null
+  photoAlt: string
+}
+
+/** (cr-11-T85, R15b, BA-121) The languages whose pages tell of his practice in Dushanbe. */
+export type DushanbeLang = Exclude<Lang, 'fa'>
 
 export interface Dict {
   dir: 'rtl' | 'ltr'
   listSep: string
+  /** (cr-11-T18, cr-11-61; MK-85) "Can't find a time that suits you?": the question, then the ways;
+   *  `callOnly` where the second way is not offered; `go` is the second action. */
+  cant: {
+    ask: string
+    ways: string
+    callOnly: string
+    optometrist: string
+    call: string
+    hours: string
+    go: string
+  }
+  /** (cr-11-T122; content/messages.md, "Online services switched off", A) While online booking is off
+   *  in the page's language: the home card's heading, and the sentence without its last mark: a
+   *  full stop, or a colon where the number follows. */
+  bookingOff: { heading: string; text: string }
+  /** (cr-11-T117; content/messages.md, "The first word of a message") Read by a screen reader
+   *  before the message, never seen. */
+  messageKind: Record<'information' | 'success' | 'warning' | 'error', string>
   and: string
   skip: string
   siteSections: string
@@ -18,24 +51,12 @@ export interface Dict {
   call: string
   book: string
   callAndBook: string
+  /** (cr-11-T121, DS-174) The line after the languages: with the script a choice is remembered. */
+  langKept: string
   /** (cr-4-7, DS-33) The note on a home page whose language was taken from the browser, and its
    *  close button's accessible name (content/messages.md, "First language (cr-4-7)"; the button's
    *  words are the design's drafts, changes/cr-4/designer.md). Persian never shows it: null. */
   autoNote: { text: string; keep: string } | null
-  /** (cr-4-T15, R15b, DS-39, DS-40) His practice in Dushanbe: content/messages.md, "His practice in
-   *  Dushanbe (cr-4-8)", and the design's drafted label (design spec, "(cr-4) Words this design
-   *  needs"). `callLine` is the sentence around the place's number: the text before it and after
-   *  it. `sayName` is the label before his name in Tajik letters; null on the Tajik page, whose
-   *  sentence already names him so. */
-  dushanbe: {
-    heading: string
-    lead: string
-    button: string
-    map: string
-    callLine: (place: string) => [before: string, after: string]
-    sayName: string | null
-    photoAlt: string
-  }
   officeLabel: string
   /** (cr-2) The label after a date and time (R3): "Tehran time". */
   tehranTime: string
@@ -64,8 +85,8 @@ export interface Dict {
     areasHeading: string
     bookHeading: string
     bookLead: string
-    requestLine: string
-    requestButton: string
+    /** (cr-11-T84; MK-74) Before the hours line of the booking card. */
+    bookHours: string
     aboutHeading: string
     theatreAlt: (name: string) => string
     /** Empty where the page does not show other spellings (Persian). */
@@ -102,9 +123,6 @@ export interface Dict {
       linkedin: { text: string; name: string }
     }
   }
-  /** Alternative text (from the doctor's name where it names him) and caption of each building
-   *  photograph (content/messages.md, cr-2). */
-  building: Record<BuildingSlot, { alt: (name: string) => string; caption: string }>
   /** (cr-5-T3, MK-31, DS-46) The examination photograph on the about page: its alternative text,
    *  naming the doctor, and its visible caption (content/messages.md, "Change request cr-5"). */
   photo: { exam: { alt: (name: string) => string; caption: string } }
@@ -119,7 +137,7 @@ export interface Dict {
  *  test page; R43, manager decision 5). `dict(lang)` gives this; `coreDict(lang)` the whole. */
 export type KeyDict = Omit<Dict, 'testPage' | 'nav' | 'home' | 'reading' | 'forms'> & {
   nav: Omit<Dict['nav'], 'articles' | 'articlesMenu'>
-  home: Omit<Dict['home'], 'requestLine' | 'requestButton' | 'readHeading' | 'allArticles'>
+  home: Omit<Dict['home'], 'readHeading' | 'allArticles'>
   reading: KeyReadingDict
   forms: KeyFormsDict
 }
@@ -129,7 +147,8 @@ export interface PageText {
   about: (name: string, role: string) => string
   office: (name: string) => string
   homeDescription: (name: string, role: string) => string
-  aboutDescription: (name: string) => string
+  /** (cr-11-71, MK-97) `years`: his years in medicine, in the page's digits. */
+  aboutDescription: (name: string, years: string) => string
   officeDescription: (name: string) => string
   clinicName: (name: string) => string
 }

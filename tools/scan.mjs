@@ -1,13 +1,18 @@
 #!/usr/bin/env node
-// Repository scans (standards section 12). Usage: node tools/scan.mjs [root]
+// Repository scans (standards sections 12 and 13h). Usage: node tools/scan.mjs [--built] [root]
 // Exits 1 and prints one line per finding. Part of `npm test`; the tech lead runs it in every review.
+// `--built` (run by `npm test` after the builds) requires out/public and out/preview, the built
+// pages, and also checks that no allowance for a built page has gone stale.
+// design/ and content/ beside product/ are outside the root and are not read.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
 import ts from 'typescript'
 import { parse } from 'yaml'
 
-const root = process.argv[2] ?? process.cwd()
+const args = process.argv.slice(2)
+const builtRun = args.includes('--built')
+const root = args.find((a) => !a.startsWith('--')) ?? process.cwd()
 const SKIP_DIRS = new Set([
   'node_modules',
   '.git',
@@ -24,6 +29,7 @@ const TEXT = new Set([
   '.mjs',
   '.cjs',
   '.json',
+  '.jsonc',
   '.md',
   '.yaml',
   '.yml',
@@ -33,6 +39,7 @@ const TEXT = new Set([
   '.xml',
   '.sql',
   '.svg',
+  '.toml',
   '.ics',
   '',
 ])
@@ -52,8 +59,35 @@ function walk(dir) {
 const rel = (path) => relative(root, path).split(sep).join('/')
 const isTest = (p) => /(^|\/)(test|e2e)\//.test(p) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(p)
 const isCode = (p) => /\.(ts|tsx|js|mjs|cjs)$/.test(p)
-const isSelf = (p) => p === 'tools/scan.mjs'
+// The scan and its allowance spell the refused words out.
+const ALLOWANCE = 'tools/scan-allowance.yaml'
+const isSelf = (p) => p === 'tools/scan.mjs' || p === ALLOWANCE
 const report = (file, what) => findings.push(`${file}: ${what}`)
+
+// Today's findings that a named task removes (tools/scan-allowance.yaml). One entry covers one
+// finding in a source file, or one kind of finding in the built pages (`file: out/`). An entry
+// that matches nothing is itself a finding, so the list cannot go stale.
+const allowance = existsSync(join(root, ALLOWANCE))
+  ? (parse(readFileSync(join(root, ALLOWANCE), 'utf8')) ?? [])
+  : []
+const used = new Set()
+function allowed(rule, file, match) {
+  const where = file.startsWith('out/') ? 'out/' : file
+  const i = allowance.findIndex(
+    (e, n) =>
+      e.rule === rule &&
+      e.file === where &&
+      e.match === match &&
+      (where === 'out/' || !used.has(n)),
+  )
+  if (i < 0) return false
+  used.add(i)
+  return true
+}
+/** A finding the allowance may cover. */
+const listed = (rule, file, match, what) => {
+  if (!allowed(rule, file, match)) report(file, `${what}: ${match}`)
+}
 
 // Allowed origins: every URL in the configuration, the site's own, schema.org, SVG namespaces.
 function allowedOrigins() {
@@ -158,6 +192,165 @@ const APPEND_ONLY_SCHEMA = new RegExp(
   'i',
 )
 
+// cr-11 (D51): migration 0016 may replace the trigger that refuses every delete of an earlier
+// version by one that refuses it unless the record was erased in full, and one statement in the
+// Worker's erasure code may delete from `entry_version`. Nothing else is excepted.
+const ERASURE_MIGRATION = 'backend/worker/migrations/0016_erasure.sql'
+const ERASURE_CODE = 'backend/worker/src/db/erase.ts'
+function withoutErasureException(file, text) {
+  if (file === ERASURE_MIGRATION) {
+    const replaced =
+      /\bcreate\s+trigger\s+entry_version_no_delete\s+before\s+delete\s+on\s+entry_version\b(?:(?!\bbegin\b)[\s\S])*?\bwhen\b(?:(?!\bbegin\b)[\s\S])*?\bpatient_erasure\b/i
+    return replaced.test(text)
+      ? text.replace(/\bdrop\s+trigger\s+(?:if\s+exists\s+)?entry_version_no_delete\b/i, '')
+      : text
+  }
+  if (file === ERASURE_CODE) return text.replace(/\bdelete\s+from\s+entry_version\b/i, '')
+  return text
+}
+
+// R22a, cr-11: the one address of another origin a page may link to besides the configured ones.
+const CALENDAR_LINK = 'https://calendar.google.com/calendar/render'
+
+// cr-11-T11, codes (BA-94, architecture 3.10): a reference, a number or a one-time password is one
+// run in the text. In the sources: two slices of one value joined by a separator, or a split
+// into groups joined again. In the built pages: a separator inside an element that shows a code.
+const GROUPED_SLICES =
+  /\$\{(\w+(?:\.\w+)*)\.slice\(0, *(\d+)\)\}(?:\\u[0-9a-fA-F]{4}|&nbsp;|[\s\u00a0\u2009\u202f\u200c.\u00b7\u2013-])+\$\{\1\.slice\(\2\)\}/g
+const GROUPED_MATCH =
+  /\.match\(\/(?:\.|\\d|\[[^\]]*\])\{\d+(?:,\d*)?\}\/g\)[^\n]*?\.join\(\s*(['"`])[^'"`]+\1\s*\)/g
+const CODE_ELEMENT = /<([a-z][a-z0-9]*)\b([^>]*)>/gi
+const SEPARATED = /[\p{L}\p{N}](?:\s|&nbsp;|[\u200c.\u00b7\u2013-])+[\p{L}\p{N}]/u
+const isCodeElement = (attrs) =>
+  /\sdata-otp(?=[\s=]|$)/.test(attrs) ||
+  (/\sclass="([^"]*)"/.exec(attrs)?.[1].split(/\s+/) ?? []).some((c) => c === 'ref' || c === 'code')
+function separatedCodes(html) {
+  const found = []
+  for (const m of html.matchAll(CODE_ELEMENT)) {
+    const [whole, tag, attrs] = m
+    const copy = /\sdata-copy="([^"]*)"/.exec(attrs)?.[1]
+    if (copy !== undefined && SEPARATED.test(copy)) found.push('data-copy')
+    if (!isCodeElement(attrs)) continue
+    const from = m.index + whole.length
+    const inner = html.slice(from, html.indexOf(`</${tag}>`, from)).replace(/<[^>]*>/g, '')
+    if (SEPARATED.test(inner.trim()))
+      found.push(/\sdata-otp(?=[\s=]|$)/.test(attrs) ? 'data-otp' : 'code element')
+  }
+  return found
+}
+
+// cr-11-T11, retired names: MK-54 (sign-in) and MK-57 (no "dashboard" or "portal" on a screen).
+const RETIRED_NAMES = [
+  /ورود بیماران/u,
+  /patient sign-in/i,
+  /دخول المرضى/u,
+  /Воридшавии беморон/iu,
+  /(?<![\p{L}])dashboard(?![\p{L}])/iu,
+  /(?<![\p{L}])portal(?![\p{L}])/iu,
+  /داشبورد/u,
+  /پرتال/u,
+  /(?<![\p{L}])پنل(?![\p{L}])/u,
+]
+// A dictionary's addresses and identifiers are not words on a screen.
+const NOT_SHOWN = /^(?:\/\S*|[a-z0-9_.:-]+)$/
+
+// cr-11-T11, one word for the place (brand.md, section 2; MK-68): the same list as the job's
+// content/check-content.py. The Dushanbe hospital's configured name is excepted, and so is the
+// machine type `MedicalClinic` ("@type" is not read).
+const PLACE_WORDS = new RegExp(
+  'کلینیک|درمانگاه|دفتر (?:دکتر|پزشک)|كلينك|كلينيك|مستوصف|مجمع طبي|مكتب (?:الدكتور|الطبيب)' +
+    String.raw`|\b(?:poly)?clinics?\b|\bmedical cent(?:re|er)\b|\bconsulting rooms?\b|\b(?:his|the doctor's) (?:practice|surgery)\b` +
+    '|клиник|дармонгоҳ|матаб',
+  'giu',
+)
+function hospitalNames() {
+  const path = join(root, 'config', 'site.yaml')
+  if (!existsSync(path)) return []
+  return Object.values(parse(readFileSync(path, 'utf8'))?.dushanbe?.place?.value ?? {})
+}
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
+const decode = (s) =>
+  s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (whole, e) => {
+    if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? whole
+    return String.fromCodePoint(Number(e[1].toLowerCase() === 'x' ? `0${e.slice(1)}` : e.slice(1)))
+  })
+
+/** The words of a built page a person or a search engine reads: text, title, descriptions,
+ *  alternative texts and labels, and the strings of the structured data. */
+function pageWords(html) {
+  const words = []
+  const structured = (node) => {
+    if (typeof node === 'string') words.push(node)
+    else if (node && typeof node === 'object')
+      for (const [key, value] of Object.entries(node)) if (key !== '@type') structured(value)
+  }
+  for (const [, json] of html.matchAll(
+    /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
+  )) {
+    try {
+      structured(JSON.parse(json))
+    } catch {
+      words.push(json)
+    }
+  }
+  const body = html.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1>/g, ' ')
+  for (const [, value] of body.matchAll(
+    /\s(?:alt|title|content|placeholder|aria-label)="([^"]*)"/g,
+  ))
+    words.push(value)
+  words.push(body.replace(/<[^>]+>/g, ' '))
+  return words.map((w) => decode(w).replace(/\s+/g, ' ').trim()).filter(Boolean)
+}
+
+// cr-11-T11, right to left (standards 13h): the styles use logical properties. Every physical
+// left or right in web/src/styles stands in the allowance, one entry for each.
+const PHYSICAL_PROPERTY =
+  /^(?:(?:scroll-)?(?:margin|padding)-(?:left|right)|border-(?:left|right)(?:-[a-z]+)?|border-(?:top|bottom)-(?:left|right)-radius|left|right)$/
+const FOUR_SIDES = /^(?:(?:scroll-)?(?:margin|padding)|inset|border-(?:width|style|color))$/
+const sides = (value) =>
+  value.replace(/\s*!important$/, '').match(/(?:[^\s()]|\([^()]*(?:\([^()]*\))?[^()]*\))+/g) ?? []
+function isPhysical(property, value) {
+  if (PHYSICAL_PROPERTY.test(property)) return true
+  if (property.startsWith('--')) return false
+  if (/(?<![\w-])(?:left|right)(?![\w-])/.test(value.replace(/(['"]).*?\1|url\([^)]*\)/g, '')))
+    return true
+  const parts = sides(value)
+  if (FOUR_SIDES.test(property)) return parts.length === 4 && parts[1] !== parts[3]
+  // Corners in the order top left, top right, bottom right, bottom left: mirrored corners differ.
+  if (property === 'border-radius' && !value.includes('/')) {
+    const [a, b = a, c = a, d = b] = parts
+    return a !== b || c !== d
+  }
+  return false
+}
+/** Each physical declaration as "selector { property: value }", at-rules included. */
+function physicalCss(css) {
+  const out = []
+  const stack = []
+  const tidy = (s) => s.replace(/\s+/g, ' ').trim()
+  let piece = ''
+  const declaration = () => {
+    const colon = piece.indexOf(':')
+    const property = tidy(piece.slice(0, colon)).toLowerCase()
+    const value = tidy(piece.slice(colon + 1))
+    if (colon > 0 && isPhysical(property, value))
+      out.push(`${stack.join(' ')} { ${property}: ${value} }`)
+    piece = ''
+  }
+  for (const c of css.replace(/\/\*[\s\S]*?\*\//g, ' ')) {
+    if (c === '{') {
+      stack.push(tidy(piece))
+      piece = ''
+    } else if (c === '}') {
+      declaration()
+      stack.pop()
+    } else if (c === ';') declaration()
+    else piece += c
+  }
+  return out
+}
+
 // cr-8-T9 (MK-35; content/messages.md, "Refused in the portal and staff screens too"): list A and
 // the English list of the marketing plan, section 3, in the portal's and staff screens' words.
 // "first" and "only" are refused as claims only, which a word match cannot tell from "only you";
@@ -242,7 +435,63 @@ function dictionaryStrings(file, text, portalOnly) {
   return out
 }
 
+// cr-11-T134 (D56): the Worker's own cache stays off; a `[cache]` section would turn it on.
+const WRANGLER_FILE = /(^|\/)wrangler[\w.-]*\.(toml|jsonc?)$/
+const CACHE_SETTING =
+  /^\s*(?:\[\[?\s*)?(?:env\.[\w-]+\.)?["']?cache["']?\s*[\].=]|["']cache["']\s*:/m
+const withoutTomlComments = (text) =>
+  text.replace(/^((?:[^#"'\n]|"(?:[^"\\\n]|\\.)*"|'[^'\n]*')*)#.*$/gm, '$1')
+
+// cr-11-T134: words and names that are gone (cr-11-60, cr-11-78, cr-11-80, Q18). Tests may name
+// them to assert that they are refused, so tests are not read.
+const RETIRED_WORDS = [
+  /forget\s+this\s+number/i,
+  /persian_if_listed/,
+  /last_visit/,
+  /(?<!\$)\{since\}/,
+]
+
+// cr-11-T134: the cookies contract 1.27.3 holds (openapi.yaml), written here because the contract
+// is not in this repository. In production each name has the `__Host-` prefix, elsewhere none (P5,
+// Q6). A new cookie is added here only with its rule in the contract.
+const COOKIES = new Map([
+  ['session', 'P5'],
+  ['visit', 'Q6'],
+  ['number', 'Q6'],
+  ['prefs', 'Q19'], // also read for `/` by Q18
+])
+// P5 names `staff` as the cr-7 cookie that is no longer read. Only the frozen Node server (D54)
+// still sets it, so it is known there and nowhere else.
+const FROZEN_COOKIES = new Map([['staff', 'P5']])
+const FROZEN_SERVER = /^backend\/src\//
+const HOST_COOKIE = /__(?:Host|Secure)-[A-Za-z0-9_-]+/g
+// A name without the prefix, in code: the other side of `production ? '__Host-x' : 'x'`, a
+// Set-Cookie string, `document.cookie`, a call or a constant that has "cookie" in its name, and
+// `cookies.x`.
+const COOKIE_USES = [
+  /['"`]__Host-[\w-]+['"`]\s*:\s*['"`]([\w-]+)['"`]/g,
+  /['"`]([A-Za-z_][\w-]*)=[^'"`\n]*;\s*(?:Path|Max-Age|Expires|Domain|HttpOnly|Secure|SameSite)\b/gi,
+  /\bdocument\.cookie\s*\+?=\s*['"`]([\w-]+)=/g,
+  /\b\w*cookie\w*\(\s*(?:[\w.]+\s*,\s*)*['"`]([\w-]+)['"`]/gi,
+  /\b\w*cookie\w*\s*=\s*['"`]([\w-]+)['"`]/gi,
+  /\bcookies(?:\.|\[\s*['"`])([A-Za-z_][\w-]*)(?!\w|\s*\()/g,
+]
+const COOKIE_ATTRIBUTES = /^(?:path|max-age|expires|domain|httponly|secure|samesite)$/i
+function unknownCookies(file, text) {
+  const known = (name) =>
+    COOKIES.has(name) || (FROZEN_SERVER.test(file) && FROZEN_COOKIES.has(name))
+  const found = new Set()
+  for (const [name] of text.matchAll(HOST_COOKIE))
+    if (!(name.startsWith('__Host-') && known(name.slice('__Host-'.length)))) found.add(name)
+  if (isCode(file))
+    for (const re of COOKIE_USES)
+      for (const [, name] of text.matchAll(re))
+        if (!name.startsWith('__') && !COOKIE_ATTRIBUTES.test(name) && !known(name)) found.add(name)
+  return found
+}
+
 const origins = allowedOrigins()
+const hospital = hospitalNames()
 const phones = configPhones()
 const files = walk(root).map((path) => ({ path, file: rel(path) }))
 
@@ -286,6 +535,7 @@ for (const { path, file } of files) {
     report(file, 'reads the clock outside the clock module')
   if (inWebSrc || inBuilt) {
     for (const [url] of text.matchAll(URLS)) {
+      if (url.startsWith(`${CALENDAR_LINK}?`) || url === CALENDAR_LINK) continue
       let origin = url
       try {
         origin = new URL(url).origin
@@ -296,15 +546,58 @@ for (const { path, file } of files) {
     }
   }
   if (
+    WRANGLER_FILE.test(file) &&
+    CACHE_SETTING.test(file.endsWith('.toml') ? withoutTomlComments(text) : text)
+  )
+    report(file, 'a cache section in the Worker configuration (D56)')
+  if (!isTest(file)) {
+    for (const re of RETIRED_WORDS) {
+      const found = re.exec(text)?.[0]
+      if (found) listed('retired-word', file, found, 'a retired word (cr-11)')
+    }
+    for (const name of unknownCookies(file, text))
+      listed('cookie-name', file, name, 'a cookie name the contract does not hold')
+  }
+  const guarded = withoutErasureException(file, text)
+  if (
     file.startsWith('backend/worker/src/') &&
-    (APPEND_ONLY.test(text) || APPEND_ONLY_UPSERT.test(text))
+    (APPEND_ONLY.test(guarded) || APPEND_ONLY_UPSERT.test(guarded))
   )
     report(file, `UPDATE or DELETE of an append-only table, ${APPEND_ONLY_TABLES.join(', ')} (D37)`)
-  if (file.startsWith('backend/worker/migrations/') && APPEND_ONLY_SCHEMA.test(text))
+  if (file.startsWith('backend/worker/migrations/') && APPEND_ONLY_SCHEMA.test(guarded))
     report(
       file,
       `DROP or ALTER of an append-only table, ${APPEND_ONLY_TABLES.join(', ')}, or a trigger (D37)`,
     )
+  // What a page is rendered from; the Worker renders through web/.
+  if (/^(web|shared)\/src\//.test(file) && isCode(file) && !isTest(file))
+    for (const re of [GROUPED_SLICES, GROUPED_MATCH])
+      for (const [code] of text.matchAll(re))
+        listed('code-separator', file, code, 'a separator put into a code')
+  if (inBuilt && file.endsWith('.html')) {
+    for (const what of new Set(separatedCodes(text)))
+      listed('code-separator', file, what, 'a separator inside a code')
+    const words = pageWords(text)
+    for (const re of RETIRED_NAMES) {
+      const found = words.map((w) => re.exec(w)?.[0]).find(Boolean)
+      if (found) listed('retired-name', file, found, 'a retired name (MK-54, MK-57)')
+    }
+    const places = words.flatMap(
+      (w) => hospital.reduce((rest, name) => rest.replaceAll(name, ''), w).match(PLACE_WORDS) ?? [],
+    )
+    for (const word of new Set(places.map((w) => w.toLowerCase())))
+      listed('place-word', file, word, 'a second word for the office (MK-68)')
+  }
+  if (file.startsWith('web/src/i18n/') && file.endsWith('.ts')) {
+    const shown = dictionaryStrings(file, text, false).filter((s) => !NOT_SHOWN.test(s))
+    for (const re of RETIRED_NAMES) {
+      const found = shown.map((s) => re.exec(s)?.[0]).find(Boolean)
+      if (found) listed('retired-name', file, found, 'a retired name (MK-54, MK-57)')
+    }
+  }
+  if (file.startsWith('web/src/styles/') && file.endsWith('.css'))
+    for (const rule of physicalCss(text))
+      listed('physical-css', file, rule, 'physical left or right; use a logical property')
   if (
     file.startsWith('web/src/i18n/') &&
     file.endsWith('.ts') &&
@@ -342,6 +635,17 @@ if (existsSync(join(root, '.git'))) {
       report(file, 'uncropped theatre photograph in the index (D11)')
   }
 }
+
+if (builtRun)
+  for (const dir of ['out/public', 'out/preview'])
+    if (!existsSync(join(root, dir))) report(dir, 'not built; run the builds before --built')
+allowance.forEach((e, n) => {
+  if (!used.has(n) && (e.file !== 'out/' || builtRun))
+    report(
+      ALLOWANCE,
+      `an entry that matches nothing; remove it (${e.task}: ${e.rule}, ${e.file}, ${e.match})`,
+    )
+})
 
 if (findings.length > 0) {
   process.stderr.write(`${findings.join('\n')}\n${findings.length} finding(s)\n`)

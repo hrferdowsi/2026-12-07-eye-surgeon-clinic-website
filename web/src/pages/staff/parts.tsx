@@ -25,7 +25,8 @@ import type { Lang } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
-import { Count, PortalFrame } from '../../components/portal-chrome.js'
+import { Notice as MessageBox, type NoticeProps } from '../../components/notice.js'
+import { Code, Count, PortalFrame } from '../../components/portal-chrome.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { telHref } from '../../format.js'
 import { timeLabel } from '../../format-time.js'
@@ -49,6 +50,7 @@ export type StaffTab =
   | 'hours'
   | 'messages'
   | 'admin'
+  | 'home'
   | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
@@ -141,32 +143,15 @@ export function ActionForm({
   )
 }
 
+/** The message box (components/notice.tsx) in the language of the staff page. `focus`: (bug
+ *  cr-8-sit4-accessibility-2) a refusal the page comes back with takes focus, as an error
+ *  summary does (design-spec "Accessibility"). */
 export function Notice({
-  danger = false,
-  icon = danger ? 'alert' : 'info',
-  role,
   focus = false,
-  children,
-}: {
-  danger?: boolean
-  icon?: 'alert' | 'info' | 'lock' | 'check'
-  role?: 'alert' | 'status'
-  /** (bug cr-8-sit4-accessibility-2) A refusal the page comes back with: forms.js moves focus
-   *  to it, as to an error summary (design-spec "Accessibility"). */
-  focus?: boolean
-  children: ReactNode
-}): ReactElement {
-  return (
-    <div
-      className={danger ? 'notice notice--danger' : 'notice'}
-      role={role}
-      tabIndex={focus ? -1 : undefined}
-      data-focus={focus ? 'summary' : undefined}
-    >
-      <Icon name={icon} />
-      <div className="stack-s">{children}</div>
-    </div>
-  )
+  ...rest
+}: Omit<NoticeProps, 'lang' | 'focus'> & { focus?: boolean }): ReactElement {
+  const s = useStaff()
+  return <MessageBox {...rest} lang={s.lang} focus={focus ? 'summary' : undefined} />
 }
 
 function Tabs({ chrome, tab }: { chrome: StaffChromeVM; tab: StaffTab }): ReactElement {
@@ -208,6 +193,7 @@ const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   hours: 'hours',
   messages: 'messages',
   admin: 'admin',
+  home: 'home',
 }
 
 interface SubLink {
@@ -283,8 +269,8 @@ function Paused({ chrome }: { chrome: AnyStaffChrome }): ReactElement {
   const { t } = useStaff()
   return (
     <>
-      {chrome.bookingsPaused ? <Notice icon="info">{<p>{t.bookingsPaused}</p>}</Notice> : null}
-      {chrome.requestsPaused ? <Notice icon="info">{<p>{t.requestsPaused}</p>}</Notice> : null}
+      {chrome.bookingsPaused ? <Notice>{<p>{t.bookingsPaused}</p>}</Notice> : null}
+      {chrome.requestsPaused ? <Notice>{<p>{t.requestsPaused}</p>}</Notice> : null}
     </>
   )
 }
@@ -296,20 +282,18 @@ function Templates(): ReactElement {
   return (
     <>
       <template data-notice="staff-failed">
-        <div className="notice notice--danger" role="alert">
-          <Icon name="alert" />
+        <Notice kind="error" role="alert">
           <p>
             <b>{t.failed}</b> {t.failedRest}
           </p>
-        </div>
+        </Notice>
       </template>
       <template data-notice="staff-offline">
-        <div className="notice notice--danger" role="status">
-          <Icon name="alert" />
+        <Notice kind="warning" role="status">
           <p>
             <b>{t.offline}</b> {t.offlineRest}
           </p>
-        </div>
+        </Notice>
       </template>
     </>
   )
@@ -320,13 +304,10 @@ function Templates(): ReactElement {
 export function StaffFrame({
   chrome,
   tab,
-  search = true,
   children,
 }: {
   chrome: AnyStaffChrome
   tab: StaffTab
-  /** (cr-8-T14b) The patient search under the sections; false on the search page itself. */
-  search?: boolean
   children: ReactNode
 }): ReactElement {
   const s = useStaff()
@@ -351,7 +332,6 @@ export function StaffFrame({
         subnav={<SubTabs tab={tab} />}
         staffMain
         notice={doneText}
-        search={search}
       >
         <Paused chrome={s.portal} />
         {children}
@@ -380,14 +360,14 @@ export function StaffFrame({
       <main id="main" className="wrap staff-main" tabIndex={-1} data-staff-main="">
         <Paused chrome={cr7} />
         {doneText === null ? null : (
-          <Notice icon="check" role="status">
+          <Notice kind="success" role="status">
             <p>{doneText}</p>
           </Notice>
         )}
         {/* (cr-9-T4, bug cr-8-accessibility-p3-1; 1.20.0) the one-shot notice of a staff page
             in the cr-7 frame too (the portal frame draws it in its own place) */}
         {doneText === null && cr7.notice != null ? (
-          <Notice icon="check" role="status">
+          <Notice kind={cr7.notice === 'act_ended' ? 'information' : 'success'} role="status">
             <p>{portalDict(s.lang).notices[cr7.notice]}</p>
           </Notice>
         ) : null}
@@ -442,7 +422,7 @@ export function BookingMain({
         {b.source === 'staff' ? <span>{t.row.byOffice}</span> : null}
         <span>
           {t.row.reference('')}
-          <bdi dir="ltr">{s.reference(b.reference)}</bdi>
+          <Code>{s.reference(b.reference)}</Code>
         </span>
       </p>
       {b.note === '' ? null : (
@@ -501,7 +481,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
     <div className="row__main">
       <p className="row__name">
         <bdi>{r.name}</bdi>
-        {r.status === 'new' ? <span className="tag tag--new">{t.day.newTag}</span> : null}
+        {r.status === 'new' ? <span className="tag tag--new">{t.requests.newTag}</span> : null}
         {r.status === 'called' ? (
           <span className="tag">
             <Icon name="check" />
@@ -553,7 +533,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
         )}
         <span>
           {t.row.reference('')}
-          <bdi dir="ltr">{s.reference(r.reference)}</bdi>
+          <Code>{s.reference(r.reference)}</Code>
         </span>
       </p>
       {r.note === '' ? null : (
@@ -653,7 +633,7 @@ export function FieldErr({ f, field }: { f: StaffForm; field: FieldName }): Reac
   const e = errorFor(f, field)
   return e === undefined ? null : (
     <p className="error" id={`${fid(f, field)}-e`}>
-      <Icon name="alert" />
+      <Icon name="stop" />
       {message(f, e, t)}
     </p>
   )

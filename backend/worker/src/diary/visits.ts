@@ -5,16 +5,20 @@ import type {
   BookingRowPortalFields,
   BookingRowVM,
   CoreLang,
+  Role,
   SiteConfig,
   StaffRef,
+  VisitActionsVM,
   VisitStatus,
 } from '@clinic/shared/core'
+import { allows } from '../access.js'
 import type { D1Database } from '../bindings.js'
 import { doctors, loginsByIds, patientsByIds, type BookingRow } from '../db/index.js'
 import { authorOf } from '../http/admin.js'
 import type { VisitStateValue } from '../db/visits.js'
 import { moneyOf, type FeeRow, type PaymentRow } from '../office/payments.js'
 import { rowVM } from '../records/index.js'
+import { matchesOf } from '../records/match.js'
 import { doctorRef } from './doctors.js'
 
 export type PortalBookingRow = BookingRowVM & BookingRowPortalFields
@@ -33,15 +37,20 @@ export async function portalRows(
   config: SiteConfig,
   lang: CoreLang,
   bookings: readonly BookingRow[],
+  /** Whose page it is: the next step offered is one this role may take. */
+  role: Role,
 ): Promise<PortalBookingRow[]> {
   const ids = [...new Set(bookings.flatMap((b) => (b.patient_id === null ? [] : [b.patient_id])))]
-  const [cals, patients, money] = await Promise.all([
+  // (cr-11-T109, Q23) A doctor is told no name or number of a possible record.
+  const matched = role === 'doctor' || role === 'patient' ? [] : bookings
+  const [cals, patients, money, matches] = await Promise.all([
     doctors(db),
     patientsByIds(db, ids),
     moneyOf(
       db,
       bookings.map((b) => b.id),
     ),
+    matchesOf(db, matched),
   ])
   const authorIds = new Set<number>()
   for (const f of money.fees.values()) {
@@ -75,7 +84,41 @@ export async function portalRows(
     payment: paymentOnRow(money.payments.get(b.id)),
     fee: feeOnRow(money.fees.get(b.id)),
     bookedBy: b.source === 'staff' ? 'staff' : b.booked_by !== null ? 'portal' : 'guest',
+    nextStep: nextStepOf(b, role),
+    marks: marksOf(b),
+    match: matches.get(b.id) ?? null,
   }))
+}
+
+/** (cr-11, R100, BA-108) The one main button: the next state the routes would accept from this
+ *  role. A check-in of an unlinked booking is accepted too: it leads to the link page. Read from
+ *  the row alone, so it adds no query. */
+export function nextStepOf(
+  b: Pick<BookingRow, 'status' | 'visit_state'>,
+  role: Role,
+): VisitActionsVM['nextStep'] {
+  if (b.status !== 'booked' || role === 'patient') return null
+  switch (b.visit_state) {
+    case null:
+      return allows(role, 'visits.check_in') ? 'check_in' : null
+    case 'arrived':
+      return allows(role, 'visits.state') ? 'in_exam' : null
+    case 'in_exam':
+      return allows(role, 'visits.state') ? 'seen' : null
+    default:
+      return null
+  }
+}
+
+/** (cr-11, R100) Only the marks that need action; none on a cancelled visit. */
+export function marksOf(b: BookingRow): VisitActionsVM['marks'] {
+  if (b.status !== 'booked') return []
+  const marks: VisitActionsVM['marks'] = []
+  if (b.visit_state === null && b.confirmed_at === null) marks.push('not_confirmed')
+  if (b.patient_id === null && b.visit_state !== 'no_show') marks.push('no_record')
+  if (b.surgery_hint === 'yes') marks.push('possible_surgery')
+  if (b.phone !== '' && !b.phone.startsWith('+98')) marks.push('abroad')
+  return marks
 }
 
 const paymentOnRow = (p: PaymentRow | undefined): BookingRowPortalFields['payment'] =>

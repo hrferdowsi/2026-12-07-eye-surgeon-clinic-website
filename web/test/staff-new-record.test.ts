@@ -125,7 +125,7 @@ describe('cr-8-T15a criterion 1 (#new): the create form as staff.fa.html#new', (
       expect(main(html)).toMatch(/action="(\/en)?\/staff\/bookings\/\d+\/new-patient\/"/)
       expect(input(html, 'first')).toContain('value="سارا"')
       expect(input(html, 'last')).toContain('value="نادری"')
-      expect(input(html, 'tel')).toContain(lang === 'fa' ? 'value="۰۹۱۲' : 'value="+98 912')
+      expect(input(html, 'tel')).toContain('value="+98 912')
     }
   })
   it('sent back: the summary, each message beside its field, the values kept', () => {
@@ -183,7 +183,7 @@ describe('cr-8-T15a criterion 2 (DS-62): the similar-patient page', () => {
       expect(main(html)).toContain(
         `<h1 tabindex="-1" data-focus="heading">${r.similarHeading}</h1>`,
       )
-      expect(main(html)).toMatch(/class="notice notice--danger" role="alert"/)
+      expect(main(html)).toMatch(/class="notice notice--warn" role="status"/)
       expect(text(main(html))).toContain(r.similarWarning)
       expect(html).not.toContain('class="psearch')
       expect(body(html)).not.toContain('<dialog')
@@ -207,7 +207,7 @@ describe('cr-8-T15a criterion 2 (DS-62): the similar-patient page', () => {
       expect(rows[0]).toContain(`href="${portalPaths.staff.patient(lang, 11)}"`)
       expect(rows[1]).toContain(`href="${portalPaths.staff.patient(lang, 16)}"`)
       for (const row of rows) expect(text(row)).toContain(r.open)
-      expect(rows[0]).toContain(lang === 'fa' ? '۲۰۰ ۰۰۱۱' : '200 0011')
+      expect(rows[0]).toContain(lang === 'fa' ? '۲۰۰۰۰۱۱' : '2000011')
     }
   })
   it('"It is someone else: create a new record" below the list, outlined, sending the same fields with anyway=yes', () => {
@@ -236,8 +236,7 @@ describe('cr-8-T15a criterion 1 (#otp): the staff one-time password page and its
       expect(html).toContain('class="slip slip-only"')
       expect(html).toContain('data-print=""')
       expect(html).not.toContain('class="psearch')
-      expect(html).toContain(lang === 'fa' ? '۲۰۰ ۰۰۱۲' : '200 0012')
-      expect(html).not.toContain(PATIENT_NUMBERS.son)
+      expect(html).toContain(lang === 'fa' ? '۲۰۰۰۰۱۲' : PATIENT_NUMBERS.son)
     }
   })
 })

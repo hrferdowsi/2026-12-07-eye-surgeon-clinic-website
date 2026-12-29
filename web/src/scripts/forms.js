@@ -81,6 +81,7 @@
       const old = $('footer.foot')
       if (foot && old) old.replaceWith(document.importNode(foot, true))
       setup(next)
+      document.dispatchEvent(new Event('clinic:swap'))
       focus(
         $(
           '[data-focus="summary"], [data-focus="taken"], [data-focus="problem"], [data-focus]',
@@ -104,13 +105,34 @@
     const say = () => {
       const c = chosen()
       const out = $('[data-chosen-time]', form)
-      if (c && out) out.textContent = c.dataset.say || ''
+      if (c && out) out.textContent = (c.dataset.say || '') + out.dataset.chosenTime
     }
+    // (cr-11-T120, BA-150) The list of weeks stands in the heading row of the week on screen.
+    const far = $('.weeks', form)
     const showWeek = (week, anchor) =>
-      keep(anchor, () => weeks.forEach((w) => (w.hidden = w !== week)))
+      keep(anchor, () => {
+        weeks.forEach((w) => (w.hidden = w !== week))
+        const head = week && $('.week-head', week)
+        if (!far || !head) return
+        if (far.parentNode !== head) head.append(far)
+        $$('.weeks__wk', far).forEach((h, i) =>
+          weeks[i] === week
+            ? h.setAttribute('aria-current', 'true')
+            : h.removeAttribute('aria-current'),
+        )
+      })
+    const goTo = (week) => {
+      showWeek(week)
+      // (cr-9-T8, bug cr-9-accessibility-2; WCAG 2.1.1) with no time chosen Chromium keeps the
+      // last time that had focus as the group's Tab stop: one in the week now shown takes its
+      // place before focus goes to the week's heading
+      focus($('[name=slot]', week))
+      focus($('h2', week))
+    }
     // Step 2 shows the step indicator, the chosen time and the fields: the sign-in lines and
     // the next free time are step 1's (mockup booking.*.html#details; bug cr-8-sit8-mobile-3).
-    const firstOnly = $$('.known, .next-free')
+    // (cr-11, DS-105) So are whom to see and the panel under the times.
+    const firstOnly = $$('.known, .next-free, .who:not(fieldset), .or')
     const showStep = (n, anchor) =>
       keep(anchor, () => {
         time.hidden = n !== 1
@@ -126,31 +148,27 @@
     // into the form, the page stays the one long form until another step or week is asked for,
     // so nothing they see moves. A refused form opens on the step that needs work.
     const c = chosen()
-    const typed = $$('input[type=text], input[type=tel], textarea', details).some(
-      (i) => i.value !== '',
-    )
+    const typed =
+      $$('input, textarea', details).some(
+        (i) => i.value !== i.defaultValue || i.checked !== i.defaultChecked,
+      ) || $('.optgroup[open]:not([data-kept])', details)
     const refused = $('.errsum, [data-focus]', form)
     if (refused || !(c || typed || form.contains(document.activeElement))) {
       showWeek((c && c.closest('[data-week]')) || weeks[0])
       showStep(c && refused ? 2 : 1)
       say()
     }
-    $$('[data-week] h2', form).forEach((h) => (h.tabIndex = -1))
-    carry(form)
 
     form.addEventListener('click', (e) => {
       const a = e.target.closest('a')
       if (!a) return
       if (a.dataset.pager) {
         e.preventDefault()
-        const week =
-          weeks[weeks.indexOf(a.closest('[data-week]')) + (a.dataset.pager === 'next' ? 1 : -1)]
-        showWeek(week)
-        // (cr-9-T8, bug cr-9-accessibility-2; WCAG 2.1.1) with no time chosen Chromium keeps the
-        // last time that had focus as the group's Tab stop: one in the week now shown takes its
-        // place before focus goes to the week's heading
-        focus($('[name=slot]', week))
-        focus($('h2', week))
+        goTo(weeks[weeks.indexOf(a.closest('[data-week]')) + (a.dataset.pager === 'next' ? 1 : -1)])
+      } else if (far && far.contains(a)) {
+        e.preventDefault()
+        far.open = false
+        goTo(weeks.find((w) => `#${w.id}-h` === a.hash))
       } else if (a.hasAttribute('data-continue')) {
         e.preventDefault()
         if (!chosen()) return void notice(form, 'choose')
@@ -163,6 +181,11 @@
         showStep(1)
         focus(chosen() || $('h2', time))
       }
+    })
+    form.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !far || !far.open || !far.contains(e.target)) return
+      far.open = false
+      focus($('summary', far))
     })
     form.addEventListener('change', (e) => {
       if (e.target.name === 'slot') say()
@@ -188,52 +211,6 @@
     })
   }
 
-  // (DS-71 "what was typed stays"; bug cr-8-sit8-mobile-1) State 17's "Choose a time with the
-  // optometrist" takes the name, mobile and patient number to /booking/routine/ for this tab
-  // only; they are put back there into empty fields and dropped from storage at once. Without
-  // script the link is a plain link.
-  const CARRY = 'booking-carry'
-  const CARRIED = ['name', 'tel', 'patient_no']
-  const store = () => {
-    try {
-      return sessionStorage
-    } catch {
-      return null
-    }
-  }
-  const carry = (form) => {
-    const s = store()
-    if (!s) return
-    const link = $('a[data-carry]', form)
-    if (link)
-      link.addEventListener('click', () => {
-        const kept = {}
-        CARRIED.forEach((n) => {
-          const i = $(`input[name=${n}]`, form)
-          if (i && i.value !== '') kept[n] = i.value
-        })
-        try {
-          s.setItem(CARRY, JSON.stringify(kept))
-        } catch {
-          // Storage full or refused: the link still opens the page.
-        }
-      })
-    const cal = $('input[name=calendar]', form)
-    if (!cal || cal.value !== 'routine') return
-    let kept = null
-    try {
-      kept = JSON.parse(s.getItem(CARRY) || 'null')
-      s.removeItem(CARRY)
-    } catch {
-      return
-    }
-    if (!kept || typeof kept !== 'object') return
-    CARRIED.forEach((n) => {
-      const i = $(`input[name=${n}]`, form)
-      if (i && i.value === '' && typeof kept[n] === 'string') i.value = kept[n].slice(0, 200)
-    })
-  }
-
   // Fields shown only for one answer: the age for a child, the other country, the hours of a
   // closure. At start a field already on screen stays until the reader answers (late script).
   const toggles = (region) => {
@@ -248,18 +225,19 @@
       }
       syncs.push(sync)
       const rect = field.getBoundingClientRect()
-      if (rect.bottom < 0 || rect.top > innerHeight || field.closest('[hidden]')) sync()
+      if (
+        rect.bottom < 0 ||
+        rect.top > innerHeight ||
+        field.closest('[hidden], details:not([open])')
+      )
+        sync()
       region.addEventListener('change', (e) => e.target.name === name && sync())
     }
     toggle('child', '[data-age]', (v) => v === 'yes')
     toggle('country', '[data-country-other]', (v) => v === 'other')
     toggle('span', '[data-hours]', (v) => v === 'hours')
-    // (cr-8-T20) R92: the referrer's name for "another doctor or optometrist sent me"; state 17:
-    // on the main booking page the routine reason puts the optometrist's notice in place of the
-    // button (DS-71); what was typed stays.
+    // (cr-8-T20) R92: the referrer's name for "another doctor or optometrist sent me"
     toggle('source', '[data-ref]', (v) => v === 'doctor')
-    toggle('reason', '[data-routine]', (v) => v === 'routine')
-    toggle('reason', '[data-submit]', (v) => v !== 'routine')
     // The browser may put earlier answers back after this ran (Back to the page, Android
     // Chromium): show the fields for the answers it put back (bug cr-8-sit8-mobile-2).
     if (syncs.length > 0)
@@ -402,10 +380,11 @@
     // A row of a list, (bug cr-8-sit9-accessibility-5) an entry of a record section, or (bugs
     // cr-8-sit10-accessibility-1, -2) a table row or a form found again by its `data-row` name.
     const ROW = 'li.row, li.entry, [data-row]'
-    // An entry's controls a keyboard reaches: its edit disclosure, form buttons and links.
+    // The controls a keyboard reaches: disclosures, form buttons and links, not those in a closed
+    // disclosure or (cr-11-T72) in the drawing of a visit this width does not show.
     const reach = (li) =>
       $$('summary, button[type=submit], a[href]', li).filter(
-        (el) => el.tagName === 'SUMMARY' || !el.closest('details:not([open])'),
+        (el) => !el.checkVisibility || el.checkVisibility(),
       )
     const swap = (doc, url, row, sender) => {
       const fresh = $('[data-staff-main]', doc)
@@ -414,6 +393,7 @@
       const at = row ? $$(ROW, main).indexOf(row) : -1
       const id = row && row.dataset.row
       const which = row && sender && row.matches('li.entry') ? reach(row).indexOf(sender) : -1
+      const opened = row && $('.v--narrow[open]', row)
       const y = scrollY
       main.replaceChildren(...document.importNode(fresh, true).childNodes)
       if (url && url !== location.href) history.replaceState(null, '', url)
@@ -436,6 +416,8 @@
       // The row's next step (the first button it can reach), else its first control. An entry
       // keeps the place of the control that was used: "Show to the patient" becomes "Take off".
       const again = id ? $(`[data-row="${id}"]`, main) : at >= 0 ? $$(ROW, main)[at] : null
+      // (cr-11-T72) The row the reader opened stays open.
+      if (opened && again) $('.v--narrow', again).open = true
       const open = again ? reach(again) : []
       // A withdrawn entry has no controls left: the entry itself holds the place; a row no
       // longer listed leaves it to the status notice.

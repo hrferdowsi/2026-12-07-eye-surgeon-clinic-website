@@ -96,16 +96,10 @@ export function registerRequests(app: FastifyInstance, deps: RouteDeps): void {
   }
 
   for (const lang of ALL_LANGS) {
-    // R15a: switched off, the address answers 404 to GET and POST alike.
-    app.get(paths.abroadRequest(lang), async (_request, reply) =>
-      deps.config.abroad.form_on
-        ? seeOther(reply, paths.abroad(lang))
-        : sendError(reply, deps.renderer, lang, 404),
-    )
+    // (cr-11-T106) The frozen server no longer reads `abroad.form_on`, so that the key can go.
+    getRedirect(app, paths.abroadRequest(lang), paths.abroad(lang))
     app.post(paths.abroadRequest(lang), async (request, reply) =>
-      deps.config.abroad.form_on
-        ? post(request, reply, lang, 'abroad')
-        : sendError(reply, deps.renderer, lang, 404),
+      post(request, reply, lang, 'abroad'),
     )
 
     app.get(

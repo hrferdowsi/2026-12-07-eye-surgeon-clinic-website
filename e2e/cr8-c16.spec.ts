@@ -74,7 +74,7 @@ function fillActList(count: number, over: Record<string, string> = {}) {
 }
 
 for (const view of VIEWS) {
-  test(`R58, BA-48: a login beyond the first 50 of the act list is chosen with "Work as them" on its users row, ${view.name}`, async ({
+  test(`R58, BA-48: a login is acted as from "Act as this user" on its users row, ${view.name}`, async ({
     page,
   }) => {
     await page.setViewportSize(view.viewport)
@@ -82,26 +82,19 @@ for (const view of VIEWS) {
     const p = await newPatient(desk, { login: 'new' })
     await desk.close()
     const id = loginIdOf(p.number)
-    const emptyList = fillActList(50)
-    try {
-      await adminOnScreen(page)
-      await page.goto('/en/staff/admin/act/')
-      await expect(page.getByLabel('User').locator(`option[value="${String(id)}"]`)).toHaveCount(0)
-
-      const row = await usersRow(page, p.number)
-      await row.getByRole('link', { name: 'Work as them' }).click()
-      await expect(page).toHaveURL(new RegExp(`/en/staff/admin/act/${String(id)}/$`))
-      await expect(page.getByLabel('User')).toHaveValue(String(id))
-      expect(await sideways(page)).toBe(0)
-      await page.getByLabel('Reason (required)').fill('Sample: helping at the desk')
-      await page.getByRole('button', { name: 'Start', exact: true }).click()
-      const banner = page.getByRole('region', { name: 'Acting as another user' })
-      await expect(banner).toContainText(p.last)
-      await banner.getByRole('button', { name: 'Stop' }).click()
-      await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
-    } finally {
-      emptyList()
-    }
+    await adminOnScreen(page)
+    const row = await usersRow(page, p.number)
+    await row.getByRole('link', { name: 'Act as this user' }).click()
+    await expect(page).toHaveURL(new RegExp(`/en/staff/admin/act/${String(id)}/$`))
+    // The login's own profile, read before anything starts (BA-111).
+    await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
+    expect(await sideways(page)).toBe(0)
+    await page.getByLabel('Reason (required)').fill('Sample: helping at the desk')
+    await page.getByRole('button', { name: 'Act as this user', exact: true }).click()
+    const banner = page.getByRole('region', { name: 'Acting as another user' })
+    await expect(banner).toContainText(p.last)
+    await banner.getByRole('button', { name: 'Stop acting' }).click()
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
   })
 
   test(`R54, BA-43: "New password" on a staff login's users row gives a one-time password; the old one stops working, ${view.name}`, async ({
@@ -174,20 +167,20 @@ for (const view of VIEWS) {
     await staff.actor.close()
   })
 
-  test(`R58, BA-48: "Start" with no user chosen is a 422 beside the list with the reason kept, not 404, ${view.name}`, async ({
+  test(`R58, BA-48, BA-111: a search with nothing typed and no role chosen is a 422 that says what to enter, ${view.name}`, async ({
     page,
   }) => {
     await page.setViewportSize(view.viewport)
     await adminOnScreen(page)
     await page.goto('/en/staff/admin/act/')
-    await page.getByLabel('Reason (required)').fill('Sample: no user chosen')
     const answered = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().endsWith('/admin/act/'),
     )
-    await page.getByRole('button', { name: 'Start', exact: true }).click()
+    await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
     expect((await answered).status()).toBe(422)
-    await expect(page.getByRole('alert')).toContainText('Choose the user.')
-    await expect(page.getByLabel('Reason (required)')).toHaveValue('Sample: no user chosen')
+    await expect(page.getByRole('alert')).toContainText(
+      'Enter a name, email or number, or choose a role.',
+    )
     expect(await sideways(page)).toBe(0)
   })
 
@@ -296,18 +289,14 @@ for (const view of VIEWS) {
   })
 }
 
-test('R58, BA-48: by direct request a start with an empty or non-numeric user is 422, and an unknown id 404', async () => {
+test('R58, BA-48: by direct request a start for a non-numeric or unknown id is 404', async () => {
   const boss = await admin()
-  for (const login of ['', 'abc']) {
-    const answer = await boss.post('/en/staff/admin/act/', { login, reason: 'Sample reason' })
-    expect(answer.status(), `login "${login}"`).toBe(422)
-    expect(await answer.text()).toContain('Sample reason')
+  // (cr-11-T34) The login is named in the address; `/admin/act/` itself is the look-up.
+  for (const login of ['abc', '999999999']) {
+    const answer = await boss.post(`/en/staff/admin/act/${login}/`, { reason: 'Sample reason' })
+    expect(answer.status(), `login "${login}"`).toBe(404)
   }
-  const unknown = await boss.post('/en/staff/admin/act/', {
-    login: '999999999',
-    reason: 'Sample reason',
-  })
-  expect(unknown.status()).toBe(404)
+  expect((await boss.get('/en/staff/admin/')).status(), 'no act started').toBe(200)
   await boss.close()
 })
 

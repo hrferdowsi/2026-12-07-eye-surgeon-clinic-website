@@ -12,6 +12,21 @@
 // modal dialog: the question's form moves into it and back. "Keep it" or Escape closes it, with
 // focus back on the button. A refused one opens again at once. Without script the button opens
 // the same question in place.
+// (cr-11-T37, BA-113) The profile menu: Escape closes it and returns focus to the pill; it also
+// closes when the focus moves on to the page, or at a click outside. (cr-11-T39) So does the
+// menu of a visit's other actions. (bug cr-11-T37-regression-1) Not while a dialog is open: the idle
+// warning gives focus back to the row of the menu it came from.
+;(() => {
+  // (cr-11-T39) From the document, so that a visit's menu works after forms.js puts a new list in.
+  const close = (e) =>
+    document.querySelectorAll('details[data-menu][open]').forEach((d) => {
+      if (document.querySelector('dialog[open]') || (e.key !== 'Escape' && d.contains(e.target)))
+        return
+      d.open = false
+      if (e.key === 'Escape') d.querySelector('summary').focus()
+    })
+  for (const n of ['click', 'focusin', 'keydown']) document.addEventListener(n, close)
+})()
 ;(() => {
   document.querySelectorAll('details[data-ask]').forEach((d) => {
     const sum = d.querySelector('summary')

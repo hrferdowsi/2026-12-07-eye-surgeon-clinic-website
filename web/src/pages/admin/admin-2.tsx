@@ -9,6 +9,7 @@ import {
   portalPaths,
   tehranDate,
   type CHANGEABLE_FIELDS,
+  type CHANGEABLE_NAME_FIELDS,
   type AdminAuditVM,
   type AdminFiguresVM,
   type AdminMergeVM,
@@ -16,6 +17,7 @@ import {
   type AdminRequestStatus,
   type AdminRequestVM,
   type AuthorVM,
+  type EmailProblem,
   type FieldError,
   type FormValues,
   type PersonRef,
@@ -25,7 +27,8 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
-import { PatientNo } from '../../components/portal-chrome.js'
+import { StopNotice } from '../../components/notice.js'
+import { BackLink, PatientNo } from '../../components/portal-chrome.js'
 import { adminDict } from '../../i18n/admin.js'
 import { admin2Dict, type Admin2Dict } from '../../i18n/admin-2.js'
 import { portalDict } from '../../i18n/portal.js'
@@ -444,7 +447,7 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
   const body = (
     <>
       {problem === null ? null : (
-        <Notice danger role="alert" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{w.requests.problems[problem]}</p>
         </Notice>
       )}
@@ -647,7 +650,7 @@ export function StaffChangeRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): R
     <StaffFrame chrome={vm.chrome} tab="change">
       <h1>{w.change.title}</h1>
       {problem === null ? null : (
-        <Notice danger role="alert" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{w.requests.problems[problem]}</p>
         </Notice>
       )}
@@ -767,11 +770,16 @@ export function StaffChangeRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): R
  *  CHANGEABLE_FIELDS) must have its key here, or its value reads "Not recorded" on both sides:
  *  the type makes a missing one a type error. */
 const DETAIL_OF: Record<
-  (typeof CHANGEABLE_FIELDS)[number] | 'lang' | 'ref_name',
+  | (typeof CHANGEABLE_FIELDS)[number]
+  | (typeof CHANGEABLE_NAME_FIELDS)[number]
+  | 'lang'
+  | 'ref_name',
   keyof RecordDetailsVM
 > = {
   first: 'first',
   last: 'last',
+  first_en: 'firstEn',
+  last_en: 'lastEn',
   father: 'father',
   nid: 'nid',
   passport: 'passport',
@@ -786,6 +794,8 @@ const DETAIL_OF: Record<
   address: 'address',
   postal: 'postal',
   em_name: 'emName',
+  em_first: 'emFirst',
+  em_last: 'emLast',
   em_rel: 'emRel',
   em_tel: 'emTel',
   insurer: 'insurer',
@@ -797,6 +807,8 @@ const DETAIL_OF: Record<
 }
 const detailText = (d: RecordDetailsVM, field: string): string => {
   const k = (DETAIL_OF as Partial<Record<string, keyof RecordDetailsVM>>)[field]
+  // The one row of the emergency contact: a contact written in two names has no whole one.
+  if (field === 'em_name' && d.emName === '') return `${d.emFirst ?? ''} ${d.emLast ?? ''}`.trim()
   const v = k === undefined ? '' : d[k]
   return typeof v === 'string' ? v : ''
 }
@@ -813,12 +825,10 @@ export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
   const compare = vm.step === 'compare' && keep !== null && other !== null
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <p>
-        <a href={portalPaths.staff.adminRequests(s.lang)}>{m.back}</a>
-      </p>
+      <BackLink href={portalPaths.staff.adminRequests(s.lang)}>{m.back}</BackLink>
       <h1>{m.title}</h1>
       {vm.form.problem === null ? null : (
-        <Notice danger role="alert" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{m.problems[vm.form.problem]}</p>
         </Notice>
       )}
@@ -926,7 +936,7 @@ export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
               </table>
             </div>
           )}
-          <Notice danger>
+          <StopNotice lang={s.lang} kind="last">
             <p>{m.what(s.digits(keep.number), s.digits(other.number))}</p>
             <p>
               {m.moves(
@@ -942,7 +952,7 @@ export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
             <p>
               <b>{m.undo}</b>
             </p>
-          </Notice>
+          </StopNotice>
           <div className="field" id="mg-sure" tabIndex={-1}>
             <label className="choice narrow">
               <input
@@ -987,7 +997,7 @@ export function RecordAdminForms({
   form: {
     values: FormValues
     errors: readonly FieldError[]
-    problem: 'already' | 'not_empty' | null
+    problem: 'already' | 'not_empty' | EmailProblem | null
   }
 }): ReactElement | null {
   const s = useStaff()
@@ -1047,7 +1057,7 @@ export function RecordAdminForms({
           <Summary f={f} />
           {requestErr ? (
             <p className="error" id={fid(f, 'request')} tabIndex={-1}>
-              <Icon name="alert" />
+              <Icon name="stop" />
               {w.requestInvalid}
             </p>
           ) : null}
@@ -1118,11 +1128,12 @@ export function RecordAdminForms({
   return (
     <section className="stack" aria-labelledby="ad-h">
       <h2 id="ad-h">{w.heading}</h2>
-      {form.problem === null ? null : (
-        <Notice danger role="alert" focus>
+      {/* (cr-11-T1) the three email problems (Q13) belong to the email, not to these forms */}
+      {form.problem === 'already' || form.problem === 'not_empty' ? (
+        <Notice kind="error" role="alert" focus>
           <p>{w.problems[form.problem]}</p>
         </Notice>
-      )}
+      ) : null}
       <div className="btn-row">
         {/* (DS-64) restore stands in the archived record's head (RecordArchived) */}
         {archived ? null : one('archive')}
@@ -1174,33 +1185,30 @@ export function RecordArchived({
   const w = admin2Dict(s.lang).record
   const f = adminFormOf(s, form, true, 'restore')
   return (
-    <div className="notice archived" role="note">
-      <Icon name="info" />
-      <div>
-        <b>{w.archivedNotice}</b>
-        {vm.admin ? (
-          <form
-            className="archived__form"
-            method="post"
-            action={portalPaths.admin.patient(s.lang, vm.patient.id, 'restore')}
-            aria-label={w.restoreNow}
-          >
-            <Csrf value={vm.chrome.csrf} />
-            <input type="hidden" name="op" value="restore" />
-            <Summary f={f} />
-            {f.errors.some((e) => e.field === 'request') ? (
-              <p className="error" id={fid(f, 'request')} tabIndex={-1}>
-                <Icon name="alert" />
-                {w.requestInvalid}
-              </p>
-            ) : null}
-            <button className="btn btn--quiet btn--s" type="submit" data-sending={s.t.sending}>
-              {w.restoreNow}
-            </button>
-          </form>
-        ) : null}
-      </div>
-    </div>
+    <Notice className="archived">
+      <b>{w.archivedNotice}</b>
+      {vm.admin ? (
+        <form
+          className="archived__form"
+          method="post"
+          action={portalPaths.admin.patient(s.lang, vm.patient.id, 'restore')}
+          aria-label={w.restoreNow}
+        >
+          <Csrf value={vm.chrome.csrf} />
+          <input type="hidden" name="op" value="restore" />
+          <Summary f={f} />
+          {f.errors.some((e) => e.field === 'request') ? (
+            <p className="error" id={fid(f, 'request')} tabIndex={-1}>
+              <Icon name="stop" />
+              {w.requestInvalid}
+            </p>
+          ) : null}
+          <button className="btn btn--quiet btn--s" type="submit" data-sending={s.t.sending}>
+            {w.restoreNow}
+          </button>
+        </form>
+      ) : null}
+    </Notice>
   )
 }
 

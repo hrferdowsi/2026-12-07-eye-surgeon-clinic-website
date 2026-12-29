@@ -1,9 +1,11 @@
 // Parts of the reading pages (design-spec S3, S4, S21): the dark page head with breadcrumbs, the
 // notices at the top of the text, the contents chips, link lists and the one visit panel.
 import { paths } from '@clinic/shared/core'
-import { Fragment, type ReactElement, type ReactNode } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import { absolute, jsonLdText } from '../build/seo.js'
-import type { Inline } from '../content/markdown.js'
+import type { Block, Inline } from '../content/markdown.js'
+import { questionsOf } from '../content/questions.js'
+import { BookByPhone, bookingOff, CantFind } from './cant-find.js'
 import { LanguagesLine } from './footer.js'
 import { cityLine, formatDay, formatPhone, hoursLine, telHref } from '../format.js'
 import { coreDict, dict } from '../i18n/index.js'
@@ -11,7 +13,9 @@ import { coreLang, isCoreLang } from '../i18n/langs.js'
 import type { PageContext } from './context.js'
 import { Branch, Sketch, type Drawing } from './drawings.js'
 import { Icon } from './icons.js'
-import { InlineText } from './prose.js'
+import { BlockEl, InlineText, Prose } from './prose.js'
+import { Notice } from './notice.js'
+import { requestPath } from './whom.js'
 
 export interface Crumb {
   label: string
@@ -89,15 +93,6 @@ export function PageHead({
   )
 }
 
-export function Notice({ children }: { children: ReactNode }): ReactElement {
-  return (
-    <p className="notice">
-      <Icon name="info" />
-      <span>{children}</span>
-    </p>
-  )
-}
-
 /** R13: the configured two-part age line, on children's pages; nothing when unset (M5).
  *  (cr-2-T8) The Arabic and Tajik booking pages show it without the bold label: the content
  *  gives no Arabic or Tajik word for it (raised in the cycle report), and the configured line
@@ -107,14 +102,11 @@ export function AgeLine({ ctx }: { ctx: PageContext }): ReactElement | null {
   if (line === null || ctx.config.booking.minimum_age === null) return null
   const label = isCoreLang(ctx.lang) ? coreDict(ctx.lang).reading.ageLabel : null
   return (
-    <p className="notice notice--key">
-      <Icon name="info" />
-      <span>
-        {label === null ? null : <b>{label}</b>}
-        {label === null ? null : ' '}
-        {line.rule[ctx.lang]} {line.younger[ctx.lang]}
-      </span>
-    </p>
+    <Notice line lang={ctx.lang} kind="warning">
+      {label === null ? null : <b>{label}</b>}
+      {label === null ? null : ' '}
+      {line.rule[ctx.lang]} {line.younger[ctx.lang]}
+    </Notice>
   )
 }
 
@@ -138,7 +130,7 @@ export function InfoNotices({
   const p = { config: ctx.config, lang: ctx.lang }
   return (
     <>
-      <Notice>
+      <Notice line lang={ctx.lang}>
         <InlineText c={intro} p={p} /> {date === null ? null : t.updated(formatDay(date, ctx.lang))}
       </Notice>
       {author === null ? null : <p className="small">{t.author(author)}</p>}
@@ -232,29 +224,46 @@ export function LinkSection({
 
 /** The one visit panel of a reading page. `reason` hands the area to the booking form as the
  *  address fragment (R29), never as something typed. */
-export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string }): ReactElement {
+/** `wide` (cr-11-71): the about page's card, across the whole width under the account. */
+export function VisitPanel({
+  ctx,
+  reason,
+  wide = false,
+}: {
+  ctx: PageContext
+  reason?: string
+  wide?: boolean
+}): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
   const booking = paths.booking(lang)
-  return (
-    <div className="visit on-dark stack">
-      {config.identity.sprig ? <Branch /> : null}
+  const branch = config.identity.sprig ? <Branch /> : null
+  const off = bookingOff(ctx)
+  const head = (
+    <>
       <h2>{t.reading.visitHeading}</h2>
-      <p>{t.reading.visitLead}</p>
+      {off ? null : <p>{t.reading.visitLead}</p>}
+    </>
+  )
+  const ways = off ? (
+    <BookByPhone ctx={ctx} />
+  ) : (
+    <>
       <div className="btn-row">
         <a className="btn" href={reason === undefined ? booking : `${booking}#${reason}`}>
           <Icon name="calendar" />
           {t.book}
         </a>
         {/* R43, manager decision 5: no call request on Arabic and Tajik pages. */}
-        {isCoreLang(lang) ? (
-          <a className="btn btn--line" href={`${booking}#request`}>
+        {isCoreLang(lang) && ctx.switches?.call !== 'off' ? (
+          <a className="btn btn--line" href={requestPath(lang)}>
             {coreDict(lang).reading.request}
           </a>
         ) : null}
       </div>
       <p className="visit__office">
-        <b>{t.officeLabel}</b> {`${cityLine(config, lang)}. ${hoursLine(config, lang)}.`}
+        <b>{t.officeLabel}</b>{' '}
+        {`${cityLine(config, lang)}. ${hoursLine(config, lang, 'full stop')}.`}
         <br />
         {`${t.reading.phone} `}
         <a href={telHref(config.office.phone)}>
@@ -262,6 +271,58 @@ export function VisitPanel({ ctx, reason }: { ctx: PageContext; reason?: string 
         </a>
         <LanguagesLine ctx={ctx} />
       </p>
+    </>
+  )
+  return wide ? (
+    <aside className="visit visit--wide on-dark" aria-label={t.reading.asideArea}>
+      {branch}
+      <div className="stack">{head}</div>
+      <div className="stack">{ways}</div>
+    </aside>
+  ) : (
+    <div className="visit on-dark stack">
+      {branch}
+      {head}
+      {ways}
+    </div>
+  )
+}
+
+/** (cr-11-T51, DS-125) Practical questions, each a native disclosure: it opens without script, and
+ *  the browser's own search in the page opens the answer it finds. The answer holds the address's
+ *  fragment, so a link to a question opens it too. Under the list, the booking page's box. */
+export function QuestionList({
+  ctx,
+  blocks,
+}: {
+  ctx: PageContext
+  blocks: readonly Block[]
+}): ReactElement {
+  const p = { config: ctx.config, lang: ctx.lang }
+  const { before, questions } = questionsOf(blocks, ctx)
+  return (
+    <div className="stack-l">
+      {before.length === 0 ? null : <Prose blocks={before} p={p} />}
+      <ul className="qa">
+        {questions.map((q) => (
+          <li key={q.id}>
+            <details>
+              <summary>
+                <h2>
+                  <InlineText c={q.heading} p={p} />
+                </h2>
+                <Icon name="down" />
+              </summary>
+              <div id={q.id} className="prose">
+                {q.answer.map((b, i) => (
+                  <BlockEl key={i} b={b} p={p} />
+                ))}
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+      <CantFind ctx={ctx} />
     </div>
   )
 }

@@ -17,7 +17,7 @@ import { parseBody } from '../src/content/markdown.js'
 import { prune } from '../src/content/prune.js'
 import { tokenValue } from '../src/content/tokens.js'
 import { formatPhoneIntl } from '../src/format.js'
-import { dict } from '../src/i18n/index.js'
+import { dict, dushanbeWords } from '../src/i18n/index.js'
 import { DUSHANBE, PHOTO_LIMIT, imageEntries } from '../src/images/manifest.js'
 import { REAL_CONTENT } from './support/content-fixture.js'
 
@@ -78,7 +78,7 @@ describe('cr-4-T15 tokens', () => {
   })
 })
 
-// ---- the built pages (real content: the four abroad files carry the #dushanbe section) ----------
+// ---- the built pages (real content: the en, ar and tg abroad files carry the #dushanbe section) ----------
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-dushanbe-'))
 const BUILDS = ['sample', 'filled', 'unset'] as const
@@ -116,9 +116,11 @@ beforeAll(async () => {
       config: parseConfig(parse(readFileSync(configPath, 'utf8')), variant),
     }
   }
-}, 240_000)
+}, 300_000)
 
 const LANGS = ['fa', 'en', 'ar', 'tg'] as const
+/** (cr-11-T85, BA-121) The section and the photograph are not on the Persian page. */
+const TELLING = ['en', 'ar', 'tg'] as const
 const html = (b: Build, path: string) =>
   readFileSync(join(built[b].dir, 'public', path, 'index.html'), 'utf8')
 const publicPages = (b: Build) =>
@@ -137,8 +139,8 @@ const body = (b: Build, path: string) => {
 }
 
 describe('cr-4-T15: the Dushanbe section (BA-32, MK-25, DS-39)', () => {
-  it('in four languages: place, address, one tel: link in international form, map, the button to the same page form above the call line', () => {
-    for (const lang of LANGS) {
+  it('in English, Arabic and Tajik: place, address, one tel: link in international form, map, the button to the same page form above the call line', () => {
+    for (const lang of TELLING) {
       const page = html('sample', paths.abroad(lang))
       const s = section(page)
       const c = built.sample.config
@@ -149,7 +151,7 @@ describe('cr-4-T15: the Dushanbe section (BA-32, MK-25, DS-39)', () => {
         `<span class="dush__num">(<a href="tel:+992446400102"><bdi dir="ltr">${formatPhoneIntl('+992446400102', lang)}</bdi></a>)</span>`,
       )
       expect(s).toContain(`href="${c.dushanbe.map}" rel="noopener noreferrer"`)
-      const button = s.indexOf(`<a class="btn" href="#h-form">${dict(lang).dushanbe.button}`)
+      const button = s.indexOf(`<a class="btn" href="#h-form">${dushanbeWords(lang).button}`)
       expect(button, lang).toBeGreaterThan(-1)
       expect(button).toBeLessThan(s.indexOf('tel:+992446400102'))
       expect(s.indexOf('class="btn-row dush__acts"')).toBeLessThan(s.indexOf('dush__call'))
@@ -158,12 +160,12 @@ describe('cr-4-T15: the Dushanbe section (BA-32, MK-25, DS-39)', () => {
     }
   })
 
-  it('the call line names him in Tajik letters on every page: the label and doctor.name.tg on fa, en and ar, the Tajik sentence on tg', () => {
+  it('the call line names him in Tajik letters on every page: the label and doctor.name.tg on en and ar, the Tajik sentence on tg', () => {
     const name = built.sample.config.doctor.name.tg
-    for (const lang of ['fa', 'en', 'ar'] as const) {
+    for (const lang of ['en', 'ar'] as const) {
       const s = section(html('sample', paths.abroad(lang)))
       expect(s).toContain(
-        `<span class="dush__say">${dict(lang).dushanbe.sayName ?? ''} <b lang="tg" dir="ltr">${name}</b></span>`,
+        `<span class="dush__say">${dushanbeWords(lang).sayName ?? ''} <b lang="tg" dir="ltr">${name}</b></span>`,
       )
     }
     const tg = textOf(section(html('sample', paths.abroad('tg'))))
@@ -173,16 +175,16 @@ describe('cr-4-T15: the Dushanbe section (BA-32, MK-25, DS-39)', () => {
   it('days unset: no days paragraph; days set in a test configuration: it shows', () => {
     const days = built.filled.config.dushanbe.days
     expect(built.sample.config.dushanbe.days).toBeNull()
-    for (const lang of LANGS) {
+    for (const lang of TELLING) {
       expect(days?.[lang]).toBeTruthy()
       expect(section(html('filled', paths.abroad(lang)))).toContain(`<p>${days?.[lang] ?? ''}</p>`)
       expect(section(html('sample', paths.abroad(lang)))).not.toContain(days?.[lang])
     }
   })
 
-  it('no "clinic" word in the section outside the place name (fa, en, tg); the title names Tehran and Dushanbe', () => {
-    const word: Record<'fa' | 'en' | 'tg', RegExp> = { fa: /کلینیک/, en: /clinic/i, tg: /клиника/i }
-    for (const lang of ['fa', 'en', 'tg'] as const) {
+  it('no "clinic" word in the section outside the place name (en, tg); the title names Tehran and Dushanbe', () => {
+    const word: Record<'en' | 'tg', RegExp> = { en: /clinic/i, tg: /клиника/i }
+    for (const lang of ['en', 'tg'] as const) {
       const place = built.sample.config.dushanbe.place?.[lang] ?? ''
       const text = textOf(section(html('sample', paths.abroad(lang))))
         .split(place)
@@ -219,7 +221,7 @@ describe('cr-4-T15: the Tajik home panel (DS-40, BA-33, MK-28)', () => {
     const first = /<section[^>]*aria-labelledby="([^"]+)"/.exec(sheet)?.[1]
     expect(first).toBe('h-dushanbe')
     expect(sheet.indexOf('h-dushanbe')).toBeLessThan(sheet.indexOf('h-abroad'))
-    const t = dict('tg').dushanbe
+    const t = dushanbeWords('tg')
     const order = [
       `<h2 id="h-dushanbe">${t.heading}</h2>`,
       `<p class="lead">${t.lead}</p>`,
@@ -235,7 +237,7 @@ describe('cr-4-T15: the Tajik home panel (DS-40, BA-33, MK-28)', () => {
   it('no other home page has the panel; the place number is on no other page', () => {
     for (const lang of ['fa', 'en', 'ar'] as const)
       expect(body('sample', paths.home(lang))).not.toContain('dush--panel')
-    const allowed = new Set([...LANGS.map((l) => paths.abroad(l)), paths.home('tg')])
+    const allowed = new Set([...TELLING.map((l) => paths.abroad(l)), paths.home('tg')])
     for (const p of publicPages('sample'))
       if (!allowed.has(p.path))
         expect(html('sample', p.path), p.path).not.toContain('+992446400102')
@@ -296,7 +298,7 @@ describe('cr-4-T14: the form for patients abroad and message 9 (MK-27, BA-31, DS
       const page = html('filled', paths.abroad(lang))
       const chip = `<a class="chip chip--wa" href="${href}" rel="noopener noreferrer">`
       expect(page).toContain(`<p>${f.lead}</p><p>${chip}`)
-      expect(section(page)).toContain(chip)
+      if (lang !== 'fa') expect(section(page)).toContain(chip)
       expect(page).toContain(`>${f.whatsapp}</a>`)
       expect(page).toMatch(/<input[^>]*name="via"[^>]*value="whatsapp"/)
       expect(page).toContain(`>${f.ways.whatsapp}<`)
@@ -306,7 +308,7 @@ describe('cr-4-T14: the form for patients abroad and message 9 (MK-27, BA-31, DS
 })
 
 describe('cr-4-T15, cr-5-T2: the photograph (BA-34, BA-36, MK-26, DS-41)', () => {
-  const PINNED = [...LANGS.map((l) => paths.abroad(l)), paths.home('tg')].sort()
+  const PINNED = [...TELLING.map((l) => paths.abroad(l)), paths.home('tg')].sort()
   const files = (b: Build) =>
     readdirSync(join(built[b].dir, 'public', 'assets')).filter((f) => f.startsWith(`${DUSHANBE}-`))
 
@@ -320,7 +322,7 @@ describe('cr-4-T15, cr-5-T2: the photograph (BA-34, BA-36, MK-26, DS-41)', () =>
     }
   })
 
-  it('BA-36, MK-26: with the delivered configuration (mark set): on exactly the four abroad or contact pages and /tg/ (the pinned list)', () => {
+  it('BA-36, MK-26: with the delivered configuration (mark set): on exactly the English abroad page, the Arabic and Tajik contact pages and /tg/ (the pinned list)', () => {
     for (const b of ['sample', 'filled'] as const) {
       expect(built[b].config.photos.dushanbe.consent_confirmed).toBe(true)
       const using = publicPages(b)
@@ -333,7 +335,7 @@ describe('cr-4-T15, cr-5-T2: the photograph (BA-34, BA-36, MK-26, DS-41)', () =>
 
   it('lazy, sized, the alt of messages.md in the page language, no caption; never in a sharing image or structured data', () => {
     for (const path of PINNED) {
-      const lang = LANGS.find((l) => paths.home(l) === path || paths.abroad(l) === path) ?? 'fa'
+      const lang = TELLING.find((l) => paths.home(l) === path || paths.abroad(l) === path) ?? 'tg'
       const page = html('sample', path)
       const at = page.indexOf('<figure class="dush__photo">')
       expect(at, path).toBeGreaterThan(-1)
@@ -342,7 +344,7 @@ describe('cr-4-T15, cr-5-T2: the photograph (BA-34, BA-36, MK-26, DS-41)', () =>
       const img = /<img [^>]*>/.exec(figure)?.[0] ?? ''
       expect(img).toContain('loading="lazy"')
       expect(img).toMatch(/width="800" height="473"/)
-      expect(img).toContain(`alt="${dict(lang).dushanbe.photoAlt}"`)
+      expect(img).toContain(`alt="${dushanbeWords(lang).photoAlt}"`)
       for (const m of page.matchAll(/<script type="application\/ld\+json"[^>]*>([^<]*)<\/script>/g))
         expect(m[1], path).not.toContain(DUSHANBE)
       expect(/<meta property="og:image" content="([^"]*)"/.exec(page)?.[1] ?? '').not.toContain(

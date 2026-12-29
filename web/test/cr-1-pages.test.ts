@@ -37,25 +37,16 @@ const count = (html: string, s: string) => html.split(s).length - 1
 const sample = testConfig('sample')
 
 describe('cr-1-2: the approach line', () => {
-  it('appears once as a paragraph on home and on about in each language, never as a heading', () => {
+  it('appears once as a paragraph on home in each language, never as a heading; (cr-11-71) not on about, whose last paragraph says it', () => {
     for (const variant of ['sample', 'filled'] as const) {
       const config = testConfig(variant)
-      for (const lang of LANGS)
-        for (const page of [HomePage, AboutPage]) {
-          const html = main(render(page, config, lang))
-          const line = esc(config.doctor.approach_line[lang])
-          expect(count(html, line), `${variant} ${lang}`).toBe(1)
-          expect(html).toContain(`<p>${line}</p>`)
-        }
-    }
-  })
-
-  it('on about it is the first paragraph under "What he operates on"', () => {
-    for (const lang of LANGS) {
-      const html = main(render(AboutPage, sample, lang))
-      expect(html).toContain(
-        `<h2>${esc(places(lang).about.operates)}</h2><p>${esc(sample.doctor.approach_line[lang])}</p>`,
-      )
+      for (const lang of LANGS) {
+        const html = main(render(HomePage, config, lang))
+        const line = esc(config.doctor.approach_line[lang])
+        expect(count(html, line), `${variant} ${lang}`).toBe(1)
+        expect(html).toContain(`<p>${line}</p>`)
+        expect(main(render(AboutPage, config, lang))).not.toContain(line)
+      }
     }
   })
 
@@ -135,12 +126,16 @@ describe('R6, cr-1-14, DS-36: the profile links', () => {
       }
   })
 
-  it('the about page ends "Where he sees patients" with the same links', () => {
+  it('DS-184, cr-11-76: on the about page the same links stand once, after "Away from work" and before the booking card', () => {
     for (const lang of LANGS) {
       const html = main(render(AboutPage, sample, lang))
-      const sees = html.slice(html.indexOf(`<h2>${places(lang).about.sees}</h2>`))
-      expect(links(sees)).toEqual(expected(sample, lang))
-      expect(sees).toContain('<p class="social">')
+      const end = html.slice(
+        html.indexOf(`>${places(lang).about.outside}</h2>`),
+        html.indexOf('<aside'),
+      )
+      expect(links(end)).toEqual(expected(sample, lang))
+      expect(links(html)).toHaveLength(links(end).length)
+      expect(end).toContain('<p class="social">')
     }
   })
 

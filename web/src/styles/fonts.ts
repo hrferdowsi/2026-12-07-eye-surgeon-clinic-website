@@ -6,8 +6,22 @@
 // Measured in W1 (Chromium 1255 on macOS arm64, canvas measureText at 100 px over the sample
 // content): width of the web font divided by the width of the system font, at weight 400 for the
 // regular face and the mean of weights 400 and 800 against the system bold for the bold face.
-// Segoe UI, Noto Naskh Arabic and Roboto are not installed on the build machine and could not be
-// measured; they are left out rather than guessed (standards section 8, "Not verifiable").
+//
+// (cr-11-T18) Linux and Android have none of those fonts, so their pages were set in an unmatched
+// one and moved when the web font came (0.300 on the Tajik booking page). Added, with the source of
+// each figure (the bold figure is the mean of the web font at 700 and at 800 over the system bold):
+//  - Liberation Sans, Arimo: made with Arial's widths, so they share Arial's face. Checked in
+//    @capsizecss/metrics (github.com/seek-oss/capsize, 89409a9, read 2026-12-28): Arimo and Arial
+//    are both 913 of 2048 on average, 983 in bold.
+//  - Noto Sans, and Arial and Helvetica Neue for Tajik: measured as above, on the Cyrillic text of
+//    the Tajik pages.
+//  - Roboto: Latin, regular, measured on fontverter's copy (0.998); the same table gives 0.998, and
+//    the bold comes from it. For Tajik the table's Latin averages stand in for the Cyrillic ones
+//    (for Arial the two differ by 1.5 %).
+//  - Segoe UI: from the same table.
+// Noto Naskh Arabic (Android's Persian and Arabic letters) has no figure for its Arabic letters
+// anywhere we could read, so it is not matched. The last Vazirmatn face holds Latin fonts only: it
+// draws no Persian letter, but it gives every line Vazirmatn's height and baseline.
 //
 // (cr-7-T1) This module loads no `node:` module, so the renderer core can run in a Worker: a font
 // names its file as a package specifier, and build/font-source.ts resolves it on disk.
@@ -36,20 +50,45 @@ interface Fallback {
   sizeAdjust: number
 }
 
+/** (cr-11-T6) The weights the design uses, and so the only ones a served file holds. */
+export const WEIGHTS = { min: 400, max: 800 } as const
+const WEIGHT = `${String(WEIGHTS.min)} ${String(WEIGHTS.max)}`
+
 /** Fontsource's unicode-range of each Noto Sans file (package index.css, 5.3.1). */
 const NOTO_RANGES = {
   latin:
     'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD',
   cyrillic: 'U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116',
-  'cyrillic-ext': 'U+0460-052F,U+1C80-1C8A,U+20B4,U+2DE0-2DFF,U+A640-A69F,U+FE2E-FE2F',
+  // (cr-11-T6) only the six Tajik letters beyond the Cyrillic file, both cases: Ғ Қ Ҳ Ҷ Ӣ Ӯ
+  'cyrillic-ext': 'U+0492-0493,U+049A-049B,U+04B2-04B3,U+04B6-04B7,U+04E2-04E3,U+04EE-04EF',
 } as const
+
+const LIBERATION = ['Liberation Sans', 'LiberationSans', 'Arimo', 'Arimo-Regular']
+const LIBERATION_BOLD = ['Liberation Sans Bold', 'LiberationSans-Bold', 'Arimo Bold', 'Arimo-Bold']
+const ROBOTO = ['Roboto', 'Roboto-Regular']
+const ROBOTO_BOLD = ['Roboto Bold', 'Roboto-Bold']
+const NOTO = ['Noto Sans', 'Noto Sans Regular', 'NotoSans-Regular']
+const NOTO_BOLD = ['Noto Sans Bold', 'NotoSans-Bold']
+
+const NOTO_FALLBACKS: FontFile['fallbacks'] = [
+  {
+    family: 'Noto fallback 1',
+    regular: { local: ['Arial', 'ArialMT', ...LIBERATION], sizeAdjust: 1.048 },
+    bold: { local: ['Arial Bold', 'Arial-BoldMT', ...LIBERATION_BOLD], sizeAdjust: 1.055 },
+  },
+  {
+    family: 'Noto fallback 2',
+    regular: { local: ROBOTO, sizeAdjust: 1.066 },
+    bold: { local: ROBOTO_BOLD, sizeAdjust: 1.119 },
+  },
+]
 
 export const FONTS: readonly FontFile[] = [
   {
     name: 'vazirmatn-nl.woff2',
     family: 'Vazirmatn',
     file: 'vazirmatn/misc/Non-Latin/fonts/webfonts/Vazirmatn-NL[wght].woff2',
-    weight: '100 900',
+    weight: WEIGHT,
     ascent: 1.03,
     descent: 0.54,
     fallbacks: [
@@ -63,13 +102,18 @@ export const FONTS: readonly FontFile[] = [
         regular: { local: ['Tahoma'], sizeAdjust: 0.915 },
         bold: { local: ['Tahoma Bold', 'Tahoma-Bold'], sizeAdjust: 0.826 },
       },
+      {
+        family: 'Vazirmatn fallback 3',
+        regular: { local: [...LIBERATION, ...ROBOTO, ...NOTO], sizeAdjust: 1.006 },
+        bold: { local: [...LIBERATION_BOLD, ...ROBOTO_BOLD, ...NOTO_BOLD], sizeAdjust: 0.945 },
+      },
     ],
   },
   {
     name: 'atkinson-hyperlegible-next.woff2',
     family: 'Atkinson Hyperlegible Next',
     file: '@fontsource-variable/atkinson-hyperlegible-next/files/atkinson-hyperlegible-next-latin-wght-normal.woff2',
-    weight: '200 800',
+    weight: WEIGHT,
     ascent: 0.98,
     descent: 0.32,
     fallbacks: [
@@ -80,24 +124,34 @@ export const FONTS: readonly FontFile[] = [
       },
       {
         family: 'Atkinson fallback 2',
-        regular: { local: ['Arial', 'ArialMT'], sizeAdjust: 0.982 },
-        bold: { local: ['Arial Bold', 'Arial-BoldMT'], sizeAdjust: 0.975 },
+        regular: { local: ['Arial', 'ArialMT', ...LIBERATION], sizeAdjust: 0.982 },
+        bold: { local: ['Arial Bold', 'Arial-BoldMT', ...LIBERATION_BOLD], sizeAdjust: 0.975 },
+      },
+      {
+        family: 'Atkinson fallback 3',
+        regular: { local: [...ROBOTO, 'Segoe UI', 'SegoeUI'], sizeAdjust: 0.998 },
+        bold: { local: ROBOTO_BOLD, sizeAdjust: 1.077 },
+      },
+      {
+        family: 'Atkinson fallback 4',
+        regular: { local: NOTO, sizeAdjust: 0.944 },
+        bold: { local: NOTO_BOLD, sizeAdjust: 0.975 },
       },
     ],
   },
   // (cr-2, D19, DS-8) Tajik pages: Noto Sans from @fontsource-variable/noto-sans (OFL-1.1), its
   // stock latin, cyrillic and cyrillic-ext files behind their unicode-range, so no Persian,
-  // English or Arabic page downloads them. No fallback face is measured for it (no metric data on
-  // the build machine), so none is declared: the stack falls to system-ui.
+  // English or Arabic page downloads them.
   ...(['latin', 'cyrillic', 'cyrillic-ext'] as const).map((subset): FontFile => ({
     name: `noto-sans-${subset}.woff2`,
     family: 'Noto Sans',
     unicodeRange: NOTO_RANGES[subset],
     file: `@fontsource-variable/noto-sans/files/noto-sans-${subset}-wght-normal.woff2`,
-    weight: '100 900',
+    weight: WEIGHT,
     ascent: 1.069,
     descent: 0.293,
-    fallbacks: [],
+    // One set of faces for the family, declared with its first file.
+    fallbacks: subset === 'latin' ? NOTO_FALLBACKS : [],
   })),
 ]
 

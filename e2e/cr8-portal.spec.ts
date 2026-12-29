@@ -22,6 +22,7 @@ import {
   sql,
   uiSignIn,
   word,
+  settled,
 } from './cr8-support.js'
 
 test.use({ baseURL: BASE })
@@ -220,7 +221,7 @@ test('BA-57: a patient adds a person, who becomes the open record; a second "sel
 const WORDS = {
   fa: {
     prefix: '',
-    home: 'صفحهٔ بیمار:',
+    home: 'خانه',
     visits: 'نوبت‌های ',
     details: 'مشخصات ',
     change: 'درخواست تغییر مشخصات ',
@@ -259,7 +260,7 @@ const WORDS = {
   },
   en: {
     prefix: '/en',
-    home: 'Patient page:',
+    home: 'Home',
     visits: 'Visits: ',
     details: 'Details: ',
     change: 'Ask to change the details: ',
@@ -275,7 +276,7 @@ const WORDS = {
     waitingTag: 'Change waiting for approval',
     alreadyWaiting: 'A change request is still waiting for the office.',
     nothing: 'Nothing has changed.',
-    badLandline: 'Write the landline with its area code.',
+    badLandline: 'Enter the landline with its area code.',
     safety: 'do not wait for a reply',
     cancel: 'Cancel this visit',
     cancelDo: 'Cancel the visit',
@@ -294,7 +295,7 @@ const WORDS = {
     child: 'Child',
     add: 'Add',
     unverified: 'The office has not checked the details yet',
-    firstRequired: 'Write the first name.',
+    firstRequired: 'Enter the first name.',
   },
 } as const
 
@@ -302,6 +303,7 @@ const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 /** No axe violation and no sideways scroll on the page as it stands. */
 async function sound(page: Page, where: string) {
+  await settled(page)
   const found = await new AxeBuilder({ page }).withTags(WCAG).analyze()
   expect(
     found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`),
@@ -484,7 +486,8 @@ for (const [lang, w] of Object.entries(WORDS)) {
         await page.getByRole('radio', { name: w.child, exact: true }).check()
         await add.click()
         await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/$`))
-        await expect(h1(page)).toContainText(last)
+        // The home names whose record is open beside its heading (DS-114).
+        await expect(page.getByRole('main')).toContainText(last)
         await expect(page.getByRole('navigation', { name: w.people })).toContainText(w.unverified)
         await sound(page, 'the new record’s home')
         await desk.close()

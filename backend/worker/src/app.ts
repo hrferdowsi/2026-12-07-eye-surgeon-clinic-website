@@ -8,15 +8,7 @@
 // createWorker takes its renderer and clock, so the tests give it a stub renderer and a movable
 // clock; only index.ts builds the real renderer.
 import { decodedPathOf, langOf, movedTarget, pathOf, slashTarget } from '@clinic/backend/pure'
-import {
-  LIMITS,
-  one,
-  portalPaths,
-  type BuildManifest,
-  type PortalRenderer,
-  type Renderer,
-  type SiteConfig,
-} from '@clinic/shared/core'
+import { LIMITS, one, portalPaths, type BuildManifest, type SiteConfig } from '@clinic/shared/core'
 import {
   allows,
   areaOf,
@@ -38,6 +30,7 @@ import {
   clientSubject,
   phoneSubject,
   signInSubject,
+  visitMac,
 } from './client.js'
 import { clockFromEnv, elapsedFrom, nowSeconds, startMs, type Clock } from './clock.js'
 import { audit } from './audit.js'
@@ -46,6 +39,8 @@ import { MOVED_ACCOUNT_PATHS, registerAccount } from './http/account.js'
 import { readForm } from './http/body.js'
 import { registerBooking } from './http/booking.js'
 import { registerCheck } from './http/check.js'
+import { registerPreferences } from './http/preferences.js'
+import { registerRoot } from './http/root.js'
 import { consoleSink, errorFields, logger, threshold, type Log, type Sink } from './http/log.js'
 import { silentNotify, type Notify } from './http/notify.js'
 import { registerRequests } from './http/request.js'
@@ -59,14 +54,20 @@ import {
   withCommonHeaders,
 } from './http/respond.js'
 import { portalChrome, sameOrigin, sessionFor } from './http/portal-kit.js'
-import { RouteTable, type Ctx, type Match } from './http/routes.js'
+import {
+  RouteTable,
+  type Ctx,
+  type Match,
+  type PortalPagesRenderer,
+  type PageRenderer,
+} from './http/routes.js'
 import { isStaffPath, registerStaff } from './http/staff.js'
 
 export interface WorkerDeps {
-  renderer: Renderer
+  renderer: PageRenderer
   /** (cr-8) The portal pages, web/'s PortalRenderer (cr-8-T6, T7). index.ts passes the built
    *  renderer; without it a portal page is a fault (500), never improvised. */
-  portal?: PortalRenderer
+  portal?: PortalPagesRenderer
   config: SiteConfig
   /** OUT_DIR/manifest.json, for the Content-Security-Policy hashes. */
   manifest: BuildManifest
@@ -124,6 +125,8 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerAccount(routes)
   registerSignUp(routes)
   registerStaff(routes)
+  registerPreferences(routes)
+  registerRoot(routes, deps.manifest.homes, deps.manifest.publicDir)
   deps.extend?.(routes)
 
   // Outside production without CLIENT_HASH_KEY, one random key for this isolate (as the Node
@@ -284,6 +287,8 @@ export function createWorker(deps: WorkerDeps): Worker {
     }
 
     const devHeader = env.DEV_CLIENT_HEADER?.trim().toLowerCase() ?? ''
+    const countryHeader = env.DEV_COUNTRY_HEADER?.trim().toLowerCase() ?? ''
+    const cf = (request as { cf?: { country?: unknown } }).cf
     const ctx: Ctx = {
       request,
       db: env.DB,
@@ -301,6 +306,14 @@ export function createWorker(deps: WorkerDeps): Worker {
           await clientKey(env, production),
           clientAddress(request.headers, devHeader === '' ? null : devHeader),
         ),
+      visit: async (viewKey) => visitMac(await clientKey(env, production), viewKey),
+      country:
+        countryHeader !== ''
+          ? (request.headers.get(countryHeader)?.trim().toUpperCase() ?? null)
+          : typeof cf?.country === 'string'
+            ? cf.country
+            : null,
+      assets: env.ASSETS,
       phone: async (e164) => phoneSubject(await clientKey(env, production), e164),
       signInSubjects: async (user) => {
         const key = await clientKey(env, production)
@@ -324,8 +337,8 @@ export function createWorker(deps: WorkerDeps): Worker {
       let route = 'not-found'
       let response: Response
       try {
-        // FAKE_NOW and DEV_CLIENT_HEADER are refused in production (standards 13f).
-        for (const name of ['FAKE_NOW', 'DEV_CLIENT_HEADER'] as const) {
+        // FAKE_NOW and every DEV_ value are refused in production (standards 13f, Q18).
+        for (const name of ['FAKE_NOW', 'DEV_CLIENT_HEADER', 'DEV_COUNTRY_HEADER'] as const) {
           if (production && (env[name] ?? '').trim() !== '') {
             throw new Error(`${name}: refused in production`)
           }

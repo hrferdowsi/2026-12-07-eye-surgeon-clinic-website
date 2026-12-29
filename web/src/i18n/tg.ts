@@ -7,7 +7,7 @@ import type { MapLabels } from '../components/map.js'
 import { formsTg } from './forms-tg.js'
 import type { PlacesDict } from './places.js'
 import type { KeyReadingDict } from './reading.js'
-import type { KeyDict, PageText } from './types.js'
+import type { KeyDict, PageText, DushanbeWords } from './types.js'
 
 /** (cr-2, D18) What the visible text of a link to a page that exists only in English ends with
  *  (content/ui-ar-tg.md, inEnglish); the content loader checks every such link for it. */
@@ -36,7 +36,7 @@ export const readingTg: KeyReadingDict = {
   toc: 'Дар ин саҳифа',
   visitHeading: 'Ба муоина сабт шавед',
   visitLead:
-    'Вақт барои шумо нигоҳ дошта мешавад. Кабинет танҳо дар ҳолати тағйир ёфтани он занг мезанад.',
+    'Рӯз ва соатро интихоб кунед, қабули шумо дарҳол сабт мешавад. Кабинет танҳо дар сурате занг мезанад, ки вақт бояд тағйир ёбад.',
   phone: 'Телефон:',
   asideArea: 'Сабт',
   areaTopics: () => 'Саҳифаҳо дар ин мавзӯъ (бо забони англисӣ)',
@@ -46,9 +46,28 @@ export const readingTg: KeyReadingDict = {
   utcOffset: '(UTC+3:30)',
 }
 
-export const tg: KeyDict = {
+export const tg: KeyDict & { dushanbe: DushanbeWords } = {
   dir: 'ltr',
   listSep: ', ',
+  cant: {
+    ask: 'Вақти мувофиқ наёфтед?',
+    ways: 'Ба кабинет занг занед ё саволи худро ба кабинет фиристед.',
+    callOnly: 'Ба кабинет занг занед.',
+    optometrist: 'Ҳоло барои оптометрист вақти холӣ нест. Ба кабинет занг занед.',
+    call: 'Ба кабинет занг занед:',
+    hours: 'Вақти кори кабинет:',
+    go: 'Саволи худро ба кабинет фиристед',
+  },
+  bookingOff: {
+    heading: 'Бо телефон ба қабул сабт шавед',
+    text: 'Ҳоло аз ин ҷо онлайн сабт шудан мумкин нест. Барои сабт ба кабинет занг занед',
+  },
+  messageKind: {
+    information: 'Маълумот:',
+    success: 'Иҷро шуд:',
+    warning: 'Огоҳӣ:',
+    error: 'Хато:',
+  },
   and: ' ва ',
   skip: 'Гузаштан ба матни саҳифа',
   siteSections: 'Бахшҳои сайт',
@@ -56,7 +75,11 @@ export const tg: KeyDict = {
   call: 'Ба кабинет занг занед',
   book: 'Сабт ба қабул',
   callAndBook: 'Занг ва сабт',
-  autoNote: { text: 'Забони саҳифа аз рӯи браузери шумо интихоб шуд.', keep: 'Бо тоҷикӣ мондан' },
+  langKept: 'Забони интихобкардаи шумо дар ин дастгоҳ дар ёд мемонад.',
+  autoNote: {
+    text: 'Ин саҳифа бо забони тоҷикӣ кушода шуд. Забони дигарро аз ин ҷо интихоб кунед.',
+    keep: 'Бо тоҷикӣ мондан',
+  },
   dushanbe: {
     heading: 'Қабули духтур Фирдавсӣ дар Душанбе',
     lead: 'Духтур Фирдавсӣ дар Душанбе низ беморонро қабул мекунад.',
@@ -79,7 +102,7 @@ export const tg: KeyDict = {
     abroad: 'Беморони берун аз Эрон',
     check: 'Санҷиши сабт',
     // content/messages.md, cr-8, "Confirmed from the design" (native review: to-confirm item 96)
-    signIn: 'Воридшавии беморон (бо забони англисӣ)',
+    signIn: 'Воридшавӣ (бо забони англисӣ)',
     privacy: 'Ҳифзи маълумот',
   },
   weekdays: {
@@ -97,9 +120,10 @@ export const tg: KeyDict = {
   home: {
     portraitAlt: (name) => `${name} дар боғ, дар назди баргҳои сурхи тирамоҳ`,
     areasHeading: 'Соҳаҳои табобат',
-    bookHeading: 'Ба қабули кабинет аз ҳамин ҷо сабт шавед',
+    bookHeading: 'Онлайн ба қабул сабт шавед',
+    bookHours: 'Вақти кори кабинет:',
     bookLead:
-      'Вақт барои шумо нигоҳ дошта мешавад. Кабинет танҳо дар ҳолати тағйир ёфтани он занг мезанад.',
+      'Рӯз ва соатро интихоб кунед, қабули шумо дарҳол сабт мешавад. Кабинет танҳо дар сурате занг мезанад, ки вақт бояд тағйир ёбад.',
     aboutHeading: 'Дар бораи духтур',
     theatreAlt: (name) => `${name} бо кулоҳ, ниқоб ва айнак, ҳангоми ҷарроҳӣ`,
     alsoWritten: (spellings) => `Ном инчунин чунин навишта мешавад: ${spellings}`,
@@ -135,17 +159,6 @@ export const tg: KeyDict = {
       linkedin: { text: 'LinkedIn', name: 'Духтур Фирдавсӣ дар LinkedIn' },
     },
   },
-  building: {
-    slot_3: {
-      alt: () =>
-        'Бинои кабинет аз тарафи дигари кӯча, бо лавҳаи дорухона ва лавҳаҳои духтурон болои даромадгоҳ',
-      caption: 'Бинои рақами 58 аз тарафи дигари кӯча',
-    },
-    slot_4: {
-      alt: (name) => `Лавҳаи ${name} болои даромадгоҳи бино`,
-      caption: 'Ин лавҳаро болои даромадгоҳ ҷӯед',
-    },
-  },
   photo: {
     exam: {
       alt: (name) => `${name} чашмони писарбачаеро бо микроскопи муоинаи чашм муоина мекунад.`,
@@ -163,19 +176,12 @@ export const tg: KeyDict = {
 
 export const placesTg: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}, Теҳрон, Эрон.`,
     alsoWritten: 'Ном инчунин чунин навишта мешавад:',
-    posts: 'Вазифаҳо',
-    training: 'Таҳсил',
-    note: 'Чанд сатр дар бораи ӯ',
-    operates: 'Ӯ чӣ ҷарроҳӣ мекунад',
-    sees: 'Беморонро дар куҷо қабул мекунад',
-    seesLine: (_city, hours) =>
-      `Кабинети духтур дар Теҳрон аст ва ${hours} кушода аст. Ҷарроҳиҳо дар беморхона анҷом дода мешаванд.`,
+    outside: 'Берун аз кабинет',
+    cliffAlt: (name) => `${name} дар болои сахрае дар лаби баҳр нишастааст.`,
     officeLink: 'Суроға, харита ва роҳ',
-    registration: 'Рақами Шӯрои тиббӣ',
     councilNumber: (n) => `Рақами Шӯрои тиббии Эрон: ${n}`,
-    publications: 'Мақолаҳо',
+    publications: (items) => `Мақолаҳо: ${items.join('; ')}`,
   },
   office: {
     address: 'Суроға',
@@ -191,32 +197,38 @@ export const placesTg: PlacesDict = {
     directions: 'Роҳ',
     openInApp: 'Суроғаро дар барномаи харитаи худ кушоед.',
     services: 'Дар кабинет',
-    look: 'Бино',
-    mapCredit: ['Харитаи содда, бе миқёс. Маълумоти харита: © саҳмгузорони ', ''],
+    reach: {
+      heading: 'Чӣ тавр ба кабинет расидан',
+      metro:
+        'Бо метро: хатти 1, истгоҳи «Доктор Шариатӣ». То кабинет чанд дақиқа пиёда аст. Аз хиёбони Шариатӣ гузаред, каме ба тарафи шимол равед ва ба дасти рост, ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои 58 дар тарафи рости шумост.',
+      bus: 'Бо автобус: истгоҳи «Мино» дар хиёбони Шариатӣ, дар ҳамон тарафи кабинет. Каме ба тарафи шимол равед ва ба дасти рост, ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои 58 дар тарафи рости шумост.',
+      taxi: null,
+    },
   },
 }
 
 /** The office map's labels (design/src/build.mjs, MAPT, tg: the office label is two short words
  *  because the long form does not fit beside the pin). */
 export const mapTg: MapLabels = {
-  name: 'Харитаи содда: кабинет дар кӯчаи Зибо (Кӯдакони Минаб), бинои 58, дар тарафи ҷанубии кӯча, каме баъд аз даромади он аз хиёбони Шариатӣ, байни Зафар ва Мирдомод. Шимол дар болои харита аст.',
+  name: 'Харитаи роҳ ба кабинет; аломати шимол ба боло ва ба тарафи рост нигаронида шудааст. Хиёбони Шариатӣ аз Зафар дар шимол ба Мирдомод дар ҷануб меравад. Кабинет дар бинои 58, кӯчаи Зибо (Кӯдакони Минаб) аст: дар шарқи хиёбони Шариатӣ, дар тарафи ҷанубии кӯчаи Зибо. Як истгоҳи автобус дар ҳамон тарафи хиёбони Шариатӣ, каме ҷанубтар аз кӯчаи Зибо аст. Метрои Шариатӣ дар тарафи ғарбии хиёбони Шариатӣ, боз ҳам ҷанубтар аст.',
   shariati: 'хиёбони Шариатӣ',
-  ziba: 'кӯчаи Зибо (Кӯдакони Минаб)',
+  ziba: ['кӯчаи Зибо', '(Кӯдакони Минаб)'],
   zafar: 'ба Зафар',
   mirdamad: 'ба Мирдомод',
-  office: 'Кабинет',
-  unit: 'бинои 58',
+  office: ['Кабинет,', 'бинои 58'],
+  metro: ['метрои', 'Шариатӣ'],
 }
 
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
  *  are not given there: built from the same words (listed in the cycle report). */
 export const pageTextTg: PageText = {
-  about: (name, role) => `Дар бораи ${name} | ${role}, Теҳрон, Эрон`,
+  about: (name) => `Дар бораи ${name} | Ҷарроҳи чашм дар Теҳрон, Эрон`,
   office: (name) => `Кабинети ${name} | суроға, вақт ва роҳ, Теҳрон, Эрон`,
   // The role starts in lower case after the comma (cr-2-seo-p1-1).
   homeDescription: (name, role) =>
     `${name}, ${role.charAt(0).toLowerCase()}${role.slice(1)}. Ба қабул дар ин ҷо сабт шавед.`,
-  aboutDescription: (name) => `Таҳсил, вазифаҳо ва беморхонаҳои ${name}.`,
+  aboutDescription: (name, years) =>
+    `Ҳаёт ва кори ${name}, ҷарроҳи чашм: таҳсил дар Исфаҳон, феллоушип дар Теҳрон, беш аз ${years} сол дар тиб.`,
   officeDescription: (name) => `Суроға, телефон, рӯзу соатҳо, харита ва роҳ ба кабинети ${name}.`,
   clinicName: (name) => `Кабинети ${name}`,
 }

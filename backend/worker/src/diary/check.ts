@@ -4,9 +4,35 @@ import { instantAt, isAbroad } from '@clinic/backend/pure'
 import type { Reference, SiteConfig, TicketVM } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
 import { bookingByReference, cancelBookingFrom, type BookingRecord } from '../db/index.js'
+import { codeOf } from '../db/phone.js'
 
-/** The ticket (R22): reference, time and status, nothing the patient typed. */
-export function ticketOf(b: BookingRecord): TicketVM {
+/** `m•••@example.com` (R27, BA-101): the first letter, three dots and the domain. */
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf('@')
+  return at < 1 ? '' : `${Array.from(email)[0] ?? ''}•••${email.slice(at)}`
+}
+
+/** What the patient typed, for the two places that may show it (Q6, R27). Never the reason or
+ *  the note. A row written before the split name shows its one name. */
+export function detailsOf(b: BookingRecord, masked: boolean): NonNullable<TicketVM['details']> {
+  const email = b.email ?? ''
+  return {
+    name: {
+      first: b.first_name || b.name,
+      last: b.last_name,
+      firstEn: b.first_name_en,
+      lastEn: b.last_name_en,
+    },
+    phone: { e164: b.phone, cc: b.phone_cc ?? codeOf(b.phone) ?? '' },
+    email: masked ? maskEmail(email) : email,
+    emailMasked: masked,
+  }
+}
+
+/** The ticket (R22): reference, time, status and whom the visit is with. `details` is null
+ *  unless the caller sets it. */
+export function ticketOf(config: SiteConfig, b: BookingRecord): TicketVM {
+  const optometrist = b.doctor_id !== 1 && b.doctor_title === config.portal.routing.routine
   return {
     viewKey: b.view_key,
     reference: b.reference,
@@ -15,6 +41,9 @@ export function ticketOf(b: BookingRecord): TicketVM {
     status: b.status,
     createdAt: instantAt(b.created_at),
     abroad: isAbroad(b.phone),
+    whom: optometrist ? 'optometrist' : 'doctor',
+    whomName: '',
+    details: null,
   }
 }
 

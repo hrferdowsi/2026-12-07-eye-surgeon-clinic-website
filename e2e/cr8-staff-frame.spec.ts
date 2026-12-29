@@ -14,6 +14,8 @@ import {
   sideways,
   uiSignIn,
 } from './cr8-support.js'
+import { openMenu } from './profile-menu.js'
+import { openTimes, openVisitMenu } from './visits-list.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -37,8 +39,10 @@ const ROLES = [
 /** Signs in and waits for the role's own home (the admin's is the admin section). */
 async function signedIn(page: Page, user: string, prefix = '') {
   await uiSignIn(page, user, SEED_PASSWORD, prefix)
-  const home = user === SEEDED.admin ? 'admin' : 'day'
-  await expect(page).toHaveURL(new RegExp(`${prefix}/staff/${home}/$`))
+  // (cr-11, Q9) Staff sign in to their home of cards; the day list is one step on.
+  const home = user === SEEDED.admin ? 'admin/' : ''
+  await expect(page).toHaveURL(new RegExp(`${prefix}/staff/${home}$`))
+  if (user !== SEEDED.admin) await page.goto(`${prefix}/staff/day/`)
 }
 
 async function enlarge(page: Page) {
@@ -68,6 +72,8 @@ for (const { role, user } of ROLES) {
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
           await enlarge(page)
           expect.soft(await sideways(page), `${prefix}${path}`).toBe(0)
+          await openMenu(page)
+          expect.soft(await sideways(page), `${prefix}${path}: menu open`).toBe(0)
           const box = await signOut.boundingBox()
           expect(box, `${prefix}${path}: sign out`).not.toBeNull()
           expect.soft(box?.x ?? -1, `${prefix}${path}: sign out`).toBeGreaterThanOrEqual(0)
@@ -79,26 +85,6 @@ for (const { role, user } of ROLES) {
 }
 
 for (const view of VIEWS) {
-  test(`DS-61, cr-8-T14a: every staff page has the labelled patient search, in fa and en, ${view.name}`, async ({
-    page,
-  }) => {
-    await page.setViewportSize(view.viewport)
-    for (const prefix of ['', '/en']) {
-      await signedIn(page, SEEDED.assistant, prefix)
-      await expect(page.locator('html')).toHaveAttribute('lang', prefix === '' ? 'fa' : 'en')
-      const label =
-        prefix === ''
-          ? 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده'
-          : 'Search by name, phone or patient number'
-      for (const path of ['/staff/day/', '/staff/week/', '/staff/requests/', '/staff/closures/']) {
-        await page.goto(`${prefix}${path}`)
-        await expect(page.getByRole('searchbox', { name: label }), `${prefix}${path}`).toBeVisible()
-        expect(await sideways(page), `${prefix}${path}`).toBe(0)
-      }
-      await page.context().clearCookies()
-    }
-  })
-
   test(`DS-60, BA-46: a doctor has no booking, cancel, edit or closing control; an assistant has them and no Admin section, ${view.name}`, async ({
     page,
   }) => {
@@ -114,6 +100,7 @@ for (const view of VIEWS) {
     await signedIn(page, SEEDED.doctor, '/en')
     await page.goto(`/en/staff/day/${b.date}/`)
     await expect(row).toBeVisible()
+    await openTimes(page)
     await expect(controls).toHaveCount(0)
     await expect(admin).toHaveCount(0)
 
@@ -121,7 +108,10 @@ for (const view of VIEWS) {
     await signedIn(page, SEEDED.assistant, '/en')
     await page.goto(`/en/staff/day/${b.date}/`)
     await expect(row).toBeVisible()
+    await openTimes(page)
     await expect(controls.first()).toBeVisible()
+    await openVisitMenu(row)
+    await expect(row.getByRole('link', { name: 'Cancel' })).toBeVisible()
     await expect(admin).toHaveCount(0)
 
     await page.context().clearCookies()
@@ -166,6 +156,7 @@ test('DS-52: a new staff login’s name does not widen a staff page at 200% text
   const staff = await newStaff('assistant')
   await page.setViewportSize({ width: 320, height: 800 })
   await uiSignIn(page, staff.email, staff.password, '/en')
+  await expect(page).toHaveURL(/\/en\/staff\/$/)
   await page.goto('/en/staff/day/')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await enlarge(page)

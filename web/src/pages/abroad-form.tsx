@@ -26,52 +26,23 @@ import {
   value,
   type FormCtx,
 } from '../components/form-parts.js'
+import { EnglishName, NamePair } from '../components/name-pair.js'
+import { CountryOption, PhoneField, officePhone } from '../components/phone-field.js'
 import { WhatsAppChip } from '../components/whatsapp.js'
+import { sortCountries } from '../format.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
-import { sortByTgName, tgCountryName } from '../locale-words.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { OfficePhone, reasonChoices } from './request.js'
-
-interface CountryOption {
-  code: string
-  name: string
-}
-
-function intlCountryOptions(config: SiteConfig, lang: Lang): CountryOption[] {
-  const names = new Intl.DisplayNames([lang], { type: 'region' })
-  const collator = new Intl.Collator(lang)
-  return countryCodes(config)
-    .map((code) => ({ code, name: names.of(code) ?? code }))
-    .sort((a, b) => collator.compare(a.name, b.name))
-}
-
-/** (cr-7-T14, standards 13f) Tajik names and order from the build's data (locale-words.ts): the
- *  Worker's Intl has no Tajik. The other languages from Intl. */
-const COUNTRY_OPTIONS: Record<Lang, (config: SiteConfig) => CountryOption[]> = {
-  fa: (config) => intlCountryOptions(config, 'fa'),
-  en: (config) => intlCountryOptions(config, 'en'),
-  ar: (config) => intlCountryOptions(config, 'ar'),
-  tg: (config) =>
-    sortByTgName(countryCodes(config)).map((code) => ({ code, name: tgCountryName(code) })),
-}
-
-/** The country choices in the page's language: code and name, by name, `other` not included. */
-export function countryOptions(config: SiteConfig, lang: Lang): CountryOption[] {
-  return COUNTRY_OPTIONS[lang](config)
-}
 
 /** (cr-2, R45, BA-14, DS-21) The countries the page's language serves first, in the configured
  *  order (`abroad.countries_first`; Arabic and Tajik only), then the rest by name. A configured
  *  code the list does not hold (removed by the office) is left out. */
-export function countryGroups(
-  config: SiteConfig,
-  lang: Lang,
-): { first: { code: string; name: string }[]; rest: { code: string; name: string }[] } {
-  const all = countryOptions(config, lang)
+export function countryGroups(config: SiteConfig, lang: Lang): { first: string[]; rest: string[] } {
+  const all = sortCountries(countryCodes(config), lang)
   const order: readonly string[] = isCoreLang(lang) ? [] : config.abroad.countries_first[lang]
-  const first = order.flatMap((code) => all.filter((c) => c.code === code))
-  return { first, rest: all.filter((c) => !order.includes(c.code)) }
+  const first = order.flatMap((code) => all.filter((c) => c === code))
+  return { first, rest: all.filter((c) => !order.includes(c)) }
 }
 
 /** The divider between the first countries and the rest: a disabled option (DS-21). Em dashes,
@@ -83,11 +54,18 @@ export function AbroadForm({
   form,
 }: {
   ctx: DynamicContext
-  form: FormState<'failed'>
+  form: FormState<'failed' | 'switched_off'>
 }): ReactElement {
   const { lang, config } = ctx
   const t = dict(lang).forms
-  const f: FormCtx = { lang, form: 'abroad', prefix: 'a', values: form.values, errors: form.errors }
+  const f: FormCtx = {
+    lang,
+    form: 'abroad',
+    prefix: 'a',
+    values: form.values,
+    errors: form.errors,
+    phone: officePhone(config, lang),
+  }
   const ways = config.abroad.ways
   const country = fieldId(f, 'country')
   const groups = countryGroups(config, lang)
@@ -113,13 +91,13 @@ export function AbroadForm({
       <Token token={form.token} />
       <ErrorSummary f={f} />
       {form.problem === 'failed' ? (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>
             {t.notice.failedRequest} <OfficePhone ctx={ctx} />
           </p>
         </DangerNotice>
       ) : null}
-      <TextField f={f} field="name" label={t.booking.name} autoComplete="name" />
+      <NamePair f={f} />
       <div className="field">
         <label className="label" htmlFor={country}>
           {t.abroad.country}
@@ -136,9 +114,7 @@ export function AbroadForm({
         >
           <option value="">{t.booking.sourceNone}</option>
           {groups.first.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.name}
-            </option>
+            <CountryOption key={c} code={c} lang={lang} />
           ))}
           {groups.first.length === 0 ? null : (
             // Its own value (bug cr-2-sit2-mobile-1): sharing the prompt's empty value, React
@@ -148,9 +124,7 @@ export function AbroadForm({
             </option>
           )}
           {groups.rest.map((c) => (
-            <option key={c.code} value={c.code}>
-              {c.name}
-            </option>
+            <CountryOption key={c} code={c} lang={lang} />
           ))}
           <option value="other">{t.abroad.otherCountry}</option>
         </select>
@@ -180,15 +154,12 @@ export function AbroadForm({
           choices={ways.map((w) => ({ value: w, label: t.abroad.ways[w] }))}
         />
       ) : null}
-      <TextField
+      <PhoneField
         f={f}
-        field="tel"
-        label={t.abroad.phone}
-        hint={ways.length === 1 && ways[0] === 'call' ? t.abroad.phoneHintCall : t.abroad.phoneHint}
-        kind="tel"
-        autoComplete="tel"
-        className="input input--tel"
-        notRequired={ways.includes('email')}
+        keep
+        config={config}
+        more={ways.length === 1 && ways[0] === 'call' ? t.abroad.phoneMore : undefined}
+        optional={ways.includes('email')}
       />
       {ways.includes('email') ? (
         <TextField
@@ -202,6 +173,7 @@ export function AbroadForm({
           maxLength={254}
         />
       ) : null}
+      <EnglishName f={f} />
       <NoteField f={f} hint={t.abroad.noteHint} label={t.abroad.note} />
       <Consent f={f} months={config.booking.retention_months} kind="request" />
       <Trap />

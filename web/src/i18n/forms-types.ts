@@ -2,9 +2,26 @@
 // Wording from design/mockups/booking.*.html, booking-states.fa.html, abroad.en.html and the
 // design spec's "Booking" and "Booking states" tables. Sentences that carry a configured value
 // take it as a parameter; the value itself comes from SiteConfig.
-import type { FieldErrorCode, FieldName, HeardFrom } from '@clinic/shared/core'
+import type { FieldErrorCode, FieldName, HeardFrom, Whom } from '@clinic/shared/core'
+import type { PhoneWords } from './phone.js'
 
-export type FormName = 'booking' | 'request' | 'abroad' | 'check'
+export type FormName = 'booking' | 'request' | 'abroad' | 'check' | 'signup'
+
+/** (cr-11-T16, MK-52) The words of the name pair. */
+export interface PersonWords {
+  /** First and last name: the patient's (booking, request, abroad) and one's own (sign-up). */
+  patient: readonly [string, string]
+  own: readonly [string, string]
+  /** Which letters are read, before typing: Tajik only (manager decision 11). */
+  hint?: string
+  /** The English spelling: Persian only. */
+  english?: { open: string; labels: readonly [string, string]; hint: string }
+}
+/** The refusals of a name, the same on every form. */
+export type NameErrors = Pick<
+  Partial<Record<FieldName, Partial<Record<FieldErrorCode, string>>>>,
+  'first' | 'last' | 'first_en' | 'last_en'
+>
 
 /** (cr-8-T20; R71, R91, R92; F4's cr-8 note; state 17) The booking page's cr-8 words, Persian
  *  and English only: the Arabic and Tajik pages are unchanged until their strings exist (design
@@ -14,18 +31,14 @@ export interface Cr8BookingWords {
   signInLink: string
   newPatient: string
   patientNo: string
-  reasonRoutine: string
+  /** (cr-11-T27, R101, DS-173) Under a number this device remembered, before the sign-in link. */
+  patientNoKept: string
   reasonPostOp: string
   op: string
   opChoices: { yes: string; no: string; unsure: string }
   refName: string
   routineNote: string
   routineTimes: string
-  routinePhone: string
-  /** (bug cr-8-sit8-accessibility-1) State 17 without script: the error summary heading and its
-   *  link to the notice. */
-  routineNotBooked: string
-  routineWhat: string
   /** Message 8 as revised for cr-8 (cr-8-11). */
   privacy: (months: string) => string
 }
@@ -33,6 +46,11 @@ export interface Cr8BookingWords {
 export interface FormsDict {
   /** (cr-8-T20) absent on the Arabic and Tajik pages */
   cr8?: Cr8BookingWords
+  /** (cr-11-T18, cr-11-T19; MK-66) Whom to see: Persian and English only. `withThem` ends the chosen
+   *  time ("Saturday 12 December, 16:30, with Dr Ferdousi"). */
+  whom: { legend: string } & Record<Whom, { name: string; line: string; withThem: string }>
+  person: PersonWords
+  phone: PhoneWords
   booking: {
     title: string
     heading: string
@@ -48,6 +66,10 @@ export interface FormsDict {
     noneFree: string
     closed: string
     closedLine: string
+    /** (cr-11-T120, MK-93) A day closed for one doctor only. */
+    closedDoctor: (doctor: string) => string
+    /** (cr-11-T120, cr-11-69, MK-92) Going to a later date. */
+    far: { open: string; free: (n: string) => string; end: (date: string) => string }
     taken: string
     legendFree: string
     legendTaken: string
@@ -59,9 +81,8 @@ export interface FormsDict {
     detailsHeading: string
     yourTime: string
     changeTime: string
-    name: string
-    mobile: string
-    mobileHint: string
+    /** After the phone's hint (cr-11-T17). */
+    mobileMore: string
     child: string
     yes: string
     no: string
@@ -69,8 +90,14 @@ export interface FormsDict {
     ageHint: string
     reason: string
     reasonOther: string
+    /** (cr-11-T18, MK-53) */
+    email: string
+    emailHint: string
     note: string
     optional: string
+    /** (cr-11-T119, R20e) The line that opens the optional fields, and the line under it. It names
+     *  only fields the form of this language has. */
+    group: readonly [string, string]
     noteMax: string
     /** The live counter forms.js fills; `{n}` is the count in the page's digits. */
     counter: string
@@ -80,7 +107,6 @@ export interface FormsDict {
     sources: Record<HeardFrom, string>
     send: string
     sending: string
-    or: string
     callLine: string
     noneFreeFirst: string
     takenLead: string
@@ -100,12 +126,15 @@ export interface FormsDict {
   request: {
     heading: string
     lead: string
-    phone: string
-    phoneHint: string
+    /** (cr-11-T19; request.*.html) The two ways out, under the lead: a question, then its link. */
+    book: readonly [string, string]
+    abroad: readonly [string, string]
+    /** After the reason's legend: the optometrist asks for none. */
+    forDoctor: string
+    group: readonly [string, string]
     days: string
     send: string
     sending: string
-    back: string
   }
   done: {
     heading: string
@@ -118,7 +147,20 @@ export interface FormsDict {
     phoneOnlyIfChanged: string
     toCancel: string
     noSms: string
+    /** (cr-11-T25, DS-107) Whom the visit is with, under its time. The optometrist's words are null
+     *  on the Arabic and Tajik pages, which book Dr Ferdousi only. */
+    withDoctor: (name: string) => string
+    withOptometrist: string | null
+    name: string
+    mobile: string
+    /** (cr-11-T25, DS-108) The two calendar controls, each with its hint, and the event's title. */
+    google: string
+    googleHint: string
     calendarFile: string
+    calendarFileHint: string
+    eventTitle: Record<Whom, string>
+    /** (cr-11-T26, R22a) On every page that shows a cancelled visit. */
+    calendarRemove: string
     directions: string
     checkLink: string
     status: string
@@ -130,6 +172,9 @@ export interface FormsDict {
     headingAbroad: string
     workingDays: (hours: string) => string
     tehran: string
+    /** (cr-11-T19) What to do when nobody calls, and the way to a time of one's own. */
+    noCall: string
+    book: string
     home: string
   }
   check: {
@@ -144,7 +189,10 @@ export interface FormsDict {
     cancelInfo: string
     cancelButton: string
     tooLate: string
+    /** (cr-11-T26, DS-107) The question names the patient, whose name stands between the two parts,
+     *  and whom the visit is with; without the details, only the time. */
     confirm: (when: string) => string
+    confirmWho: (when: string, whom: Whom) => readonly [string, string]
     confirmLead: string
     confirmYes: string
     confirmNo: string
@@ -163,9 +211,8 @@ export interface FormsDict {
     otherCountry: string
     whichCountry: string
     ifNotListed: string
-    phone: string
-    phoneHint: string
-    phoneHintCall: string
+    /** After the phone's hint, when a call is the only way (cr-11-T17). */
+    phoneMore: string
     via: string
     ways: { call: string; whatsapp: string; email: string }
     email: string
@@ -196,7 +243,7 @@ export interface FormsDict {
 
 /** (cr-2-T6) The forms dictionary of Arabic and Tajik: no call request (R43, manager decision 5;
  *  the rows marked "Not used" in content/ui-ar-tg.md). */
-export type KeyFormsDict = Omit<FormsDict, 'request' | 'booking' | 'requestDone'> & {
-  booking: Omit<FormsDict['booking'], 'or'>
-  requestDone: Omit<FormsDict['requestDone'], 'heading'>
+export type KeyFormsDict = Omit<FormsDict, 'request' | 'booking' | 'requestDone' | 'whom'> & {
+  booking: FormsDict['booking']
+  requestDone: Omit<FormsDict['requestDone'], 'heading' | 'noCall' | 'book'>
 }

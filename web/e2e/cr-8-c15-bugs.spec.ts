@@ -1,5 +1,5 @@
 // (cr-8 cycle 15) The web bugs of SIT round 9 in a browser, from the gallery, each a check that
-// fails on the old code: focus kept on a record entry after "Take off" (cr-8-sit9-accessibility-5),
+// fails on the old code: focus kept on a record entry after "Stop showing" (cr-8-sit9-accessibility-5),
 // the one-person time step's summary link (cr-8-sit9-accessibility-3), focus on the time step's
 // heading (cr-8-sit9-accessibility-4, -mobile-3), a refused edit opened on its entry and a refused
 // message kept, with script on and off (cr-8-sit9-accessibility-1, -2, -mobile-1).
@@ -11,7 +11,7 @@ type L = (typeof LANGS)[number]
 const gallery = (lang: L, id: string) =>
   `${baseUrl('sample')}${lang === 'fa' ? '' : '/en'}/_gallery/${id}/`
 
-test('bug cr-8-sit9-accessibility-5: after "Take off" on a record entry, focus stays on that entry', async ({
+test('bug cr-8-sit9-accessibility-5: after "Stop showing" on a record entry, focus stays on that entry', async ({
   page,
 }) => {
   for (const lang of LANGS) {

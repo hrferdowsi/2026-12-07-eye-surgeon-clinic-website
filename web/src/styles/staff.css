@@ -62,7 +62,7 @@
 }
 .tabs a[aria-current] {
   color: var(--ink);
-  border-color: var(--crimson);
+  border-color: var(--action);
 }
 .count {
   display: inline-grid;
@@ -90,7 +90,6 @@
 }
 .staff .btn--line {
   border-width: 1.5px;
-  border-color: var(--edge);
 }
 .rows {
   border-block-start: 2px solid var(--leaf-700);
@@ -110,7 +109,6 @@
   font-weight: 800;
   font-size: 1.125rem;
   line-height: 1.6;
-  font-variant-numeric: tabular-nums;
 }
 .row__main {
   display: grid;
@@ -135,7 +133,7 @@
   align-items: center;
 }
 .row__meta a {
-  color: var(--crimson-deep);
+  color: var(--link);
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -221,8 +219,7 @@
   color: var(--ink-2);
 }
 .tag--bad {
-  border-color: var(--danger);
-  color: var(--danger);
+  color: var(--ink-2);
 }
 .signin {
   max-width: 24rem;
@@ -259,32 +256,6 @@
 }
 .staff-who form {
   display: contents;
-}
-/* (bug cr-8-sit2-mobile-2) The notice of the public stylesheet, which the staff one lacked: the
-   cancel dialog's warning is a padded, rounded box with its icon beside the text
-   (staff.fa.html#cancel). */
-.notice {
-  display: flex;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--cream-2);
-  border: 1px solid var(--rule);
-  line-height: 1.7;
-}
-.notice .icon {
-  margin-block-start: 0.25em;
-  flex: none;
-}
-.notice > * {
-  min-width: 0;
-}
-.notice.notice--danger {
-  background: var(--danger-wash);
-  border: 1.5px solid var(--danger);
-}
-.notice.notice--danger .icon {
-  color: var(--danger);
 }
 .staff-main {
   padding-block-end: var(--s8);

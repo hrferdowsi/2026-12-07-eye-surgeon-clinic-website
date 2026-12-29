@@ -18,7 +18,14 @@ import {
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import type { PortalSession } from '../auth/sessions.js'
-import { doctors, latestPortalBookings, patientsOfLogin, type PatientRow } from '../db/index.js'
+import {
+  bookingByToken,
+  doctors,
+  hasBookedVisit,
+  latestPortalBookings,
+  patientsOfLogin,
+  type PatientRow,
+} from '../db/index.js'
 import {
   adjacentRuns,
   doctorRef,
@@ -30,6 +37,7 @@ import {
 } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { freshToken } from './booking.js'
+import { servicesOf, type Services } from './online.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
 import { actorOf, LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
 import { portalBase } from './portal.js'
@@ -71,16 +79,25 @@ async function bookPage(
   lang: CoreLang,
   status: number,
   s: StepInput,
+  services?: Services,
 ): Promise<Response> {
-  const cal = s.cal ?? null
-  const [base, days] = await Promise.all([
+  const { switches, unknown } = services ?? (await servicesOf(ctx, 'portal', lang))
+  const open = switches.booking === 'on'
+  // (cr-11, Q20) While off there are no times and no form.
+  const cal = open ? (s.cal ?? null) : null
+  const [base, days, hasBooked] = await Promise.all([
     portalBase(ctx, session, lang),
     cal === null || s.step === 'who'
       ? Promise.resolve([])
       : portalDays(ctx.db, ctx.config, ctx.now, cal),
+    switches.booking === 'off'
+      ? hasBookedVisit(ctx.db, actorOf(session), ctx.now)
+      : Promise.resolve(false),
   ])
   const vm: PortalBookVM = {
     ...base,
+    switches,
+    hasBooked,
     step: s.step,
     form: {
       token: freshToken(),
@@ -93,7 +110,7 @@ async function bookPage(
     pairs: cal !== null && (s.count ?? 1) >= 2 ? adjacentRuns(days, cal, s.count ?? 2) : [],
     limited: s.limited ?? null,
   }
-  return portalPage(status, portalRenderer(ctx).portal.book(vm))
+  return portalPage(unknown ? 503 : status, portalRenderer(ctx).portal.book(vm))
 }
 
 /** The people asked for, in the form's order, among the login's linked records; null when any is
@@ -136,6 +153,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, body }) => {
       const session = sessionOf(ctx)
       const form = portalBookForm(ctx.config, body, 'who')
+      // (cr-11, Q20) Off: the page without a form, whatever was sent.
+      const services = await servicesOf(ctx, 'portal', lang)
+      if (services.switches.booking !== 'on') {
+        const off: StepInput = { step: 'who', values: form.values }
+        return bookPage(ctx, session, lang, 200, off, services)
+      }
       if (!form.ok) {
         return bookPage(ctx, session, lang, 422, {
           step: 'who',
@@ -145,7 +168,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       }
       const d = form.data
       if ((await peopleOf(ctx, session, d.who)) === null) return notFoundIn(ctx, lang)
-      const cal = await routedCalendar(ctx.db, ctx.config, d.reason)
+      const cal = await routedCalendar(ctx.db, ctx.config, d.reason, ctx.now)
       if (cal === null) {
         return bookPage(ctx, session, lang, 409, {
           step: 'who',
@@ -182,7 +205,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const form = portalBookForm(ctx.config, body, 'time')
       const count = form.values.who?.length ?? 1
       const reason = (form.ok ? form.data.reason : form.values.reason) as Reason | undefined
-      const cal = reason === undefined ? null : await routedCalendar(ctx.db, ctx.config, reason)
+      const cal =
+        reason === undefined ? null : await routedCalendar(ctx.db, ctx.config, reason, ctx.now)
       const again = (status: number, s: Omit<StepInput, 'step' | 'values' | 'cal' | 'count'>) =>
         bookPage(ctx, session, lang, status, {
           step: 'time',
@@ -191,11 +215,21 @@ function register(routes: RouteTable, lang: CoreLang): void {
           count,
           ...s,
         })
+      // (cr-11, Q20) Read first: without the list nothing is booked.
+      const services = await servicesOf(ctx, 'portal', lang)
+      if (services.unknown) return again(503, {})
       // (1.14.0, bug cr-8-sit5-pen-01; R72 with R26, rule 14) The per-client limit of /booking/,
       // one attempt per confirm, before the field rules.
       const window = limitWindows(ctx.config).booking
       if (!(await takeAttempt(ctx.db, ctx.now, 'booking', await ctx.client(), window))) {
         return again(429, { problem: 'failed' })
+      }
+      // (cr-11, Q20) Off, before the field rules; a token already accepted answers as before.
+      if (services.switches.booking === 'off') {
+        const token = form.ok ? form.data.token : null
+        if (token === null || (await bookingByToken(ctx.db, token)) === null) {
+          return again(409, { problem: 'switched_off' })
+        }
       }
       const who = form.ok ? form.data.who : []
       const people = form.ok ? await peopleOf(ctx, session, who) : []
@@ -231,6 +265,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
           return seeOther(portalPaths.portal.bookDone(lang))
         case 'taken':
           return again(409, { problem: 'taken' })
+        case 'switched_off':
+          return again(409, { problem: 'switched_off' })
         case 'token_reused':
           return again(409, { problem: 'token_reused' })
         // (1.14.0, R26a) The daily web-booking ceiling.

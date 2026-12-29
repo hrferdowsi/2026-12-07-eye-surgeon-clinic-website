@@ -197,7 +197,7 @@ describe('staff bookings taken by phone (R34, criterion 7)', () => {
       '2026-12-14/1610', // not a grid time
       '2026-12-15/1600', // not an office day
       '2026-12-07/1600', // past
-      '2027-02-01/1600', // beyond 45 days
+      '2027-12-13/1600', // (cr-11, Q24) after 12 months // beyond 45 days
       '2026-02-30/1600',
       '2026-12-14/2960',
       '2026-12-14/16:15',

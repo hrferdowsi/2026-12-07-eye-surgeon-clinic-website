@@ -1,26 +1,5 @@
 // Progressive enhancement only, deferred. The pages are complete and usable without this file.
 ;(() => {
-  // Motion 14: mark an element once it is half in view, for the plucked strings.
-  const els = document.querySelectorAll('[data-in]')
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting) {
-            e.target.classList.add('in')
-            io.unobserve(e.target)
-          }
-        }
-      },
-      { threshold: 0.6 },
-    )
-    els.forEach((el) => {
-      io.observe(el)
-    })
-  } else
-    els.forEach((el) => {
-      el.classList.add('in')
-    })
   // Booking: say the chosen time in the summary bar.
   const out = document.querySelector('[data-chosen]')
   if (out instanceof HTMLElement)
@@ -61,28 +40,50 @@
       if (e.target instanceof Element && e.target.closest('a')) close()
     })
   }
-  // (cr-4-T7, BA-28, DS-33) Following a language in the panel, or closing the note (which keeps
-  // the page's language), remembers that language for 365 days and ends the note. Only the code
-  // and its expiry are stored (contract, "What the browser keeps").
+  // (cr-11-T121; R1b, BA-137, DS-174; openapi.yaml Q19) A language followed in the panel is sent to
+  // the server, which keeps it in the preference cookie; the link opens at once, whatever becomes
+  // of the request. The panel's line says so, now that it is true. Closing the note chooses
+  // nothing. Either ends the note for good on this device; the browser stores nothing else.
   const root = document.documentElement
-  const remember = (code) => {
+  const send = (lang) =>
+    fetch('/preferences/', {
+      method: 'POST',
+      body: new URLSearchParams({ lang }),
+      keepalive: true,
+    }).catch(() => {
+      // not sent: the choice is not remembered
+    })
+  const noted = () => {
     root.classList.remove('autolang')
     try {
-      sessionStorage.removeItem('autoLang')
-      localStorage.setItem('lang', JSON.stringify({ code, until: Date.now() + 365 * 864e5 }))
+      localStorage.setItem('langNote', '1')
     } catch {
-      // storage refused: the choice is not remembered; the link still works
+      // storage refused
     }
   }
+  const line = document.querySelector('.lang__keep')
+  if (line) line.hidden = false
   document.addEventListener('click', (e) => {
     const link = e.target instanceof Element ? e.target.closest('.lang a[hreflang]') : null
-    if (link instanceof HTMLAnchorElement) remember(link.hreflang)
+    if (!(link instanceof HTMLAnchorElement)) return
+    noted()
+    send(link.hreflang)
   })
   const note = document.getElementById('langnote')
   note?.querySelector('button')?.addEventListener('click', () => {
-    remember(root.lang)
+    noted()
     document.querySelector('.lang > summary')?.focus()
   })
+  // What earlier releases stored: a choice still good is sent once, and both are deleted.
+  try {
+    const old = localStorage.getItem('lang')
+    localStorage.removeItem('lang')
+    sessionStorage.removeItem('autoLang')
+    const { code, until } = JSON.parse(old ?? '{}')
+    if (/^(fa|en|ar|tg)$/.test(code) && until > Date.now()) send(code)
+  } catch {
+    // storage refused, or nothing that can be read
+  }
   // (cr-4-T8, D25) The service worker for repeat visits, after load so it is never on the first
   // load's path. The first page was loaded without it: name that page and its files once, so a
   // second visit works offline too.
@@ -93,7 +94,11 @@
         .register('/sw.js', { scope: '/', updateViaCache: 'none' })
         .then(() => navigator.serviceWorker.ready)
         .then((reg) => {
-          if (!first || !reg.active) return
+          if (!reg.active) return
+          // (cr-11-T25, D53) After a booking the office page is kept for the way there.
+          const office = document.querySelector('a[data-keep]')
+          if (office) reg.active.postMessage({ opened: [office.href] })
+          if (!first) return
           const opened = performance
             .getEntriesByType('resource')
             .map((r) => r.name)

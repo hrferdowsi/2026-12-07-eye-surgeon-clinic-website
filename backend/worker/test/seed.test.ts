@@ -110,7 +110,7 @@ describe('cr-8-T13: seed:worker', () => {
       expect(res.statusCode, l.key).toBe(303)
       const cookie = /^session=([^;]+)/.exec(String(res.headers['set-cookie']))?.[1] ?? ''
       const headers = { ...SAME, cookie: `session=${cookie}` }
-      // Follow the redirects to the role's landing page (/staff/ sends on to admin or day).
+      // Follow the redirects to the role's landing page (/staff/ sends the admin on).
       let location = res.headers.location ?? ''
       let page = await t.app.inject({ url: location, headers })
       while (page.statusCode === 303 && page.headers.location !== undefined) {
@@ -125,7 +125,7 @@ describe('cr-8-T13: seed:worker', () => {
             ? '/portal/'
             : l.role === 'admin'
               ? '/staff/admin/'
-              : '/staff/day/'
+              : '/staff/'
       expect(location.startsWith(landing) || location === landing, `${l.key} ${location}`).toBe(
         true,
       )
@@ -159,6 +159,15 @@ describe('cr-8-T13: seed:worker', () => {
     expect(await rows(t.db, 'SELECT count(*) AS n FROM login')).toEqual([
       { n: portalScenario.logins.length },
     ])
+    // (cr-11-T15) The seed writes each number with its code and each name split.
+    expect(
+      await rows(
+        t.db,
+        `SELECT (SELECT count(*) FROM patient WHERE mobile IS NOT NULL AND mobile_cc IS NULL) AS p,
+           (SELECT count(*) FROM booking WHERE phone_cc IS NULL OR first_name = '') AS b,
+           (SELECT count(*) FROM login WHERE role <> 'patient' AND first_en = '') AS l`,
+      ),
+    ).toEqual([{ p: 0, b: 0, l: 0 }])
     // cr-8-T17: the other doctors' hours; cr-8-T18: every arrived visit has its arrival time.
     expect(
       await rows(t.db, 'SELECT doctor_id, count(*) AS n FROM doctor_hours GROUP BY doctor_id'),

@@ -1,13 +1,12 @@
 // The booking page (design-spec S8, S9, S11, F4; states 03, 04, 06, 07, 10; openapi.yaml
 // /booking/): one POST form holding every week of times and the details, usable as one long form
-// without script; forms.js shows it as two steps and one week at a time. The request form follows
-// on the same page, or leads when nothing can be booked (state 03).
-// (cr-8-T20; R71, R91, R92; F4's cr-8 note; DS-70, DS-71, DS-84) Step 1: the sign-in offer above
-// the next free time and the new-patient line under it. Step 2: the optional patient number, the
-// routine and check-up reasons, the optional operation question, "another doctor or optometrist
-// sent me" with an optional name. The routine reason on the main page: state 17, a notice in
-// place of the button (with script as soon as it is chosen, without script as the server's 422).
-// /booking/routine/ books the optometrist, or gives the office number when nobody has hours.
+// without script; forms.js shows it as two steps and one week at a time.
+// (cr-8-T20; R71, R92; F4's cr-8 note; DS-70, DS-84) Step 1: the sign-in offer above the next free
+// time and the new-patient line under it. Step 2: the optional patient number, the check-up reason,
+// the optional operation question, "another doctor or optometrist sent me" with an optional name.
+// (cr-11-T18; R20d, DS-105, DS-106, DS-164) Whom to see comes first, as two links: /booking/ holds
+// Dr Ferdousi's times, /booking/routine/ the optometrist's, who asks for no reason. The call request
+// is a page of its own: the panel under the times links to it once.
 import {
   paths,
   portalPaths,
@@ -16,13 +15,16 @@ import {
   type Lang,
   type SlotVM,
   type WeekVM,
+  type Whom,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
+import { CallTheOffice, CantFind, OfficeHours, secondAction } from '../components/cant-find.js'
 import { Branch } from '../components/drawings.js'
 import {
   ChoiceGroup,
   Consent,
   DangerNotice,
+  EmailField,
   ErrorLine,
   ErrorSummary,
   FieldError,
@@ -37,14 +39,21 @@ import {
 } from '../components/form-parts.js'
 import { LanguagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
+import { EnglishName, NamePair } from '../components/name-pair.js'
+import { OptionalGroup } from '../components/optional-group.js'
+import { PhoneField, officePhone } from '../components/phone-field.js'
 import { AgeLine } from '../components/reading.js'
 import { digits, formatPhone, telHref } from '../format.js'
-import { dayLabel, slotLabel, timeLabel, weekRange } from '../format-time.js'
+import { dayLabel, dayStart, slotLabel, timeLabel, weekRange } from '../format-time.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
-import { CallLine, FormNotices, reasonChoices, RequestSection } from './request.js'
+import { FormNotices, reasonChoices } from './request.js'
+import { Notice } from '../components/notice.js'
+import { Weeks, weekHeadId } from '../components/weeks.js'
+import { WhomLinks, bookingPath, requestPath } from '../components/whom.js'
 
+const whomOf = (vm: BookingPageVM): Whom => (vm.calendar === 'routine' ? 'optometrist' : 'doctor')
 const slotId = (value: string) => `s-${value.replace(/[^0-9]/g, '')}`
 
 function Slot({ slot, lang, chosen }: { slot: SlotVM; lang: Lang; chosen: string }): ReactElement {
@@ -71,11 +80,31 @@ function Slot({ slot, lang, chosen }: { slot: SlotVM; lang: Lang; chosen: string
   )
 }
 
-function Day({ day, lang, chosen }: { day: DayVM; lang: Lang; chosen: string }): ReactElement {
+/** Dr Ferdousi in the Arabic and Tajik pages, which offer no other calendar (R20d). */
+const DOCTOR = { ar: 'الدكتور فردوسي', tg: 'Духтур Фирдавсӣ' } as const
+
+/** (cr-11-T120, MK-93) A closed day says whose closure it is, and never why. */
+const closedLine =
+  (lang: Lang, whom: Whom) =>
+  (day: DayVM): string => {
+    const t = dict(lang).forms.booking
+    if (day.closedBy !== 'doctor') return t.closedLine
+    return t.closedDoctor(isCoreLang(lang) ? coreDict(lang).forms.whom[whom].name : DOCTOR[lang])
+  }
+
+function Day({
+  day,
+  lang,
+  chosen,
+  whom,
+}: {
+  day: DayVM
+  lang: Lang
+  chosen: string
+  whom: Whom
+}): ReactElement {
   const t = dict(lang).forms.booking
-  const first = day.slots[0]
-  // The day's label comes from its first time, or from the day itself when it holds none.
-  const label = dayLabel(first?.startsAt ?? `${day.date}T12:00:00Z`, lang)
+  const label = dayLabel(dayStart(day), lang)
   const free = day.slots.filter((s) => s.state === 'free').length
   const note =
     day.state === 'closed'
@@ -89,7 +118,7 @@ function Day({ day, lang, chosen }: { day: DayVM; lang: Lang; chosen: string }):
         {label} <small>{note}</small>
       </legend>
       {day.state === 'closed' ? (
-        <p>{t.closedLine}</p>
+        <p>{closedLine(lang, whom)(day)}</p>
       ) : (
         <div className="slots">
           {day.slots.map((s) => (
@@ -104,22 +133,24 @@ function Day({ day, lang, chosen }: { day: DayVM; lang: Lang; chosen: string }):
 function Week({
   week,
   index,
-  count,
+  weeks,
   lang,
   chosen,
+  whom,
 }: {
   week: WeekVM
   index: number
-  count: number
+  weeks: readonly WeekVM[]
   lang: Lang
   chosen: string
+  whom: Whom
 }): ReactElement {
   const t = dict(lang).forms.booking
   const id = `week-${String(index + 1)}`
   return (
     <div className="week-block" id={id} data-week={index}>
       <div className="week-head">
-        <h2 id={`${id}-h`}>
+        <h2 id={weekHeadId(index)} tabIndex={-1}>
           <small>{t.orAnother}</small>
           {t.week(weekRange(week.days, lang))}
         </h2>
@@ -129,7 +160,7 @@ function Week({
               {t.earlier}
             </a>
           ) : null}
-          {index < count - 1 ? (
+          {index < weeks.length - 1 ? (
             <a
               className="btn btn--line btn--s"
               href={`#week-${String(index + 2)}`}
@@ -139,10 +170,11 @@ function Week({
             </a>
           ) : null}
         </div>
+        {index === 0 ? <Weeks weeks={weeks} lang={lang} closedBy={closedLine(lang, whom)} /> : null}
       </div>
       <div className="days">
         {week.days.map((d) => (
-          <Day key={d.date} day={d} lang={lang} chosen={chosen} />
+          <Day key={d.date} day={d} lang={lang} chosen={chosen} whom={whom} />
         ))}
       </div>
     </div>
@@ -161,71 +193,15 @@ function NextFree({ ctx, slot }: { ctx: DynamicContext; slot: SlotVM }): ReactEl
       {ctx.config.identity.sprig ? <Branch /> : null}
       <p>
         {t.nextFree}
-        <b>{NEXT_FREE_LABEL[ctx.lang] ? `${when} ${dict(ctx.lang).tehranTime}` : when}</b>
+        <b>
+          {when}
+          {NEXT_FREE_LABEL[ctx.lang] ? <span>{` ${dict(ctx.lang).tehranTime}`}</span> : null}
+        </b>
       </p>
       <a className="btn" href={`#${slotId(slot.value)}`} data-choose={slot.value}>
         {t.chooseThis}
         <Icon name="chev" />
       </a>
-    </div>
-  )
-}
-
-/** State 17 (DS-71): the optometrist does these examinations; with optometrist hours, a button
- *  to their times; without, the office phone and "ask to be called". */
-function RoutineNotice({
-  ctx,
-  bookable,
-  focus,
-  here = false,
-}: {
-  ctx: DynamicContext
-  bookable: boolean
-  focus?: boolean
-  /** On /booking/routine/ itself: the sentence alone, no button to the same page. */
-  here?: boolean
-}): ReactElement | null {
-  const { lang, config } = ctx
-  const w = dict(lang).forms.cr8
-  if (w === undefined || !isCoreLang(lang)) return null
-  return bookable ? (
-    <div
-      className="notice routine"
-      tabIndex={focus === true ? -1 : undefined}
-      data-focus={focus === true ? 'problem' : undefined}
-    >
-      <Icon name="info" />
-      <div className="stack-s">
-        <p>{w.routineNote}</p>
-        {here ? null : (
-          <div className="btn-row">
-            <a className="btn btn--s" href={portalPaths.bookingRoutine(lang)} data-carry="">
-              {w.routineTimes}
-            </a>
-          </div>
-        )}
-      </div>
-    </div>
-  ) : (
-    <div
-      className="notice notice--key routine"
-      tabIndex={focus === true ? -1 : undefined}
-      data-focus={focus === true ? 'problem' : undefined}
-    >
-      <Icon name="phone" />
-      <div className="stack-s">
-        <p>
-          {w.routineNote} {w.routinePhone}{' '}
-          <a href={telHref(config.office.phone)}>
-            <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
-          </a>
-        </p>
-        <div className="btn-row">
-          <a className="btn btn--line btn--s" href="#request">
-            {coreDict(lang).reading.request}
-          </a>
-        </div>
-      </div>
     </div>
   )
 }
@@ -248,7 +224,7 @@ function Problem({
     case 'taken':
       return (
         <div className="stack" id="taken">
-          <DangerNotice focus="taken">
+          <DangerNotice lang={lang} focus="taken">
             <p>
               <b>{t.booking.takenLead}</b> {t.booking.takenRest}
             </p>
@@ -276,7 +252,7 @@ function Problem({
       )
     case 'phone_limit':
       return (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>
             <b>{t.booking.phoneLimit}</b> {t.notice.failed}{' '}
             <a href={telHref(config.office.phone)}>
@@ -287,7 +263,7 @@ function Problem({
       )
     case 'token_reused':
       return (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>
             <b>{t.booking.tokenReused}</b>{' '}
             {b.earlierViewKey === null ? null : (
@@ -296,12 +272,24 @@ function Problem({
           </p>
         </DangerNotice>
       )
-    // (cr-8) the routine page with nobody's hours: the office number (DS-71)
-    case 'routine_by_phone':
-      return <RoutineNotice ctx={ctx} bookable={false} focus />
+    // (R91; openapi.yaml Q5) A page from before cr-11 sent the routine reason to Dr Ferdousi's
+    // calendar: the optometrist's times are one link away.
+    case 'routine': {
+      const w = t.cr8
+      return w === undefined ? null : (
+        <Notice lang={lang} kind="warning" focus="problem">
+          <p>{w.routineNote}</p>
+          <div className="btn-row">
+            <a className="btn btn--s" href={bookingPath(lang, 'optometrist')}>
+              {w.routineTimes}
+            </a>
+          </div>
+        </Notice>
+      )
+    }
     case 'failed':
       return (
-        <DangerNotice focus="problem">
+        <DangerNotice lang={lang} focus="problem">
           <p>
             {t.notice.failed}{' '}
             <a href={telHref(config.office.phone)}>
@@ -355,7 +343,7 @@ function AgeField({
           <ErrorLine id={`${id}-e`}>{`${line.rule[lang]} ${line.younger[lang]}`}</ErrorLine>
           <div className="btn-row">
             {isCoreLang(lang) ? (
-              <a className="btn btn--line" href="#request">
+              <a className="btn btn--line" href={requestPath(lang)}>
                 {coreDict(lang).reading.request}
               </a>
             ) : null}
@@ -370,55 +358,68 @@ function AgeField({
   )
 }
 
+/** The fields of the optional group, in the order of R20e. */
+const OPTIONAL = [
+  'patient_no',
+  'op',
+  'email',
+  'first_en',
+  'last_en',
+  'note',
+  'source',
+  'ref_name',
+] as const
+
 function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): ReactElement {
   const { lang, config } = ctx
   const t = dict(lang).forms.booking
   const b = vm.booking
-  const f: FormCtx = { lang, form: 'booking', prefix: 'b', values: b.values, errors: b.errors }
+  const f: FormCtx = {
+    lang,
+    form: 'booking',
+    prefix: 'b',
+    values: b.values,
+    errors: b.errors,
+    phone: officePhone(config, lang),
+  }
   const chosen = value(f, 'slot')
   const chosenSlot = vm.weeks
     .flatMap((w) => w.days.flatMap((d) => d.slots))
     .find((s) => s.value === chosen)
   const w = dict(lang).forms.cr8
-  const calendar = vm.calendar ?? 'main'
-  // State 17 on the main page: the server refused the routine reason (422 `routine`).
-  const routineRefused = b.problem === 'routine'
-  const routineHere = w !== undefined && calendar === 'main'
+  // (cr-11-T27, R101) The number this device remembered, unless something else was sent.
+  const kept = b.values.patient_no === undefined ? (vm.rememberedNumber ?? null) : null
+  const known = kept === null ? f : { ...f, values: { ...f.values, patient_no: kept } }
+  const whom = whomOf(vm)
+  // "Saturday 12 December, 16:30, with Dr Ferdousi" (DS-107); forms.js adds the same words.
+  const withThem = isCoreLang(lang) ? coreDict(lang).forms.whom[whom].withThem : ''
   return (
     <form
       className="booking"
       method="post"
-      action={
-        // (bug cr-8-sit2-functional-3) The routine page posts to itself (openapi 1.9.0,
-        // /{lang}/booking/routine/), fa and en only.
-        vm.calendar === 'routine' && (lang === 'fa' || lang === 'en')
-          ? portalPaths.bookingRoutine(lang)
-          : paths.booking(lang)
-      }
+      // (bug cr-8-sit2-functional-3) Each calendar's page posts to itself (openapi 1.9.0).
+      action={bookingPath(lang, whom)}
       noValidate
       data-form-region="booking"
       aria-labelledby="booking-h"
     >
       <Token token={b.token} />
-      <input type="hidden" name="calendar" value={calendar} />
+      <input type="hidden" name="calendar" value={vm.calendar ?? 'main'} />
+      {/* The optometrist's page asks for no reason; the server sets this one there itself (Q5). */}
+      {whom === 'optometrist' ? <input type="hidden" name="reason" value="routine" /> : null}
       <ErrorSummary f={f} />
-      {/* (bug cr-8-sit8-accessibility-1; design-spec Accessibility, WCAG 3.3.1) State 17 sent
-          without script: a summary at the top of the form, taking focus, that leads to the
-          notice where the button stood. */}
-      {routineRefused && routineHere && b.errors.length === 0 ? (
-        <div className="errsum enter" role="alert" tabIndex={-1} data-focus="summary">
-          <h2>{w.routineNotBooked}</h2>
-          <ul>
-            <li>
-              <a href="#routine-notice">{w.routineWhat}</a>
-            </li>
-          </ul>
-        </div>
-      ) : null}
       <Problem ctx={ctx} vm={vm} f={f} />
       <section className="step" id="time" aria-labelledby="week-1-h" data-step="1">
         {vm.weeks.map((w, i) => (
-          <Week key={i} week={w} index={i} count={vm.weeks.length} lang={lang} chosen={chosen} />
+          <Week
+            key={i}
+            week={w}
+            index={i}
+            weeks={vm.weeks}
+            lang={lang}
+            chosen={chosen}
+            whom={whom}
+          />
         ))}
         <p className="legend">
           <span>
@@ -435,7 +436,7 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
           </span>
           <span>{t.legendLength(digits(String(config.booking.slot_minutes), lang))}</span>
         </p>
-        <div className="sticky-next" role="status">
+        <div className="sticky-next on-dark" role="status">
           <p data-chosen={t.yourChoice}>{t.chosenPrompt}</p>
           <a className="btn" href="#details" data-continue="">
             {t.continue}
@@ -451,36 +452,16 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
         <p className="chosen">
           <span>
             {t.yourTime}{' '}
-            <b data-chosen-time="">
-              {chosenSlot === undefined ? '' : slotLabel(chosenSlot.startsAt, lang)}
+            <b data-chosen-time={withThem}>
+              {chosenSlot === undefined ? '' : slotLabel(chosenSlot.startsAt, lang) + withThem}
             </b>
           </span>
           <a href="#time" data-change="">
             {t.changeTime}
           </a>
         </p>
-        <TextField f={f} field="name" label={t.name} autoComplete="name" />
-        <TextField
-          f={f}
-          field="tel"
-          label={t.mobile}
-          hint={t.mobileHint}
-          kind="tel"
-          autoComplete="tel"
-          className="input input--tel"
-        />
-        {w === undefined ? null : (
-          <TextField
-            f={f}
-            field="patient_no"
-            label={w.patientNo}
-            optional
-            kind="numeric"
-            autoComplete="off"
-            maxLength={10}
-            className="input input--tel input--short"
-          />
-        )}
+        <NamePair f={f} />
+        <PhoneField f={f} config={config} opens={vm.phoneCountry} more={t.mobileMore} keep />
         <ChoiceGroup
           f={f}
           field="child"
@@ -492,68 +473,74 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
           ]}
         />
         <AgeField ctx={ctx} f={f} underAge={b.problem === 'under_age'} />
-        <ChoiceGroup f={f} field="reason" legend={t.reason} choices={reasonChoices(ctx)} />
-        {w === undefined ? null : (
-          <ChoiceGroup
-            f={f}
-            field="op"
-            legend={w.op}
-            row
-            optional
-            choices={[
-              { value: 'yes', label: w.opChoices.yes },
-              { value: 'no', label: w.opChoices.no },
-              { value: 'unsure', label: w.opChoices.unsure },
-            ]}
-          />
+        {whom === 'optometrist' ? null : (
+          <ChoiceGroup f={f} field="reason" legend={t.reason} choices={reasonChoices(ctx)} />
         )}
-        <NoteField f={f} />
-        <div className="field">
-          <label className="label" htmlFor="b-source">
-            {t.source} <span className="optional">{t.optional}</span>
-          </label>
-          <select className="input" id="b-source" name="source" defaultValue={value(f, 'source')}>
-            <option value="">{t.sourceNone}</option>
-            {Object.entries(t.sources).map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        {/* (R92) the referrer's name: shown with script when "another doctor or optometrist
+        <OptionalGroup f={known} fields={OPTIONAL} words={t.group}>
+          {w === undefined ? null : (
+            <TextField
+              f={known}
+              field="patient_no"
+              label={w.patientNo}
+              {...(kept === null || !isCoreLang(lang)
+                ? {}
+                : {
+                    hint: w.patientNoKept,
+                    hintLink: { href: portalPaths.signIn(lang), words: w.signInLink },
+                  })}
+              optional
+              kind="numeric"
+              autoComplete="off"
+              maxLength={10}
+              className="input input--tel input--short"
+            />
+          )}
+          {w === undefined ? null : (
+            <ChoiceGroup
+              f={f}
+              field="op"
+              legend={w.op}
+              row
+              optional
+              choices={[
+                { value: 'yes', label: w.opChoices.yes },
+                { value: 'no', label: w.opChoices.no },
+                { value: 'unsure', label: w.opChoices.unsure },
+              ]}
+            />
+          )}
+          <EmailField f={f} />
+          <EnglishName f={f} grouped />
+          <NoteField f={f} />
+          <div className="field">
+            <label className="label" htmlFor="b-source">
+              {t.source} <span className="optional">{t.optional}</span>
+            </label>
+            <select className="input" id="b-source" name="source" defaultValue={value(f, 'source')}>
+              <option value="">{t.sourceNone}</option>
+              {Object.entries(t.sources).map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {/* (R92) the referrer's name: shown with script when "another doctor or optometrist
             sent me" is chosen, always without script */}
-        {w === undefined ? null : (
-          <TextField
-            f={f}
-            field="ref_name"
-            label={w.refName}
-            optional
-            maxLength={80}
-            data={{ 'data-ref': '' }}
-          />
-        )}
+          {w === undefined ? null : (
+            <TextField
+              f={f}
+              field="ref_name"
+              label={w.refName}
+              optional
+              maxLength={80}
+              data={{ 'data-ref': '' }}
+            />
+          )}
+        </OptionalGroup>
         <Consent f={f} months={config.booking.retention_months} kind="booking" />
         <Trap />
-        {/* State 17: on the main page the routine reason never books Dr Ferdousi's time; the
-            notice stands in place of the button. Shown by forms.js when the reason is chosen,
-            and by the server's 422 without script. */}
-        {routineHere ? (
-          <div role="status" id="routine-notice" tabIndex={-1}>
-            <div data-routine="" hidden={routineRefused ? undefined : true}>
-              <RoutineNotice
-                ctx={ctx}
-                bookable={vm.routineBookable ?? false}
-                focus={routineRefused}
-              />
-            </div>
-          </div>
-        ) : null}
-        <div
-          className="btn-row"
-          data-submit={routineHere ? '' : undefined}
-          hidden={routineRefused ? true : undefined}
-        >
+        <div className="btn-row">
           <button className="btn btn--wide" type="submit" data-sending={t.sending}>
             {t.send}
           </button>
@@ -563,26 +550,46 @@ function BookingForm({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): R
   )
 }
 
-/** R43, DS-23: on Arabic and Tajik pages, where "ask to be called" is not offered, the
- *  configured sentence for patients abroad and one outlined button to the contact page. */
-function AbroadRoute({ ctx }: { ctx: DynamicContext }): ReactElement {
-  const { config, lang } = ctx
+/** State 03 (R25d, R26a): no time of Dr Ferdousi is free, or booking is paused for today. The call
+ *  link and the second action are the page's main action. */
+function NoTimes({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): ReactElement {
+  const { lang, config } = ctx
+  const t = dict(lang)
+  const to = secondAction(ctx, whomOf(vm))
   return (
-    <div className="or">
-      <p>{config.booking.abroad_pointer[lang]}</p>
-      <a className="btn btn--line" href={paths.abroad(lang)}>
-        {dict(lang).home.abroadButton}
-      </a>
+    <div className="stack">
+      <Notice lang={lang} role="status">
+        <p>
+          {vm.requestFirstCause === 'paused' ? (
+            config.booking.paused_line[lang]
+          ) : (
+            <>
+              <b>{t.forms.booking.noneFreeFirst}</b> {to === null ? t.cant.callOnly : t.cant.ways}
+            </>
+          )}
+        </p>
+      </Notice>
+      <CallTheOffice ctx={ctx} />
+      <OfficeHours ctx={ctx} />
+      {to === null ? null : (
+        <div className="btn-row">
+          <a className="btn" href={to}>
+            {t.cant.go}
+          </a>
+        </div>
+      )}
     </div>
   )
 }
 
 export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): ReactElement {
-  const { lang, config } = ctx
+  const { lang } = ctx
   const t = dict(lang).forms.booking
-  const first = vm.mode === 'request_first'
   const cr8 = dict(lang).forms.cr8
-  const routinePage = vm.calendar === 'routine'
+  const whom = whomOf(vm)
+  const paused = vm.mode === 'request_first' && vm.requestFirstCause === 'paused'
+  const none =
+    vm.mode === 'request_first' || (whom === 'optometrist' && vm.routineBookable === false)
   return (
     <>
       <h1 id="booking-h">{t.heading}</h1>
@@ -600,36 +607,13 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
         ))}
       </ol>
       <AgeLine ctx={ctx} />
-      {first ? (
-        <>
-          {/* (MK-46, bug cr-8-sit8-functional-5) On /booking/routine/ the routine-visit line, and
-              the office's call link when nobody has routine hours, come before anything else. */}
-          {routinePage ? (
-            <RoutineNotice ctx={ctx} bookable={vm.routineBookable ?? true} here />
-          ) : null}
-          <div className="notice notice--key" role="status">
-            <Icon name="info" />
-            <p>
-              {vm.requestFirstCause === 'paused' ? (
-                config.booking.paused_line[lang]
-              ) : (
-                <>
-                  <b>{t.noneFreeFirst}</b>{' '}
-                  {isCoreLang(lang) ? config.booking.request_promise[lang] : null}
-                </>
-              )}
-            </p>
-          </div>
-          {/* R43, DS-23: Arabic and Tajik pages show the way to the contact page instead. */}
-          {isCoreLang(lang) ? (
-            <RequestSection ctx={ctx} form={vm.request} />
-          ) : (
-            <>
-              <AbroadRoute ctx={ctx} />
-              <CallLine ctx={ctx} />
-            </>
-          )}
-        </>
+      {isCoreLang(lang) ? <WhomLinks lang={lang} current={whom} /> : null}
+      {none ? (
+        whom === 'optometrist' && !paused ? (
+          <CantFind ctx={ctx} whom={whom} none />
+        ) : (
+          <NoTimes ctx={ctx} vm={vm} />
+        )
       ) : (
         <>
           {cr8 === undefined || !isCoreLang(lang) ? null : (
@@ -639,26 +623,10 @@ export function BookingPage({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageV
               </p>
             </div>
           )}
-          {routinePage ? (
-            <RoutineNotice ctx={ctx} bookable={vm.routineBookable ?? true} here />
-          ) : null}
           {vm.nextFree === null ? null : <NextFree ctx={ctx} slot={vm.nextFree} />}
-          {cr8 === undefined || routinePage ? null : (
-            <p className="known known--new">{cr8.newPatient}</p>
-          )}
-          {routinePage && vm.routineBookable === false ? null : <BookingForm ctx={ctx} vm={vm} />}
-          {isCoreLang(lang) ? (
-            <div className="or">
-              <p>{coreDict(lang).forms.booking.or}</p>
-              <a className="btn btn--line" href="#request">
-                {coreDict(lang).reading.request}
-              </a>
-            </div>
-          ) : (
-            <AbroadRoute ctx={ctx} />
-          )}
-          <CallLine ctx={ctx} />
-          {isCoreLang(lang) ? <RequestSection ctx={ctx} form={vm.request} /> : null}
+          {cr8 === undefined ? null : <p className="known known--new">{cr8.newPatient}</p>}
+          <BookingForm ctx={ctx} vm={vm} />
+          <CantFind ctx={ctx} whom={whom} />
         </>
       )}
       <FormNotices ctx={ctx} />

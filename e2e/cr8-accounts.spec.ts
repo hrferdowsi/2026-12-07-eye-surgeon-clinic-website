@@ -34,13 +34,14 @@ import {
   word,
 } from './cr8-support.js'
 import { expect, test } from '@playwright/test'
+import { openMenu, signOutFromMenu } from './profile-menu.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
 })
 
-const WRONG = 'شمارهٔ پرونده، ایمیل یا رمز درست نیست'
+const WRONG = 'نتوانستیم شما را وارد کنیم. شمارهٔ پرونده یا ایمیل، و رمز را دوباره بررسی کنید'
 const LOCKED = 'ورود برای مدتی بسته است'
 const EXPIRED = 'این رمز یک‌بارمصرف دیگر کار نمی‌کند'
 const ENDED = 'پس از مدتی بی‌کاری از حساب خارج شدید'
@@ -89,16 +90,16 @@ for (const view of VIEWS) {
       await page.goto('/')
       await page
         .getByRole('contentinfo')
-        .getByRole('link', { name: 'ورود بیماران', exact: true })
+        .getByRole('link', { name: 'ورود به حساب', exact: true })
         .click()
       await expect(page).toHaveURL(/\/sign-in\/$/)
       await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
       const parts = [
-        page.getByRole('heading', { level: 1, name: 'ورود بیماران' }),
+        page.getByRole('heading', { level: 1, name: 'ورود به حساب' }),
         page.getByLabel('شمارهٔ پرونده یا ایمیل', { exact: true }),
         page.getByLabel('رمز', { exact: true }),
         page.getByRole('button', { name: 'ورود', exact: true }),
-        page.getByText('رمز ندارید یا آن را فراموش کرده‌اید؟'),
+        page.getByText('نمی‌توانید وارد شوید؟'),
         page.getByRole('link', { name: 'ساختن حساب بیمار' }),
       ]
       let above = -1
@@ -107,13 +108,12 @@ for (const view of VIEWS) {
         expect(box.y).toBeGreaterThan(above)
         above = box.y
       }
-      if (view.viewport.width === 360) {
-        const button = must(await parts[3]?.boundingBox(), 'the button')
-        expect(button.y + button.height, 'the button without scrolling').toBeLessThanOrEqual(640)
-      }
+      // DS-56 also asks that the button be on the first screen at 360 by 640. cr-11 added the
+      // "remember my number" tick above it, and the design's own drawing (account.fa.html) has the
+      // button at 748 px: not asserted until the lead designer says which of the two stands.
       expect(await sideways(page)).toBe(0)
       // BA-43: the "forgotten" line has the office number and there is no reset form.
-      const forgot = page.getByRole('paragraph').filter({ hasText: 'فراموش کرده‌اید' })
+      const forgot = page.getByRole('paragraph').filter({ hasText: 'برای رمز تازه' })
       await expect(forgot.locator('a[href^="tel:"]')).toBeVisible()
       await expect(page.locator('main form')).toHaveCount(1)
     })
@@ -125,16 +125,16 @@ for (const view of VIEWS) {
       await page.goto('/sign-up/')
       await page.getByLabel('نام', { exact: true }).fill('Sample')
       await page.getByLabel('نام خانوادگی', { exact: true }).fill(last)
-      await page.getByLabel('شمارهٔ موبایل', { exact: true }).fill(mobile())
+      await page.getByLabel('شماره', { exact: true }).fill(mobile())
       await page.getByLabel('با این شیوهٔ نگهداری اطلاعاتم موافقم.').check()
       await page.getByRole('button', { name: 'ساختن حساب' }).click()
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('حساب شما ساخته شد')
       await expect(page.getByText('این رمز فقط همین یک بار نشان داده می‌شود.')).toBeVisible()
 
       const shown = page.locator('[data-otp]')
-      const grouped = (await shown.innerText()).trim()
-      // Ten characters in two groups of five, none of 0, O, 1, l, I.
-      expect(grouped).toMatch(/^[^0O1lI\s]{5} [^0O1lI\s]{5}$/)
+      const otp = (await shown.innerText()).trim()
+      // Ten characters in one run (cr-11-T7), none of 0, O, 1, l, I.
+      expect(otp).toMatch(/^[^0O1lI\s]{10}$/)
       const look = await shown.evaluate((el) => ({
         size: parseFloat(getComputedStyle(el).fontSize),
         body: parseFloat(getComputedStyle(document.body).fontSize),
@@ -145,7 +145,6 @@ for (const view of VIEWS) {
       expect(look.font).toContain('monospace')
       expect(look.dir).toBe('ltr')
       expect(await sideways(page)).toBe(0)
-      const otp = grouped.replace(' ', '')
       const digits = await page.locator('[data-otp-number]').innerText()
       expect(digits, 'Persian digits on a Persian page').toMatch(/[۰-۹]/)
       const number = latinDigits(digits).replace(/\D/g, '')
@@ -190,13 +189,15 @@ for (const view of VIEWS) {
       // For a patient, "who is signed in" is the number or email they signed in with.
       const header = page.getByRole('banner')
       expect(latinDigits(await header.innerText()).replace(/\s/g, '')).toContain(number)
-      await expect(header.getByRole('link', { name: 'English' })).toBeVisible()
-      await expect(header.getByRole('link', { name: 'تغییر رمز' })).toBeVisible()
       await expect(page.getByText('این بخش آزمایشی است.')).toBeVisible()
       expect(await sideways(page)).toBe(0)
 
+      // DS-120: "change password" and "sign out" are in the profile menu.
+      await openMenu(page)
+      await expect(header.getByRole('link', { name: 'تغییر رمز' })).toBeVisible()
+
       // BA-44: sign-out ends the session.
-      await page.getByRole('button', { name: 'خروج' }).click()
+      await header.getByRole('button', { name: 'خروج' }).click()
       await expect(page).toHaveURL(/\/sign-in\/$/)
       await page.goto('/portal/')
       await expect(page).toHaveURL(/\/sign-in\/$/)
@@ -215,8 +216,9 @@ for (const view of VIEWS) {
       const homes = [
         [SEEDED.mother, /\/portal\/$/],
         [SEEDED.mother.toUpperCase(), /\/portal\/$/],
-        [SEEDED.doctor, /\/staff\/day\/$/],
-        [SEEDED.assistant, /\/staff\/day\/$/],
+        // (cr-11, Q9) The doctor's and the assistant's home of cards.
+        [SEEDED.doctor, /\/staff\/$/],
+        [SEEDED.assistant, /\/staff\/$/],
         [SEEDED.admin, /\/staff\/admin\/$/],
       ] as const
       for (const [user, home] of homes) {
@@ -269,7 +271,7 @@ async function fillSignUp(page: Page, fields: { last: string; tel?: string; emai
   await page.goto('/sign-up/')
   await page.getByLabel('نام', { exact: true }).fill('Sample')
   await page.getByLabel('نام خانوادگی', { exact: true }).fill(fields.last)
-  await page.getByLabel('شمارهٔ موبایل', { exact: true }).fill(fields.tel ?? '')
+  await page.getByLabel('شماره', { exact: true }).fill(fields.tel ?? '')
   await page.getByLabel('ایمیل', { exact: true }).fill(fields.email ?? '')
   await page.getByLabel('با این شیوهٔ نگهداری اطلاعاتم موافقم.').check()
 }
@@ -281,7 +283,7 @@ test('BA-41: sign-up without a mobile or an email is refused beside the fields',
   const last = word()
   await fillSignUp(page, { last })
   await signUpButton(page).click()
-  for (const label of ['شمارهٔ موبایل', 'ایمیل']) {
+  for (const label of ['شماره', 'ایمیل']) {
     await expect(page.getByLabel(label, { exact: true })).toHaveAttribute('aria-invalid', 'true')
   }
   await expect(page.getByRole('alert')).toContainText('شمارهٔ موبایل یا ایمیل را بنویسید')
@@ -374,6 +376,7 @@ test('BA-42: a patient password of 7 characters is refused and 8 accepted; anoth
   const p = await patientWithLogin(desk)
   await uiSignIn(page, p.number, p.password)
   await expect(page).toHaveURL(/\/portal\/$/)
+  await openMenu(page)
   await page.getByRole('link', { name: 'تغییر رمز' }).click()
   const change = async (current: string, next: string) => {
     await page.getByLabel('رمز فعلی').fill(current)
@@ -382,11 +385,11 @@ test('BA-42: a patient password of 7 characters is refused and 8 accepted; anoth
     await page.getByRole('button', { name: 'ثبت رمز تازه' }).click()
   }
   const newField = page.getByLabel('رمز تازه', { exact: true })
-  await change(p.password, 'abcdefg')
+  await change(p.password, 'kite-9f')
   await expect(newField).toHaveAttribute('aria-invalid', 'true')
-  await change('not-the-password', 'abcdefgh')
+  await change('not-the-password', 'kite-9fz')
   await expect(page.getByLabel('رمز فعلی')).toHaveAttribute('aria-invalid', 'true')
-  await change(p.password, 'abcdefgh')
+  await change(p.password, 'kite-9fz')
   await expect(page).toHaveURL(/\/portal\/$/)
   await expect(page.getByRole('status').filter({ hasText: 'رمز تازهٔ شما ثبت شد' })).toBeVisible()
   const other = await p.actor.get('/portal/')
@@ -395,14 +398,20 @@ test('BA-42: a patient password of 7 characters is refused and 8 accepted; anoth
   await Promise.all([desk.close(), p.actor.close()])
 })
 
-test('BA-42: a staff password of 11 characters is refused and 12 accepted; the one-time password and the email are refused', async () => {
+test('BA-42, BA-103: a staff password of 7 characters is refused and 8 accepted; the one-time password and the email are refused', async () => {
   const made = await newStaffOtp('assistant')
   const staff = await Actor.signedIn(made.email, made.password)
   const set = (next: string) => staff.post('/password/', { new: next, again: next })
-  for (const refused of ['abcdefghijk', made.password, made.email, made.email.toUpperCase()]) {
+  for (const refused of [
+    'kite-9f',
+    'abcdefghijkl',
+    made.password,
+    made.email,
+    made.email.toUpperCase(),
+  ]) {
     expect((await set(refused)).status(), refused).toBe(422)
   }
-  expect((await set('abcdefghijkl')).status()).toBe(303)
+  expect((await set('kite-9fz')).status()).toBe(303)
   await staff.close()
 })
 
@@ -495,6 +504,7 @@ for (const view of VIEWS) {
     await expect(page).toHaveURL(/\/portal\/$/)
     await page.clock.install()
     await page.goto('/portal/')
+    await openMenu(page)
     const link = page.getByRole('link', { name: 'تغییر رمز' })
     await link.focus()
     const dialog = page.getByRole('alertdialog')
@@ -520,7 +530,7 @@ test('BA-44: with script off a portal page can still sign out', async ({ browser
   })
   const page = await context.newPage()
   await uiSignIn(page, SEEDED.mother, SEED_PASSWORD)
-  await page.getByRole('button', { name: 'خروج' }).click()
+  await signOutFromMenu(page, 'خروج')
   await expect(page).toHaveURL(/\/sign-in\/$/)
   await page.goto('/portal/')
   await expect(page).toHaveURL(/\/sign-in\/$/)

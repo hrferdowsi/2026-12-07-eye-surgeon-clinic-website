@@ -5,6 +5,7 @@
 // that exists, a record the session may reach, a free time) is the server's, not here.
 import type { SiteConfig } from './config.js'
 import { countryCodes } from './countries.js'
+import type { NameVM } from './cr11-types.js'
 import {
   Fields,
   LIMITS,
@@ -26,13 +27,14 @@ import type {
   StaffRole,
   SurgeryHint,
 } from './portal-types.js'
+import { phoneRules, type PhoneRules } from './phones.js'
 import {
   cleanText,
   lengthOf,
   normaliseDigits,
+  normaliseEmail,
   parsePhone,
   type ParsedPhone,
-  type PhoneKind,
 } from './text.js'
 import type {
   AllLang,
@@ -108,14 +110,19 @@ export function nationalCodeValid(value: string): boolean {
 
 /** R61, architecture 3.9: the loose name. NFC, Persian and Latin digits alike, Arabic yeh (U+064A) and alef
  *  maksura (U+0649) to Persian yeh, Arabic kaf (U+0643) to Persian kaf, Arabic short vowels and tatweel removed, spaces and the zero-width (non-)joiner and
- *  direction marks removed, lower case. Search uses the same function on what is typed. */
+ *  direction marks removed, lower case. (cr-11) Alef with hamza or madda, teh marbuta and waw with
+ *  hamza are read as alef, heh and waw. Search uses the same function on what is typed. */
 export function nameKey(value: string): string {
   return (
     normaliseDigits(value.normalize('NFC'))
       // BA-53: Arabic yeh, alef maksura and yeh with hamza (رضائی, رضایی) are one letter here.
       .replace(/[\u064A\u0649\u0626]/g, '\u06CC')
       .replace(/\u0643/g, '\u06A9')
-      .replace(/[\u064B-\u0652\u0640]/g, '')
+      // (cr-11, Q1, BA-116) One person written the Persian or the Arabic way is one key.
+      .replace(/[\u0623\u0625\u0622]/g, '\u0627')
+      .replace(/\u0629/g, '\u0647')
+      .replace(/\u0624/g, '\u0648')
+      .replace(/[\u064B-\u0652\u0670\u0640]/g, '')
       .replace(/[\s\u200B-\u200F\u2066-\u2069]/g, '')
       .toLowerCase()
   )
@@ -127,13 +134,7 @@ export function normalisePatientNumber(value: string): PatientNumber | null {
   return /^[1-9]\d{6}$/.test(v) ? v : null
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-/** An email as stored and compared: trimmed, NFC, lower case; null when it is not one. */
-export function normaliseEmail(value: string): string | null {
-  const v = cleanText(value).toLowerCase()
-  return v.length <= LIMITS.emailMax && EMAIL.test(v) ? v : null
-}
+export { normaliseEmail } from './text.js'
 
 /** Toman, whole (P17): separators (`,` `٬` spaces) ignored; null when not 0 to 1 000 000 000. */
 export function parseToman(value: string): number | null {
@@ -152,8 +153,11 @@ export function parseId(value: string): number | null {
 // ---------- Field helpers ----------
 
 class PortalFields extends Fields {
-  constructor(private readonly src: FormBody) {
-    super(src)
+  constructor(
+    private readonly src: FormBody,
+    phones?: PhoneRules,
+  ) {
+    super(src, phones)
   }
 
   /** Optional or required text with a maximum in code points. */
@@ -165,24 +169,6 @@ class PortalFields extends Fields {
     const v = this.text(field)
     if (v === '') return ''
     return (allowed as readonly string[]).includes(v) ? (v as T) : this.fail(field, 'invalid')
-  }
-
-  phoneOf(
-    field: FieldName,
-    kinds: readonly PhoneKind[],
-    required = false,
-  ): ParsedPhone | null | undefined {
-    const v = this.text(field)
-    if (v === '') return required ? this.fail(field, 'required') : undefined
-    const p = parsePhone(v)
-    return p && kinds.includes(p.kind) ? p : this.fail(field, 'invalid')
-  }
-
-  email(required = false): string | null | undefined {
-    const v = this.text('email')
-    if (v === '') return required ? this.fail('email', 'required') : undefined
-    if (lengthOf(v) > LIMITS.emailMax) return this.fail('email', 'too_long')
-    return normaliseEmail(v) ?? this.fail('email', 'invalid')
   }
 
   /** P16: three fields named `<prefix>year`, `<prefix>month`, `<prefix>day`; errors on `errorField`. */
@@ -225,6 +211,8 @@ class PortalFields extends Fields {
     return normal
   }
 }
+
+const NO_NAME = { first: '', last: '', firstEn: '', lastEn: '' }
 
 const keys = (items: readonly { key: string }[]): string[] => items.map((i) => i.key)
 
@@ -270,15 +258,16 @@ export interface SignUpData {
   token: string | null
   first: string
   last: string
+  firstEn: string
+  lastEn: string
   phone: ParsedPhone | null
   email: string | null
 }
 
 /** POST /sign-up/ (SignUpForm, R52): at least one of `tel` and `email`. */
-export function signUpForm(body: FormBody): FormResult<SignUpData> {
-  const f = new PortalFields(body)
-  const first = f.str('first', PORTAL_LIMITS.nameMax, true)
-  const last = f.str('last', PORTAL_LIMITS.nameMax, true)
+export function signUpForm(body: FormBody, config?: SiteConfig): FormResult<SignUpData> {
+  const f = new PortalFields(body, config && phoneRules(config))
+  const name = f.nameParts()
   const phone = f.phoneOf('tel', ['mobile', 'foreign'])
   const email = f.email()
   if (phone === undefined && email === undefined) {
@@ -288,8 +277,7 @@ export function signUpForm(body: FormBody): FormResult<SignUpData> {
   f.consent()
   return f.result(() => ({
     token: formToken(body),
-    first: first ?? '',
-    last: last ?? '',
+    ...(name ?? NO_NAME),
     phone: phone ?? null,
     email: email ?? null,
   }))
@@ -327,6 +315,9 @@ export function passwordForm(
 export interface RecordData {
   first: string
   last: string
+  /** (cr-11, Q1) The English spelling, '' when not given. */
+  firstEn: string
+  lastEn: string
   father: string
   nid: string
   passport: string
@@ -340,7 +331,10 @@ export interface RecordData {
   city: string
   address: string
   postal: string
+  /** The first and last name joined; retired in cr-11-T63. */
   emName: string
+  emFirst: string
+  emLast: string
   emRel: string
   emTel: ParsedPhone | null
   insurer: string
@@ -359,8 +353,7 @@ function recordFields(
   lang: CoreLang,
   contactRule = true,
 ): () => RecordData {
-  const first = f.str('first', PORTAL_LIMITS.nameMax, true)
-  const last = f.str('last', PORTAL_LIMITS.nameMax, true)
+  const name = f.nameParts()
   const father = f.str('father', PORTAL_LIMITS.nameMax)
   const nidRaw = f.digits('nid').replace(/[\s-]/g, '')
   f.values.nid = nidRaw
@@ -390,7 +383,13 @@ function recordFields(
   f.values.postal = postalRaw
   const postal =
     postalRaw === '' || /^\d{10}$/.test(postalRaw) ? postalRaw : f.fail('postal', 'invalid')
-  const emName = f.str('em_name', PORTAL_LIMITS.longNameMax)
+  // (cr-11, Q1) Two fields, both or neither; one from a page from before cr-11.
+  const em =
+    f.sent('em_first') || f.sent('em_last')
+      ? f.pair({ first: 'em_first', last: 'em_last', need: 'pair' })
+      : null
+  const emName =
+    em === null ? f.str('em_name', PORTAL_LIMITS.longNameMax) : `${em.first} ${em.last}`
   const emRel = f.str('em_rel', PORTAL_LIMITS.emRelMax)
   const emTel = f.phoneOf('em_tel', ['mobile', 'landline', 'foreign'])
   const insurer = f.optChoice('insurer', [...keys(config.portal.insurers.basic), 'other', 'none'])
@@ -403,8 +402,7 @@ function recordFields(
   if (source) f.values.source = source
   const refName = source === 'doctor' ? f.str('ref_name', PORTAL_LIMITS.longNameMax) : ''
   return () => ({
-    first: first ?? '',
-    last: last ?? '',
+    ...(name ?? NO_NAME),
     father: father ?? '',
     nid,
     passport: passport ?? '',
@@ -419,6 +417,8 @@ function recordFields(
     address: address ?? '',
     postal: postal ?? '',
     emName: emName ?? '',
+    emFirst: em?.first ?? '',
+    emLast: em?.last ?? '',
     emRel: emRel ?? '',
     emTel: emTel ?? null,
     insurer: insurer ?? '',
@@ -437,7 +437,7 @@ export function recordForm(
   body: FormBody,
   lang: CoreLang,
 ): FormResult<RecordData> {
-  const f = new PortalFields(body)
+  const f = new PortalFields(body, phoneRules(config))
   const data = recordFields(f, config, body, lang)
   return f.result(data)
 }
@@ -450,15 +450,18 @@ export interface NewPatientData extends RecordData {
     { kind: 'none' } | { kind: 'new' } | { kind: 'guardian'; signIn: string; rel: Relationship }
 }
 
-/** POST /staff/patients/new/ and /staff/bookings/{id}/new-patient/ (NewPatientForm, R61, R70). */
+/** POST /staff/patients/new/ and /staff/bookings/{id}/new-patient/ (NewPatientForm, R61, R70).
+ *  `asksConsent` false (cr-11, Q8): no staff form sends the tick; cr-11-T24 passes it, and the
+ *  parameter goes in cr-11-T63. */
 export function newPatientForm(
   config: SiteConfig,
   body: FormBody,
   lang: CoreLang,
+  asksConsent = true,
 ): FormResult<NewPatientData> {
-  const f = new PortalFields(body)
+  const f = new PortalFields(body, phoneRules(config))
   const record = recordFields(f, config, body, lang)
-  f.consent()
+  if (asksConsent) f.consent()
   const login = f.optChoice('login', ['new', 'guardian'] as const)
   let guardian: string | null = ''
   let rel: Relationship | null = 'guardian'
@@ -508,6 +511,10 @@ export const CHANGEABLE_FIELDS = [
   'supp_no',
 ] as const
 
+/** (cr-11, Q1) Added to them once the record has the columns: the backend and web/ take these in
+ *  with their own cr-11 tasks, and cr-11-T63 makes one list of the two. */
+export const CHANGEABLE_NAME_FIELDS = ['first_en', 'last_en', 'em_first', 'em_last'] as const
+
 export type ChangeData = Omit<RecordData, 'lang' | 'source' | 'refName'>
 
 /** POST /portal/details/change/ (ChangeRequestForm): the record's rules but the mobile-or-email
@@ -525,7 +532,7 @@ export function changeRequestForm(
   delete kept.ref_name
   // (1.15.0, bug cr-8-sit7-functional-3) Not the "a mobile number or an email" rule: a record
   // added with "add a person" (R65) has neither, and its guardian may still ask for a change.
-  const f = new PortalFields(kept)
+  const f = new PortalFields(kept, phoneRules(config))
   const r = f.result(recordFields(f, config, kept, lang, false))
   if (!r.ok) return r
   const data: ChangeData & Partial<Pick<RecordData, 'lang' | 'source' | 'refName'>> = { ...r.data }
@@ -539,6 +546,8 @@ export interface AddPersonData {
   token: string | null
   first: string
   last: string
+  firstEn: string
+  lastEn: string
   rel: Relationship
   birth: TehranDate
   sex: '' | 'female' | 'male'
@@ -547,15 +556,13 @@ export interface AddPersonData {
 /** POST /portal/people/new/ (AddPersonForm, R66). */
 export function addPersonForm(body: FormBody, lang: CoreLang): FormResult<AddPersonData> {
   const f = new PortalFields(body)
-  const first = f.str('first', PORTAL_LIMITS.nameMax, true)
-  const last = f.str('last', PORTAL_LIMITS.nameMax, true)
+  const name = f.nameParts()
   const rel = f.choice('rel', RELATIONSHIPS)
   const birth = f.date('birth_', 'birth', lang, true)
   const sex = f.optChoice('sex', ['female', 'male'] as const)
   return f.result(() => ({
     token: formToken(body),
-    first: first ?? '',
-    last: last ?? '',
+    ...(name ?? NO_NAME),
     rel: rel ?? 'other',
     birth: birth ?? '',
     sex: sex ?? '',
@@ -816,21 +823,30 @@ export function hoursTime(text: string): string | null {
 export function hoursForm(body: FormBody): FormResult<HoursData> {
   const f = new PortalFields(body)
   const hours: HoursData['hours'] = []
+  // (1.26.0, 1.27.0) With `ticks`, a day counts when its own tick is on; the times of any other
+  // day are given back and not read. Without it, the forms of cr-8 (gone in cr-11-T63).
+  const ticks = one(body, 'ticks') === 'on'
+  let chosen = 0
   for (const day of WEEKDAYS) {
     const opensField: FieldName = `${day}_opens`
     const closesField: FieldName = `${day}_closes`
     const opensText = f.text(opensField)
     const closesText = f.text(closesField)
-    if (opensText === '' && closesText === '') continue
+    if (ticks) {
+      if (one(body, day) !== 'on') continue
+      f.values[day] = 'on'
+      chosen += 1
+    } else if (opensText === '' && closesText === '') continue
     const opens = opensText === '' ? null : hoursTime(opensText)
     const closes = closesText === '' ? null : hoursTime(closesText)
     if (opensText === '') f.fail(opensField, 'required')
     else if (opens === null) f.fail(opensField, 'invalid')
     if (closesText === '') f.fail(closesField, 'required')
     else if (closes === null) f.fail(closesField, 'invalid')
-    else if (opens !== null && closes <= opens) f.fail(closesField, 'invalid')
+    else if (opens !== null && closes <= opens) f.fail(closesField, ticks ? 'order' : 'invalid')
     if (opens !== null && closes !== null && closes > opens) hours.push({ day, opens, closes })
   }
+  if (ticks && chosen === 0) f.fail('days', 'required')
   const raw = f.digits('slot_minutes')
   const n = /^\d{1,3}$/.test(raw) ? Number(raw) : NaN
   const slotOk = n >= 10 && n <= 120 && (60 % n === 0 || n % 60 === 0)
@@ -896,10 +912,15 @@ export interface StaffLoginData {
   token: string | null
   role: StaffRole
   title: DoctorTitle | null
+  /** The two names joined, first then last. */
   nameFa: string
   nameEn: string
+  /** (cr-11, Q1) Null for a page from before cr-11, which sends two whole names. */
+  names: NameVM | null
   email: string
   doctor: number | null
+  /** (cr-11, R56) `doctor=new`: a calendar of their own. */
+  newCalendar: boolean
 }
 
 /** POST /staff/admin/users/new/ (StaffLoginForm, R56). */
@@ -907,18 +928,33 @@ export function staffLoginForm(body: FormBody): FormResult<StaffLoginData> {
   const f = new PortalFields(body)
   const role = f.choice('role', ['admin', 'doctor', 'assistant'] as const)
   const titleRaw = role === 'doctor' ? f.optChoice('title', ['doctor', 'optometrist'] as const) : ''
-  const nameFa = f.str('name_fa', PORTAL_LIMITS.longNameMax, true)
-  const nameEn = f.str('name_en', PORTAL_LIMITS.longNameMax, true)
+  let names: NameVM | null = null
+  let nameFa: string | null
+  let nameEn: string | null
+  if (f.sent('first_fa') || f.sent('last_fa')) {
+    const fa = f.pair({ first: 'first_fa', last: 'last_fa', only: 'persian', need: 'both' })
+    const en = f.pair({ first: 'first_en', last: 'last_en', only: 'latin', need: 'both' })
+    if (fa && en) names = { ...fa, firstEn: en.first, lastEn: en.last }
+    nameFa = fa && `${fa.first} ${fa.last}`
+    nameEn = en && `${en.first} ${en.last}`
+  } else {
+    nameFa = f.str('name_fa', PORTAL_LIMITS.longNameMax, true)
+    nameEn = f.str('name_en', PORTAL_LIMITS.longNameMax, true)
+  }
   const email = f.email(true)
-  const doctor = role === 'doctor' ? (f.id('doctor', false) ?? null) : null
+  const newCalendar = role === 'doctor' && one(body, 'doctor') === 'new'
+  if (newCalendar) f.values.doctor = 'new'
+  const doctor = role === 'doctor' && !newCalendar ? (f.id('doctor', false) ?? null) : null
   return f.result(() => ({
     token: formToken(body),
     role: role ?? 'assistant',
     title: role === 'doctor' ? (titleRaw === '' || titleRaw === null ? 'doctor' : titleRaw) : null,
     nameFa: nameFa ?? '',
     nameEn: nameEn ?? '',
+    names,
     email: email ?? '',
     doctor,
+    newCalendar,
   }))
 }
 

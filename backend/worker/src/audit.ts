@@ -38,6 +38,12 @@ export type AuditAction =
   // cr-8-T16: the admin starts and ends acting as another user (R58, P13).
   | 'act_start'
   | 'act_end'
+  // (cr-11-T34, Q12) Another login's profile opened.
+  | 'profile_open'
+  // (cr-11-T78, Q17) A login reached the limit of the plain searches.
+  | 'search_limit'
+  // (cr-11-T77, Q15) The limit of the look-up that suggests.
+  | 'suggest_limit'
   // cr-8-T17b: a booking moved to another doctor at the same time (R68).
   | 'booking_move'
   // cr-8-sit3-pen-01 (openapi 1.11.0 P13, P14): every staff write on the calendar and requests,
@@ -49,6 +55,9 @@ export type AuditAction =
   | 'booking_confirm'
   | 'closure_create'
   | 'closure_reopen'
+  // (cr-11-T108, Q21) A day opened for one calendar or several, and an opening removed.
+  | 'opening_create'
+  | 'opening_delete'
   | 'hours_set'
   | 'request_mark'
   // (1.12.0, change request request-edit-delete-audit) a request corrected or deleted by staff.
@@ -103,6 +112,9 @@ export interface AuditTarget {
   login?: number | { signIn: string } | null
   /** Names of the fields changed (lower case and `_`), never their values. */
   fields?: readonly string[]
+  /** (cr-11-T108, Q21) The days, hours and calendar a calendar action was on, after `fields`:
+   *  `day=`, `from=`, `to=`, `hours=`, `<weekday>=`, `doctor=`, `slot_minutes=` or `office`. */
+  about?: readonly string[]
   /** Only when the statement before it in the batch changed one row (a guarded change). */
   afterChange?: boolean
   /** (cr-8-T24) Only when the statement before it changed exactly this many rows. */
@@ -110,6 +122,9 @@ export interface AuditTarget {
 }
 
 const FIELD_NAME = /^[a-z][a-z_]{0,39}$/
+/** Dates, times and doctor ids only: nothing that names a person or was typed as words. */
+const ABOUT =
+  /^(office|(day|from|to)=\d{4}-\d{2}-\d{2}|(hours|sat|sun|mon|tue|wed|thu|fri)=\d{2}:\d{2}-\d{2}:\d{2}|(doctor|slot_minutes)=\d{1,16})$/
 
 export function audit(
   ctx: AuditCtx,
@@ -121,6 +136,10 @@ export function audit(
     // A value in place of a name would put personal data in the log; refuse it loudly.
     if (!FIELD_NAME.test(name)) throw new Error('audit: a field name was expected')
   }
+  const about = target.about ?? []
+  for (const token of about) {
+    if (!ABOUT.test(token)) throw new Error('audit: a day, time or calendar was expected')
+  }
   const s = ctx.session
   const actor = s === null ? (target.actor ?? null) : (s.actingAs ?? s.loginId)
   const actingAdmin = s !== null && s.actingAs !== null ? s.loginId : null
@@ -131,7 +150,7 @@ export function audit(
     action,
     patient: target.patient ?? null,
     targetLogin: target.login ?? null,
-    fields: fields.join(','),
+    fields: [...fields, ...about].join(','),
     afterChange: target.afterChange === true,
     ...(target.afterRows === undefined ? {} : { afterRows: target.afterRows }),
   })

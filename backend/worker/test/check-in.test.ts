@@ -667,7 +667,6 @@ describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
     const request = await addRequest(t.db)
     const id = await booking(t, '2026-12-14T16:30')
     const desk = [
-      '/en/staff/closures/',
       '/en/staff/bookings/new/2026-12-14/1615/',
       '/en/staff/bookings/new/2026-12-14/1615/1/',
       `/en/staff/requests/${String(request)}/book/`,
@@ -678,6 +677,7 @@ describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
       `/en/staff/requests/${String(request)}/delete/`,
     ]
     const everyone = [
+      '/en/staff/closures/',
       '/en/staff/day/',
       '/en/staff/day/2026-12-14/',
       '/en/staff/week/',
@@ -699,11 +699,11 @@ describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
       }
     }
     // A doctor's desk path under /en/ goes to the doctor's English home (P8).
-    expect((await doctor.get('/en/staff/closures/')).headers.location).toBe('/en/staff/')
+    expect((await doctor.get(desk[0] ?? '')).headers.location).toBe('/en/staff/')
     for (const who of [t, doctor]) {
       const home = await who.get('/en/staff/')
-      expect(home.statusCode).toBe(303)
-      expect(home.headers.location).toBe('/en/staff/day/')
+      // (cr-11, Q9) /staff/ is the home of cards for a doctor; the admin's stays /staff/admin/.
+      expect([200, 303]).toContain(home.statusCode)
       expect((await who.get('/en/staff/day/')).statusCode).toBe(200)
     }
     // A redirect after an English POST keeps the prefix (P1).
@@ -712,5 +712,60 @@ describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
     const find = await t.post('/en/staff/find/', { q: '09120000011' })
     expect(find.statusCode).toBe(200)
     expect(t.calls.at(-1)).toMatchObject({ name: 'staff.find', lang: 'en' })
+  })
+})
+
+describe('cr-11-T24: the agreement of a web booking goes to the record (Q8, BA-110)', () => {
+  const agreement = (s: { db: TestWorker['db'] }, id: number) =>
+    row(s.db, `SELECT consent_at, consent_source FROM patient WHERE id = ${String(id)}`)
+  const record = (s: { db: TestWorker['db'] }) =>
+    insertPatient(s.db, { number: '2600001', first: 'Sample', last: 'Agreed', key: 'sampleagreed' })
+  const none = { consent_at: null, consent_source: null }
+
+  it('BA-110: linking at check-in copies the date of the booking, once, and the record shows it', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const p = await record(s)
+    const id = await booking(s, '2026-12-12T16:15', { source: 'web', created_at: 1111 })
+    const res = await s.post(`/staff/bookings/${String(id)}/link/`, { patient: String(p) })
+    expect(res.statusCode).toBe(303)
+    expect(await agreement(s, p)).toEqual({ consent_at: 1111, consent_source: 'booking' })
+    // A later booking changes nothing: the record has its date.
+    const later = await booking(s, '2026-12-13T16:15', { source: 'web', created_at: 2222 })
+    await s.post(`/staff/bookings/${String(later)}/link/`, { patient: String(p) })
+    expect(await agreement(s, p)).toEqual({ consent_at: 1111, consent_source: 'booking' })
+    await s.get(`/staff/patients/${String(p)}/details/`)
+    expect(vm(s.calls, 'staffPortal.record').body).toMatchObject({
+      details: { agreement: { at: '1970-01-01T00:18:31Z', source: 'booking' } },
+    })
+  })
+
+  it('a booking taken by staff gives no agreement, and the record is linked all the same', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const p = await record(s)
+    const id = await booking(s, '2026-12-12T16:15', { source: 'staff' })
+    const res = await s.post(`/staff/bookings/${String(id)}/link/`, { patient: String(p) })
+    expect(res.statusCode).toBe(303)
+    expect(await agreement(s, p)).toEqual(none)
+  })
+
+  it('BA-110: a new record from a web booking has its date; one made with no booking has none', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await booking(s, '2026-12-12T16:15', { source: 'web', created_at: 3333 })
+    const desk = await s.post(`/staff/bookings/${String(id)}/new-patient/`, {
+      first: 'Sample',
+      last: 'Deskbooking',
+      email: 'desk.sample@example.com',
+    })
+    expect(desk.statusCode).toBe(303)
+    const plain = await s.post('/staff/patients/new/', {
+      first: 'Sample',
+      last: 'Nobooking',
+      email: 'no.booking@example.com',
+    })
+    expect(plain.statusCode).toBe(303)
+    const by = (last: string) =>
+      row(s.db, `SELECT consent_at, consent_source FROM patient WHERE last_name = '${last}'`)
+    expect(await by('Deskbooking')).toEqual({ consent_at: 3333, consent_source: 'booking' })
+    expect(await by('Nobooking')).toEqual(none)
   })
 })

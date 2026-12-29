@@ -4,7 +4,7 @@ description: "For people living outside Iran: how to reach the office, hours in 
 heading: "Patients outside Iran"
 ---
 
-If you live outside Iran and are looking for an examination or surgery for a condition of the eyes or eyelids, this page is for you. Visits and operations are in Tehran, at the office and in hospital. Dr Ferdousi also sees patients in Dushanbe, Tajikistan. This site does not give medical advice at a distance.
+If you live outside Iran and are looking for an examination or surgery for a condition of the eyes or eyelids, this page is for you. Visits and operations are in Tehran, at the office and in hospital. Dr Ferdousi also sees patients in Dushanbe, Tajikistan. In earlier years he also travelled regularly to Sulaymaniyah and Erbil, in the Kurdistan Region of Iraq, to operate there. This site does not give medical advice at a distance.
 
 ## How to contact the office {#contact}
 
@@ -12,7 +12,7 @@ If you live outside Iran and are looking for an examination or surgery for a con
 
 The office arranges your visit with Dr Ferdousi himself, in Tehran or in Dushanbe.
 
-From outside Iran you can also phone the office on this number: {{office_phone}}
+From outside Iran you can phone the office on this number: {{office_phone}}
 
 ## Seeing him in Dushanbe, Tajikistan {#dushanbe}
 
@@ -32,4 +32,4 @@ Office hours: {{office_hours}}
 
 Have the results of earlier examinations, reports of earlier operations and scans such as CT or MRI ready, and bring them to the visit. Bring a list of the medicines you take, and your glasses. For a squint or a drooping lid, a few old photographs sometimes help the doctor.
 
-To see what happens on the day of a visit, read [Your visit to the office](/articles/office-visit/). The details you send with the form are kept as the [privacy notice](/privacy/) says.
+To see what happens on the day of a visit, read [Your visit to the office](/articles/office-visit/).

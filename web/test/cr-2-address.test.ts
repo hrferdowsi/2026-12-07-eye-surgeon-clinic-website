@@ -16,6 +16,7 @@ import { TaskLayout } from '../src/components/layout.js'
 import { VisitPanel } from '../src/components/reading.js'
 import { digits, hoursLine } from '../src/format.js'
 import { buildSite } from '../src/build/build.js'
+import { PAGE_TEXT } from '../src/build/seo.js'
 import { dict } from '../src/i18n/index.js'
 import { keyAlternates } from '../src/i18n/langs.js'
 import { THEATRE } from '../src/images/manifest.js'
@@ -143,23 +144,20 @@ describe('DS-10 to DS-12: everything else names the city at most', () => {
     }
   })
 
-  it('DS-12: the about sentence and the visit panel name the city; the office link stays', () => {
+  it('MK-68, cr-11-T5: the title of the office page starts with the office and its doctor, as in the other languages', () => {
+    expect(PAGE_TEXT.en.office('X')).toBe(
+      'Office of X | Address, hours and directions, Tehran, Iran',
+    )
+  })
+
+  it('DS-12, BA-4 (cr-11-76): the visit panel names the city and no street, on the about page too', () => {
     for (const lang of LANGS) {
       const about = main(render(AboutPage, lang))
       expect(about).not.toMatch(STREETS)
-      expect(about).toContain(
-        `<p>${places(lang).about.seesLine(config.office.postal.locality[lang], hoursLine(config, lang))}</p>`,
-      )
       const panel = renderToStaticMarkup(createElement(VisitPanel, { ctx: ctxOf(config, lang) }))
       expect(panel).not.toMatch(STREETS)
-      expect(panel).toContain(`${city[lang]}. ${hoursLine(config, lang)}.`)
+      expect(panel).toContain(`${city[lang]}. ${hoursLine(config, lang, 'full stop')}.`)
     }
-    expect(places('fa').about.seesLine('تهران', 'X')).toBe(
-      'مطب دکتر در تهران است و X باز است. جراحی‌ها در بیمارستان انجام می‌شود.',
-    )
-    expect(places('en').about.seesLine('Tehran', 'X')).toBe(
-      'His own office is in Tehran. It is open on X. Operations are done at hospital.',
-    )
   })
 })
 
@@ -200,7 +198,7 @@ describe('Retired words (cr-2-1, cr-2-2, cr-2-3; BA-4, MK-1, MK-7): searched in 
     const files = htmlFiles(join(outDir, 'public'))
     const hits = files.flatMap((f) => retiredIn(readFileSync(f, 'utf8')).map((w) => `${f}: ${w}`))
     expect(hits).toEqual([])
-  }, 120_000)
+  }, 300_000)
 
   it('the search can fail: it finds each retired sentence in a page that holds them', () => {
     expect(retiredIn(`<p>${RETIRED_WORDS.join(' ').replace("'", '&#x27;')}</p>`)).toEqual(

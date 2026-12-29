@@ -43,7 +43,8 @@ function statusOf(s: ReturnType<typeof useStaff>, v: VisitWithMoneyVM): string {
   const st = b.visitStatus
   if (st === 'cancelled' || b.status === 'cancelled') return s.t.day.cancelled
   const words = s.t.visit.status
-  if (st === 'arrived') return words.arrived(b.arrivedAt === null ? '' : s.time(b.arrivedAt))
+  if (st === 'arrived')
+    return s.t.visit.arrivedSince(b.arrivedAt === null ? '' : s.time(b.arrivedAt))
   return words[st]
 }
 
@@ -370,7 +371,7 @@ export function VisitsSection({
     <section className="stack" aria-labelledby="pv-h">
       <h2 id="pv-h">{w.list}</h2>
       {body.form.problem === 'not_checked_in' ? (
-        <Notice danger role="alert" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{w.payment.noForm}</p>
         </Notice>
       ) : null}

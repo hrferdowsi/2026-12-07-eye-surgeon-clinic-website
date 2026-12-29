@@ -170,7 +170,7 @@ test('BA-70, R77: a question is counted on the patient’s home until the reply;
   const answer = `Sample answer ${word()}`
   expect((await patient.actor.post(reply, { text: answer })).status()).toBe(303)
   await page.goto('/en/portal/')
-  await expect(page.getByRole('main')).toContainText('No question is waiting for your answer.')
+  await expect(page.getByRole('main')).toContainText('Nothing new')
   await expect(page.getByRole('main')).not.toContainText(question)
   await expect(tab).toHaveAccessibleName('Messages and medical record')
 

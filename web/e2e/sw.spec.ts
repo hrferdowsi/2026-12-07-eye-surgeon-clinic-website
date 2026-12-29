@@ -19,7 +19,7 @@ import { paths } from '@clinic/shared'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { serviceWorker } from '../dist/build/scripts.js'
 import { outDir } from './support/env.js'
-import { startServer, type StaticServer } from './support/server.js'
+import { startServer, type Place, type StaticServer } from './support/server.js'
 
 test.use({ serviceWorkers: 'allow', locale: 'fa' })
 
@@ -41,6 +41,7 @@ interface Settings {
   kill: boolean
   assets: string
   pages: string[]
+  fresh: string[]
 }
 
 const built: Settings = JSON.parse(
@@ -50,8 +51,12 @@ const built: Settings = JSON.parse(
 
 interface Site {
   url: string
+  /** Where the visitor is and how slow `/` is. */
+  place: Place
   /** Writes sw.js as a build with this id (and the kill switch) would. */
   release: (id: string, kill?: boolean) => void
+  /** Puts another page at an address of the backend's. */
+  serve: (path: string, html: string) => void
   close: () => Promise<void>
 }
 
@@ -59,10 +64,11 @@ async function site(): Promise<Site> {
   const root = mkdtempSync(join(tmpdir(), 'web-sw-'))
   const pub = join(root, 'public')
   mkdirSync(pub)
-  copyFileSync(join(SAMPLE, 'manifest.json'), join(root, 'manifest.json'))
+  for (const f of ['manifest.json', 'site.config.json'])
+    copyFileSync(join(SAMPLE, f), join(root, f))
   for (const name of readdirSync(join(SAMPLE, 'public')))
     if (!name.startsWith('sw.js')) symlinkSync(join(SAMPLE, 'public', name), join(pub, name))
-  const stand = readFileSync(join(SAMPLE, 'public', 'index.html'), 'utf8').replace(
+  const stand = readFileSync(join(SAMPLE, 'public', 'fa', 'index.html'), 'utf8').replace(
     '<main id="main">',
     '<main id="main"><p data-private="1">stand-in</p>',
   )
@@ -72,14 +78,15 @@ async function site(): Promise<Site> {
     writeFileSync(file, p.endsWith('.ics') ? 'BEGIN:VCALENDAR\nEND:VCALENDAR\n' : stand)
   }
   const release = (id: string, kill = false) => {
-    writeFileSync(
-      join(pub, 'sw.js'),
-      serviceWorker({ buildId: id, pages: built.pages, assets: built.assets, kill }),
-    )
+    writeFileSync(join(pub, 'sw.js'), serviceWorker({ ...built, buildId: id, kill }))
   }
   release('one')
-  const server: StaticServer = await startServer(root)
-  return { url: server.url, release, close: server.close }
+  const place: Place = { country: null, delay: 0 }
+  const server: StaticServer = await startServer(root, 0, place)
+  const serve = (path: string, html: string) => {
+    writeFileSync(join(pub, path, 'index.html'), html)
+  }
+  return { url: server.url, place, release, serve, close: server.close }
 }
 
 /** Records policy violations, console errors and failed requests of every page in the context. */
@@ -176,6 +183,33 @@ test('a second visit to the home page and a topic page with the network off is s
   await s.close()
 })
 
+test('cr-11-T25, D53: after a booking the office page opens without a connection, and the ticket is in no cache', async ({
+  browser,
+}) => {
+  const s = await site()
+  const done = '/booking/done/k3y5ampl3k3y5ampl3k3y/'
+  // The confirmation itself, at its address, in place of the stand-in.
+  s.serve(done, readFileSync(join(SAMPLE, 'public', '_gallery', 'ticket', 'index.html'), 'utf8'))
+  for (const before of [[], ['/']]) {
+    const ctx = await context(browser)
+    const page = await ctx.newPage()
+    for (const p of before) {
+      await page.goto(`${s.url}${p}`)
+      await controlled(page)
+    }
+    await page.goto(`${s.url}${done}`)
+    await expect.poll(() => allHeld(page)).toContain(paths.office('fa'))
+    expect(await allHeld(page)).not.toContain(done)
+    await ctx.setOffline(true)
+    const res = await page.goto(`${s.url}${paths.office('fa')}`)
+    expect(res?.fromServiceWorker()).toBe(true)
+    await expect(page.locator('h1').first()).toBeVisible()
+    await ctx.setOffline(false)
+    await ctx.close()
+  }
+  await s.close()
+})
+
 test('the first visit makes no new request before load; after load only /sw.js and the opened page and files once more', async ({
   browser,
 }) => {
@@ -249,45 +283,52 @@ test('after visiting the booking page, a ticket, its calendar file, a request ou
   await s.close()
 })
 
-test('BA-26 with the cache warm: each browser language gives the same page as cold, and the stored / is the one Persian file', async ({
+test('cr-11-T118, D56: / is the network’s page: a changed country shows the new language at once; without a connection, or slower than 4 s, the copy this device had last opens', async ({
   browser,
 }) => {
+  test.setTimeout(60_000)
   const s = await site()
-  const file = readFileSync(join(SAMPLE, 'public', 'index.html'), 'utf8')
-  for (const [locale, to] of [
-    ['fa', '/'],
-    ['ar-IQ', '/ar/'],
-    ['tg', '/tg/'],
-    ['en-GB', '/en/'],
-    ['ru', '/en/'],
-  ] as const) {
-    const ctx = await context(browser, locale)
-    const page = await ctx.newPage()
-    await page.goto(`${s.url}/`)
-    await page.waitForURL(`${s.url}${to}`)
-    await controlled(page)
-    // Visit / until the worker holds it, then once more from the cache.
-    await expect
-      .poll(async () => {
-        await page.goto(`${s.url}/`)
-        await page.waitForURL(`${s.url}${to}`)
-        return (await held(page))['pages-one'] ?? []
-      })
-      .toContain('/')
-    const res = await page.goto(`${s.url}/`)
-    expect(res?.fromServiceWorker(), locale).toBe(true)
-    await page.waitForURL(`${s.url}${to}`)
-    await expect(page.locator('html'), locale).toHaveAttribute(
-      'lang',
-      to === '/' ? 'fa' : to.slice(1, 3),
-    )
-    const stored = await page.evaluate(async () => {
-      const hit = await caches.match('/')
-      return hit === undefined ? '' : hit.text()
-    })
-    expect(stored === file, `${locale}: the stored / is the built Persian file`).toBe(true)
-    await ctx.close()
+  const ctx = await context(browser)
+  const page = await ctx.newPage()
+  const visit = async () => {
+    const from = Date.now()
+    const res = await page.goto(`${s.url}/`, { waitUntil: 'commit' })
+    const took = Date.now() - from
+    await page.waitForLoadState('load')
+    return {
+      lang: await page.locator('html').getAttribute('lang'),
+      worker: res?.fromServiceWorker() ?? false,
+      took,
+    }
   }
+  s.place.country = 'IR'
+  expect(await visit()).toMatchObject({ lang: 'fa', worker: false })
+  await controlled(page)
+  await expect.poll(async () => (await held(page))['pages-one'] ?? []).toContain('/')
+  s.place.country = 'TJ'
+  expect(await visit()).toMatchObject({ lang: 'tg', worker: true })
+  await ctx.setOffline(true)
+  expect(await visit()).toMatchObject({ lang: 'tg', worker: true })
+  await expect(page.locator('a[href^="tel:"]').first()).toBeAttached()
+  await ctx.setOffline(false)
+
+  s.place.country = 'IQ'
+  s.place.delay = 9000
+  const slow = await visit()
+  expect(slow).toMatchObject({ lang: 'tg', worker: true })
+  expect(slow.took).toBeGreaterThanOrEqual(3900)
+  expect(slow.took).toBeLessThan(8000)
+  // The late answer is kept, and a slow line that answers within 4 s is waited for.
+  await expect
+    .poll(
+      () => page.evaluate(async () => (await (await caches.match('/'))?.text())?.slice(0, 80)),
+      { timeout: 20_000 },
+    )
+    .toContain('lang="ar"')
+  s.place.country = 'TJ'
+  s.place.delay = 1000
+  expect(await visit()).toMatchObject({ lang: 'tg', worker: true })
+  await ctx.close()
   await s.close()
 })
 

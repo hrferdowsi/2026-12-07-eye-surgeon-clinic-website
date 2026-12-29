@@ -159,8 +159,8 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto('/en/staff/admin/merge/')
-    await page.getByLabel('Record that stays (record number)').fill(keep.number)
-    await page.getByLabel('Record merged into it (record number)').fill(other.number)
+    await page.getByLabel('Record that stays (patient number)').fill(keep.number)
+    await page.getByLabel('Record merged into it (patient number)').fill(other.number)
     await page.getByRole('button', { name: 'Show side by side' }).click()
     const cells = (name: string) =>
       page
@@ -191,7 +191,6 @@ for (const view of VIEWS) {
     await Promise.all([desk.close(), boss.close()])
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
-    const shown = (number: string) => `${number.slice(0, 3)} ${number.slice(3)}`
     const table = page.getByRole('table')
     const line = (action: string) => table.getByRole('row').filter({ hasText: action })
     const find = async (number: string) => {
@@ -201,11 +200,11 @@ for (const view of VIEWS) {
       await expect(line('Records merged').first()).toBeVisible()
     }
     await find(old.number)
-    await expect(line('Record created')).toContainText(shown(old.number))
-    await expect(line('Records merged').filter({ hasText: shown(old.number) })).not.toHaveCount(0)
+    await expect(line('Record created')).toContainText(old.number)
+    await expect(line('Records merged').filter({ hasText: old.number })).not.toHaveCount(0)
     expect(await sideways(page)).toBe(0)
     await find(keep.number)
-    await expect(line('Records merged').filter({ hasText: shown(keep.number) })).not.toHaveCount(0)
+    await expect(line('Records merged').filter({ hasText: keep.number })).not.toHaveCount(0)
   })
 
   test(`bug cr-8-sit11-mobile-3, DS-84, R91: "Book" on a check-up keeps "Check-up after an operation" chosen, and saves that reason, ${view.name}`, async ({

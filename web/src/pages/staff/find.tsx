@@ -92,7 +92,7 @@ export function PortalFindPage({
   const refused = vm.form.errors.length > 0
   const focusHeading = vm.searched && !refused
   return (
-    <StaffFrame chrome={vm.chrome} tab="patients" search={false}>
+    <StaffFrame chrome={vm.chrome} tab="patients">
       <h1
         tabIndex={focusHeading ? -1 : undefined}
         data-focus={focusHeading ? 'heading' : undefined}

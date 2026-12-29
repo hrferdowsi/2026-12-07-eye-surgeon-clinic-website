@@ -1,9 +1,9 @@
 // cr-2-5 the office page in Arabic and Tajik (R13, R14, R44; BA-2, BA-15; DS "office"): the address once
 // in the page's language, the Persian address a driver can read, the number with the office's language,
-// the hours with their Tehran-time label, the map and its three map-app buttons, the building photographs.
+// the hours with their Tehran-time label, the map and its three map-app buttons, no building photographs.
 import { expect, test, type Page } from '@playwright/test'
 import { SOUTH_AR, STREET_AR } from './ar.js'
-import { must, s } from './cr2-support.js'
+import { must } from './cr2-support.js'
 import { OFFICE_LANGUAGES_LINE, TEHRAN_TIME, XLANGS, url, type XLang } from './cr2-ar-tg-support.js'
 
 const STREET: Record<XLang, RegExp> = { ar: STREET_AR, tg: /Шариатӣ/g }
@@ -154,35 +154,14 @@ for (const lang of XLANGS) {
     }
   })
 
-  test(`cr-2-4c DS-15 MK-7: the office page ends with the building: two photographs with their words in ${lang}, no empty photograph box (${lang})`, async ({
+  test(`cr-11-41 MK-7: the office page has no section about the building; its one photograph is the examination, no empty photograph box (${lang})`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 900 })
     await page.goto(url(lang, 'office/'))
-    await expect(page.getByRole('heading', { name: BUILDING[lang], exact: true })).toHaveCount(1)
-    // stopgap cr-6-T1, replaced by cr-6-T6: the building's figures only; DS-50 puts the
-    // examination photograph in "At the office" too.
-    const figures = page
-      .locator('main section[aria-labelledby="h-look"] figure')
-      .filter({ has: page.locator('img') })
-    await expect(figures).toHaveCount(2)
-    for (const [i, fig] of [figures.nth(0), figures.nth(1)].entries()) {
-      const img = fig.locator('img')
-      await expect(img, `photograph ${s(i)}`).toBeVisible()
-      expect(await img.getAttribute('alt')).toMatch(SCRIPT[lang])
-      expect(await fig.locator('figcaption').innerText()).toMatch(SCRIPT[lang])
-      // It loads (the photographs load lazily, so bring each into view first).
-      await img.scrollIntoViewIfNeeded()
-      await expect
-        .poll(() => img.evaluate((e) => (e as HTMLImageElement).naturalWidth))
-        .toBeGreaterThan(100)
-      // And is served by the site, with no private metadata in the file's first bytes.
-      const src = must(await img.evaluate((e) => (e as HTMLImageElement).currentSrc), 'src')
-      const res = await page.request.get(src)
-      expect(res.status()).toBe(200)
-      const head = (await res.body()).subarray(0, 4096).toString('latin1')
-      expect(head).not.toMatch(/Exif|<x:xmpmeta|GPS/)
-    }
+    await expect(page.getByRole('heading', { name: BUILDING[lang], exact: true })).toHaveCount(0)
+    const photos = page.locator('main figure').filter({ has: page.locator('img') })
+    await expect(photos).toHaveCount(1)
+    await expect(photos).toHaveClass(/shot--exam/)
     await expect(page.locator('main').getByText(/Photograph needed|جای عکس/)).toHaveCount(0)
   })
 

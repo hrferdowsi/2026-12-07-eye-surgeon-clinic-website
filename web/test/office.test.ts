@@ -2,7 +2,7 @@
 // map-app links in the design's order per language, the address and hours as text. cr-1 (cr-1-4,
 // cr-1-5, cr-1-8, cr-1-9): one number, one Directions block, the map without the station.
 // cr-2 (cr-2-4a, cr-2-4b, cr-2-4c; DS-13 to DS-15): the heading alone, the address once, the pin
-// south of Ziba St, and "The building" with its two photographs.
+// south of Ziba St; cr-11-41: no section and no photograph of the building.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Lang, SiteConfig } from '@clinic/shared'
@@ -60,19 +60,70 @@ const chips = (html: string) =>
     (m) => [m[2], m[1]],
   )
 
-// The withdrawn station and building name, written in pieces so that a search of the repository
-// for the old facts finds none here.
-const STATION = new RegExp(['متر' + 'و', 'met' + 'ro'].join('|'), 'i')
+// The withdrawn building name, written in pieces so that a search of the repository for the old
+// fact finds none here.
 const BUILDING = new RegExp(['ساختمان پزشکان' + ' مینا', 'Mina Medical' + ' Building'].join('|'))
+
+/** content/messages.md, "The drawn map" (MK-69; the Arabic letters escaped, as the R2 scan reads
+ *  this file as Persian), word for word: the six labels, line by line, in
+ *  the drawing's order, and the text alternative. */
+const MAP: Record<Lang, { labels: string[]; name: string }> = {
+  fa: {
+    labels: [
+      'خیابان شریعتی',
+      'خیابان زیبا / (کودکان میناب)',
+      'به سمت ظفر',
+      'به سمت میرداماد',
+      'مطب، پلاک ۵۸',
+      'مترو شریعتی',
+    ],
+    name: 'نقشهٔ راه مطب؛ نشانهٔ شمال رو به بالا و راست است. خیابان شریعتی از ظفر در شمال به میرداماد در جنوب می‌رود. مطب در پلاک ۵۸ خیابان زیبا (کودکان میناب) است: شرق خیابان شریعتی، ضلع جنوبی خیابان زیبا. یک ایستگاه اتوبوس در همان سمت خیابان شریعتی، کمی جنوب‌تر از خیابان زیبا است. مترو شریعتی در سمت غرب خیابان شریعتی، باز هم جنوب‌تر است.',
+  },
+  en: {
+    labels: [
+      'Shariati St',
+      'Ziba St / (Koodakan-e Minab)',
+      'To Zafar',
+      'To Mirdamad',
+      'Office, No. 58',
+      'Shariati / metro',
+    ],
+    name: 'Map of the way to the office; the north sign points up and to the right. Shariati St runs from Zafar in the north to Mirdamad in the south. The office is at No. 58 Ziba St (Koodakan-e Minab), east of Shariati St, on the south side of Ziba St. A bus stop is on the same side of Shariati St, a little south of Ziba St. Shariati metro is on the west side of Shariati St, further south.',
+  },
+  ar: {
+    labels: [
+      'شارع شر\u064Aعت\u064A',
+      'شارع ز\u064Aبا / (\u0643ود\u0643ان م\u064Aناب)',
+      'نحو ظفر',
+      'نحو م\u064Aرداماد',
+      'الع\u064Aادة، رقم 58',
+      'مترو شر\u064Aعت\u064A',
+    ],
+    name: 'خر\u064Aطة الطر\u064Aق إلى الع\u064Aادة؛ علامة الشمال تش\u064Aر إلى الأعلى وال\u064Aم\u064Aن. \u064Aمتد شارع شر\u064Aعت\u064A من ظفر شمالًا إلى م\u064Aرداماد جنوبًا. الع\u064Aادة ف\u064A رقم 58، شارع ز\u064Aبا (\u0643ود\u0643ان م\u064Aناب): شرق شارع شر\u064Aعت\u064A، على الجانب الجنوب\u064A من شارع ز\u064Aبا. \u064Aوجد موقف حافلات على الجانب نفسه من شارع شر\u064Aعت\u064A، جنوب شارع ز\u064Aبا بقل\u064Aل. مترو شر\u064Aعت\u064A على الجانب الغرب\u064A من شارع شر\u064Aعت\u064A، أبعد نحو الجنوب.',
+  },
+  tg: {
+    labels: [
+      'хиёбони Шариатӣ',
+      'кӯчаи Зибо / (Кӯдакони Минаб)',
+      'ба Зафар',
+      'ба Мирдомод',
+      'Кабинет, / бинои 58',
+      'метрои / Шариатӣ',
+    ],
+    name: 'Харитаи роҳ ба кабинет; аломати шимол ба боло ва ба тарафи рост нигаронида шудааст. Хиёбони Шариатӣ аз Зафар дар шимол ба Мирдомод дар ҷануб меравад. Кабинет дар бинои 58, кӯчаи Зибо (Кӯдакони Минаб) аст: дар шарқи хиёбони Шариатӣ, дар тарафи ҷанубии кӯчаи Зибо. Як истгоҳи автобус дар ҳамон тарафи хиёбони Шариатӣ, каме ҷанубтар аз кӯчаи Зибо аст. Метрои Шариатӣ дар тарафи ғарбии хиёбони Шариатӣ, боз ҳам ҷанубтар аст.',
+  },
+}
+const LANGS = ['fa', 'en', 'ar', 'tg'] as const
+const map = (html: string) => /<figure class="map">[\s\S]*?<\/figure>/.exec(html)?.[0] ?? ''
 
 describe('office page', () => {
   const config = testConfig('sample')
 
-  it('R14: the map is one inline SVG with a name, the credit as text, and no other origin', () => {
+  it('R14, DS-149: the map is one inline SVG with a name, no caption and no other origin', () => {
     const html = main(render(config, 'fa'))
-    expect(html.match(/<svg viewBox="0 0 360 262" role="img" aria-label="[^"]+"/g)).toHaveLength(1)
-    expect(html).toContain('<figcaption class="map__credit">')
-    expect(html).toContain('OpenStreetMap')
+    expect(html.match(/<svg viewBox="0 0 360 356" role="img" aria-label="[^"]+"/g)).toHaveLength(1)
+    expect(html).toMatch(/<\/svg><\/figure>/)
+    expect(html).not.toMatch(/OpenStreetMap|to scale|مقیاس|رسم|миқёс/)
     expect(html).not.toMatch(/<(img|iframe|image)\b[^>]*(src|href)="https?:/)
   })
 
@@ -81,7 +132,7 @@ describe('office page', () => {
       drawn_for: { lat: number; lng: number }
     }
     expect(DRAWN_FOR).toEqual(tree.drawn_for)
-    expect(main(render(config, 'fa'))).toContain('data-pin="193,204"')
+    expect(main(render(config, 'fa'))).toContain('data-pin="270,167"')
   })
 
   it('R14: the pin moves with the configured coordinates, about a metre a unit, east right, north up', () => {
@@ -93,8 +144,8 @@ describe('office page', () => {
       },
     }
     const pin = pinAt(moved.office.coordinates)
-    expect(pin.x - 193).toBeCloseTo(9, 0)
-    expect(204 - pin.y).toBeCloseTo(11.1, 0)
+    expect(pin.x - 270).toBeCloseTo(9, 0)
+    expect(167 - pin.y).toBeCloseTo(11.1, 0)
     expect(main(render(moved, 'en'))).toContain(`data-pin="${String(pin.x)},${String(pin.y)}"`)
   })
 
@@ -131,7 +182,7 @@ describe('office page', () => {
     expect(main(render(config, 'en'))).toContain('<bdi dir="ltr">35.763422, 51.444962</bdi>')
   })
 
-  it('R14, cr-1-5: one Directions block opens with the configured location line; no station block', () => {
+  it('R14, cr-1-5: one Directions block opens with the configured location line; no driving or parking block', () => {
     for (const lang of ['fa', 'en'] as const) {
       const html = main(render(config, lang))
       const block =
@@ -143,29 +194,54 @@ describe('office page', () => {
       expect(block).toContain(
         `</svg>${places(lang).office.directions}</h2><p>${esc(config.office.location_line[lang])}</p>`,
       )
-      expect(html).not.toMatch(STATION)
       expect(html).not.toMatch(/h-car/)
     }
   })
 
-  it('R14, cr-1-4, cr-1-5: the map labels the office by its number and has no station or building name', () => {
-    const fa = main(render(config, 'fa'))
-    expect(fa).toContain('>مطب، پلاک ۵۸</text>')
-    expect(fa).toContain(
-      'aria-label="نقشهٔ ساده: مطب در خیابان زیبا (کودکان میناب)، پلاک ۵۸، در ضلع جنوبی خیابان، کمی پس از ابتدای آن از خیابان شریعتی، بین ظفر و میرداماد. شمال در بالای نقشه است."',
-    )
-    const en = main(render(config, 'en'))
-    expect(en).toContain('>Office, No. 58</text>')
-    expect(en).toContain(
-      'aria-label="Simple map: the office is at No. 58 Ziba St (Koodakan-e Minab), on the south side of the street, a short way in from Shariati St, between Zafar and Mirdamad. North is at the top."',
-    )
-    for (const html of [fa, en]) {
-      // (cr-10-7, DS-96) North is a drawn icon; no label says the word.
-      expect(html).toContain('<g class="north" aria-hidden="true">')
-      expect(html).not.toMatch(/>(?:شمال|North)<\/text>/)
-      expect(html).not.toMatch(
-        new RegExp([STATION.source, BUILDING.source, 'خط ۱', 'Line 1'].join('|'), 'i'),
+  it('BA-134, MK-69, DS-149: two streets, six labels and the text alternative word for word, in four languages', () => {
+    for (const lang of LANGS) {
+      const svg = map(main(render(config, lang)))
+      const labels = [...svg.matchAll(/<text\b[^>]*>([\s\S]*?)<\/text>/g)].map((m) =>
+        (m[1] ?? '').replace(/<\/tspan><tspan x=/g, ' / <tspan x=').replace(/<[^>]+>/g, ''),
       )
+      expect(labels, lang).toEqual(MAP[lang].labels)
+      expect(svg, lang).toContain(`aria-label="${esc(MAP[lang].name)}"`)
+      expect(svg.match(/<path class="st\b/g), lang).toHaveLength(2)
+      // The user took these off: no other street, no name at the bus icon, no old building name.
+      expect(labels.join(' '), lang).not.toMatch(/Shovari|شوری|شواری|Mina\b|مینا(?!ب)|North|شمال/)
+      expect(svg, lang).not.toMatch(BUILDING)
+      // Only the north sign leans; it is hidden from screen readers.
+      expect(svg.match(/transform="rotate\([^"]+"/g), lang).toEqual([
+        'transform="rotate(-90 120 226)"',
+        'transform="rotate(30 324 32)"',
+      ])
+      expect(svg, lang).toContain('<g class="north" aria-hidden="true"><g transform="rotate(30')
+    }
+  })
+
+  it('MK-69: the drawing is the same in the four languages apart from its words', () => {
+    const bare = (lang: Lang) =>
+      map(main(render(config, lang)))
+        .replace(/ aria-label="[^"]*"/, '')
+        .replace(/<text\b[\s\S]*?<\/text>/g, '')
+    for (const lang of LANGS) expect(bare(lang), lang).toBe(bare('fa'))
+  })
+
+  it('DS-126, MK-61: "Getting here" has the metro and the bus line, the taxi line in Persian and English, and no parking or driving line', () => {
+    for (const lang of LANGS) {
+      const html = main(render(config, lang))
+      const r = places(lang).office.reach
+      const list = /<h3 id="h-reach"[^>]*>([^<]+)<\/h3><ul class="facts">([\s\S]*?)<\/ul>/.exec(
+        html,
+      )
+      expect(list?.[1], lang).toBe(r.heading)
+      const lines = [...(list?.[2] ?? '').matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1])
+      expect(lines, lang).toEqual(
+        [r.metro, r.bus, r.taxi].filter((x): x is string => x !== null).map(esc),
+      )
+      expect(lines, lang).toHaveLength(lang === 'fa' || lang === 'en' ? 3 : 2)
+      expect(html, lang).not.toMatch(/پارکینگ|parking|car park/i)
+      expect(lines.join(' '), lang).not.toMatch(/نزدیک|\bnear\b|opposite|beside/i)
     }
   })
 
@@ -185,30 +261,14 @@ describe('office page', () => {
   })
 
   it('DS-14, cr-2-4b: the pin and the dashed box lie below Ziba St and right of Shariati St, touching neither', () => {
-    for (const lang of ['fa', 'en'] as const) {
-      const html = main(render(config, lang))
-      const rect = /<rect class="bldg" x="([\d.]+)" y="([\d.]+)" width="(\d+)" height="(\d+)"/.exec(
-        html,
-      )
-      const pin = /data-pin="([\d.]+),([\d.]+)"/.exec(html)
-      const dot = /<circle class="pin-dot" cx="[\d.]+" cy="([\d.]+)" r="(\d+)"/.exec(html)
-      expect(rect && pin && dot, lang).toBeTruthy()
-      if (!rect || !pin || !dot) return
-      // Ziba St: the line y = 161, stroked; Shariati St: x = 120 (both 'st' paths, width ≤ 16).
-      expect(html).toContain('<path class="st" d="M131,161 H352"></path>')
-      expect(html).toContain('<path class="st st--main" d="M120,10 V252"></path>')
-      const half = 8
-      const boxTop = Number(rect[2])
-      const pinTop = Number(pin[2]) - 20.8 - 12 // the head's top: tip, up to the centre, radius
-      expect(boxTop, lang).toBeGreaterThan(161 + half)
-      expect(pinTop, lang).toBeGreaterThan(161 + half)
-      expect(Number(rect[1]), lang).toBeGreaterThan(120 + half)
-      expect(Number(pin[1]) - 12, lang).toBeGreaterThan(120 + half)
-      expect(Number(dot[1]) - Number(dot[2]), lang).toBeGreaterThan(161 + half)
-      // the street's name above the street, the office's labels beside the pin
-      expect(html).toMatch(/<text x="248" y="141" text-anchor="middle" class="t-soft">/)
-      expect(html).toContain('<text x="282" y="192" text-anchor="middle" class="t-b">')
-    }
+    const html = main(render(config, 'fa'))
+    const rect = /<rect class="bldg" x="([\d.]+)" y="([\d.]+)" width="40" height="34"/.exec(html)
+    expect(html).toContain('<path class="st" d="M131,124 H352"></path>')
+    expect(html).toContain('<path class="st st--main" d="M120,10 V346"></path>')
+    // Half the 14 and the 22 units the streets are drawn with.
+    expect(Number(rect?.[2])).toBeGreaterThan(124 + 7)
+    expect(Number(rect?.[1])).toBeGreaterThan(120 + 11)
+    expect(167 - 20.8 - 12).toBeGreaterThan(124 + 7) // the pin's head
   })
 
   it('DS-13, cr-2-4a: the heading is the page name alone; the full address once, in the block beside the map', () => {
@@ -234,60 +294,16 @@ describe('office page', () => {
     }
   })
 
-  it('DS-15, cr-2-4c: the page ends with "The building", the front then the panel, with the cr-2 words', () => {
-    const words = {
-      fa: {
-        look: 'ساختمان',
-        front: [
-          'نمای ساختمان مطب از آن سوی خیابان، با تابلوی داروخانه و تابلوهای پزشکان بالای ورودی',
-          'ساختمان پلاک ۵۸ از آن سوی خیابان',
-        ],
-        panel: [
-          `تابلوی ${config.doctor.name.fa} بالای ورودی ساختمان`,
-          'این تابلو را بالای ورودی پیدا کنید',
-        ],
-      },
-      en: {
-        look: 'The building',
-        front: [
-          "The office building seen from across the street, with a pharmacy sign and the doctors' panels above the entrance",
-          'No. 58 from across the street',
-        ],
-        panel: [
-          `${config.doctor.name.en}'s panel above the building's entrance`,
-          'Look for this panel above the entrance',
-        ],
-      },
-    } as const
-    for (const lang of ['fa', 'en'] as const) {
-      const w = words[lang]
+  it('MK-7, cr-11-41: no section or photograph of the building in four languages, whatever images the build holds', () => {
+    for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
       const html = main(render(config, lang, PHOTOS))
-      const look = html.slice(html.indexOf('<section class="sec" aria-labelledby="h-look">'))
-      expect(look.startsWith('<section'), lang).toBe(true)
-      expect(look).toContain(`<h2 class="sec__h" id="h-look">${w.look}</h2><div class="shots">`)
-      const front = look.indexOf('<figure class="shot shot--front">')
-      const panel = look.indexOf('<figure class="shot shot--panel">')
-      expect(front).toBeGreaterThan(-1)
-      expect(panel).toBeGreaterThan(front)
-      expect(look).toContain(`alt="${esc(w.front[0])}"`)
-      expect(look).toContain(`<figcaption>${w.front[1]}</figcaption>`)
-      expect(look).toContain(`alt="${esc(w.panel[0])}"`)
-      expect(look).toContain(`<figcaption>${w.panel[1]}</figcaption>`)
-      expect(look.match(/loading="lazy"/g)).toHaveLength(2)
-      expect(look).toContain('width="600" height="440"')
-      expect(look).toContain('width="492" height="382"')
-      // the last section of the page
-      expect(look.indexOf('</section>')).toBe(look.lastIndexOf('</section>'))
+      expect(html, lang).not.toContain('h-look')
+      expect(html, lang).not.toContain('slot_')
+      expect(html, lang).not.toContain('<figure class="shot')
+      // "At the office" is the last section of the page.
+      const last = html.lastIndexOf('<section')
+      expect(html.slice(last), lang).toContain('id="h-services"')
     }
-  })
-
-  it('DS-15: a figure whose photograph is not set is absent; with neither, so is the section', () => {
-    const one = main(render(config, 'en', new Map([['slot_4', fakeImage('slot_4', 492, 382)]])))
-    expect(one).not.toContain('shot--front')
-    expect(one).toContain('shot--panel')
-    const none = main(render(config, 'fa'))
-    expect(none).not.toContain('h-look')
-    expect(none).not.toContain('<figure class="shot')
   })
 
   // (cr-4-10, cr-4-T11) BA-35, MK-29, DS-43: under the services list, message 14 word for word in

@@ -102,11 +102,11 @@ describe('home page and layout', () => {
     expect(html).toContain('<g class="mv">')
   })
 
-  it('R6: the identity switches remove the sprig, strings and mark', () => {
+  it('R6: the identity switches remove the sprig and mark', () => {
     const config = testConfig('sample')
     const off = {
       ...config,
-      identity: { ...config.identity, sprig: false, strings: false, eye_mark: false },
+      identity: { ...config.identity, sprig: false, strings: false, mark: false },
     }
     const ctx: PageContext = {
       config: off,
@@ -117,20 +117,20 @@ describe('home page and layout', () => {
     }
     const html = renderToStaticMarkup(createElement(HomePage, { ctx }))
     expect(html).not.toContain('class="branch"')
-    // (cr-10-6) The strings, with the personal note, are on the about page only.
-    const about = (c: SiteConfig) =>
-      renderToStaticMarkup(createElement(AboutPage, { ctx: { ...ctx, config: c } }))
-    expect(about(config)).toContain('class="strings"')
-    expect(about(off)).not.toContain('class="strings"')
+    // (cr-11-71, DS-181) The strings left with the old about page: they are on no page.
+    expect(html).not.toContain('class="strings"')
     expect(html).not.toContain('class="mark"')
     expect(html).not.toContain('h-read')
   })
 
-  it('design "Header" (cr-4, DS-34): the menu is a native details element with the area groups and the clinic group', () => {
+  it('design "Header" (cr-4, DS-34): the menu is a native details element with the site’s pages and the area groups', () => {
     const html = render('sample', 'fa')
     expect(html).toContain('<details class="menu" name="top"><summary>')
-    expect(html.match(/<li class="mgroup">/g)).toHaveLength(testConfig('sample').areas.list.length)
-    expect(html.match(/<li class="mgroup mgroup--site">/g)).toHaveLength(1)
+    // (cr-11-T86) the site's own pages once; the areas twice, one copy shown at each width
+    expect(html.match(/<ul class="msite" /g)).toHaveLength(1)
+    expect(html.match(/<li class="mgroup">/g)).toHaveLength(
+      2 * testConfig('sample').areas.list.length,
+    )
     // (cr-10, DS-94) the home page has no strip: its language control is in the header's row.
     expect(html).not.toContain('class="langbar')
   })
@@ -156,7 +156,7 @@ describe('home page and layout', () => {
       const header = /<header[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? ''
       expect(html.match(/<details class="lang"/g), lang).toHaveLength(1)
       const [, button = '', list = ''] =
-        /<details class="lang" name="top"><summary>([\s\S]*?)<\/summary><ul class="lang__panel">([\s\S]*?)<\/ul><\/details>/.exec(
+        /<details class="lang" name="top"><summary>([\s\S]*?)<\/summary><ul class="lang__panel on-light">([\s\S]*?)<\/ul><\/details>/.exec(
           header,
         ) ?? []
       expect(button.replace(/<[^>]*>/g, ''), lang).toBe(
@@ -171,7 +171,7 @@ describe('home page and layout', () => {
         links.map((m) => m[2]),
         lang,
       ).toEqual(['fa', 'en', 'ar', 'tg'])
-      expect(links.map((m) => m[1])).toEqual(['/', '/en/', '/ar/', '/tg/'])
+      expect(links.map((m) => m[1])).toEqual(['/fa/', '/en/', '/ar/', '/tg/'])
       for (const m of links) expect(m[4]).toBe(m[2])
       expect(links.map((m) => m[3])).toEqual(['rtl', 'ltr', 'rtl', 'ltr'])
       expect(links.map((m) => m[6])).toEqual(['fa', 'en', 'ar', 'tg'].map((l) => NAMES[l]))

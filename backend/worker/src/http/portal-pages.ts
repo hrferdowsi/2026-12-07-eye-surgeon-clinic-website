@@ -6,6 +6,7 @@
 // or a staff message: the view models have no place for them and no query reads them.
 import {
   CHANGEABLE_FIELDS,
+  CHANGEABLE_NAME_FIELDS,
   changeRequestForm,
   jalaliOf,
   one,
@@ -145,14 +146,22 @@ function rowsOf(proposed: string): ChangeRowVM[] {
   }
 }
 
+/** (cr-11, Q1) Every field a change request holds; cr-11-T63 makes one list of the two. */
+export const ALL_CHANGEABLE = [...CHANGEABLE_FIELDS, ...CHANGEABLE_NAME_FIELDS] as const
+type ChangeableField = (typeof ALL_CHANGEABLE)[number]
+
 /** The stored column of each field a patient may ask to change (BA-75: never the patient number,
  *  notes, language or referral). */
 export const COLUMN_OF: Record<
-  (typeof CHANGEABLE_FIELDS)[number],
+  ChangeableField,
   keyof ReturnType<typeof fieldsOf> & keyof PatientRow
 > = {
   first: 'first_name',
   last: 'last_name',
+  first_en: 'first_name_en',
+  last_en: 'last_name_en',
+  em_first: 'em_first',
+  em_last: 'em_last',
   father: 'father_name',
   nid: 'national_code',
   passport: 'passport_no',
@@ -192,6 +201,10 @@ function formValuesOf(p: PatientRow, lang: CoreLang): Record<string, string> {
   return {
     first: p.first_name,
     last: p.last_name,
+    first_en: p.first_name_en,
+    last_en: p.last_name_en,
+    // The pair only when the record has both; otherwise its one name, checked by the old rule.
+    ...(p.em_first !== '' && p.em_last !== '' ? { em_first: p.em_first, em_last: p.em_last } : {}),
     father: p.father_name,
     nid: p.national_code ?? '',
     passport: p.passport_no ?? '',
@@ -218,7 +231,9 @@ function formValuesOf(p: PatientRow, lang: CoreLang): Record<string, string> {
 }
 
 const SENT_NAMES = new Set<string>([
-  ...CHANGEABLE_FIELDS.filter((f) => f !== 'birth'),
+  ...ALL_CHANGEABLE.filter((f) => f !== 'birth'),
+  // (cr-11, Q2) The parts beside each number.
+  ...['tel', 'landline', 'em_tel'].flatMap((f) => [`${f}_country`, `${f}_cc`, `${f}_was`]),
   'birth_year',
   'birth_month',
   'birth_day',
@@ -227,7 +242,14 @@ const SENT_NAMES = new Set<string>([
 /** The ChangeRequestForm fields sent, over the record's own values; anything else is ignored. */
 function mergedBody(p: PatientRow, lang: CoreLang, body: FormBody): FormBody {
   const sent = Object.fromEntries(Object.entries(body).filter(([name]) => SENT_NAMES.has(name)))
-  return { ...formValuesOf(p, lang), ...sent }
+  const record = formValuesOf(p, lang)
+  // (cr-11) One of the two ways of naming the emergency contact stands: the one sent.
+  if ('em_first' in sent || 'em_last' in sent) delete record.em_name
+  else if ('em_name' in sent) {
+    delete record.em_first
+    delete record.em_last
+  }
+  return { ...record, ...sent }
 }
 
 const shown = (v: string | null): string => v ?? ''
@@ -299,13 +321,19 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
       const open = await openRecord(ctx, lang)
       const p = open.p
       if (p === null) return seeOther(portalPaths.portal.home(lang))
-      const form = changeRequestForm(ctx.config, mergedBody(p, lang, body), lang)
+      const merged = mergedBody(p, lang, body)
+      const form = changeRequestForm(ctx.config, merged, lang)
       if (!form.ok) {
         return page(ctx, 422, open, { values: form.values, errors: form.errors, problem: null })
       }
       // The record's language and referral are not the patient's to change (BA-75).
       const asked = fieldsOf({ ...form.data, lang: '', source: null, refName: '' })
-      const rows: ChangeRowVM[] = CHANGEABLE_FIELDS.flatMap((field) => {
+      // The emergency contact's name is compared as it was sent: the pair, or the one name.
+      const paired = 'em_first' in merged || 'em_last' in merged
+      const skipped = (field: ChangeableField): boolean =>
+        paired ? field === 'em_name' : field === 'em_first' || field === 'em_last'
+      const rows: ChangeRowVM[] = ALL_CHANGEABLE.flatMap((field) => {
+        if (skipped(field)) return []
         const column = COLUMN_OF[field]
         const old = shown(p[column])
         const wanted = shown(asked[column])

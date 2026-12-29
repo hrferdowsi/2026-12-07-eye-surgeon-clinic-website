@@ -6,6 +6,7 @@ import {
   CHANGEABLE_FIELDS,
   cleanText,
   lengthOf,
+  nameKey,
   normaliseDigits,
   one,
   parseId,
@@ -18,7 +19,9 @@ import {
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import { patientById, patientIdByNumber, type PatientRow } from '../db/index.js'
+import { ownLoginIds } from '../records/email.js'
 import { detailsVM, rowVM } from '../records/index.js'
+import { selfLinkEmailStatements } from '../records/links.js'
 import {
   archiveStatement,
   deleteStatements,
@@ -60,12 +63,31 @@ type MergeProblem = 'same' | 'merged'
 
 const side = (p: PatientRow) => ({ ...rowVM(p), details: detailsVM(p) })
 
+/** (cr-11) The English pair is compared too; the emergency contact stays one row (`em_name`),
+ *  which moves its split with it. */
+const DIFFERING = [...CHANGEABLE_FIELDS, 'first_en', 'last_en'] as const
+
 /** The details that differ between the two records (R63: one row each). */
-function differing(keep: PatientRow, other: PatientRow): (typeof CHANGEABLE_FIELDS)[number][] {
-  return CHANGEABLE_FIELDS.filter((f) => {
+function differing(keep: PatientRow, other: PatientRow): (typeof DIFFERING)[number][] {
+  return DIFFERING.filter((f) => {
     const column = COLUMN_OF[f]
     return (keep[column] ?? '') !== (other[column] ?? '')
   })
+}
+
+/** (cr-11) The kept record's loose names once the picked names are its own, or null when no
+ *  name is picked. */
+function namesAfter(
+  keep: PatientRow,
+  other: PatientRow,
+  picked: readonly string[],
+): { name_key: string; name_key_en: string } | null {
+  if (!picked.some((f) => ['first', 'last', 'first_en', 'last_en'].includes(f))) return null
+  const from = (field: string) => (picked.includes(field) ? other : keep)
+  return {
+    name_key: nameKey(`${from('first').first_name}${from('last').last_name}`),
+    name_key_en: nameKey(`${from('first_en').first_name_en}${from('last_en').last_name_en}`),
+  }
 }
 
 async function mergePage(
@@ -192,6 +214,8 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
       }
       const s = sessionOf(ctx)
       const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
+      // (cr-11-T67, Q13 a) The two sides meet: an empty email is filled from the other.
+      const owners = await ownLoginIds(ctx.db, [keep.id, other.id])
       await ctx.db.batch([
         ...mergeStatements(
           ctx.db,
@@ -199,6 +223,7 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
           other.id,
           picked.map((f) => COLUMN_OF[f]),
           ctx.now,
+          namesAfter(keep, other, picked),
         ),
         // P14: the merge names both records (one line each, the fields copied on the kept one).
         audit(ctx, 'patient_merge', { patient: keep.id, fields: picked, afterChange: true }),
@@ -208,6 +233,7 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
           : requestDoneStatements(ctx.db, requestId, w, {
               merged: { id: other.id, into: keep.id },
             })),
+        ...owners.flatMap((login) => selfLinkEmailStatements(ctx, login, keep.id)),
         noticeFor(ctx, 'merged'),
       ])
       return seeOther(portalPaths.staff.patient(lang, keep.id))

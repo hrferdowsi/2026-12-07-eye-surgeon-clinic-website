@@ -9,16 +9,9 @@ import { paths, type Lang } from '@clinic/shared'
 import { PHONES } from '@clinic/shared/fixtures'
 import { expect, test, type Page } from '@playwright/test'
 import { VIEW_KEY } from '../dist/fixtures/states.js'
-import {
-  PEOPLE,
-  chooseTime,
-  fillAbroad,
-  fillBooking,
-  fillRequest,
-  sendAbroad,
-  sendBooking,
-  sendRequest,
-} from './flows/steps.js'
+import { PERSON } from '../dist/fixtures/states.js'
+import { PEOPLE, chooseTime } from './flows/steps.js'
+import { fillAbroad, fillBooking, fillRequest, send } from './support/fill.js'
 import { checkPage } from './support/page-check.js'
 import { startPlainServer } from './support/plain-server.js'
 import type { StaticServer } from './support/server.js'
@@ -100,8 +93,8 @@ for (const lang of ['fa', 'en'] as const) {
       .click()
     await expect(page).toHaveURL(`${base}${paths.booking(lang)}`)
     await chooseTime(page)
-    await fillBooking(page, PEOPLE[lang])
-    await sendBooking(page)
+    await fillBooking(page, { ...PERSON[lang], tel: PEOPLE[lang].tel })
+    await send(page, 'booking')
     await expect(page).toHaveURL(`${base}${paths.bookingDone(lang, VIEW_KEY)}`)
     await expect(page.locator('.ref').first()).toBeVisible()
     await expect(page.locator('.preview-note')).toBeVisible()
@@ -116,20 +109,19 @@ for (const lang of ['fa', 'en'] as const) {
   }) => {
     const seen = watch(page)
     await page.goto(`${base}${paths.home(lang)}`)
-    // The live site redirects /request/ to the form on the booking page; the preview links there.
     await page
-      .locator(`main a[href="${paths.booking(lang)}#request"]:visible`)
+      .locator(`main a[href="${paths.request(lang)}"]:visible`)
       .first()
       .click()
-    await expect(page).toHaveURL(`${base}${paths.booking(lang)}#request`)
-    await fillRequest(page, PEOPLE[lang])
-    await sendRequest(page)
+    await expect(page).toHaveURL(`${base}${paths.request(lang)}`)
+    await fillRequest(page, { ...PERSON[lang], tel: PEOPLE[lang].tel })
+    await send(page, 'request')
     await expect(page).toHaveURL(`${base}${paths.requestDone(lang, REQUEST_DONE)}`)
     await expect(page.locator('.ref').first()).toBeVisible()
 
     await page.goto(`${base}${paths.abroad(lang)}`)
-    await fillAbroad(page, PEOPLE[lang].name, PHONES.foreign)
-    await sendAbroad(page)
+    await fillAbroad(page, { ...PERSON[lang], tel: PHONES.foreign })
+    await send(page, 'abroad')
     await expect(page).toHaveURL(`${base}${paths.requestDone(lang, ABROAD_DONE)}`)
     await expect(page.locator('.ref').first()).toBeVisible()
     expectNothingLeft(seen)

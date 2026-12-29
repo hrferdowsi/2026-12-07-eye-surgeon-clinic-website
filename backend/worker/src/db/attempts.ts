@@ -4,7 +4,8 @@
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { changes, first, insertedId } from './run.js'
 
-export type AttemptKind = 'check' | 'sign-in' | 'booking' | 'request' | 'signup' | 'add-person'
+export type AttemptKind =
+  'check' | 'sign-in' | 'booking' | 'request' | 'signup' | 'add-person' | 'search'
 
 export async function insertAttempt(
   db: D1Database,
@@ -100,4 +101,28 @@ export function deleteAttemptsBefore(db: D1Database, at: number): Promise<number
 /** Gives back one place, for the caller's batch (a right sign-in is not a wrong try). */
 export function deleteAttemptStatement(db: D1Database, id: number): D1PreparedStatement {
   return db.prepare('DELETE FROM attempt WHERE id = ?1').bind(id)
+}
+
+/** (cr-11, Q17) Counts one plain search for the login while both its minute and its hour have
+ *  room, in one statement; a refused one is not counted. False when refused. */
+export async function insertSearchAttempt(
+  db: D1Database,
+  subject: string,
+  at: number,
+  perMinute: number,
+  perHour: number,
+): Promise<boolean> {
+  const made = await changes(
+    db,
+    `INSERT INTO attempt (kind, subject, at) SELECT 'search', ?1, ?2
+     WHERE (SELECT count(*) FROM attempt WHERE kind = 'search' AND subject = ?1
+              AND at > ?2 - 60) < ?3
+       AND (SELECT count(*) FROM attempt WHERE kind = 'search' AND subject = ?1
+              AND at > ?2 - 3600) < ?4`,
+    subject,
+    at,
+    perMinute,
+    perHour,
+  )
+  return made === 1
 }

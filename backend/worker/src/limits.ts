@@ -2,7 +2,7 @@
 // Windows: R26 and rule 14 (booking and request forms, per client), R27 (check wrong tries), R30
 // (sign-in wrong tries). Each limit is checked inside its insert, so concurrent requests on other
 // isolates cannot pass it together (plan section 1, "Transactions", item 2).
-import type { SiteConfig } from '@clinic/shared/core'
+import { SEARCH_LIMIT, type SiteConfig } from '@clinic/shared/core'
 import type { D1Database } from './bindings.js'
 import {
   countAttempts,
@@ -11,6 +11,7 @@ import {
   insertAttempt,
   insertAttemptBelow,
   insertCheckPair,
+  insertSearchAttempt,
   type AttemptKind,
 } from './db/index.js'
 
@@ -32,6 +33,8 @@ export function limitWindows(config: SiteConfig): Record<AttemptKind, LimitWindo
     signup: perClient,
     // (1.14.0, bug cr-8-sit5-pen-01) Adding a person in the portal: the booking form's allowance.
     'add-person': perClient,
+    // (cr-11, Q17) The plain searches, per login: the hour; `takeSearch` holds the minute too.
+    search: { max: SEARCH_LIMIT.perHour, seconds: 3600 },
   }
 }
 
@@ -72,6 +75,13 @@ export function takeAttempt(
   window: LimitWindow,
 ): Promise<boolean> {
   return insertAttemptBelow(db, kind, subject, now, now - window.seconds, window.max)
+}
+
+/** (cr-11, Q17) One plain search of the signed-in login: counts it and returns true when both
+ *  the minute and the hour have room. */
+export function takeSearch(db: D1Database, now: number, login: number): Promise<boolean> {
+  const { perMinute, perHour } = SEARCH_LIMIT
+  return insertSearchAttempt(db, String(login), now, perMinute, perHour)
 }
 
 /** A check or cancel (R27), whose wrong tries are limited per client and per phone number. */

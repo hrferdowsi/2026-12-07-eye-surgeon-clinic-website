@@ -20,7 +20,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { nameKey, normaliseOneTimePassword } from '@clinic/shared/core'
+import { nameKey, normaliseOneTimePassword, splitPhone } from '@clinic/shared/core'
 import { PHONES, portalScenario } from '@clinic/shared/fixtures'
 import { secretBytes } from '../dist/bytes.js'
 import { hashPassword } from '../dist/password.js'
@@ -68,6 +68,19 @@ function lit(v) {
   return `'${String(v).replaceAll("'", "''")}'`
 }
 
+/** (cr-11, openapi.yaml Q2) The code written beside a number. */
+const codeOf = (e164) => (e164 === null ? null : (splitPhone(e164)?.cc ?? null))
+
+/** A stored name as first and last: split at the last space, as migration 0015 does. */
+function split(name) {
+  const at = name.lastIndexOf(' ')
+  return at === -1 ? [name, ''] : [name.slice(0, at), name.slice(at + 1)]
+}
+
+/** A staff login's or a doctor's two names in both scripts; a patient's login holds none. */
+const staffNames = (name, staff) =>
+  [...split(staff ? name.fa : ''), ...split(staff ? name.en : '')].map(lit)
+
 function parseArgs(argv) {
   const rest = [...argv]
   const take = (flag) => {
@@ -95,13 +108,14 @@ export function seedSql(scenario, hashes) {
     const mustChange = l.status === 'must_change'
     const signIn = l.number ?? l.email
     lines.push(
-      `INSERT OR IGNORE INTO login (id, sign_in, email, role, name_fa, name_en, password_hash, must_change, otp_expires_at, status, created_at) VALUES (${[
+      `INSERT OR IGNORE INTO login (id, sign_in, email, role, name_fa, name_en, first_fa, last_fa, first_en, last_en, password_hash, must_change, otp_expires_at, status, created_at) VALUES (${[
         id,
         lit(signIn),
         lit(l.email),
         lit(l.role),
         lit(l.name.fa),
         lit(l.name.en),
+        ...staffNames(l.name, l.role !== 'patient'),
         lit(hashes.get(l.key)),
         mustChange ? 1 : 0,
         mustChange ? `unixepoch() + ${String(OTP_SECONDS)}` : 'NULL',
@@ -118,12 +132,13 @@ export function seedSql(scenario, hashes) {
       lines.push(`UPDATE doctor SET login_id = ${login} WHERE id = 1 AND login_id IS NULL;`)
     } else {
       lines.push(
-        `INSERT OR IGNORE INTO doctor (id, login_id, title, name_fa, name_en, active, created_at) VALUES (${[
+        `INSERT OR IGNORE INTO doctor (id, login_id, title, name_fa, name_en, first_fa, last_fa, first_en, last_en, active, created_at) VALUES (${[
           d.id,
           login,
           lit(d.title),
           lit(d.name.fa),
           lit(d.name.en),
+          ...staffNames(d.name, true),
           1,
           'unixepoch()',
         ].join(', ')});`,
@@ -154,15 +169,20 @@ export function seedSql(scenario, hashes) {
     const mobile = p.tel?.startsWith('+98') ? p.tel : null
     const foreign = p.tel !== null && mobile === null ? p.tel : null
     lines.push(
-      `INSERT OR IGNORE INTO patient (id, first_name, last_name, name_key, national_code, birth_date, sex, mobile, email, verified, possible_duplicate, pathway_stage, archived_at, created_at) VALUES (${[
+      `INSERT OR IGNORE INTO patient (id, first_name, last_name, name_key, first_name_en, last_name_en, name_key_en, national_code, birth_date, sex, mobile, mobile_cc, email, verified, possible_duplicate, pathway_stage, archived_at, created_at) VALUES (${[
         id,
         lit(p.first),
         lit(p.last),
         lit(nameKey(`${p.first}${p.last}`)),
+        // The scenario's people give no English spelling.
+        lit(''),
+        lit(''),
+        lit(''),
         lit(p.nid === '' ? null : p.nid),
         lit(p.birth),
         lit(p.sex === '' ? null : p.sex),
         lit(mobile ?? foreign),
+        lit(codeOf(mobile ?? foreign)),
         lit(p.email),
         p.verified ? 1 : 0,
         p.possibleDuplicate ? 1 : 0,
@@ -228,7 +248,7 @@ export function seedSql(scenario, hashes) {
     // (cr-8-T17, R71, R92) A guest booking carries a typed number hint and a referral.
     const guest = b.patient === null && b.status === 'booked'
     lines.push(
-      `INSERT OR IGNORE INTO booking (id, reference, view_key, starts_at, ends_at, status, name, phone, is_child, reason, lang, source, created_at, doctor_id, patient_id, visit_state, surgery_hint, booked_by, arrived_at, in_exam_at, seen_at, patient_number_hint, heard_from, referral_name) VALUES (${[
+      `INSERT OR IGNORE INTO booking (id, reference, view_key, starts_at, ends_at, status, name, phone, is_child, reason, lang, source, created_at, doctor_id, patient_id, visit_state, surgery_hint, booked_by, arrived_at, in_exam_at, seen_at, patient_number_hint, heard_from, referral_name, first_name, last_name, phone_cc) VALUES (${[
         BOOKING_ID + i,
         lit(String(70_000_001 + i)),
         lit(`seed-view-key-${b.key}`),
@@ -257,6 +277,9 @@ export function seedSql(scenario, hashes) {
         lit(guest ? (scenario.patients[0]?.number ?? null) : null),
         lit(guest ? 'doctor' : null),
         lit(guest ? 'Dr Test' : null),
+        lit(patient?.first ?? 'نمونه'),
+        lit(patient?.last ?? 'مهمان'),
+        lit(codeOf(patient?.tel ?? PHONES.mobile3)),
       ].join(', ')});`,
     )
   })

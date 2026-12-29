@@ -119,8 +119,8 @@ describe('cr-2-T9: paths and methods on /ar and /tg', () => {
       expect(t.calls.at(-1)).toEqual({ name: 'error', vm: { status: 404 }, lang: 'en' })
     }
     expect(await count(t.db, 'request')).toBe(0)
-    expect((await t.app.inject({ url: '/en/request/' })).statusCode).toBe(303)
-    expect((await t.app.inject({ url: '/request/' })).statusCode).toBe(303)
+    expect((await t.app.inject({ url: '/en/request/' })).statusCode).toBe(200)
+    expect((await t.app.inject({ url: '/request/' })).statusCode).toBe(200)
   })
 
   it("cr-2-sit2-pen-01: a call request's done page is 404 under /ar and /tg, 200 under / and /en; abroad is 200 in all four", async () => {
@@ -173,12 +173,16 @@ describe('cr-2-T9: paths and methods on /ar and /tg', () => {
     }
   })
 
-  it('BA-5: the root with Accept-Language: ar or tg still serves the Persian home', async () => {
+  it('BA-136 (in place of BA-5): the root follows the browser’s list when no country says', async () => {
     const t = await testApp()
-    for (const accept of ['ar', 'tg', 'ar-IQ,ar;q=0.9']) {
+    for (const [accept, lang] of [
+      ['ar', 'ar'],
+      ['tg', 'tg'],
+      ['ar-IQ,ar;q=0.9', 'ar'],
+    ] as const) {
       const res = await t.app.inject({ url: '/', headers: { 'accept-language': accept } })
       expect(res.statusCode).toBe(200)
-      expect(res.body).toContain('lang="fa"')
+      expect(res.body).toContain(`lang="${lang}"`)
     }
   })
 })

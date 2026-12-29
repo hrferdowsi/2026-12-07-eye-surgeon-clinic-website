@@ -78,7 +78,7 @@ function HoursForm({ vm, d, open }: { vm: StaffDoctorsVM; d: Doc; open: boolean 
           attrs: { 'aria-invalid': true, 'aria-describedby': `${fid}-e` } as const,
           note: (
             <p className="error" id={`${fid}-e`}>
-              <Icon name="alert" />
+              <Icon name="stop" />
               {message(e)}
             </p>
           ),

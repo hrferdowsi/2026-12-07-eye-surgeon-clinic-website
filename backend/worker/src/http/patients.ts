@@ -6,14 +6,21 @@
 // line in the same batch. Nothing typed is put in an address or a log line.
 import { windowAt } from '@clinic/backend/pure'
 import {
+  cleanText,
+  lengthOf,
+  LIMITS,
   newPatientForm,
+  normaliseEmail,
+  one,
   portalPaths,
   recordForm,
   tehranDate,
   type CoreLang,
+  type EmailProblem,
   type FieldError,
   type FormValues,
   type FormBody,
+  type RecordEmailsVM,
   type RecordSection,
   type StaffNewPatientVM,
   type StaffRecordVM,
@@ -24,7 +31,9 @@ import {
   aliasesOf,
   formTokenTaken,
   linkNewAndArriveStatement,
+  consentFromBookingStatement,
   linkStatement,
+  ownLoginEmail,
   patientById,
   takeFormToken,
   updatePatientStatement,
@@ -42,7 +51,18 @@ import {
   similarTo,
 } from '../records/index.js'
 import { recordCounts } from '../notes/messages.js'
-import { newLoginWithOtp, newOneTime, patientLoginByTyped } from '../records/links.js'
+import {
+  addEmailStatements,
+  emailChangedStatements,
+  ownLogin,
+  settleEmailStatements,
+} from '../records/email.js'
+import {
+  newLoginWithOtp,
+  newOneTime,
+  patientLoginByTyped,
+  selfLinkEmailStatements,
+} from '../records/links.js'
 import {
   actingAdminOf,
   actorOf,
@@ -54,6 +74,7 @@ import {
   oneTimePage,
   sessionOf,
 } from './portal-staff.js'
+import { typedPerson } from './pick.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -81,6 +102,21 @@ export async function recordOf(ctx: Ctx, pid: string | undefined): Promise<Patie
   return id === null ? null : patientById(ctx.db, id)
 }
 
+/** (cr-11-T4, bug cr-11-25; Q13) The record's email beside its own login's. For staff only: the
+ *  details section of the staff record is the one place this is built. */
+async function recordEmails(ctx: Ctx, p: PatientRow): Promise<RecordEmailsVM> {
+  const record = p.email ?? ''
+  const own = await ownLoginEmail(ctx.db, p.id, record)
+  const account = own === null ? null : (own.email ?? '')
+  return {
+    record,
+    account,
+    recordInUse: record !== '' && own?.held === 1,
+    canSettle:
+      account !== null && account !== record && allows(sessionOf(ctx).role, 'patients.edit'),
+  }
+}
+
 /** A record page (StaffRecordVM). A GET writes its `open` audit line as the page is read (P14). */
 export async function recordPage(
   ctx: Ctx,
@@ -90,10 +126,11 @@ export async function recordPage(
   status = 200,
 ): Promise<Response> {
   const session = sessionOf(ctx)
-  const [chrome, aliases, counts] = await Promise.all([
+  const [chrome, aliases, counts, emails] = await Promise.all([
     portalChrome(ctx, session, lang),
     aliasesOf(ctx.db, p.id, p.number),
     recordCounts(ctx.db, p.id, session.actingAs ?? session.loginId),
+    body.section === 'details' ? recordEmails(ctx, p) : null,
     ctx.request.method === 'GET' ? audit(ctx, 'open', { patient: p.id }).run() : null,
   ])
   const vm: StaffRecordVM = {
@@ -105,7 +142,7 @@ export async function recordPage(
     },
     sections: [...SECTIONS],
     counts,
-    body,
+    body: body.section === 'details' && emails !== null ? { ...body, emails } : body,
     admin: session.actingAs === null && session.role === 'admin',
   }
   return portalPage(status, portalRenderer(ctx).staffPortal.record(vm))
@@ -114,12 +151,15 @@ export async function recordPage(
 function detailsBody(
   ctx: Ctx,
   p: PatientRow,
-  form: { values: FormValues; errors: FieldError[] } = { values: {}, errors: [] },
+  form: { values: FormValues; errors: FieldError[]; problem?: EmailProblem } = {
+    values: {},
+    errors: [],
+  },
 ): RecordSection {
   return {
     section: 'details',
     details: detailsVM(p),
-    form: { token: '', values: form.values, errors: form.errors, problem: null },
+    form: { token: '', values: form.values, errors: form.errors, problem: form.problem ?? null },
     canEdit: allows(sessionOf(ctx).role, 'patients.edit'),
     ...formLists(ctx),
   }
@@ -156,6 +196,19 @@ export async function newRecordPage(
   )
 }
 
+/** (cr-11-T82, BA-126) `start=on`, from the look-up's "create a new record": nothing is checked or
+ *  saved; the form opens with what was typed, over `given` (what the booking gives at the desk). */
+function startedPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  body: FormBody,
+  desk: DeskBooking | null,
+  given: FormValues,
+): Promise<Response> {
+  const values: FormValues = { ...given, ...typedPerson(one(body, 'q')) }
+  return newRecordPage(ctx, lang, 200, { values, errors: [], problem: null }, desk)
+}
+
 /** POST /staff/patients/new/ and, with `desk`, /staff/bookings/{id}/new-patient/ (R61, R70):
  *  the similar step, then the record, an optional login or guardian link and, at the desk, the
  *  booking linked and checked in, in one batch. */
@@ -164,9 +217,13 @@ export async function newRecord(
   lang: CoreLang,
   body: FormBody,
   desk: DeskBooking | null = null,
+  /** The values the desk's form opens with, for `start`. */
+  given: FormValues = {},
 ): Promise<Response> {
+  if (one(body, 'start') === 'on') return startedPage(ctx, lang, body, desk, given)
   const session = sessionOf(ctx)
-  const form = newPatientForm(ctx.config, body, lang)
+  // (cr-11, Q8) No staff form takes the agreement; a `consent` an old page sends is ignored.
+  const form = newPatientForm(ctx.config, body, lang, false)
   if (!form.ok) {
     return newRecordPage(
       ctx,
@@ -234,8 +291,9 @@ export async function newRecord(
       ...fields,
       verified: 1,
       possible_duplicate: 0,
-      consent_at: ctx.now,
-      consent_by: actor,
+      // The agreement comes from the patient: the web booking, or the first sign-in.
+      consent_at: null,
+      consent_by: null,
       created_at: ctx.now,
       created_by: actor,
       acting_admin: actingAdmin,
@@ -276,6 +334,7 @@ export async function newRecord(
             patient: { number },
             afterChange: true,
           }),
+          consentFromBookingStatement(ctx.db, desk.booking.id, { number }),
         )
       }
       return more
@@ -338,16 +397,24 @@ function registerRecord(routes: RouteTable, lang: CoreLang): void {
       const form = recordForm(ctx.config, body, lang)
       if (!form.ok) return recordPage(ctx, lang, p, detailsBody(ctx, p, form), 422)
       const after = fieldsOf(form.data)
-      await ctx.db.batch([
+      // (cr-11-T67, Q13 b) Only a real change of the email reaches the own login.
+      const email = after.email ?? ''
+      const own = (p.email ?? '') === email ? null : await ownLogin(ctx.db, p.id, email)
+      const [, taken] = await ctx.db.batch([
         updatePatientStatement(ctx.db, p.id, after),
+        ...(own === null ? [] : emailChangedStatements(ctx, p.id, own.id)),
         audit(ctx, 'patient_edit', { patient: p.id, fields: changedFields(p, after) }),
-        noticeFor(ctx, 'saved'),
       ])
+      // Q13 d: another login holds the address, so it stayed on the record only.
+      const only = own !== null && email !== '' && own.email !== email && taken?.meta.changes !== 1
+      await noticeFor(ctx, only ? 'email_record_only' : 'saved').run()
       return seeOther(portalPaths.staff.section(lang, p.id, 'details'))
     },
     'patients.edit',
   )
   onlyMethods(routes, details, true)
+
+  registerRecordEmail(routes, lang)
 
   const verify = withPid((pid) => portalPaths.staff.verify(lang, pid))
   routes.get(
@@ -371,6 +438,78 @@ function registerRecord(routes: RouteTable, lang: CoreLang): void {
     'patients.edit',
   )
   onlyMethods(routes, verify, true)
+}
+
+/** (cr-11-T67, Q13 c) `details/email/`: "use this for both" beside one of the two emails, and
+ *  "open this record and add the email" from the similar-patient page. */
+function registerRecordEmail(routes: RouteTable, lang: CoreLang): void {
+  const path = withPid((pid) => portalPaths.staff.recordEmail(lang, pid))
+  routes.get(
+    path,
+    ({ params }) =>
+      Promise.resolve(seeOther(portalPaths.staff.section(lang, idOf(params.pid) ?? 0, 'details'))),
+    'signed-in',
+  )
+  routes.post(
+    path,
+    async ({ ctx, params, body }) => {
+      const p = await recordOf(ctx, params.pid)
+      if (!isLive(p)) return notFoundIn(ctx, lang)
+      const op = one(body, 'op')
+      const typed = cleanText(one(body, 'email'))
+      const email = typed === '' ? null : normaliseEmail(typed)
+      const values = { op, email: typed }
+      const errors: FieldError[] = []
+      if (op !== 'both' && op !== 'add') errors.push({ field: 'op', code: 'required' })
+      if (typed === '') errors.push({ field: 'email', code: 'required' })
+      else if (lengthOf(typed) > LIMITS.emailMax) errors.push({ field: 'email', code: 'too_long' })
+      else if (email === null) errors.push({ field: 'email', code: 'invalid' })
+      if (errors.length > 0 || email === null) {
+        return recordPage(ctx, lang, p, detailsBody(ctx, p, { values, errors }), 422)
+      }
+      const own = await ownLogin(ctx.db, p.id, email)
+      const refused = async (problem: EmailProblem) => {
+        const now = (await patientById(ctx.db, p.id)) ?? p
+        const form = { values, errors: [], problem }
+        return recordPage(ctx, lang, now, detailsBody(ctx, now, form), 409)
+      }
+      const done = async (notice: 'email_set' | 'email_added' | 'email_record_only') => {
+        await noticeFor(ctx, notice).run()
+        return seeOther(portalPaths.staff.section(lang, p.id, 'details'))
+      }
+      if (op === 'both') {
+        if (own === null || (p.email !== email && own.email !== email)) {
+          return refused('email_changed')
+        }
+        if (own.held === 1) return refused('email_in_use')
+        if (p.email === email && own.email === email) return done('email_set')
+        await ctx.db.batch(settleEmailStatements(ctx, p.id, own.id, email))
+        // What the writes' own tests refused, when the two changed meanwhile.
+        const [now, login] = await Promise.all([
+          patientById(ctx.db, p.id),
+          ownLogin(ctx.db, p.id, email),
+        ])
+        if (now?.email === email && login?.email === email) return done('email_set')
+        return refused(login?.held === 1 ? 'email_in_use' : 'email_changed')
+      }
+      if ((p.email ?? '') !== '') {
+        return refused(p.email === email ? 'has_email' : 'email_changed')
+      }
+      const [added] = await ctx.db.batch([
+        ...addEmailStatements(ctx, p.id, email),
+        ...(own === null ? [] : selfLinkEmailStatements(ctx, own.id, p.id)),
+      ])
+      if (added?.meta.changes !== 1) {
+        const now = await patientById(ctx.db, p.id)
+        return refused(now?.email === email ? 'has_email' : 'email_changed')
+      }
+      const login = own === null ? null : await ownLogin(ctx.db, p.id, email)
+      const only = login !== null && login.held === 1 && login.email !== email
+      return done(only ? 'email_record_only' : 'email_added')
+    },
+    'patients.edit',
+  )
+  onlyMethods(routes, path, true)
 }
 
 export function registerPatients(routes: RouteTable): void {

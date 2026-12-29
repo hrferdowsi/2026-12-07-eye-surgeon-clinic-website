@@ -8,9 +8,12 @@ import {
   referenceUsed,
   requestByToken,
   requestsCreated,
+  switchesOff,
   type NewRequest,
 } from '../db/index.js'
 import { calendar, dayOf } from './calendar.js'
+import { routineCalendar } from './doctors.js'
+import { mainCal } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
 
 export type RequestInput =
@@ -18,7 +21,10 @@ export type RequestInput =
 
 export type RequestResult =
   /** `repeat`: an earlier request answers this one and nothing was stored (R25b). */
-  { kind: 'stored'; viewKey: string; repeat: boolean } | { kind: 'ceiling' }
+  | { kind: 'stored'; viewKey: string; repeat: boolean }
+  | { kind: 'ceiling' }
+  /** (cr-11, Q20) The form was turned off before the insert. */
+  | { kind: 'switched_off' }
 
 /** D12: requests that arrived today (Tehran) have reached the configured ceiling. */
 export async function requestCeilingReached(
@@ -39,8 +45,10 @@ function rowOf(
       form_token: d.token,
       kind: 'call',
       name: d.name,
+      person: d.person,
       phone: d.phone.e164,
-      email: null,
+      email: d.email,
+      whom: d.whom,
       country: null,
       country_other: null,
       reach_by: 'call',
@@ -54,6 +62,7 @@ function rowOf(
     form_token: a.token,
     kind: 'abroad',
     name: a.name,
+    person: a.person,
     phone: a.phone?.e164 ?? null,
     email: a.email,
     country: 'code' in a.country ? a.country.code : 'other',
@@ -83,8 +92,13 @@ export async function submitRequest(
   // (6) D12.
   if (await requestCeilingReached(db, config, now)) return { kind: 'ceiling' }
 
-  // The diary at this moment (openapi.yaml /request/ 303).
-  const cause = (await calendar(db, config, now)).requestFirstCause ?? 'chosen'
+  // The diary at this moment (openapi.yaml /request/ 303), of the one asked for (cr-11, Q5).
+  const optometrist = input.kind === 'call' && input.data.whom === 'optometrist'
+  const cal = optometrist ? await routineCalendar(db, config, now) : mainCal(config)
+  const cause =
+    cal === null
+      ? 'none_free'
+      : ((await calendar(db, config, now, cal)).requestFirstCause ?? 'chosen')
   const ceiling = { ...dayOf(config, now), max: config.booking.daily_request_ceiling }
   for (let i = 0; i < KEY_TRIES; i++) {
     const row: NewRequest = {
@@ -106,6 +120,9 @@ export async function submitRequest(
       throw new Error(`request: unique constraint on ${result.column}`)
     }
     if (await referenceUsed(db, row.reference)) continue
+    if ((await switchesOff(db))[`${input.kind}.public`].includes(lang)) {
+      return { kind: 'switched_off' }
+    }
     return { kind: 'ceiling' }
   }
   throw new Error('request: no unused reference')

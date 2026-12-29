@@ -3,14 +3,21 @@
 // bound. A record's number is the first number issued to it; numbers re-pointed by a merge are its
 // aliases. Functions named `...Statement(s)` return bound statements for the caller's batch().
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
+import { codeOf } from './phone.js'
 import { all, first } from './run.js'
 
 export interface PatientRow {
   id: number
   number: string
+  consent_at: number | null
+  consent_source: 'sign_up' | 'booking' | 'first_sign_in' | 'staff_form' | null
   first_name: string
   last_name: string
   name_key: string
+  /** (cr-11, Q1) The English spelling and its loose name; '' when not given. */
+  first_name_en: string
+  last_name_en: string
+  name_key_en: string
   father_name: string
   national_code: string | null
   passport_no: string | null
@@ -25,6 +32,9 @@ export interface PatientRow {
   address: string
   postal_code: string
   em_name: string
+  /** (cr-11, Q1) The split of `em_name`; '' on a row no cr-11 form wrote. */
+  em_first: string
+  em_last: string
   em_rel: string
   em_tel: string | null
   insurer: string
@@ -34,6 +44,11 @@ export interface PatientRow {
   lang: 'fa' | 'en' | 'ar' | 'tg' | null
   referral_source: string | null
   referral_name: string
+  mobile_cc: string | null
+  landline_cc: string | null
+  em_tel_cc: string | null
+  /** (cr-11) 1: names the migration split, to be checked. */
+  name_check: number
   verified: number
   possible_duplicate: number
   pathway_stage: string
@@ -50,10 +65,12 @@ const NUMBER = `(SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
 const ALLERGY = `EXISTS (SELECT 1 FROM note a WHERE a.patient_id = p.id AND a.kind = 'general'
   AND a.heading = 'allergies' AND a.withdrawn_at IS NULL)`
 const COLUMNS = `p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.name_key, p.father_name,
-  p.national_code, p.passport_no, p.nationality, p.birth_date, p.sex, p.mobile, p.landline,
+  p.first_name_en, p.last_name_en, p.name_key_en, p.em_first, p.em_last, p.mobile_cc,
+  p.landline_cc, p.em_tel_cc, p.name_check, p.national_code, p.passport_no, p.nationality, p.birth_date, p.sex, p.mobile, p.landline,
   p.email, p.province, p.city, p.address, p.postal_code, p.em_name, p.em_rel, p.em_tel, p.insurer,
   p.insurance_no, p.supp_insurer, p.supp_no, p.lang, p.referral_source, p.referral_name,
   p.verified, p.possible_duplicate, p.pathway_stage, p.archived_at, p.merged_into,
+  p.consent_at, p.consent_source,
   ${ALLERGY} AS allergy`
 
 /** The columns a record form writes (RecordForm), as stored. */
@@ -61,6 +78,10 @@ export interface PatientFields {
   first_name: string
   last_name: string
   name_key: string
+  /** (cr-11, Q1) The English spelling and its loose name; '' when not given. */
+  first_name_en: string
+  last_name_en: string
+  name_key_en: string
   father_name: string
   national_code: string | null
   passport_no: string | null
@@ -75,6 +96,9 @@ export interface PatientFields {
   address: string
   postal_code: string
   em_name: string
+  /** (cr-11, Q1) The split of `em_name`; '' on a row no cr-11 form wrote. */
+  em_first: string
+  em_last: string
   em_rel: string
   em_tel: string | null
   insurer: string
@@ -90,6 +114,9 @@ export const FIELD_COLUMNS = [
   'first_name',
   'last_name',
   'name_key',
+  'first_name_en',
+  'last_name_en',
+  'name_key_en',
   'father_name',
   'national_code',
   'passport_no',
@@ -104,6 +131,8 @@ export const FIELD_COLUMNS = [
   'address',
   'postal_code',
   'em_name',
+  'em_first',
+  'em_last',
   'em_rel',
   'em_tel',
   'insurer',
@@ -120,10 +149,16 @@ export interface NewPatientRow extends PatientFields {
   possible_duplicate: 0 | 1
   consent_at: number | null
   consent_by: number | null
+  /** (cr-11, Q8) Where the agreement was given; absent with `consent_at` null. */
+  consent_source?: 'sign_up' | 'booking' | 'first_sign_in' | null
   created_at: number
   created_by: number | null
   acting_admin: number | null
 }
+
+/** (cr-11, Q2) The code beside each of the record's numbers, written in the same statement. */
+const CODE_COLUMNS = ['mobile_cc', 'landline_cc', 'em_tel_cc'] as const
+const codes = (f: PatientFields): (string | null)[] => [f.mobile, f.landline, f.em_tel].map(codeOf)
 
 /** The insert of a record and of its number, for one batch: `RETURNING id`, then the number
  *  issued to `last_insert_rowid()`. A number already issued fails the batch on the primary key of
@@ -143,10 +178,15 @@ export function newPatientStatements(
     'created_by',
     'acting_admin',
   ] as const
-  const marks = columns.map((_, i) => `?${String(i + 1)}`).join(', ')
-  const values: D1Value[] = columns.map((c) => row[c])
+  const names = [...columns, 'consent_source', ...CODE_COLUMNS]
+  const marks = names.map((_, i) => `?${String(i + 1)}`).join(', ')
+  const values: D1Value[] = [
+    ...columns.map((c) => row[c]),
+    row.consent_source ?? null,
+    ...codes(row),
+  ]
   return [
-    db.prepare(`INSERT INTO patient (${columns.join(', ')}) VALUES (${marks})`).bind(...values),
+    db.prepare(`INSERT INTO patient (${names.join(', ')}) VALUES (${marks})`).bind(...values),
     db
       .prepare(
         `INSERT INTO issued_number (number, patient_id, issued_at)
@@ -193,6 +233,8 @@ export interface Likeness {
   nationalCode: string | null
   passport: string | null
   nameKey: string
+  /** (cr-11) '' when no English spelling was given. */
+  nameKeyEn: string
 }
 
 /** R61: every record (archived ones too, merged ones not) with the same mobile, landline, email,
@@ -214,10 +256,12 @@ export function similarPatients(
     db,
     `SELECT ${COLUMNS},
        (p.mobile = ?1) AS m_tel, (p.landline = ?2) AS m_landline, (p.email = ?3) AS m_email,
-       (p.national_code = ?4) AS m_nid, (p.passport_no = ?5) AS m_passport, (p.name_key = ?6) AS m_name
+       (p.national_code = ?4) AS m_nid, (p.passport_no = ?5) AS m_passport,
+       (p.name_key IN (?6, ?7) OR p.name_key_en IN (?6, ?7)) AS m_name
      FROM patient p
      WHERE p.merged_into IS NULL AND p.deleted_at IS NULL AND (p.mobile = ?1 OR p.landline = ?2 OR p.email = ?3
-       OR p.national_code = ?4 OR p.passport_no = ?5 OR p.name_key = ?6)
+       OR p.national_code = ?4 OR p.passport_no = ?5 OR p.name_key IN (?6, ?7)
+       OR p.name_key_en IN (?6, ?7))
      ORDER BY p.id DESC LIMIT 50`,
     like.mobile,
     like.landline,
@@ -225,6 +269,8 @@ export function similarPatients(
     like.nationalCode,
     like.passport,
     like.nameKey,
+    // An empty English name matches nothing.
+    like.nameKeyEn === '' ? null : like.nameKeyEn,
   )
 }
 
@@ -251,7 +297,7 @@ export function searchPatients(
     phone: '(p.mobile = ?1 OR p.landline = ?1)',
     email: 'p.email = ?1',
     passport: 'p.passport_no = ?1',
-    name: 'instr(p.name_key, ?1) > 0',
+    name: '(instr(p.name_key, ?1) > 0 OR instr(p.name_key_en, ?1) > 0)',
   }
   const value =
     q.by === 'number'
@@ -282,12 +328,16 @@ export function updatePatientStatement(
   id: number,
   fields: PatientFields,
 ): D1PreparedStatement {
-  const sets = FIELD_COLUMNS.map((c, i) => `${c} = ?${String(i + 2)}`).join(', ')
+  const sets = [...FIELD_COLUMNS, ...CODE_COLUMNS]
+    .map((c, i) => `${c} = ?${String(i + 2)}`)
+    .join(', ')
+  // (cr-11) A saved form clears "check the name".
   return db
     .prepare(
-      `UPDATE patient SET ${sets} WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
+      `UPDATE patient SET ${sets}, name_check = 0
+       WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
     )
-    .bind(id, ...FIELD_COLUMNS.map((c) => fields[c]))
+    .bind(id, ...FIELD_COLUMNS.map((c) => fields[c]), ...codes(fields))
 }
 
 /** R52, BA-52: verified, and the possible-duplicate mark cleared. */
@@ -364,6 +414,23 @@ export async function hasSelfLink(db: D1Database, patientId: number): Promise<bo
     patientId,
   )
   return (row?.n ?? 0) > 0
+}
+
+/** (cr-11-T4, Q13) The email of the record's own (`self`) login, and whether another login holds
+ *  the record's address; null when the record has no own login. */
+export function ownLoginEmail(
+  db: D1Database,
+  patientId: number,
+  recordEmail: string,
+): Promise<{ email: string | null; held: number } | null> {
+  return first(
+    db,
+    `SELECT l.email, EXISTS (SELECT 1 FROM login o WHERE o.email = ?2 AND o.id <> l.id) AS held
+     FROM login_patient lp JOIN login l ON l.id = lp.login_id
+     WHERE lp.patient_id = ?1 AND lp.relationship = 'self' ORDER BY lp.id LIMIT 1`,
+    patientId,
+    recordEmail,
+  )
 }
 
 /** The records a patient login may open (its links), not archived, oldest link first (DS-65). */
@@ -459,14 +526,117 @@ export function likelyPatients(
 ): Promise<(PatientRow & { m_tel: number; m_name: number; m_hint: number })[]> {
   return all(
     db,
-    `SELECT ${COLUMNS}, (p.mobile = ?1 OR p.landline = ?1) AS m_tel, (p.name_key = ?2) AS m_name,
+    `SELECT ${COLUMNS}, (p.mobile = ?1 OR p.landline = ?1) AS m_tel, 
+       (p.name_key = ?2 OR p.name_key_en = ?2) AS m_name,
        coalesce(p.id = (SELECT patient_id FROM issued_number WHERE number = ?3), 0) AS m_hint
      FROM patient p
      WHERE p.merged_into IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND (p.mobile = ?1 OR p.landline = ?1
-       OR p.name_key = ?2 OR p.id = (SELECT patient_id FROM issued_number WHERE number = ?3))
+       OR p.name_key = ?2 OR p.name_key_en = ?2 OR p.id = (SELECT patient_id FROM issued_number WHERE number = ?3))
      ORDER BY m_tel DESC, m_name DESC, p.id DESC LIMIT 50`,
     like.phone,
     like.nameKey,
     like.hint,
+  )
+}
+
+/** Q7: the names of the person behind a login, in both scripts: the login's own (staff) and its
+ *  self record's. */
+export async function ownNames(db: D1Database, loginId: number): Promise<string[]> {
+  const row = await first<Record<string, string | null>>(
+    db,
+    `SELECT l.name_fa, l.name_en, p.first_name, p.last_name, p.first_name_en, p.last_name_en
+     FROM login l
+     LEFT JOIN login_patient lp ON lp.login_id = l.id AND lp.relationship = 'self'
+     LEFT JOIN patient p ON p.id = lp.patient_id AND p.deleted_at IS NULL
+     WHERE l.id = ?1`,
+    loginId,
+  )
+  return Object.values(row ?? {}).filter((v): v is string => v !== null && v !== '')
+}
+
+export async function selfRecordWithoutAgreement(
+  db: D1Database,
+  loginId: number,
+): Promise<boolean> {
+  const row = await first<{ id: number }>(
+    db,
+    `SELECT p.id FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
+     WHERE lp.login_id = ?1 AND lp.relationship = 'self' AND p.consent_at IS NULL
+       AND p.deleted_at IS NULL`,
+    loginId,
+  )
+  return row !== null
+}
+
+/** Q8: the tick at the first sign-in, on the self record that has none. */
+export function firstSignInAgreementStatement(
+  db: D1Database,
+  loginId: number,
+  at: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE patient SET consent_at = ?2, consent_by = NULL, consent_source = 'first_sign_in'
+       WHERE consent_at IS NULL AND deleted_at IS NULL AND id IN
+         (SELECT patient_id FROM login_patient WHERE login_id = ?1 AND relationship = 'self')`,
+    )
+    .bind(loginId, at)
+}
+
+/** What a booking is matched by (Q23): its phone, its name in either script, the typed number. */
+export interface MatchSought {
+  booking: number
+  phone: string | null
+  name: string | null
+  nameEn: string | null
+  hint: string | null
+}
+
+export interface MatchHit {
+  booking: number
+  id: number
+  number: string
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+  birth_date: string | null
+  verified: number
+  possible_duplicate: number
+  archived_at: number | null
+  m_number: number
+  m_tel: number
+  m_name: number
+}
+
+const SOUGHT = (key: string) => `json_extract(value, '$.${key}')`
+
+/** (cr-11-T109, R70a) Every record that agrees with one of these bookings on something, in one
+ *  statement whatever their number: each branch is an indexed equality (CROSS JOIN keeps the
+ *  bookings on the outside). Merged and deleted (so also sealed) records are never read. A null
+ *  matches nothing. */
+export function matchHits(db: D1Database, sought: readonly MatchSought[]): Promise<MatchHit[]> {
+  // D1 takes at most five terms in a compound SELECT: the two scripts of a name are one IN.
+  const branch = (how: number, on: string) =>
+    `SELECT s.booking, p.id, ${String(how)} AS how FROM s CROSS JOIN patient p ON ${on}`
+  return all<MatchHit>(
+    db,
+    `WITH s AS (SELECT ${SOUGHT('booking')} AS booking, ${SOUGHT('phone')} AS phone,
+         ${SOUGHT('name')} AS name, ${SOUGHT('nameEn')} AS name_en, ${SOUGHT('hint')} AS hint
+       FROM json_each(?1)),
+     hit AS (
+       ${branch(2, 'p.mobile = s.phone')}
+       UNION ALL ${branch(2, 'p.landline = s.phone')}
+       UNION ALL ${branch(3, 'p.name_key IN (s.name, s.name_en)')}
+       UNION ALL ${branch(3, 'p.name_key_en IN (s.name, s.name_en)')}
+       UNION ALL SELECT s.booking, n.patient_id, 1 FROM s
+         CROSS JOIN issued_number n ON n.number = s.hint)
+     SELECT hit.booking, p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.first_name_en,
+       p.last_name_en, p.birth_date, p.verified, p.possible_duplicate, p.archived_at,
+       max(hit.how = 1) AS m_number, max(hit.how = 2) AS m_tel, max(hit.how = 3) AS m_name
+     FROM hit CROSS JOIN patient p ON p.id = hit.id
+     WHERE p.merged_into IS NULL AND p.deleted_at IS NULL
+     GROUP BY hit.booking, p.id`,
+    JSON.stringify(sought),
   )
 }

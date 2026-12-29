@@ -86,6 +86,20 @@ async function pickTime(page: Page) {
   await times.nth(Math.floor(Math.random() * count)).check()
 }
 
+/** Picks a time and books it. Specs run side by side on one diary, so the time may be taken by
+ *  another test in between: the page then says so and offers the times again, and one is picked. */
+async function bookATime(page: Page) {
+  const taken = page.getByText('This time was taken a moment ago.')
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    await pickTime(page)
+    await Promise.all([
+      page.waitForEvent('load'),
+      page.getByRole('button', { name: 'Book the chosen time' }).click(),
+    ])
+    if (!(await taken.isVisible())) return
+  }
+}
+
 // ---- cr-8-T28: booking in the portal ----
 
 for (const view of VIEWS) {
@@ -111,8 +125,7 @@ for (const view of VIEWS) {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
     await expect(main.getByRole('textbox')).toHaveCount(0)
     expect(await sideways(page)).toBe(0)
-    await pickTime(page)
-    await page.getByRole('button', { name: 'Book the chosen time' }).click()
+    await bookATime(page)
     await expect(page).toHaveURL(/\/en\/portal\/book\/done\/$/)
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
       new RegExp(`The visit for .*${p.last} is booked`),
@@ -179,8 +192,7 @@ test('DS-72, BA-78: booking in the portal works with script off', async ({ brows
   await page.goto('/en/portal/book/')
   await page.getByRole('radio', { name: 'Something else, or not sure' }).check()
   await page.getByRole('button', { name: 'Continue: choose a time' }).click()
-  await pickTime(page)
-  await page.getByRole('button', { name: 'Book the chosen time' }).click()
+  await bookATime(page)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('is booked')
   await context.close()
 })
@@ -250,7 +262,7 @@ for (const view of VIEWS) {
 
 const SECTIONS = [
   { path: 'care', save: 'Save note', sees: /everyone on the office staff\. The patient does not/ },
-  { path: 'private', save: 'Save private note', sees: /only you, and the site administrator/ },
+  { path: 'private', save: 'Save private note', sees: /only you, and the site admin/ },
   { path: 'messages', save: 'Send message', sees: /the person you send it to/ },
   { path: 'talk', save: 'Send to the patient', sees: /the patient \(and anyone who signs in/ },
 ]
@@ -411,7 +423,7 @@ test('BA-84, BA-85: a doctor sets every stage with its date and place; operated 
 })
 
 for (const view of VIEWS) {
-  test(`R95, BA-86: the doctor's next check-up date and line show on the patient's home with a booking link, ${view.name}`, async ({
+  test(`R95, BA-86: the doctor's next check-up date and line show on the patient's home and its button opens the booking of a check-up, ${view.name}`, async ({
     page,
   }) => {
     const [desk, doc] = await Promise.all([assistant(), doctor()])
@@ -431,8 +443,9 @@ for (const view of VIEWS) {
     const card = page.getByRole('region', { name: 'Next step' })
     await expect(card).toContainText(note)
     await expect(card).toContainText('2027')
-    await expect(card.getByRole('link')).toHaveAttribute('href', '/en/portal/book/')
     expect(await sideways(page)).toBe(0)
+    await card.getByRole('button', { name: 'Book this check-up' }).click()
+    await expect(page.getByRole('main')).toContainText('Check-up after an operation')
   })
 }
 
@@ -503,7 +516,7 @@ test('BA-56: an archived record needs a reason, is hidden from its patient, and 
   await expect(page.getByRole('main')).not.toContainText(p.last)
   expect((await boss.post(at('restore'))).status()).toBe(303)
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
+  await expect(page.getByRole('main')).toContainText(p.last)
   await Promise.all([desk.close(), boss.close(), p.actor.close()])
 })
 

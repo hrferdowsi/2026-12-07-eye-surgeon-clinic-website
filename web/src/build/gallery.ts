@@ -6,16 +6,22 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { ALL_LANGS, CORE_LANGS, paths, readBuiltConfig, type Lang } from '@clinic/shared'
+import { createElement } from 'react'
+import { ComboBoard } from '../fixtures/combo.js'
 import { portalStates } from '../fixtures/portal.js'
 import { portalStaffStates, staffStates } from '../fixtures/staff.js'
 import { fixtureTicket, galleryStates } from '../fixtures/states.js'
+import { portalDict } from '../i18n/portal.js'
 import { isCoreLang } from '../i18n/langs.js'
-import { createRenderer } from '../renderer.js'
+import { createRenderer, readManifest } from '../renderer.js'
+import { renderDocument } from '../shell.js'
+import { fontFor } from '../styles/fonts.js'
 import { brotliSize } from './assets.js'
+import { readRenderData } from './render-data.js'
 
 export const GALLERY = '_gallery'
 /** Standards section 10, the booking page with 45 days of times. */
-export const BOOKING_BUDGET = 40_000
+export const BOOKING_BUDGET = 32_000
 /** The fixture gallery's languages (cr-2-T8: Arabic and Tajik too, without the call request's
  *  states, which their pages do not offer, R43). */
 const LANGS: readonly Lang[] = ALL_LANGS
@@ -36,7 +42,7 @@ export function writeGallery(outDir: string): GalleryResult {
     writeFileSync(file, text)
   }
   for (const lang of LANGS) {
-    const base = `${paths.home(lang)}${GALLERY}/`
+    const base = paths.site(lang, `/${GALLERY}/`)
     for (const state of states) {
       if (state.coreOnly === true && !isCoreLang(lang)) continue
       const html = state.render(renderer, lang)
@@ -65,7 +71,7 @@ export function writePortalGallery(outDir: string): GalleryResult['pages'] {
   const config = readBuiltConfig(outDir)
   const pages: GalleryResult['pages'] = []
   for (const lang of CORE_LANGS) {
-    const base = `${paths.home(lang)}${GALLERY}/`
+    const base = paths.site(lang, `/${GALLERY}/`)
     const write = (id: string, label: string, html: string) => {
       const file = join(outDir, 'public', `${base}${id}/index.html`)
       mkdirSync(dirname(file), { recursive: true })
@@ -75,6 +81,23 @@ export function writePortalGallery(outDir: string): GalleryResult['pages'] {
     for (const state of portalStates()) write(state.id, state.label, state.render(renderer, lang))
     for (const state of portalStaffStates(config, lang))
       write(state.id, state.label, state.render(renderer))
+    // (cr-11-T88) the look-up has no page of its own: its states, with its script
+    const asset = (name: string) => readManifest(outDir).assets[name] ?? ''
+    const { css } = readRenderData(outDir)
+    write(
+      'portal-combo',
+      'DS-135 to DS-138: the look-up, every state',
+      renderDocument({
+        lang,
+        title: portalDict(lang).combo.search,
+        css: css.portal ?? css.staff,
+        font: asset(fontFor(lang).name),
+        scripts: [asset('session.js'), asset('combo.js')],
+        noindex: true,
+        bodyClass: 'staff portal',
+        children: createElement(ComboBoard, { ctx: { config, lang } }),
+      }),
+    )
   }
   return pages
 }

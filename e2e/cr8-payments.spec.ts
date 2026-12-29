@@ -297,8 +297,7 @@ test('BA-72, BA-48: a payment recorded while the admin acts as the assistant nam
   const { booking, patient } = await checkedInVisit(desk)
   const boss = await admin()
   const desks = loginId(SEEDED.assistant)
-  const act = await boss.post('/en/staff/admin/act/', {
-    login: String(desks),
+  const act = await boss.post(`/en/staff/admin/act/${String(desks)}/`, {
     reason: 'Helping with a payment',
   })
   expect(act.status()).toBe(303)
