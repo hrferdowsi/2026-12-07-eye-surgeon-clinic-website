@@ -161,10 +161,17 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
     openRequests(ctx, lang),
     activeLoginsPerRole(ctx.db),
   ])
-  const cards = cardsFor('admin', (await staffCounts(ctx, chrome)).counts)
+  const home = await staffCounts(ctx, chrome)
+  const cards = cardsFor('admin', home.counts)
   return portalPage(
     200,
-    portalRenderer(ctx).admin.home({ chrome, openRequests: openRequestsVM, counts, cards }),
+    portalRenderer(ctx).admin.home({
+      chrome,
+      openRequests: openRequestsVM,
+      counts,
+      cards,
+      ...home.status,
+    }),
   )
 }
 

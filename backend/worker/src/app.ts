@@ -45,6 +45,7 @@ import { consoleSink, errorFields, logger, threshold, type Log, type Sink } from
 import { silentNotify, type Notify } from './http/notify.js'
 import { registerRequests } from './http/request.js'
 import { registerSignUp } from './http/sign-up.js'
+import { registerSwitches } from './http/switches.js'
 import {
   answer,
   contentSecurityPolicy,
@@ -144,6 +145,7 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerAccount(routes)
   registerSignUp(routes)
   registerStaff(routes)
+  registerSwitches(routes)
   registerPreferences(routes)
   registerRoot(routes, deps.manifest.homes, deps.manifest.publicDir)
   deps.extend?.(routes)
