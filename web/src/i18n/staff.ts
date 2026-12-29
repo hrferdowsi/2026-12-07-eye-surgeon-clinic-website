@@ -439,8 +439,11 @@ export interface StaffDict {
     headingRequest: string
     when: string
     whenTime: string
-    onlyFree: string
-    /** W9: no free time is left to choose. */
+    /** (cr-11-T130, DS-163) The name of the month buttons' group. */
+    month: string
+    /** (cr-11-T130) Under the days: `n` is `booking.staff_months_ahead`. */
+    onlyFree: (n: string) => string
+    /** W9: no free time is left to choose in the month shown. */
     noFree: string
     taken: string
     /** (cr-11-T50, DS-100) */
@@ -1116,8 +1119,9 @@ export const staffFa: StaffDict = {
     headingRequest: 'تبدیل درخواست به نوبت',
     when: 'روز و ساعت',
     whenTime: 'ساعت',
-    onlyFree: 'فقط ساعت‌های خالی در فهرست هستند.',
-    noFree: 'تا ۴۵ روز آینده ساعت خالی‌ای نمانده است.',
+    month: 'ماه',
+    onlyFree: (n) => `فقط ساعت‌های خالی در فهرست هستند. تا ${n} ماه دیگر می‌توانید نوبت ثبت کنید.`,
+    noFree: 'ساعت خالی‌ای نمانده است. ماه دیگری را انتخاب کنید.',
     taken: 'این ساعت چند لحظه پیش گرفته شد. ساعت دیگری انتخاب کنید.',
     names: formsFa.person.patient,
     tel: 'شمارهٔ تماس',
@@ -1808,8 +1812,10 @@ export const staffEn: StaffDict = {
     headingRequest: 'Turn the request into a booking',
     when: 'Day and time',
     whenTime: 'Time',
-    onlyFree: 'Only open times are in the list.',
-    noFree: 'No open time is left in the next 45 days.',
+    month: 'Month',
+    onlyFree: (n) =>
+      `Only open times are in the list. You can enter a visit up to ${n} months ahead.`,
+    noFree: 'No open time is left. Choose another month.',
     taken: 'This time was taken a moment ago. Choose another time.',
     names: formsEn.person.patient,
     tel: 'Phone number',

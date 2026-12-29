@@ -4,14 +4,19 @@
 // portal chrome, in Persian and English, for an assistant, a doctor and the admin. Fixture data:
 // names and numbers from the shared fixtures; a note holding markup proves it renders as text.
 import {
+  fromGregorian,
+  fromJalali,
   fromSlotValue,
+  jalaliOf,
   portalPaths,
   toInstant,
   type BookingRowPortalFields,
   type BookingRowVM,
   type CoreLang,
   type DayRowVM,
+  type DayVM,
   type FormState,
+  type MonthVM,
   type NextVisitVM,
   type ProfileFactsVM,
   type PatientRowVM,
@@ -34,11 +39,12 @@ import {
   type StaffNewPatientVM,
   type StaffRecordVM,
   type StaffRef,
+  type TehranDate,
   type VisitStatus,
 } from '@clinic/shared/core'
 import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
 import type { StaffPagesRenderer, WebRenderer } from '../renderer-core.js'
-import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
+import { isPortalChrome, type AnyStaffChrome, type WithChrome } from '../pages/staff/view.js'
 import { adminStates2 } from './admin-2.js'
 import { historyStates } from './history.js'
 import { hoursStates } from './hours.js'
@@ -288,6 +294,16 @@ function dayVM(
   }
 }
 
+/** The first day of the month `ahead` of the fixtures' own, in the page's calendar (Q24). */
+function monthFirst(lang: CoreLang, ahead: number): TehranDate {
+  const { year, month } = lang === 'fa' ? jalaliOf(DAY) : { year: 2026, month: 12 }
+  const at = month - 1 + ahead
+  const [y, m] = [year + Math.floor(at / 12), (at % 12) + 1]
+  const first = lang === 'fa' ? fromJalali(y, m, 1) : fromGregorian(y, m, 1)
+  if (first === null) throw new Error('fixture: no such month')
+  return first
+}
+
 export function staffStates(
   config: SiteConfig,
   chrome: ChromeOf = cr7Chrome,
@@ -401,6 +417,19 @@ export function staffStates(
 
   const weeks = fixtureWeeks(config, { days: 7 })
   const firstFree = weeks[0]?.days[0]?.slots.find((s) => s.state === 'free') ?? null
+  // (cr-11-T130, Q24) The thirteen months of the page's calendar and the days of one of them, with
+  // a full and a closed one among them.
+  const page = chrome()
+  const lang = isPortalChrome(page) ? page.lang : 'fa'
+  const monthFirsts = Array.from({ length: 13 }, (_, i) => monthFirst(lang, i))
+  const monthsAt = (shown: number): MonthVM[] =>
+    monthFirsts.map((first, i) => ({ first, current: i === shown }))
+  const monthDays = (shown: number): DayVM[] =>
+    fixtureWeeks(config, { days: 120, full: [2, 41, 86], closed: [4, 48, 91] })
+      .flatMap((w) => w.days)
+      .filter(
+        (d) => d.date >= (monthFirsts[shown] ?? '') && d.date < (monthFirsts[shown + 1] ?? ''),
+      )
   const formState = <P extends string = never>(
     extra: Partial<FormState<P>> = {},
   ): FormState<P> => ({ token: '', values: {}, errors: [], problem: null, ...extra })
@@ -719,12 +748,95 @@ export function staffStates(
         r.staff.bookingForm({
           chrome: chrome(),
           fixedSlot: null,
-          choices: weeks.flatMap((w) => w.days),
+          choices: monthDays(0),
+          months: monthsAt(0),
           requestId: 1,
           pick: pickOf({}),
           form: formState({
             values: { ...split(NAMES.fa2), tel: PHONES.mobile2, reason: 'eyelids' },
           }),
+        }),
+    },
+    {
+      id: 'booking-month',
+      label:
+        'cr-11-T130, DS-163: a later month, asked for with its button: the patient, the names and the note kept',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: null,
+          choices: monthDays(3),
+          months: monthsAt(3),
+          requestId: null,
+          pick: pickOf({ chosen: PICKED }),
+          form: formState({
+            values: {
+              patient: String(PICKED.id),
+              first: PICKED.first,
+              last: PICKED.last,
+              tel: PHONES.mobile2,
+              child: 'no',
+              reason: 'eyelids',
+              note: 'یادداشت آزمون',
+            },
+          }),
+        }),
+    },
+    {
+      id: 'booking-month-slot',
+      label: 'cr-11-T130: the form sent with no time chosen: the sentence under the list',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: null,
+          choices: monthDays(3),
+          months: monthsAt(3),
+          requestId: null,
+          pick: pickOf({}),
+          form: formState({
+            values: { ...split(NAMES.fa2), tel: PHONES.mobile2, child: 'no', reason: 'eyelids' },
+            errors: [{ field: 'slot', code: 'required' }],
+          }),
+        }),
+    },
+    {
+      id: 'booking-month-chosen',
+      label: 'cr-11-T130: a refused form, its time still chosen in the open day',
+      render: (r) => {
+        const choices = monthDays(3)
+        const chosen = choices[1]?.slots.find((s) => s.state === 'free')?.value ?? ''
+        return r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: null,
+          choices,
+          months: monthsAt(3),
+          requestId: null,
+          pick: pickOf({}),
+          form: formState({
+            values: {
+              ...split(NAMES.fa2),
+              tel: '0912',
+              child: 'no',
+              reason: 'eyelids',
+              slot: chosen,
+            },
+            errors: [{ field: 'tel', code: 'invalid' }],
+          }),
+        })
+      },
+    },
+    {
+      id: 'booking-month-none',
+      label: 'cr-11-T130: a month with no office day left; the other months stay in reach',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: null,
+          choices: [],
+          months: monthsAt(0),
+          requestId: null,
+          pick: pickOf({}),
+          form: formState({}),
         }),
     },
     {
@@ -735,6 +847,7 @@ export function staffStates(
           chrome: chrome(),
           fixedSlot: null,
           choices: weeks.slice(0, 1).flatMap((w) => w.days),
+          months: monthsAt(0),
           requestId: null,
           pick: pickOf({}),
           form: formState({
