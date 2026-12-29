@@ -15,10 +15,10 @@ export default defineConfig({
   test: {
     include: ['test/**/*.test.{ts,tsx}'],
     passWithNoTests: true,
-    // A test or hook here may run the static build: about 6 s for one build on the hosted
-    // pipeline runner, and a hook builds up to three configurations (15 s measured there).
-    // Vitest's defaults (5 s, 10 s) are below that; these are about four times what it needed.
-    testTimeout: 30_000,
-    hookTimeout: 60_000,
+    // A test or hook here may run the static build. Since cr-11-T122 a build writes every page in
+    // each state of its services: on the hosted runner, with the other files' builds beside it, one
+    // took 33 s and the real content 80 s.
+    testTimeout: 120_000,
+    hookTimeout: 240_000,
   },
 })
