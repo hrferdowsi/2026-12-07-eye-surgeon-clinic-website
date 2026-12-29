@@ -243,7 +243,7 @@ for (const lang of ['fa', 'en'] as const) {
     await expect(page.locator(`main a[href="${path}"]`).first()).toBeVisible()
   })
 
-  test(`BA-19 ${lang}: opened cold at 360 by 640 px it shows the title, his name and role, the call control with the number as digits and a book control`, async ({
+  test(`BA-19 ${lang}: opened cold at 360 by 640 px it shows the title, his name (and in Persian his role), the call control with the number as digits and a book control`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 360, height: 640 })
@@ -257,7 +257,8 @@ for (const lang of ['fa', 'en'] as const) {
     }
     await inside(page.locator('main h1'), 'the title')
     await inside(page.locator('.top .brand b'), 'his name')
-    await inside(page.locator('.top .brand span span'), 'his role')
+    // DS-151: beside the mark the English role gives way under 480 px.
+    if (lang === 'fa') await inside(page.locator('.top .brand span span'), 'his role')
     const call = page.locator('.bar a[href^="tel:"]')
     await inside(call, 'the call control')
     expect(await call.innerText()).toMatch(/[0-9۰-۹]{2,}/)

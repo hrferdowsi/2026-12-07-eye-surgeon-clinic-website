@@ -80,7 +80,11 @@ test('cr-1-3 cr-1-4 cr-1-5 cr-1-8 cr-1-9 cr-1-11: no retired fact on any public 
 }) => {
   for (const url of [...PAGES.fa, ...PAGES.en]) {
     const body = await text(page, url)
-    for (const fact of RETIRED) expect(body, `${url} still has ${fact}`).not.toContain(fact)
+    for (const fact of RETIRED) {
+      // (cr-11-33) The metro came back to the office page, and to no other.
+      if (/^(مترو|metro)/i.test(fact) && url.endsWith('/office/')) continue
+      expect(body, `${url} still has ${fact}`).not.toContain(fact)
+    }
     expect(latinDigits(body), `${url} shows a mobile number`).not.toMatch(MOBILE)
   }
   for (const url of ['/sitemap.xml', '/robots.txt']) {
@@ -114,12 +118,12 @@ test('cr-1-4 cr-1-5 R5: the address, the directions and the map link say گوگ�
   await expect(body).not.toContainText('گوگل مپس')
 })
 
-test('cr-1-5 cr-1-9: English office page says Google Maps and has no metro line', async ({
+test('cr-1-5, cr-11-33: the English office page says Google Maps and, by the user’s later word, how to come by metro', async ({
   page,
 }) => {
   await page.goto('/en/office/')
   await expect(page.getByRole('link', { name: /Google Maps/ }).first()).toBeVisible()
-  await expect(page.locator('body')).not.toContainText(/metro/i)
+  await expect(page.locator('body')).toContainText(/metro/i)
 })
 
 test('cr-1-10 R20a: office hours 16:00 to 19:30 on Saturday, Monday and Wednesday', async ({

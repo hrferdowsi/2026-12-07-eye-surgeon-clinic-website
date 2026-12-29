@@ -7,6 +7,7 @@ import { ownClient } from './cr2-support.js'
 import { expect, test, WORKER_TARGET, type Account, type Clinic } from './cr7-support.js'
 import { fillName } from './names.js'
 import { signOutFromMenu } from './profile-menu.js'
+import { openTimes, openVisitMenu, visitRow } from './visits-list.js'
 
 const SIZES = [
   { name: 'phone 360', viewport: { width: 360, height: 740 }, n: 0 },
@@ -126,11 +127,11 @@ async function act(page: Page, button: Locator) {
 }
 
 /** A row of the staff day list that holds `text`. */
-const row = (page: Page, text: string) =>
-  page
-    .getByRole('list', { name: /^ساعت‌های/ })
-    .getByRole('listitem')
-    .filter({ hasText: text })
+const row = visitRow
+
+/** The page to correct a booking, from the row's menu. */
+const openEdit = async (page: Page, name: string) =>
+  (await openVisitMenu(row(page, name))).getByRole('link', { name: 'اصلاح' }).click()
 
 async function checkBooking(page: Page, reference: string, phone: string) {
   await page.goto('/check/')
@@ -142,6 +143,7 @@ async function checkBooking(page: Page, reference: string, phone: string) {
 /** The office's phone booking from a free row of the day list. */
 async function bookByPhone(page: Page, date: string, time: string, name: string, phone: string) {
   await page.goto(`/staff/day/${date}/`)
+  await openTimes(page)
   await row(page, fa(time)).getByRole('link', { name: 'ثبت نوبت تلفنی' }).click()
   await page.getByLabel('نام و نام خانوادگی بیمار').fill(name)
   await page.getByLabel('شمارهٔ تماس').fill(phone)
@@ -217,9 +219,11 @@ for (const size of SIZES) {
       await staff(page, clinic)
       await page.goto(`/staff/day/${date}/`)
       await expect(row(page, name)).toContainText(fa(at))
-      await expect(row(page, name)).toContainText('تازه')
-      await act(page, row(page, name).getByRole('button', { name: 'تأیید' }))
-      await expect(row(page, name)).toContainText('تأیید شده')
+      await expect(row(page, name)).toContainText('تأیید نشده')
+      await openVisitMenu(row(page, name))
+      await act(page, row(page, name).getByRole('button', { name: 'تأیید', exact: true }))
+      // A confirmed visit has no mark (DS-115: marks only while someone must act).
+      await expect(row(page, name)).not.toContainText('تأیید نشده')
 
       await page.goto('/staff/find/')
       await page.getByRole('searchbox', { name: SIGN_IN.find }).fill(reference)
@@ -241,7 +245,7 @@ for (const size of SIZES) {
 
       await staff(page, clinic)
       await page.goto(`/staff/day/${date}/`)
-      await row(page, name).getByRole('link', { name: 'لغو' }).click()
+      await (await openVisitMenu(row(page, name))).getByRole('link', { name: 'لغو' }).click()
       const question = page.getByRole('alertdialog', { name: `لغو نوبت ${name}` })
       await expect(question).toContainText('پیامی برای بیمار فرستاده نمی‌شود.')
       await question.getByLabel('دوباره برای نوبت باز شود').check()
@@ -278,28 +282,35 @@ for (const size of SIZES) {
       const visitor = await patient(browser, clinic, size.viewport)
       await staff(page, clinic)
       await page.goto(`/staff/day/${date}/`)
+      await openTimes(page)
       await act(page, row(page, fa(at)).getByRole('button', { name: 'بستن این ساعت' }))
       await expect(row(page, fa(at))).toContainText('بسته')
       expect(await offered(visitor, date, at)).toBe(false)
       await page.goto(`/staff/day/${date}/`)
-      // Reopening leads to the closures page (openapi.yaml /staff/closures/{id}/reopen/).
+      // Reopening leads to that day in the working days (openapi.yaml /staff/closures/{id}/reopen/).
       await act(page, row(page, fa(at)).getByRole('button', { name: 'باز کردن این ساعت' }))
-      await expect(page).toHaveURL(/\/staff\/closures\/$/)
+      await expect(page).toHaveURL(new RegExp(`/staff/closures/${date}/office/$`))
       await page.goto(`/staff/day/${date}/`)
+      await openTimes(page)
       await expect(row(page, fa(at))).toContainText('خالی')
       expect(await offered(visitor, date, at)).toBe(true)
 
       const name = `نگه‌داشته ${size.n === 0 ? 'الف' : 'ب'}`
       await bookByPhone(page, date, later, name, phone(4))
-      await page.goto('/staff/closures/')
-      const day = page.getByLabel('روز', { exact: true })
-      await day.selectOption(date)
-      await page.getByLabel('چند ساعت').check()
-      await page.getByLabel('از ساعت').selectOption(later)
-      await page.getByLabel('تا ساعت').selectOption(size.n === 0 ? '17:00' : '19:00')
-      await page.getByRole('button', { name: 'بستن این بازه' }).click()
-      const held = page.getByRole('listitem').filter({ hasText: name }).first()
-      await expect(held).toContainText('بستن، نوبت‌ها را لغو نمی‌کند')
+      // The form that closes hours is cr-11-T127's: until then it is sent as that form will.
+      const closed = await page.request.post('/staff/closures/', {
+        headers: { Origin: clinic.base },
+        form: {
+          csrf: await page.locator('input[name="csrf"]').first().inputValue(),
+          date,
+          span: 'hours',
+          from: later,
+          to: size.n === 0 ? '17:00' : '19:00',
+        },
+        maxRedirects: 0,
+      })
+      expect(closed.status()).toBe(303)
+      expect(await offered(visitor, date, size.n === 0 ? '16:45' : '18:45')).toBe(false)
       await page.goto(`/staff/day/${date}/`)
       await expect(row(page, name)).not.toContainText('لغو شده')
       await visitor.context().close()
@@ -353,14 +364,14 @@ for (const size of SIZES) {
 
       await staff(page, clinic)
       await page.goto(`/staff/day/${date}/`)
-      await row(page, name).getByRole('link', { name: 'اصلاح' }).click()
+      await openEdit(page, name)
       await page.getByLabel('نام و نام خانوادگی بیمار').fill(corrected)
       await page.getByRole('button', { name: 'ثبت اصلاح' }).click()
       await expect(page.getByRole('status')).toContainText('اصلاح ثبت شد.')
       await expect(row(page, corrected)).toBeVisible()
       await expect(row(page, name)).toHaveCount(0)
 
-      await row(page, corrected).getByRole('link', { name: 'اصلاح' }).click()
+      await openEdit(page, corrected)
       await page.getByRole('link', { name: 'پاک‌کردن این نوبت و مشخصات بیمار' }).click()
       await act(page, page.getByRole('button', { name: 'پاک شود' }))
       await page.goto(`/staff/day/${date}/`)
@@ -379,7 +390,7 @@ for (const size of SIZES) {
       const name = `پاک‌شدنی ${size.n === 0 ? 'الف' : 'ب'}`
       await staff(page, clinic)
       await bookByPhone(page, date, at, name, phone(10))
-      await row(page, name).getByRole('link', { name: 'اصلاح' }).click()
+      await openEdit(page, name)
       await page.getByRole('link', { name: 'پاک‌کردن این نوبت و مشخصات بیمار' }).click()
       await act(page, page.getByRole('button', { name: 'پاک شود' }))
       await expect(row(page, name)).toHaveCount(0)
@@ -422,7 +433,7 @@ for (const size of SIZES) {
       const name = `بی‌پاسخ ${size.n === 0 ? 'الف' : 'ب'}`
       await staff(page, clinic)
       await bookByPhone(page, date, at, name, phone(12))
-      await row(page, name).getByRole('link', { name: 'اصلاح' }).click()
+      await openEdit(page, name)
       await page.getByRole('link', { name: 'پاک‌کردن این نوبت و مشخصات بیمار' }).click()
       // The delete never reaches the server: the request is held and not answered.
       let held = false
@@ -477,6 +488,8 @@ for (const size of SIZES) {
     }) => {
       await staff(page, clinic)
       await page.goto(`/staff/day/2027-01-23/`)
+      await expect(page.getByRole('main')).toContainText(fa('14 زمان خالی'))
+      await openTimes(page)
       // 16:00 to 19:30 in 15-minute times (R20a).
       await expect(row(page, 'خالی')).toHaveCount(14)
       await context.setOffline(true)
@@ -500,7 +513,7 @@ for (const size of SIZES) {
       await staff(page, clinic)
       const name = `بی‌اسکریپت ${size.n === 0 ? 'الف' : 'ب'}`
       await bookByPhone(page, '2026-12-28', at, name, phone(9))
-      await row(page, name).getByRole('link', { name: 'لغو' }).click()
+      await (await openVisitMenu(row(page, name))).getByRole('link', { name: 'لغو' }).click()
       await expect(page).toHaveURL(/\/staff\/bookings\/\d+\/cancel\/$/)
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(`لغو نوبت ${name}`)
       await page.getByLabel('بسته بماند').check()

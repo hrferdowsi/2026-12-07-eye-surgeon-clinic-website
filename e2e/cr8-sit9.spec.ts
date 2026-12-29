@@ -516,7 +516,7 @@ test('BA-56: an archived record needs a reason, is hidden from its patient, and 
   await expect(page.getByRole('main')).not.toContainText(p.last)
   expect((await boss.post(at('restore'))).status()).toBe(303)
   await page.reload()
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
+  await expect(page.getByRole('main')).toContainText(p.last)
   await Promise.all([desk.close(), boss.close(), p.actor.close()])
 })
 

@@ -17,6 +17,7 @@ import {
 } from './cr8-support.js'
 import { handBackRequestPlace, pre } from './cr11-support.js'
 import { must } from './cr2-support.js'
+import { openTimes, visitRow } from './visits-list.js'
 
 test.use({ baseURL: BASE })
 test.afterEach(() => {
@@ -396,7 +397,8 @@ test('criterion 7: the office closes a time a patient has open on the booking pa
       await fillBooking(patient.page, who)
       const [date = '', time = ''] = slot.split('T')
       await desk.page.goto(`/en/staff/day/${date}/`)
-      const row = desk.page.locator('li', { has: desk.page.getByText(time, { exact: true }) })
+      await openTimes(desk.page)
+      const row = visitRow(desk.page, time)
       await row.getByRole('button', { name: 'Close this time' }).first().click({ timeout: 5000 })
       await expect(row.getByRole('button', { name: 'Close this time' })).toHaveCount(0)
     }).toPass({ timeout: 90_000 })

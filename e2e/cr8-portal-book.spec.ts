@@ -280,8 +280,8 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await uiSignIn(page, parent.number, parent.password, '/en')
     await page.getByRole('button', { name: new RegExp(child.last) }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(child.last)
     const main = page.getByRole('main')
+    await expect(main).toContainText(`Open record: Sample ${child.last}`)
     await expect(main).not.toContainText('Latest:')
 
     expect((await doc.post(`/en/staff/notes/${String(id)}/share/`)).status()).toBe(303)

@@ -15,6 +15,7 @@ import {
   uiSignIn,
 } from './cr8-support.js'
 import { openMenu } from './profile-menu.js'
+import { openTimes, openVisitMenu } from './visits-list.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -99,6 +100,7 @@ for (const view of VIEWS) {
     await signedIn(page, SEEDED.doctor, '/en')
     await page.goto(`/en/staff/day/${b.date}/`)
     await expect(row).toBeVisible()
+    await openTimes(page)
     await expect(controls).toHaveCount(0)
     await expect(admin).toHaveCount(0)
 
@@ -106,7 +108,10 @@ for (const view of VIEWS) {
     await signedIn(page, SEEDED.assistant, '/en')
     await page.goto(`/en/staff/day/${b.date}/`)
     await expect(row).toBeVisible()
+    await openTimes(page)
     await expect(controls.first()).toBeVisible()
+    await openVisitMenu(row)
+    await expect(row.getByRole('link', { name: 'Cancel' })).toBeVisible()
     await expect(admin).toHaveCount(0)
 
     await page.context().clearCookies()

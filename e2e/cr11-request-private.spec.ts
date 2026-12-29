@@ -112,7 +112,7 @@ test('BA-99: the optometrist’s page shows his times only and asks for no reaso
       await page.goto(`/en/staff/day/${slot.slice(0, 10)}/`)
       const main = page.locator('main')
       await expect(main).toContainText(`Sample ${last}`)
-      await expect(main).toContainText(`Doctor: ${named}`)
+      await expect(main).toContainText(named)
     }
   } finally {
     clinic.sql(`DELETE FROM booking`)
