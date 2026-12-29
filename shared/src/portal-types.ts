@@ -786,6 +786,9 @@ export interface AdminHomeVM {
   cards?: HomeCardVM[]
   services?: HomeServicesVM
   mustChange?: MustChangeVM | null
+  /** (1.27.6) As on StaffHomeVM: today's visits in the office, and today's date. */
+  inOffice?: number
+  today?: TehranDate
 }
 export interface UserRowVM {
   id: number
