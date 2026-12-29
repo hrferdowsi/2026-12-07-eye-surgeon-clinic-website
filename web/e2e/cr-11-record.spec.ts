@@ -17,7 +17,8 @@ const STATES = [
 
 const LIMIT = 0.1
 
-/** The page's own web font under another name, wider, and in the page so that it is never late. */
+/** The page's own web font under another name, wider, and in the page. Even so it is drawn a moment
+ *  after the first paint, which a visitor's own font is not: the count starts once it is there. */
 function wideFace(lang: 'fa' | 'en'): string {
   const { publicDir } = readManifest(outDir('sample'))
   const dir = join(outDir('sample'), publicDir, 'assets')
@@ -45,7 +46,7 @@ for (const lang of ['fa', 'en'] as const)
         const page = await context.newPage()
         const url = `${baseUrl('sample')}${lang === 'fa' ? '' : '/en'}/_gallery/${id}/`
         await page.route(/\.(js|woff2)$/, async (route) => {
-          await new Promise((r) => setTimeout(r, 300))
+          await new Promise((r) => setTimeout(r, 800))
           await route.continue()
         })
         await page.route(url, async (route) => {
@@ -63,20 +64,39 @@ for (const lang of ['fa', 'en'] as const)
           })
         })
         await page.addInitScript(() => {
-          Reflect.set(window, '__cls', 0)
+          const shifts: { at: number; value: number }[] = []
+          Reflect.set(window, '__shifts', shifts)
           new PerformanceObserver((list) => {
             for (const e of list.getEntries())
+              shifts.push({ at: e.startTime, value: Number(Reflect.get(e, 'value')) })
+          }).observe({ type: 'layout-shift', buffered: true })
+          const drawn = () => new Promise((done) => requestAnimationFrame(done))
+          // `interactive` comes before the late scripts, DOMContentLoaded after them.
+          document.addEventListener('readystatechange', () => {
+            if (document.readyState !== 'interactive') return
+            void document.fonts.load('16px "wide stand-in"').then(async () => {
+              await drawn()
+              await drawn()
+              Reflect.set(window, '__from', performance.now())
+              const web = [...document.fonts].filter((f) => !/stand-in|fallback/.test(f.family))
               Reflect.set(
                 window,
-                '__cls',
-                Number(Reflect.get(window, '__cls')) + Number(Reflect.get(e, 'value')),
+                '__early',
+                web.length > 0 && web.every((f) => f.status !== 'loaded'),
               )
-          }).observe({ type: 'layout-shift', buffered: true })
+            })
+          })
         })
         await page.goto(url)
         await page.evaluate(() => document.fonts.ready)
         await page.waitForTimeout(100)
-        const cls = await page.evaluate(() => Number(Reflect.get(window, '__cls')))
+        const seen = await page.evaluate(() => ({
+          from: Number(Reflect.get(window, '__from')),
+          early: Reflect.get(window, '__early') === true,
+          shifts: Reflect.get(window, '__shifts') as { at: number; value: number }[],
+        }))
+        expect(seen.early, `${id} ${String(width)}: the stand-in was drawn first`).toBe(true)
+        const cls = seen.shifts.filter((x) => x.at > seen.from).reduce((sum, x) => sum + x.value, 0)
         if (cls > LIMIT) moved.push(`${id} ${String(width)}: ${cls.toFixed(3)}`)
         await context.close()
       }
