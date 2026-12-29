@@ -18,7 +18,7 @@ function Day({
   day,
   group,
   chosen,
-  only,
+  single,
   lang,
   error,
 }: {
@@ -26,7 +26,7 @@ function Day({
   group: string
   chosen: SlotValue
   /** The one day of the list: nothing is gained by keeping it closed. */
-  only: boolean
+  single: boolean
   lang: CoreLang
   error: boolean
 }): ReactElement {
@@ -40,7 +40,7 @@ function Day({
       </p>
     )
   return (
-    <details name={group} open={only || free.some((s) => s.value === chosen)}>
+    <details name={group} open={single || free.some((s) => s.value === chosen)}>
       <summary>
         <b>{name}</b> <small>{t.far.free(digits(String(free.length), lang))}</small>
         <Icon name="down" />
@@ -118,7 +118,7 @@ export function DayPick({
                   day={d}
                   group={`${id}-day`}
                   chosen={chosen}
-                  only={days.length === 1}
+                  single={days.length === 1}
                   lang={lang}
                   error={error !== null}
                 />

@@ -127,8 +127,10 @@ describe('bug cr-8-sit4-accessibility-1 (DS-59, R58): the error page keeps the p
         const html = body(page(lang, `portal-error-acting-${String(status)}`))
         const banner = html.indexOf('data-acting=""')
         expect(banner).toBeGreaterThan(-1)
-        // (cr-11-T37, DS-121) The tag stands under the bar, above everything else.
-        expect(banner).toBeGreaterThan(html.indexOf('</header>'))
+        // (cr-11-T37, DS-121) The tag stands under the bar, above everything else; in the page's
+        // header, so in a landmark (bug cr-11-sit1-accessibility-4).
+        expect(banner).toBeGreaterThan(html.indexOf('class="ptop on-dark"'))
+        expect(banner).toBeLessThan(html.indexOf('</header>'))
         expect(banner).toBeLessThan(html.indexOf('<nav'))
         expect(html).toContain(`>${t.acting.stop}<`)
         expect(html).toContain(`aria-label="${t.navStaff}"`)

@@ -35,9 +35,10 @@ import { useStaff, type WithChrome } from './view.js'
 import { Code } from '../../components/portal-chrome.js'
 import { MainSubmit, PickField } from '../../components/combo.js'
 import { DayPick, monthHeadId } from '../../components/daypick.js'
+import { PhoneField } from '../../components/phone-field.js'
 import { MonthButtons, monthLabel } from '../../components/months.js'
 import { portalDict } from '../../i18n/portal.js'
-import { StaffNames, StaffPhone } from './record-fields.js'
+import { StaffNames, staffPhone } from './record-fields.js'
 
 export function StaffBookingFormPage({
   ctx,
@@ -174,7 +175,7 @@ export function StaffBookingFormPage({
             portal.css puts these away when the script has chosen somebody. */}
         <div className="visitor">
           <StaffNames f={f} labels={t.bookingForm.names} english="kept" />
-          <StaffPhone f={f} field="tel" legend={t.bookingForm.tel} required />
+          <PhoneField {...staffPhone(s, f, 'tel')} legend={t.bookingForm.tel} />
         </div>
         <YesNo f={f} field="child" legend={t.bookingForm.child} chosen={val(f, 'child')} />
         <div data-age="">
@@ -309,12 +310,11 @@ export function StaffEditPage({
         </Notice>
         <Summary f={f} />
         <StaffNames f={f} labels={t.bookingForm.names} english="kept" />
-        <StaffPhone
-          f={f}
-          field="tel"
+        <PhoneField
+          {...staffPhone(s, f, 'tel')}
           legend={t.bookingForm.tel}
           mark={emailOnly ? t.edit.telOptional : undefined}
-          required={!emailOnly}
+          optional={emailOnly}
         />
         {target.kind === 'booking' ? (
           <>

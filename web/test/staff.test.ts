@@ -39,7 +39,12 @@ const body = (html: string) => html.slice(html.indexOf('<body'))
 const forms = (html: string) =>
   [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0])
 const names = (form: string) =>
-  [...new Set([...form.matchAll(/\sname="([^"]+)"/g)].map((m) => m[1] ?? ''))].sort()
+  // The name of a `details` groups the days of the booking's list and is not sent.
+  [
+    ...new Set(
+      [...form.replace(/<details[^>]*>/g, '').matchAll(/\sname="([^"]+)"/g)].map((m) => m[1] ?? ''),
+    ),
+  ].sort()
 const action = (form: string) => /action="([^"]+)"/.exec(form)?.[1] ?? ''
 
 // openapi.yaml: the fields each staff POST takes (request bodies), by route pattern.
@@ -52,7 +57,11 @@ const CONTRACT: [RegExp, string[]][] = [
   // (cr-8, openapi "Staff paths of cr-1 to cr-7") StaffBookingForm gains `op` (cr-8-T45, DS-84).
   [
     /^\/staff\/bookings\/$/,
-    ['age', 'child', 'csrf', ...PERSON, 'note', 'op', 'reason', 'request_id', 'slot'],
+    [
+      ...['age', 'child', 'csrf', ...PERSON, 'note', 'op', 'reason', 'request_id', 'slot'],
+      // (openapi Q24, cr-11-T130)
+      ...['month', 'shown_month'],
+    ],
   ],
   [/^\/staff\/bookings\/\d+\/confirm\/$/, ['csrf']],
   [/^\/staff\/bookings\/\d+\/cancel\/$/, ['csrf', 'free']],
