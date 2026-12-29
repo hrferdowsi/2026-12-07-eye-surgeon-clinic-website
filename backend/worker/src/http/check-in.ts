@@ -278,7 +278,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         const problem = b.status !== 'booked' ? 'not_booked' : 'already_linked'
         return linkPage(ctx, lang, b, 409, { problem })
       }
-      return newRecord(ctx, lang, body, await deskBooking(ctx, b))
+      return newRecord(ctx, lang, body, await deskBooking(ctx, b), prefill(b))
     },
     'patients.create',
   )

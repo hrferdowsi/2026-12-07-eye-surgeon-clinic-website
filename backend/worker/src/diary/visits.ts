@@ -18,6 +18,7 @@ import { authorOf } from '../http/admin.js'
 import type { VisitStateValue } from '../db/visits.js'
 import { moneyOf, type FeeRow, type PaymentRow } from '../office/payments.js'
 import { rowVM } from '../records/index.js'
+import { matchesOf } from '../records/match.js'
 import { doctorRef } from './doctors.js'
 
 export type PortalBookingRow = BookingRowVM & BookingRowPortalFields
@@ -40,13 +41,16 @@ export async function portalRows(
   role: Role,
 ): Promise<PortalBookingRow[]> {
   const ids = [...new Set(bookings.flatMap((b) => (b.patient_id === null ? [] : [b.patient_id])))]
-  const [cals, patients, money] = await Promise.all([
+  // (cr-11-T109, Q23) A doctor is told no name or number of a possible record.
+  const matched = role === 'doctor' || role === 'patient' ? [] : bookings
+  const [cals, patients, money, matches] = await Promise.all([
     doctors(db),
     patientsByIds(db, ids),
     moneyOf(
       db,
       bookings.map((b) => b.id),
     ),
+    matchesOf(db, matched),
   ])
   const authorIds = new Set<number>()
   for (const f of money.fees.values()) {
@@ -82,6 +86,7 @@ export async function portalRows(
     bookedBy: b.source === 'staff' ? 'staff' : b.booked_by !== null ? 'portal' : 'guest',
     nextStep: nextStepOf(b, role),
     marks: marksOf(b),
+    match: matches.get(b.id) ?? null,
   }))
 }
 

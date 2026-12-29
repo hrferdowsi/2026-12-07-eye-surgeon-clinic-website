@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { createPatient } from '../src/records/index.js'
 import { count, row, rows } from './helpers/forms.js'
 import { insertPatient, NOW, portalAs, vm } from './helpers/portal.js'
-import { staffVm } from './helpers/staff.js'
+import { bookingRow } from './helpers/rows.js'
+import { insertBooking, staffVm, tehran } from './helpers/staff.js'
 import { useLocalD1 } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -375,5 +376,49 @@ describe('cr-8-T10: details and verify (P9, P14, BA-52)', () => {
       possible_duplicate: 0,
     })
     expect((await s.get(`/staff/patients/${String(id)}/details/verify/`)).statusCode).toBe(303)
+  })
+})
+
+describe('cr-11-T82: a new record started from what was typed (BA-126)', () => {
+  const START = { start: 'on' }
+  const values = (s: Awaited<ReturnType<typeof portalAs>>) =>
+    vm(s.calls, 'staffPortal.newPatient').form
+
+  it('a name splits at its last space, one word is the last name, a phone goes to the phone; nothing is saved', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    for (const [q, expected] of [
+      ['سارا نمونه فر', { first: 'سارا نمونه', last: 'فر' }],
+      ['Sample', { first: '', last: 'Sample' }],
+      ['۰۹۱۲ ۰۰۰ ۰۰۵۱', { tel: '0912 000 0051' }],
+      ['1234567', {}],
+      ['sample@example.com', {}],
+      ['', {}],
+    ] as const) {
+      const res = await s.post('/staff/patients/new/', { ...START, q })
+      expect(res.statusCode, q).toBe(200)
+      expect(values(s), q).toMatchObject({ errors: [], problem: null, values: expected })
+      expect(Object.keys(values(s).values), q).toEqual(Object.keys(expected))
+    }
+    expect(await count(s.db, 'patient')).toBe(0)
+    expect(await rows(s.db, "SELECT action FROM audit WHERE action <> 'sign_in'")).toEqual([])
+    expect(JSON.stringify(s.logs)).not.toContain('Sample')
+  })
+
+  it('at the desk it goes over what the booking gives; a doctor is refused', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await insertBooking(s.db, bookingRow(tehran('2026-12-14T16:00'), {}))
+    const path = `/staff/bookings/${String(id)}/new-patient/`
+    expect((await s.post(path, { ...START, q: 'Typed Sample' })).statusCode).toBe(200)
+    expect(values(s).values).toMatchObject({
+      first: 'Typed',
+      last: 'Sample',
+      login: 'new',
+      tel: expect.any(String) as string,
+    })
+    expect(await count(s.db, 'patient')).toBe(0)
+    const doctor = await portalAs(d1(), 'doctor', s)
+    for (const target of [path, '/staff/patients/new/']) {
+      expect((await doctor.post(target, { ...START, q: 'Sample' })).statusCode).toBe(403)
+    }
   })
 })

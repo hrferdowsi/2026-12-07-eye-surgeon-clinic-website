@@ -2,11 +2,11 @@
 // R50 to R55; ported from cr-7's staff_account queries). The R55 limits are guarded statements, as
 // the check limit is (db/attempts.ts): the lock and the pause are decided inside the writes.
 // Functions named `...Statement` return a bound statement for the caller's batch().
-import type { PortalNotice, Role } from '@clinic/shared/core'
+import type { AnyCr11Notice, PortalNotice, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all, changes, first, insertedId } from './run.js'
 
-export type Notice = 'corrected' | 'deleted' | PortalNotice
+export type Notice = 'corrected' | 'deleted' | PortalNotice | AnyCr11Notice
 
 export interface LoginRow {
   id: number

@@ -135,3 +135,52 @@ describe('cr-11-T107: how far ahead (BA-150)', () => {
     expect((await fixedSlot(t.db, config, NOW, '2027-03-29', '16:15')).kind).toBe('free')
   })
 })
+
+describe('cr-11 (1.27.5, Q21): an optometrist is booked online with hours or an opened day', () => {
+  const routine = async (t: TestWorker) => {
+    await t.app.inject({ url: '/booking/routine/' })
+    return lastVm(t.calls, 'booking')
+  }
+  const optometrist = async (db: D1Database) => {
+    const made = await db
+      .prepare(
+        `INSERT INTO doctor (title, name_fa, name_en, active, created_at)
+         VALUES ('optometrist', 'بینایی‌سنج نمونه', 'Sample Optometrist', 1, 0) RETURNING id`,
+      )
+      .first<{ id: number }>()
+    return made?.id ?? 0
+  }
+  const values = async (t: TestWorker) =>
+    (await routine(t)).weeks.flatMap((w) => w.days).flatMap((d) => d.slots.map((s) => s.value))
+
+  it('with neither, no times: the office’s number; an opening past the window does not count', async () => {
+    const t = await testWorker(d1())
+    const id = await optometrist(t.db)
+    expect(await values(t)).toEqual([])
+    await open(t.db, '2027-06-03', '10:00', '12:00', id)
+    await open(t.db, '2026-12-10', '10:00', '12:00', id)
+    expect(await values(t)).toEqual([])
+  })
+
+  it('with only an opened day, that day’s times are offered', async () => {
+    const t = await testWorker(d1())
+    const id = await optometrist(t.db)
+    await open(t.db, THURSDAY, '10:00', '11:00', id)
+    const offered = await values(t)
+    expect(offered.length).toBeGreaterThan(0)
+    expect(offered.every((v) => v.startsWith(`${THURSDAY}T10:`))).toBe(true)
+  })
+
+  it('with weekly hours, the weekly times are offered', async () => {
+    const t = await testWorker(d1())
+    const id = await optometrist(t.db)
+    await t.db
+      .prepare(
+        `INSERT INTO doctor_hours (doctor_id, weekday, opens, closes, slot_minutes)
+         VALUES (?1, 'thu', '09:00', '10:00', 15)`,
+      )
+      .bind(id)
+      .run()
+    expect((await values(t)).slice(0, 2)).toEqual([`${THURSDAY}T09:00`, `${THURSDAY}T09:15`])
+  })
+})

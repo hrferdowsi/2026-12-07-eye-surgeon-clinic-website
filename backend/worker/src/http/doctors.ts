@@ -13,7 +13,7 @@ import {
 import { audit } from '../audit.js'
 import { replaceHoursStatements } from '../db/index.js'
 import { allCalendars, calendarOf, doctorRef } from '../diary/index.js'
-import { LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
+import { actorOf, forbiddenIn, LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -29,6 +29,12 @@ async function page(
     portalChrome(ctx, sessionOf(ctx), lang),
     allCalendars(ctx.db, ctx.config),
   ])
+  const session = sessionOf(ctx)
+  // (cr-11-T108, R68a) The row a doctor may edit: their own, never doctor 1.
+  const own =
+    session.role === 'doctor'
+      ? cals.find((c) => c.doctorId !== 1 && c.doctor.login_id === actorOf(session))
+      : undefined
   return portalPage(
     status,
     portalRenderer(ctx).staffPortal.doctors({
@@ -41,6 +47,7 @@ async function page(
         hours: c.hours.spans.map((s) => ({ day: s.day, opens: s.opens, closes: s.closes })),
         slotMinutes: c.hours.slotMinutes,
       })),
+      ownId: own?.doctorId ?? null,
       form: { token: '', values: form.values, errors: form.errors, problem: null },
     }),
   )
@@ -59,6 +66,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const did = idOf(params.did)
       const cal = did === null || did < 2 ? null : await calendarOf(ctx.db, ctx.config, did)
       if (cal === null) return notFoundIn(ctx, lang)
+      const session = sessionOf(ctx)
+      if (session.role === 'doctor' && cal.doctor.login_id !== actorOf(session)) {
+        return forbiddenIn(ctx, lang)
+      }
       const form = hoursForm(body)
       if (!form.ok) {
         // (1.14.0, bug cr-8-sit5-accessibility-1) `doctor` names the form that was sent, so
@@ -70,7 +81,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
         ...replaceHoursStatements(ctx.db, cal.doctorId, form.data.hours, form.data.slotMinutes),
         noticeFor(ctx, 'hours_saved'),
         // (cr-8-sit3-pen-01, P14) Field names only.
-        audit(ctx, 'hours_set', { fields: ['hours', 'slot_minutes'] }),
+        audit(ctx, 'hours_set', {
+          fields: ['hours', 'slot_minutes'],
+          about: [
+            `doctor=${String(cal.doctorId)}`,
+            ...form.data.hours.map((h) => `${h.day}=${h.opens}-${h.closes}`),
+            `slot_minutes=${String(form.data.slotMinutes)}`,
+          ],
+        }),
       ])
       return seeOther(list)
     },

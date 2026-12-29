@@ -42,8 +42,9 @@ export async function routedCalendar(
   db: D1Database,
   config: SiteConfig,
   reason: Reason,
+  now: number,
 ): Promise<DoctorCal | null> {
-  if (reason === 'routine') return routineCalendar(db, config)
+  if (reason === 'routine') return routineCalendar(db, config, now)
   const main = await calendarOf(db, config, 1)
   if (main === null) throw new Error('doctor 1 is missing')
   return main

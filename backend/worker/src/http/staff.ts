@@ -15,6 +15,7 @@ import { staffHomePage } from './home.js'
 import { registerLinks } from './links.js'
 import { registerPathway } from './pathway.js'
 import { registerPatients } from './patients.js'
+import { registerSuggest } from './suggest.js'
 import { registerPortal } from './portal.js'
 import { portalPaths, type CoreLang } from '@clinic/shared/core'
 import { registerStaffBookings } from './staff-bookings.js'
@@ -55,6 +56,7 @@ export function registerStaff(routes: RouteTable): void {
   registerStaffWeek(routes)
   registerDoctors(routes)
   registerPatients(routes)
+  registerSuggest(routes)
   // (cr-8-T26) Notes on a record, and the shared notes on the portal's "my records".
   registerNotes(routes)
   // (cr-8-T31) Staff messages, the patient conversation and the portal's reply.

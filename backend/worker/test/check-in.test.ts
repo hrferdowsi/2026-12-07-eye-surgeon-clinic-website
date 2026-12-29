@@ -667,7 +667,6 @@ describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
     const request = await addRequest(t.db)
     const id = await booking(t, '2026-12-14T16:30')
     const desk = [
-      '/en/staff/closures/',
       '/en/staff/bookings/new/2026-12-14/1615/',
       '/en/staff/bookings/new/2026-12-14/1615/1/',
       `/en/staff/requests/${String(request)}/book/`,
@@ -678,6 +677,7 @@ describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
       `/en/staff/requests/${String(request)}/delete/`,
     ]
     const everyone = [
+      '/en/staff/closures/',
       '/en/staff/day/',
       '/en/staff/day/2026-12-14/',
       '/en/staff/week/',
@@ -699,7 +699,7 @@ describe('cr-8-T18, P1: the cr-7 staff paths under /en/', () => {
       }
     }
     // A doctor's desk path under /en/ goes to the doctor's English home (P8).
-    expect((await doctor.get('/en/staff/closures/')).headers.location).toBe('/en/staff/')
+    expect((await doctor.get(desk[0] ?? '')).headers.location).toBe('/en/staff/')
     for (const who of [t, doctor]) {
       const home = await who.get('/en/staff/')
       // (cr-11, Q9) /staff/ is the home of cards for a doctor; the admin's stays /staff/admin/.

@@ -19,7 +19,9 @@ import {
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import { patientById, patientIdByNumber, type PatientRow } from '../db/index.js'
+import { ownLoginIds } from '../records/email.js'
 import { detailsVM, rowVM } from '../records/index.js'
+import { selfLinkEmailStatements } from '../records/links.js'
 import {
   archiveStatement,
   deleteStatements,
@@ -212,6 +214,8 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
       }
       const s = sessionOf(ctx)
       const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
+      // (cr-11-T67, Q13 a) The two sides meet: an empty email is filled from the other.
+      const owners = await ownLoginIds(ctx.db, [keep.id, other.id])
       await ctx.db.batch([
         ...mergeStatements(
           ctx.db,
@@ -229,6 +233,7 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
           : requestDoneStatements(ctx.db, requestId, w, {
               merged: { id: other.id, into: keep.id },
             })),
+        ...owners.flatMap((login) => selfLinkEmailStatements(ctx, login, keep.id)),
         noticeFor(ctx, 'merged'),
       ])
       return seeOther(portalPaths.staff.patient(lang, keep.id))
