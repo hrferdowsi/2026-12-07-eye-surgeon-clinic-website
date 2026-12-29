@@ -106,6 +106,7 @@ beforeAll(async () => {
       productRoot: PRODUCT_ROOT,
       configPath,
       outDir: dir,
+      states: false,
       contentDir: REAL_CONTENT,
       // Only the photograph is processed here; the others have their own tests.
       images: (c) => imageEntries(c).filter((e) => e.name === DUSHANBE),

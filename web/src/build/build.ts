@@ -89,6 +89,9 @@ export interface BuildOptions {
   swKill?: boolean
   /** Replaces the build id written into sw.js (tests); by default a hash of what was built. */
   buildId?: string
+  /** (cr-11-T148) false: leave out the pages of the other states (`_state`), for a test that reads
+   *  none of them; they are most of a build's time. */
+  states?: boolean
 }
 
 export interface BuildResult {
@@ -187,10 +190,11 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const shell = {} as Record<CoreLang, number>
   const testPages = new Map<CoreLang, string>()
   const statePages: (Page & { code: StateCode })[] = []
+  const codes = (lang: Lang) => (opts.states === false ? [] : statesOf(lang))
   // (cr-11-T122, Q20) Each language's pages once with everything on, then once for every state of
   // its own public rows. Neither another language nor the portal changes them.
   for (const [lang, code] of LANGS.flatMap((l) =>
-    [null, ...statesOf(l)].map((c) => [l, c] as const),
+    [null, ...codes(l)].map((c) => [l, c] as const),
   )) {
     const add = (page: Page) => {
       if (code === null) pages.push(page)
@@ -424,7 +428,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     homes: Object.fromEntries(
       LANGS.map((l) => [l, `${PUBLIC}${paths.home(l)}index.html`]),
     ) as Record<Lang, string>,
-    states: Object.fromEntries(LANGS.map((l) => [l, statesOf(l)])) as Record<Lang, StateCode[]>,
+    states: Object.fromEntries(LANGS.map((l) => [l, codes(l)])) as Record<Lang, StateCode[]>,
     assets: out.assets,
     csp: {
       styleHashes: [...new Set(Object.values(css))].map((c) => sha256Base64(c)),

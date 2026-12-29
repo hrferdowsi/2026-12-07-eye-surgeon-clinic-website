@@ -30,6 +30,7 @@ beforeAll(async () => {
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(tmp(), variant),
       outDir: dir,
+      states: false,
       contentDir,
       images,
     })

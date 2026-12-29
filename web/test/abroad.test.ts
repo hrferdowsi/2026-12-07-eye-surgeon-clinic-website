@@ -23,6 +23,7 @@ beforeAll(async () => {
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(tmp(), variant),
       outDir: dir,
+      states: false,
       contentDir,
       images: () => [THEATRE],
     })
@@ -38,6 +39,12 @@ const page = (variant: (typeof VARIANTS)[number], path: string) =>
 const homeList = (html: string) => /<select[^>]*name="country".*?<\/select>/s.exec(html)?.[0] ?? ''
 const options = (html: string) =>
   [...homeList(html).matchAll(/<option value="([^"]*)"/g)].map((m) => m[1])
+
+it('cr-11-T148: a build that asks for no states writes and names none', () => {
+  // The build of every state has its own check (cr-11-states.test.ts).
+  expect(existsSync(join(builds.sample.dir, 'public', '_state'))).toBe(false)
+  expect(Object.values(builds.sample.result.manifest.states).flat()).toEqual([])
+})
 
 describe('the page for patients abroad', () => {
   it('R15: by default the form has no email field and no choice of way', () => {
