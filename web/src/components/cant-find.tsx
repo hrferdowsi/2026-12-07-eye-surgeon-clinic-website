@@ -9,20 +9,19 @@ import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from '../pages/dynamic-context.js'
 import { languagesLine } from './footer.js'
 import { Icon } from './icons.js'
+import { serviceOn } from './service.js'
 import { requestPath } from './whom.js'
 
 type Ctx = Pick<DynamicContext, 'config' | 'lang' | 'switches'>
 
 /** (cr-11-T122) Online booking is off in this page's language. */
-export const bookingOff = (ctx: Pick<Ctx, 'switches'>): boolean => ctx.switches?.booking === 'off'
+export const bookingOff = (ctx: Pick<Ctx, 'switches'>): boolean => !serviceOn(ctx, 'booking')
 
 /** The second action, or null where the page's language has none or it is switched off. */
 export function secondAction(ctx: Ctx, whom: Whom = 'doctor'): string | null {
-  const { config, lang } = ctx
-  if (isCoreLang(lang)) return ctx.switches?.call === 'off' ? null : requestPath(lang, whom)
-  return config.abroad.form_on && ctx.switches?.abroad !== 'off'
-    ? `${paths.abroad(lang)}#h-form`
-    : null
+  const { lang } = ctx
+  if (isCoreLang(lang)) return serviceOn(ctx, 'call') ? requestPath(lang, whom) : null
+  return serviceOn(ctx, 'abroad') ? `${paths.abroad(lang)}#h-form` : null
 }
 
 export function CallTheOffice({ ctx }: { ctx: Ctx }): ReactElement {

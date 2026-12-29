@@ -999,6 +999,58 @@ html:has(.menu[open]) {
 .dush__call bdi {
   white-space: normal;
 }
+/* (cr-11-T148, DS-190) While the form for patients abroad is off, the office number stands where the
+   button was: one box, whole on its line, broken between its groups only where the line is narrower
+   than itself. */
+.dush__ask {
+  margin-block-start: 16px;
+}
+.dush__ask a {
+  font-weight: 700;
+}
+.dush__ask bdi,
+.closed .notice bdi {
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: bottom;
+}
+/* (cr-11-T148, cr-11-T123; DS-190) In place of a form whose service is off: the message, the number at
+   24 px, the hours, what the page adds. From design/mockups/site.css. */
+.closed {
+  display: grid;
+  gap: 16px;
+  max-inline-size: 36rem;
+}
+.closed > * {
+  min-width: 0;
+}
+.closed .notice,
+.closed > p {
+  margin: 0;
+}
+.closed__tel {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: 10px;
+  min-height: 48px;
+  max-width: 100%;
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.closed__tel .icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--leaf-700);
+}
+.closed__tel bdi {
+  min-width: 0;
+  white-space: normal;
+}
 .dush__say {
   display: block;
   margin-block-start: 6px;

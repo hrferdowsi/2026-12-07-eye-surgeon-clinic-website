@@ -2,17 +2,16 @@
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { countryCodes } from '@clinic/shared'
+import { countryCodes, paths } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, type BuildResult } from '../src/build/build.js'
 import { formatPhoneIntl } from '../src/format.js'
 import { THEATRE } from '../src/images/manifest.js'
-import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-abroad-'))
-const VARIANTS = ['sample', 'emailWay', 'abroadOff'] as const
+const VARIANTS = ['sample', 'emailWay', 'filled'] as const
 const builds = {} as Record<(typeof VARIANTS)[number], { dir: string; result: BuildResult }>
 
 beforeAll(async () => {
@@ -23,7 +22,8 @@ beforeAll(async () => {
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(tmp(), variant),
       outDir: dir,
-      states: false,
+      // Only the last is read in the state with the form off.
+      states: variant === 'filled',
       contentDir,
       images: () => [THEATRE],
     })
@@ -66,37 +66,20 @@ describe('the page for patients abroad', () => {
     expect(html.match(/name="via"/g)).toHaveLength(2)
   })
 
-  it('R15a: switched off, no form is served and no text says details can be sent', () => {
-    for (const lang of ['fa', 'en'] as const) {
-      const path = lang === 'en' ? '/en/' : '/'
-      const html = page('abroadOff', `${path}abroad/`)
-      expect(html).not.toContain('<form')
-      expect(html).not.toContain('forms.')
-      // (cr-4-T14) The form's lead says to write here; only where the form is served.
-      const t = lang === 'en' ? 'write here' : 'از اینجا بنویسید'
-      expect(html).not.toContain(t)
-      expect(page('abroadOff', `/${lang}/`)).not.toContain(t)
+  it('BA-159, MK-101: while the form is off, a configured WhatsApp number keeps its link under the call', () => {
+    for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
+      const html = readFileSync(
+        join(builds.filled.dir, 'public', '_state', 'a', paths.abroad(lang), 'index.html'),
+        'utf8',
+      )
+      const at = html.indexOf('<section class="closed"')
+      const closed = html.slice(at, html.indexOf('</section>', at))
+      expect(closed, lang).toContain('class="closed__tel"')
+      expect(closed.indexOf('class="chip chip--wa"'), lang).toBeGreaterThan(
+        closed.indexOf('class="closed__tel"'),
+      )
+      expect(page('sample', paths.abroad(lang)), lang).not.toContain('<section class="closed"')
     }
-    const renderer = createRenderer(builds.abroadOff.dir)
-    const booking = renderer.booking(
-      {
-        mode: 'request_first',
-        requestFirstCause: 'none_free',
-        nextFree: null,
-        weeks: [],
-        booking: {
-          token: '',
-          values: {},
-          errors: [],
-          problem: null,
-          nearest: [],
-          earlierViewKey: null,
-        },
-        request: { token: '', values: {}, errors: [], problem: null },
-      },
-      'en',
-    )
-    expect(booking).not.toContain('write here')
   })
 
   it('R15: the office number is in international form on both languages’ pages', () => {

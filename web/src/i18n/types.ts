@@ -14,6 +14,9 @@ export interface DushanbeWords {
   heading: string
   lead: string
   button: string
+  /** (cr-11-T148) In place of the button while the form is off: the words before the office number,
+   *  where nothing above them says why to call (the home panel). */
+  ask: string
   map: string
   callLine: (place: string) => [before: string, after: string]
   sayName: string | null
@@ -41,6 +44,9 @@ export interface Dict {
    *  in the page's language: the home card's heading, and the sentence without its last mark: a
    *  full stop, or a colon where the number follows. */
   bookingOff: { heading: string; text: string }
+  /** (cr-11-T148; the same, C) While the form for patients abroad is off in the page's language: the
+   *  heading and the sentence in place of the form. */
+  abroadOff: { heading: string; text: string }
   /** (cr-11-T117; content/messages.md, "The first word of a message") Read by a screen reader
    *  before the message, never seen. */
   messageKind: Record<'information' | 'success' | 'warning' | 'error', string>
