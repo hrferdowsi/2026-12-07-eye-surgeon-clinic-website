@@ -303,7 +303,14 @@ describe('cr-8-T17b: a booking moves to another doctor at the same time (R68, BA
     }
     // A whole-office closure closes every doctor.
     const office = await onDoctor('16:45')
-    await s.post('/staff/closures/', { date: SATURDAY, span: 'hours', from: '16:45', to: '17:00' })
+    // (cr-11-T112, Q22) The visit to be moved stands inside: the question must be answered.
+    await s.post('/staff/closures/', {
+      date: SATURDAY,
+      span: 'hours',
+      from: '16:45',
+      to: '17:00',
+      stand: 'yes',
+    })
     expect(
       (await s.post(`/staff/bookings/${String(office)}/move/`, { doctor: String(second) }))
         .statusCode,
