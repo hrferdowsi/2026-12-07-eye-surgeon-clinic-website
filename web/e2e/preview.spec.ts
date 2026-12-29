@@ -189,7 +189,10 @@ test('preview: staff sign-in leads to the day, and each staff action to its next
 
   await page.locator('a[href^="/staff/bookings/new/"]').first().click()
   await expect(page).toHaveURL(/\/staff\/bookings\/new\//)
-  await page.locator('#n-name').fill(PEOPLE.fa.name)
+  // (cr-11-T50, Q1) the name in its two fields
+  const [first = '', ...last] = PEOPLE.fa.name.split(' ')
+  await page.locator('#n-first').fill(first)
+  await page.locator('#n-last').fill(last.join(' '))
   await page.locator('#n-tel').fill(PEOPLE.fa.tel)
   await page.locator('input[name="child"][value="no"]').check()
   await page.locator('#n-reason').selectOption({ index: 1 })

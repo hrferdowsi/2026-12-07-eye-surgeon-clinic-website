@@ -134,14 +134,17 @@ async function uneven(page: Page): Promise<string[]> {
         const [x, y] = [a && control(a), b && control(b)]
         if (!a || !b || !x || !y) continue
         const name = `${x.getAttribute('name') ?? ''}, ${y.getAttribute('name') ?? ''}`
-        if (Math.abs(top(x) - top(y)) > 1) out.push(`${name}: as served`)
+        // (cr-11-T48; staff.fa.html#rec-new, #edit) A phone in three parts has a label over each part,
+        // so it is drawn lower than the field beside it; an error still moves neither.
+        const parts = a.matches('.tel3') || b.matches('.tel3')
+        if (!parts && Math.abs(top(x) - top(y)) > 1) out.push(`${name}: as served`)
         const was = [top(x), top(y)] as const
         const error = document.createElement('p')
         error.className = 'error'
         error.textContent = 'error '.repeat(40)
         x.setAttribute('aria-invalid', 'true')
         a.append(error)
-        if (Math.abs(top(x) - top(y)) > 1) out.push(`${name}: with an error`)
+        if (!parts && Math.abs(top(x) - top(y)) > 1) out.push(`${name}: with an error`)
         if (Math.abs(top(x) - was[0]) > 1 || Math.abs(top(y) - was[1]) > 1)
           out.push(`${name}: moved by the error`)
         error.remove()

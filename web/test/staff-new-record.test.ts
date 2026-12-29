@@ -88,7 +88,7 @@ describe('cr-8-T15a criterion 1 (#new): the create form as staff.fa.html#new', (
       expect(input(html, 'last')).toContain('required')
       // Mobile or email: neither is required alone; the hint says one of the two.
       expect(input(html, 'tel')).not.toContain('required')
-      expect(input(html, 'tel')).toContain('aria-describedby="p-one"')
+      expect(input(html, 'tel')).toMatch(/aria-describedby="[^"]* p-one"/)
       expect(input(html, 'email')).toContain('aria-describedby="p-one"')
       const l = legends(html)
       const groups = [r.identity, r.contact, r.insurance].map((g) => `${g} ${r.optional}`)
@@ -120,13 +120,14 @@ describe('cr-8-T15a criterion 1 (#new): the create form as staff.fa.html#new', (
       expect(month).toContain(r.months[0])
     }
   })
-  it('at check-in the form posts to the booking and is filled from it (name split at the last space, phone)', () => {
+  it('at check-in the form posts to the booking and is filled from it (the names, the phone in its parts)', () => {
     for (const lang of LANGS) {
       const html = page(lang, 'record-new-desk')
       expect(main(html)).toMatch(/action="(\/en)?\/staff\/bookings\/\d+\/new-patient\/"/)
       expect(input(html, 'first')).toContain('value="سارا"')
       expect(input(html, 'last')).toContain('value="نادری"')
-      expect(input(html, 'tel')).toContain('value="+98 912')
+      expect(input(html, 'tel')).toContain('value="0912 000 0013"')
+      expect(input(html, 'tel_cc')).toContain('value="98"')
     }
   })
   it('sent back: the summary, each message beside its field, the values kept', () => {
@@ -140,38 +141,87 @@ describe('cr-8-T15a criterion 1 (#new): the create form as staff.fa.html#new', (
       expect(input(html, 'nid')).toContain('value="0012345670"')
       expect(input(html, 'birth_year')).toContain('value="1368"')
       expect(html).toContain('href="#p-birth"')
-      expect(html).toContain('href="#p-consent"')
+      expect(html).toContain('href="#p-landline_cc"')
     }
   })
 })
 
-describe('cr-8-T15a criterion 3: the consent tick is required and labelled with the agreement', () => {
-  it('a checkbox named consent, value on, required, not ticked in advance, inside its label', () => {
+describe('cr-11-T48, MK-59, DS-119: no agreement tick; one line on what is kept', () => {
+  it('no field named consent; the sentence directly above the buttons, with the notice as a link', () => {
     for (const lang of LANGS) {
       const r = dict(lang).record
+      for (const id of ['record-new', 'record-new-errors', 'record-similar'])
+        expect(page(lang, id), id).not.toContain('name="consent"')
       const html = main(page(lang, 'record-new'))
-      const m =
-        /<label class="choice choice--plain">(<input\b[^>]*name="consent"[^>]*>)<span>([^<]+)<\/span><\/label>/.exec(
-          html,
-        )
-      expect(m, lang).not.toBeNull()
-      const tick = m?.[1] ?? ''
-      expect(tick).toContain('type="checkbox"')
-      expect(tick).toContain('value="on"')
-      expect(tick).toContain('required')
-      expect(tick).not.toContain('checked')
-      expect(text(m?.[2] ?? '').trim()).toBe(r.consent)
-      // Directly before the button that creates the record.
-      expect(html.indexOf('name="consent"')).toBeLessThan(html.indexOf(`>${r.submit}</button>`))
+      const line = /<p class="small">([\s\S]*?)<\/p>\s*<div class="btn-row">/.exec(html)?.[1] ?? ''
+      const shown = lang === 'fa' ? 'drferdousi.com/privacy' : 'drferdousi.com/en/privacy'
+      expect(text(line).trim()).toBe(
+        lang === 'fa' ? `${r.kept[0]} ${shown} ${r.kept[1]}` : `${r.kept[0]} ${shown} .`,
+      )
+      expect(line).toContain(`href="${lang === 'fa' ? '' : '/en'}/privacy/"`)
+      expect(html.indexOf(line)).toBeLessThan(html.indexOf(`>${r.submit}</button>`))
     }
   })
-  it('left unticked, it is said beside it and the tick is marked invalid', () => {
+})
+
+describe('cr-11-T48, DS-100, DS-158, Q1, Q2: the names in two fields and the phones in three parts', () => {
+  const PHONES = ['tel', 'landline', 'em_tel'] as const
+  it('each phone posts its own four names, and each part has a label of its own', () => {
     for (const lang of LANGS) {
+      const html = main(page(lang, 'record-new'))
+      for (const f of PHONES) {
+        expect(html.match(new RegExp(`name="${f}_country"`, 'g')), f).toHaveLength(1)
+        for (const k of ['cc', 'was'])
+          expect(html.match(new RegExp(`name="${f}_${k}"`, 'g'))).toHaveLength(1)
+        for (const id of [`p-${f}`, `p-${f}_cc`, `p-${f}_country`]) {
+          expect(html.match(new RegExp(` id="${id}"`, 'g')), id).toHaveLength(1)
+          expect(html.match(new RegExp(` for="${id}"`, 'g')), id).toHaveLength(1)
+        }
+        // Nothing of the staff member's own is filled in by the browser.
+        expect(input(html, f)).toContain('autoComplete="off"')
+        // Every id a control is described by is on the page.
+        for (const id of (/aria-describedby="([^"]*)"/.exec(input(html, f))?.[1] ?? '').split(' '))
+          expect(html, id).toContain(` id="${id}"`)
+      }
+      expect(html).not.toContain('name="em_name"')
+      expect(input(html, 'em_first')).not.toBe('')
+      expect(input(html, 'em_last')).not.toBe('')
+      expect(page(lang, 'record-new')).toMatch(/<script[^>]*fields\.[0-9a-f]+\.js/)
+    }
+  })
+  it('the English spelling is behind a closed control on the Persian page, open when it is written; an English page shows it only then', () => {
+    const box = (lang: CoreLang, id: string) =>
+      /<details class="addname"[^>]*>/.exec(main(page(lang, id)))?.[0]
+    expect(box('fa', 'record-new')).not.toContain('open')
+    expect(box('en', 'record-new')).toBeUndefined()
+    for (const lang of LANGS) {
+      expect(box(lang, 'record-new-desk')).toContain('open')
+      expect(input(main(page(lang, 'record-new-desk')), 'first_en')).toContain('value="Sara"')
+    }
+  })
+  it('a refused part: the staff words beside it and in the summary, each link to a field on the page', () => {
+    for (const lang of LANGS) {
+      const { errors } = dict(lang).record
       const html = main(page(lang, 'record-new-errors'))
-      expect(input(html, 'consent')).toContain('aria-invalid="true"')
-      expect(input(html, 'consent')).toContain('aria-describedby="p-consent-e"')
-      expect(html).toContain(`id="p-consent-e"`)
-      expect(text(html)).toContain(dict(lang).record.errors.consent?.required ?? 'x')
+      const links = [...html.matchAll(/<li><a href="#([^"]+)">([^<]+)<\/a><\/li>/g)]
+      expect(links).toHaveLength(8)
+      for (const [, id = '', words = ''] of links) {
+        expect(html, id).toContain(` id="${id}"`)
+        expect(html.split(words).length - 1, words).toBeGreaterThan(1)
+      }
+      expect(input(html, 'landline_cc')).toContain('aria-describedby="p-landline_cc-e"')
+      expect(text(html)).toContain(errors.landline_cc?.mismatch)
+      expect(input(html, 'em_tel')).toContain('aria-invalid="true"')
+      expect(input(html, 'em_tel')).toContain('p-em_tel-e')
+      expect(html).toMatch(/<option value="AE"[^>]*selected/)
+      expect(text(html)).not.toContain('{phone}')
+    }
+  })
+  it('BA-126: opened with a name typed in the look-up, a new account is still the choice', () => {
+    for (const lang of LANGS) {
+      const html = main(page(lang, 'record-new-started'))
+      expect(input(html, 'first')).toContain('value="سارا"')
+      expect(html).toMatch(/<input type="radio" name="login"[^>]*checked=""[^>]*value="new"/)
     }
   })
 })
@@ -221,7 +271,17 @@ describe('cr-8-T15a criterion 2 (DS-62): the similar-patient page', () => {
       expect(inner).toContain(`<button class="btn btn--line" type="submit">${r.anyway}</button>`)
       expect(input(inner, 'anyway')).toContain('value="yes"')
       expect(input(inner, 'first')).toContain('type="hidden"')
-      expect(input(inner, 'consent')).toContain('value="on"')
+      // (cr-11-T48) The new fields go on with the rest.
+      for (const [k, v] of [
+        ['first_en', 'Maryam'],
+        ['tel_country', 'IR'],
+        ['tel_cc', '98'],
+        ['tel_was', 'IR'],
+        ['tel', '0912 000 0011'],
+        ['em_last', 'نمونه'],
+      ] as const)
+        expect(input(inner, k), k).toContain(`value="${v}"`)
+      expect(text(html)).toContain('+98 912 000 0011')
       expect(input(inner, 'csrf')).not.toBe('')
       expect(html.indexOf('</ol>')).toBeLessThan(html.indexOf(r.anyway))
     }

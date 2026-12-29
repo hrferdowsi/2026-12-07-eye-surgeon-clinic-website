@@ -1,21 +1,23 @@
 // (cr-8-T15a) Creating a patient record (S44, S45; R60, R61, R70; design-spec F12; DS-62;
 // mockups/staff.fa.html#new and #similar). The form: the three required fields first (first
 // name, last name, mobile or email), then identity, contact and address, insurance and referral,
-// each marked optional, then the account choice and the patient's agreement (a required tick,
-// NewPatientForm.consent; Art. 58). Dates are three fields (P16). The similar-patient page is a
+// each marked optional, then the account choice and, above the button, one line on what is kept
+// (cr-11-T48, MK-59, DS-119: no tick). Dates are three fields (P16). The similar-patient page is a
 // page, not a dialog: the warning, each similar record with what matched and "It is this patient:
 // open the record", and "It is someone else: create a new record" apart below, as the outlined
 // button, which sends the same fields again with `anyway=yes`. Focus goes to its heading.
 import {
-  parsePhone,
+  paths,
+  phoneReader,
+  phoneRules,
   portalPaths,
-  type FieldName,
   type PatientRowVM,
   type StaffNewPatientVM,
   type StaffSimilarVM,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
+import { formatPhoneWithCode } from '../../format.js'
 import { portalDict } from '../../i18n/portal.js'
 import { BackLink, PatientNo } from '../../components/portal-chrome.js'
 import {
@@ -48,23 +50,14 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
     messages: r.errors,
   }
   const b = vm.booking
-  // Prefilled from the booking at check-in (R70): the name split at the last space, and the
-  // phone, unless the form came back with its own values.
-  const sent = Object.keys(vm.form.values).length > 0
-  const words = sent || b === null ? [] : b.name.trim().split(/\s+/)
-  const fallback = (field: FieldName): string => {
-    if (sent || b === null) return ''
-    if (field === 'first') return words.length > 1 ? words.slice(0, -1).join(' ') : words.join('')
-    if (field === 'last') return words.length > 1 ? (words[words.length - 1] ?? '') : ''
-    if (field === 'tel') return s.phone(b.phone)
-    return ''
-  }
-  const login = sent ? val(f, 'login') : 'new'
-  const consentErr = invalid(f, 'consent')
+  // The server fills the form: from the booking at check-in (R70), or with what was typed in the
+  // look-up (BA-126). "A new account" is chosen until the form comes back with another choice.
+  const login = val(f, 'login', 'new')
+  const notice = paths.privacy(lang)
   const back = b === null ? portalPaths.staff.home(lang) : s.path('/staff/day/')
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
-      <div className="stack">
+      <div className="stack new-head">
         <BackLink href={back}>{b === null ? p.sections.home : p.sections.staffVisits}</BackLink>
         <h1>{r.heading}</h1>
       </div>
@@ -88,7 +81,7 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
         <input type="hidden" name="form_token" value={vm.form.token} />
         <Summary f={f} />
         <p className="hint">{r.lead}</p>
-        <RecordFields f={f} fallback={fallback} provinces={vm.provinces} insurers={vm.insurers} />
+        <RecordFields f={f} provinces={vm.provinces} insurers={vm.insurers} />
 
         <fieldset className="field group">
           <legend className="label group__legend">{r.account}</legend>
@@ -151,21 +144,13 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
           </div>
         </fieldset>
 
-        <div className="field">
-          <label className="choice choice--plain">
-            <input
-              type="checkbox"
-              name="consent"
-              id={fid(f, 'consent')}
-              value="on"
-              required
-              defaultChecked={val(f, 'consent') === 'on'}
-              {...consentErr}
-            />
-            <span>{r.consent}</span>
-          </label>
-          <FieldErr f={f} field="consent" />
-        </div>
+        <p className="small">
+          {r.kept[0]}{' '}
+          <a href={notice}>
+            <bdi dir="ltr">{`${new URL(s.config.site.url).host}${notice.replace(/\/$/, '')}`}</bdi>
+          </a>
+          {r.kept[1] === '' ? '.' : ` ${r.kept[1]}`}
+        </p>
         <div className="btn-row">
           <button className="btn" type="submit">
             {r.submit}
@@ -240,9 +225,20 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
       ? portalPaths.staff.newPatient(lang)
       : portalPaths.staff.newPatientAtDesk(lang, vm.bookingId)
   const tel = str('tel')
-  // An email is shown as typed; a phone number with its code (R20b), as typed until it reads as one.
-  const number = parsePhone(tel)
-  const contact = tel === '' ? str('email') : number === null ? s.digits(tel) : s.phone(number.e164)
+  // An email is shown as typed; a phone number with its code (R20b), read from its three parts as
+  // the server reads them.
+  const sent = (part: 'country' | 'cc' | 'was') => {
+    const v = str(`tel_${part}`)
+    return v === '' ? {} : { [part]: v }
+  }
+  const number = phoneReader(phoneRules(s.config))({
+    number: tel,
+    ...sent('country'),
+    ...sent('cc'),
+    ...sent('was'),
+  })
+  const contact =
+    tel === '' ? str('email') : number.ok ? formatPhoneWithCode(number) : s.digits(tel)
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
       <h1 tabIndex={-1} data-focus="heading">

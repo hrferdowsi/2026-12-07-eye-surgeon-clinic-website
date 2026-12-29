@@ -1,5 +1,5 @@
-// (cr-8-T15a) The new record and the similar patient in a browser, from the gallery: the record
-// is not sent while the agreement is unticked, and is sent once it is ticked (criterion 3); the
+// (cr-8-T15a) The new record and the similar patient in a browser, from the gallery: what
+// the form sends (cr-11-T48: no agreement, the phone in its parts); the
 // similar page puts focus on its heading and "create anyway" is reached by keyboard after the
 // list (DS-62). The page checks and 200% text run on these states in cr-8-staff-frame.spec.ts.
 import { expect, test } from '@playwright/test'
@@ -8,12 +8,12 @@ import { baseUrl } from './support/env.js'
 const gallery = (lang: 'fa' | 'en', id: string) =>
   `${baseUrl('sample')}${lang === 'fa' ? '' : '/en'}/_gallery/${id}/`
 
-test('cr-8-T15a criterion 3, bug cr-8-sit3-mobile-3: the form leaves checking to the server; the tick is sent only when ticked, and its refusal is in the page words', async ({
+test('cr-8-T15a, bug cr-8-sit3-mobile-3, cr-11-T48: the form leaves checking to the server; it sends the names and the phone in its parts and no agreement', async ({
   page,
 }) => {
-  const sent: string[] = []
+  const sent: URLSearchParams[] = []
   await page.route('**/staff/patients/new/', async (route) => {
-    sent.push(route.request().postData() ?? '')
+    sent.push(new URLSearchParams(route.request().postData() ?? ''))
     await route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>made</title>' })
   })
   await page.goto(gallery('en', 'record-new'))
@@ -21,34 +21,28 @@ test('cr-8-T15a criterion 3, bug cr-8-sit3-mobile-3: the form leaves checking to
   expect(
     await page.locator('form.new-record').evaluate((f) => (f as HTMLFormElement).noValidate),
   ).toBe(true)
-  await page.getByLabel('First name').fill('Sample')
-  await page.getByLabel('Last name').fill('Adult')
-  await page.getByLabel('Mobile number').fill('0912 000 0011')
-  const tick = page.getByRole('checkbox', {
-    name: 'The patient agrees to the office keeping these details in their record.',
+  await page.getByLabel('First name', { exact: true }).fill('Sample')
+  await page.getByLabel('Last name', { exact: true }).fill('Adult')
+  await page
+    .getByRole('group', { name: 'Mobile number' })
+    .getByLabel('Number', { exact: true })
+    .fill('0912 000 0011')
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  await Promise.all([
+    page.waitForURL('**/staff/patients/new/'),
+    page.getByRole('button', { name: 'Create the record' }).click(),
+  ])
+  expect(sent).toHaveLength(1)
+  expect(Object.fromEntries(sent[0] ?? [])).toMatchObject({
+    first: 'Sample',
+    last: 'Adult',
+    tel_country: 'IR',
+    tel_cc: '98',
+    tel: '0912 000 0011',
+    login: 'new',
   })
-  await expect(tick).not.toBeChecked()
-  await Promise.all([
-    page.waitForURL('**/staff/patients/new/'),
-    page.getByRole('button', { name: 'Create the record' }).click(),
-  ])
-  expect(sent.length).toBe(1)
-  expect(sent[0]).not.toContain('consent=on')
-  await page.goto(gallery('en', 'record-new'))
-  await page.getByLabel('First name').fill('Sample')
-  await page.getByLabel('Last name').fill('Adult')
-  await page.getByLabel('Mobile number').fill('0912 000 0011')
-  await tick.focus()
-  await page.keyboard.press('Space')
-  await expect(tick).toBeChecked()
-  await Promise.all([
-    page.waitForURL('**/staff/patients/new/'),
-    page.getByRole('button', { name: 'Create the record' }).click(),
-  ])
-  expect(sent.length).toBe(2)
-  expect(sent[1]).toContain('consent=on')
-  expect(sent[1]).toContain('login=new')
-  // The server's refusal of an unticked agreement, in the page's words, takes focus.
+  expect(sent[0]?.has('consent')).toBe(false)
+  // The server's refusal, in the page's words, takes focus.
   await page.goto(gallery('en', 'record-new-errors'))
   await expect(page.locator('.errsum')).toBeFocused()
 })
