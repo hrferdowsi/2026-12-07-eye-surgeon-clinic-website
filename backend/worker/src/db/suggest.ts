@@ -1,8 +1,14 @@
-// The look-up that suggests patients (cr-11-T77; openapi.yaml Q15; R106, BA-124). One D1 batch:
-// the guarded count of the login's limit, then the query, which answers only when the try was
-// counted. Nothing beyond PatientSuggestionVM leaves the database: of a phone, its last four
-// digits.
-import { SUGGEST, type LookupQuery } from '@clinic/shared/core'
+// The look-up that suggests (cr-11-T77, T79; openapi.yaml Q15; R106, BA-124). One D1 batch: the
+// guarded count of the login's limit, then the query, which answers only when the try was
+// counted. Nothing beyond PatientSuggestionVM and LoginSuggestionVM leaves the database: of a
+// phone, its last four digits; of a login, no email.
+import {
+  nameKey,
+  SUGGEST,
+  type ActRoleFilter,
+  type LoginSuggestionVM,
+  type LookupQuery,
+} from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 
 export interface SuggestRow {
@@ -88,8 +94,21 @@ function patientQuery(db: D1Database, ask: SuggestAsk): D1PreparedStatement {
     .bind(...values)
 }
 
-/** Q15: counts one look-up of `login` while its minute and its hour have room, and reads at most
- *  nine records in the same batch. Null: the limit is reached and nothing was read. */
+/** Counts one look-up of `login` while its minute and its hour have room. */
+function countStatement(db: D1Database, login: number, at: number): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO attempt (kind, subject, at) SELECT 'suggest', ?1, ?2
+       WHERE (SELECT count(*) FROM attempt WHERE kind = 'suggest' AND subject = ?1
+                AND at > ?2 - 60) < ?3
+         AND (SELECT count(*) FROM attempt WHERE kind = 'suggest' AND subject = ?1
+                AND at > ?2 - 3600) < ?4`,
+    )
+    .bind(String(login), at, SUGGEST.perMinute, SUGGEST.perHour)
+}
+
+/** Q15: counts one look-up of `login` and reads at most nine records in the same batch. Null: the
+ *  limit is reached and nothing was read. */
 export async function suggestedPatients(
   db: D1Database,
   login: number,
@@ -97,18 +116,202 @@ export async function suggestedPatients(
   ask: SuggestAsk,
 ): Promise<SuggestRow[] | null> {
   const [counted, found] = await db.batch<SuggestRow>([
-    db
-      .prepare(
-        `INSERT INTO attempt (kind, subject, at) SELECT 'suggest', ?1, ?2
-         WHERE (SELECT count(*) FROM attempt WHERE kind = 'suggest' AND subject = ?1
-                  AND at > ?2 - 60) < ?3
-           AND (SELECT count(*) FROM attempt WHERE kind = 'suggest' AND subject = ?1
-                  AND at > ?2 - 3600) < ?4`,
-      )
-      .bind(String(login), at, SUGGEST.perMinute, SUGGEST.perHour),
+    countStatement(db, login, at),
     patientQuery(db, ask),
   ])
   return counted?.meta.changes === 1 ? (found?.results ?? []) : null
+}
+
+// ---------- Logins (cr-11-T79) ----------
+
+export interface LoginAsk {
+  query: LookupQuery
+  /** As typed, for a staff sign-in that is a word. */
+  typed: string
+  /** Linking a record: patient logins only. */
+  patientsOnly: boolean
+  role: ActRoleFilter
+}
+
+interface LoginRow {
+  id: number
+  sign_in: string
+  role: LoginSuggestionVM['role']
+  title: LoginSuggestionVM['title']
+  status: 'active' | 'disabled'
+  name_fa: string
+  name_en: string
+  first_fa: string
+  last_fa: string
+  first_en: string
+  last_en: string
+  record_name: string
+  record_key: string
+  record_key_en: string
+}
+
+/** The logins that hold a name of their own (staff, and those the admin named): few, and their
+ *  names are kept as typed, so the loose name is made here. */
+const NAMED_MAX = 1000
+
+function loginQuery(
+  db: D1Database,
+  ask: LoginAsk,
+  where: (bind: Bind) => string,
+  limit: number,
+  counted: boolean,
+): D1PreparedStatement {
+  const values: D1Value[] = []
+  const bind: Bind = (value) => `?${String(values.push(value))}`
+  const conditions = [
+    ...(counted ? ['changes() = 1'] : []),
+    // A login emptied by a deletion (db/erase.ts) names nobody.
+    "l.sign_in NOT LIKE 'erased-%'",
+    ...(ask.patientsOnly ? ["l.role = 'patient'"] : []),
+  ]
+  if (ask.role === 'doctor' || ask.role === 'optometrist') {
+    const is = ask.role === 'optometrist' ? 'IS' : 'IS NOT'
+    conditions.push("l.role = 'doctor'", `d.title ${is} 'optometrist'`)
+  } else if (ask.role !== '') conditions.push(`l.role = ${bind(ask.role)}`)
+  conditions.push(`(${where(bind)})`)
+  const first =
+    ask.query.kind === 'name'
+      ? `coalesce(instr(p.name_key, ${bind(ask.query.key)}) = 1 OR instr(p.name_key_en, ${bind(ask.query.key)}) = 1, 0) DESC,`
+      : ''
+  return db
+    .prepare(
+      `SELECT l.id, l.sign_in, l.role, d.title, l.status, l.name_fa, l.name_en, l.first_fa,
+         l.last_fa, l.first_en, l.last_en,
+         coalesce(trim(p.first_name || ' ' || p.last_name), '') AS record_name,
+         coalesce(p.name_key, '') AS record_key, coalesce(p.name_key_en, '') AS record_key_en
+       FROM login l
+         LEFT JOIN doctor d ON d.login_id = l.id
+         LEFT JOIN login_patient me ON me.login_id = l.id AND me.relationship = 'self'
+         LEFT JOIN patient p ON p.id = me.patient_id AND p.deleted_at IS NULL
+           AND p.merged_into IS NULL
+       WHERE ${conditions.join(' AND ')}
+       ORDER BY ${first} l.id DESC LIMIT ${String(limit)}`,
+    )
+    .bind(...values)
+}
+
+/** By name (the own record's), whole email, or the start of a sign-in number. */
+function loginWays(ask: LoginAsk, bind: Bind): string {
+  const q = ask.query
+  if (q.kind === 'email') return `l.email = ${bind(q.email)}`
+  if (q.kind === 'digits') {
+    return q.numberStart === null ? '0' : beginsWith('l.sign_in', q.numberStart, bind)
+  }
+  const key = bind(q.key)
+  return `instr(p.name_key, ${key}) > 0 OR instr(p.name_key_en, ${key}) > 0
+    OR l.sign_in = ${bind(ask.typed.toLowerCase())}`
+}
+
+const ownNames = (r: LoginRow) => [
+  r.name_fa,
+  r.name_en,
+  `${r.first_fa}${r.last_fa}`,
+  `${r.first_en}${r.last_en}`,
+]
+
+function loginStatements(
+  db: D1Database,
+  ask: LoginAsk,
+  limit: number,
+  counted: boolean,
+): D1PreparedStatement[] {
+  const direct = loginQuery(db, ask, (bind) => loginWays(ask, bind), limit, counted)
+  if (ask.query.kind !== 'name') return [direct]
+  const named = "(l.name_fa || l.name_en || l.last_fa || l.last_en) <> ''"
+  return [direct, loginQuery(db, ask, () => named, NAMED_MAX, counted)]
+}
+
+/** The two reads as one list: names that begin with the typed letters first, then newest. */
+function loginHits(
+  query: LookupQuery,
+  results: readonly (readonly LoginRow[])[],
+  lang: 'fa' | 'en',
+  limit: number,
+): LoginSuggestionVM[] {
+  const [direct = [], named = []] = results
+  const key = query.kind === 'name' ? query.key : ''
+  const keys = (r: LoginRow) => [r.record_key, r.record_key_en, ...ownNames(r).map(nameKey)]
+  const found = new Map(direct.map((r) => [r.id, r]))
+  for (const r of named) if (ownNames(r).some((n) => nameKey(n).includes(key))) found.set(r.id, r)
+  const begins = (r: LoginRow) => (key !== '' && keys(r).some((k) => k.startsWith(key)) ? 1 : 0)
+  return [...found.values()]
+    .sort((a, b) => begins(b) - begins(a) || b.id - a.id)
+    .slice(0, limit)
+    .map((r) => {
+      const own =
+        lang === 'fa'
+          ? r.name_fa || `${r.first_fa} ${r.last_fa}`.trim()
+          : r.name_en || `${r.first_en} ${r.last_en}`.trim()
+      return {
+        id: r.id,
+        name: own || r.record_name || r.sign_in,
+        role: r.role,
+        title: r.title,
+        signIn: r.sign_in,
+        disabled: r.status === 'disabled',
+      }
+    })
+}
+
+/** One patient login as the pick field shows it, or null. */
+export async function loginChoice(
+  db: D1Database,
+  id: number,
+  lang: 'fa' | 'en',
+): Promise<LoginSuggestionVM | null> {
+  const ask: LoginAsk = {
+    query: { kind: 'email', email: '' },
+    typed: '',
+    patientsOnly: true,
+    role: '',
+  }
+  const statement = loginQuery(db, ask, (bind) => `l.id = ${bind(id)}`, 1, false)
+  const { results } = await statement.all<LoginRow>()
+  return loginHits(ask.query, [results], lang, 1)[0] ?? null
+}
+
+/** Q15 for logins, on the same count as the patients'. Null: the limit is reached. */
+export async function suggestedLogins(
+  db: D1Database,
+  login: number,
+  at: number,
+  ask: LoginAsk,
+  lang: 'fa' | 'en',
+): Promise<LoginSuggestionVM[] | null> {
+  const limit = SUGGEST.max + 1
+  const [counted, ...found] = await db.batch<LoginRow>([
+    countStatement(db, login, at),
+    ...loginStatements(db, ask, limit, true),
+  ])
+  if (counted?.meta.changes !== 1) return null
+  return loginHits(
+    ask.query,
+    found.map((f) => f.results),
+    lang,
+    limit,
+  )
+}
+
+/** The same rows for a form's Search button (Q16), which has the plain searches' limit: the caller
+ *  takes it first. */
+export async function foundLoginChoices(
+  db: D1Database,
+  ask: LoginAsk,
+  lang: 'fa' | 'en',
+  limit: number,
+): Promise<LoginSuggestionVM[]> {
+  const found = await db.batch<LoginRow>(loginStatements(db, ask, limit, false))
+  return loginHits(
+    ask.query,
+    found.map((f) => f.results),
+    lang,
+    limit,
+  )
 }
 
 /** The line that says a login reached the look-up's limit: at most one a minute, and nothing that

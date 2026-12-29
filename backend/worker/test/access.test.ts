@@ -187,6 +187,19 @@ const CASES: Case[] = [
     setup: () => Promise.resolve('/staff/suggest/patients/'),
     body: { q: 'sample', place: 'find' },
   },
+  // (cr-11-T79, Q15) Logins: linking for the desk, acting for the admin.
+  {
+    action: 'links.edit',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/suggest/logins/'),
+    body: { q: 'sample' },
+  },
+  {
+    action: 'admin.act',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/suggest/users/'),
+    body: { q: 'sample' },
+  },
   // (openapi 1.11.0, cr-8-sit3-accessibility-3) The Patients page.
   { action: 'patients.search', method: 'GET', setup: () => Promise.resolve('/staff/find/') },
   {
