@@ -582,3 +582,61 @@ export function firstSignInAgreementStatement(
     )
     .bind(loginId, at)
 }
+
+/** What a booking is matched by (Q23): its phone, its name in either script, the typed number. */
+export interface MatchSought {
+  booking: number
+  phone: string | null
+  name: string | null
+  nameEn: string | null
+  hint: string | null
+}
+
+export interface MatchHit {
+  booking: number
+  id: number
+  number: string
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+  birth_date: string | null
+  verified: number
+  possible_duplicate: number
+  archived_at: number | null
+  m_number: number
+  m_tel: number
+  m_name: number
+}
+
+const SOUGHT = (key: string) => `json_extract(value, '$.${key}')`
+
+/** (cr-11-T109, R70a) Every record that agrees with one of these bookings on something, in one
+ *  statement whatever their number: each branch is an indexed equality (CROSS JOIN keeps the
+ *  bookings on the outside). Merged and deleted (so also sealed) records are never read. A null
+ *  matches nothing. */
+export function matchHits(db: D1Database, sought: readonly MatchSought[]): Promise<MatchHit[]> {
+  // D1 takes at most five terms in a compound SELECT: the two scripts of a name are one IN.
+  const branch = (how: number, on: string) =>
+    `SELECT s.booking, p.id, ${String(how)} AS how FROM s CROSS JOIN patient p ON ${on}`
+  return all<MatchHit>(
+    db,
+    `WITH s AS (SELECT ${SOUGHT('booking')} AS booking, ${SOUGHT('phone')} AS phone,
+         ${SOUGHT('name')} AS name, ${SOUGHT('nameEn')} AS name_en, ${SOUGHT('hint')} AS hint
+       FROM json_each(?1)),
+     hit AS (
+       ${branch(2, 'p.mobile = s.phone')}
+       UNION ALL ${branch(2, 'p.landline = s.phone')}
+       UNION ALL ${branch(3, 'p.name_key IN (s.name, s.name_en)')}
+       UNION ALL ${branch(3, 'p.name_key_en IN (s.name, s.name_en)')}
+       UNION ALL SELECT s.booking, n.patient_id, 1 FROM s
+         CROSS JOIN issued_number n ON n.number = s.hint)
+     SELECT hit.booking, p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.first_name_en,
+       p.last_name_en, p.birth_date, p.verified, p.possible_duplicate, p.archived_at,
+       max(hit.how = 1) AS m_number, max(hit.how = 2) AS m_tel, max(hit.how = 3) AS m_name
+     FROM hit CROSS JOIN patient p ON p.id = hit.id
+     WHERE p.merged_into IS NULL AND p.deleted_at IS NULL
+     GROUP BY hit.booking, p.id`,
+    JSON.stringify(sought),
+  )
+}
