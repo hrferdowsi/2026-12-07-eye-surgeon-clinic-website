@@ -680,7 +680,7 @@ export function BookingPage({
         <span>{dict(lang).home.officePhone}</span> <Phone ctx={ctx} />
         <LanguagesLine ctx={ctx} />
       </p>
-      {/* data-offer: what forms.js takes away when a send is refused because booking went off */}
+      {/* data-offer: what tail.css takes away when a send is refused because booking went off */}
       <ol className="steps" aria-label={t.steps} data-offer="">
         {t.stepLabels.map((label, i) => (
           <li key={label} aria-current={i === 0 ? 'step' : undefined} data-step-label={i + 1}>

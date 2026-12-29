@@ -248,7 +248,7 @@ export function RequestFormPage({
   return (
     <>
       <h1 id="request-h">{t.heading}</h1>
-      {/* data-offer: what forms.js takes away when a send is refused because requests went off */}
+      {/* data-offer: what tail.css takes away when a send is refused because requests went off */}
       <p className="lead" data-offer="">{`${t.lead} ${config.booking.request_promise[lang]}`}</p>
       <p className="ways">
         {book ? (

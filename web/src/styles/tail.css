@@ -1012,6 +1012,11 @@ html:has(.menu[open]) {
 .ways > .ways__line > a {
   display: inline;
 }
+/* (BA-159) A form sent after its service went off comes back into the page it was sent from: what
+   offers the service around the form goes. The answer has no times and nothing to send. */
+main:has([data-closed]) :is([data-offer], .known, .next-free, .who:not(fieldset), .or) {
+  display: none;
+}
 /* The warning takes the focus as the page opens: its ring stays clear of the heading. */
 .refused {
   margin-block-start: 16px;
