@@ -22,6 +22,7 @@ import {
   type StaffFindVM,
   type StaffRequestsVM,
   type StaffWeekVM,
+  type SwitchesVM,
 } from '@clinic/shared/core'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -100,6 +101,7 @@ import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient
 import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { StaffHoursPage } from './pages/staff/hours.js'
+import { withSwitches } from './components/service.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -162,10 +164,12 @@ export function createRendererFrom({
       footer?: FooterPlace
       /** (DS-31) The menu's item for this page. */
       current?: string
+      /** (cr-11-T160, Q20) What is on in this language, for the footer and the page. */
+      switches?: SwitchesVM | undefined
     },
     body: (ctx: PageContext) => ReactElement,
   ): string {
-    const ctx = ctxOf(lang)
+    const ctx = withSwitches(ctxOf(lang), opts.switches)
     return renderDocument({
       lang,
       title: `${opts.title} | ${config.doctor.name[lang]}`,
@@ -202,7 +206,12 @@ export function createRendererFrom({
       )
     return page(
       lang,
-      { title: errorHeading(vm, lang), pageType: null, languages: keyAlternates(paths.home) },
+      {
+        title: errorHeading(vm, lang),
+        pageType: null,
+        languages: keyAlternates(paths.home),
+        switches: vm.switches,
+      },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
   }
@@ -553,6 +562,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: dict(lang).forms.booking.title,
           pageType: 'booking',
           languages: keyAlternates(paths.booking),
@@ -565,6 +575,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: ticketTitle(vm, lang),
           pageType: 'booking',
           languages: keyAlternates((l) => paths.bookingDone(l, vm.viewKey)),
@@ -578,6 +589,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           // The call request exists in Persian and English only (R43; routes, cr-2-T9).
           title:
             vm.kind === 'call'
@@ -604,6 +616,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title:
             vm.kind === 'call'
               ? coreDict(coreLang(lang)).forms.requestDone.heading
@@ -618,6 +631,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: dict(lang).forms.check.title,
           pageType: 'check',
           languages: keyAlternates(paths.check),
