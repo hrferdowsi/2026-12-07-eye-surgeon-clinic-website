@@ -39,6 +39,7 @@ import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic
 import type { StaffPagesRenderer, WebRenderer } from '../renderer-core.js'
 import type { AnyStaffChrome, WithChrome } from '../pages/staff/view.js'
 import { adminStates2 } from './admin-2.js'
+import { messageStates } from './messages.js'
 import { portalChrome } from './portal.js'
 import { ADMIN_CARDS, homeCards } from './home.js'
 import { fixtureWeeks } from './weeks.js'
@@ -1805,161 +1806,18 @@ function noteStates(
           counts: { messages: 1, talk: 2, care: 0 },
         }),
     },
-    {
-      id: 'staff-messages',
-      label: 'cr-8-T35, S55, DS-76: new replies from patients and messages from colleagues',
-      render: (r) =>
-        r.staffPortal.messages({
-          chrome: chromeOf('assistant'),
-          staff: [dr, opt, admin],
-          form: empty,
-          patientReplies: [
-            {
-              id: 332,
-              at: '2026-12-10T04:45:00Z',
-              author: {
-                login: { id: 41, patient: true, name: `${patient.first} ${patient.last}` },
-                actingAdmin: null,
-              },
-              fromPatient: true,
-              mine: false,
-              isQuestion: false,
-              answered: true,
-              text: fa ? 'بله، دوشنبه می‌آورم.' : 'Yes, I will bring them on Monday.',
-              edited: false,
-              withdrawn: false,
-              patient,
-            },
-            {
-              id: 333,
-              at: '2026-12-09T18:10:00Z',
-              author: {
-                login: { id: 42, patient: true, name: fa ? 'رضا نمونه' : 'Reza Sample' },
-                actingAdmin: null,
-              },
-              fromPatient: true,
-              mine: false,
-              isQuestion: false,
-              answered: false,
-              text: fa
-                ? 'نتیجهٔ آزمایش را روز ویزیت همراه بیاورم؟'
-                : 'Should I bring the test result on the day of the visit?',
-              edited: false,
-              withdrawn: false,
-              patient: {
-                id: 43,
-                number: '10482',
-                first: fa ? 'رضا' : 'Reza',
-                last: fa ? 'نمونه' : 'Sample',
-              },
-            },
-          ],
-          threads: [
-            { ...thread[1], patient },
-            {
-              id: 341,
-              threadId: 24,
-              at: '2026-12-08T06:35:00Z',
-              author: by(admin),
-              to: null,
-              patient: null,
-              text: fa
-                ? 'چهارشنبه ۲۵ آذر مطب بسته است.'
-                : 'The office is closed on Wednesday 16 December.',
-              edited: false,
-              withdrawn: false,
-              unread: false,
-              can: msgNone,
-            },
-          ],
-        }),
-    },
-    {
-      id: 'staff-messages-empty',
-      label: 'cr-8-T35, S55: no new message',
-      render: (r) =>
-        r.staffPortal.messages({
-          chrome: chromeOf('assistant'),
-          staff: [dr, opt, admin],
-          form: empty,
-          patientReplies: [],
-          threads: [],
-        }),
-    },
-    {
-      id: 'staff-messages-refused',
-      label: 'cr-8-T35, S55: a new message without addressee or text',
-      render: (r) =>
-        r.staffPortal.messages({
-          chrome: chromeOf('assistant'),
-          staff: [dr, opt, admin],
-          form: formOf({
-            errors: [
-              { field: 'to', code: 'required' },
-              { field: 'text', code: 'required' },
-            ],
-          }),
-          patientReplies: [],
-          threads: [],
-        }),
-    },
-    {
-      id: 'staff-thread',
-      label: 'cr-8-T35, BA-69: one thread with its reply box',
-      render: (r) =>
-        r.staffPortal.thread({
-          chrome: chromeOf('assistant'),
-          form: empty,
-          messages: thread.map((m) => ({ ...m, patient })),
-        }),
-    },
-    {
-      id: 'staff-thread-edit-refused',
-      label: 'bug cr-8-sit10-functional-3 (1.18.0): an edit of a staff message left blank (422)',
-      render: (r) =>
-        r.staffPortal.thread({
-          chrome: chromeOf('assistant'),
-          form: formOf({
-            values: { edit: '321', text: '' },
-            errors: [{ field: 'text', code: 'required' }],
-          }),
-          messages: thread.map((m) => ({ ...m, patient })),
-        }),
-    },
-    {
-      id: 'staff-thread-sent',
-      label: 'bug cr-8-sit10-accessibility-2: a new message opens its conversation',
-      render: (r) =>
-        r.staffPortal.thread({
-          chrome: { ...chromeOf('assistant'), notice: 'sent' },
-          form: empty,
-          messages: thread.map((m) => ({ ...m, patient })),
-        }),
-    },
-    {
-      id: 'staff-thread-refused',
-      label: 'cr-8-T35: a reply without text',
-      render: (r) =>
-        r.staffPortal.thread({
-          chrome: chromeOf('assistant'),
-          form: formOf({ errors: [{ field: 'text', code: 'required' }] }),
-          messages: thread.map((m) => ({ ...m, patient })),
-        }),
-    },
-    {
-      id: 'staff-thread-refused-typed',
-      label:
-        'cr-9-T4, bug cr-8-accessibility-p1-5 (1.20.0): a refused reply is the thread again, the text kept beside its error',
-      render: (r) =>
-        r.staffPortal.thread({
-          chrome: chromeOf('assistant'),
-          form: formOf({
-            values: { thread: '1', text: 'REPLY-KEPT ' + 'ب'.repeat(40) },
-            errors: [{ field: 'text', code: 'too_long' }],
-          }),
-          messages: thread.map((m) => ({ ...m, patient })),
-        }),
-    },
+    // (cr-11-T47) the messages pages
+    ...messageStates({
+      lang,
+      chromeOf: (who) => portalStaffChromeOf(lang, who)(),
+      patient,
+      dr,
+      opt,
+      admin,
+      sec,
+      thread,
+      formOf,
+    }),
     // (cr-8-T36, S53, S54, S58; DS-77, DS-85) the visits with their money, the pathway, and the
     // check-ups due
     ...moneyStates(config, lang, vm, by, dr, sec, admin, patient, formOf),
