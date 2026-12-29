@@ -201,8 +201,8 @@ test('BA-124: one letter or three digits suggest nothing; a name in either scrip
   const desk = await assistant()
   // Not newPatient(): the server stores these letters in their Persian form.
   const made = await desk.post('/staff/patients/new/', {
-    first: 'أمينة',
-    last: `الطائي ${suffix}`,
+    first: 'أم\u064aنة',
+    last: `الطائ\u064a ${suffix}`,
     first_en: 'Amina',
     last_en: `Altaei ${latin}`,
     tel,
