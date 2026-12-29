@@ -10,6 +10,7 @@ import { LanguagesLine, languagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
+import { serviceOn } from '../components/service.js'
 import { BookByPhone, bookingOff, CallTheOffice, secondAction } from '../components/cant-find.js'
 import {
   cityLine,
@@ -314,7 +315,7 @@ function Abroad({ ctx, follow }: { ctx: PageContext; follow: boolean }): ReactEl
         <div className="abroad">
           <div className="stack">
             <h2 id="h-abroad">{t.abroadHeading}</h2>
-            <p className="lead">{ctx.config.abroad.form_on ? t.abroadLead : t.abroadLeadNoForm}</p>
+            <p className="lead">{serviceOn(ctx, 'abroad') ? t.abroadLead : t.abroadLeadNoForm}</p>
             <LanguagesLine ctx={ctx} as="p" />
           </div>
           <a className="btn" href={paths.abroad(lang)}>

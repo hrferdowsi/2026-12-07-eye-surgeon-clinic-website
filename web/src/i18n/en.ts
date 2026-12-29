@@ -12,6 +12,7 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     callOnly: 'Call the office.',
     optometrist:
       'The optometrist has no free time at the moment. Call the office or request a call.',
+    optometristOnly: 'The optometrist has no free time at the moment. Call the office.',
     call: 'Call the office:',
     hours: 'Office hours:',
     go: 'Request a call',
@@ -19,6 +20,15 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
   bookingOff: {
     heading: 'Book your visit by phone',
     text: 'You cannot book online here at the moment. To book a visit, call the office',
+    existing: ['Already have a booking? See it or cancel it in ', '"Check a booking"', '.'],
+    refused:
+      'This visit was not booked, because you can no longer book online here. To book, call the office:',
+  },
+  abroadOff: {
+    heading: 'Call the office',
+    text: 'The question form is not on this page at the moment. Please call the office.',
+    refused:
+      'Your question was not sent, because you can no longer send one from this page. Call the office:',
   },
   messageKind: {
     information: 'Information:',
@@ -42,6 +52,7 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     heading: 'Seeing Dr Ferdousi in Dushanbe, Tajikistan',
     lead: 'Dr Ferdousi also sees patients in Dushanbe.',
     button: 'Ask the office when he is in Dushanbe',
+    ask: 'To find out when he is next in Dushanbe, call the office:',
     map: 'Map (Google Maps)',
     callLine: (place) => [
       `If you phone ${place} directly (`,
@@ -96,8 +107,7 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     // (cr-4-T14, MK-27) message 9 as revised in cr-4.
     abroadLead:
       'Send the office your question. Visits are in Tehran, and Dr Ferdousi also sees patients in Dushanbe.',
-    abroadLeadNoForm:
-      'Visits and operations are in Tehran. Dates on these pages are Gregorian; times are Tehran time (UTC+3:30).',
+    abroadLeadNoForm: 'Visits are in Tehran, and Dr Ferdousi also sees patients in Dushanbe.',
     abroadButton: 'Patients from abroad',
   },
   maps: {

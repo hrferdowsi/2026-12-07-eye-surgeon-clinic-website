@@ -218,6 +218,10 @@ export interface ConversationVM {
   mine: boolean
   at: Instant
   unread: boolean
+  /** (1.27.7) The patient a colleagues' thread is about, when the reader may open that record, else
+   *  null; `lang`: the language of the patient's account, on a patient's row. */
+  about?: PersonRef | null
+  lang?: CoreLang | null
 }
 export interface ConversationListVM {
   list: 'all' | 'colleagues' | 'patients'
@@ -226,6 +230,8 @@ export interface ConversationListVM {
   unread: { colleagues: number; patients: number }
   /** Path of the next 50, or null. */
   earlier: string | null
+  /** (1.27.7) For "today", "yesterday" and the time on each row. */
+  today?: TehranDate
 }
 /** StaffMessagesVM: gains `conversations: ConversationListVM`; `patientReplies`, `threads` retired.
  *  StaffThreadVM: gains `conversations` and

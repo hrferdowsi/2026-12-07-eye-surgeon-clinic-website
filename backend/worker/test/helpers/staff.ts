@@ -9,6 +9,7 @@ import {
   type StaffBookingFormVM,
   type StaffCloseVM,
   type StaffDaysVM,
+  type StaffHoursVM,
   type StaffOpenVM,
   type StaffConfirmVM,
   type StaffDayVM,
@@ -155,6 +156,7 @@ interface StaffVmOf {
   'staff.confirm': StaffConfirmVM
   'staff.edit': StaffEditVM
   'staff.days': StaffDaysVM
+  'staff.hours': StaffHoursVM
   'staff.closeDay': StaffCloseVM
   'staff.openDay': StaffOpenVM
   'staff.week': StaffWeekVM

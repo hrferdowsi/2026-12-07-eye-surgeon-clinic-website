@@ -13,6 +13,7 @@ import { digits, formatPhone, hoursLine, mapLink, telHref } from '../format.js'
 import { dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import { places } from '../i18n/places.js'
+import { serviceOn } from './service.js'
 import { footerLinks, type PageContext } from './context.js'
 import { Icon } from './icons.js'
 
@@ -176,7 +177,10 @@ export function Footer({
                 <Icon name="plane" />
                 <span>
                   {`${t.footer.outside.question} `}
-                  <a href={paths.abroad(lang)}>{t.footer.outside.link}</a>
+                  {/* (MK-101) names the form only while it is there; else the page */}
+                  <a href={paths.abroad(lang)}>
+                    {serviceOn(ctx, 'abroad') ? t.footer.outside.link : t.home.abroadButton}
+                  </a>
                 </span>
               </li>
             </ul>

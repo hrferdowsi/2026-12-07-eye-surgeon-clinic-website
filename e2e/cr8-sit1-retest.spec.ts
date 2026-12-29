@@ -14,7 +14,7 @@ import {
   word,
 } from './cr8-support.js'
 import { fillName } from './names.js'
-import { openTimes, openVisitMenu, visitRow } from './visits-list.js'
+import { openTimes, openVisitMenu, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa', viewport: { width: 360, height: 740 } })
 test.beforeEach(async ({ page }) => {
@@ -54,8 +54,9 @@ test('cr-8-sit1-accessibility-2: a refused staff form opens with focus on its er
   await staffDay(page, b.date)
   await openTimes(page)
   await page.getByRole('link', { name: 'ثبت نوبت تلفنی' }).first().click()
-  await page.getByLabel('نام و نام خانوادگی بیمار').fill(`Sample ${word()}`)
-  await page.getByLabel('شمارهٔ تماس').fill('12')
+  await fillName(page, `Sample ${word()}`)
+  await page.locator('#n-tel').fill('12')
+  await page.locator('#n-reason').selectOption({ index: 1 })
   await page.getByRole('group', { name: 'این نوبت برای کودک است؟' }).getByLabel('خیر').check()
   await page.getByRole('button', { name: /ثبت نوبت/ }).click()
   await expect(page.getByRole('alert')).toBeFocused()
@@ -69,7 +70,7 @@ for (const width of [320, 360]) {
     const b = await guestBooking()
     await staffDay(page, b.date)
     await enlarge(page)
-    await expect(page.getByRole('listitem').filter({ hasText: b.name })).toBeVisible()
+    await expect(visitRow(page, b.name)).toBeVisible()
     expect(await sideways(page)).toBe(0)
   })
 

@@ -28,6 +28,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -309,32 +310,21 @@ describe('cr-8-T19, DS-68: which record is this booking?', () => {
   })
 })
 
-describe('cr-8-T19: the doctors’ hours (staff.fa.html#hours)', () => {
-  it('a table with a header row; doctor 1 read-only; another doctor’s form posts its weekdays and slot length', () => {
+describe('cr-8-T19, cr-11-T145: the doctors’ hours (staff.fa.html#hours)', () => {
+  it('a table with a header row; doctor 1 has no control (R20a); each other row leads to its page', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'doctors'))
       expect(html).toContain('<table class="tbl">')
       expect(html).toContain('<th scope="col">')
-      expect(text(html)).toContain(dict(lang).visit.fixed)
       expect(text(html)).toContain(dict(lang).visit.noHours)
-      expect(html).not.toContain(`action="${portalPaths.staff.hours(lang, 1)}"`)
-      const form = new RegExp(
-        `<form class="form hours"[^>]*action="${portalPaths.staff.hours(lang, 3)}" method="post"`,
-      )
-      expect(html).toMatch(form)
-      for (const n of ['sat_opens', 'sat_closes', 'fri_opens', 'fri_closes', 'slot_minutes'])
-        expect(html).toContain(`name="${n}"`)
+      expect(html).not.toContain(portalPaths.staff.hours(lang, 1))
+      for (const id of [2, 3]) expect(html).toContain(`href="${portalPaths.staff.hours(lang, id)}"`)
+      expect(/<main[\s\S]*<\/main>/.exec(html)?.[0] ?? html).not.toContain('name="slot_minutes"')
       // The hours section and its tab are current.
       expect(html).toMatch(
         new RegExp(`href="${portalPaths.staff.doctors(lang)}" aria-current="page"`),
       )
     }
-  })
-  it('a refused form: its summary first, taking focus; the form open', () => {
-    const html = body(page('en', 'doctors-invalid'))
-    expect(html).toMatch(/<div class="errsum" role="alert" tabindex="-1" data-focus="summary">/)
-    expect(text(html)).toContain(staffEn.visit.hoursErrors.slot_minutes)
-    expect(html).toMatch(/<details class="more" id="h-3" open="">/)
   })
 })
 

@@ -153,14 +153,14 @@ test('bug cr-8-sit10-accessibility-2: after a payment or a next step the place i
   }
 })
 
-test('bug cr-8-sit10-accessibility-2: a new message opens its conversation with focus on the h1', async ({
+test('bug cr-8-sit10-accessibility-2: a new message opens its conversation with focus on its heading', async ({
   page,
 }) => {
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'staff-thread-sent'))
-    await expect(page.locator('main h1')).toBeFocused()
+    await expect(page.locator('#th-h')).toBeFocused()
     await page.goto(gallery(lang, 'staff-thread'))
-    await expect(page.locator('main h1')).not.toBeFocused()
+    await expect(page.locator('#th-h')).not.toBeFocused()
   }
 })
 

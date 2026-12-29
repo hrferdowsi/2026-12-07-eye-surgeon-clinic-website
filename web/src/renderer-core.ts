@@ -80,6 +80,7 @@ import { AdminActPage, AdminProfilePage } from './pages/admin/act.js'
 import { AdminNewUserPage, AdminUsersPage } from './pages/admin/admin.js'
 import { ProfilePage } from './pages/account/profile.js'
 import { StaffHomePage } from './pages/staff/home.js'
+import { hoursDict } from './i18n/hours.js'
 import { homeDict } from './i18n/home.js'
 import {
   AdminAuditPage,
@@ -98,6 +99,7 @@ import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
+import { StaffHoursPage } from './pages/staff/hours.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -226,6 +228,8 @@ export function createRendererFrom({
     chrome: AnyStaffChrome,
     title: (t: StaffDict) => string,
     page: (ctx: StaffCtx) => ReactElement,
+    // (cr-11-T48) `combo` where the page has a look-up, `fields` where it has names and phones.
+    more: readonly ('combo' | 'fields')[] = [],
   ): string => {
     const portal = isPortalChrome(chrome) ? chrome : null
     const lang: CoreLang = portal?.lang ?? 'fa'
@@ -242,7 +246,7 @@ export function createRendererFrom({
       css: data.css.portal ?? data.css.staff,
       font: asset(fontFor(lang).name),
       formsScript: asset('forms.js'),
-      scripts: [asset('session.js')].filter((x) => x !== ''),
+      scripts: [asset('session.js'), ...more.map((n) => asset(`${n}.js`))].filter((x) => x !== ''),
       noindex: true,
       bodyClass: 'staff portal',
       children: body,
@@ -423,6 +427,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => d.record.heading,
           () => createElement(StaffNewPatientPage, { vm }),
+          ['fields'],
         ),
       similar: (vm) =>
         staffDoc(
@@ -436,6 +441,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => d.rec.title,
           (ctx) => createElement(StaffRecordPage, { vm, ctx }),
+          vm.body.section === 'details' && vm.body.canEdit ? ['fields'] : [],
         ),
       // (cr-8-T35) every earlier version of a note or message
       versions: (vm) =>
@@ -630,7 +636,15 @@ export function createRendererFrom({
       openDay: later('openDay'),
       unlink: later('unlink'),
       move: later('move'),
-      hours: later('hours'),
+      hours: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => {
+            const h = hoursDict(vm.chrome.lang)
+            return vm.own ? h.own : h.of(vm.doctor.name)
+          },
+          () => createElement(StaffHoursPage, { vm }),
+        ),
       signIn: (vm) =>
         staffPage(
           t.signIn.heading,
@@ -653,6 +667,7 @@ export function createRendererFrom({
           // every state; the cr-7 chrome keeps "Find a booking".
           (d) => (isPortalChrome(vm.chrome) ? d.patients.heading : d.find.heading),
           (ctx) => createElement(StaffFindPage, { ctx, vm }),
+          ['combo'],
         ),
       requests: (vm) =>
         staffDoc(
@@ -665,6 +680,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => (vm.requestId === null ? d.bookingForm.heading : d.bookingForm.headingRequest),
           (ctx) => createElement(StaffBookingFormPage, { ctx, vm }),
+          ['combo', 'fields'],
         ),
       confirm: (vm) =>
         staffDoc(
@@ -677,6 +693,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => (vm.target.kind === 'booking' ? d.edit.booking : d.edit.request),
           (ctx) => createElement(StaffEditPage, { ctx, vm }),
+          ['fields'],
         ),
       closures: (vm) =>
         staffDoc(

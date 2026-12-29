@@ -222,6 +222,7 @@ const WORDS = {
   fa: {
     prefix: '',
     home: 'خانه',
+    openRecord: 'پروندهٔ باز',
     visits: 'نوبت‌های ',
     details: 'مشخصات ',
     change: 'درخواست تغییر مشخصات ',
@@ -261,6 +262,7 @@ const WORDS = {
   en: {
     prefix: '/en',
     home: 'Home',
+    openRecord: 'Open record',
     visits: 'Visits: ',
     details: 'Details: ',
     change: 'Ask to change the details: ',
@@ -487,7 +489,7 @@ for (const [lang, w] of Object.entries(WORDS)) {
         await add.click()
         await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/$`))
         // The home names whose record is open beside its heading (DS-114).
-        await expect(page.getByRole('main')).toContainText(last)
+        await expect(page.getByRole('main')).toContainText(new RegExp(`${w.openRecord}: .*${last}`))
         await expect(page.getByRole('navigation', { name: w.people })).toContainText(w.unverified)
         await sound(page, 'the new record’s home')
         await desk.close()

@@ -25,7 +25,6 @@ test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
 })
 
-const LABEL = 'Search by name, phone or patient number'
 const faWord = () => {
   const letters = 'بپتثجچخدذرزسشصضطظعغفقلمنوه'
   return Array.from({ length: 8 }, () =>
@@ -43,13 +42,13 @@ async function open(page: Page, user = SEEDED.assistant) {
 async function search(page: Page, term: string, archived = false) {
   handBackSearches()
   await page.goto('/en/staff/find/')
-  await page.getByRole('searchbox', { name: LABEL }).fill(term)
-  await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
+  await page.locator('#f-q').fill(term)
+  await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page).toHaveURL(/\/en\/staff\/find\/$/)
   if (!archived) return
   handBackSearches()
   await page.getByLabel('Include archived records').check()
-  await page.getByRole('main').getByRole('button', { name: 'Find', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
 }
 
 const found = (page: Page, text: string) =>
@@ -162,10 +161,9 @@ test('BA-53, BA-54, cr-8-sit2-functional-1: a surname stored with ی is found ty
   await expect(found(page, stem)).toHaveCount(1)
 
   await page.goto('/en/staff/patients/new/')
-  await page.getByLabel('First name').fill('عل\u064a')
-  await page.getByLabel('Last name').fill(`${stem}ائی`)
-  await page.getByLabel('Mobile number', { exact: true }).fill(mobile())
-  await page.getByLabel(/The patient agrees/).check()
+  await page.getByLabel('First name', { exact: true }).fill('عل\u064a')
+  await page.getByLabel('Last name', { exact: true }).fill(`${stem}ائی`)
+  await page.locator('#p-tel').fill(mobile())
   await page.getByRole('button', { name: 'Create the record' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: /similar details already exists/ }),

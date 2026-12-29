@@ -155,6 +155,13 @@ export function rowVM(p: PatientRow, matched: Matched[] = []): PatientRowVM {
   }
 }
 
+/** (cr-11-T69, R105) A row of the similar-patient and link pages: the record's email too, `''`
+ *  for none. For those two staff pages only; no other row carries it. */
+export const withEmail = (row: PatientRowVM, p: PatientRow): PatientRowVM => ({
+  ...row,
+  email: p.email ?? '',
+})
+
 /** (cr-11-T78, Q17) A row found by a plain search: the last four digits of the phone only; the
  *  whole number is read on the record, where opening is recorded. */
 export function searchRowVM(p: PatientRow): PatientRowVM {
@@ -232,8 +239,13 @@ export function detailsVM(p: PatientRow): RecordDetailsVM {
 }
 
 /** R61: the records like these fields, each with what matched; archived ones are marked by
- *  rowVM. Empty values match nothing. */
-export async function similarTo(db: D1Database, f: PatientFields): Promise<PatientRowVM[]> {
+ *  rowVM. Empty values match nothing. `emails` adds each record's, for the staff's page only: the
+ *  public sign-up asks the same question. */
+export async function similarTo(
+  db: D1Database,
+  f: PatientFields,
+  emails = false,
+): Promise<PatientRowVM[]> {
   const rows = await similarPatients(db, {
     mobile: f.mobile,
     landline: f.landline,
@@ -251,6 +263,7 @@ export async function similarTo(db: D1Database, f: PatientFields): Promise<Patie
     if (r.m_nid === 1) matched.push('nid')
     if (r.m_passport === 1) matched.push('passport')
     if (r.m_name === 1) matched.push('name')
-    return rowVM(r, matched)
+    const row = rowVM(r, matched)
+    return emails ? withEmail(row, r) : row
   })
 }

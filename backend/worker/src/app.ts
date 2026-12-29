@@ -45,6 +45,7 @@ import { consoleSink, errorFields, logger, threshold, type Log, type Sink } from
 import { silentNotify, type Notify } from './http/notify.js'
 import { registerRequests } from './http/request.js'
 import { registerSignUp } from './http/sign-up.js'
+import { registerSwitches } from './http/switches.js'
 import {
   answer,
   contentSecurityPolicy,
@@ -62,6 +63,13 @@ import {
   type PageRenderer,
 } from './http/routes.js'
 import { isStaffPath, registerStaff } from './http/staff.js'
+import {
+  isStatePath,
+  portalWithSwitches,
+  stateAssets,
+  switchMemory,
+  withSwitches,
+} from './state.js'
 
 export interface WorkerDeps {
   renderer: PageRenderer
@@ -81,8 +89,14 @@ export interface WorkerDeps {
   extend?: (routes: RouteTable) => void
 }
 
+/** What the Worker uses of the runtime's ExecutionContext. */
+export interface Running {
+  waitUntil(promise: Promise<unknown>): void
+}
+
 export interface Worker {
-  fetch: (request: Request, env: Env) => Promise<Response>
+  /** `running` is the runtime's ExecutionContext. */
+  fetch: (request: Request, env: Env, running?: Running) => Promise<Response>
   /** The Cron Trigger (wrangler.toml, 00:00 Tehran): the R37 clean-up in one batch. */
   scheduled: (controller: unknown, env: Env) => Promise<void>
 }
@@ -113,6 +127,12 @@ export function createWorker(deps: WorkerDeps): Worker {
   const notify = deps.notify ?? silentNotify
   const sink = deps.sink ?? consoleSink
   const routes = new RouteTable()
+  // (cr-11-T110, Q20) The online services as the public pages show them, and the renderers that put
+  // them on the pages that only point to a form.
+  const memory = switchMemory()
+  const pages = withSwitches(deps.renderer, memory.last)
+  const portalPagesShown =
+    deps.portal === undefined ? null : portalWithSwitches(deps.portal, memory.last)
   routes.get('/healthz', async ({ ctx }) => {
     const ok = await readable(ctx.db)
     return answer(ok ? 200 : 503, ok ? 'ok' : 'unavailable', {
@@ -125,6 +145,7 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerAccount(routes)
   registerSignUp(routes)
   registerStaff(routes)
+  registerSwitches(routes)
   registerPreferences(routes)
   registerRoot(routes, deps.manifest.homes, deps.manifest.publicDir)
   deps.extend?.(routes)
@@ -160,6 +181,7 @@ export function createWorker(deps: WorkerDeps): Worker {
     production: boolean,
     clock: Clock,
     seen: { session: PortalSession | null; now: number },
+    running: Running | undefined,
   ): Promise<{ response: Response; route: string }> {
     const url = new URL(request.url)
     const path = pathOf(url.pathname)
@@ -170,13 +192,38 @@ export function createWorker(deps: WorkerDeps): Worker {
     }
     // Rule 4: a path whose percent-encoding is malformed; it may be a staff path, so noindex.
     const decoded = decodedPathOf(path)
+    // (cr-11-T110, Q20) The files of the other states answer 404 from outside, every method, before
+    // any redirect.
+    if (isStatePath(decoded ?? path)) {
+      return { response: errorPage(pages, lang, 404), route: 'not-found' }
+    }
     if (decoded === null) {
-      const response = errorPage(deps.renderer, lang, 400, { 'x-robots-tag': 'noindex' })
+      const response = errorPage(pages, lang, 400, { 'x-robots-tag': 'noindex' })
       return { response, route: 'not-found' }
     }
     const method = request.method
     const match: Match | null = routes.find(method, decoded)
     const route = match?.pattern ?? 'not-found'
+    // (cr-11-T110) A public page, built or drawn, shows the state of the online services: read here,
+    // before anything is drawn. Files, /healthz and the signed-in portal do not ask.
+    const publicPage =
+      (match !== null || decoded.endsWith('/')) &&
+      !decoded.startsWith('/assets/') &&
+      route !== '/healthz' &&
+      (!isPortalPath(decoded) || isOpenPortalPath(decoded))
+    if (publicPage) {
+      await memory.read(
+        env.DB,
+        clock.now(),
+        (err) => {
+          log.error({ err: errorFields(err) }, 'switches.unreadable')
+        },
+        running &&
+          ((read) => {
+            running.waitUntil(read)
+          }),
+      )
+    }
     // Rule 2.
     const target = movedTarget(path) ?? slashTarget(path)
     if (target !== null) return { response: answer(308, null, { location: target }), route }
@@ -195,7 +242,7 @@ export function createWorker(deps: WorkerDeps): Worker {
       const takes = routes.takes(decoded)
       if (takes.length > 0 && !(takes as readonly string[]).includes(method)) {
         const allow = portalAllowOf(takes)
-        return { response: errorPage(deps.renderer, plang, 405, { allow }), route }
+        return { response: errorPage(pages, plang, 405, { allow }), route }
       }
     }
     // P6, P11 step 1: every portal path but sign-in and sign-up needs a live session, whether or
@@ -229,7 +276,7 @@ export function createWorker(deps: WorkerDeps): Worker {
     // P10, P11 step 2: Origin on every portal POST (sign-in and sign-up: when the route exists).
     const originChecked = session !== null || (portal && match !== null)
     if (method === 'POST' && originChecked && !sameOrigin(request)) {
-      return { response: errorPage(deps.renderer, plang, 403), route }
+      return { response: errorPage(pages, plang, 403), route }
     }
 
     // P11 step 3: content type and size; the portal's limit is 65 536 bytes (P3).
@@ -238,7 +285,7 @@ export function createWorker(deps: WorkerDeps): Worker {
       const read = await readForm(request, portal ? LIMITS.portalBodyBytes : LIMITS.bodyBytes)
       if (read.kind === 'refused') {
         log.info({ status: read.status }, 'refused')
-        return { response: errorPage(deps.renderer, lang, read.status), route }
+        return { response: errorPage(pages, lang, read.status), route }
       }
       body = read.body
     }
@@ -246,7 +293,7 @@ export function createWorker(deps: WorkerDeps): Worker {
     if (session !== null) {
       // P11 step 4: the session's CSRF value.
       if (method === 'POST' && !sameText(one(body, 'csrf'), session.csrf)) {
-        return { response: errorPage(deps.renderer, plang, 403), route }
+        return { response: errorPage(pages, plang, 403), route }
       }
       // P7, step 5: a one-time password was used; only the password page and sign-out remain.
       if (session.mustChange && !passesMustChange(decoded)) {
@@ -257,22 +304,23 @@ export function createWorker(deps: WorkerDeps): Worker {
       // P13: while acting, every /staff/admin/ path is refused with 403, GET included (the
       // acted-as user is never an admin).
       if (session.actingAs !== null && areaOf(decoded) === 'admin') {
-        return { response: errorPage(deps.renderer, plang, 403), route }
+        return { response: errorPage(pages, plang, 403), route }
       }
       const area = inArea(session.role, areaOf(decoded))
       if (!area || (match !== null && !allows(session.role, access))) {
         const response = reading
           ? seeOther(homeOf(session.role, plang))
-          : errorPage(deps.renderer, plang, 403)
+          : errorPage(pages, plang, 403)
         return { response, route }
       }
     }
 
     if (match === null) {
       if (reading) {
-        const served = await env.ASSETS.fetch(request)
+        const files = isPortalPath(decoded) ? env.ASSETS : stateAssets(env.ASSETS, memory.last())
+        const served = await files.fetch(request)
         if (served.status === 404) {
-          return { response: errorPage(deps.renderer, lang, 404), route: 'not-found' }
+          return { response: errorPage(pages, lang, 404), route: 'not-found' }
         }
         return { response: servedFile(served, decoded), route: '/*' }
       }
@@ -280,10 +328,10 @@ export function createWorker(deps: WorkerDeps): Worker {
       const methods = routes.methodsOf(decoded)
       const head = await env.ASSETS.fetch(new Request(url, { method: 'HEAD' }))
       if (methods.includes('GET') || head.status < 400) {
-        const response = errorPage(deps.renderer, lang, 405, { allow: allowOf(methods) })
+        const response = errorPage(pages, lang, 405, { allow: allowOf(methods) })
         return { response, route: 'not-found' }
       }
-      return { response: errorPage(deps.renderer, lang, 404), route: 'not-found' }
+      return { response: errorPage(pages, lang, 404), route: 'not-found' }
     }
 
     const devHeader = env.DEV_CLIENT_HEADER?.trim().toLowerCase() ?? ''
@@ -293,13 +341,13 @@ export function createWorker(deps: WorkerDeps): Worker {
       request,
       db: env.DB,
       config: deps.config,
-      renderer: deps.renderer,
+      renderer: pages,
       notify,
       log,
       now,
       production,
       staffKey: env.STAFF_PASSWORD_KEY,
-      portal: deps.portal ?? null,
+      portal: portalPagesShown,
       session,
       client: async () =>
         clientSubject(
@@ -313,7 +361,7 @@ export function createWorker(deps: WorkerDeps): Worker {
           : typeof cf?.country === 'string'
             ? cf.country
             : null,
-      assets: env.ASSETS,
+      assets: stateAssets(env.ASSETS, memory.last()),
       phone: async (e164) => phoneSubject(await clientKey(env, production), e164),
       signInSubjects: async (user) => {
         const key = await clientKey(env, production)
@@ -329,7 +377,7 @@ export function createWorker(deps: WorkerDeps): Worker {
   }
 
   return {
-    async fetch(request, env) {
+    async fetch(request, env, running) {
       const started = startMs()
       requests += 1
       const log = logger(sink, threshold(env.LOG_LEVEL), `req-${String(requests)}`)
@@ -345,7 +393,7 @@ export function createWorker(deps: WorkerDeps): Worker {
         }
         const clock = deps.clock ?? clockFromEnv(env.FAKE_NOW, production)
         const seen: { session: PortalSession | null; now: number } = { session: null, now: 0 }
-        ;({ response, route } = await dispatch(request, env, log, production, clock, seen))
+        ;({ response, route } = await dispatch(request, env, log, production, clock, seen, running))
         // (cr-8-sit4-accessibility-1, DS-59, R58; contract 1.13.0) A 403 or 404 answered to a
         // signed-in session on a staff, portal or password path keeps the portal chrome, acting
         // banner included. Every such answer is the error page, so it is drawn again with chrome.
@@ -363,12 +411,12 @@ export function createWorker(deps: WorkerDeps): Worker {
             seen.session,
             chromeLang,
           )
-          response = errorPage(deps.renderer, chromeLang, status, {}, chrome)
+          response = errorPage(pages, chromeLang, status, {}, chrome)
         }
       } catch (err) {
         // Rule 15: the error page; the fault is logged, never sent.
         log.error({ err: errorFields(err) }, 'fault')
-        response = errorPage(deps.renderer, langOf(pathOf(new URL(request.url).pathname)), 500)
+        response = errorPage(pages, langOf(pathOf(new URL(request.url).pathname)), 500)
       }
       response = withCommonHeaders(response, policy, production)
       // Rule 9 and P2: every staff and portal answer, redirects and error pages included, by the

@@ -181,9 +181,13 @@ test('criterion 7: staff enter a phone booking, and a patient then sees that tim
 
   await signIn(page, product)
   await page.goto(`${product.url}${paths.staff.newBooking(date, time)}`)
-  await page.locator('#n-name').fill(PEOPLE.other.name)
+  // (cr-11-T50, Q1) the name in its two fields
+  const [first = '', ...last] = PEOPLE.other.name.split(' ')
+  await page.locator('#n-first').fill(first)
+  await page.locator('#n-last').fill(last.join(' '))
   await page.locator('#n-tel').fill(PEOPLE.other.tel)
   await page.locator('input[name="child"][value="no"]').check()
+  await page.locator('#n-reason').selectOption({ index: 1 })
   await page.locator('main form button[type="submit"]').click()
   await expect(page).toHaveURL(new RegExp(`/staff/day/(${date}/)?$`))
   await page.goto(`${product.url}${paths.staff.day(date)}`)

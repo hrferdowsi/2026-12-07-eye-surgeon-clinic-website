@@ -1,16 +1,20 @@
 // (cr-8-T35) The Messages section, one thread and the counts on the record's section names
-// (S55, DS-73, DS-74, DS-76; R75, R76; BA-69; openapi 1.16.0 StaffRecordVM.counts; staff.fa.html
-// #messages), from the gallery states, in Persian and English.
+// (S55, DS-73, DS-74, DS-76; R75, R76; BA-69; openapi 1.16.0 StaffRecordVM.counts); (cr-11-T47)
+// as a messaging app (DS-117, DS-118; BA-109, R102; staff.*.html#messages, #thread), from the
+// gallery states, in Persian and English.
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { brotliCompressSync } from 'node:zlib'
 import { portalPaths, type CoreLang } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { messagesDict } from '../src/i18n/messages.js'
 import { notesDict } from '../src/i18n/notes.js'
+import { patientDict } from '../src/i18n/patient.js'
 import { portalDict } from '../src/i18n/portal.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -25,6 +29,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -45,56 +50,89 @@ const digit = (lang: CoreLang, n: number) =>
   new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en').format(n)
 const count = (lang: CoreLang, n: number) =>
   `<span class="count">${digit(lang, n)}<span class="vh"> ${portalDict(lang).countHidden}</span></span>`
-const section = (html: string, id: string) =>
-  new RegExp(`<section class="stack" aria-labelledby="${id}">[\\s\\S]*?</section>`).exec(
-    html,
-  )?.[0] ?? ''
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;|\u00a0/g, ' ')
+    .replace(/&#x27;/g, "'")
+/** The rows of the list, each as its link. */
+const rows = (html: string) => html.match(/<a class="conv[\s\S]*?<\/a>/g) ?? []
+const bubbles = (html: string) => html.match(/<li class="bubble[\s\S]*?<\/li>/g) ?? []
 
-describe('cr-8-T35, S55, DS-76: the Messages section', () => {
-  it('two lists, each with a count that matches its unread items, the header’s hidden word on each', () => {
+describe('cr-11-T47, DS-117, BA-109: the list of conversations', () => {
+  it('colleagues and patients in one list, latest first, each named with its kind and its last message', () => {
     for (const lang of LANGS) {
-      const w = notesDict(lang)
+      const w = messagesDict(lang)
       const m = main(page(lang, 'staff-messages'))
-      expect(m).toContain(`<h1>${w.inbox.title}</h1>`)
-      const pt = section(m, 'm-pt')
-      expect(pt).toContain(`<h2 id="m-pt">${w.inbox.patients}${count(lang, 2)}</h2>`)
-      expect(pt.match(/<li class="entry"/g)?.length).toBe(2)
-      const st = section(m, 'm-st')
-      expect(st).toContain(`<h2 id="m-st">${w.inbox.colleagues}${count(lang, 1)}</h2>`)
-      expect(st.match(/tag tag--new/g)?.length).toBe(1)
-    }
-  })
-  it('a reply links to the patient’s conversation; a message to its thread and its record, or says it has no patient', () => {
-    for (const lang of LANGS) {
-      const w = notesDict(lang)
-      const m = main(page(lang, 'staff-messages'))
-      expect(m).toMatch(/href="(\/en)?\/staff\/patients\/\d+\/talk\/"/)
-      expect(m).toContain(`href="${portalPaths.staff.thread(lang, 21)}"`)
-      expect(m).toMatch(/href="(\/en)?\/staff\/patients\/\d+\/messages\/"/)
-      expect(m).toContain(w.inbox.noPatient)
-      // The section is marked as the open one in the header.
+      expect(m).toContain(`<h1>${notesDict(lang).inbox.title}</h1>`)
+      const all = rows(m)
+      expect(all).toHaveLength(6)
+      const at = all.map((r) => /dateTime="([^"]+)"/i.exec(r)?.[1] ?? '')
+      expect(at).toEqual([...at].sort().reverse())
+      expect(all.map((r) => text(r).includes(`${w.patient} ·`))).toEqual([
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+      ])
+      expect(text(all[2] ?? '')).toContain(`${w.colleague} ·`)
+      expect(all[0]).toContain(`href="${portalPaths.staff.patientThread(lang, 11)}#last"`)
+      expect(all[2]).toContain(`href="${portalPaths.staff.thread(lang, 21)}#last"`)
       expect(page(lang, 'staff-messages')).toMatch(
         new RegExp(`href="${portalPaths.staff.messages(lang)}" aria-current="page"`),
       )
     }
   })
-  it('empty: the words under each heading, no count', () => {
+  it('DS-117: an unread one says so in words, not only by its dot; a withdrawn last message has no text', () => {
+    for (const lang of LANGS) {
+      const all = rows(main(page(lang, 'staff-messages')))
+      const unread = `<span class="vh">${messagesDict(lang).unread}</span>`
+      expect(all.map((r) => r.includes(unread))).toEqual([true, true, true, false, false, false])
+      expect(text(all[4] ?? '')).toContain(notesDict(lang).withdrawn)
+      expect(text(all[3] ?? '')).toContain(notesDict(lang).messages.all)
+    }
+  })
+  it('BA-109: the filter names the list it shows, with a count of the unread of each kind', () => {
+    for (const lang of LANGS) {
+      const w = messagesDict(lang)
+      for (const [id, chosen] of [
+        ['staff-messages', w.all],
+        ['staff-messages-patients', w.patients],
+        ['staff-messages-colleagues', w.colleagues],
+      ] as const) {
+        const nav = /<nav class="msgs__filter"[\s\S]*?<\/nav>/.exec(page(lang, id))?.[0] ?? ''
+        expect(nav).toContain(`aria-label="${w.filter}"`)
+        expect(nav.match(/aria-current/g)).toHaveLength(1)
+        expect(nav).toContain(`aria-current="true">${chosen}`)
+        expect(nav).toContain(`${w.patients}${count(lang, 2)}`)
+        expect(nav).toContain(`${w.colleagues}${count(lang, 1)}`)
+        expect(nav).toContain(`href="${portalPaths.staff.messageList(lang, 'patients')}"`)
+      }
+      expect(main(page(lang, 'staff-messages-colleagues'))).toContain(
+        `<a href="${portalPaths.staff.messageList(lang, 'colleagues')}before/1765184400-50/">`,
+      )
+    }
+  })
+  it('S55: empty: one sentence in the list’s place, no count in the filter', () => {
     for (const lang of LANGS) {
       const m = main(page(lang, 'staff-messages-empty'))
-      expect(m.split(notesDict(lang).inbox.none).length - 1).toBe(2)
+      expect(m).toContain(`<p class="soft">${messagesDict(lang).none}</p>`)
       expect(m).not.toContain('class="count"')
+      expect(rows(m)).toHaveLength(0)
     }
   })
   it('a new message about no patient: its box has the who-sees line, joined by aria-describedby; refused, the form is open with its summary', () => {
     for (const lang of LANGS) {
       const w = notesDict(lang)
       const ok = main(page(lang, 'staff-messages'))
-      expect(ok).toMatch(/<details class="more">/)
+      expect(ok).toMatch(/<details class="more msgs-new">/)
       expect(ok).toContain(`<p class="sees" id="nm-sees">`)
       expect(ok).toMatch(/<textarea[^>]*aria-describedby="nm-sees nm-c"/)
       expect(ok).not.toContain('name="patient"')
       const bad = main(page(lang, 'staff-messages-refused'))
-      expect(bad).toMatch(/<details class="more" open="">/)
+      expect(bad).toMatch(/<details class="more msgs-new" open="">/)
       expect(bad).toContain('data-focus="summary"')
       expect(bad).toContain('href="#nm-to"')
       expect(bad).toContain(w.to.required)
@@ -102,28 +140,102 @@ describe('cr-8-T35, S55, DS-76: the Messages section', () => {
   })
 })
 
-describe('cr-8-T35, BA-69: one thread', () => {
-  it('its messages with author, addressee, time, marks and controls only as allowed; the reply goes to the thread', () => {
+describe('cr-11-T47, DS-118, BA-69: one conversation', () => {
+  it('with a colleague: who, about whom, the open row marked, the messages under their day, a menu only as allowed', () => {
     for (const lang of LANGS) {
-      const w = notesDict(lang)
       const m = main(page(lang, 'staff-thread'))
-      expect(m).toContain(`<h1 tabindex="-1">${w.inbox.thread}</h1>`)
-      expect(m.match(/<li class="entry/g)?.length).toBe(2)
+      const name = testConfig('sample').doctor.name[lang]
+      expect(m).toContain(`<h2 id="th-h" tabindex="-1"><bdi>${name}</bdi></h2>`)
+      expect(m).toMatch(/href="(\/en)?\/staff\/patients\/11\/messages\/"/)
+      const open = rows(m).filter((r) => r.includes('aria-current="true"'))
+      expect(open).toHaveLength(1)
+      expect(open[0]).toContain(`${portalPaths.staff.thread(lang, 21)}#last`)
+      const b = bubbles(m)
+      expect(b).toHaveLength(2)
+      expect(b[0]).toContain('bubble--mine')
+      expect(b[1]).toContain('id="last"')
+      expect(m.match(/<h3 class="dayhead">/g)).toHaveLength(1)
+      expect(m.match(/<details class="vmenu/g)).toHaveLength(1)
+      expect(m).toContain(`aria-label="${messagesDict(lang).menu}"`)
       expect(m).toContain(`action="${portalPaths.staff.message(lang, 321, 'edit')}"`)
       expect(m).not.toContain(`action="${portalPaths.staff.message(lang, 322, 'edit')}"`)
-      expect(m).toContain('<input type="hidden" name="thread" value="21"/>')
-      expect(m).not.toContain('name="patient"')
-      expect(m).toContain(w.inbox.threadSees)
-      expect(m).toMatch(/<textarea[^>]*aria-describedby="th-sees th-c"/)
-      expect(m).toContain(`href="${portalPaths.staff.messages(lang)}"`)
+      expect(m).toContain(
+        `<a class="back" href="${portalPaths.staff.messages(lang)}" aria-label="${messagesDict(lang).back}">`,
+      )
     }
   })
-  it('refused: the summary takes focus and the error is beside the box', () => {
+  it('MK-43, DS-73: the reply goes to the conversation and says who reads it: the colleague, all staff, or the patient', () => {
     for (const lang of LANGS) {
-      const m = main(page(lang, 'staff-thread-refused'))
-      expect(m).toContain('data-focus="summary"')
-      expect(m).toMatch(/aria-describedby="th-sees th-c th-text-e"/)
+      const w = messagesDict(lang)
+      const m = main(page(lang, 'staff-thread'))
+      expect(m).toContain('<input type="hidden" name="thread" value="21"/>')
+      expect(m).not.toContain('name="patient"')
+      expect(m).toMatch(/<textarea[^>]*aria-describedby="th-sees th-c"/)
+      const sees = (id: string) =>
+        text(/<p class="sees" id="th-sees">[\s\S]*?<\/p>/.exec(page(lang, id))?.[0] ?? '')
+      const name = testConfig('sample').doctor.name[lang]
+      expect(sees('staff-thread')).toBe(w.seesColleague(name))
+      expect(sees('staff-thread-all')).toBe(w.seesAll)
+      expect(sees('staff-patient-thread')).toBe(w.seesPatient)
+      // the admin reads two others' conversation: both are named
+      expect(sees('staff-thread-admin')).toContain(name)
     }
+  })
+  it('R75, MK-40: a withdrawn message stays, struck through, with the word and no menu', () => {
+    for (const lang of LANGS) {
+      const [first = ''] = bubbles(main(page(lang, 'staff-thread-withdrawn')))
+      expect(first).toContain('bubble--gone')
+      expect(first).toContain('<s>')
+      expect(first).toContain(notesDict(lang).withdrawn)
+      expect(first).not.toContain('<details')
+    }
+  })
+  it('R102: with a patient: the question marked, the office at one side, the safety line and the way back to this page', () => {
+    for (const lang of LANGS) {
+      const m = main(page(lang, 'staff-patient-thread'))
+      const b = bubbles(m)
+      expect(b.map((x) => x.includes('bubble--mine'))).toEqual([true, false, true, true, false])
+      expect(b.map((x) => x.includes('bubble--ask'))).toEqual([false, false, true, false, false])
+      expect(m).toContain(notesDict(lang).talk.waiting)
+      expect(m.match(/<details class="vmenu/g)).toHaveLength(1)
+      expect(m).toContain(`action="${portalPaths.staff.talk(lang, 903, 'edit')}"`)
+      expect(m).toContain('<input type="hidden" name="from" value="messages"/>')
+      expect(m).toContain(`action="${portalPaths.staff.section(lang, 11, 'talk')}"`)
+      expect(m).toContain(patientDict(lang).safety)
+      expect(m).toMatch(/<p class="safety">[\s\S]*?href="tel:/)
+      expect(main(page(lang, 'staff-thread'))).not.toContain('class="safety"')
+      expect(main(page(lang, 'staff-patient-thread-earlier'))).toMatch(/talk\/before\/901\//)
+    }
+  })
+  it('the year stands beside a day only when it is not the newest message’s', () => {
+    const days = (lang: CoreLang) =>
+      (page(lang, 'staff-thread-long').match(/<h3 class="dayhead">[^<]+/g) ?? []).map((x) =>
+        x.slice(x.indexOf('>') + 1),
+      )
+    expect(days('en')[0]).toBe('20 December 2025')
+    expect(days('en').at(-1)).toBe('5 December')
+    expect(days('fa')[0]).toBe('۲۹ آذر ۱۴۰۴')
+    expect(days('fa').at(-1)).toBe('۱۴ آذر')
+  })
+  it('refused: the summary takes focus and the error is beside the box', () => {
+    for (const lang of LANGS)
+      for (const id of ['staff-thread-refused', 'staff-patient-thread-refused']) {
+        const m = main(page(lang, id))
+        expect(m).toContain('data-focus="summary"')
+        expect(m).toMatch(/aria-describedby="th-sees th-c th-text-e"/)
+      }
+  })
+  it('without a list from the server the conversation is still whole', () => {
+    for (const lang of LANGS) {
+      const m = main(page(lang, 'staff-thread-alone'))
+      expect(bubbles(m)).toHaveLength(2)
+      expect(m).toContain('id="th-text"')
+    }
+  })
+  it('standards 13h: every messages page is within 28 kB with its styles, compressed', () => {
+    for (const [id, html] of pages)
+      if (/\/staff-(messages|thread|patient-thread)/.test(id))
+        expect(brotliCompressSync(html).length, id).toBeLessThanOrEqual(28_000)
   })
 })
 

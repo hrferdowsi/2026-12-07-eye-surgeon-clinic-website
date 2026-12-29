@@ -4,7 +4,7 @@
 // writes it. Every portal route names its access (http/routes.ts); a route without one is refused
 // here and fails access.test.ts. A policy other than `yes` or `no` allows the route and leaves the
 // record-level rule to SQL in the handler (P9, D35): nothing is read before this check.
-import type { CoreLang, Cr11Action, PortalAction, Role } from '@clinic/shared/core'
+import type { CoreLang, Cr11Action, Cr11Action2, PortalAction, Role } from '@clinic/shared/core'
 import { portalPaths } from '@clinic/shared/core'
 
 /** `own`: the session's own login or self record; `linked`: records linked to the login (R65);
@@ -24,7 +24,7 @@ const PATIENT: Row = { admin: 'yes', doctor: 'no', assistant: 'no', patient: 'li
 const STAFF_AUTHOR: Row = { admin: 'yes', doctor: 'author', assistant: 'author', patient: 'no' }
 
 /** (cr-11) The contract's actions, the new ones included until cr-11-T63 folds them in. */
-export type Action = PortalAction | Extract<Cr11Action, 'own.profile'> | 'calendar.days'
+export type Action = PortalAction | Extract<Cr11Action, 'own.profile'> | Cr11Action2
 
 /** The table, row by row. The admin column allows every action (user note 2). */
 export const PERMISSIONS: Readonly<Record<Action, Row>> = {
@@ -44,6 +44,8 @@ export const PERMISSIONS: Readonly<Record<Action, Row>> = {
   'calendar.view': STAFF,
   'calendar.hours': OWN_CALENDAR,
   'calendar.days': OWN_CALENDAR,
+  // (cr-11-T111, R26b) The list of online services: seen with calendar.view, changed by the desk.
+  'site.switches': DESK,
   // Search patients; open a record. Create; change details; link logins.
   'patients.search': STAFF,
   'patients.open': STAFF,

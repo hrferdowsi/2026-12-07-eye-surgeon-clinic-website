@@ -1,4 +1,4 @@
-// What a page of one of the four forms says about its online service (cr-11-T106; openapi.yaml
+// What a page says about its online services (cr-11-T106, T110; openapi.yaml
 // Q20; BA-148, BA-159, BA-160). The address decides: the language of its prefix, and the portal as
 // its place. Nothing the visitor sends is looked at.
 import {
@@ -33,6 +33,15 @@ function stateOf(
   return off[row.key].includes(lang) ? 'off' : 'on'
 }
 
+/** What a page of this language and place says; `off` null when the list could not be read. */
+export function switchesVM(place: SwitchPlace, lang: Lang, off: SwitchesOff | null): SwitchesVM {
+  return {
+    booking: stateOf('booking', place, lang, off) ?? 'on',
+    call: stateOf('call', place, lang, off),
+    abroad: stateOf('abroad', place, lang, off),
+  }
+}
+
 export async function servicesOf(ctx: Ctx, place: SwitchPlace, lang: Lang): Promise<Services> {
   let off: SwitchesOff | null = null
   try {
@@ -40,12 +49,5 @@ export async function servicesOf(ctx: Ctx, place: SwitchPlace, lang: Lang): Prom
   } catch (err) {
     ctx.log.error(errorFields(err), 'switches.unreadable')
   }
-  return {
-    switches: {
-      booking: stateOf('booking', place, lang, off) ?? 'on',
-      call: stateOf('call', place, lang, off),
-      abroad: stateOf('abroad', place, lang, off),
-    },
-    unknown: off === null,
-  }
+  return { switches: switchesVM(place, lang, off), unknown: off === null }
 }

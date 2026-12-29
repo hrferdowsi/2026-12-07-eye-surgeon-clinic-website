@@ -325,8 +325,27 @@ const fa: PortalDict = {
     act_ended: 'کار به جای کاربر دیگر پایان یافت.',
     login_disabled: 'ثبت شد.',
     login_enabled: 'ثبت شد.',
-    hours_saved: 'ثبت شد.',
+    hours_saved: 'ساعت کار هفتگی ثبت شد.',
     account_linked: 'حساب به پرونده وصل شد.',
+    // (cr-11-T157; content/messages.md, "One patient, two emails" and "Correcting a wrong link")
+    email_set:
+      'این ایمیل برای پرونده و حساب ثبت شد. بیمار از این پس با آن یا با شمارهٔ پرونده وارد می‌شود.',
+    email_added: 'ایمیل به پرونده افزوده شد.',
+    email_record_only:
+      'حساب دیگری این ایمیل را دارد؛ برای همین فقط در پرونده ثبت شد. بیمار با شمارهٔ پرونده وارد می‌شود.',
+    visit_unlinked: 'اتصال برداشته شد. این نوبت به هیچ پرونده‌ای وصل نیست.',
+    // The sentence of messages.md names a day, a person or a service that a notice does not carry:
+    // its page writes it, and this stands where it does not.
+    day_closed: 'ثبت شد.',
+    day_opened: 'ثبت شد.',
+    day_reopened: 'ثبت شد.',
+    opening_removed: 'ثبت شد.',
+    visit_moved: 'ثبت شد.',
+    visit_relinked: 'ثبت شد.',
+    switches_saved: 'ثبت شد.',
+    // No words in messages.md: those of the like notices above.
+    erase_asked: 'درخواست شما فرستاده شد.',
+    erased: 'پاک شد.',
   },
   idle: {
     heading: 'هنوز این‌جا هستید؟',
@@ -616,8 +635,28 @@ const en: PortalDict = {
     act_ended: 'Acting as another user has ended.',
     login_disabled: 'Saved.',
     login_enabled: 'Saved.',
+    // "Your weekly hours are saved." is the doctor's own; the admin and the assistants see this too.
     hours_saved: 'Saved.',
     account_linked: 'The account was linked to the record.',
+    // (cr-11-T157; content/messages.md, "One patient, two emails" and "Correcting a wrong link")
+    email_set:
+      'This email is now on the record and the account. The patient signs in with it or with their patient number.',
+    email_added: 'The email is added to the record.',
+    email_record_only:
+      'Another account already uses this email, so it is saved on the record only. The patient signs in with their patient number.',
+    visit_unlinked: 'The link is removed. This visit is not linked to any record.',
+    // The sentence of messages.md names a day, a person or a service that a notice does not carry:
+    // its page writes it, and this stands where it does not.
+    day_closed: 'Saved.',
+    day_opened: 'Saved.',
+    day_reopened: 'Saved.',
+    opening_removed: 'Saved.',
+    visit_moved: 'Saved.',
+    visit_relinked: 'Saved.',
+    switches_saved: 'Saved.',
+    // No words in messages.md: those of the like notices above.
+    erase_asked: 'Your request was sent.',
+    erased: 'Deleted.',
   },
   idle: {
     heading: 'Are you still there?',

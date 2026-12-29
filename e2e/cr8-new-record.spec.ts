@@ -40,10 +40,9 @@ async function newForm(page: Page, prefix = '/en') {
 }
 
 async function fill(page: Page, last: string, tel = mobile()) {
-  await page.getByLabel('First name').fill('Sample')
-  await page.getByLabel('Last name').fill(last)
-  await page.getByLabel('Mobile number', { exact: true }).fill(tel)
-  await page.getByLabel(/The patient agrees/).check()
+  await page.getByLabel('First name', { exact: true }).fill('Sample')
+  await page.getByLabel('Last name', { exact: true }).fill(last)
+  await page.locator('#p-tel').fill(tel)
 }
 const submit = (page: Page) => page.getByRole('button', { name: 'Create the record' }).click()
 
@@ -112,18 +111,14 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await newForm(page)
     const last = word()
-    await page.getByLabel('First name').fill('Sample')
-    await page.getByLabel('Last name').fill(last)
+    await page.getByLabel('First name', { exact: true }).fill('Sample')
+    await page.getByLabel('Last name', { exact: true }).fill(last)
     await page.getByLabel('National code').fill(nationalCode(false))
-    await page.getByLabel(/The patient agrees/).check()
     await submit(page)
     await expect(page.getByRole('alert')).toBeFocused()
-    await expect(page.getByLabel('Mobile number', { exact: true })).toHaveAttribute(
-      'aria-invalid',
-      'true',
-    )
+    await expect(page.locator('#p-tel')).toHaveAttribute('aria-invalid', 'true')
     await expect(page.getByLabel('National code')).toHaveAttribute('aria-invalid', 'true')
-    await expect(page.getByLabel('Last name')).toHaveValue(last)
+    await expect(page.getByLabel('Last name', { exact: true })).toHaveValue(last)
     expect(await sideways(page)).toBe(0)
     expect(patientByLast(last)).toHaveLength(0)
 
@@ -136,15 +131,15 @@ for (const view of VIEWS) {
   })
 }
 
-test('DS-62, BA-51: the form asks only first name, last name and one of mobile or email, and the agreement is not ticked for the patient', async ({
+test('DS-62, BA-51: the form asks only first name, last name and one of mobile or email, and the agreement is not asked of the office', async ({
   page,
 }) => {
   await newForm(page)
   await expect(page.getByRole('main')).toContainText('At least one of these two.')
-  await expect(page.getByLabel(/The patient agrees/)).not.toBeChecked()
-  await page.getByLabel('First name').fill('Sample')
-  await page.getByLabel('Last name').fill('Sample')
-  await page.getByLabel('Mobile number', { exact: true }).fill(mobile())
+  await expect(page.locator('input[name="consent"]')).toHaveCount(0)
+  await page.getByLabel('First name', { exact: true }).fill('Sample')
+  await page.getByLabel('Last name', { exact: true }).fill('Sample')
+  await page.locator('#p-tel').fill(mobile())
   await submit(page)
   await expect(page).toHaveURL(/\/en\/staff\/patients\/new\/$/)
 })
@@ -165,7 +160,6 @@ for (const width of [320, 360]) {
       await page.locator('input[name="first"]').fill('Sample')
       await page.locator('input[name="last"]').fill(word())
       await page.locator('input[name="tel"]').fill(old.tel)
-      await page.locator('input[name="consent"]').check()
       await page.locator('form.new-record button[type="submit"]').click()
       await expect(page.locator('[data-focus="heading"]')).toBeVisible()
       await enlarge(page)
@@ -195,7 +189,6 @@ for (const width of [320, 360]) {
       await page.locator('input[name="first"]').fill('Sample')
       await page.locator('input[name="last"]').fill(word())
       await page.locator('input[name="tel"]').fill(mobile())
-      await page.locator('input[name="consent"]').check()
       await page.locator('form.new-record button[type="submit"]').click()
       await expect(page.locator('[data-otp]').first()).toBeVisible()
       await enlarge(page)

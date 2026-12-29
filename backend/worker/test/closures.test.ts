@@ -68,6 +68,8 @@ describe('closures (R33, criterion 7)', () => {
       span: 'hours',
       from: '۱۶:۰۰',
       to: '17:00',
+      // (cr-11-T112, Q22) A booked visit stands inside: the question must be answered.
+      stand: 'yes',
     })
     expect(res.statusCode).toBe(303)
     expect(await row(s.db, "SELECT count(*) AS n FROM booking WHERE status = 'booked'")).toEqual({

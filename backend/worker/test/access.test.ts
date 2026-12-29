@@ -45,6 +45,7 @@ const SIGN_IN: Record<Role, string> = {
 const WATCHED = [
   'booking',
   'closure',
+  'site_switch',
   'request',
   'login',
   'staff_notice',
@@ -164,6 +165,15 @@ const CASES: Case[] = [
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/week/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/requests/') },
+  // (cr-11-T111, Q20) The list of online services: every staff role sees it, the desk changes it.
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/switches/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/switches/') },
+  {
+    action: 'site.switches',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/switches/'),
+    body: { change: 'booking.public:ar=0' },
+  },
   {
     action: 'patients.search',
     method: 'POST',
@@ -437,6 +447,19 @@ const CASES: Case[] = [
     setup: async (t) => `/staff/doctors/${String(await secondDoctor(t))}/hours/`,
     body: { sat_opens: '16:00', sat_closes: '17:00', slot_minutes: '15' },
   },
+  // (cr-11-T144, BA-157) The page of the weekly hours: a doctor, their own only.
+  {
+    action: 'calendar.hours',
+    method: 'GET',
+    foreign: true,
+    setup: async (t) => `/staff/doctors/${String(await secondDoctor(t))}/hours/`,
+  },
+  {
+    action: 'calendar.hours',
+    method: 'GET',
+    foreign: true,
+    setup: async (t) => `/en/staff/doctors/${String(await secondDoctor(t))}/hours/`,
+  },
   {
     action: 'visits.check_in',
     method: 'GET',
@@ -655,7 +678,8 @@ async function check(
     expect(res.statusCode).toBeLessThan(500)
     return
   }
-  if (c.method === 'GET' && getRefused === 'home') {
+  // (cr-11-T144) A doctor on another's calendar is 403 to a GET too: the area is theirs.
+  if (c.method === 'GET' && getRefused === 'home' && !(c.foreign === true && role === 'doctor')) {
     expect(res.statusCode, url).toBe(303)
     expect(res.headers.location).toBe(home)
   } else {

@@ -1,5 +1,13 @@
 {
   "source": "main b4272f3, measured 2026-12-28 on an Apple silicon Mac",
+  "beforeStates": {
+    "source": "develop 5787cd5, the last before cr-11-T122: files and sizes measured 2026-12-29; the build time is architecture 3.11's, alone on an Apple silicon Mac",
+    "pages": 92,
+    "files": 151,
+    "bytes": 13374134,
+    "htmlBytes": 11624314,
+    "seconds": 13
+  },
   "rows": {
     "home fa": {
       "html": 22495,

@@ -5,6 +5,8 @@
 import {
   paths,
   tehranDate,
+  type FormValues,
+  type RequestRowVM,
   type StaffBookingFormVM,
   type StaffClosuresVM,
   type StaffEditVM,
@@ -23,6 +25,7 @@ import {
   YesNo,
   fid,
   invalid,
+  message,
   reasonName,
   val,
   type StaffCtx,
@@ -30,6 +33,9 @@ import {
 } from './parts.js'
 import { useStaff, type WithChrome } from './view.js'
 import { Code } from '../../components/portal-chrome.js'
+import { MainSubmit, PickField } from '../../components/combo.js'
+import { portalDict } from '../../i18n/portal.js'
+import { StaffNames, StaffPhone } from './record-fields.js'
 
 export function StaffBookingFormPage({
   ctx,
@@ -40,20 +46,36 @@ export function StaffBookingFormPage({
 }): ReactElement {
   const s = useStaff()
   const { t } = s
+  const words = portalDict(s.lang).combo
   const f: StaffForm = {
     prefix: 'n',
     values: vm.form.values,
     errors: vm.form.errors,
-    messages: t.bookingForm.errors,
+    // Text typed and nobody chosen, or a record that cannot be booked for: refused in one sentence.
+    messages: {
+      ...t.bookingForm.errors,
+      patient: { choose: words.choose, invalid: words.choose },
+    },
   }
   const slot = val(f, 'slot', vm.fixedSlot?.value ?? '')
   const reason = val(f, 'reason')
   const op = val(f, 'op')
   const free = vm.choices.flatMap((d) => d.slots.filter((s) => s.state === 'free'))
   const back = s.path(vm.requestId === null ? paths.staff.today() : paths.staff.requests())
+  // (cr-11-T50, Q16) The record booked for. The cr-7 frame has no look-up: it keeps the line.
+  const pick = s.portal === null ? undefined : vm.pick
+  const chosen = pick?.chosen ?? null
+  const pickError = f.errors.find((e) => e.field === 'patient')
+  const none = vm.fixedSlot === null && free.length === 0
   return (
     <StaffFrame chrome={vm.chrome} tab={vm.requestId === null ? 'day' : 'requests'}>
-      <form className="form staff-form" method="post" action={s.path(paths.staff.bookings())}>
+      <form
+        className={chosen === null ? 'form staff-form' : 'form staff-form staff-form--known'}
+        method="post"
+        action={s.path(paths.staff.bookings())}
+        noValidate
+      >
+        {pick === undefined || none ? null : <MainSubmit />}
         <h1>{vm.requestId === null ? t.bookingForm.heading : t.bookingForm.headingRequest}</h1>
         <Csrf value={vm.chrome.csrf} />
         {vm.requestId === null ? null : (
@@ -70,10 +92,15 @@ export function StaffBookingFormPage({
             <p>{t.visit.routine}</p>
           </Notice>
         ) : null}
+        {vm.form.problem === 'search_limited' ? (
+          <Notice kind="warning" role="status" focus>
+            <p>{t.patients.limited}</p>
+          </Notice>
+        ) : null}
         <Summary f={f} />
         {/* (cr-8-T19) The calendar and the record booked for, from the page that opened the form. */}
         {vm.doctor === undefined ? null : (
-          <p>
+          <p className="staff-form__for">
             <input type="hidden" name="doctor" value={String(vm.doctor.id)} />
             {t.visit.doctor} <bdi>{vm.doctor.name}</bdi>
           </p>
@@ -82,7 +109,7 @@ export function StaffBookingFormPage({
         {val(f, 'follow_up') === '' ? null : (
           <input type="hidden" name="follow_up" value={val(f, 'follow_up')} />
         )}
-        {vm.patient === undefined || vm.patient === null ? null : (
+        {pick !== undefined || vm.patient === undefined || vm.patient === null ? null : (
           <p>
             <input type="hidden" name="patient" value={String(vm.patient.id)} />
             {t.visit.patient}{' '}
@@ -140,14 +167,25 @@ export function StaffBookingFormPage({
             </Notice>
           </>
         )}
-        <Input f={f} field="name" label={t.bookingForm.name} maxLength={80} />
-        <Input
-          f={f}
-          field="tel"
-          label={t.bookingForm.tel}
-          kind="tel"
-          className="input input--tel"
-        />
+        {pick === undefined ? null : (
+          <PickField
+            id={fid(f, 'patient')}
+            name="patient"
+            lang={s.lang}
+            kind="patients"
+            place="visit"
+            label={`${words.pick.label} ${t.bookingForm.optional}`}
+            hint={words.pick.hint}
+            pick={pick}
+            error={pickError === undefined ? null : message(f, pickError, t)}
+          />
+        )}
+        {/* (Q16) The visit takes a chosen record's name and phone, whatever stands here, so
+            portal.css puts these away when the script has chosen somebody. */}
+        <div className="visitor">
+          <StaffNames f={f} labels={t.bookingForm.names} english="kept" />
+          <StaffPhone f={f} field="tel" legend={t.bookingForm.tel} required />
+        </div>
         <YesNo f={f} field="child" legend={t.bookingForm.child} chosen={val(f, 'child')} />
         <div data-age="">
           <Input
@@ -168,9 +206,11 @@ export function StaffBookingFormPage({
             id={fid(f, 'reason')}
             name="reason"
             required
-            defaultValue={reason === '' ? (ctx.areas[0]?.id ?? 'other') : reason}
+            defaultValue={reason}
             {...invalid(f, 'reason')}
           >
+            {/* (bug cr-8-functional-p3-01) No reason is chosen for the assistant. */}
+            <option value="">{t.record.choose}</option>
             {/* (cr-8-T45, DS-84, bugs cr-8-sit11-mobile-3, -functional-3) the areas, the routine
                 reason, the check-up reason and "other", as on the public and patient forms, so
                 "Book" on a check-up keeps `post-op` chosen. */}
@@ -197,11 +237,7 @@ export function StaffBookingFormPage({
         </fieldset>
         <NoteInput f={f} />
         <div className="btn-row">
-          <button
-            className="btn"
-            type="submit"
-            disabled={vm.fixedSlot === null && free.length === 0}
-          >
+          <button className="btn" type="submit" disabled={none}>
             {t.bookingForm.submit}
           </button>
           <a className="btn btn--line" href={back}>
@@ -213,6 +249,19 @@ export function StaffBookingFormPage({
   )
 }
 
+/** The name and phone of the row itself, under what the server sends for the form (Q1, Q2). */
+const storedVisitor = ({
+  person,
+  name,
+  phone,
+}: Pick<RequestRowVM, 'person' | 'name' | 'phone'>): FormValues => ({
+  first: person?.first ?? name,
+  last: person?.last ?? '',
+  first_en: person?.firstEn ?? '',
+  last_en: person?.lastEn ?? '',
+  tel: phone ?? '',
+})
+
 export function StaffEditPage({
   ctx,
   vm,
@@ -223,14 +272,14 @@ export function StaffEditPage({
   const s = useStaff()
   const { t } = s
   const target = vm.target
+  const isBooking = target.kind === 'booking'
+  const record = target.kind === 'booking' ? target.booking : target.request
   const f: StaffForm = {
     prefix: 'e',
-    values: vm.form.values,
+    values: { ...storedVisitor(record), ...vm.form.values },
     errors: vm.form.errors,
     messages: t.edit.errors,
   }
-  const isBooking = target.kind === 'booking'
-  const record = target.kind === 'booking' ? target.booking : target.request
   const kind = isBooking ? 'bookings' : 'requests'
   const back = s.path(
     target.kind === 'booking'
@@ -244,6 +293,7 @@ export function StaffEditPage({
         className="form staff-form"
         method="post"
         action={s.path(paths.staff.edit(kind, record.id))}
+        noValidate
       >
         <h1>{isBooking ? t.edit.booking : t.edit.request}</h1>
         <Csrf value={vm.chrome.csrf} />
@@ -268,21 +318,13 @@ export function StaffEditPage({
           )}
         </Notice>
         <Summary f={f} />
-        <Input
-          f={f}
-          field="name"
-          label={t.bookingForm.name}
-          fallback={record.name}
-          maxLength={80}
-        />
-        <Input
+        <StaffNames f={f} labels={t.bookingForm.names} english="kept" />
+        <StaffPhone
           f={f}
           field="tel"
-          label={t.bookingForm.tel}
-          kind="tel"
-          className="input input--tel"
-          fallback={record.phone ?? ''}
-          {...(emailOnly ? { optional: t.edit.telOptional } : {})}
+          legend={t.bookingForm.tel}
+          mark={emailOnly ? t.edit.telOptional : undefined}
+          required={!emailOnly}
         />
         {target.kind === 'booking' ? (
           <>

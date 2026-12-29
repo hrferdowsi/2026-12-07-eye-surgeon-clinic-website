@@ -487,6 +487,8 @@ export interface NextVisitRow {
   title: 'doctor' | 'optometrist'
   name_fa: string
   name_en: string
+  /** (cr-11-T112, Q22) 1: its time must change. */
+  must_change: 0 | 1
 }
 
 /** The record's next booked visit after `now`, with its calendar (PortalHomeVM.next). */
@@ -497,7 +499,8 @@ export function nextVisitOf(
 ): Promise<NextVisitRow | null> {
   return first<NextVisitRow>(
     db,
-    `SELECT b.id, b.starts_at, b.ends_at, b.reason, b.doctor_id, d.title, d.name_fa, d.name_en
+    `SELECT b.id, b.starts_at, b.ends_at, b.reason, b.doctor_id, d.title, d.name_fa, d.name_en,
+       b.closure_id IS NOT NULL AS must_change
      FROM booking b JOIN doctor d ON d.id = b.doctor_id
      WHERE b.patient_id = ?1 AND b.status = 'booked' AND b.visit_state IS NULL AND b.starts_at > ?2
      ORDER BY b.starts_at LIMIT 1`,

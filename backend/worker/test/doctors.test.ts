@@ -152,12 +152,10 @@ describe('cr-8-T17: a calendar per doctor (R68, BA-60)', () => {
       slot_minutes: '7',
     })
     expect(bad.statusCode).toBe(422)
-    // (1.14.0, bug cr-8-sit5-accessibility-1) The 422 names the doctor whose form was sent.
-    const refused = s.calls.filter((c) => c.name === 'staffPortal.doctors').at(-1)?.vm as {
-      form: { values: Record<string, unknown> }
-    }
+    // (cr-11-T144, Q21) The refusal is the doctor's own hours page.
+    const refused = staffVm(s.calls, 'staff.hours')
+    expect(refused.doctor.id).toBe(second)
     expect(refused.form.values).toMatchObject({
-      doctor: String(second),
       sat_opens: '17:00',
       slot_minutes: '7',
     })
@@ -303,7 +301,14 @@ describe('cr-8-T17b: a booking moves to another doctor at the same time (R68, BA
     }
     // A whole-office closure closes every doctor.
     const office = await onDoctor('16:45')
-    await s.post('/staff/closures/', { date: SATURDAY, span: 'hours', from: '16:45', to: '17:00' })
+    // (cr-11-T112, Q22) The visit to be moved stands inside: the question must be answered.
+    await s.post('/staff/closures/', {
+      date: SATURDAY,
+      span: 'hours',
+      from: '16:45',
+      to: '17:00',
+      stand: 'yes',
+    })
     expect(
       (await s.post(`/staff/bookings/${String(office)}/move/`, { doctor: String(second) }))
         .statusCode,
@@ -518,5 +523,136 @@ describe('cr-8-T17: the public booking (R91/BA-81, R71/BA-64, R92/BA-83)', () =>
       { reason: 'post-op' },
     ])
     expect(FIXED_NOW).toBe('2026-12-12T08:30:00Z')
+  })
+})
+
+describe('cr-11-T144: the page of a doctor’s weekly hours (Q21, BA-157)', () => {
+  const pathOf = (id: number, en = false) => `${en ? '/en' : ''}/staff/doctors/${String(id)}/hours/`
+  const hoursVm = (s: Awaited<ReturnType<typeof portalAs>>) => staffVm(s.calls, 'staff.hours')
+  const storedHours = (s: TestWorker, id: number) =>
+    rows(
+      s.db,
+      `SELECT weekday, opens, closes, slot_minutes FROM doctor_hours WHERE doctor_id = ${String(id)}
+       ORDER BY weekday`,
+    )
+  const lines = (s: TestWorker) => rows(s.db, "SELECT fields FROM audit WHERE action = 'hours_set'")
+  /** The form of T145: a tick for each chosen day, with its own times. */
+  const twoDays = {
+    ticks: 'on',
+    sat: 'on',
+    sat_opens: '16:10',
+    sat_closes: '17:58',
+    mon: 'on',
+    mon_opens: '10:00',
+    mon_closes: '11:24',
+    slot_minutes: '12',
+  }
+
+  it('two days with their own hours give nine and seven times; the form shows what is stored; saved unchanged it changes nothing', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await addDoctor(s, 'optometrist')
+    const empty = await s.get(pathOf(id))
+    expect(empty.statusCode).toBe(200)
+    expect(hoursVm(s)).toMatchObject({ doctor: { id }, own: false, hours: [] })
+
+    const saved = await s.post(pathOf(id), twoDays)
+    expect(saved.headers.location).toBe('/staff/doctors/')
+    await s.get(`/staff/day/${SATURDAY}/${String(id)}/`)
+    expect(freeTimes(staffVm(s.calls, 'staff.day'))).toHaveLength(9)
+    await s.get(`/staff/day/2026-12-21/${String(id)}/`)
+    expect(freeTimes(staffVm(s.calls, 'staff.day'))).toHaveLength(7)
+
+    await s.get(pathOf(id))
+    const vm = hoursVm(s)
+    expect(vm.hours).toEqual(
+      expect.arrayContaining([
+        { day: 'sat', opens: '16:10', closes: '17:58' },
+        { day: 'mon', opens: '10:00', closes: '11:24' },
+      ]),
+    )
+    expect(vm).toMatchObject({ slotMinutes: 12, form: { values: {}, errors: [] } })
+    const before = await storedHours(s, id)
+    expect((await s.post(pathOf(id), twoDays)).statusCode).toBe(303)
+    expect(await storedHours(s, id)).toEqual(before)
+  })
+
+  it('no day, a missing time and an end before its start: 422 on the same page, all typed given back, nothing stored', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await addDoctor(s, 'optometrist')
+    await s.post(pathOf(id), twoDays)
+    const before = await storedHours(s, id)
+    const cases: [Record<string, string>, { field: string; code: string }][] = [
+      [
+        { ticks: 'on', slot_minutes: '15' },
+        { field: 'days', code: 'required' },
+      ],
+      [
+        { ticks: 'on', sat: 'on', sat_opens: '16:00', slot_minutes: '15' },
+        { field: 'sat_closes', code: 'required' },
+      ],
+      [
+        { ticks: 'on', sat: 'on', sat_opens: '17:00', sat_closes: '16:00', slot_minutes: '15' },
+        { field: 'sat_closes', code: 'order' },
+      ],
+    ]
+    for (const [body, error] of cases) {
+      const res = await s.post(pathOf(id), body)
+      expect(res.statusCode, error.field).toBe(422)
+      expect(hoursVm(s).form.errors).toEqual([error])
+      expect(hoursVm(s).form.values).toMatchObject(
+        Object.fromEntries(Object.entries(body).filter(([k]) => k !== 'ticks')),
+      )
+      expect(hoursVm(s).hours).toHaveLength(2)
+    }
+    expect(await storedHours(s, id)).toEqual(before)
+    expect(await lines(s)).toHaveLength(1)
+  })
+
+  it('a visit already booked stays; one audit line names the doctor and the new hours', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await addDoctor(s, 'optometrist')
+    await s.post(pathOf(id), twoDays)
+    expect((await s.post('/staff/bookings/', staffBooking('16:10', id))).statusCode).toBe(303)
+    await s.post(pathOf(id), {
+      ticks: 'on',
+      sun: 'on',
+      sun_opens: '09:00',
+      sun_closes: '10:00',
+      slot_minutes: '20',
+    })
+    expect(await count(s.db, 'booking')).toBe(1)
+    expect((await lines(s)).at(-1)).toEqual({
+      fields: `hours,slot_minutes,doctor=${String(id)},sun=09:00-10:00,slot_minutes=20`,
+    })
+  })
+
+  it('doctor 1 and an unknown doctor are 404 for everyone; another’s page is 403 for a doctor; their own goes back to working days', async () => {
+    const desk = await portalAs(d1(), 'assistant')
+    const doctor = await portalAs(d1(), 'doctor', desk)
+    const own = await addDoctor(desk, 'doctor')
+    const other = await addDoctor(desk, 'optometrist')
+    await desk.db
+      .prepare('UPDATE doctor SET login_id = ?1 WHERE id = ?2')
+      .bind(doctor.loginId, own)
+      .run()
+    for (const who of [desk, doctor]) {
+      for (const id of [1, 9999]) {
+        expect((await who.get(pathOf(id))).statusCode).toBe(404)
+        expect((await who.post(pathOf(id), twoDays)).statusCode).toBe(404)
+      }
+    }
+    expect((await doctor.get(pathOf(other))).statusCode).toBe(403)
+    expect((await doctor.post(pathOf(other), twoDays)).statusCode).toBe(403)
+    expect((await doctor.get(pathOf(own))).statusCode).toBe(200)
+    expect(hoursVm(doctor)).toMatchObject({ own: true, doctor: { id: own } })
+    const saved = await doctor.post(pathOf(own, true), twoDays)
+    expect(saved.headers.location).toBe('/en/staff/closures/')
+    // `weekly` on the working-days page carries what was saved.
+    await doctor.get('/en/staff/closures/')
+    expect(staffVm(doctor.calls, 'staff.days').weekly).toMatchObject({
+      doctor: { id: own },
+      slotMinutes: 12,
+      canEdit: true,
+    })
   })
 })

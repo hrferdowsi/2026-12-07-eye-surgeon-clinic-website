@@ -8,7 +8,13 @@ export interface HomeDict {
   title: string
   openRecord: (name: string) => string
   /** The staff cards: a name, and the line with something waiting or with nothing. */
-  visits: { name: string; line: (n: string) => string; none: string; next: string }
+  visits: {
+    name: string
+    /** `m`, the number in the office, when the server sends it (1.27.6). */
+    line: (n: string, m?: string) => string
+    none: string
+    next: string
+  }
   patients: { name: string; line: string; lineDoctor: string }
   messages: { name: string; line: (n: string) => string; none: string }
   requests: { name: string; line: (n: string) => string; none: string }
@@ -76,7 +82,7 @@ const fa: HomeDict = {
   openRecord: (name) => `پروندهٔ باز: ${name}`,
   visits: {
     name: 'نوبت‌های امروز',
-    line: (n) => `${n} نوبت`,
+    line: (n, m) => (m === undefined ? `${n} نوبت` : `${n} نوبت، ${m} نفر در مطب`),
     none: 'امروز نوبتی نیست',
     next: 'بعدی:',
   },
@@ -172,7 +178,7 @@ const en: HomeDict = {
   openRecord: (name) => `Open record: ${name}`,
   visits: {
     name: 'Today’s visits',
-    line: (n) => `${n} booked`,
+    line: (n, m) => (m === undefined ? `${n} booked` : `${n} booked, ${m} in the office`),
     none: 'No visits today',
     next: 'next:',
   },

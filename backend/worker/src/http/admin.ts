@@ -39,6 +39,7 @@ import {
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { registerAdminFigures } from './admin-figures.js'
 import { registerAdminReports, usersWithForm } from './admin-reports.js'
+import { mustChangeFor } from '../diary/index.js'
 import { cardsFor, staffCounts } from './home.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -161,10 +162,18 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
     openRequests(ctx, lang),
     activeLoginsPerRole(ctx.db),
   ])
-  const cards = cardsFor('admin', (await staffCounts(ctx, chrome)).counts)
+  const home = await staffCounts(ctx, chrome)
+  const cards = cardsFor('admin', home.counts)
   return portalPage(
     200,
-    portalRenderer(ctx).admin.home({ chrome, openRequests: openRequestsVM, counts, cards }),
+    portalRenderer(ctx).admin.home({
+      chrome,
+      openRequests: openRequestsVM,
+      counts,
+      cards,
+      ...home.status,
+      mustChange: await mustChangeFor(ctx.db, 'admin', ctx.now),
+    }),
   )
 }
 

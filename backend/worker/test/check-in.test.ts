@@ -769,3 +769,205 @@ describe('cr-11-T24: the agreement of a web booking goes to the record (Q8, BA-1
     expect(await by('Nobooking')).toEqual(none)
   })
 })
+
+describe('cr-11-T69: a typed email is kept when the patient already exists (R105, BA-115, Q13)', () => {
+  const BOOKED = 'booked.sample@example.com'
+  const KEPT = 'kept.sample@example.com'
+  const TYPED = 'typed.sample@example.com'
+  const PHONE = '+989120000061'
+
+  let made = 0
+
+  /** A booking of today, and a record with the same phone; with `account`, its own login. */
+  async function setUp(
+    given: { record?: string; booking?: string | null; account?: string | null } = {},
+  ) {
+    made += 1
+    const s = await portalAs(d1(), 'assistant')
+    const patient = await insertPatient(s.db, {
+      number: String(4_400_000 + made),
+      first: 'سارا',
+      last: 'نمونه',
+      key: 'سارانمونه',
+      mobile: PHONE,
+      email: given.record ?? null,
+    })
+    const login =
+      given.account === undefined
+        ? null
+        : await insertAccount(s.db, String(4_500_000 + made), 'hash', {
+            role: 'patient',
+            email: given.account,
+          })
+    if (login !== null) await link(s.db, login, patient, 'self')
+    const id = await booking(s, '2026-12-12T16:00', {}, PHONE)
+    const email = given.booking === undefined ? BOOKED : given.booking
+    await s.db.prepare('UPDATE booking SET email = ?1 WHERE id = ?2').bind(email, id).run()
+    return { s, patient, login, id, path: `/staff/bookings/${String(id)}/link/` }
+  }
+
+  type Made = Awaited<ReturnType<typeof setUp>>
+
+  async function emails({ s, patient, login, id }: Made) {
+    const one = async (table: 'patient' | 'login' | 'booking', key: number) =>
+      (
+        await row<{ email: string | null }>(
+          s.db,
+          `SELECT email FROM ${table} WHERE id = ${String(key)}`,
+        )
+      )?.email ?? null
+    return {
+      record: await one('patient', patient),
+      account: login === null ? null : await one('login', login),
+      booking: await one('booking', id),
+    }
+  }
+
+  const emailLines = ({ s }: Made) =>
+    rows(s.db, "SELECT target_login, fields FROM audit WHERE action = 'patient_edit' ORDER BY id")
+
+  it('an empty record takes the booking’s email, and so does its own login, with a history line each', async () => {
+    const t = await setUp({ account: null })
+    expect((await t.s.post(t.path, { patient: String(t.patient) })).statusCode).toBe(303)
+    expect(await emails(t)).toEqual({ record: BOOKED, account: BOOKED, booking: BOOKED })
+    expect(await emailLines(t)).toEqual([
+      { target_login: null, fields: 'email' },
+      { target_login: t.login, fields: 'email' },
+    ])
+    expect(await count(t.s.db, 'booking')).toBe(1)
+  })
+
+  it('a record with another email keeps it and the booking keeps its own', async () => {
+    const t = await setUp({ record: KEPT })
+    expect((await t.s.post(t.path, { patient: String(t.patient), email: TYPED })).statusCode).toBe(
+      303,
+    )
+    expect(await emails(t)).toEqual({ record: KEPT, account: null, booking: BOOKED })
+    expect(await emailLines(t)).toEqual([])
+  })
+
+  it('the email typed at the desk wins over the booking’s; one that is no address does not', async () => {
+    const typed = await setUp()
+    await typed.s.post(typed.path, { patient: String(typed.patient), email: ` ${TYPED} ` })
+    expect((await emails(typed)).record).toBe(TYPED)
+    const bad = await setUp()
+    await bad.s.post(bad.path, { patient: String(bad.patient), email: 'not an address' })
+    expect((await emails(bad)).record).toBe(BOOKED)
+  })
+
+  it('a login’s own email stays when the empty record takes the booking’s', async () => {
+    const t = await setUp({ account: KEPT })
+    await t.s.post(t.path, { patient: String(t.patient) })
+    expect(await emails(t)).toEqual({ record: BOOKED, account: KEPT, booking: BOOKED })
+  })
+
+  it('with no email on the booking, the record and its own login still meet', async () => {
+    const t = await setUp({ account: KEPT, booking: null })
+    await t.s.post(t.path, { patient: String(t.patient) })
+    expect(await emails(t)).toEqual({ record: KEPT, account: KEPT, booking: null })
+  })
+
+  it('an address another login holds stays on the record only', async () => {
+    const t = await setUp({ account: null })
+    await insertAccount(t.s.db, 'holder.sample@example.com', 'hash', {
+      role: 'patient',
+      email: BOOKED,
+    })
+    await t.s.post(t.path, { patient: String(t.patient) })
+    expect(await emails(t)).toEqual({ record: BOOKED, account: null, booking: BOOKED })
+  })
+
+  it('a link refused by its guard (409) writes no email, on the record or the login', async () => {
+    // Linked to another record meanwhile.
+    const linked = await setUp({ account: null })
+    const elsewhere = await insertPatient(linked.s.db, {
+      number: '4600001',
+      first: 'نگار',
+      last: 'نمونه',
+      key: 'نگارنمونه',
+    })
+    await linked.s.db
+      .prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2')
+      .bind(elsewhere, linked.id)
+      .run()
+    expect((await linked.s.post(linked.path, { patient: String(linked.patient) })).statusCode).toBe(
+      409,
+    )
+    expect(await emails(linked)).toEqual({ record: null, account: null, booking: BOOKED })
+    // Cancelled meanwhile, with a record and a login that would otherwise have met.
+    const cancelled = await setUp({ account: KEPT })
+    await cancelled.s.db
+      .prepare("UPDATE booking SET status = 'cancelled' WHERE id = ?1")
+      .bind(cancelled.id)
+      .run()
+    expect(
+      (await cancelled.s.post(cancelled.path, { patient: String(cancelled.patient) })).statusCode,
+    ).toBe(409)
+    expect(await emails(cancelled)).toEqual({ record: null, account: KEPT, booking: BOOKED })
+    expect(await emailLines(cancelled)).toEqual([])
+    // Pressed again after it was linked to this same record by another road.
+    const again = await setUp({ account: KEPT })
+    await again.s.db
+      .prepare('UPDATE booking SET patient_id = ?1 WHERE id = ?2')
+      .bind(again.patient, again.id)
+      .run()
+    expect((await again.s.post(again.path, { patient: String(again.patient) })).statusCode).toBe(
+      409,
+    )
+    expect(await emails(again)).toEqual({ record: null, account: KEPT, booking: BOOKED })
+  })
+
+  it('the link page shows each record’s email, likely and found, and opening it writes nothing', async () => {
+    const t = await setUp({ record: KEPT })
+    const empty = await insertPatient(t.s.db, {
+      number: '4600002',
+      first: 'سارا',
+      last: 'نمونه',
+      key: 'سارانمونه',
+      mobile: PHONE,
+    })
+    expect((await t.s.get(t.path)).statusCode).toBe(200)
+    const likely = (last(t.s.calls, 'staffPortal.link') as StaffLinkVM).likely
+    expect(likely.map((p) => [p.id, p.email])).toEqual(
+      expect.arrayContaining([
+        [t.patient, KEPT],
+        [empty, ''],
+      ]),
+    )
+    await t.s.post(t.path, { q: 'سارا' })
+    const found = (last(t.s.calls, 'staffPortal.link') as StaffLinkVM).results
+    expect(found?.map((p) => p.email).sort()).toEqual(['', KEPT].sort())
+    expect((await emails(t)).record).toBe(KEPT)
+  })
+
+  it('the desk’s new-record form takes the booking’s email, and its similar page shows each record’s', async () => {
+    const t = await setUp({ record: KEPT })
+    const desk = `/staff/bookings/${String(t.id)}/new-patient/`
+    await t.s.get(desk)
+    expect(vm(t.s.calls, 'staffPortal.newPatient').form.values).toMatchObject({ email: BOOKED })
+    const res = await t.s.post(desk, {
+      first: 'سارا',
+      last: 'نمونه',
+      tel: PHONE,
+      email: BOOKED,
+    })
+    expect(res.statusCode).toBe(200)
+    const similar = vm(t.s.calls, 'staffPortal.similar')
+    expect(similar.similar.map((p) => p.email)).toEqual([KEPT])
+    expect(similar.form.values).toMatchObject({ email: BOOKED })
+  })
+
+  it('BA-115: add fills only a record that has none; a second press is 409 has_email, another address email_changed', async () => {
+    const t = await setUp()
+    const path = `/staff/patients/${String(t.patient)}/details/email/`
+    expect((await t.s.post(path, { op: 'add', email: TYPED })).statusCode).toBe(303)
+    for (const [email, problem] of [
+      [TYPED, 'has_email'],
+      [KEPT, 'email_changed'],
+    ]) {
+      expect((await t.s.post(path, { op: 'add', email: email ?? '' })).statusCode).toBe(409)
+      expect(vm(t.s.calls, 'staffPortal.record').body).toMatchObject({ form: { problem } })
+    }
+    expect((await emails(t)).record).toBe(TYPED)
+  })
+})

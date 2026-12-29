@@ -6,7 +6,12 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import {
   TYPES,
+  COUNTRIES,
+  DEVICE_SIZES,
   countedBytes,
+  deviceFaces,
+  deviceWidths,
+  pageWithoutDesktopFonts,
   failuresOf,
   largestContentPages,
   limitsFor,
@@ -116,13 +121,52 @@ test('the largest page of each content kind, and every type and language in the 
   }
 })
 
-test('without desktop fonts: their local() names and stack names go, the others stay', () => {
+test('without desktop fonts: their names go, a stand-in of the asked width takes their place', () => {
   const css =
     '@font-face{src:local("Helvetica Neue"),local(Arial),local("Roboto")}' +
-    'body{font-family:"Noto Sans",system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}'
+    'body{font-family:"Noto Sans",system-ui,"Segoe UI",Roboto,Geeza Pro,"Noto Sans Arabic",sans-serif}'
+  const changed = withoutDesktopFonts(css, 115)
   assert.equal(
-    withoutDesktopFonts(css),
+    changed,
     '@font-face{src:local("no-such-face"),local("no-such-face"),local("Roboto")}' +
-      'body{font-family:"Noto Sans",Verdana,Verdana,Roboto,Verdana,Verdana,sans-serif}',
+      'body{font-family:"Noto Sans","perf device","perf device",Roboto,"perf device","perf device",sans-serif}' +
+      deviceFaces(115),
   )
+  // only the Arabic letters' two rules change width
+  assert.equal(deviceFaces(115).match(/size-adjust:115%;unicode-range:U\+0600/g).length, 2)
+  assert.equal(deviceFaces(115).match(/size-adjust/g).length, 2)
+  const all = [...DEVICE_SIZES.judged, ...DEVICE_SIZES.shown].sort((a, b) => a - b)
+  assert.deepEqual(all, [85, 95, 100, 105, 115, 125, 135])
+})
+
+test('the widths are swept on a Mac, for a Persian or Arabic page on a phone only', () => {
+  assert.equal(deviceWidths('fa', true, 'darwin').length, 7)
+  assert.equal(deviceWidths('ar', true, 'darwin').filter((w) => w.judged).length, 3)
+  for (const [lang, phone, platform] of [
+    ['en', true, 'darwin'],
+    ['fa', false, 'darwin'],
+    ['fa', true, 'linux'],
+  ])
+    assert.deepEqual(deviceWidths(lang, phone, platform), [{ size: 100, judged: true }])
+})
+
+test('a page is changed inside its style elements only', () => {
+  const html = '<style>a{font-family:Tahoma}</style><p>Tahoma, Arial, </p>'
+  const changed = pageWithoutDesktopFonts(html, 95)
+  assert.ok(changed.startsWith('<style>a{font-family:"perf device"}@font-face'))
+  assert.ok(changed.endsWith('</style><p>Tahoma, Arial, </p>'))
+})
+
+test('the Persian home is at /fa/, and / is measured once for each language by country', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'perf-root-'))
+  try {
+    const list = pageList(dir)
+    assert.equal(list.find((p) => p.key === 'home fa').path, '/fa/')
+    assert.deepEqual(
+      list.filter((p) => p.path === '/').map((p) => [p.lang, p.country]),
+      Object.entries(COUNTRIES),
+    )
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })

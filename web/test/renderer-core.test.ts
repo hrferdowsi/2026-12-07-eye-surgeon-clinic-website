@@ -137,6 +137,7 @@ describe('cr-7-T1: createRendererFrom renders what createRenderer(outDir) render
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(tmp(), 'sample'),
       outDir,
+      states: false,
       contentDir: fixtureContent(join(tmp(), 'content')),
       images: () => [THEATRE],
     })

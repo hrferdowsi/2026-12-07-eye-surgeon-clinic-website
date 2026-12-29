@@ -36,6 +36,7 @@ import {
 } from '../../components/portal-chrome.js'
 import { dict } from '../../i18n/index.js'
 import { portalDict, type PortalDict } from '../../i18n/portal.js'
+import { serviceOn } from '../../components/service.js'
 import { Notice, Say } from '../../components/notice.js'
 
 function ErrorLine({ id, children }: { id: string; children: ReactNode }): ReactElement {
@@ -254,13 +255,23 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
         </form>
         <section className="helpbox" aria-labelledby="hb-h">
           <h2 id="hb-h">{a.helpHeading}</h2>
-          <p>{a.helpText}</p>
-          <div className="btn-row">
-            <a className="btn" href={paths.booking(lang)}>
-              <Icon name="calendar" />
-              {a.helpBook}
-            </a>
-          </div>
+          {/* (cr-11-T123, BA-148) "You can still book": only while the public booking is on */}
+          {serviceOn(vm, 'booking') ? (
+            <>
+              <p>{a.helpText}</p>
+              <div className="btn-row">
+                <a className="btn" href={paths.booking(lang)}>
+                  <Icon name="calendar" />
+                  {a.helpBook}
+                </a>
+              </div>
+            </>
+          ) : (
+            <p>
+              {`${dict(lang).bookingOff.text}: `}
+              <OfficeTel ctx={ctx} />
+            </p>
+          )}
           <p className="small soft">
             {a.helpPassword} <OfficeTel ctx={ctx} />
           </p>

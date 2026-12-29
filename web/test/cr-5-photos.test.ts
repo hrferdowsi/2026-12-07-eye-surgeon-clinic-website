@@ -34,6 +34,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath,
     outDir: dir,
+    states: false,
     contentDir: REAL_CONTENT,
     images: () => [PORTRAIT, THEATRE, EXAM_ENTRY],
   })
@@ -41,6 +42,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath,
     outDir: tmp(),
+    states: false,
     contentDir: REAL_CONTENT,
     images: () => [PORTRAIT, EXAM_ENTRY],
   })

@@ -66,6 +66,7 @@ export function visitRowVM(ctx: Ctx, lang: CoreLang, v: PortalVisitRow): PortalV
       title: v.title,
     },
     reason: v.reason,
+    mustChange: v.must_change === 1,
     status: v.status === 'cancelled' ? 'cancelled' : (v.visit_state ?? 'booked'),
     cancellable:
       v.status === 'booked' && v.visit_state === null && v.starts_at - ctx.now >= CANCEL_BEFORE,

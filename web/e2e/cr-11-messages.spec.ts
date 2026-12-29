@@ -62,7 +62,10 @@ function wrongMessages(page: Page): Promise<{ seen: string[]; wrong: string[] }>
       const words = WORDS[el.closest('[lang]')?.getAttribute('lang') ?? ''] ?? []
       const first = el.querySelector(':scope > .vh')?.textContent.trim()
       if (first !== (allergy ? undefined : words[last ? 2 : kind])) say(`first word ${first ?? ''}`)
-      if (el.getAttribute('role') === 'alert' && kind !== 3) say('alert, and no error')
+      // (cr-11-T123, DS-190; off-states.fa.html) one warning is an alert: it answers a send that was
+      // refused because the service went off
+      const refused = kind === 2 && el.matches('form[data-closed] > .refused')
+      if (el.getAttribute('role') === 'alert' && kind !== 3 && !refused) say('alert, and no error')
       if (el.getAttribute('role') === 'alert' && (allergy || last)) say('alert, no send')
       const icon = el.querySelector(':scope > .icon')
       if (icon?.getAttribute('aria-hidden') !== 'true') say('icon')

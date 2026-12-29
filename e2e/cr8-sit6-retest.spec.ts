@@ -87,68 +87,30 @@ test('R68 (bugs cr-8-sit5-mobile-2, -regression-3): times without a colon are sa
     await page.context().clearCookies()
     await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
     await expect(page).toHaveURL(/\/en\/staff\//)
-    await page.goto('/en/staff/doctors/')
-    const form = page.locator(`#h-${String(id)}`)
-    await form.locator('summary').click()
-    await form.locator('input[name="sat_opens"]').fill('1600')
-    await form.locator('input[name="sat_closes"]').fill('')
-    await form.locator('input[name="sun_opens"]').fill('2599')
-    await form.locator('input[name="sun_closes"]').fill('930')
-    await form.locator('input[name="slot_minutes"]').fill('7')
-    await form.getByRole('button', { name: 'Save' }).click()
-    await expect(page.getByRole('alert')).toBeVisible()
+    await page.goto(`/en/staff/doctors/${String(id)}/hours/`)
+    const form = page.getByRole('main').locator('form.hoursform')
+    await form.getByRole('checkbox', { name: 'Saturday' }).check()
+    await form.locator('select[name="sat_opens"]').selectOption('16:00')
+    await form.locator('select[name="sat_closes"]').selectOption('')
+    await form.getByRole('checkbox', { name: 'Sunday' }).check()
+    await form.locator('select[name="sun_opens"]').selectOption('19:00')
+    await form.locator('select[name="sun_closes"]').selectOption('09:30')
+    await form.locator('select[name="slot_minutes"]').selectOption('30')
+    await form.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(form.locator('select[name="sat_closes"]')).toHaveAttribute('aria-invalid', 'true')
     for (const [name, value] of [
-      ['sat_opens', '1600'],
+      ['sat_opens', '16:00'],
       ['sat_closes', ''],
-      ['sun_opens', '2599'],
-      ['sun_closes', '930'],
-      ['slot_minutes', '7'],
+      ['sun_opens', '19:00'],
+      ['sun_closes', '09:30'],
+      ['slot_minutes', '30'],
     ] as const) {
-      await expect(form.locator(`input[name="${name}"]`), name).toHaveValue(value)
+      await expect(form.locator(`select[name="${name}"]`), name).toHaveValue(value)
     }
     expect(await sideways(page)).toBe(0)
   }
   expect(JSON.stringify(hoursOf(id))).toBe(before)
   await boss.close()
-})
-
-test('R68 (bugs cr-8-sit6-accessibility-1, -mobile-1): a refused hours form leaves another doctor’s form as it was', async ({
-  page,
-}) => {
-  const ids: number[] = []
-  for (let i = 0; i < 2; i += 1) {
-    const made = await newStaff('doctor')
-    await made.actor.close()
-    const [row] = sql(
-      `SELECT d.id FROM doctor d JOIN login l ON l.id = d.login_id WHERE l.sign_in = ${q(made.email)}`,
-    )
-    ids.push(Number(row?.id))
-  }
-  const [mine = 0, theirs = 0] = ids
-  const desk = await assistant()
-  expect(
-    (
-      await desk.post(`/en/staff/doctors/${String(theirs)}/hours/`, {
-        mon_opens: '10:00',
-        mon_closes: '12:00',
-        slot_minutes: '30',
-      })
-    ).status(),
-  ).toBe(303)
-  await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
-  await expect(page).toHaveURL(/\/en\/staff\//)
-  await page.goto('/en/staff/doctors/')
-  const form = page.locator(`#h-${String(mine)}`)
-  await form.locator('summary').click()
-  await form.locator('input[name="sat_opens"]').fill('1600')
-  await form.locator('input[name="slot_minutes"]').fill('15')
-  await form.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('alert')).toBeVisible()
-  const other = page.locator(`#h-${String(theirs)}`)
-  await expect(other.locator('input[name="sat_opens"]')).toHaveValue('')
-  await expect(other.locator('input[name="mon_opens"]')).toHaveValue('10:00')
-  await expect(other.locator('input[name="slot_minutes"]')).toHaveValue('30')
-  await desk.close()
 })
 
 const EN_EXPORT = '/en/staff/admin/users/export/'

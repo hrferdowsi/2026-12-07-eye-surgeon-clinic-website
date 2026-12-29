@@ -408,9 +408,7 @@ test('BA-85, R94: "Book" on a follow-up opens the booking form for that patient'
   const row = page.getByRole('listitem').filter({ hasText: p.last }).first()
   await row.getByRole('link', { name: 'Book' }).click()
   await expect(page).toHaveURL(/\/follow-ups\/\d+\/book\/$/)
-  await expect(page.getByRole('main').getByRole('textbox', { name: /name/i }).first()).toHaveValue(
-    new RegExp(p.last),
-  )
+  await expect(page.locator('#n-last')).toHaveValue(new RegExp(p.last))
 })
 
 test('BA-72, DS-85: a refused payment is reported on the visit it was sent for, with what was typed', async ({

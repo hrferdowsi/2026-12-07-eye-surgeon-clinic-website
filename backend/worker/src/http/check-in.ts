@@ -9,13 +9,18 @@
 import { nameValues } from './person-values.js'
 import { instantAt } from '@clinic/backend/pure'
 import {
+  cleanText,
+  lengthOf,
+  LIMITS,
   nameKey,
+  normaliseEmail,
   one,
   parseId,
   patientSearchForm,
   portalPaths,
   tehranDate,
   type CoreLang,
+  type FormBody,
   type FormValues,
   type PatientRowVM,
 } from '@clinic/shared/core'
@@ -45,7 +50,9 @@ import {
   stateProblem,
   type PortalBookingRow,
 } from '../diary/index.js'
-import { rowVM, searchRowVM } from '../records/index.js'
+import { addEmailStatements, ownLoginIds } from '../records/email.js'
+import { rowVM, searchRowVM, withEmail } from '../records/index.js'
+import { selfLinkEmailStatements } from '../records/links.js'
 import { newRecord, newRecordPage } from './patients.js'
 import {
   forbiddenIn,
@@ -102,8 +109,16 @@ async function likelyFor(ctx: Ctx, b: BookingRow): Promise<PatientRowVM[]> {
     if (p.m_tel === 1) matched.push('tel')
     if (p.m_name === 1) matched.push('name')
     if (p.m_hint === 1) matched.push('number_hint')
-    return rowVM(p, matched)
+    return withEmail(rowVM(p, matched), p)
   })
+}
+
+/** (cr-11-T69, R105, Q13) The address a link gives a record that has none: the one typed on the
+ *  desk's new-record form, sent by its similar-patient page, else the booking's. */
+function linkEmail(body: FormBody, b: BookingRow): string | null {
+  const typed = cleanText(one(body, 'email'))
+  const valid = lengthOf(typed) > LIMITS.emailMax ? null : normaliseEmail(typed)
+  return valid ?? normaliseEmail(b.email ?? '')
 }
 
 async function linkPage(
@@ -145,6 +160,8 @@ function prefill(b: BookingRow): FormValues {
     first_en: person.first_en,
     last_en: person.last_en,
     tel: b.phone,
+    // (cr-11-T69, R105) The booking's email, when it has one.
+    ...(b.email === null || b.email === '' ? {} : { email: b.email }),
     // (1.19.0, bug cr-8-audience-1-p1-1, design F14) "make a new account" is chosen.
     login: 'new',
   }
@@ -216,7 +233,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
         }
         const lookup = lookupOf(form.data.query)
         const results =
-          lookup === null ? [] : (await searchPatients(ctx.db, lookup, false, 50)).map(searchRowVM)
+          lookup === null
+            ? []
+            : (await searchPatients(ctx.db, lookup, false, 50)).map((row) =>
+                withEmail(searchRowVM(row), row),
+              )
         return linkPage(ctx, lang, b, 200, { results, values })
       }
       const patientId = parseId(patientText)
@@ -226,7 +247,16 @@ function register(routes: RouteTable, lang: CoreLang): void {
         return notFoundIn(ctx, lang)
       }
       const arrives = arrivesOnLink(ctx, b)
-      const [changed] = await ctx.db.batch([
+      const email = linkEmail(body, b)
+      const own = await ownLoginIds(ctx.db, [p.id])
+      // (cr-11-T69, R105) Before the link, each under the link's own condition: an empty record
+      // takes the email, then the record and its own login meet (Q13 a).
+      const emails = [
+        ...(email === null ? [] : addEmailStatements(ctx, p.id, email, b.id)),
+        ...own.flatMap((login) => selfLinkEmailStatements(ctx, login, p.id, b.id)),
+      ]
+      const results = await ctx.db.batch([
+        ...emails,
         arrives
           ? linkAndArriveStatement(ctx.db, b.id, p.id, ctx.now)
           : linkOnlyStatement(ctx.db, b.id, p.id),
@@ -235,7 +265,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         referralFromBookingStatement(ctx.db, b.id, p.id),
         consentFromBookingStatement(ctx.db, b.id, p.id),
       ])
-      if (changed?.meta.changes !== 1) {
+      if (results[emails.length]?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b
         const problem = now.status !== 'booked' ? 'not_booked' : 'already_linked'
         return linkPage(ctx, lang, now, 409, { problem })

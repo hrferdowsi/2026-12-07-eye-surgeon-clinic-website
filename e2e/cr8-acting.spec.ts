@@ -20,8 +20,7 @@ import {
   sql,
   uiSignIn,
 } from './cr8-support.js'
-import { openMenu } from './profile-menu.js'
-import { openVisit } from './visits-list.js'
+import { openMenu, openVisit, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -284,13 +283,13 @@ for (const view of VIEWS) {
     expect(await act(page, id, reason)).toBe(303)
 
     await page.goto(`/en/staff/day/${b.date}/`)
-    const booked = page.getByRole('listitem').filter({ hasText: b.name })
+    const booked = visitRow(page, b.name)
     await openVisit(booked)
     await booked.getByRole('button', { name: 'Check in' }).click()
     await expect(banner(page)).toContainText(`Acting as ${staff.name}`)
     // R70 (1.14.0): before the booking's own day it is only linked; the check-in is its own step.
     await page.getByRole('button', { name: 'It is this patient: link' }).click()
-    const row = page.getByRole('listitem').filter({ hasText: `${p.first} ${p.last}` })
+    const row = visitRow(page, `${p.first} ${p.last}`)
     await openVisit(row)
     await row.getByRole('button', { name: 'Check in' }).click()
     await expect(row).toContainText(/In the office/)

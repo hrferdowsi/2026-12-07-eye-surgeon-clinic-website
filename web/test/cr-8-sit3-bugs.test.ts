@@ -28,6 +28,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -103,7 +104,7 @@ describe('bugs cr-8-sit3-accessibility-1, -2, -3: the Patients page', () => {
     for (const lang of LANGS) {
       const t = dict(lang).patients
       const html = page(lang, 'portal-staff-patients-start')
-      expect(body(html)).toMatch(new RegExp(`<h1[^>]*>${t.heading}</h1>`))
+      expect(body(html)).toMatch(new RegExp(`<h1[^>]*>${t.heading}</h1><p>[^<]+</p>`))
       expect(body(html)).toContain(`action="${portalPaths.staff.find(lang)}"`)
       expect(body(html)).toContain(`href="${portalPaths.staff.newPatient(lang)}"`)
       expect(body(html)).toMatch(
@@ -151,7 +152,7 @@ describe('bugs cr-8-sit3-accessibility-1, -2, -3: the Patients page', () => {
       expect(input).toMatch(/aria-describedby="[^"]*f-q-e/)
       expect(body(short)).toContain('id="f-q-e"')
       // The server's words, not the browser's bubble.
-      expect(tag(short, /<form class="filters"[^>]*>/)).toContain('noValidate=""')
+      expect(tag(short, /<form class="filters filters--lookup"[^>]*>/)).toContain('noValidate=""')
     }
   })
 })

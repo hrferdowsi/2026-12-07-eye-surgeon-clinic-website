@@ -21,6 +21,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(mkdtempSync(join(tmpdir(), 'web-abroad-fa-conf-')), 'filled'),
     outDir: out,
+    states: false,
     contentDir: REAL_CONTENT,
     images: () => [],
   })

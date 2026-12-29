@@ -32,7 +32,12 @@ import { instantAt } from '@clinic/backend/pure'
 import type { D1Database } from '../bindings.js'
 import { sameText } from '../auth/sessions.js'
 import { randomBytes, toBase64Url } from '../bytes.js'
-import { bookingByToken, bookingByViewKey, type BookingRecord } from '../db/index.js'
+import {
+  bookingByToken,
+  bookingByViewKey,
+  bookingMustChange,
+  type BookingRecord,
+} from '../db/index.js'
 import {
   book,
   calendar,
@@ -269,6 +274,8 @@ export function registerBooking(routes: RouteTable): void {
       const b = await ticketBooking(ctx, params.viewKey)
       if (b === null) return errorPage(ctx.renderer, lang, 404, { 'x-robots-tag': 'noindex' })
       const ticket = ticketOf(ctx.config, b)
+      // (cr-11-T112, Q22) Said at the public address too, with or without the details.
+      ticket.mustChange = await bookingMustChange(ctx.db, b.id)
       if (await mayShowDetails(ctx, b)) ticket.details = detailsOf(b, false)
       return html(200, ctx.renderer.ticket(ticket, lang), true)
     })

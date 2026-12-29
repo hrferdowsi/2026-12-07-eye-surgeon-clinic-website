@@ -28,6 +28,7 @@ import {
   BASE,
   type Actor,
 } from './cr8-support.js'
+import { visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
@@ -219,7 +220,7 @@ for (const view of VIEWS) {
     await uiSignIn(page, SEEDED.doctor, SEED_PASSWORD)
     await expect(page).toHaveURL(/\/staff\/$/)
     await page.goto('/staff/day/')
-    const listed = (p: Page) => p.getByRole('listitem').filter({ hasText: b.name })
+    const listed = (p: Page) => visitRow(p, b.name)
     await page.goto(`/staff/day/${b.date}/`)
     await expect(listed(page)).toBeVisible()
     await page.goto(`/staff/day/${b.date}/1/`)

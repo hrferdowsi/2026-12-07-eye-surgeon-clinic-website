@@ -355,3 +355,155 @@ describe('bug cr-8-sit9-functional-3: a time left at "Choose" is required, not i
     expect(await count(login.db, 'booking')).toBe(0)
   })
 })
+
+describe('cr-11-T46: whom to see in the portal (BA-99, R20d)', () => {
+  const THURSDAY = '2026-12-17'
+  /** A second calendar with the optometrist's title, without hours. */
+  async function optometrist(t: TestWorker): Promise<number> {
+    const made = await t.db
+      .prepare(
+        `INSERT INTO doctor (title, name_fa, name_en, active, created_at)
+         VALUES ('optometrist', 'بینایی‌سنج نمونه', 'Sample Optometrist', 1, 0) RETURNING id`,
+      )
+      .first<{ id: number }>()
+    return made?.id ?? 0
+  }
+  /** Weekly hours on Thursday, or (1.27.5) that one Thursday opened. */
+  async function hours(t: TestWorker, id: number, kind: 'weekly' | 'opened') {
+    if (kind === 'weekly') {
+      await t.db
+        .prepare(
+          `INSERT INTO doctor_hours (doctor_id, weekday, opens, closes, slot_minutes)
+           VALUES (?1, 'thu', '09:00', '10:00', 15)`,
+        )
+        .bind(id)
+        .run()
+      return
+    }
+    await t.db
+      .prepare(
+        `INSERT INTO opening (doctor_id, date, opens, closes, created_by, created_at)
+         VALUES (?1, ?2, '09:00', '10:00', (SELECT min(id) FROM login), 0)`,
+      )
+      .bind(id, THURSDAY)
+      .run()
+  }
+  const made = (t: TestWorker) =>
+    rows(t.db, 'SELECT doctor_id, reason, patient_id FROM booking ORDER BY id')
+
+  for (const kind of ['weekly', 'opened'] as const) {
+    it(`the optometrist with ${kind} hours: no reason asked, only that calendar’s times, adjacent ones for two people`, async () => {
+      const { login, self, son } = await family(undefined, true)
+      const id = await optometrist(login)
+      await hours(login, id, kind)
+      const who = [String(self), String(son)]
+
+      // A reason chosen before the change of mind is ignored.
+      const step = await login.post('/portal/book/', {
+        who,
+        whom: 'optometrist',
+        reason: 'eyelids',
+      })
+      expect(step.statusCode).toBe(200)
+      const times = vm(login.calls, 'portal.book')
+      expect(times).toMatchObject({
+        step: 'time',
+        whom: 'optometrist',
+        doctor: { id, title: 'optometrist' },
+        form: { values: { whom: 'optometrist', reason: 'routine' }, errors: [] },
+      })
+      expect(freeOf(times).slice(0, 2)).toEqual([`${THURSDAY}T09:00`, `${THURSDAY}T09:15`])
+      const pair = times.pairs[0]?.slots ?? []
+      expect(pair).toEqual([`${THURSDAY}T09:00`, `${THURSDAY}T09:15`])
+
+      const res = await login.post('/portal/book/confirm/', {
+        who,
+        whom: 'optometrist',
+        slot: pair,
+        form_token: `portal-whom-${kind}`,
+      })
+      expect(res.statusCode).toBe(303)
+      expect(await made(login)).toEqual([
+        { doctor_id: id, reason: 'routine', patient_id: self },
+        { doctor_id: id, reason: 'routine', patient_id: son },
+      ])
+    })
+  }
+
+  it('the optometrist without hours: 409 routine_by_phone at both steps, no time of Dr Ferdousi’s', async () => {
+    const { login, self } = await family()
+    await optometrist(login)
+    const who = [String(self)]
+    for (const [url, body] of [
+      ['/portal/book/', {}],
+      ['/portal/book/confirm/', { slot: [`${THURSDAY}T16:00`] }],
+    ] as const) {
+      const res = await login.post(url, { who, whom: 'optometrist', ...body })
+      expect(res.statusCode, url).toBe(409)
+      expect(vm(login.calls, 'portal.book')).toMatchObject({
+        whom: 'optometrist',
+        doctor: null,
+        weeks: [],
+        pairs: [],
+        form: { problem: 'routine_by_phone' },
+      })
+    }
+    expect(await made(login)).toEqual([])
+  })
+
+  it('the doctor is the choice when none or another is sent, and needs a reason; the routine reason is not booked with him', async () => {
+    const { login, self } = await family()
+    const id = await optometrist(login)
+    await hours(login, id, 'weekly')
+    const who = [String(self)]
+    await login.get('/portal/book/')
+    expect(vm(login.calls, 'portal.book').whom).toBe('doctor')
+    for (const body of [{}, { whom: 'somebody' }, { whom: 'doctor' }]) {
+      const res = await login.post('/portal/book/', { who, ...body })
+      expect(res.statusCode, JSON.stringify(body)).toBe(422)
+      expect(vm(login.calls, 'portal.book')).toMatchObject({
+        whom: 'doctor',
+        form: { errors: [{ field: 'reason', code: 'required' }] },
+      })
+    }
+    await login.post('/portal/book/', { who, whom: 'doctor', reason: 'eyelids' })
+    const slot = freeOf(vm(login.calls, 'portal.book'))[0] ?? ''
+    expect(vm(login.calls, 'portal.book').doctor?.id).toBe(1)
+
+    const step = await login.post('/portal/book/', { who, whom: 'doctor', reason: 'routine' })
+    expect(step.statusCode).toBe(422)
+    expect(vm(login.calls, 'portal.book').form.errors).toEqual([
+      { field: 'reason', code: 'invalid' },
+    ])
+    const confirm = await login.post('/portal/book/confirm/', {
+      who,
+      whom: 'doctor',
+      reason: 'routine',
+      slot: [slot],
+    })
+    expect(confirm.statusCode).toBe(409)
+    expect(vm(login.calls, 'portal.book')).toMatchObject({
+      step: 'time',
+      doctor: { id: 1 },
+      form: { problem: 'routine' },
+    })
+    expect(await made(login)).toEqual([])
+  })
+
+  it('the page before cr-11-T56 sends no whom: the routine reason still books the optometrist', async () => {
+    const { login, self } = await family()
+    const id = await optometrist(login)
+    await hours(login, id, 'weekly')
+    const who = [String(self)]
+    await login.post('/portal/book/', { who, reason: 'routine' })
+    const times = vm(login.calls, 'portal.book')
+    expect(times).toMatchObject({ whom: 'optometrist', doctor: { id } })
+    const res = await login.post('/portal/book/confirm/', {
+      who,
+      reason: 'routine',
+      slot: [freeOf(times)[0] ?? ''],
+    })
+    expect(res.statusCode).toBe(303)
+    expect(await made(login)).toEqual([{ doctor_id: id, reason: 'routine', patient_id: self }])
+  })
+})

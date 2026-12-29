@@ -861,6 +861,8 @@ export interface AdminAuditVM {
   filter: FormValues
   /** (1.13.0) As AdminUsersVM.errors. */
   errors?: FieldError[]
+  /** (1.27.7) The doctors named by `doctor=<id>` in the page's rows. */
+  doctors?: StaffRef[]
 }
 export interface AdminFiguresVM {
   chrome: PortalChromeVM
