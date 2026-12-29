@@ -1,8 +1,9 @@
 // The office's own bookings (cr-11-T158, T115; openapi.yaml Q21 and Q24). Test data only.
 import { NAMES, PHONES } from '@clinic/shared/fixtures'
+import { jalaliOf, type StaffBookingFormVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { row, rows, run } from './helpers/forms.js'
-import { portalAs } from './helpers/portal.js'
+import { insertPatient, portalAs } from './helpers/portal.js'
 import { useLocalD1 } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -79,5 +80,138 @@ describe('cr-11-T158: the time kept closed after a cancel is that doctor’s onl
     expect((await cancel(s, id, 'open')).statusCode).toBe(303)
     expect(await rows(s.db, 'SELECT id FROM closure')).toEqual([])
     expect((await s.post('/staff/bookings/', booking(other))).statusCode).toBe(303)
+  })
+})
+
+const form = (s: Signed): StaffBookingFormVM => {
+  const found = s.calls.filter((c) => c.name === 'staff.bookingForm').at(-1)
+  if (found === undefined) throw new Error('no booking form')
+  return found.vm as StaffBookingFormVM
+}
+
+const dates = (s: Signed): string[] => form(s).choices.map((d) => d.date)
+const current = (s: Signed): number => (form(s).months ?? []).findIndex((m) => m.current)
+
+/** An address of the month form. */
+const monthUrl = (date: string, lang = '', doctor = '1') =>
+  `${lang}/staff/bookings/new/month/${date}/${doctor}/`
+
+describe('cr-11-T115: the phone visit, one month of free times at a time (Q24, BA-150)', () => {
+  // FIXED_NOW is 12 December 2026, 21 Azar 1405.
+  it('the Persian form holds the free times of one Jalali month, the English of one Gregorian month, with thirteen months to choose from', async () => {
+    const { s } = await setUp()
+    expect((await s.get(monthUrl('2027-02-01'))).statusCode).toBe(200)
+    expect(new Set(dates(s).map((d) => jalaliOf(d).month))).toEqual(new Set([11]))
+    expect(form(s)).toMatchObject({ fixedSlot: null, requestId: null })
+    expect(form(s).months).toHaveLength(13)
+    expect(current(s)).toBe(2)
+
+    expect((await s.get(monthUrl('2027-02-01', '/en'))).statusCode).toBe(200)
+    expect(dates(s).length).toBeGreaterThan(0)
+    expect(dates(s).every((d) => d.startsWith('2027-02-'))).toBe(true)
+  })
+
+  it('BA-150: the last of the thirteen months is one request away; a month beyond, a past month and an unknown doctor are 404', async () => {
+    const { s, other } = await setUp()
+    await s.get(monthUrl('2027-02-01', '/en'))
+    const last = form(s).months?.at(-1)?.first ?? ''
+    expect(last).toBe('2027-12-01')
+    expect((await s.get(monthUrl(last, '/en'))).statusCode).toBe(200)
+    expect(current(s)).toBe(12)
+    // Twelve months from today and no further.
+    expect(dates(s).length).toBeGreaterThan(0)
+    expect(dates(s).every((d) => d >= '2027-12-01' && d <= '2027-12-12')).toBe(true)
+
+    for (const url of [
+      monthUrl('2028-01-01', '/en'),
+      monthUrl('2026-11-30', '/en'),
+      monthUrl('2027-02-30', '/en'),
+      monthUrl('2027-02-01', '/en', '99'),
+    ]) {
+      expect((await s.get(url)).statusCode, url).toBe(404)
+    }
+    expect((await s.get(monthUrl('2027-02-06', '', other))).statusCode).toBe(200)
+    expect(form(s).doctor?.id).toBe(Number(other))
+  })
+
+  it('`month` keeps every typed value, saves nothing and works with a chosen patient', async () => {
+    const { s } = await setUp()
+    const patient = await insertPatient(s.db, {
+      number: '3900021',
+      first: 'سارا',
+      last: 'نمونه',
+      key: 'سارانمونه',
+      mobile: PHONES.mobile,
+    })
+    const res = await s.post('/en/staff/bookings/', {
+      ...booking('1'),
+      note: 'keep me',
+      patient: String(patient),
+      month: '2027-03-01',
+    })
+    expect(res.statusCode).toBe(200)
+    expect(dates(s).every((d) => d.startsWith('2027-03-'))).toBe(true)
+    expect(form(s)).toMatchObject({
+      fixedSlot: null,
+      patient: { id: patient },
+      pick: { chosen: { id: patient } },
+      form: { errors: [], problem: null, values: { note: 'keep me', reason: 'eyelids' } },
+    })
+    expect(await rows(s.db, 'SELECT id FROM booking')).toEqual([])
+    // With nothing else filled in either: no field is asked for.
+    expect(
+      (await s.post('/staff/bookings/', { doctor: '1', month: '2027-03-01' })).statusCode,
+    ).toBe(200)
+    expect(form(s).form.errors).toEqual([])
+    // A time of that month, sent as usual, is booked.
+    expect((await s.post('/staff/bookings/', booking('1', '2027-03-06T16:00'))).statusCode).toBe(
+      303,
+    )
+  })
+
+  it('`month` keeps a follow-up; a month that may not be shown is 404 and nothing is saved', async () => {
+    const { s } = await setUp()
+    const res = await s.post('/staff/bookings/', {
+      ...booking('1'),
+      follow_up: '7',
+      month: '2027-03-01',
+    })
+    expect(res.statusCode).toBe(200)
+    expect(form(s).form.values).toMatchObject({ follow_up: '7' })
+    for (const month of ['2028-03-01', 'soon']) {
+      expect((await s.post('/staff/bookings/', { ...booking('1'), month })).statusCode, month).toBe(
+        404,
+      )
+    }
+    expect(await rows(s.db, 'SELECT id FROM booking')).toEqual([])
+  })
+
+  it('a refused form shows the month of the time that was chosen', async () => {
+    const { s } = await setUp()
+    const res = await s.post('/en/staff/bookings/', {
+      ...booking('1', '2027-04-03T16:00'),
+      patient_q: 'nobody',
+      find: 'patient',
+    })
+    expect(res.statusCode).toBe(200)
+    expect(form(s).fixedSlot?.value).toBe('2027-04-03T16:00')
+    expect(current(s)).toBe(4)
+  })
+
+  it('when this month has no free time left, the form opens on the next one', async () => {
+    const { s } = await setUp()
+    // 31 December 2026, after the hours: the English month has nothing left.
+    s.setNow(Date.parse('2026-12-31T20:00:00Z'))
+    await run(s.db, 'UPDATE session SET created_at = 1798747200, last_seen_at = 1798747200')
+    await run(
+      s.db,
+      `INSERT INTO request (reference, view_key, kind, cause, name, phone, reach_by, reason, lang, created_at)
+       VALUES ('50000999', 'request-key-000000999', 'call', 'chosen', 'x', '+989120000011', 'call', 'eyelids', 'fa', 0)`,
+    )
+    const id = (await row<{ id: number }>(s.db, 'SELECT max(id) AS id FROM request'))?.id ?? 0
+    expect((await s.get(`/en/staff/requests/${String(id)}/book/`)).statusCode).toBe(200)
+    expect(dates(s).length).toBeGreaterThan(0)
+    expect(dates(s).every((d) => d.startsWith('2027-01-'))).toBe(true)
+    expect(current(s)).toBe(1)
   })
 })

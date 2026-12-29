@@ -10,8 +10,10 @@ import {
   monthsAhead,
   tehranDate,
   toSlotValue,
+  type CoreLang,
   type DayVM,
   type HeardFrom,
+  type MonthVM,
   type NameVM,
   type SiteConfig,
   type SurgeryHint,
@@ -32,6 +34,7 @@ import {
 } from '../db/index.js'
 import { isBookable } from './book.js'
 import { daysOf } from './calendar.js'
+import { monthChoices, monthOf } from './closures.js'
 import { gridOn, mainCal, slotSecondsOf, type Cal } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
 
@@ -43,36 +46,91 @@ export function staffWindow(config: SiteConfig, now: number) {
   return { ...w, earliest: now, lastDate, to: seconds(instantOf(addDays(lastDate, 1))) }
 }
 
-/** Free grid times for the staff, by day: every day of the window, or only `date`; of doctor 1
- *  unless another calendar is given (cr-8, R68). */
-export async function staffChoices(
+/** Free grid times of the staff window from `from` to `to`, by day; days without one are left
+ *  out. */
+async function freeBetween(
   db: D1Database,
   config: SiteConfig,
   now: number,
-  date: TehranDate | null = null,
-  cal: Cal = mainCal(config),
+  from: TehranDate,
+  to: TehranDate,
+  cal: Cal,
 ): Promise<DayVM[]> {
-  // Without a date the form lists the days-ahead limit only, as before; a year of times in one
-  // page waits for the month-by-month form (cr-11-T115).
-  const w = { ...windowAt(config, now), earliest: now }
-  const days =
-    date === null
-      ? await daysOf(db, config, w, cal)
-      : await daysOf(
-          db,
-          config,
-          {
-            ...w,
-            today: date,
-            lastDate: date,
-            from: seconds(instantOf(date)),
-            to: seconds(instantOf(addDays(date, 1))),
-          },
-          cal,
-        )
+  const w = staffWindow(config, now)
+  const start = from > w.today ? from : w.today
+  const end = to < w.lastDate ? to : w.lastDate
+  if (start > end) return []
+  const days = await daysOf(
+    db,
+    config,
+    {
+      ...w,
+      today: start,
+      lastDate: end,
+      from: seconds(instantOf(start)),
+      to: seconds(instantOf(addDays(end, 1))),
+    },
+    cal,
+  )
   return days
     .map((d) => ({ ...d, slots: d.slots.filter((s) => s.state === 'free') }))
     .filter((d) => d.slots.length > 0)
+}
+
+/** The free times of one day (the choices after a time was taken); of doctor 1 unless another
+ *  calendar is given (cr-8, R68). */
+export function staffChoices(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  date: TehranDate,
+  cal: Cal = mainCal(config),
+): Promise<DayVM[]> {
+  return freeBetween(db, config, now, date, date, cal)
+}
+
+/** (cr-11-T115, Q24) The month buttons of the form: the months the staff may reach, the one that
+ *  holds `shown` marked. Months are those of the page's calendar. */
+export function staffMonths(
+  config: SiteConfig,
+  now: number,
+  lang: CoreLang,
+  shown: TehranDate,
+): MonthVM[] {
+  const w = staffWindow(config, now)
+  return monthChoices(lang, w.today, shown).filter((m) => m.first <= w.lastDate)
+}
+
+/** (Q24) Whether the form may show the month that holds `date`: not a past one, none beyond. */
+export function staffMonthOpen(
+  config: SiteConfig,
+  now: number,
+  lang: CoreLang,
+  date: TehranDate,
+): boolean {
+  const w = staffWindow(config, now)
+  const month = monthOf(lang, date)
+  return month.last >= w.today && month.first <= w.lastDate
+}
+
+/** (Q24) The free times of one month: the month of `asked`. Without it, this month, or the next one
+ *  when this one has no free time left. `shown` is a day of the month given. */
+export async function staffMonth(
+  db: D1Database,
+  config: SiteConfig,
+  now: number,
+  lang: CoreLang,
+  asked: TehranDate | null,
+  cal: Cal,
+): Promise<{ shown: TehranDate; choices: DayVM[] }> {
+  const { today } = staffWindow(config, now)
+  const shown = asked ?? today
+  const month = monthOf(lang, shown)
+  const choices = await freeBetween(db, config, now, month.first, month.last, cal)
+  if (asked !== null || choices.length > 0) return { shown, choices }
+  const next = monthOf(lang, addDays(month.last, 1))
+  const later = await freeBetween(db, config, now, next.first, next.last, cal)
+  return later.length > 0 ? { shown: next.first, choices: later } : { shown, choices }
 }
 
 /** (1.17.0, change request follow-up-book-link) The first free grid time of `cal` on or after
