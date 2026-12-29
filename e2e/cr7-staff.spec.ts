@@ -351,13 +351,15 @@ for (const size of SIZES) {
       await item.getByRole('link', { name: 'تبدیل به نوبت' }).click()
       await expect(page.locator('input[name="first"]')).toHaveValue('درخواست')
       await expect(page.locator('input[name="last"]')).toHaveValue(name.slice('درخواست '.length))
-      const slot = `2026-12-14T${at}`
+      // A time of its own: the test of R20 books this day at `at`.
+      const own = size.n === 0 ? '16:30' : '18:30'
+      const slot = `2026-12-14T${own}`
       await page.getByLabel('روز و ساعت').selectOption(slot)
       await page.getByRole('group', { name: 'این نوبت برای کودک است؟' }).getByLabel('خیر').check()
       await page.getByRole('button', { name: 'ثبت نوبت' }).click()
       await expect(page).toHaveURL(/\/staff\/day\/2026-12-14\/$/)
       await page.goto('/staff/day/2026-12-14/')
-      await expect(row(page, name)).toContainText(fa(at))
+      await expect(row(page, name)).toContainText(fa(own))
     })
 
     test('R32a R37: the office corrects a name, then deletes the patient; the check page no longer finds it', async ({

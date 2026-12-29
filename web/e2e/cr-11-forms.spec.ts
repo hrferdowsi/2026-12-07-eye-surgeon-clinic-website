@@ -82,7 +82,8 @@ test('DS-98, DS-152: by keyboard, the open list has 44 px options, marks the cho
   await page.setViewportSize({ width: 360, height: 568 })
   await page.goto(gallery('en', 'booking-chosen'))
   // The web font moves the lines above by 2 px when it comes, and the browser scrolls with them.
-  await page.evaluate(() => document.fonts.ready)
+  // `ready` alone answers before a face that nothing has asked for yet, so every face is loaded.
+  await page.evaluate(() => Promise.all([...document.fonts].map((f) => f.load())))
   const select = page.locator('select[name="source"]')
   await select.scrollIntoViewIfNeeded()
   await select.focus()
