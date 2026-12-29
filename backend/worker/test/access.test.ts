@@ -45,6 +45,7 @@ const SIGN_IN: Record<Role, string> = {
 const WATCHED = [
   'booking',
   'closure',
+  'site_switch',
   'request',
   'login',
   'staff_notice',
@@ -164,6 +165,15 @@ const CASES: Case[] = [
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/week/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/requests/') },
+  // (cr-11-T111, Q20) The list of online services: every staff role sees it, the desk changes it.
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/switches/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/switches/') },
+  {
+    action: 'site.switches',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/switches/'),
+    body: { change: 'booking.public:ar=0' },
+  },
   {
     action: 'patients.search',
     method: 'POST',
