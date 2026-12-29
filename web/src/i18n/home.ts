@@ -21,6 +21,8 @@ export interface HomeDict {
   history: { name: string; line: string }
   patient: {
     next: string
+    /** Begins the line under the date. */
+    withDoctor: (name: string) => string
     seeOrCancel: string
     book: { name: string; line: string }
     messages: { name: string; line: (n: string) => string; none: string }
@@ -106,6 +108,7 @@ const fa: HomeDict = {
   history: { name: 'سابقهٔ دسترسی و تغییرات', line: 'چه کسی، چه زمانی، چه کاری' },
   patient: {
     next: 'نوبت بعدی',
+    withDoctor: (name) => `با ${name}`,
     seeOrCancel: 'دیدن یا لغو نوبت',
     book: { name: 'گرفتن نوبت', line: 'برای خودتان یا یکی از افراد این حساب' },
     messages: {
@@ -193,6 +196,7 @@ const en: HomeDict = {
   history: { name: 'Access and change history', line: 'Who, when, what' },
   patient: {
     next: 'Next visit',
+    withDoctor: (name) => `With ${name}`,
     seeOrCancel: 'see or cancel the visit',
     book: { name: 'Book a visit', line: 'For yourself or someone on this account' },
     messages: {

@@ -391,7 +391,7 @@ export function PortalHomePage({
                     <span className="when">
                       <VisitWhen p={p} visit={vm.next} />
                     </span>
-                    {t.withDoctor(vm.next.doctor.name)} · {reasonName(p, vm.next)} ·{' '}
+                    {w.patient.withDoctor(vm.next.doctor.name)} · {reasonName(p, vm.next)} ·{' '}
                     {w.patient.seeOrCancel}
                   </>
                 }
