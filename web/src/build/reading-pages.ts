@@ -8,6 +8,7 @@ import { coreDict } from '../i18n/index.js'
 import { coreAlternates, isCoreLang, keyAlternates, type Alternates } from '../i18n/langs.js'
 import { AbroadPage } from '../pages/abroad.js'
 import { AreaPage, ArticlesIndex, TEXT_PATHS, TextPage } from '../pages/area.js'
+import { serviceOn } from '../components/service.js'
 import type { ReadingContext } from '../pages/reading-context.js'
 import { ArticlePage, TopicPage } from '../pages/topic.js'
 import { renderDocument, type ShellProps } from '../shell.js'
@@ -77,7 +78,7 @@ export function readingPages(
         title: `${title} | ${name}`,
         seo: seo(path, alternates, description, extra),
         bodyClass: 'has-bar',
-        ...(type === 'abroad' && config.abroad.form_on ? formScripts : {}),
+        ...(type === 'abroad' && serviceOn(ctx, 'abroad') ? formScripts : {}),
         children: body,
       }),
     })

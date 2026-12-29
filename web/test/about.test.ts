@@ -283,6 +283,7 @@ describe('the built page', () => {
       productRoot: PRODUCT_ROOT,
       configPath: writeConfig(mkdtempSync(join(tmpdir(), 'web-about-c-')), 'sample'),
       outDir: dir,
+      states: false,
       contentDir: CONTENT,
       images: () => [],
     })

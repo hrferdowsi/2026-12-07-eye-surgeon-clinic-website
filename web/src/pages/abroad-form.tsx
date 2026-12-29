@@ -26,8 +26,10 @@ import {
   value,
   type FormCtx,
 } from '../components/form-parts.js'
+import { Refused } from '../components/closed.js'
 import { EnglishName, NamePair } from '../components/name-pair.js'
 import { CountryOption, PhoneField, officePhone } from '../components/phone-field.js'
+import { serviceOn } from '../components/service.js'
 import { WhatsAppChip } from '../components/whatsapp.js'
 import { sortCountries } from '../format.js'
 import { coreDict, dict } from '../i18n/index.js'
@@ -58,6 +60,8 @@ export function AbroadForm({
 }): ReactElement {
   const { lang, config } = ctx
   const t = dict(lang).forms
+  // (cr-11-T123, BA-159) Sent while the form is off in this language, or while nobody can say.
+  const closed = form.problem === 'switched_off' || !serviceOn(ctx, 'abroad')
   const f: FormCtx = {
     lang,
     form: 'abroad',
@@ -76,13 +80,18 @@ export function AbroadForm({
       action={paths.abroadRequest(lang)}
       noValidate
       data-form-region="abroad"
+      data-closed={closed ? '' : undefined}
       aria-labelledby="h-form"
     >
       {/* (cr-4-T14, DS-42) The heading takes focus when a Dushanbe button leads here (#h-form). */}
       <h2 id="h-form" tabIndex={-1}>
-        {t.abroad.heading}
+        {closed ? dict(lang).abroadOff.heading : t.abroad.heading}
       </h2>
-      <p>{t.abroad.lead}</p>
+      {closed ? (
+        <Refused ctx={ctx} sentence={dict(lang).abroadOff.refused} international />
+      ) : (
+        <p>{t.abroad.lead}</p>
+      )}
       {config.links.whatsapp === null ? null : (
         <p>
           <WhatsAppChip config={config} lang={lang} />
@@ -177,17 +186,19 @@ export function AbroadForm({
       <NoteField f={f} hint={t.abroad.noteHint} label={t.abroad.note} />
       <Consent f={f} months={config.booking.retention_months} kind="request" />
       <Trap />
-      <div className="btn-row">
-        {/* "Sending…" exists for Persian and English only (the call request's word, which
+      {closed ? null : (
+        <div className="btn-row">
+          {/* "Sending…" exists for Persian and English only (the call request's word, which
             content/ui-ar-tg.md marks "Not used"): in Arabic and Tajik the button keeps its label. */}
-        <button
-          className="btn btn--wide"
-          type="submit"
-          data-sending={isCoreLang(lang) ? coreDict(lang).forms.request.sending : undefined}
-        >
-          {t.abroad.send}
-        </button>
-      </div>
+          <button
+            className="btn btn--wide"
+            type="submit"
+            data-sending={isCoreLang(lang) ? coreDict(lang).forms.request.sending : undefined}
+          >
+            {t.abroad.send}
+          </button>
+        </div>
+      )}
     </form>
   )
 }

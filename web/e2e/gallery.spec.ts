@@ -47,6 +47,8 @@ test.describe('page checks', () => {
             // (cr-11-T121) the two that show what this device remembers: no time is chosen
             'booking-remembered',
             'phone-remembered',
+            // (cr-11-T123) the times with the second action off
+            'booking-second-off',
           ].includes(id)
             ? { hiddenByDesign: '.sticky-next' }
             : {}
@@ -66,6 +68,7 @@ test.describe('page checks', () => {
           'booking-next-long',
           'booking-remembered',
           'phone-remembered',
+          'booking-second-off',
         ].includes(id)
           ? { hiddenByDesign: '.sticky-next' }
           : {}

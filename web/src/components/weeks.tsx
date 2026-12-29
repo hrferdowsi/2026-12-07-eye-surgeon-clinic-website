@@ -54,9 +54,12 @@ export function Weeks({
   weeks,
   lang,
   closedBy,
+  callOnly,
 }: {
   weeks: readonly WeekVM[]
   lang: Lang
+  /** (cr-11-T123) No second way after the last day: the office is called. */
+  callOnly: boolean
   closedBy: (day: DayVM) => string
 }): ReactElement | null {
   const t = dict(lang).forms.booking
@@ -84,7 +87,9 @@ export function Weeks({
             </li>
           ))}
         </ol>
-        <p className="weeks__end">{t.far.end(dayLabel(dayStart(last), lang))}</p>
+        <p className="weeks__end">
+          {(callOnly ? t.far.endCall : t.far.end)(dayLabel(dayStart(last), lang))}
+        </p>
       </div>
     </details>
   )

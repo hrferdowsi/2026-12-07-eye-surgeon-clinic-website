@@ -44,6 +44,7 @@ beforeAll(async () => {
       productRoot: PRODUCT_ROOT,
       configPath: configWith(on),
       outDir,
+      states: false,
       contentDir: REAL_CONTENT,
       images: () => [THEATRE],
     })

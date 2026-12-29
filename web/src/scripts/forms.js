@@ -249,7 +249,8 @@
   // Each region once: steps, conditional fields, counters, the empty token, the reason (R29).
   const setup = (region) => {
     const form = region.tagName === 'FORM' ? region : null
-    if (form && region.dataset.formRegion === 'booking') booking(form)
+    // Only the booking form has times, and a refused one has none: then there are no steps.
+    if ($('#time', region)) booking(region)
     toggles(region)
     $$('textarea[data-counter]', region).forEach((t) => {
       const out = document.getElementById(t.dataset.counter)
