@@ -20,6 +20,121 @@ its runner. Without the flag Wrangler looks for that placeholder, which is not y
 file named by the flag holds no id, so Wrangler finds `clinic` by its name in your account. There
 is no id to copy, and do not write one into `wrangler.toml`.
 
+## Releasing cr-11
+
+This applies to the first release whose `main` holds
+`backend/worker/migrations/0015_names_phones_email.sql`. The deploy workflow applies `0015`,
+`0016`, `0017` and `0018` to the live database, in that order, and only then deploys the Worker.
+The four only add columns, tables, indexes and triggers, so the Worker that is live now keeps
+working while they run, and after a roll back. There is no new secret, plan, service or
+environment. The new privacy notices are part of the same release, so they never go live ahead of
+what they describe.
+
+### Before the deploy
+
+1. **Decide whether the site shows the leaves mark.** The guideline's Art. 22 says a private
+   office may not show a logo, and the doctor's question to the Medical Council
+   (`brand.md`, section 2a) may still be open. The decision is yours; **if you say nothing, the
+   mark is on.** To turn it off, this one line of `config/site.yaml` changes, under `identity:`,
+   `mark:`, from `value: true` to:
+
+   ```
+   value: false
+   ```
+
+   It takes the mark out of the header and puts the letter «ف» on the browser tab and the phone
+   icon. The change has to be on `main` before you run the workflow, so ask the team for it: they
+   also have to write `config/TO-CONFIRM.md` again (`npm run to-confirm`) and change one test in
+   `shared/test/config-cr11.test.ts`, which expects the mark to be on, or GitHub's checks fail.
+2. **The photographs that were taken out** (the two of the building and the earlier portrait).
+   Check that the release holds the approved photographs only:
+
+   ```
+   npm run photo-check
+   ```
+
+   Then, **while the old site is still live**, write down the addresses of its three old pictures.
+   You need them after the deploy:
+
+   ```
+   for page in / /en/ /about/ /en/about/ /office/ /en/office/; do curl -s "https://drferdousi.com$page"; done \
+     | grep -oE '/assets/(portrait|slot_3|slot_4)-[A-Za-z0-9._-]+' | sort -u > "$HOME/cr-11-old-photos.txt"
+   wc -l < "$HOME/cr-11-old-photos.txt"
+   ```
+
+   The number must not be 0 (it was 18 on a local copy of the old site).
+3. **Change the rate-limit rule** (step 6). The new expression also works on the old site.
+4. **Make a restore point.** Print the time and write it down, then take the export of step 9:
+
+   ```
+   date -u +%Y-%m-%dT%H:%M:%SZ
+   ```
+
+   The workflow's log prints the time too, just before it applies the migrations. One time, taken
+   before the deploy, is the restore point for all four.
+
+Then run the deploy workflow (step 4).
+
+### After the deploy
+
+1. **The old photographs are gone.** Every line must start with `404`:
+
+   ```
+   while read -r a; do curl -s -o /dev/null -w "%{http_code} $a\n" "https://drferdousi.com$a"; done < "$HOME/cr-11-old-photos.txt"
+   ```
+
+   Copies that search engines or visitors' browsers already hold are out of our reach.
+2. **If you turned the mark off**, look in a private window (browsers keep tab icons for a long
+   time): the header of `/` and `/en/` has no mark, the tab icon is «ف», and so is the icon when
+   you add the site to a phone's home screen.
+3. **Open the site from Iran, with and without a VPN**, on a phone that has never opened it (or a
+   private window). Open `https://drferdousi.com/` itself. The order is: the language the visitor
+   chose before; then the country (Iran and Afghanistan Persian, Tajikistan Tajik, the Arab
+   countries Arabic); then the phone's own languages, where Persian anywhere in the list wins; then
+   English. So without a VPN you must get Persian. **With a VPN the site sees the VPN's country**,
+   not Iran: a VPN in Europe gives Persian to a phone that has Persian among its languages, and
+   English to an English-only one.
+4. **Add the optometrist's hours**, or the routine page shows the office's phone number instead of
+   times. Sign in as an admin. If "Office hours" lists no optometrist, first make the account:
+   Users, "New staff account", role Doctor, title Optometrist, the names in both languages, their
+   email, "A new calendar". Write down the one-time password; it is shown once. Then "Office
+   hours", "Doctors' hours", "Record working hours" on the optometrist's row, and "Save the hours".
+   Doctor 1's hours stay in the configuration.
+5. **Try both calendar buttons on an iPhone, an Android phone, a Mac and a Windows computer.** No
+   agent can do this, and how those systems open the file has not been proven. Make a test booking,
+   on the confirmation press the calendar file button and then "Add to Google Calendar", check the
+   date, the time (Tehran time) and the office address in the event, then cancel the booking. If
+   the Google link misbehaves, `calendar.google_link` in `config/site.yaml` set to `false` removes
+   it at the next release; the file stays.
+
+### What was tried, and what was not
+
+The team tried these on 2026-12-30 on a Mac, with a local database and `wrangler dev`, never on
+Cloudflare: `npm run photo-check`; the two commands for the old photographs (against local copies
+of the old and the new site); migrations `0015` to `0018`, in order, on a local database holding
+the old release's test data; the old release's pages on that migrated database; every path of the
+rate-limit rule; the queries of step 8 and the name statement below, on the local database;
+`wrangler deploy --dry-run`.
+
+**Not run:** every command with `--remote` or time travel, the deploy workflow, the dashboard
+settings (the rate-limit expression has not been entered into Cloudflare), the roll back, the
+visit from Iran, the calendar buttons on real devices, and the optometrist and repeat-deletion
+steps on screen. The page that deletes a patient's information was not yet built when this was
+written (cr-11-T45), so its two addresses come from the interface's description.
+
+### While it is live
+
+- **Never add a cache rule that covers `/`** (dashboard: Caching, Cache Rules, and Page Rules),
+  and leave `[cache]` out of `wrangler.toml`. `/` answers each visitor in their own language; a
+  cached copy would give one country's page to everyone.
+- **If Iran is cut off, nobody inside may be able to reach the list of online services** (the page
+  that switches booking and the other forms off). Decide beforehand who can do it from outside:
+  an admin can make an assistant's account for a trusted person abroad. Assistants and admins can
+  change the list; doctors cannot. An assistant also sees patient records, so choose the person
+  with that in mind.
+- **The number of years in medicine on the about page is worked out when the site is built.** Run
+  the deploy workflow once after 1 January 2030, or it stays one short.
+
 ## Releasing the portal (sign-in, patient records, staff roles)
 
 This applies to the first release whose `main` holds
@@ -100,12 +215,12 @@ The workflow, which only ever starts this way and never on a push:
    tests);
 2. finds the D1 database `clinic` or creates it, and writes its id into `wrangler.toml` on the
    runner only (the file in git keeps a placeholder);
-3. runs `wrangler d1 migrations apply DB --remote`;
+3. prints the time (your restore point) and runs `wrangler d1 migrations apply DB --remote`;
 4. runs `wrangler deploy`, which attaches `drferdousi.com` and `www.drferdousi.com` as custom
    domains (Cloudflare adds their DNS records and certificates);
 5. creates the Worker secret `CLIENT_HASH_KEY` only when it does not exist, without printing it
    (after the deploy, because the Worker then certainly exists);
-6. requests `https://drferdousi.com/healthz`, `/` and `/booking/` and requires status 200 and a
+6. requests `https://drferdousi.com/healthz`, `/`, `/fa/` and `/booking/` and requires status 200 and a
    `Content-Security-Policy` header on each, retrying for about 2.5 minutes while the certificate
    is issued.
 
@@ -185,28 +300,29 @@ file is lost and the secret on the site has to be replaced.
   - Expression (Edit expression):
 
     ```
-    (http.request.method eq "POST" and (
-      starts_with(http.request.uri.path, "/booking/") or
-      starts_with(http.request.uri.path, "/request/") or
-      starts_with(http.request.uri.path, "/abroad/request/") or
-      starts_with(http.request.uri.path, "/check/") or
-      starts_with(http.request.uri.path, "/staff/") or
-      starts_with(http.request.uri.path, "/sign-in/") or
-      starts_with(http.request.uri.path, "/sign-up/") or
-      starts_with(http.request.uri.path, "/password/") or
-      starts_with(http.request.uri.path, "/en/sign-in/") or
-      starts_with(http.request.uri.path, "/en/sign-up/") or
-      starts_with(http.request.uri.path, "/en/password/") or
-      starts_with(http.request.uri.path, "/en/") or
-      starts_with(http.request.uri.path, "/ar/") or
-      starts_with(http.request.uri.path, "/tg/")))
+    (http.request.uri.path in {
+      "/sign-in/" "/en/sign-in/"
+      "/sign-up/" "/en/sign-up/"
+      "/password/" "/en/password/"
+      "/booking/" "/en/booking/" "/ar/booking/" "/tg/booking/"
+      "/booking/routine/" "/en/booking/routine/"
+      "/request/" "/en/request/"
+      "/abroad/request/" "/en/abroad/request/"
+      "/check/" "/en/check/" "/ar/check/" "/tg/check/"
+      "/check/cancel/" "/en/check/cancel/" "/ar/check/cancel/" "/tg/check/cancel/"
+    })
     ```
-
-  The three `/en/...` portal lines are already covered by the `/en/` line; they are listed so
-  that they stay protected if that line is ever narrowed.
 
   - Same characteristics: IP. Requests: 20. Period: 10 seconds. Action: Block. Duration: 10
     seconds.
+
+  The rule names exact paths and no method, because on the free zone plan a rate-limiting rule can
+  test only the path (Cloudflare's table of plans, read 2026-12-30; Workers Paid does not change
+  the zone's plan). So opening one of these pages counts as well as sending it, which one person
+  does not do 20 times in 10 seconds. It no longer names whole sections such as `/en/` or
+  `/staff/`: that would count ordinary reading, and `/staff/suggest/`, which the portal calls about
+  five times for one look-up, must not be counted. Signed-in staff pages are protected by the
+  sign-in itself.
 
   This sits beside the limits in the database, which stay the real rule.
 
@@ -247,6 +363,48 @@ before the restore, so you can undo it by running `restore` again with `--bookma
 in place of `--timestamp`. Keep `-c deploy/d1-remote.toml` on it, also when a command that
 Wrangler prints comes without it.
 
+**A restore also undoes the migrations and the deploys' data changes made after that time.** After
+restoring to a time before a release's migrations, also roll the Worker back (Workers & Pages,
+`clinic`, Deployments), or run the deploy workflow again, which applies them anew.
+
+### Deletions made after the restore point come back
+
+A restore brings back everything that was deleted after that moment, and forgets that it was
+deleted. So, **before you restore**, save what was deleted since then. Put your restore time in
+the first line:
+
+```
+T=2026-12-30T09:00:00Z
+mkdir -p "$HOME/clinic-backups" && chmod 700 "$HOME/clinic-backups"
+npx wrangler d1 execute clinic --remote -c deploy/d1-remote.toml --command "SELECT datetime(a.at, 'unixepoch') AS utc, a.action, a.patient_id, e.scope, e.asked_by FROM audit a LEFT JOIN patient_erasure e ON e.patient_id = a.patient_id WHERE a.action IN ('patient_erase', 'patient_delete') AND a.at >= unixepoch('$T') ORDER BY a.at" > "$HOME/clinic-backups/deleted-patients.txt"
+for t in booking request; do
+  npx wrangler d1 execute clinic --remote -c deploy/d1-remote.toml --json --command "SELECT reference FROM $t" | grep -oE '[0-9]{8}' | sort > "$HOME/clinic-backups/$t-before.txt"
+done
+```
+
+Then restore, and straight after it, before anyone uses the portal:
+
+```
+for t in booking request; do
+  echo "$t deleted since the restore point:"
+  npx wrangler d1 execute clinic --remote -c deploy/d1-remote.toml --json --command "SELECT reference FROM $t" | grep -oE '[0-9]{8}' | sort | comm -23 - "$HOME/clinic-backups/$t-before.txt"
+done
+```
+
+Repeat every deletion, signed in as an admin:
+
+- For each `patient_erase` line of `deleted-patients.txt`: open
+  `https://drferdousi.com/staff/admin/patients/<patient_id>/erase/` and delete the information
+  again, with the same "asked by". Where `scope` is `all` and that page answers "not found" (the
+  record is already sealed), open `https://drferdousi.com/staff/admin/sealed/<patient_id>/` and
+  delete the medical part there.
+- For each `patient_delete` line: open `https://drferdousi.com/staff/patients/<patient_id>/` and
+  delete the record again.
+- For each booking or request number printed: find it in the portal and delete it again. (A number
+  can also be one the daily clean-up removed; that one needs nothing.)
+
+Delete the three files when you are done.
+
 ## 9. Manual export (your own copy)
 
 Time Travel is shorter than the 30 days the clinic's own backup kept. Take a copy now and then
@@ -261,6 +419,24 @@ npx wrangler d1 export clinic --remote -c deploy/d1-remote.toml --output="$HOME/
 
 The file is plain SQL. Treat it like the database: encrypt it or keep it on an encrypted disk,
 and delete old copies.
+
+## Rolling the Worker back, and forward again
+
+Dashboard, Workers & Pages, `clinic`, Deployments, roll back to the previous version. From cr-11
+back to the release before it, **leave the database as it is**: that Worker runs on the new
+tables, and nothing is lost. While it is live:
+
+- every online service is on again, whatever the list of services said, and opened days are not
+  offered;
+- the names of records it writes are stored without cr-11's folding of letters (أ, إ, آ, ة, ؤ), so
+  a search of the new Worker would miss some of them.
+
+So **after going forward again** (roll forward in the same place, or run the deploy workflow), run
+the statement of migration 0015 that folds the names. Running it twice does no harm:
+
+```
+npx wrangler d1 execute clinic --remote -c deploy/d1-remote.toml --command "UPDATE patient SET name_key = replace(replace(replace(replace(replace(replace(name_key, char(1570), char(1575)), char(1571), char(1575)), char(1573), char(1575)), char(1577), char(1607)), char(1572), char(1608)), char(1648), '')"
+```
 
 ## 10. CPU check after a day of use
 

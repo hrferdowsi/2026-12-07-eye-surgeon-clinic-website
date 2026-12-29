@@ -85,6 +85,11 @@ jobs:
           test "$(grep -c '^database_id = "' wrangler.toml)" = 1
           echo "wrangler.toml now names the database clinic."
 
+      # The time to restore the database to, should this release have to be undone together with its
+      # data (deploy/CLOUDFLARE.md, step 8).
+      - name: Note the time for a restore point
+        run: echo "Restore point before the migrations (UTC) $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
       - name: Apply the D1 migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -125,7 +130,7 @@ jobs:
         run: |
           set -uo pipefail
           fail=0
-          for path in /healthz / /booking/; do
+          for path in /healthz / /fa/ /booking/; do
             ok=0
             status=''
             for _ in 1 2 3 4 5 6 7 8 9 10; do
