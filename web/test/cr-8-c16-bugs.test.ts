@@ -281,9 +281,11 @@ describe('bug cr-8-sit10-accessibility-2 (design-spec "Keyboard order"): the pla
       expect(reply[0]).toContain('data-row="reply"')
     }
   })
-  it('a new message opens its conversation with focus on the h1; without a notice, no focus is moved', () => {
+  it('a new message opens its conversation with focus on its heading; without a notice, no focus is moved', () => {
     for (const lang of LANGS) {
-      expect(page(lang, 'staff-thread-sent')).toMatch(/<h1 tabindex="-1" data-focus="heading">/)
+      expect(page(lang, 'staff-thread-sent')).toMatch(
+        /<h2 id="th-h" tabindex="-1" data-focus="heading">/,
+      )
       expect(page(lang, 'staff-thread')).not.toContain('data-focus="heading"')
     }
   })
