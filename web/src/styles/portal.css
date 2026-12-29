@@ -2377,11 +2377,9 @@ dialog .ask__form {
   color: var(--action);
 }
 /* A name in the other script starts where the page's own lines start. */
-[dir='ltr'] .rechead h1 .name-wrap {
-  text-align: left;
-}
-[dir='rtl'] .rechead h1 .name-wrap {
-  text-align: right;
+.rechead h1 .name-wrap {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
 }
 .rec .entry__act {
   gap: 8px;
