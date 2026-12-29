@@ -142,7 +142,7 @@ export function readingPages(
         ? {
             type: ['WebPage', 'FAQPage'],
             name: doc.title,
-            questions: questionsOf(doc.blocks, config, lang).questions.map((q) =>
+            questions: questionsOf(doc.blocks, ctx).questions.map((q) =>
               plainQuestion(q, config, lang),
             ),
           }

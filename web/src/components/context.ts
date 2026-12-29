@@ -1,6 +1,12 @@
 // What every page component reads: the configuration, the page language, the content the shared
 // layout needs, and the build's outputs (images, served asset paths).
-import { paths, portalPaths, type Lang, type SiteConfig } from '@clinic/shared/core'
+import {
+  paths,
+  portalPaths,
+  type Lang,
+  type SiteConfig,
+  type SwitchesVM,
+} from '@clinic/shared/core'
 import type { Drawing } from './drawings.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { coreLang, isCoreLang } from '../i18n/langs.js'
@@ -36,6 +42,9 @@ export interface PageContext {
   areas: readonly AreaSummary[]
   articles: readonly ArticleSummary[]
   images: ReadonlyMap<string, ImageSet>
+  /** (cr-11-T122, Q20) What is on for this page's language and place. A component reads this and
+   *  never asks who set it. Absent: everything is on. */
+  switches?: SwitchesVM
 }
 
 export interface NavItem {

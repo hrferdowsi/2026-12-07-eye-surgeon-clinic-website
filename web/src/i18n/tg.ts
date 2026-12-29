@@ -58,6 +58,10 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
     hours: 'Вақти кори кабинет:',
     go: 'Саволи худро ба кабинет фиристед',
   },
+  bookingOff: {
+    heading: 'Бо телефон ба қабул сабт шавед',
+    text: 'Ҳоло аз ин ҷо онлайн сабт шудан мумкин нест. Барои сабт ба кабинет занг занед',
+  },
   messageKind: {
     information: 'Маълумот:',
     success: 'Иҷро шуд:',

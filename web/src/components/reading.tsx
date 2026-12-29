@@ -5,7 +5,7 @@ import { Fragment, type ReactElement } from 'react'
 import { absolute, jsonLdText } from '../build/seo.js'
 import type { Block, Inline } from '../content/markdown.js'
 import { questionsOf } from '../content/questions.js'
-import { CantFind } from './cant-find.js'
+import { BookByPhone, bookingOff, CantFind } from './cant-find.js'
 import { LanguagesLine } from './footer.js'
 import { cityLine, formatDay, formatPhone, hoursLine, telHref } from '../format.js'
 import { coreDict, dict } from '../i18n/index.js'
@@ -238,13 +238,16 @@ export function VisitPanel({
   const t = dict(lang)
   const booking = paths.booking(lang)
   const branch = config.identity.sprig ? <Branch /> : null
+  const off = bookingOff(ctx)
   const head = (
     <>
       <h2>{t.reading.visitHeading}</h2>
-      <p>{t.reading.visitLead}</p>
+      {off ? null : <p>{t.reading.visitLead}</p>}
     </>
   )
-  const ways = (
+  const ways = off ? (
+    <BookByPhone ctx={ctx} />
+  ) : (
     <>
       <div className="btn-row">
         <a className="btn" href={reason === undefined ? booking : `${booking}#${reason}`}>
@@ -252,7 +255,7 @@ export function VisitPanel({
           {t.book}
         </a>
         {/* R43, manager decision 5: no call request on Arabic and Tajik pages. */}
-        {isCoreLang(lang) ? (
+        {isCoreLang(lang) && ctx.switches?.call !== 'off' ? (
           <a className="btn btn--line" href={requestPath(lang)}>
             {coreDict(lang).reading.request}
           </a>
@@ -296,7 +299,7 @@ export function QuestionList({
   blocks: readonly Block[]
 }): ReactElement {
   const p = { config: ctx.config, lang: ctx.lang }
-  const { before, questions } = questionsOf(blocks, ctx.config, ctx.lang)
+  const { before, questions } = questionsOf(blocks, ctx)
   return (
     <div className="stack-l">
       {before.length === 0 ? null : <Prose blocks={before} p={p} />}

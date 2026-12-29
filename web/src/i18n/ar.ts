@@ -58,6 +58,10 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
     hours: 'مواعيد العيادة:',
     go: 'أرسل سؤالك إلى العيادة',
   },
+  bookingOff: {
+    heading: 'احجز موعدك بالهاتف',
+    text: 'لا يمكنك الحجز عبر الإنترنت من هنا حاليًا. لحجز موعد، اتصل بالعيادة',
+  },
   messageKind: {
     information: 'للعلم:',
     success: 'تم:',

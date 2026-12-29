@@ -7,12 +7,15 @@ import {
   ALL_LANGS,
   CORE_LANGS,
   paths,
+  statesOf,
   toInstant,
   writeBuiltConfig,
   type BuildManifest,
   type CoreLang,
   type Lang,
   type SiteConfig,
+  type StateCode,
+  type SwitchesVM,
 } from '@clinic/shared'
 import { createElement, type ReactElement } from 'react'
 import { now } from '../clock.js'
@@ -117,6 +120,7 @@ interface Page {
 }
 
 export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
+  const started = performance.now()
   const { productRoot, outDir } = opts
   // (cr-7-T14) The Tajik words in web-render.json come from this Node's ICU: refuse one without.
   assertTajikIcu()
@@ -182,13 +186,23 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const pages: Page[] = []
   const shell = {} as Record<CoreLang, number>
   const testPages = new Map<CoreLang, string>()
-  for (const lang of LANGS) {
+  const statePages: (Page & { code: StateCode })[] = []
+  // (cr-11-T122, Q20) Each language's pages once with everything on, then once for every state of
+  // its own public rows. Neither another language nor the portal changes them.
+  for (const [lang, code] of LANGS.flatMap((l) =>
+    [null, ...statesOf(l)].map((c) => [l, c] as const),
+  )) {
+    const add = (page: Page) => {
+      if (code === null) pages.push(page)
+      else statePages.push({ ...page, code })
+    }
     const ctx: PageContext = {
       config,
       lang,
       areas: summary(lang),
       articles: content[lang].articles,
       images,
+      switches: switchesOf(lang, code),
     }
     const t = dict(lang)
     const name = config.doctor.name[lang]
@@ -229,7 +243,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
         .filter((f) => f.format === 'avif')
         .sort((a, b) => b.width - a.width)[0]?.bytes ?? 0
     const homeTitle = t.title(name, config.doctor.role[lang])
-    pages.push({
+    add({
       path: paths.home(lang),
       lang,
       type: 'home',
@@ -260,7 +274,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       const alternates = keyAlternates(path)
       const title =
         type === 'about' ? text.about(name, config.doctor.role[lang]) : text.office(name)
-      pages.push({
+      add({
         path: path(lang),
         lang,
         type,
@@ -286,7 +300,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     }
 
     // The shell's test page: Persian and English only.
-    if (isCoreLang(lang)) {
+    if (code === null && isCoreLang(lang)) {
       const testHtml = renderDocument({
         ...base,
         title: coreDict(lang).testPage.heading,
@@ -311,7 +325,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
       (path, alternates, d, extra) =>
         seo(path, alternates, d ?? ARTICLES_DESCRIPTION[coreLang(lang)](name), false, extra),
     ))
-      pages.push({
+      add({
         ...built,
         scripts: siteJsSize + (built.html.includes(formsJs) ? formsJsSize : 0),
         extra: null,
@@ -319,13 +333,14 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   }
 
   // (cr-11, standards 13h) A reading page does without the forms' rules, a form without the home's.
+  const all: Page[] = [...pages, ...statePages]
   const css = { ...served, reading: whole, form: whole }
   const formPage = (page: Page) => page.html.includes(formsJs)
   const script = (name: 'site.js' | 'forms.js' | 'fields.js') => minifyScript(readScript(name))
   const readingScripts = [seen, script('site.js')]
   for (const [group, own, scripts] of [
-    ['reading', pages.filter((p) => !formPage(p)), readingScripts],
-    ['form', pages.filter(formPage), [...readingScripts, script('forms.js'), script('fields.js')]],
+    ['reading', all.filter((p) => !formPage(p)), readingScripts],
+    ['form', all.filter(formPage), [...readingScripts, script('forms.js'), script('fields.js')]],
   ] as const) {
     const used = classesIn([...own.map((p) => p.html), ...testPages.values()], scripts)
     css[group] = pruneStylesheet(whole, (name) => used.has(name))
@@ -349,7 +364,25 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     })
   }
 
-  checkFonts(pages, fontFiles)
+  // (cr-11-T122) The page of `path` in state `code`; of these only the homes are weighed, the pages
+  // nearest their budget.
+  const stateWeights: PageWeight[] = []
+  for (const page of statePages) {
+    out.write(`/_state/${page.code}${page.path}index.html`, page.html, false)
+    if (page.type !== 'home') continue
+    const html = brotliSize(page.html)
+    stateWeights.push({
+      path: `/_state/${page.code}${page.path}`,
+      lang: page.lang,
+      type: page.type,
+      html,
+      scripts: page.scripts,
+      fonts: fontBytes[page.lang],
+      firstLoad: page.extra === null ? null : html + page.scripts + page.extra,
+    })
+  }
+
+  checkFonts(all, fontFiles)
 
   const listed = pages.filter((p) => p.type !== 'test')
   out.write(paths.sitemap(), sitemap(config, listed))
@@ -391,6 +424,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     homes: Object.fromEntries(
       LANGS.map((l) => [l, `${PUBLIC}${paths.home(l)}index.html`]),
     ) as Record<Lang, string>,
+    states: Object.fromEntries(LANGS.map((l) => [l, statesOf(l)])) as Record<Lang, StateCode[]>,
     assets: out.assets,
     csp: {
       styleHashes: [...new Set(Object.values(css))].map((c) => sha256Base64(c)),
@@ -409,11 +443,33 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const text = [
     report(weights),
     `  shell page     fa ${(shell.fa / 1000).toFixed(1)} kB, en ${(shell.en / 1000).toFixed(1)} kB`,
+    stateReport(all, statePages.length, (performance.now() - started) / 1000),
   ].join('\n')
   writeFileSync(join(outDir, 'budget.json'), `${JSON.stringify({ weights, shell }, null, 2)}\n`)
-  const over = checkBudgets(weights, opts.budgets ?? BUDGETS)
+  const over = checkBudgets([...weights, ...stateWeights], opts.budgets ?? BUDGETS)
   if (over.length > 0) throw new BudgetError(`over budget:\n${over.join('\n')}\n${text}`)
   return { manifest, weights, shell, css, report: text }
+}
+
+/** The state of a language's public rows as its pages get it (Q20). */
+function switchesOf(lang: Lang, code: StateCode | null): SwitchesVM {
+  const state = (letter: string) => (code?.includes(letter) === true ? 'off' : 'on')
+  return { booking: state('b'), call: isCoreLang(lang) ? state('c') : null, abroad: state('a') }
+}
+
+/** (cr-11-T122) The files of every state, printed at each build. Past either limit the plan's own
+ *  way out is due (architecture 3.11): the Worker fills marked places in one page instead. */
+export const STATE_LIMITS = { pages: 750, seconds: 120 }
+export function stateReport(all: readonly { html: string }[], states: number, seconds: number) {
+  const bytes = all.reduce((n, p) => n + Buffer.byteLength(p.html), 0)
+  const past = all.length > STATE_LIMITS.pages || seconds > STATE_LIMITS.seconds
+  return (
+    `  built pages    ${String(all.length)} files, ${String(states)} of them for services switched off, ` +
+    `${(bytes / 1e6).toFixed(1)} MB of HTML, ${seconds.toFixed(1)} s` +
+    (past
+      ? `\n  OVER THE LIMIT of ${String(STATE_LIMITS.pages)} files or ${String(STATE_LIMITS.seconds)} s: tell the tech lead`
+      : '')
+  )
 }
 
 export class FontCheckError extends Error {}

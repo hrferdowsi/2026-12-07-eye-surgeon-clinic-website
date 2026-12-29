@@ -11,13 +11,18 @@ import { languagesLine } from './footer.js'
 import { Icon } from './icons.js'
 import { requestPath } from './whom.js'
 
-type Ctx = Pick<DynamicContext, 'config' | 'lang'>
+type Ctx = Pick<DynamicContext, 'config' | 'lang' | 'switches'>
 
-/** The second action, or null where the page's language has none. */
+/** (cr-11-T122) Online booking is off in this page's language. */
+export const bookingOff = (ctx: Pick<Ctx, 'switches'>): boolean => ctx.switches?.booking === 'off'
+
+/** The second action, or null where the page's language has none or it is switched off. */
 export function secondAction(ctx: Ctx, whom: Whom = 'doctor'): string | null {
   const { config, lang } = ctx
-  if (isCoreLang(lang)) return requestPath(lang, whom)
-  return config.abroad.form_on ? `${paths.abroad(lang)}#h-form` : null
+  if (isCoreLang(lang)) return ctx.switches?.call === 'off' ? null : requestPath(lang, whom)
+  return config.abroad.form_on && ctx.switches?.abroad !== 'off'
+    ? `${paths.abroad(lang)}#h-form`
+    : null
 }
 
 export function CallTheOffice({ ctx }: { ctx: Ctx }): ReactElement {
@@ -56,7 +61,11 @@ export function CantFind({
 }): ReactElement {
   const t = dict(ctx.lang).cant
   const to = secondAction(ctx, whom)
-  const line = none ? t.optometrist : `${t.ask} ${to === null ? t.callOnly : t.ways}`
+  const line = none
+    ? t.optometrist
+    : bookingOff(ctx)
+      ? `${dict(ctx.lang).bookingOff.text}.`
+      : `${t.ask} ${to === null ? t.callOnly : t.ways}`
   return (
     <div className="or" role={none ? 'status' : undefined}>
       <p>{line}</p>
@@ -70,5 +79,35 @@ export function CantFind({
         </div>
       )}
     </div>
+  )
+}
+
+/** (cr-11-T122; MK-86, DS-190) What the home card and the visit panels say while online booking is
+ *  off in the page's language: the sentence, the hours, the call as the main button and the second
+ *  action; without one, the office's own language beside the number (Arabic, Tajik; R44). */
+export function BookByPhone({ ctx, lead = false }: { ctx: Ctx; lead?: boolean }): ReactElement {
+  const { config, lang } = ctx
+  const t = dict(lang)
+  const to = secondAction(ctx)
+  const spoken = to === null ? languagesLine(ctx) : null
+  return (
+    <>
+      <p className={lead ? 'lead' : undefined}>{`${t.bookingOff.text}.`}</p>
+      <p>{`${t.cant.hours} ${hoursLine(config, lang)}`}</p>
+      <div className="btn-row">
+        <a className="btn btn--tel" href={telHref(config.office.phone)}>
+          <Icon name="phone" />
+          <span>
+            {t.cant.call} <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
+          </span>
+        </a>
+        {to === null ? null : (
+          <a className="btn btn--line" href={to}>
+            {t.cant.go}
+          </a>
+        )}
+      </div>
+      {spoken === null ? null : <p className="small">{spoken}</p>}
+    </>
   )
 }

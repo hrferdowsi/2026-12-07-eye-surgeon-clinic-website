@@ -1,6 +1,7 @@
 // (cr-11-T51; DS-125, MK-63) "Practical questions": the page's body as questions with their
 // answers. The page and its `FAQPage` data are both drawn from this list, so they cannot differ.
-import type { Lang, SiteConfig } from '@clinic/shared/core'
+import type { Lang, SiteConfig, SwitchesVM } from '@clinic/shared/core'
+import { dict } from '../i18n/index.js'
 import type { Block, Inline } from './markdown.js'
 import { prune } from './prune.js'
 import { shownPhone, tokenValue } from './tokens.js'
@@ -11,11 +12,26 @@ export interface Question {
   answer: Block[]
 }
 
-/** One question per `##`, unset values left out (M5); `before`: what stands above the first. */
+/** The two questions whose answers promise a service that can be switched off, by their ids in
+ *  content/<lang>/pages/questions.md. */
+const BOOK = 'book'
+const CALL_BACK = 'call-back'
+
+const bookByPhone = (lang: Lang): Block => ({
+  t: 'p',
+  c: [
+    { t: 'text', v: `${dict(lang).bookingOff.text}: ` },
+    { t: 'token', name: 'office_phone' },
+  ],
+})
+
+/** One question per `##`, unset values left out (M5); `before`: what stands above the first.
+ *  (cr-11-T122; BA-161, MK-86, MK-87) While booking is off in the page's language, the whole answer
+ *  to "How do I book?" is the one sentence with the number; while call requests are off, "Can the
+ *  office call me?" is not there. */
 export function questionsOf(
   blocks: readonly Block[],
-  config: SiteConfig,
-  lang: Lang,
+  { config, lang, switches }: { config: SiteConfig; lang: Lang; switches?: SwitchesVM },
 ): { before: Block[]; questions: Question[] } {
   const before: Block[] = []
   const questions: Question[] = []
@@ -23,7 +39,12 @@ export function questionsOf(
     if (b.t === 'h2') questions.push({ id: b.id, heading: b.c, answer: [] })
     else (questions.at(-1)?.answer ?? before).push(b)
   }
-  return { before, questions }
+  const now = questions
+    .filter((q) => q.id !== CALL_BACK || switches?.call !== 'off')
+    .map((q) =>
+      q.id === BOOK && switches?.booking === 'off' ? { ...q, answer: [bookByPhone(lang)] } : q,
+    )
+  return { before, questions: now }
 }
 
 function inlineText(c: readonly Inline[], config: SiteConfig, lang: Lang): string {

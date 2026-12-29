@@ -81,7 +81,7 @@ function Facts({ ctx }: { ctx: PageContext }): ReactElement {
           {t.book}
         </a>
         {/* (cr-11-T19, R23, DS-105) Persian and English only */}
-        {isCoreLang(lang) ? (
+        {isCoreLang(lang) && ctx.switches?.call !== 'off' ? (
           <a className="btn btn--line" href={requestPath(lang)}>
             {t.cant.go}
           </a>

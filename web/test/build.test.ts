@@ -167,8 +167,8 @@ describe('static build', () => {
             .replace(/ class="[^"]*"/g, ''),
         ),
       )
-      .map((f) => f.slice(real.outDir.length).replace(/^\/public/, ''))
-    expect(named.sort()).toEqual([
+      .map((f) => normalPath(f.slice(real.outDir.length).replace(/^\/public/, '')))
+    expect([...new Set(named)].sort()).toEqual([
       '/ar/office/index.html',
       '/en/office/index.html',
       '/office/index.html',
@@ -190,7 +190,7 @@ describe('static build', () => {
     )
     expect(blocks).toBeGreaterThan(40)
     const under = join(real.outDir, 'public')
-    expect(hits.map((h) => h.replace(under, '')).sort()).toEqual([
+    expect([...new Set(hits.map((h) => normalPath(h.replace(under, ''))))].sort()).toEqual([
       '/en/questions/index.html: FAQPage',
       '/questions/index.html: FAQPage',
     ])
@@ -255,6 +255,9 @@ const FORBIDDEN = [
   'Product',
   'price',
 ] as const
+
+/** (cr-11-T122) A page of a switched-off state is the page of the same path. */
+const normalPath = (path: string): string => path.replace(/^\/_state\/[abc]+/, '')
 
 /** The JSON-LD blocks of a page, parsed. */
 function jsonLdBlocks(html: string): unknown[] {

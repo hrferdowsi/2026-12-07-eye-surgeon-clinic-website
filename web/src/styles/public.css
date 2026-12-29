@@ -592,6 +592,27 @@ p > a:only-child {
   }
 }
 
+/* (cr-11-T122, DS-190) The card while online booking is off: one column. */
+.band--one {
+  display: block;
+}
+@media (min-width: 60rem) {
+  .band--one > .stack {
+    max-width: 38rem;
+  }
+}
+/* The number is one box: it moves whole to the next line, and breaks between its groups only where
+   the line is narrower than itself (DS-192). */
+.btn--tel > span {
+  min-width: 0;
+}
+.btn--tel bdi {
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: bottom;
+}
+
 /* ---------- about ---------- */
 .about {
   display: grid;
