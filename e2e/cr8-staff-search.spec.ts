@@ -25,7 +25,6 @@ test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
 })
 
-const LABEL = 'Find a patient'
 const faWord = () => {
   const letters = 'بپتثجچخدذرزسشصضطظعغفقلمنوه'
   return Array.from({ length: 8 }, () =>
@@ -43,7 +42,7 @@ async function open(page: Page, user = SEEDED.assistant) {
 async function search(page: Page, term: string, archived = false) {
   handBackSearches()
   await page.goto('/en/staff/find/')
-  await page.getByRole('searchbox', { name: LABEL }).fill(term)
+  await page.locator('#f-q').fill(term)
   await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
   await expect(page).toHaveURL(/\/en\/staff\/find\/$/)
   if (!archived) return

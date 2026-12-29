@@ -267,7 +267,6 @@ for (const script of [true, false]) {
       await page.locator('[name="first"]').fill(first)
       await page.locator('[name="last"]').fill(`Sample${word()}`)
       await page.locator('[name="tel"]').fill(fixtureMobile())
-      await page.locator('[name="consent"]').check()
       await page.getByRole('main').locator('form button[type="submit"]').last().click()
       await expect.poll(records).toBeGreaterThan(before)
       expect(sql(`SELECT id FROM patient WHERE first_name = ${q(first)}`)).toHaveLength(1)

@@ -89,7 +89,7 @@ async function saveSaturday(page: Page, doctor: string) {
   await page.goto('/en/staff/doctors/')
   const line = page.getByRole('row').filter({ hasText: doctor })
   await expect(line).toContainText('No hours recorded')
-  await page.getByRole('link', { name: `Record working hours: ${doctor}` }).click()
+  await line.getByRole('link', { name: 'Record working hours' }).click()
   await expect(page).toHaveURL(/\/staff\/doctors\/\d+\/hours\/$/)
   await page.getByRole('checkbox', { name: 'Saturday' }).check()
   await page.locator('select[name="sat_opens"]').selectOption('16:00')

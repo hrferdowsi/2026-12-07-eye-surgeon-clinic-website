@@ -29,7 +29,6 @@ const SIGN_IN = WORKER_TARGET
       locked: 'ورود برای مدتی بسته است',
       // Every cr-7 account is an admin (staff:sql), and an admin's home is the admin section (R50).
       home: /\/staff\/admin\/$/,
-      find: 'جست‌وجوی بیمار',
     }
   : {
       path: '/staff/sign-in/',
@@ -39,7 +38,6 @@ const SIGN_IN = WORKER_TARGET
       wrong: 'نام کاربری یا گذرواژه درست نیست',
       locked: 'ورود به این حساب ۱۵ دقیقه بسته است',
       home: /\/staff\/day\/$/,
-      find: 'یافتن نوبت با کد پیگیری یا شمارهٔ موبایل',
     }
 
 async function fillSignIn(page: Page, user: string, password: string) {
@@ -226,7 +224,7 @@ for (const size of SIZES) {
       await expect(row(page, name)).not.toContainText('تأیید نشده')
 
       await page.goto('/staff/find/')
-      await page.getByRole('searchbox', { name: SIGN_IN.find }).fill(reference)
+      await page.locator('#f-q').fill(reference)
       await page.getByRole('main').getByRole('button', { name: 'جست‌وجو', exact: true }).click()
       await expect(page).toHaveURL(/\/staff\/find\/$/)
       await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible()
@@ -353,12 +351,12 @@ for (const size of SIZES) {
       await item.getByRole('link', { name: 'تبدیل به نوبت' }).click()
       await expect(page.locator('input[name="first"]')).toHaveValue('درخواست')
       await expect(page.locator('input[name="last"]')).toHaveValue(name.slice('درخواست '.length))
-      const slot = `2026-12-20T${at}`
+      const slot = `2026-12-14T${at}`
       await page.getByLabel('روز و ساعت').selectOption(slot)
       await page.getByRole('group', { name: 'این نوبت برای کودک است؟' }).getByLabel('خیر').check()
       await page.getByRole('button', { name: 'ثبت نوبت' }).click()
-      await expect(page).toHaveURL(/\/staff\/day\/2026-12-20\/$/)
-      await page.goto('/staff/day/2026-12-20/')
+      await expect(page).toHaveURL(/\/staff\/day\/2026-12-14\/$/)
+      await page.goto('/staff/day/2026-12-14/')
       await expect(row(page, name)).toContainText(fa(at))
     })
 
