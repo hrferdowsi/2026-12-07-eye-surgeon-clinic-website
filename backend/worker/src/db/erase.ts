@@ -7,6 +7,7 @@
 // test/erase.test.ts, which fails for a text column it does not know.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all } from './run.js'
+import { actEndLinesStatement } from './staff.js'
 
 /** The record and every record merged into it, which keep their own copy of the details. */
 const SET = `(WITH RECURSIVE s(id) AS (VALUES (?1)
@@ -206,6 +207,7 @@ export function alwaysStatements(
     // A login linked to this record only: its sessions end (and any acting as it), and it keeps
     // nothing that names anyone. The row stays, because messages point to it.
     one(`DELETE FROM session WHERE account_id IN ${ONLY_THIS} AND ${LIVE}`),
+    actEndLinesStatement(db, at, `acting_as IN ${ONLY_THIS} AND ${LIVE}`, patient),
     one(`UPDATE session SET acting_as = NULL, acting_reason = NULL, acting_since = NULL,
       current_patient = NULL WHERE acting_as IN ${ONLY_THIS} AND ${LIVE}`),
     one(`UPDATE login SET sign_in = 'erased-' || lower(hex(randomblob(16))), password_hash = '',

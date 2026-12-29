@@ -1,6 +1,7 @@
 // The clean-up deletes (R37; architecture section 4; ported from backend/src/db/cleanup.ts), as
 // one batch: all or none. Counts only; never a row's content.
 import type { D1Database } from '../bindings.js'
+import { endSessionsStatements } from './staff.js'
 import { BOOKING_DEPENDENTS, bookingDependents } from './staff-records.js'
 
 export interface CleanupCounts {
@@ -23,6 +24,8 @@ export async function deleteExpired(
     staffIdle: number
     patientIdle: number
     started: number
+    /** When the clean-up runs: the time of the `act_end` lines of the sessions it ends. */
+    now: number
   },
 ): Promise<CleanupCounts> {
   const expired = 'SELECT id FROM booking WHERE ends_at < ?1 AND patient_id IS NULL'
@@ -41,14 +44,17 @@ export async function deleteExpired(
       .prepare('DELETE FROM booking WHERE ends_at < ?1 AND patient_id IS NULL')
       .bind(cutoffs.booking),
     db.prepare('DELETE FROM attempt WHERE at < ?1').bind(cutoffs.attempt),
-    db
-      .prepare(
-        `DELETE FROM session WHERE last_seen_at <= ?1 OR created_at <= ?3
-         OR (last_seen_at <= ?2 AND account_id IN (SELECT id FROM login WHERE role = 'patient'))`,
-      )
-      .bind(cutoffs.staffIdle, cutoffs.patientIdle, cutoffs.started),
+    ...endSessionsStatements(
+      db,
+      cutoffs.now,
+      `last_seen_at <= ?1 OR created_at <= ?3
+       OR (last_seen_at <= ?2 AND account_id IN (SELECT id FROM login WHERE role = 'patient'))`,
+      cutoffs.staffIdle,
+      cutoffs.patientIdle,
+      cutoffs.started,
+    ),
   ])
-  const [requests, bookings, attempts, sessions] = results.slice(BOOKING_DEPENDENTS)
+  const [requests, bookings, attempts, , sessions] = results.slice(BOOKING_DEPENDENTS)
   return {
     bookings: bookings?.meta.changes ?? 0,
     requests: requests?.meta.changes ?? 0,

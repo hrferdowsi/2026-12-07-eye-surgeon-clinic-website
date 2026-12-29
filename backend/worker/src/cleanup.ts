@@ -29,5 +29,6 @@ export function cleanup(db: D1Database, config: SiteConfig, now: number): Promis
     staffIdle: now - STAFF_IDLE_SECONDS,
     patientIdle: now - PATIENT_IDLE_SECONDS,
     started: now - MAX_SECONDS,
+    now,
   })
 }

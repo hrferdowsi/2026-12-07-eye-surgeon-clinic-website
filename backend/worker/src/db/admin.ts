@@ -3,6 +3,7 @@
 import type { Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all, first } from './run.js'
+import { endSessionsStatements } from './staff.js'
 
 export interface AdminRequestRow {
   id: number
@@ -184,10 +185,11 @@ export function enableLoginStatement(db: D1Database, id: number): D1PreparedStat
 }
 
 /** R56: a disabled login's sessions end with it (only when the disable took effect). */
-export function endSessionsIfDisabledStatement(db: D1Database, id: number): D1PreparedStatement {
-  return db
-    .prepare(
-      "DELETE FROM session WHERE account_id = ?1 AND (SELECT status FROM login WHERE id = ?1) = 'disabled'",
-    )
-    .bind(id)
+export function endSessionsIfDisabledStatements(
+  db: D1Database,
+  id: number,
+  at: number,
+): D1PreparedStatement[] {
+  const where = "account_id = ?1 AND (SELECT status FROM login WHERE id = ?1) = 'disabled'"
+  return endSessionsStatements(db, at, where, id)
 }
