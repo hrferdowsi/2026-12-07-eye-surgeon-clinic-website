@@ -2,7 +2,8 @@
 // /{plang}/staff/doctors/{did}/hours/; R68, BA-60; D39). Doctor 1's hours are the configured
 // office hours (R20a), shown read-only; the path's `did` is 2 or more, so they are never written
 // here. Replacing a doctor's hours keeps every booking already made (the day list marks those now
-// outside the hours).
+// outside the hours). (cr-11-T144; Q21, BA-157) The hours have their own page, and a refused form
+// comes back on it.
 import {
   hoursForm,
   portalPaths,
@@ -12,19 +13,14 @@ import {
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import { replaceHoursStatements } from '../db/index.js'
-import { allCalendars, calendarOf, doctorRef } from '../diary/index.js'
+import { allCalendars, calendarOf, doctorRef, type DoctorCal } from '../diary/index.js'
 import { actorOf, forbiddenIn, LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
-import { getRedirect, idOf, onlyMethods } from './staff-kit.js'
+import { idOf, onlyMethods } from './staff-kit.js'
 
-async function page(
-  ctx: Ctx,
-  lang: CoreLang,
-  status: number,
-  form: { values: FormValues; errors: FieldError[] } = { values: {}, errors: [] },
-): Promise<Response> {
+async function page(ctx: Ctx, lang: CoreLang): Promise<Response> {
   const [chrome, cals] = await Promise.all([
     portalChrome(ctx, sessionOf(ctx), lang),
     allCalendars(ctx.db, ctx.config),
@@ -36,7 +32,7 @@ async function page(
       ? cals.find((c) => c.doctorId !== 1 && c.doctor.login_id === actorOf(session))
       : undefined
   return portalPage(
-    status,
+    200,
     portalRenderer(ctx).staffPortal.doctors({
       chrome,
       doctors: cals.map((c) => ({
@@ -48,35 +44,71 @@ async function page(
         slotMinutes: c.hours.slotMinutes,
       })),
       ownId: own?.doctorId ?? null,
-      form: { token: '', values: form.values, errors: form.errors, problem: null },
+      form: { token: '', values: {}, errors: [], problem: null },
+    }),
+  )
+}
+
+/** The calendar whose hours the session may edit, or the answer: 404 for doctor 1 (its hours are
+ *  the configuration's) and for an unknown doctor, 403 for a doctor and another's. */
+async function editable(
+  ctx: Ctx,
+  lang: CoreLang,
+  text: string | undefined,
+): Promise<DoctorCal | Response> {
+  const did = idOf(text)
+  const cal = did === null || did < 2 ? null : await calendarOf(ctx.db, ctx.config, did)
+  if (cal === null) return notFoundIn(ctx, lang)
+  const session = sessionOf(ctx)
+  if (session.role === 'doctor' && cal.doctor.login_id !== actorOf(session)) {
+    return forbiddenIn(ctx, lang)
+  }
+  return cal
+}
+
+/** (cr-11-T144) StaffHoursVM: the stored hours exactly as stored, and what a refused form sent. */
+async function hoursPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  status: number,
+  cal: DoctorCal,
+  values: FormValues = {},
+  errors: FieldError[] = [],
+): Promise<Response> {
+  const session = sessionOf(ctx)
+  return portalPage(
+    status,
+    ctx.renderer.staff.hours({
+      chrome: await portalChrome(ctx, session, lang),
+      doctor: doctorRef(ctx.config, cal.doctor, lang),
+      own: session.role === 'doctor',
+      hours: cal.hours.spans.map((s) => ({ day: s.day, opens: s.opens, closes: s.closes })),
+      slotMinutes: cal.hours.slotMinutes,
+      form: { token: '', values, errors, problem: null },
     }),
   )
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
   const list = portalPaths.staff.doctors(lang)
-  routes.get(list, ({ ctx }) => page(ctx, lang, 200), 'calendar.view')
+  routes.get(list, ({ ctx }) => page(ctx, lang), 'calendar.view')
 
   const hours = portalPaths.staff.hours(lang, 2).replace('/2/', '/:did/')
-  getRedirect(routes, hours, list)
+  routes.get(
+    hours,
+    async ({ ctx, params }) => {
+      const cal = await editable(ctx, lang, params.did)
+      return cal instanceof Response ? cal : hoursPage(ctx, lang, 200, cal)
+    },
+    'calendar.hours',
+  )
   routes.post(
     hours,
     async ({ ctx, params, body }) => {
-      // `did` is 2 or more (openapi): doctor 1's hours are the configuration's.
-      const did = idOf(params.did)
-      const cal = did === null || did < 2 ? null : await calendarOf(ctx.db, ctx.config, did)
-      if (cal === null) return notFoundIn(ctx, lang)
-      const session = sessionOf(ctx)
-      if (session.role === 'doctor' && cal.doctor.login_id !== actorOf(session)) {
-        return forbiddenIn(ctx, lang)
-      }
+      const cal = await editable(ctx, lang, params.did)
+      if (cal instanceof Response) return cal
       const form = hoursForm(body)
-      if (!form.ok) {
-        // (1.14.0, bug cr-8-sit5-accessibility-1) `doctor` names the form that was sent, so
-        // only that doctor's form is opened and refilled.
-        const values = { ...form.values, doctor: String(cal.doctorId) }
-        return page(ctx, lang, 422, { values, errors: form.errors })
-      }
+      if (!form.ok) return hoursPage(ctx, lang, 422, cal, form.values, form.errors)
       await ctx.db.batch([
         ...replaceHoursStatements(ctx.db, cal.doctorId, form.data.hours, form.data.slotMinutes),
         noticeFor(ctx, 'hours_saved'),
@@ -90,7 +122,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
           ],
         }),
       ])
-      return seeOther(list)
+      // (1.26.0) A doctor goes back to their working days, the desk to the doctors.
+      return seeOther(sessionOf(ctx).role === 'doctor' ? portalPaths.staff.days(lang) : list)
     },
     'calendar.hours',
   )
