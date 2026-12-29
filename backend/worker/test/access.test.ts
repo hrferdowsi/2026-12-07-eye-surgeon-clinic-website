@@ -163,6 +163,13 @@ const CASES: Case[] = [
     setup: () => Promise.resolve('/staff/find/'),
     body: { q: '12345678' },
   },
+  // (cr-11-T77, Q15) The look-up that suggests: a patient login gets no names.
+  {
+    action: 'patients.search',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/suggest/patients/'),
+    body: { q: 'sample', place: 'find' },
+  },
   // (openapi 1.11.0, cr-8-sit3-accessibility-3) The Patients page.
   { action: 'patients.search', method: 'GET', setup: () => Promise.resolve('/staff/find/') },
   {
