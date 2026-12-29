@@ -74,6 +74,7 @@ import {
   oneTimePage,
   sessionOf,
 } from './portal-staff.js'
+import { typedPerson } from './pick.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -195,6 +196,19 @@ export async function newRecordPage(
   )
 }
 
+/** (cr-11-T82, BA-126) `start=on`, from the look-up's "create a new record": nothing is checked or
+ *  saved; the form opens with what was typed, over `given` (what the booking gives at the desk). */
+function startedPage(
+  ctx: Ctx,
+  lang: CoreLang,
+  body: FormBody,
+  desk: DeskBooking | null,
+  given: FormValues,
+): Promise<Response> {
+  const values: FormValues = { ...given, ...typedPerson(one(body, 'q')) }
+  return newRecordPage(ctx, lang, 200, { values, errors: [], problem: null }, desk)
+}
+
 /** POST /staff/patients/new/ and, with `desk`, /staff/bookings/{id}/new-patient/ (R61, R70):
  *  the similar step, then the record, an optional login or guardian link and, at the desk, the
  *  booking linked and checked in, in one batch. */
@@ -203,7 +217,10 @@ export async function newRecord(
   lang: CoreLang,
   body: FormBody,
   desk: DeskBooking | null = null,
+  /** The values the desk's form opens with, for `start`. */
+  given: FormValues = {},
 ): Promise<Response> {
+  if (one(body, 'start') === 'on') return startedPage(ctx, lang, body, desk, given)
   const session = sessionOf(ctx)
   // (cr-11, Q8) No staff form takes the agreement; a `consent` an old page sends is ignored.
   const form = newPatientForm(ctx.config, body, lang, false)
