@@ -146,10 +146,15 @@ async function bookable(ctx: Ctx, value: string): Promise<PatientRow | null> {
   return record?.archived_at === null && record.merged_into === null ? record : null
 }
 
-const visitAbout = (startsAt: number, endsAt: number): string[] => {
+/** (Q21) The days, hours and calendar of the closure a cancel keeps: the visit's own doctor. */
+const visitAbout = (startsAt: number, endsAt: number, doctorId: number): string[] => {
   // Tehran's clock.
   const [from, to] = [toSlotValue(instantAt(startsAt)), toSlotValue(instantAt(endsAt))]
-  return [`day=${from.slice(0, 10)}`, `hours=${from.slice(11, 16)}-${to.slice(11, 16)}`, 'office']
+  return [
+    `day=${from.slice(0, 10)}`,
+    `hours=${from.slice(11, 16)}-${to.slice(11, 16)}`,
+    `doctor=${String(doctorId)}`,
+  ]
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
@@ -248,11 +253,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
           fields: ['status'],
           afterChange: true,
         }),
-        // (cr-11-T108) The closure is of the whole office, over the visit's own time.
+        // (cr-11-T158) The closure is over the visit's own time, for its own doctor only.
         ...(free === 'closed'
           ? [
               audit(ctx, 'closure_create', {
-                about: visitAbout(found.starts_at, found.ends_at),
+                about: visitAbout(found.starts_at, found.ends_at, found.doctor_id),
                 afterChange: true,
               }),
             ]
