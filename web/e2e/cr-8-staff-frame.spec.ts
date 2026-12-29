@@ -19,7 +19,11 @@ const gallery = (lang: L, id: string) =>
 for (const lang of LANGS)
   for (const id of STATES)
     test(`cr-8-T14a criterion 1: the page checks pass on ${id} (${lang})`, async ({ browser }) => {
-      expect(await checkPage(browser, gallery(lang, id))).toEqual([])
+      // (cr-11-T47, DS-118) An open conversation's own heading is the screen's on a phone; the
+      // page's heading stays for screen readers. No other page has this class.
+      expect(
+        await checkPage(browser, gallery(lang, id), { hiddenByDesign: '.msgs-h1, .msgs-h1 *' }),
+      ).toEqual([])
     })
 
 async function at200(page: Page, url: string): Promise<string[]> {
