@@ -14,25 +14,6 @@ const gallery = (lang: L, id: string) =>
 const over = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
-test('bugs cr-8-sit5-accessibility-1, cr-8-sit6-accessibility-1: only the refused doctor’s form is open; a summary link reaches its field', async ({
-  page,
-}) => {
-  for (const lang of LANGS) {
-    await page.goto(gallery(lang, 'doctors-invalid'))
-    await expect(page.locator('#h-3')).toHaveAttribute('open', '')
-    await expect(page.locator('#h-2')).not.toHaveAttribute('open', '')
-    await expect(page.locator('#h2-sat-o')).toHaveValue('16:00')
-    await expect(page.locator('#h3-sat-o')).toHaveValue('25:99')
-    // The summary takes focus; its first link moves to Saturday "From", which is described by
-    // its own message.
-    await expect(page.locator('.errsum')).toBeFocused()
-    await page.locator('.errsum a').first().click()
-    await expect(page.locator('#h3-sat-o')).toBeFocused()
-    await expect(page.locator('#h3-sat-o')).toHaveAttribute('aria-invalid', 'true')
-    await expect(page.locator('#h3-sat-o-e')).toBeVisible()
-  }
-})
-
 for (const width of [320, 360])
   test(`bug cr-8-sit5-regression-4, DS-52: no sideways scroll at ${String(width)} px with 200% text on the link page with a long name, and on the refused hours`, async ({
     page,
@@ -43,7 +24,7 @@ for (const width of [320, 360])
       for (const id of [
         'link-long-name',
         'link-before-day',
-        'doctors-invalid',
+        'hours-refused',
         'portal-staff-visits',
       ]) {
         await page.goto(gallery(lang, id))

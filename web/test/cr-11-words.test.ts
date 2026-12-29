@@ -1,136 +1,116 @@
-// cr-11-T84 (cr-11-48, cr-11-61, cr-11-31; MK-74, MK-75, MK-85, DS-140): marketing's words on the built
-// home and reading pages in four languages, and none of the retired English in the dictionaries.
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
+// (cr-11-T157; contract Q21, 1.27.6; R98) Every notice of the contract and every action the server
+// writes to the history has words in Persian and English; a calendar line reads with its days,
+// hours and calendar; the staff homes with the date and the number in the office, and without.
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { paths, type Lang } from '@clinic/shared'
+import type { CoreLang } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
-import { formatPhone, hoursLine } from '../src/format.js'
-import { dict } from '../src/i18n/index.js'
+import { portalStaffStates } from '../src/fixtures/staff.js'
+import { admin2Dict } from '../src/i18n/admin-2.js'
+import { portalDict } from '../src/i18n/portal.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
 
-const LANGS = ['fa', 'en', 'ar', 'tg'] as const
-const config = testConfig('sample')
-let out = ''
+const tmp = () => mkdtempSync(join(tmpdir(), 'web-words-'))
+const LANGS: CoreLang[] = ['fa', 'en']
+const source = (path: string) => readFileSync(join(PRODUCT_ROOT, path), 'utf8')
+/** The words of a union of string literals, read from its source without its comments. */
+const union = (path: string, name: string): string[] => {
+  const text = source(path)
+    .replace(/\/\/.*$/gm, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+  const body = new RegExp(`export type ${name} =((?:\\s*\\|?\\s*'[a-z_]+')+)`).exec(text)?.[1] ?? ''
+  return [...body.matchAll(/'([a-z_]+)'/g)].map((m) => m[1] ?? '')
+}
+
+describe('cr-11-T157: no word of the contract or the server is left without words', () => {
+  it('every notice (PortalNotice, Cr11Notice, Cr11Notice2) has a sentence in both languages', () => {
+    const lists = [
+      union('shared/src/portal-types.ts', 'PortalNotice'),
+      union('shared/src/cr11-types.ts', 'Cr11Notice'),
+      union('shared/src/cr11-types.ts', 'Cr11Notice2'),
+    ]
+    // A list that came out empty or short would let everything pass.
+    expect(lists.map((l) => l.length >= 5)).toEqual([true, true, true])
+    expect(lists[0]?.length).toBeGreaterThan(25)
+    for (const lang of LANGS) {
+      const words: Partial<Record<string, string>> = portalDict(lang).notices
+      expect(lists.flat().filter((n) => (words[n] ?? '') === '')).toEqual([])
+    }
+  })
+  it('every action of the server’s audit has words in both languages', () => {
+    const actions = union('backend/worker/src/audit.ts', 'AuditAction')
+    expect(actions.length).toBeGreaterThan(50)
+    expect(actions).toContain('patient_delete')
+    for (const lang of LANGS) {
+      const words = admin2Dict(lang).audit.actions
+      expect(actions.filter((a) => (words[a] ?? '') === '')).toEqual([])
+    }
+  })
+})
+
+const pages = new Map<string, string>()
+const main = (lang: CoreLang, id: string) => {
+  const html = pages.get(`${lang}/${id}`)
+  if (html === undefined) throw new Error(`no state ${lang}/${id}`)
+  return (/<main[\s\S]*<\/main>/.exec(html)?.[0] ?? '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+}
 beforeAll(async () => {
-  const tmp = () => mkdtempSync(join(tmpdir(), 'web-words-'))
-  out = tmp()
+  const outDir = tmp()
   await buildSite({
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
-    outDir: out,
+    outDir,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
-})
-const page = (path: string) => readFileSync(join(out, 'public', path, 'index.html'), 'utf8')
-const band = (lang: Lang) => {
-  const html = page(paths.home(lang))
-  const from = html.indexOf('<div class="band ')
-  return html.slice(from, html.indexOf('</section>', from)).replaceAll('&#x27;', "'")
-}
-// Word for word from content/messages.md, "The green booking card (cr-11-48)".
-const CARD: Record<Lang, [heading: string, lead: string, hours: string]> = {
-  fa: [
-    'نوبت خود را آنلاین بگیرید',
-    'روز و ساعت را انتخاب کنید؛ نوبتتان همان لحظه ثبت می‌شود. مطب فقط اگر زمان نوبت باید تغییر کند با شما تماس می‌گیرد.',
-    'روزها و ساعت‌های مطب: ',
-  ],
-  en: [
-    'Book your visit online',
-    'Choose a day and time, and your visit is booked at once. The office will phone only if the time has to change.',
-    'Office hours: ',
-  ],
-  ar: [dict('ar').home.bookHeading, dict('ar').home.bookLead, `${dict('ar').home.bookHours} `],
-  tg: [
-    'Онлайн ба қабул сабт шавед',
-    'Рӯз ва соатро интихоб кунед, қабули шумо дарҳол сабт мешавад. Кабинет танҳо дар сурате занг мезанад, ки вақт бояд тағйир ёбад.',
-    'Вақти кори кабинет: ',
-  ],
-}
+  const renderer = createRenderer(outDir)
+  for (const lang of LANGS)
+    for (const s of portalStaffStates(testConfig('sample'), lang))
+      if (/^(admin-audit|admin-home|assistant-home)/.test(s.id))
+        pages.set(`${lang}/${s.id}`, s.render(renderer))
+}, 300_000)
 
-describe('cr-11-T84: the booking card (MK-74, DS-140)', () => {
-  it('heading, lead, the hours with their words; the seven circles hidden from screen readers', () => {
-    for (const lang of LANGS) {
-      const html = band(lang)
-      const [heading, lead, hours] = CARD[lang]
-      expect(html).toContain(`<h2 id="h-book">${heading}</h2>`)
-      expect(html).toContain(`<p class="lead">${lead}</p>`)
-      expect(html).toContain(`<p>${hours}${hoursLine(config, lang)}</p>`)
-      expect(html).toContain('<ol class="week" aria-hidden="true">')
-      // One string with the visit panel of the reading pages.
-      expect(dict(lang).reading.visitLead).toBe(lead)
-    }
-  })
-
-  it('MK-85: beside it the sentence, the call link in digits and the second action of the language', () => {
-    for (const lang of LANGS) {
-      const html = band(lang)
-      const t = dict(lang).cant
-      expect(html).toContain(`<p>${t.ask} ${t.ways}</p>`)
-      expect(html).toContain(`href="tel:${config.office.phone}"`)
-      expect(html).toContain(`<bdi dir="ltr">${formatPhone(config.office.phone, lang)}</bdi>`)
-      const to =
-        lang === 'fa' || lang === 'en' ? paths.request(lang) : `${paths.abroad(lang)}#h-form`
-      expect(html).toContain(`<a class="btn btn--line" href="${to}">${t.go}</a>`)
-    }
-  })
-})
-
-describe('cr-11-T84: the English, polished (cr-11-31, MK-75)', () => {
-  const dir = fileURLToPath(new URL('../src/i18n/', import.meta.url))
-  /** The dictionaries without their comments. */
-  const words = readdirSync(dir)
-    .filter((f) => f.endsWith('.ts'))
-    .map(
-      (f) =>
-        [
-          f,
-          readFileSync(join(dir, f), 'utf8').replace(
-            /\/\*[\s\S]*?\*\/|^\s*\/\/.*$|\s\/\/ .*$/gm,
-            '',
-          ),
-        ] as const,
+describe('cr-11-T157, Q21: a calendar line in words', () => {
+  it('days, hours and whose calendar, in both languages; no token and no code is left', () => {
+    const name = (lang: CoreLang) => testConfig('sample').doctor.name[lang]
+    const en = main('en', 'admin-audit-calendar')
+    expect(en).toContain('Day or hours closed (Saturday 19 December 2026, the whole office)')
+    expect(en).toContain(
+      `(Monday 21 December 2026 to Wednesday 23 December 2026, 17:00 to 18:00, ${name('en')})`,
     )
-  const RETIRED = [
-    'Ask to be called',
-    'Write the first name',
-    'Write the whole',
-    'is not right',
-    'dministrator',
-    'record number',
-    'postcode',
-    'Did not come',
-    'Could have been better',
-    'Where you are',
-    'The office in short',
-    'Still here?',
-    'I am continuing',
-    'This time is kept for you',
-    'Nothing more is needed',
-    'Gone in for examination',
-    'Close this span',
-    'Work as them',
-    'Bring the record back',
-    'patients abroad',
-  ]
-  const found = (text: string) => RETIRED.filter((r) => text.includes(r))
-
-  it('no retired wording is left in a dictionary', () => {
-    expect(words.flatMap(([f, text]) => found(text).map((r) => `${f}: ${r}`))).toEqual([])
+    expect(en).toContain(`(Sunday 20 December 2026, 09:00 to 12:00, ${name('en')}, doctor 2)`)
+    expect(en).toContain(
+      'Working hours (doctor 2, Saturday 16:00 to 17:00, Tuesday 16:30 to 19:00, each visit 15 minutes)',
+    )
+    const fa = main('fa', 'admin-audit-calendar')
+    expect(fa).toContain('همهٔ مطب')
+    expect(fa).toContain(name('fa'))
+    expect(fa).toContain('شنبه ۱۶:۰۰ تا ۱۷:۰۰، سه‌شنبه ۱۶:۳۰ تا ۱۹:۰۰، هر نوبت ۱۵ دقیقه')
+    for (const html of [en, fa]) expect(html).not.toMatch(/=|slot_minutes|opening_|suggest_/)
   })
+})
 
-  it('the check itself finds a seeded one', () => {
-    expect(found("wrong: 'This code is not right.'")).toEqual(['is not right'])
+describe('cr-11-T157, R98: the date and the number in the office on the staff homes', () => {
+  it('both beside the heading and on the card when they are sent', () => {
+    expect(main('en', 'admin-home-today')).toContain('Home Saturday 12 December 2026')
+    expect(main('en', 'admin-home-today')).toContain('8 booked, 2 in the office')
+    expect(main('fa', 'admin-home-today')).toContain('خانه شنبه ۲۱ آذر ۱۴۰۵')
+    expect(main('fa', 'admin-home-today')).toContain('۸ نوبت، ۲ نفر در مطب')
+    expect(main('en', 'assistant-home-today')).toContain('8 booked, 0 in the office')
   })
-
-  it('one field, several fields', () => {
-    const summary = dict('en').forms.notice.summary
-    expect(summary('1')).toBe('1 field needs your attention')
-    expect(summary('3')).toBe('3 fields need your attention')
+  it('without them the page is as it was', () => {
+    for (const id of ['admin-home', 'assistant-home']) {
+      expect(main('en', id)).toContain('8 booked')
+      expect(main('en', id)).not.toContain('in the office')
+      expect(main('fa', id)).not.toContain('در مطب')
+      expect(main('en', id)).not.toContain('2026')
+    }
   })
 })

@@ -24,6 +24,7 @@ import {
   type RecordDetailsVM,
   type StaffAdminRequestsVM,
   type StaffRecordVM,
+  type Weekday,
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
@@ -1214,6 +1215,24 @@ export function RecordArchived({
 
 // ---------- History (R88, BA-79) ----------
 
+/** (cr-11-T157; contract Q21, 1.27.6) A calendar line's day, days, hours or calendar in words, or
+ *  null when `x` is a field's name. Doctor 1's name is the configuration's; the view model names no
+ *  other doctor, so another is a number until it does. */
+function calendarWords(s: StaffView, w: Admin2Dict, x: string): string | null {
+  const a = w.audit
+  if (x === 'office') return a.office
+  const [key = '', value = ''] = x.split('=')
+  if (value === '') return null
+  const [from = '', to = ''] = value.split('-')
+  const hours = () => s.t.visit.hoursTo(s.digits(from), s.digits(to))
+  if (key === 'day') return s.dayWithYear(value)
+  if (key === 'hours') return hours()
+  if (key === 'doctor')
+    return value === '1' ? s.config.doctor.name[s.lang] : a.doctorNo(s.digits(value))
+  if (key === 'slot_minutes') return a.each(s.t.visit.minutes(s.digits(value)))
+  return key in s.t.weekdays ? a.dayHours(s.t.weekdays[key as Weekday], hours()) : null
+}
+
 /** R88, BA-79: every line newest first, filtered by POST, 50 a page; nothing changes a line. */
 export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
   const s = useStaff()
@@ -1247,7 +1266,25 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
       return ad.requestStatus[x as AdminRequestStatus]
     if (i === 0 && action === 'admin_request_raise' && x in ad.kinds)
       return ad.kinds[x as AdminRequestKind]
-    return fieldName(s, w, x)
+    return calendarWords(s, w, x) ?? fieldName(s, w, x)
+  }
+  /** The fields of a line in words. A first and a last day are one part; the bare names `hours`
+   *  and `slot_minutes` are left out where their values stand beside them (Q21). */
+  const fieldWords = (r: AdminAuditVM['rows'][number]): string => {
+    const valueOf = (key: string) =>
+      r.fields.find((x) => x.startsWith(`${key}=`))?.slice(key.length + 1)
+    const [from, to] = [valueOf('from'), valueOf('to')]
+    const told = r.fields.some((x) => x.includes('='))
+    return r.fields
+      .filter((x) => !(told && (x === 'hours' || x === 'slot_minutes')))
+      .flatMap((x, i) => {
+        if (from !== undefined && to !== undefined) {
+          if (x.startsWith('to=')) return []
+          if (x.startsWith('from=')) return [a.days(s.dayWithYear(from), s.dayWithYear(to))]
+        }
+        return [auditValue(r.action, i, x)]
+      })
+      .join(w.sep)
   }
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
@@ -1337,12 +1374,7 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
                         <bdi dir="ltr">{r.targetLogin}</bdi>
                       </>
                     )}
-                    {r.fields.length === 0 ? null : (
-                      <>
-                        {' '}
-                        {a.fields(r.fields.map((x, i) => auditValue(r.action, i, x)).join(w.sep))}
-                      </>
-                    )}
+                    {r.fields.length === 0 ? null : <> {a.fields(fieldWords(r))}</>}
                     {r.reason == null || r.reason === '' ? null : (
                       <>
                         {' '}

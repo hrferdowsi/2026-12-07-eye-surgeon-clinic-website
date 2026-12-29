@@ -23,9 +23,11 @@ const nameIn = (s: StaffView, n: NameVM): string =>
 function StaffCard({
   c,
   next,
+  inOffice,
 }: {
   c: HomeCardVM
   next: readonly NextVisitVM[]
+  inOffice: number | undefined
 }): ReactElement | null {
   const s = useStaff()
   const { lang } = s
@@ -47,7 +49,9 @@ function StaffCard({
           name={w.visits.name}
           line={
             <>
-              {counted(w.visits)}
+              {waits
+                ? w.visits.line(n, inOffice === undefined ? undefined : s.n(inOffice))
+                : w.visits.none}
               {next.length === 0 ? null : (
                 <>
                   {' · '}
@@ -135,10 +139,14 @@ export function StaffHomePage({ vm }: { vm: StaffHomeVM | AdminHomeVM }): ReactE
   const next = 'nextVisits' in vm ? vm.nextVisits : []
   return (
     <StaffFrame chrome={vm.chrome} tab="home">
-      <HomeHead title={homeDict(s.lang).title} />
+      {/* (1.27.6) The date and the number in the office, when the server sends them. */}
+      <HomeHead
+        title={homeDict(s.lang).title}
+        {...(vm.today === undefined ? {} : { line: s.dayWithYear(vm.today) })}
+      />
       <Cards>
         {(vm.cards ?? []).map((c) => (
-          <StaffCard key={c.key} c={c} next={next} />
+          <StaffCard key={c.key} c={c} next={next} inOffice={vm.inOffice} />
         ))}
       </Cards>
     </StaffFrame>

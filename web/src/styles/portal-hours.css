@@ -1,0 +1,67 @@
+/* (cr-11-T145; DS-170; schedule.*.html#my-hours) A doctor's weekly hours: a tick card for each
+   weekday; a ticked day shows its own from and to. The pair of a day that is not ticked is hidden
+   without script; a browser without :has() shows all seven pairs. */
+.hoursform {
+  max-width: 36rem;
+}
+.hours-note {
+  margin-block-start: 16px;
+}
+.hdays {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hday {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  min-width: 0;
+}
+.hday__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 6px 12px;
+  min-width: 0;
+  padding-block-end: 8px;
+}
+.hday__pair .field {
+  gap: 4px;
+  min-width: 0;
+}
+.hday__pair .error {
+  grid-column: 1 / -1;
+}
+.hlength .input {
+  max-width: 12rem;
+}
+@supports selector(:has(*)) {
+  .hday:not(:has(.choice input:checked)) .hday__pair {
+    display: none;
+  }
+}
+@media (min-width: 40rem) {
+  .hday {
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: 8px 16px;
+    align-items: end;
+  }
+  .hday__pair {
+    padding-block-end: 0;
+  }
+  .hday:has(.error) {
+    align-items: start;
+  }
+  .hday:has(.error) .choice {
+    margin-block-start: calc(var(--t-small) * 1.7 + 4px);
+  }
+}
+/* the doctors' table: days with different hours, a line each */
+.hlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

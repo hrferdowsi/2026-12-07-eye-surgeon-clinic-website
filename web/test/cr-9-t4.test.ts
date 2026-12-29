@@ -216,7 +216,7 @@ describe('bug cr-8-accessibility-p1-5 (S2; WCAG 3.3.1; 1.20.0): a refused reply 
   it('is drawn beside the reply box of the same thread, the text kept and the summary focusable', () => {
     for (const lang of LANGS) {
       const m = page(lang, 'staff-thread-refused-typed')
-      const reply = /<form class="write"[\s\S]*?<\/form>/.exec(m)?.[0] ?? ''
+      const reply = /<form class="thread__reply"[\s\S]*?<\/form>/.exec(m)?.[0] ?? ''
       expect(reply).toContain('name="thread" value=')
       expect(reply).toMatch(/<div class="errsum" role="alert" tabindex="-1" data-focus="summary">/)
       expect(reply).toContain('href="#th-text"')

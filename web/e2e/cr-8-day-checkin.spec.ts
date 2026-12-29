@@ -122,7 +122,8 @@ for (const text of ['100%', '200%'] as const)
         'link',
         'link-none',
         'doctors',
-        'doctors-invalid',
+        'hours',
+        'hours-refused',
       ]) {
         await page.goto(gallery(lang, id))
         await page.evaluate((size) => {

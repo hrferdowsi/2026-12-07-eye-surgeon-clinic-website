@@ -80,6 +80,7 @@ import { AdminActPage, AdminProfilePage } from './pages/admin/act.js'
 import { AdminNewUserPage, AdminUsersPage } from './pages/admin/admin.js'
 import { ProfilePage } from './pages/account/profile.js'
 import { StaffHomePage } from './pages/staff/home.js'
+import { hoursDict } from './i18n/hours.js'
 import { homeDict } from './i18n/home.js'
 import {
   AdminAuditPage,
@@ -98,6 +99,7 @@ import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
+import { StaffHoursPage } from './pages/staff/hours.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -630,7 +632,15 @@ export function createRendererFrom({
       openDay: later('openDay'),
       unlink: later('unlink'),
       move: later('move'),
-      hours: later('hours'),
+      hours: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => {
+            const h = hoursDict(vm.chrome.lang)
+            return vm.own ? h.own : h.of(vm.doctor.name)
+          },
+          () => createElement(StaffHoursPage, { vm }),
+        ),
       signIn: (vm) =>
         staffPage(
           t.signIn.heading,

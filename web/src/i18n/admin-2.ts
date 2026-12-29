@@ -133,6 +133,13 @@ export interface Admin2Dict {
     patientWho: (name: string) => string
     reasonLine: (reason: string) => string
     fields: (list: string) => string
+    /** (cr-11-T157, Q21) What a calendar line was on: the whole office, another doctor by number
+     *  while the view model has no name, two days, a day's hours, the length of each visit. */
+    office: string
+    doctorNo: (n: string) => string
+    days: (from: string, to: string) => string
+    dayHours: (day: string, hours: string) => string
+    each: (minutes: string) => string
     none: string
     noRecord: string
     system: string
@@ -368,6 +375,11 @@ const fa: Admin2Dict = {
     patientWho: (name) => `${name} (بیمار)`,
     reasonLine: (reason) => `دلیل: ${reason}`,
     fields: (list) => `(${list})`,
+    office: 'همهٔ مطب',
+    doctorNo: (n) => `پزشک ${n}`,
+    days: (from, to) => `از ${from} تا ${to}`,
+    dayHours: (day, hours) => `${day} ${hours}`,
+    each: (minutes) => `هر نوبت ${minutes}`,
     none: 'با این مشخصات چیزی در سابقه نیست.',
     noRecord: 'ندارد',
     system: 'سامانه',
@@ -408,6 +420,7 @@ const fa: Admin2Dict = {
       act_end: 'پایان کار به جای کاربر',
       profile_open: 'دیدن مشخصات کاربر',
       search_limit: 'جست‌وجوی بیش از حد؛ متوقف شد',
+      suggest_limit: 'جست‌وجوی بیش از حد؛ متوقف شد',
       booking_move: 'جابه‌جا کردن نوبت',
       booking_create: 'ثبت نوبت',
       booking_edit: 'تغییر نوبت',
@@ -415,6 +428,9 @@ const fa: Admin2Dict = {
       booking_confirm: 'تأیید نوبت',
       closure_create: 'بستن روز یا ساعت',
       closure_reopen: 'باز کردن روز یا ساعت',
+      // (proposal, cr-11-T157) content/messages.md has no words for these three
+      opening_create: 'باز کردن روز، خارج از برنامهٔ هفتگی',
+      opening_delete: 'برداشتن روزِ بازشده',
       hours_set: 'ساعت کار',
       request_mark: 'درخواست تماس',
       request_edit: 'تغییر درخواست تماس',
@@ -698,6 +714,11 @@ const en: Admin2Dict = {
     patientWho: (name) => `${name} (patient)`,
     reasonLine: (reason) => `Reason: ${reason}`,
     fields: (list) => `(${list})`,
+    office: 'the whole office',
+    doctorNo: (n) => `doctor ${n}`,
+    days: (from, to) => `${from} to ${to}`,
+    dayHours: (day, hours) => `${day} ${hours}`,
+    each: (minutes) => `each visit ${minutes}`,
     none: 'Nothing in the history matches.',
     noRecord: 'None',
     system: 'The system',
@@ -738,6 +759,7 @@ const en: Admin2Dict = {
       act_end: 'Stopped acting for a user',
       profile_open: 'User profile opened',
       search_limit: 'Too many searches; paused',
+      suggest_limit: 'Too many searches; paused',
       booking_move: 'Booking moved',
       booking_create: 'Booking made',
       booking_edit: 'Booking changed',
@@ -745,6 +767,9 @@ const en: Admin2Dict = {
       booking_confirm: 'Booking confirmed',
       closure_create: 'Day or hours closed',
       closure_reopen: 'Day or hours opened',
+      // (proposal, cr-11-T157) content/messages.md has no words for these three
+      opening_create: 'Day opened, outside the weekly hours',
+      opening_delete: 'Opened day removed',
       hours_set: 'Working hours',
       request_mark: 'Call request',
       request_edit: 'Call request changed',
