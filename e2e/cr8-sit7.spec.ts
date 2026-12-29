@@ -83,7 +83,9 @@ for (const view of VIEWS) {
       await expect(people.getByRole('listitem')).toHaveCount(2)
       await expect(people.locator('[aria-current="true"]')).toContainText(parent.last)
       await expect(people.getByRole('button')).toContainText(child.last)
-      await expect(page.getByRole('heading', { level: 1 })).toContainText(parent.last)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        w.lang === 'fa' ? 'خانه' : 'Home',
+      )
       expect(await sideways(page)).toBe(0)
       // No payment or staff-only word on the patient's page (DS-82, MK-47).
       await expect(page.getByRole('main')).not.toContainText(/پرداخت|Payment|Surgical pathway/)
@@ -193,7 +195,7 @@ for (const view of VIEWS) {
     expect(await sideways(page)).toBe(0)
     await page.getByRole('button', { name: 'Add', exact: true }).click()
     await expect(page).toHaveURL(/\/en\/portal\/$/)
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(last)
+    await expect(page.getByRole('main')).toContainText(`Open record: Sample ${last}`)
     await expect(page.locator('[aria-current="true"]').filter({ hasText: last })).toContainText(
       'The office has not checked the details yet',
     )

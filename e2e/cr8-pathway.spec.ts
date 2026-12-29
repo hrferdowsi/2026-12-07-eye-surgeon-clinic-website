@@ -68,7 +68,10 @@ for (const view of VIEWS) {
     await expect(page).toHaveURL(/\/en\/staff\//)
     const shown = 'Surgical pathway: Operation date set'
     await page.goto(`/en/staff/day/${booking.date}/`)
-    await expect(page.getByRole('listitem').filter({ hasText: p.last })).toContainText(shown)
+    // On the list it is a term and its value, among the visit's facts (DS-115).
+    await expect(page.getByRole('listitem').filter({ hasText: p.last })).toContainText(
+      /Surgical pathway\s*Operation date set/,
+    )
     await page.goto(`/en/staff/patients/${String(p.id)}/`)
     await expect(page.getByRole('main')).toContainText(shown)
     handBackSearches()
@@ -173,7 +176,7 @@ for (const view of VIEWS) {
       const step = page.getByRole('region', {
         name: prefix === '' ? /قدم بعد|گام بعد/ : 'Next step',
       })
-      await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
+      await expect(page.getByRole('main')).toContainText(p.last)
       await expect(step).toHaveCount(0)
 
       const note = `Note ${word()}`
