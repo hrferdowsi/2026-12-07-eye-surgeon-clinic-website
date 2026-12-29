@@ -33,7 +33,7 @@ beforeAll(async () => {
     images: () => [THEATRE],
   })
   for (const [data] of vi.mocked(brotliCompressSync).mock.calls) {
-    const text = String(data)
+    const text = Buffer.isBuffer(data) ? data.toString('utf8') : ''
     times.set(text, (times.get(text) ?? 0) + 1)
   }
 }, 300_000)
