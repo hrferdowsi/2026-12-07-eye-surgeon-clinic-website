@@ -207,3 +207,52 @@ describe('cr-11-T36: the patient’s conversation beside the list (R102)', () =>
     expect((await inbox(assistant)).items.map(shown)).toEqual([`patient:${String(keep)}`])
   })
 })
+
+describe('cr-11: what a row of the list says (contract 1.27.7)', () => {
+  it('today in Tehran, the patient a colleagues’ thread is about, the patient’s language', async () => {
+    const { assistant, doctor, p } = await office()
+    await thread(assistant, 1, doctor.loginId, assistant.loginId, 1000)
+    await run(assistant.db, `UPDATE staff_message SET patient_id = ${String(p)} WHERE id = 1`)
+    await thread(assistant, 2, doctor.loginId, assistant.loginId, 900)
+    await talk(assistant, p, assistant.loginId, 2000, 'Sample')
+    await run(assistant.db, `UPDATE patient SET lang = 'en' WHERE id = ${String(p)}`)
+
+    const list = await inbox(assistant)
+    expect(list.today).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    const [patient, about, plain] = list.items
+    expect(patient).toMatchObject({ kind: 'patient', lang: 'en' })
+    expect(about?.about).toMatchObject({ id: p, number: '3600013', first: 'Sample' })
+    expect(plain?.about).toBeNull()
+
+    // A language the portal does not speak is not said; a deleted record is not named.
+    await run(assistant.db, `UPDATE patient SET lang = 'ar' WHERE id = ${String(p)}`)
+    expect((await inbox(assistant)).items[0]?.lang).toBeNull()
+    await run(assistant.db, `UPDATE patient SET deleted_at = 1 WHERE id = ${String(p)}`)
+    expect((await inbox(assistant)).items.map((i) => i.about ?? null)).toEqual([null, null])
+  })
+
+  it('an edit or withdrawal sent from the messages page answers there', async () => {
+    const { assistant, p } = await office()
+    await talk(assistant, p, assistant.loginId, 1000, 'Sample')
+    const { id } = (await row(assistant.db, 'SELECT id FROM patient_message')) as { id: number }
+    const page = `/staff/messages/patient/${String(p)}/`
+    const op = (name: string, body: Record<string, string>) =>
+      assistant.post(`/staff/talk/${String(id)}/${name}/`, body)
+
+    const refused = await op('edit', { text: ' ', from: 'messages' })
+    expect(refused.statusCode).toBe(422)
+    const vm = last(assistant, 'staffPortal.thread') as StaffThreadVM
+    expect(vm.form).toMatchObject({
+      values: { edit: String(id) },
+      errors: [{ field: 'text', code: 'required' }],
+    })
+    expect(vm.patient?.person.id).toBe(p)
+    for (const [name, body] of [
+      ['edit', { text: 'Sample changed', from: 'messages' }],
+      ['withdraw', { from: 'messages' }],
+    ] as const) {
+      const res = await op(name, body)
+      expect([res.statusCode, res.headers.location], name).toEqual([303, page])
+    }
+  })
+})
