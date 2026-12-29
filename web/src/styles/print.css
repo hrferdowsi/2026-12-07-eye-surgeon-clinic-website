@@ -1,0 +1,88 @@
+/* The visit slip (cr-11-T124, cr-11-66; R22b, BA-141, DS-166, MK-89; design/mockups/site.css, .slip):
+   on paper the only thing of its page, one A4 sheet for each visit, black on white. On the screen it
+   is not there. Last in the public and the portal stylesheet. */
+.slip--visit {
+  display: none;
+}
+[data-print]:not([hidden]) + .unprint {
+  display: none;
+}
+@page slip {
+  size: A4;
+  margin: 18mm;
+}
+@media print {
+  main:has(> .slip--visit) {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+  body:has(.slip--visit) .skip,
+  main:has(> .slip--visit) > :not(.slip--visit) {
+    display: none !important;
+  }
+  main > .slip--visit {
+    display: block;
+    page: slip;
+    break-inside: avoid;
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+    line-height: 1.6;
+  }
+  .slip--visit + .slip--visit {
+    break-before: page;
+  }
+  .slip--visit bdi {
+    font: inherit;
+  }
+  .slip__top {
+    font-weight: 600;
+  }
+  .slip--visit h2 {
+    margin-block: 0.15em 0.7em;
+    font-size: 1.7em;
+    line-height: 1.3;
+  }
+  .slip--visit dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    border-block-start: 1.5pt solid #000;
+  }
+  .slip--visit dl > div {
+    display: contents;
+  }
+  .slip--visit :is(dt, dd) {
+    padding-block: 0.45em;
+    border-block-end: 0.75pt solid #000;
+  }
+  .slip--visit dt {
+    padding-inline-end: 1.5em;
+  }
+  .slip--visit dd {
+    font-weight: 700;
+  }
+  .slip--visit dd span {
+    display: block;
+    font-weight: 400;
+  }
+  .slip--visit .slip__ref {
+    direction: ltr;
+    unicode-bidi: isolate;
+    font-size: 1.5em;
+    letter-spacing: 0.08em;
+  }
+  .slip__foot {
+    margin-block-start: 1em;
+  }
+  .slip--visit .map {
+    display: block;
+    width: 62mm;
+    margin-block-start: 1em;
+    border: 0.75pt solid #000;
+    border-radius: 0;
+    box-shadow: none;
+    background: #fff;
+  }
+}

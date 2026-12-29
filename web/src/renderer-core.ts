@@ -159,7 +159,8 @@ export function createRendererFrom({
       pageType: PageType | null
       /** The same page in each language it exists in (the header's language control). */
       languages: Alternates
-      forms?: boolean
+      /** `print`: a page with a slip and no form loads forms.js alone. */
+      forms?: boolean | 'print'
       noindex?: boolean
       footer?: FooterPlace
       /** (DS-31) The menu's item for this page. */
@@ -176,6 +177,7 @@ export function createRendererFrom({
       css: data.css.public,
       font: asset(fontFor(lang).name),
       siteScript: asset('site.js'),
+      ...(opts.forms === 'print' ? { formsScript: asset('forms.js') } : {}),
       ...(opts.forms === true
         ? { formsScript: asset('forms.js'), scripts: [asset('fields.js')].filter((s) => s !== '') }
         : {}),
@@ -577,6 +579,7 @@ export function createRendererFrom({
         {
           switches: vm.switches,
           title: ticketTitle(vm, lang),
+          forms: 'print',
           pageType: 'booking',
           languages: keyAlternates((l) => paths.bookingDone(l, vm.viewKey)),
           noindex: true,

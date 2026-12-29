@@ -159,6 +159,24 @@ export interface FormsDict {
     phoneOnlyIfChanged: string
     toCancel: string
     noSms: string
+    /** (cr-11-T124, MK-89) The same where the page can be printed, and the button that does it. */
+    noSmsPrint: string
+    print: string
+    /** (cr-11-T124; R22b, MK-89) The paper. `whom`: the row's name for the doctor and for the
+     *  optometrist, who has no name of his own on it when the server gives none. */
+    slip: {
+      top: (doctor: string) => string
+      heading: string
+      reference: string
+      when: string
+      whom: Record<Whom, string>
+      optometrist: string
+      patient: string
+      address: string
+      phone: string
+      hours: string
+      foot: readonly [before: string, after: string]
+    }
     /** (cr-11-T25, DS-107) Whom the visit is with, under its time. The optometrist's words are null
      *  on the Arabic and Tajik pages, which book Dr Ferdousi only. */
     withDoctor: (name: string) => string

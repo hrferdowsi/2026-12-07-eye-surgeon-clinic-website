@@ -372,7 +372,7 @@
       main.replaceChildren(...fresh.childNodes)
       if (url) history.replaceState(null, '', url)
       if (doc.title) document.title = doc.title
-      $$('[data-print]', main).forEach((b) => (b.hidden = false))
+      prints()
       $$('form', main).forEach(toggles)
       scrollTo(scrollX, y)
       $$('[role=status]', main).forEach((n) => {
@@ -481,18 +481,20 @@
     addEventListener('pageshow', (e) => {
       if (e.persisted) dialog.close()
     })
-    $$('[data-print]').forEach((b) => {
-      b.hidden = false
-      b.addEventListener('click', () => print())
-    })
     $$('form', main).forEach(toggles)
     // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:
     // focus moves to its error summary, as on the public forms (design-spec "Accessibility";
     // bug cr-8-sit1-accessibility-2). Not when the reader has already moved into the page.
     // (cr-8-T15a, DS-62) The similar-patient page puts focus on its heading.
     const summary = $('[data-focus="summary"], [data-focus="heading"]', main)
-    if (summary && (document.activeElement || document.body) === document.body) focus(summary)
+    if (summary && document.activeElement === document.body) focus(summary)
   }
+
+  // (cr-11-T124; R22b, DS-175) What offers to print, only where the browser can: the page's own, and
+  // what a swap brings.
+  const prints = () => $$('[data-print]').forEach((b) => (b.hidden = !window.print))
+  prints()
+  document.addEventListener('click', (e) => e.target.closest('button[data-print]') && print())
 
   const main = $('[data-staff-main]')
   if (main) staff(main)

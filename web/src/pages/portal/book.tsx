@@ -6,6 +6,7 @@
 // free time as a choice. Two or more: the nearest times in a row as one button, and a way to
 // choose each person's time (DS-66). The confirmation names each person and has no "keep this
 // page" line. Every step is a plain form POST and works without script.
+import { PrintButton, VisitSlip } from '../../components/slip.js'
 import {
   portalPaths,
   paths,
@@ -526,10 +527,25 @@ export function PortalBookDonePage({
         <a className="btn" href={portalPaths.portal.visits(lang)}>
           {b.seeVisits}
         </a>
+        <PrintButton lang={lang} />
         <a className="btn btn--line" href={paths.office(lang)}>
           {t.directions}
         </a>
       </div>
+      {vm.visits.map((x) => (
+        <VisitSlip
+          key={x.reference}
+          config={ctx.config}
+          lang={lang}
+          visit={{
+            reference: x.reference,
+            startsAt: x.startsAt,
+            whom: x.doctor.title === 'optometrist' ? 'optometrist' : 'doctor',
+            whomName: x.doctor.name,
+            patient: fullName(x.person),
+          }}
+        />
+      ))}
     </Frame>
   )
 }
