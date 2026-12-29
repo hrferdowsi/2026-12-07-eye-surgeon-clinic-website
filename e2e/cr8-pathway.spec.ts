@@ -20,6 +20,7 @@ import {
   sql,
   uiSignIn,
   word,
+  handBackSearches,
 } from './cr8-support.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
@@ -67,9 +68,14 @@ for (const view of VIEWS) {
     await expect(page).toHaveURL(/\/en\/staff\//)
     const shown = 'Surgical pathway: Operation date set'
     await page.goto(`/en/staff/day/${booking.date}/`)
-    await expect(page.getByRole('listitem').filter({ hasText: p.last })).toContainText(shown)
+    // On the list it is a term and its value, among the visit's facts (DS-115).
+    await expect(page.getByRole('listitem').filter({ hasText: p.last })).toContainText(
+      /Surgical pathway\s*Operation date set/,
+    )
     await page.goto(`/en/staff/patients/${String(p.id)}/`)
     await expect(page.getByRole('main')).toContainText(shown)
+    handBackSearches()
+    await page.goto('/en/staff/find/')
     await page.getByRole('searchbox').first().fill(p.last)
     await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
     await expect(
@@ -170,7 +176,7 @@ for (const view of VIEWS) {
       const step = page.getByRole('region', {
         name: prefix === '' ? /قدم بعد|گام بعد/ : 'Next step',
       })
-      await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)
+      await expect(page.getByRole('main')).toContainText(p.last)
       await expect(step).toHaveCount(0)
 
       const note = `Note ${word()}`

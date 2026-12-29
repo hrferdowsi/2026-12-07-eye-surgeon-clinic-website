@@ -13,7 +13,6 @@ import { buildSite } from '../src/build/build.js'
 import { portalStaffStates, PATIENT_ROWS } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { staffEn, staffFa } from '../src/i18n/staff.js'
-import { portalDict } from '../src/i18n/portal.js'
 import { createRenderer } from '../src/renderer.js'
 import type { WebRenderer } from '../src/renderer-core.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -47,8 +46,6 @@ const page = (lang: CoreLang, id: string) => {
 const body = (html: string) =>
   html.slice(html.indexOf('<body')).replace(/<template\b[\s\S]*?<\/template>/g, '')
 const forms = (html: string) => [...body(html).matchAll(/<form\b([^>]*)>([\s\S]*?)<\/form>/g)]
-/** The search form under the sections: the one with class psearch. */
-const psearch = (html: string) => forms(html).find((m) => (m[1] ?? '').includes('class="psearch'))
 const text = (html: string) =>
   html
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')
@@ -60,62 +57,23 @@ const rows = (html: string) => {
   return [...(sec?.[1] ?? '').matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1] ?? '')
 }
 
-/** Pages that carry the search under the sections (the mockup leaves it off the search page). */
-const WITH_SEARCH = [
-  'day',
-  'day-empty',
-  'requests',
-  'closures',
-  'week',
-  'booking-new',
-  'edit-booking',
-  'cancel',
-]
-
-describe('cr-8-T14b, DS-61: the patient search under the sections on every staff page', () => {
-  it('a labelled search field, sent by POST to the find path of the page language', () => {
-    for (const lang of LANGS)
-      for (const who of ['portal-staff', 'portal-doctor'])
-        for (const id of WITH_SEARCH) {
-          const key = `${lang}/${who}-${id}`
-          if (!pages.has(key)) continue
-          const html = page(lang, `${who}-${id}`)
-          const form = psearch(html)
-          expect(form, key).toBeDefined()
-          const attrs = form?.[1] ?? ''
-          const inner = form?.[2] ?? ''
-          expect(attrs, key).toContain('role="search"')
-          expect(attrs, key).toContain('method="post"')
-          expect(attrs, key).toContain(`action="${portalPaths.staff.find(lang)}"`)
-          expect(inner, key).toContain('name="csrf"')
-          const input = /<input\b[^>]*name="q"[^>]*>/.exec(inner)?.[0] ?? ''
-          expect(input, key).toContain('type="search"')
-          const idAttr = /\sid="([^"]+)"/.exec(input)?.[1] ?? ''
-          expect(inner, key).toContain(`<label class="label small" for="${idAttr}"`)
-          expect(text(inner), key).toContain(portalDict(lang).search.label)
-        }
+describe('cr-11-T37, cr-11-43, MK-71: the search is on the Patients page and nowhere else', () => {
+  it('no staff or patient page has a search field or a search button outside its main region', () => {
+    for (const [key, html] of pages) {
+      if (!html.includes('class="ptop')) continue
+      const whole = body(html)
+      const chrome = whole.slice(0, whole.indexOf('<main'))
+      expect(chrome, key).not.toMatch(/type="search"|role="search"|name="q"/)
+      expect(html, key).not.toContain('psearch')
+    }
   })
 
-  it('the search sits between the sections and main, once', () => {
-    const html = body(page('en', 'portal-staff-day'))
-    const nav = html.indexOf('class="tabs"')
-    const search = html.indexOf('class="psearch')
-    const main = html.indexOf('<main')
-    expect(nav).toBeGreaterThan(0)
-    expect(search).toBeGreaterThan(nav)
-    expect(main).toBeGreaterThan(search)
-    expect(html.match(/class="psearch/g)?.length).toBe(1)
-  })
-})
-
-describe('cr-8-T14b, staff.fa.html#day: one search on the day page', () => {
-  it('in the portal chrome the day has no find form of its own; the cr-7 day keeps it', () => {
-    for (const lang of LANGS)
-      for (const id of ['portal-staff-day', 'portal-doctor-day', 'portal-staff-day-empty']) {
-        const html = page(lang, id)
-        expect(html.match(/role="search"/g)?.length, `${lang}/${id}`).toBe(1)
-        expect(html, id).not.toContain(dict(lang).day.findLabel)
-      }
+  it('the day page has no find form of its own in the portal; the Patients page has one', () => {
+    for (const lang of LANGS) {
+      for (const id of ['portal-staff-day', 'portal-doctor-day', 'portal-staff-day-empty'])
+        expect(page(lang, id), `${lang}/${id}`).not.toContain('role="search"')
+      expect(page(lang, 'portal-staff-patients').match(/role="search"/g)?.length).toBe(1)
+    }
   })
 })
 
@@ -147,8 +105,8 @@ describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
       expect(first).toContain(`href="${portalPaths.staff.patient(lang, 11)}"`)
       expect(first).toContain(`<bdi class="code" dir="ltr">${shown[lang]}</bdi>`)
       expect(text(first)).toContain(dict(lang).patients.number)
-      // No other digits than the page's (the Latin name aside).
-      if (lang === 'fa') expect(text(first)).not.toMatch(/[0-9]/)
+      // No other digits than the page's (the Latin name and the phone number, R20b, aside).
+      if (lang === 'fa') expect(text(first).replace(/\+98[\d ]+/, '')).not.toMatch(/[0-9]/)
       else expect(text(first)).not.toMatch(/[۰-۹]/)
     }
   })

@@ -10,7 +10,7 @@ import { LanguagesLine, languagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { Picture } from '../components/picture.js'
-import { CallTheOffice, secondAction } from '../components/cant-find.js'
+import { BookByPhone, bookingOff, CallTheOffice, secondAction } from '../components/cant-find.js'
 import {
   cityLine,
   formatPhone,
@@ -132,6 +132,20 @@ function Areas({ ctx }: { ctx: PageContext }): ReactElement {
 function Booking({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
   const t = dict(lang)
+  if (bookingOff(ctx))
+    return (
+      <section className="sec" aria-labelledby="h-book">
+        <div className="wrap">
+          <div className="band band--one on-dark">
+            {config.identity.sprig ? <Branch /> : null}
+            <div className="stack">
+              <h2 id="h-book">{t.bookingOff.heading}</h2>
+              <BookByPhone ctx={ctx} lead />
+            </div>
+          </div>
+        </div>
+      </section>
+    )
   const open = new Set(officeDays(config))
   return (
     <section className="sec" aria-labelledby="h-book">

@@ -112,10 +112,18 @@ export interface CalendarRow {
 }
 
 /** Calendars (doctor rows) that have no login yet (AdminNewUserVM). */
-export function calendarsWithoutLogin(db: D1Database): Promise<CalendarRow[]> {
-  return all<CalendarRow>(
+export function calendarsWithoutLogin(
+  db: D1Database,
+  now: number,
+): Promise<(CalendarRow & { upcoming: number })[]> {
+  // (cr-11, R56) With each calendar's upcoming bookings, in one statement.
+  return all<CalendarRow & { upcoming: number }>(
     db,
-    'SELECT id, title, name_fa, name_en FROM doctor WHERE login_id IS NULL AND active = 1 ORDER BY id',
+    `SELECT d.id, d.title, d.name_fa, d.name_en,
+       (SELECT count(*) FROM booking b WHERE b.doctor_id = d.id AND b.status = 'booked'
+          AND b.starts_at >= ?1) AS upcoming
+     FROM doctor d WHERE d.login_id IS NULL AND d.active = 1 ORDER BY d.id`,
+    now,
   )
 }
 

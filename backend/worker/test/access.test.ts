@@ -5,10 +5,10 @@
 // of the routes wired in cycle 1; each later task adds its rows here (and cr-8-T16 the acting
 // admin). Also: every portal route names its access, and the audit lines of sign-in, sign-out and
 // password change hold no password, phone or email (R88).
-import type { PortalAction, Role } from '@clinic/shared/core'
+import type { Role } from '@clinic/shared/core'
 import { NAMES, PHONES, SLOT } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
-import { allows, inArea, isPortalPath, PERMISSIONS, policyOf } from '../src/access.js'
+import { allows, inArea, isPortalPath, PERMISSIONS, policyOf, type Action } from '../src/access.js'
 import type { RouteTable } from '../src/http/routes.js'
 import { hashPassword } from '../src/password.js'
 import { encode, rows } from './helpers/forms.js'
@@ -130,11 +130,20 @@ const ownRecord = async (t: TestWorker): Promise<number> => {
 }
 
 interface Case {
-  action: PortalAction
+  action: Action
   method: 'GET' | 'POST'
   /** What the case needs in the database; returns the path. */
   setup: (t: TestWorker) => Promise<string>
   body?: Record<string, string>
+  /** Where the action's name does not say which area the path is in. */
+  area?: 'portal'
+  /** (cr-11-T108) Someone else's: a role whose policy is `own` is refused (BA-147). */
+  foreign?: boolean
+}
+
+const may = (role: Role, c: Case): boolean => {
+  const policy = policyOf(role, c.action)
+  return policy !== 'no' && !(c.foreign === true && policy === 'own')
 }
 
 const CASES: Case[] = [
@@ -145,6 +154,13 @@ const CASES: Case[] = [
     setup: () => Promise.resolve('/password/'),
     body: { current: 'x', new: 'short', again: 'short' },
   },
+  { action: 'own.profile', method: 'GET', setup: () => Promise.resolve('/staff/profile/') },
+  {
+    action: 'own.profile',
+    method: 'GET',
+    setup: () => Promise.resolve('/portal/profile/'),
+    area: 'portal',
+  },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/week/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/requests/') },
@@ -153,6 +169,13 @@ const CASES: Case[] = [
     method: 'POST',
     setup: () => Promise.resolve('/staff/find/'),
     body: { q: '12345678' },
+  },
+  // (cr-11-T77, Q15) The look-up that suggests: a patient login gets no names.
+  {
+    action: 'patients.search',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/suggest/patients/'),
+    body: { q: 'sample', place: 'find' },
   },
   // (openapi 1.11.0, cr-8-sit3-accessibility-3) The Patients page.
   { action: 'patients.search', method: 'GET', setup: () => Promise.resolve('/staff/find/') },
@@ -224,8 +247,9 @@ const CASES: Case[] = [
     setup: async (t) => `/staff/requests/${String(await addRequest(t.db))}/called/`,
   },
   {
-    action: 'calendar.hours',
+    action: 'calendar.days',
     method: 'POST',
+    foreign: true,
     setup: async (t) =>
       `/staff/closures/${String(
         await insertClosure(t.db, {
@@ -237,7 +261,25 @@ const CASES: Case[] = [
         }),
       )}/reopen/`,
   },
-  { action: 'calendar.hours', method: 'GET', setup: () => Promise.resolve('/staff/closures/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/closures/') },
+  {
+    action: 'calendar.view',
+    method: 'GET',
+    setup: () => Promise.resolve('/staff/closures/2026-12-14/office/'),
+  },
+  {
+    action: 'calendar.view',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/closures/go/'),
+    body: { who: 'office', date: '2026-12-14' },
+  },
+  {
+    action: 'calendar.days',
+    method: 'POST',
+    foreign: true,
+    setup: () => Promise.resolve('/staff/closures/openings/'),
+    body: { date: '2026-12-17', doctors: '1', from: '10:00', to: '12:00' },
+  },
   // cr-8-T10 to T12: records, links, one-time passwords, the portal's people, the admin.
   {
     action: 'patients.create',
@@ -379,8 +421,9 @@ const CASES: Case[] = [
       `/staff/admin/users/${String(await insertAccount(t.db, 'staff.sample@example.com', HASH, { role: 'assistant', email: 'staff.sample@example.com' }))}/disable/`,
   },
   {
-    action: 'calendar.hours',
+    action: 'calendar.days',
     method: 'POST',
+    foreign: true,
     setup: () => Promise.resolve('/staff/closures/'),
     body: { date: '2026-12-14', span: 'hours', from: '16:00', to: '17:00' },
   },
@@ -390,6 +433,7 @@ const CASES: Case[] = [
   {
     action: 'calendar.hours',
     method: 'POST',
+    foreign: true,
     setup: async (t) => `/staff/doctors/${String(await secondDoctor(t))}/hours/`,
     body: { sat_opens: '16:00', sat_closes: '17:00', slot_minutes: '15' },
   },
@@ -573,7 +617,7 @@ const CASES: Case[] = [
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/week/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/requests/') },
-  { action: 'calendar.hours', method: 'GET', setup: () => Promise.resolve('/en/staff/closures/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/closures/') },
   {
     action: 'visits.check_in',
     method: 'GET',
@@ -583,7 +627,7 @@ const CASES: Case[] = [
 
 /** P8: the area an action's routes are in. */
 const areaOfCase = (c: Case) =>
-  c.action.startsWith('portal.')
+  c.area === 'portal' || c.action.startsWith('portal.')
     ? 'portal'
     : c.action.startsWith('admin.')
       ? 'admin'
@@ -625,7 +669,7 @@ describe('cr-8-T5: the permission table, through the fetch handler (R87, BA-46)'
     for (const role of ROLES) {
       // P8: the table, inside the role's area (an admin reaches the portal's actions only while
       // acting as a patient, cr-8-T16).
-      const allowed = policyOf(role, c.action) !== 'no' && inArea(role, areaOfCase(c))
+      const allowed = may(role, c) && inArea(role, areaOfCase(c))
       it(`R87: ${c.action} ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
         await check(await as(role), c, role, allowed)
       })
@@ -667,8 +711,7 @@ async function actingAs(role: Exclude<Role, 'admin'>) {
       ...(role === 'patient' ? {} : { email: SIGN_IN[role] }),
     },
   )
-  const started = await s.post('/staff/admin/act/', {
-    login: String(login),
+  const started = await s.post(`/staff/admin/act/${String(login)}/`, {
     reason: 'Checking the access table',
   })
   expect(started.statusCode).toBe(303)
@@ -682,7 +725,7 @@ describe('cr-8-T16: the permission table again, as an admin acting as each role 
       // every /staff/admin/ path (403, GET included).
       const area = areaOfCase(c)
       const refusedWhileActing = c.action === 'own.password' || area === 'admin'
-      const allowed = !refusedWhileActing && policyOf(role, c.action) !== 'no' && inArea(role, area)
+      const allowed = !refusedWhileActing && may(role, c) && inArea(role, area)
       it(`R58: ${c.action} acting as ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
         await check(await actingAs(role), c, role, allowed, area === 'admin' ? 403 : 'home')
       })
@@ -692,15 +735,15 @@ describe('cr-8-T16: the permission table again, as an admin acting as each role 
 
 describe('cr-8-T5: the table as data (user note 2, D35)', () => {
   it('the admin column allows every action', () => {
-    for (const action of Object.keys(PERMISSIONS) as PortalAction[]) {
+    for (const action of Object.keys(PERMISSIONS) as Action[]) {
       expect(policyOf('admin', action), action).toBe('yes')
       expect(allows('admin', action)).toBe(true)
     }
   })
 
   it('a patient may make only portal actions and its own password; staff no portal action', () => {
-    for (const action of Object.keys(PERMISSIONS) as PortalAction[]) {
-      const patientMay = action.startsWith('portal.') || action === 'own.password'
+    for (const action of Object.keys(PERMISSIONS) as Action[]) {
+      const patientMay = action.startsWith('portal.') || action.startsWith('own.')
       expect(allows('patient', action), action).toBe(patientMay)
       for (const role of ['doctor', 'assistant'] as const) {
         if (action.startsWith('portal.'))

@@ -30,6 +30,8 @@ import {
   visitor,
   word,
 } from './cr8-support.js'
+import { openOptional } from './cr11-support.js'
+import { openVisit, openVisitMenu } from './visits-list.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
@@ -116,6 +118,9 @@ for (const prefix of ['', '/en']) {
     await expect(number).toHaveCount(1)
     await expect(number).not.toHaveAttribute('required', /.*/)
     await choose.click()
+    // (cr-11, R20e) The number is in the optional group, closed at first.
+    await expect(number).toBeHidden()
+    await openOptional(page)
     await expect(number).toBeVisible()
     await expect(offer).toBeHidden()
     await expect(choose).toBeHidden()
@@ -219,7 +224,7 @@ test('BA-64, BA-83, DS-84: a typed patient number is a hint and links nothing; "
   await expect(shown).toContainText('Possible operation')
   await expect(shown).toContainText('Dr Test')
   await expect(shown).toContainText(existing.number)
-  await expect(shown).toContainText('Not linked')
+  await expect(shown).toContainText('No record yet')
 })
 
 // ---------------------------------------------------------------- requests (cr-8-T33)
@@ -403,7 +408,7 @@ test('BA-70: a question shows as waiting on the patient home; a reply of 1,001 c
   const talk = `/en/staff/patients/${String(p.id)}/talk/`
   const text = `Question ${word()}`
   const home = async () => (await p.actor.get('/en/portal/')).text()
-  const none = 'No question is waiting for your answer.'
+  const none = 'Nothing new'
   expect(await home()).toContain(none)
   expect((await doc.actor.post(talk, { text, question: 'yes' })).status()).toBe(303)
   // DS-89: who asked and the question's own text on the home, the count on the record tab
@@ -550,17 +555,19 @@ for (const view of VIEWS) {
     const row = await dayRow(page, booking.date, patient.last)
     const second = await context.newPage()
     await second.goto(`/en/staff/day/${booking.date}/`)
+    await openVisit(row)
     const button = row.getByRole('button', { name: /^Check in/ })
     await button.scrollIntoViewIfNeeded()
     const before = await page.evaluate(() => window.scrollY)
     await button.click()
     await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
-    await expect(row).toContainText(/Arrived/)
+    await expect(row).toContainText('In the office')
     if (before > 200) expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100)
     const stale = second.getByRole('listitem').filter({ hasText: patient.last })
+    await openVisit(stale)
     await stale.getByRole('button', { name: /^Check in/ }).click()
     await expect(second.getByText(/already been checked in/i)).toBeVisible()
-    await expect(stale).toContainText(/Arrived/)
+    await expect(stale).toContainText('In the office')
     await context.close()
     await desk.close()
   })
@@ -575,26 +582,21 @@ for (const view of VIEWS) {
     const context = await browser.newContext({ ...visitor(), viewport: view.viewport })
     const page = await context.newPage()
     const row = await dayRow(page, booking.date, booking.name)
-    const move = row.locator('summary', { hasText: 'Move to another doctor' })
+    await openVisitMenu(row)
+    const move = row
+      .locator('summary', { hasText: 'Move to another doctor' })
+      .filter({ visible: true })
     await expect(move).toBeVisible()
     expect((await move.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
-    const chooser = page.locator('summary', { hasText: /Another date/ })
-    await chooser.click()
-    const form = page.locator('details').filter({ has: chooser })
-    const day = form.locator('[name$="day"]').first()
-    if ((await day.evaluate((e) => e.tagName)) === 'SELECT') {
-      await form.locator('[name$="month"]').first().selectOption('2')
-      await day.selectOption('31')
-    } else {
-      await day.fill('40')
-    }
-    await form.getByRole('button', { name: 'Show' }).click()
+    const chooser = page.getByRole('group', { name: 'Go to date' })
+    await chooser.getByLabel('Day', { exact: true }).fill('40')
+    await page.getByRole('button', { name: 'Show' }).click()
     await expect(page.getByRole('alert')).toBeVisible()
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.tagName ?? 'BODY'))
       .not.toBe('BODY')
     await page.emulateMedia({ media: 'print' })
-    await expect(page.locator('summary', { hasText: /Another date/ })).toBeHidden()
+    await expect(chooser).toBeHidden()
     await context.close()
   })
 }

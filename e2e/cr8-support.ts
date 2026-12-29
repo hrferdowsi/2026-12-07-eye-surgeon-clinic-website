@@ -150,6 +150,7 @@ export class Actor {
   }
 
   send(path: string, form: Record<string, string>): Promise<APIResponse> {
+    if (path.endsWith('/staff/find/')) handBackSearches()
     return this.http.post(path, { form, maxRedirects: 0 })
   }
 
@@ -390,4 +391,29 @@ export function onToday(b: Booking): Booking {
     `UPDATE booking SET starts_at = ${String(at)}, ends_at = ${String(at + 1)} WHERE id = ${String(b.id)}`,
   )
   return { ...b, date: SERVER_TODAY, time: '05:00' }
+}
+
+/** Waits until every entrance animation has ended. An error box or a notice fades in from nothing
+ *  (motion.css, "enter"), and axe that reads it midway reports a contrast the page does not have
+ *  (standards section 8). Scroll-linked and endless animations are not waited for. */
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.timeline instanceof DocumentTimeline &&
+            a.effect?.getComputedTiming().iterations !== Infinity,
+        )
+        .map((a) => a.finished.catch((): undefined => undefined)),
+    )
+  })
+
+/** (cr-11, Q17) A login has 30 plain searches a minute and 300 an hour. The portal server's clock is
+ *  fixed, so neither ever passes and every spec shares the seeded logins: the count is emptied
+ *  before a search. No spec here tests the limit itself. */
+export function handBackSearches(): void {
+  sql("DELETE FROM attempt WHERE kind = 'search'")
 }

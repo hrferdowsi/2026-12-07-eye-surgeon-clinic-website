@@ -28,20 +28,16 @@ import {
   uiSignIn,
   visitor,
   word,
+  settled,
 } from './cr8-support.js'
+import { openVisit } from './visits-list.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 async function sound(page: Page, where: string) {
-  // The entry animation fades text in; measured midway, its contrast is not the page's.
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    await Promise.all(
-      document.getAnimations().map((a) => a.finished.catch((): undefined => undefined)),
-    )
-  })
+  await settled(page)
   const found = await new AxeBuilder({ page }).withTags(WCAG).analyze()
   expect(
     found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join()}`),
@@ -343,8 +339,12 @@ for (const view of VIEWS) {
   }) => {
     const { context, page } = await signedIn(browser, SEEDED.admin, SEED_PASSWORD, view.viewport)
     await page.goto('/en/staff/admin/')
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Admin')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Home')
     await sound(page, 'admin home')
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Users/ })
+      .click()
     await page.getByRole('link', { name: 'New staff account' }).click()
     await page.getByRole('button', { name: /Create the account/ }).click()
     await expect(page.getByRole('alert')).toContainText('Enter the email.')
@@ -465,6 +465,7 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: after a state button on todayâ€
     await page.goto('/en/staff/day/')
     const mine = page.getByRole('listitem').filter({ hasText: p.last })
     for (const label of ['Check in', 'Start examination', 'Seen']) {
+      await openVisit(mine)
       await mine.getByRole('button', { name: label, exact: true }).click()
       await expect(page.getByRole('status').filter({ hasText: 'Saved' }), label).toBeVisible()
       await expect(mine, label).toBeInViewport()

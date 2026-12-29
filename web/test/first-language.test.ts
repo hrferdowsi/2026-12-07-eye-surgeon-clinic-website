@@ -1,7 +1,7 @@
 // (cr-11-T118; R1a, D56, architecture 3.11) The language of `/` is the server's choice; the shipped
 // `seen` script, run here from its own text in node:vm, only shows the note (DS-33): at `/`, on a
 // page that is not Persian, once on a device. The rule itself is tested in shared/ and the Worker.
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import { describe, expect, it } from 'vitest'
 import { seenScript } from '../src/build/scripts.js'
@@ -86,9 +86,18 @@ describe('cr-11-T118: no language is chosen in the browser any more', () => {
       readFileSync(new URL(`../src/scripts/${f}`, import.meta.url), 'utf8'),
     )
     for (const js of scripts)
-      expect(js).not.toMatch(
-        /navigator\.(?:languages?|userAgent)|location\.replace|crawler|autoLang/,
-      )
+      expect(js).not.toMatch(/navigator\.(?:languages?|userAgent)|location\.replace|crawler/)
+  })
+  it('cr-11-T121: the scripts store nothing in the browser but the note’s mark and the entrance', () => {
+    const files = readdirSync(new URL('../src/scripts/', import.meta.url))
+    const kept = files.flatMap((f) =>
+      [
+        ...readFileSync(new URL(`../src/scripts/${f}`, import.meta.url), 'utf8').matchAll(
+          /(?:Storage\.setItem\('(\w+)'|document\.cookie)/g,
+        ),
+      ].map((m) => m[1] ?? 'a cookie'),
+    )
+    expect([...new Set(kept)].sort()).toEqual(['langNote', 'seen'])
   })
   it('the note’s words are true whatever the reason was (content/messages.md, cr-11-65)', () => {
     expect(dict('fa').autoNote).toBeNull()

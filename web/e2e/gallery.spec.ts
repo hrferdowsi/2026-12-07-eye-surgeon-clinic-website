@@ -44,6 +44,9 @@ test.describe('page checks', () => {
             'booking-routine',
             'booking-next-wednesday',
             'booking-next-long',
+            // (cr-11-T121) the two that show what this device remembers: no time is chosen
+            'booking-remembered',
+            'phone-remembered',
           ].includes(id)
             ? { hiddenByDesign: '.sticky-next' }
             : {}
@@ -57,7 +60,13 @@ test.describe('page checks', () => {
         browser,
       }) => {
         const url = `${baseUrl('sample')}${prefixOf(lang)}/_gallery/${id}/`
-        const options = ['booking', 'booking-next-wednesday', 'booking-next-long'].includes(id)
+        const options = [
+          'booking',
+          'booking-next-wednesday',
+          'booking-next-long',
+          'booking-remembered',
+          'phone-remembered',
+        ].includes(id)
           ? { hiddenByDesign: '.sticky-next' }
           : {}
         expect(await checkPage(browser, url, options)).toEqual([])

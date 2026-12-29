@@ -136,12 +136,27 @@ html:is([lang='en'], [lang='tg']) .bar__num {
    so the role wraps beside the language word and the menu button; the brand rule above
    (flex: 1 1 0, down to its longest word) already does that, and a 10rem basis would push the
    two to a second row at 320 px with a wider system font (header.spec.ts), so it is not added. */
-/* (Decisions cr-1 4) and under 30rem the English header drops the eye mark beside the name, which
-   keeps the name on one line and the header 60 px tall at 360 px */
+/* (cr-11-56, DS-151) The mark and the full name come first in the row: beside them the English role
+   line is not shown under 480 px, nor, once the row also holds the two buttons, in the narrow bands
+   from 768 px where it would take two lines (Arabic to 800 px here, 9 px more than in the design). (Arabic and Tajik under 768 px: below.) */
 @media (max-width: 29.99rem) {
-  html:is([lang='en'], [lang='tg']) .top:not(.top--over) .mark {
+  html[lang='en'] .brand span span {
     display: none;
   }
+}
+@media (min-width: 48rem) and (max-width: 51.99rem) {
+  html:is([lang='ar'], [lang='en']) .top:not(.top--over) .brand span span {
+    display: none;
+  }
+}
+@media (min-width: 48rem) and (max-width: 57.49rem) {
+  html[lang='tg'] .top:not(.top--over) .brand span span {
+    display: none;
+  }
+}
+/* With the mark switched off the home header has no brand to push the controls to the end side. */
+.top--over .top__in {
+  justify-content: flex-end;
 }
 /* (cr-1, R14a) services at the office: each item is a link target and must not land under the header */
 .services li {
@@ -402,6 +417,14 @@ html[lang='tg'] .addr-fa__text {
   height: 18px;
   color: var(--leaf-700);
 }
+/* (cr-11-T121, DS-174) */
+.lang__keep {
+  max-inline-size: min(16rem, 100vw - 3rem);
+  padding: 8px 12px 4px;
+  font-size: var(--t-small);
+  line-height: 1.6;
+  color: var(--ink-2);
+}
 .top__en {
   padding: 3px 5px;
   border: 1px solid rgb(250 244 234 / 0.5);
@@ -543,9 +566,6 @@ html[lang='tg'] .addr-fa__text {
   }
 }
 @media (max-width: 22.49rem) {
-  .top--over .mark {
-    display: none;
-  }
   .top--over :is(.lang > summary, .top__signin) {
     padding-inline: 5px;
   }

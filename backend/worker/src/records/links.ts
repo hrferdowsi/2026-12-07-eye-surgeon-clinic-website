@@ -81,6 +81,9 @@ export function selfLinkEmailStatements(
     typeof patient === 'number' ? '?2' : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
   const recordEmail = `(SELECT email FROM patient WHERE id = ${record})`
   const key = typeof patient === 'number' ? patient : patient.number
+  // Only while the link stands: a batch that lost its race writes nothing here.
+  const linked = `EXISTS (SELECT 1 FROM login_patient WHERE login_id = ?1
+    AND patient_id = ${record} AND relationship = 'self')`
   const line = () =>
     audit(ctx, 'patient_edit', { patient, login: loginId, fields: ['email'], afterChange: true })
   return [
@@ -88,7 +91,7 @@ export function selfLinkEmailStatements(
       .prepare(
         `UPDATE patient SET email = (SELECT email FROM login WHERE id = ?1)
          WHERE id = ${record} AND coalesce(email, '') = ''
-           AND (SELECT email FROM login WHERE id = ?1) IS NOT NULL`,
+           AND (SELECT email FROM login WHERE id = ?1) IS NOT NULL AND ${linked}`,
       )
       .bind(loginId, key),
     line(),
@@ -96,7 +99,7 @@ export function selfLinkEmailStatements(
       .prepare(
         `UPDATE login SET email = ${recordEmail}
          WHERE id = ?1 AND email IS NULL AND coalesce(${recordEmail}, '') <> ''
-           AND NOT EXISTS (SELECT 1 FROM login WHERE email = ${recordEmail})`,
+           AND NOT EXISTS (SELECT 1 FROM login WHERE email = ${recordEmail}) AND ${linked}`,
       )
       .bind(loginId, key),
     line(),

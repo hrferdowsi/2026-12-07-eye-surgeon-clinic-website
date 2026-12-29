@@ -12,7 +12,6 @@ type Errors = Partial<Record<FieldErrorCode | PortalFieldErrorCode, string>>
 export type CardRel = 'self' | 'child' | 'spouse' | 'parent' | 'other'
 
 export interface PatientDict {
-  homeHeading: (name: string) => string
   visitsHeading: (name: string) => string
   detailsHeading: (name: string) => string
   changeHeading: (name: string) => string
@@ -28,14 +27,10 @@ export interface PatientDict {
   addPerson: string
   noPerson: string
   allArchived: string
-  next: string
-  nextOf: (name: string) => string
   withDoctor: (doctor: string) => string
-  seeOrCancel: string
   noVisit: string
   book: string
   questions: string
-  noQuestions: string
   questionsWaiting: (n: string) => string
   /** (cr-9-T4, DS-89, MK-50) The oldest waiting question, quoted: who asked, and the rest. */
   asked: (who: string) => string
@@ -169,7 +164,6 @@ export interface PatientDict {
 }
 
 const fa: PatientDict = {
-  homeHeading: (name) => `صفحهٔ بیمار: ${name}`, // W9 (DS-65: the heading names the open person)
   visitsHeading: (name) => `نوبت‌های ${name}`,
   detailsHeading: (name) => `مشخصات ${name}`,
   changeHeading: (name) => `درخواست تغییر مشخصات ${name}`,
@@ -190,14 +184,10 @@ const fa: PatientDict = {
   addPerson: 'افزودن فرزند یا عضو دیگر خانواده',
   noPerson: 'هنوز پرونده‌ای به این حساب وصل نیست. یک نفر را اضافه کنید یا با مطب تماس بگیرید.', // W9
   allArchived: 'پرونده‌های این حساب بایگانی شده است. برای باز کردن دوباره با مطب تماس بگیرید.', // W9
-  next: 'نوبت بعدی',
-  nextOf: (name) => `نوبت بعدی ${name}`,
   withDoctor: (doctor) => `با ${doctor}`,
-  seeOrCancel: 'دیدن یا لغو نوبت',
   noVisit: 'نوبتی ثبت نشده است.',
   book: 'گرفتن نوبت',
   questions: 'پرسش‌هایی که منتظر پاسخ شماست',
-  noQuestions: 'پرسشی منتظر پاسخ شما نیست.',
   questionsWaiting: (n) => `${n} پرسش منتظر پاسخ شماست.`, // W9
   asked: (who) => `${who} از شما پرسیده است:`,
   drShort: (surname) => `دکتر ${surname}`,
@@ -365,7 +355,6 @@ const fa: PatientDict = {
 }
 
 const en: PatientDict = {
-  homeHeading: (name) => `Patient page: ${name}`, // W9
   visitsHeading: (name) => `Visits: ${name}`, // W9
   detailsHeading: (name) => `Details: ${name}`, // W9
   changeHeading: (name) => `Ask to change the details: ${name}`, // W9
@@ -386,14 +375,10 @@ const en: PatientDict = {
   addPerson: 'Add a child or another family member',
   noPerson: 'No record is linked to this account yet. Add a person, or phone the office.', // W9
   allArchived: 'The records on this account are archived. Phone the office to open them again.', // W9
-  next: 'Next visit',
-  nextOf: (name) => `Next visit for ${name}`,
   withDoctor: (doctor) => `with ${doctor}`,
-  seeOrCancel: 'See or cancel the visit',
   noVisit: 'No visit is booked.',
   book: 'Book a visit',
   questions: 'Questions waiting for your answer',
-  noQuestions: 'No question is waiting for your answer.',
   questionsWaiting: (n) => `${n} waiting for your answer.`, // W9
   asked: (who) => `${who} has asked you:`,
   drShort: (surname) => `Dr ${surname}`,

@@ -34,7 +34,8 @@ async function enlarge(page: Page) {
 
 async function newForm(page: Page, prefix = '/en') {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, prefix)
-  await expect(page).toHaveURL(new RegExp(`${prefix}/staff/day/$`))
+  await expect(page).toHaveURL(new RegExp(`${prefix}/staff/$`))
+  await page.goto(`${prefix}/staff/day/`)
   await page.goto(`${prefix}/staff/patients/new/`)
 }
 

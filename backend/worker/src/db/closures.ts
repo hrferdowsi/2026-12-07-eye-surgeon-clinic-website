@@ -1,7 +1,7 @@
 // Queries on `closure` (architecture section 4; R33; ported from backend/src/db/closures.ts).
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import type { Span } from './bookings.js'
-import { all, insertedId } from './run.js'
+import { all, first, insertedId } from './run.js'
 
 export interface NewClosure {
   starts_at: number
@@ -106,4 +106,45 @@ export async function deleteClosure(
     ...after,
   ])
   return result?.meta.changes === 1
+}
+
+export interface DayClosureRow extends ClosureRow {
+  created_by: number | null
+  created_at: number
+}
+
+const DAY_CLOSURE = `SELECT id, starts_at, ends_at, note, doctor_id, created_by, created_at
+  FROM closure`
+
+export function closureById(db: D1Database, id: number): Promise<DayClosureRow | null> {
+  return first<DayClosureRow>(db, `${DAY_CLOSURE} WHERE id = ?1`, id)
+}
+
+/** Every calendar's closures starting in [from, to). A closure lies within one Tehran day. */
+export function closuresStartingStatement(
+  db: D1Database,
+  from: number,
+  to: number,
+): D1PreparedStatement {
+  return db
+    .prepare(`${DAY_CLOSURE} WHERE starts_at >= ?1 AND starts_at < ?2 ORDER BY starts_at, id`)
+    .bind(from, to)
+}
+
+/** (cr-11-T108, Q21) A run: one closure for each day, in one statement. With `ownLogin` (a
+ *  doctor), only for the calendar that login holds. */
+export function insertRunStatement(
+  db: D1Database,
+  spans: readonly Span[],
+  row: Pick<NewClosure, 'note' | 'created_by' | 'created_at'> & { doctor_id: number | null },
+  ownLogin: number | null,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO closure (starts_at, ends_at, note, created_by, created_at, doctor_id)
+       SELECT json_extract(j.value, '$.starts_at'), json_extract(j.value, '$.ends_at'),
+         ?2, ?3, ?4, ?5 FROM json_each(?1) j
+       WHERE ?6 IS NULL OR EXISTS (SELECT 1 FROM doctor WHERE id = ?5 AND login_id = ?6)`,
+    )
+    .bind(JSON.stringify(spans), row.note, row.created_by, row.created_at, row.doctor_id, ownLogin)
 }

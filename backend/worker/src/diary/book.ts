@@ -20,13 +20,14 @@ import {
   closuresOverlapping,
   insertBookingGuarded,
   referenceUsed,
+  switchesOff,
   upcomingForPhone,
   type NewBooking,
   type TokenBooking,
   type WebGuards,
 } from '../db/index.js'
 import { ceilingReached, dayOf, daysOf, nearestFree } from './calendar.js'
-import { gridFor, mainCal, slotSecondsOf, type Cal } from './hours.js'
+import { gridOn, mainCal, slotSecondsOf, type Cal } from './hours.js'
 import { KEY_TRIES, newReference, newViewKey } from './keys.js'
 
 export type BookResult =
@@ -37,9 +38,12 @@ export type BookResult =
   | { kind: 'paused' }
   | { kind: 'phone_limit' }
   | { kind: 'taken'; nearest: SlotVM[] }
+  /** (cr-11, Q20) The public form was turned off before the insert. */
+  | { kind: 'switched_off' }
 
 /** True when the time starting at `start` is a free grid time of the calendar (doctor 1 unless
- *  given, cr-8 R68) inside the days-ahead limit and not before `earliest`: the web's earliest is
+ *  given, cr-8 R68) not after `lastDate` (the days-ahead limit unless given) and not before
+ *  `earliest`: the web's earliest is
  *  now plus the hours-before limit, the staff's is now. */
 export async function isBookable(
   db: D1Database,
@@ -48,11 +52,12 @@ export async function isBookable(
   start: number,
   earliest = windowAt(config, now).earliest,
   cal: Cal = mainCal(config),
+  /** (cr-11, Q24) The staff may go further than the web. */
+  lastDate = windowAt(config, now).lastDate,
 ): Promise<boolean> {
-  const w = windowAt(config, now)
   const date = tehranDate(instantAt(start))
-  if (start < earliest || date > w.lastDate) return false
-  if (!gridFor(cal.hours, date).includes(start)) return false
+  if (start < earliest || date > lastDate) return false
+  if (!(await gridOn(db, cal, date)).includes(start)) return false
   const end = start + slotSecondsOf(cal.hours)
   const [booked, closed] = await Promise.all([
     bookedOverlapping(db, start, end, cal.doctorId),
@@ -159,6 +164,7 @@ export async function book(
       throw new Error(`booking: unique constraint on ${result.column}`)
     }
     // Refused by its own guard: in rule order, the first that holds now is the answer.
+    if ((await switchesOff(db))['booking.public'].includes(lang)) return { kind: 'switched_off' }
     if (await referenceUsed(db, row.reference)) continue
     if (await ceilingReached(db, config, now)) return { kind: 'paused' }
     if (await phoneLimited()) return { kind: 'phone_limit' }

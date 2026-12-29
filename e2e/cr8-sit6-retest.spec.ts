@@ -234,7 +234,7 @@ test('R84, R58 (bugs cr-8-sit4-functional-2, -regression-1): a login made at the
   expect(csv).toContain(`"${p.first} ${p.last}"`)
   const id = Number(sql(`SELECT id FROM login WHERE sign_in = ${q(p.number)}`)[0]?.id)
   expect(
-    (await boss.post('/en/staff/admin/act/', { login: String(id), reason: 'Checking' })).status(),
+    (await boss.post(`/en/staff/admin/act/${String(id)}/`, { reason: 'Checking' })).status(),
   ).toBe(303)
   expect(await (await boss.get('/en/portal/')).text()).toContain(`${p.first} ${p.last}`)
   await Promise.all([desk.close(), boss.close()])
@@ -271,9 +271,7 @@ for (const acting of [false, true]) {
       who = await admin()
       adminId = Number(sql(`SELECT id FROM login WHERE sign_in = ${q(SEEDED.admin)}`)[0]?.id)
       expect(
-        (
-          await who.post('/en/staff/admin/act/', { login: String(desks), reason: 'Tidying' })
-        ).status(),
+        (await who.post(`/en/staff/admin/act/${String(desks)}/`, { reason: 'Tidying' })).status(),
       ).toBe(303)
     }
     const before = lastAudit()
@@ -296,7 +294,8 @@ for (const acting of [false, true]) {
     expect(lines()).toMatchObject([{ action: 'request_edit', acting_admin: adminId }])
     const gone = await who.send(`/staff/requests/${String(r.id)}/delete/`, { csrf, confirm: 'yes' })
     expect(gone.status()).toBe(303)
-    expect(sql(`SELECT id FROM request WHERE id = ${String(r.id)}`)).toHaveLength(0)
+    // By name: another spec's next request may be given the deleted row's id.
+    expect(sql(`SELECT id FROM request WHERE name = ${q(r.name)}`)).toHaveLength(0)
     expect(lines().map((l) => l.action)).toEqual(
       expect.arrayContaining(['request_edit', 'request_delete']),
     )

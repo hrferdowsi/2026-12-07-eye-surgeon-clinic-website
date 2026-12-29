@@ -161,6 +161,11 @@ export interface StaffHomeVM {
   services: HomeServicesVM
   /** Null for a doctor, and at none. */
   mustChange: MustChangeVM | null
+  /** (1.27.6, optional until cr-11-T63) Today's visits that have arrived or are in examination; a
+   *  doctor's own only. */
+  inOffice?: number
+  /** (1.27.6, optional until cr-11-T63) The date beside the heading. */
+  today?: TehranDate
 }
 /** AdminHomeVM and PortalHomeVM gain `cards: HomeCardVM[]`; `AdminHomeVM.openRequests` is retired. */
 

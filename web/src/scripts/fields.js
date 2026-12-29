@@ -35,10 +35,17 @@
       (all.find((o) => o.dataset.cc === cc) || { value: '' }).value
     )
   }
-  const setCountry = (box, value) => {
-    field(box).country.value = value
+  // What follows the country: the example, and (cr-11-T121, MK-96) the tick, which asks only about a
+  // country worth remembering.
+  const offer = (box, value) => {
     const hint = $('[data-iran]', box)
     if (hint) hint.textContent = value === 'IR' ? hint.dataset.iran : hint.dataset.other
+    const keep = $('[data-keep]', box)
+    if (keep) keep.hidden = !value || value === 'IR' || value === 'other'
+  }
+  const setCountry = (box, value) => {
+    field(box).country.value = value
+    offer(box, value)
   }
   const show = (box, note) => {
     const f = field(box)
@@ -90,17 +97,20 @@
   }
   // "+964 770 123 4567" or 00964…: its own code, when the list has it. Nine Tajik digits may
   // begin with 00 and are a whole number.
+  const codeIn = (box) => {
+    const m = /^(\+|00)(\d+)$/.exec(latin(field(box).number.value).replace(/[^\d+]/g, ''))
+    if (!m || m[2].length < 8) return []
+    return [[1, 2, 3].map((n) => m[2].slice(0, n)).find((c) => countryOf(box, c)), m[1]]
+  }
   const split = (box) => {
     const f = field(box)
-    const m = /^(\+|00)(\d+)$/.exec(latin(f.number.value).replace(/[^\d+]/g, ''))
-    if (!m || m[2].length < 8) return false
-    const cc = [1, 2, 3].map((n) => m[2].slice(0, n)).find((c) => countryOf(box, c))
+    const [cc, sign] = codeIn(box)
     if (!cc) return false
     changed(box)
     setCountry(box, countryOf(box, cc))
     f.code.value = cc
     // The rest as it was written, its spaces kept.
-    let left = m[1].length + cc.length
+    let left = sign.length + cc.length
     const at = latin(f.number.value).search(/[\d+]/)
     let i = Math.max(at, 0)
     for (; left > 0; i++) if (/[\d+]/.test(latin(f.number.value[i]))) left--
@@ -112,6 +122,12 @@
     const raw = latin(number.value)
     put(number, raw.trimStart().replace(/(?!^\+)[^\d ]/g, ''))
     const done = pasted && split(box)
+    // (bug cr-11-T121-regression-1) The two come while the number is typed, not when the field is
+    // left: there they moved the next control from under the press that left the field.
+    if (!done) {
+      const [cc] = codeIn(box)
+      offer(box, cc ? countryOf(box, cc) : field(box).country.value)
+    }
     if (done || !digitsOnly(raw) || $('[role=status] b', box))
       tell(box, digitsOnly(raw) ? '' : box.dataset.digits, done)
   }

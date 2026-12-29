@@ -58,6 +58,10 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
     hours: 'مواعيد العيادة:',
     go: 'أرسل سؤالك إلى العيادة',
   },
+  bookingOff: {
+    heading: 'احجز موعدك بالهاتف',
+    text: 'لا يمكنك الحجز عبر الإنترنت من هنا حاليًا. لحجز موعد، اتصل بالعيادة',
+  },
   messageKind: {
     information: 'للعلم:',
     success: 'تم:',
@@ -71,6 +75,7 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
   call: 'اتصل بالعيادة',
   book: 'حجز موعد',
   callAndBook: 'اتصال وحجز',
+  langKept: 'تُحفظ اللغة التي تختارها على هذا الجهاز.',
   autoNote: {
     text: 'فُتحت هذه الصفحة بالعربية. يمكنك اختيار لغة أخرى من هنا.',
     keep: 'البقاء على العربية',
@@ -167,18 +172,12 @@ export const ar: KeyDict & { dushanbe: DushanbeWords } = {
 
 export const placesAr: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}، طهران، إيران.`,
     alsoWritten: 'يُكتب الاسم أيضًا:',
-    posts: 'المناصب',
-    training: 'الدراسة',
-    note: 'بضعة أسطر عنه',
-    operates: 'ما يجريه من عمليات',
-    sees: 'أين يستقبل المرضى',
-    seesLine: (_city, hours) => `عيادة الطبيب في طهران، وتفتح ${hours}. تُجرى العمليات في المستشفى.`,
+    outside: 'خارج العيادة',
+    cliffAlt: (name) => `${name} جالس على صخرة مرتفعة فوق البحر`,
     officeLink: 'العنوان والخريطة والطريق',
-    registration: 'رقم النظام الطبي',
     councilNumber: (n) => `رقم النظام الطبي في إيران: ${n}`,
-    publications: 'المنشورات',
+    publications: (items) => `المنشورات: ${items.join('؛ ')}`,
   },
   office: {
     address: 'العنوان',
@@ -193,28 +192,35 @@ export const placesAr: PlacesDict = {
     directions: 'الطريق',
     openInApp: 'افتح العنوان في تطبيق الخرائط لديك.',
     services: 'في العيادة',
-    mapCredit: ['خريطة مبسّطة، ليست بمقياس رسم. بيانات الخريطة: © المساهمون في ', ''],
+    reach: {
+      heading: 'الوصول إلى العيادة',
+      metro:
+        'بالمترو: الخط 1، محطة الدكتور شريعتي. المسافة إلى العيادة بضع دقائق سيرًا. اعبر شارع شريعتي، وسر قليلًا نحو الشمال، ثم انعطف يمينًا إلى شارع زيبا (كودكان ميناب). الرقم 58 على يمينك.',
+      bus: 'بالحافلة: موقف مينا في شارع شريعتي، على جانب العيادة نفسه. سر قليلًا نحو الشمال، ثم انعطف يمينًا إلى شارع زيبا (كودكان ميناب). الرقم 58 على يمينك.',
+      taxi: null,
+    },
   },
 }
 
 /** The office map's labels (design/src/build.mjs, MAPT, ar). */
 export const mapAr: MapLabels = {
-  name: 'خريطة مبسّطة: العيادة في شارع زيبا (كودكان ميناب)، رقم 58، على الجانب الجنوبي من الشارع، بعد مدخله من شارع شريعتي بقليل، بين ظفر وميرداماد. الشمال في أعلى الخريطة.',
+  name: 'خريطة الطريق إلى العيادة؛ علامة الشمال تشير إلى الأعلى واليمين. يمتد شارع شريعتي من ظفر شمالًا إلى ميرداماد جنوبًا. العيادة في رقم 58، شارع زيبا (كودكان ميناب): شرق شارع شريعتي، على الجانب الجنوبي من شارع زيبا. يوجد موقف حافلات على الجانب نفسه من شارع شريعتي، جنوب شارع زيبا بقليل. مترو شريعتي على الجانب الغربي من شارع شريعتي، أبعد نحو الجنوب.',
   shariati: 'شارع شريعتي',
-  ziba: 'شارع زيبا (كودكان ميناب)',
-  zafar: 'إلى ظفر',
-  mirdamad: 'إلى ميرداماد',
-  office: 'العيادة، رقم 58',
-  unit: 'الطابق الثاني، الوحدة 4',
+  ziba: ['شارع زيبا', '(كودكان ميناب)'],
+  zafar: 'نحو ظفر',
+  mirdamad: 'نحو ميرداماد',
+  office: ['العيادة، رقم 58'],
+  metro: ['مترو شريعتي'],
 }
 
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
  *  are not given there: built from the same words (listed in the cycle report). */
 export const pageTextAr: PageText = {
-  about: (name, role) => `عن ${name} | ${role}، طهران، إيران`,
+  about: (name) => `عن ${name} | جرّاح عيون في طهران، إيران`,
   office: (name) => `عيادة ${name} | العنوان والمواعيد والطريق، طهران، إيران`,
   homeDescription: (name, role) => `${name}، ${role}. احجز موعدًا هنا.`,
-  aboutDescription: (name) => `الدراسة والمناصب والمستشفيات لـ${name}.`,
+  aboutDescription: (name, years) =>
+    `حياة ${name}، جرّاح العيون، وعمله: الدراسة في أصفهان والزمالة في طهران وأكثر من ${years} عامًا في الطب.`,
   officeDescription: (name) =>
     `العنوان والهاتف والأيام والساعات والخريطة والطريق إلى عيادة ${name}.`,
   clinicName: (name) => `عيادة ${name}`,

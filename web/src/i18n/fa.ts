@@ -15,6 +15,10 @@ export const fa: Dict = {
     hours: 'روزها و ساعت‌های مطب:',
     go: 'درخواست تماس',
   },
+  bookingOff: {
+    heading: 'نوبت خود را تلفنی بگیرید',
+    text: 'فعلاً از اینجا نمی‌توانید آنلاین نوبت بگیرید. برای گرفتن نوبت با مطب تماس بگیرید',
+  },
   messageKind: {
     information: 'برای اطلاع:',
     success: 'انجام شد:',
@@ -28,6 +32,7 @@ export const fa: Dict = {
   call: 'تماس با مطب',
   book: 'گرفتن نوبت',
   callAndBook: 'تماس و نوبت',
+  langKept: 'زبانی که انتخاب کنید در این دستگاه به یاد می‌ماند.',
   autoNote: null,
   officeLabel: 'مطب:',
   tehranTime: 'به وقت تهران',

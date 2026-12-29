@@ -8,6 +8,7 @@ import type {
   PortalBookVM,
   AdminHomeVM,
   AdminNewUserVM,
+  AdminProfileVM,
   OneTimePasswordVM,
   PortalAddPersonVM,
   PortalCancelVM,
@@ -41,6 +42,7 @@ interface VmOf {
   'account.signUp': SignUpVM
   'admin.home': AdminHomeVM
   'admin.act': AdminActVM
+  'admin.profile': AdminProfileVM
   'admin.newUser': AdminNewUserVM
   'admin.users': AdminUsersVM
   'admin.audit': AdminAuditVM

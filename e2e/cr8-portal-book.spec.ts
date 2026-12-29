@@ -25,6 +25,7 @@ import {
   sql,
   uiSignIn,
   word,
+  settled,
 } from './cr8-support.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
@@ -279,8 +280,8 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await uiSignIn(page, parent.number, parent.password, '/en')
     await page.getByRole('button', { name: new RegExp(child.last) }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(child.last)
     const main = page.getByRole('main')
+    await expect(main).toContainText(`Open record: Sample ${child.last}`)
     await expect(main).not.toContainText('Latest:')
 
     expect((await doc.post(`/en/staff/notes/${String(id)}/share/`)).status()).toBe(303)
@@ -360,6 +361,7 @@ for (const prefix of ['', '/en']) {
     await uiSignIn(page, parent.number, parent.password, prefix)
 
     const sound = async (where: string) => {
+      await settled(page)
       const found = await new AxeBuilder({ page }).withTags(WCAG).analyze()
       expect(
         found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join()}`),

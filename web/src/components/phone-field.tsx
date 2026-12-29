@@ -63,6 +63,7 @@ export function PhoneField({
   more,
   optional = false,
   describe,
+  keep = false,
 }: {
   f: FormCtx
   config: SiteConfig
@@ -77,6 +78,8 @@ export function PhoneField({
   optional?: boolean
   /** Id of an error that stands elsewhere and is about this number too. */
   describe?: string | undefined
+  /** (cr-11-T121, R1b, DS-159) The form can remember the country on this device. */
+  keep?: boolean
 }): ReactElement {
   const { lang } = f
   const t = dict(lang).forms.phone
@@ -108,6 +111,11 @@ export function PhoneField({
   const plain = normaliseDigits(cc).replace(/^(?:\+|00)|\s/g, '')
   const whole =
     plain !== '' && (country === OTHER_COUNTRY || callingCodeOf(country) === plain) ? country : null
+  // The tick is asked only about a country that is not Iran (MK-96); fields.js shows and hides it as
+  // the country changes. A form that came back keeps the answer it was sent with.
+  const held = opens?.remembered === true
+  const ticked = sent('tel_country') === undefined ? held : f.values.remember_country === 'on'
+  const keepId = fieldId(f, 'remember_country')
   const ids = (...list: (string | undefined | false)[]) =>
     list.filter((x) => typeof x === 'string').join(' ') || undefined
   return (
@@ -228,6 +236,28 @@ export function PhoneField({
           </div>
         ),
       )}
+      {keep ? (
+        <div
+          className="tel3__keep"
+          data-keep=""
+          hidden={country === HOME || country === OTHER_COUNTRY}
+        >
+          <label className="choice choice--plain">
+            <input
+              type="checkbox"
+              name="remember_country"
+              id={keepId}
+              value="on"
+              defaultChecked={ticked}
+              aria-describedby={`${keepId}-h`}
+            />
+            <span>{t.keep[0]}</span>
+          </label>
+          <p className="hint" id={`${keepId}-h`}>
+            {t.keep[held ? 2 : 1]}
+          </p>
+        </div>
+      ) : null}
     </fieldset>
   )
 }

@@ -136,7 +136,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
               <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
             </p>
             {/* (cr-11-T19, R23, DS-105) Persian and English only */}
-            {isCoreLang(lang) ? <CallFromIran lang={lang} /> : null}
+            {isCoreLang(lang) && ctx.switches?.call !== 'off' ? <CallFromIran lang={lang} /> : null}
           </section>
           {config.abroad.form_on ? (
             <AbroadForm ctx={ctx} form={{ token: '', values: {}, errors: [], problem: null }} />

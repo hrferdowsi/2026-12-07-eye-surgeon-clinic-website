@@ -150,23 +150,14 @@ describe('DS-10 to DS-12: everything else names the city at most', () => {
     )
   })
 
-  it('DS-12: the about sentence and the visit panel name the city; the office link stays', () => {
+  it('DS-12, BA-4 (cr-11-76): the visit panel names the city and no street, on the about page too', () => {
     for (const lang of LANGS) {
       const about = main(render(AboutPage, lang))
       expect(about).not.toMatch(STREETS)
-      expect(about).toContain(
-        `<p>${places(lang).about.seesLine(config.office.postal.locality[lang], hoursLine(config, lang))}</p>`,
-      )
       const panel = renderToStaticMarkup(createElement(VisitPanel, { ctx: ctxOf(config, lang) }))
       expect(panel).not.toMatch(STREETS)
       expect(panel).toContain(`${city[lang]}. ${hoursLine(config, lang, 'full stop')}.`)
     }
-    expect(places('fa').about.seesLine('تهران', 'X')).toBe(
-      'مطب دکتر در تهران است و X باز است. جراحی‌ها در بیمارستان انجام می‌شود.',
-    )
-    expect(places('en').about.seesLine('Tehran', 'X')).toBe(
-      'His office is in Tehran, open on X. Operations are done in hospital.',
-    )
   })
 })
 

@@ -7,6 +7,7 @@
 // open the record", and "It is someone else: create a new record" apart below, as the outlined
 // button, which sends the same fields again with `anyway=yes`. Focus goes to its heading.
 import {
+  parsePhone,
   portalPaths,
   type FieldName,
   type PatientRowVM,
@@ -15,7 +16,8 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
-import { PatientNo } from '../../components/portal-chrome.js'
+import { portalDict } from '../../i18n/portal.js'
+import { BackLink, PatientNo } from '../../components/portal-chrome.js'
 import {
   Born,
   Csrf,
@@ -38,6 +40,7 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
   const s = useStaff()
   const { lang } = s
   const r = s.t.record
+  const p = portalDict(lang)
   const f: StaffForm = {
     prefix: 'p',
     values: vm.form.values,
@@ -60,14 +63,9 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
   const consentErr = invalid(f, 'consent')
   const back = b === null ? portalPaths.staff.home(lang) : s.path('/staff/day/')
   return (
-    <StaffFrame chrome={vm.chrome} tab="patients" search={false}>
+    <StaffFrame chrome={vm.chrome} tab="patients">
       <div className="stack">
-        <p>
-          {/* (bug cr-8-sit3-accessibility-4, DS-54) at least 24 by 24 px, as the other back links */}
-          <a className="back" href={back}>
-            {r.back}
-          </a>
-        </p>
+        <BackLink href={back}>{b === null ? p.sections.home : p.sections.staffVisits}</BackLink>
         <h1>{r.heading}</h1>
       </div>
       {vm.form.problem === 'token_reused' ? (
@@ -242,10 +240,11 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
       ? portalPaths.staff.newPatient(lang)
       : portalPaths.staff.newPatientAtDesk(lang, vm.bookingId)
   const tel = str('tel')
-  // An email is shown as typed; a phone number in the page's digits.
-  const contact = tel === '' ? str('email') : s.digits(tel)
+  // An email is shown as typed; a phone number with its code (R20b), as typed until it reads as one.
+  const number = parsePhone(tel)
+  const contact = tel === '' ? str('email') : number === null ? s.digits(tel) : s.phone(number.e164)
   return (
-    <StaffFrame chrome={vm.chrome} tab="patients" search={false}>
+    <StaffFrame chrome={vm.chrome} tab="patients">
       <h1 tabIndex={-1} data-focus="heading">
         {r.similarHeading}
       </h1>

@@ -16,6 +16,9 @@ export interface PhoneWords {
   sep: string
   digits: string
   noCode: string
+  /** (cr-11-T121, cr-11-70) The tick that remembers the country, the hint under it, and the hint
+   *  while the country shown is a remembered one. */
+  keep: readonly [string, string, string]
   /** Beside a number that is not a whole mobile number, on the forms that take only one. */
   mobile: string
   errors: Partial<Record<FieldName, Partial<Record<FieldErrorCode, string>>>>

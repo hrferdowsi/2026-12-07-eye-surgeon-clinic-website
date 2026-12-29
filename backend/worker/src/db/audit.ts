@@ -67,3 +67,21 @@ export function actReasonStatement(db: D1Database, reason: string): D1PreparedSt
     )
     .bind(reason)
 }
+
+/** (cr-11, Q17) The line that says a login reached the search limit: at most one a minute, and
+ *  nothing that was typed. */
+export function searchLimitStatement(
+  db: D1Database,
+  at: number,
+  actor: number,
+  actingAdmin: number | null,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields)
+       SELECT ?1, ?2, ?3, 'search_limit', NULL, NULL, ''
+       WHERE NOT EXISTS (SELECT 1 FROM audit WHERE action = 'search_limit' AND at > ?1 - 60
+         AND actor = ?2)`,
+    )
+    .bind(at, actor, actingAdmin)
+}

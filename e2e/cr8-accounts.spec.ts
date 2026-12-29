@@ -34,6 +34,7 @@ import {
   word,
 } from './cr8-support.js'
 import { expect, test } from '@playwright/test'
+import { openMenu, signOutFromMenu } from './profile-menu.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -188,13 +189,15 @@ for (const view of VIEWS) {
       // For a patient, "who is signed in" is the number or email they signed in with.
       const header = page.getByRole('banner')
       expect(latinDigits(await header.innerText()).replace(/\s/g, '')).toContain(number)
-      await expect(header.getByRole('link', { name: 'English' })).toBeVisible()
-      await expect(header.getByRole('link', { name: 'تغییر رمز' })).toBeVisible()
       await expect(page.getByText('این بخش آزمایشی است.')).toBeVisible()
       expect(await sideways(page)).toBe(0)
 
+      // DS-120: "change password" and "sign out" are in the profile menu.
+      await openMenu(page)
+      await expect(header.getByRole('link', { name: 'تغییر رمز' })).toBeVisible()
+
       // BA-44: sign-out ends the session.
-      await page.getByRole('button', { name: 'خروج' }).click()
+      await header.getByRole('button', { name: 'خروج' }).click()
       await expect(page).toHaveURL(/\/sign-in\/$/)
       await page.goto('/portal/')
       await expect(page).toHaveURL(/\/sign-in\/$/)
@@ -213,8 +216,9 @@ for (const view of VIEWS) {
       const homes = [
         [SEEDED.mother, /\/portal\/$/],
         [SEEDED.mother.toUpperCase(), /\/portal\/$/],
-        [SEEDED.doctor, /\/staff\/day\/$/],
-        [SEEDED.assistant, /\/staff\/day\/$/],
+        // (cr-11, Q9) The doctor's and the assistant's home of cards.
+        [SEEDED.doctor, /\/staff\/$/],
+        [SEEDED.assistant, /\/staff\/$/],
         [SEEDED.admin, /\/staff\/admin\/$/],
       ] as const
       for (const [user, home] of homes) {
@@ -372,6 +376,7 @@ test('BA-42: a patient password of 7 characters is refused and 8 accepted; anoth
   const p = await patientWithLogin(desk)
   await uiSignIn(page, p.number, p.password)
   await expect(page).toHaveURL(/\/portal\/$/)
+  await openMenu(page)
   await page.getByRole('link', { name: 'تغییر رمز' }).click()
   const change = async (current: string, next: string) => {
     await page.getByLabel('رمز فعلی').fill(current)
@@ -499,6 +504,7 @@ for (const view of VIEWS) {
     await expect(page).toHaveURL(/\/portal\/$/)
     await page.clock.install()
     await page.goto('/portal/')
+    await openMenu(page)
     const link = page.getByRole('link', { name: 'تغییر رمز' })
     await link.focus()
     const dialog = page.getByRole('alertdialog')
@@ -524,7 +530,7 @@ test('BA-44: with script off a portal page can still sign out', async ({ browser
   })
   const page = await context.newPage()
   await uiSignIn(page, SEEDED.mother, SEED_PASSWORD)
-  await page.getByRole('button', { name: 'خروج' }).click()
+  await signOutFromMenu(page, 'خروج')
   await expect(page).toHaveURL(/\/sign-in\/$/)
   await page.goto('/portal/')
   await expect(page).toHaveURL(/\/sign-in\/$/)

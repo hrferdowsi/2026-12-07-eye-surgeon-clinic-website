@@ -6,6 +6,7 @@ children: true
 date: "2026-12-08"
 related:
   - /tear-ducts/babies-children/
+  - /articles/office-visit/
 ---
 
 این نوشته اطلاعات عمومی است و جای معاینهٔ پزشک را نمی‌گیرد.

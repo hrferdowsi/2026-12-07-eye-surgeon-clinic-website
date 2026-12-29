@@ -80,12 +80,11 @@ for (const { path } of PAGES)
       })
     }
 
-// cr-1 (Decisions cr-1 2, 4): the English role is 47 letters and there are five areas. (cr-4-5)
-// Under 48rem the strip's 45 px are given back: the header row under the strip is 52 px, not 60;
-// the English role line makes it 55 px in the design's stand-in font ("Measurements", cr-4).
+// (cr-4-5) Under 48rem the strip's 45 px are given back: the header row under the strip is 52 px.
+// (cr-11-T97, DS-151) The mark and the full name come first; the English role line is not shown.
 for (const variant of ['sample', 'filled'] as const) {
   for (const width of WIDTHS)
-    test(`R12a, cr-1-3, DS-94: the English header row under the strip is at most 60 px at ${String(width)} px with the longer role (${variant})`, async ({
+    test(`DS-94, DS-151: the English header row under the strip is 52 px at ${String(width)} px, with no role line (${variant})`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 640 })
@@ -93,9 +92,8 @@ for (const variant of ['sample', 'filled'] as const) {
       const row = await header(page)
       expect(row.past).toEqual([])
       expect(row.rows).toBe(1)
-      expect(row.height).toBeGreaterThanOrEqual(52)
-      expect(row.height).toBeLessThanOrEqual(60)
-      expect(row.role).toBeGreaterThanOrEqual(12)
+      expect(row.height).toBe(52)
+      expect(row.role).toBe(0)
     })
 }
 

@@ -84,6 +84,122 @@ export function threadsFor(
   )
 }
 
+// ---------- One conversation list (cr-11-T36; R102, BA-109) ----------
+
+/** Where a page of the list ends: the time of its last conversation and that conversation's key,
+ *  twice its thread id, or twice its record id and one, so that a thread and a record with the
+ *  same id and time are still two places. */
+export interface ListCursor {
+  at: number
+  key: number
+}
+
+export interface ThreadSummaryRow {
+  id: number
+  last_at: number
+  root_sender: number
+  root_addressee: number | null
+  last_sender: number
+  preview: string
+  withdrawn: 0 | 1
+  unread: 0 | 1
+}
+
+export interface TalkSummaryRow {
+  id: number
+  last_at: number
+  number: string
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+  last_author: number
+  preview: string
+  withdrawn: 0 | 1
+  unread: 0 | 1
+}
+
+/** The first characters of a conversation's last message, as the list shows them. */
+const PREVIEW = 80
+
+/** The threads `rd` may read, latest first, after `before`; at most `limit`. */
+export function threadSummaries(
+  db: D1Database,
+  rd: Reader,
+  before: ListCursor | null,
+  limit: number,
+): Promise<ThreadSummaryRow[]> {
+  return all<ThreadSummaryRow>(
+    db,
+    `WITH t AS (
+       SELECT r.id, (SELECT max(m.created_at) FROM staff_message m
+           WHERE coalesce(m.thread_id, m.id) = +r.id) AS last_at
+       FROM staff_message r WHERE r.thread_id IS NULL AND ${READABLE_ROOT}),
+     p AS MATERIALIZED (
+       SELECT id, last_at FROM t
+       WHERE ?3 IS NULL OR last_at < ?3 OR (last_at = ?3 AND id * 2 < ?4)
+       ORDER BY last_at DESC, id DESC LIMIT ?5)
+     SELECT p.id, p.last_at, r.sender AS root_sender, r.addressee AS root_addressee,
+       z.sender AS last_sender,
+       CASE WHEN z.withdrawn_at IS NULL THEN substr(z.text, 1, ${String(PREVIEW)}) ELSE '' END
+         AS preview,
+       (z.withdrawn_at IS NOT NULL) AS withdrawn,
+       EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = p.id
+         AND m.withdrawn_at IS NULL AND ${UNREAD}) AS unread
+     FROM p JOIN staff_message r ON r.id = p.id
+       JOIN staff_message z ON z.id = (SELECT x.id FROM staff_message x
+         WHERE coalesce(x.thread_id, x.id) = p.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
+     ORDER BY p.last_at DESC, p.id DESC`,
+    rd.login,
+    rd.admin ? 1 : 0,
+    before?.at ?? null,
+    before?.key ?? null,
+    limit,
+  )
+}
+
+/** The patients' conversations of live records, latest first, after `before`; at most `limit`.
+ *  Read in order from `patient_last_message`. */
+export function talkSummaries(
+  db: D1Database,
+  before: ListCursor | null,
+  limit: number,
+): Promise<TalkSummaryRow[]> {
+  return all<TalkSummaryRow>(
+    db,
+    `WITH p AS MATERIALIZED (
+       SELECT id, last_message_at AS last_at, first_name, last_name, first_name_en, last_name_en
+       FROM patient
+       WHERE last_message_at <= ?1 AND (last_message_at < ?1 OR id * 2 + 1 < ?2)
+         AND merged_into IS NULL AND deleted_at IS NULL
+       ORDER BY last_message_at DESC, id DESC LIMIT ?3)
+     SELECT p.id, p.last_at, p.first_name, p.last_name, p.first_name_en, p.last_name_en,
+       (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id AND n.alias_since IS NULL
+          ORDER BY n.issued_at, n.rowid LIMIT 1) AS number,
+       z.author AS last_author,
+       CASE WHEN z.withdrawn_at IS NULL THEN substr(z.text, 1, ${String(PREVIEW)}) ELSE '' END
+         AS preview,
+       (z.withdrawn_at IS NOT NULL) AS withdrawn,
+       EXISTS (SELECT 1 FROM patient_message u WHERE u.patient_id = p.id
+         AND u.staff_read_at IS NULL AND u.withdrawn_at IS NULL) AS unread
+     FROM p JOIN patient_message z ON z.id = (SELECT x.id FROM patient_message x
+       WHERE x.patient_id = p.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
+     ORDER BY p.last_at DESC, p.id DESC`,
+    before?.at ?? Number.MAX_SAFE_INTEGER,
+    before?.key ?? Number.MAX_SAFE_INTEGER,
+    limit,
+  )
+}
+
+/** Patients' replies no staff member has read: the patients' share of the section's count. */
+export async function unreadReplyCount(db: D1Database): Promise<number> {
+  const row = await first<{ n: number }>(
+    db,
+    'SELECT count(*) AS n FROM patient_message WHERE staff_read_at IS NULL AND withdrawn_at IS NULL',
+  )
+  return row?.n ?? 0
+}
+
 /** One thread's messages, oldest first, or [] when `rd` may not read it (P9: 404). */
 export function threadOf(db: D1Database, tid: number, rd: Reader): Promise<StaffMessageRow[]> {
   return all<StaffMessageRow>(

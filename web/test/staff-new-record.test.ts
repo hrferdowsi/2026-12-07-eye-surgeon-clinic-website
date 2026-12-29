@@ -125,7 +125,7 @@ describe('cr-8-T15a criterion 1 (#new): the create form as staff.fa.html#new', (
       expect(main(html)).toMatch(/action="(\/en)?\/staff\/bookings\/\d+\/new-patient\/"/)
       expect(input(html, 'first')).toContain('value="سارا"')
       expect(input(html, 'last')).toContain('value="نادری"')
-      expect(input(html, 'tel')).toContain(lang === 'fa' ? 'value="۰۹۱۲' : 'value="+98 912')
+      expect(input(html, 'tel')).toContain('value="+98 912')
     }
   })
   it('sent back: the summary, each message beside its field, the values kept', () => {

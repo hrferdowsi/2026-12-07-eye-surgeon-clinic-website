@@ -55,7 +55,7 @@ const withTestRoutes = (options: TestWorkerOptions = {}) =>
 describe('http: built files (rules 8 and 9)', () => {
   it('criterion 4: GET and HEAD answer 200 with the policy from the manifest, no-cache and an ETag', async () => {
     const { app } = await testApp()
-    const get = await app.inject({ method: 'GET', url: '/' })
+    const get = await app.inject({ method: 'GET', url: '/fa/' })
     expect(get.statusCode).toBe(200)
     expectCommonHeaders(get.headers)
     expect(get.headers['content-type']).toBe('text/html; charset=utf-8')
@@ -63,7 +63,7 @@ describe('http: built files (rules 8 and 9)', () => {
     expect(get.headers.etag).toBeTruthy()
     expect(get.body).toBe(HOME)
 
-    const head = await app.inject({ method: 'HEAD', url: '/' })
+    const head = await app.inject({ method: 'HEAD', url: '/fa/' })
     expect(head.statusCode).toBe(200)
     expectCommonHeaders(head.headers)
     expect(head.headers['cache-control']).toBe('no-cache')
@@ -72,7 +72,7 @@ describe('http: built files (rules 8 and 9)', () => {
 
     const again = await app.inject({
       method: 'GET',
-      url: '/',
+      url: '/fa/',
       headers: { 'if-none-match': String(get.headers.etag) },
     })
     expect(again.statusCode).toBe(304)

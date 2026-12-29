@@ -173,12 +173,16 @@ describe('cr-2-T9: paths and methods on /ar and /tg', () => {
     }
   })
 
-  it('BA-5: the root with Accept-Language: ar or tg still serves the Persian home', async () => {
+  it('BA-136 (in place of BA-5): the root follows the browser’s list when no country says', async () => {
     const t = await testApp()
-    for (const accept of ['ar', 'tg', 'ar-IQ,ar;q=0.9']) {
+    for (const [accept, lang] of [
+      ['ar', 'ar'],
+      ['tg', 'tg'],
+      ['ar-IQ,ar;q=0.9', 'ar'],
+    ] as const) {
       const res = await t.app.inject({ url: '/', headers: { 'accept-language': accept } })
       expect(res.statusCode).toBe(200)
-      expect(res.body).toContain('lang="fa"')
+      expect(res.body).toContain(`lang="${lang}"`)
     }
   })
 })

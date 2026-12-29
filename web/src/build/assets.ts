@@ -34,14 +34,16 @@ export class PublicDir {
 
   constructor(private readonly root: string) {}
 
-  /** Writes a file at a served path ("/en/index.html"), with compressed copies if it is text. */
-  write(servedPath: string, data: string | Buffer): void {
+  /** Writes a file at a served path ("/en/index.html"), with compressed copies if it is text.
+   *  (cr-11-T122) `copies` false: the pages of the switched-off states, which only the Worker serves,
+   *  whose files the edge compresses (tools/assetsignore.mjs leaves the copies out). */
+  write(servedPath: string, data: string | Buffer, copies = true): void {
     const bytes = Buffer.from(data)
     const file = join(this.root, servedPath)
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, bytes)
     this.sizes.set(servedPath, bytes.length)
-    if (TEXT.has(extname(servedPath))) {
+    if (copies && TEXT.has(extname(servedPath))) {
       writeFileSync(`${file}.br`, brotli(bytes))
       writeFileSync(`${file}.gz`, gzipSync(bytes, { level: 9 }))
     }

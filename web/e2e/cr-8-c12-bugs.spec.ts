@@ -79,7 +79,8 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: after a row action the "Saved."
     page.on('request', (r) => {
       if (r.method() === 'GET' && r.url() === url) gets += 1
     })
-    const button = page.locator('li.row').nth(2).locator('button[type=submit]').first()
+    await page.locator('li.visit').nth(2).locator('.v__sum').click()
+    const button = page.locator('li.visit').nth(2).locator('.v--narrow button[type=submit]').first()
     await button.scrollIntoViewIfNeeded()
     const before = await page.evaluate(() => scrollY)
     expect(before).toBeGreaterThan(0)
@@ -88,7 +89,9 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: after a row action the "Saved."
     // One fetch of the answer, no second load that would lose the one-shot notice.
     expect(gets).toBe(1)
     expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(80)
-    await expect(page.locator('li.row').nth(2).locator('button[type=submit]').first()).toBeFocused()
+    await expect(
+      page.locator('li.visit').nth(2).locator('.v--narrow button[type=submit]').first(),
+    ).toBeFocused()
     await page.unrouteAll()
   }
 })
@@ -104,7 +107,11 @@ test('bug cr-8-sit5-regression-2: a refused check-in (409) shows why, not "Not s
       route.fulfill({ status: 409, contentType: 'text/html', body: problem }),
     )
     await page.goto(gallery(lang, 'portal-staff-visits'))
-    await page.locator('form[action*="/check-in/"] button').first().click()
+    await page
+      .locator('form[action*="/check-in/"] button')
+      .filter({ visible: true })
+      .first()
+      .click()
     const alert = page.locator('main [role=alert]')
     await expect(alert).toBeFocused()
     await expect(alert).toContainText(
@@ -120,21 +127,23 @@ test('bug cr-8-sit5-accessibility-4: a refused "go to date" puts focus on its su
 }) => {
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'portal-staff-visits-go-invalid'))
-    await expect(page.locator('details.more .errsum')).toBeFocused()
-    await page.locator('details.more .errsum a').click()
+    await expect(page.locator('main .errsum')).toBeFocused()
+    await page.locator('main .errsum a').click()
     await expect(page.locator('#g-month')).toBeFocused()
   }
 })
 
-test('bugs cr-8-sit5-accessibility-5, -6: the move control is 44 px high; "another date or doctor" is not printed', async ({
+test('bugs cr-8-sit5-accessibility-5, -6: the move control is 44 px high; the date and doctor form is not printed', async ({
   page,
 }) => {
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'portal-staff-visits'))
-    const box = await page.locator('.move > summary').first().boundingBox()
+    const visit = page.locator('.v--wide', { hasText: 'سارا نادری' })
+    await visit.locator('.vmenu > summary').click()
+    const box = await visit.locator('.move > summary').boundingBox()
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
     await page.emulateMedia({ media: 'print' })
-    await expect(page.locator('main > details.more')).toBeHidden()
+    await expect(page.locator('.vgo')).toBeHidden()
     await page.emulateMedia({ media: 'screen' })
   }
 })

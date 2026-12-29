@@ -4,7 +4,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { CoreLang, Cr11Renderer, SuggestVM } from '@clinic/shared'
+import type { CoreLang, Cr11Renderer } from '@clinic/shared'
 import { PRODUCT_ROOT, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
@@ -61,15 +61,9 @@ describe('item 9: a page for every function of Cr11Renderer', () => {
         for (const lang of LANGS) {
           const g = group as keyof Cr11Renderer
           const chrome = portalChrome(lang, 'admin')
-          if (name === 'suggest') {
-            const vm: Partial<SuggestVM> = { lang, kind: 'logins', items: [] }
-            const piece = call(g, name, vm)
-            expect(piece).toMatch(/^<p class="soft" data-placeholder="">[^<]+<\/p>$/)
-            expect(piece).toContain(portalDict(lang).placeholder)
-            continue
-          }
-          const key = group === 'admin' && name === 'profile' ? 'adminProfile' : name
-          const place = Object.entries(CR11_PLACES).find(([k]) => k === key)?.[1]
+          // built: combo.test.ts (cr-11-T88); cr-11-home.test.ts (cr-11-T38)
+          if (['suggest', 'home', 'profile'].includes(name)) continue
+          const place = Object.entries(CR11_PLACES).find(([k]) => k === name)?.[1]
           const html = call(g, name, { chrome })
           expect(html).toMatch(/^<!doctype html>/i)
           expect(html).toContain(`<html lang="${lang}"`)

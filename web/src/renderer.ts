@@ -9,7 +9,7 @@ import { readBuiltConfig, type BuildManifest } from '@clinic/shared'
 import { readRenderData } from './build/render-data.js'
 import { createRendererFrom, type WebRenderer } from './renderer-core.js'
 
-function readManifest(outDir: string): BuildManifest {
+export function readManifest(outDir: string): BuildManifest {
   // Written by this package's build next to web-render.json; read once at start.
   return JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8')) as BuildManifest
 }

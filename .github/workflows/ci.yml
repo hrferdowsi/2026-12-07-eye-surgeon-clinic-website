@@ -61,7 +61,8 @@ jobs:
   # The regression suite in e2e/ against the Cloudflare Worker, which Playwright starts itself with
   # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
   # remote Wrangler command). The Node server is frozen (D54), so this is the only run of the
-  # suite, in two halves. Needs no secret.
+  # suite, in two halves. Needs no secret. WebKit too: the language choice is checked in both
+  # engines (BA-136).
   e2e:
     timeout-minutes: 30
     strategy:
@@ -81,15 +82,20 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: web
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
-  # Dependency audit and the performance budget run apart from `test`, so neither job
-  # nears its time limit.
+  # Dependency audit and the performance budgets run apart from `test`, so no job nears its time
+  # limit. Two jobs (cr-11-T30): `types` measures every page type against its budget and judges
+  # layout shift; `pages` is the older set (home totals, the 3x phone, Lighthouse).
   audit-perf:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [types, pages]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -101,10 +107,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
+        if: matrix.part == 'types'
       - run: npx playwright install --with-deps chromium
         working-directory: web
       # Builds the site, then measures it.
-      - run: npm run test:perf --if-present
+      - run: npm run test:perf --if-present -- --only=${{ matrix.part }}
 
   secrets:
     runs-on: ubuntu-24.04

@@ -27,6 +27,10 @@ const page = (lang, title, withScript) =>
 
 const PUBLIC = {
   'index.html': page('fa', 'home fa', true),
+  // (cr-11, Q18) The four homes `/` is answered from.
+  'fa/index.html': page('fa', 'home fa', true),
+  'ar/index.html': page('ar', 'home ar', true),
+  'tg/index.html': page('tg', 'home tg', true),
   'about/index.html': page('fa', 'about fa', false),
   'en/index.html': page('en', 'home en', true),
   'en/about/index.html': page('en', 'about en', false),
@@ -54,6 +58,12 @@ export function makeFixtureOut(outDir = FIXTURE_OUT, { serviceWorker = true } = 
     version: 1,
     builtAt: '2026-12-12T08:30:00Z',
     publicDir: 'public',
+    homes: {
+      fa: 'public/fa/index.html',
+      en: 'public/en/index.html',
+      ar: 'public/ar/index.html',
+      tg: 'public/tg/index.html',
+    },
     errorPages: {
       fa: { notFound: 'errors/fa-404.html', fault: 'errors/fa-500.html' },
       en: { notFound: 'errors/en-404.html', fault: 'errors/en-500.html' },

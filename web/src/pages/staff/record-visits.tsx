@@ -43,7 +43,8 @@ function statusOf(s: ReturnType<typeof useStaff>, v: VisitWithMoneyVM): string {
   const st = b.visitStatus
   if (st === 'cancelled' || b.status === 'cancelled') return s.t.day.cancelled
   const words = s.t.visit.status
-  if (st === 'arrived') return words.arrived(b.arrivedAt === null ? '' : s.time(b.arrivedAt))
+  if (st === 'arrived')
+    return s.t.visit.arrivedSince(b.arrivedAt === null ? '' : s.time(b.arrivedAt))
   return words[st]
 }
 

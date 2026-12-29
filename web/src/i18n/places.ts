@@ -8,23 +8,17 @@ import { placesTg } from './tg.js'
 
 export interface PlacesDict {
   about: {
-    /** The line under the name: role and city. */
-    roleLine: (role: string) => string
+    /** Before the other spelling of his name, a line of its own under his titles (DS-182). */
     alsoWritten: string
-    posts: string
-    training: string
-    note: string
-    operates: string
-    sees: string
-    /** The "where he sees patients" paragraph: the configured city and hours, no street
-     *  (cr-2-4a, DS-12; content/messages.md cr-2). */
-    seesLine: (city: string, hours: string) => string
+    /** (cr-11-71) The one heading of the page: his interests. */
+    outside: string
+    /** (cr-11-72, MK-98) The photograph beside it. */
+    cliffAlt: (name: string) => string
+    /** The link to the office page: in the footer, on the home page and on the abroad pages. */
     officeLink: string
-    /** Rendered only when the council number is set. */
-    registration: string
-    /** W7. */
+    /** W7. One plain line each, only when set. */
     councilNumber: (n: string) => string
-    publications: string
+    publications: (items: readonly string[]) => string
   }
   office: {
     address: string
@@ -40,8 +34,10 @@ export interface PlacesDict {
     openInApp: string
     /** cr-1-13 (R14a): the heading of the services list in the band's second column. */
     services: string
-    /** The credit around the source's name, which is set in Latin letters. */
-    mapCredit: readonly [string, string]
+    /** (cr-11-33, DS-126, MK-61) "Getting here": only the lines whose facts are known. No parking and
+     *  no driving line until the user gives the facts. In Arabic and Tajik the Persian address
+     *  beside the map is what a driver is shown. */
+    reach: { heading: string; metro: string; bus: string; taxi: string | null }
     /** (cr-2, MK-12, DS-19) The label over the Persian address shown for a driver on the Arabic
      *  and Tajik office pages; null where the page's own address is the Persian one or none is
      *  shown (Persian, English). */
@@ -53,19 +49,12 @@ export interface PlacesDict {
 
 const fa: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}، تهران.`,
     alsoWritten: 'نام دکتر این‌گونه هم نوشته می‌شود:',
-    posts: 'سمت‌ها',
-    training: 'آموزش',
-    note: 'چند خط دربارهٔ دکتر',
-    operates: 'چه چیزهایی را جراحی می‌کند',
-    sees: 'کجا بیمار می‌بیند',
-    seesLine: (city, hours) =>
-      `مطب دکتر در ${city} است و ${hours} باز است. جراحی‌ها در بیمارستان انجام می‌شود.`,
+    outside: 'بیرون از مطب',
+    cliffAlt: (name) => `${name} روی صخره‌ای بر فراز دریا نشسته است.`,
     officeLink: 'نشانی، نقشه و مسیر',
-    registration: 'نظام پزشکی',
     councilNumber: (n) => `شمارهٔ نظام پزشکی: ${n}`,
-    publications: 'مقاله‌ها',
+    publications: (items) => `مقاله‌ها: ${items.join('؛ ')}`,
   },
   office: {
     persianAddress: null,
@@ -80,25 +69,24 @@ const fa: PlacesDict = {
     directions: 'مسیر',
     openInApp: 'نشانی را در برنامهٔ نقشهٔ خود باز کنید.',
     services: 'در مطب',
-    mapCredit: ['نقشهٔ ساده، نه به مقیاس. دادهٔ نقشه: © مشارکت‌کنندگان ', ''],
+    reach: {
+      heading: 'رسیدن به مطب',
+      metro:
+        'با مترو: خط ۱، ایستگاه دکتر شریعتی. از ایستگاه تا مطب چند دقیقه پیاده است. به آن سوی خیابان شریعتی بروید، کمی به سمت شمال بروید و وارد خیابان زیبا (کودکان میناب) شوید. پلاک ۵۸ دست راست است.',
+      bus: 'با اتوبوس: ایستگاه مینا، در خیابان شریعتی، در همان سمتِ مطب. کمی به سمت شمال بروید و به دست راست، وارد خیابان زیبا (کودکان میناب) شوید. پلاک ۵۸ دست راست است.',
+      taxi: 'تاکسی: به راننده بگویید خیابان شریعتی، بین ظفر و میرداماد، خیابان زیبا (کودکان میناب).',
+    },
   },
 }
 
 const en: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}, Tehran, Iran.`,
     alsoWritten: 'Also written:',
-    posts: 'Positions',
-    training: 'Training',
-    note: 'A few lines about him',
-    operates: 'Operations he performs',
-    sees: 'Where he sees patients',
-    seesLine: (city, hours) =>
-      `His office is in ${city}, open on ${hours}. Operations are done in hospital.`,
+    outside: 'Away from work',
+    cliffAlt: (name) => `${name} sitting on a rocky cliff above the sea`,
     officeLink: 'Address, map and directions',
-    registration: 'Registration',
     councilNumber: (n) => `Medical Council number: ${n}`,
-    publications: 'Publications',
+    publications: (items) => `Publications: ${items.join('; ')}`,
   },
   office: {
     persianAddress: null,
@@ -113,7 +101,13 @@ const en: PlacesDict = {
     directions: 'Directions',
     openInApp: 'Open the address in your map app.',
     services: 'At the office',
-    mapCredit: ['A simple map, not to scale. Map data: © ', ' contributors'],
+    reach: {
+      heading: 'Getting here',
+      metro:
+        "By metro: Line 1, Dr Shariati station. It is a few minutes' walk to the office. Cross Shariati St, walk a little way north, and turn right into Ziba St (Koodakan-e Minab). No. 58 is on your right.",
+      bus: 'By bus: Mina stop on Shariati St, on the same side as the office. Walk a little way north and turn right into Ziba St (Koodakan-e Minab). No. 58 is on your right.',
+      taxi: 'Taxi: tell the driver "Khiaban-e Shariati, between Zafar and Mirdamad, Khiaban-e Ziba (Koodakan-e Minab)".',
+    },
   },
 }
 

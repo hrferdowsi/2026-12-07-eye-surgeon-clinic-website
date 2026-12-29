@@ -14,7 +14,8 @@ export function assetPathOf(file: string, publicDir: string): string {
 
 export function registerRoot(
   routes: RouteTable,
-  homes: Record<Lang, string>,
+  /** Optional only in the shared type: the build always writes it (Q18). */
+  homes: Record<Lang, string> | undefined,
   publicDir: string,
 ): void {
   routes.get('/', async ({ ctx }) => {
@@ -24,7 +25,9 @@ export function registerRoot(
       acceptLanguage: ctx.request.headers.get('accept-language'),
     })
     // The request's own headers go along, so If-None-Match is compared with this language's ETag.
-    const url = new URL(assetPathOf(homes[lang], publicDir), ctx.request.url)
+    const home = homes?.[lang]
+    if (home === undefined) throw new Error(`the build names no home for ${lang}`)
+    const url = new URL(assetPathOf(home, publicDir), ctx.request.url)
     const file = await ctx.assets.fetch(
       new Request(url, { method: ctx.request.method, headers: ctx.request.headers }),
     )

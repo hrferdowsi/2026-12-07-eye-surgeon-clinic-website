@@ -9,7 +9,7 @@ date: "2026-12-08"
 order: 2
 related:
   - /tear-ducts/babies-children/
-  - /eyelids/ptosis/
+  - /eyelids/turned-lids/
 ---
 
 این نوشته اطلاعات عمومی است و جای معاینهٔ پزشک را نمی‌گیرد.

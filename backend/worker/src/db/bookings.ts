@@ -120,7 +120,10 @@ export function bookingInsert(
                  AND ends_at > ?17) < ?16)
          AND (?18 IS NULL OR (SELECT count(*) FROM booking
                WHERE source = 'web' AND created_at >= ?19 AND created_at < ?20) < ?18)
-         AND (?21 IS NULL OR EXISTS (SELECT 1 FROM request WHERE id = ?21))`,
+         AND (?21 IS NULL OR EXISTS (SELECT 1 FROM request WHERE id = ?21))
+         -- (cr-11, Q20) A web booking only while the public form of its page's language is on.
+         AND (?16 IS NULL OR NOT EXISTS (SELECT 1 FROM site_switch WHERE feature = 'booking'
+               AND place = 'public' AND lang = ?13 AND is_on = 0))`,
     )
     .bind(
       row.reference,
@@ -343,7 +346,10 @@ export function portalBookingsInsert(
     return `?${String(values.length)}`
   }
   const selects: string[] = []
+  // (cr-11, Q20) Only while booking in the portal is on in the language of the page (?3).
   const guards: string[] = [
+    `NOT EXISTS (SELECT 1 FROM site_switch WHERE feature = 'booking' AND place = 'portal'
+       AND lang = ?3 AND is_on = 0)`,
     `(SELECT count(*) FROM booking WHERE source = 'web' AND created_at >= ${bind(shared.ceiling.from)}
        AND created_at < ${bind(shared.ceiling.to)}) + ${String(rows.length)} <= ${bind(shared.ceiling.max)}`,
   ]
@@ -442,3 +448,56 @@ export function latestPortalBookings(
     login,
   )
 }
+
+/** (cr-11, Q20) A linked record of the login has a booked visit still to come. */
+export async function hasBookedVisit(db: D1Database, login: number, now: number): Promise<boolean> {
+  const row = await first<{ found: number }>(
+    db,
+    `SELECT EXISTS (SELECT 1 FROM login_patient lp
+       JOIN patient p ON p.id = lp.patient_id AND p.deleted_at IS NULL AND p.merged_into IS NULL
+         AND p.archived_at IS NULL
+       JOIN booking b ON b.patient_id = p.id AND b.status = 'booked' AND b.visit_state IS NULL
+         AND b.ends_at > ?2
+       WHERE lp.login_id = ?1) AS found`,
+    login,
+    now,
+  )
+  return row?.found === 1
+}
+
+export interface DayVisitRow {
+  id: number
+  doctor_id: number
+  starts_at: number
+  ends_at: number
+  closure_id: number | null
+  name: string
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+  phone: string
+  phone_cc: string | null
+}
+
+/** (cr-11-T108) The booked visits starting in [from, to), of every calendar. */
+export function visitsStartingStatement(
+  db: D1Database,
+  from: number,
+  to: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `SELECT id, doctor_id, starts_at, ends_at, closure_id, name, first_name, last_name,
+         first_name_en, last_name_en, phone, phone_cc FROM booking
+       WHERE status = 'booked' AND starts_at >= ?1 AND starts_at < ?2 ORDER BY starts_at, id`,
+    )
+    .bind(from, to)
+}
+
+/** (cr-11, Q22) How many booked visits each closure has marked: read on booking_closure. */
+export const markedVisitsStatement = (db: D1Database): D1PreparedStatement =>
+  db.prepare(
+    `SELECT closure_id, count(*) AS n FROM booking
+     WHERE closure_id IS NOT NULL AND status = 'booked' GROUP BY closure_id`,
+  )

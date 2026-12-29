@@ -222,8 +222,8 @@ describe('BA-55: the merge', () => {
         return m.slice(at, m.indexOf('</tr>', at))
       }
       const tel = row('tel')
-      expect(text(tel)).toContain(lang === 'fa' ? '۹۱۲ ۰۰۰ ۰۰۱۱' : '912 000 0011')
-      expect(text(tel)).toContain(lang === 'fa' ? '۹۱۲ ۰۰۰ ۰۰۷۷' : '912 000 0077')
+      expect(text(tel)).toContain('+98 912 000 0011')
+      expect(text(tel)).toContain('+98 912 000 0077')
       expect(text(tel)).not.toContain(notSet)
       expect(tel.match(/<bdi dir="ltr"/g)?.length).toBe(2)
       const email = row('email')

@@ -20,7 +20,7 @@
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   margin-inline-end: auto;
   text-decoration: none;
   line-height: 1.3;
@@ -47,23 +47,20 @@
   font-size: 0.8125rem;
   color: var(--on-dark-2);
 }
+/* (cr-11-56, DS-151) 28 px high, 40.6 wide, at every width from 320 px. The leaves are cream; the
+   iris is ochre, and its width, 12 px, is the clear space on every side. */
 .mark {
-  width: 34px;
-  height: 34px;
+  width: 40.6px;
+  height: 28px;
   flex: none;
 }
-.mark .ln {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.6;
+.mark path {
+  fill: currentColor;
 }
-.mark .ir {
+.mark circle {
   fill: var(--ochre);
 }
 @media (max-width: 22.49rem) {
-  .top:not(.top--over) .mark {
-    display: none;
-  }
   .hero__actions .btn--line {
     white-space: normal;
   }
@@ -595,6 +592,27 @@ p > a:only-child {
   }
 }
 
+/* (cr-11-T122, DS-190) The card while online booking is off: one column. */
+.band--one {
+  display: block;
+}
+@media (min-width: 60rem) {
+  .band--one > .stack {
+    max-width: 38rem;
+  }
+}
+/* The number is one box: it moves whole to the next line, and breaks between its groups only where
+   the line is narrower than itself (DS-192). */
+.btn--tel > span {
+  min-width: 0;
+}
+.btn--tel bdi {
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: bottom;
+}
+
 /* ---------- about ---------- */
 .about {
   display: grid;
@@ -649,38 +667,6 @@ ul.facts > li > span {
 }
 .facts dd + dd {
   margin-block-start: 2px;
-}
-.strings {
-  width: 100%;
-  max-width: 26rem;
-  height: 44px;
-  color: var(--leaf-700);
-}
-.strings path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.2;
-  vector-effect: non-scaling-stroke;
-  transform-box: fill-box;
-  transform-origin: center;
-}
-.strings path {
-  transform: scaleY(0.02);
-}
-.strings path:nth-child(2) {
-  stroke-width: 1;
-}
-.strings path:nth-child(3) {
-  stroke-width: 0.8;
-  color: var(--ochre);
-}
-.strings path:nth-child(4) {
-  stroke-width: 0.6;
-}
-.note {
-  display: grid;
-  gap: 10px;
-  padding-block-start: 8px;
 }
 @media (min-width: 60rem) {
   .about {
@@ -738,8 +724,8 @@ ul.facts > li > span {
   box-shadow: var(--shadow-1);
   background: var(--cream-2);
 }
-/* cr-5 (DS-46): the examination photograph in the about page's text column; (cr-6-T2, DS-50)
-   also the last thing in the office page's "At the office" column, never wider than 38rem */
+/* (cr-6-T2, DS-50) the examination photograph, the last thing in the office page's "At the
+   office" column, never wider than 38rem */
 .shot--exam {
   max-width: 38rem;
   margin-block: 24px 20px;
@@ -949,6 +935,13 @@ ul.facts > li > span {
   width: 1em;
   height: 1em;
 }
+/* (cr-11-T30) On a phone the third place, the page itself, has its own line in English: many share
+   the line in the web font and not in a wide fallback, and the page moved by 0.26. */
+@media (max-width: 29.99rem) {
+  .crumbs:lang(en) > a ~ a ~ span {
+    flex: 0 0 100%;
+  }
+}
 .phead h1 {
   font-size: var(--t-h1);
 }
@@ -1065,6 +1058,64 @@ ul.facts > li > span {
   line-height: 1.7;
   color: var(--leaf-900);
 }
+/* (cr-11-29, DS-125) Practical questions: one disclosure each, a 52 px summary with a chevron. */
+.qa {
+  display: grid;
+  gap: 8px;
+}
+.qa details {
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.qa summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 16px;
+  border-radius: 13px;
+  list-style: none;
+  cursor: pointer;
+}
+.qa summary::-webkit-details-marker {
+  display: none;
+}
+.qa h2 {
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+.qa summary .icon {
+  flex: none;
+  margin-inline-start: auto;
+  color: var(--action);
+  transition: transform 160ms var(--ease-out);
+}
+.qa details[open] > summary .icon {
+  transform: rotate(180deg);
+}
+@media (hover: hover) {
+  .qa summary:hover {
+    background: var(--leaf-wash);
+  }
+}
+/* A link to a question lands on its answer: its question stays in view above it. */
+.qa details > div {
+  padding: 4px 16px 16px;
+  scroll-margin-top: 96px;
+}
+@media print {
+  .qa details::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+  .qa summary .icon {
+    display: none;
+  }
+}
 .visit {
   position: relative;
   overflow: hidden;
@@ -1091,6 +1142,212 @@ ul.facts > li > span {
   line-height: 1.7;
 }
 
+/* ---------- about: the head (cr-11-73, DS-182) ---------- */
+.phead__photo img {
+  width: 100%;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  object-position: 50% 42%;
+  border-radius: 18px;
+  border: 3px solid var(--leaf-700);
+}
+.phead__in--photo {
+  row-gap: 10px;
+}
+.phead__in--photo .crumbs {
+  margin-block-end: 10px;
+}
+/* His titles, each whole. When both do not fit one line the second starts its own line, and the dot
+   between them, which then stands before the line's start, is clipped away. */
+.phead__titles {
+  overflow: hidden;
+  color: var(--ochre);
+  font-weight: 500;
+  line-height: 1.7;
+}
+.phead__titles-in {
+  display: flex;
+  flex-wrap: wrap;
+  margin-inline-start: -1.2em;
+}
+.phead__titles-in > span {
+  position: relative;
+  min-width: 0;
+  padding-inline-start: 1.2em;
+}
+.phead__dot {
+  position: absolute;
+  inset-inline-start: 0.45em;
+}
+.phead__also {
+  font-size: var(--t-small);
+  color: var(--on-dark-2);
+}
+/* Below 60rem the name and the portrait share a row while the name has 9rem; with the text enlarged
+   (200%) that basis grows with it, so the portrait moves under the name, never wider than 40% of
+   the screen, and the breadcrumb wraps inside it (WCAG 1.4.4; bug cr-8-sit1-accessibility-4). */
+@media (max-width: 59.99rem) {
+  .phead__in--photo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+  }
+  .phead__in--photo > :is(.crumbs, .phead__titles, .phead__also) {
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+  .phead__in--photo h1 {
+    flex: 1 1 9rem;
+    min-width: 0;
+  }
+  .phead__photo {
+    flex: none;
+    width: min(6.5rem, 40vw);
+  }
+}
+@media (min-width: 60rem) {
+  .phead__in--photo {
+    grid-template: auto 1fr auto auto / 1fr 15rem;
+  }
+  .phead__in--photo h1 {
+    align-self: end;
+  }
+  .phead__photo {
+    grid-area: 2 / 2 / 5;
+    width: 15rem;
+  }
+  .phead__photo img {
+    border-width: 6px;
+    border-color: var(--sheet);
+    border-radius: 24px;
+    box-shadow: var(--shadow-2);
+  }
+}
+/* ---------- about: one account of his life and work (cr-11-71, DS-176 to DS-180) ---------- */
+.life {
+  display: grid;
+  gap: 22px;
+  padding-block: 32px 64px;
+}
+.life > * {
+  min-width: 0;
+}
+.life > p,
+.life__sec {
+  max-width: 40rem;
+  font-size: 1.125rem;
+}
+.life > .life__lead {
+  font-size: 1.3125rem;
+  line-height: 1.85;
+}
+html:is([lang='en'], [lang='tg']) :is(.life__p, .life__sec) {
+  line-height: 1.75;
+}
+html:is([lang='en'], [lang='tg']) .life > .life__lead {
+  line-height: 1.6;
+}
+.life__sec {
+  display: grid;
+  gap: 12px;
+}
+.life__sec h2 {
+  font-size: 1.5rem;
+  line-height: 1.5;
+}
+.life__rule {
+  width: 100%;
+  max-width: 40rem;
+  margin: 10px 0 6px;
+  border: 0;
+  border-block-start: 1px solid var(--rule);
+}
+.life__end {
+  margin-block-start: -6px;
+  font-size: var(--t-small);
+  color: var(--ink-2);
+}
+.plate {
+  max-width: 26rem;
+  margin: 6px 0;
+}
+.plate img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4/5;
+  object-fit: cover;
+  border-radius: 20px;
+  background: var(--cream-2);
+}
+.visit--wide {
+  display: grid;
+  gap: 20px;
+  margin-block-start: 26px;
+}
+@media (min-width: 70rem) {
+  .life {
+    grid-template-columns: minmax(0, 40rem) 23rem;
+    justify-content: space-between;
+    gap: 26px 64px;
+    padding-block: 64px 96px;
+  }
+  .life > * {
+    grid-column: 1;
+  }
+  .life > .life__rule,
+  .life > .visit--wide {
+    grid-column: 1/-1;
+    max-width: none;
+  }
+  .life__lead {
+    grid-row: 1;
+  }
+  .life__p--a {
+    grid-row: 2;
+  }
+  .life__p--b {
+    grid-row: 3;
+  }
+  .life__p--c {
+    grid-row: 4;
+  }
+  .life__p--d {
+    grid-row: 5;
+  }
+  .life__rule {
+    grid-row: 6;
+    margin-block: 12px 6px;
+  }
+  .life__sec {
+    grid-row: 7;
+    align-self: center;
+  }
+  .life > .plate {
+    grid-column: 2;
+    align-self: start;
+    max-width: none;
+    margin: 6px 0 0;
+  }
+  .plate--theatre {
+    grid-row: 3 / span 3;
+  }
+  .plate--cliff {
+    grid-row: 7;
+  }
+  .visit--wide {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 48px;
+    align-items: center;
+    margin-block-start: 38px;
+    padding: 48px 56px;
+    padding-inline-end: 150px;
+  }
+  .visit--wide h2 {
+    max-width: none;
+    font-size: 1.75rem;
+  }
+}
+
 /* ---------- booking ---------- */
 .task {
   padding-block: 24px 96px;
@@ -1112,6 +1369,12 @@ ul.facts > li > span {
 @media (max-width: 25.99rem) {
   html[lang='tg'] :is(.steps, .booking-phone .langs-line) {
     font-size: 0.875rem;
+  }
+  /* Two lines in every font: it took one in the web font and two in DejaVu Sans. */
+  html[lang='tg'] .booking-phone .langs-line {
+    display: block;
+    max-inline-size: 15rem;
+    text-wrap: balance;
   }
 }
 /* (cr-4 test pass 1, DS-44; bug cr-4-mobile-p1-2) the steps wrap only when their words cannot
@@ -1163,8 +1426,20 @@ ul.facts > li > span {
    line in the fallback font and two in the web font, and the whole week moved (layout shift
    0.110 on a phone, limit 0.1). */
 @media (max-width: 47.99rem) {
-  .next-free b > span:is(:lang(ar), :lang(tg)) {
+  .next-free b > span:lang(ar) {
     display: block;
+  }
+}
+/* (cr-11-T120) In Tajik, the longest of the four, "Tehran time" has its own line at every width, and
+   from 48rem the day and the week's name are 28 px: at 32 px both took a line more in a wide
+   fallback font than in the web font, and the week moved (0.185 at 1280 px). */
+.next-free b > span:lang(tg) {
+  display: block;
+}
+@media (min-width: 48rem) {
+  .next-free b:lang(tg),
+  .week-head h2:lang(tg) {
+    font-size: min(var(--t-h2), 1.75rem);
   }
 }
 /* (cr-11-T18) At 320 px the Persian day and hour share one line in every font we measured. */
@@ -1234,6 +1509,160 @@ ul.facts > li > span {
   border-width: 1.5px;
   /* DS-44: gives way under enlarged text only */
   padding-inline: clamp(0px, 100vw - 17rem, 16px);
+}
+/* (cr-11-T120, DS-162) The list of weeks. Under 48rem it always has a row of its own, so its place
+   does not depend on which font has arrived. */
+.weeks {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+@media (min-width: 48rem) {
+  .weeks:not([open]) {
+    flex: 0 1 auto;
+  }
+}
+.weeks > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-inline-size: 100%;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  list-style: none;
+}
+.weeks > summary::-webkit-details-marker {
+  display: none;
+}
+.weeks > summary > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.weeks > summary .icon {
+  flex: none;
+}
+.weeks > summary .icon:last-child {
+  width: 1.1em;
+  height: 1.1em;
+  transition: transform 160ms var(--ease-out);
+}
+.weeks[open] > summary .icon:last-child {
+  transform: rotate(180deg);
+}
+.weeks__panel {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 12px;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--cream-2);
+}
+.weeks__list,
+.weeks__days {
+  display: grid;
+  gap: 14px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.weeks__list > li {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+.weeks__wk {
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--t-small);
+  font-weight: 700;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+.weeks__wk[aria-current]::after {
+  content: '';
+  display: inline-block;
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  margin-inline-start: 0.5rem;
+  border-radius: 50%;
+  background: var(--chosen-edge);
+}
+.weeks__days {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.weeks__days > li {
+  display: grid;
+  min-width: 0;
+}
+.weeks__days :is(a, .wk) {
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: 52px;
+  padding: 5px 8px;
+  border: 1.5px solid var(--edge);
+  border-radius: 12px;
+  background: var(--sheet);
+  color: var(--ink);
+  line-height: 1.45;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.weeks__days b {
+  font-size: var(--t-small);
+  font-weight: 700;
+}
+.weeks__days small {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.weeks__days a small {
+  font-weight: 700;
+  color: var(--leaf-700);
+}
+.weeks__days .wk {
+  position: relative;
+  border-style: dashed;
+  background: none;
+  color: var(--ink-2);
+}
+.weeks__days .wk b {
+  font-weight: 500;
+}
+.weeks__end {
+  font-size: var(--t-small);
+  line-height: 1.7;
+}
+@media (hover: hover) and (pointer: fine) {
+  .weeks > summary:hover,
+  .weeks__days a:hover {
+    border-color: var(--action);
+    background: var(--leaf-wash);
+  }
+}
+@media (min-width: 48rem) {
+  .weeks__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 72rem) {
+  .weeks__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 22.49rem) {
+  .weeks__panel {
+    padding: 12px;
+  }
 }
 .days {
   display: grid;
@@ -1546,8 +1975,21 @@ html:is([lang='en'], [lang='tg']) .who small {
   display: inline-block;
   padding-block: 3px;
 }
-.ways > span + span::before {
-  content: '· ';
+/* (cr-11, standards 13h) On a phone each question has its line and its link the next: where the
+   lines broke depended on the font, and the form moved when the web font came. */
+@media (max-width: 47.99rem) {
+  .ways > span,
+  .ways > span > a {
+    display: block;
+  }
+  .ways > span > a {
+    width: fit-content;
+  }
+}
+@media (min-width: 48rem) {
+  .ways > span + span::before {
+    content: '· ';
+  }
 }
 
 /* the product's own parts of the task pages, where the mockups used style attributes */

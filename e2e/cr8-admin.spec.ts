@@ -196,8 +196,7 @@ test('P13, BA-48, R58: a change decided while the admin acts as an assistant is 
   })
   expect(sent.status()).toBe(303)
   const id = changeOf(p.id)
-  const acting = await boss.post('/staff/admin/act/', {
-    login: String(loginIdOf(staff.email)),
+  const acting = await boss.post(`/staff/admin/act/${String(loginIdOf(staff.email))}/`, {
     reason: 'Sample: deciding a change',
   })
   expect(acting.status()).toBe(303)

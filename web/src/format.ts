@@ -54,10 +54,16 @@ export function formatPhone(e164: string, lang: Lang): string {
   return digits(`0${groups.join(' ')}`, lang)
 }
 
+/** (bug cr-11-T31-regression-1; R20b, BA-95) A patient's number where the page has only its E.164
+ *  form: "+98 912 000 0000" in every language, never the office's national form. */
+export function formatPatientPhone(e164: string): string {
+  return formatPhone(e164, 'en')
+}
+
 /** (cr-11-T25, Q3) A patient's number with its country code, the same on every page: "+98 912 000
  *  0000", "+968 9000 0000". Latin digits, left to right. */
 export function formatPhoneWithCode({ e164, cc }: PhoneVM): string {
-  const known = formatPhone(e164, 'en')
+  const known = formatPatientPhone(e164)
   if (known !== e164 || !e164.startsWith(`+${cc}`)) return known
   const n = e164.slice(cc.length + 1)
   const size = n.length === 8 ? 4 : 3

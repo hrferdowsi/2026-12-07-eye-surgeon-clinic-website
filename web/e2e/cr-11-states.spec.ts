@@ -1,0 +1,76 @@
+// (cr-11-T122; DS-190, DS-192) The pages of the switched-off states in a browser: no violation, the
+// number whole on one line, nothing past the edge, the call as the main button.
+import { paths } from '@clinic/shared'
+import { expect, test } from '@playwright/test'
+import { baseUrl } from './support/env.js'
+import { axe, settle, type Problems } from './support/page-check.js'
+
+const CODES = {
+  fa: ['b', 'c', 'bc'],
+  en: ['b', 'c', 'bc'],
+  ar: ['b', 'ba'],
+  tg: ['b', 'ba'],
+} as const
+
+for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
+  for (const width of [320, 360, 1280])
+    test(`DS-190, DS-192 ${lang} ${String(width)} px: home, about, an area page and practical questions with services off`, async ({
+      page,
+    }) => {
+      test.setTimeout(180_000)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      await page.setViewportSize({ width, height: 800 })
+      const problems: Problems = []
+      const pages = [
+        paths.home(lang),
+        paths.about(lang),
+        paths.area(lang, 'strabismus'),
+        ...(lang === 'fa' || lang === 'en' ? [paths.questions(lang)] : []),
+      ]
+      for (const code of CODES[lang])
+        for (const path of pages) {
+          const at = `/_state/${code}${path}`
+          const res = await page.goto(`${baseUrl('sample')}${at}`)
+          expect(res?.status(), at).toBe(200)
+          await settle(page)
+          await axe(page, at, problems)
+          const seen = await page.evaluate(() => {
+            const lines = (e: Element) => {
+              const range = document.createRange()
+              range.selectNodeContents(e)
+              return new Set([...range.getClientRects()].map((r) => Math.round(r.bottom))).size
+            }
+            const calls = [...document.querySelectorAll('main .btn--tel')]
+            return {
+              over: document.documentElement.scrollWidth - innerWidth,
+              calls: calls.length,
+              low: calls.filter((e) => e.getBoundingClientRect().height < 44).length,
+              split: [...document.querySelectorAll('main .btn--tel bdi, main .or__tel bdi')].filter(
+                (e) => e.checkVisibility() && lines(e) > 1,
+              ).length,
+            }
+          })
+          const wants = code.startsWith('b') ? 1 : 0
+          expect(seen, at).toEqual({ over: 0, calls: wants, low: 0, split: 0 })
+        }
+      expect(problems).toEqual([])
+    })
+
+for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
+  test(`DS-52 ${lang}: the home card with booking off at 320 px and 200% text: nothing cut, no sideways scroll`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.goto(`${baseUrl('sample')}/_state/b${paths.home(lang)}`)
+    const seen = await page.evaluate(() => {
+      document.documentElement.style.fontSize = '200%'
+      return {
+        over: document.documentElement.scrollWidth - innerWidth,
+        out: [...document.querySelectorAll('.band :is(h2, p, a, bdi)')].filter((e) => {
+          const r = e.getBoundingClientRect()
+          return r.left < 0 || r.right > innerWidth
+        }).length,
+      }
+    })
+    expect(seen).toEqual({ over: 0, out: 0 })
+  })

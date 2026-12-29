@@ -34,16 +34,16 @@ beforeAll(async () => {
 const page = (path: string) => readFileSync(join(outDir, 'public', path, 'index.html'), 'utf8')
 
 describe('static build', () => {
-  it('D1: each page inlines the public stylesheet byte for byte, and the manifest holds its hash', () => {
+  it('D1: each page inlines its group’s stylesheet byte for byte, and the manifest holds its hash', () => {
     for (const path of ['/fa/', '/en/', '/_test/', '/en/_test/']) {
       const html = page(path)
       const css = html.slice(html.indexOf('<style>') + 7, html.indexOf('</style>'))
-      expect(css).toBe(result.css.public)
+      expect(css).toBe(result.css.reading)
     }
-    const hash = createHash('sha256').update(result.css.public).digest('base64')
+    const hash = createHash('sha256').update(result.css.reading).digest('base64')
     expect(result.manifest.csp.styleHashes).toContain(hash)
-    // public, staff and (cr-8-T6) portal
-    expect(result.manifest.csp.styleHashes).toHaveLength(3)
+    // (cr-11) public, staff, portal, and the built pages without and with a form
+    expect(result.manifest.csp.styleHashes).toHaveLength(new Set(Object.values(result.css)).size)
   })
 
   it('D1: the seen script is inlined on the home pages only and its hash is in the manifest', () => {
@@ -56,7 +56,7 @@ describe('static build', () => {
 
   it('contract BuildManifest.csp: every hash is the bare base64 SHA-256 the server accepts', () => {
     const hashes = [...result.manifest.csp.styleHashes, ...result.manifest.csp.scriptHashes]
-    expect(hashes).toHaveLength(4)
+    expect(hashes).toHaveLength(new Set(Object.values(result.css)).size + 1)
     for (const h of hashes) expect(h).toMatch(/^[A-Za-z0-9+/]{43}=$/)
   })
 
@@ -154,8 +154,31 @@ describe('static build', () => {
     expect(hits).toEqual([])
   }, 120_000)
 
+  // (cr-11-T57; cr-11-33; marketing plan T8, MK-61) The user brought the station back in two places:
+  // "Getting here" and the drawn map. No other page names it.
+  it('MK-61: the metro is named on the office pages and on no other built page', async () => {
+    const real = await buildReal()
+    const named = textFiles(real.outDir)
+      .filter((f) => f.endsWith('.html') && !f.includes('_gallery'))
+      .filter((f) =>
+        /مترو|metro|метро/i.test(
+          readFileSync(f, 'utf8')
+            .replace(/<style\b[\s\S]*?<\/style>/g, '')
+            .replace(/ class="[^"]*"/g, ''),
+        ),
+      )
+      .map((f) => normalPath(f.slice(real.outDir.length).replace(/^\/public/, '')))
+    expect([...new Set(named)].sort()).toEqual([
+      '/ar/office/index.html',
+      '/en/office/index.html',
+      '/office/index.html',
+      '/tg/office/index.html',
+    ])
+  }, 120_000)
+
   // cr-1-T6 criterion 3 (standards section 13a): no claim, reviewer, offer or price markup.
-  it('seo-3: no JSON-LD on any built page holds author, reviewedBy, FAQPage, AggregateRating, Review, Offer, Product or price', async () => {
+  // (cr-11-T51, MK-63) `FAQPage` on the two pages of practical questions, and on no other.
+  it('seo-3, MK-63: no JSON-LD on any built page holds author, reviewedBy, AggregateRating, Review, Offer, Product or price, and FAQPage is on practical questions only', async () => {
     const real = await buildReal()
     const pages = textFiles(real.outDir).filter((f) => f.endsWith('.html'))
     let blocks = 0
@@ -166,7 +189,11 @@ describe('static build', () => {
       }),
     )
     expect(blocks).toBeGreaterThan(40)
-    expect(hits).toEqual([])
+    const under = join(real.outDir, 'public')
+    expect([...new Set(hits.map((h) => normalPath(h.replace(under, ''))))].sort()).toEqual([
+      '/en/questions/index.html: FAQPage',
+      '/questions/index.html: FAQPage',
+    ])
   }, 120_000)
 
   it('the forbidden-markup check can fail: it finds each key and type in a block that holds them', () => {
@@ -188,7 +215,7 @@ describe('static build', () => {
   })
 })
 
-/** What cr-1 removed: the second phone, the building's name, the station, the old Persian map
+/** What cr-1 removed: the second phone, the building's name, the old Persian map
  *  label, the before-you-travel section and the old Persian role (changes/cr-1/request.md); the
  *  earlier theatre print's alternative text (cr-5, content/messages.md); and the cr-5 captions of
  *  the examination photograph (cr-6, content/messages.md). Each
@@ -198,8 +225,6 @@ const RETIRED_TEXT = [
   ['۰۹۰۱ ۲۴۰', ' ۵۳۹۹'],
   ['ساختمان پزشکان', ' مینا'],
   ['Mina Medical', ' Building'],
-  ['متر', 'و'],
-  ['Met', 'ro'],
   ['نزدیک', ' ایستگاه'],
   ['گوگل', ' مپس'],
   ['پیش از', ' سفر'],
@@ -230,6 +255,9 @@ const FORBIDDEN = [
   'Product',
   'price',
 ] as const
+
+/** (cr-11-T122) A page of a switched-off state is the page of the same path. */
+const normalPath = (path: string): string => path.replace(/^\/_state\/[abc]+/, '')
 
 /** The JSON-LD blocks of a page, parsed. */
 function jsonLdBlocks(html: string): unknown[] {

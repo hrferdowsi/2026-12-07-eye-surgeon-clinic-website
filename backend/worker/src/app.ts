@@ -8,15 +8,7 @@
 // createWorker takes its renderer and clock, so the tests give it a stub renderer and a movable
 // clock; only index.ts builds the real renderer.
 import { decodedPathOf, langOf, movedTarget, pathOf, slashTarget } from '@clinic/backend/pure'
-import {
-  LIMITS,
-  one,
-  portalPaths,
-  type BuildManifest,
-  type PortalRenderer,
-  type Renderer,
-  type SiteConfig,
-} from '@clinic/shared/core'
+import { LIMITS, one, portalPaths, type BuildManifest, type SiteConfig } from '@clinic/shared/core'
 import {
   allows,
   areaOf,
@@ -62,14 +54,20 @@ import {
   withCommonHeaders,
 } from './http/respond.js'
 import { portalChrome, sameOrigin, sessionFor } from './http/portal-kit.js'
-import { RouteTable, type Ctx, type Match } from './http/routes.js'
+import {
+  RouteTable,
+  type Ctx,
+  type Match,
+  type PortalPagesRenderer,
+  type PageRenderer,
+} from './http/routes.js'
 import { isStaffPath, registerStaff } from './http/staff.js'
 
 export interface WorkerDeps {
-  renderer: Renderer
+  renderer: PageRenderer
   /** (cr-8) The portal pages, web/'s PortalRenderer (cr-8-T6, T7). index.ts passes the built
    *  renderer; without it a portal page is a fault (500), never improvised. */
-  portal?: PortalRenderer
+  portal?: PortalPagesRenderer
   config: SiteConfig
   /** OUT_DIR/manifest.json, for the Content-Security-Policy hashes. */
   manifest: BuildManifest
@@ -128,11 +126,7 @@ export function createWorker(deps: WorkerDeps): Worker {
   registerSignUp(routes)
   registerStaff(routes)
   registerPreferences(routes)
-  // cr-11-T118: a build from before it names no `homes`, and `/` is then answered as a built file.
-  // The tech lead removes this condition when both are merged.
-  if (deps.manifest.homes !== undefined) {
-    registerRoot(routes, deps.manifest.homes, deps.manifest.publicDir)
-  }
+  registerRoot(routes, deps.manifest.homes, deps.manifest.publicDir)
   deps.extend?.(routes)
 
   // Outside production without CLIENT_HASH_KEY, one random key for this isolate (as the Node

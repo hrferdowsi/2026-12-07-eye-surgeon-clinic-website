@@ -32,6 +32,7 @@ import {
   type Booking,
 } from './cr8-support.js'
 import { must } from './cr2-support.js'
+import { openTimes, openVisit, visitRow } from './visits-list.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -40,12 +41,17 @@ test.beforeEach(async ({ page }) => {
 
 const deskOnScreen = async (page: Page) => {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
-  await expect(page).toHaveURL(/\/en\/staff\/day\/$/)
+  // (cr-11, Q9) Staff sign in to their home of cards; the day list is one step on.
+  await expect(page).toHaveURL(/\/en\/staff\/$/)
+  await page.goto('/en/staff/day/')
 }
 
-const rowOf = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name })
-/** The row's first line: the name and the status. */
-const headOf = (page: Page, name: string) => rowOf(page, name).getByRole('paragraph').first()
+const rowOf = visitRow
+/** Check in, the next step of a booked visit; on a phone the row is opened first. */
+async function checkIn(page: Page, name: string) {
+  await openVisit(rowOf(page, name))
+  await rowOf(page, name).getByRole('button', { name: 'Check in' }).click()
+}
 
 const visit = (id: number) =>
   sql(`SELECT visit_state, patient_id, arrived_at FROM booking WHERE id = ${String(id)}`)[0]
@@ -99,17 +105,17 @@ test('BA-60: the Hours page shows the hours just saved for a second doctor', asy
   await second.actor.close()
 })
 
-/** One doctor's list of a date, reached with "Another date or doctor". */
+/** One doctor's list of a date, reached with the list's date and doctor fields. */
 async function openDoctorDay(page: Page, date: string, doctor: string) {
   const [year = '', month = '', day = ''] = date.split('-')
   await page.goto('/en/staff/day/')
-  await page.getByText('Another date or doctor').click()
   await page.getByLabel('Day', { exact: true }).fill(String(Number(day)))
   await page.getByLabel('Month').fill(String(Number(month)))
   await page.getByLabel('Year').fill(year)
   await page.getByLabel('Doctor').selectOption({ label: doctor })
   await page.getByRole('button', { name: 'Show' }).click()
   await expect(page).toHaveURL(new RegExp(`/en/staff/day/${date}/\\d+/$`))
+  await openTimes(page)
 }
 
 async function fillBooking(page: Page, name: string) {
@@ -121,7 +127,7 @@ async function fillBooking(page: Page, name: string) {
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save the booking' }).click()
 
-const at1600 = (page: Page) => page.getByRole('listitem').filter({ hasText: '16:00' })
+const at1600 = (page: Page) => visitRow(page, '16:00')
 
 for (const view of VIEWS) {
   const date = view.viewport.width < 600 ? KEPT_PHONE : KEPT_DESKTOP
@@ -146,10 +152,11 @@ for (const view of VIEWS) {
     // Dr Ferdousi at 16:00, from the list of every doctor.
     const first = `Sample ${word()}`
     await page.goto(`/en/staff/day/${date}/`)
+    await openTimes(page)
     await at1600(page).getByRole('link', { name: 'Enter a phone booking' }).click()
     await fillBooking(page, first)
     await save(page)
-    await expect(headOf(page, first)).toContainText('Booked')
+    await expect(rowOf(page, first)).toContainText('Booked')
 
     // The second doctor at 16:00, the form opened in two windows before either is saved.
     const form = `/en/staff/bookings/new/${date}/1600/${did}/`
@@ -164,7 +171,7 @@ for (const view of VIEWS) {
     await expect(other.getByRole('alert')).toContainText('This time was taken')
 
     await page.goto(`/en/staff/day/${date}/${did}/`)
-    await expect(headOf(page, names[0])).toContainText('Booked')
+    await expect(rowOf(page, names[0])).toContainText('Booked')
     await expect(rowOf(page, names[1])).toHaveCount(0)
     await expect(rowOf(page, first)).toHaveCount(0)
     await page.goto(`/en/staff/day/${date}/`)
@@ -225,7 +232,7 @@ const SHOWN: [key: string, status: RegExp][] = [
   ['noShowYesterday', /Did not attend/],
   ['cancelledYesterday', /Cancelled/],
   ['bookedToday', /Booked/],
-  ['arrivedToday', /Arrived, since \d{1,2}:\d{2}/],
+  ['arrivedToday', /In the office/],
   ['inExamToday', /In examination/],
   ['seenToday', /Seen/],
   ['routineToday', /Booked/],
@@ -239,22 +246,25 @@ for (const view of VIEWS) {
   }) => {
     await page.setViewportSize(view.viewport)
     await uiSignIn(page, SEEDED.doctor, SEED_PASSWORD, '/en')
-    await expect(page).toHaveURL(/\/en\/staff\/day\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/$/)
+    await page.goto('/en/staff/day/')
 
     for (const [key, status] of SHOWN) {
       const b = seeded(key)
       await page.goto(`/en/staff/day/${b.date}/`)
       // Two doctors' guests share a time, so a row is told apart by the doctor it names.
       const row = seededRow(page, b).filter({
-        hasText: `Doctor: ${OTHER_DOCTOR[key] ?? 'Dr Ahmadali Ferdousi'}`,
+        hasText: OTHER_DOCTOR[key] ?? 'Dr Ahmadali Ferdousi',
       })
       await expect(row, key).toHaveCount(1)
-      await expect(row.getByRole('paragraph').first(), key).toContainText(status)
+      await expect(row.locator('.tag').filter({ hasText: status, visible: true }), key).toHaveCount(
+        1,
+      )
       if (b.patient === null) {
         await expect(row.getByRole('link', { name: b.name }), key).toHaveCount(0)
         // A cancelled row carries no such mark in the mockup.
         if (key !== 'cancelledYesterday') {
-          await expect(row, key).toContainText('Not linked to a record')
+          await expect(row, key).toContainText('No record yet')
         }
       } else {
         await expect(row, key).toContainText(shownNumber(b.number))
@@ -284,7 +294,10 @@ for (const view of VIEWS) {
     // A doctor checks nobody in (BA-46) and opens the record from the row.
     await expect(page.getByRole('button', { name: 'Check in' })).toHaveCount(0)
     const linked = seeded('seenToday')
-    await seededRow(page, linked).getByRole('link').first().click()
+    await openVisit(seededRow(page, linked))
+    await seededRow(page, linked)
+      .getByRole('link', { name: view.viewport.width < 1024 ? 'Open the record' : linked.name })
+      .click()
     await expect(page).toHaveURL(
       new RegExp(`/en/staff/patients/${String(linked.patient)}/(details/)?$`),
     )
@@ -309,9 +322,9 @@ for (const view of VIEWS) {
 
     await deskOnScreen(page)
     await page.goto(`/en/staff/day/${b.date}/`)
-    await expect(headOf(page, b.name)).toContainText('Not linked to a record')
+    await expect(rowOf(page, b.name)).toContainText('No record yet')
     await expect(rowOf(page, b.name).getByRole('button', { name: 'Seen' })).toHaveCount(0)
-    await rowOf(page, b.name).getByRole('button', { name: 'Check in' }).click()
+    await checkIn(page, b.name)
 
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(
       'Which patient’s record does this booking belong to?',
@@ -327,14 +340,17 @@ for (const view of VIEWS) {
 
     await expect(page).toHaveURL(new RegExp(`/en/staff/day/${b.date}/$`))
     const full = `${byPhone.first} ${byPhone.last}`
-    await expect(headOf(page, full)).not.toContainText(/Arrived/)
+    await expect(rowOf(page, full)).not.toContainText(/In the office/)
     expect(visit(b.id)).toMatchObject({ visit_state: null, patient_id: byPhone.id })
-    await rowOf(page, full).getByRole('button', { name: 'Check in' }).click()
-    await expect(headOf(page, full)).toContainText(/Arrived, since \d{1,2}:\d{2}/)
-    await expect(rowOf(page, full).getByRole('link', { name: full })).toHaveAttribute(
-      'href',
-      `/en/staff/patients/${String(byPhone.id)}/`,
-    )
+    await checkIn(page, full)
+    await expect(rowOf(page, full)).toContainText(/arrived \d{1,2}:\d{2}/)
+    await expect(rowOf(page, full).filter({ hasText: 'In the office' })).toHaveCount(1)
+    await expect(
+      rowOf(page, full)
+        .locator(`a[href="/en/staff/patients/${String(byPhone.id)}/"]`)
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible()
     // The record's and the portal's pages are placeholders in this build (cr-8-T37): the visit is
     // read where both take it from.
     expect(visit(b.id)).toMatchObject({ visit_state: 'arrived', patient_id: byPhone.id })
@@ -347,7 +363,7 @@ for (const view of VIEWS) {
 /** Check in on the day list, then "Create a new record" on the link page. */
 async function createFromCheckIn(page: Page, b: Booking) {
   await page.goto(`/en/staff/day/${b.date}/`)
-  await rowOf(page, b.name).getByRole('button', { name: 'Check in' }).click()
+  await checkIn(page, b.name)
   await expect(page.getByRole('region', { name: 'Similar records' })).toBeVisible()
   await page.getByRole('link', { name: 'Create a new record' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create a new record')
@@ -389,7 +405,7 @@ for (const view of VIEWS) {
     expect(visit(b.id)).toMatchObject({ visit_state: 'arrived', patient_id: record?.id })
 
     await page.goto(`/en/staff/day/${b.date}/`)
-    await expect(headOf(page, b.name)).toContainText(/Arrived, since/)
+    await expect(rowOf(page, b.name)).toContainText(/In the office/)
     // Neither the form's own address nor the record's shows it again.
     for (const path of [
       `/en/staff/bookings/${String(b.id)}/new-patient/`,
@@ -527,6 +543,9 @@ for (const prefix of ['', '/en']) {
 
 // ---------- BA-83 ----------
 
+/** A term and its value among the visit's facts. */
+const REFERRED = /Referred by\s*Dr Test/
+
 test('BA-83: a booking referred by "Dr Test" shows the referrer on its row, before and after check-in', async ({
   page,
 }) => {
@@ -540,18 +559,16 @@ test('BA-83: a booking referred by "Dr Test" shows the referrer on its row, befo
 
   await deskOnScreen(page)
   await page.goto(`/en/staff/day/${date}/`)
-  await expect(rowOf(page, name)).toContainText('Referred by: Dr Test')
-  await rowOf(page, name).getByRole('button', { name: 'Check in' }).click()
+  await expect(rowOf(page, name)).toContainText(REFERRED)
+  await checkIn(page, name)
   // R70 (1.14.0): before the booking's own day it is only linked; then checked in.
   await page.getByRole('button', { name: 'It is this patient: link' }).click()
-  await expect(rowOf(page, `${p.first} ${p.last}`)).toContainText('Referred by: Dr Test')
-  await rowOf(page, `${p.first} ${p.last}`).getByRole('button', { name: 'Check in' }).click()
+  await expect(rowOf(page, `${p.first} ${p.last}`)).toContainText(REFERRED)
+  await checkIn(page, `${p.first} ${p.last}`)
   for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await page.goto(`/en/staff/day/${date}/`)
-    await expect(rowOf(page, `${p.first} ${p.last}`), view.name).toContainText(
-      'Referred by: Dr Test',
-    )
+    await expect(rowOf(page, `${p.first} ${p.last}`), view.name).toContainText(REFERRED)
   }
 })
 
@@ -590,9 +607,9 @@ test('BA-64, BA-81: a patient number typed on a booking without an account shows
       await page.goto(`/en/staff/day/${must(days[i], 'the day')}/1/`)
       const row = rowOf(page, name)
       await expect(row, view.name).toContainText(
-        `Patient number the patient typed: ${patient_no} (not checked)`,
+        new RegExp(`Patient number the patient typed\\s*${patient_no} \\(not checked\\)`),
       )
-      await expect(row, view.name).toContainText('Not linked to a record')
+      await expect(row, view.name).toContainText('No record yet')
       await expect(row, view.name).toContainText('Possible operation')
       await expect(row.getByRole('link', { name })).toHaveCount(0)
     }

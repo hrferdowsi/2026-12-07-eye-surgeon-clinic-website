@@ -97,9 +97,9 @@ describe('staff pages', () => {
     expect(html.match(/<script\b/g) ?? []).toHaveLength(0)
   })
 
-  it('R31: "تازه" on an unconfirmed booking, "انگلیسی" on an English one, the abroad mark, tel: links', () => {
+  it('R31, MK-58: "تأیید نشده" on an unconfirmed booking, "انگلیسی" on an English one, the abroad mark, tel: links', () => {
     const day = page('day')
-    expect(day).toContain('<span class="tag tag--new">تازه</span>')
+    expect(day).toContain('<span class="tag tag--new">تأیید نشده</span>')
     expect(day).toContain('<b>انگلیسی</b>')
     expect(day).toContain('<span class="tag">از خارج از ایران</span>')
     expect(day).toContain('href="tel:+989120000011"')

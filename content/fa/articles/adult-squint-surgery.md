@@ -7,6 +7,7 @@ date: "2026-12-08"
 related:
   - /strabismus/adults/
   - /strabismus/exotropia/
+  - /strabismus/esotropia/
 ---
 
 این نوشته اطلاعات عمومی است و جای معاینهٔ پزشک را نمی‌گیرد.

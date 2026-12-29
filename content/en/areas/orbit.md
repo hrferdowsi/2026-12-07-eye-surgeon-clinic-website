@@ -10,6 +10,6 @@ order: 4
 
 The eye socket (orbit) is the bony space around the eyeball. When the tissues inside it swell, as in thyroid eye disease, or a growth develops there, or its bones break after a blow, the eye may move forward or sink back, double vision may start, or sight may be at risk.
 
-Treatment of the eye socket looks after both how the eye works, such as sight and eye movement, and how it appears, such as the position of the eye in the face and the shape of the lids.
+Treatment cares for both how the eye works (sight and eye movement) and how it looks (its position in the face and the shape of the lids).
 
 Each page below explains one of these problems. These pages are general information and do not replace an examination.

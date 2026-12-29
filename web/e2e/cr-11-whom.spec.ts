@@ -176,6 +176,7 @@ for (const script of [true, false])
               await page.locator('input[name="child"][value="no"]').check()
               await page.locator('#b-consent').check()
             }
+            await page.locator('.optgroup > summary').click()
             await page.locator('#b-email').fill('patient@example.com')
           },
           'booking',

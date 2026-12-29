@@ -58,6 +58,10 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
     hours: 'Вақти кори кабинет:',
     go: 'Саволи худро ба кабинет фиристед',
   },
+  bookingOff: {
+    heading: 'Бо телефон ба қабул сабт шавед',
+    text: 'Ҳоло аз ин ҷо онлайн сабт шудан мумкин нест. Барои сабт ба кабинет занг занед',
+  },
   messageKind: {
     information: 'Маълумот:',
     success: 'Иҷро шуд:',
@@ -71,6 +75,7 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
   call: 'Ба кабинет занг занед',
   book: 'Сабт ба қабул',
   callAndBook: 'Занг ва сабт',
+  langKept: 'Забони интихобкардаи шумо дар ин дастгоҳ дар ёд мемонад.',
   autoNote: {
     text: 'Ин саҳифа бо забони тоҷикӣ кушода шуд. Забони дигарро аз ин ҷо интихоб кунед.',
     keep: 'Бо тоҷикӣ мондан',
@@ -171,19 +176,12 @@ export const tg: KeyDict & { dushanbe: DushanbeWords } = {
 
 export const placesTg: PlacesDict = {
   about: {
-    roleLine: (role) => `${role}, Теҳрон, Эрон.`,
     alsoWritten: 'Ном инчунин чунин навишта мешавад:',
-    posts: 'Вазифаҳо',
-    training: 'Таҳсил',
-    note: 'Чанд сатр дар бораи ӯ',
-    operates: 'Ӯ чӣ ҷарроҳӣ мекунад',
-    sees: 'Беморонро дар куҷо қабул мекунад',
-    seesLine: (_city, hours) =>
-      `Кабинети духтур дар Теҳрон аст ва ${hours} кушода аст. Ҷарроҳиҳо дар беморхона анҷом дода мешаванд.`,
+    outside: 'Берун аз кабинет',
+    cliffAlt: (name) => `${name} дар болои сахрае дар лаби баҳр нишастааст.`,
     officeLink: 'Суроға, харита ва роҳ',
-    registration: 'Рақами Шӯрои тиббӣ',
     councilNumber: (n) => `Рақами Шӯрои тиббии Эрон: ${n}`,
-    publications: 'Мақолаҳо',
+    publications: (items) => `Мақолаҳо: ${items.join('; ')}`,
   },
   office: {
     address: 'Суроға',
@@ -199,31 +197,38 @@ export const placesTg: PlacesDict = {
     directions: 'Роҳ',
     openInApp: 'Суроғаро дар барномаи харитаи худ кушоед.',
     services: 'Дар кабинет',
-    mapCredit: ['Харитаи содда, бе миқёс. Маълумоти харита: © саҳмгузорони ', ''],
+    reach: {
+      heading: 'Чӣ тавр ба кабинет расидан',
+      metro:
+        'Бо метро: хатти 1, истгоҳи «Доктор Шариатӣ». То кабинет чанд дақиқа пиёда аст. Аз хиёбони Шариатӣ гузаред, каме ба тарафи шимол равед ва ба дасти рост, ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои 58 дар тарафи рости шумост.',
+      bus: 'Бо автобус: истгоҳи «Мино» дар хиёбони Шариатӣ, дар ҳамон тарафи кабинет. Каме ба тарафи шимол равед ва ба дасти рост, ба кӯчаи Зибо (Кӯдакони Минаб) гардед. Бинои 58 дар тарафи рости шумост.',
+      taxi: null,
+    },
   },
 }
 
 /** The office map's labels (design/src/build.mjs, MAPT, tg: the office label is two short words
  *  because the long form does not fit beside the pin). */
 export const mapTg: MapLabels = {
-  name: 'Харитаи содда: кабинет дар кӯчаи Зибо (Кӯдакони Минаб), бинои 58, дар тарафи ҷанубии кӯча, каме баъд аз даромади он аз хиёбони Шариатӣ, байни Зафар ва Мирдомод. Шимол дар болои харита аст.',
+  name: 'Харитаи роҳ ба кабинет; аломати шимол ба боло ва ба тарафи рост нигаронида шудааст. Хиёбони Шариатӣ аз Зафар дар шимол ба Мирдомод дар ҷануб меравад. Кабинет дар бинои 58, кӯчаи Зибо (Кӯдакони Минаб) аст: дар шарқи хиёбони Шариатӣ, дар тарафи ҷанубии кӯчаи Зибо. Як истгоҳи автобус дар ҳамон тарафи хиёбони Шариатӣ, каме ҷанубтар аз кӯчаи Зибо аст. Метрои Шариатӣ дар тарафи ғарбии хиёбони Шариатӣ, боз ҳам ҷанубтар аст.',
   shariati: 'хиёбони Шариатӣ',
-  ziba: 'кӯчаи Зибо (Кӯдакони Минаб)',
+  ziba: ['кӯчаи Зибо', '(Кӯдакони Минаб)'],
   zafar: 'ба Зафар',
   mirdamad: 'ба Мирдомод',
-  office: 'Кабинет',
-  unit: 'бинои 58',
+  office: ['Кабинет,', 'бинои 58'],
+  metro: ['метрои', 'Шариатӣ'],
 }
 
 /** Titles and descriptions (content/messages.md, cr-2). The about title and the clinic's name
  *  are not given there: built from the same words (listed in the cycle report). */
 export const pageTextTg: PageText = {
-  about: (name, role) => `Дар бораи ${name} | ${role}, Теҳрон, Эрон`,
+  about: (name) => `Дар бораи ${name} | Ҷарроҳи чашм дар Теҳрон, Эрон`,
   office: (name) => `Кабинети ${name} | суроға, вақт ва роҳ, Теҳрон, Эрон`,
   // The role starts in lower case after the comma (cr-2-seo-p1-1).
   homeDescription: (name, role) =>
     `${name}, ${role.charAt(0).toLowerCase()}${role.slice(1)}. Ба қабул дар ин ҷо сабт шавед.`,
-  aboutDescription: (name) => `Таҳсил, вазифаҳо ва беморхонаҳои ${name}.`,
+  aboutDescription: (name, years) =>
+    `Ҳаёт ва кори ${name}, ҷарроҳи чашм: таҳсил дар Исфаҳон, феллоушип дар Теҳрон, беш аз ${years} сол дар тиб.`,
   officeDescription: (name) => `Суроға, телефон, рӯзу соатҳо, харита ва роҳ ба кабинети ${name}.`,
   clinicName: (name) => `Кабинети ${name}`,
 }

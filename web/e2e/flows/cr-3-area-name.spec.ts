@@ -58,7 +58,8 @@ function pagesOf(lang: Lang): PageSpec[] {
   ]
   pages.push({
     path: paths.about(lang),
-    places: [MENU, FOOT, { what: 'about rows', within: 'main a.area, main .areas' }],
+    // (cr-11-T87) the page lists his operations in his own words, not the areas' names
+    places: [MENU, FOOT],
     script: true,
   })
   if (core)

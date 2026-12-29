@@ -263,14 +263,18 @@ describe('cr-11-T22: checkPassword (openapi.yaml Q7, BA-103)', () => {
     expect(check('گلدانآبی')).toBeNull()
   })
 
-  // No public list could be had in cycle 3 (no download is allowed to an agent); these run as
-  // soon as scripts/common-passwords.mjs has written one.
-  it.runIf(COMMON_PASSWORDS.size > 0)('the shipped list: 5 000 entries or more, 100 kB', () => {
+  it('the shipped list: 5 000 entries or more, 100 kB', () => {
     expect(COMMON_PASSWORDS.size).toBeGreaterThanOrEqual(5_000)
     expect([...COMMON_PASSWORDS].every((p) => Array.from(p).length >= PASSWORD_MIN)).toBe(true)
     expect(new TextEncoder().encode([...COMMON_PASSWORDS].join('\n')).length).toBeLessThanOrEqual(
       100_000,
     )
     expect(COMMON_PASSWORDS.has('password')).toBe(true)
+  })
+
+  it('BA-103: with the shipped list, `password` is refused as common, in any case', () => {
+    expect(checkPassword('password', owner)).toBe('common')
+    expect(checkPassword('PassWord', owner)).toBe('common')
+    expect(checkPassword('mqzvtwkp', owner)).toBeNull()
   })
 })

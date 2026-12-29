@@ -17,6 +17,7 @@ import {
   sideways,
   sql,
   uiSignIn,
+  handBackSearches,
 } from './cr8-support.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
@@ -34,17 +35,19 @@ const faWord = () => {
 
 async function open(page: Page, user = SEEDED.assistant) {
   await uiSignIn(page, user, SEED_PASSWORD, '/en')
-  await expect(page).toHaveURL(/\/en\/staff\/day\/$/)
+  await expect(page).toHaveURL(/\/en\/staff\/$/)
 }
 
-/** Searches from the field under the sections; with `archived`, then ticks the results page's box
+/** Searches from the field of the Patients page; with `archived`, then ticks the results page's box
  *  and searches again. */
 async function search(page: Page, term: string, archived = false) {
-  await page.goto('/en/staff/day/')
+  handBackSearches()
+  await page.goto('/en/staff/find/')
   await page.getByRole('searchbox', { name: LABEL }).fill(term)
   await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
   await expect(page).toHaveURL(/\/en\/staff\/find\/$/)
   if (!archived) return
+  handBackSearches()
   await page.getByLabel('Include archived records').check()
   await page.getByRole('main').getByRole('button', { name: 'Find', exact: true }).click()
 }
@@ -94,7 +97,10 @@ for (const view of VIEWS) {
     await expect(row).toContainText(/Born 19\d\d/)
     await expect(row).toContainText('Details checked')
     await expect(row.getByRole('link', { name: new RegExp(head) })).toBeVisible()
-    await expect(row.getByRole('link', { name: /\d/ }).first()).toHaveAttribute('href', /^tel:/)
+    // (cr-11-T78, Q17) A plain search sends no whole number and no link to one. The last four
+    // digits, which the page shows from cr-11-T48 on, are not read here yet.
+    await expect(page.getByRole('main').locator('a[href^="tel:"]')).toHaveCount(0)
+    expect(await page.getByRole('main').innerText()).not.toContain(tel.slice(1))
     for (const value of [head, tel.slice(1), nid]) {
       expect(
         addresses.filter((a) => a.includes(value)),
@@ -104,19 +110,6 @@ for (const view of VIEWS) {
     expect(await sideways(page)).toBe(0)
   })
 }
-
-test('BA-54, DS-61: the search under the sections of the day list finds the patient without the term in the address', async ({
-  page,
-}) => {
-  const desk = await assistant()
-  const p = await newPatient(desk)
-  await desk.close()
-  await open(page)
-  await page.getByRole('searchbox', { name: LABEL }).fill(p.last)
-  await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
-  await expect(found(page, p.last)).toBeVisible()
-  expect(page.url()).not.toContain(p.last)
-})
 
 test('BA-54, DS-61: an archived record appears only with "Include archived records", marked archived', async ({
   page,

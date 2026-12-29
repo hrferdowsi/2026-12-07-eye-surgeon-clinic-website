@@ -2,7 +2,7 @@
 // the one session cookie, the Origin rule, the session a request names, and the chrome of a
 // portal page (PortalChromeVM, built here; rendered by web/, cr-8-T6).
 import { windowAt } from '@clinic/backend/pure'
-import type { CoreLang, PortalChromeVM, PortalNotice, PortalRenderer } from '@clinic/shared/core'
+import type { AnyCr11Notice, CoreLang, PortalChromeVM, PortalNotice } from '@clinic/shared/core'
 import { splitLang } from '../access.js'
 import {
   ACT_SECONDS,
@@ -15,7 +15,7 @@ import { chromeCounts, doctorTitle, questionsWaitingFor, takeNotice } from '../d
 import { ceilingReached, requestCeilingReached } from '../diary/index.js'
 import { readCookie } from './cookie.js'
 import { html } from './respond.js'
-import type { Ctx } from './routes.js'
+import type { Ctx, PortalPagesRenderer } from './routes.js'
 
 /** P5: `__Host-session` and `Secure` in production; `session` elsewhere, so browser tests work on
  *  http://127.0.0.1. HttpOnly, SameSite=Strict, Path=/, no Domain. The cr-7 cookie is not read. */
@@ -76,15 +76,16 @@ export const portalPage = (status: number, document: string): Response =>
 
 /** The portal render functions (cr-8-T6, T7). Without them a page that needs them is a fault
  *  (500), never a page made up here. */
-export function portalRenderer(ctx: Ctx): PortalRenderer {
+export function portalRenderer(ctx: Ctx): PortalPagesRenderer {
   if (ctx.portal === null) throw new Error('portal renderer: not wired')
   return ctx.portal
 }
 
 /** The account render functions (cr-8-T7). */
-export const accountRenderer = (ctx: Ctx): PortalRenderer['account'] => portalRenderer(ctx).account
+export const accountRenderer = (ctx: Ctx): PortalPagesRenderer['account'] =>
+  portalRenderer(ctx).account
 
-const NOTICES: readonly PortalNotice[] = [
+const NOTICES: readonly (PortalNotice | AnyCr11Notice)[] = [
   'password_changed',
   'cancelled',
   'sent',
@@ -111,6 +112,13 @@ const NOTICES: readonly PortalNotice[] = [
   'login_enabled',
   'hours_saved',
   'account_linked',
+  'email_set',
+  'email_added',
+  'email_record_only',
+  'day_closed',
+  'day_opened',
+  'day_reopened',
+  'opening_removed',
 ]
 
 /** The chrome of a portal page (DS-53). On a GET it takes the session's one-shot notice (P12).

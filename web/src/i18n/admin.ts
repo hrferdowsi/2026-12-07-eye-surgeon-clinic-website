@@ -21,18 +21,6 @@ export interface AdminDict {
   kinds: Record<AdminRequestKind, string>
   requestStatus: Record<AdminRequestStatus, string>
   from: (name: string, role: string) => string
-  home: {
-    title: string
-    open: string
-    none: string
-    all: string
-    reply: string
-    tasks: string
-    taskUsers: string
-    taskNew: string
-    taskAct: string
-    people: string
-  }
   users: {
     title: string
     q: string
@@ -94,15 +82,10 @@ export interface AdminDict {
     errors: Partial<Record<'name_fa' | 'name_en' | 'role' | 'title' | 'email' | 'doctor', Codes>>
   }
   act: {
-    title: string
-    who: string
-    choose: string
     reason: string
     reasonHint: string
-    start: string
-    none: string
-    problems: Record<'admin' | 'disabled', string> & { search_limited?: string }
-    errors: Partial<Record<'login' | 'reason', Codes>>
+    problems: Record<'admin' | 'disabled', string>
+    errors: Partial<Record<'reason', Codes>>
   }
 }
 
@@ -116,7 +99,7 @@ const fa: AdminDict = {
     history: 'سابقهٔ دسترسی و تغییرات',
   },
   optional: '(اختیاری)',
-  back: 'بازگشت به کاربران',
+  back: 'کاربران',
   cancel: 'انصراف',
   titles: { doctor: 'پزشک', optometrist: 'بینایی‌سنج' },
   statuses: {
@@ -134,18 +117,6 @@ const fa: AdminDict = {
   },
   requestStatus: { open: 'باز', done: 'انجام شد', declined: 'انجام نشد' },
   from: (name, role) => `از ${name}، ${role}`,
-  home: {
-    title: 'مدیریت',
-    open: 'درخواست‌های باز',
-    none: 'درخواست بازی نیست.',
-    all: 'همهٔ درخواست‌ها، از هر نقش',
-    reply: 'پاسخ',
-    tasks: 'کارهای مدیر',
-    taskUsers: 'کاربران: ساختن، بستن حساب، رمز یک‌بارمصرف',
-    taskNew: 'حساب تازه برای کارکنان',
-    taskAct: 'کار به جای یک کاربر',
-    people: 'حساب‌ها',
-  },
   users: {
     title: 'کاربران',
     q: 'نام، شماره یا ایمیل',
@@ -227,19 +198,13 @@ const fa: AdminDict = {
     },
   },
   act: {
-    title: 'کار به جای یک کاربر',
-    who: 'کاربر',
-    choose: 'انتخاب کنید',
     reason: 'دلیل (لازم)',
     reasonHint: 'حداکثر ۲۰۰ حرف. در سابقهٔ دسترسی و تغییرات ثبت می‌شود.',
-    start: 'شروع',
-    none: 'کاربری نیست که بتوان به جایش کار کرد.',
     problems: {
       admin: 'به جای مدیر دیگر نمی‌توان کار کرد.',
       disabled: 'این حساب بسته است.',
     },
     errors: {
-      login: { required: 'کاربر را انتخاب کنید.', invalid: 'کاربر را انتخاب کنید.' },
       reason: {
         required: 'دلیل را بنویسید.',
         too_short: 'دلیل را کامل‌تر بنویسید (دست‌کم ۵ حرف).',
@@ -259,7 +224,7 @@ const en: AdminDict = {
     history: 'Access and change history',
   },
   optional: '(optional)',
-  back: 'Back to users',
+  back: 'Users',
   cancel: 'Cancel',
   titles: { doctor: 'Doctor', optometrist: 'Optometrist' },
   statuses: {
@@ -277,19 +242,6 @@ const en: AdminDict = {
   },
   requestStatus: { open: 'Open', done: 'Done', declined: 'Not done' },
   from: (name, role) => `From ${name}, ${role}`,
-  home: {
-    // "Administration" is too wide for 360 px at 200% text
-    title: 'Admin',
-    open: 'Open requests',
-    none: 'No open request.',
-    all: 'All requests, from every role',
-    reply: 'Reply',
-    tasks: 'Admin tasks',
-    taskUsers: 'Users: create, close an account, one-time password',
-    taskNew: 'New staff account',
-    taskAct: 'Act as a user',
-    people: 'Accounts',
-  },
   users: {
     title: 'Users',
     q: 'Name, number or email',
@@ -371,19 +323,13 @@ const en: AdminDict = {
     },
   },
   act: {
-    title: 'Act as a user',
-    who: 'User',
-    choose: 'Choose',
     reason: 'Reason (required)',
     reasonHint: 'Up to 200 characters. Recorded in the access and change history.',
-    start: 'Start',
-    none: 'There is no user you can act as.',
     problems: {
       admin: 'You cannot act as another admin.',
       disabled: 'This account is closed.',
     },
     errors: {
-      login: { required: 'Choose the user.', invalid: 'Choose the user.' },
       reason: {
         required: 'Write the reason.',
         too_short: 'Write a fuller reason (at least 5 characters).',

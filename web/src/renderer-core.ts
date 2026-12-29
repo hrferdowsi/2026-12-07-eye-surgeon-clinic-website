@@ -76,12 +76,11 @@ import { StaffRecordPage } from './pages/staff/record.js'
 import { StaffMessagesPage, StaffThreadPage } from './pages/staff/messages.js'
 import { StaffFollowUpsPage } from './pages/staff/follow-ups.js'
 import { visitsDict } from './i18n/visits.js'
-import {
-  AdminActPage,
-  AdminHomePage,
-  AdminNewUserPage,
-  AdminUsersPage,
-} from './pages/admin/admin.js'
+import { AdminActPage, AdminProfilePage } from './pages/admin/act.js'
+import { AdminNewUserPage, AdminUsersPage } from './pages/admin/admin.js'
+import { ProfilePage } from './pages/account/profile.js'
+import { StaffHomePage } from './pages/staff/home.js'
+import { homeDict } from './i18n/home.js'
 import {
   AdminAuditPage,
   AdminFiguresPage,
@@ -93,12 +92,8 @@ import { adminDict } from './i18n/admin.js'
 import { admin2Dict } from './i18n/admin-2.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
-import {
-  CR11_PLACES,
-  PlaceholderPage,
-  PlaceholderPiece,
-  type Cr11Page,
-} from './pages/portal/placeholder.js'
+import { CR11_PLACES, PlaceholderPage, type Cr11Page } from './pages/portal/placeholder.js'
+import { Suggestions } from './components/combo.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
@@ -303,7 +298,13 @@ export function createRendererFrom({
 
   return {
     account: {
-      profile: later('profile'),
+      profile: (vm) =>
+        portalPage(
+          vm.chrome.lang,
+          homeDict(vm.chrome.lang).profile.title,
+          (ctx) => createElement(ProfilePage, { ctx, vm }),
+          { session: true, account: false },
+        ),
       signIn: (vm) =>
         portalPage(
           vm.lang,
@@ -400,8 +401,13 @@ export function createRendererFrom({
         ),
     },
     staffPortal: {
-      home: later('home'),
-      suggest: (vm) => renderToStaticMarkup(createElement(PlaceholderPiece, { lang: vm.lang })),
+      home: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => homeDict(vm.chrome.lang).title,
+          () => createElement(StaffHomePage, { vm }),
+        ),
+      suggest: (vm) => renderToStaticMarkup(createElement(Suggestions, { vm })),
       linkLogin: later('linkLogin'),
       newMessage: later('newMessage'),
       switches: later('switches'),
@@ -482,7 +488,13 @@ export function createRendererFrom({
         ),
     },
     admin: {
-      profile: later('adminProfile'),
+      // (cr-11-T38) a login's profile, with the reason and the start of acting
+      profile: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => homeDict(vm.chrome.lang).acting.title,
+          () => createElement(AdminProfilePage, { vm }),
+        ),
       erase: later('erase'),
       sealed: later('sealed'),
       sealedRecord: later('sealedRecord'),
@@ -490,8 +502,8 @@ export function createRendererFrom({
       home: (vm) =>
         staffDoc(
           vm.chrome,
-          () => adminDict(vm.chrome.lang).home.title,
-          () => createElement(AdminHomePage, { vm }),
+          () => homeDict(vm.chrome.lang).title,
+          () => createElement(StaffHomePage, { vm }),
         ),
       users: (vm) =>
         staffDoc(
@@ -508,7 +520,7 @@ export function createRendererFrom({
       act: (vm) =>
         staffDoc(
           vm.chrome,
-          () => adminDict(vm.chrome.lang).act.title,
+          () => homeDict(vm.chrome.lang).acting.title,
           () => createElement(AdminActPage, { vm }),
         ),
       // (cr-8-T40 part 2) merge (BA-55), history (R88), figures (DS-81)

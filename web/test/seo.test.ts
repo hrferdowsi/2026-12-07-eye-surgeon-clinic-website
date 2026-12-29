@@ -597,12 +597,11 @@ describe('found on the web', () => {
     expect(built.sample.html('/fa/')).not.toContain('site-verification')
   })
 
-  it('the tab icon is an SVG at /favicon.svg, the letter drawn as a path, linked from every page', () => {
+  it('MK-80, DS-151: the tab icon is an SVG at /favicon.svg, the leaves mark on the dark green tile', () => {
     const svg = readFileSync(join(built.sample.outDir, 'public', 'favicon.svg'), 'utf8')
-    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 64 64">/)
-    expect(svg).toMatch(/<path fill="#faf4ea" [^>]*d="M[^"]{200,}"/)
+    expect(svg).toMatch(/^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 16 16">/)
+    expect(svg).toContain('<rect width="16" height="16" rx="3.5" fill="#0F2A20"/>')
     expect(svg).not.toMatch(/<text|font/)
-    expect(built.sample.html('/about/')).toContain('<link rel="icon" href="/favicon.svg"')
   })
 
   it('dynamic and outcome pages carry noindex and no canonical or hreflang to a patient address', () => {

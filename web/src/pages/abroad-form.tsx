@@ -156,6 +156,7 @@ export function AbroadForm({
       ) : null}
       <PhoneField
         f={f}
+        keep
         config={config}
         more={ways.length === 1 && ways[0] === 'call' ? t.abroad.phoneMore : undefined}
         optional={ways.includes('email')}

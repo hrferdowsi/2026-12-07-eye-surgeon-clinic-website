@@ -6,20 +6,14 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
-import type {
-  BuildManifest,
-  Lang,
-  PortalRenderer,
-  Renderer,
-  RequestDoneVM,
-} from '@clinic/shared/core'
+import type { BuildManifest, Lang, RequestDoneVM } from '@clinic/shared/core'
 import { FIXED_NOW, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import { afterAll, beforeAll } from 'vitest'
 import { createWorker, type Worker } from '../../src/app.js'
 import type { D1Database, Env, Fetcher } from '../../src/bindings.js'
 import type { Clock } from '../../src/clock.js'
 import type { Notify } from '../../src/http/notify.js'
-import type { RouteTable } from '../../src/http/routes.js'
+import type { PageRenderer, PortalPagesRenderer, RouteTable } from '../../src/http/routes.js'
 import { localD1, type LocalD1 } from './d1.js'
 
 /** Written by backend/test/fixtures/make-out.mjs in the global setup. */
@@ -32,7 +26,7 @@ export interface Rendered {
   lang: Lang
 }
 
-export function stubRenderer(calls: Rendered[]): Renderer {
+export function stubRenderer(calls: Rendered[]): PageRenderer {
   const record =
     (name: string) =>
     (vm: unknown, given?: Lang): string => {
@@ -65,6 +59,12 @@ export function stubRenderer(calls: Rendered[]): Renderer {
       confirm: record('staff.confirm'),
       edit: record('staff.edit'),
       closures: record('staff.closures'),
+      days: record('staff.days'),
+      closeDay: record('staff.closeDay'),
+      openDay: record('staff.openDay'),
+      unlink: record('staff.unlink'),
+      move: record('staff.move'),
+      hours: record('staff.hours'),
       week: record('staff.week'),
     },
   }
@@ -72,7 +72,7 @@ export function stubRenderer(calls: Rendered[]): Renderer {
 
 /** (cr-8) The portal pages (web's PortalRenderer, cr-8-T6, T7), each recorded as `<group>.<name>`
  *  (`account.signIn`, `admin.home`, ...) with the page language. */
-export function stubPortal(calls: Rendered[]): PortalRenderer {
+export function stubPortal(calls: Rendered[]): PortalPagesRenderer {
   const record =
     (name: string) =>
     (vm: { lang?: Lang; chrome?: { lang: Lang } | null }): string => {
@@ -86,7 +86,7 @@ export function stubPortal(calls: Rendered[]): PortalRenderer {
       ReturnType<typeof record>
     >
   return {
-    account: group('account', ['signIn', 'signUp', 'oneTimePassword', 'password']),
+    account: group('account', ['signIn', 'signUp', 'oneTimePassword', 'password', 'profile']),
     portal: group('portal', [
       'home',
       'visits',
@@ -99,6 +99,12 @@ export function stubPortal(calls: Rendered[]): PortalRenderer {
       'bookDone',
     ]),
     staffPortal: group('staffPortal', [
+      'home',
+      'suggest',
+      'linkLogin',
+      'newMessage',
+      'switches',
+      'switchConfirm',
       'link',
       'newPatient',
       'similar',
@@ -112,7 +118,19 @@ export function stubPortal(calls: Rendered[]): PortalRenderer {
       'adminRequests',
       'changeRequests',
     ]),
-    admin: group('admin', ['home', 'users', 'newUser', 'act', 'merge', 'audit', 'figures']),
+    admin: group('admin', [
+      'home',
+      'users',
+      'newUser',
+      'act',
+      'merge',
+      'audit',
+      'figures',
+      'profile',
+      'erase',
+      'sealed',
+      'sealedRecord',
+    ]),
   }
 }
 

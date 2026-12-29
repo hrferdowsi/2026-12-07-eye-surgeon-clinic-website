@@ -152,7 +152,7 @@ test('BA-60: each doctor has their own hours and times; a doctor with no hours o
   // The times of the doctor's list (its booking controls for other doctors are cr-8-T19).
   const times = async () => {
     const html = await (await desk.get(own)).text()
-    return [...html.matchAll(/class="row__time">([^<]+)</g)].map((m) => latinDigits(m[1] ?? ''))
+    return [...html.matchAll(/class="v__time">([^<]+)</g)].map((m) => latinDigits(m[1] ?? ''))
   }
   expect(await times()).toEqual([])
 
@@ -217,7 +217,8 @@ for (const view of VIEWS) {
     await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
     const b = await guestBooking()
     await uiSignIn(page, SEEDED.doctor, SEED_PASSWORD)
-    await expect(page).toHaveURL(/\/staff\/day\/$/)
+    await expect(page).toHaveURL(/\/staff\/$/)
+    await page.goto('/staff/day/')
     const listed = (p: Page) => p.getByRole('listitem').filter({ hasText: b.name })
     await page.goto(`/staff/day/${b.date}/`)
     await expect(listed(page)).toBeVisible()

@@ -245,10 +245,11 @@ for (const lang of ORDER)
       expect(await rowWithWiderName(page, 8), at).toBeLessThanOrEqual(61)
     }
     if (lang !== 'tg') return
-    // The check sees the fault: the name at its old size had 1.4 px to spare at 768 px.
+    // The check sees the fault: a name twice as large does not fit. (cr-11-T97: the role line is
+    // not shown here, so the old size, 1rem, fits now.)
     await page.setViewportSize({ width: 768, height: 800 })
     await page.locator('.top .brand b').evaluate((el) => {
-      if (el instanceof HTMLElement) el.style.fontSize = '1rem'
+      if (el instanceof HTMLElement) el.style.fontSize = '2rem'
     })
     expect(await rowWithWiderName(page, 8)).toBeGreaterThan(61)
   })
@@ -412,6 +413,12 @@ for (const path of ['/fa/', '/en/office/', '/ar/_gallery/booking/', '/strabismus
     const links = page.locator(`${PANEL} a`)
     await page.keyboard.press('Tab')
     await expect(page.locator('a.skip')).toBeFocused()
+    // (cr-11-T97) On the home page the mark, a link, stands between the two.
+    const home = path === '/fa/'
+    if (home) {
+      await page.keyboard.press('Tab')
+      await expect(page.locator('.top .brand')).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await expect(control).toBeFocused()
     expect(await control.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe('solid')
@@ -440,7 +447,7 @@ for (const path of ['/fa/', '/en/office/', '/ar/_gallery/booking/', '/strabismus
     await expect(panel).toBeVisible()
     await page.keyboard.press('Shift+Tab')
     await expect(panel).toBeHidden()
-    await expect(page.locator('a.skip')).toBeFocused()
+    await expect(page.locator(home ? '.top .brand' : 'a.skip')).toBeFocused()
   })
 
 for (const path of ['/fa/', '/en/office/'])

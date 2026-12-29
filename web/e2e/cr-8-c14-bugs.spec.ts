@@ -31,7 +31,8 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: on "Today"’s address a redire
     page.on('request', (r) => {
       if (r.method() === 'GET' && new URL(r.url()).pathname === dated) gets += 1
     })
-    const button = page.locator('li.row').nth(2).locator('button[type=submit]').first()
+    await page.locator('li.visit').nth(2).locator('.v__sum').click()
+    const button = page.locator('li.visit').nth(2).locator('.v--narrow button[type=submit]').first()
     await button.scrollIntoViewIfNeeded()
     const before = await page.evaluate(() => scrollY)
     expect(before).toBeGreaterThan(0)
@@ -43,7 +44,9 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: on "Today"’s address a redire
     expect(gets).toBe(1)
     expect(new URL(page.url()).pathname).toBe(dated)
     expect(Math.abs((await page.evaluate(() => scrollY)) - before)).toBeLessThan(80)
-    await expect(page.locator('li.row').nth(2).locator('button[type=submit]').first()).toBeFocused()
+    await expect(
+      page.locator('li.visit').nth(2).locator('.v--narrow button[type=submit]').first(),
+    ).toBeFocused()
     await page.unrouteAll()
   }
 })

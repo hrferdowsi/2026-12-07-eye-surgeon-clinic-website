@@ -2,21 +2,34 @@
 // handler. No router dependency. Paths are matched on the decoded path (rule 4); `:name` matches
 // one path segment. GET routes answer HEAD too (rule 3). (cr-8-T5) Every route may name its
 // access (access.ts); every portal route must, and access.test.ts fails for one that does not.
-import type { FormBody, PortalRenderer, Renderer, SiteConfig } from '@clinic/shared/core'
+import type {
+  Cr11Renderer,
+  FormBody,
+  PortalRenderer,
+  Renderer,
+  SiteConfig,
+} from '@clinic/shared/core'
 import type { RouteAccess } from '../access.js'
 import type { PortalSession } from '../auth/sessions.js'
 import type { D1Database, Fetcher } from '../bindings.js'
 import type { Log } from './log.js'
 import type { Notify } from './notify.js'
 
+/** The portal's render functions, (cr-11) the new pages' included, until cr-11-T63 folds them. */
+export type PortalPagesRenderer = PortalRenderer &
+  Pick<Cr11Renderer, 'account' | 'staffPortal' | 'admin'>
+
+/** The public and cr-7 staff pages, with the cr-11 staff pages beside them (web's renderer). */
+export type PageRenderer = Renderer & { staff: Cr11Renderer['staff'] }
+
 /** What a handler gets about its request. */
 export interface Ctx {
   request: Request
   db: D1Database
   config: SiteConfig
-  renderer: Renderer
+  renderer: PageRenderer
   /** (cr-8) The portal pages (web's PortalRenderer, cr-8-T6, T7); null only in tests without it. */
-  portal: PortalRenderer | null
+  portal: PortalPagesRenderer | null
   notify: Notify
   log: Log
   /** The request's time, UTC seconds (FAKE_NOW outside production). */

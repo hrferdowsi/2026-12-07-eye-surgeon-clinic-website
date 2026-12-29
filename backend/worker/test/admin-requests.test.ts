@@ -402,8 +402,7 @@ describe('cr-8-T33: patients’ change requests decided (R82, BA-75)', () => {
     const rid = await detailChange(admin, patientLogin.loginId, p, [
       { field: 'city', old: '', new: 'Sample city' },
     ])
-    const started = await admin.post('/staff/admin/act/', {
-      login: String(assistant.loginId),
+    const started = await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, {
       reason: 'Checking the change requests',
     })
     expect(started.statusCode).toBe(303)

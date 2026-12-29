@@ -49,6 +49,8 @@ import { limitWindows, takeAttempt } from '../limits.js'
 import { latestSharedOf } from '../notes/index.js'
 import { createPatient } from '../records/index.js'
 import { selfLinkEmailStatements } from '../records/links.js'
+import { cardsFor } from './home.js'
+import { servicesOf } from './online.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -111,7 +113,7 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
   const session = sessionOf(ctx)
   const base = await portalBase(ctx, session, lang)
   const open = base.open
-  const [visit, extras, archived, cals, shared, waiting] = await Promise.all([
+  const [visit, extras, archived, cals, shared, waiting, services] = await Promise.all([
     open === null ? Promise.resolve(null) : nextVisitOf(ctx.db, open.id, ctx.now),
     open === null
       ? Promise.resolve(null)
@@ -120,6 +122,7 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
     doctors(ctx.db),
     open === null ? Promise.resolve(null) : latestSharedOf(ctx.db, open.id),
     open === null ? Promise.resolve(null) : oldestQuestion(ctx.db, open.id),
+    servicesOf(ctx, 'portal', lang),
   ])
   // (1.20.0, DS-89, BA-89) The oldest waiting question, of the open record only.
   let question: PortalHomeVM['question'] = null
@@ -191,6 +194,9 @@ async function home(ctx: Ctx, lang: CoreLang, status = 200): Promise<Response> {
       nextStep,
       satisfaction,
       latestShared,
+      // (cr-11, Q9, R98) The only count of a patient's cards is the questions waiting.
+      cards: cardsFor('patient', { messages: waiting?.n ?? 0 }),
+      switches: services.switches,
     }),
   )
 }

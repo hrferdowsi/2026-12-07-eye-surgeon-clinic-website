@@ -23,6 +23,7 @@ import {
   portalBookingsInsert,
   referenceUsed,
   selfPhone,
+  switchesOff,
   upcomingForPatients,
   webBookingsCreated,
   type PatientRow,
@@ -41,8 +42,9 @@ export async function routedCalendar(
   db: D1Database,
   config: SiteConfig,
   reason: Reason,
+  now: number,
 ): Promise<DoctorCal | null> {
-  if (reason === 'routine') return routineCalendar(db, config)
+  if (reason === 'routine') return routineCalendar(db, config, now)
   const main = await calendarOf(db, config, 1)
   if (main === null) throw new Error('doctor 1 is missing')
   return main
@@ -90,6 +92,8 @@ export type PortalBookResult =
   | { kind: 'taken' }
   | { kind: 'phone_limit'; patientId: number }
   | { kind: 'token_reused' }
+  /** (cr-11, Q20) Booking in the portal was turned off before the insert. */
+  | { kind: 'switched_off' }
   /** (bug cr-8-sit5-pen-01, R26a) The daily web-booking ceiling: each person is one booking. */
   | { kind: 'paused' }
 
@@ -218,6 +222,9 @@ export async function portalBook(
       return { kind: 'booked', ids }
     }
     // Refused by its own guard (all or none): name the first rule that holds now.
+    if ((await switchesOff(db))['booking.portal'].includes(input.lang)) {
+      return { kind: 'switched_off' }
+    }
     if ((await Promise.all(rows.map((r) => referenceUsed(db, r.reference)))).some(Boolean)) continue
     if (await overCeiling()) return { kind: 'paused' }
     const late = await limited()

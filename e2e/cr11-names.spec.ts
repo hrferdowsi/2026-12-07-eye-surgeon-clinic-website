@@ -35,6 +35,7 @@ import {
   valueIn,
   type AllLang,
   type Fields,
+  openOptional,
 } from './cr11-support.js'
 import { must } from './cr2-support.js'
 
@@ -331,6 +332,19 @@ async function toDetails(page: Page) {
   if (await next.isVisible()) await next.click()
 }
 
+/** Fills and sends the booking form until its time is taken by this test: the free times are one
+ *  pool for every spec, so another may book the chosen one between the page and the send. */
+async function untilBooked(page: Page, attempt: () => Promise<void>) {
+  await expect(async () => {
+    await attempt()
+    await page.locator('[data-form-region="booking"] button[type="submit"]').click()
+    await expect(
+      page.locator('.ticket__when').or(page.locator('[data-focus="taken"]')),
+    ).toBeVisible()
+    expect(page.url(), 'the time was still free').toMatch(/\/booking\/done\//)
+  }).toPass({ timeout: 90_000 })
+}
+
 const englishFields = (page: Page) => page.locator('input[name="first_en"], input[name="last_en"]')
 
 for (const script of [true, false])
@@ -339,23 +353,26 @@ for (const script of [true, false])
   }) => {
     const context = await browser.newContext({ ...visitor(), javaScriptEnabled: script })
     const page = await context.newPage()
-    if (script) await toDetails(page)
-    else await page.goto('/booking/')
-    const open = page.getByText('افزودن نام به انگلیسی (اختیاری)')
-    await expect(open).toBeVisible()
-    for (const field of await englishFields(page).all()) await expect(field).toBeHidden()
+    // A name of this run's own: the row is looked up by it.
+    const mark = Array.from({ length: 5 }, () => 'بتجدرسصطعف'[Math.floor(Math.random() * 10)])
+    const last = `بی‌املا${script ? 'یک' : 'دو'}${mark.join('')}`
+    await untilBooked(page, async () => {
+      if (script) await toDetails(page)
+      else await page.goto('/booking/')
+      // (cr-11-T119) On booking the spelling is one of the fields of the closed optional group.
+      for (const field of await englishFields(page).all()) await expect(field).toBeHidden()
 
-    const last = `بی‌املا${script ? 'یک' : 'دو'}`
-    if (!script)
-      await page.locator(`label.slot:has(input[value="${freeSlot(await page.content())}"])`).click()
-    await page.locator('input[name="first"]').fill('سارا')
-    await page.locator('input[name="last"]').fill(last)
-    await page.locator('input[name="tel"]').fill(mobile())
-    await page.locator('input[name="child"][value="no"]').check()
-    await page.locator('input[name="reason"][value="orbit"]').check()
-    await page.locator('input[name="consent"]').check()
-    await page.locator('[data-form-region="booking"] button[type="submit"]').click()
-    await expect(page).toHaveURL(/\/booking\/done\//)
+      if (!script)
+        await page
+          .locator(`label.slot:has(input[value="${freeSlot(await page.content())}"])`)
+          .click()
+      await page.locator('input[name="first"]').fill('سارا')
+      await page.locator('input[name="last"]').fill(last)
+      await page.locator('input[name="tel"]').fill(mobile())
+      await page.locator('input[name="child"][value="no"]').check()
+      await page.locator('input[name="reason"][value="orbit"]').check()
+      await page.locator('input[name="consent"]').check()
+    })
     handBackWebPlaces()
     expect(
       sql(`SELECT first_name_en, last_name_en FROM booking WHERE last_name = ${q(last)}`),
@@ -369,12 +386,13 @@ test('BA-92: a name typed in Latin letters takes the English spelling control aw
   const context = await browser.newContext(visitor())
   const page = await context.newPage()
   await toDetails(page)
-  const open = page.getByText('افزودن نام به انگلیسی (اختیاری)')
-  await expect(open).toBeVisible()
+  await openOptional(page)
+  const first = englishFields(page).first()
+  await expect(first).toBeVisible()
   await page.locator('input[name="first"]').fill('Sample')
-  await expect(open).toBeHidden()
+  await expect(first).toBeHidden()
   await page.locator('input[name="first"]').fill('سارا')
-  await expect(open).toBeVisible()
+  await expect(first).toBeVisible()
   await context.close()
 })
 
@@ -383,19 +401,19 @@ test('BA-92: a filled English spelling is kept with the booking', async ({ brows
   // office's new-record page takes the spelling with a later task (cr-11-T114).
   const context = await browser.newContext(visitor())
   const page = await context.newPage()
-  await toDetails(page)
   const english = `Spelled${word()}`
-  await page.locator('input[name="first"]').fill('مریم')
-  await page.locator('input[name="last"]').fill('رضایی')
-  await page.getByText('افزودن نام به انگلیسی (اختیاری)').click()
-  await page.locator('input[name="first_en"]').fill('Maryam')
-  await page.locator('input[name="last_en"]').fill(english)
-  await page.locator('input[name="tel"]').fill(mobile())
-  await page.locator('input[name="child"][value="no"]').check()
-  await page.locator('input[name="reason"][value="orbit"]').check()
-  await page.locator('input[name="consent"]').check()
-  await page.locator('[data-form-region="booking"] button[type="submit"]').click()
-  await expect(page).toHaveURL(/\/booking\/done\//)
+  await untilBooked(page, async () => {
+    await toDetails(page)
+    await page.locator('input[name="first"]').fill('مریم')
+    await page.locator('input[name="last"]').fill('رضایی')
+    await openOptional(page)
+    await page.locator('input[name="first_en"]').fill('Maryam')
+    await page.locator('input[name="last_en"]').fill(english)
+    await page.locator('input[name="tel"]').fill(mobile())
+    await page.locator('input[name="child"][value="no"]').check()
+    await page.locator('input[name="reason"][value="orbit"]').check()
+    await page.locator('input[name="consent"]').check()
+  })
   handBackWebPlaces()
   expect(
     sql(`SELECT first_name_en, first_name FROM booking WHERE last_name_en = ${q(english)}`),

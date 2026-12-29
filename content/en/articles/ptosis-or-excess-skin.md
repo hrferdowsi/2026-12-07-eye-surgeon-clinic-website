@@ -11,7 +11,7 @@ related:
 
 This is general information and does not replace an examination.
 
-Many people feel, as they get older, that their eyelids have become heavy and get in the way of seeing. This feeling can have two separate causes that are often confused: a droop of the lid itself, which doctors call ptosis, and extra skin hanging over the lid. The surgery for each is different.
+Many people feel, as they get older, that their eyelids have become heavy and get in the way of seeing. There are two separate causes, and they are often confused: a droop of the lid itself, which doctors call ptosis, and extra skin hanging over the lid. The surgery for each is different.
 
 ## A drooping lid {#ptosis}
 
