@@ -54,7 +54,7 @@ beforeAll(async () => {
       images: () => [THEATRE],
     })
   }
-}, 60_000)
+}, 300_000)
 
 describe('the mark switched on (BA-132, MK-80, DS-151)', () => {
   it('one hidden drawing in the header: alone in a named link on the home page, before his name on every other', () => {

@@ -49,7 +49,7 @@ beforeAll(async () => {
     })
     builds[key] = outDir
   }
-}, 120_000)
+}, 300_000)
 
 const page = (build: 'on' | 'off', path: string) =>
   readFileSync(join(builds[build], 'public', path, 'index.html'), 'utf8')

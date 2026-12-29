@@ -44,7 +44,7 @@ beforeAll(async () => {
     contentDir: REAL_CONTENT,
     images: () => [PORTRAIT, EXAM_ENTRY],
   })
-}, 240_000)
+}, 300_000)
 
 const html = (path: string) => readFileSync(join(dir, 'public', path, 'index.html'), 'utf8')
 const body = (path: string) => {

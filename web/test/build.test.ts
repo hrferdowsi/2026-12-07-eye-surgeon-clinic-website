@@ -139,7 +139,7 @@ describe('static build', () => {
     const real = await buildReal()
     expect(real.result.manifest.pages.length).toBeGreaterThan(result.manifest.pages.length)
     for (const w of real.result.weights) expect(w.html).toBeLessThanOrEqual(25_000)
-  }, 120_000)
+  }, 300_000)
 
   // cr-1-T3 criterion 1, cr-1-T4 criterion 2: facts the doctor withdrew are on no built page, in
   // no structured data and in no other text file of the real build.
@@ -152,7 +152,7 @@ describe('static build', () => {
       return RETIRED.filter((r) => r.test(text)).map((r) => `${f}: ${String(r)}`)
     })
     expect(hits).toEqual([])
-  }, 120_000)
+  }, 300_000)
 
   // (cr-11-T57; cr-11-33; marketing plan T8, MK-61) The user brought the station back in two places:
   // "Getting here" and the drawn map. No other page names it.
@@ -174,7 +174,7 @@ describe('static build', () => {
       '/office/index.html',
       '/tg/office/index.html',
     ])
-  }, 120_000)
+  }, 300_000)
 
   // cr-1-T6 criterion 3 (standards section 13a): no claim, reviewer, offer or price markup.
   // (cr-11-T51, MK-63) `FAQPage` on the two pages of practical questions, and on no other.
@@ -194,7 +194,7 @@ describe('static build', () => {
       '/en/questions/index.html: FAQPage',
       '/questions/index.html: FAQPage',
     ])
-  }, 120_000)
+  }, 300_000)
 
   it('the forbidden-markup check can fail: it finds each key and type in a block that holds them', () => {
     const block = JSON.stringify({

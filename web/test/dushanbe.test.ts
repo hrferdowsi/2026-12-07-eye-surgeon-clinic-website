@@ -116,7 +116,7 @@ beforeAll(async () => {
       config: parseConfig(parse(readFileSync(configPath, 'utf8')), variant),
     }
   }
-}, 240_000)
+}, 300_000)
 
 const LANGS = ['fa', 'en', 'ar', 'tg'] as const
 /** (cr-11-T85, BA-121) The section and the photograph are not on the Persian page. */

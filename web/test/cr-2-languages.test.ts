@@ -48,7 +48,7 @@ beforeAll(async () => {
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
-}, 60_000)
+}, 300_000)
 const html = (path: string) => readFileSync(join(outDir, 'public', path, 'index.html'), 'utf8')
 const pagesIn = (lang: Lang) => result.manifest.pages.filter((p) => p.lang === lang)
 

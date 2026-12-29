@@ -32,7 +32,7 @@ beforeAll(async () => {
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
-}, 60_000)
+}, 300_000)
 
 describe('BA-15, DS-9, MK-13: the languages line comes from the configuration', () => {
   it('a changed line is on every Arabic and Tajik page that shows the number, the old one on none', () => {

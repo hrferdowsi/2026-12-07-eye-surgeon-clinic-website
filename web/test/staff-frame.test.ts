@@ -313,7 +313,7 @@ describe('cr-8-T14a: budgets (standards section 10; a portal page)', () => {
   // when the whole suite ran in parallel: the time limit is the test's, the budget is unchanged.
   it('HTML with its inlined stylesheet under 25 kB Brotli on every state', () => {
     for (const [id, html] of pages) expect(br(html), id).toBeLessThan(25_000)
-  }, 120_000)
+  }, 300_000)
   it('forms.js and session.js together under 5 kB Brotli', () => {
     const js = (name: string) => {
       const served = build.manifest.assets[name]

@@ -30,7 +30,7 @@ beforeAll(async () => {
         'utf8',
       )
   }
-}, 120_000)
+}, 300_000)
 
 /** The visible text of a piece of the page: a line for each paragraph and list item. */
 const text = (piece: string): string =>

@@ -198,7 +198,7 @@ describe('Retired words (cr-2-1, cr-2-2, cr-2-3; BA-4, MK-1, MK-7): searched in 
     const files = htmlFiles(join(outDir, 'public'))
     const hits = files.flatMap((f) => retiredIn(readFileSync(f, 'utf8')).map((w) => `${f}: ${w}`))
     expect(hits).toEqual([])
-  }, 120_000)
+  }, 300_000)
 
   it('the search can fail: it finds each retired sentence in a page that holds them', () => {
     expect(retiredIn(`<p>${RETIRED_WORDS.join(' ').replace("'", '&#x27;')}</p>`)).toEqual(

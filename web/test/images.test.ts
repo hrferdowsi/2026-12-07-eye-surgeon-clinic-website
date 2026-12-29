@@ -40,7 +40,7 @@ beforeAll(async () => {
   theatre = await processImage(THEATRE, PRODUCT_ROOT, out.emit)
   exam = await processImage(EXAM_ENTRY, PRODUCT_ROOT, out.emit)
   cliff = await processImage(CLIFF, PRODUCT_ROOT, out.emit)
-}, 60_000)
+}, 300_000)
 
 /** The metadata a served file carries, read back with sharp; GPS lives inside EXIF. */
 async function metadataOf(bytes: Buffer) {

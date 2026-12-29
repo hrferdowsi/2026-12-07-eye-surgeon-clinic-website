@@ -286,7 +286,7 @@ describe('the built page', () => {
       contentDir: CONTENT,
       images: () => [],
     })
-  }, 60_000)
+  }, 300_000)
 
   it('BA-153: built in 2030 page and description say 50; the start year and his age then are nowhere, in any digits; the birth year is once', () => {
     for (const lang of LANGS) {

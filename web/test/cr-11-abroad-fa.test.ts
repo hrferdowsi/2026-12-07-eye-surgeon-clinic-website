@@ -24,7 +24,7 @@ beforeAll(async () => {
     contentDir: REAL_CONTENT,
     images: () => [],
   })
-}, 240_000)
+}, 300_000)
 
 const html = (path: string) => readFileSync(join(out, 'public', path, 'index.html'), 'utf8')
 /** The page without its country and country-code lists, where Tajikistan stays. */

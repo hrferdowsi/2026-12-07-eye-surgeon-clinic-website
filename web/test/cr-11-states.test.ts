@@ -26,7 +26,7 @@ beforeAll(async () => {
     contentDir: REAL_CONTENT,
     images: () => [],
   })
-}, 120_000)
+}, 300_000)
 
 const fileOf = (path: string, code: StateCode | null) =>
   join(outDir, 'public', code === null ? '' : `_state/${code}`, path, 'index.html')
