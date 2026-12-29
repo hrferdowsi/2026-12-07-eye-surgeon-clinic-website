@@ -384,20 +384,22 @@ test('criterion 7: the office closes a time a patient has open on the booking pa
   browser,
 }) => {
   const patient = await newVisitor(browser)
-  const slot = await chooseTime(patient.page, 'fa')
-  const who = person()
-  await fillBooking(patient.page, who)
-  const [date = '', time = ''] = slot.split('T')
-
   const desk = await newVisitor(browser)
   await uiSignIn(desk.page, SEEDED.assistant, SEED_PASSWORD, '/en')
+  const who = person()
+  let slot = ''
   try {
-    await desk.page.goto(`/en/staff/day/${date}/`)
-    const row = desk.page.locator('li', {
-      has: desk.page.getByText(time, { exact: true }),
-    })
-    await row.getByRole('button', { name: 'Close this time' }).first().click()
-    await expect(row.getByRole('button', { name: 'Close this time' })).toHaveCount(0)
+    // The free times are one list for every spec: if another has booked the chosen one before
+    // the office closes it, it has no such button, and the patient chooses again.
+    await expect(async () => {
+      slot = await chooseTime(patient.page, 'fa')
+      await fillBooking(patient.page, who)
+      const [date = '', time = ''] = slot.split('T')
+      await desk.page.goto(`/en/staff/day/${date}/`)
+      const row = desk.page.locator('li', { has: desk.page.getByText(time, { exact: true }) })
+      await row.getByRole('button', { name: 'Close this time' }).first().click({ timeout: 5000 })
+      await expect(row.getByRole('button', { name: 'Close this time' })).toHaveCount(0)
+    }).toPass({ timeout: 90_000 })
 
     await sendBooking(patient.page)
     await expect(patient.page.locator('[data-focus="taken"]')).toBeFocused()
