@@ -111,10 +111,13 @@ test('BA-109, WCAG 2.1.1: the messages scroll by keyboard, and from a row the ne
   await page.goto(`${gallery('en', 'staff-thread-long')}#last`)
   const body = page.locator('.thread__body')
   const top = () => body.evaluate((el) => el.scrollTop)
-  await body.focus()
-  const before = await top()
-  await page.keyboard.press('PageUp')
-  await expect.poll(top).toBeLessThan(before)
+  // The list is drawn in reverse: it rests at 0, the newest message, and scrolls below it. The
+  // browser's own jump to #last can take the focus back just after the load, so try again.
+  await expect(async () => {
+    await body.focus()
+    await page.keyboard.press('PageUp')
+    await expect.poll(top, { timeout: 500 }).toBeLessThan(0)
+  }).toPass()
   await page.goto('about:blank')
   await page.goto(`${gallery('en', 'staff-thread-long')}#last`)
   await page.keyboard.press('Tab')
