@@ -31,7 +31,11 @@ for (const lang of LANGS)
     test(`cr-11-T47, standards 13h: the page checks pass on ${id} (${lang})`, async ({
       browser,
     }) => {
-      expect(await checkPage(browser, gallery(lang, id))).toEqual([])
+      // DS-118: on a phone the open conversation's own heading is the screen's; the page's heading
+      // stays for screen readers.
+      expect(
+        await checkPage(browser, gallery(lang, id), { hiddenByDesign: '.msgs-h1, .msgs-h1 *' }),
+      ).toEqual([])
     })
 
 for (const javaScriptEnabled of [true, false])

@@ -140,7 +140,7 @@ for (const lang of LANGS) {
     page,
   }) => {
     for (const width of [360, 1280])
-      for (const id of ['admin-new-user', 'admin-merge', 'record-new', 'link', 'staff-thread']) {
+      for (const id of ['admin-new-user', 'admin-merge', 'record-new', 'link']) {
         await page.setViewportSize({ width, height: 800 })
         const res = await page.goto(gallery(lang, id))
         expect(res?.status(), id).toBe(200)
