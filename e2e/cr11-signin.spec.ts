@@ -1,7 +1,6 @@
 // cr-11-T41: the one password rule (BA-103), the agreement (BA-110), the sign-in page and the
 // remembered patient number (BA-112, BA-151 without the script), on the Worker.
-// Not covered: BA-103's refusal of a password from the shipped common list. The list is empty until
-// the user provides one (cr-11-T22), so `password` is still accepted.
+// Of the shipped common list only `password` is tried, the one entry BA-103 names.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
@@ -64,6 +63,7 @@ const SAID = {
   long: 'more than 128 characters',
   space: 'space',
   plain: 'plain run',
+  common: 'Many people use this password',
   own: 'your patient number, email or name',
 }
 
@@ -96,6 +96,7 @@ for (const role of ROLES) {
 
     await refused('kite-9f', SAID.short)
     await refused('kmtrvz-'.repeat(20).slice(0, 129), SAID.long)
+    await refused('password', SAID.common)
     await refused('12345678', SAID.plain)
     await refused('aaaaaaaa', SAID.plain)
     await refused('kite 9fzq', SAID.space)
