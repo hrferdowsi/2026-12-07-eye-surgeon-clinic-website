@@ -52,16 +52,64 @@ export function countedBytes(contentType, body) {
   return brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } }).length
 }
 
+// (cr-11-T135) Which face a device without the desktop fonts draws Arabic letters with is not
+// known. Verdana, which stands for its Latin and Cyrillic face, has none, and a Mac then falls back
+// to a narrow face of its own, so faults the runner found did not show there. So on a Mac the
+// Arabic letters are drawn by a stand-in at several widths in turn (size-adjust). Latin and
+// Cyrillic keep one width: Verdana is already a wide face. Elsewhere the stand-in's local() faces
+// do not exist and the machine's own fonts are drawn, so one width is measured.
+//
+// A shift at a `judged` width fails the run. At the others it is printed only: 85 to 135 % is the
+// range looked at, and its ends move pages that the runner's own fonts do not.
+export const DEVICE_SIZES = { judged: [100, 105, 115, 125], shown: [85, 95, 135] }
+const DEVICE = '"perf device"'
+const ARABIC = 'U+0600-06FF,U+0750-077F,U+200C-200F,U+FB50-FDFF,U+FE70-FEFF'
+
+/** The stand-in's @font-face rules: the later rule wins for the Arabic letters. */
+export function deviceFaces(size) {
+  const face = (names, weight, more = '') =>
+    `@font-face{font-family:${DEVICE};src:${names.map((n) => `local("${n}")`).join(',')};` +
+    `font-weight:${weight}${more}}`
+  const arabic = `;size-adjust:${size}%;unicode-range:${ARABIC}`
+  return [
+    face(['Verdana'], '100 549'),
+    face(['Verdana Bold', 'Verdana-Bold'], '550 900'),
+    face(['Geeza Pro', 'GeezaPro'], '100 549', arabic),
+    face(['Geeza Pro Bold', 'GeezaPro-Bold'], '550 900', arabic),
+  ].join('')
+}
+
+/** The widths one page is measured at, each with whether it is judged. Only Persian and Arabic
+ *  pages change with them, and at 1280 px one is enough: a desktop without the desktop faces is
+ *  rare. */
+export function deviceWidths(lang, phone, platform) {
+  if (!phone || platform !== 'darwin' || (lang !== 'fa' && lang !== 'ar'))
+    return [{ size: 100, judged: true }]
+  return [
+    ...DEVICE_SIZES.judged.map((size) => ({ size, judged: true })),
+    ...DEVICE_SIZES.shown.map((size) => ({ size, judged: false })),
+  ]
+}
+
 // Faces that macOS and Windows have and Android and Linux do not: named by the fallback
 // @font-face rules (`local()`) and at the end of the font stacks.
 const DESKTOP_LOCAL =
   /local\(\s*["']?(Geeza ?Pro[^"')]*|Tahoma[^"')]*|Helvetica ?Neue[^"')]*|Arial[^"')]*|Segoe[^"')]*)["']?\s*\)/g
 const DESKTOP_STACK =
-  /(?<=[:,]\s*)(system-ui|-apple-system|["']Segoe UI["']|Helvetica|Arial|Tahoma)(?=\s*[,;}!])/g
+  /(?<=[:,]\s*)(system-ui|-apple-system|["']Segoe UI["']|["']?Geeza ?Pro["']?|["']Noto Sans Arabic["']|Helvetica|Arial|Tahoma)(?=\s*[,;}!])/g
 
-/** The CSS as a device without those faces reads it, Verdana standing for what it has instead. */
-export const withoutDesktopFonts = (css) =>
-  css.replace(DESKTOP_LOCAL, 'local("no-such-face")').replace(DESKTOP_STACK, 'Verdana')
+/** The CSS as a device without those faces reads it, the stand-in at `size` per cent where the
+ *  stacks name one of them. */
+export const withoutDesktopFonts = (css, size = 100) =>
+  css.replace(DESKTOP_LOCAL, 'local("no-such-face")').replace(DESKTOP_STACK, DEVICE) +
+  deviceFaces(size)
+
+/** The same for a page: only what stands in its <style> elements is changed. */
+export const pageWithoutDesktopFonts = (html, size) =>
+  html.replace(
+    /(<style[^>]*>)([\s\S]*?)(<\/style>)/g,
+    (_, open, css, close) => open + withoutDesktopFonts(css, size) + close,
+  )
 
 /** The sums of one page load from its responses: `{ kind, bytes }`. */
 export function sums(responses) {
@@ -180,6 +228,9 @@ export function largestContentPages(publicDir, lang) {
   return Object.fromEntries(Object.entries(found).map(([kind, f]) => [kind, f.path]))
 }
 
+/** A country whose visitors get each language at `/` (config/site.yaml, first_language). */
+export const COUNTRIES = { fa: 'IR', en: 'US', ar: 'IQ', tg: 'TJ' }
+
 /** Every page measured, apart from the confirmations (their addresses are made by sending a
  *  form). `name` with the language is the row's key, the same on `main`. `slow`: also on slow 3G,
  *  the seven pages of architecture section 8. `who`: signed in as whom. */
@@ -195,7 +246,8 @@ export function pageList(publicDir) {
       ...more,
     })
   for (const lang of LANGS) {
-    add('home', 'home', lang, '/', { slow: true })
+    // The Persian home's own address is /fa/; `/` answers with a home by the visitor's country.
+    add('home', 'home', lang, lang === 'fa' ? '/fa/' : '/', { slow: true })
     for (const [kind, path] of Object.entries(largestContentPages(publicDir, lang)))
       pages.push({
         type: 'content',
@@ -212,6 +264,9 @@ export function pageList(publicDir) {
     add('booking', 'booking', lang, '/booking/', { slow: true, holds: BOOKING_HOLDS })
     add('form', 'check', lang, '/check/')
   }
+  // (cr-11-T135) `/` itself, as each language's country gets it.
+  for (const [lang, country] of Object.entries(COUNTRIES))
+    pages.push({ type: 'home', name: 'home at /', lang, path: '/', key: `root ${lang}`, country })
   for (const lang of ['fa', 'en']) {
     add('booking', 'booking-routine', lang, '/booking/routine/', { holds: BOOKING_HOLDS })
     add('form', 'request', lang, '/request/', { slow: true })

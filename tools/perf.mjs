@@ -22,7 +22,7 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { parse, stringify } from 'yaml'
 import { request } from 'node:http'
 import { launch } from 'chrome-launcher'
@@ -30,6 +30,8 @@ import lighthouse from 'lighthouse'
 import { chromium } from 'playwright'
 import { writeConfig } from '@clinic/shared/fixtures'
 import { PHONE_3X } from './perf-budgets.mjs'
+import { buildCost, printBuildCost } from './perf-build.mjs'
+import { builtPages, judgeBuilt } from './perf-states.mjs'
 import { measureTypes, printTypes } from './perf-types.mjs'
 import { startWorker } from './worker-server.mjs'
 
@@ -58,6 +60,7 @@ const phone3x = {
   settleMs: 1500,
 }
 const failures = []
+const MAIN_FIGURES = new URL('./perf-main.json', import.meta.url)
 const option = (name) =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3)
 const only = option('only')
@@ -90,6 +93,31 @@ function build(env) {
     })
     if (built.status !== 0) throw new Error('perf: a build failed')
   }
+}
+
+/** The same build as `build`, timed and profiled (tools/perf-build.mjs). Returns its seconds. */
+function profiledBuild(env) {
+  const profile = join(scratch, 'profile')
+  const run = (args, stdio) => {
+    const done = spawnSync(args[0], args.slice(1), {
+      env: { ...process.env, OUT_DIR: 'out', ...env },
+      stdio,
+    })
+    if (done.status !== 0) throw new Error('perf: a build failed')
+  }
+  const quiet = ['ignore', 'ignore', 'inherit']
+  run(['npx', '--no-install', 'tsc', '-b', 'web/tsconfig.build.json'], quiet)
+  const started = performance.now()
+  run([process.execPath, '--cpu-prof', `--cpu-prof-dir=${profile}`, 'web/dist/build/cli.js'], quiet)
+  const seconds = (performance.now() - started) / 1000
+  run([process.execPath, 'tools/assetsignore.mjs'], quiet)
+  const file = readdirSync(profile).find((name) => name.endsWith('.cpuprofile'))
+  const pages = builtPages(join('out', 'public'))
+  printBuildCost(buildCost(JSON.parse(readFileSync(join(profile, file), 'utf8'))), {
+    pages: pages.length,
+    statePages: pages.filter((p) => p.state !== null).length,
+  })
+  return seconds
 }
 
 /** The first load of one page at 360 px: all bytes, the font bytes, and the origins asked. */
@@ -167,8 +195,11 @@ async function firstLoadOf(base, path, { width = 360, height = 640, locale, phon
 const scratch = mkdtempSync(join(tmpdir(), 'clinic-perf-'))
 
 async function types() {
-  build({ SITE_CONFIG: writeConfig(scratch, 'filled') })
-  const result = await measureTypes()
+  const seconds = profiledBuild({ SITE_CONFIG: writeConfig(scratch, 'filled') })
+  const main = JSON.parse(readFileSync(MAIN_FIGURES, 'utf8'))
+  const built = judgeBuilt(join('out', 'public'), { before: main.beforeStates, seconds })
+  const result = await measureTypes(built.picks)
+  result.failures.push(...built.failures)
   printTypes(result)
   if (baselineFile) {
     const rows = Object.fromEntries(
@@ -181,7 +212,8 @@ async function types() {
       result.slow.map(({ key, fcpMs, lcpMs }) => [key, { fcpMs, lcpMs }]),
     )
     const source = option('label') ?? 'no label given'
-    writeFileSync(baselineFile, `${JSON.stringify({ source, rows, slow }, null, 2)}\n`)
+    const figures = { source, beforeStates: main.beforeStates, rows, slow }
+    writeFileSync(baselineFile, `${JSON.stringify(figures, null, 2)}\n`)
     console.log(`perf: ${result.failures.length} things over or not measured (not failed here):`)
     for (const f of result.failures) console.log(`  ${f}`)
   } else failures.push(...result.failures)

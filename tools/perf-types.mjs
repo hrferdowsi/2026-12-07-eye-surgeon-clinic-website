@@ -1,9 +1,11 @@
-// (cr-11-T30) Measures every page type of standards 13h on the Worker (wrangler dev --local, a
+// (cr-11-T30, T135) Measures every page type of standards 13h on the Worker (wrangler dev --local, a
 // scratch D1 with the portal's test records, a password and key made for this run). Three passes:
 //   1. 360 px, 4x CPU, 1.6 Mbit/s and 150 ms: bytes, largest paint, layout shift;
 //   2. slow 3G (400 kbit/s, 2 s), the seven pages of architecture section 8: first paint in 5 s;
 //   3. layout shift with the fonts late, at 360 and 1280 px, in every language: with this
-//      machine's fonts, and as on a device with none of the fonts the CSS fallbacks are sized for.
+//      machine's fonts, and as on a device with none of the fonts the CSS fallbacks are sized for,
+//      on a Mac, for Persian and Arabic at 360 px, with the Arabic letters at several widths.
+// The pages of the switched-off states are measured from a copy of out/public/_state/.
 // Nothing beyond localhost is contacted.
 /* global window, document -- the functions handed to the page run there */
 import { spawnSync } from 'node:child_process'
@@ -17,13 +19,16 @@ import {
   LANGS,
   TIMES,
   countedBytes,
+  deviceWidths,
   failuresOf,
   pageList,
+  pageWithoutDesktopFonts,
   prefix,
   sums,
   table,
   withoutDesktopFonts,
 } from './perf-budgets.mjs'
+import { copyStatePages, stateRows } from './perf-states.mjs'
 import { startWorker } from './worker-server.mjs'
 
 const PRODUCT = fileURLToPath(new URL('../', import.meta.url))
@@ -39,6 +44,8 @@ const LOCALES = { fa: 'fa-IR', en: 'en-US', ar: 'ar', tg: 'tg-TJ' }
 const PHONE = { width: 360, height: 640 }
 const WIDE = { width: 1280, height: 800 }
 const FONT_LATE_MS = 600
+/** The header the Worker reads the country from here, in place of request.cf (Q18). */
+const COUNTRY_HEADER = 'x-test-country'
 const OBSERVE = () => {
   const seen = { cls: 0, lcp: 0, fcp: 0 }
   window.__perf = seen
@@ -57,12 +64,13 @@ const OBSERVE = () => {
 }
 
 /** A new browser context: an empty cache, no service worker. */
-async function open(browser, { viewport = PHONE, session, locale = 'fa-IR' } = {}) {
+async function open(browser, { viewport = PHONE, session, locale = 'fa-IR', country } = {}) {
   const context = await browser.newContext({
     viewport,
     // `/` answers by the browser's languages (D56), so each page is asked for in its own.
     locale,
     serviceWorkers: 'block',
+    ...(country && { extraHTTPHeaders: { [COUNTRY_HEADER]: country } }),
     ...(session && { storageState: session }),
   })
   const page = await context.newPage()
@@ -71,8 +79,8 @@ async function open(browser, { viewport = PHONE, session, locale = 'fa-IR' } = {
 }
 
 /** One load at 360 px with 4x CPU on a slowed network. */
-async function loaded(browser, url, network, { session, locale, holds = [] } = {}) {
-  const { context, page } = await open(browser, { session, locale })
+async function loaded(browser, url, network, { session, locale, country, holds = [] } = {}) {
+  const { context, page } = await open(browser, { session, locale, country })
   const cdp = await context.newCDPSession(page)
   await cdp.send('Network.enable')
   await cdp.send('Network.emulateNetworkConditions', {
@@ -104,8 +112,10 @@ async function loaded(browser, url, network, { session, locale, holds = [] } = {
   }
   const responses = (await Promise.all(bodies)).filter(Boolean)
   const path = new URL(page.url()).pathname
+  const lang = await page.getAttribute('html', 'lang')
   await context.close()
   return {
+    htmlLang: lang,
     ...sums(responses),
     lcpMs: seen.lcp,
     fcpMs: seen.fcp,
@@ -117,13 +127,12 @@ async function loaded(browser, url, network, { session, locale, holds = [] } = {
 }
 
 /** The layout shift of one page when its fonts arrive late. */
-async function lateShift(browser, url, viewport, profile, { session, locale }) {
-  const { context, page } = await open(browser, { viewport, session, locale })
+async function lateShift(browser, url, viewport, size, { session, locale, country }) {
+  const { context, page } = await open(browser, { viewport, session, locale, country })
   await page.route('**/*', async (route) => {
     const type = route.request().resourceType()
     if (type === 'font') await new Promise((r) => setTimeout(r, FONT_LATE_MS))
-    if (profile !== 'no desktop fonts' || !['document', 'stylesheet'].includes(type))
-      return route.continue()
+    if (size === null || !['document', 'stylesheet'].includes(type)) return route.continue()
     const response = await route.fetch({ maxRedirects: 0 })
     if (response.status() !== 200) return route.fulfill({ response })
     const headers = response.headers()
@@ -133,9 +142,7 @@ async function lateShift(browser, url, viewport, profile, { session, locale }) {
     delete headers['content-length']
     const text = await response.text()
     const body =
-      type === 'stylesheet'
-        ? withoutDesktopFonts(text)
-        : text.replace(/<style[^>]*>[\s\S]*?<\/style>/g, withoutDesktopFonts)
+      type === 'stylesheet' ? withoutDesktopFonts(text, size) : pageWithoutDesktopFonts(text, size)
     return route.fulfill({ status: 200, headers, body })
   })
   await page.goto(url, { waitUntil: 'load' })
@@ -245,7 +252,11 @@ async function worker() {
   )
   if (compiled.status !== 0) throw new Error('perf: the Worker did not compile for the seed')
   const server = await startWorker({
-    vars: [`FAKE_NOW:${FAKE_NOW}`, `STAFF_PASSWORD_KEY:${key}`],
+    vars: [
+      `FAKE_NOW:${FAKE_NOW}`,
+      `STAFF_PASSWORD_KEY:${key}`,
+      `DEV_COUNTRY_HEADER:${COUNTRY_HEADER}`,
+    ],
     prepare: (persist) => {
       const seeded = spawnSync(
         process.execPath,
@@ -274,8 +285,11 @@ async function inParallel(items, job, width = 4) {
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
-/** Measures what is in out/ now. Returns the rows, the slow-3G rows and the failures. */
-export async function measureTypes(log = console.log) {
+/** Measures what is in out/ now, `picks` being one built page of each state. Returns the rows,
+ *  the slow-3G rows and the failures. */
+export async function measureTypes(picks = [], log = console.log) {
+  // Before the Worker starts: it reads the list of files then.
+  const removeCopy = copyStatePages(join(PRODUCT, 'out', 'public'))
   const server = await worker()
   const browser = await chromium.launch()
   const failures = []
@@ -288,6 +302,7 @@ export async function measureTypes(log = console.log) {
     }
     const all = [
       ...pageList(join(PRODUCT, 'out', 'public')),
+      ...stateRows(picks),
       ...(await confirmations(browser, base)),
     ]
     const rows = []
@@ -296,11 +311,20 @@ export async function measureTypes(log = console.log) {
         failures.push(`${p.key}: not measured, the form did not reach its page: ${p.broken}`)
         continue
       }
-      const options = { session: sessions[p.who], holds: p.holds, locale: LOCALES[p.lang] }
+      const options = {
+        session: sessions[p.who],
+        holds: p.holds,
+        locale: LOCALES[p.lang],
+        country: p.country,
+      }
       let m = await loaded(browser, base + p.path, NETWORKS.fast, options)
       // A redirect (to sign-in, or away from a page that does not exist) is not this page.
       if (m.status !== 200 || m.path !== p.path) {
         failures.push(`${p.key} ${p.path}: answers ${String(m.status)} at ${m.path}`)
+        continue
+      }
+      if (m.htmlLang !== p.lang) {
+        failures.push(`${p.key} ${p.path}: the page is in ${m.htmlLang}, not ${p.lang}`)
         continue
       }
       // One slow run on a busy machine does not fail a build: the median of three does.
@@ -328,29 +352,46 @@ export async function measureTypes(log = console.log) {
     const shifts = []
     for (const row of rows)
       for (const viewport of [PHONE, WIDE])
-        for (const profile of ['this machine', 'no desktop fonts'])
-          shifts.push({ row, viewport, profile })
+        // null: this machine's own fonts.
+        for (const width of [
+          { size: null, judged: true },
+          ...deviceWidths(row.lang, viewport === PHONE, process.platform),
+        ])
+          shifts.push({ row, viewport, ...width })
+    const started = Date.now()
     await inParallel(shifts, async (s) => {
-      s.cls = await lateShift(browser, base + s.row.path, s.viewport, s.profile, {
+      s.cls = await lateShift(browser, base + s.row.path, s.viewport, s.size, {
         session: sessions[s.row.who],
         locale: LOCALES[s.row.lang],
+        country: s.row.country,
       })
     })
+    log(
+      `Layout shift with late fonts: ${shifts.length} loads in ${Math.round((Date.now() - started) / 1000)} s.`,
+    )
     const moved = []
+    const shown = []
     for (const s of shifts) {
-      const at = `${s.viewport.width} px, fonts late, ${s.profile}`
-      if (s.cls > TIMES.cls) moved.push(`${s.row.key} at ${at}: ${s.cls.toFixed(3)}`)
-      if (s.cls > s.row.shift) Object.assign(s.row, { shift: s.cls, shiftAt: at })
+      const profile = s.size === null ? 'this machine' : `no desktop fonts ${s.size}%`
+      const at = `${s.viewport.width} px, fonts late, ${profile}`
+      if (s.cls > TIMES.cls)
+        (s.judged ? moved : shown).push(`${s.row.key} at ${at}: ${s.cls.toFixed(3)}`)
+      if (s.judged && s.cls > s.row.shift) Object.assign(s.row, { shift: s.cls, shiftAt: at })
     }
     if (moved.length > 0) {
       log(`Layout shift over ${TIMES.cls}, every case:`)
       for (const line of moved) log(`  ${line}`)
+    }
+    if (shown.length > 0) {
+      log(`Also over ${TIMES.cls}, at widths of the stand-in that are not judged:`)
+      for (const line of shown) log(`  ${line}`)
     }
     for (const row of rows) for (const why of failuresOf(row)) failures.push(`${row.key}: ${why}`)
     return { rows, slow, failures }
   } finally {
     await browser.close()
     await server.stop()
+    removeCopy()
   }
 }
 
