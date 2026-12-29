@@ -1008,6 +1008,14 @@ html:has(.menu[open]) {
 .dush__ask a {
   font-weight: 700;
 }
+/* (cr-11-T123) While the abroad form is off its link stands inside a sentence, so it breaks with it. */
+.ways > .ways__line > a {
+  display: inline;
+}
+/* The warning takes the focus as the page opens: its ring stays clear of the heading. */
+.refused {
+  margin-block-start: 16px;
+}
 .dush__ask bdi,
 .refused bdi {
   display: inline-block;

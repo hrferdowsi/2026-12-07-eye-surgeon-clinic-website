@@ -1,8 +1,9 @@
 // (cr-11-T122; DS-190, DS-192) The pages of the switched-off states in a browser: no violation, the
 // number whole on one line, nothing past the edge, the call as the main button.
 import { paths } from '@clinic/shared'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { baseUrl } from './support/env.js'
+import { lost } from './support/lost.js'
 import { axe, settle, type Problems } from './support/page-check.js'
 
 const CODES = {
@@ -78,31 +79,6 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
 // (cr-11-T148; BA-159, MK-101, DS-190) The form for patients abroad off: its page, the home and an
 // area page in each language, with the script and without it.
 const ABROAD = { fa: ['a', 'bca'], en: ['a', 'bca'], ar: ['a', 'ba'], tg: ['a', 'ba'] } as const
-/** What a reader would lose: sideways scroll, a part past the edge, a number on two lines. */
-const lost = (page: Page) =>
-  page.evaluate(() => {
-    const lines = (e: Element) => {
-      const range = document.createRange()
-      range.selectNodeContents(e)
-      return new Set([...range.getClientRects()].map((r) => Math.round(r.bottom))).size
-    }
-    const shown = (sel: string) =>
-      [...document.querySelectorAll<HTMLElement>(sel)].filter((e) => e.checkVisibility())
-    return {
-      over: document.documentElement.scrollWidth - innerWidth,
-      out: shown('main :is(h1, h2, p, a, bdi, .btn, .notice), footer :is(p, a, li)')
-        .filter((e) => !e.closest('.trap') && !e.matches('.vh, .vh *'))
-        .filter((e) => {
-          const r = e.getBoundingClientRect()
-          return r.width > 0 && (r.left < -1 || r.right > innerWidth + 1)
-        })
-        .map((e) => e.outerHTML.slice(0, 80)),
-      split: shown('main a[href^="tel:"] bdi')
-        .filter((e) => lines(e) > 1)
-        .map((e) => e.textContent),
-    }
-  })
-
 for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
   for (const script of [true, false])
     test(`BA-159 ${lang}, script ${script ? 'on' : 'off'}: the abroad page, the home and an area page with the form off at 320, 360 and 1280 px`, async ({

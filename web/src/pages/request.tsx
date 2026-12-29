@@ -258,7 +258,7 @@ export function RequestFormPage({
             </span>{' '}
           </>
         ) : null}
-        <span>
+        <span className={after === '' ? undefined : 'ways__line'}>
           {before}
           <a href={paths.abroad(lang)}>{link}</a>
           {after}
