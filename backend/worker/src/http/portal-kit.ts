@@ -121,6 +121,8 @@ const NOTICES: readonly (PortalNotice | AnyCr11Notice)[] = [
   'opening_removed',
   'erase_asked',
   'erased',
+  'visit_unlinked',
+  'visit_relinked',
 ]
 
 /** The chrome of a portal page (DS-53). On a GET it takes the session's one-shot notice (P12).

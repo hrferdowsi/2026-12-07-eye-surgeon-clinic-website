@@ -4,6 +4,7 @@
 // `erase` mark of /{plang}/staff/admin-requests/). The batch itself is erase.test.ts. Test data
 // only: names marked Sample, example.com emails, 0912 000 00xx phones.
 import type {
+  AdminAuditVM,
   AdminEraseVM,
   AdminSealedRecordVM,
   AdminSealedVM,
@@ -22,10 +23,10 @@ const PHONE = '+989120000041'
 const DAY = 86_400
 const NUMBER = '3800001'
 
-const model = <T>(calls: Rendered[], name: string): T => {
+const model = (calls: Rendered[], name: string): unknown => {
   const found = calls.filter((c) => c.name === name).at(-1)
   if (found === undefined) throw new Error(`nothing rendered with ${name}`)
-  return found.vm as T
+  return found.vm
 }
 
 const insert = async (t: TestWorker, sql: string, ...values: (string | number | null)[]) => {
@@ -100,7 +101,7 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
   it('BA-104: shows what goes and what stays, the visit it cancels, the login, and the unlinked rows with the same phone', async () => {
     const { admin, person, patient, upcoming, relative } = await seed()
     expect((await admin.get(erasePath(patient))).statusCode).toBe(200)
-    const view = model<AdminEraseVM>(admin.calls, 'admin.erase')
+    const view = model(admin.calls, 'admin.erase') as AdminEraseVM
     expect(view).toMatchObject({
       patient: { id: patient, number: NUMBER },
       scope: 'sealed',
@@ -132,7 +133,9 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
         also: `booking:${String(relative)}`,
       })
       expect(answer.statusCode, field).toBe(422)
-      expect(model<AdminEraseVM>(admin.calls, 'admin.erase').form.errors).toEqual([{ field, code }])
+      expect((model(admin.calls, 'admin.erase') as AdminEraseVM).form.errors).toEqual([
+        { field, code },
+      ])
     }
     // A row the page did not list.
     const other = await admin.post(erasePath(patient), { ...FULL, also: 'booking:999999' })
@@ -152,13 +155,11 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
     expect(done.headers.location).toBe('/staff/admin/')
     expect(await marked(admin, patient)).toEqual({ deleted_at: NOW, sealed_at: NOW })
     await admin.get('/staff/admin/')
-    expect(model<{ chrome: { notice: string } }>(admin.calls, 'admin.home').chrome.notice).toBe(
-      'erased',
-    )
+    expect(model(admin.calls, 'admin.home')).toMatchObject({ chrome: { notice: 'erased' } })
 
     const again = await admin.post(erasePath(patient), FULL)
     expect(again.statusCode).toBe(409)
-    expect(model<AdminEraseVM>(admin.calls, 'admin.erase')).toMatchObject({
+    expect(model(admin.calls, 'admin.erase') as AdminEraseVM).toMatchObject({
       patient: { number: NUMBER, first: '', last: '' },
       form: { problem: 'already' },
     })
@@ -166,10 +167,7 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
     expect((await admin.get(`/staff/patients/${String(patient)}/details/`)).statusCode).toBe(404)
 
     await admin.get('/staff/admin/audit/')
-    const lines = model<{ rows: { action: string; fields: string[] }[] }>(
-      admin.calls,
-      'admin.audit',
-    )
+    const lines = model(admin.calls, 'admin.audit') as AdminAuditVM
     expect(lines.rows.filter((l) => l.action === 'patient_erase').map((l) => l.fields)).toEqual([
       ['asked_by=desk'],
     ])
@@ -183,7 +181,7 @@ describe('cr-11-T45: sealed records (R103, BA-104)', () => {
     expect((await admin.post(erasePath(patient), FULL)).statusCode).toBe(303)
 
     expect((await admin.get('/staff/admin/sealed/')).statusCode).toBe(200)
-    expect(model<AdminSealedVM>(admin.calls, 'admin.sealed')).toMatchObject({
+    expect(model(admin.calls, 'admin.sealed') as AdminSealedVM).toMatchObject({
       page: 1,
       pages: 1,
       rows: [{ id: patient, number: NUMBER, first: 'Sample', last: 'Erase' }],
@@ -195,7 +193,7 @@ describe('cr-11-T45: sealed records (R103, BA-104)', () => {
       expect((await admin.get(sealedPath(patient))).statusCode).toBe(200)
       expect(await linesOf(admin, 'sealed_open')).toBe(n)
     }
-    const view = model<AdminSealedRecordVM>(admin.calls, 'admin.sealedRecord')
+    const view = model(admin.calls, 'admin.sealedRecord') as AdminSealedRecordVM
     expect(view).toMatchObject({
       person: { id: patient, number: NUMBER },
       mayDelete: false,
@@ -225,7 +223,7 @@ describe('cr-11-T45: sealed records (R103, BA-104)', () => {
     const later = await portalAs(d1(), 'admin', on)
     const refused = await later.post(sealedPath(patient), { patient_no: '3800002' })
     expect(refused.statusCode).toBe(422)
-    expect(model<AdminSealedRecordVM>(later.calls, 'admin.sealedRecord').form.errors).toEqual([
+    expect((model(later.calls, 'admin.sealedRecord') as AdminSealedRecordVM).form.errors).toEqual([
       { field: 'sure', code: 'required' },
       { field: 'patient_no', code: 'invalid' },
     ])
@@ -246,13 +244,13 @@ describe('cr-11-T45: the requests that ask for a deletion (R103, R81)', () => {
     expect((await person.post('/portal/erase/', {})).statusCode).toBe(422)
     expect(await requests(admin)).toEqual([])
     await person.get('/portal/details/')
-    expect(model<PortalDetailsVM>(person.calls, 'portal.details').eraseWaiting).toBe(false)
+    expect((model(person.calls, 'portal.details') as PortalDetailsVM).eraseWaiting).toBe(false)
 
     const asked = await person.post('/portal/erase/', { sure: 'yes' })
     expect(asked.statusCode).toBe(303)
     expect(asked.headers.location).toBe('/portal/details/')
     await person.get('/portal/details/')
-    expect(model<PortalDetailsVM>(person.calls, 'portal.details')).toMatchObject({
+    expect(model(person.calls, 'portal.details') as PortalDetailsVM).toMatchObject({
       eraseWaiting: true,
       chrome: { notice: 'erase_asked' },
     })
@@ -264,7 +262,7 @@ describe('cr-11-T45: the requests that ask for a deletion (R103, R81)', () => {
     expect((await person.get('/portal/erase/')).headers.location).toBe('/portal/details/')
 
     await admin.get(erasePath(patient))
-    const request = model<AdminEraseVM>(admin.calls, 'admin.erase').request
+    const request = (model(admin.calls, 'admin.erase') as AdminEraseVM).request
     expect(request).toMatchObject({ kind: 'delete', erase: true })
     const done = await admin.post(erasePath(patient), {
       ...FULL,
@@ -292,7 +290,7 @@ describe('cr-11-T45: the requests that ask for a deletion (R103, R81)', () => {
       { kind: 'archive', erase: 0, status: 'open', patient_id: patient },
     ])
     await admin.get('/staff/admin-requests/')
-    const items = model<StaffAdminRequestsVM>(admin.calls, 'staffPortal.adminRequests').items
+    const items = (model(admin.calls, 'staffPortal.adminRequests') as StaffAdminRequestsVM).items
     expect(items.map((r) => [r.kind, r.erase]).sort()).toEqual([
       ['archive', false],
       ['delete', true],

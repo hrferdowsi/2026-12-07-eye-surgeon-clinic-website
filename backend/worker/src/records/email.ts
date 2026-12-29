@@ -54,9 +54,13 @@ const loginLine = (ctx: AuditCtx, patient: number, login: number): D1PreparedSta
 /** (cr-11-T69) True while the booking `?3` can still be linked to `record`: the guard of the link
  *  statement (db/visits.ts). A write that carries it stands **before** that statement in its batch,
  *  so it happens exactly when the link does. */
-export const linkableVisit = (record: string): string =>
-  `EXISTS (SELECT 1 FROM booking WHERE id = ?3 AND status = 'booked' AND patient_id IS NULL
-     AND visit_state IS NULL)
+export const linkableVisit = (record: string, relink = false): string =>
+  `EXISTS (SELECT 1 FROM booking WHERE id = ?3 AND status = 'booked' AND ${
+    // (cr-11-T113) A changed link: still linked to the record ?4, and not seen.
+    relink
+      ? "patient_id = ?4 AND coalesce(visit_state, '') <> 'seen'"
+      : 'patient_id IS NULL AND visit_state IS NULL'
+  })
    AND EXISTS (SELECT 1 FROM patient WHERE id = ${record} AND archived_at IS NULL
      AND merged_into IS NULL AND deleted_at IS NULL)`
 
@@ -106,15 +110,17 @@ export function addEmailStatements(
   patient: number,
   email: string,
   visit: number | null = null,
+  /** (cr-11-T113) The record the visit is linked to now, when the link is being changed. */
+  from: number | null = null,
 ): [D1PreparedStatement, D1PreparedStatement] {
   return [
     ctx.db
       .prepare(
         `UPDATE patient SET email = ?2
          WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND coalesce(email, '') = ''
-         ${visit === null ? '' : `AND ${linkableVisit('?1')}`}`,
+         ${visit === null ? '' : `AND ${linkableVisit('?1', from !== null)}`}`,
       )
-      .bind(...(visit === null ? [patient, email] : [patient, email, visit])),
+      .bind(patient, email, ...(visit === null ? [] : [visit, ...(from === null ? [] : [from])])),
     audit(ctx, 'patient_edit', { patient, fields: ['email'], afterChange: true }),
   ]
 }
