@@ -207,6 +207,8 @@ interface FieldProps {
   /** The Search button; in a longer form it is `find=F` and asks for nothing else. */
   find?: string
   children?: ReactNode
+  /** (cr-11-T91) The first wrong field of a form without a summary takes focus. */
+  focus?: boolean
 }
 
 function Field(p: FieldProps): ReactElement {
@@ -238,6 +240,7 @@ function Field(p: FieldProps): ReactElement {
             spellCheck="false"
             maxLength={80}
             defaultValue={p.value}
+            data-focus={p.focus === true ? 'field' : undefined}
             aria-invalid={error === null ? undefined : true}
             aria-describedby={error === null ? `${p.id}-h` : `${p.id}-h ${p.id}-e`}
           />
@@ -363,6 +366,7 @@ export function PickField<T extends Person>({
   hint,
   pick,
   error,
+  focus = false,
 }: {
   id: string
   /** F: `patient`, `login`, `keep` or `other`. */
@@ -374,6 +378,7 @@ export function PickField<T extends Person>({
   hint: string
   pick: PickVM<T>
   error?: string | null
+  focus?: boolean
 }): ReactElement {
   const t = portalDict(lang)
   const w = t.combo
@@ -395,6 +400,7 @@ export function PickField<T extends Person>({
           hint={hint}
           value={chosen === null ? pick.q : ''}
           error={error ?? null}
+          focus={focus}
           find={name}
         >
           {pick.results === null ? null : pick.results.length === 0 ? (

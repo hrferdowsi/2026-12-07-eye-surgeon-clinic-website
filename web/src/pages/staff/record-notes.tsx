@@ -77,12 +77,15 @@ export function Box({
   sees,
   lock = false,
   extra,
+  focus = false,
 }: {
   f: StaffForm
   label: string
   sees: string
   lock?: boolean
   extra?: string
+  /** (cr-11-T91) The first wrong field of a form without a summary takes focus. */
+  focus?: boolean
 }): ReactElement {
   const { n } = useStaff()
   const w = notesDict(useStaff().lang)
@@ -105,6 +108,7 @@ export function Box({
         maxLength={TEXT_MAX}
         required
         defaultValue={typeof typed === 'string' ? typed : ''}
+        data-focus={focus ? 'field' : undefined}
         aria-invalid={e === undefined ? undefined : true}
         aria-describedby={[
           `${f.prefix}-sees`,

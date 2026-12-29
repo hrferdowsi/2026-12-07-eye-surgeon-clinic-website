@@ -24,6 +24,9 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
     messages: { ...base.messages, patient: { choose: p.combo.choose, invalid: p.combo.choose } },
   }
   const pickError = f.errors.find((e) => e.field === 'patient')
+  const first = (['to', 'patient', 'text'] as const).find((x) =>
+    f.errors.some((e) => e.field === x),
+  )
   const back = portalPaths.staff.messages(lang)
   /** A doctor by name; anyone else with what they are here, as drawn. */
   const nameOf = (x: StaffRef) =>
@@ -59,6 +62,7 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
             name="to"
             required
             defaultValue={val(f, 'to')}
+            data-focus={first === 'to' ? 'field' : undefined}
             {...invalid(f, 'to')}
           >
             <option value="">{w.messages.choose}</option>
@@ -79,9 +83,10 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
           label={`${messagesDict(lang).aboutPatient} ${t.bookingForm.optional}`}
           hint={p.combo.pick.hint}
           pick={vm.patient}
+          focus={first === 'patient'}
           error={pickError === undefined ? null : message(f, pickError, t)}
         />
-        <Box f={f} label={w.messages.label} sees={w.messages.sees} />
+        <Box f={f} label={w.messages.label} sees={w.messages.sees} focus={first === 'text'} />
         <div className="btn-row">
           <button className="btn" type="submit" data-sending={t.sending}>
             {w.messages.send}
