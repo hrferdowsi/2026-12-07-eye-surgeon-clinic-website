@@ -380,10 +380,11 @@
     // A row of a list, (bug cr-8-sit9-accessibility-5) an entry of a record section, or (bugs
     // cr-8-sit10-accessibility-1, -2) a table row or a form found again by its `data-row` name.
     const ROW = 'li.row, li.entry, [data-row]'
-    // An entry's controls a keyboard reaches: its edit disclosure, form buttons and links.
+    // The controls a keyboard reaches: disclosures, form buttons and links, not those in a closed
+    // disclosure or (cr-11-T72) in the drawing of a visit this width does not show.
     const reach = (li) =>
       $$('summary, button[type=submit], a[href]', li).filter(
-        (el) => el.tagName === 'SUMMARY' || !el.closest('details:not([open])'),
+        (el) => !el.checkVisibility || el.checkVisibility(),
       )
     const swap = (doc, url, row, sender) => {
       const fresh = $('[data-staff-main]', doc)
@@ -392,6 +393,7 @@
       const at = row ? $$(ROW, main).indexOf(row) : -1
       const id = row && row.dataset.row
       const which = row && sender && row.matches('li.entry') ? reach(row).indexOf(sender) : -1
+      const opened = row && $('.v--narrow[open]', row)
       const y = scrollY
       main.replaceChildren(...document.importNode(fresh, true).childNodes)
       if (url && url !== location.href) history.replaceState(null, '', url)
@@ -414,6 +416,8 @@
       // The row's next step (the first button it can reach), else its first control. An entry
       // keeps the place of the control that was used: "Show to the patient" becomes "Take off".
       const again = id ? $(`[data-row="${id}"]`, main) : at >= 0 ? $$(ROW, main)[at] : null
+      // (cr-11-T72) The row the reader opened stays open.
+      if (opened && again) $('.v--narrow', again).open = true
       const open = again ? reach(again) : []
       // A withdrawn entry has no controls left: the entry itself holds the place; a row no
       // longer listed leaves it to the status notice.

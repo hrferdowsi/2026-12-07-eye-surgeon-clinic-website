@@ -6,6 +6,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { brotliCompressSync } from 'node:zlib'
 import { portalPaths, type CoreLang } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -50,12 +51,15 @@ const text = (html: string) =>
     .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
-/** The day's rows: each li of the list, booking rows only (they have a row__name). */
+/** (cr-11-T72) The day's bookings: each `li.visit` of the list, with both its drawings. */
 const rows = (html: string) =>
-  [...body(html).matchAll(/<li class="row[^"]*">([\s\S]*?)<\/li>/g)]
-    .map((m) => m[1] ?? '')
-    .filter((r) => r.includes('row__name'))
-/** Filled buttons: class "btn btn--s" exactly (not line, quiet or danger). */
+  [...body(html).matchAll(/<li class="visit"[^>]*>([\s\S]*?)<\/li>/g)].map((m) => m[1] ?? '')
+/** The two drawings of one booking: the line from 64rem, and the row that opens below it. */
+const drawings = (row: string): [string, string] => {
+  const at = row.indexOf('<details class="v v--narrow')
+  return [row.slice(0, at), row.slice(at)]
+}
+/** Filled buttons: class "btn btn--s" exactly (not line, quiet or danger). `row` is one drawing. */
 const filled = (row: string) => [...row.matchAll(/class="btn btn--s"/g)].length
 
 describe('cr-8-T19 criterion 2, DS-67: every status is a word', () => {
@@ -64,8 +68,8 @@ describe('cr-8-T19 criterion 2, DS-67: every status is a word', () => {
       const v = dict(lang).visit.status
       const t = text(page(lang, 'portal-staff-visits'))
       const time = lang === 'fa' ? '۱۶:۰۸' : '16:08'
-      for (const w of [v.booked, v.arrived(time), v.in_exam, v.seen, v.no_show])
-        expect(t).toContain(w)
+      expect(t).toContain(dict(lang).visit.arrivedAt(time))
+      for (const w of [v.booked, v.arrived, v.in_exam, v.seen, v.no_show]) expect(t).toContain(w)
       expect(t).toContain(dict(lang).day.cancelled)
     }
   })
@@ -76,7 +80,7 @@ describe('cr-8-T19 criterion 2, DS-67: every status is a word', () => {
       expect(r).toBeDefined()
       expect(r).toContain(v.notLinked)
       expect(r).not.toMatch(/<a href="[^"]*\/staff\/patients\/\d+\/"[^>]*><bdi[^>]*>سارا نادری/)
-      expect(text(r ?? '')).toContain(v.typedNumber(lang === 'fa' ? '۲۰۰۰۰۱۵' : '2000015'))
+      expect(text(r ?? '')).toContain(`${lang === 'fa' ? '۲۰۰۰۰۱۵' : '2000015'} ${v.notChecked}`)
       // The note holding markup shows as text.
       expect(r).not.toContain('<script>')
     }
@@ -92,10 +96,10 @@ describe('cr-8-T19 criterion 2, DS-67: every status is a word', () => {
     for (const lang of LANGS) {
       const v = dict(lang).visit
       const all = rows(page(lang, 'portal-staff-visits'))
-      for (const r of all) expect(filled(r)).toBeLessThanOrEqual(1)
+      for (const r of all) for (const d of drawings(r)) expect(filled(d)).toBeLessThanOrEqual(1)
       const next = (needle: string) => all.find((r) => r.includes(needle)) ?? ''
       expect(next(v.status.in_exam)).toMatch(new RegExp(`class="btn btn--s"[^>]*>${v.seenDo}<`))
-      expect(next(v.status.arrived(lang === 'fa' ? '۱۶:۰۸' : '16:08'))).toMatch(
+      expect(next(`>${v.status.arrived}<`)).toMatch(
         new RegExp(`class="btn btn--s"[^>]*>${v.toExam}<`),
       )
       expect(next('سارا نادری')).toMatch(new RegExp(`class="btn btn--s"[^>]*>${v.checkIn}<`))
@@ -117,14 +121,14 @@ describe('cr-8-T19: what the cr-7 day row showed stays (R31, R34 criterion 6, R3
     rows(page(lang, 'portal-staff-visits')).find((r) =>
       text(r).includes(lang === 'fa' ? '۱۷:۱۵' : '17:15'),
     ) ?? ''
-  it('a confirmed booking says "Confirmed", not "New"; an unconfirmed one says "New"', () => {
+  it('only an unconfirmed booking carries the mark "Not confirmed yet" (BA-108, MK-58)', () => {
     for (const lang of LANGS) {
       const d = dict(lang).day
-      expect(text(at1715(lang))).toContain(d.confirmed)
+      expect(at1715(lang)).not.toBe('')
+      expect(text(at1715(lang))).not.toContain(d.confirmed)
       expect(at1715(lang)).not.toContain('tag--new')
       const loose = rows(page(lang, 'portal-staff-visits')).find((x) => x.includes('سارا نادری'))
       expect(loose).toContain(`<span class="tag tag--new">${d.newTag}</span>`)
-      expect(text(loose ?? '')).not.toContain(d.confirmed)
     }
   })
   it('the booking language, in bold when not Persian, and the desk source', () => {
@@ -159,21 +163,26 @@ describe('cr-8-T19 criterion 4, DS-60: a doctor’s day', () => {
 })
 
 describe('cr-8-T19: the day page around the list', () => {
-  it('DS-69: "another date or doctor" is folded, a POST to /staff/day/go/ with three date fields and the doctor', () => {
+  it('DS-69, DS-115: the toolbar beside the heading holds the date and the doctor, always in view: a POST to /staff/day/go/', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'portal-staff-visits'))
-      const more = /<details class="more noprint">[\s\S]*?<\/details>/.exec(html)?.[0] ?? ''
-      expect(more).toContain(`<summary>${dict(lang).visit.another}</summary>`)
-      expect(more).toContain(`action="${portalPaths.staff.dayGo(lang)}"`)
-      for (const n of ['year', 'month', 'day', 'doctor']) expect(more).toContain(`name="${n}"`)
-      expect(more).toContain('value="all"')
+      const bar = html.slice(html.indexOf('<div class="vbar"'), html.indexOf('<div class="vhead"'))
+      expect(bar).toContain('<h1')
+      expect(bar).not.toContain('<details')
+      expect(bar).toContain(`action="${portalPaths.staff.dayGo(lang)}"`)
+      for (const n of ['year', 'month', 'day', 'doctor']) expect(bar).toContain(`name="${n}"`)
+      expect(bar).toContain('value="all"')
       // Persian pages give the Persian calendar's date (P16): 21 Azar 1405.
-      if (lang === 'fa') expect(more).toContain('value="۱۴۰۵"')
+      if (lang === 'fa') expect(bar).toContain('value="۱۴۰۵"')
+      // Nothing stands between the heading and the list.
+      expect(html).toMatch(/<\/form><\/div><\/div><div class="vhead" aria-hidden="true">/)
     }
   })
-  it('a refused date opens the form, with the field invalid and described', () => {
+  it('a refused date: the summary stands above the heading, the field invalid and described', () => {
     const html = body(page('en', 'portal-staff-visits-go-invalid'))
-    expect(html).toContain('<details class="more noprint" open="">')
+    expect(html.indexOf('class="errsum"')).toBeGreaterThan(0)
+    expect(html.indexOf('class="errsum"')).toBeLessThan(html.indexOf('<div class="vbar"'))
+    expect(html).toContain('<a href="#g-month">')
     expect(html).toMatch(/id="g-month"[^>]*aria-invalid="true"/)
     expect(html).toContain('value="13"')
   })
@@ -186,12 +195,78 @@ describe('cr-8-T19: the day page around the list', () => {
       expect(text(html)).toContain(dict(lang).visit.problems.not_linked)
     }
   })
-  it('the list of every doctor names each row’s doctor; one doctor’s day names the doctor once and links to its own days', () => {
-    const all = text(page('en', 'portal-staff-visits'))
-    expect(all).toContain('Doctor: Sample Optometrist')
+  it('the list of every doctor names each row’s doctor; one doctor’s day names the doctor in the heading and links to its own days', () => {
+    const all = rows(page('en', 'portal-staff-visits'))
+    expect(all.some((r) => r.includes('v__with"><bdi>Sample Optometrist'))).toBe(true)
+    for (const r of all) expect(r).toContain('class="v__with"')
     const one = body(page('en', 'portal-staff-visits-doctor'))
     expect(one).toContain('href="/en/staff/day/2026-12-09/1/"')
-    expect(text(one)).not.toContain('Doctor: Sample Optometrist')
+    expect(/<h1[\s\S]*?<\/h1>/.exec(one)?.[0]).toContain('Dr Ahmadali Ferdousi')
+    expect(rows(one).some((r) => r.includes('v__with"><bdi>Sample Optometrist'))).toBe(false)
+  })
+})
+
+describe('cr-11-T39, T72 (R100, BA-108, BA-117, DS-115): one booking, one item, two drawings', () => {
+  const STATES = ['portal-staff-visits', 'portal-staff-visits-busy', 'portal-doctor-visits']
+  it('each booking is one <li> that holds both drawings, with the same name, time and status', () => {
+    for (const lang of LANGS)
+      for (const id of STATES) {
+        const all = rows(page(lang, id))
+        expect(all.length).toBe(id.endsWith('busy') ? 60 : 7)
+        for (const r of all) {
+          expect(r.match(/class="v v--wide/g)).toHaveLength(1)
+          expect(r.match(/class="v v--narrow/g)).toHaveLength(1)
+          const [w, n] = drawings(r)
+          for (const what of [/v__time">([^<]+)/, /<bdi class="name-wrap">([^<]+)/])
+            expect(what.exec(w)?.[1]).toBe(what.exec(n)?.[1])
+          // Exactly one status tag in each drawing, the same one.
+          const status = (d: string) => {
+            const v = dict(lang)
+            return [...Object.values(v.visit.status), v.day.cancelled].filter((x) =>
+              text(d.replace(/<div class="v__act">[\s\S]*/, '')).includes(` ${x} `),
+            )
+          }
+          expect(status(w)).toHaveLength(1)
+          expect(status(n)).toEqual(status(w))
+        }
+      }
+  })
+  it('no id is on the page twice, and every label and aria reference points to one that exists', () => {
+    for (const lang of LANGS)
+      for (const id of [...STATES, 'portal-staff-visits-go-invalid']) {
+        const html = page(lang, id)
+        const ids = [...body(html).matchAll(/\sid="([^"]+)"/g)].map((m) => m[1] ?? '')
+        expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([])
+        const refs = [
+          ...body(html).matchAll(/\s(?:for|aria-labelledby|aria-describedby)="([^"]+)"/g),
+        ].flatMap((m) => (m[1] ?? '').split(' '))
+        expect(refs.filter((x) => !ids.includes(x))).toEqual([])
+      }
+  })
+  it('only the visit in examination stands open below 64rem', () => {
+    for (const lang of LANGS)
+      for (const r of rows(page(lang, 'portal-staff-visits')))
+        expect(/v--narrow[^>]* open=""/.test(r)).toBe(r.includes('v--now'))
+  })
+  it('free times that follow one another are one folded line with their count and span', () => {
+    const html = body(page('en', 'portal-staff-visits-busy'))
+    expect(text(html)).toContain('3 free times (20:00 to 20:30)')
+    expect(html.match(/class="vfold"/g)).toHaveLength(1)
+    expect(text(page('en', 'portal-staff-visits'))).toContain('1 free time (17:00)')
+    expect(text(page('fa', 'portal-staff-visits'))).toContain('۱ زمان خالی (۱۷:۰۰)')
+  })
+  it('the menu names the patient, and the seven words of the key are on the page', () => {
+    const html = page('en', 'portal-staff-visits')
+    expect(html).toContain('aria-label="More for سارا نادری"')
+    const key = text(/<p class="tagkey noprint">[\s\S]*?<\/p>/.exec(html)?.[0] ?? '')
+    for (const w of [...Object.values(staffEn.visit.status), staffEn.visit.notLinked])
+      expect(key).toContain(w)
+  })
+  it('60 bookings with both drawings stay within 28 kB of HTML with its CSS (Brotli)', () => {
+    for (const lang of LANGS) {
+      const size = brotliCompressSync(page(lang, 'portal-staff-visits-busy')).length
+      expect(size).toBeLessThanOrEqual(28_000)
+    }
   })
 })
 

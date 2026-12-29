@@ -2479,6 +2479,24 @@ function visitStates(
     problem: null,
     form: { token: '', values: {}, errors: [], problem: null },
   }
+  // (cr-11-T72) The longest day the 28 kB of a portal page is measured with: 60 bookings of two
+  // doctors, with every status and the marks that need action.
+  const past = ['seen', 'seen', 'no_show', 'cancelled'] as const
+  const busy: DayRowVM[] = Array.from({ length: 60 }, (_, i) => {
+    const status =
+      i < 12 ? (past[i % 4] ?? 'seen') : i < 14 ? 'in_exam' : i < 18 ? 'arrived' : 'booked'
+    const minutes = 16 * 60 + Math.floor(i / 4) * 15
+    return row(
+      `${String(Math.floor(minutes / 60))}:${String(minutes % 60).padStart(2, '0')}`,
+      status,
+      {
+        phone: `+9891200${String(10_000 + i * 137)}`,
+        doctor: i % 3 === 0 ? opt : dr1,
+        confirmed: i % 4 !== 0,
+        ...(i % 5 === 0 ? { patient: null, name: 'سارا نادری', note: SCRIPT_NOTE } : {}),
+      },
+    )
+  })
   const unlinked =
     rows[3]?.kind === 'booking' ? (rows[3].booking as BookingRowVM & BookingRowPortalFields) : null
   if (unlinked === null || adult === undefined || loose === undefined)
@@ -2579,6 +2597,24 @@ function visitStates(
   if (who === 'drFerdousi') return states
   return [
     ...states,
+    {
+      id: `${p}-visits-busy`,
+      label: 'cr-11-T72: a day of 60 bookings and three free times',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          rows: [
+            ...busy,
+            ...['20:00', '20:15', '20:30'].map((h): DayRowVM => ({
+              kind: 'free',
+              slot: `${DAY}T${h}`,
+              startsAt: at(DAY, h),
+              bookable: true,
+            })),
+          ],
+          counts: { booked: 42, free: 3, unconfirmed: 11 },
+        }),
+    },
     {
       id: `${p}-visits-go-invalid`,
       label: 'cr-8-T19 (1.9.0): "go to date" refused',

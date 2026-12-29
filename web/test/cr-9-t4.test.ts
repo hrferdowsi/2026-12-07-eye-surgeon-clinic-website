@@ -513,7 +513,7 @@ describe('bug cr-8-audience-1-p1-2 (design-spec "Row buttons", "Who sees which c
     for (const lang of LANGS) {
       const m = page(lang, 'portal-staff-visits')
       const w = visitsDict(lang).payment
-      const rows = m.match(/<li class="row[^"]*">[\s\S]*?<\/li>/g) ?? []
+      const rows = m.match(/<li class="visit"[^>]*>[\s\S]*?<\/li>/g) ?? []
       const pays = rows.filter((r) => /\/visits\/#pay-\d+"/.test(r))
       expect(pays).toHaveLength(3)
       for (const r of pays)

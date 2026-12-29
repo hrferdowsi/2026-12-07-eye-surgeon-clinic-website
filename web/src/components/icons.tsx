@@ -20,6 +20,8 @@ const PATHS = {
     'M4 12h10.5M11 8.5l3.5 3.5-3.5 3.5',
   ],
   check: ['M4.5 12.5l5 5 10-11'],
+  /** (cr-11-T39) The menu of a visit's other actions. */
+  dots: ['M5.5 12h.1M12 12h.1M18.5 12h.1'],
   menu: ['M4 7h16M4 12h16M4 17h16'],
   /** (cr-11-T37) The portal's sections and the profile menu. */
   home: ['M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z'],

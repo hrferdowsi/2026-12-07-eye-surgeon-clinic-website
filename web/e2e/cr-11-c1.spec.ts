@@ -119,7 +119,12 @@ for (const lang of LANGS)
       await page.goto(gallery(lang, id))
       const all = page.locator(code)
       expect(await all.count(), `${id} ${code}`).toBeGreaterThan(0)
-      for (const el of await all.all()) {
+      // (cr-11-T39) What a visit's row holds is selected once the row is open.
+      await page.evaluate(() => {
+        for (const d of document.querySelectorAll<HTMLDetailsElement>('.visit details'))
+          d.open = true
+      })
+      for (const el of await all.filter({ visible: true }).all()) {
         expect(await el.evaluate(selected), `${id} ${code}`).toMatch(what)
         expect(await el.evaluate((e) => e.textContent), `${id} ${code}`).toMatch(what)
       }

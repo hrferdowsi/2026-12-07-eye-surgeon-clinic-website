@@ -481,7 +481,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
     <div className="row__main">
       <p className="row__name">
         <bdi>{r.name}</bdi>
-        {r.status === 'new' ? <span className="tag tag--new">{t.day.newTag}</span> : null}
+        {r.status === 'new' ? <span className="tag tag--new">{t.requests.newTag}</span> : null}
         {r.status === 'called' ? (
           <span className="tag">
             <Icon name="check" />
