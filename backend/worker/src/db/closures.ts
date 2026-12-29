@@ -220,14 +220,15 @@ export interface MarkRow {
 export const marksStatement = (db: D1Database): D1PreparedStatement =>
   db.prepare(`SELECT id, closure_id FROM booking WHERE ${MARKED}`)
 
-/** How many marked visits start at or after `from`, and the start of the first. */
+/** How many marked visits start at or after `from`, and the start of the first. The marks are few:
+ *  named, so that the planner does not walk every booking to come on booking_starts instead. */
 export async function marksFrom(
   db: D1Database,
   from: number,
 ): Promise<{ n: number; first: number | null }> {
   const row = await first<{ n: number; first: number | null }>(
     db,
-    `SELECT count(*) AS n, min(starts_at) AS first FROM booking
+    `SELECT count(*) AS n, min(starts_at) AS first FROM booking INDEXED BY booking_closure
      WHERE ${MARKED} AND starts_at >= ?1`,
     from,
   )
