@@ -18,6 +18,7 @@ import {
   parseId,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
+import { emailChangedStatements, ownLogin } from '../records/email.js'
 import { codeOf, patientById, patientIdByNumber, type AdminRequestRow } from '../db/index.js'
 import {
   changeRowsOf,
@@ -280,7 +281,15 @@ function register(routes: RouteTable, lang: CoreLang): void {
         }
       }
       const statements = decideStatements(ctx.db, r.id, d, writerOf(ctx), apply)
-      const [decided] = await ctx.db.batch([
+      // (cr-11-T67, Q13 b) An approved change of the email reaches the own login.
+      const change = apply?.changes.find((c) => c.column === 'email' && c.old !== c.new)
+      const own =
+        change === undefined || apply === null
+          ? null
+          : await ownLogin(ctx.db, apply.patient, change.new)
+      const email =
+        own === null || apply === null ? [] : emailChangedStatements(ctx, apply.patient, own.id)
+      const results = await ctx.db.batch([
         ...statements.head,
         // P13, P14: the decision with both names while acting; the fields of the record changed.
         audit(ctx, 'admin_request_decide', {
@@ -288,13 +297,21 @@ function register(routes: RouteTable, lang: CoreLang): void {
           fields: [d.decision, ...(apply?.changes.map((c) => c.column) ?? [])],
           afterChange: true,
         }),
-        ...(statements.apply === null ? [] : [statements.apply]),
+        ...(statements.apply === null ? [] : [statements.apply, ...email]),
       ])
+      const [decided] = results
       if (decided?.meta.changes !== 1) {
         const now = await requestById(ctx.db, r.id)
         return again(409, { problem: now?.status === 'open' ? 'stale' : 'closed' })
       }
-      await noticeFor(ctx, 'decided').run()
+      // Q13 d: the statement that moves the login is the last but one of the batch.
+      const only =
+        own !== null &&
+        change !== undefined &&
+        change.new !== '' &&
+        own.email !== change.new &&
+        results.at(-2)?.meta.changes !== 1
+      await noticeFor(ctx, only ? 'email_record_only' : 'decided').run()
       return seeOther(r.kind === 'detail_change' ? changes : list)
     },
     'requests.decide_change',

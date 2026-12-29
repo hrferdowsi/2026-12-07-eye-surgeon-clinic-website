@@ -2,7 +2,7 @@
 // the one session cookie, the Origin rule, the session a request names, and the chrome of a
 // portal page (PortalChromeVM, built here; rendered by web/, cr-8-T6).
 import { windowAt } from '@clinic/backend/pure'
-import type { CoreLang, PortalChromeVM, PortalNotice } from '@clinic/shared/core'
+import type { AnyCr11Notice, CoreLang, PortalChromeVM, PortalNotice } from '@clinic/shared/core'
 import { splitLang } from '../access.js'
 import {
   ACT_SECONDS,
@@ -85,7 +85,7 @@ export function portalRenderer(ctx: Ctx): PortalPagesRenderer {
 export const accountRenderer = (ctx: Ctx): PortalPagesRenderer['account'] =>
   portalRenderer(ctx).account
 
-const NOTICES: readonly PortalNotice[] = [
+const NOTICES: readonly (PortalNotice | AnyCr11Notice)[] = [
   'password_changed',
   'cancelled',
   'sent',
@@ -112,6 +112,9 @@ const NOTICES: readonly PortalNotice[] = [
   'login_enabled',
   'hours_saved',
   'account_linked',
+  'email_set',
+  'email_added',
+  'email_record_only',
 ]
 
 /** The chrome of a portal page (DS-53). On a GET it takes the session's one-shot notice (P12).
