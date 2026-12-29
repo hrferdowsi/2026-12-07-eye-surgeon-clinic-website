@@ -1,9 +1,11 @@
 // Calendars as the diary uses them (cr-8-T17; D39; R68, R91): a doctor row with its hours, the
 // routine calendar the configuration names, and a doctor as a StaffRef.
+import { windowAt } from '@clinic/backend/pure'
 import type { CoreLang, SiteConfig, StaffRef } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
 import { doctorById, doctors, hoursOf, type DoctorRow, type HoursRow } from '../db/doctors.js'
-import { mainCal, type Cal, type Hours } from './hours.js'
+import { openingsOf } from '../db/openings.js'
+import { gridFor, mainCal, type Cal, type Hours } from './hours.js'
 
 /** The hours of a doctor from its rows; doctor 1's are the configuration's (D39). */
 function hoursFrom(config: SiteConfig, d: DoctorRow, rows: readonly HoursRow[]): Hours {
@@ -41,17 +43,25 @@ export async function allCalendars(db: D1Database, config: SiteConfig): Promise<
 }
 
 /** R91, openapi `/{lang}/booking/routine/`: the first active doctor with the title that
- *  `portal.routing.routine` names and hours set; null when there is none (the office number). */
+ *  `portal.routing.routine` names who has hours; null when there is none (the office number).
+ *  (1.27.5, Q21) Hours: weekly hours, or an opening on a day a patient may still book. */
 export async function routineCalendar(
   db: D1Database,
   config: SiteConfig,
+  now: number,
 ): Promise<DoctorCal | null> {
   const title = config.portal.routing.routine
-  return (
-    (await allCalendars(db, config)).find(
-      (c) => c.doctor.active === 1 && c.doctor.title === title && c.hours.spans.length > 0,
-    ) ?? null
-  )
+  const window = windowAt(config, now)
+  for (const c of await allCalendars(db, config)) {
+    if (c.doctor.active !== 1 || c.doctor.title !== title) continue
+    if (c.hours.spans.length > 0) return c
+    const openings = await openingsOf(db, c.doctorId, window.today, window.lastDate)
+    const open = [...openings.keys()].some((date) =>
+      gridFor(c.hours, date, openings).some((start) => start >= window.earliest),
+    )
+    if (open) return c
+  }
+  return null
 }
 
 /** A doctor as a StaffRef: doctor 1's name is the configured one (R5); other calendars carry

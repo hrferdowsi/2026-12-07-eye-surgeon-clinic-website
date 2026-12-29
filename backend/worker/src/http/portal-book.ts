@@ -168,7 +168,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       }
       const d = form.data
       if ((await peopleOf(ctx, session, d.who)) === null) return notFoundIn(ctx, lang)
-      const cal = await routedCalendar(ctx.db, ctx.config, d.reason)
+      const cal = await routedCalendar(ctx.db, ctx.config, d.reason, ctx.now)
       if (cal === null) {
         return bookPage(ctx, session, lang, 409, {
           step: 'who',
@@ -205,7 +205,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const form = portalBookForm(ctx.config, body, 'time')
       const count = form.values.who?.length ?? 1
       const reason = (form.ok ? form.data.reason : form.values.reason) as Reason | undefined
-      const cal = reason === undefined ? null : await routedCalendar(ctx.db, ctx.config, reason)
+      const cal =
+        reason === undefined ? null : await routedCalendar(ctx.db, ctx.config, reason, ctx.now)
       const again = (status: number, s: Omit<StepInput, 'step' | 'values' | 'cal' | 'count'>) =>
         bookPage(ctx, session, lang, status, {
           step: 'time',

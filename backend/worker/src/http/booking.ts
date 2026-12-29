@@ -78,7 +78,7 @@ async function routineTimes(
   config: SiteConfig,
   now: number,
 ): Promise<{ cal: Cal; times: Calendar } | null> {
-  const cal = await routineCalendar(db, config)
+  const cal = await routineCalendar(db, config, now)
   if (cal === null) return null
   const times = await calendar(db, config, now, cal)
   return freeSlots(times.weeks.flatMap((w) => w.days)).length > 0 ? { cal, times } : null

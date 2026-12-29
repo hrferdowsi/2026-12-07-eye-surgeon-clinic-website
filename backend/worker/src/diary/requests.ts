@@ -94,7 +94,7 @@ export async function submitRequest(
 
   // The diary at this moment (openapi.yaml /request/ 303), of the one asked for (cr-11, Q5).
   const optometrist = input.kind === 'call' && input.data.whom === 'optometrist'
-  const cal = optometrist ? await routineCalendar(db, config) : mainCal(config)
+  const cal = optometrist ? await routineCalendar(db, config, now) : mainCal(config)
   const cause =
     cal === null
       ? 'none_free'

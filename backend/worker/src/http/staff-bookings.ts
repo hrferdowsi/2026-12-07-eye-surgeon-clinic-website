@@ -355,7 +355,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
     const r = id === null ? null : await requestById(ctx.db, id)
     if (r === null) return notFound(ctx, lang)
     // (cr-11, Q5) A request for the optometrist opens on their times, when they have hours.
-    const chosen = r.whom === 'optometrist' ? await routineCalendar(ctx.db, ctx.config) : null
+    const chosen =
+      r.whom === 'optometrist' ? await routineCalendar(ctx.db, ctx.config, ctx.now) : null
     const cal = chosen ?? (await calendarOf(ctx.db, ctx.config, 1))
     if (cal === null) return notFound(ctx, lang)
     return form(ctx, 200, {
