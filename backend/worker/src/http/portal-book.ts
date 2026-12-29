@@ -5,16 +5,20 @@
 // nearest adjacent times of that doctor; the confirm books one visit per person, all or none,
 // audited per person; the done page shows them once.
 import {
+  one,
   portalBookForm,
   portalPaths,
   toInstant,
   type CoreLang,
   type FieldError,
+  type FormBody,
   type FormValues,
   type PersonRef,
   type PortalBookProblem,
   type PortalBookVM,
   type Reason,
+  type SiteConfig,
+  type Whom,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import type { PortalSession } from '../auth/sessions.js'
@@ -46,6 +50,22 @@ import type { Ctx, RouteTable } from './routes.js'
 import { onlyMethods } from './staff-kit.js'
 
 const instant = (s: number) => toInstant(new Date(s * 1000))
+
+/** (cr-11-T46, R20d) The step's form with whom to see. With the optometrist the reason is not asked:
+ *  whatever was sent, it is `routine`. A body with no `whom` comes from the page before cr-11-T56,
+ *  where the reason `routine` was how the optometrist was chosen.
+ *  `routineWithDoctor`: the surgeon was chosen beside the routine reason, which is not booked. */
+function readStep(config: SiteConfig, body: FormBody, step: 'who' | 'time') {
+  const old = body.whom === undefined && one(body, 'reason') === 'routine'
+  const whom: Whom = one(body, 'whom') === 'optometrist' || old ? 'optometrist' : 'doctor'
+  const form = portalBookForm(
+    config,
+    whom === 'optometrist' ? { ...body, reason: 'routine' } : body,
+    step,
+  )
+  const values: FormValues = { ...form.values, whom }
+  return { form, values, routineWithDoctor: whom === 'doctor' && one(body, 'reason') === 'routine' }
+}
 
 /** (Bug cr-8-sit9-functional-3) A time left at "Choose" is `slot` `required`, not `invalid`:
  *  `invalid` is kept for a value that is not a grid time (and, after the field rules, for two
@@ -96,6 +116,7 @@ async function bookPage(
   ])
   const vm: PortalBookVM = {
     ...base,
+    whom: s.values.whom === 'optometrist' ? 'optometrist' : 'doctor',
     switches,
     hasBooked,
     step: s.step,
@@ -152,19 +173,16 @@ function register(routes: RouteTable, lang: CoreLang): void {
     path,
     async ({ ctx, body }) => {
       const session = sessionOf(ctx)
-      const form = portalBookForm(ctx.config, body, 'who')
+      const { form, values, routineWithDoctor } = readStep(ctx.config, body, 'who')
       // (cr-11, Q20) Off: the page without a form, whatever was sent.
       const services = await servicesOf(ctx, 'portal', lang)
       if (services.switches.booking !== 'on') {
-        const off: StepInput = { step: 'who', values: form.values }
+        const off: StepInput = { step: 'who', values }
         return bookPage(ctx, session, lang, 200, off, services)
       }
-      if (!form.ok) {
-        return bookPage(ctx, session, lang, 422, {
-          step: 'who',
-          values: form.values,
-          errors: form.errors,
-        })
+      if (!form.ok || routineWithDoctor) {
+        const errors: FieldError[] = form.ok ? [{ field: 'reason', code: 'invalid' }] : form.errors
+        return bookPage(ctx, session, lang, 422, { step: 'who', values, errors })
       }
       const d = form.data
       if ((await peopleOf(ctx, session, d.who)) === null) return notFoundIn(ctx, lang)
@@ -172,7 +190,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (cal === null) {
         return bookPage(ctx, session, lang, 409, {
           step: 'who',
-          values: form.values,
+          values,
           problem: 'routine_by_phone',
         })
       }
@@ -180,13 +198,13 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!days.some((day) => day.slots.some((t) => t.state === 'free'))) {
         return bookPage(ctx, session, lang, 409, {
           step: 'who',
-          values: form.values,
+          values,
           problem: 'no_times',
         })
       }
       return bookPage(ctx, session, lang, 200, {
         step: 'time',
-        values: form.values,
+        values,
         cal,
         count: d.who.length,
       })
@@ -202,15 +220,17 @@ function register(routes: RouteTable, lang: CoreLang): void {
     confirm,
     async ({ ctx, body }) => {
       const session = sessionOf(ctx)
-      const form = portalBookForm(ctx.config, body, 'time')
-      const count = form.values.who?.length ?? 1
-      const reason = (form.ok ? form.data.reason : form.values.reason) as Reason | undefined
+      const { form, values, routineWithDoctor } = readStep(ctx.config, body, 'time')
+      const count = values.who?.length ?? 1
+      const reason = (form.ok ? form.data.reason : values.reason) as Reason | undefined
+      // The surgeon beside the routine reason: the page again shows the surgeon's times.
+      const routed: Reason | undefined = routineWithDoctor ? 'other' : reason
       const cal =
-        reason === undefined ? null : await routedCalendar(ctx.db, ctx.config, reason, ctx.now)
+        routed === undefined ? null : await routedCalendar(ctx.db, ctx.config, routed, ctx.now)
       const again = (status: number, s: Omit<StepInput, 'step' | 'values' | 'cal' | 'count'>) =>
         bookPage(ctx, session, lang, status, {
           step: 'time',
-          values: form.values,
+          values,
           cal,
           count,
           ...s,
@@ -234,12 +254,13 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const who = form.ok ? form.data.who : []
       const people = form.ok ? await peopleOf(ctx, session, who) : []
       if (people === null) return notFoundIn(ctx, lang)
-      if (!form.ok) return again(422, { errors: slotErrors(form.errors, form.values.slot) })
+      if (!form.ok) return again(422, { errors: slotErrors(form.errors, values.slot) })
       const d = form.data
       // Two people at one time.
       if (new Set(d.slots).size !== d.slots.length) {
         return again(422, { errors: [{ field: 'slot', code: 'invalid' }] })
       }
+      if (routineWithDoctor) return again(409, { problem: 'routine' })
       if (cal === null) return again(409, { problem: 'routine_by_phone' })
       const result = await portalBook(ctx.db, ctx.config, ctx.now, {
         login: actorOf(session),
