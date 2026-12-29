@@ -355,8 +355,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
 
   const weights: PageWeight[] = []
   for (const page of pages) {
-    out.write(`${page.path}index.html`, page.html)
-    const html = brotliSize(page.html)
+    const html = out.writePage(`${page.path}index.html`, page.html)
     weights.push({
       path: page.path,
       lang: page.lang,
