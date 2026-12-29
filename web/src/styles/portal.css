@@ -2397,13 +2397,13 @@ dialog .ask__form {
 /* Two buttons that share a line in one font and not in the other stand under each other. */
 @media (max-width: 22.4rem) {
   .rec .entry__act {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: start;
   }
 }
 @media (max-width: 24.99rem) {
   [dir='ltr'] .rec .entry__act {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: start;
   }
 }
