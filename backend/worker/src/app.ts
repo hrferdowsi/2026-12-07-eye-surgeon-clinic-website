@@ -62,6 +62,7 @@ import {
   type PageRenderer,
 } from './http/routes.js'
 import { isStaffPath, registerStaff } from './http/staff.js'
+import { isStatePath } from './state.js'
 
 export interface WorkerDeps {
   renderer: PageRenderer
@@ -170,6 +171,11 @@ export function createWorker(deps: WorkerDeps): Worker {
     }
     // Rule 4: a path whose percent-encoding is malformed; it may be a staff path, so noindex.
     const decoded = decodedPathOf(path)
+    // (cr-11-T110, Q20) The files of the other states answer 404 from outside, every method, before
+    // any redirect.
+    if (isStatePath(decoded ?? path)) {
+      return { response: errorPage(deps.renderer, lang, 404), route: 'not-found' }
+    }
     if (decoded === null) {
       const response = errorPage(deps.renderer, lang, 400, { 'x-robots-tag': 'noindex' })
       return { response, route: 'not-found' }
