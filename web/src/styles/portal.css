@@ -408,13 +408,15 @@
   color: var(--ink-2);
   line-height: 1.7;
 }
-/* On a phone the name has its own line, the number and the age share one, and each other fact has its
-   own: a wide fallback font put a mark or a number a line lower, and the record moved by 0.17 when
-   the web font came. */
-@media (max-width: 47.99rem) {
+/* Below 64rem the name has its own line; on a phone the number and the age share one, and each other
+   fact has its own: a wide fallback font put a mark or a number a line lower, and the record moved
+   by 0.17 (0.33 at 768 px) when the web font came. */
+@media (max-width: 63.99rem) {
   .rechead h1 .name-wrap {
     flex-basis: 100%;
   }
+}
+@media (max-width: 47.99rem) {
   .rechead__meta {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -2143,9 +2145,16 @@ dialog .ask__form {
 }
 .combo__box {
   position: relative;
-  /* at 320 px the button goes under the field, so an option keeps its lines */
-  flex: 1 1 13rem;
+  /* From 360 px the button stands beside the field in every font: with a wide one it went under it,
+     and the page moved when the web font came (bug cr-11-T135-techlead-2). */
+  flex: 1 1 11rem;
   min-width: 0;
+}
+/* at 320 px the button goes under the field, so an option keeps its lines */
+@media (max-width: 22.49rem) {
+  .combo__box {
+    flex-basis: 100%;
+  }
 }
 .combo__box > .input {
   width: 100%;
