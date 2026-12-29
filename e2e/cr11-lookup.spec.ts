@@ -559,6 +559,7 @@ test('BA-128: the status says the number of suggestions once typing stops, not a
   page,
 }) => {
   const { last } = await records(2)
+  await page.clock.install()
   await deskOnScreen(page)
   await page.goto(findPath('en'))
   const { field, options } = lookup(page, 'en', 'find')
@@ -572,14 +573,22 @@ test('BA-128: the status says the number of suggestions once typing stops, not a
         if (text !== '') said.push(text)
       }).observe(el, { childList: true, characterData: true, subtree: true })
     })
-  await field.pressSequentially(last, { delay: 60 })
+  // The page's clock is held, so the gaps between the keys are exactly these on any machine.
+  await page.clock.pauseAt(Date.now() + 60_000)
+  await field.focus()
+  for (const letter of last) {
+    await page.keyboard.type(letter)
+    await page.clock.runFor(200)
+  }
+  const said = () => page.evaluate(() => (window as unknown as { said: string[] }).said)
+  expect(await said(), 'while the keys go on').toEqual([])
+  await page.clock.runFor(100)
   await expect(options).toHaveCount(2)
+  await page.clock.runFor(500)
   const status = main(page).getByRole('status')
   await expect(status).toHaveText('2 patients found. Use the up and down arrow keys to choose.')
   await expect(field).toBeFocused()
-  expect(await page.evaluate(() => (window as unknown as { said: string[] }).said)).toEqual([
-    '2 patients found. Use the up and down arrow keys to choose.',
-  ])
+  expect(await said()).toEqual(['2 patients found. Use the up and down arrow keys to choose.'])
 })
 
 // ---------- BA-126: nothing found ----------
