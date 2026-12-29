@@ -16,7 +16,7 @@ const config = testConfig('sample')
 
 for (const lang of ['fa', 'en'] as const) {
   const path = paths.topic(lang, 'strabismus', 'lazy-eye')
-  test(`BA-19: ${path} at 360 by 640 shows the title, his name and role, call with the number and book to #strabismus without scrolling; following it chooses the strabismus reason`, async ({
+  test(`BA-19: ${path} at 360 by 640 shows the title, his name${lang === 'fa' ? ' and role' : ''}, call with the number and book to #strabismus without scrolling; following it chooses the strabismus reason`, async ({
     page,
     product,
   }) => {
@@ -39,7 +39,9 @@ for (const lang of ['fa', 'en'] as const) {
     await expect(page.locator('main h1')).not.toBeEmpty()
     await inside('.top .brand b', 'his name')
     await expect(page.locator('.top .brand b')).toHaveText(config.doctor.name[lang])
-    await inside('.top .brand span span', 'his role')
+    // (cr-11-T97, DS-151) Beside the mark the English role line is not shown under 480 px.
+    if (lang === 'fa') await inside('.top .brand span span', 'his role')
+    else await expect(page.locator('.top .brand span span')).toBeHidden()
     await expect(page.locator('.top .brand span span')).toHaveText(config.doctor.role[lang])
     const number = formatPhone(config.office.phone, lang)
     const call = `.bar a[href^="tel:"]`

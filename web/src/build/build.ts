@@ -2,7 +2,6 @@
 // fingerprinted assets with Brotli and gzip copies, manifest.json and the budget report.
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import {
   ALL_LANGS,
@@ -48,11 +47,9 @@ import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
 import { assertTajikIcu, tgWordsFromIntl } from '../locale-words.js'
 import { minifyScript, readScript, seenScript, serviceWorker } from './scripts.js'
-import { glyphPath } from './glyph.js'
 import { drawnText, missingGlyphs, woff2Cmap } from './font-check.js'
 import {
   ARTICLES_DESCRIPTION,
-  favicon,
   PAGE_TEXT,
   robots,
   seoFor,
@@ -67,17 +64,12 @@ export const shareFile = (lang: Lang) => new URL(`share-${lang}.png`, SHARE_DIR)
 /** (cr-2) The language a page's manifest `counterpart` names: the other core language, and for
  *  Arabic and Tajik the English page (D18's fall-back language). */
 const COUNTERPART: Record<Lang, Lang> = { fa: 'en', en: 'fa', ar: 'en', tg: 'en' }
-/** The letter icon as files for the browsers and apps that ask for them at the root (seo-8;
- *  standing decision 7): copies of design/icons/, served when the tab icon is the letter. */
-export const ROOT_ICONS = ['favicon.ico', 'apple-touch-icon.png'] as const
-
-/** The tab icon's letter (design-spec standing decision 7). */
-const ICON_LETTER = 'ف'
-function iconGlyph(): ReturnType<typeof glyphPath> {
-  const require = createRequire(import.meta.url)
-  const ttf = require.resolve('vazirmatn/fonts/ttf/Vazirmatn-ExtraBold.ttf')
-  return glyphPath(readFileSync(ttf), ICON_LETTER)
-}
+/** (cr-11-T97; standing decision 7) The site's icons, in the order every page links them: the
+ *  leaves mark, or with `identity.mark` off the letter «ف». Copies of design/icons/ and
+ *  design/icons/mark-off/, served at the same three addresses. */
+export const ROOT_ICONS = ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png'] as const
+export const iconFile = (mark: boolean, name: (typeof ROOT_ICONS)[number]): URL =>
+  new URL(`icons/${mark ? 'mark' : 'letter'}/${name}`, SHARE_DIR)
 
 export interface BuildOptions {
   productRoot: string
@@ -184,10 +176,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const file = shareFile(lang)
     share[lang] = existsSync(file) ? out.emit(`share-${lang}.png`, readFileSync(file)) : null
   }
-  // (cr-11-T2) Always the letter until cr-11-T97 draws the icons of `identity.mark`.
-  out.write('/favicon.svg', favicon('letter', iconGlyph()))
-  const rootIcons = true
-  for (const name of ROOT_ICONS) out.write(`/${name}`, readFileSync(new URL(name, SHARE_DIR)))
+  for (const name of ROOT_ICONS)
+    out.write(`/${name}`, readFileSync(iconFile(config.identity.mark, name)))
 
   const pages: Page[] = []
   const shell = {} as Record<CoreLang, number>
@@ -205,7 +195,6 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     const font = fontFor(lang)
     const base: Omit<ShellProps, 'children' | 'title'> = {
       lang,
-      rootIcons,
       css: whole,
       font: out.served(font.name),
       siteScript: siteJs,

@@ -332,22 +332,3 @@ export function sitemap(config: SiteConfig, pages: readonly SitemapPage[]): stri
 export function robots(config: SiteConfig): string {
   return `User-agent: *\nAllow: /\n\nSitemap: ${absolute(config, paths.sitemap())}\n`
 }
-
-/** The tab icon (standing decision 7): the letter from his name, cream on leaf green, drawn as
- *  its outline; or the plain green square. `glyph` is the letter's path in font units. */
-export function favicon(
-  kind: 'letter' | 'square',
-  glyph: { d: string; box: { x0: number; y0: number; x1: number; y1: number } } | null,
-): string {
-  const square = '<rect width="64" height="64" rx="12" fill="#0f2a20"/>'
-  if (kind === 'square' || glyph === null)
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${square}</svg>\n`
-  const { box } = glyph
-  const w = box.x1 - box.x0
-  const h = box.y1 - box.y0
-  const scale = 44 / Math.max(w, h)
-  const tx = 32 - (box.x0 + w / 2) * scale
-  const ty = 32 - (box.y0 + h / 2) * scale
-  const f = (n: number) => String(Math.round(n * 1000) / 1000)
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${square}<path fill="#faf4ea" transform="translate(${f(tx)} ${f(ty)}) scale(${f(scale)})" d="${glyph.d}"/></svg>\n`
-}
