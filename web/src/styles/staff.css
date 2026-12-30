@@ -589,6 +589,17 @@ dialog.dialog::backdrop {
 .dp--off b {
   font-weight: 400;
 }
+/* On the narrowest phones a full or a closed day always takes two lines: side by side they broke
+   anew when the web font came, and moved the list (0.101 at 320 px in English). */
+@media (max-width: 22.49rem) {
+  .dp--off {
+    display: grid;
+    align-content: center;
+  }
+  .dp--off small {
+    margin: 0;
+  }
+}
 /* The times, as on the public form (public.css), which this stylesheet does not hold. */
 .slots {
   display: grid;

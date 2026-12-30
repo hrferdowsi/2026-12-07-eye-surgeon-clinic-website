@@ -778,12 +778,17 @@ test.describe('on a phone with the keyboard open', () => {
         const { list, path } = await open(page)
         const box = await list.boundingBox()
         const touch = await page.context().newCDPSession(page)
-        await touch.send('Input.synthesizeScrollGesture', {
-          x: Math.round((box?.x ?? 0) + 60),
-          y: Math.round((box?.y ?? 0) + 70),
-          yDistance: -80,
-          gestureSourceType: 'touch',
-        })
+        // A finger, step by step: a made-up scroll gesture moves nothing on the Linux runner.
+        const x = Math.round((box?.x ?? 0) + 60)
+        const y = Math.round((box?.y ?? 0) + 70)
+        const finger = (type: 'touchStart' | 'touchMove', at: number) =>
+          touch.send('Input.dispatchTouchEvent', { type, touchPoints: [{ x, y: at }] })
+        await finger('touchStart', y)
+        for (let up = 10; up <= 80; up += 10) {
+          await finger('touchMove', y - up)
+          await page.waitForTimeout(20)
+        }
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
         await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
         await expect(list).toBeVisible()
         await expect(page).toHaveURL(new RegExp(`${path}$`))
