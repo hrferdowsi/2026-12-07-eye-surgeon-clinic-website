@@ -49,16 +49,17 @@ export async function insertClosure(
 }
 
 /** Closures of the whole office or of one doctor (doctor 1 unless named, cr-8 R68) overlapping
- *  [from, to). The note is not read: it never reaches a patient page. */
+ *  [from, to), each with whose it is (MK-93). The note is not read: it never reaches a patient
+ *  page. */
 export function closuresOverlapping(
   db: D1Database,
   from: number,
   to: number,
   doctorId = 1,
-): Promise<Span[]> {
-  return all<Span>(
+): Promise<(Span & { doctor_id: number | null })[]> {
+  return all<Span & { doctor_id: number | null }>(
     db,
-    `SELECT starts_at, ends_at FROM closure
+    `SELECT starts_at, ends_at, doctor_id FROM closure
      WHERE (doctor_id IS NULL OR doctor_id = ?3) AND starts_at < ?2 AND ends_at > ?1
      ORDER BY starts_at`,
     from,
