@@ -520,8 +520,8 @@ export function patientsByIds(db: D1Database, ids: readonly number[]): Promise<P
 }
 
 /** (cr-8-T18, R70, BA-62) Likely records for a booking at check-in: the same phone first, then the
- *  same loose name, then the typed patient-number hint; live (not archived, not merged) records
- *  only, each by an indexed equality, at most 50. */
+ *  same loose name, then the typed patient-number hint; records not merged and not deleted (an
+ *  archived one is listed, marked), each by an indexed equality, at most 50. */
 export function likelyPatients(
   db: D1Database,
   like: { phone: string; nameKey: string; hint: string | null },
