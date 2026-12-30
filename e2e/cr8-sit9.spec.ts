@@ -83,7 +83,8 @@ async function pickTime(page: Page) {
   const times = page.getByRole('group').getByRole('radio')
   await expect(times.first()).toBeVisible()
   const count = await times.count()
-  await times.nth(Math.floor(Math.random() * count)).check()
+  // (cr-11-T56) The time's own words lie over its radio button, as on the public page.
+  await times.nth(Math.floor(Math.random() * count)).check({ force: true })
 }
 
 /** Picks a time and books it. Specs run side by side on one diary, so the time may be taken by
@@ -588,7 +589,7 @@ for (const view of VIEWS) {
       await expect(page.getByRole('term').filter({ hasText: term }), term).toHaveCount(1)
     }
     await page.getByRole('link', { name: 'Ask to change your details' }).click()
-    await page.getByLabel(/^Landline/).fill('021 8800 0000')
+    await page.locator('input[name="landline"]').fill('021 8800 0000')
     await page.getByRole('button', { name: 'Send the request' }).click()
     await expect(page).toHaveURL(/\/en\/portal\/details\/$/)
     const line = page.getByRole('term').filter({ hasText: 'Landline' }).locator('..')
