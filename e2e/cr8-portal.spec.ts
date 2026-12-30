@@ -435,7 +435,10 @@ for (const [lang, w] of Object.entries(WORDS)) {
         await expect(h1(page)).toContainText(w.change)
         await expect(page.getByRole('main')).toContainText(w.safety)
         const send = page.getByRole('button', { name: w.send })
-        const landline = page.getByRole('textbox', { name: w.landline })
+        // (cr-11-T56, DS-158) The number's own box, in the group that carries the name.
+        const landline = page
+          .getByRole('group', { name: w.landline })
+          .locator('input[name="landline"]')
 
         await send.click()
         await expect(page.getByRole('alert')).toContainText(w.nothing)

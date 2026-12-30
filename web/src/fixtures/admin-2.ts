@@ -20,6 +20,7 @@ import type {
   StaffRef,
 } from '@clinic/shared/core'
 import { PATIENT_NUMBERS, PORTAL_NAMES } from '@clinic/shared/fixtures'
+import { eraseStates } from './admin-erase.js'
 import { portalStaffChromeOf, type PortalStaffState } from './staff.js'
 
 export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
@@ -317,6 +318,26 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
     differing: ['first_en', 'last_en', 'em_name'] as PortalFieldName[],
   }
   const auditRows: AdminAuditVM['rows'] = [
+    {
+      at: '2026-12-12T15:30:00Z',
+      actor: boss,
+      actingAdmin: null,
+      action: 'patient_erase',
+      patient: PATIENT_NUMBERS.son,
+      targetLogin: null,
+      fields: ['asked_by=phone'],
+      reason: null,
+    },
+    {
+      at: '2026-12-12T15:20:00Z',
+      actor: sec,
+      actingAdmin: null,
+      action: 'suggest_limit',
+      patient: null,
+      targetLogin: null,
+      fields: ['place=check_in'],
+      reason: null,
+    },
     {
       at: '2026-12-12T15:10:00Z',
       actor: dr,
@@ -875,5 +896,6 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
           }),
         ),
     },
+    ...eraseStates(config, lang),
   ]
 }

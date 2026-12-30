@@ -60,6 +60,8 @@ const PATHS = {
   plane: ['M3 13.5 21 5l-4.5 15-4-6.5-9.5 0Z', 'm12.5 13.5 3.5-4'],
   /** (cr-11-T86) The menu's group of areas. */
   eye: ['M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z'],
+  /** (cr-11-T55, DS-111) Delete for good. */
+  bin: ['M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13M10 11v6M14 11v6'],
   user: ['M4.8 20c.7-3.7 3.5-5.8 7.2-5.8s6.5 2.1 7.2 5.8'],
   doc: ['M6.5 3.5h8L18 7v13.5H6.5z', 'M14.2 3.6V7.3H18M9.5 12h5.5M9.5 15.5h5.5'],
   /** (cr-11-T38) The cards of the home: check-ups after an operation, figures, history. */

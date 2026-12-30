@@ -378,6 +378,8 @@ export interface PortalHomeVM extends PortalBaseVM {
   switches?: SwitchesVM
 }
 export interface PortalVisitsVM extends PortalBaseVM {
+  /** (1.27.10, optional until cr-11-T63) Q20: while booking is off the page gives the number. */
+  switches?: SwitchesVM
   upcoming: PortalVisitRowVM[]
   past: PortalVisitRowVM[]
 }
@@ -466,6 +468,8 @@ export interface PortalDetailsVM extends PortalBaseVM {
   /** (1.27.8, optional until cr-11-T63) R103: the last declined erase request, with the office's reason,
    *  until a new one is sent. */
   eraseDeclined?: { at: Instant; reply: string } | null
+  /** (1.27.10) 409 of the erase request: another record was opened meanwhile, nothing was sent. */
+  problem?: 'other_record' | null
 }
 export interface PortalChangeVM extends PortalBaseVM {
   details: RecordDetailsVM
@@ -507,6 +511,8 @@ export interface PortalBookDoneVM extends PortalBaseVM {
     endsAt: Instant
     doctor: StaffRef
     reference: Reference
+    /** (1.27.10, optional until cr-11-T63) As TicketVM: the office closed the day meanwhile (Q22). */
+    mustChange?: boolean
   }[]
 }
 
@@ -567,7 +573,7 @@ export interface StaffLinkVM {
    *  booked. Absent is read as true. */
   arrives?: boolean
   /** (cr-11, optional until cr-11-T63) Q23: the record linked now; not in `likely` or `results`. */
-  current?: PatientRowVM | null
+  current?: (PatientRowVM & { /** (1.27.10) As in `likely`. */ same?: MatchRowVM['same'] }) | null
   /** (1.27.8) `seen`: the visit is over, its link no longer changes (Q23). */
   form: FormState<'already_linked' | 'not_booked' | 'search_limited' | 'seen'>
 }
@@ -832,6 +838,9 @@ export interface AdminUsersVM {
    *  users op (`problem`), and the 422 of a new password sent from the users table
    *  (`values.login`, `errors`). Absent until the backend sets it. */
   form?: FormState<'self' | 'last_admin'>
+  /** (1.27.10, bug cr-11-sit3-functional-3-01, optional until cr-11-T63) P12: the one-use `form_token`
+   *  of the "new password" forms; `reused`: the login whose form was already used (409). */
+  issue?: { token: string; reused: number | null }
 }
 export interface AdminNewUserVM {
   chrome: PortalChromeVM

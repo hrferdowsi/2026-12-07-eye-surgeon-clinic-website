@@ -94,8 +94,10 @@ import {
   StaffAdminRequestsPage,
   StaffChangeRequestsPage,
 } from './pages/admin/admin-2.js'
+import { AdminErasePage, AdminSealedPage, AdminSealedRecordPage } from './pages/admin/erase.js'
 import { adminDict } from './i18n/admin.js'
 import { admin2Dict } from './i18n/admin-2.js'
+import { eraseDict } from './i18n/admin-erase.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
 import { CR11_PLACES, PlaceholderPage, type Cr11Page } from './pages/portal/placeholder.js'
@@ -283,12 +285,12 @@ export function createRendererFrom({
     lang: CoreLang,
     title: string,
     body: (ctx: PortalCtx) => ReactElement,
-    opts: { session: boolean; account: boolean; fields?: boolean },
+    opts: { session: boolean; account: boolean; fields?: boolean; css?: string | undefined },
   ): string =>
     renderDocument({
       lang,
       title: `${title} | ${config.doctor.name[lang]}`,
-      css: data.css.portal ?? data.css.staff,
+      css: opts.css ?? data.css.portal ?? data.css.staff,
       font: asset(fontFor(lang).name),
       noindex: true,
       bodyClass: 'staff portal',
@@ -401,14 +403,14 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.change),
           (ctx) => createElement(PortalChangePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, fields: true },
         ),
       addPerson: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.addPerson),
           (ctx) => createElement(PortalAddPersonPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, fields: true },
         ),
       // (cr-8-T28) booking from the patient page and its confirmation
       book: (vm) =>
@@ -416,7 +418,7 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.book),
           (ctx) => createElement(PortalBookPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, css: data.css.book },
         ),
       bookDone: (vm) =>
         portalPage(
@@ -493,6 +495,7 @@ export function createRendererFrom({
           (d) => d.rec.title,
           (ctx) => createElement(StaffRecordPage, { vm, ctx }),
           vm.body.section === 'details' && vm.body.canEdit ? ['fields'] : [],
+          data.css.record,
         ),
       // (cr-8-T35) every earlier version of a note or message
       versions: (vm) =>
@@ -552,9 +555,27 @@ export function createRendererFrom({
           () => homeDict(vm.chrome.lang).acting.title,
           () => createElement(AdminProfilePage, { vm }),
         ),
-      erase: later('erase'),
-      sealed: later('sealed'),
-      sealedRecord: later('sealedRecord'),
+      // (cr-11-T55) deleting a patient's information, and the locked records; no tab names a patient
+      erase: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).title,
+          () => createElement(AdminErasePage, { vm }),
+          [],
+          data.css.erase,
+        ),
+      sealed: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).sealed.title,
+          () => createElement(AdminSealedPage, { vm }),
+        ),
+      sealedRecord: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).sealed.heading,
+          () => createElement(AdminSealedRecordPage, { vm }),
+        ),
       // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
       home: (vm) =>
         staffDoc(

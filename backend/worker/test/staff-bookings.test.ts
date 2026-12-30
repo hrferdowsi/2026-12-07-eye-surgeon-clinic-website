@@ -299,6 +299,12 @@ describe('BA-150, DS-163: the full and the closed days stay in the month', () =>
     expect((await s.get(monthUrl(SATURDAY, '/en', other))).statusCode).toBe(200)
     const day = (date: string) => form(s).choices.find((d) => d.date === date)
     expect(day(SATURDAY)).toEqual({ date: SATURDAY, state: 'none_free', slots: [] })
-    expect(day('2026-12-26')).toEqual({ date: '2026-12-26', state: 'closed', slots: [] })
+    // (cr-11-sit2-functional-03) The office's closure, said on the staff's picker too.
+    expect(day('2026-12-26')).toEqual({
+      date: '2026-12-26',
+      state: 'closed',
+      closedBy: 'office',
+      slots: [],
+    })
   })
 })

@@ -62,6 +62,10 @@ import {
   type ServiceArea,
 } from './seo.js'
 
+/** (bug cr-11-sit2-accessibility-3-2) Classes no built page has, only a server's answer that forms.js
+ *  puts into one; served-styles.test.ts reads every such answer. */
+const ANSWER_ONLY: ReadonlySet<string> = new Set(['refused', 'error'])
+
 /** The committed sharing images (D9; `npm run share-images -w web` writes them). */
 export const SHARE_DIR = new URL('../../assets/', import.meta.url)
 export const shareFile = (lang: Lang) => new URL(`share-${lang}.png`, SHARE_DIR)
@@ -149,6 +153,9 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     portal: buildStylesheet('portal', (n) => out.served(n)),
     switches: buildStylesheet('switches', (n) => out.served(n)),
     hours: buildStylesheet('hours', (n) => out.served(n)),
+    book: buildStylesheet('book', (n) => out.served(n)),
+    erase: buildStylesheet('erase', (n) => out.served(n)),
+    record: buildStylesheet('record', (n) => out.served(n)),
   }
   const seen = seenScript()
   const siteJs = out.emit('site.js', minifyScript(readScript('site.js')))
@@ -352,7 +359,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     ['form', all.filter(formPage), [...readingScripts, script('forms.js'), script('fields.js')]],
   ] as const) {
     const used = classesIn([...own.map((p) => p.html), ...testPages.values()], scripts)
-    css[group] = pruneStylesheet(whole, (name) => used.has(name))
+    css[group] = pruneStylesheet(
+      whole,
+      (name) => used.has(name) || (group === 'form' && ANSWER_ONLY.has(name)),
+    )
     for (const page of own) page.html = page.html.replace(whole, () => css[group])
   }
   for (const [lang, html] of testPages)

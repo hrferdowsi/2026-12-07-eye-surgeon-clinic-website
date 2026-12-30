@@ -295,7 +295,7 @@ for (const path of ['/en/portal/people/new/', '/en/portal/details/change/']) {
     await uiSignIn(page, p.number, p.password, '/en')
     await expect(page).toHaveURL(/\/en\/portal\/$/)
     await page.goto(path)
-    if (path.includes('change')) await page.getByLabel('Mobile number').first().fill('12')
+    if (path.includes('change')) await page.locator('input[name="tel"]').fill('12')
     await page.getByRole('button', { name: /^(Add|Send the request)$/ }).click()
     await expect(page.getByRole('alert')).toBeFocused()
   })

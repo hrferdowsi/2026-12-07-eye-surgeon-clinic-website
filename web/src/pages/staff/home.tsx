@@ -14,7 +14,9 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Card, Cards, HomeHead } from '../../components/cards.js'
+import { Notice } from '../../components/notice.js'
 import { homeDict } from '../../i18n/home.js'
+import { daysDict } from '../../i18n/days.js'
 import { switchesDict } from '../../i18n/switches.js'
 import { StaffFrame } from './parts.js'
 import { SwitchesReminder } from './switches.js'
@@ -174,6 +176,14 @@ export function StaffHomePage({ vm }: { vm: StaffHomeVM | AdminHomeVM }): ReactE
         title={homeDict(s.lang).title}
         {...(vm.today === undefined ? {} : { line: s.dayWithYear(vm.today) })}
       />
+      {/* (cr-11-T131, BA-146) The admin and the assistants: null for a doctor. */}
+      {vm.mustChange == null || vm.mustChange.count === 0 ? null : (
+        <Notice line kind="warning" lang={s.lang}>
+          <a href={portalPaths.staff.daysOf(s.lang, vm.mustChange.first, 'office')}>
+            {daysDict(s.lang).mustChange(s.n(vm.mustChange.count), vm.mustChange.count === 1)}
+          </a>
+        </Notice>
+      )}
       {vm.services === undefined ? null : <SwitchesReminder services={vm.services} />}
       <Cards>
         {(vm.cards ?? []).map((c) => (

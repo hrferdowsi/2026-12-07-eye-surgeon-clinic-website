@@ -52,7 +52,6 @@ Shown on the site now; each needs the doctor to confirm it.
 | `booking.abroad_ticket_line` | `{"fa":"برای دیدن این‌که این نوبت هنوز برقرار است، «پیگیری نوبت» را نگاه کنید.","en":"To see whether this time still stands, look at 'Check a booking'.","ar":"لمعرفة ما إذا كان هذا الموعد لا يزال قائمًا، افتح «متابعة الحجز».","tg":"Барои донистани он ки ин вақт ҳанӯз боқист, «Санҷиши сабт»-ро нигаред."}` | R22; changes/cr-1/request.md item cr-1-11; content/messages.md (Change request cr-1) |
 | `booking.abroad_pointer` | `{"fa":"خارج از ایران زندگی می‌کنید؟ مشخصات خود را در صفحهٔ بیماران خارج از ایران بفرستید.","en":"Living outside Iran? Send your details on the page for patients abroad.","ar":"تعيش خارج إيران؟ أرسل بياناتك في صفحة المرضى من خارج إيران.","tg":"Берун аз Эрон зиндагӣ мекунед? Маълумоти худро дар саҳифаи беморони берун аз Эрон фиристед."}` | R23; marketing-plan.md section 3, two lines for people abroad |
 | `booking.paused_line` | `{"fa":"نوبت‌گیری اینترنتی برای امروز متوقف شده است. شماره‌تان را بگذارید یا با مطب تماس بگیرید.","en":"Online booking is paused for today. Leave your number or phone the office.","ar":"الحجز عبر الإنترنت متوقف لهذا اليوم. اتصل بالعيادة.","tg":"Сабти онлайн барои имрӯз қатъ шудааст. Ба кабинет занг занед."}` | R26a; content/messages.md (Change request cr-2: ar and tg shortened, no request form) |
-| `abroad.form_on` | `true` | R15a; business-plan.md section 9 item 11 |
 | `abroad.ways` | `["call"]` | R15; business-plan.md section 9 item 11 |
 | `abroad.removed_countries` | `["IL"]` | R15; business-plan.md section 9 item 20; 01-scope.md constraint of 2026-12-13 (nothing related to Israel), bug cr-2-sit1-pen-01 |
 | `abroad.countries_first` | `{"ar":["IQ","SA","KW","AE","QA","BH","OM"],"tg":["TJ"]}` | changes/cr-2/request.md item cr-2-5; R45 |
@@ -170,7 +169,7 @@ Persian and English pages with statements the doctor has not confirmed. Each nee
 | 8 | `booking.minimum_age` |
 | 9 | `areas.list` |
 | 10 | `booking.slot_minutes`, `booking.days_ahead`, `booking.hours_before` |
-| 11 | `office.languages_line`, `booking.request_promise`, `booking.abroad_answer`, `abroad.form_on`, `abroad.ways`, `abroad.reply_language` |
+| 11 | `office.languages_line`, `booking.request_promise`, `booking.abroad_answer`, `abroad.ways`, `abroad.reply_language` |
 | 12 | `office.visit_fee`, `office.insurers` |
 | 13 | `doctor.experience_line` |
 | 14 | `office.map_links_on`, `identity.mark`, `identity.sprig`, `identity.strings`, `licence.box` |

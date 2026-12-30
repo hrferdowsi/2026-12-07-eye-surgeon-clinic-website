@@ -303,12 +303,12 @@ describe('bug cr-8-audience-2-p1-6 (DS-66; patient.fa.html#book-time): the porta
     for (const lang of LANGS) {
       const m = page(lang, 'portal-patient-book-time')
       const form = /<form[^>]*data-weeks=""[^>]*>[\s\S]*?<\/form>/.exec(m)?.[0] ?? ''
-      const weeks = form.match(/data-pweek="\d+"/g) ?? []
+      const weeks = form.match(/data-week="\d+"/g) ?? []
       expect(weeks.length).toBeGreaterThan(1)
-      expect(form).toContain('href="#bk-week-2" data-pager="next"')
-      expect(form).toContain('href="#bk-week-1" data-pager="prev"')
+      expect(form).toContain('href="#week-2" data-pager="next"')
+      expect(form).toContain('href="#week-1" data-pager="prev"')
       // without script nothing is hidden: every week is in the page
-      expect(form).not.toMatch(/data-pweek="\d+"[^>]*hidden/)
+      expect(form).not.toMatch(/data-week="\d+"[^>]*hidden/)
     }
   })
 })
