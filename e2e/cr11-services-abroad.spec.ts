@@ -8,9 +8,6 @@
 // Every wait for a built page is therefore the product's own "within 30 seconds" (BA-148, D58).
 // Every test switches everything on again.
 //
-// Not here: what the portal's own booking page says while its booking is off (BA-160) waits for
-// cr-11-T56, which is not on develop; only the server's refusal is checked.
-//
 // Ports: E2E_PORT+7+2n and the next (n = the parallel index), the range of cr7-support.ts; the
 // marker fixture below gives this file worker processes of its own, so the two never overlap.
 import { execFileSync, spawn } from 'node:child_process'
@@ -733,7 +730,7 @@ const portalVisits = (site: Site, number: string) =>
      JOIN issued_number n ON n.patient_id = b.patient_id WHERE n.number = '${number}'`,
   )
 
-test('BA-160: the portal’s booking off in English only: the patient books in the portal in Persian, and what is sent from the portal in English is refused', async ({
+test('BA-160: the portal’s booking off in English only: the patient books in the portal in Persian; switched to English, sees the message and cannot send', async ({
   page,
   site,
 }) => {
@@ -746,6 +743,15 @@ test('BA-160: the portal’s booking off in English only: the patient books in t
   await expect(page).toHaveURL(/\/portal\//)
   await bookInPortal(page, '')
   expect(portalVisits(site, who.number)).toHaveLength(1)
+
+  // The same patient switches the portal to English on the booking page: the message, the number,
+  // the hours and the way to the visit just booked, and nothing that could be sent.
+  await page.goto('/portal/book/')
+  await expect(page.locator('input[name="reason"]').first()).toBeVisible()
+  await page.getByRole('banner').locator('summary').click()
+  await page.getByRole('banner').getByRole('link', { name: 'English' }).click()
+  await expect(page).toHaveURL(`${site.base}/en/portal/book/`)
+  await isClosedInPortal(page, 'en', true)
 
   const http = await signedIn(site.base, who.number, who.password)
   const csrf = csrfIn((await fetched(http, '/password/')).html)
@@ -761,6 +767,61 @@ test('BA-160: the portal’s booking off in English only: the patient books in t
   expect(sent.status, 'a direct confirm in English').toBe(409)
   expect(portalVisits(site, who.number)).toHaveLength(1)
   await http.dispose()
+})
+
+/** (BA-148, BA-160, MK-88; content/messages.md, "The patient page") The portal's own booking page
+ *  while its booking is off in the language it is shown in. */
+async function isClosedInPortal(page: Page, lang: 'fa' | 'en', booked: boolean) {
+  const words = PORTAL_OFF[lang]
+  const main = page.getByRole('main')
+  await expect(main).toContainText(words.message)
+  await expect(main.getByRole('status').locator(`a[href="tel:${OFFICE}"]`)).toBeVisible()
+  await expect(main).toContainText(words.hours)
+  if (booked) {
+    await expect(main).toContainText(words.booked)
+    await expect(main.getByRole('link', { name: words.visits, exact: true })).toBeVisible()
+  } else {
+    await expect(main).not.toContainText(words.booked)
+    await expect(main.getByRole('link', { name: words.visits, exact: true })).toHaveCount(0)
+  }
+  // Nothing to choose or send, and no other language, place or call request to go to.
+  await expect(main.locator('input, select, textarea')).toHaveCount(0)
+  await expect(main.getByRole('button')).toHaveCount(0)
+  await expect(main.locator('a[href*="/book"], a[href*="/request"]')).toHaveCount(0)
+  expect(await sideways(page)).toBe(0)
+}
+
+const PORTAL_OFF = {
+  fa: {
+    message: 'فعلاً از اینجا نمی‌توانید آنلاین نوبت بگیرید. برای گرفتن نوبت با مطب تماس بگیرید:',
+    hours: /روزها و ساعت‌های مطب: \S/,
+    booked: 'نوبت‌هایی را که گرفته‌اید همچنان می‌توانید ببینید یا لغو کنید.',
+    visits: 'نوبت‌ها',
+  },
+  en: {
+    message: 'You cannot book online here at the moment. To book a visit, call the office:',
+    hours: /Office hours: \S/,
+    booked: 'You can still see or cancel the visits you have booked.',
+    visits: 'Visits',
+  },
+} as const
+
+test('BA-160, BA-148: with the portal’s booking off in both languages and no visit booked, the portal’s booking page of each language says to call, and nothing about booked visits', async ({
+  page,
+  site,
+}) => {
+  await page.setViewportSize(PHONE)
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
+  const who = await patient(site)
+  await turnOff(site, 'booking.portal:fa=0,en=0')
+
+  await uiSignIn(page, who.number, who.password)
+  await expect(page).toHaveURL(/\/portal\//)
+  await page.goto('/portal/book/')
+  await isClosedInPortal(page, 'fa', false)
+  await page.goto('/en/portal/book/')
+  await isClosedInPortal(page, 'en', false)
+  expect(portalVisits(site, who.number)).toHaveLength(0)
 })
 
 test('BA-160: portal booking off in both languages: the signed-in patient still books on the public page; public off in all four and the portal on: the portal books', async ({
