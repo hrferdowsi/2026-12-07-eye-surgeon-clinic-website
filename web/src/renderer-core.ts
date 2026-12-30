@@ -414,7 +414,7 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.bookDone),
           (ctx) => createElement(PortalBookDonePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, css: data.css.book },
         ),
     },
     staffPortal: {

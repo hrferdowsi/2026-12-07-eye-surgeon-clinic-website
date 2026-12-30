@@ -1283,11 +1283,31 @@ function bookStates(
     },
     {
       id: 'book-routine-phone',
-      label: 'cr-8-T28, P9 (R91): routine reason and no optometrist hours: the office phone',
+      label: 'cr-8-T28, BA-99: no optometrist hours: the office phone and the call request',
       render: (r, lang) =>
         r.portal.book(
           vm(lang, {
-            form: form({ values: { who: ['11'], reason: 'routine' }, problem: 'routine_by_phone' }),
+            whom: 'optometrist',
+            form: form({
+              values: { who: ['11'], whom: 'optometrist', reason: 'routine' },
+              problem: 'routine_by_phone',
+            }),
+          }),
+        ),
+    },
+    {
+      id: 'book-routine-none',
+      label:
+        'bug cr-11-sit4-functional-2-02, BA-99: the optometrist has no free time and call requests are off: the number alone',
+      render: (r, lang) =>
+        r.portal.book(
+          vm(lang, {
+            whom: 'optometrist',
+            switches: { booking: 'on', call: 'off', abroad: null },
+            form: form({
+              values: { who: ['11'], whom: 'optometrist', reason: 'routine' },
+              problem: 'no_times',
+            }),
           }),
         ),
     },
@@ -1381,6 +1401,31 @@ function bookStates(
             },
           ],
         }),
+    },
+    {
+      id: 'book-done-long',
+      label: 'bug cr-11-sit4-mobile-1: the longest name a form takes, without a space',
+      render: (r, lang) => {
+        const long = (lang === 'fa' ? 'مهرانگیزالسادات' : 'Featherstonehaughs').repeat(3)
+        return r.portal.bookDone({
+          ...base(lang, portalPaths.portal.bookDone),
+          visits: [
+            {
+              person: {
+                id: 12,
+                number: PATIENT_NUMBERS.son,
+                first: long.slice(0, 40),
+                last: long.slice(0, 40),
+              },
+              startsAt: free[0]?.startsAt ?? pairAt,
+              endsAt: free[1]?.startsAt ?? pairAt,
+              doctor: dr(lang),
+              reference: '48291736',
+              mustChange: true,
+            },
+          ],
+        })
+      },
     },
     {
       id: 'book-done-must-change',

@@ -15,7 +15,7 @@ import { OptionalGroup } from '../../components/optional-group.js'
 import { serviceOn } from '../../components/service.js'
 import { PrintButton, VisitSlip } from '../../components/slip.js'
 import { Week } from '../../components/slots.js'
-import { WhomRadios } from '../../components/whom.js'
+import { requestPath, WhomRadios } from '../../components/whom.js'
 import {
   portalPaths,
   fromSlotValue,
@@ -76,21 +76,33 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
   const b = p.t.booking
   const problem = vm.form.problem
   if (problem === null) return null
-  const routine = problem === 'routine' || problem === 'routine_by_phone'
-  const warns = routine || problem === 'switched_off'
-  const text = routine
-    ? `${b.routineNote} ${b.routinePhone}`
-    : problem === 'phone_limit'
-      ? b.problems.phone_limit(vm.limited === null ? '' : fullName(vm.limited))
-      : problem === 'switched_off'
-        ? dict(p.lang).bookingOff.refused
-        : b.problems[problem]
+  const routine = problem === 'routine'
+  // (bug cr-11-sit4-functional-2-02; R20d, BA-99, S8b) The optometrist has no hours or no free time:
+  // the number and "ask to be called" stand where the times would, unless call requests are off.
+  const noTimes =
+    problem === 'routine_by_phone' || (problem === 'no_times' && whomOf(vm) === 'optometrist')
+  const call = vm.switches?.call
+  const calls = noTimes && call !== 'off' && call !== 'unknown'
+  const { cant } = dict(p.lang)
+  const warns = routine || noTimes || problem === 'switched_off'
+  const text = noTimes
+    ? calls
+      ? cant.optometrist
+      : cant.optometristOnly
+    : routine
+      ? `${b.routineNote} ${b.routinePhone}`
+      : problem === 'phone_limit'
+        ? b.problems.phone_limit(vm.limited === null ? '' : fullName(vm.limited))
+        : problem === 'switched_off'
+          ? dict(p.lang).bookingOff.refused
+          : b.problems[problem]
   return (
     <Notice
       lang={p.lang}
       kind={warns ? 'warning' : 'error'}
       role={warns ? 'status' : 'alert'}
       focus="problem"
+      className="callus"
     >
       <p>
         {text}
@@ -107,6 +119,13 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
           </>
         ) : null}
       </p>
+      {calls ? (
+        <div className="btn-row">
+          <a className="btn btn--line btn--s" href={requestPath(p.lang, 'optometrist')}>
+            {cant.go}
+          </a>
+        </div>
+      ) : null}
     </Notice>
   )
 }
@@ -328,7 +347,7 @@ function BookingOff({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
           <Chosen p={p} vm={vm} />
         </>
       ) : (
-        <Notice lang={lang} role="status" line>
+        <Notice lang={lang} role="status" line className="callus">
           {dict(lang).bookingOff.text}: <OfficeTel ctx={ctx} />
         </Notice>
       )}

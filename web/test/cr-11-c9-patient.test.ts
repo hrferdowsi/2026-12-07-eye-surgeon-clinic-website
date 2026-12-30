@@ -148,7 +148,7 @@ describe('BA-148, BA-159, BA-160, DS-192: online booking off', () => {
   it('a time sent after it went off: says the visit was not booked, takes focus, shows what was asked', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'book-off-sent')
-      expect(m).toMatch(/notice--warn" role="status" tabindex="-1" data-focus="problem"/)
+      expect(m).toMatch(/notice--warn callus" role="status" tabindex="-1" data-focus="problem"/)
       expect(text(m)).toContain(dict(lang).bookingOff.refused)
       expect(text(m)).toContain(phone(lang))
       expect(/<p class="chosen">[\s\S]*?<\/p>/.exec(m)?.[0]).toContain(PORTAL_NAMES.son.first)
