@@ -292,6 +292,95 @@ for (const lang of LANGS) {
     }
   })
 
+  test(`bug cr-11-sit2-mobile-2-2, BA-129 (${lang}): on a phone the list ends on the screen, also at 200% text and over a keyboard`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 320, height: 568 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    const page = await context.newPage()
+    await server(page, lang, 'more')
+    for (const [height, text] of [
+      [568, '100%'],
+      [568, '200%'],
+      [300, '100%'],
+      [300, '200%'],
+    ] as const) {
+      await page.setViewportSize({ width: 320, height })
+      await page.goto(board(lang))
+      await page.evaluate((t) => (document.documentElement.style.fontSize = t), text)
+      const c = at(page, 'patients')
+      await c.input.tap()
+      await c.input.fill(TYPED[lang])
+      await expect(c.options).toHaveCount(8)
+      const seen = await c.form.evaluate((f) => {
+        const box = (sel: string) => f.querySelector(sel)?.getBoundingClientRect()
+        const list = box('[role="listbox"]')
+        return {
+          field: box('.combo__box input')?.top ?? -1,
+          bottom: list?.bottom ?? 9999,
+          height: list?.height ?? 0,
+          second: f.querySelectorAll('[role="option"]')[1]?.getBoundingClientRect(),
+        }
+      })
+      const what = `${String(height)} ${text} ${JSON.stringify(seen)}`
+      expect(seen.field, what).toBeGreaterThanOrEqual(0)
+      expect(seen.bottom, what).toBeLessThanOrEqual(height)
+      expect(seen.height, what).toBeGreaterThan(60)
+      // as above: over a keyboard a long second suggestion may lose its last line, never its name
+      const { top, height: tall } = seen.second ?? { top: 9999, height: 1 }
+      if (text === '100%')
+        expect((seen.bottom - top) / tall, what).toBeGreaterThan(height === 300 ? 0.6 : 0.98)
+      await page.keyboard.press('ArrowUp')
+      await expect(c.options.last()).toBeInViewport()
+    }
+    await context.close()
+  })
+
+  for (const colorScheme of ['light', 'dark'] as const)
+    test(`bugs cr-11-sit2-accessibility-2-1, -2-2 (${lang}, ${colorScheme}): forced colours keep every letter, and outline the marked option alone`, async ({
+      page,
+    }) => {
+      await server(page, lang, 'results')
+      await page.emulateMedia({ forcedColors: 'active', colorScheme })
+      await page.goto(board(lang))
+      const c = at(page, 'patients')
+      await c.input.fill(TYPED[lang])
+      await expect(c.options).toHaveCount(3)
+      await page.keyboard.press('ArrowDown')
+      const seen = await c.pop.evaluate((pop) => {
+        const probe = document.createElement('i')
+        pop.append(probe)
+        const system = (name: string) => {
+          probe.style.color = name
+          return getComputedStyle(probe).color
+        }
+        const of = (el: Element | null | undefined) => {
+          if (!el) throw new Error('no element')
+          const s = getComputedStyle(el)
+          return { color: s.color, edge: s.outlineColor, width: s.outlineWidth }
+        }
+        const [first, second] = pop.querySelectorAll('[role="option"]')
+        const canvas = system('Canvas')
+        return {
+          canvas,
+          text: system('CanvasText'),
+          mark: of(second?.querySelector('mark')).color,
+          name: of(second?.querySelector('.combo__who')).color,
+          on: of(first),
+          off: of(second),
+        }
+      })
+      expect(seen.mark).toBe(seen.text)
+      expect(seen.mark).toBe(seen.name)
+      expect(seen.mark).not.toBe(seen.canvas)
+      expect(seen.off.edge).toBe(seen.canvas)
+      expect(seen.on.edge).not.toBe(seen.canvas)
+      expect(seen.on.width).toBe('3px')
+    })
+
   test(`BA-128 (${lang}): axe finds nothing, closed, open and with nothing found`, async ({
     page,
   }) => {

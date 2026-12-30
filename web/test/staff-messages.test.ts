@@ -304,6 +304,28 @@ describe('cr-11-T91, DS-145: the page of a new message', () => {
       expect(page(lang, 'message-new')).toMatch(/\/assets\/combo\.[0-9a-f]+\.js/)
     }
   })
+  it('bug cr-11-sit2-functional-3-02, MK-43: the who-sees line is that of the kind chosen', () => {
+    for (const lang of LANGS) {
+      const words = messagesDict(lang)
+      const sees = (id: string) =>
+        text(/<p class="sees"[\s\S]*?<\/p>/.exec(main(page(lang, id)))?.[0] ?? '')
+      expect(sees('message-new')).toBe(notesDict(lang).messages.sees)
+      expect(sees('message-new-choose')).toBe(words.seesAll)
+      const m = main(page(lang, 'message-new-found'))
+      const name = /<option[^>]*data-sees="([^"]*)"[^>]*selected=""/.exec(m)?.[1] ?? 'none'
+      expect(sees('message-new-found')).toBe(name)
+      // each choice brings its line, for the script
+      expect(m.match(/<option [^>]*data-sees="[^"]+"/g)?.length).toBe(m.match(/<option /g)?.length)
+    }
+  })
+  it('bug cr-11-sit2-accessibility-2-4: the earlier versions of a message lead back to the conversation', () => {
+    for (const lang of LANGS) {
+      const m = main(page(lang, 'message-versions'))
+      expect(text(m)).toContain(messagesDict(lang).toThread)
+      expect(text(m)).not.toContain(notesDict(lang).versionsPage.back)
+      expect(m).toContain(`href="${portalPaths.staff.thread(lang, 24)}"`)
+    }
+  })
   it('a refusal keeps the text, the addressee and the chosen patient', () => {
     for (const lang of LANGS) {
       const chosen = main(page(lang, 'message-new-refused'))
@@ -311,7 +333,7 @@ describe('cr-11-T91, DS-145: the page of a new message', () => {
       expect(field(chosen, 'to')).toContain('aria-invalid="true"')
       expect(field(chosen, 'text')).toContain('aria-invalid="true"')
       const typed = main(page(lang, 'message-new-choose'))
-      expect(typed).toContain('<option value="all" selected="">')
+      expect(typed).toMatch(/<option value="all"[^>]* selected="">/)
       expect(/<textarea[^>]*>([^<]*)/.exec(typed)?.[1]?.length).toBeGreaterThan(50)
       expect(field(typed, 'patient_q')).toContain('aria-invalid="true"')
       expect(text(typed)).toContain(portalDict(lang).combo.choose)

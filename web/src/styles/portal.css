@@ -2433,9 +2433,20 @@ dialog .ask__form {
     }
   }
 }
+/* Forced colours paint a transparent edge, so the one that marks the current item is hidden on the
+   others (bugs cr-11-sit2-accessibility-2-2, -3); the letters typed keep the text's colour (-2-1). */
 @media (forced-colors: active) {
+  .combo__opt {
+    outline-color: Canvas;
+  }
   .combo__opt[aria-selected='true'] {
-    outline-color: Highlight;
+    outline: 3px solid Highlight;
+  }
+  .combo__who mark {
+    color: CanvasText;
+  }
+  :is(.tabs a, .path li, .conv):not([aria-current]) {
+    border-color: Canvas;
   }
 }
 /* (cr-11-T48, DS-116) The Patients page: the field, its button and the tick on one row from 40rem. */

@@ -2,7 +2,10 @@
 // gallery: two columns from 60rem with the reply in view, two screens on a phone, the newest
 // message first seen without script, everything by keyboard, no sideways scroll at 200% text.
 import { expect, test, type Page } from '@playwright/test'
+import { suggestStates } from '../dist/fixtures/combo.js'
+import { messagesDict } from '../dist/i18n/messages.js'
 import { baseUrl } from './support/env.js'
+import { openLookUp, suggests } from './support/look-up.js'
 import { checkPage } from './support/page-check.js'
 
 const LANGS = ['fa', 'en'] as const
@@ -176,4 +179,44 @@ test('DS-52, WCAG 1.4.4, 1.4.10: no sideways scroll at 320 and 360 px with 200% 
       }
   }
   expect(wide).toEqual([])
+})
+
+test('bug cr-11-sit2-functional-3-01, BA-125: the new message’s look-up says its place, and a patient can be chosen', async ({
+  page,
+}) => {
+  for (const lang of LANGS) {
+    const vm = suggestStates(lang).results
+    if (vm === undefined) throw new Error('fixture')
+    const asked = await suggests(page, vm)
+    await openLookUp(page, lang, 'message-new')
+    const typed = lang === 'fa' ? 'نمونه' : 'nemou'
+    await page.locator('#mn-patient').fill(typed)
+    await expect(page.locator('.combo__pop [role="option"]')).toHaveCount(3)
+    expect(Object.fromEntries(asked[0] ?? [])).toMatchObject({ q: typed, place: 'message' })
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-picked] input')).toHaveValue('11')
+    await page.unrouteAll()
+  }
+})
+
+test('bug cr-11-sit2-functional-3-02, MK-43: the who-sees line follows the person chosen, by keyboard', async ({
+  page,
+}) => {
+  for (const lang of LANGS) {
+    const words = messagesDict(lang)
+    await openLookUp(page, lang, 'message-new')
+    const to = page.locator('#mn-to')
+    const generic = await page.locator('#mn-sees').textContent()
+    await to.selectOption('all')
+    await expect(page.locator('#mn-sees')).toHaveText(words.seesAll)
+    await expect(page.locator('#mn-text')).toHaveAccessibleDescription(new RegExp(words.seesAll))
+    await to.selectOption({ index: 1 })
+    const line = await to.locator('option').nth(1).getAttribute('data-sees')
+    expect(line).not.toBe(generic)
+    await expect(page.locator('#mn-sees')).toHaveText(line ?? 'none')
+    await expect(page.locator('#mn-sees .icon')).toHaveCount(1)
+    await to.selectOption('')
+    await expect(page.locator('#mn-sees')).toHaveText(generic ?? 'none')
+  }
 })

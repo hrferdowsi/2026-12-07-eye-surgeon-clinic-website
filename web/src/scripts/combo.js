@@ -24,13 +24,17 @@
     let pausedUntil = 0 // performance.now(), never the visitor's clock
     let asking, timer, saying
 
-    const attrs = {
-      role: 'combobox',
-      'aria-autocomplete': 'list',
-      'aria-expanded': 'false',
-      'aria-controls': `${id}-list`,
-    }
-    for (const k in attrs) input.setAttribute(k, attrs[k])
+    input.setAttribute('role', 'combobox')
+    input.setAttribute('aria-autocomplete', 'list')
+    input.setAttribute('aria-expanded', 'false')
+    input.setAttribute('aria-controls', `${id}-list`)
+
+    // (bug cr-11-sit2-functional-3-02, MK-43) Who sees a new message follows whom it is for.
+    const { to } = form.elements
+    if (to)
+      (to.onchange = () => {
+        form.querySelector('.sees').lastChild.data = to.selectedOptions[0].dataset.sees
+      })()
 
     // Once typing stops, never at each key.
     const say = (text) => {
@@ -52,41 +56,38 @@
       } else input.removeAttribute('aria-activedescendant')
     }
     // The list is 21rem or 40% of the screen; on a phone it ends above the keyboard. It never shows
-    // fewer than two options, unless the screen itself has no room for them.
+    // fewer than two options, unless the screen itself has no room for them (text at 200%, bug
+    // cr-11-sit2-mobile-2-2): then the line under the list gives way, and the list ends on screen.
     const fit = () => {
-      const v = window.visualViewport
-      if (!v || pop.hidden) return
-      const list = pop.querySelector('[role="listbox"]')
-      const room = phone.matches
-        ? v.offsetTop +
-          v.height -
-          pop.getBoundingClientRect().top -
-          12 -
-          (pop.offsetHeight - list.offsetHeight)
-        : innerHeight * 0.4
+      if (pop.hidden) return
+      const { offsetTop, height } = visualViewport
+      const list = $('[role="listbox"]')
+      const { top, bottom } = list.getBoundingClientRect()
+      const left = phone.matches ? offsetTop + height - top - 12 : height - 80
       const second = picks()[1]
       const two = second ? second.offsetTop + second.offsetHeight - list.offsetTop + 4 : 0
-      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
       pop.style.setProperty(
         '--combo-max',
-        `${Math.max(Math.min(two, v.height - 80), Math.min(21 * rem, room))}px`,
+        `max(${Math.min(two, left)}px, min(21rem, ${phone.matches ? `${left + bottom - pop.getBoundingClientRect().bottom}px` : '40vh'}))`,
       )
     }
     const open = (on) => {
       pop.hidden = !on
       input.setAttribute('aria-expanded', String(on && picks().length > 0))
       mark(-1)
-      if (on) {
-        fit()
-        // On a phone the field goes to the top now that the list has made the page long enough:
-        // two suggestions then show over the keyboard (BA-129).
-        if (phone.matches) input.scrollIntoView({ block: 'start' })
+      if (!on) return
+      // On a phone the field goes to the top while the whole list makes the page long enough: two
+      // suggestions then show over the keyboard (BA-129), and the room is measured from there.
+      if (phone.matches) {
+        pop.style.setProperty('--combo-max', 'none')
+        input.scrollIntoView({ behavior: 'instant' })
       }
+      fit()
     }
     const show = (piece) => {
       pop.replaceChildren(piece)
-      if (!pop.querySelector('[role="listbox"]')) pop.append(empty)
-      const list = pop.querySelector('[role="listbox"]')
+      if (!$('[role="listbox"]')) pop.append(empty)
+      const list = $('[role="listbox"]')
       list.id = `${id}-list`
       picks().forEach((o, i) => (o.id = `${id}-o${i + 1}`))
       open(document.activeElement === input)
@@ -147,7 +148,7 @@
       last = performance.now()
       say('')
       mark(-1)
-      clear.hidden = input.value === ''
+      clear.hidden = !input.value
       if (!enough()) {
         pop.replaceChildren(empty)
         return open(false)
@@ -226,7 +227,8 @@
       typed()
       input.focus()
     })
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', fit)
+    // Every browser with requestSubmit, which this script needs anyway, has it.
+    visualViewport.addEventListener('resize', fit)
     if (picked)
       picked.querySelector('button').addEventListener('click', (e) => {
         // `press('continue')` is the same button, sent to the server, which keeps the typed name.
@@ -235,6 +237,6 @@
         swap('')
         input.focus()
       })
-    clear.hidden = input.value === ''
+    clear.hidden = !input.value
   })
 })()
