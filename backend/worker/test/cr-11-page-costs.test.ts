@@ -24,8 +24,7 @@ function counting(db: D1Database, read: { rows: number }): D1Database {
   const inner = new WeakMap<D1PreparedStatement, D1PreparedStatement>()
   const wrap = (statement: D1PreparedStatement): D1PreparedStatement => {
     const wrapped = {
-      bind: (...values: Parameters<D1PreparedStatement['bind']>) =>
-        wrap(statement.bind(...values)),
+      bind: (...values: Parameters<D1PreparedStatement['bind']>) => wrap(statement.bind(...values)),
       // `first` does not say what it read, so it is made from `all`.
       first: async (column?: string) => {
         const row = add(await statement.all<Record<string, unknown>>()).results[0] ?? null
@@ -118,14 +117,14 @@ beforeAll(async () => {
     `${seq(3000)} INSERT INTO booking (reference, view_key, starts_at, ends_at, name, phone,
        is_child, reason, lang, source, created_at, doctor_id)
      SELECT CAST(60000000 + i AS TEXT), 'view-' || i, ?1 + i * 900, ?1 + i * 900 + 900, 'Sample',
-       '+98912' || printf('%07d', i), 0, 'other', 'fa', 'web', ?1 - i * 3600, 1 FROM q`,
+       '+98911' || printf('%07d', i), 0, 'other', 'fa', 'web', ?1 - i * 3600, 1 FROM q`,
     NOW,
   )
   await run(
     `${seq(3000)} INSERT INTO request (reference, view_key, kind, status, cause, name, phone,
        reach_by, reason, lang, created_at)
      SELECT CAST(70000000 + i AS TEXT), 'req-' || i, 'call', CASE WHEN i <= 60 THEN 'new'
-       ELSE 'closed' END, 'chosen', 'Sample', '+98912' || printf('%07d', i), 'call', 'eyelids',
+       ELSE 'closed' END, 'chosen', 'Sample', '+98911' || printf('%07d', i), 'call', 'eyelids',
        'fa', ?1 - i * 3600 FROM q`,
     NOW,
   )
@@ -137,7 +136,7 @@ beforeAll(async () => {
     first: 'Sample',
     last: 'Erased',
     key: 'sampleerased',
-    mobile: '+989140000001',
+    mobile: '+989120000001',
     email: 'erased@example.com',
   })
   await run(
@@ -150,7 +149,7 @@ beforeAll(async () => {
     `${seq(40)} INSERT INTO booking (reference, view_key, starts_at, ends_at, name, phone,
        is_child, reason, lang, source, created_at, doctor_id, patient_id)
      SELECT CAST(80000000 + i AS TEXT), 'erased-' || i, ?1 - i * 86400, ?1 - i * 86400 + 900,
-       'Sample', '+989140000001', 0, 'other', 'fa', 'web', ?1, 1, ?2 FROM q`,
+       'Sample', '+989120000001', 0, 'other', 'fa', 'web', ?1, 1, ?2 FROM q`,
     NOW,
     erased,
   )
@@ -171,7 +170,7 @@ beforeAll(async () => {
   await run(
     `INSERT INTO booking (reference, view_key, starts_at, ends_at, name, phone, is_child, reason,
        lang, source, created_at, doctor_id)
-     VALUES ('90000001', 'unlinked', ?1 + 500, ?1 + 1400, 'Sample', '+989140000001', 0, 'other',
+     VALUES ('90000001', 'unlinked', ?1 + 500, ?1 + 1400, 'Sample', '+989120000001', 0, 'other',
        'fa', 'web', ?1, 1)`,
     NOW,
   )
