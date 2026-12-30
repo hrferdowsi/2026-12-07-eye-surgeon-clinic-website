@@ -94,7 +94,15 @@ describe('cr-11-T157, Q21: a calendar line in words', () => {
     expect(en).toContain(
       'Working hours (Sample Optometrist, Saturday 16:00 to 17:00, Tuesday 16:30 to 19:00, each visit 15 minutes)',
     )
+    // (1.27.8) a moved visit: old then new, without the names of the fields
+    expect(en).toContain(
+      `Booking moved (before: Saturday 19 December 2026, 16:30 to 16:45, ${name('en')}; now: Monday 21 December 2026, 17:00 to 17:20, Sample Optometrist)`,
+    )
+    expect(en).toContain('Booking moved (doctor)')
     const fa = main('fa', 'admin-audit-calendar')
+    expect(fa).toContain(
+      `(قبلاً: شنبه ۲۸ آذر ۱۴۰۵، ۱۶:۳۰ تا ۱۶:۴۵، ${name('fa')}؛ اکنون: دوشنبه ۳۰ آذر ۱۴۰۵، ۱۷:۰۰ تا ۱۷:۲۰، بینایی‌سنج نمونه)`,
+    )
     expect(fa).toContain('همهٔ مطب')
     expect(fa).toContain(name('fa'))
     expect(fa).toContain('شنبه ۱۶:۰۰ تا ۱۷:۰۰، سه‌شنبه ۱۶:۳۰ تا ۱۹:۰۰، هر نوبت ۱۵ دقیقه')
