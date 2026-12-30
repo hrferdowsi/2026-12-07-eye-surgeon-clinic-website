@@ -843,6 +843,17 @@ function patientStates(): PortalState[] {
         r.portal.visits({ ...base(lang, portalPaths.portal.visits), upcoming: [], past: [] }),
     },
     {
+      id: 'visits-off',
+      label: '1.27.10, Q20: online booking off in this language: the number in place of the button',
+      render: (r, lang) =>
+        r.portal.visits({
+          ...base(lang, portalPaths.portal.visits),
+          upcoming: [visit(lang, 201, '2026-12-19T13:00:00Z', 'booked')],
+          past: [],
+          switches: OFF,
+        }),
+    },
+    {
       id: 'cancel',
       label: 'cr-8-T27, P6: cancel a visit, asked once',
       render: (r, lang) =>
@@ -917,6 +928,18 @@ function patientStates(): PortalState[] {
                 ? 'تلفنی گفتید که درخواست از شما نبوده است.'
                 : 'You told us on the phone that you had not asked for this.',
           },
+        }),
+    },
+    {
+      id: 'details-erase-other',
+      label: '1.27.10: the request to delete was for another record than the open one (409)',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          problem: 'other_record',
         }),
     },
     {
@@ -1312,6 +1335,32 @@ function bookStates(
               endsAt: free[2]?.startsAt ?? pairAt,
               doctor: dr(lang),
               reference: '48291737',
+            },
+          ],
+        }),
+    },
+    {
+      id: 'book-done-must-change',
+      label: '1.27.10, R33b: the office closed the day of one of the two visits meanwhile',
+      render: (r, lang) =>
+        r.portal.bookDone({
+          ...base(lang, portalPaths.portal.bookDone),
+          visits: [
+            {
+              person: { id: 11, number: PATIENT_NUMBERS.mother, ...PORTAL_NAMES.mother },
+              startsAt: free[0]?.startsAt ?? pairAt,
+              endsAt: free[1]?.startsAt ?? pairAt,
+              doctor: dr(lang),
+              reference: '48291736',
+              mustChange: true,
+            },
+            {
+              person: { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son },
+              startsAt: free[1]?.startsAt ?? pairAt,
+              endsAt: free[2]?.startsAt ?? pairAt,
+              doctor: dr(lang),
+              reference: '48291737',
+              mustChange: false,
             },
           ],
         }),

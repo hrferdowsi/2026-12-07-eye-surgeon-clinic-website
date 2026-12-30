@@ -34,7 +34,16 @@ import { Code, Csrf, OfficeTel, type PortalCtx } from '../../components/portal-c
 import { hoursLine } from '../../format.js'
 import { slotLabel, timeLabel } from '../../format-time.js'
 import { coreDict, dict } from '../../i18n/index.js'
-import { cardRel, Frame, fullName, reasonName, Summary, usePage, type Page } from './patient.js'
+import {
+  cardRel,
+  Frame,
+  fullName,
+  MustChange,
+  reasonName,
+  Summary,
+  usePage,
+  type Page,
+} from './patient.js'
 import { Notice } from '../../components/notice.js'
 
 const many = (v: string | string[] | undefined): string[] =>
@@ -551,6 +560,7 @@ export function PortalBookDonePage({
             whom: x.doctor.title === 'optometrist' ? 'optometrist' : 'doctor',
             whomName: x.doctor.name,
             patient: fullName(x.person),
+            mustChange: x.mustChange,
           }}
         />
       ))}
@@ -576,6 +586,8 @@ export function PortalBookDonePage({
             <p className="small">
               {b.reference} <Code>{v.reference(x.reference)}</Code>
             </p>
+            {/* (openapi 1.27.10, R33b) The office closed the day meanwhile. */}
+            {x.mustChange === true ? <MustChange p={p} /> : null}
           </li>
         ))}
       </ul>
