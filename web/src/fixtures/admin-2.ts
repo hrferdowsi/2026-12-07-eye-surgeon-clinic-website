@@ -10,7 +10,9 @@ import type {
   FieldError,
   FormValues,
   PatientRowVM,
+  PatientSuggestionVM,
   PersonRef,
+  PickVM,
   PortalFieldName,
   RecordDetailsVM,
   SiteConfig,
@@ -226,6 +228,33 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
     differing: [],
     moves: { visits: 0, notes: 0, messages: 0, payments: 0, links: 0 },
   }
+  /** (cr-11-T92, Q16) The records the look-ups of the choose step offer. */
+  const found = (id: number, number: string, first: string, last: string): PatientSuggestionVM => ({
+    id,
+    number,
+    first,
+    last,
+    birth: '1982-04-04',
+    birthYear: 1982,
+    telEnd: '0000',
+    verified: id === mother.id,
+    possibleDuplicate: id !== mother.id,
+    archived: false,
+  })
+  const one = found(mother.id, mother.number, mother.first, mother.last)
+  const two = found(son.id, son.number, mother.first, `${mother.last}${fa ? '‌فر' : 'far'}`)
+  const nobody: PickVM<PatientSuggestionVM> = { q: '', chosen: null, results: null, more: false }
+  const choosing = (
+    pick: NonNullable<AdminMergeVM['pick']>,
+    form: Partial<AdminMergeVM['form']> = {},
+  ): AdminMergeVM => ({
+    ...mergeBase,
+    step: 'choose',
+    keep: null,
+    other: null,
+    pick,
+    form: mform(form),
+  })
   const compare: AdminMergeVM = {
     ...mergeBase,
     step: 'compare',
@@ -691,7 +720,57 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
             values: { keep: PATIENT_NUMBERS.mother, other: PATIENT_NUMBERS.mother },
             problem: 'same',
           }),
+          pick: { keep: { ...nobody, chosen: one }, other: { ...nobody, chosen: one } },
         }),
+    },
+    {
+      id: 'admin-merge-pick',
+      label: 'cr-11-T92, DS-145: the first record chosen, the second searched; it is not offered',
+      render: (r) =>
+        r.admin.merge(
+          choosing({
+            keep: { ...nobody, chosen: one },
+            other: { ...nobody, q: mother.first, results: [two] },
+          }),
+        ),
+    },
+    {
+      id: 'admin-merge-pick-unchosen',
+      label: 'cr-11-T92, Q16: compared with a name typed and nobody chosen (422 choose, required)',
+      render: (r) =>
+        r.admin.merge(
+          choosing(
+            { keep: { ...nobody, q: mother.first, results: [one, two] }, other: nobody },
+            {
+              errors: [
+                { field: 'keep', code: 'choose' },
+                { field: 'other', code: 'required' },
+              ],
+            },
+          ),
+        ),
+    },
+    {
+      id: 'admin-merge-pick-none',
+      label: 'cr-11-T92: nobody found in the second field',
+      render: (r) =>
+        r.admin.merge(
+          choosing({
+            keep: { ...nobody, chosen: one },
+            other: { ...nobody, q: fa ? 'رضایی' : 'rezaei', results: [] },
+          }),
+        ),
+    },
+    {
+      id: 'admin-merge-pick-limited',
+      label: 'cr-11-T92, Q17: too many searches (429); what was typed stays',
+      render: (r) =>
+        r.admin.merge(
+          choosing(
+            { keep: { ...nobody, chosen: one }, other: { ...nobody, q: mother.first } },
+            { problem: 'search_limited' },
+          ),
+        ),
     },
     {
       id: 'admin-merge-compare-names',
