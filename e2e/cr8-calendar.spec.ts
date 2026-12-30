@@ -95,7 +95,10 @@ async function saveSaturday(page: Page, doctor: string) {
   await page.locator('select[name="sat_opens"]').selectOption('16:00')
   await page.locator('select[name="sat_closes"]').selectOption('17:00')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByRole('main').getByRole('status')).toContainText('Saved')
+  // the doctor's name stands in it once the server sends it (cr-11-sit3-functional-3)
+  await expect(page.getByRole('main').getByRole('status')).toContainText(
+    /The weekly hours (of .+ )?are saved\./,
+  )
   return line
 }
 
