@@ -20,7 +20,7 @@ import { requestByToken, requestByViewKey } from '../db/index.js'
 import { isViewKey, submitRequest, type RequestInput } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { freshToken } from './booking.js'
-import { servicesOf, type Services } from './online.js'
+import { servicesForRepeat, servicesOf, type Services } from './online.js'
 import { phoneOpens, rememberCountry, renewPrefs } from './preferences.js'
 import { withCr8Reasons } from './reasons.js'
 import { errorPage, html, seeOther } from './respond.js'
@@ -87,7 +87,11 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: Kind): Promise<R
   const checked = check(ctx.config, body, kind)
   const values = checked.values
   // (cr-11, Q20) Read first: without the list nothing is taken, and the limit is not counted.
-  const services = await servicesOf(ctx, 'public', lang)
+  // A token already accepted is answered as while the service is on.
+  const read = await servicesOf(ctx, 'public', lang)
+  const token = checked.ok ? checked.input.data.token : null
+  const repeat = await servicesForRepeat(ctx, read, kind, token, requestByToken)
+  const services = repeat ?? read
   if (services.unknown) return form(ctx, lang, kind, 503, { values }, services)
   // Rule 16: (2) per-client limit, (3) trap, (4) field rules, then the diary.
   const window = limitWindows(ctx.config).request
@@ -95,12 +99,9 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: Kind): Promise<R
     return form(ctx, lang, kind, 429, { values, problem: 'failed' })
   }
   if (trapFilled(body)) return form(ctx, lang, kind, 422, { values, problem: 'failed' })
-  // (cr-11, Q20) Off: only a token already accepted goes on, to step 5 of rule 16.
+  // (cr-11, Q20) Off: nothing but a token already accepted goes on.
   if (services.switches[kind] === 'off') {
-    const token = checked.ok ? checked.input.data.token : null
-    if (token === null || (await requestByToken(ctx.db, token)) === null) {
-      return form(ctx, lang, kind, 409, { values, problem: 'switched_off' }, services)
-    }
+    return form(ctx, lang, kind, 409, { values, problem: 'switched_off' }, services)
   }
   if (!checked.ok) return form(ctx, lang, kind, 422, { values, errors: checked.errors })
 

@@ -53,7 +53,7 @@ import {
 import { limitWindows, takeAttempt } from '../limits.js'
 import { addCookie, hostName, readCookie, rememberedNumber, VISIT_SECONDS } from './cookie.js'
 import { tell } from './notify.js'
-import { servicesOf, type Services } from './online.js'
+import { servicesForRepeat, servicesOf, type Services } from './online.js'
 import { phoneOpens, rememberCountry, renewPrefs } from './preferences.js'
 import { withCr8Reasons } from './reasons.js'
 import { errorPage, html, seeOther, answer } from './respond.js'
@@ -182,9 +182,14 @@ function fieldRules(config: SiteConfig, body: FormBody, kind: CalendarKind): Che
 async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): Promise<Response> {
   const form = fieldRules(ctx.config, body, kind)
   const values = form.values
-  const again = (status: number, refill: Refill) => page(ctx, lang, status, refill, kind)
   // (cr-11, Q20) Read first: without the list nothing is taken, and the limit is not counted.
-  const services = await servicesOf(ctx, 'public', lang)
+  // A token already accepted is answered as while the service is on.
+  const read = await servicesOf(ctx, 'public', lang)
+  const token = form.ok ? form.data.token : null
+  const repeat = await servicesForRepeat(ctx, read, 'booking', token, bookingByToken)
+  const services = repeat ?? read
+  const again = (status: number, refill: Refill) =>
+    page(ctx, lang, status, refill, kind, repeat ?? undefined)
   if (services.unknown) return page(ctx, lang, 503, { values }, kind, services)
   // Rule 16: (2) per-client limit, (3) trap, (4) field rules, then the diary.
   const window = limitWindows(ctx.config).booking
@@ -192,12 +197,9 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): P
     return again(429, { values, problem: 'failed' })
   }
   if (trapFilled(body)) return again(422, { values, problem: 'failed' })
-  // (cr-11, Q20) Off: only a token already accepted goes on, to step 5 of rule 16.
+  // (cr-11, Q20) Off: nothing but a token already accepted goes on.
   if (services.switches.booking === 'off') {
-    const token = form.ok ? form.data.token : null
-    if (token === null || (await bookingByToken(ctx.db, token)) === null) {
-      return page(ctx, lang, 409, { values, problem: 'switched_off' }, kind, services)
-    }
+    return page(ctx, lang, 409, { values, problem: 'switched_off' }, kind, services)
   }
   if (!form.ok) {
     return form.routine
