@@ -23,8 +23,6 @@ export interface EraseRequest extends Erasure {
    *  left alone. */
   bookings: readonly number[]
   requests: readonly number[]
-  /** The admin_request this answers (kind `delete`, `erase` 1), or null. */
-  adminRequest: number | null
 }
 
 /** `already` (409): the record was erased or merged meanwhile; nothing changed. */
@@ -36,7 +34,7 @@ export async function erasePatient(ctx: AuditCtx, e: EraseRequest): Promise<'era
     // Before the record's phone and email are cleared: the ticked rows are matched on them.
     ...tickedStatements(db, e.patient, e.at, e.bookings, e.requests),
     ...medicalStatements(db, e.patient, LIVE),
-    ...alwaysStatements(db, e, e.adminRequest),
+    ...alwaysStatements(db, e),
     merged,
     identity,
     mark,

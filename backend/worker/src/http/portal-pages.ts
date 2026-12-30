@@ -34,7 +34,7 @@ import {
   type PatientRow,
   type PortalVisitRow,
 } from '../db/index.js'
-import { openEraseRequest } from '../db/sealed.js'
+import { eraseStateOf } from '../db/sealed.js'
 import { losesLastContact, raiseStatements } from '../office/requests.js'
 import { detailsVM, fieldsOf } from '../records/index.js'
 import { portalBase } from './portal.js'
@@ -279,7 +279,7 @@ async function detailsPage(
 ): Promise<Response> {
   const [requests, erasure] = await Promise.all([
     changeRequestsOf(ctx.db, p.id),
-    openEraseRequest(ctx.db, p.id),
+    eraseStateOf(ctx.db, p.id),
   ])
   return portalPage(
     status,
@@ -297,7 +297,11 @@ async function detailsPage(
               at: instant(requests.declined.decided_at ?? requests.declined.created_at),
               reply: requests.declined.reply,
             },
-      eraseWaiting: erasure !== null,
+      eraseWaiting: erasure.waiting,
+      eraseDeclined:
+        erasure.declined === null
+          ? null
+          : { at: instant(erasure.declined.at), reply: erasure.declined.reply },
     }),
   )
 }
