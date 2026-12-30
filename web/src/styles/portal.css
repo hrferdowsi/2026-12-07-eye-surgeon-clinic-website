@@ -903,6 +903,17 @@ html[lang='en'] .signin bdi {
 .tabs {
   position: relative;
 }
+/* (bug cr-11-sit4-accessibility-2-6, WCAG 2.4.7) A browser does not scroll to a tab that is partly
+   on the screen, so in a row wider than the screen the tab with the keyboard's focus is the row's
+   one snap point, and comes to the middle. The ring is drawn inside the tab: the scrolling row
+   would cut it. */
+.tabs:has(a:focus-visible) {
+  scroll-snap-type: x mandatory;
+}
+.tabs a:focus-visible {
+  scroll-snap-align: center;
+  outline-offset: -3px;
+}
 .staff .row__meta bdi {
   white-space: normal;
 }
