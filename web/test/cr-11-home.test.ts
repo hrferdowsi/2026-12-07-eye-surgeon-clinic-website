@@ -57,7 +57,7 @@ describe('R98, BA-106, DS-113: the homes of cards', () => {
       const w = homeDict(lang)
       const html = page(lang, 'admin-home')
       const m = main(html)
-      expect(m).toContain(`<h1>${w.title}</h1>`)
+      expect(m).toContain(`<h1 id="home-h" tabindex="-1">${w.title}</h1>`)
       expect(names(m)).toEqual([
         w.visits.name,
         w.messages.name,
@@ -223,7 +223,7 @@ describe('R58, BA-48, BA-111, bug cr-11-T34-regression-1: the profile, the reaso
       expect(m).toContain('Maryam')
       expect(m).toContain('مریم')
       expect(m).toMatch(
-        new RegExp(`<form class="write"[^>]*action="${portalPaths.admin.act(lang)}41/"`),
+        new RegExp(`<form class="write"[^>]*action="${portalPaths.admin.act(lang)}41/#home-h"`),
       )
       expect(m).toMatch(/<textarea[^>]*name="reason"[^>]*aria-describedby="as-reason-h"/)
       const bad = main(page(lang, 'admin-profile-refused'))

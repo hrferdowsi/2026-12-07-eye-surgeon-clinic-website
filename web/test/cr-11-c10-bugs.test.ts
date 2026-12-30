@@ -58,7 +58,8 @@ describe.each(LANGS)('sit round 3 (%s)', (lang) => {
   })
 
   it('the users page is as before when no form was sent twice, and while the server sends no `issue`', () => {
-    const { issue: _issue, ...before } = usersReused(lang)
+    const before = usersReused(lang)
+    delete before.issue
     for (const vm of [usersReused(lang, null), before]) {
       const html = r.admin.users(vm)
       expect(html).not.toContain(adminDict(lang).users.passwordReused.slice(0, 20))

@@ -68,6 +68,7 @@ for (const javaScriptEnabled of [true, false]) {
   }) => {
     const context = await browser.newContext({ javaScriptEnabled })
     const page = await context.newPage()
+    await page.setViewportSize({ width: 360, height: 640 })
     for (const lang of LANGS) {
       const homes = [
         ['services-home-assistant', 'services-home-admin'],
@@ -82,6 +83,8 @@ for (const javaScriptEnabled of [true, false]) {
         await page.locator('form.write button[type=submit]').press('Enter')
         await page.waitForURL(`**${path(lang, theirs)}#home-h`)
         await expect(page.locator('h1')).toBeFocused()
+        // the page stays at its top, where the acting tag is
+        expect(await page.evaluate(() => window.scrollY)).toBe(0)
 
         await answers(page, portalPaths.actStop(lang), path(lang, admins))
         await page.goto(gallery(lang, 'portal-chrome-acting'))

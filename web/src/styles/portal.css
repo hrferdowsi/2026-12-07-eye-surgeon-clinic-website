@@ -959,6 +959,10 @@ html[lang='en'] .signin bdi {
 .portal-main h1:focus {
   outline: none;
 }
+/* The home opened by "act as" or "Stop" has the focus here, and stays at its top: the acting tag shows. */
+#home-h {
+  scroll-margin-block-start: 100vh;
+}
 .trap {
   position: absolute;
   width: 1px;

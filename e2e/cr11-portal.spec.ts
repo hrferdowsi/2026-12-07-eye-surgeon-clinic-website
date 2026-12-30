@@ -325,7 +325,7 @@ for (const view of [PHONE, DESKTOP]) {
       .getByRole('banner')
       .getByRole('button', { name: new RegExp(`Stop .*${staff.name}`) })
       .click()
-    await expect(page).toHaveURL(`${BASE}/en/staff/admin/`)
+    await expect(page).toHaveURL(`${BASE}/en/staff/admin/#home-h`)
     await expect(actingTag(page)).toHaveCount(0)
   })
 }
