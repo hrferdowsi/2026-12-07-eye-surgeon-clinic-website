@@ -105,9 +105,10 @@ async function rowOf(ctx: Ctx, lang: CoreLang, b: BookingRow): Promise<PortalBoo
 
 /** R70: the same phone first, then the loose name, then the typed number hint. */
 async function likelyFor(ctx: Ctx, b: BookingRow): Promise<StaffLinkVM['likely']> {
+  const { first, last } = nameValues(b)
   const rows = await likelyPatients(ctx.db, {
     phone: b.phone,
-    nameKey: nameKey(b.name),
+    nameKey: nameKey(`${first}${last}`),
     hint: b.patient_number_hint,
   })
   const found = rows.map((p) => {
