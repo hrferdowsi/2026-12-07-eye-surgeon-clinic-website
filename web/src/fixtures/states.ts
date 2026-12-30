@@ -368,6 +368,11 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       render: (r, lang) => r.ticket(mine(lang), lang),
     },
     {
+      id: 'ticket-must-change',
+      label: 'cr-11-T131, R33b, MK-93: the confirmation opened again, its time must change',
+      render: (r, lang) => r.ticket({ ...mine(lang), mustChange: true }, lang),
+    },
+    {
       id: 'ticket-optometrist',
       label: 'S10 (DS-107): the ticket of a visit with the optometrist',
       render: (r, lang) => r.ticket({ ...mine(lang), whom: 'optometrist' }, lang),
@@ -494,6 +499,11 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
       id: 'check-result',
       label: '11: the booking, with cancel',
       render: matched('result', true),
+    },
+    {
+      id: 'check-must-change',
+      label: 'cr-11-T131, R33b, MK-93: the booking, its time must change',
+      render: matched('result', true, { mustChange: true }),
     },
     {
       id: 'check-too-late',

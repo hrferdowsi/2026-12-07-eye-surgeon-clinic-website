@@ -297,6 +297,16 @@ export const quote = (text: string): string => {
   return chars.length <= 200 ? text : `${chars.slice(0, 200).join('')}…`
 }
 
+/** (cr-11-T131; R33b, BA-146, MK-93) The office closed the day of a booked visit: the public pages'
+ *  own sentence, and the number. It gives no reason. */
+function MustChange({ p }: { p: Page }): ReactElement {
+  return (
+    <Notice line kind="warning" lang={p.lang} role="status">
+      {dict(p.lang).forms.done.mustChange} <OfficeTel ctx={p.ctx} />
+    </Notice>
+  )
+}
+
 /** (cr-11-T56, DS-192) "Book a visit" while it is off: no link, the sentence and the number. */
 function StillBook({ p }: { p: Page }): ReactElement {
   return (
@@ -408,6 +418,7 @@ export function PortalHomePage({
         </Notice>
       ) : (
         <>
+          {vm.next?.mustChange === true ? <MustChange p={p} /> : null}
           <Cards>
             {vm.next === null ? (
               // (patient.fa.html#states, P1) nothing booked: not a link but a card with its button
@@ -656,6 +667,7 @@ export function PortalVisitsPage({
                     <span>{t.withDoctor(x.doctor.name)}</span>
                     <span>{reasonName(p, x)}</span>
                   </p>
+                  {x.mustChange === true ? <MustChange p={p} /> : null}
                   {x.cancellable ? null : (
                     <Notice line lang={lang}>
                       {t.tooLate} <OfficeTel ctx={ctx} />

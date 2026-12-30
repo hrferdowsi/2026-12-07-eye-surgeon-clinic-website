@@ -669,6 +669,32 @@ function patientStates(): PortalState[] {
         }),
     },
     {
+      id: 'home-must-change',
+      label: 'cr-11-T131, R33b, MK-93: the time of the next visit must change',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home),
+          next: { ...visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'), mustChange: true },
+          questionsWaiting: 0,
+          cards: patientCards(0),
+          nextStep: null,
+          satisfaction: null,
+        }),
+    },
+    {
+      id: 'visits-must-change',
+      label: 'cr-11-T131, R33b, MK-93: one of two booked visits must change',
+      render: (r, lang) =>
+        r.portal.visits({
+          ...base(lang, portalPaths.portal.visits),
+          upcoming: [
+            { ...visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'), mustChange: true },
+            visit(lang, 203, '2026-12-26T13:00:00Z', 'booked'),
+          ],
+          past: [],
+        }),
+    },
+    {
       id: 'home-off',
       label:
         'cr-11-T56, BA-148, DS-192: online booking off in this language: the still card, and the check-up by phone',
