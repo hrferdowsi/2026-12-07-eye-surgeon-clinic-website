@@ -244,3 +244,13 @@ it('names from the server are escaped', () => {
   })
   expect(r.staffPortal.switches(vm)).toContain('&lt;b&gt;x&lt;/b&gt;')
 })
+
+it("standards 13h: only the list and its question carry the list's rules, and no other page needs them", () => {
+  for (const [id, html] of pages) {
+    const css = /<style>(.*?)<\/style>/s.exec(html)?.[1] ?? ''
+    const own = !id.includes('/services-home')
+    expect(css.includes('.svc__row'), id).toBe(own)
+    expect(/class="[^"]*\b(svc__|svc-every|preview__|tag--is-)/.test(main(html)), id).toBe(own)
+    expect(css, id).toContain('.svc-remind')
+  }
+})

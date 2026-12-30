@@ -1,6 +1,7 @@
 /* The list of online services (cr-11-T128; R26b, DS-186 to DS-189; design/mockups/site.css, .svc and
    .preview): one row for each service and place, its languages as ticks. Under 64rem a card for each
-   row; from 64rem three columns under their headings. Last but one in the portal stylesheet. */
+   row; from 64rem three columns under their headings. Only the list and its question carry this sheet
+   (stylesheet.ts, `switches`): with it every portal page would pass its 25 kB. */
 .svc-page > * + * {
   margin-block-start: 32px;
 }
@@ -238,16 +239,6 @@
   max-inline-size: 100%;
   white-space: normal;
   vertical-align: bottom;
-}
-.svc-remind {
-  margin-block-end: 24px;
-}
-.svc-remind ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-inline-start: 1.25rem;
-  list-style: disc;
 }
 @media (min-width: 40rem) {
   .svc__ticks {
