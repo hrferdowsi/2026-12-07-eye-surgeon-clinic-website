@@ -28,6 +28,15 @@ import {
 } from '@playwright/test'
 import { stringify } from 'yaml'
 import { WCAG_TAGS } from '../web/e2e/support/page-check.js'
+import {
+  ABROAD_CLOSED_AR,
+  ABROAD_FOOTER_AR,
+  CALL_THE_OFFICE_AR,
+  NOT_BOOKABLE_HERE_AR,
+  PREFERENCES_NAV_AR,
+  SEND_WORDS_AR,
+  SWITCH_NAME_AR,
+} from './ar.js'
 import { fact, ROOT, shippedConfig, type Tree } from './cr4-scratch.js'
 import { must } from './cr2-support.js'
 import {
@@ -244,11 +253,7 @@ const CLOSED: Record<AllLang, { heading: string; text: string; refused: string }
     refused:
       'Your question was not sent, because you can no longer send one from this page. Call the office:',
   },
-  ar: {
-    heading: 'اتصل بالعيادة',
-    text: 'نموذج الأسئلة غير متاح في هذه الصفحة حاليًا. يُرجى الاتصال بالعيادة.',
-    refused: 'لم يُرسل سؤالك، لأن إرسال الأسئلة من هذه الصفحة لم يعد متاحًا. اتصل بالعيادة:',
-  },
+  ar: ABROAD_CLOSED_AR,
   tg: {
     heading: 'Ба кабинет занг занед',
     text: 'Ҳоло дар ин саҳифа формаи савол нест. Лутфан ба кабинет занг занед.',
@@ -261,20 +266,20 @@ const CLOSED: Record<AllLang, { heading: string; text: string; refused: string }
 const FOOTER: Record<AllLang, string> = {
   fa: 'راهنمای بیماران خارج از ایران',
   en: 'Patients from abroad',
-  ar: 'المرضى من خارج إيران',
+  ar: ABROAD_FOOTER_AR,
   tg: 'Беморони берун аз Эрон',
 }
 
 /** The Dushanbe section's line in place of its button; Persian has none. */
 const DUSHANBE: Partial<Record<AllLang, string>> = {
   en: 'Call the office:',
-  ar: 'اتصل بالعيادة:',
+  ar: CALL_THE_OFFICE_AR,
   tg: 'Ба кабинет занг занед:',
 }
 
 const SEND_WORDS =
   'send (the office |us )?(your |a )?(question\\b|details)|with the form|' +
-  'أرسل سؤالك|إرسال سؤال|أرسل التفاصيل|' +
+  `${SEND_WORDS_AR}|` +
   'Саволи худро|савол фиристед|маълумот фиристед|' +
   'پرسش (خود|تان)|سؤال (خود|تان)|پرسش بفرستید|با فرم'
 /** "A question or details can be sent", in any of the four languages. */
@@ -597,7 +602,7 @@ test('BA-159, MK-101: with a WhatsApp number in a test configuration the closed 
 const NOT_HERE: Record<AllLang, string> = {
   fa: 'فعلاً از اینجا نمی‌توانید آنلاین نوبت بگیرید.',
   en: 'You cannot book online here at the moment.',
-  ar: 'لا يمكنك الحجز عبر الإنترنت من هنا حاليًا.',
+  ar: NOT_BOOKABLE_HERE_AR,
   tg: 'Ҳоло аз ин ҷо онлайн сабт шудан мумкин нест.',
 }
 
@@ -648,8 +653,8 @@ test('BA-160: public booking off in Arabic only: the Arabic page says so and nam
   expect(bookings(site, data.last)).toHaveLength(1)
 
   // The page's own language switch, then a visit in the same browser.
-  const switcher = page.getByRole('navigation', { name: 'اللغة، تسجيل الدخول' })
-  await switcher.getByText('العربية', { exact: true }).first().click()
+  const switcher = page.getByRole('navigation', { name: PREFERENCES_NAV_AR })
+  await switcher.getByText(SWITCH_NAME_AR, { exact: true }).first().click()
   await switcher.getByRole('link', { name: /فارسی/ }).click()
   await expect(page).toHaveURL(`${site.base}/booking/`)
   const slot = page.locator('input[name="slot"]:not([disabled])').first()
