@@ -339,6 +339,75 @@ for (const lang of LANGS) {
     await context.close()
   })
 
+  test(`bug cr-11-sit3-mobile-2-1, BA-129 (${lang}): over a phone's keyboard two marked records show whole under the field`, async ({
+    browser,
+  }) => {
+    const { results } = suggestStates(lang)
+    if (results?.state !== 'results' || results.kind !== 'patients') throw new Error('results')
+    const items = results.items.map((p) => ({
+      ...p,
+      telEnd: '0011',
+      verified: false,
+      possibleDuplicate: true,
+    }))
+    const marked = renderToStaticMarkup(createElement(Suggestions, { vm: { ...results, items } }))
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 640 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    const page = await context.newPage()
+    await page.route('**/staff/suggest/**', (route) =>
+      route.fulfill({ contentType: 'text/html; charset=utf-8', body: marked }),
+    )
+    for (const [width, state] of [
+      [360, 'patients'],
+      [360, 'pick'],
+      [320, 'patients'],
+      [320, 'pick'],
+    ] as const) {
+      const what = `${state} ${String(width)}`
+      await page.setViewportSize({ width, height: 640 })
+      await page.goto(board(lang))
+      await page.evaluate(() => document.fonts.ready)
+      const c = at(page, state)
+      const place = () =>
+        c.form.evaluate((f) => {
+          const of = (el: Element | null | undefined) => {
+            if (!el) throw new Error('no element')
+            return el.getBoundingClientRect()
+          }
+          const options = [...f.querySelectorAll('[role="option"]')]
+          return {
+            field: of(f.querySelector('.combo__box input')).top,
+            count: of(f.querySelector('.combo__msg')).top,
+            first: of(options[0]).top,
+            second: of(options[1]).bottom,
+            low: Math.min(...options.map((o) => of(o).height)),
+            cut: options.some((o) => o.scrollWidth > o.clientWidth),
+          }
+        })
+      await c.input.tap()
+      await c.input.fill(TYPED[lang])
+      await expect(c.options).toHaveCount(3)
+      // with room, as drawn: the count over the list (DS-136)
+      const roomy = await place()
+      expect(roomy.count, what).toBeLessThan(roomy.first)
+      // the keyboard opens, and what is typed next is answered over it
+      await page.setViewportSize({ width, height: 300 })
+      const answered = page.waitForResponse('**/staff/suggest/**')
+      await c.input.fill(`${TYPED[lang]} `)
+      await answered
+      await expect.poll(async () => (await place()).second, what).toBeLessThanOrEqual(300)
+      const tight = await place()
+      expect(tight.field, what).toBeGreaterThanOrEqual(0)
+      expect(tight.low, what).toBeGreaterThanOrEqual(44)
+      expect(tight.cut, what).toBe(false)
+      await expect(c.live).toContainText(w.found.patients(lang === 'fa' ? '۳' : '3', false))
+    }
+    await context.close()
+  })
+
   for (const colorScheme of ['light', 'dark'] as const)
     test(`bugs cr-11-sit2-accessibility-2-1, -2-2 (${lang}, ${colorScheme}): forced colours keep every letter, and outline the marked option alone`, async ({
       page,
