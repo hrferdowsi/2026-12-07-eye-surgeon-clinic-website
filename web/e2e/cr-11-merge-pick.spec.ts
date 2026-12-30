@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Suggestions } from '../dist/components/combo.js'
 import { suggestStates } from '../dist/fixtures/combo.js'
 import { admin2Dict } from '../dist/i18n/admin-2.js'
-import { baseUrl, outDir, readManifest } from './support/env.js'
+import { baseUrl } from './support/env.js'
 import { checkPage } from './support/page-check.js'
 
 const LANGS = ['fa', 'en'] as const
@@ -31,15 +31,6 @@ for (const lang of LANGS)
       expect(await checkPage(browser, gallery(lang, id))).toEqual([])
     })
 
-/** The look-up's script on a page whose document does not load it yet (renderer-core.ts). */
-async function withCombo(page: Page): Promise<void> {
-  const script = Object.values(readManifest(outDir('sample')).assets).find((a) =>
-    /combo[^/]*\.js$/.test(a),
-  )
-  if (script === undefined) throw new Error('no combo.js in the build')
-  if ((await page.locator('script[src*="combo"]').count()) === 0)
-    await page.addScriptTag({ url: script })
-}
 /** What the form sends to the compare step, without its CSRF field. */
 async function sent(page: Page) {
   const bodies: Record<string, string>[] = []
@@ -70,7 +61,7 @@ for (const lang of LANGS)
     })
     const bodies = await sent(page)
     await page.goto(gallery(lang, 'admin-merge'))
-    await withCombo(page)
+    await expect(page.locator('script[src*="/combo."]')).toHaveCount(1)
     const w = admin2Dict(lang).merge
     const [first, second] = [page.locator('#mg-keep'), page.locator('#mg-other')]
     const find = (k: string) => page.locator(`button[name=find][value=${k}]`)
