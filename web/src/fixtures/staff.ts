@@ -3290,7 +3290,18 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
       signIn: PATIENT_NUMBERS.adult,
       email: 'patient@example.com',
       status: 'locked',
-      linked: [PATIENT_NUMBERS.adult],
+      linked: [PATIENT_NUMBERS.adult, PATIENT_NUMBERS.son],
+      // (1.27.9) the same records by name
+      linkedRecords: [
+        {
+          id: 42,
+          number: PATIENT_NUMBERS.adult,
+          first: fa ? 'مریم' : 'Maryam',
+          last: fa ? 'نمونه' : 'Sample',
+          relationship: 'self',
+        },
+        { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son, relationship: 'child' },
+      ],
       createdAt: '2026-10-04T08:00:00Z',
       lastSignInAt: '2026-11-21T08:00:00Z',
     },
@@ -3408,6 +3419,29 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
       render: (r) => r.admin.users(usersVM({ page: 2, filter: { role: 'assistant', q: '900' } })),
     },
     {
+      id: 'admin-users-numbers',
+      label: '1.27.9: a server that does not name the linked records yet: their numbers',
+      render: (r) =>
+        r.admin.users(
+          usersVM({
+            rows: [
+              {
+                id: 43,
+                name: fa ? 'علی نمونه' : 'Ali Sample',
+                role: 'patient',
+                title: null,
+                signIn: PATIENT_NUMBERS.son,
+                email: '',
+                status: 'active',
+                linked: [PATIENT_NUMBERS.son],
+                createdAt: '2026-10-04T08:00:00Z',
+                lastSignInAt: '2026-11-21T08:00:00Z',
+              },
+            ],
+          }),
+        ),
+    },
+    {
       id: 'admin-users-refused',
       label: 'cr-8-T40 (1.13.0): a created-from date that is not a date',
       render: (r) =>
@@ -3479,8 +3513,10 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
           form: {
             ...empty,
             errors: [
-              { field: 'name_fa', code: 'required' },
-              { field: 'name_en', code: 'required' },
+              { field: 'first_fa', code: 'required' },
+              { field: 'last_fa', code: 'required' },
+              { field: 'first_en', code: 'required' },
+              { field: 'last_en', code: 'required' },
               { field: 'role', code: 'required' },
               { field: 'email', code: 'required' },
             ],
@@ -3497,8 +3533,10 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
           form: {
             ...empty,
             values: {
-              name_fa: 'نمونه',
-              name_en: 'Sample',
+              first_fa: 'منشی',
+              last_fa: 'نمونه',
+              first_en: 'Assistant',
+              last_en: 'Sample',
               role: 'assistant',
               email: 'assistant@example.com',
             },

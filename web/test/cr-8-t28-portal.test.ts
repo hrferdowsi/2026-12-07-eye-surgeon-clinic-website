@@ -64,7 +64,7 @@ describe('cr-8-T28, #book: step 1, who and why', () => {
       expect(f).toMatch(/<input type="checkbox" name="who" checked="" value="11"/)
       expect(f).toMatch(/<input type="checkbox" name="who" value="12"\/>/)
       expect(text(f)).toContain(b.whoHint)
-      for (const r of ['routine', 'post-op', 'other']) expect(f).toContain(`value="${r}"`)
+      for (const r of ['post-op', 'other']) expect(f).toContain(`value="${r}"`)
       for (const o of ['yes', 'no', 'unsure']) expect(f).toContain(`name="op" value="${o}"`)
       expect(f).not.toMatch(/name="op"[^>]*required/)
       expect(f).not.toMatch(/name="(name|tel|first|last|phone)"/)

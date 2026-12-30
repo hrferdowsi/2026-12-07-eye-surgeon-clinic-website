@@ -56,15 +56,18 @@ export function WhomRadios({
   f,
   lang,
   whom = 'doctor',
+  legend,
 }: {
   f: FormCtx
   lang: CoreLang
   whom?: Whom | undefined
+  /** (cr-11-T56) Where the question is not about the reader. */
+  legend?: string
 }): ReactElement {
   const chosen = value(f, 'whom') || whom
   return (
     <fieldset className="field who" id={fieldId(f, 'whom')}>
-      <legend className="label">{coreDict(lang).forms.whom.legend}</legend>
+      <legend className="label">{legend ?? coreDict(lang).forms.whom.legend}</legend>
       <div className="choices">
         {WHOM.map((w) => (
           <label className="choice" key={w}>

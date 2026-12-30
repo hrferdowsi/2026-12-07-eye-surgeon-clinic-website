@@ -4,7 +4,12 @@
 // example.com emails, 0912 000 00xx phones.
 import type { AdminMergeVM, PortalHomeVM, StaffRecordVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
-import { mergeStatements, requestDoneStatements } from '../src/records/merge.js'
+import {
+  deleteStatements,
+  isEraseAsked,
+  mergeStatements,
+  requestDoneStatements,
+} from '../src/records/merge.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
@@ -616,5 +621,103 @@ describe('cr-11-T24: a merge carries the agreement (Q8)', () => {
     await agree(t, other, NOW - 100, 'sign_up')
     await t.db.batch(mergeStatements(t.db, keep, other, [], NOW))
     expect(await agreement(t, keep)).toEqual({ consent_at: NOW - 200, consent_source: 'booking' })
+  })
+})
+
+describe('cr-11-T165: an erase request is never answered by the record’s delete (R64, R103)', () => {
+  async function asked() {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep: p, other } = await twoRecords(admin)
+    const ask = async (patient: number, erase: 0 | 1) =>
+      (
+        await admin.db
+          .prepare(
+            `INSERT INTO admin_request (kind, raised_by, patient_id, reason, created_at, erase)
+             VALUES ('delete', ?1, ?2, '', ?3, ?4) RETURNING id`,
+          )
+          .bind(admin.loginId, patient, NOW, erase)
+          .first<{ id: number }>()
+      )?.id ?? 0
+    const post = (patient: number, request?: number) =>
+      admin.post(`/staff/admin/patients/${String(patient)}/delete/`, {
+        sure: 'yes',
+        reason: 'Sample',
+        ...(request === undefined ? {} : { request: String(request) }),
+      })
+    const state = async () => ({
+      patients: await rows(admin.db, 'SELECT first_name, deleted_at FROM patient ORDER BY id'),
+      requests: await rows(admin.db, 'SELECT status FROM admin_request ORDER BY id'),
+      written: await rows(
+        admin.db,
+        `SELECT action FROM audit WHERE action = 'patient_delete'
+         UNION ALL SELECT action FROM record_action
+         UNION ALL SELECT action FROM admin_request_event`,
+      ),
+    })
+    return { admin, p, other, ask, post, state }
+  }
+
+  it('422 `request` `invalid` and nothing written: the erase request cited, not cited, or another one cited', async () => {
+    const { admin, p, ask, post, state } = await asked()
+    const erase = await ask(p, 1)
+    const plain = await ask(p, 0)
+    const before = await state()
+    for (const cited of [erase, undefined, plain]) {
+      const res = await post(p, cited)
+      expect(res.statusCode, String(cited)).toBe(422)
+      const vm = last(admin, 'staffPortal.record') as StaffRecordVM
+      expect(vm.body.section === 'details' && vm.body.form.errors).toEqual([
+        { field: 'request', code: 'invalid' },
+      ])
+      expect(vm.body.section === 'details' && vm.body.form.values).toMatchObject({ op: 'delete' })
+    }
+    expect(await state()).toEqual(before)
+  })
+
+  it('a request with `erase` 1 is refused even when it is no longer open on the record', async () => {
+    const { p, other, ask, post, state } = await asked()
+    const elsewhere = await ask(other, 1)
+    const before = await state()
+    expect((await post(p, elsewhere)).statusCode).toBe(422)
+    expect(await state()).toEqual(before)
+  })
+
+  it('the guard stands in the statements too: a request that arrives after the check', async () => {
+    const { admin, p, ask, state } = await asked()
+    const erase = await ask(p, 1)
+    expect(await isEraseAsked(admin.db, p)).toBe(true)
+    const before = await state()
+    const [head] = await admin.db.batch([
+      ...deleteStatements(admin.db, p, NOW),
+      ...requestDoneStatements(
+        admin.db,
+        erase,
+        { at: NOW, author: admin.loginId, actingAdmin: null },
+        { deleted: { id: p, at: NOW } },
+      ),
+    ])
+    expect(head?.meta.changes).toBe(0)
+    expect(await state()).toEqual(before)
+    // Even on a record that is already deleted, the erase request is not marked done.
+    await admin.db.prepare('UPDATE patient SET deleted_at = ?1 WHERE id = ?2').bind(NOW, p).run()
+    await admin.db.batch(
+      requestDoneStatements(
+        admin.db,
+        erase,
+        { at: NOW, author: admin.loginId, actingAdmin: null },
+        { deleted: { id: p, at: NOW } },
+      ),
+    )
+    expect((await state()).requests).toEqual([{ status: 'open' }])
+  })
+
+  it('once the erase request is declined, the delete goes through', async () => {
+    const { admin, p, ask, post } = await asked()
+    const erase = await ask(p, 1)
+    await admin.db
+      .prepare("UPDATE admin_request SET status = 'declined' WHERE id = ?1")
+      .bind(erase)
+      .run()
+    expect((await post(p)).statusCode).toBe(303)
   })
 })

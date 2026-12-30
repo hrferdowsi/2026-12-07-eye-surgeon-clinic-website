@@ -3,6 +3,7 @@
 import { nameKey, type MatchRowVM, type MatchVM } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
 import { matchHits, type BookingRow, type MatchHit } from '../db/index.js'
+import { nameValues } from '../http/person-values.js'
 
 /** The rows shown at most; `count` says how many there are. */
 const SHOWN = 3
@@ -27,6 +28,7 @@ function rowOf(h: MatchHit): MatchRowVM {
     last: h.last_name,
     firstEn: h.first_name_en,
     lastEn: h.last_name_en,
+    birth: h.birth_date,
     birthYear: h.birth_date === null ? null : Number(h.birth_date.slice(0, 4)),
     same,
     conflict: h.m_number === 1 && h.m_tel === 0 && h.m_name === 0,
@@ -64,13 +66,16 @@ export async function matchesOf(
   if (open.length === 0) return new Map()
   const hits = await matchHits(
     db,
-    open.map((b) => ({
-      booking: b.id,
-      phone: b.phone || null,
-      name: key(b.name),
-      nameEn: key(`${b.first_name_en}${b.last_name_en}`),
-      hint: b.patient_number_hint,
-    })),
+    open.map((b) => {
+      const { first, last, first_en, last_en } = nameValues(b)
+      return {
+        booking: b.id,
+        phone: b.phone || null,
+        name: key(`${first}${last}`),
+        nameEn: key(`${first_en}${last_en}`),
+        hint: b.patient_number_hint,
+      }
+    }),
   )
   const byBooking = new Map<number, MatchHit[]>(open.map((b) => [b.id, []]))
   for (const h of hits) byBooking.get(h.booking)?.push(h)
