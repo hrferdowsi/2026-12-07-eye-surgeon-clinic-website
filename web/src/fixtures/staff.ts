@@ -3179,6 +3179,47 @@ function visitStates(
           ],
         }),
     },
+    {
+      id: `${p}-visits-closed`,
+      label: 'openapi 1.27.11, Q11 c: visits of deleted records among the others',
+      render: (r) => {
+        const closed = (
+          hhmm: string,
+          status: VisitStatus,
+          extra: Partial<BookingRowVM & BookingRowPortalFields> = {},
+        ) =>
+          row(hhmm, status, {
+            patient: null,
+            name: '',
+            phone: '',
+            note: '',
+            email: '',
+            canMove: false,
+            match: null,
+            ...extra,
+          })
+        return r.staff.day({
+          ...day,
+          rows: [
+            row('16:00', 'seen', { patient: adult }),
+            closed('16:15', 'seen', {
+              fee: { kind: 'adjust', amount: null, percent: 30, why: '' },
+            }),
+            closed('16:30', 'arrived', { doctor: opt }),
+            closed('16:45', 'cancelled', { cancelledBy: 'staff' }),
+            closed('17:00', 'no_show'),
+            // What a server might still send with it is not drawn either.
+            closed('17:15', 'booked', {
+              confirmed: false,
+              mustChange: true,
+              nameCheck: true,
+              surgeryHint: 'yes',
+            }),
+            row('17:30', 'booked', { patient: loose }),
+          ],
+        })
+      },
+    },
   ]
   if (who === 'drFerdousi') return states
   return [
