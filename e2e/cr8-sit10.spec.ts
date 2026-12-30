@@ -168,12 +168,12 @@ for (const view of VIEWS) {
     const to = await newStaff('admin')
     const a = await signedIn(browser, from.email, from.password, view.viewport)
     await a.page.goto('/en/staff/messages/')
-    await a.page.locator('summary', { hasText: 'New message to a colleague' }).click()
+    await a.page.getByRole('link', { name: 'New message to a colleague' }).click()
     await a.page.getByRole('button', { name: /^Send/ }).click()
-    await expect(a.page.getByRole('alert')).toBeVisible()
+    await expect(a.page.getByLabel('To', { exact: true })).toBeFocused()
     const text = `Please look ${word()}`
-    await a.page.getByLabel('To', { exact: true }).selectOption({ label: to.name })
-    await a.page.getByRole('main').getByRole('textbox').fill(text)
+    await a.page.getByLabel('To', { exact: true }).selectOption({ label: `${to.name}, Admin` })
+    await a.page.getByLabel('Message to a colleague').fill(text)
     await a.page.getByRole('button', { name: /^Send/ }).click()
     await expect(a.page.getByRole('main')).toContainText(text)
 

@@ -76,7 +76,8 @@ function previewPage(html, where, css) {
     const next = `${pre}${rule[1](form)}`
     return (
       open.replace(' method="post"', ` method="dialog" data-preview-next="${next}"`) +
-      form.slice(open.length)
+      // A button with an address of its own (the month buttons, cr-11-T130) leads where its form does.
+      form.slice(open.length).replace(/\sformaction="[^"]*"/gi, '')
     )
   })
 
