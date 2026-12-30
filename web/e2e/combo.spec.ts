@@ -234,6 +234,15 @@ for (const lang of LANGS) {
     await page.clock.runFor(30_000)
     expect(asked).toHaveLength(1)
     await expect(c.pop).toBeVisible()
+    // bug cr-11-sit3-functional-5: emptied and typed anew within the minute, it says so again
+    await c.clear.click()
+    await expect(c.pop).toBeHidden()
+    await c.input.fill('bb')
+    await page.clock.runFor(500)
+    await expect(c.pop).toBeVisible()
+    await expect(c.pop).toContainText(w.paused)
+    await expect(c.live).toHaveText(w.paused)
+    expect(asked).toHaveLength(1)
     await page.clock.runFor(31_000)
     await c.input.fill('aabb')
     await page.clock.runFor(300)
@@ -291,6 +300,164 @@ for (const lang of LANGS) {
       await expect(c.options.last()).toBeInViewport()
     }
   })
+
+  test(`bug cr-11-sit2-mobile-2-2, BA-129 (${lang}): on a phone the list ends on the screen, also at 200% text and over a keyboard`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: { width: 320, height: 568 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    const page = await context.newPage()
+    await server(page, lang, 'more')
+    for (const [height, text] of [
+      [568, '100%'],
+      [568, '200%'],
+      [300, '100%'],
+      [300, '200%'],
+    ] as const) {
+      await page.setViewportSize({ width: 320, height })
+      await page.goto(board(lang))
+      await page.evaluate((t) => (document.documentElement.style.fontSize = t), text)
+      const c = at(page, 'patients')
+      await c.input.tap()
+      await c.input.fill(TYPED[lang])
+      await expect(c.options).toHaveCount(8)
+      const seen = await c.form.evaluate((f) => {
+        const box = (sel: string) => f.querySelector(sel)?.getBoundingClientRect()
+        const list = box('[role="listbox"]')
+        return {
+          field: box('.combo__box input')?.top ?? -1,
+          bottom: list?.bottom ?? 9999,
+          height: list?.height ?? 0,
+          second: f.querySelectorAll('[role="option"]')[1]?.getBoundingClientRect(),
+        }
+      })
+      const what = `${String(height)} ${text} ${JSON.stringify(seen)}`
+      expect(seen.field, what).toBeGreaterThanOrEqual(0)
+      expect(seen.bottom, what).toBeLessThanOrEqual(height)
+      expect(seen.height, what).toBeGreaterThan(60)
+      // as above: over a keyboard a long second suggestion may lose its last line, never its name
+      const { top, height: tall } = seen.second ?? { top: 9999, height: 1 }
+      if (text === '100%')
+        expect((seen.bottom - top) / tall, what).toBeGreaterThan(height === 300 ? 0.6 : 0.98)
+      await page.keyboard.press('ArrowUp')
+      await expect(c.options.last()).toBeInViewport()
+    }
+    await context.close()
+  })
+
+  test(`bug cr-11-sit3-mobile-2-1, BA-129 (${lang}): over a phone's keyboard two marked records show whole under the field`, async ({
+    browser,
+  }) => {
+    const { results } = suggestStates(lang)
+    if (results?.state !== 'results' || results.kind !== 'patients') throw new Error('results')
+    const items = results.items.map((p) => ({
+      ...p,
+      telEnd: '0011',
+      verified: false,
+      possibleDuplicate: true,
+    }))
+    const marked = renderToStaticMarkup(createElement(Suggestions, { vm: { ...results, items } }))
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 640 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    const page = await context.newPage()
+    await page.route('**/staff/suggest/**', (route) =>
+      route.fulfill({ contentType: 'text/html; charset=utf-8', body: marked }),
+    )
+    for (const [width, state] of [
+      [360, 'patients'],
+      [360, 'pick'],
+      [320, 'patients'],
+      [320, 'pick'],
+    ] as const) {
+      const what = `${state} ${String(width)}`
+      await page.setViewportSize({ width, height: 640 })
+      await page.goto(board(lang))
+      await page.evaluate(() => document.fonts.ready)
+      const c = at(page, state)
+      const place = () =>
+        c.form.evaluate((f) => {
+          const of = (el: Element | null | undefined) => {
+            if (!el) throw new Error('no element')
+            return el.getBoundingClientRect()
+          }
+          const options = [...f.querySelectorAll('[role="option"]')]
+          return {
+            field: of(f.querySelector('.combo__box input')).top,
+            count: of(f.querySelector('.combo__msg')).top,
+            first: of(options[0]).top,
+            second: of(options[1]).bottom,
+            low: Math.min(...options.map((o) => of(o).height)),
+            cut: options.some((o) => o.scrollWidth > o.clientWidth),
+          }
+        })
+      await c.input.tap()
+      await c.input.fill(TYPED[lang])
+      await expect(c.options).toHaveCount(3)
+      // with room, as drawn: the count over the list (DS-136)
+      const roomy = await place()
+      expect(roomy.count, what).toBeLessThan(roomy.first)
+      // the keyboard opens, and what is typed next is answered over it
+      await page.setViewportSize({ width, height: 300 })
+      const answered = page.waitForResponse('**/staff/suggest/**')
+      await c.input.fill(`${TYPED[lang]} `)
+      await answered
+      await expect.poll(async () => (await place()).second, what).toBeLessThanOrEqual(300)
+      const tight = await place()
+      expect(tight.field, what).toBeGreaterThanOrEqual(0)
+      expect(tight.low, what).toBeGreaterThanOrEqual(44)
+      expect(tight.cut, what).toBe(false)
+      await expect(c.live).toContainText(w.found.patients(lang === 'fa' ? '۳' : '3', false))
+    }
+    await context.close()
+  })
+
+  for (const colorScheme of ['light', 'dark'] as const)
+    test(`bugs cr-11-sit2-accessibility-2-1, -2-2 (${lang}, ${colorScheme}): forced colours keep every letter, and outline the marked option alone`, async ({
+      page,
+    }) => {
+      await server(page, lang, 'results')
+      await page.emulateMedia({ forcedColors: 'active', colorScheme })
+      await page.goto(board(lang))
+      const c = at(page, 'patients')
+      await c.input.fill(TYPED[lang])
+      await expect(c.options).toHaveCount(3)
+      await page.keyboard.press('ArrowDown')
+      const seen = await c.pop.evaluate((pop) => {
+        const probe = document.createElement('i')
+        pop.append(probe)
+        const system = (name: string) => {
+          probe.style.color = name
+          return getComputedStyle(probe).color
+        }
+        const of = (el: Element | null | undefined) => {
+          if (!el) throw new Error('no element')
+          const s = getComputedStyle(el)
+          return { color: s.color, edge: s.outlineColor, width: s.outlineWidth }
+        }
+        const [first, second] = pop.querySelectorAll('[role="option"]')
+        const canvas = system('Canvas')
+        return {
+          canvas,
+          text: system('CanvasText'),
+          mark: of(second?.querySelector('mark')).color,
+          name: of(second?.querySelector('.combo__who')).color,
+          on: of(first),
+          off: of(second),
+        }
+      })
+      expect(seen.mark).toBe(seen.text)
+      expect(seen.mark).toBe(seen.name)
+      expect(seen.mark).not.toBe(seen.canvas)
+      expect(seen.off.edge).toBe(seen.canvas)
+      expect(seen.on.edge).not.toBe(seen.canvas)
+      expect(seen.on.width).toBe('3px')
+    })
 
   test(`BA-128 (${lang}): axe finds nothing, closed, open and with nothing found`, async ({
     page,

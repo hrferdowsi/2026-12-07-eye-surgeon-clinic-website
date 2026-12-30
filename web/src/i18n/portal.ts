@@ -648,8 +648,8 @@ const en: PortalDict = {
     act_ended: 'Acting as another user has ended.',
     login_disabled: 'Saved.',
     login_enabled: 'Saved.',
-    // "Your weekly hours are saved." is the doctor's own; the admin and the assistants see this too.
-    hours_saved: 'Saved.',
+    // The page it lands on says whose (i18n/hours.ts); this stands where it cannot tell.
+    hours_saved: 'The weekly hours are saved.',
     account_linked: 'The account was linked to the record.',
     // (cr-11-T157; content/messages.md, "One patient, two emails" and "Correcting a wrong link")
     email_set:

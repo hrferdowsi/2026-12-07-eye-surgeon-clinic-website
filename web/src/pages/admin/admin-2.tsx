@@ -30,6 +30,7 @@ import {
   type Weekday,
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
+import { MainSubmit, PickField } from '../../components/combo.js'
 import { Icon } from '../../components/icons.js'
 import { StopNotice } from '../../components/notice.js'
 import { BackLink, PatientNo } from '../../components/portal-chrome.js'
@@ -44,6 +45,7 @@ import {
   Summary,
   fid,
   invalid,
+  message,
   val,
   type StaffForm,
 } from '../staff/parts.js'
@@ -843,52 +845,81 @@ export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
   const s = useStaff()
   const w = admin2Dict(s.lang)
   const m = w.merge
-  const f = formOf('mg', vm.form.values, vm.form.errors, m.errors)
+  const { combo } = portalDict(s.lang)
+  const choose = { choose: combo.choose, required: combo.choose }
+  const f = formOf('mg', vm.form.values, vm.form.errors, {
+    ...m.errors,
+    keep: { ...m.errors.keep, ...choose },
+    other: { ...m.errors.other, ...choose },
+  })
+  /** The two fields refuse in the same words, so the summary says which field each is about. */
+  const inField = (k: 'keep' | 'other') =>
+    Object.fromEntries(
+      Object.entries({ ...m.errors[k], ...choose }).map(([code, words]) => [
+        code,
+        `${m[k]}: ${words}`,
+      ]),
+    )
+  const named: StaffForm = {
+    ...f,
+    messages: { ...f.messages, keep: inField('keep'), other: inField('other') },
+  }
   const keep = vm.keep
   const other = vm.other
   const compare = vm.step === 'compare' && keep !== null && other !== null
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <BackLink href={portalPaths.staff.adminRequests(s.lang)}>{m.back}</BackLink>
-      <h1>{m.title}</h1>
-      {vm.form.problem === null ? null : (
+      <div className="stack">
+        <BackLink href={portalPaths.staff.adminRequests(s.lang)}>{m.back}</BackLink>
+        <h1>{m.title}</h1>
+        {compare ? null : <p className="narrow">{m.lead}</p>}
+      </div>
+      {vm.form.problem === null ? null : vm.form.problem === 'search_limited' ? (
+        <Notice kind="warning" role="status" focus>
+          <p>{s.t.patients.limited}</p>
+        </Notice>
+      ) : (
         <Notice kind="error" role="alert" focus>
           <p>{m.problems[vm.form.problem]}</p>
         </Notice>
       )}
       {!compare ? (
+        // (cr-11-T92, DS-145, #merge-pick) Two look-ups: a record chosen in one is not offered in the
+        // other (Q16; the server leaves it out, and combo.js sends it as `except`). Without script each
+        // Search and Change is this form's own submit, and brings the page back.
         <form
           className="form"
           method="post"
           action={portalPaths.admin.mergeCompare(s.lang)}
           noValidate
         >
+          <MainSubmit />
           <Csrf value={vm.chrome.csrf} />
-          <Summary f={f} />
-          <p className="narrow">{m.lead}</p>
-          {(['keep', 'other'] as const).map((k) => (
-            <div className="field field--narrow" key={k}>
-              <label className="label" htmlFor={fid(f, k as never)}>
-                {m[k]}
-              </label>
-              <input
-                className="input input--tel"
-                id={fid(f, k as never)}
+          <Summary f={named} />
+          {(['keep', 'other'] as const).map((k) => {
+            const error = f.errors.find((e) => e.field === k)
+            return (
+              <PickField
+                key={k}
+                id={fid(f, k)}
                 name={k}
-                inputMode="numeric"
-                autoComplete="off"
-                maxLength={12}
-                required
-                defaultValue={val(f, k as never)}
-                {...invalid(f, k as never)}
+                lang={s.lang}
+                kind="patients"
+                place="merge"
+                label={m[k]}
+                hint={combo.pick.hint}
+                pick={vm.pick?.[k] ?? { q: val(f, k), chosen: null, results: null, more: false }}
+                error={error === undefined ? null : message(f, error, s.t)}
               />
-              <FieldErr f={f} field={k as never} />
-            </div>
-          ))}
+            )
+          })}
           <div className="btn-row">
             <button className="btn" type="submit" data-sending={s.t.sending}>
               {m.compare}
             </button>
+            <a className="btn btn--line" href={portalPaths.staff.adminRequests(s.lang)}>
+              {m.cancel}
+            </a>
           </div>
         </form>
       ) : (

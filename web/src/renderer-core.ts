@@ -608,6 +608,7 @@ export function createRendererFrom({
           vm.chrome,
           () => admin2Dict(vm.chrome.lang).merge.title,
           () => createElement(AdminMergePage, { vm }),
+          ['combo'],
         ),
       audit: (vm) =>
         staffDoc(

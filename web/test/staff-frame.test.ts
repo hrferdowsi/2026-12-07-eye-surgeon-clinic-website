@@ -309,6 +309,21 @@ describe('cr-8-T14a: StaffChromeVM keeps the cr-7 Persian frame until the type s
   })
 })
 
+describe('bug cr-11-sit2-functional-3-01: every look-up of patients says where it stands', () => {
+  it('data-place, one of the contract’s, on every state: without it the server answers 422', () => {
+    const places = new Set<string>()
+    for (const [id, html] of pages)
+      for (const [root] of html.matchAll(
+        /<div[^>]*data-combo="[^"]*\/suggest\/patients\/"[^>]*>/g,
+      )) {
+        const place = / data-place="([^"]*)"/.exec(root)?.[1] ?? ''
+        expect(['find', 'visit', 'check_in', 'message', 'merge'], id).toContain(place)
+        places.add(place)
+      }
+    expect(places).toContain('message')
+  })
+})
+
 describe('cr-8-T14a: budgets (standards section 10; a portal page)', () => {
   // (cr-8-T45) Brotli at the highest level on every state takes about 17 s alone and passed 30 s
   // when the whole suite ran in parallel: the time limit is the test's, the budget is unchanged.

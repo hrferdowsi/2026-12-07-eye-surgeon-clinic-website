@@ -1034,7 +1034,7 @@ for (const js of [true, false]) {
       const theirs = hoursForm(desk.page)
       await expect(theirs.from('tue')).toHaveValue('16:30')
       await theirs.save()
-      await expect(desk.page).toHaveURL(/\/staff\/doctors\/$/)
+      await expect(desk.page).toHaveURL(/\/staff\/doctors\/#done$/)
       expect(storedHours(clinic, opto.doctorId)).toEqual(saved)
       await page.goto(url)
       await expect(form.day('sun')).toBeChecked()
