@@ -11,6 +11,7 @@ import {
   type AdminNewUserVM,
   type AdminUsersVM,
   type CoreLang,
+  type FieldError,
   type FormValues,
   type Role,
   type UserRowVM,
@@ -448,16 +449,29 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
   )
 }
 
+/** The form's fields in the page's order, which its summary follows. */
+const NEW_USER_FIELDS = [
+  'first_fa',
+  'last_fa',
+  'first_en',
+  'last_en',
+  'role',
+  'title',
+  'doctor',
+  'email',
+] as const
+
 /** S61, R56: a new staff account; the answer is the one-time password page. */
 export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
   const s = useStaff()
   const w = adminDict(s.lang)
   const n = w.newUser
   const roles = portalDict(s.lang).roles
+  const place = (field: FieldError['field']) => NEW_USER_FIELDS.findIndex((x) => x === field)
   const f: StaffForm = {
     prefix: 'nu',
     values: vm.form.values,
-    errors: vm.form.errors,
+    errors: [...vm.form.errors].sort((a, b) => place(a.field) - place(b.field)),
     messages: n.errors,
   }
   /** One part of a name, in the script the page is not always written in. */

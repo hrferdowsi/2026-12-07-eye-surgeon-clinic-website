@@ -174,6 +174,29 @@ describe('cr-8-T40, S61, R56: a new staff account', () => {
       expect(m).toContain('value="Sample"')
     }
   })
+  it('cr-11-T54: the summary names the wrong fields in the page’s order, whatever the server’s', () => {
+    for (const lang of LANGS) {
+      const html = renderer.admin.newUser({
+        chrome: portalChrome(lang, 'admin', {}, portalPaths.admin.newUser),
+        calendarsWithoutLogin: [],
+        form: {
+          token: 't',
+          values: {},
+          errors: (['role', 'first_fa', 'email', 'last_en'] as const).map((field) => ({
+            field,
+            code: 'required',
+          })),
+          problem: null,
+        },
+      })
+      expect([...main(html).matchAll(/href="#nu-(\w+)"/g)].map((x) => x[1])).toEqual([
+        'first_fa',
+        'last_en',
+        'role',
+        'email',
+      ])
+    }
+  })
   it('DS-112, bug cr-11-T52-regression-1, BA-105: the calendar question, nothing chosen in advance; not answering is refused in words', () => {
     const question = (html: string) =>
       /<fieldset class="field whichcal"[\s\S]*?<\/fieldset>/.exec(main(html))?.[0] ?? ''
