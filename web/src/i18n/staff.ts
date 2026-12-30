@@ -1577,7 +1577,8 @@ export const staffEn: StaffDict = {
       // (proposal)
       already: 'This patient has already been checked in. Nothing was changed.',
       // (proposal; contract 1.27.12)
-      moved: 'The time of this visit was changed meanwhile. Nothing was saved; its time now is below.',
+      moved:
+        'The time of this visit was changed meanwhile. Nothing was saved; its time now is below.',
       // (proposal) as the Persian (staff.fa.html#states8, S1)
       not_linked:
         'This booking is not linked to a record. Press “Check in” first and choose the patient’s record.',
