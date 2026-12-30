@@ -101,6 +101,11 @@ for (const lang of LANGS) {
     // The first stop inside is the phone, then the main button, then the menu.
     await page.keyboard.press('Tab')
     await expect(row.locator('.v__tel a')).toBeFocused()
+    // (cr-11-T129) Then the likely record: link, open, find another.
+    for (const control of ['form button', '.btn-row > a >> nth=0', '.btn-row > a >> nth=1']) {
+      await page.keyboard.press('Tab')
+      await expect(row.locator('.match').locator(control)).toBeFocused()
+    }
     await page.keyboard.press('Tab')
     await expect(row.locator('.v__act > form button').first()).toBeFocused()
     await page.keyboard.press('Tab')

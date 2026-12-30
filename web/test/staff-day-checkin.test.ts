@@ -75,12 +75,13 @@ describe('cr-8-T19 criterion 2, DS-67: every status is a word', () => {
       expect(t).toContain(dict(lang).day.cancelled)
     }
   })
-  it('a booking with no record: "Not linked to a record", its name not a link, the typed number marked as not checked', () => {
+  it('a booking with no record: "Likely record" (cr-11-T129), its name not a link, the typed number marked as not checked', () => {
     for (const lang of LANGS) {
       const v = dict(lang).visit
       const r = rows(page(lang, 'portal-staff-visits')).find((x) => x.includes('سارا نادری'))
       expect(r).toBeDefined()
-      expect(r).toContain(v.notLinked)
+      expect(r).toContain(v.match.likely)
+      expect(r).not.toContain(v.notLinked)
       expect(r).not.toMatch(/<a href="[^"]*\/staff\/patients\/\d+\/"[^>]*><bdi[^>]*>سارا نادری/)
       expect(text(r ?? '')).toContain(`${lang === 'fa' ? '۲۰۰۰۰۱۵' : '2000015'} ${v.notChecked}`)
       // The note holding markup shows as text.
@@ -279,7 +280,7 @@ describe('cr-8-T19, DS-68: which record is this booking?', () => {
       const html = body(page(lang, 'link'))
       expect(html).toContain(`<h1 tabindex="-1" data-focus="heading">${v.linkHeading}</h1>`)
       expect(text(html)).toContain('سارا نادری')
-      expect(text(html)).toContain(v.matched)
+      expect(text(html)).toContain(v.match.same)
       const checks = [
         ...html.matchAll(/<form class="act" action="([^"]+)" method="post">([\s\S]*?)<\/form>/g),
       ]

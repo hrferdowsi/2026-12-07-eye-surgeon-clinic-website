@@ -51,6 +51,7 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
     messages: r.errors,
   }
   const b = vm.booking
+  const given = vm.fromBooking
   // The server fills the form: from the booking at check-in (R70), or with what was typed in the
   // look-up (BA-126). "A new account" is chosen until the form comes back with another choice.
   const login = val(f, 'login', 'new')
@@ -67,6 +68,20 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
           <p>{r.tokenReused}</p>
         </Notice>
       ) : null}
+      {/* (cr-11-T129, BA-144) What the booking filled in, and what it only tells: the typed number
+          is never the new record's, and the age is not a birth date. */}
+      {b === null ? null : (
+        <Notice>
+          <p>{r.fromBooking.line}</p>
+          {given?.numberHint == null ? null : (
+            <p>
+              {s.t.visit.facts.typed}: <PatientNo value={given.numberHint} lang={lang} />{' '}
+              {s.t.visit.notChecked}. {r.fromBooking.number}
+            </p>
+          )}
+          {given?.age == null ? null : <p>{r.fromBooking.age(s.n(given.age))}</p>}
+        </Notice>
+      )}
       {/* (bug cr-8-sit3-mobile-3) The server's own errors, not the browser's bubble. */}
       <form
         className="form staff-form new-record"
@@ -240,7 +255,11 @@ function SimilarRow({
             )}
             <input type="hidden" name="email" value={email} />
             <button className="btn btn--line btn--s" type="submit" data-sending={s.t.sending}>
-              {r.openAndAdd}
+              {vm.bookingId === null
+                ? r.openAndAdd
+                : vm.arrives === false
+                  ? r.linkAndAdd
+                  : r.checkInAndAdd}
             </button>
           </form>
         ) : null}

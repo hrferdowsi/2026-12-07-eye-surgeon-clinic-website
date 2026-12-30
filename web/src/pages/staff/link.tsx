@@ -5,7 +5,7 @@
 // the term never reaches an address); and "Create a new record", prefilled from the
 // booking. (cr-11-T70, R105) Each record shows its email or that it has none; choosing one adds the
 // booking's to an empty record, on the server. Focus goes to the heading. A problem (409) is said above it.
-import { portalPaths, type PatientRowVM, type StaffLinkVM } from '@clinic/shared/core'
+import { portalPaths, type StaffLinkVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { BackLink, PatientNo } from '../../components/portal-chrome.js'
@@ -20,7 +20,8 @@ function Candidate({
   primary,
 }: {
   vm: StaffLinkVM
-  p: PatientRowVM
+  /** (cr-11-T129, DS-161) `kind` and `same` on the likely rows; a search result has neither. */
+  p: StaffLinkVM['likely'][number]
   primary: boolean
 }): ReactElement {
   const s = useStaff()
@@ -35,6 +36,11 @@ function Candidate({
           <bdi className="name-wrap">
             {p.first} {p.last}
           </bdi>
+          {p.kind === undefined ? null : (
+            <span className={p.kind === 'likely' ? 'tag tag--likely' : 'tag tag--off'}>
+              {p.kind === 'likely' ? v.match.likely : v.match.possibleRecord}
+            </span>
+          )}
           {p.verified ? (
             <span className="tag tag--held">
               <Icon name="check" />
@@ -52,7 +58,13 @@ function Candidate({
           <Born p={p} />
           {p.tel === null ? null : <Tel phone={p.tel} />}
           <RecordEmail email={p.email} />
-          {p.matched.length === 0 ? null : (
+          {p.same !== undefined ? (
+            p.same.length === 0 ? null : (
+              <span>
+                <b>{v.match.same}</b> {p.same.map((k) => v.match.what[k]).join(s.t.sep)}
+              </span>
+            )
+          ) : p.matched.length === 0 ? null : (
             <span>
               <b>{v.matched}</b> {p.matched.map((m) => r.matchedWhat[m]).join(s.t.sep)}
             </span>
@@ -251,13 +263,21 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
           {b.patientNumberHint === null ? null : (
             <>
               {t.sep}
-              {t.patients.number} <PatientNo value={b.patientNumberHint} lang={lang} />
+              {v.facts.typed}: <PatientNo value={b.patientNumberHint} lang={lang} />
             </>
           )}
         </Notice>
       </div>
       <section className="stack" aria-labelledby="ci-found">
-        <h2 id="ci-found">{v.likely}</h2>
+        <h2 id="ci-found">
+          {v.likely}
+          {vm.likely.length === 0 ? null : (
+            <>
+              {' '}
+              <span className="count">{s.n(vm.likely.length)}</span>
+            </>
+          )}
+        </h2>
         {vm.likely.length === 0 ? (
           <p>{v.likelyNone}</p>
         ) : (

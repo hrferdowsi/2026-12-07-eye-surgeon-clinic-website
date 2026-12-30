@@ -16,6 +16,8 @@ import {
   type DayRowVM,
   type DayVM,
   type FormState,
+  type MatchRowVM,
+  type MatchVM,
   type MonthVM,
   type NextVisitVM,
   type ProfileFactsVM,
@@ -1204,6 +1206,8 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
         r.staffPortal.newPatient({
           ...empty,
           booking: desk,
+          // (cr-11-T129, BA-144) What the form only tells.
+          fromBooking: { age: 7, numberHint: PATIENT_NUMBERS.adult },
           // As check-in sends them: the stored number whole, the English spelling with the name.
           form: {
             ...empty.form,
@@ -1300,6 +1304,35 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
             problem: null,
           },
           bookingId: desk.id,
+          arrives: true,
+        }),
+    },
+    {
+      id: 'record-similar-desk-before',
+      label:
+        'cr-11-T129, R105: before the day of the visit the second button links and adds the email',
+      render: (r) =>
+        r.staffPortal.similar({
+          chrome,
+          similar: PATIENT_ROWS.filter((p) => p.id === 11 || p.id === 16).map((p) => ({
+            ...p,
+            matched: ['name'] as const,
+            // The archived one has none either: a link to it is refused (404), so no button.
+            email: '',
+          })),
+          form: {
+            token: 'fixture-token-new-record-6',
+            values: {
+              first: PORTAL_NAMES.mother.first,
+              last: PORTAL_NAMES.mother.last,
+              email: 'maryam.sample@example.com',
+              login: 'new',
+            },
+            errors: [],
+            problem: null,
+          },
+          bookingId: desk.id,
+          arrives: false,
         }),
     },
     {
@@ -2781,6 +2814,31 @@ function visitStates(
       ...extra,
     },
   })
+  // (cr-11-T129, Q23) The records an unlinked visit may belong to; the server sends a doctor null.
+  const found = (
+    p: PatientRowVM | undefined,
+    same: MatchRowVM['same'],
+    extra: Partial<MatchRowVM> = {},
+  ): MatchRowVM => {
+    if (p === undefined) throw new Error('fixture: a patient row')
+    return {
+      id: p.id,
+      number: p.number,
+      first: p.first,
+      last: p.last,
+      birthYear: p.birthYear,
+      same,
+      conflict: false,
+      mark: null,
+      ...extra,
+    }
+  }
+  const matched = (m: MatchVM) => ({ match: who === 'assistant' ? m : null })
+  const likely = matched({
+    kind: 'likely',
+    count: 1,
+    rows: [found(adult, ['number', 'phone', 'name'])],
+  })
   const rows: DayRowVM[] = [
     // (bugs cr-8-sit6-functional-1, -2) the doctor's "no charge" and "fee adjusted" on the row;
     // "not paid" as recorded; a checked-in row with no payment says so.
@@ -2805,6 +2863,7 @@ function visitStates(
       referralName: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
       patientNumberHint: PATIENT_NUMBERS.adult,
       note: SCRIPT_NOTE,
+      ...likely,
     }),
     { kind: 'free', slot: `${DAY}T17:00`, startsAt: at(DAY, '17:00'), bookable: true },
     // Confirmed, made at the desk, in Arabic: the row says all three (R31, R34 criterion 6, R35).
@@ -2842,7 +2901,7 @@ function visitStates(
         phone: `+9891200${String(10_000 + i * 137)}`,
         doctor: i % 3 === 0 ? opt : dr1,
         confirmed: i % 4 !== 0,
-        ...(i % 5 === 0 ? { patient: null, name: 'سارا نادری', note: SCRIPT_NOTE } : {}),
+        ...(i % 5 === 0 ? { patient: null, name: 'سارا نادری', note: SCRIPT_NOTE, ...likely } : {}),
       },
     )
   })
@@ -2854,8 +2913,14 @@ function visitStates(
     chrome,
     booking: unlinked,
     likely: [
-      { ...adult, matched: ['name', 'tel', 'number_hint'], email: 'maryam.record@example.com' },
-      { ...loose, matched: ['name'], email: '' },
+      {
+        ...adult,
+        matched: ['name', 'tel', 'number_hint'],
+        email: 'maryam.record@example.com',
+        kind: 'likely',
+        same: ['number', 'phone', 'name'],
+      },
+      { ...loose, matched: ['name'], email: '', kind: 'possible', same: ['name'] },
     ],
     results: null,
     form: { token: '', values: {}, errors: [], problem: null },
@@ -2908,6 +2973,49 @@ function visitStates(
             { kind: 'free', slot: `${DAY}T16:40`, startsAt: at(DAY, '16:40'), bookable: true },
           ],
           counts: { booked: 2, free: 1, unconfirmed: 0 },
+        }),
+    },
+    {
+      id: `${p}-visits-match`,
+      label: 'cr-11-T129, BA-143, DS-161: possible records, a conflict, an archived one, none',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          rows: [
+            row('16:00', 'booked', {
+              patient: null,
+              name: 'سارا نادری',
+              ...matched({ kind: 'possible', count: 1, rows: [found(mother, ['phone'])] }),
+            }),
+            row('16:15', 'booked', {
+              patient: null,
+              name: 'رضا نمونه',
+              patientNumberHint: PATIENT_NUMBERS.adult,
+              ...matched({
+                kind: 'possible',
+                count: 4,
+                rows: [
+                  found(adult, ['number'], { conflict: true }),
+                  found(loose, ['name'], { mark: 'duplicate' }),
+                  found(mother, ['name'], { mark: 'archived' }),
+                ],
+              }),
+            }),
+            row('16:30', 'booked', {
+              patient: null,
+              name: 'علی موسوی',
+              ...matched({ kind: 'none', count: 0, rows: [] }),
+            }),
+            row('16:45', 'booked', {
+              patient: null,
+              name: 'مریم نمونه',
+              ...matched({
+                kind: 'likely',
+                count: 1,
+                rows: [found(loose, ['phone', 'name'], { mark: 'unverified' })],
+              }),
+            }),
+          ],
         }),
     },
   ]

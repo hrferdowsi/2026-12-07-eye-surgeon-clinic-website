@@ -14,12 +14,13 @@ import {
   portalPaths,
   type BookingRowPortalFields,
   type BookingRowVM,
+  type MatchRowVM,
   type StaffRef,
 } from '@clinic/shared/core'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { Code, PatientNo } from '../../components/portal-chrome.js'
-import { ActionForm, Csrf, LangName, Tel, reasonName, type StaffCtx } from './parts.js'
+import { ActionForm, Born, Csrf, LangName, Tel, reasonName, type StaffCtx } from './parts.js'
 import { visitsDict } from '../../i18n/visits.js'
 import { useStaff, type StaffView } from './view.js'
 
@@ -92,12 +93,7 @@ function Marks({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement | n
   const { t } = useStaff()
   const marks: ReactElement[] = []
   if (pre === 'w' && unconfirmed(b)) marks.push(<Unconfirmed key="u" />)
-  if (b.patient === null && b.visitStatus !== 'cancelled')
-    marks.push(
-      <span key="r" className="tag tag--off">
-        {t.visit.notLinked}
-      </span>,
-    )
+  if (b.patient === null && b.visitStatus !== 'cancelled') marks.push(<RecordMark key="r" b={b} />)
   if (b.surgeryHint === 'yes' || b.surgeryHint === 'unsure')
     marks.push(
       <span key="s" className="tag">
@@ -112,6 +108,127 @@ function Marks({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement | n
       </span>,
     )
   return marks.length === 0 ? null : <p className="v__marks">{marks}</p>
+}
+
+/** (cr-11-T129, R70a) What the list says of the record of an unlinked visit. The server sends a
+ *  doctor no match; what it sends is not drawn for one either. */
+const matchOf = (s: StaffView, b: PortalBooking) => (s.acts ? (b.match ?? null) : null)
+
+/** (cr-11-T129, DS-161, BA-143) One of three marks, all of them "not linked": the likely record,
+ *  how many records are possible, none found. Without a match, "not linked" as before. */
+function RecordMark({ b }: { b: PortalBooking }): ReactElement {
+  const s = useStaff()
+  const v = s.t.visit
+  const m = matchOf(s, b)
+  return (
+    <span className={m?.kind === 'likely' ? 'tag tag--likely' : 'tag tag--off'}>
+      {m === null
+        ? v.notLinked
+        : m.kind === 'possible'
+          ? v.match.possible(s.n(m.count), m.count === 1)
+          : v.match[m.kind]}
+    </span>
+  )
+}
+
+const MARKS = {
+  unverified: 'tag tag--off',
+  duplicate: 'tag tag--new',
+  archived: 'tag tag--off',
+} as const
+
+/** One record of the match: only what R70a lists, so never a phone or an email. */
+function MatchRecord({
+  b,
+  m,
+  csrf,
+  tag,
+  other,
+}: {
+  b: PortalBooking
+  m: MatchRowVM
+  csrf: string
+  tag: ReactNode
+  other: ReactNode
+}): ReactElement {
+  const s = useStaff()
+  const { t, lang } = s
+  const v = t.visit
+  const p = t.patients
+  return (
+    <div className="match__rec">
+      <p className="match__head">
+        {tag}
+        <b>
+          <bdi className="name-wrap">
+            {m.first} {m.last}
+          </bdi>
+        </b>
+        <span>
+          {v.number} <PatientNo value={m.number} lang={lang} />
+        </span>
+        <Born p={m} />
+        {m.mark === null ? (
+          <span className="tag tag--held">
+            <Icon name="check" />
+            {p.verified}
+          </span>
+        ) : (
+          <span className={MARKS[m.mark]}>{p[m.mark]}</span>
+        )}
+      </p>
+      <p className="match__same">
+        <b>{v.match.same}</b> {m.same.map((k) => v.match.what[k]).join(t.sep)}
+        {m.conflict ? `. ${v.match.conflict}` : null}
+      </p>
+      <div className="btn-row">
+        {m.mark === 'archived' ? null : (
+          <ActionForm
+            action={portalPaths.staff.link(lang, b.id)}
+            csrf={csrf}
+            label={v.match.link}
+            hidden={{ patient: String(m.id), only: 'link' }}
+          />
+        )}
+        <a className="btn btn--quiet btn--s" href={portalPaths.staff.patient(lang, m.id)}>
+          {v.openVisitRecord}
+        </a>
+        {other}
+      </div>
+    </div>
+  )
+}
+
+/** (cr-11-T129, DS-161, R70a) The records an unlinked visit may belong to, at the head of the opened
+ *  visit. Nothing is linked until a button is pressed, and the button only links. The button is
+ *  outlined: the row's one filled button stays "Check in" (DS-67). */
+function Match({ b, csrf }: { b: PortalBooking; csrf: string }): ReactElement | null {
+  const s = useStaff()
+  const m = matchOf(s, b)
+  if (m === null || b.patient !== null) return null
+  const [first, ...more] = m.rows
+  const other = (
+    <a className="btn btn--quiet btn--s" href={portalPaths.staff.link(s.lang, b.id)}>
+      {s.t.visit.match.other}
+    </a>
+  )
+  if (first !== undefined && more.length === 0)
+    return (
+      <div className="match">
+        <MatchRecord b={b} m={first} csrf={csrf} tag={<RecordMark b={b} />} other={other} />
+      </div>
+    )
+  return (
+    <div className="match">
+      <p className="match__head">
+        <RecordMark b={b} />
+      </p>
+      {m.rows.map((r) => (
+        <MatchRecord key={r.id} b={b} m={r} csrf={csrf} tag={null} other={null} />
+      ))}
+      <div className="btn-row">{other}</div>
+    </div>
+  )
 }
 
 function WithAndPhone({ b }: { b: PortalBooking }): ReactElement {
@@ -389,6 +506,7 @@ export function VisitRow(props: VisitRowProps): ReactElement {
         <Marks b={b} pre="w" />
         <details className="more">
           <summary>{t.visit.more}</summary>
+          <Match b={b} csrf={props.csrf} />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
         </details>
       </div>
@@ -412,6 +530,7 @@ export function VisitRow(props: VisitRowProps): ReactElement {
         <div className="v__body">
           <WithAndPhone b={b} />
           <Marks b={b} pre="n" />
+          <Match b={b} csrf={props.csrf} />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
           <Actions {...props} pre="n" />
         </div>

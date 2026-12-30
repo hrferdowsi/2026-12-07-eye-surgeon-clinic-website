@@ -218,6 +218,12 @@
   border-style: dashed;
   color: var(--ink-2);
 }
+/* (cr-11-T129, DS-161) Agrees on two of three: a 2 px edge, not colour alone. */
+.tag--likely {
+  border: 2px solid var(--leaf-700);
+  background: var(--sheet);
+  color: var(--ink);
+}
 .tag--bad {
   color: var(--ink-2);
 }

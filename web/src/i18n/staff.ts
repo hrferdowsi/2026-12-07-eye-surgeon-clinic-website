@@ -178,6 +178,19 @@ export interface StaffDict {
     allDoctors: string
     show: string
     problems: Record<'not_booked' | 'already' | 'not_linked' | 'order' | 'taken' | 'seen', string>
+    /** (cr-11-T129, R70a, DS-161; messages.md) The record an unlinked visit may belong to. */
+    match: {
+      likely: string
+      possible: (n: string, one: boolean) => string
+      none: string
+      /** One record on the check-in page. */
+      possibleRecord: string
+      same: string
+      what: Record<'number' | 'phone' | 'name', string>
+      conflict: string
+      link: string
+      other: string
+    }
     // the link page (DS-68)
     linkBack: string
     linkHeading: string
@@ -350,9 +363,14 @@ export interface StaffDict {
     errors: Partial<Record<string, Errors>>
     similarHeading: string
     similarWarning: string
+    /** (cr-11-T129, BA-144) The new record made from a booking. */
+    fromBooking: { line: string; age: (n: string) => string; number: string }
     /** (cr-11-T70, MK-70) A listed record without an email, and the second button beside it. */
     noEmail: string
     openAndAdd: string
+    /** (cr-11-T129, R105, 1.27.8) At the desk the button links the visit too, and checks in on its day. */
+    checkInAndAdd: string
+    linkAndAdd: string
     creating: string
     matched: string
     matchedWhat: Record<PatientRowVM['matched'][number], string>
@@ -765,6 +783,17 @@ export const staffFa: StaffDict = {
       // (proposal)
       taken: 'این پزشک در آن ساعت نوبت دیگری دارد، یا آن ساعت کار نمی‌کند؛ نوبت جابه‌جا نشد.',
     },
+    match: {
+      likely: 'پروندهٔ احتمالی',
+      possible: (n) => `${n} پروندهٔ ممکن`,
+      none: 'پرونده‌ای پیدا نشد',
+      possibleRecord: 'پروندهٔ ممکن',
+      same: 'یکسان:',
+      what: { number: 'شمارهٔ پرونده', phone: 'تلفن', name: 'نام' },
+      conflict: 'نام و تلفن این پرونده با نوبت فرق دارد.',
+      link: 'وصل کردن به این پرونده',
+      other: 'یافتن یا ساختن پروندهٔ دیگر',
+    },
     linkBack: 'نوبت‌های امروز',
     linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
     likely: 'پرونده‌های مشابه',
@@ -1025,6 +1054,16 @@ export const staffFa: StaffDict = {
     open: 'همین بیمار است: باز کردن پرونده',
     noEmail: 'ایمیل: ثبت نشده',
     openAndAdd: 'باز کردن پرونده و افزودن ایمیل',
+    // (proposal)
+    checkInAndAdd: 'همین بیمار است: پذیرش و افزودن ایمیل',
+    // (proposal)
+    linkAndAdd: 'همین بیمار است: وصل به پرونده و افزودن ایمیل',
+    fromBooking: {
+      line: 'این فرم با اطلاعات نوبت بیمار پر شده است. می‌توانید هر کدام را تغییر دهید؛ خود نوبت تغییر نمی‌کند.',
+      age: (n) => `سنی که هنگام گرفتن نوبت نوشته شد: ${n} سال`,
+      // (proposal)
+      number: 'پروندهٔ تازه شمارهٔ خودش را می‌گیرد.',
+    },
     anyway: 'فرد دیگری است: ساختن پروندهٔ تازه',
     backToForm: 'بازگشت به فرم',
   },
@@ -1463,6 +1502,17 @@ export const staffEn: StaffDict = {
         'That doctor has another booking at this time, or does not work then. The booking was not moved.',
     },
     // (proposal)
+    match: {
+      likely: 'Likely record',
+      possible: (n, one) => `${n} possible ${one ? 'record' : 'records'}`,
+      none: 'No record found',
+      possibleRecord: 'Possible record',
+      same: 'Matches:',
+      what: { number: 'patient number', phone: 'phone', name: 'name' },
+      conflict: 'The name and phone on this record differ from the visit.',
+      link: 'Link to this record',
+      other: 'Find another or create one',
+    },
     linkBack: 'Today’s visits',
     // (proposal)
     linkHeading: 'Which patient’s record does this booking belong to?',
@@ -1733,6 +1783,16 @@ export const staffEn: StaffDict = {
     open: 'It is this patient: open the record', // M
     noEmail: 'Email: not recorded',
     openAndAdd: 'Open the record and add the email',
+    // (proposal)
+    checkInAndAdd: 'It is this patient: check in and add the email',
+    // (proposal)
+    linkAndAdd: 'It is this patient: link and add the email',
+    fromBooking: {
+      line: "This form is filled in from the patient's booking. You can change any of it; the booking itself does not change.",
+      age: (n) => `Age given when the visit was booked: ${n}`,
+      // (proposal)
+      number: 'The new record gets its own number.',
+    },
     anyway: 'It is someone else: create a new record', // M
     backToForm: 'Back to the form',
   },
