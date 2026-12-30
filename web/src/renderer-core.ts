@@ -39,7 +39,9 @@ import { BookingPage } from './pages/booking.js'
 import { CheckPage } from './pages/check.js'
 import { ErrorPage, errorHeading } from './pages/error.js'
 import { FormNotices, RequestDonePage, RequestFormPage } from './pages/request.js'
+import { SwitchConfirmPage, switchQuestion, SwitchesPage } from './pages/staff/switches.js'
 import { TicketPage, ticketTitle } from './pages/ticket.js'
+import { switchesDict } from './i18n/switches.js'
 import { StaffConfirmPage } from './pages/staff/confirm.js'
 import { StaffDayPage } from './pages/staff/day.js'
 import { StaffBookingFormPage, StaffClosuresPage, StaffEditPage } from './pages/staff/forms.js'
@@ -246,6 +248,7 @@ export function createRendererFrom({
     page: (ctx: StaffCtx) => ReactElement,
     // (cr-11-T48) `combo` where the page has a look-up, `fields` where it has names and phones.
     more: readonly ('combo' | 'fields')[] = [],
+    css = data.css.portal,
   ): string => {
     const portal = isPortalChrome(chrome) ? chrome : null
     const lang: CoreLang = portal?.lang ?? 'fa'
@@ -259,7 +262,7 @@ export function createRendererFrom({
     return renderDocument({
       lang,
       title: `${title(view.t)} | ${config.doctor.name[lang]}`,
-      css: data.css.portal ?? data.css.staff,
+      css: css ?? data.css.staff,
       font: asset(fontFor(lang).name),
       formsScript: asset('forms.js'),
       scripts: [asset('session.js'), ...more.map((n) => asset(`${n}.js`))].filter((x) => x !== ''),
@@ -437,8 +440,23 @@ export function createRendererFrom({
           () => createElement(StaffNewMessagePage, { vm }),
           ['combo'],
         ),
-      switches: later('switches'),
-      switchConfirm: later('switchConfirm'),
+      switches: (vm) =>
+        staffDoc(
+          // (1.27.0) The page itself says what the save changed.
+          { ...vm.chrome, notice: null },
+          () => switchesDict(vm.chrome.lang).title,
+          () => createElement(SwitchesPage, { vm }),
+          [],
+          data.css.switches,
+        ),
+      switchConfirm: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => switchQuestion(staffView(config, vm.chrome.lang, vm.chrome), vm),
+          () => createElement(SwitchConfirmPage, { vm }),
+          [],
+          data.css.switches,
+        ),
       link: (vm) =>
         staffDoc(
           vm.chrome,

@@ -4,23 +4,29 @@ import { readFileSync } from 'node:fs'
 import { fontFaces } from './fonts.js'
 import { pruneStylesheet } from './prune.js'
 
-export type StyleKind = 'public' | 'staff' | 'portal'
+export type StyleKind = 'public' | 'staff' | 'portal' | 'switches'
+
+const PORTAL: readonly string[] = [
+  'base.css',
+  'parts.css',
+  'staff.css',
+  'portal.css',
+  'portal-messages.css',
+  'portal-hours.css',
+  'portal-days.css',
+  'reminder.css',
+  'staff-motion.css',
+  'print.css',
+]
 
 const PARTS: Record<StyleKind, readonly string[]> = {
   public: ['base.css', 'public.css', 'parts.css', 'motion.css', 'tail.css', 'print.css'],
   staff: ['base.css', 'parts.css', 'staff.css', 'staff-motion.css'],
   // (cr-8) The staff parts and the design's (cr-8) block: one system (design-spec "Change request cr-8").
-  portal: [
-    'base.css',
-    'parts.css',
-    'staff.css',
-    'portal.css',
-    'portal-messages.css',
-    'portal-hours.css',
-    'portal-days.css',
-    'staff-motion.css',
-    'print.css',
-  ],
+  portal: PORTAL,
+  // (cr-11-T128) The list of online services and its question alone: the other portal pages are at
+  // their budget (standards 13h) and never have these rules.
+  switches: [...PORTAL, 'switches.css'],
 }
 
 const dir = new URL('../../src/styles/', import.meta.url)
