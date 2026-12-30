@@ -57,6 +57,7 @@ test('BA-46, P6, P8: every portal page opens for the roles of the permission tab
     ['/portal/book/', P],
     ['/staff/find/', STAFF],
     ['/staff/patients/new/', AS],
+    [`/staff/patients/${pid}/links/new/`, AS],
     ...['details', 'visits', 'care', 'private', 'messages', 'talk', 'path', 'links'].map(
       (section): [string, Role[]] => [`/staff/patients/${pid}/${section}/`, STAFF],
     ),
@@ -148,6 +149,7 @@ test('BA-46, BA-47, P6, P8: every form a role may not send is refused by direct 
     [`/staff/patients/${pid}/path/`, AD, { stage: 'operated' }],
     [`/staff/patients/${pid}/path/next-step/`, AD, { text: 'refused' }],
     [`/staff/patients/${pid}/links/`, AS, { user: other.number, rel: 'parent' }],
+    [`/staff/patients/${pid}/links/new/`, AS, { login: other.number, rel: 'mother' }],
     [`/staff/logins/${lid}/password/`, AS, { checked: 'on' }],
     [`/staff/logins/${staffLid}/password/`, A, { checked: 'on' }],
     [`/staff/notes/${nid}/share/`, AD],
