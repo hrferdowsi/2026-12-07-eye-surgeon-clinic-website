@@ -12,13 +12,18 @@ import { prune } from '../src/content/prune.js'
 import { fixtureContent } from './support/content-fixture.js'
 
 const config = testConfig('sample')
+let root = ''
 let dir = ''
 
 beforeEach(() => {
-  dir = fixtureContent(join(mkdtempSync(join(tmpdir(), 'content-')), 'c'))
+  root = mkdtempSync(join(tmpdir(), 'content-'))
+  dir = fixtureContent(join(root, 'c'))
 })
+// Only the folder made above: on a full disk none is made, and the parent of an empty path is the
+// repository itself.
 afterEach(() => {
-  rmSync(join(dir, '..'), { recursive: true, force: true })
+  if (root !== '') rmSync(root, { recursive: true, force: true })
+  root = ''
 })
 
 const topic = (lang: 'fa' | 'en') => join(dir, lang, 'topics', 'strabismus', 'children.md')

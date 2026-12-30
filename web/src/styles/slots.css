@@ -257,6 +257,7 @@
   background: var(--sheet);
   color: var(--ink);
   font-weight: 600;
+  text-decoration: none;
 }
 .to-times:not(:focus),
 .to-times:not(:focus) * {
