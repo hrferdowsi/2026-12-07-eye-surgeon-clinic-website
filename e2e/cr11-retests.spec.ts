@@ -681,9 +681,9 @@ for (const prefix of ['', '/en'] as const) {
       await expect(page.getByRole('main')).toContainText(LIMITED[prefix], { timeout: 3_000 })
     }).toPass({ timeout: 60_000 })
     await expect(page.getByRole('search').getByRole('combobox')).toHaveValue(typed)
-    // The box that says it is the page's announced one, and it is not empty.
+    // The box that says it is the page's announced one (DS-148: the danger alert), and it is not empty.
     await expect(
-      page.getByRole('main').getByRole('status').filter({ hasText: LIMITED[prefix] }),
+      page.getByRole('main').getByRole('alert').filter({ hasText: LIMITED[prefix] }),
     ).toBeVisible()
     await expect(
       page
@@ -723,15 +723,19 @@ for (const prefix of ['', '/en'] as const) {
       await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, prefix)
       await expect(page).toHaveURL(`${BASE}${prefix}/staff/`)
       await page.goto(`${prefix}/staff/bookings/new/${day}/1000/${String(calendar.id)}/`)
+      // A button of the form, so that what was typed goes with it (bug cr-11-sit3-functional-1).
       await page
-        .getByRole('link', {
+        .getByRole('button', {
           name: prefix === '' ? 'انتخاب روز یا ساعت دیگر' : 'Choose another day or time',
         })
         .click()
-      await expect(page).toHaveURL(
-        `${BASE}${prefix}/staff/bookings/new/month/${day}/${String(calendar.id)}/`,
-      )
-      await expect(page.getByRole('radio', { includeHidden: true }).first()).toBeAttached()
+      // The month of that day, of that calendar: its Monday, the only day it works, with its times.
+      const thatDay = page.getByRole('group', {
+        name: prefix === '' ? 'دوشنبه ۲۰ اردیبهشت' : 'Monday 10 May',
+        exact: true,
+      })
+      await expect(thatDay).toBeAttached()
+      await expect(thatDay.getByRole('radio', { includeHidden: true })).toHaveCount(3)
     } finally {
       calendar.remove()
     }
