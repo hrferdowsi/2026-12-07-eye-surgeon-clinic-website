@@ -22,6 +22,7 @@ import {
   type StaffFindVM,
   type StaffRequestsVM,
   type StaffWeekVM,
+  type SwitchesVM,
 } from '@clinic/shared/core'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -100,6 +101,7 @@ import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient
 import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { StaffHoursPage } from './pages/staff/hours.js'
+import { withSwitches } from './components/service.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -157,21 +159,25 @@ export function createRendererFrom({
       pageType: PageType | null
       /** The same page in each language it exists in (the header's language control). */
       languages: Alternates
-      forms?: boolean
+      /** `print`: a page with a slip and no form loads forms.js alone. */
+      forms?: boolean | 'print'
       noindex?: boolean
       footer?: FooterPlace
       /** (DS-31) The menu's item for this page. */
       current?: string
+      /** (cr-11-T160, Q20) What is on in this language, for the footer and the page. */
+      switches?: SwitchesVM | undefined
     },
     body: (ctx: PageContext) => ReactElement,
   ): string {
-    const ctx = ctxOf(lang)
+    const ctx = withSwitches(ctxOf(lang), opts.switches)
     return renderDocument({
       lang,
       title: `${opts.title} | ${config.doctor.name[lang]}`,
       css: data.css.public,
       font: asset(fontFor(lang).name),
       siteScript: asset('site.js'),
+      ...(opts.forms === 'print' ? { formsScript: asset('forms.js') } : {}),
       ...(opts.forms === true
         ? { formsScript: asset('forms.js'), scripts: [asset('fields.js')].filter((s) => s !== '') }
         : {}),
@@ -202,7 +208,12 @@ export function createRendererFrom({
       )
     return page(
       lang,
-      { title: errorHeading(vm, lang), pageType: null, languages: keyAlternates(paths.home) },
+      {
+        title: errorHeading(vm, lang),
+        pageType: null,
+        languages: keyAlternates(paths.home),
+        switches: vm.switches,
+      },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
   }
@@ -553,6 +564,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: dict(lang).forms.booking.title,
           pageType: 'booking',
           languages: keyAlternates(paths.booking),
@@ -565,7 +577,9 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: ticketTitle(vm, lang),
+          forms: 'print',
           pageType: 'booking',
           languages: keyAlternates((l) => paths.bookingDone(l, vm.viewKey)),
           noindex: true,
@@ -578,6 +592,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           // The call request exists in Persian and English only (R43; routes, cr-2-T9).
           title:
             vm.kind === 'call'
@@ -604,6 +619,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title:
             vm.kind === 'call'
               ? coreDict(coreLang(lang)).forms.requestDone.heading
@@ -618,6 +634,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: dict(lang).forms.check.title,
           pageType: 'check',
           languages: keyAlternates(paths.check),

@@ -50,6 +50,7 @@ import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
 import { assertTajikIcu, tgWordsFromIntl } from '../locale-words.js'
 import { minifyScript, readScript, seenScript, serviceWorker } from './scripts.js'
+import { checkDecor, type DECOR_LIMITS } from './decor-check.js'
 import { drawnText, missingGlyphs, woff2Cmap } from './font-check.js'
 import {
   ARTICLES_DESCRIPTION,
@@ -92,6 +93,8 @@ export interface BuildOptions {
   /** (cr-11-T148) false: leave out the pages of the other states (`_state`), for a test that reads
    *  none of them; they are most of a build's time. */
   states?: boolean
+  /** (cr-11-T125) Replaces the limits on the drawings (tests). */
+  decor?: typeof DECOR_LIMITS
 }
 
 export interface BuildResult {
@@ -450,7 +453,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     stateReport(all, statePages.length, (performance.now() - started) / 1000),
   ].join('\n')
   writeFileSync(join(outDir, 'budget.json'), `${JSON.stringify({ weights, shell }, null, 2)}\n`)
-  const over = checkBudgets([...weights, ...stateWeights], opts.budgets ?? BUDGETS)
+  const over = [
+    ...checkBudgets([...weights, ...stateWeights], opts.budgets ?? BUDGETS),
+    ...checkDecor(pages, opts.decor),
+  ]
   if (over.length > 0) throw new BudgetError(`over budget:\n${over.join('\n')}\n${text}`)
   return { manifest, weights, shell, css, report: text }
 }

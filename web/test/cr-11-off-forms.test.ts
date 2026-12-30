@@ -313,6 +313,37 @@ for (const lang of ALL_LANGS)
       const intl = formatPhoneIntl(config.office.phone, lang)
       keeps(refusal(html, 'abroad', WORDS.abroad[lang], intl), { note: 'Typed before' })
     })
+    it('cr-11-T160: the footer of a drawn page names the form only while it is there', () => {
+      const footer = (off: string | null) => {
+        const html = renderer.error(
+          {
+            status: 404,
+            ...(off === null ? {} : { switches: switches(lang, off) }),
+          },
+          lang,
+        )
+        return text(between(html, '<li class="foot__out">', '</li>'))
+      }
+      const named = dict(lang).footer.outside.link
+      expect(footer('')).toContain(named)
+      expect(footer(null)).toContain(named)
+      for (const off of ['a', '?']) {
+        expect(footer(off), off).not.toContain(named)
+        expect(footer(off), off).toContain(dict(lang).home.abroadButton)
+      }
+    })
+    it('cr-11-T160: a question answered with 503 keeps the entries and has no send button', () => {
+      const html = renderer.requestForm(
+        {
+          kind: 'abroad',
+          form: { token: 'x', values: { note: 'Typed before' }, errors: [], problem: null },
+          switches: switches(lang, '?'),
+        },
+        lang,
+      )
+      const intl = formatPhoneIntl(config.office.phone, lang)
+      keeps(refusal(html, 'abroad', WORDS.abroad[lang], intl), { note: 'Typed before' })
+    })
     it('after a cancelled visit the button offers no time while booking is off', () => {
       const off = draw('check-cancelled-booking-off', lang)
       expect(off).toContain(`<a class="btn" href="${paths.booking(lang)}">${dict(lang).book}</a>`)

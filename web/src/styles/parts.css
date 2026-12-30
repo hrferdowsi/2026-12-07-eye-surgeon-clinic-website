@@ -1154,3 +1154,76 @@ html:is([lang='en'], [lang='tg']) .privacy-note {
   min-height: 100vh;
   min-height: 100svh;
 }
+
+/* ---------- the autumn drawings (cr-11-T125, DS-154, DS-155) ----------
+   Decoration only: still, never under a word, never printed. They come in from the end corner. */
+.decor {
+  position: absolute;
+  z-index: 0;
+  height: auto;
+  pointer-events: none;
+}
+[dir='rtl'] .decor {
+  transform: scaleX(-1);
+}
+.decor .stem {
+  fill: none;
+  stroke: #7a4b3a;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.decor :is(.leaf, .fruit) {
+  fill: var(--crimson);
+}
+.decor .c2 {
+  fill: #d5552e;
+}
+.decor .c3 {
+  fill: var(--ochre);
+}
+.decor--light .c3 {
+  fill: var(--leaf-700);
+}
+@media print {
+  [data-decor] {
+    display: none !important;
+  }
+}
+.card--next {
+  overflow: hidden;
+}
+.card--next > :not(.decor) {
+  position: relative;
+  z-index: 1;
+}
+.card.card--next,
+.portal-main li > a.card.card--next {
+  padding-inline-end: 52px;
+}
+.card--next .decor {
+  width: 40px;
+  top: -2px;
+  inset-inline-end: 2px;
+}
+@media (min-width: 48rem) {
+  .card.card--next,
+  .portal-main li > a.card.card--next {
+    padding-inline-end: 104px;
+  }
+  .card--next .decor {
+    width: 62px;
+    top: -6px;
+    inset-inline-end: 34px;
+  }
+}
+.done-leaves {
+  position: relative;
+  block-size: 44px;
+  margin-block-start: 24px;
+  max-inline-size: 30rem;
+}
+.done-leaves .decor {
+  width: 88px;
+  top: 0;
+  inset-inline-end: 8px;
+}

@@ -1143,3 +1143,26 @@ p > a.chip:only-child {
   padding-block: 0;
   text-align: start;
 }
+
+/* (cr-11-T125, DS-154) the pomegranate bough on "Living outside Iran?" of the Persian home page: the
+   card keeps the room clear of words */
+.abroad--decor {
+  position: relative;
+  overflow: hidden;
+  padding-block-start: 108px;
+}
+.abroad--decor .decor {
+  width: 84px;
+  top: 0;
+  inset-inline-end: 0;
+}
+@media (min-width: 60rem) {
+  .abroad--decor {
+    min-height: 11rem;
+    padding-block-start: 40px;
+    padding-inline-end: 176px;
+  }
+  .abroad--decor .decor {
+    width: 128px;
+  }
+}

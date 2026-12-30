@@ -2,6 +2,7 @@
 // a 44 px icon tile, the name, one line and a chevron. A card with something waiting has the ochre
 // tile and bar, and its count in a disc. The grid is one column at 320 px, two from 30rem, three
 // from 60rem, four from 80rem.
+import { Decor } from './drawings.js'
 import type { CoreLang } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon, type IconName } from './icons.js'
@@ -37,6 +38,7 @@ export function Card({
         className={['card', next && 'card--next', waits && 'card--act'].filter(Boolean).join(' ')}
         href={href}
       >
+        {next ? <Decor name="sprig" /> : null}
         <span className="card__ic">
           <Icon name={icon} />
         </span>

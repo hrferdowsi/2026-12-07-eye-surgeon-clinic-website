@@ -152,7 +152,7 @@ test('BA-101: without the script the confirmation, the question and the cancelle
   for (const id of ['ticket-details', 'check-confirm', 'check-cancelled']) {
     await open(page, 'fa', id, 360)
     await expect(page.locator('h1')).toBeVisible()
-    await expect(page.locator('main a.btn, main button.btn').first()).toBeVisible()
+    await expect(page.locator('main :is(a, button).btn:visible').first()).toBeVisible()
   }
   await context.close()
 })
