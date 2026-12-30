@@ -4,7 +4,7 @@
 // the one way to it, and only http/erase.ts, admin only, calls the sealed ones. The statements
 // that delete are in db/erase.ts.
 import type { D1Database } from '../bindings.js'
-import { MEDICAL, SET, threadsAbout } from './erase.js'
+import { MEDICAL, SET, threadsAbout, unlinkedStamp } from './erase.js'
 import { all, first } from './run.js'
 
 export const SEALED_PER_PAGE = 50
@@ -73,34 +73,70 @@ export interface EraseCounts {
   medical: 0 | 1
 }
 
+const BOOKINGS = `FROM booking WHERE patient_id IN ${SET}`
+/** A visit the deletion cancels, at the time `now` (a placeholder). */
+const upcomingAt = (now: string): string =>
+  `status = 'booked' AND visit_state IS NULL AND starts_at > ${now}`
+
+/** EraseCounts, one expression each; `now` is the placeholder of the time. */
+const countsSql = (now: string): Record<keyof EraseCounts, string> => ({
+  visits: `(SELECT count(*) ${BOOKINGS}
+    AND (visit_state IS NOT NULL OR (status = 'booked' AND starts_at <= ${now})))`,
+  notes: `(SELECT count(*) FROM note WHERE patient_id IN ${SET})`,
+  messages: `((SELECT count(*) FROM patient_message WHERE patient_id IN ${SET})
+    + (SELECT count(*) FROM ${threadsAbout(SET)}))`,
+  payments: `(SELECT count(*) FROM payment pa JOIN booking b ON b.id = pa.booking_id
+    WHERE b.patient_id IN ${SET})`,
+  pathway: `(SELECT count(*) FROM pathway_event WHERE patient_id IN ${SET})`,
+  requests: `((SELECT count(*) FROM admin_request WHERE status = 'open'
+      AND NOT (kind = 'delete' AND erase = 1)
+      AND (patient_id IN ${SET} OR other_patient_id IN ${SET}))
+    + (SELECT count(*) FROM request WHERE booking_id IN (SELECT id ${BOOKINGS})))`,
+  medical: MEDICAL,
+})
+
 export async function eraseCounts(
   db: D1Database,
   patient: number,
   now: number,
 ): Promise<EraseCounts> {
-  const bookings = `FROM booking WHERE patient_id IN ${SET}`
-  const messages = `((SELECT count(*) FROM patient_message WHERE patient_id IN ${SET})
-    + (SELECT count(*) FROM ${threadsAbout(SET)}))`
-  const row = await first<EraseCounts>(
-    db,
-    `SELECT
-       (SELECT count(*) ${bookings}
-          AND (visit_state IS NOT NULL OR (status = 'booked' AND starts_at <= ?2))) AS visits,
-       (SELECT count(*) FROM note WHERE patient_id IN ${SET}) AS notes,
-       ${messages} AS messages,
-       (SELECT count(*) FROM payment pa JOIN booking b ON b.id = pa.booking_id
-          WHERE b.patient_id IN ${SET}) AS payments,
-       (SELECT count(*) FROM pathway_event WHERE patient_id IN ${SET}) AS pathway,
-       (SELECT count(*) FROM admin_request WHERE status = 'open'
-          AND NOT (kind = 'delete' AND erase = 1)
-          AND (patient_id IN ${SET} OR other_patient_id IN ${SET}))
-        + (SELECT count(*) FROM request WHERE booking_id IN (SELECT id ${bookings})) AS requests,
-       ${MEDICAL} AS medical`,
-    patient,
-    now,
-  )
+  const columns = Object.entries(countsSql('?2')).map(([name, sql]) => `${sql} AS ${name}`)
+  const row = await first<EraseCounts>(db, `SELECT ${columns.join(', ')}`, patient, now)
   if (row === null) throw new Error('eraseCounts: no row')
   return row
+}
+
+/** (1.27.11, bug cr-11-sit4-pen-04) Everything the erase page lists, as one expression of the
+ *  record (`?1`) and the time (`?3`, as db/erase.ts's first statement binds it): the counts, which
+ *  details are filled (`columns`, fixed column names), the visits it cancels, the links of its
+ *  logins and the unlinked rows. It gives another text once any of them has changed. */
+export function eraseStampSql(columns: readonly string[]): string {
+  const filled = columns.map((c) => `coalesce(${c} <> '', 0)`)
+  const list = (value: string, from: string): string =>
+    `(SELECT json_group_array(v) FROM (SELECT ${value} AS v ${from} ORDER BY v))`
+  return `json_array(${[
+    ...Object.values(countsSql('?3')),
+    `(SELECT json_array(${filled.join(', ')}) FROM patient WHERE id = ?1)`,
+    list('id', `${BOOKINGS} AND ${upcomingAt('?3')}`),
+    list(
+      "login_id || ':' || patient_id || ':' || relationship",
+      `FROM login_patient WHERE login_id IN
+        (SELECT login_id FROM login_patient WHERE patient_id IN ${SET})`,
+    ),
+    unlinkedStamp(),
+  ].join(', ')})`
+}
+
+export async function eraseStamp(
+  db: D1Database,
+  sql: string,
+  patient: number,
+  now: number,
+): Promise<string> {
+  // `?2` is named by no part of the expression: the positions are those of the batch's statement.
+  const row = await first<{ stamp: string }>(db, `SELECT ${sql} AS stamp`, patient, null, now)
+  if (row === null) throw new Error('eraseStamp: no row')
+  return row.stamp
 }
 
 export interface UpcomingRow {
@@ -123,8 +159,7 @@ export function upcomingOfErased(
   return all<UpcomingRow>(
     db,
     `SELECT id, starts_at, doctor_id, name, first_name, last_name, first_name_en, last_name_en
-     FROM booking WHERE patient_id IN ${SET} AND status = 'booked' AND visit_state IS NULL
-       AND starts_at > ?2 ORDER BY starts_at, id LIMIT 50`,
+     ${BOOKINGS} AND ${upcomingAt('?2')} ORDER BY starts_at, id LIMIT 50`,
     patient,
     now,
   )
@@ -134,11 +169,11 @@ export function upcomingOfErased(
 export function loginsOfErased(
   db: D1Database,
   patient: number,
-): Promise<{ sign_in: string; other: 0 | 1 }[]> {
-  return all<{ sign_in: string; other: 0 | 1 }>(
+): Promise<{ id: number; sign_in: string; other: 0 | 1 }[]> {
+  return all<{ id: number; sign_in: string; other: 0 | 1 }>(
     db,
     // `+l.role`: the few linked logins are read by id, not every patient login by role.
-    `SELECT l.sign_in, EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
+    `SELECT l.id, l.sign_in, EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
        AND o.patient_id NOT IN ${SET}) AS other
      FROM login l WHERE +l.role = 'patient' AND l.id IN
        (SELECT login_id FROM login_patient WHERE patient_id IN ${SET})
