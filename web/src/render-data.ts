@@ -20,7 +20,15 @@ export interface RenderData {
    *  in the backend's test fixture): the renderer then uses the staff one. (cr-11-T128) `switches`:
    *  the portal's with the rules of the list of online services, for its two pages; `hours`: the
    *  same for the weekly hours' form. */
-  css: { public: string; staff: string; portal?: string; switches?: string; hours?: string }
+  css: {
+    public: string
+    staff: string
+    portal?: string
+    switches?: string
+    hours?: string
+    erase?: string
+    record?: string
+  }
   areas: Record<Lang, AreaSummary[]>
   images: Record<string, ImageSet>
   /** Absent in a file written before cr-7-T14 (and in the backend's test fixture): the renderer

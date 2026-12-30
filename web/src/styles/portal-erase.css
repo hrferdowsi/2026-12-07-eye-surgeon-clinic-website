@@ -1,0 +1,47 @@
+/* (cr-11-T55, DS-111 as amended by B-7; site.css .twolists) The page that deletes a patient's
+   information: what goes and what is locked, side by side from 40rem. The red edge is the design's
+   one warning before a mistake. This page alone has these rules (standards 13h). */
+.twolists {
+  display: grid;
+  gap: 12px;
+  margin-block: 20px 24px;
+}
+@media (min-width: 40rem) {
+  .twolists {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.twolists section {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.twolists section.twolists--gone {
+  border: 2px solid var(--danger);
+}
+.twolists h2 {
+  font-size: 1rem;
+  margin-block-end: 6px;
+}
+.twolists ul {
+  margin: 0;
+  padding-inline-start: 1.2em;
+  list-style: disc;
+  line-height: 1.7;
+}
+.twolists li {
+  overflow-wrap: anywhere;
+}
+.twolists ul + h2 {
+  margin-block-start: 12px;
+}
+.twolists h2 + p,
+.twolists ul + p {
+  margin-block-start: 8px;
+}
+/* "From the patient's page" on two lines at most on a phone */
+.twolists + .form .choices--row > .choice {
+  flex-basis: 9rem;
+}

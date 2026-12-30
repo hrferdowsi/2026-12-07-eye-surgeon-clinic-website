@@ -2555,3 +2555,21 @@ dialog .ask__form {
 .combo__still .combo__list {
   max-height: none;
 }
+/* The role stands beside the look-up's field, its label on the line of the hint. */
+.combo__row > .field {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.combo__row:has(> .field) {
+  align-items: flex-end;
+}
+@media (min-width: 40rem) {
+  .combo__row > .field {
+    flex: 0 1 12rem;
+    margin-block-start: -2.25rem;
+  }
+}
+/* A staff page's heading has the size of the portal's other pages; a more exact rule keeps its own. */
+:where(.staff-main) h1 {
+  font-size: 1.5rem;
+}
