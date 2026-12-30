@@ -230,7 +230,8 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
       <form
         className="form"
         method="post"
-        action={portalPaths.admin.erase(s.lang, vm.patient.id)}
+        // the answer's notice takes the focus (session.js)
+        action={`${portalPaths.admin.erase(s.lang, vm.patient.id)}#done`}
         noValidate
       >
         <Csrf value={vm.chrome.csrf} />
@@ -544,7 +545,7 @@ export function AdminSealedRecordPage({ vm }: { vm: AdminSealedRecordVM }): Reac
           <form
             className="form"
             method="post"
-            action={portalPaths.admin.sealedRecord(s.lang, vm.person.id)}
+            action={`${portalPaths.admin.sealedRecord(s.lang, vm.person.id)}#done`}
             noValidate
             aria-labelledby="se-d"
           >

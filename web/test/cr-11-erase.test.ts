@@ -122,7 +122,7 @@ describe('cr-11-T55, DS-111: deleting a patient’s information', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'admin-erase')
       const f = forms(m)[0] ?? ''
-      expect(f).toContain(`action="${portalPaths.admin.erase(lang, 11)}"`)
+      expect(f).toContain(`action="${portalPaths.admin.erase(lang, 11)}#done"`)
       expect(f).toContain('name="request" value="51"')
       // the patient's own request on the site: the way is known
       expect(f).toMatch(/<input type="radio"[^>]*checked=""[^>]*value="portal"/)
@@ -210,7 +210,7 @@ describe('cr-11-T55, R103, BA-104: the locked records', () => {
     for (const lang of LANGS) {
       const f = forms(main(lang, 'admin-sealed-record-refused'))
       expect(f).toHaveLength(1)
-      expect(f[0]).toContain(`action="${portalPaths.admin.sealedRecord(lang, 11)}"`)
+      expect(f[0]).toContain(`action="${portalPaths.admin.sealedRecord(lang, 11)}#done"`)
       for (const field of ['sure', 'patient_no']) {
         expect(f[0]).toContain(`name="${field}"`)
         expect(f[0]).toContain(` id="se-${field}-e"`)
