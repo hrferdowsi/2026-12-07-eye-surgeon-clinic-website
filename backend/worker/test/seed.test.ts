@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { addDays, seconds } from '@clinic/backend/pure'
 import { instantOf, tehranDate, toInstant } from '@clinic/shared/core'
 import { portalScenario } from '@clinic/shared/fixtures'
@@ -23,6 +23,13 @@ const backend = fileURLToPath(new URL('../../', import.meta.url))
 const SCRIPT = join(backend, 'worker', 'scripts', 'seed-portal.mjs')
 /** A test value only, for this file's scratch database. */
 const SEED_PASSWORD = 'seed sample password 12'
+const { CR11 } = (await import(pathToFileURL(SCRIPT).href)) as {
+  CR11: {
+    login: { number: string }
+    doctor: { id: number }
+    records: Record<'empty' | 'medical' | 'asked' | 'declined' | 'wrong', { id: number }>
+  }
+}
 
 interface Ran {
   status: number | null
@@ -144,6 +151,8 @@ describe('cr-8-T13: seed:worker', () => {
       'booking',
       'note',
       'admin_request',
+      'closure',
+      'opening',
     ]
     const dump = async () => {
       const out: Record<string, unknown> = {}
@@ -157,7 +166,7 @@ describe('cr-8-T13: seed:worker', () => {
     expect(again.status, again.err).toBe(0)
     expect(await dump()).toBe(before)
     expect(await rows(t.db, 'SELECT count(*) AS n FROM login')).toEqual([
-      { n: portalScenario.logins.length },
+      { n: portalScenario.logins.length + 1 },
     ])
     // (cr-11-T15) The seed writes each number with its code and each name split.
     expect(
@@ -174,6 +183,16 @@ describe('cr-8-T13: seed:worker', () => {
     ).toEqual([
       { doctor_id: 2, n: 2 },
       { doctor_id: 3, n: 2 },
+    ])
+    // (cr-11-T53) The optometrist's two days differ in length.
+    expect(
+      await rows(
+        t.db,
+        'SELECT weekday, opens, closes FROM doctor_hours WHERE doctor_id = 3 ORDER BY id',
+      ),
+    ).toEqual([
+      { weekday: 'sun', opens: '10:00', closes: '12:00' },
+      { weekday: 'tue', opens: '10:00', closes: '13:00' },
     ])
     expect(
       await rows(
@@ -200,6 +219,62 @@ describe('cr-8-T13: seed:worker', () => {
     const proposed = JSON.parse(change[0]?.proposed ?? '[]') as { old: string; new: string }[]
     expect(proposed).toEqual([{ field: 'landline', old: '', new: '+982100000012' }])
     expect(change[0]?.landline ?? '').toBe(proposed[0]?.old)
+  }, 120_000)
+
+  it('cr-11-T53: the seed holds the states the testers need', async () => {
+    const t = await worker()
+    const { records, doctor, login } = CR11
+    const all = async <T>(sql: string) => rows<T>(t.db, sql)
+    expect(
+      await all(`SELECT login_id, active FROM doctor WHERE id = ${String(doctor.id)}`),
+    ).toEqual([{ login_id: null, active: 1 }])
+    // A record to erase of each kind: nothing medical, medical, asked for, declined with a reason.
+    expect(
+      await all(
+        `SELECT patient_id, status, reply <> '' AS replied FROM admin_request WHERE erase = 1 ORDER BY id`,
+      ),
+    ).toEqual([
+      { patient_id: records.asked.id, status: 'open', replied: 0 },
+      { patient_id: records.declined.id, status: 'declined', replied: 1 },
+    ])
+    for (const [record, medical] of [
+      [records.empty, 0],
+      [records.medical, 1],
+    ] as const) {
+      expect(
+        await all(
+          `SELECT EXISTS (SELECT 1 FROM note WHERE patient_id = ${String(record.id)}) AS n`,
+        ),
+      ).toEqual([{ n: medical }])
+    }
+    expect(
+      await all(
+        `SELECT coalesce(visit_state, status) AS state FROM booking
+         WHERE patient_id = ${String(records.wrong.id)} ORDER BY state`,
+      ),
+    ).toEqual(
+      ['arrived', 'booked', 'cancelled', 'in_exam', 'no_show', 'seen'].map((state) => ({ state })),
+    )
+    const run = await all<{ starts_at: number; created_at: number; marked: number }>(
+      `SELECT starts_at, created_at, (SELECT count(*) FROM booking b WHERE b.closure_id = c.id) AS marked
+       FROM closure c ORDER BY starts_at`,
+    )
+    expect(run.map((c) => c.marked)).toEqual([1, 0, 1, 0, 0])
+    expect(run.map((c) => c.starts_at - (run[0]?.starts_at ?? 0))).toEqual(
+      [0, 1, 2, 3, 4].map((d) => d * 86_400),
+    )
+    expect(new Set(run.map((c) => c.created_at)).size).toBe(1)
+    expect(await all('SELECT doctor_id, opens FROM opening')).toEqual([
+      { doctor_id: 1, opens: '10:00' },
+    ])
+    const res = await t.app.inject({
+      method: 'POST',
+      url: '/sign-in/',
+      headers: { 'content-type': FORM, ...SAME },
+      payload: encode({ user: login.number, pass: SEED_PASSWORD }),
+    })
+    expect(res.statusCode).toBe(303)
+    expect(res.headers.location).toBe('/portal/')
   }, 120_000)
 
   it('cr-8-T39 part 2 (BA-77, BA-88): on the seed, the figures of the period of its bookings equal the seeded rows', async () => {
