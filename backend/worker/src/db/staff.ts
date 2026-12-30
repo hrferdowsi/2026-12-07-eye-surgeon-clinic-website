@@ -228,17 +228,28 @@ export function newLoginStatement(
     /** (cr-8-sit3-functional-2, R50) The email is stored only when no other login holds it
      *  (checked inside the insert); else the login gets none. */
     emailIfFree?: boolean
+    /** (bug cr-11-sit2-pen-01) Not made when the sign-in is taken or this record already has a
+     *  self link (checked inside the insert), so no login is left without its link. */
+    unlessSelfLinked?: number
   },
 ): D1PreparedStatement {
   const email =
     row.emailIfFree === true
       ? '(SELECT ?2 WHERE NOT EXISTS (SELECT 1 FROM login WHERE email = ?2))'
       : '?2'
+  const values = `?1, ${email}, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10`
+  const guarded = row.unlessSelfLinked !== undefined
   return db
     .prepare(
       `INSERT INTO login (sign_in, email, role, name_fa, name_en, password_hash, must_change,
          otp_expires_at, created_at, created_by)
-       VALUES (?1, ${email}, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+       ${
+         guarded
+           ? `SELECT ${values} WHERE NOT EXISTS (SELECT 1 FROM login WHERE sign_in = ?1)
+                AND NOT EXISTS (SELECT 1 FROM login_patient WHERE patient_id = ?11
+                  AND relationship = 'self')`
+           : `VALUES (${values})`
+       }`,
     )
     .bind(
       row.signIn,
@@ -251,6 +262,7 @@ export function newLoginStatement(
       row.otpExpiresAt,
       row.at,
       row.by,
+      ...(row.unlessSelfLinked === undefined ? [] : [row.unlessSelfLinked]),
     )
 }
 
