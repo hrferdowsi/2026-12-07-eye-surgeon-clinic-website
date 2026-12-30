@@ -276,7 +276,9 @@ for (const role of ['Assistant', 'Doctor', 'Patient'] as const) {
     await expect(page.getByRole('banner').getByRole('button', { name: /Stop acting/ })).toHaveCount(
       0,
     )
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Act as a user' })).toBeVisible()
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: 'Act as a user' }),
+    ).toBeVisible()
     expect([startLines(id), endLines(id)]).toEqual([1, 1])
   })
 
