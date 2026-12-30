@@ -500,3 +500,29 @@ test('BA-104: the deletion, the locked list and a locked record are refused to e
   expect(sql(`SELECT id FROM admin_request WHERE patient_id = ${String(live.id)}`)).toHaveLength(0)
   await Promise.all([desk.close(), doc.close(), boss.close(), nobody.close(), live.actor.close()])
 })
+
+test('BA-104, BA-74: an assistant can ask the admin, from the record, for the patient’s information to be deleted (bug cr-11-T61-regression-2)', async ({
+  page,
+}) => {
+  const desk = await assistant()
+  const made = await newPatient(desk)
+  await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
+  await expect(page).toHaveURL(/\/en\/staff\//)
+  await page.goto(recordPath(made.id))
+  await page.getByText('Ask the admin to delete', { exact: true }).click()
+  const form = page.getByRole('form', { name: 'Ask the admin to delete' })
+  await expect(form.getByLabel('Reason (required)', { exact: true })).toBeVisible()
+  // The choice that says the patient asked for their information to be deleted: a control of its
+  // own, apart from "Delete a record" (R64, a mistake or a duplicate).
+  const mark = form
+    .getByRole('checkbox', { name: /information/i })
+    .or(form.getByRole('radio', { name: /information/i }))
+  await expect(mark).toBeVisible()
+  await mark.check()
+  await form.getByLabel('Reason (required)', { exact: true }).fill(`Sample asked ${made.last}`)
+  await form.getByRole('button', { name: 'Send to the admin', exact: true }).click()
+  await expect
+    .poll(() => sql(`SELECT kind, erase FROM admin_request WHERE patient_id = ${String(made.id)}`))
+    .toEqual([{ kind: 'delete', erase: 1 }])
+  await desk.close()
+})
