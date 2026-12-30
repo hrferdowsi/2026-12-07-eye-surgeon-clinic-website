@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+# TEMPORARY, to prove the second try of the browser install: removed before review.
+env:
+  BROWSER_DEPS_FIRST_LIMIT: '10'
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
