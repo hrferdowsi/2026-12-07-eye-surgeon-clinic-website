@@ -74,7 +74,15 @@ export function StaffOpenDayPage({ vm }: { vm: StaffOpenVM }): ReactElement {
             </Notice>
           ) : null}
           <Csrf value={vm.chrome.csrf} />
-          <DayField f={f} field="date" label={w.day} base={date} count={DAYS} first={first} />
+          <DayField
+            f={f}
+            field="date"
+            label={w.day}
+            today={vm.today}
+            base={date}
+            count={DAYS}
+            first={first}
+          />
           {vm.own === null ? (
             <Cards
               f={f}

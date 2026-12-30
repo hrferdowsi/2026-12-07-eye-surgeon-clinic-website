@@ -3,6 +3,7 @@
 // with focus there; no summary above the form).
 import {
   instantOf,
+  monthsAhead,
   parseDay,
   type FieldError,
   type FieldName,
@@ -32,12 +33,15 @@ export const firstWrong = (
 const focusOn = (first: FieldName | null, field: FieldName) =>
   first === field ? 'field' : undefined
 
-/** A day among `count` days from `base` on (the form's own day: no reader of the clock here).
- *  What was sent stays chosen; text that is no day stays as text, to be corrected. */
+/** A day to choose, from `today` (the server's: no reader of the clock here) to `count` days from the
+ *  form's own day `base`, and never past what staff may reach. Without `today` (optional until
+ *  cr-11-T63) the list starts at `base`. What was sent stays chosen, `base` when nothing was; text
+ *  that is no day stays as text, to be corrected. */
 export function DayField({
   f,
   field,
   label,
+  today,
   base,
   count,
   first,
@@ -45,6 +49,7 @@ export function DayField({
   f: StaffForm
   field: 'date' | 'to_date'
   label: string
+  today: TehranDate | undefined
   base: TehranDate | null
   count: number
   first: FieldName | null
@@ -59,7 +64,8 @@ export function DayField({
     'data-focus': focusOn(first, field),
     ...invalid(f, field),
   }
-  if (base === null || (typed !== '' && sent === null))
+  const start = today ?? base
+  if (start === null || (typed !== '' && sent === null))
     return (
       <div className="field">
         <label className="label" htmlFor={shared.id}>
@@ -69,8 +75,12 @@ export function DayField({
         <FieldErr f={f} field={field} />
       </div>
     )
-  const days = Array.from({ length: count }, (_, i) => later(base, i))
-  const chosen = sent ?? base
+  const chosen = sent ?? base ?? start
+  const from = base !== null && base > start ? base : start
+  const reach = monthsAhead(start, s.config.booking.staff_months_ahead)
+  const end = later(from, count - 1) < reach ? later(from, count - 1) : reach
+  const days: TehranDate[] = []
+  for (let d = start; d <= end; d = later(d, 1)) days.push(d)
   const all = days.includes(chosen) ? days : [...days, chosen].sort()
   return (
     <div className="field">
@@ -161,6 +171,7 @@ export function Cards({
   chosen,
   first,
   row = false,
+  about,
 }: {
   f: StaffForm
   field: FieldName
@@ -170,10 +181,13 @@ export function Cards({
   chosen: readonly string[]
   first: FieldName | null
   row?: boolean
+  /** The id of the words the question is about, read with it. */
+  about?: string
 }): ReactElement {
   const wrong = invalid(f, field)
+  const words = [about, wrong['aria-describedby']].filter(Boolean).join(' ') || undefined
   return (
-    <fieldset className="field" id={fid(f, field)} aria-describedby={wrong['aria-describedby']}>
+    <fieldset className="field" id={fid(f, field)} aria-describedby={words}>
       <legend className="label">{legend}</legend>
       <div className={row ? 'choices choices--row' : 'choices'}>
         {options.map((o, i) => (
