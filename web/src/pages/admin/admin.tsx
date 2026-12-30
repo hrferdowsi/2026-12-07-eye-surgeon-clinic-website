@@ -417,14 +417,27 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                     <StatusTag status={r.status} />
                   </td>
                   <td>
+                    {/* (1.27.9) each record by name, a link; its number alone where the server names none */}
                     {r.linked.length === 0
                       ? u.none
-                      : r.linked.map((n, i) => (
-                          <span key={n}>
-                            {i === 0 ? null : s.t.sep}
-                            <Code>{s.digits(n)}</Code>
-                          </span>
-                        ))}
+                      : r.linkedRecords === undefined
+                        ? r.linked.map((n, i) => (
+                            <span key={n}>
+                              {i === 0 ? null : s.t.sep}
+                              <Code>{s.digits(n)}</Code>
+                            </span>
+                          ))
+                        : r.linkedRecords.map((x) => (
+                            <p key={x.id}>
+                              <a href={portalPaths.staff.section(s.lang, x.id, 'details')}>
+                                <bdi>
+                                  {x.first} {x.last}
+                                </bdi>
+                                {s.t.sep}
+                                <Code>{s.digits(x.number)}</Code>
+                              </a>
+                            </p>
+                          ))}
                   </td>
                   <td>{day(r.createdAt)}</td>
                   <td>{r.lastSignInAt === null ? u.never : day(r.lastSignInAt)}</td>
