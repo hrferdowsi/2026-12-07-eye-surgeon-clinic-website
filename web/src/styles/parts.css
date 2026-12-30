@@ -1043,6 +1043,13 @@ html:is([lang='en'], [lang='tg']) .privacy-note {
     inset-inline-end: 34px;
   }
 }
+/* (cr-11-T56, DS-192) A card that is not a link: no chevron's room, and nothing answers the pointer. */
+.card.card--still {
+  padding-inline-end: 16px;
+  border-color: var(--rule);
+  background: var(--sheet);
+  transform: none;
+}
 .done-leaves {
   position: relative;
   block-size: 44px;

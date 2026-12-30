@@ -153,6 +153,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     portal: buildStylesheet('portal', (n) => out.served(n)),
     switches: buildStylesheet('switches', (n) => out.served(n)),
     hours: buildStylesheet('hours', (n) => out.served(n)),
+    book: buildStylesheet('book', (n) => out.served(n)),
   }
   const seen = seenScript()
   const siteJs = out.emit('site.js', minifyScript(readScript('site.js')))
