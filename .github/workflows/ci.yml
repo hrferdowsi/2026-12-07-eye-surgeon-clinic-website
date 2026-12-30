@@ -20,8 +20,9 @@ jobs:
   # several pull requests run at once. Add a test to the group it belongs to.
 
   # Format, type check, lint, repository scans (secrets included), the unit and integration tests
-  # of shared/, backend/ and tools/, build, the served-site smoke test, and the preview build
-  # with its checks. The web unit tests are the next job: with them this one took 20 minutes.
+  # of shared/, backend/ and tools/, build, the check of every built page in every state of the
+  # online services (`check:states`, in test:built), the served-site smoke test, and the preview
+  # build with its checks. The web unit tests are the next job: with them this one took 20 minutes.
   test:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
