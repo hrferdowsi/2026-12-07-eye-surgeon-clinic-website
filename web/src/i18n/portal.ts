@@ -181,12 +181,19 @@ export interface PortalDict {
     saveNumber: string
     print: string
     back: string
+    /** (cr-11-T132, MK-90) The printed sign-in slip; the other labels of its list are the page's. */
     slip: {
+      heading: string
       page: string
-      number: string
-      otp: string
-      first: string
-      phone: string
+      /** In place of the email a staff login signs in with, which is never on the paper (R51a). */
+      ownEmail: string
+      useBy: string
+      until: (day: string) => string
+      once: string
+      keep: string
+      tear: string
+      tearStaff: string
+      help: string
     }
     firstTitle: string
     firstHeading: string
@@ -402,7 +409,7 @@ const fa: PortalDict = {
     // (proposal)
     otpHeadingStaff: 'رمز یک‌بارمصرف',
     once: 'این رمز فقط همین یک بار نشان داده می‌شود.',
-    onceRest: 'آن را یادداشت کنید یا از صفحه عکس بگیرید.',
+    onceRest: 'پیش از بستن صفحه، آن را چاپ یا یادداشت کنید. با چاپگر عمومی یا مشترک چاپ نکنید.',
     number: 'شمارهٔ پرونده',
     // (proposal) a staff login signs in with an email
     signInName: 'ایمیل ورود',
@@ -421,11 +428,17 @@ const fa: PortalDict = {
     // (proposal)
     back: 'بازگشت',
     slip: {
-      page: 'ورود به حساب:',
-      number: 'شمارهٔ پرونده:',
-      otp: 'رمز یک‌بارمصرف:',
-      first: 'در اولین ورود، رمز تازه‌ای انتخاب کنید که فقط خودتان بدانید.',
-      phone: 'تلفن مطب:',
+      heading: 'برگهٔ ورود',
+      page: 'ورود به حساب',
+      // (proposal) with tearStaff: a staff login has no number, and its email is not on the paper
+      ownEmail: 'همان ایمیلی که با آن برایتان حساب ساخته‌اند',
+      useBy: 'مهلت استفاده',
+      until: (day) => `تا ${day}`,
+      once: 'این رمز یک بار کار می‌کند. در اولین ورود، رمزی انتخاب کنید که فقط خودتان بدانید.',
+      keep: 'تا آن وقت، هر کس این برگه را داشته باشد می‌تواند با آن وارد شود. آن را جای امنی نگه دارید.',
+      tear: 'پس از اولین ورود، شماره را جایی یادداشت کنید و برگه را پاره کنید.',
+      tearStaff: 'پس از اولین ورود، برگه را پاره کنید.',
+      help: 'رمز کار نکرد؟ با مطب تماس بگیرید:',
     },
     firstTitle: 'رمز تازه',
     firstHeading: 'رمز تازه‌ای بگذارید',
@@ -717,8 +730,9 @@ const en: PortalDict = {
     otpTitle: 'One-time password',
     otpHeading: 'Your account is ready',
     otpHeadingStaff: 'One-time password',
-    once: 'It is shown only this once.',
-    onceRest: 'Write it down, or take a picture of the screen.',
+    once: 'This password is shown only this once.',
+    onceRest:
+      'Print it or write it down before you close the page. Do not use a shared or public printer.',
     number: 'Patient number',
     signInName: 'Sign-in email',
     otp: 'One-time password',
@@ -734,11 +748,16 @@ const en: PortalDict = {
     print: 'Print the sign-in slip',
     back: 'Back',
     slip: {
-      page: 'Sign in at:',
-      number: 'Patient number:',
-      otp: 'One-time password:',
-      first: 'At your first sign-in, choose a new password that only you know.',
-      phone: 'Office phone:',
+      heading: 'Sign-in slip',
+      page: 'Sign in at',
+      ownEmail: 'the one your account was made with',
+      useBy: 'Use it by',
+      until: (day) => day,
+      once: 'This password works once. At your first sign-in, choose one that only you know.',
+      keep: 'Until then, anyone who has this slip can sign in with it. Keep it safe.',
+      tear: 'After your first sign-in, write the number down somewhere and tear this slip up.',
+      tearStaff: 'After your first sign-in, tear this slip up.',
+      help: 'Password not working? Call the office:',
     },
     firstTitle: 'New password',
     firstHeading: 'Choose a new password',
