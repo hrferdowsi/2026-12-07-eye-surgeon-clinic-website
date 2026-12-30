@@ -49,7 +49,7 @@ const portal = (lang: CoreLang, id: string) => {
   return mainOf(state.render(renderer, lang))
 }
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
-const WARNING = /<p class="notice notice--warn" role="status">[\s\S]*?<\/p>/
+const WARNING = /<p class="notice notice--warn(?: callus)?" role="status">[\s\S]*?<\/p>/
 
 describe('MK-93: the public pages, in four languages', () => {
   it('asks to call and gives the number, above the details', () => {
