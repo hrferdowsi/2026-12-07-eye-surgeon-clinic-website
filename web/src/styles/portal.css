@@ -2150,9 +2150,16 @@ p.people__card {
 .filters + .export {
   margin-block-start: 12px;
 }
-/* (bug cr-11-sit3-mobile-2) On a phone each button of the users page's heading has its own row: side
-   by side they fit at 430 px in the web font only, and its arrival moved the page. */
-@media (max-width: 29.99rem) {
+/* (bug cr-11-sit3-mobile-2) The users page's heading is as high in a device's own font as in the web
+   font, or its arrival moves the page: what shares a row is set by the window, and not by whether the
+   words fit. The two buttons stand under the title, one to a row below 40rem and side by side from
+   there; from 48rem all three are in one row, with a quarter to spare. */
+@media (max-width: 47.99rem) {
+  .uhead {
+    flex: 0 0 100%;
+  }
+}
+@media (max-width: 39.99rem) {
   .uhead {
     display: grid;
     justify-items: start;
