@@ -76,7 +76,8 @@ export interface AdminDict {
     email: string
     emailHint: string
     calendar: string
-    calendarNone: string
+    calendarChoose: string
+    calendarNew: string
     create: string
     problems: Record<'email_taken' | 'token_reused', string>
     errors: Partial<Record<'name_fa' | 'name_en' | 'role' | 'title' | 'email' | 'doctor', Codes>>
@@ -178,7 +179,8 @@ const fa: AdminDict = {
     email: 'ایمیل',
     emailHint: 'با این ایمیل وارد می‌شود.',
     calendar: 'تقویم موجود بدون حساب (فقط برای پزشک)',
-    calendarNone: 'تقویم تازه',
+    calendarChoose: 'انتخاب کنید',
+    calendarNew: 'یک تقویم تازه و خالی',
     create: 'ساختن حساب و نشان دادن رمز یک‌بارمصرف',
     problems: {
       email_taken: 'این ایمیل برای حساب دیگری است.',
@@ -194,7 +196,10 @@ const fa: AdminDict = {
         invalid: 'ایمیل را درست بنویسید، مثل name@example.com.',
         taken: 'این ایمیل برای حساب دیگری است.',
       },
-      doctor: { invalid: 'این تقویم را نمی‌توان داد.' },
+      doctor: {
+        required: 'مشخص کنید این پزشک از کدام تقویم استفاده می‌کند.',
+        invalid: 'این تقویم را نمی‌توان داد.',
+      },
     },
   },
   act: {
@@ -303,7 +308,8 @@ const en: AdminDict = {
     email: 'Email',
     emailHint: 'They sign in with this email.',
     calendar: 'Existing calendar without an account (doctors only)',
-    calendarNone: 'A new calendar',
+    calendarChoose: 'Choose',
+    calendarNew: 'A new, empty calendar',
     create: 'Create the account and show the one-time password',
     problems: {
       email_taken: 'This email belongs to another account.',
@@ -319,7 +325,10 @@ const en: AdminDict = {
         invalid: 'Enter the email in full, for example name@example.com.',
         taken: 'This email belongs to another account.',
       },
-      doctor: { invalid: 'This calendar cannot be given.' },
+      doctor: {
+        required: 'Choose which calendar this doctor uses.',
+        invalid: 'This calendar cannot be given.',
+      },
     },
   },
   act: {

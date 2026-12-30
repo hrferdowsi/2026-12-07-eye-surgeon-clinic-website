@@ -81,6 +81,7 @@ import { AdminActPage, AdminProfilePage } from './pages/admin/act.js'
 import { AdminNewUserPage, AdminUsersPage } from './pages/admin/admin.js'
 import { ProfilePage } from './pages/account/profile.js'
 import { StaffHomePage } from './pages/staff/home.js'
+import { daysDict } from './i18n/days.js'
 import { hoursDict } from './i18n/hours.js'
 import { homeDict } from './i18n/home.js'
 import {
@@ -102,6 +103,9 @@ import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { StaffHoursPage } from './pages/staff/hours.js'
 import { withSwitches } from './components/service.js'
+import { StaffDaysPage } from './pages/staff/days.js'
+import { StaffCloseDayPage } from './pages/staff/close-day.js'
+import { StaffOpenDayPage } from './pages/staff/open-day.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -648,9 +652,28 @@ export function createRendererFrom({
       ),
     error,
     staff: {
-      days: later('days'),
-      closeDay: later('closeDay'),
-      openDay: later('openDay'),
+      // (cr-11-T126, cr-11-T127) working days, and the forms to close and to open one
+      days: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => {
+            const d = daysDict(vm.chrome.lang)
+            return vm.chrome.me.role === 'doctor' && vm.canChange ? d.own : d.title
+          },
+          () => createElement(StaffDaysPage, { vm }),
+        ),
+      closeDay: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => daysDict(vm.chrome.lang).close,
+          () => createElement(StaffCloseDayPage, { vm }),
+        ),
+      openDay: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => daysDict(vm.chrome.lang).open,
+          () => createElement(StaffOpenDayPage, { vm }),
+        ),
       unlink: later('unlink'),
       move: later('move'),
       hours: (vm) =>
