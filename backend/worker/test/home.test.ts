@@ -55,6 +55,38 @@ describe('cr-11-T33: the cards (BA-106)', () => {
     expect(cards[1]).toEqual({ key: 'visits', count: null })
   })
 
+  it('bug cr-11-sit3-mobile-1 (BA-106): the services card waits while something is off', () => {
+    expect(cardsFor('assistant', {}, true)[0]).toEqual({ key: 'services', count: null })
+    expect(cardsFor('assistant', {})[0]?.key).toBe('visits')
+    expect(
+      cardsFor('doctor', { messages: 1 }, true)
+        .slice(0, 2)
+        .map((c) => c.key),
+    ).toEqual(['messages', 'services'])
+  })
+
+  it('bug cr-11-sit3-mobile-1: on each staff home it moves up once a service is off', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    const doctor = await portalAs(d1(), 'doctor', admin)
+    await run(
+      admin.db,
+      `INSERT INTO site_switch (feature, place, lang, is_on, changed_at, changed_by)
+       VALUES ('booking', 'portal', 'en', 0, 0, ${String(admin.loginId)})
+       ON CONFLICT (feature, place, lang) DO UPDATE SET is_on = 0`,
+    )
+    await admin.get('/staff/admin/')
+    await assistant.get('/staff/')
+    await doctor.get('/staff/')
+    for (const home of [
+      last(admin, 'admin.home'),
+      last(assistant, 'staffPortal.home'),
+      last(doctor, 'staffPortal.home'),
+    ] as StaffHomeVM[]) {
+      expect(home.cards[0]?.key).toBe('services')
+    }
+  })
+
   it('the assistant: R98’s cards, today’s visits and the next three', async () => {
     const assistant = await portalAs(d1(), 'assistant')
     await today(assistant)

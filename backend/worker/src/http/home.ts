@@ -66,12 +66,18 @@ export const HOME_CARDS: Readonly<Record<Role, readonly HomeCardKey[]>> = {
 export const actionOfCard = (role: Role, key: HomeCardKey): PortalAction =>
   role === 'patient' && key === 'messages' ? 'portal.view' : CARD_ACTION[key]
 
-/** The role's cards with their counts; those with something waiting come first (R98). */
-export function cardsFor(role: Role, counts: Partial<Record<HomeCardKey, number>>): HomeCardVM[] {
+/** The role's cards with their counts; those with something waiting come first (R98). The
+ *  services card has no count: it waits when something is off (bug cr-11-sit3-mobile-1). */
+export function cardsFor(
+  role: Role,
+  counts: Partial<Record<HomeCardKey, number>>,
+  somethingOff = false,
+): HomeCardVM[] {
   const cards = HOME_CARDS[role]
     .filter((key) => allows(role, actionOfCard(role, key)))
     .map((key) => ({ key, count: counts[key] ?? null }))
-  const waiting = (c: HomeCardVM) => (c.count !== null && c.count > 0 ? 0 : 1)
+  const waiting = (c: HomeCardVM) =>
+    (c.count !== null && c.count > 0) || (c.key === 'services' && somethingOff) ? 0 : 1
   return cards.sort((a, b) => waiting(a) - waiting(b))
 }
 
@@ -120,7 +126,7 @@ export async function staffHomePage(ctx: Ctx, lang: CoreLang): Promise<Response>
   const byId = new Map(list.map((d) => [d.id, d]))
   const vm: StaffHomeVM = {
     chrome,
-    cards: cardsFor(session.role, counts),
+    cards: cardsFor(session.role, counts, status.services.off.length > 0),
     nextVisits: next.flatMap((r) => {
       const d = byId.get(r.doctor_id)
       return d === undefined
