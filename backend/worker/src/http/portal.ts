@@ -17,6 +17,7 @@ import {
   toInstant,
   type CoreLang,
   type FieldError,
+  type FormBody,
   type FormValues,
   type PathwayStage,
   type PersonCardVM,
@@ -106,6 +107,13 @@ export async function portalBase(
     verified: r.verified === 1,
   }))
   return { chrome, people, open: people.find((p) => p.open) ?? null }
+}
+
+/** (contract 1.27.9, bug cr-11-sit2-functional-3-03) The hidden `record` of a form on the open
+ *  record: true when the page was drawn for another one, or names it unreadably. It is only ever
+ *  compared with the open record, so nothing is told about any other. Absent: the open record. */
+export function namesAnotherRecord(body: FormBody, open: number): boolean {
+  return Object.hasOwn(body, 'record') && parseId(one(body, 'record')) !== open
 }
 
 /** The home (R86); `status` is 200, or 409 and 422 for a satisfaction answer not stored. */

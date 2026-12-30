@@ -37,7 +37,7 @@ import {
 import { eraseStateOf } from '../db/sealed.js'
 import { losesLastContact, raiseStatements } from '../office/requests.js'
 import { detailsVM, fieldsOf } from '../records/index.js'
-import { portalBase } from './portal.js'
+import { namesAnotherRecord, portalBase } from './portal.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -319,8 +319,11 @@ function registerEraseRequest(routes: RouteTable, lang: CoreLang): void {
       if (session.actingAs !== null) return forbiddenIn(ctx, lang)
       const { base, p } = await openRecord(ctx, lang)
       if (p === null) return seeOther(portalPaths.portal.home(lang))
-      // The page's button is the confirmation; without it nothing is asked.
-      if (one(body, 'sure') !== 'yes') return detailsPage(ctx, 422, base, p)
+      // The page's button is the confirmation; without it nothing is asked. Nor when the page was
+      // drawn for another record than the open one (contract 1.27.9).
+      if (namesAnotherRecord(body, p.id) || one(body, 'sure') !== 'yes') {
+        return detailsPage(ctx, 422, base, p)
+      }
       const [made] = await ctx.db.batch([
         ...raiseStatements(
           ctx.db,
@@ -391,6 +394,10 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
       const open = await openRecord(ctx, lang)
       const p = open.p
       if (p === null) return seeOther(portalPaths.portal.home(lang))
+      // Before anything is read from the body: what was typed belongs to the other person.
+      if (namesAnotherRecord(body, p.id)) {
+        return page(ctx, 409, open, { values: {}, errors: [], problem: 'other_record' })
+      }
       const merged = mergedBody(p, lang, body)
       const form = changeRequestForm(ctx.config, merged, lang)
       if (!form.ok) {
