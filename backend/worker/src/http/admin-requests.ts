@@ -198,8 +198,13 @@ function register(routes: RouteTable, lang: CoreLang): void {
         const sent = one(body, key).trim()
         if (values[key] === undefined && sent !== '') values[key] = sent
       }
+      // (cr-11-T45, R103) The mark counts with kind `delete` only: the tick stands on the form
+      // whatever the kind.
+      const marked = one(body, 'erase') === 'on'
+      if (marked) values.erase = 'on'
       if (!form.ok) return listPage(ctx, lang, 422, NO_FILTER, { values, errors: form.errors })
       const d = form.data
+      const erase = marked && d.kind === 'delete'
       let patient: number | null = null
       let other: number | null = null
       if (d.patient !== null) {
@@ -222,10 +227,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
       await ctx.db.batch([
         ...raiseStatements(
           ctx.db,
-          { kind: d.kind, patient, otherPatient: other, reason: d.reason },
+          { kind: d.kind, patient, otherPatient: other, reason: d.reason, erase },
           writerOf(ctx),
         ),
-        audit(ctx, 'admin_request_raise', { patient, fields: [d.kind], afterChange: true }),
+        audit(ctx, 'admin_request_raise', {
+          patient,
+          fields: erase ? [d.kind, 'erase'] : [d.kind],
+          afterChange: true,
+        }),
         noticeFor(ctx, 'request_sent'),
       ])
       return seeOther(list)

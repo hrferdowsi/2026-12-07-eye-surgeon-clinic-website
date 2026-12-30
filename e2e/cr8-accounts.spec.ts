@@ -34,7 +34,7 @@ import {
   word,
 } from './cr8-support.js'
 import { expect, test } from '@playwright/test'
-import { openMenu, signOutFromMenu } from './profile-menu.js'
+import { openMenu, signOutFromMenu } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {

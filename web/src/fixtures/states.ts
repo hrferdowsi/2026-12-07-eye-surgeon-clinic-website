@@ -14,6 +14,7 @@ import type {
   RequestDoneVM,
   RequestFormVM,
   SiteConfig,
+  SwitchesVM,
   TicketVM,
 } from '@clinic/shared/core'
 import { fromSlotValue, toInstant } from '@clinic/shared/core'
@@ -60,6 +61,20 @@ export interface GalleryState {
   /** (cr-2) A state of the call request, which only Persian and English pages offer (R43). */
   coreOnly?: true
 }
+
+/** (cr-11-T123, Q20) What is on in `lang`: everything but the services whose letters `off` names, `b`
+ *  booking, `c` call requests, `a` the abroad form; `?` when the list cannot be read. Arabic and
+ *  Tajik pages have no call requests. */
+export function switches(lang: Lang, off: string): SwitchesVM {
+  const is = (letter: string) => (off === '?' ? 'unknown' : off.includes(letter) ? 'off' : 'on')
+  return {
+    booking: is('b'),
+    call: lang === 'fa' || lang === 'en' ? is('c') : null,
+    abroad: is('a'),
+  }
+}
+/** The letter of the second way of a language (R43). */
+export const secondWay = (lang: Lang): string => (lang === 'fa' || lang === 'en' ? 'c' : 'a')
 
 /** The ticket of the fixture booking: the fourth free time of the fixture weeks. */
 export function fixtureTicket(config: SiteConfig): TicketVM {
@@ -142,6 +157,28 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     )
   const req = (vm: RequestFormVM) => (r: Renderer, lang: Lang) => r.requestForm(vm, lang)
   const done = (vm: RequestDoneVM) => (r: Renderer, lang: Lang) => r.requestDone(vm, lang)
+  /** (cr-11-T123) The booking page of a language with some of its services off: no times while booking
+   *  is one of them or the list cannot be read (Q20). */
+  const bookOff =
+    (
+      off: (lang: Lang) => string,
+      extra: Partial<BookingPageVM['booking']> = {},
+      top: Partial<BookingPageVM> = {},
+    ) =>
+    (r: Renderer, lang: Lang) => {
+      const code = off(lang)
+      const closed: Partial<BookingPageVM> = /[b?]/.test(code)
+        ? { mode: 'request_first', requestFirstCause: 'none_free', nextFree: null, weeks: [] }
+        : {}
+      return r.booking(booking(extra, { ...closed, switches: switches(lang, code), ...top }), lang)
+    }
+  const reqOff =
+    (off: string, extra: Partial<RequestFormVM['form']> = {}) =>
+    (r: Renderer, lang: Lang) =>
+      r.requestForm(
+        { kind: 'call', form: form(TOKEN, extra), whom: 'doctor', switches: switches(lang, off) },
+        lang,
+      )
   const err = (vm: ErrorVM) => (r: Renderer, lang: Lang) => r.error(vm, lang)
   const book = (vm: BookingPageVM) => (r: Renderer, lang: Lang) => r.booking(vm, lang)
 
@@ -486,5 +523,147 @@ export function galleryStates(config: SiteConfig): GalleryState[] {
     },
     { id: 'not-found', label: '13 (R19): not found', render: err({ status: 404 }) },
     { id: 'fault', label: '13: a fault', render: err({ status: 500 }) },
+    // (cr-11-T123; BA-148, BA-159, DS-190, DS-192) Services off, and services nobody can read
+    {
+      id: 'booking-off',
+      label: 'MK-86: online booking off; the second action is on',
+      render: bookOff(() => 'b'),
+    },
+    {
+      id: 'booking-off-second',
+      label: 'MK-86: online booking off and the second action too',
+      render: bookOff((lang) => `b${secondWay(lang)}`),
+    },
+    {
+      id: 'booking-unreadable',
+      label: '503: nobody can say whether booking is on',
+      render: bookOff(() => '?'),
+    },
+    {
+      id: 'booking-refused',
+      label: '409: a booking sent after online booking went off; the entries stay',
+      render: bookOff(() => 'b', { values: filled, problem: 'switched_off' }),
+    },
+    {
+      id: 'booking-second-off',
+      label: 'MK-87, MK-101: booking on, the second action off: only the call under the times',
+      render: bookOff(secondWay),
+    },
+    {
+      id: 'no-free-time-second-off',
+      label: '03 with the second action off: only the call',
+      render: bookOff(
+        secondWay,
+        {},
+        { mode: 'request_first', requestFirstCause: 'none_free', nextFree: null, weeks: [] },
+      ),
+    },
+    {
+      id: 'paused-second-off',
+      label: '03 (R26a) with the second action off',
+      render: bookOff(secondWay, {}, { mode: 'request_first', requestFirstCause: 'paused' }),
+    },
+    {
+      id: 'booking-routine-off',
+      label: '/booking/routine/ with online booking off',
+      coreOnly: true,
+      render: bookOff(() => 'b', {}, { calendar: 'routine', routineBookable: false }),
+    },
+    {
+      id: 'booking-routine-none-second-off',
+      label: '/booking/routine/ (S8b): no free time and no call requests',
+      coreOnly: true,
+      render: bookOff(
+        () => 'c',
+        {},
+        {
+          calendar: 'routine',
+          routineBookable: true,
+          mode: 'request_first',
+          requestFirstCause: 'none_free',
+          nextFree: null,
+          weeks: [],
+        },
+      ),
+    },
+    {
+      id: 'request-off',
+      label: 'MK-87: call requests off; booking is on',
+      coreOnly: true,
+      render: reqOff('c'),
+    },
+    {
+      id: 'request-off-booking',
+      label: 'MK-87: call requests and booking off',
+      coreOnly: true,
+      render: reqOff('bc'),
+    },
+    {
+      id: 'request-unreadable',
+      label: '503: nobody can say whether call requests are on',
+      coreOnly: true,
+      render: reqOff('?'),
+    },
+    {
+      id: 'request-refused',
+      label: '409: a call request sent after they went off; the entries stay',
+      coreOnly: true,
+      render: reqOff('c', {
+        values: { ...sent(BODIES.request), ...PERSON.fa },
+        problem: 'switched_off',
+      }),
+    },
+    {
+      id: 'request-others-off',
+      label: 'MK-101: "Request a call" while booking and the abroad form are off',
+      coreOnly: true,
+      render: reqOff('ba'),
+    },
+    {
+      id: 'abroad-refused',
+      label: '409: a question sent after the abroad form went off; the entries stay',
+      render: (r, lang) =>
+        r.requestForm(
+          {
+            kind: 'abroad',
+            form: form(TOKEN, {
+              values: { ...sent(BODIES.abroad), ...PERSON.en, ...OMAN },
+              problem: 'switched_off',
+            }),
+            switches: switches(lang, 'a'),
+          },
+          lang,
+        ),
+    },
+    {
+      id: 'request-done-booking-off',
+      label: 'S12 while online booking is off: no time to choose',
+      coreOnly: true,
+      render: (r, lang) =>
+        r.requestDone(
+          {
+            reference: '30654127',
+            kind: 'call',
+            promise: 'two_working_days',
+            switches: switches(lang, 'b'),
+          },
+          lang,
+        ),
+    },
+    {
+      id: 'check-cancelled-booking-off',
+      label: '18 while online booking is off: the plain "Book a visit"',
+      render: (r, lang) =>
+        r.check(
+          {
+            step: 'cancelled',
+            ticket: { ...mine(lang, true), status: 'cancelled' },
+            canCancel: false,
+            form: form('', { values: pair }),
+            switches: switches(lang, 'b'),
+          },
+          lang,
+        ),
+    },
   ]
 }

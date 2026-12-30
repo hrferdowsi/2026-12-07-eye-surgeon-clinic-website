@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
-import type { BuildManifest, Lang, RequestDoneVM } from '@clinic/shared/core'
+import type { BuildManifest, Lang, RequestDoneVM, SiteConfig } from '@clinic/shared/core'
 import { FIXED_NOW, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import { afterAll, beforeAll } from 'vitest'
 import { createWorker, type Worker } from '../../src/app.js'
@@ -149,22 +149,31 @@ const TYPES: Record<string, string> = {
 
 /** A stand-in for Workers static assets over `root` (html_handling "auto-trailing-slash",
  *  not_found_handling "none"): GET and HEAD, an ETag and 304, `/x/` serves `/x/index.html`,
- *  `/x/index.html` redirects to `/x/`, anything else 404 with no body. Precompressed copies are
+ *  `/x/index.html` and `/x.html` (with `/x/index.html`) redirect to `/x/`. A file `x.html` is served at `/x`; `/x.html`, `/x/` and
+ *  `/x/index/` redirect to the address without that ending (as `wrangler dev` 4.176.1 answers).
+ *  Anything else 404 with no body. Precompressed copies are
  *  not served: on Cloudflare they are left out of the upload (.assetsignore). */
 export function fixtureAssets(root: string = FIXTURE_PUBLIC): Fetcher {
   return {
     fetch: (request: Request) => {
       const path = decodeURIComponent(new URL(request.url).pathname)
       const none = () => Promise.resolve(new Response(null, { status: 404 }))
-      if (path.endsWith('/index.html')) {
-        return Promise.resolve(
-          new Response(null, { status: 307, headers: { location: path.slice(0, -10) } }),
-        )
-      }
-      const file = join(root, path.endsWith('/') ? `${path}index.html` : path)
+      const to = (location: string) =>
+        Promise.resolve(new Response(null, { status: 307, headers: { location } }))
+      const isFile = (file: string) => existsSync(file) && statSync(file).isFile()
+      if (path.endsWith('/index.html')) return to(path.slice(0, -10))
+      let file = join(root, path.endsWith('/') ? `${path}index.html` : path)
       const inside = relative(root, file)
       if (inside.startsWith(`..${sep}`) || inside === '..' || /\.(br|gz)$/.test(file)) return none()
-      if (!existsSync(file) || !statSync(file).isFile()) return none()
+      if (path.endsWith('.html') && isFile(file)) return to(path.slice(0, -5))
+      const dirPage = join(root, path.slice(0, -5), 'index.html')
+      if (path.endsWith('.html') && !isFile(file) && isFile(dirPage))
+        return to(`${path.slice(0, -5)}/`)
+      const bare = path.slice(0, -1)
+      const slashedFile = path.endsWith('/index/') || !isFile(file)
+      if (path.endsWith('/') && slashedFile && isFile(join(root, `${bare}.html`))) return to(bare)
+      if (!path.endsWith('/') && !isFile(file)) file = `${file}.html`
+      if (!isFile(file)) return none()
       const bytes = readFileSync(file)
       const etag = `"${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}"`
       const headers = {
@@ -279,6 +288,8 @@ export interface TestWorkerOptions {
   manifest?: BuildManifest
   /** (cr-8) false: no portal renderer (a portal page is then a fault, 500). */
   portal?: false
+  /** (cr-11-T45) The configuration with a change, for a switch the fixtures leave off. */
+  configure?: (config: SiteConfig) => SiteConfig
 }
 
 /** Registers one local D1 for the test file; testWorker() empties it for each Worker it makes. */
@@ -303,7 +314,8 @@ export async function testWorker(
   if (options.keepDb !== true) await d1.reset()
   const calls: Rendered[] = []
   const logs: string[] = []
-  const config = testConfig(options.variant ?? 'sample')
+  const parsed = testConfig(options.variant ?? 'sample')
+  const config = options.configure?.(parsed) ?? parsed
   const clock = testClock(Date.parse(FIXED_NOW))
   const worker = createWorker({
     renderer: stubRenderer(calls),

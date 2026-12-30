@@ -106,6 +106,7 @@ beforeAll(async () => {
       productRoot: PRODUCT_ROOT,
       configPath,
       outDir: dir,
+      states: false,
       contentDir: REAL_CONTENT,
       // Only the photograph is processed here; the others have their own tests.
       images: (c) => imageEntries(c).filter((e) => e.name === DUSHANBE),
@@ -202,15 +203,27 @@ describe('cr-4-T15: the Dushanbe section (BA-32, MK-25, DS-39)', () => {
     expect(page.indexOf('id="dushanbe"')).toBeLessThan(page.indexOf('id="h-form"'))
   })
 
-  it('R15a: with the form off, the Dushanbe button is not drawn; the map chip and the call line remain', () => {
-    const tree = configTree('abroadOff')
-    const config = parseConfig(tree, 'abroadOff')
-    expect(config.abroad.form_on).toBe(false)
-    const out = renderToStaticMarkup(
-      createElement(DushanbeActions, { config, lang: 'en', to: '#h-form' }),
-    )
-    expect(out).not.toContain('class="btn"')
-    expect(out).toContain(config.dushanbe.map)
+  it('MK-101: with the form off, the button is a line with the office number as a call link; the map chip stays', () => {
+    const config = built.sample.config
+    const draw = (abroad: 'on' | 'off' | 'unknown', samePage: boolean) =>
+      renderToStaticMarkup(
+        createElement(DushanbeActions, {
+          ctx: { config, switches: { booking: 'on', call: 'on', abroad } },
+          lang: 'en',
+          samePage,
+        }),
+      )
+    const number = `<a href="tel:${config.office.phone}"><bdi dir="ltr">${formatPhoneIntl(config.office.phone, 'en')}</bdi></a></p>`
+    for (const state of ['off', 'unknown'] as const) {
+      expect(draw(state, true)).toContain(`<p class="dush__ask">Call the office: ${number}`)
+      expect(draw(state, false)).toContain(
+        `<p class="dush__ask">To find out when he is next in Dushanbe, call the office: ${number}`,
+      )
+      expect(draw(state, true)).not.toContain('class="btn"')
+      expect(draw(state, true)).toContain(config.dushanbe.map)
+    }
+    expect(draw('on', true)).toContain('class="btn" href="#h-form"')
+    expect(draw('on', true)).not.toContain('dush__ask')
   })
 })
 

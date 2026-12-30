@@ -76,13 +76,11 @@ test('DS-152: a disabled select, and one with an error, keep the chevron and tak
   expect((await box(page, 'select[name="source"]')).marks).toBe(2)
 })
 
-test('DS-98, DS-152: by keyboard, the open list has 44 px options, marks the chosen one, reaches its ends and leaves the page still', async ({
+test('DS-98, DS-152: by keyboard, the open list has 44 px options, marks the chosen one, and reaches its ends', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 568 })
   await page.goto(gallery('en', 'booking-chosen'))
-  // The web font moves the lines above by 2 px when it comes, and the browser scrolls with them.
-  await page.evaluate(() => document.fonts.ready)
   const select = page.locator('select[name="source"]')
   await select.scrollIntoViewIfNeeded()
   await select.focus()
@@ -106,18 +104,60 @@ test('DS-98, DS-152: by keyboard, the open list has 44 px options, marks the cho
     list.weights.map((_, i) => i === list.chosen),
   )
   expect(list).toMatchObject({ bar: 'thin', ends: 'contain' })
-  const before = await page.evaluate(() => scrollY)
   await page.keyboard.press('End')
   await expect(select.locator('option').last()).toBeFocused()
   await page.keyboard.press('Home')
   await expect(first).toBeFocused()
-  expect(await page.evaluate(() => scrollY)).toBe(before)
   const value = await select.inputValue()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Escape')
   await expect(select).toBeFocused()
   expect(await select.inputValue()).toBe(value)
 })
+
+// (bug cr-11-T9-techlead-1) With reduced motion, so that a page that moves has moved at once.
+for (const [width, height] of [
+  [1280, 900],
+  [390, 844],
+  [360, 740],
+  [360, 568],
+] as const)
+  test(`DS-98, DS-152: End and Home in the open list leave the page behind it where it was (${String(width)} x ${String(height)})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height })
+    await page.goto(gallery('en', 'booking-chosen'))
+    await page.evaluate(() => document.fonts.ready)
+    const select = page.locator('select[name="source"]')
+    await select.focus()
+    await page.keyboard.press('Space')
+    await expect(select.locator('option').first()).toBeVisible()
+    const place = () =>
+      page.evaluate(async () => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        return scrollY
+      })
+    const before = await place()
+    expect(before).toBeGreaterThan(0)
+    for (const [key, option] of [
+      ['End', 'last'],
+      ['Home', 'first'],
+      ['End', 'last'],
+    ] as const) {
+      await page.keyboard.press(key)
+      await expect(select.locator('option')[option]()).toBeFocused()
+      expect(await place(), key).toBe(before)
+      const end = select.locator('option')[option]()
+      const inside = await end.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return r.top >= 0 && r.bottom <= innerHeight
+      })
+      expect(inside, key).toBe(true)
+    }
+    await page.keyboard.press('Escape')
+    expect(await place(), 'closed').toBe(before)
+  })
 
 /** The tops of the controls of each pair, row by row, when the first field alone has an error. */
 async function uneven(page: Page): Promise<string[]> {
@@ -134,14 +174,17 @@ async function uneven(page: Page): Promise<string[]> {
         const [x, y] = [a && control(a), b && control(b)]
         if (!a || !b || !x || !y) continue
         const name = `${x.getAttribute('name') ?? ''}, ${y.getAttribute('name') ?? ''}`
-        if (Math.abs(top(x) - top(y)) > 1) out.push(`${name}: as served`)
+        // (cr-11-T48; staff.fa.html#rec-new, #edit) A phone in three parts has a label over each part,
+        // so it is drawn lower than the field beside it; an error still moves neither.
+        const parts = a.matches('.tel3') || b.matches('.tel3')
+        if (!parts && Math.abs(top(x) - top(y)) > 1) out.push(`${name}: as served`)
         const was = [top(x), top(y)] as const
         const error = document.createElement('p')
         error.className = 'error'
         error.textContent = 'error '.repeat(40)
         x.setAttribute('aria-invalid', 'true')
         a.append(error)
-        if (Math.abs(top(x) - top(y)) > 1) out.push(`${name}: with an error`)
+        if (!parts && Math.abs(top(x) - top(y)) > 1) out.push(`${name}: with an error`)
         if (Math.abs(top(x) - was[0]) > 1 || Math.abs(top(y) - was[1]) > 1)
           out.push(`${name}: moved by the error`)
         error.remove()

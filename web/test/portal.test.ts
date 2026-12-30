@@ -34,6 +34,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -194,7 +195,8 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'chrome-acting'))
       const tag = at(html, 'class="acting"')
-      expect(tag).toBeGreaterThan(at(html, '</header>'))
+      expect(tag).toBeGreaterThan(at(html, 'class="ptop on-dark"'))
+      expect(tag).toBeLessThan(at(html, '</header>'))
       expect(tag).toBeLessThan(at(html, '<nav class="tabs"'))
     }
     expect(page('fa', 'chrome-assistant')).not.toContain('class="acting"')

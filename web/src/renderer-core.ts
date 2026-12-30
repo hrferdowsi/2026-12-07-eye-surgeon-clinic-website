@@ -22,6 +22,7 @@ import {
   type StaffFindVM,
   type StaffRequestsVM,
   type StaffWeekVM,
+  type SwitchesVM,
 } from '@clinic/shared/core'
 import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -73,6 +74,7 @@ import {
 import { PortalBookDonePage, PortalBookPage } from './pages/portal/book.js'
 import { PortalRecordPage } from './pages/portal/record.js'
 import { StaffRecordPage } from './pages/staff/record.js'
+import { StaffNewMessagePage } from './pages/staff/message-new.js'
 import { StaffMessagesPage, StaffThreadPage } from './pages/staff/messages.js'
 import { StaffFollowUpsPage } from './pages/staff/follow-ups.js'
 import { visitsDict } from './i18n/visits.js'
@@ -80,6 +82,8 @@ import { AdminActPage, AdminProfilePage } from './pages/admin/act.js'
 import { AdminNewUserPage, AdminUsersPage } from './pages/admin/admin.js'
 import { ProfilePage } from './pages/account/profile.js'
 import { StaffHomePage } from './pages/staff/home.js'
+import { daysDict } from './i18n/days.js'
+import { hoursDict } from './i18n/hours.js'
 import { homeDict } from './i18n/home.js'
 import {
   AdminAuditPage,
@@ -98,6 +102,11 @@ import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
+import { StaffHoursPage } from './pages/staff/hours.js'
+import { withSwitches } from './components/service.js'
+import { StaffDaysPage } from './pages/staff/days.js'
+import { StaffCloseDayPage } from './pages/staff/close-day.js'
+import { StaffOpenDayPage } from './pages/staff/open-day.js'
 import { fontFor } from './styles/fonts.js'
 
 export { parseRenderData, RENDER_DATA_FILE, type RenderData } from './render-data.js'
@@ -155,21 +164,25 @@ export function createRendererFrom({
       pageType: PageType | null
       /** The same page in each language it exists in (the header's language control). */
       languages: Alternates
-      forms?: boolean
+      /** `print`: a page with a slip and no form loads forms.js alone. */
+      forms?: boolean | 'print'
       noindex?: boolean
       footer?: FooterPlace
       /** (DS-31) The menu's item for this page. */
       current?: string
+      /** (cr-11-T160, Q20) What is on in this language, for the footer and the page. */
+      switches?: SwitchesVM | undefined
     },
     body: (ctx: PageContext) => ReactElement,
   ): string {
-    const ctx = ctxOf(lang)
+    const ctx = withSwitches(ctxOf(lang), opts.switches)
     return renderDocument({
       lang,
       title: `${opts.title} | ${config.doctor.name[lang]}`,
       css: data.css.public,
       font: asset(fontFor(lang).name),
       siteScript: asset('site.js'),
+      ...(opts.forms === 'print' ? { formsScript: asset('forms.js') } : {}),
       ...(opts.forms === true
         ? { formsScript: asset('forms.js'), scripts: [asset('fields.js')].filter((s) => s !== '') }
         : {}),
@@ -200,7 +213,12 @@ export function createRendererFrom({
       )
     return page(
       lang,
-      { title: errorHeading(vm, lang), pageType: null, languages: keyAlternates(paths.home) },
+      {
+        title: errorHeading(vm, lang),
+        pageType: null,
+        languages: keyAlternates(paths.home),
+        switches: vm.switches,
+      },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
     )
   }
@@ -226,6 +244,8 @@ export function createRendererFrom({
     chrome: AnyStaffChrome,
     title: (t: StaffDict) => string,
     page: (ctx: StaffCtx) => ReactElement,
+    // (cr-11-T48) `combo` where the page has a look-up, `fields` where it has names and phones.
+    more: readonly ('combo' | 'fields')[] = [],
   ): string => {
     const portal = isPortalChrome(chrome) ? chrome : null
     const lang: CoreLang = portal?.lang ?? 'fa'
@@ -242,7 +262,7 @@ export function createRendererFrom({
       css: data.css.portal ?? data.css.staff,
       font: asset(fontFor(lang).name),
       formsScript: asset('forms.js'),
-      scripts: [asset('session.js')].filter((x) => x !== ''),
+      scripts: [asset('session.js'), ...more.map((n) => asset(`${n}.js`))].filter((x) => x !== ''),
       noindex: true,
       bodyClass: 'staff portal',
       children: body,
@@ -409,7 +429,14 @@ export function createRendererFrom({
         ),
       suggest: (vm) => renderToStaticMarkup(createElement(Suggestions, { vm })),
       linkLogin: later('linkLogin'),
-      newMessage: later('newMessage'),
+      // (cr-11-T91) a new message to a colleague
+      newMessage: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => notesDict(vm.chrome.lang).inbox.new,
+          () => createElement(StaffNewMessagePage, { vm }),
+          ['combo'],
+        ),
       switches: later('switches'),
       switchConfirm: later('switchConfirm'),
       link: (vm) =>
@@ -423,6 +450,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => d.record.heading,
           () => createElement(StaffNewPatientPage, { vm }),
+          ['fields'],
         ),
       similar: (vm) =>
         staffDoc(
@@ -436,6 +464,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => d.rec.title,
           (ctx) => createElement(StaffRecordPage, { vm, ctx }),
+          vm.body.section === 'details' && vm.body.canEdit ? ['fields'] : [],
         ),
       // (cr-8-T35) every earlier version of a note or message
       versions: (vm) =>
@@ -547,6 +576,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: dict(lang).forms.booking.title,
           pageType: 'booking',
           languages: keyAlternates(paths.booking),
@@ -559,7 +589,9 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: ticketTitle(vm, lang),
+          forms: 'print',
           pageType: 'booking',
           languages: keyAlternates((l) => paths.bookingDone(l, vm.viewKey)),
           noindex: true,
@@ -572,6 +604,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           // The call request exists in Persian and English only (R43; routes, cr-2-T9).
           title:
             vm.kind === 'call'
@@ -598,6 +631,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title:
             vm.kind === 'call'
               ? coreDict(coreLang(lang)).forms.requestDone.heading
@@ -612,6 +646,7 @@ export function createRendererFrom({
       page(
         lang,
         {
+          switches: vm.switches,
           title: dict(lang).forms.check.title,
           pageType: 'check',
           languages: keyAlternates(paths.check),
@@ -625,12 +660,39 @@ export function createRendererFrom({
       ),
     error,
     staff: {
-      days: later('days'),
-      closeDay: later('closeDay'),
-      openDay: later('openDay'),
+      // (cr-11-T126, cr-11-T127) working days, and the forms to close and to open one
+      days: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => {
+            const d = daysDict(vm.chrome.lang)
+            return vm.chrome.me.role === 'doctor' && vm.canChange ? d.own : d.title
+          },
+          () => createElement(StaffDaysPage, { vm }),
+        ),
+      closeDay: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => daysDict(vm.chrome.lang).close,
+          () => createElement(StaffCloseDayPage, { vm }),
+        ),
+      openDay: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => daysDict(vm.chrome.lang).open,
+          () => createElement(StaffOpenDayPage, { vm }),
+        ),
       unlink: later('unlink'),
       move: later('move'),
-      hours: later('hours'),
+      hours: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => {
+            const h = hoursDict(vm.chrome.lang)
+            return vm.own ? h.own : h.of(vm.doctor.name)
+          },
+          () => createElement(StaffHoursPage, { vm }),
+        ),
       signIn: (vm) =>
         staffPage(
           t.signIn.heading,
@@ -653,6 +715,7 @@ export function createRendererFrom({
           // every state; the cr-7 chrome keeps "Find a booking".
           (d) => (isPortalChrome(vm.chrome) ? d.patients.heading : d.find.heading),
           (ctx) => createElement(StaffFindPage, { ctx, vm }),
+          ['combo'],
         ),
       requests: (vm) =>
         staffDoc(
@@ -665,6 +728,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => (vm.requestId === null ? d.bookingForm.heading : d.bookingForm.headingRequest),
           (ctx) => createElement(StaffBookingFormPage, { ctx, vm }),
+          ['combo', 'fields'],
         ),
       confirm: (vm) =>
         staffDoc(
@@ -677,6 +741,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => (vm.target.kind === 'booking' ? d.edit.booking : d.edit.request),
           (ctx) => createElement(StaffEditPage, { ctx, vm }),
+          ['fields'],
         ),
       closures: (vm) =>
         staffDoc(

@@ -8,8 +8,8 @@ import { ALL_LANGS, paths, statesOf, type Lang, type StateCode } from '@clinic/s
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite, STATE_LIMITS, stateReport, type BuildResult } from '../src/build/build.js'
-import { formatPhone } from '../src/format.js'
-import { dict } from '../src/i18n/index.js'
+import { formatPhone, formatPhoneIntl } from '../src/format.js'
+import { dict, dushanbeWords, tellsOfDushanbe } from '../src/i18n/index.js'
 import { isCoreLang } from '../src/i18n/langs.js'
 import { REAL_CONTENT } from './support/content-fixture.js'
 
@@ -201,6 +201,146 @@ for (const lang of ['fa', 'en'] as const) {
       const want = code.includes('c') ? all.ids.filter((id) => id !== 'call-back') : all.ids
       expect(off.ids, code).toEqual(want)
       expect(off.data, code).toHaveLength(want.length)
+    }
+  })
+}
+
+/** Table C of content/messages.md: the abroad page's heading and sentence, the home's sentence, the
+ *  footer's link, the two Dushanbe lines (none in Persian). */
+const ABROAD: Record<Lang, readonly [string, string, string, string, string, string]> = {
+  fa: [
+    'تماس با مطب',
+    'فرم پرسش فعلاً در این صفحه نیست. لطفاً با مطب تماس بگیرید.',
+    'معاینه و جراحی در تهران انجام می‌شود.',
+    'راهنمای بیماران خارج از ایران',
+    '',
+    '',
+  ],
+  en: [
+    'Call the office',
+    'The question form is not on this page at the moment. Please call the office.',
+    'Visits are in Tehran, and Dr Ferdousi also sees patients in Dushanbe.',
+    'Patients from abroad',
+    'Call the office:',
+    '',
+  ],
+  ar: [
+    'اتصل بالع\u064Aادة',
+    'نموذج الأسئلة غ\u064Aر متاح ف\u064A هذه الصفحة حال\u064Aًا. \u064Aُرجى الاتصال بالع\u064Aادة.',
+    '\u064Aُجرى الفحص والجراحة ف\u064A طهران، و\u064Aستقبل الد\u0643تور فردوس\u064A المرضى أ\u064Aضًا ف\u064A دوشنبه. التوار\u064Aخ ف\u064A هذه الصفحات م\u064Aلاد\u064Aة، والأوقات بتوق\u064Aت طهران.',
+    'المرضى من خارج إ\u064Aران',
+    'اتصل بالع\u064Aادة:',
+    '',
+  ],
+  tg: [
+    'Ба кабинет занг занед',
+    'Ҳоло дар ин саҳифа формаи савол нест. Лутфан ба кабинет занг занед.',
+    'Муоина ва ҷарроҳӣ дар Теҳрон анҷом дода мешаванд ва духтур Фирдавсӣ дар Душанбе низ беморонро қабул мекунад. Санаҳо дар ин саҳифаҳо мелодӣ ва вақтҳо бо вақти Теҳрон мебошанд.',
+    'Беморони берун аз Эрон',
+    'Ба кабинет занг занед:',
+    'Барои донистани он ки ӯ боз кай дар Душанбе мешавад, ба кабинет занг занед:',
+  ],
+}
+/** The words that offer the form; none may stand while it is off. */
+const offers = (lang: Lang) => {
+  const t = dict(lang)
+  const go = isCoreLang(lang) ? [] : [t.cant.go, t.cant.ways]
+  const ask = tellsOfDushanbe(lang) ? [dushanbeWords(lang).button] : []
+  return [t.forms.abroad.heading, t.forms.abroad.lead, t.footer.outside.link, ...go, ...ask]
+}
+const styleless = (html: string) => html.replace(/<style>[\s\S]*?<\/style>/, '')
+
+for (const lang of ALL_LANGS) {
+  const [heading, sentence, lead, link, inPlace, atHome] = ABROAD[lang]
+  const t = dict(lang)
+  const intl = formatPhoneIntl(config.office.phone, lang)
+  const codes = statesOf(lang).filter((c) => c.includes('a'))
+  describe(`${lang}: the form for patients abroad off (BA-159, MK-101, DS-190)`, () => {
+    it('the abroad page keeps its title, heading and information; the call stands in place of the form', () => {
+      const on = page(paths.abroad(lang), null)
+      for (const code of codes) {
+        const off = page(paths.abroad(lang), code)
+        const pick = (html: string, re: RegExp) => re.exec(html)?.[0]
+        for (const re of [
+          /<title>.*?<\/title>/,
+          /<h1[^>]*>.*?<\/h1>/,
+          /<meta name="description"[^>]*>/,
+        ])
+          expect(pick(off, re), code).toBe(pick(on, re))
+        const heads = (html: string) =>
+          [...main(html).matchAll(/<h([1-6])[^>]*>(.*?)<\/h\1>/gs)].map(
+            (m) => `${m[1] ?? ''} ${text(m[2] ?? '')}`,
+          )
+        expect(heads(off), code).toEqual(
+          heads(on).map((h) => (h === `2 ${t.forms.abroad.heading}` ? `2 ${heading}` : h)),
+        )
+        const prose = (html: string) =>
+          [...main(html).matchAll(/<p>(.*?)<\/p>/gs)].map((m) => text(m[1] ?? ''))
+        for (const p of prose(on.slice(0, on.indexOf('<form'))))
+          if (!code.includes('c') || !p.toLowerCase().includes(t.cant.go.toLowerCase()))
+            expect(prose(off), code).toContain(p)
+        const closed = section(off, '<section class="closed"', '</section>')
+        const order = [
+          `>${heading}</h2>`,
+          sentence,
+          `<a class="closed__tel" href="tel:${config.office.phone}">`,
+          `<bdi dir="ltr">${intl}</bdi></a>`,
+          t.cant.hours,
+          t.tehranTime,
+        ].map((w) => closed.indexOf(w))
+        expect(
+          order.every((i) => i > 0),
+          `${code} ${String(order)}`,
+        ).toBe(true)
+        expect(
+          [...order].sort((a, b) => a - b),
+          code,
+        ).toEqual(order)
+        if (!isCoreLang(lang)) expect(closed).toContain(config.office.languages_line[lang])
+        expect(main(off), code).not.toMatch(/<(form|input|select|textarea|button)\b/)
+        expect(off, code).not.toContain('data-notice')
+        expect(off, code).not.toMatch(/\/(forms|fields)\.[^"]*js"/)
+      }
+      expect(on).toMatch(/\/forms\.[^"]*js"/)
+    })
+    it('no page says that a question or details can be sent, or links to the form', () => {
+      const all = offers(lang)
+      for (const p of pagesOf(lang)) {
+        for (const code of codes) {
+          const off = page(p.path, code)
+          for (const words of all) expect(text(off), `${p.path} ${code}`).not.toContain(words)
+          if (p.path !== paths.abroad(lang))
+            expect(off, `${p.path} ${code}`).not.toContain('#h-form')
+        }
+        // The same search finds the footer's offer on the page with everything on.
+        expect(text(page(p.path, null)), p.path).toContain(t.footer.outside.link)
+      }
+    })
+    it('the footer and the home section name the page and lead to it', () => {
+      for (const p of pagesOf(lang)) {
+        const line = section(page(p.path, 'a'), '<li class="foot__out">', '</li>')
+        expect(text(line), p.path).toBe(`${t.footer.outside.question} ${link}`)
+        expect(line, p.path).toContain(`href="${paths.abroad(lang)}"`)
+      }
+      const home = section(page(paths.home(lang), 'a'), 'aria-labelledby="h-abroad"', '</section>')
+      expect(home).toContain(`<p class="lead">${lead}</p>`)
+      expect(home).toContain(`<a class="btn" href="${paths.abroad(lang)}">${link}`)
+    })
+    it('Dushanbe: the office number in a line in place of the button', () => {
+      const line = (path: string) => text(section(page(path, 'a'), '<p class="dush__ask">', '</p>'))
+      expect(line(paths.abroad(lang))).toBe(inPlace === '' ? '' : `${inPlace} ${intl}`)
+      expect(line(paths.home(lang))).toBe(atHome === '' ? '' : `${atHome} ${intl}`)
+    })
+  })
+  it(`${lang}: the other services keep their pages: only the abroad words differ in state a`, () => {
+    for (const p of pagesOf(lang)) {
+      const on = styleless(page(p.path, null))
+      expect(on, p.path).not.toContain('dush__ask')
+      expect(main(on), p.path).not.toContain('class="closed')
+      if (isCoreLang(lang) && ![paths.home(lang), paths.abroad(lang)].includes(p.path))
+        expect(styleless(page(p.path, 'a')), p.path).toBe(
+          on.replace(t.footer.outside.link, t.home.abroadButton),
+        )
     }
   })
 }

@@ -9,44 +9,59 @@ import { paths, type SiteConfig } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import type { Inline } from '../content/markdown.js'
 import { formatPhoneIntl, telHref } from '../format.js'
-import { dushanbeWords, type DushanbeLang } from '../i18n/index.js'
+import { dict, dushanbeWords, type DushanbeLang } from '../i18n/index.js'
 import { DUSHANBE } from '../images/manifest.js'
 import type { PageContext } from './context.js'
 import { Icon } from './icons.js'
 import { Picture } from './picture.js'
 import { WhatsAppChip } from './whatsapp.js'
 import { Notice } from './notice.js'
+import { serviceOn } from './service.js'
 
 /** The form the Dushanbe button leads to: the same language's abroad page, its heading. */
-export const formTarget = (lang: DushanbeLang, samePage: boolean): string =>
+const formTarget = (lang: DushanbeLang, samePage: boolean): string =>
   `${samePage ? '' : paths.abroad(lang)}#h-form`
 
-/** The filled button to the office's form (absent when the form is off, R15a), the map chip, and
- *  the WhatsApp chip when configured. */
+/** The filled button to the office's form, the map chip, and the WhatsApp chip when configured.
+ *  (cr-11-T148, MK-101) While the form is off, a line with the office number as a call link stands
+ *  above the chips in place of the button: in the section, whose own words say why to call, only
+ *  "Call the office"; in the panel, the whole sentence. */
 export function DushanbeActions({
-  config,
+  ctx,
   lang,
-  to,
+  samePage,
 }: {
-  config: SiteConfig
+  ctx: Pick<PageContext, 'config' | 'switches'>
   lang: DushanbeLang
-  to: string
+  samePage: boolean
 }): ReactElement {
+  const { config } = ctx
   const t = dushanbeWords(lang)
+  const form = serviceOn(ctx, 'abroad')
   return (
-    <div className="btn-row dush__acts">
-      {config.abroad.form_on ? (
-        <a className="btn" href={to}>
-          {t.button}
-          <Icon name="chev" />
+    <>
+      {form ? null : (
+        <p className="dush__ask">
+          {`${samePage ? dict(lang).cant.call : t.ask} `}
+          <a href={telHref(config.office.phone)}>
+            <bdi dir="ltr">{formatPhoneIntl(config.office.phone, lang)}</bdi>
+          </a>
+        </p>
+      )}
+      <div className="btn-row dush__acts">
+        {form ? (
+          <a className="btn" href={formTarget(lang, samePage)}>
+            {t.button}
+            <Icon name="chev" />
+          </a>
+        ) : null}
+        <a className="chip" href={config.dushanbe.map} rel="noopener noreferrer">
+          <Icon name="map" />
+          {t.map}
         </a>
-      ) : null}
-      <a className="chip" href={config.dushanbe.map} rel="noopener noreferrer">
-        <Icon name="map" />
-        {t.map}
-      </a>
-      <WhatsAppChip config={config} lang={lang} />
-    </div>
+        <WhatsAppChip config={config} lang={lang} />
+      </div>
+    </>
   )
 }
 
@@ -173,7 +188,7 @@ export function DushanbePanel({
                 </span>
               </li>
             </ul>
-            <DushanbeActions config={config} lang={lang} to={formTarget(lang, false)} />
+            <DushanbeActions ctx={ctx} lang={lang} samePage={false} />
             {before === null ? null : (
               <DushanbeCall config={config} lang={lang}>
                 {before.replace(/\($/, '')}

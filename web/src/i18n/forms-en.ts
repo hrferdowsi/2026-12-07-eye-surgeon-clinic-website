@@ -112,6 +112,7 @@ export const formsEn: FormsDict = {
       free: (n) => `${n} free`,
       end: (date) =>
         `You can book online up to ${date}. For a later date, call the office or request a call.`,
+      endCall: (date) => `You can book online up to ${date}. For a later date, call the office.`,
     },
     taken: ' taken',
     legendFree: 'Free',
@@ -182,6 +183,13 @@ export const formsEn: FormsDict = {
     lead: 'Leave your number.',
     book: ['Would you rather choose a time yourself?', 'Book a visit'],
     abroad: ['Living outside Iran?', 'Send the office your question'],
+    abroadOff: ['Living outside Iran? See ', 'the page for patients from abroad', '.'],
+    off: {
+      orBook: 'You cannot request a call here at the moment. Call the office, or book online.',
+      callOnly: 'You cannot request a call here at the moment. Call the office.',
+      refused:
+        'Your request was not sent, because you can no longer request a call here. Call the office:',
+    },
     forDoctor: '(for the doctor)',
     group: [
       'Optional: email, note and more',
@@ -202,6 +210,25 @@ export const formsEn: FormsDict = {
     phoneOnlyIfChanged: 'The office will phone only if the time has to change.',
     toCancel: 'To cancel, use “Check a booking” or phone the office.',
     noSms: 'No text message is sent. Take a screenshot of this page or write the reference down.',
+    noSmsPrint:
+      'No text message is sent. Print this page, take a screenshot, or write the reference down.',
+    print: 'Print the visit slip',
+    slip: {
+      top: (doctor) => `Office of ${doctor}`,
+      heading: 'Visit slip',
+      reference: 'Reference',
+      when: 'Day and time',
+      whom: { doctor: 'With', optometrist: 'With' },
+      optometrist: 'The optometrist',
+      patient: 'Patient',
+      address: 'Office address',
+      phone: 'Office phone',
+      hours: 'Office hours',
+      foot: [
+        'To see or cancel the visit:',
+        ', with the reference and the phone number you booked with; or call the office.',
+      ],
+    },
     withDoctor: (name) => `With ${name}`,
     withOptometrist: 'With the optometrist',
     name: 'Name',

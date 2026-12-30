@@ -16,10 +16,13 @@ concurrency:
 
 jobs:
   # `npm test` is these jobs in one: the jobs run apart so that each ends well inside its
-  # time limit (the slowest at most two thirds of it). Add a test to the group it belongs to.
+  # time limit (the slowest at most two thirds of it) and a run is not held up by one of them;
+  # several pull requests run at once. Add a test to the group it belongs to.
 
-  # Format, type check, lint, repository scans (secrets included), unit and integration tests,
-  # build, the served-site smoke test, and the preview build with its checks.
+  # Format, type check, lint, repository scans (secrets included), the unit and integration tests
+  # of shared/, backend/ and tools/, build, the check of every built page in every state of the
+  # online services (`check:states`, in test:built), the served-site smoke test, and the preview
+  # build with its checks. The web unit tests are the next job: with them this one took 20 minutes.
   test:
     timeout-minutes: 30
     runs-on: ubuntu-24.04
@@ -33,16 +36,40 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run test:static
+      - run: npm run test:checks
+      - run: npm run test:unit:rest
+      - run: npm run test:built
 
-  # The browser tests of web/ (they need the build and the preview build), in four parts: they
-  # took 19 minutes in one.
+  # The unit tests of web/, which build the site many times, in two parts.
+  test-unit-web:
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ['1/2', '2/2']
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The tests import the packages' compiled output, which the type check writes.
+      - run: npm run typecheck
+      - run: npm run test:unit:web -- --shard=${{ matrix.shard }}
+
+  # The browser tests of web/ (they need the build and the preview build), in six parts: in four
+  # the slowest took 18 minutes.
   test-web:
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/4', '2/4', '3/4', '4/4']
+        shard: ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,14 +88,14 @@ jobs:
   # The regression suite in e2e/ against the Cloudflare Worker, which Playwright starts itself with
   # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
   # remote Wrangler command). The Node server is frozen (D54), so this is the only run of the
-  # suite, in two halves. Needs no secret. WebKit too: the language choice is checked in both
+  # suite, in three parts. Needs no secret. WebKit too: the language choice is checked in both
   # engines (BA-136).
   e2e:
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/2', '2/2']
+        shard: ['1/3', '2/3', '3/3']
     runs-on: ubuntu-24.04
     env:
       WRANGLER_SEND_METRICS: 'false'

@@ -16,6 +16,8 @@ import {
   type CoreLang,
   type DaySpanVM,
   type MonthVM,
+  type MustChangeVM,
+  type Role,
   type SiteConfig,
   type StaffRef,
   type TehranDate,
@@ -25,13 +27,15 @@ import type { D1Database } from '../bindings.js'
 import {
   calendarStatements,
   closuresStartingStatement,
-  markedVisitsStatement,
+  marksFrom,
+  marksStatement,
   openingsFromStatement,
   visitsStartingStatement,
   type DayClosureRow,
   type DayVisitRow,
   type DoctorRow,
   type HoursRow,
+  type MarkRow,
   type OpeningRow,
   type Span,
 } from '../db/index.js'
@@ -84,8 +88,9 @@ export interface MonthData {
   closures: DayClosureRow[]
   openings: OpeningRow[]
   visits: DayVisitRow[]
-  /** (Q22) The visits marked with each closure. */
+  /** (Q22) How many visits each closure has marked, and which visits those are. */
   marked: ReadonlyMap<number, number>
+  markedVisits: ReadonlySet<number>
 }
 
 /** Everything the working-days pages read, in one batch of indexed reads: the visits of
@@ -106,18 +111,33 @@ export async function monthData(
     closuresStartingStatement(db, dayStartOf(from), dayStartOf(to)),
     openingsFromStatement(db, from),
     visitsStartingStatement(db, dayStartOf(first), daySpan(last).to),
-    markedVisitsStatement(db),
+    marksStatement(db),
   ])
   const rowsOf = <T>(r: { results: unknown[] } | undefined): T[] => (r?.results ?? []) as T[]
+  const marks = rowsOf<MarkRow>(marked)
+  const perClosure = new Map<number, number>()
+  for (const m of marks) perClosure.set(m.closure_id, (perClosure.get(m.closure_id) ?? 0) + 1)
   return {
     calendars: calendarsFrom(config, rowsOf<DoctorRow>(doctorList), rowsOf<HoursRow>(hours)),
     closures: rowsOf(closures),
     openings: rowsOf(openings),
     visits: rowsOf(visits),
-    marked: new Map(
-      rowsOf<{ closure_id: number; n: number }>(marked).map((r) => [r.closure_id, r.n]),
-    ),
+    marked: perClosure,
+    markedVisits: new Set(marks.map((m) => m.id)),
   }
+}
+
+/** (cr-11-T112, Q22; MustChangeVM) For the homes of the admin and the assistants: the visits
+ *  from today on whose time must change, and the day of the first. Null for any other role and
+ *  at none. */
+export async function mustChangeFor(
+  db: D1Database,
+  role: Role,
+  now: number,
+): Promise<MustChangeVM | null> {
+  if (role !== 'admin' && role !== 'assistant') return null
+  const { n, first } = await marksFrom(db, dayStartOf(tehranDate(instantAt(now))))
+  return first === null ? null : { count: n, first: tehranDate(instantAt(first)) }
 }
 
 /** Spans sorted and joined where they meet. */
@@ -203,7 +223,7 @@ export function workDay(
     hours: hours.map(spanVM),
     closedHours: closedSpans.map(spanVM),
     visits: visits.length,
-    mustChange: visits.filter((v) => v.closure_id !== null).length,
+    mustChange: visits.filter((v) => data.markedVisits.has(v.id)).length,
     past: date < today,
   }
 }

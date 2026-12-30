@@ -7,10 +7,20 @@ import { pruneStylesheet } from './prune.js'
 export type StyleKind = 'public' | 'staff' | 'portal'
 
 const PARTS: Record<StyleKind, readonly string[]> = {
-  public: ['base.css', 'public.css', 'parts.css', 'motion.css', 'tail.css'],
+  public: ['base.css', 'public.css', 'parts.css', 'motion.css', 'tail.css', 'print.css'],
   staff: ['base.css', 'parts.css', 'staff.css', 'staff-motion.css'],
   // (cr-8) The staff parts and the design's (cr-8) block: one system (design-spec "Change request cr-8").
-  portal: ['base.css', 'parts.css', 'staff.css', 'portal.css', 'staff-motion.css'],
+  portal: [
+    'base.css',
+    'parts.css',
+    'staff.css',
+    'portal.css',
+    'portal-messages.css',
+    'portal-hours.css',
+    'portal-days.css',
+    'staff-motion.css',
+    'print.css',
+  ],
 }
 
 const dir = new URL('../../src/styles/', import.meta.url)

@@ -34,14 +34,22 @@ import {
   type PatientRow,
   type PortalVisitRow,
 } from '../db/index.js'
-import { losesLastContact } from '../office/requests.js'
+import { openEraseRequest } from '../db/sealed.js'
+import { losesLastContact, raiseStatements } from '../office/requests.js'
 import { detailsVM, fieldsOf } from '../records/index.js'
 import { portalBase } from './portal.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
-import { actingAdminOf, actorOf, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
+import {
+  actingAdminOf,
+  actorOf,
+  forbiddenIn,
+  noticeFor,
+  notFoundIn,
+  sessionOf,
+} from './portal-staff.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
-import { onlyMethods } from './staff-kit.js'
+import { getRedirect, onlyMethods } from './staff-kit.js'
 
 /** R72: a visit can be cancelled until 2 hours before it starts. */
 export const CANCEL_BEFORE = 2 * 3600
@@ -66,6 +74,7 @@ export function visitRowVM(ctx: Ctx, lang: CoreLang, v: PortalVisitRow): PortalV
       title: v.title,
     },
     reason: v.reason,
+    mustChange: v.must_change === 1,
     status: v.status === 'cancelled' ? 'cancelled' : (v.visit_state ?? 'booked'),
     cancellable:
       v.status === 'booked' && v.visit_state === null && v.starts_at - ctx.now >= CANCEL_BEFORE,
@@ -261,31 +270,88 @@ async function openRecord(ctx: Ctx, lang: CoreLang) {
   return { base, p }
 }
 
+/** PortalDetailsVM of the open record. */
+async function detailsPage(
+  ctx: Ctx,
+  status: number,
+  base: Awaited<ReturnType<typeof portalBase>>,
+  p: PatientRow,
+): Promise<Response> {
+  const [requests, erasure] = await Promise.all([
+    changeRequestsOf(ctx.db, p.id),
+    openEraseRequest(ctx.db, p.id),
+  ])
+  return portalPage(
+    status,
+    portalRenderer(ctx).portal.details({
+      ...base,
+      details: detailsVM(p),
+      waiting:
+        requests.open === null
+          ? null
+          : { at: instant(requests.open.created_at), rows: rowsOf(requests.open.proposed) },
+      declined:
+        requests.declined === null
+          ? null
+          : {
+              at: instant(requests.declined.decided_at ?? requests.declined.created_at),
+              reply: requests.declined.reply,
+            },
+      eraseWaiting: erasure !== null,
+    }),
+  )
+}
+
+/** (cr-11-T45, R103) A patient asks the office to delete the open record's information: one
+ *  request to the admin, nothing deleted. Refused while acting (Q10); one open per record. */
+function registerEraseRequest(routes: RouteTable, lang: CoreLang): void {
+  const path = portalPaths.portal.erase(lang)
+  const details = portalPaths.portal.details(lang)
+  getRedirect(routes, path, details)
+  routes.post(
+    path,
+    async ({ ctx, body }) => {
+      const session = sessionOf(ctx)
+      if (session.actingAs !== null) return forbiddenIn(ctx, lang)
+      const { base, p } = await openRecord(ctx, lang)
+      if (p === null) return seeOther(portalPaths.portal.home(lang))
+      // The page's button is the confirmation; without it nothing is asked.
+      if (one(body, 'sure') !== 'yes') return detailsPage(ctx, 422, base, p)
+      const [made] = await ctx.db.batch([
+        ...raiseStatements(
+          ctx.db,
+          {
+            kind: 'delete',
+            patient: p.id,
+            otherPatient: null,
+            reason: '',
+            erase: true,
+            onlyOne: true,
+          },
+          { author: actorOf(session), actingAdmin: null, at: ctx.now },
+        ),
+        audit(ctx, 'admin_request_raise', {
+          patient: p.id,
+          fields: ['delete', 'erase'],
+          afterChange: true,
+        }),
+      ])
+      if (made?.meta.changes !== 1) return detailsPage(ctx, 409, base, p)
+      await noticeFor(ctx, 'erase_asked').run()
+      return seeOther(details)
+    },
+    'portal.erase_request',
+  )
+  onlyMethods(routes, path, true)
+}
+
 function registerDetails(routes: RouteTable, lang: CoreLang): void {
   routes.get(
     portalPaths.portal.details(lang),
     async ({ ctx }) => {
       const { base, p } = await openRecord(ctx, lang)
       if (p === null) return seeOther(portalPaths.portal.home(lang))
-      const requests = await changeRequestsOf(ctx.db, p.id)
-      return portalPage(
-        200,
-        portalRenderer(ctx).portal.details({
-          ...base,
-          details: detailsVM(p),
-          waiting:
-            requests.open === null
-              ? null
-              : { at: instant(requests.open.created_at), rows: rowsOf(requests.open.proposed) },
-          declined:
-            requests.declined === null
-              ? null
-              : {
-                  at: instant(requests.declined.decided_at ?? requests.declined.created_at),
-                  reply: requests.declined.reply,
-                },
-        }),
-      )
+      return detailsPage(ctx, 200, base, p)
     },
     'portal.view',
   )
@@ -384,4 +450,5 @@ export function registerPortalPages(routes: RouteTable, lang: CoreLang): void {
   registerVisits(routes, lang)
   registerCancel(routes, lang)
   registerDetails(routes, lang)
+  registerEraseRequest(routes, lang)
 }

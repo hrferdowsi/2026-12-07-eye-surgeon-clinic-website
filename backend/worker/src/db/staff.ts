@@ -3,7 +3,7 @@
 // the check limit is (db/attempts.ts): the lock and the pause are decided inside the writes.
 // Functions named `...Statement` return a bound statement for the caller's batch().
 import type { AnyCr11Notice, PortalNotice, Role } from '@clinic/shared/core'
-import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import { all, changes, first, insertedId } from './run.js'
 
 export type Notice = 'corrected' | 'deleted' | PortalNotice | AnyCr11Notice
@@ -198,6 +198,7 @@ export function oneTimePasswordStatements(
   loginId: number,
   hash: string,
   expires: number,
+  at: number,
 ): D1PreparedStatement[] {
   return [
     db
@@ -206,7 +207,7 @@ export function oneTimePasswordStatements(
          paused_until = NULL WHERE id = ?1`,
       )
       .bind(loginId, hash, expires),
-    db.prepare('DELETE FROM session WHERE account_id = ?1').bind(loginId),
+    ...endSessionsStatements(db, at, 'account_id = ?1', loginId),
   ]
 }
 
@@ -415,21 +416,37 @@ export async function touchSession(db: D1Database, id: number, at: number): Prom
   await changes(db, 'UPDATE session SET last_seen_at = ?2 WHERE id = ?1', id, at)
 }
 
-export async function deleteSession(db: D1Database, id: number): Promise<void> {
-  await changes(db, 'DELETE FROM session WHERE id = ?1', id)
-}
-
-export function deleteSessionStatement(db: D1Database, id: number): D1PreparedStatement {
-  return db.prepare('DELETE FROM session WHERE id = ?1').bind(id)
-}
-
-/** R53: every session of the login but `keep` ends. */
-export function deleteOtherSessionsStatement(
+/** (bug cr-11-sit1-pen-01; BA-111, R58) The `act_end` line of every session under `where` that is
+ *  still acting, in the name of the admin whose session it is. For the batch that ends those acts,
+ *  before the statement that does. `where` is SQL written in this code, never input; its `?1`
+ *  onwards take `values`. */
+export function actEndLinesStatement(
   db: D1Database,
-  loginId: number,
-  keep: number,
+  at: number,
+  where: string,
+  ...values: D1Value[]
 ): D1PreparedStatement {
-  return db.prepare('DELETE FROM session WHERE account_id = ?1 AND id <> ?2').bind(loginId, keep)
+  return db
+    .prepare(
+      `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields)
+       SELECT ?${String(values.length + 1)}, account_id, NULL, 'act_end', NULL, acting_as, ''
+       FROM session WHERE acting_as IS NOT NULL AND (${where})`,
+    )
+    .bind(...values, at)
+}
+
+/** Every delete of a session goes through here: the lines of the acts that end with them, then the
+ *  delete, under one condition. For the caller's batch. */
+export function endSessionsStatements(
+  db: D1Database,
+  at: number,
+  where: string,
+  ...values: D1Value[]
+): [D1PreparedStatement, D1PreparedStatement] {
+  return [
+    actEndLinesStatement(db, at, where, ...values),
+    db.prepare(`DELETE FROM session WHERE ${where}`).bind(...values),
+  ]
 }
 
 // ---------- The one-shot notice ----------
@@ -439,13 +456,31 @@ export function noticeStatement(
   db: D1Database,
   sessionId: number,
   notice: Notice,
+  /** (cr-11-T116) The visit the notice speaks of (`visit_moved`). */
+  bookingId: number | null = null,
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO staff_notice (session_id, notice) VALUES (?1, ?2)
-       ON CONFLICT (session_id) DO UPDATE SET notice = excluded.notice`,
+      `INSERT INTO staff_notice (session_id, notice, booking_id) VALUES (?1, ?2, ?3)
+       ON CONFLICT (session_id) DO UPDATE SET notice = excluded.notice,
+         booking_id = excluded.booking_id`,
     )
-    .bind(sessionId, notice)
+    .bind(sessionId, notice, bookingId)
+}
+
+/** (cr-11-T116) Takes a waiting `visit_moved` notice with the visit it names, in one statement;
+ *  null when there is none. */
+export async function takeMovedNotice(
+  db: D1Database,
+  sessionId: number,
+): Promise<{ booking: number | null } | null> {
+  const rows = await all<{ booking: number | null }>(
+    db,
+    `DELETE FROM staff_notice WHERE session_id = ?1 AND notice = 'visit_moved'
+     RETURNING booking_id AS booking`,
+    sessionId,
+  )
+  return rows[0] ?? null
 }
 
 export async function saveNotice(db: D1Database, sessionId: number, notice: Notice): Promise<void> {

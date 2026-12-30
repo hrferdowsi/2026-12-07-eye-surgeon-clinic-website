@@ -5,6 +5,7 @@ import { registerAct } from './act.js'
 import { registerAdmin } from './admin.js'
 import { registerAdminRecords } from './admin-records.js'
 import { registerAdminRequests } from './admin-requests.js'
+import { registerErase } from './erase.js'
 import { registerCheckIn } from './check-in.js'
 import { registerPayments } from './payments.js'
 import { registerNotes } from './notes.js'
@@ -68,6 +69,7 @@ export function registerStaff(routes: RouteTable): void {
   // (cr-8-T33) Requests to the admin and patients' change requests.
   registerAdminRequests(routes)
   registerAdminRecords(routes)
+  registerErase(routes)
   // (cr-8-T16) Acting as another user: /staff/admin/act/ and /session/act/stop/.
   registerAct(routes)
   // (cr-11-T34) /portal/profile/ and /staff/profile/.

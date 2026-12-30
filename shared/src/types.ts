@@ -250,7 +250,7 @@ export interface StaffDayVM {
   counts: { booked: number; free: number; unconfirmed: number }
   /** (openapi 1.9.0, change request staff-409-problems; optional as every cr-8 addition to a cr-7
    *  view model) Why a check-in, state change or move answered 409 with this page; null otherwise. */
-  problem?: 'not_booked' | 'already' | 'not_linked' | 'order' | 'taken' | null
+  problem?: 'not_booked' | 'already' | 'not_linked' | 'order' | 'taken' | 'seen' | null
   /** (1.9.0) The "go to a date" form's errors (`year`, `month`, `day`: `invalid`) on its 422. */
   form?: FormState<never>
   /** (cr-11, optional until cr-11-T63) Q23: the earlier record, when its email equals the booking's after a changed link. */
@@ -324,6 +324,8 @@ export interface StaffBookingFormVM {
   /** (cr-11, optional until cr-11-T63) Q16, the look-up of the record booked for; Q24, `choices` is the shown month's. */
   pick?: PickVM<PatientSuggestionVM>
   months?: MonthVM[]
+  /** (1.27.8, optional until cr-11-T63) The calendars offered beside `show`; absent or one: no select. */
+  doctors?: StaffRef[]
 }
 export interface ClosureVM {
   id: number

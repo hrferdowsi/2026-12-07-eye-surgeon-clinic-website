@@ -32,6 +32,8 @@ export interface NoticeProps {
   /** Focusable without a name of its own (the answer of a form, #done). */
   target?: boolean
   className?: string
+  /** Takes the focus as the page loads, without a script (the answer to a refused send). */
+  autoFocus?: boolean
   /** One sentence: a paragraph and not a box of paragraphs. */
   line?: boolean
   children: ReactNode
@@ -47,6 +49,8 @@ export function Notice(p: NoticeProps): ReactElement {
       id={p.id}
       tabIndex={p.focus === undefined && p.target !== true ? undefined : -1}
       data-focus={p.focus}
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- only where a page asks for it
+      autoFocus={p.autoFocus}
     >
       <Icon name={KINDS[kind].icon} />
       <KindWord kind={kind} lang={p.lang} />

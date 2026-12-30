@@ -154,6 +154,15 @@ describe('cr-11-T88: combo.js', () => {
         .length,
     ).toBeLessThanOrEqual(2_500)
   })
+  it('cr-11-T160: the scripts of the phone booking page are at most 9 000 bytes together (standards 13h)', () => {
+    const sizes = (['forms.js', 'fields.js', 'combo.js', 'session.js'] as const).map(
+      (name) =>
+        brotliCompressSync(Buffer.from(minifyScript(readScript(name))), {
+          params: { [constants.BROTLI_PARAM_QUALITY]: 11 },
+        }).length,
+    )
+    expect(sizes.reduce((sum, n) => sum + n, 0)).toBeLessThanOrEqual(9_000)
+  })
   it('holds no sentence and stores nothing', () => {
     expect(js).not.toMatch(/[آ-ی]{2}/)
     expect(js).not.toMatch(/localStorage|sessionStorage|cookie|history\.|innerHTML/)

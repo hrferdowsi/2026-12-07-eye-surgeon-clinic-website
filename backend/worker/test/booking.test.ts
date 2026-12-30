@@ -239,7 +239,7 @@ describe('booking: the ticket and the calendar file', () => {
     expect(Object.keys(vm).sort()).toEqual(
       [
         ...['abroad', 'createdAt', 'details', 'endsAt', 'reference', 'startsAt', 'status'],
-        ...['viewKey', 'whom', 'whomName'],
+        ...['viewKey', 'whom', 'whomName', 'mustChange'],
       ].sort(),
     )
     // (cr-11, Q6) This request carries no cookie.

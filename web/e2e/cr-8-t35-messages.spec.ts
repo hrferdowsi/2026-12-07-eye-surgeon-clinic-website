@@ -14,11 +14,6 @@ test('cr-8-T35: refused forms put focus on their summary, whose links reach the 
 }) => {
   await page.setViewportSize({ width: 360, height: 640 })
   for (const lang of LANGS) {
-    await page.goto(gallery(lang, 'staff-messages-refused'))
-    const summary = page.locator('.errsum')
-    await expect(summary).toBeFocused()
-    await summary.locator('a[href="#nm-to"]').click()
-    await expect(page.locator('#nm-to')).toBeFocused()
     await page.goto(gallery(lang, 'staff-thread-refused'))
     await expect(page.locator('.errsum')).toBeFocused()
     await page.locator('.errsum a').first().click()
@@ -26,19 +21,44 @@ test('cr-8-T35: refused forms put focus on their summary, whose links reach the 
   }
 })
 
-test('cr-8-T35, S55: "New message to a colleague" opens by keyboard and its box is described by its who-sees line', async ({
+test('cr-11-T91: after a refusal focus is on the first wrong field of a new message', async ({
   page,
 }) => {
-  for (const lang of LANGS) {
-    await page.goto(gallery(lang, 'staff-messages'))
-    const opener = page.locator('details.more > summary').last()
-    await opener.focus()
-    await page.keyboard.press('Enter')
-    await expect(page.locator('#nm-to')).toBeVisible()
-    const described = await page.locator('#nm-text').getAttribute('aria-describedby')
-    expect(described?.split(' ')).toContain('nm-sees')
-  }
+  for (const lang of LANGS)
+    for (const [id, field] of [
+      ['message-new-refused', '#mn-to'],
+      ['message-new-choose', '#mn-patient'],
+    ] as const) {
+      await page.goto(gallery(lang, id))
+      await expect(page.locator(field)).toBeFocused()
+    }
 })
+
+for (const javaScriptEnabled of [true, false])
+  test(`cr-11-T91: a new message is written and sent by keyboard (script ${javaScriptEnabled ? 'on' : 'off'})`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({ javaScriptEnabled })
+    const page = await context.newPage()
+    for (const lang of LANGS) {
+      await page.goto(gallery(lang, 'message-new'))
+      await page.locator('#mn-to').selectOption('all')
+      await page.locator('#mn-text').focus()
+      await page.keyboard.type('REPLY')
+      let body = ''
+      await page.route('**/staff/messages/new/', (route) => {
+        body = route.request().postData() ?? ''
+        return route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' })
+      })
+      await page.locator('.msg-new .btn-row button').focus()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => body).not.toBe('')
+      const form = new URLSearchParams(body)
+      expect([form.get('to'), form.get('text'), form.has('find')]).toEqual(['all', 'REPLY', false])
+      await page.unrouteAll()
+    }
+    await context.close()
+  })
 
 test('cr-8-T35, DS-52: no sideways scroll at 360 px with 200% text', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 })
@@ -46,7 +66,8 @@ test('cr-8-T35, DS-52: no sideways scroll at 360 px with 200% text', async ({ pa
   for (const lang of LANGS)
     for (const id of [
       'staff-messages',
-      'staff-messages-refused',
+      'message-new-refused',
+      'message-new-found',
       'staff-thread',
       'record-messages-counts',
     ]) {

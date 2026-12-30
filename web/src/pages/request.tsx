@@ -3,6 +3,7 @@
 // rule 11).
 import { paths, type Lang, type RequestDoneVM, type RequestFormVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
+import { Closed, Refused, sentBack } from '../components/closed.js'
 import { Sketch } from '../components/drawings.js'
 import {
   ChoiceGroup,
@@ -27,6 +28,7 @@ import { coreDict, dict } from '../i18n/index.js'
 import { coreLang, isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { Notice } from '../components/notice.js'
+import { serviceOn, withSwitches } from '../components/service.js'
 import { WhomRadios } from '../components/whom.js'
 
 /** The areas from the configuration and content, then "other" (contract: `name` is the reason). */
@@ -80,7 +82,16 @@ function FailedNotice({ ctx }: { ctx: DynamicContext }): ReactElement {
   )
 }
 
-function RequestForm({ ctx, vm }: { ctx: DynamicContext; vm: RequestFormVM }): ReactElement {
+function RequestForm({
+  ctx,
+  vm,
+  closed = false,
+}: {
+  ctx: DynamicContext
+  vm: RequestFormVM
+  /** Call requests went off, or their state could not be read, before this form was sent. */
+  closed?: boolean
+}): ReactElement {
   const { form } = vm
   // The call request: Persian and English only (R43, manager decision 5; routes, cr-2-T9).
   const { config } = ctx
@@ -101,8 +112,10 @@ function RequestForm({ ctx, vm }: { ctx: DynamicContext; vm: RequestFormVM }): R
       action={paths.request(lang)}
       noValidate
       data-form-region="request"
+      data-closed={closed ? '' : undefined}
       aria-labelledby="request-h"
     >
+      {closed ? <Refused ctx={ctx} sentence={t.request.off.refused} /> : null}
       <Token token={form.token} />
       <ErrorSummary f={f} />
       {form.problem === 'failed' ? <FailedNotice ctx={ctx} /> : null}
@@ -137,11 +150,13 @@ function RequestForm({ ctx, vm }: { ctx: DynamicContext; vm: RequestFormVM }): R
       </OptionalGroup>
       <Consent f={f} months={config.booking.retention_months} kind="request" />
       <Trap />
-      <div className="btn-row">
-        <button className="btn btn--wide" type="submit" data-sending={t.request.sending}>
-          {t.request.send}
-        </button>
-      </div>
+      {closed ? null : (
+        <div className="btn-row">
+          <button className="btn btn--wide" type="submit" data-sending={t.request.sending}>
+            {t.request.send}
+          </button>
+        </div>
+      )}
     </form>
   )
 }
@@ -193,25 +208,60 @@ export function FormNotices({ ctx }: { ctx: DynamicContext }): ReactElement {
  *  server answers GET with an empty form and a refused send with what was typed (openapi.yaml
  *  /request/). */
 export function RequestFormPage({
-  ctx,
+  ctx: page,
   vm,
 }: {
   ctx: DynamicContext
   vm: RequestFormVM
 }): ReactElement {
+  const ctx = withSwitches(page, vm.switches)
   const { config } = ctx
   const lang = coreLang(ctx.lang)
   const t = coreDict(lang).forms.request
+  const book = serviceOn(ctx, 'booking')
+  // (cr-11-T123; BA-148, MK-87, DS-190) Off, or nobody can say whether it is on.
+  if (vm.form.problem === 'switched_off' || !serviceOn(ctx, 'call'))
+    return (
+      <>
+        <h1 id="request-h">{t.heading}</h1>
+        {sentBack(vm.form.values) ? (
+          <RequestForm ctx={ctx} vm={vm} closed />
+        ) : (
+          <div className="closed closed--page">
+            <Closed ctx={ctx} service="call" sentence={book ? t.off.orBook : t.off.callOnly}>
+              {book ? (
+                <div className="btn-row">
+                  <a className="btn" href={paths.booking(lang)}>
+                    <Icon name="calendar" />
+                    {coreDict(lang).book}
+                  </a>
+                </div>
+              ) : null}
+            </Closed>
+          </div>
+        )}
+      </>
+    )
+  const [before, link, after] = serviceOn(ctx, 'abroad')
+    ? ([`${t.abroad[0]} `, t.abroad[1], ''] as const)
+    : t.abroadOff
   return (
     <>
       <h1 id="request-h">{t.heading}</h1>
-      <p className="lead">{`${t.lead} ${config.booking.request_promise[lang]}`}</p>
+      {/* data-offer: what tail.css takes away when a send is refused because requests went off */}
+      <p className="lead" data-offer="">{`${t.lead} ${config.booking.request_promise[lang]}`}</p>
       <p className="ways">
-        <span>
-          {t.book[0]} <a href={paths.booking(lang)}>{t.book[1]}</a>
-        </span>{' '}
-        <span>
-          {t.abroad[0]} <a href={paths.abroad(lang)}>{t.abroad[1]}</a>
+        {book ? (
+          <>
+            <span>
+              {t.book[0]} <a href={paths.booking(lang)}>{t.book[1]}</a>
+            </span>{' '}
+          </>
+        ) : null}
+        <span className={after === '' ? undefined : 'ways__line'}>
+          {before}
+          <a href={paths.abroad(lang)}>{link}</a>
+          {after}
         </span>
       </p>
       <RequestForm ctx={ctx} vm={vm} />
@@ -241,10 +291,16 @@ export function DoneHead({ heading, level = 1 }: { heading: string; level?: 1 | 
 }
 
 export function TicketTop({ refNo, lang }: { refNo: string; lang: Lang }): ReactElement {
+  const code = referenceLabel(refNo, lang)
   return (
     <div className="ticket__top">
       <span>{dict(lang).forms.done.reference}</span>
-      <b className="ref">{referenceLabel(refNo, lang)}</b>
+      {/* One run of text (cr-11-4); where eight digits do not fit it breaks between the fours. */}
+      <b className="ref">
+        {code.slice(0, 4)}
+        <wbr />
+        {code.slice(4)}
+      </b>
     </div>
   )
 }
@@ -294,14 +350,17 @@ export function RequestDonePage({
           <Notice lang={lang}>
             <p>{t.done.noSms}</p>
           </Notice>
-          <ul className="linklist">
-            <li>
-              <a href={paths.booking(lang)}>
-                {call.book}
-                <Icon name="chev" />
-              </a>
-            </li>
-          </ul>
+          {/* (cr-11-T123) "at a time you choose": only while online booking is on */}
+          {serviceOn(vm, 'booking') ? (
+            <ul className="linklist">
+              <li>
+                <a href={paths.booking(lang)}>
+                  {call.book}
+                  <Icon name="chev" />
+                </a>
+              </li>
+            </ul>
+          ) : null}
         </div>
       )}
       <p className="after-ticket">

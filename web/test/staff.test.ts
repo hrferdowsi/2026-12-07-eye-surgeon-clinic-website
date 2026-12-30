@@ -22,6 +22,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -38,10 +39,17 @@ const body = (html: string) => html.slice(html.indexOf('<body'))
 const forms = (html: string) =>
   [...html.matchAll(/<form\b[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0])
 const names = (form: string) =>
-  [...new Set([...form.matchAll(/\sname="([^"]+)"/g)].map((m) => m[1] ?? ''))].sort()
+  // The name of a `details` groups the days of the booking's list and is not sent.
+  [
+    ...new Set(
+      [...form.replace(/<details[^>]*>/g, '').matchAll(/\sname="([^"]+)"/g)].map((m) => m[1] ?? ''),
+    ),
+  ].sort()
 const action = (form: string) => /action="([^"]+)"/.exec(form)?.[1] ?? ''
 
 // openapi.yaml: the fields each staff POST takes (request bodies), by route pattern.
+// (cr-11-T50, Q1, Q2) The name in two fields and the phone in three parts, with its hidden one.
+const PERSON = ['first', 'last', 'first_en', 'last_en', 'tel', 'tel_cc', 'tel_country', 'tel_was']
 const CONTRACT: [RegExp, string[]][] = [
   [/^\/staff\/sign-in\/$/, ['pass', 'user']],
   [/^\/staff\/sign-out\/$/, ['csrf']],
@@ -49,11 +57,15 @@ const CONTRACT: [RegExp, string[]][] = [
   // (cr-8, openapi "Staff paths of cr-1 to cr-7") StaffBookingForm gains `op` (cr-8-T45, DS-84).
   [
     /^\/staff\/bookings\/$/,
-    ['age', 'child', 'csrf', 'name', 'note', 'op', 'reason', 'request_id', 'slot', 'tel'],
+    [
+      ...['age', 'child', 'csrf', ...PERSON, 'note', 'op', 'reason', 'request_id', 'slot'],
+      // (openapi Q24, cr-11-T130)
+      ...['month', 'shown_month'],
+    ],
   ],
   [/^\/staff\/bookings\/\d+\/confirm\/$/, ['csrf']],
   [/^\/staff\/bookings\/\d+\/cancel\/$/, ['csrf', 'free']],
-  [/^\/staff\/(bookings|requests)\/\d+\/edit\/$/, ['age', 'child', 'csrf', 'name', 'note', 'tel']],
+  [/^\/staff\/(bookings|requests)\/\d+\/edit\/$/, ['age', 'child', 'csrf', ...PERSON, 'note']],
   [/^\/staff\/(bookings|requests)\/\d+\/delete\/$/, ['csrf']],
   [/^\/staff\/requests\/\d+\/(called|closed)\/$/, ['csrf']],
   // (cr-8) ClosureForm gains `doctor`: empty closes the whole office (bug cr-8-T29-regression-2).
@@ -142,7 +154,8 @@ describe('staff pages', () => {
     )
     const taken = page('booking-taken')
     expect(taken).toContain('این ساعت چند لحظه پیش گرفته شد. ساعت دیگری انتخاب کنید.')
-    expect(taken).toContain('value="مریم نمونه"')
+    expect(taken).toMatch(/name="first"[^>]*value="مریم"/)
+    expect(taken).toMatch(/name="last"[^>]*value="نمونه"/)
     expect(page('booking-request')).toContain('<input type="hidden" name="request_id" value="1"/>')
   })
 

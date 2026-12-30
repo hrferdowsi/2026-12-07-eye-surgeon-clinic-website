@@ -85,6 +85,8 @@ export async function portalRows(
     fee: feeOnRow(money.fees.get(b.id)),
     bookedBy: b.source === 'staff' ? 'staff' : b.booked_by !== null ? 'portal' : 'guest',
     nextStep: nextStepOf(b, role),
+    // (Q22, BA-158) Who may be moved; the page and its POST refuse any other.
+    canMove: b.status === 'booked' && b.visit_state === null && allows(role, 'visits.check_in'),
     marks: marksOf(b),
     match: matches.get(b.id) ?? null,
   }))

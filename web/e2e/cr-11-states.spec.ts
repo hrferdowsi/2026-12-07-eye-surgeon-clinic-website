@@ -3,6 +3,7 @@
 import { paths } from '@clinic/shared'
 import { expect, test } from '@playwright/test'
 import { baseUrl } from './support/env.js'
+import { lost } from './support/lost.js'
 import { axe, settle, type Problems } from './support/page-check.js'
 
 const CODES = {
@@ -73,4 +74,64 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
       }
     })
     expect(seen).toEqual({ over: 0, out: 0 })
+  })
+
+// (cr-11-T148; BA-159, MK-101, DS-190) The form for patients abroad off: its page, the home and an
+// area page in each language, with the script and without it.
+const ABROAD = { fa: ['a', 'bca'], en: ['a', 'bca'], ar: ['a', 'ba'], tg: ['a', 'ba'] } as const
+for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
+  for (const script of [true, false])
+    test(`BA-159 ${lang}, script ${script ? 'on' : 'off'}: the abroad page, the home and an area page with the form off at 320, 360 and 1280 px`, async ({
+      browser,
+    }) => {
+      test.setTimeout(240_000)
+      const context = await browser.newContext({
+        javaScriptEnabled: script,
+        reducedMotion: 'reduce',
+      })
+      const page = await context.newPage()
+      const problems: Problems = []
+      for (const code of ABROAD[lang])
+        for (const path of [paths.abroad(lang), paths.home(lang), paths.area(lang, 'orbit')]) {
+          const at = `/_state/${code}${path}`
+          const res = await page.goto(`${baseUrl('sample')}${at}`)
+          expect(res?.status(), at).toBe(200)
+          for (const width of [320, 360, 1280]) {
+            await page.setViewportSize({ width, height: 800 })
+            await settle(page)
+            expect(await lost(page), `${at} ${String(width)}`).toEqual({
+              over: 0,
+              out: [],
+              split: [],
+            })
+          }
+          if (script) await axe(page, at, problems)
+        }
+      await page.setViewportSize({ width: 360, height: 800 })
+      await page.goto(`${baseUrl('sample')}/_state/a${paths.abroad(lang)}`)
+      const call = page.locator('.closed a.closed__tel')
+      await expect(call).toHaveAttribute('href', /^tel:\+98/)
+      const box = await call.boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      expect(await call.evaluate((e) => getComputedStyle(e).fontSize)).toBe('24px')
+      // A link kept from when the form was there still lands on the block in its place.
+      await page.goto(`${baseUrl('sample')}/_state/a${paths.abroad(lang)}#h-form`)
+      await expect(page.locator('#h-form')).toBeInViewport()
+      expect(problems).toEqual([])
+      await context.close()
+    })
+
+for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
+  test(`BA-159 ${lang}: the abroad page and the home with the form off at 320 px and 200% text: nothing cut`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    for (const path of [paths.abroad(lang), paths.home(lang)]) {
+      await page.goto(`${baseUrl('sample')}/_state/a${path}`)
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = '200%'
+      })
+      // Only here may a number wrap, between its groups: the line is narrower than the number.
+      expect({ ...(await lost(page)), split: [] }, path).toEqual({ over: 0, out: [], split: [] })
+    }
   })

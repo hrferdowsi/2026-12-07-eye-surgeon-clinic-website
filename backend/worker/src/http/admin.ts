@@ -25,7 +25,7 @@ import {
   calendarWithoutLogin,
   disableLoginStatement,
   enableLoginStatement,
-  endSessionsIfDisabledStatement,
+  endSessionsIfDisabledStatements,
   eventsOfRequests,
   first,
   loginById,
@@ -39,6 +39,7 @@ import {
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { registerAdminFigures } from './admin-figures.js'
 import { registerAdminReports, usersWithForm } from './admin-reports.js'
+import { mustChangeFor } from '../diary/index.js'
 import { cardsFor, staffCounts } from './home.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -151,6 +152,7 @@ export async function requestVMs(
         event: e.action === 'done' || e.action === 'declined' ? e.action : 'raised',
       })),
     can: { decide: r.status === 'open' && canDecide(r) },
+    erase: r.erase === 1,
   }))
 }
 
@@ -161,10 +163,18 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
     openRequests(ctx, lang),
     activeLoginsPerRole(ctx.db),
   ])
-  const cards = cardsFor('admin', (await staffCounts(ctx, chrome)).counts)
+  const home = await staffCounts(ctx, chrome)
+  const cards = cardsFor('admin', home.counts)
   return portalPage(
     200,
-    portalRenderer(ctx).admin.home({ chrome, openRequests: openRequestsVM, counts, cards }),
+    portalRenderer(ctx).admin.home({
+      chrome,
+      openRequests: openRequestsVM,
+      counts,
+      cards,
+      ...home.status,
+      mustChange: await mustChangeFor(ctx.db, 'admin', ctx.now),
+    }),
   )
 }
 
@@ -319,7 +329,7 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
         const [disabled] = await ctx.db.batch([
           disableLoginStatement(ctx.db, login.id),
           audit(ctx, 'login_disable', { login: login.id, afterChange: true }),
-          endSessionsIfDisabledStatement(ctx.db, login.id),
+          ...endSessionsIfDisabledStatements(ctx.db, login.id, ctx.now),
         ])
         if (disabled?.meta.changes !== 1) {
           // Refused by the last-admin guard (a concurrent disable): 409; already disabled: done.

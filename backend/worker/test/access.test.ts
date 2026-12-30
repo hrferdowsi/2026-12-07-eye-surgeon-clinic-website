@@ -45,6 +45,7 @@ const SIGN_IN: Record<Role, string> = {
 const WATCHED = [
   'booking',
   'closure',
+  'site_switch',
   'request',
   'login',
   'staff_notice',
@@ -139,9 +140,12 @@ interface Case {
   area?: 'portal'
   /** (cr-11-T108) Someone else's: a role whose policy is `own` is refused (BA-147). */
   foreign?: boolean
+  /** (cr-11-T45) The configuration's switch is off, so the admin is refused too. */
+  switchedOff?: boolean
 }
 
 const may = (role: Role, c: Case): boolean => {
+  if (c.switchedOff === true) return false
   const policy = policyOf(role, c.action)
   return policy !== 'no' && !(c.foreign === true && policy === 'own')
 }
@@ -164,6 +168,15 @@ const CASES: Case[] = [
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/day/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/week/') },
   { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/requests/') },
+  // (cr-11-T111, Q20) The list of online services: every staff role sees it, the desk changes it.
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/staff/switches/') },
+  { action: 'calendar.view', method: 'GET', setup: () => Promise.resolve('/en/staff/switches/') },
+  {
+    action: 'site.switches',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/switches/'),
+    body: { change: 'booking.public:ar=0' },
+  },
   {
     action: 'patients.search',
     method: 'POST',
@@ -176,6 +189,19 @@ const CASES: Case[] = [
     method: 'POST',
     setup: () => Promise.resolve('/staff/suggest/patients/'),
     body: { q: 'sample', place: 'find' },
+  },
+  // (cr-11-T79, Q15) Logins: linking for the desk, acting for the admin.
+  {
+    action: 'links.edit',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/suggest/logins/'),
+    body: { q: 'sample' },
+  },
+  {
+    action: 'admin.act',
+    method: 'POST',
+    setup: () => Promise.resolve('/staff/suggest/users/'),
+    body: { q: 'sample' },
   },
   // (openapi 1.11.0, cr-8-sit3-accessibility-3) The Patients page.
   { action: 'patients.search', method: 'GET', setup: () => Promise.resolve('/staff/find/') },
@@ -437,6 +463,19 @@ const CASES: Case[] = [
     setup: async (t) => `/staff/doctors/${String(await secondDoctor(t))}/hours/`,
     body: { sat_opens: '16:00', sat_closes: '17:00', slot_minutes: '15' },
   },
+  // (cr-11-T144, BA-157) The page of the weekly hours: a doctor, their own only.
+  {
+    action: 'calendar.hours',
+    method: 'GET',
+    foreign: true,
+    setup: async (t) => `/staff/doctors/${String(await secondDoctor(t))}/hours/`,
+  },
+  {
+    action: 'calendar.hours',
+    method: 'GET',
+    foreign: true,
+    setup: async (t) => `/en/staff/doctors/${String(await secondDoctor(t))}/hours/`,
+  },
   {
     action: 'visits.check_in',
     method: 'GET',
@@ -550,6 +589,19 @@ const CASES: Case[] = [
     },
     body: { doctor: '2' },
   },
+  // cr-11-T116 (Q22, BA-158): a visit moved to another time; admin and assistant only.
+  {
+    action: 'visits.check_in',
+    method: 'GET',
+    setup: async (t) => `/staff/bookings/${String(await booking(t))}/time/`,
+  },
+  {
+    action: 'visits.check_in',
+    method: 'POST',
+    // No time chosen: 422 for a role allowed; nothing changes.
+    setup: async (t) => `/en/staff/bookings/${String(await booking(t))}/time/`,
+    body: {},
+  },
   // cr-8-T25: payments (admin, assistant), fees (admin, doctor), the record's visits section.
   {
     action: 'payments.record',
@@ -623,6 +675,38 @@ const CASES: Case[] = [
     method: 'GET',
     setup: async (t) => `/en/staff/bookings/${String(await booking(t))}/cancel/`,
   },
+  // (cr-11-T45, R103) The patient asks; only the admin deletes and reads sealed records.
+  {
+    action: 'portal.erase_request',
+    method: 'POST',
+    setup: async (t) => {
+      await ownRecord(t)
+      return '/portal/erase/'
+    },
+    body: { sure: 'yes' },
+  },
+  {
+    action: 'admin.erase',
+    method: 'GET',
+    setup: async (t) => `/staff/admin/patients/${String(await record(t))}/erase/`,
+  },
+  {
+    action: 'admin.erase',
+    method: 'POST',
+    // No condition met: the admin gets 422, and every other role 403.
+    setup: async (t) => `/staff/admin/patients/${String(await record(t))}/erase/`,
+    body: {},
+  },
+  { action: 'admin.erase', method: 'GET', setup: () => Promise.resolve('/staff/admin/sealed/') },
+  { action: 'admin.erase', method: 'GET', setup: () => Promise.resolve('/staff/admin/sealed/1/') },
+  {
+    action: 'admin.erase',
+    method: 'POST',
+    // 403 also for the admin here: the switch is off. So the row is the refusal of the others.
+    setup: async (t) => `/staff/admin/sealed/${String(await record(t))}/`,
+    body: {},
+    switchedOff: true,
+  },
 ]
 
 /** P8: the area an action's routes are in. */
@@ -655,7 +739,8 @@ async function check(
     expect(res.statusCode).toBeLessThan(500)
     return
   }
-  if (c.method === 'GET' && getRefused === 'home') {
+  // (cr-11-T144) A doctor on another's calendar is 403 to a GET too: the area is theirs.
+  if (c.method === 'GET' && getRefused === 'home' && !(c.foreign === true && role === 'doctor')) {
     expect(res.statusCode, url).toBe(303)
     expect(res.headers.location).toBe(home)
   } else {
@@ -724,7 +809,9 @@ describe('cr-8-T16: the permission table again, as an admin acting as each role 
       // The acted-as role's outcome, except what P13 refuses while acting: the own password and
       // every /staff/admin/ path (403, GET included).
       const area = areaOfCase(c)
-      const refusedWhileActing = c.action === 'own.password' || area === 'admin'
+      // (cr-11-T45, Q10) Asking for a deletion too.
+      const refusedWhileActing =
+        c.action === 'own.password' || c.action === 'portal.erase_request' || area === 'admin'
       const allowed = !refusedWhileActing && may(role, c) && inArea(role, area)
       it(`R58: ${c.action} acting as ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
         await check(await actingAs(role), c, role, allowed, area === 'admin' ? 403 : 'home')

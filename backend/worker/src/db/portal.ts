@@ -24,10 +24,13 @@ export interface PortalVisitRow {
   title: 'doctor' | 'optometrist'
   name_fa: string
   name_en: string
+  /** (cr-11-T112, Q22) 1: the office is closed at its time, so it must change. */
+  must_change: 0 | 1
 }
 
 const VISIT = `SELECT b.id, b.patient_id, b.starts_at, b.ends_at, b.reason, b.status, b.visit_state,
-  b.doctor_id, d.title, d.name_fa, d.name_en
+  b.doctor_id, d.title, d.name_fa, d.name_en,
+  (b.closure_id IS NOT NULL AND b.status = 'booked' AND b.visit_state IS NULL) AS must_change
   FROM booking b JOIN doctor d ON d.id = b.doctor_id`
 
 /** DS-87: the record's upcoming bookings (booked, not arrived, not yet started), soonest first,

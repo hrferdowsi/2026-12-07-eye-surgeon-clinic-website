@@ -31,6 +31,9 @@ export type AuditAction =
   // cr-8-T18: check-in (R70), a booking linked to a record, a visit state set.
   | 'visit_check_in'
   | 'visit_link'
+  // (cr-11-T113, Q23) The link of a visit changed or removed.
+  | 'booking_relink'
+  | 'booking_unlink'
   | 'visit_state'
   // cr-8-T23: a patient cancels a visit (R72); a patient asks to change details (R82).
   | 'booking_cancel'
@@ -97,6 +100,10 @@ export type AuditAction =
   | 'patient_archive'
   | 'patient_restore'
   | 'patient_delete'
+  // cr-11-T44: the patient's information deleted because they asked (R103).
+  | 'patient_erase'
+  // cr-11-T45: the admin opened a sealed record (R103).
+  | 'sealed_open'
 
 export interface AuditCtx {
   db: D1Database

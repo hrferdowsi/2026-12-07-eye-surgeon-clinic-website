@@ -222,12 +222,15 @@ export function Header({
       {/* DS-94, DS-97: on every page but the home page the language control and the sign-in link
           are a strip above the header, the first Tab stops after the skip link. */}
       {home ? null : (
-        <div className="langbar on-dark">
+        <nav
+          className="langbar on-dark"
+          aria-label={`${LANG_INFO[lang].languageWord}${t.listSep}${t.nav.signIn.split(' (')[0] ?? ''}`}
+        >
           <div className="langbar__in">
             <LangMenu lang={lang} languages={languages} />
             <SignIn lang={lang} />
           </div>
-        </div>
+        </nav>
       )}
       <header className={home ? 'top on-dark top--over' : 'top on-dark'}>
         <div className="wrap top__in">

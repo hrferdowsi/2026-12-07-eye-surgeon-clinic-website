@@ -14,8 +14,7 @@ import {
   sideways,
   uiSignIn,
 } from './cr8-support.js'
-import { openMenu } from './profile-menu.js'
-import { openTimes, openVisitMenu } from './visits-list.js'
+import { openMenu, openTimes, openVisitMenu, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -95,7 +94,7 @@ for (const view of VIEWS) {
       .getByRole('link', { name: /^(Cancel|Edit|Enter a phone booking|Close this time)/ })
       .or(main.getByRole('button', { name: /^(Confirm|Close this time|Reopen)/ }))
     const admin = page.getByRole('navigation').getByRole('link', { name: 'Admin', exact: true })
-    const row = main.getByRole('listitem').filter({ hasText: b.name })
+    const row = visitRow(page, b.name)
 
     await signedIn(page, SEEDED.doctor, '/en')
     await page.goto(`/en/staff/day/${b.date}/`)
@@ -108,9 +107,9 @@ for (const view of VIEWS) {
     await signedIn(page, SEEDED.assistant, '/en')
     await page.goto(`/en/staff/day/${b.date}/`)
     await expect(row).toBeVisible()
-    await openTimes(page)
-    await expect(controls.first()).toBeVisible()
+    // The day may be full, so the control looked for is the visit's own.
     await openVisitMenu(row)
+    await expect(controls.filter({ visible: true }).first()).toBeVisible()
     await expect(row.getByRole('link', { name: 'Cancel' })).toBeVisible()
     await expect(admin).toHaveCount(0)
 
@@ -125,7 +124,7 @@ test('cr-8-T14a: the English day list shows Gregorian dates and Latin digits', a
   await signedIn(page, SEEDED.assistant, '/en')
   await page.goto(`/en/staff/day/${b.date}/`)
   const main = page.getByRole('main')
-  await expect(main.getByRole('listitem').filter({ hasText: b.name })).toBeVisible()
+  await expect(visitRow(page, b.name)).toBeVisible()
   await expect(main.getByRole('heading', { level: 1 })).toContainText(
     /(December 2026|January 2027)/,
   )

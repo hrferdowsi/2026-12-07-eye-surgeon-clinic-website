@@ -55,11 +55,10 @@ const lastOf = (name: string) => must(name.split(' ').at(-1), 'a last name')
 async function openDeskForm(page: Page, booking: number) {
   await signInStaff(page, SEEDED.assistant)
   await page.goto(`/en/staff/bookings/${String(booking)}/new-patient/`)
-  await expect(page.getByLabel('Last name')).not.toHaveValue('')
+  await expect(page.getByLabel('Last name', { exact: true })).not.toHaveValue('')
 }
 
 async function createRecord(page: Page) {
-  await page.getByLabel(/The patient agrees/).check()
   await page.getByRole('button', { name: 'Create the record' }).click()
 }
 

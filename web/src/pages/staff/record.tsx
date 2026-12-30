@@ -12,6 +12,8 @@
 import {
   jalaliOf,
   portalPaths,
+  tehranDate,
+  type EmailProblem,
   type FormValues,
   type LinkVM,
   type Phone,
@@ -128,7 +130,7 @@ function Sections({ vm }: { vm: StaffRecordVM }): ReactElement {
 
 /** The form's values from the stored details: the date in the page's calendar (P16). */
 function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
-  const phone = (x: Phone | null) => (x === null ? '' : s.phone(x))
+  const phone = (x: Phone | null) => x ?? ''
   const date =
     d.birth === null
       ? null
@@ -142,6 +144,8 @@ function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
   return {
     first: d.first,
     last: d.last,
+    first_en: d.firstEn ?? '',
+    last_en: d.lastEn ?? '',
     tel: phone(d.tel),
     email: d.email,
     father: d.father,
@@ -158,7 +162,8 @@ function valuesOf(s: StaffView, d: RecordDetailsVM): FormValues {
     city: d.city,
     address: d.address,
     postal: d.postal,
-    em_name: d.emName,
+    em_first: d.emFirst ?? '',
+    em_last: d.emLast ?? '',
     em_rel: d.emRel,
     em_tel: phone(d.emTel),
     insurer: d.insurer,
@@ -183,15 +188,105 @@ function Fact({ term, children }: { term: string; children: ReactNode }): ReactE
 }
 
 /** Parts joined by " · ", empty ones left out. */
-function joined(s: StaffView, parts: ReactNode[]): ReactNode {
+function joined(parts: ReactNode[]): ReactNode {
   const kept = parts.filter((x) => x !== null && x !== '' && x !== false)
   if (kept.length === 0) return null
   return kept.map((x, i) => (
     <span key={i}>
-      {i === 0 ? '' : s.t.sep}
+      {i === 0 ? '' : ' · '}
       {x}
     </span>
   ))
+}
+
+/** (cr-11-T68; R104, Q13, DS-129) The record's email and its own account's. The same in both, in
+ *  neither, or a record without an account of its own: one row. Otherwise a row each, and for the
+ *  roles that settle it "use this for both" beside every address but one that another account
+ *  has, which says why. A refused press says so at the address it was about. */
+function Emails({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElement {
+  const { t, lang } = useStaff()
+  const w = t.rec.emails
+  const record = body.emails?.record ?? body.details.email
+  const account = body.emails?.account ?? null
+  const settles = body.emails?.canSettle === true
+  const { op, email: tried } = body.form.values
+  const bad = typeof op === 'string' ? body.form.errors.find((e) => e.field === 'email') : undefined
+  const refused =
+    body.form.problem !== null && body.form.problem in w.problems
+      ? w.problems[body.form.problem as EmailProblem]
+      : bad === undefined
+        ? null
+        : (t.record.errors.email?.[bad.code] ?? t.required)
+  const two = account !== null && account !== record
+  const refusal =
+    refused === null ? null : (
+      <p className="error kv__note" role="alert" tabIndex={-1} data-focus="">
+        <Icon name="stop" />
+        {refused}
+      </p>
+    )
+  const address = (x: string, id: string) =>
+    x === '' ? (
+      <span className="soft unset">{t.rec.notSet}</span>
+    ) : (
+      <bdi dir="ltr" id={id}>
+        {x}
+      </bdi>
+    )
+  if (!two)
+    return (
+      <>
+        <dt>{t.record.email}</dt>
+        <dd>
+          {address(record, 'rd-mail')}
+          {refusal}
+        </dd>
+      </>
+    )
+  const row = (term: string, x: string, id: string, reason: string | null, note: string | null) => (
+    <>
+      <dt>{term}</dt>
+      <dd className="kv__two">
+        {address(x, id)}
+        {!settles || x === '' || reason !== null ? null : (
+          <form
+            className="act"
+            method="post"
+            action={portalPaths.staff.recordEmail(lang, vm.patient.id)}
+          >
+            <Csrf value={vm.chrome.csrf} />
+            <input type="hidden" name="op" value="both" />
+            <input type="hidden" name="email" value={x} />
+            <button
+              className="btn btn--quiet btn--s"
+              type="submit"
+              aria-describedby={id}
+              data-sending={t.sending}
+            >
+              {w.both}
+            </button>
+          </form>
+        )}
+        {/* The refusal stands at the address that was pressed; at the record's when neither is it. */}
+        {(tried === account) === (id === 'rd-mail-a') ? refusal : null}
+        {reason === null || reason === refused ? null : <span className="kv__note">{reason}</span>}
+        {note === null ? null : <span className="kv__note">{note}</span>}
+      </dd>
+    </>
+  )
+  const inUse = body.emails?.recordInUse === true && record !== ''
+  return (
+    <>
+      {row(t.rec.recordEmail, record, 'rd-mail-r', inUse ? w.problems.email_in_use : null, null)}
+      {row(
+        t.rec.accountEmail,
+        account,
+        'rd-mail-a',
+        null,
+        settles && record !== '' && account !== '' ? w.differ : null,
+      )}
+    </>
+  )
 }
 
 function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElement {
@@ -220,10 +315,26 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
   }
   const refused = f.errors.length > 0
   const pid = vm.patient.id
+  const english = `${d.firstEn ?? ''} ${d.lastEn ?? ''}`.trim()
+  const emergency = `${d.emFirst ?? ''} ${d.emLast ?? ''}`.trim() || d.emName
   return (
-    <section className="stack" aria-labelledby="rd-h">
+    <section className="stack rec" aria-labelledby="rd-h">
       <h2 id="rd-h">{t.rec.sections.details}</h2>
       <dl className="kv">
+        {/* (BA-93) A name the migration split at its last space. */}
+        {d.nameCheck === true ? (
+          <Fact term={t.rec.name}>
+            <bdi>
+              {d.first} {d.last}
+            </bdi>{' '}
+            <span className="tag tag--off">{t.row.nameCheck}</span>
+          </Fact>
+        ) : null}
+        {english === '' ? null : (
+          <Fact term={t.rec.nameEn}>
+            <bdi lang="en">{english}</bdi>
+          </Fact>
+        )}
         <Fact term={r.father}>{d.father}</Fact>
         <Fact term={r.nid}>{d.nid === '' ? null : <bdi dir="ltr">{s.digits(d.nid)}</bdi>}</Fact>
         {d.passport === '' ? null : (
@@ -240,27 +351,29 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
             <Tel phone={d.landline} />
           </Fact>
         )}
-        <Fact term={r.email}>{d.email === '' ? null : <bdi dir="ltr">{d.email}</bdi>}</Fact>
+        <Emails vm={vm} body={body} />
         <Fact term={r.address}>
-          {joined(s, [
-            [province, d.city, d.address].filter((x) => x !== '').join(t.sep),
-            d.postal === '' ? null : <bdi dir="ltr">{s.digits(d.postal)}</bdi>,
-          ])}
+          {[province, d.city, d.address].filter((x) => x !== '').join(t.sep)}
         </Fact>
+        {d.postal === '' ? null : (
+          <Fact term={r.postal}>
+            <bdi dir="ltr">{s.digits(d.postal)}</bdi>
+          </Fact>
+        )}
         <Fact term={t.rec.emergency}>
-          {joined(s, [
-            [d.emName, d.emRel].filter((x) => x !== '').join(t.sep),
+          {joined([
+            [emergency, d.emRel].filter((x) => x !== '').join(t.sep),
             d.emTel === null ? null : <Tel phone={d.emTel} />,
           ])}
         </Fact>
         <Fact term={r.insurer}>
-          {joined(s, [
+          {joined([
             d.insurer === '' ? '' : listLabel(d.insurer, config.portal.insurers.basic),
             d.insuranceNo === '' ? null : <bdi dir="ltr">{s.digits(d.insuranceNo)}</bdi>,
           ])}
         </Fact>
         <Fact term={r.supp}>
-          {joined(s, [
+          {joined([
             d.supp === '' ? '' : listLabel(d.supp, config.portal.insurers.supplementary),
             d.suppNo === '' ? null : <bdi dir="ltr">{s.digits(d.suppNo)}</bdi>,
           ])}
@@ -279,6 +392,12 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
           )}
         </Fact>
         <Fact term={r.lang}>{d.lang === '' ? null : r.langs[d.lang]}</Fact>
+        {/* (Q8, BA-110) Given by the patient, never by the staff. */}
+        {d.agreement === undefined ? null : (
+          <Fact term={t.rec.agreement}>
+            {d.agreement === null ? null : s.date(tehranDate(d.agreement.at))}
+          </Fact>
+        )}
       </dl>
       {body.canEdit ? (
         <div className="btn-row">
@@ -343,7 +462,7 @@ function IssueForm({
   }
   return (
     <details className="more issue" open={refused}>
-      <summary>{w.issue}</summary>
+      <summary className="btn btn--quiet btn--s">{w.issue}</summary>
       <form
         className="form issue__form"
         method="post"
@@ -421,7 +540,7 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
   const addRefused = f.errors.length > 0 || body.form.problem === 'already_linked'
   const problem = body.form.problem
   return (
-    <section className="stack" aria-labelledby="rl-h">
+    <section className="stack rec" aria-labelledby="rl-h">
       <h2 id="rl-h">{w.linksHeading}</h2>
       {problem === null ? null : (
         <Notice kind="error" role="alert">
@@ -439,6 +558,11 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
                 <span>
                   {w.signInWith} <SignInName value={l.login.signIn} lang={lang} />
                 </span>
+                {l.login.email === '' || l.login.email === l.login.signIn ? null : (
+                  <span>
+                    {t.row.email} <bdi dir="ltr">{l.login.email}</bdi>
+                  </span>
+                )}
                 {l.login.status === 'active' ? null : (
                   <span className={l.login.status === 'must_change' ? 'tag' : 'tag tag--bad'}>
                     {w.status[l.login.status]}

@@ -50,6 +50,7 @@ import { writeErrorPages } from './error-pages.js'
 import { writeRenderData } from './render-data.js'
 import { assertTajikIcu, tgWordsFromIntl } from '../locale-words.js'
 import { minifyScript, readScript, seenScript, serviceWorker } from './scripts.js'
+import { checkDecor, type DECOR_LIMITS } from './decor-check.js'
 import { drawnText, missingGlyphs, woff2Cmap } from './font-check.js'
 import {
   ARTICLES_DESCRIPTION,
@@ -89,6 +90,11 @@ export interface BuildOptions {
   swKill?: boolean
   /** Replaces the build id written into sw.js (tests); by default a hash of what was built. */
   buildId?: string
+  /** (cr-11-T148) false: leave out the pages of the other states (`_state`), for a test that reads
+   *  none of them; they are most of a build's time. */
+  states?: boolean
+  /** (cr-11-T125) Replaces the limits on the drawings (tests). */
+  decor?: typeof DECOR_LIMITS
 }
 
 export interface BuildResult {
@@ -187,10 +193,11 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   const shell = {} as Record<CoreLang, number>
   const testPages = new Map<CoreLang, string>()
   const statePages: (Page & { code: StateCode })[] = []
+  const codes = (lang: Lang) => (opts.states === false ? [] : statesOf(lang))
   // (cr-11-T122, Q20) Each language's pages once with everything on, then once for every state of
   // its own public rows. Neither another language nor the portal changes them.
   for (const [lang, code] of LANGS.flatMap((l) =>
-    [null, ...statesOf(l)].map((c) => [l, c] as const),
+    [null, ...codes(l)].map((c) => [l, c] as const),
   )) {
     const add = (page: Page) => {
       if (code === null) pages.push(page)
@@ -351,8 +358,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
 
   const weights: PageWeight[] = []
   for (const page of pages) {
-    out.write(`${page.path}index.html`, page.html)
-    const html = brotliSize(page.html)
+    const html = out.writePage(`${page.path}index.html`, page.html)
     weights.push({
       path: page.path,
       lang: page.lang,
@@ -424,7 +430,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     homes: Object.fromEntries(
       LANGS.map((l) => [l, `${PUBLIC}${paths.home(l)}index.html`]),
     ) as Record<Lang, string>,
-    states: Object.fromEntries(LANGS.map((l) => [l, statesOf(l)])) as Record<Lang, StateCode[]>,
+    states: Object.fromEntries(LANGS.map((l) => [l, codes(l)])) as Record<Lang, StateCode[]>,
     assets: out.assets,
     csp: {
       styleHashes: [...new Set(Object.values(css))].map((c) => sha256Base64(c)),
@@ -446,7 +452,10 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     stateReport(all, statePages.length, (performance.now() - started) / 1000),
   ].join('\n')
   writeFileSync(join(outDir, 'budget.json'), `${JSON.stringify({ weights, shell }, null, 2)}\n`)
-  const over = checkBudgets([...weights, ...stateWeights], opts.budgets ?? BUDGETS)
+  const over = [
+    ...checkBudgets([...weights, ...stateWeights], opts.budgets ?? BUDGETS),
+    ...checkDecor(pages, opts.decor),
+  ]
   if (over.length > 0) throw new BudgetError(`over budget:\n${over.join('\n')}\n${text}`)
   return { manifest, weights, shell, css, report: text }
 }

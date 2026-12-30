@@ -3,10 +3,25 @@
 // address, insurance and referral, each group marked optional. Shared by the new-record form
 // (S44) and the record's "Correct the details" form (S48), which post the same RecordForm
 // fields. Dates are three fields (P16): Jalali on a Persian page, Gregorian on an English one.
-import { countryCodes, type FieldName, type HeardFrom } from '@clinic/shared/core'
+// (cr-11-T48, DS-100, DS-158) Every name is two fields, with the English spelling behind its closed
+// control, and every phone stands in three parts. StaffNames and staffPhone also serve the phone
+// booking and the correction (forms.tsx).
+import {
+  OTHER_COUNTRY,
+  countryCodes,
+  mainCountryOf,
+  splitPhone,
+  type FieldError,
+  type FieldName,
+  type FormValues,
+  type HeardFrom,
+} from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
-import { FieldErr, Input, fid, invalid, val, type StaffForm } from './parts.js'
-import { useStaff } from './view.js'
+import { Icon } from '../../components/icons.js'
+import { PhoneField } from '../../components/phone-field.js'
+import type { PhoneFieldName } from '../../i18n/staff.js'
+import { FieldErr, Input, fid, invalid, message, val, type StaffForm } from './parts.js'
+import { useStaff, type StaffView } from './view.js'
 
 export const SOURCES: HeardFrom[] = [
   'acquaintance',
@@ -18,6 +33,146 @@ export const SOURCES: HeardFrom[] = [
   'map',
   'other',
 ]
+
+const NAME_MAX = 40
+const LATIN = /\p{Script=Latin}/u
+
+/** A person's name in two fields and, under it, the English spelling (R2b): a closed native
+ *  `details`, open when it holds something, away while the name is in Latin letters (fields.js).
+ *  An English page has the control only for a spelling that is already written (DS-100), so that
+ *  saving the form never loses it. */
+export function StaffNames({
+  f,
+  labels,
+  required = true,
+  english = 'offered',
+}: {
+  f: StaffForm
+  labels?: readonly [string, string]
+  required?: boolean
+  /** `kept`: a form that does not ask for the English spelling shows it only when it is written,
+   *  so that saving never loses it. */
+  english?: 'offered' | 'kept'
+}): ReactElement {
+  const { t, lang } = useStaff()
+  const r = t.record
+  const used = (['first_en', 'last_en'] as const).some(
+    (k) => val(f, k) !== '' || f.errors.some((e) => e.field === k),
+  )
+  const latin = LATIN.test(val(f, 'first') + val(f, 'last'))
+  const hint = `${fid(f, 'first_en')}-h`
+  return (
+    <div className="names">
+      <div className="pairs">
+        <Input
+          f={f}
+          field="first"
+          label={labels?.[0] ?? r.first}
+          maxLength={NAME_MAX}
+          required={required}
+        />
+        <Input
+          f={f}
+          field="last"
+          label={labels?.[1] ?? r.last}
+          maxLength={NAME_MAX}
+          required={required}
+        />
+      </div>
+      {(lang === 'en' || english === 'kept') && !used ? null : (
+        <details className="addname" data-english="" open={used} hidden={latin && !used}>
+          <summary>
+            <Icon name="plus" />
+            {r.english.open}
+          </summary>
+          <div className="pairs">
+            {(['first_en', 'last_en'] as const).map((k, i) => (
+              <div className="field" key={k}>
+                <label className="label" htmlFor={fid(f, k)}>
+                  {r.english.labels[i]}
+                </label>
+                <input
+                  className="input input--tel"
+                  id={fid(f, k)}
+                  name={k}
+                  lang="en"
+                  autoComplete="off"
+                  autoCapitalize="words"
+                  maxLength={NAME_MAX}
+                  defaultValue={val(f, k)}
+                  aria-invalid={invalid(f, k)['aria-invalid']}
+                  aria-describedby={[hint, invalid(f, k)['aria-describedby']]
+                    .filter(Boolean)
+                    .join(' ')}
+                />
+                <FieldErr f={f} field={k} />
+              </div>
+            ))}
+          </div>
+          <p className="hint" id={hint}>
+            {r.english.hint}
+          </p>
+        </details>
+      )}
+    </div>
+  )
+}
+
+/** The three parts of a stored number; a number typed in the form keeps the parts it was sent
+ *  with. An Iranian mobile is written as the example under the field, with its zero. */
+function phoneValues(f: StaffForm, field: PhoneFieldName): FormValues {
+  const typed = val(f, field)
+  const sent = (['country', 'cc', 'was'] as const).some(
+    (part) => typeof f.values[`${field}_${part}` as FieldName] === 'string',
+  )
+  const stored = !sent && typed.startsWith('+') ? splitPhone(typed) : null
+  if (stored === null) return { ...f.values, [field]: typed }
+  const { cc, number } = stored
+  const n = cc === '98' ? `0${number}` : number
+  return {
+    [`${field}_country`]: mainCountryOf(cc) ?? OTHER_COUNTRY,
+    [`${field}_cc`]: cc,
+    [field]: /^09\d{9}$/.test(n) ? `${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7)}` : n,
+  }
+}
+
+/** What the site's one phone field needs on a staff form: the staff form's words, and no autofill,
+ *  which would put in the staff member's own number. */
+export function staffPhone(s: StaffView, f: StaffForm, field: PhoneFieldName) {
+  return {
+    f: {
+      lang: s.lang,
+      form: 'booking' as const,
+      prefix: f.prefix,
+      values: phoneValues(f, field),
+      errors: f.errors,
+    },
+    field,
+    config: s.config,
+    says: (e: FieldError) => message(f, e, s.t),
+    autofill: false,
+  }
+}
+
+/** (cr-11-T70, DS-130) A listed record's email in its line of facts; nothing where the server sends
+ *  none (only the similar-patient page and check-in have it). */
+export function RecordEmail({ email }: { email: string | undefined }): ReactElement | null {
+  const { t } = useStaff()
+  return email === undefined ? null : (
+    <span>
+      {email === '' ? (
+        t.record.noEmail
+      ) : (
+        <>
+          {t.row.email}{' '}
+          <bdi dir="ltr" className="mail">
+            {email}
+          </bdi>
+        </>
+      )}
+    </span>
+  )
+}
 
 function Group({ legend, children }: { legend: string; children: ReactNode }): ReactElement {
   const { t } = useStaff()
@@ -69,13 +224,10 @@ function Select({
 
 export function RecordFields({
   f,
-  fallback = () => '',
   provinces,
   insurers: lists,
 }: {
   f: StaffForm
-  /** A value shown when the form came back empty (the booking's name and phone at check-in). */
-  fallback?: (field: FieldName) => string
   provinces: readonly string[]
   insurers: { basic: readonly string[]; supplementary: readonly string[] }
 }): ReactElement {
@@ -96,30 +248,9 @@ export function RecordFields({
   const birthErr = invalid(f, 'birth')
   return (
     <>
+      <StaffNames f={f} />
       <div className="pairs">
-        <Input f={f} field="first" label={r.first} maxLength={60} fallback={fallback('first')} />
-        <Input f={f} field="last" label={r.last} maxLength={60} fallback={fallback('last')} />
-      </div>
-      <div className="pairs">
-        <div className="field">
-          <label className="label" htmlFor={fid(f, 'tel')}>
-            {r.tel}
-          </label>
-          <input
-            className="input input--tel"
-            id={fid(f, 'tel')}
-            name="tel"
-            type="tel"
-            inputMode="tel"
-            autoComplete="off"
-            defaultValue={val(f, 'tel', fallback('tel'))}
-            aria-invalid={invalid(f, 'tel')['aria-invalid']}
-            aria-describedby={[`${f.prefix}-one`, invalid(f, 'tel')['aria-describedby']]
-              .filter(Boolean)
-              .join(' ')}
-          />
-          <FieldErr f={f} field="tel" />
-        </div>
+        <PhoneField {...staffPhone(s, f, 'tel')} legend={r.tel} hint={`${f.prefix}-one`} optional />
         <div className="field">
           <label className="label" htmlFor={fid(f, 'email')}>
             {r.email}
@@ -259,14 +390,7 @@ export function RecordFields({
 
       <Group legend={r.contact}>
         <div className="pairs">
-          <Input
-            f={f}
-            field="landline"
-            label={r.landline}
-            kind="tel"
-            className="input input--tel"
-            required={false}
-          />
+          <PhoneField {...staffPhone(s, f, 'landline')} legend={r.landline} optional />
           <Select
             f={f}
             field="lang"
@@ -320,16 +444,10 @@ export function RecordFields({
           </div>
         </div>
         <div className="pairs">
-          <Input f={f} field="em_name" label={r.emName} maxLength={80} required={false} />
+          <Input f={f} field="em_first" label={r.emFirst} maxLength={NAME_MAX} required={false} />
+          <Input f={f} field="em_last" label={r.emLast} maxLength={NAME_MAX} required={false} />
           <Input f={f} field="em_rel" label={r.emRel} maxLength={40} required={false} />
-          <Input
-            f={f}
-            field="em_tel"
-            label={r.emTel}
-            kind="tel"
-            className="input input--tel"
-            required={false}
-          />
+          <PhoneField {...staffPhone(s, f, 'em_tel')} legend={r.emTel} optional />
         </div>
       </Group>
 

@@ -11,7 +11,7 @@ import { all, first } from '../db/run.js'
 export const REQUESTS_LIMIT = 50
 
 const COLUMNS = `id, kind, status, raised_by, acting_admin, patient_id, other_patient_id, reason,
-  proposed, reply, created_at`
+  proposed, reply, created_at, erase`
 
 export interface RequestFilter {
   /** '' or a kind. */
@@ -105,6 +105,10 @@ export function raiseStatements(
     patient: number | null
     otherPatient: number | null
     reason: string
+    /** (cr-11-T45, R103) With kind `delete`: the patient asked for their information to be
+     *  deleted. `onlyOne`: not stored while such a request on the record is open. */
+    erase?: boolean
+    onlyOne?: boolean
   },
   w: RequestWriter,
 ): D1PreparedStatement[] {
@@ -112,9 +116,22 @@ export function raiseStatements(
     db
       .prepare(
         `INSERT INTO admin_request (kind, raised_by, acting_admin, patient_id, other_patient_id,
-           reason, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+           reason, created_at, erase)
+         SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+         WHERE ?9 = 0 OR NOT EXISTS (SELECT 1 FROM admin_request
+           WHERE patient_id = ?4 AND status = 'open' AND kind = 'delete' AND erase = 1)`,
       )
-      .bind(r.kind, w.author, w.actingAdmin, r.patient, r.otherPatient, r.reason, w.at),
+      .bind(
+        r.kind,
+        w.author,
+        w.actingAdmin,
+        r.patient,
+        r.otherPatient,
+        r.reason,
+        w.at,
+        r.erase === true ? 1 : 0,
+        r.onlyOne === true ? 1 : 0,
+      ),
     db
       .prepare(
         `INSERT INTO admin_request_event (request_id, action, author, acting_admin, at)

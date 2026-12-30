@@ -105,10 +105,11 @@ function entryVM(
   }
 }
 
-async function notesBody(
+/** The sealed record's page reads it too (cr-11-T45). */
+export async function notesBody(
   ctx: Ctx,
   lang: CoreLang,
-  p: PatientRow,
+  p: Pick<PatientRow, 'id'>,
   kind: NoteKind,
   form: { values: FormValues; errors: FieldError[]; problem?: 'withdrawn' } = {
     values: {},

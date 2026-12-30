@@ -61,7 +61,7 @@ describe('cr-11-T33: the cards (BA-106)', () => {
     expect((await assistant.get('/staff/')).statusCode).toBe(200)
     const home = last(assistant, 'staffPortal.home') as StaffHomeVM
     expect(keys(home.cards)).toEqual(
-      ['follow_ups', 'hours', 'messages', 'patients', 'requests', 'visits'].sort(),
+      ['follow_ups', 'hours', 'messages', 'patients', 'requests', 'services', 'visits'].sort(),
     )
     expect(countOf(home.cards, 'visits')).toBe(4)
     expect(countOf(home.cards, 'patients')).toBeNull()
@@ -81,7 +81,7 @@ describe('cr-11-T33: the cards (BA-106)', () => {
     await doctor.get('/staff/')
     let home = last(doctor, 'staffPortal.home') as StaffHomeVM
     expect(keys(home.cards)).toEqual(
-      ['follow_ups', 'messages', 'my_days', 'my_requests', 'patients', 'visits'].sort(),
+      ['follow_ups', 'messages', 'my_days', 'my_requests', 'patients', 'services', 'visits'].sort(),
     )
     expect(countOf(home.cards, 'visits')).toBe(0)
     expect(home.nextVisits).toEqual([])
@@ -104,8 +104,40 @@ describe('cr-11-T33: the cards (BA-106)', () => {
     expect([res.statusCode, res.headers.location]).toEqual([303, '/staff/admin/'])
     await admin.get('/staff/admin/')
     const home = last(admin, 'admin.home') as AdminHomeVM
-    expect(home.cards?.map((c) => c.key)).toHaveLength(10)
+    expect(home.cards?.map((c) => c.key)).toHaveLength(11)
     expect(home.cards?.[0]).toEqual({ key: 'requests', count: 1 })
+  })
+
+  it('(1.27.6) both staff homes carry today and the visits in the office, a doctor’s own only', async () => {
+    const assistant = await portalAs(d1(), 'assistant')
+    await today(assistant)
+    await run(assistant.db, "UPDATE booking SET visit_state = 'in_exam' WHERE id = 2")
+    await run(assistant.db, "UPDATE booking SET visit_state = 'seen' WHERE id = 3")
+    // Cancelled, and another day: not counted.
+    await run(assistant.db, "UPDATE booking SET visit_state = 'arrived' WHERE id IN (5, 6)")
+    await assistant.get('/staff/')
+    expect(last(assistant, 'staffPortal.home')).toMatchObject({
+      inOffice: 2,
+      today: '2026-12-12',
+      services: { off: [], allOff: false },
+    })
+
+    const admin = await portalAs(d1(), 'admin')
+    await today(admin)
+    await admin.get('/staff/admin/')
+    expect(last(admin, 'admin.home')).toMatchObject({
+      inOffice: 1,
+      today: '2026-12-12',
+      services: { off: [], allOff: false },
+    })
+
+    const doctor = await portalAs(d1(), 'doctor')
+    await today(doctor)
+    await doctor.get('/staff/')
+    expect(last(doctor, 'staffPortal.home')).toMatchObject({ inOffice: 0 })
+    await run(doctor.db, `UPDATE doctor SET login_id = ${String(doctor.loginId)} WHERE id = 1`)
+    await doctor.get('/staff/')
+    expect(last(doctor, 'staffPortal.home')).toMatchObject({ inOffice: 1 })
   })
 
   it('a patient: the six cards, and what the online services say', async () => {

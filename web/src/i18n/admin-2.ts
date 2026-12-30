@@ -2,7 +2,14 @@
 // record's archive, restore and delete forms (R64, BA-56), the history (R88) and the figures
 // (DS-81; R85, R97), in Persian and English. Persian from admin.fa.html and staff.fa.html; the
 // English is ours where the mockups have none (new words for marketing: the build report lists them).
-import type { AdminRequestKind, CoreLang, PayMethod, Satisfaction } from '@clinic/shared/core'
+import type {
+  AdminRequestKind,
+  CoreLang,
+  Lang,
+  PayMethod,
+  Satisfaction,
+  SwitchRow,
+} from '@clinic/shared/core'
 
 type Codes = Partial<Record<string, string>>
 
@@ -133,6 +140,13 @@ export interface Admin2Dict {
     patientWho: (name: string) => string
     reasonLine: (reason: string) => string
     fields: (list: string) => string
+    /** (cr-11-T157, Q21) What a calendar line was on: the whole office, another doctor by number
+     *  while the view model has no name, two days, a day's hours, the length of each visit. */
+    office: string
+    doctorNo: (n: string) => string
+    days: (from: string, to: string) => string
+    dayHours: (day: string, hours: string) => string
+    each: (minutes: string) => string
     none: string
     noRecord: string
     system: string
@@ -143,6 +157,19 @@ export interface Admin2Dict {
     page: (n: string, of: string) => string
     errors: Partial<Record<string, Codes>>
     actions: Partial<Record<string, string>>
+    /** (cr-11; openapi Q20; messages.md, "Online services: the staff's list", History) One row of
+     *  the list of online services: `row` in words, then one of the three sentences. */
+    switches: {
+      services: Record<SwitchRow['feature'], string>
+      where: Record<SwitchRow['place'], string>
+      languages: Record<Lang, string>
+      inLanguages: (languages: string) => string
+      inAll: string
+      and: string
+      off: (row: string) => string
+      on: (row: string) => string
+      both: (where: string, off: string, on: string) => string
+    }
   }
   figures: {
     title: string
@@ -368,6 +395,11 @@ const fa: Admin2Dict = {
     patientWho: (name) => `${name} (بیمار)`,
     reasonLine: (reason) => `دلیل: ${reason}`,
     fields: (list) => `(${list})`,
+    office: 'همهٔ مطب',
+    doctorNo: (n) => `پزشک ${n}`,
+    days: (from, to) => `از ${from} تا ${to}`,
+    dayHours: (day, hours) => `${day} ${hours}`,
+    each: (minutes) => `هر نوبت ${minutes}`,
     none: 'با این مشخصات چیزی در سابقه نیست.',
     noRecord: 'ندارد',
     system: 'سامانه',
@@ -401,6 +433,8 @@ const fa: Admin2Dict = {
       login_enable: 'باز کردن حساب',
       visit_check_in: 'رسیدن بیمار',
       visit_link: 'وصل کردن نوبت به پرونده',
+      booking_relink: 'وصل کردن نوبت به پروندهٔ دیگر',
+      booking_unlink: 'جدا کردن نوبت از پرونده',
       visit_state: 'وضعیت ویزیت',
       booking_cancel: 'لغو نوبت',
       change_request: 'درخواست تغییر مشخصات',
@@ -408,6 +442,7 @@ const fa: Admin2Dict = {
       act_end: 'پایان کار به جای کاربر',
       profile_open: 'دیدن مشخصات کاربر',
       search_limit: 'جست‌وجوی بیش از حد؛ متوقف شد',
+      suggest_limit: 'جست‌وجوی بیش از حد؛ متوقف شد',
       booking_move: 'جابه‌جا کردن نوبت',
       booking_create: 'ثبت نوبت',
       booking_edit: 'تغییر نوبت',
@@ -415,6 +450,9 @@ const fa: Admin2Dict = {
       booking_confirm: 'تأیید نوبت',
       closure_create: 'بستن روز یا ساعت',
       closure_reopen: 'باز کردن روز یا ساعت',
+      // (proposal, cr-11-T157) content/messages.md has no words for these three
+      opening_create: 'باز کردن روز، خارج از برنامهٔ هفتگی',
+      opening_delete: 'برداشتن روزِ بازشده',
       hours_set: 'ساعت کار',
       request_mark: 'درخواست تماس',
       request_edit: 'تغییر درخواست تماس',
@@ -440,7 +478,25 @@ const fa: Admin2Dict = {
       patient_merge: 'یکی کردن پرونده‌ها',
       patient_archive: 'بایگانی پرونده',
       patient_restore: 'بیرون آوردن از بایگانی',
+      patient_erase: 'پاک کردن اطلاعات بیمار',
+      sealed_open: 'باز کردن پروندهٔ بسته',
       patient_delete: 'حذف پرونده',
+      switches: 'تغییر خدمات آنلاین',
+    },
+    switches: {
+      services: {
+        booking: 'نوبت‌گیری آنلاین',
+        call: 'درخواست تماس',
+        abroad: 'فرم بیماران خارج از ایران',
+      },
+      where: { public: 'در سایت', portal: 'در صفحهٔ بیمار' },
+      languages: { fa: 'فارسی', en: 'انگلیسی', ar: 'عربی', tg: 'تاجیکی' },
+      inLanguages: (languages) => `به ${languages}`,
+      inAll: 'در همهٔ زبان‌ها',
+      and: ' و ',
+      off: (row) => `${row} را خاموش کرد`,
+      on: (row) => `${row} را روشن کرد`,
+      both: (where, off, on) => `${where}: ${off} خاموش؛ ${on} روشن`,
     },
   },
   figures: {
@@ -698,6 +754,11 @@ const en: Admin2Dict = {
     patientWho: (name) => `${name} (patient)`,
     reasonLine: (reason) => `Reason: ${reason}`,
     fields: (list) => `(${list})`,
+    office: 'the whole office',
+    doctorNo: (n) => `doctor ${n}`,
+    days: (from, to) => `${from} to ${to}`,
+    dayHours: (day, hours) => `${day} ${hours}`,
+    each: (minutes) => `each visit ${minutes}`,
     none: 'Nothing in the history matches.',
     noRecord: 'None',
     system: 'The system',
@@ -731,6 +792,8 @@ const en: Admin2Dict = {
       login_enable: 'Account opened',
       visit_check_in: 'Patient arrived',
       visit_link: 'Visit linked to the record',
+      booking_relink: 'Visit linked to another record',
+      booking_unlink: 'Visit’s link to the record removed',
       visit_state: 'Visit status',
       booking_cancel: 'Booking cancelled',
       change_request: 'Change of details requested',
@@ -738,6 +801,7 @@ const en: Admin2Dict = {
       act_end: 'Stopped acting for a user',
       profile_open: 'User profile opened',
       search_limit: 'Too many searches; paused',
+      suggest_limit: 'Too many searches; paused',
       booking_move: 'Booking moved',
       booking_create: 'Booking made',
       booking_edit: 'Booking changed',
@@ -745,6 +809,9 @@ const en: Admin2Dict = {
       booking_confirm: 'Booking confirmed',
       closure_create: 'Day or hours closed',
       closure_reopen: 'Day or hours opened',
+      // (proposal, cr-11-T157) content/messages.md has no words for these three
+      opening_create: 'Day opened, outside the weekly hours',
+      opening_delete: 'Opened day removed',
       hours_set: 'Working hours',
       request_mark: 'Call request',
       request_edit: 'Call request changed',
@@ -770,7 +837,26 @@ const en: Admin2Dict = {
       patient_merge: 'Records merged',
       patient_archive: 'Record archived',
       patient_restore: 'Record restored',
+      patient_erase: 'Patient’s information erased',
+      sealed_open: 'Sealed record opened',
       patient_delete: 'Record deleted',
+      switches: 'Online services changed',
+    },
+    switches: {
+      services: {
+        booking: 'online booking',
+        call: 'call requests',
+        abroad: 'form for patients from abroad',
+      },
+      where: { public: 'on the public site', portal: 'on the patient page' },
+      languages: { fa: 'Persian', en: 'English', ar: 'Arabic', tg: 'Tajik' },
+      inLanguages: (languages) => `in ${languages}`,
+      inAll: 'in all languages',
+      and: ' and ',
+      off: (row) => `Turned off ${row}`,
+      on: (row) => `Turned on ${row}`,
+      both: (where, off, on) =>
+        `${where.charAt(0).toUpperCase()}${where.slice(1)}: ${off} off; ${on} on`,
     },
   },
   figures: {

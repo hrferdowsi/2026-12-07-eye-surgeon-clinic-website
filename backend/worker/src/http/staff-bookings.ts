@@ -7,7 +7,7 @@
 // a record, whose name and phone fill the form; `op`, `source` and `ref_name` as on the public
 // page; `routine` is refused on doctor 1 (422, problem `routine`, openapi 1.9.0). (cr-8-T18, P1)
 // Every path also under /en/.
-import { bookingRowVM, instantAt, windowAt } from '@clinic/backend/pure'
+import { bookingRowVM, instantAt, seconds, windowAt } from '@clinic/backend/pure'
 import {
   bookingCr8Fields,
   fromSlotValue,
@@ -28,17 +28,24 @@ import {
   type PatientSuggestionVM,
   type PickVM,
   type StaffBookingFormVM,
+  type StaffMoveVM,
+  type TehranDate,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import { bookFollowUpStatement, openFollowUp, unbookedFollowUp } from '../diary/pathway.js'
 import {
   bookingById,
   confirmBooking,
+  moveTimeStatement,
+  noticeStatement,
   patientById,
   requestById,
+  uniqueColumn,
+  type BookingRow,
   type PatientRow,
 } from '../db/index.js'
 import {
+  allCalendars,
   calendarOf,
   cancelByStaff,
   doctorRef,
@@ -47,13 +54,18 @@ import {
   routineCalendar,
   staffBook,
   staffChoices,
+  staffMonth,
+  staffMonthOpen,
+  staffMonths,
   type DoctorCal,
 } from '../diary/index.js'
+import { slotSecondsOf } from '../diary/hours.js'
+import { portalRows } from '../diary/visits.js'
 import { rowVM } from '../records/index.js'
 import { tell } from './notify.js'
 import { nameValues } from './person-values.js'
 import { patientPick, suggestionOfRow, typedPerson } from './pick.js'
-import { noticeFor } from './portal-staff.js'
+import { noticeFor, sessionOf } from './portal-staff.js'
 import { withCr8Reasons } from './reasons.js'
 import { seeOther } from './respond.js'
 import {
@@ -86,8 +98,15 @@ const HEARD_FROM: readonly HeardFrom[] = [
   'other',
 ]
 
-type FormInput = Omit<StaffBookingFormVM, 'chrome' | 'form' | 'doctor' | 'patient' | 'pick'> & {
+type FormInput = Omit<
+  StaffBookingFormVM,
+  'chrome' | 'form' | 'doctor' | 'patient' | 'pick' | 'choices' | 'months'
+> & {
   cal: DoctorCal
+  /** (cr-11-T115) With no fixed time: the one day whose free times are offered (after `taken`),
+   *  or a day of the month to show; with neither, this month or the next with a free time. */
+  day?: TehranDate
+  month?: TehranDate
   patient?: PatientRowVM | null
   /** (Q16) The look-up; without it, the record booked for is what is chosen. */
   pick?: PickVM<PatientSuggestionVM>
@@ -146,15 +165,35 @@ async function bookable(ctx: Ctx, value: string): Promise<PatientRow | null> {
   return record?.archived_at === null && record.merged_into === null ? record : null
 }
 
-const visitAbout = (startsAt: number, endsAt: number): string[] => {
+/** (Q21) The days, hours and calendar of the closure a cancel keeps: the visit's own doctor. */
+const visitAbout = (startsAt: number, endsAt: number, doctorId: number): string[] => {
   // Tehran's clock.
   const [from, to] = [toSlotValue(instantAt(startsAt)), toSlotValue(instantAt(endsAt))]
-  return [`day=${from.slice(0, 10)}`, `hours=${from.slice(11, 16)}-${to.slice(11, 16)}`, 'office']
+  return [
+    `day=${from.slice(0, 10)}`,
+    `hours=${from.slice(11, 16)}-${to.slice(11, 16)}`,
+    `doctor=${String(doctorId)}`,
+  ]
 }
 
 function register(routes: RouteTable, lang: CoreLang): void {
   const L = (path: string) => inLang(lang, path)
   const dayOf = (startsAt: number) => L(paths.staff.day(tehranDate(instantAt(startsAt))))
+
+  /** (Q24) The free times the form offers, and its month buttons. A fixed time offers none. */
+  async function times(
+    ctx: Ctx,
+    vm: FormInput,
+  ): Promise<Pick<StaffBookingFormVM, 'choices' | 'months'>> {
+    const { db, config, now } = ctx
+    const only = vm.fixedSlot === null ? vm.day : tehranDate(vm.fixedSlot.startsAt)
+    if (only !== undefined) {
+      const choices = vm.fixedSlot === null ? await staffChoices(db, config, now, only, vm.cal) : []
+      return { choices, months: staffMonths(config, now, lang, only) }
+    }
+    const view = await staffMonth(db, config, now, lang, vm.month ?? null, vm.cal)
+    return { choices: view.choices, months: staffMonths(config, now, lang, view.shown) }
+  }
 
   async function form(ctx: Ctx, status: number, vm: FormInput): Promise<Response> {
     return page(
@@ -162,7 +201,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ctx.renderer.staff.bookingForm({
         chrome: await chrome(ctx, lang),
         fixedSlot: vm.fixedSlot,
-        choices: vm.choices,
+        ...(await times(ctx, vm)),
         requestId: vm.requestId,
         doctor: doctorRef(ctx.config, vm.cal.doctor, lang),
         patient: vm.patient ?? null,
@@ -248,11 +287,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
           fields: ['status'],
           afterChange: true,
         }),
-        // (cr-11-T108) The closure is of the whole office, over the visit's own time.
+        // (cr-11-T158) The closure is over the visit's own time, for its own doctor only.
         ...(free === 'closed'
           ? [
               audit(ctx, 'closure_create', {
-                about: visitAbout(found.starts_at, found.ends_at),
+                about: visitAbout(found.starts_at, found.ends_at, found.doctor_id),
                 afterChange: true,
               }),
             ]
@@ -278,6 +317,29 @@ function register(routes: RouteTable, lang: CoreLang): void {
   // R34: the form opened from a free row; a time booked or closed meanwhile shows that day's free
   // times instead. The builder drops the colon of a time, so the pattern is made from a sample.
   // (cr-8) A third segment names the doctor; without it, doctor 1.
+  // (cr-11-T115, Q24) The form on the month that holds `date`, for one doctor. Registered before
+  // the free-row paths below, whose pattern would take it too.
+  const monthPath = portalPaths.staff
+    .newBookingMonth(lang, 'date', 1)
+    .replace('/date/1/', '/:date/:doctor/')
+  staffGet(routes, monthPath, 'visits.check_in', async ({ ctx, params }) => {
+    const date = dateOf(params.date)
+    const doctorId = idOf(params.doctor)
+    if (date === null || doctorId === null || !staffMonthOpen(ctx.config, ctx.now, lang, date)) {
+      return notFound(ctx, lang)
+    }
+    const cal = await calendarOf(ctx.db, ctx.config, doctorId)
+    if (cal === null) return notFound(ctx, lang)
+    return form(ctx, 200, {
+      cal,
+      fixedSlot: null,
+      month: date,
+      requestId: null,
+      values: { doctor: String(cal.doctorId) },
+    })
+  })
+  onlyMethods(routes, monthPath, false)
+
   const newPath = L(paths.staff.newBooking('date', '0000')).replace('/date/0000/', '/:date/:time/')
   const openForm = async (ctx: Ctx, params: Readonly<Record<string, string>>) => {
     const date = dateOf(params.date)
@@ -294,7 +356,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       return form(ctx, 200, {
         cal,
         fixedSlot: null,
-        choices: await staffChoices(ctx.db, ctx.config, ctx.now, date, cal),
+        day: date,
         requestId: null,
         values: { doctor },
         problem: 'taken',
@@ -303,7 +365,6 @@ function register(routes: RouteTable, lang: CoreLang): void {
     return form(ctx, 200, {
       cal,
       fixedSlot: slot.slot,
-      choices: [],
       requestId: null,
       values: { slot: slot.slot.value, doctor },
     })
@@ -348,7 +409,6 @@ function register(routes: RouteTable, lang: CoreLang): void {
       cal,
       patient: rowVM(record),
       fixedSlot: slot,
-      choices: [],
       requestId: null,
       values: {
         slot: slot.value,
@@ -377,7 +437,6 @@ function register(routes: RouteTable, lang: CoreLang): void {
     return form(ctx, 200, {
       cal,
       fixedSlot: null,
-      choices: await staffChoices(ctx.db, ctx.config, ctx.now, null, cal),
       requestId: r.id,
       values: {
         ...nameValues(r),
@@ -400,14 +459,23 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (requestId !== null && (await requestById(ctx.db, requestId)) === null) {
         return notFound(ctx, lang)
       }
+      // (cr-11-T115, Q24) `month` as a submit value: that month, everything kept, nothing saved.
+      const monthText = one(body, 'month')
+      const month = dateOf(monthText)
+      if (
+        monthText !== '' &&
+        (month === null || !staffMonthOpen(ctx.config, ctx.now, lang, month))
+      ) {
+        return notFound(ctx, lang)
+      }
       // (cr-11-T80, Q16) The record booked for: chosen, searched for or cleared. An unknown,
       // archived, merged or sealed one is refused.
       const picked = pickSent(body, 'patient')
       const record =
         picked.act === 'find' || picked.act === 'clear' ? null : await bookable(ctx, picked.value)
       const patientId = record?.id ?? null
-      // Only the form sent as usual books; `find`, `clear` and `pick` save nothing.
-      const saving = picked.act === null
+      // Only the form sent as usual books; `find`, `clear`, `pick` and `month` save nothing.
+      const saving = picked.act === null && month === null
       const refused: FieldError[] = [
         ...((picked.value !== '' && saving && record === null) ||
         (picked.act === 'pick' && record === null)
@@ -470,24 +538,37 @@ function register(routes: RouteTable, lang: CoreLang): void {
       ) => {
         const value = typeof parsed.values.slot === 'string' ? parsed.values.slot : ''
         const asked = fromSlotValue(value)
+        // (1.27.7, Q24) The month on screen, when the form says which; a bad value is passed over.
+        const held = dateOf(one(body, 'shown_month'))
+        const onScreen =
+          held !== null && staffMonthOpen(ctx.config, ctx.now, lang, held) ? held : null
+        // Another month was asked for, or the month on screen is shown again: the time is chosen
+        // from that month.
         const slot =
-          asked === null
+          asked === null || month !== null || onScreen !== null
             ? null
             : await fixedSlot(ctx.db, ctx.config, ctx.now, tehranDate(asked), value.slice(11), main)
+        // The month shown stays that of the time chosen in it.
+        const shown = month ?? onScreen ?? (asked === null ? null : tehranDate(asked))
         return form(ctx, status, {
           cal: main,
           patient,
           ...(pick === undefined ? {} : { pick }),
           fixedSlot: slot?.kind === 'free' ? slot.slot : null,
-          choices:
-            slot?.kind === 'free'
-              ? []
-              : await staffChoices(ctx.db, ctx.config, ctx.now, null, main),
+          ...(shown !== null && staffMonthOpen(ctx.config, ctx.now, lang, shown)
+            ? { month: shown }
+            : {}),
           requestId,
           values,
           errors: fieldErrors,
           problem,
         })
+      }
+      if (month !== null) {
+        // The look-up stays as it was: the record chosen, or the text typed for one.
+        const pick =
+          record === null ? { q: picked.q, chosen: null, results: null, more: false } : undefined
+        return again(200, [], null, pick)
       }
       if (!saving) {
         const { pick, limited } = await patientPick(ctx, picked, record, picked.act === 'find')
@@ -527,17 +608,16 @@ function register(routes: RouteTable, lang: CoreLang): void {
         case 'taken': {
           // BA-60: another booking holds this doctor's time.
           const asked = fromSlotValue(parsed.data.slot)
+          const held = dateOf(one(body, 'shown_month'))
           return form(ctx, 409, {
             cal: main,
             patient,
             fixedSlot: null,
-            choices: await staffChoices(
-              ctx.db,
-              ctx.config,
-              ctx.now,
-              asked === null ? null : tehranDate(asked),
-              main,
-            ),
+            ...(held !== null && staffMonthOpen(ctx.config, ctx.now, lang, held)
+              ? { month: held }
+              : asked === null
+                ? {}
+                : { day: tehranDate(asked) }),
             requestId,
             values,
             problem: 'taken',
@@ -567,6 +647,165 @@ function register(routes: RouteTable, lang: CoreLang): void {
   )
 }
 
+/** (cr-11-T116; openapi.yaml /staff/bookings/{id}/time/, Q22, BA-158) A visit moved to another
+ *  free time, one month at a time: only one that is booked and has not arrived. */
+function registerMove(routes: RouteTable, lang: CoreLang): void {
+  const path = withId((id) => portalPaths.staff.time(lang, id))
+  const dayOf = (startsAt: number) => inLang(lang, paths.staff.day(tehranDate(instantAt(startsAt))))
+
+  async function movePage(
+    ctx: Ctx,
+    status: number,
+    booking: BookingRow,
+    cal: DoctorCal,
+    view: {
+      month: TehranDate | null
+      values?: FormValues
+      errors?: FieldError[]
+      problem?: StaffMoveVM['form']['problem']
+    },
+  ): Promise<Response> {
+    const { db, config, now } = ctx
+    const [rows, calendars, times, head] = await Promise.all([
+      portalRows(db, config, lang, [booking], sessionOf(ctx).role),
+      allCalendars(db, config),
+      staffMonth(db, config, now, lang, view.month, cal),
+      chrome(ctx, lang),
+    ])
+    const [row] = rows
+    if (row === undefined) return notFound(ctx, lang)
+    return page(
+      status,
+      ctx.renderer.staff.move({
+        chrome: head,
+        booking: row,
+        doctors: calendars
+          .filter((c) => c.doctor.active === 1)
+          .map((c) => doctorRef(config, c.doctor, lang)),
+        doctor: cal.doctorId,
+        months: staffMonths(config, now, lang, times.shown),
+        choices: times.choices,
+        form: {
+          token: '',
+          values: view.values ?? { doctor: String(cal.doctorId) },
+          errors: view.errors ?? [],
+          problem: view.problem ?? null,
+        },
+      }),
+    )
+  }
+
+  staffGet(routes, path, 'visits.check_in', async ({ ctx, params }) => {
+    const id = idOf(params.id)
+    const booking = id === null ? null : await bookingById(ctx.db, id)
+    if (booking === null) return notFound(ctx, lang)
+    if (moveRefusal(booking) !== null) return seeOther(dayOf(booking.starts_at))
+    const cal = await calendarOf(ctx.db, ctx.config, booking.doctor_id)
+    if (cal === null) return notFound(ctx, lang)
+    return movePage(ctx, 200, booking, cal, { month: null })
+  })
+
+  staffPost(routes, path, 'visits.check_in', async ({ ctx, params, body }) => {
+    const id = idOf(params.id)
+    const booking = id === null ? null : await bookingById(ctx.db, id)
+    if (booking === null) return notFound(ctx, lang)
+    const monthText = one(body, 'month')
+    const month = dateOf(monthText)
+    if (monthText !== '' && (month === null || !staffMonthOpen(ctx.config, ctx.now, lang, month))) {
+      return notFound(ctx, lang)
+    }
+    const doctorText = one(body, 'doctor')
+    const doctorId = doctorText === '' ? booking.doctor_id : parseId(doctorText)
+    const asked = doctorId === null ? null : await calendarOf(ctx.db, ctx.config, doctorId)
+    const known = asked?.doctor.active === 1 ? asked : null
+    const cal = known ?? (await calendarOf(ctx.db, ctx.config, booking.doctor_id))
+    if (cal === null) return notFound(ctx, lang)
+    const slot = one(body, 'slot')
+    const start = fromSlotValue(slot)
+    // The month stays the one on screen, else that of the time chosen.
+    const held = dateOf(one(body, 'shown_month'))
+    const shown =
+      month ??
+      (held !== null && staffMonthOpen(ctx.config, ctx.now, lang, held) ? held : null) ??
+      (start === null || !staffMonthOpen(ctx.config, ctx.now, lang, tehranDate(start))
+        ? null
+        : tehranDate(start))
+    const values: FormValues = { doctor: doctorText, ...(slot === '' ? {} : { slot }) }
+    const again = (
+      status: number,
+      visit: BookingRow,
+      more: { errors?: FieldError[]; problem?: StaffMoveVM['form']['problem'] } = {},
+    ) => movePage(ctx, status, visit, cal, { month: shown, values, ...more })
+
+    const refusal = moveRefusal(booking)
+    if (refusal !== null) return again(409, booking, { problem: refusal })
+    if (known === null)
+      return again(422, booking, { errors: [{ field: 'doctor', code: 'invalid' }] })
+    // Another month, or the doctor's "show" button: that choice, and nothing saved.
+    if (month !== null || one(body, 'show') !== '') return again(200, booking)
+    if (slot === '') return again(422, booking, { errors: [{ field: 'slot', code: 'required' }] })
+    const found =
+      start === null
+        ? ({ kind: 'none' } as const)
+        : await fixedSlot(
+            ctx.db,
+            ctx.config,
+            ctx.now,
+            tehranDate(start),
+            toSlotValue(start).slice(11),
+            known,
+          )
+    if (found.kind === 'none') {
+      return again(422, booking, { errors: [{ field: 'slot', code: 'invalid' }] })
+    }
+    if (found.kind === 'taken') return again(409, booking, { problem: 'taken' })
+
+    const startsAt = seconds(found.slot.startsAt)
+    const to = {
+      doctorId: known.doctorId,
+      startsAt,
+      endsAt: startsAt + slotSecondsOf(known.hours),
+    }
+    let changed: number
+    try {
+      const [result] = await ctx.db.batch([
+        moveTimeStatement(ctx.db, booking.id, to),
+        // Both times, each with its day and doctor: the old one first.
+        audit(ctx, 'booking_move', {
+          patient: booking.patient_id,
+          fields: to.doctorId === booking.doctor_id ? ['starts_at'] : ['starts_at', 'doctor'],
+          about: [
+            ...visitAbout(booking.starts_at, booking.ends_at, booking.doctor_id),
+            ...visitAbout(to.startsAt, to.endsAt, to.doctorId),
+          ],
+          afterChange: true,
+        }),
+      ])
+      changed = result?.meta.changes ?? 0
+    } catch (err) {
+      if (uniqueColumn(err, 'booking') === null) throw err
+      changed = 0
+    }
+    if (changed !== 1) {
+      const now = (await bookingById(ctx.db, booking.id)) ?? booking
+      return again(409, now, { problem: moveRefusal(now) ?? 'taken' })
+    }
+    await noticeStatement(ctx.db, sessionOf(ctx).id, 'visit_moved', booking.id).run()
+    const day = tehranDate(found.slot.startsAt)
+    return seeOther(portalPaths.staff.doctorDay(lang, day, to.doctorId))
+  })
+  onlyMethods(routes, path, true)
+}
+
 export function registerStaffBookings(routes: RouteTable): void {
-  for (const lang of STAFF_LANGS) register(routes, lang)
+  for (const lang of STAFF_LANGS) {
+    register(routes, lang)
+    registerMove(routes, lang)
+  }
+}
+
+/** Why a visit may not be moved (BA-158): only one that is booked and has not arrived. */
+function moveRefusal(b: BookingRow): 'not_booked' | 'already' | null {
+  if (b.status !== 'booked') return 'not_booked'
+  return b.visit_state === null ? null : 'already'
 }

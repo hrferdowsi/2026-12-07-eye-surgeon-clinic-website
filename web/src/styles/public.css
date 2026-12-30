@@ -886,9 +886,17 @@ ul.facts > li > span {
 .bar__lbl {
   font-size: 0.8125rem;
 }
-.bar__num {
+.bar .bar__num {
   font-weight: 800;
   font-size: 1rem;
+  /* whole on the narrowest phone, against base.css's rule for a number in a line of text (bug
+     cr-11-sit1-mobile-2) */
+  white-space: nowrap;
+}
+@media (max-width: 22.49rem) {
+  .bar .bar__num {
+    font-size: 0.875rem;
+  }
 }
 /* in the document the bar follows the header; on screen it is ordered last and sticks to the bottom edge, so it never covers the end of the footer, however tall it grows */
 .has-bar {
@@ -914,7 +922,14 @@ ul.facts > li > span {
 }
 .phead__in {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+}
+/* A word longer than the line breaks: the panel hides what runs past it (DS-44; bug
+   cr-11-sit1-accessibility-2). */
+.phead :is(h1, .crumbs) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .crumbs {
   display: flex;
@@ -935,10 +950,11 @@ ul.facts > li > span {
   width: 1em;
   height: 1em;
 }
-/* (cr-11-T30) On a phone the third place, the page itself, has its own line in English: many share
-   the line in the web font and not in a wide fallback, and the page moved by 0.26. */
+/* (cr-11-T30) On a phone the third place, the page itself, has its own line: many share the line in
+   the web font and not in a wide fallback, and the page moved by 0.26 in English and by 0.21 in
+   Persian (bug cr-11-T135-techlead-1). */
 @media (max-width: 29.99rem) {
-  .crumbs:lang(en) > a ~ a ~ span {
+  .crumbs > a ~ a ~ span {
     flex: 0 0 100%;
   }
 }

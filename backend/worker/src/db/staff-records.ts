@@ -52,6 +52,8 @@ export interface BookingRow {
   surgery_hint: 'yes' | 'no' | 'unsure' | null
   referral_name: string | null
   booked_by: number | null
+  /** (Q22) The closure that marked the visit "time must change", or null. */
+  closure_id: number | null
   /** (cr-11) The split name ('' on a row no cr-11 form wrote), the code and the email. */
   first_name: string
   last_name: string
@@ -98,7 +100,7 @@ export const FIND_LIMIT = 50
 const BOOKING = `SELECT id, reference, starts_at, ends_at, status, confirmed_at, cancelled_by, name,
   phone, is_child, age, reason, note, heard_from, lang, source, doctor_id, patient_id, visit_state,
   arrived_at, in_exam_at, seen_at, patient_number_hint, surgery_hint, referral_name, booked_by,
-  first_name, last_name, first_name_en, last_name_en, name_check, phone_cc, email
+  first_name, last_name, first_name_en, last_name_en, name_check, phone_cc, email, closure_id
   FROM booking`
 const REQUEST = `SELECT id, reference, kind, status, cause, name, phone, email, country,
   country_other, reach_by, reason, preferred_days, note, lang, created_at, closed_at, booking_id,

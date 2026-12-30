@@ -30,7 +30,7 @@ import {
   word,
   settled,
 } from './cr8-support.js'
-import { openVisit } from './visits-list.js'
+import { bubble, conversation, conversationRows, openVisit, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
@@ -163,40 +163,43 @@ for (const view of VIEWS) {
     browser,
   }) => {
     const from = await newStaff('assistant')
-    const to = await newStaff('doctor')
+    // An admin: "To" lists the first 100 active logins, admins first, and late in a full run the
+    // suite's own accounts push a newer doctor or assistant past that.
+    const to = await newStaff('admin')
     const a = await signedIn(browser, from.email, from.password, view.viewport)
     await a.page.goto('/en/staff/messages/')
-    await a.page.locator('summary', { hasText: 'New message to a colleague' }).click()
+    await a.page.getByRole('link', { name: 'New message to a colleague' }).click()
     await a.page.getByRole('button', { name: /^Send/ }).click()
-    await expect(a.page.getByRole('alert')).toBeVisible()
+    await expect(a.page.getByLabel('To', { exact: true })).toBeFocused()
     const text = `Please look ${word()}`
-    await a.page.getByLabel('To', { exact: true }).selectOption({ label: to.name })
-    await a.page.getByRole('main').getByRole('textbox').fill(text)
+    await a.page.getByLabel('To', { exact: true }).selectOption({ label: `${to.name}, Admin` })
+    await a.page.getByLabel('Message to a colleague').fill(text)
     await a.page.getByRole('button', { name: /^Send/ }).click()
     await expect(a.page.getByRole('main')).toContainText(text)
 
     const d = await signedIn(browser, to.email, to.password, view.viewport)
-    await d.page.goto('/en/staff/messages/')
-    const colleagues = d.page.getByRole('region', { name: /Messages from colleagues/ })
-    const mine = colleagues.getByRole('listitem').filter({ hasText: text })
+    // The colleagues' list: in "All", every patient's conversation of the same moment sorts first
+    // for this admin, and late in a full run they would fill its first page.
+    await d.page.goto('/en/staff/messages/colleagues/')
+    const mine = conversationRows(d.page, text)
     await expect(mine).toContainText(from.name)
-    const unread = await colleagues.locator('.tag--new').count()
-    expect(unread).toBeGreaterThan(0)
-    await expect(colleagues.getByRole('heading')).toContainText(String(unread))
+    await expect(mine).toContainText('Unread')
     await sound(d.page, 'messages')
 
-    await mine.getByRole('link', { name: /Reply/ }).click()
-    await expect(d.page.getByRole('heading', { level: 1 })).toHaveText('Messages with colleagues')
-    await expect(d.page.getByRole('main')).toContainText('The patient does not')
+    await mine.click()
+    const open = conversation(d.page, from.name)
+    await expect(open.getByRole('heading', { level: 2, name: from.name })).toBeVisible()
+    await expect(open).toContainText('The patient does not')
     const reply = `Done ${word()}`
-    await d.page.getByRole('main').getByRole('textbox').last().fill(reply)
-    await d.page.getByRole('button', { name: 'Send reply' }).click()
-    await expect(d.page.getByRole('main')).toContainText(reply)
+    await open.getByRole('textbox').last().fill(reply)
+    await open.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(bubble(open, reply)).toBeVisible()
     await sound(d.page, 'thread')
 
-    await d.page.goto('/en/staff/messages/')
-    await expect(mine.first()).toBeVisible()
-    await expect(mine.locator('.tag--new')).toHaveCount(0)
+    await d.page.goto('/en/staff/messages/colleagues/')
+    const answered = conversationRows(d.page, from.name)
+    await expect(answered.first()).toBeVisible()
+    await expect(answered.first()).not.toContainText('Unread')
     await Promise.all([a.context.close(), d.context.close(), from.actor.close(), to.actor.close()])
   })
 }
@@ -463,7 +466,7 @@ test('bugs cr-8-sit5-accessibility-3, -mobile-3: after a state button on todayâ€
       view.viewport,
     )
     await page.goto('/en/staff/day/')
-    const mine = page.getByRole('listitem').filter({ hasText: p.last })
+    const mine = visitRow(page, p.last)
     for (const label of ['Check in', 'Start examination', 'Seen']) {
       await openVisit(mine)
       await mine.getByRole('button', { name: label, exact: true }).click()

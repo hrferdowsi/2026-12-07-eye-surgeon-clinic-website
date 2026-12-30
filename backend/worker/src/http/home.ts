@@ -2,22 +2,24 @@
 // role has is R98's list; each card names the action its page needs, and a role without that
 // action never gets the card (access.ts). web/ owns the icon, words and address of a key.
 import { instantAt } from '@clinic/backend/pure'
-import type {
-  CoreLang,
-  HomeCardKey,
-  HomeCardVM,
-  NameVM,
-  PortalAction,
-  PortalChromeVM,
-  Role,
-  StaffHomeVM,
+import {
+  tehranDate,
+  type CoreLang,
+  type HomeCardKey,
+  type HomeCardVM,
+  type NameVM,
+  type PortalAction,
+  type PortalChromeVM,
+  type Role,
+  type StaffHomeVM,
 } from '@clinic/shared/core'
 import { allows } from '../access.js'
 import { doctors, homeCounts, type HomeVisitRow } from '../db/index.js'
-import { dayOf, doctorRef } from '../diary/index.js'
+import { dayOf, doctorRef, mustChangeFor } from '../diary/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { actorOf, sessionOf } from './portal-staff.js'
 import type { Ctx } from './routes.js'
+import { homeServices } from './switches.js'
 
 export const CARD_ACTION: Readonly<Record<HomeCardKey, PortalAction>> = {
   visits: 'calendar.view',
@@ -50,13 +52,14 @@ export const HOME_CARDS: Readonly<Record<Role, readonly HomeCardKey[]>> = {
     'requests',
     'follow_ups',
     'hours',
+    'services',
     'users',
     'reports',
     'history',
     'act',
   ],
-  doctor: ['visits', 'patients', 'messages', 'follow_ups', 'my_requests', 'my_days'],
-  assistant: ['visits', 'patients', 'messages', 'requests', 'follow_ups', 'hours'],
+  doctor: ['visits', 'patients', 'messages', 'follow_ups', 'my_requests', 'services', 'my_days'],
+  assistant: ['visits', 'patients', 'messages', 'requests', 'follow_ups', 'hours', 'services'],
   patient: ['book', 'messages', 'records', 'my_visits', 'details', 'people'],
 }
 
@@ -72,7 +75,8 @@ export function cardsFor(role: Role, counts: Partial<Record<HomeCardKey, number>
   return cards.sort((a, b) => waiting(a) - waiting(b))
 }
 
-/** The counts of a staff home: the sections' own from the chrome, the rest in one batch. */
+/** What a staff home holds beside its chrome: the sections' own counts from the chrome, the rest
+ *  in one batch. `status` is what the admin's and the others' homes both carry (1.27.6, MK-88). */
 export async function staffCounts(ctx: Ctx, chrome: PortalChromeVM) {
   const session = sessionOf(ctx)
   const login = actorOf(session)
@@ -87,7 +91,12 @@ export async function staffCounts(ctx: Ctx, chrome: PortalChromeVM) {
     my_requests: home.ownRequests,
     follow_ups: c?.followUpsDue ?? 0,
   }
-  return { counts, next: home.next }
+  const status = {
+    services: await homeServices(ctx, chrome.lang, home.switches),
+    inOffice: home.inOffice,
+    today: tehranDate(instantAt(ctx.now)),
+  }
+  return { counts, next: home.next, status }
 }
 
 const nameOf = (r: HomeVisitRow): NameVM =>
@@ -104,7 +113,10 @@ const nameOf = (r: HomeVisitRow): NameVM =>
 export async function staffHomePage(ctx: Ctx, lang: CoreLang): Promise<Response> {
   const session = sessionOf(ctx)
   const chrome = await portalChrome(ctx, session, lang)
-  const [{ counts, next }, list] = await Promise.all([staffCounts(ctx, chrome), doctors(ctx.db)])
+  const [{ counts, next, status }, list] = await Promise.all([
+    staffCounts(ctx, chrome),
+    doctors(ctx.db),
+  ])
   const byId = new Map(list.map((d) => [d.id, d]))
   const vm: StaffHomeVM = {
     chrome,
@@ -122,9 +134,9 @@ export async function staffHomePage(ctx: Ctx, lang: CoreLang): Promise<Response>
             },
           ]
     }),
-    // The reminder of the online services and of visits to move: cr-11-T111 and T112.
-    services: { off: [], allOff: false },
-    mustChange: null,
+    ...status,
+    // (cr-11-T112, Q22) Null for a doctor.
+    mustChange: await mustChangeFor(ctx.db, session.role, ctx.now),
   }
   return portalPage(200, portalRenderer(ctx).staffPortal.home(vm))
 }

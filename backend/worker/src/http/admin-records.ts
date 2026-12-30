@@ -10,6 +10,7 @@ import {
   normaliseDigits,
   one,
   parseId,
+  pickSent,
   portalPaths,
   type CoreLang,
   type FieldError,
@@ -34,6 +35,7 @@ import {
 } from '../records/merge.js'
 import { requestById } from '../office/requests.js'
 import { isLive, recordPage } from './patients.js'
+import { emptyPick, patientPick, suggestionOf } from './pick.js'
 import { COLUMN_OF } from './portal-pages.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -59,7 +61,8 @@ const EMPTY_MOVES: AdminMergeVM['moves'] = {
   links: 0,
 }
 
-type MergeProblem = 'same' | 'merged'
+type MergeProblem = 'same' | 'merged' | 'search_limited'
+type MergePick = NonNullable<AdminMergeVM['pick']>
 
 const side = (p: PatientRow) => ({ ...rowVM(p), details: detailsVM(p) })
 
@@ -100,11 +103,15 @@ async function mergePage(
     values?: Record<string, string>
     errors?: FieldError[]
     problem?: MergeProblem | null
+    pick?: MergePick
   } = {},
 ): Promise<Response> {
   const keep = vm.keep ?? null
   const other = vm.other ?? null
   const both = keep !== null && other !== null && status !== 409
+  // (1.24.0, Q16) The choose step's two look-ups, with the records already chosen.
+  const chosen = (p: PatientRow | null) => emptyPick('', isLive(p) ? suggestionOf(p) : null)
+  const pick = both ? null : (vm.pick ?? { keep: chosen(keep), other: chosen(other) })
   const [chrome, moves] = await Promise.all([
     portalChrome(ctx, sessionOf(ctx), lang),
     both ? mergeCounts(ctx.db, other.id) : Promise.resolve(EMPTY_MOVES),
@@ -118,6 +125,7 @@ async function mergePage(
       other: other === null ? null : side(other),
       differing: both ? (differing(keep, other) as PortalFieldName[]) : [],
       moves,
+      pick,
       form: {
         token: '',
         values: vm.values ?? {},
@@ -147,20 +155,60 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
   routes.post(
     compare,
     async ({ ctx, body }) => {
+      const sent = { keep: pickSent(body, 'keep'), other: pickSent(body, 'other') }
       const values = { keep: one(body, 'keep'), other: one(body, 'other') }
       const [keep, other] = await Promise.all([
         recordByNumber(ctx, values.keep),
         recordByNumber(ctx, values.other),
       ])
+      const records = { keep, other }
+      /** The choose step: each field's rows are without the record chosen in the other, archived
+       *  ones included (R63). `search` names the fields whose rows are shown. */
+      const choose = async (
+        status: number,
+        search: readonly ('keep' | 'other')[],
+        errors: FieldError[] = [],
+      ) => {
+        const field = (name: 'keep' | 'other', opposite: 'keep' | 'other') => {
+          const searching = search.includes(name)
+          const row = searching || sent[name].act === 'clear' ? null : records[name]
+          return patientPick(ctx, sent[name], isLive(row) ? row : null, searching, {
+            archived: true,
+            except: records[opposite]?.id ?? null,
+          })
+        }
+        // One after the other: each search is counted.
+        const first = await field('keep', 'other')
+        const second = await field('other', 'keep')
+        const limited = first.limited || second.limited
+        const pick = { keep: first.pick, other: second.pick }
+        return mergePage(ctx, lang, limited ? 429 : status, {
+          values,
+          errors: limited ? [] : errors,
+          problem: limited ? 'search_limited' : null,
+          pick,
+        })
+      }
+      // Q16: `find`, `pick` and `clear` compare nothing and check nothing.
+      if (sent.keep.act !== null || sent.other.act !== null) {
+        return choose(
+          200,
+          (['keep', 'other'] as const).filter((f) => sent[f].act === 'find'),
+        )
+      }
       // (1.20.0, bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2) An empty, malformed or
       // unknown number (a merged or deleted record counts as none) is the choose step again.
       if (!isLive(keep) || !isLive(other)) {
-        const errors: FieldError[] = (['keep', 'other'] as const).flatMap((field) =>
-          isLive(field === 'keep' ? keep : other)
-            ? []
-            : [{ field, code: values[field].trim() === '' ? 'required' : 'invalid' }],
+        const bad = (['keep', 'other'] as const).filter((f) => !isLive(records[f]))
+        const errors: FieldError[] = bad.map((f) => ({
+          field: f,
+          code: sent[f].error ?? (values[f].trim() === '' ? 'required' : 'invalid'),
+        }))
+        return choose(
+          422,
+          bad.filter((f) => sent[f].error === 'choose'),
+          errors,
         )
-        return mergePage(ctx, lang, 422, { values, errors })
       }
       if (keep.id === other.id) {
         return mergePage(ctx, lang, 409, { keep, other, values, problem: 'same' })

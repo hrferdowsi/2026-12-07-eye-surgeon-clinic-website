@@ -12,7 +12,7 @@ import {
   type FormValues,
   type Lang,
 } from '@clinic/shared/core'
-import { bookingByReference, type BookingRecord } from '../db/index.js'
+import { bookingByReference, bookingMustChange, type BookingRecord } from '../db/index.js'
 import { bookingOfPair, canCancel, cancelByPatient, detailsOf, ticketOf } from '../diary/index.js'
 import { limitWindows, takeCheckPlace } from '../limits.js'
 import { tell } from './notify.js'
@@ -35,15 +35,19 @@ function formStep(
 }
 
 /** Every step after the pair matched shows the details, the email masked (R27, BA-101). */
-function shown(
+async function shown(
   ctx: Ctx,
   step: 'result' | 'confirm' | 'cancelled',
   b: BookingRecord,
   can: boolean,
-): CheckVM {
+): Promise<CheckVM> {
   return {
     step,
-    ticket: { ...ticketOf(ctx.config, b), details: detailsOf(b, true) },
+    ticket: {
+      ...ticketOf(ctx.config, b),
+      details: detailsOf(b, true),
+      mustChange: await bookingMustChange(ctx.db, b.id),
+    },
     canCancel: can,
     // The hidden fields of the cancel form: the pair, as stored.
     form: { token: '', values: { ref: b.reference, tel: b.phone }, errors: [], problem: null },
@@ -81,7 +85,7 @@ export function registerCheck(routes: RouteTable): void {
       const found = await lookUp(ctx, body)
       if ('vm' in found) return send(ctx, lang, found.status, found.vm)
       const can = canCancel(ctx.config, ctx.now, found.booking)
-      return send(ctx, lang, 200, shown(ctx, 'result', found.booking, can))
+      return send(ctx, lang, 200, await shown(ctx, 'result', found.booking, can))
     })
 
     routes.get(paths.checkCancel(lang), () => Promise.resolve(seeOther(paths.check(lang))))
@@ -89,13 +93,14 @@ export function registerCheck(routes: RouteTable): void {
       const found = await lookUp(ctx, body)
       if ('vm' in found) return send(ctx, lang, found.status, found.vm)
       const b = found.booking
-      if (b.status === 'cancelled') return send(ctx, lang, 200, shown(ctx, 'cancelled', b, false))
+      if (b.status === 'cancelled')
+        return send(ctx, lang, 200, await shown(ctx, 'cancelled', b, false))
       if (!canCancel(ctx.config, ctx.now, b))
-        return send(ctx, lang, 409, shown(ctx, 'result', b, false))
-      if (!found.data.confirm) return send(ctx, lang, 200, shown(ctx, 'confirm', b, true))
+        return send(ctx, lang, 409, await shown(ctx, 'result', b, false))
+      if (!found.data.confirm) return send(ctx, lang, 200, await shown(ctx, 'confirm', b, true))
 
       const outcome = await cancelByPatient(ctx.db, ctx.config, ctx.now, b)
-      if (outcome === 'too_late') return send(ctx, lang, 409, shown(ctx, 'result', b, false))
+      if (outcome === 'too_late') return send(ctx, lang, 409, await shown(ctx, 'result', b, false))
       if (outcome === 'cancelled') {
         const t = ticketOf(ctx.config, b)
         tell(ctx.log, () => {
@@ -108,7 +113,7 @@ export function registerCheck(routes: RouteTable): void {
         })
       }
       const after = (await bookingByReference(ctx.db, b.reference)) ?? b
-      return send(ctx, lang, 200, shown(ctx, 'cancelled', after, false))
+      return send(ctx, lang, 200, await shown(ctx, 'cancelled', after, false))
     })
   }
 }

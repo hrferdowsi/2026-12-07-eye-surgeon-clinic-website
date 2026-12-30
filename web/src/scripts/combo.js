@@ -76,7 +76,12 @@
       pop.hidden = !on
       input.setAttribute('aria-expanded', String(on && picks().length > 0))
       mark(-1)
-      if (on) fit()
+      if (on) {
+        fit()
+        // On a phone the field goes to the top now that the list has made the page long enough:
+        // two suggestions then show over the keyboard (BA-129).
+        if (phone.matches) input.scrollIntoView({ block: 'start' })
+      }
     }
     const show = (piece) => {
       pop.replaceChildren(piece)
@@ -221,7 +226,6 @@
       typed()
       input.focus()
     })
-    input.addEventListener('focus', () => phone.matches && input.scrollIntoView({ block: 'start' }))
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit)
     if (picked)
       picked.querySelector('button').addEventListener('click', (e) => {

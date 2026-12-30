@@ -25,7 +25,6 @@ test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
 })
 
-const LABEL = 'Search by name, phone or patient number'
 const faWord = () => {
   const letters = 'بپتثجچخدذرزسشصضطظعغفقلمنوه'
   return Array.from({ length: 8 }, () =>
@@ -43,13 +42,15 @@ async function open(page: Page, user = SEEDED.assistant) {
 async function search(page: Page, term: string, archived = false) {
   handBackSearches()
   await page.goto('/en/staff/find/')
-  await page.getByRole('searchbox', { name: LABEL }).fill(term)
-  await page.getByRole('search').getByRole('button', { name: 'Find' }).click()
+  const field = page.getByRole('combobox', { name: 'Find a patient', exact: true })
+  await field.fill(term)
+  // Enter with nothing highlighted is the plain search (R106); the open list cannot be in its way.
+  await field.press('Enter')
   await expect(page).toHaveURL(/\/en\/staff\/find\/$/)
   if (!archived) return
   handBackSearches()
   await page.getByLabel('Include archived records').check()
-  await page.getByRole('main').getByRole('button', { name: 'Find', exact: true }).click()
+  await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
 }
 
 const found = (page: Page, text: string) =>
@@ -97,8 +98,9 @@ for (const view of VIEWS) {
     await expect(row).toContainText(/Born 19\d\d/)
     await expect(row).toContainText('Details checked')
     await expect(row.getByRole('link', { name: new RegExp(head) })).toBeVisible()
-    // (cr-11-T78, Q17) A plain search sends no whole number and no link to one. The last four
-    // digits, which the page shows from cr-11-T48 on, are not read here yet.
+    // (cr-11-T78, Q17; BA-54) A row shows the last four digits and sends no whole number and no
+    // link to one.
+    await expect(row).toContainText(tel.slice(-4))
     await expect(page.getByRole('main').locator('a[href^="tel:"]')).toHaveCount(0)
     expect(await page.getByRole('main').innerText()).not.toContain(tel.slice(1))
     for (const value of [head, tel.slice(1), nid]) {
@@ -144,7 +146,12 @@ test.describe('with scripts off', () => {
     const p = await newPatient(desk)
     await desk.close()
     await open(page)
-    await search(page, p.last)
+    handBackSearches()
+    await page.goto('/en/staff/find/')
+    // Without script the field has no role of its own, and Enter sends the form.
+    const field = page.getByRole('textbox', { name: 'Find a patient', exact: true })
+    await field.fill(p.last)
+    await field.press('Enter')
     await expect(found(page, p.last)).toBeVisible()
     expect(page.url()).not.toContain(p.last)
   })
@@ -162,10 +169,9 @@ test('BA-53, BA-54, cr-8-sit2-functional-1: a surname stored with ی is found ty
   await expect(found(page, stem)).toHaveCount(1)
 
   await page.goto('/en/staff/patients/new/')
-  await page.getByLabel('First name').fill('عل\u064a')
-  await page.getByLabel('Last name').fill(`${stem}ائی`)
-  await page.getByLabel('Mobile number', { exact: true }).fill(mobile())
-  await page.getByLabel(/The patient agrees/).check()
+  await page.getByLabel('First name', { exact: true }).fill('عل\u064a')
+  await page.getByLabel('Last name', { exact: true }).fill(`${stem}ائی`)
+  await page.locator('#p-tel').fill(mobile())
   await page.getByRole('button', { name: 'Create the record' }).click()
   await expect(
     page.getByRole('heading', { level: 1, name: /similar details already exists/ }),

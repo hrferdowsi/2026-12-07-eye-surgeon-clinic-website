@@ -187,7 +187,7 @@ describe('cr-7-T2: requests, attempts, sessions and the clean-up', () => {
     await sessionInsertStatement(d1.db, { hash: 'h1', login: 1, csrf: 'c', at: NOW }).run()
     await sessionInsertStatement(d1.db, { hash: 'h2', login: 1, csrf: 'c', at: NOW }).run()
     expect((await sessionByHash(d1.db, 'h1'))?.sign_in).toBe('a')
-    await d1.db.batch(oneTimePasswordStatements(d1.db, 1, 'y', NOW + 7 * 86_400))
+    await d1.db.batch(oneTimePasswordStatements(d1.db, 1, 'y', NOW + 7 * 86_400, NOW))
     expect(await count(COUNTS.session)).toBe(0)
     expect(
       await d1.db.prepare('SELECT must_change, otp_expires_at FROM login WHERE id = 1').first(),
@@ -206,6 +206,7 @@ describe('cr-7-T2: requests, attempts, sessions and the clean-up', () => {
       staffIdle: NOW - 2 * 3600,
       patientIdle: NOW - 1800,
       started: NOW - 12 * 3600,
+      now: NOW,
     })
     expect(counts).toEqual({ bookings: 1, requests: 0, attempts: 1, sessions: 0 })
     expect(await pruneAttempts(d1.db, NOW)).toBe(0)

@@ -305,20 +305,20 @@
 }
 /* The sections row (DS-114), the one straight in the page: an icon beside each word from
    48rem. */
-.ptop ~ .tabs:not(.tabs--sub) {
+header:not(.staff-top) ~ .tabs:not(.tabs--sub) {
   gap: 0;
 }
-.ptop ~ .tabs:not(.tabs--sub) a {
+header:not(.staff-top) ~ .tabs:not(.tabs--sub) a {
   min-height: 52px;
   padding-inline: 14px;
 }
-.ptop ~ .tabs .icon {
+header:not(.staff-top) ~ .tabs .icon {
   width: 20px;
   height: 20px;
   color: var(--leaf-700);
 }
 @media (max-width: 47.99rem) {
-  .ptop ~ .tabs .icon {
+  header:not(.staff-top) ~ .tabs .icon {
     display: none;
   }
 }
@@ -368,6 +368,10 @@
 .portal-main h1 {
   font-size: 1.5rem;
 }
+/* (bug cr-11-sit1-accessibility-3) A word longer than the line breaks: 320 px, 200% text. */
+:is(.portal-main, .staff-main) h1 {
+  overflow-wrap: break-word;
+}
 .portal-main h2 {
   font-size: 1.25rem;
 }
@@ -408,13 +412,15 @@
   color: var(--ink-2);
   line-height: 1.7;
 }
-/* On a phone the name has its own line, the number and the age share one, and each other fact has its
-   own: a wide fallback font put a mark or a number a line lower, and the record moved by 0.17 when
-   the web font came. */
-@media (max-width: 47.99rem) {
+/* Below 64rem the name has its own line; on a phone the number and the age share one, and each other
+   fact has its own: a wide fallback font put a mark or a number a line lower, and the record moved
+   by 0.17 (0.33 at 768 px) when the web font came. */
+@media (max-width: 63.99rem) {
   .rechead h1 .name-wrap {
     flex-basis: 100%;
   }
+}
+@media (max-width: 47.99rem) {
   .rechead__meta {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -453,6 +459,32 @@
   .kv dd {
     margin-block-end: 10px;
   }
+}
+/* (cr-11-T68, DS-129) An email with its button beside it from 64rem and under it before that, not
+   wherever it happens to fit: that changed with the web font. The note under both. */
+.kv__two {
+  display: grid;
+  gap: 4px 12px;
+  justify-items: start;
+}
+@media (min-width: 64rem) {
+  .kv__two {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+.kv__note {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+  line-height: 1.6;
+}
+.kv .error.kv__note {
+  color: var(--danger);
+  font-weight: 700;
 }
 .entries {
   display: grid;
@@ -1087,6 +1119,34 @@ html[lang='en'] .signin bdi {
 .row.row--stack {
   grid-template-columns: minmax(0, 1fr);
 }
+.creating {
+  margin-block: 16px;
+}
+.staff .row--stack .row__act {
+  justify-content: flex-start;
+  max-width: none;
+}
+.rows:has(> .row--stack) + .btn-row {
+  margin-block-start: 20px;
+}
+@media (max-width: 63.99rem) {
+  /* (cr-11-T70, standards 13h) Below 64rem the name and each fact have a line of their own: side by
+     side they broke at other places when the web font came, and moved the page by 0.4. */
+  .row--stack .row__name .name-wrap {
+    flex-basis: 100%;
+  }
+  .row--stack .row__meta {
+    display: grid;
+    justify-items: start;
+  }
+  .creating {
+    display: grid;
+    justify-items: start;
+  }
+  .creating__sep {
+    display: none;
+  }
+}
 .row--stack .row__act {
   grid-column: 1;
   grid-row: auto;
@@ -1101,6 +1161,7 @@ html[lang='en'] .signin bdi {
 .staff-main h1:focus-visible {
   scroll-margin-block-start: 16px;
 }
+.row__meta .mail,
 .creating,
 .creating bdi {
   overflow-wrap: anywhere;
@@ -1225,6 +1286,19 @@ html[lang='en'] .signin bdi {
   color: var(--ink-2);
   font-size: var(--t-small);
   font-weight: 400;
+}
+/* (cr-11-T48) A line under the heading that is not read as part of its name. */
+.vbar__head {
+  display: grid;
+  /* clear of the heading's focus ring after a search */
+  gap: 8px;
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.vbar__head > p {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.4;
 }
 .vctl,
 .vgo {
@@ -2130,9 +2204,16 @@ dialog .ask__form {
 }
 .combo__box {
   position: relative;
-  /* at 320 px the button goes under the field, so an option keeps its lines */
-  flex: 1 1 13rem;
+  /* From 360 px the button stands beside the field in every font: with a wide one it went under it,
+     and the page moved when the web font came (bug cr-11-T135-techlead-2). */
+  flex: 1 1 11rem;
   min-width: 0;
+}
+/* at 320 px the button goes under the field, so an option keeps its lines */
+@media (max-width: 22.49rem) {
+  .combo__box {
+    flex-basis: 100%;
+  }
 }
 .combo__box > .input {
   width: 100%;
@@ -2342,6 +2423,113 @@ dialog .ask__form {
 @media (forced-colors: active) {
   .combo__opt[aria-selected='true'] {
     outline-color: Highlight;
+  }
+}
+/* (cr-11-T48, DS-116) The Patients page: the field, its button and the tick on one row from 40rem. */
+.filters--lookup {
+  margin-block: 12px 28px;
+}
+/* A patient found: the name and its marks, then the facts beside them from 64rem. */
+.row.row--find {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* (cr-11-T50) A call request: its menu opens from the row's buttons. */
+.row--call .row__act {
+  position: relative;
+}
+/* (cr-11-T50, Q16, DS-145) A visit for a chosen record takes that record's name and phone, so when
+   the script has chosen somebody the empty fields for them go away; a form the server drew with
+   the person chosen has them filled, until the script chooses another. A refused one stays. */
+.staff-form:not(.staff-form--known):has([data-picked]:not([hidden]))
+  .visitor:not(:has([aria-invalid])),
+.staff-form:has([data-picked]:not([hidden])):has([data-live]:not(:empty))
+  .visitor:not(:has([aria-invalid])) {
+  display: none;
+}
+.visitor > * + * {
+  margin-block-start: 20px;
+}
+/* (cr-11-T49; staff.*.html#rec-details) A record's section: its heading, its outlined buttons that
+   open a form in place, and an account's buttons level with the text above them. */
+.rec > h2 {
+  font-size: 1.25rem;
+}
+.more > summary.btn--line {
+  color: var(--action);
+}
+/* A name in the other script starts where the page's own lines start. */
+.rechead h1 .name-wrap {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}
+.rec .entry__act {
+  gap: 8px;
+  margin-inline-start: 0;
+}
+/* On a phone each fact of an account has its own line, for the reason .rechead gives. */
+@media (max-width: 47.99rem) {
+  .rec .entry__head > * {
+    flex-basis: 100%;
+  }
+  .rec .entry__head > .tag {
+    flex-basis: auto;
+  }
+}
+/* Two buttons that share a line in one font and not in the other stand under each other. */
+@media (max-width: 22.4rem) {
+  .rec .entry__act {
+    flex-flow: column nowrap;
+    align-items: start;
+  }
+}
+@media (max-width: 24.99rem) {
+  [dir='ltr'] .rec .entry__act {
+    flex-flow: column nowrap;
+    align-items: start;
+  }
+}
+.rec + .btn-row {
+  margin-block-start: 12px;
+}
+/* (cr-11-T48) A record's form: two fields side by side leave a phone its one row (DS-158). */
+.new-record,
+.rec-edit > .form {
+  max-width: 44rem;
+}
+/* DS-52: the address of the privacy page breaks rather than push the page at 320 px and 200% text. */
+.new-record bdi {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+/* Its legend takes no margin of its own, as the label beside it does (parts.css .pairs). */
+@media (min-width: 40rem) {
+  .pairs > .tel3:nth-child(n + 3) {
+    margin-block-start: 12px;
+  }
+}
+.new-head h1 {
+  font-size: 1.375rem;
+}
+.filters--lookup > .combo {
+  flex: 1 1 100%;
+  max-width: none;
+}
+/* (cr-11-T68) "Archived too" stands before the Search button: under the field with it, and in one
+   row with both from 40rem. */
+.filters--lookup .combo__box {
+  flex-basis: 100%;
+}
+.filters--lookup .combo__row > .choice {
+  flex: 1 1 0;
+  min-height: 48px;
+}
+@media (min-width: 40rem) {
+  .filters--lookup .combo__box {
+    flex: 1 1 14rem;
+    max-width: 28rem;
+  }
+  .filters--lookup .combo__row > .choice {
+    flex: 0 1 auto;
   }
 }
 /* The gallery's board of answers: the box in the page, not over it. */

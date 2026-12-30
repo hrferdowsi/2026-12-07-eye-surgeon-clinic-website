@@ -175,6 +175,8 @@ export interface DeskBooking {
   /** (1.19.0, bug cr-8-functional-p1-01) Today is the booking's Tehran date: the link also
    *  checks in. Otherwise the booking is linked and stays `booked`. */
   arrives: boolean
+  /** (cr-11-T114, BA-144) */
+  fromBooking: NonNullable<StaffNewPatientVM['fromBooking']>
 }
 
 /** The new-record form (StaffNewPatientVM), prefilled from the booking at the desk. */
@@ -190,6 +192,7 @@ export async function newRecordPage(
     portalRenderer(ctx).staffPortal.newPatient({
       chrome: await portalChrome(ctx, sessionOf(ctx), lang),
       booking: desk?.booking ?? null,
+      fromBooking: desk?.fromBooking ?? null,
       ...formLists(ctx),
       form: { token: freshToken(), ...form },
     }),
@@ -250,7 +253,7 @@ export async function newRecord(
   }
   // R61: the similar step, unless the person chose "someone else: create anyway".
   if (!d.anyway) {
-    const similar = await similarTo(ctx.db, fields)
+    const similar = await similarTo(ctx.db, fields, true)
     if (similar.length > 0) {
       return portalPage(
         200,

@@ -1,5 +1,5 @@
 // The built page for patients abroad (design-spec S6, F7; R15, R15a): the text of
-// pages/abroad.md, then the form of choices when the configuration switches it on, beside a panel
+// pages/abroad.md, then the form of choices, or the office number while the form is off in the page's language, beside a panel
 // with the office in short. Phone numbers are in international form in both languages (R15).
 import { paths, type CoreLang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
@@ -9,14 +9,16 @@ import {
   DushanbeCall,
   DushanbePhone,
   DushanbePhoto,
-  formTarget,
   splitAtPhone,
 } from '../components/dushanbe.js'
+import { Closed } from '../components/closed.js'
 import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { Layout } from '../components/layout.js'
 import { BlockEl, InlineText, Prose, type ProseContext } from '../components/prose.js'
 import { PageHead } from '../components/reading.js'
+import { serviceOn } from '../components/service.js'
+import { WhatsAppChip } from '../components/whatsapp.js'
 import { requestPath } from '../components/whom.js'
 import { cityLine, formatPhoneIntl, hoursLine, telHref } from '../format.js'
 import { coreDict, dict, tellsOfDushanbe, type DushanbeLang } from '../i18n/index.js'
@@ -67,7 +69,7 @@ function DushanbeSection({
         .map((b, i) => (
           <BlockEl key={i} b={b} p={p} />
         ))}
-      <DushanbeActions config={ctx.config} lang={lang} to={formTarget(lang, true)} />
+      <DushanbeActions ctx={ctx} lang={lang} samePage />
       {call?.t === 'p' ? (
         <DushanbeCall config={ctx.config} lang={lang}>
           {parts === null ? (
@@ -86,11 +88,34 @@ function DushanbeSection({
   )
 }
 
+/** (cr-11-T148; BA-159, MK-101, DS-190) In place of the form while it is off in this language: the
+ *  heading, the message, the number as people abroad dial it, the hours in Tehran time and, where a
+ *  number is configured, WhatsApp. The heading keeps the form's id, so a kept link still lands. */
+function AbroadClosed({ ctx }: { ctx: ReadingContext }): ReactElement {
+  const { config, lang } = ctx
+  const t = dict(lang).abroadOff
+  return (
+    <section className="closed" aria-labelledby="h-form">
+      <h2 id="h-form" tabIndex={-1}>
+        {t.heading}
+      </h2>
+      <Closed ctx={ctx} service="abroad" sentence={t.text}>
+        {config.links.whatsapp === null ? null : (
+          <p>
+            <WhatsAppChip config={config} lang={lang} />
+          </p>
+        )}
+      </Closed>
+    </section>
+  )
+}
+
 export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | null {
   const { lang, config } = ctx
   const t = dict(lang)
   const page = ctx.content.pages.abroad
   if (page === undefined) return null
+  const form = serviceOn(ctx, 'abroad')
   const prose: ProseContext = { config, lang, international: true }
   const phone = (e164: string) => (
     <a href={telHref(e164)}>
@@ -136,11 +161,13 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
               <a href={paths.office(lang)}>{places(lang).about.officeLink}</a>
             </p>
             {/* (cr-11-T19, R23, DS-105) Persian and English only */}
-            {isCoreLang(lang) && ctx.switches?.call !== 'off' ? <CallFromIran lang={lang} /> : null}
+            {isCoreLang(lang) && serviceOn(ctx, 'call') ? <CallFromIran lang={lang} /> : null}
           </section>
-          {config.abroad.form_on ? (
+          {form ? (
             <AbroadForm ctx={ctx} form={{ token: '', values: {}, errors: [], problem: null }} />
-          ) : null}
+          ) : (
+            <AbroadClosed ctx={ctx} />
+          )}
         </div>
         <aside className="aside stack" aria-label={t.reading.abroadAside}>
           <div className="panel stack">
@@ -172,7 +199,7 @@ export function AbroadPage({ ctx }: { ctx: ReadingContext }): ReactElement | nul
           </div>
         </aside>
       </div>
-      {config.abroad.form_on ? <FormNotices ctx={ctx} /> : null}
+      {form ? <FormNotices ctx={ctx} /> : null}
     </Layout>
   )
 }

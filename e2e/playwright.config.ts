@@ -39,7 +39,8 @@ const cr8Env = {
 // Wrangler's inspector would otherwise take port 9229. Above E2E_PORT: +1 to +6 are the scratch
 // sites (cr4-scratch.ts and the specs beside it), +7 to +20 the private servers (cr7-support.ts),
 // +21 and +22 the portal's Worker and its inspector, so this one is +23.
-const inspectorPort = String(Number(port) + 23)
+// A machine that gives a narrower range of ports can move it with E2E_INSPECTOR_PORT.
+const inspectorPort = process.env.E2E_INSPECTOR_PORT ?? String(Number(port) + 23)
 
 const persist = join(scratch, 'd1')
 const workerServer = {

@@ -610,7 +610,6 @@ test('BA-94: the slip the office prints writes the number and the password as on
   await page.locator('input[name="first"]').fill('Sample')
   await page.locator('input[name="last"]').fill(last)
   await page.locator('input[name="tel"]').fill(mobile())
-  await page.locator('input[name="consent"]').check()
   await page.locator('input[name="login"][value="new"]').check()
   await page.getByRole('button', { name: /^(Create|Save)/ }).click()
   await expect(page.locator('[data-otp]')).toBeVisible()

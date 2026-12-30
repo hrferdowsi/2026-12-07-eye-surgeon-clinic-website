@@ -51,6 +51,19 @@ const TAKE = `UPDATE login SET email = (SELECT nullif(email, '') FROM patient WH
 const loginLine = (ctx: AuditCtx, patient: number, login: number): D1PreparedStatement =>
   audit(ctx, 'patient_edit', { patient, login, fields: ['email'], afterChange: true })
 
+/** (cr-11-T69) True while the booking `?3` can still be linked to `record`: the guard of the link
+ *  statement (db/visits.ts). A write that carries it stands **before** that statement in its batch,
+ *  so it happens exactly when the link does. */
+export const linkableVisit = (record: string, relink = false): string =>
+  `EXISTS (SELECT 1 FROM booking WHERE id = ?3 AND status = 'booked' AND ${
+    // (cr-11-T113) A changed link: still linked to the record ?4, and not seen.
+    relink
+      ? "patient_id = ?4 AND coalesce(visit_state, '') <> 'seen'"
+      : 'patient_id IS NULL AND visit_state IS NULL'
+  })
+   AND EXISTS (SELECT 1 FROM patient WHERE id = ${record} AND archived_at IS NULL
+     AND merged_into IS NULL AND deleted_at IS NULL)`
+
 /** (b) For the batch of a change of the record's email, **straight after** the statement that
  *  wrote the record: it runs only when that one changed its row. */
 export function emailChangedStatements(
@@ -90,19 +103,24 @@ export function settleEmailStatements(
 }
 
 /** (c) `add`, first half: the address goes on a record that has none. The caller puts the meeting
- *  statements (Q13 a) after it. */
+ *  statements (Q13 a) after it. With `visit` (cr-11-T69) it is the record a booking is being linked
+ *  to at check-in: it writes only while that link can still be made. */
 export function addEmailStatements(
   ctx: AuditCtx,
   patient: number,
   email: string,
+  visit: number | null = null,
+  /** (cr-11-T113) The record the visit is linked to now, when the link is being changed. */
+  from: number | null = null,
 ): [D1PreparedStatement, D1PreparedStatement] {
   return [
     ctx.db
       .prepare(
         `UPDATE patient SET email = ?2
-         WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND coalesce(email, '') = ''`,
+         WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND coalesce(email, '') = ''
+         ${visit === null ? '' : `AND ${linkableVisit('?1', from !== null)}`}`,
       )
-      .bind(patient, email),
+      .bind(patient, email, ...(visit === null ? [] : [visit, ...(from === null ? [] : [from])])),
     audit(ctx, 'patient_edit', { patient, fields: ['email'], afterChange: true }),
   ]
 }

@@ -26,9 +26,14 @@ const full: DayVM = {
 }
 const closed: DayVM = { date: '2026-12-16', state: 'closed', slots: [], closedBy: 'doctor' }
 const weeks: WeekVM[] = [{ days: [open, full] }, { days: [closed] }]
-const draw = (lang: Lang) =>
+const draw = (lang: Lang, callOnly = false) =>
   renderToStaticMarkup(
-    createElement(Weeks, { weeks, lang, closedBy: (d) => `closed by ${d.closedBy ?? 'none'}` }),
+    createElement(Weeks, {
+      weeks,
+      lang,
+      closedBy: (d) => `closed by ${d.closedBy ?? 'none'}`,
+      callOnly,
+    }),
   )
 const items = (html: string) =>
   [...html.matchAll(/<li>(<(?:a|span class="wk")[\s\S]*?)<\/li>/g)].map((m) => m[1] ?? '')
@@ -60,7 +65,9 @@ describe('cr-11-T120: the list of weeks', () => {
 
   it('no weeks, no control', () => {
     expect(
-      renderToStaticMarkup(createElement(Weeks, { weeks: [], lang: 'fa', closedBy: () => '' })),
+      renderToStaticMarkup(
+        createElement(Weeks, { weeks: [], lang: 'fa', closedBy: () => '', callOnly: false }),
+      ),
     ).toBe('')
   })
 })

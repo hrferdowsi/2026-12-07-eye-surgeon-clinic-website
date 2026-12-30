@@ -42,6 +42,7 @@ beforeAll(async () => {
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
     outDir,
+    states: false,
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
@@ -184,7 +185,10 @@ describe('cr-11-T25: the confirmation (R22, DS-107, DS-108, DS-165)', () => {
   it('DS-165: the map is the office page’s own, only on the confirmation; the directions link is kept for offline', () => {
     for (const lang of LANGS) {
       const html = page('ticket-details', lang)
-      expect(html.match(/<figure class="map/g)).toHaveLength(1)
+      // One on the page, and one on the sheet that only prints (cr-11-T124).
+      const [shown, sheet] = html.split('<div class="slip slip--visit">')
+      expect(shown?.match(/<figure class="map/g)).toHaveLength(1)
+      expect(sheet?.match(/<figure class="map/g)).toHaveLength(1)
       expect(html).toContain(`href="${paths.office(lang)}" data-keep=""`)
       expect(page('check-result', lang)).not.toContain('<figure class="map')
       expect(page('ticket-cancelled', lang)).not.toContain('<figure class="map')

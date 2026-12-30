@@ -9,15 +9,21 @@
 import { nameValues } from './person-values.js'
 import { instantAt } from '@clinic/backend/pure'
 import {
+  cleanText,
+  lengthOf,
+  LIMITS,
   nameKey,
+  normaliseEmail,
   one,
   parseId,
   patientSearchForm,
   portalPaths,
   tehranDate,
   type CoreLang,
+  type FormBody,
   type FormValues,
   type PatientRowVM,
+  type StaffLinkVM,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import {
@@ -27,6 +33,9 @@ import {
   linkAndArriveStatement,
   linkOnlyStatement,
   moveStatement,
+  relinkStatement,
+  reopenFollowUpStatement,
+  unlinkVisitStatement,
   referralFromBookingStatement,
   consentFromBookingStatement,
   patientById,
@@ -45,7 +54,9 @@ import {
   stateProblem,
   type PortalBookingRow,
 } from '../diary/index.js'
-import { rowVM, searchRowVM } from '../records/index.js'
+import { addEmailStatements, ownLoginIds } from '../records/email.js'
+import { rowVM, withEmail } from '../records/index.js'
+import { selfLinkEmailStatements } from '../records/links.js'
 import { newRecord, newRecordPage } from './patients.js'
 import {
   forbiddenIn,
@@ -91,20 +102,42 @@ async function rowOf(ctx: Ctx, lang: CoreLang, b: BookingRow): Promise<PortalBoo
 }
 
 /** R70: the same phone first, then the loose name, then the typed number hint. */
-async function likelyFor(ctx: Ctx, b: BookingRow): Promise<PatientRowVM[]> {
+async function likelyFor(ctx: Ctx, b: BookingRow): Promise<StaffLinkVM['likely']> {
   const rows = await likelyPatients(ctx.db, {
     phone: b.phone,
     nameKey: nameKey(b.name),
     hint: b.patient_number_hint,
   })
-  return rows.map((p) => {
+  const found = rows.map((p) => {
     const matched: PatientRowVM['matched'] = []
     if (p.m_tel === 1) matched.push('tel')
     if (p.m_name === 1) matched.push('name')
     if (p.m_hint === 1) matched.push('number_hint')
-    return rowVM(p, matched)
+    return { ...withEmail(rowVM(p, matched), p), same: sameOf(matched) }
   })
+  // Q23: `likely` when exactly one record agrees on two of the three.
+  const strong = found.filter((r) => r.same.length >= 2)
+  return found.map((r) => ({
+    ...r,
+    kind: strong.length === 1 && r === strong[0] ? 'likely' : 'possible',
+  }))
 }
+
+const SAME = { number_hint: 'number', tel: 'phone', name: 'name' } as const
+
+/** What of the booking's number, phone and name the record agrees with, in that order. */
+const sameOf = (matched: PatientRowVM['matched']): ('number' | 'phone' | 'name')[] =>
+  (['number_hint', 'tel', 'name'] as const).filter((m) => matched.includes(m)).map((m) => SAME[m])
+
+/** (cr-11-T69, R105, Q13) The address a link gives a record that has none: the one typed on the
+ *  desk's new-record form, sent by its similar-patient page, else the booking's. */
+function linkEmail(body: FormBody, b: BookingRow): string | null {
+  const typed = cleanText(one(body, 'email'))
+  const valid = lengthOf(typed) > LIMITS.emailMax ? null : normaliseEmail(typed)
+  return valid ?? normaliseEmail(b.email ?? '')
+}
+
+type LinkProblem = NonNullable<StaffLinkVM['form']['problem']> | 'seen'
 
 async function linkPage(
   ctx: Ctx,
@@ -114,25 +147,41 @@ async function linkPage(
   extra: {
     results?: PatientRowVM[] | null
     values?: FormValues
-    problem?: 'already_linked' | 'not_booked' | 'search_limited' | null
+    problem?: LinkProblem | null
   } = {},
 ): Promise<Response> {
-  const [chrome, booking, likely] = await Promise.all([
+  const [chrome, booking, likely, current] = await Promise.all([
     portalChrome(ctx, sessionOf(ctx), lang),
     rowOf(ctx, lang, b),
     likelyFor(ctx, b),
+    b.patient_id === null ? Promise.resolve(null) : patientById(ctx.db, b.patient_id),
   ])
+  // (cr-11-T113, Q23) The record linked now is shown first and is in neither list.
+  const other = (r: PatientRowVM) => r.id !== current?.id
   return portalPage(
     status,
     portalRenderer(ctx).staffPortal.link({
       chrome,
       booking,
-      likely,
-      results: extra.results ?? null,
-      arrives: arrivesOnLink(ctx, b),
-      form: { token: '', values: extra.values ?? {}, errors: [], problem: extra.problem ?? null },
+      likely: likely.filter(other),
+      results: extra.results?.filter(other) ?? null,
+      current: current === null ? null : withEmail(rowVM(current), current),
+      arrives: current === null && arrivesOnLink(ctx, b),
+      form: {
+        token: '',
+        values: extra.values ?? {},
+        errors: [],
+        // The contract's 409 problem `seen` is not in StaffLinkVM's type yet (change request).
+        problem: extra.problem ?? null,
+      },
     }),
   )
+}
+
+/** Why a link, a change or a removal was refused, from the booking as it is now. */
+function refusal(now: BookingRow): 'not_booked' | 'seen' | null {
+  if (now.status !== 'booked') return 'not_booked'
+  return now.visit_state === 'seen' ? 'seen' : null
 }
 
 /** The new-record form at the desk: the booking's split name (else split at the last space), the booking's phone (R70),
@@ -145,6 +194,10 @@ function prefill(b: BookingRow): FormValues {
     first_en: person.first_en,
     last_en: person.last_en,
     tel: b.phone,
+    // (cr-11-T69, R105) The booking's email, when it has one.
+    ...(b.email === null || b.email === '' ? {} : { email: b.email }),
+    // (cr-11-T114, BA-144) The language the patient booked in.
+    lang: b.lang,
     // (1.19.0, bug cr-8-audience-1-p1-1, design F14) "make a new account" is chosen.
     login: 'new',
   }
@@ -195,7 +248,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
     link,
     async ({ ctx, params }) => {
       const b = await bookingOf(ctx, params.id)
-      return b === null ? notFoundIn(ctx, lang) : linkPage(ctx, lang, b, 200)
+      if (b === null) return notFoundIn(ctx, lang)
+      // (cr-11-T113, Q23) A visit that is seen or cancelled: to its day.
+      if (refusal(b) !== null) return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
+      return linkPage(ctx, lang, b, 200)
     },
     'visits.check_in',
   )
@@ -216,7 +272,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
         }
         const lookup = lookupOf(form.data.query)
         const results =
-          lookup === null ? [] : (await searchPatients(ctx.db, lookup, false, 50)).map(searchRowVM)
+          lookup === null
+            ? []
+            : (await searchPatients(ctx.db, lookup, false, 50)).map((row) =>
+                // (cr-11-T113, Q23) Whole phone and email: staff decide whose file it is.
+                withEmail(rowVM(row), row),
+              )
         return linkPage(ctx, lang, b, 200, { results, values })
       }
       const patientId = parseId(patientText)
@@ -225,33 +286,122 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!(p?.archived_at === null && p.merged_into === null)) {
         return notFoundIn(ctx, lang)
       }
-      const arrives = arrivesOnLink(ctx, b)
-      const [changed] = await ctx.db.batch([
-        arrives
-          ? linkAndArriveStatement(ctx.db, b.id, p.id, ctx.now)
-          : linkOnlyStatement(ctx.db, b.id, p.id),
-        audit(ctx, 'visit_link', { patient: p.id, afterChange: true }),
+      // (cr-11-T113, Q23) `replace`: the record linked now; `only=link`: never check in.
+      const replaceText = one(body, 'replace')
+      const from = replaceText === '' ? null : (parseId(replaceText) ?? 0)
+      const refused = async () => {
+        const now = (await bookingById(ctx.db, b.id)) ?? b
+        return linkPage(ctx, lang, now, 409, { problem: refusal(now) ?? 'already_linked' })
+      }
+      if (from !== null && from !== b.patient_id) return refused()
+      // The record already linked: nothing changes.
+      if (from !== null && from === p.id && refusal(b) === null) {
+        return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
+      }
+      const arrives = from === null && one(body, 'only') !== 'link' && arrivesOnLink(ctx, b)
+      const email = linkEmail(body, b)
+      const own = await ownLoginIds(ctx.db, [p.id])
+      // (cr-11-T69, R105) Before the link, each under the link's own condition: an empty record
+      // takes the email, then the record and its own login meet (Q13 a).
+      const emails = [
+        ...(email === null ? [] : addEmailStatements(ctx, p.id, email, b.id, from)),
+        ...own.flatMap((login) => selfLinkEmailStatements(ctx, login, p.id, b.id, from)),
+      ]
+      const link =
+        from !== null
+          ? [
+              relinkStatement(ctx.db, b.id, from, p.id),
+              // One line on each record, the second written only if the first was.
+              audit(ctx, 'booking_relink', { patient: p.id, afterChange: true }),
+              audit(ctx, 'booking_relink', { patient: from, afterChange: true }),
+              reopenFollowUpStatement(ctx.db, b.id, from),
+            ]
+          : [
+              arrives
+                ? linkAndArriveStatement(ctx.db, b.id, p.id, ctx.now)
+                : linkOnlyStatement(ctx.db, b.id, p.id),
+              audit(ctx, 'visit_link', { patient: p.id, afterChange: true }),
+            ]
+      const results = await ctx.db.batch([
+        ...emails,
+        ...link,
         // (cr-8-T29-regression-4, R92) The record keeps the booking's referral when it has none.
         referralFromBookingStatement(ctx.db, b.id, p.id),
         consentFromBookingStatement(ctx.db, b.id, p.id),
       ])
-      if (changed?.meta.changes !== 1) {
-        const now = (await bookingById(ctx.db, b.id)) ?? b
-        const problem = now.status !== 'booked' ? 'not_booked' : 'already_linked'
-        return linkPage(ctx, lang, now, 409, { problem })
-      }
-      await noticeFor(ctx, arrives ? 'checked_in' : 'linked').run()
+      if (results[emails.length]?.meta.changes !== 1) return refused()
+      const notice = from !== null ? 'visit_relinked' : arrives ? 'checked_in' : 'linked'
+      await noticeFor(ctx, notice).run()
       return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
     },
     'visits.check_in',
   )
   onlyMethods(routes, link, true)
 
+  // (cr-11-T113, Q23, BA-143) The question before removing a link, and the removal.
+  const unlink = pattern(portalPaths.staff.unlink)
+  routes.get(
+    unlink,
+    async ({ ctx, params }) => {
+      const b = await bookingOf(ctx, params.id)
+      if (b === null) return notFoundIn(ctx, lang)
+      const p =
+        b.patient_id === null || refusal(b) !== null
+          ? null
+          : await patientById(ctx.db, b.patient_id)
+      if (p === null) return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
+      const [chrome, booking] = await Promise.all([
+        portalChrome(ctx, sessionOf(ctx), lang),
+        rowOf(ctx, lang, b),
+      ])
+      const patient = {
+        id: p.id,
+        number: p.number,
+        first: p.first_name,
+        last: p.last_name,
+        firstEn: p.first_name_en,
+        lastEn: p.last_name_en,
+      }
+      return portalPage(200, ctx.renderer.staff.unlink({ chrome, booking, patient }))
+    },
+    'visits.check_in',
+  )
+  routes.post(
+    unlink,
+    async ({ ctx, params, body }) => {
+      const b = await bookingOf(ctx, params.id)
+      if (b === null) return notFoundIn(ctx, lang)
+      const from = parseId(one(body, 'patient'))
+      if (from === null) return dayPage(ctx, lang, dayOfBooking(b), null, 422)
+      const [changed] = await ctx.db.batch([
+        unlinkVisitStatement(ctx.db, b.id, from),
+        audit(ctx, 'booking_unlink', { patient: from, afterChange: true }),
+        reopenFollowUpStatement(ctx.db, b.id, from),
+      ])
+      if (changed?.meta.changes !== 1) {
+        const now = (await bookingById(ctx.db, b.id)) ?? b
+        // The contract's 409 problem `seen` is not in StaffDayVM's type yet (change request).
+        const problem = (refusal(now) ?? 'not_linked') as 'not_linked'
+        return dayPage(ctx, lang, dayOfBooking(b), null, 409, { problem })
+      }
+      await noticeFor(ctx, 'visit_unlinked').run()
+      return seeOther(backOf(lang, body, b))
+    },
+    'visits.check_in',
+  )
+  onlyMethods(routes, unlink, true)
+
   // R70, BA-63: a new record from the booking, with the similar step and the login choice.
   const desk = pattern(portalPaths.staff.newPatientAtDesk)
   const deskBooking = async (ctx: Ctx, b: BookingRow) => ({
     booking: await rowOf(ctx, lang, b),
     arrives: arrivesOnLink(ctx, b),
+    // (cr-11-T114, BA-144) Shown on the form and never saved: the child's age beside the empty
+    // birth date, and the patient number that was typed.
+    fromBooking: {
+      age: b.age,
+      numberHint: b.patient_number_hint ?? null,
+    },
   })
   routes.get(
     desk,

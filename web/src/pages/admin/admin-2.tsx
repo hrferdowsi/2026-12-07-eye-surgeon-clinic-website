@@ -6,6 +6,7 @@
 // works without script; filters go by POST, so nothing typed reaches the address. A refused form
 // comes back with its summary, which takes focus; a 409 problem is said once above the form.
 import {
+  SWITCH_ROWS,
   portalPaths,
   tehranDate,
   type CHANGEABLE_FIELDS,
@@ -20,10 +21,13 @@ import {
   type EmailProblem,
   type FieldError,
   type FormValues,
+  type Lang,
   type PersonRef,
   type RecordDetailsVM,
   type StaffAdminRequestsVM,
   type StaffRecordVM,
+  type StaffRef,
+  type Weekday,
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
@@ -1214,6 +1218,54 @@ export function RecordArchived({
 
 // ---------- History (R88, BA-79) ----------
 
+/** (contract Q20) A line of the list of online services, `booking.public:ar=0`, `tg=0`, as its
+ *  sentence; null when the row or a language is not one of the list's. */
+function switchWords(w: Admin2Dict, fields: readonly string[]): string | null {
+  const t = w.audit.switches
+  const [key = '', ...rest] = fields.join(',').split(':')
+  const row = SWITCH_ROWS.find((r) => r.key === key)
+  if (row === undefined) return null
+  const states = rest.join(':').split(',')
+  const langs = (state: '0' | '1') => row.langs.filter((l) => states.includes(`${l}=${state}`))
+  const [off, on] = [langs('0'), langs('1')]
+  if (off.length + on.length === 0 || off.length + on.length !== states.length) return null
+  const names = (list: readonly Lang[]) => {
+    const all = list.map((l) => t.languages[l])
+    return [all.slice(0, -1).join(w.sep), ...all.slice(-1)].filter((x) => x !== '').join(t.and)
+  }
+  const where = `${t.services[row.feature]} ${t.where[row.place]}`
+  if (off.length > 0 && on.length > 0) return t.both(where, names(off), names(on))
+  const changed = off.length > 0 ? off : on
+  const said = `${where} ${changed.length === row.langs.length ? t.inAll : t.inLanguages(names(changed))}`
+  return off.length > 0 ? t.off(said) : t.on(said)
+}
+
+/** (cr-11-T157; contract Q21, 1.27.6) A calendar line's day, days, hours or calendar in words, or
+ *  null when `x` is a field's name. The page names its doctors (1.27.7); before that, and for a
+ *  calendar that is gone, doctor 1 is the configuration's and another is a number. */
+function calendarWords(
+  s: StaffView,
+  w: Admin2Dict,
+  x: string,
+  doctors: readonly StaffRef[],
+): string | null {
+  const a = w.audit
+  if (x === 'office') return a.office
+  const [key = '', value = ''] = x.split('=')
+  if (value === '') return null
+  const [from = '', to = ''] = value.split('-')
+  const hours = () => s.t.visit.hoursTo(s.digits(from), s.digits(to))
+  if (key === 'day') return s.dayWithYear(value)
+  if (key === 'hours') return hours()
+  if (key === 'doctor') {
+    const name = doctors.find((d) => String(d.id) === value)?.name ?? ''
+    if (name !== '') return name
+    return value === '1' ? s.config.doctor.name[s.lang] : a.doctorNo(s.digits(value))
+  }
+  if (key === 'slot_minutes') return a.each(s.t.visit.minutes(s.digits(value)))
+  return key in s.t.weekdays ? a.dayHours(s.t.weekdays[key as Weekday], hours()) : null
+}
+
 /** R88, BA-79: every line newest first, filtered by POST, 50 a page; nothing changes a line. */
 export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
   const s = useStaff()
@@ -1247,7 +1299,28 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
       return ad.requestStatus[x as AdminRequestStatus]
     if (i === 0 && action === 'admin_request_raise' && x in ad.kinds)
       return ad.kinds[x as AdminRequestKind]
-    return fieldName(s, w, x)
+    return calendarWords(s, w, x, vm.doctors ?? []) ?? fieldName(s, w, x)
+  }
+  /** A line that is a sentence of its own, without a list of fields. */
+  const said = (r: AdminAuditVM['rows'][number]): string | null =>
+    r.action === 'switches' ? switchWords(w, r.fields) : null
+  /** The fields of a line in words. A first and a last day are one part; the bare names `hours`
+   *  and `slot_minutes` are left out where their values stand beside them (Q21). */
+  const fieldWords = (r: AdminAuditVM['rows'][number]): string => {
+    const valueOf = (key: string) =>
+      r.fields.find((x) => x.startsWith(`${key}=`))?.slice(key.length + 1)
+    const [from, to] = [valueOf('from'), valueOf('to')]
+    const told = r.fields.some((x) => x.includes('='))
+    return r.fields
+      .filter((x) => !(told && (x === 'hours' || x === 'slot_minutes')))
+      .flatMap((x, i) => {
+        if (from !== undefined && to !== undefined) {
+          if (x.startsWith('to=')) return []
+          if (x.startsWith('from=')) return [a.days(s.dayWithYear(from), s.dayWithYear(to))]
+        }
+        return [auditValue(r.action, i, x)]
+      })
+      .join(w.sep)
   }
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
@@ -1330,18 +1403,15 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
                     <bdi>{who(r)}</bdi>
                   </td>
                   <td>
-                    {a.actions[r.action] ?? r.action}
+                    {said(r) ?? a.actions[r.action] ?? r.action}
                     {r.targetLogin === null ? null : (
                       <>
                         {' '}
                         <bdi dir="ltr">{r.targetLogin}</bdi>
                       </>
                     )}
-                    {r.fields.length === 0 ? null : (
-                      <>
-                        {' '}
-                        {a.fields(r.fields.map((x, i) => auditValue(r.action, i, x)).join(w.sep))}
-                      </>
+                    {r.fields.length === 0 || said(r) !== null ? null : (
+                      <> {a.fields(fieldWords(r))}</>
                     )}
                     {r.reason == null || r.reason === '' ? null : (
                       <>
