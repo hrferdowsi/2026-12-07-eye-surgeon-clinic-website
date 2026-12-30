@@ -12,10 +12,11 @@
 // 10 ms p95 (standards, portal pages); for them the D1 rows read, the Brotli size of the answer and
 // the wall time on this machine are printed too.
 // Target: p95 under 5 ms for public routes. Usage: `npm run build` once, then
-// `npm run bench:worker -w backend` (the script compiles the Worker to backend/worker/dist first).
+// `npm run bench:worker -w backend` (the script compiles the Worker to backend/worker/dist first, and
+// runs this with NODE_ENV=production, so that React is the build the Worker is deployed with).
 import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { loadavg, tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { brotliCompressSync, constants } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
@@ -108,20 +109,30 @@ const counted = async (call) => {
   for (const r of [result].flat()) rowsRead += r.meta?.rows_read ?? 0
   return result
 }
-const wrap = (stmt) => ({
-  bind: (...v) => wrap(stmt.bind(...v)),
-  // `first` answers without the count of rows read, so it is made from `all`.
-  first: async (column) => {
-    const row = (await counted(() => stmt.all())).results[0] ?? null
-    return column === undefined || row === null ? row : row[column]
-  },
-  all: () => counted(() => stmt.all()),
-  run: () => counted(() => stmt.run()),
-  inner: stmt,
-})
+/** A statement is prepared on the proxy only when it is run, inside the timed span: there each
+ *  `prepare` and `bind` is a round trip to the other process, which is not the Worker's CPU. */
+const real = ({ sql, args }) => {
+  const statement = raw.prepare(sql)
+  return args === undefined ? statement : statement.bind(...args)
+}
+const wrap = (sql, args) => {
+  const me = { sql, args }
+  const all = () => counted(() => real(me).all())
+  return {
+    ...me,
+    bind: (...v) => wrap(sql, v),
+    // `first` answers without the count of rows read, so it is made from `all`.
+    first: async (column) => {
+      const row = (await all()).results[0] ?? null
+      return column === undefined || row === null ? row : row[column]
+    },
+    all,
+    run: () => counted(() => real(me).run()),
+  }
+}
 const db = {
-  prepare: (sql) => wrap(raw.prepare(sql)),
-  batch: (list) => counted(() => raw.batch(list.map((s) => s.inner))),
+  prepare: (sql) => wrap(sql),
+  batch: (list) => counted(() => raw.batch(list.map(real))),
 }
 for (const file of readdirSync(MIGRATIONS)
   .filter((f) => f.endsWith('.sql'))
@@ -292,6 +303,19 @@ async function staffDiary() {
   return { cookie: `session=${token}`, day, pass }
 }
 
+/** The sign-up routes draw patient numbers at random, and the seeds below take fixed blocks from
+ *  3900000 to 5009999: a drawn number inside them would break a seed. Moved out, before the first
+ *  seed, to 7900000 and up. */
+async function moveDrawnNumbers() {
+  const moved = (column) => `UPDATE ${column[0]} SET ${column[1]} =
+    CAST(CAST(${column[1]} AS INTEGER) + 4000000 AS TEXT)
+    WHERE length(${column[1]}) = 7 AND ${column[1]} BETWEEN '3900000' AND '5009999'`
+  await db.batch([
+    db.prepare(moved(['login', 'sign_in'])),
+    db.prepare(moved(['issued_number', 'number'])),
+  ])
+}
+
 /** (cr-8-sit4-performance-1) The staff diary's admin, 3 000 patient logins, and a live R55 pause:
  *  one for a made-up name and one for a login's email, with its lock row (db/staff.ts). Before the
  *  fix, any live pause row made the users page hash every login's sign-in forms. */
@@ -301,6 +325,7 @@ async function usersWithPause() {
   const made = await db
     .prepare("SELECT count(*) AS n FROM login WHERE email LIKE 'many%@example.com'")
     .first()
+  if (made.n === 0) await moveDrawnNumbers()
   for (let start = 0; made.n === 0 && start < 3000; start += 100) {
     await db.batch(
       Array.from({ length: 100 }, (_, i) =>
@@ -957,6 +982,8 @@ for (const route of routes.filter((r) => r.name.includes(only))) {
     limit: route.limit,
     maxWall: route.maxWall,
     maxBytes: route.maxBytes,
+    // This machine's load average over the last minute, as the route's runs ended.
+    load: loadavg()[0],
   })
 }
 
@@ -968,19 +995,19 @@ process.stdout.write(
   `Worker CPU per request, ms (${String(RUNS)} runs after ${String(WARM)} warm-up; Node ${process.version})\n`,
 )
 process.stdout.write(
-  `${pad('route', 52)}${pad('median', 9)}${pad('p95', 9)}${pad('p95 total', 11)}${pad('D1 proxy', 10)}\n`,
+  `${pad('route', 52)}${pad('median', 9)}${pad('p95', 9)}${pad('p95 total', 11)}${pad('D1 proxy', 10)}load\n`,
 )
 for (const r of results) {
   const limit = r.limit ?? TARGET_MS
   const over = r.p95 > limit ? `  OVER ${String(limit)} ms by ${(r.p95 - limit).toFixed(2)}` : ''
   process.stdout.write(
     `${pad(r.route, 52)}${pad(r.median.toFixed(2), 9)}${pad(r.p95.toFixed(2), 9)}` +
-      `${pad(r.total.toFixed(2), 11)}${pad(r.proxy.toFixed(2), 10)}${over}\n`,
+      `${pad(r.total.toFixed(2), 11)}${pad(r.proxy.toFixed(2), 10)}${pad(r.load.toFixed(1), 6)}${over}\n`,
   )
 }
 process.stdout.write(
   'median and p95: the Worker (total less the local D1 proxy); p95 total: everything measured; ' +
-    'D1 proxy: median CPU of the local proxy per request.\n',
+    'D1 proxy: median CPU of the local proxy per request; load: the load average as the route ended.\n',
 )
 const added = results.filter((r) => r.limit !== undefined)
 if (added.length > 0) {
