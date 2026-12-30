@@ -258,7 +258,14 @@
   color: var(--ink);
   font-weight: 600;
 }
-.to-times:not(:focus) {
+.to-times:not(:focus),
+.to-times:not(:focus) * {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
   clip-path: inset(50%);
 }
 .week-block[hidden] ~ .week-block .to-times,

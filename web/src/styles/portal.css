@@ -2024,7 +2024,7 @@ details[open] > .vfold .vfold__do {
 }
 /* (bug cr-11-sit4-mobile-3; BA-146, DS-52) The office's number in a sentence stays on one line at 320 px
    and 200% text: the sentence has the row's width and, only when the text is enlarged, its icon goes
-   above it, the box takes half the gutter and the digits their own widths (base.css, cr-11-T7). */
+   above it, the box takes half the gutter and the digits stand closer, all of one width (cr-11-T7). */
 .notice.callus {
   flex-wrap: wrap;
   padding-inline: clamp(8px, 100vw - 18rem, 16px);
@@ -2038,7 +2038,7 @@ details[open] > .vfold .vfold__do {
 }
 .portal-main .callus a > bdi {
   white-space: nowrap;
-  font-variant-numeric: proportional-nums;
+  letter-spacing: clamp(-0.03em, 100vw - 18rem, 0px);
 }
 .row > .callus {
   grid-column: 1 / -1;
