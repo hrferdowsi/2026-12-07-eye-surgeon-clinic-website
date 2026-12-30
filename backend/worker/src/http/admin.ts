@@ -152,6 +152,7 @@ export async function requestVMs(
         event: e.action === 'done' || e.action === 'declined' ? e.action : 'raised',
       })),
     can: { decide: r.status === 'open' && canDecide(r) },
+    erase: r.erase === 1,
   }))
 }
 

@@ -54,11 +54,12 @@ const checkedIn = (b: BookingRow): boolean =>
   (b.visit_state === 'arrived' || b.visit_state === 'in_exam' || b.visit_state === 'seen')
 
 /** The visits section (VisitWithMoneyVM): the record's bookings, newest first, at most 50, with
- *  payment and fee and who wrote them. Five reads, whatever the number of visits. */
-async function visitsBody(
+ *  payment and fee and who wrote them. Five reads, whatever the number of visits. The sealed
+ *  record's page reads it too (cr-11-T45). */
+export async function visitsBody(
   ctx: Ctx,
   lang: CoreLang,
-  p: PatientRow,
+  p: Pick<PatientRow, 'id'>,
   form: { values: FormValues; errors: FieldError[]; problem?: 'not_checked_in' } = {
     values: {},
     errors: [],

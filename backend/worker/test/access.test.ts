@@ -140,9 +140,12 @@ interface Case {
   area?: 'portal'
   /** (cr-11-T108) Someone else's: a role whose policy is `own` is refused (BA-147). */
   foreign?: boolean
+  /** (cr-11-T45) The configuration's switch is off, so the admin is refused too. */
+  switchedOff?: boolean
 }
 
 const may = (role: Role, c: Case): boolean => {
+  if (c.switchedOff === true) return false
   const policy = policyOf(role, c.action)
   return policy !== 'no' && !(c.foreign === true && policy === 'own')
 }
@@ -672,6 +675,38 @@ const CASES: Case[] = [
     method: 'GET',
     setup: async (t) => `/en/staff/bookings/${String(await booking(t))}/cancel/`,
   },
+  // (cr-11-T45, R103) The patient asks; only the admin deletes and reads sealed records.
+  {
+    action: 'portal.erase_request',
+    method: 'POST',
+    setup: async (t) => {
+      await ownRecord(t)
+      return '/portal/erase/'
+    },
+    body: { sure: 'yes' },
+  },
+  {
+    action: 'admin.erase',
+    method: 'GET',
+    setup: async (t) => `/staff/admin/patients/${String(await record(t))}/erase/`,
+  },
+  {
+    action: 'admin.erase',
+    method: 'POST',
+    // No condition met: the admin gets 422, and every other role 403.
+    setup: async (t) => `/staff/admin/patients/${String(await record(t))}/erase/`,
+    body: {},
+  },
+  { action: 'admin.erase', method: 'GET', setup: () => Promise.resolve('/staff/admin/sealed/') },
+  { action: 'admin.erase', method: 'GET', setup: () => Promise.resolve('/staff/admin/sealed/1/') },
+  {
+    action: 'admin.erase',
+    method: 'POST',
+    // 403 also for the admin here: the switch is off. So the row is the refusal of the others.
+    setup: async (t) => `/staff/admin/sealed/${String(await record(t))}/`,
+    body: {},
+    switchedOff: true,
+  },
 ]
 
 /** P8: the area an action's routes are in. */
@@ -774,7 +809,9 @@ describe('cr-8-T16: the permission table again, as an admin acting as each role 
       // The acted-as role's outcome, except what P13 refuses while acting: the own password and
       // every /staff/admin/ path (403, GET included).
       const area = areaOfCase(c)
-      const refusedWhileActing = c.action === 'own.password' || area === 'admin'
+      // (cr-11-T45, Q10) Asking for a deletion too.
+      const refusedWhileActing =
+        c.action === 'own.password' || c.action === 'portal.erase_request' || area === 'admin'
       const allowed = !refusedWhileActing && may(role, c) && inArea(role, area)
       it(`R58: ${c.action} acting as ${role} (${c.method}, ${allowed ? 'allowed' : 'refused'})`, async () => {
         await check(await actingAs(role), c, role, allowed, area === 'admin' ? 403 : 'home')

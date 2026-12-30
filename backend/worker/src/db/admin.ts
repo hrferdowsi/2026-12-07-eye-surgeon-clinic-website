@@ -17,6 +17,8 @@ export interface AdminRequestRow {
   proposed: string
   reply: string
   created_at: number
+  /** 1: the patient asked for their information to be deleted (R103). */
+  erase: 0 | 1
 }
 
 /** The open requests to the admin, oldest first, at most 50 (P15). */
@@ -24,7 +26,7 @@ export function openAdminRequests(db: D1Database): Promise<AdminRequestRow[]> {
   return all<AdminRequestRow>(
     db,
     `SELECT id, kind, status, raised_by, acting_admin, patient_id, other_patient_id, reason,
-       proposed, reply, created_at
+       proposed, reply, created_at, erase
      FROM admin_request WHERE status = 'open' ORDER BY created_at, id LIMIT 50`,
   )
 }

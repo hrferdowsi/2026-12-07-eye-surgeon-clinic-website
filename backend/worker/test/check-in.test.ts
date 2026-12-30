@@ -8,6 +8,7 @@ import type {
   BookingRowVM,
   StaffDayVM,
   StaffLinkVM,
+  StaffNewPatientVM,
 } from '@clinic/shared/core'
 import { NAMES } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
@@ -969,5 +970,247 @@ describe('cr-11-T69: a typed email is kept when the patient already exists (R105
       expect(vm(t.s.calls, 'staffPortal.record').body).toMatchObject({ form: { problem } })
     }
     expect((await emails(t)).record).toBe(TYPED)
+  })
+})
+
+describe('cr-11-T113: link without checking in, change a link, remove it (Q23, BA-143)', () => {
+  const TODAY = '2026-12-12T16:00'
+  const A_TEL = '+989120000077'
+
+  async function two(t: TestWorker): Promise<{ a: number; b: number }> {
+    const a = await insertPatient(t.db, {
+      number: '1033000',
+      first: 'سارا',
+      last: 'نمونه',
+      key: 'سارانمونه',
+    })
+    const b = await insertPatient(t.db, {
+      number: '1033018',
+      first: 'مینا',
+      last: 'نمونه',
+      key: 'میناونمونه',
+    })
+    await t.db
+      .prepare("UPDATE patient SET mobile = ?1, email = 'a.sample@example.com' WHERE id = ?2")
+      .bind(A_TEL, a)
+      .run()
+    return { a, b }
+  }
+  const path = (id: number, what = 'link') => `/staff/bookings/${String(id)}/${what}/`
+  const visit = (t: TestWorker, id: number) =>
+    row(
+      t.db,
+      `SELECT patient_id, visit_state, arrived_at, in_exam_at FROM booking WHERE id = ${String(id)}`,
+    )
+  const lines = async (t: TestWorker, action: string) =>
+    (await rows(t.db, `SELECT id FROM audit WHERE action = '${action}'`)).length
+  const followUp = async (t: TestWorker, patient: number, bookingId: number) => {
+    await t.db
+      .prepare(
+        `INSERT INTO follow_up (patient_id, kind, due_on, created_at, created_by, booking_id)
+         VALUES (?1, 'requested', '2026-12-20', 0, (SELECT min(id) FROM login), ?2)`,
+      )
+      .bind(patient, bookingId)
+      .run()
+  }
+
+  it('BA-143: only=link on the day does not check in; the link changes from A to B once; both histories have a line', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const { a, b } = await two(s)
+    const id = await booking(s, TODAY)
+    const linked = await s.post(path(id), { patient: String(a), only: 'link' })
+    expect(linked.statusCode).toBe(303)
+    expect(await visit(s, id)).toMatchObject({ patient_id: a, visit_state: null, arrived_at: null })
+    await followUp(s, a, id)
+
+    const changed = await s.post(path(id), { patient: String(b), replace: String(a) })
+    expect(changed.statusCode).toBe(303)
+    expect(await visit(s, id)).toMatchObject({ patient_id: b, visit_state: null, arrived_at: null })
+    expect(await row(s.db, 'SELECT booking_id FROM follow_up')).toEqual({ booking_id: null })
+    expect(
+      await rows(s.db, "SELECT patient_id FROM audit WHERE action = 'booking_relink' ORDER BY id"),
+    ).toEqual([{ patient_id: b }, { patient_id: a }])
+    await s.get('/staff/day/2026-12-12/')
+    const day = staffVm(s.calls, 'staff.day')
+    expect((day.chrome as unknown as { notice: string }).notice).toBe('visit_relinked')
+
+    // The second person acted on the page that still showed A: nothing changes.
+    const stale = await s.post(path(id), { patient: String(a), replace: String(a) })
+    expect(stale.statusCode).toBe(409)
+    expect((last(s.calls, 'staffPortal.link') as StaffLinkVM).form.problem).toBe('already_linked')
+    expect(await visit(s, id)).toMatchObject({ patient_id: b })
+    expect(await lines(s, 'booking_relink')).toBe(2)
+  })
+
+  it('two changes sent at once change it once', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const { a, b } = await two(s)
+    const c = await insertPatient(s.db, {
+      number: '1033026',
+      first: 'لیلا',
+      last: 'نمونه',
+      key: 'لیلانمونه',
+    })
+    const id = await booking(s, TODAY, { patient_id: a })
+    const answers = await Promise.all(
+      [b, c].map((to) => s.post(path(id), { patient: String(to), replace: String(a) })),
+    )
+    expect(answers.map((r) => r.statusCode).sort()).toEqual([303, 409])
+    expect(await lines(s, 'booking_relink')).toBe(2)
+  })
+
+  it('the page of a linked visit has `current`, in neither list; phone and email are whole there and not on the visits list', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const { a, b } = await two(s)
+    const id = await booking(s, TODAY, { patient_id: b })
+
+    expect((await s.get(path(id))).statusCode).toBe(200)
+    let page = last(s.calls, 'staffPortal.link') as StaffLinkVM
+    // Nothing of B matches the booking, and it is still given.
+    expect(page.current).toMatchObject({ id: b, email: '' })
+    expect(page.arrives).toBe(false)
+
+    await s.post(path(id), { q: A_TEL })
+    page = last(s.calls, 'staffPortal.link') as StaffLinkVM
+    expect(page.results).toEqual([
+      expect.objectContaining({ id: a, tel: A_TEL, email: 'a.sample@example.com' }),
+    ])
+    await s.post(path(id), { patient: String(a), replace: String(b) })
+    await s.get(path(id))
+    page = last(s.calls, 'staffPortal.link') as StaffLinkVM
+    expect(page.current).toMatchObject({ id: a, tel: A_TEL, email: 'a.sample@example.com' })
+    expect(page.likely.map((r) => r.id)).not.toContain(a)
+
+    // The likely record of an unlinked visit on the list carries neither.
+    await booking(s, '2026-12-12T16:30', { name: 'سارا نمونه' })
+    await s.get('/staff/day/2026-12-12/')
+    const likely = bookingRows(staffVm(s.calls, 'staff.day')).map((r) => r.match ?? null)
+    const list = JSON.stringify(likely)
+    expect(list).toContain('1033000')
+    expect(list).not.toContain(A_TEL)
+    expect(list).not.toContain('a.sample@example.com')
+  })
+
+  it('an arrived visit keeps its times when the link changes; removed, an arrived one and one in examination are booked again', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const { a, b } = await two(s)
+    const arrived = { patient_id: a, visit_state: 'arrived', arrived_at: NOW }
+    const id = await booking(s, TODAY, arrived)
+    await s.post(path(id), { patient: String(b), replace: String(a) })
+    expect(await visit(s, id)).toMatchObject({
+      patient_id: b,
+      visit_state: 'arrived',
+      arrived_at: NOW,
+    })
+
+    const exam = await booking(s, '2026-12-12T16:15', {
+      patient_id: a,
+      visit_state: 'in_exam',
+      arrived_at: NOW,
+      in_exam_at: NOW,
+    })
+    await followUp(s, a, exam)
+    for (const [booked, record] of [
+      [id, b],
+      [exam, a],
+    ] as const) {
+      expect((await s.get(path(booked, 'unlink'))).statusCode).toBe(200)
+      expect(last(s.calls, 'staff.unlink')).toMatchObject({ patient: { id: record } })
+      const done = await s.post(path(booked, 'unlink'), { patient: String(record) })
+      expect(done.statusCode).toBe(303)
+      expect(await visit(s, booked)).toEqual({
+        patient_id: null,
+        visit_state: null,
+        arrived_at: null,
+        in_exam_at: null,
+      })
+    }
+    expect(await row(s.db, 'SELECT booking_id FROM follow_up')).toEqual({ booking_id: null })
+    expect(await lines(s, 'booking_unlink')).toBe(2)
+    // Not linked any more: the question goes to the day.
+    expect((await s.get(path(id, 'unlink'))).statusCode).toBe(303)
+    const again = await s.post(path(id, 'unlink'), { patient: String(b) })
+    expect(again.statusCode).toBe(409)
+    expect(staffVm(s.calls, 'staff.day').problem).toBe('not_linked')
+  })
+
+  it('after "seen" the link cannot be changed or removed (409), and both pages go to the day', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const { a, b } = await two(s)
+    const id = await booking(s, TODAY, {
+      patient_id: a,
+      visit_state: 'seen',
+      arrived_at: NOW,
+    })
+    const changed = await s.post(path(id), { patient: String(b), replace: String(a) })
+    expect(changed.statusCode).toBe(409)
+    expect((last(s.calls, 'staffPortal.link') as StaffLinkVM).form.problem).toBe('seen')
+    expect((await s.post(path(id, 'unlink'), { patient: String(a) })).statusCode).toBe(409)
+    expect(staffVm(s.calls, 'staff.day').problem).toBe('seen')
+    for (const what of ['link', 'unlink']) {
+      expect((await s.get(path(id, what))).statusCode).toBe(303)
+    }
+    expect(await visit(s, id)).toMatchObject({ patient_id: a })
+  })
+
+  it('an archived record cannot be linked; R105 applies to a changed link, and not to a refused one', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const { a, b } = await two(s)
+    const id = await booking(s, TODAY, { patient_id: a, email: 'booked@example.com' })
+    await s.db.prepare('UPDATE patient SET archived_at = 1 WHERE id = ?1').bind(b).run()
+    expect((await s.post(path(id), { patient: String(b), replace: String(a) })).statusCode).toBe(
+      404,
+    )
+    await s.db.prepare('UPDATE patient SET archived_at = NULL WHERE id = ?1').bind(b).run()
+    const email = () => row(s.db, `SELECT email FROM patient WHERE id = ${String(b)}`)
+    expect((await s.post(path(id), { patient: String(b), replace: String(b) })).statusCode).toBe(
+      409,
+    )
+    expect(await email()).toEqual({ email: null })
+    expect((await s.post(path(id), { patient: String(b), replace: String(a) })).statusCode).toBe(
+      303,
+    )
+    expect(await email()).toEqual({ email: 'booked@example.com' })
+  })
+})
+
+describe('cr-11-T114: a new record filled from the booking (BA-144)', () => {
+  it('BA-144: names, English spelling, phone with its code, email, language and referral; the age and the typed number are shown only; no reason, no note', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await booking(
+      s,
+      '2026-12-12T16:00',
+      {
+        first_name: 'سارا',
+        last_name: 'نمونه',
+        first_name_en: 'Sara',
+        last_name_en: 'Sample',
+        email: 'booked@example.com',
+        lang: 'en',
+        is_child: 1,
+        age: 7,
+        heard_from: 'doctor',
+        referral_name: 'Dr Test',
+        note: 'A sample note',
+        patient_number_hint: '9999999',
+      },
+      '+9647700000000',
+    )
+    const url = `/staff/bookings/${String(id)}/new-patient/`
+    expect((await s.get(url)).statusCode).toBe(200)
+    const page = last(s.calls, 'staffPortal.newPatient') as StaffNewPatientVM
+    expect(page.form.values).toEqual({
+      first: 'سارا',
+      last: 'نمونه',
+      first_en: 'Sara',
+      last_en: 'Sample',
+      tel: '+9647700000000',
+      email: 'booked@example.com',
+      lang: 'en',
+      source: 'doctor',
+      ref_name: 'Dr Test',
+      login: 'new',
+    })
+    expect(page.fromBooking).toEqual({ age: 7, numberHint: '9999999' })
   })
 })

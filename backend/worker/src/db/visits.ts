@@ -161,3 +161,56 @@ export function moveStatement(
     )
     .bind(id, doctorId, onGrid ? 1 : 0)
 }
+
+/** (cr-11-T113, Q23) The link moves from record `from` to `to`, only while the booking is still
+ *  linked to `from` and the visit is not `seen`. The visit's state and times stay. */
+export function relinkStatement(
+  db: D1Database,
+  id: number,
+  from: number,
+  to: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET patient_id = ?3
+       WHERE id = ?1 AND status = 'booked' AND patient_id = ?2 AND ?3 <> ?2
+         AND coalesce(visit_state, '') <> 'seen'
+         AND EXISTS (SELECT 1 FROM patient WHERE id = ?3 AND archived_at IS NULL
+           AND merged_into IS NULL AND deleted_at IS NULL)`,
+    )
+    .bind(id, from, to)
+}
+
+/** (cr-11-T113, Q23, BA-143) Removes the link to `from` until the visit is `seen`. An arrived
+ *  visit, and one in examination, is booked again with no times. */
+export function unlinkVisitStatement(
+  db: D1Database,
+  id: number,
+  from: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET patient_id = NULL,
+         visit_state = CASE WHEN visit_state = 'no_show' THEN 'no_show' END,
+         arrived_at = NULL, in_exam_at = NULL
+       WHERE id = ?1 AND status = 'booked' AND patient_id = ?2
+         AND coalesce(visit_state, '') <> 'seen'`,
+    )
+    .bind(id, from)
+}
+
+/** (cr-11-T113, Q23) After a changed or removed link in the same batch: a follow-up of the earlier
+ *  record that this visit had answered is due again. Nothing while the visit is still that
+ *  record's. */
+export function reopenFollowUpStatement(
+  db: D1Database,
+  id: number,
+  from: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE follow_up SET booking_id = NULL WHERE booking_id = ?1 AND patient_id = ?2
+         AND NOT EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND patient_id = ?2)`,
+    )
+    .bind(id, from)
+}

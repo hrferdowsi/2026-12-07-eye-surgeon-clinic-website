@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, sep } from 'node:path'
-import type { BuildManifest, Lang, RequestDoneVM } from '@clinic/shared/core'
+import type { BuildManifest, Lang, RequestDoneVM, SiteConfig } from '@clinic/shared/core'
 import { FIXED_NOW, testConfig, type ConfigVariant } from '@clinic/shared/fixtures'
 import { afterAll, beforeAll } from 'vitest'
 import { createWorker, type Worker } from '../../src/app.js'
@@ -288,6 +288,8 @@ export interface TestWorkerOptions {
   manifest?: BuildManifest
   /** (cr-8) false: no portal renderer (a portal page is then a fault, 500). */
   portal?: false
+  /** (cr-11-T45) The configuration with a change, for a switch the fixtures leave off. */
+  configure?: (config: SiteConfig) => SiteConfig
 }
 
 /** Registers one local D1 for the test file; testWorker() empties it for each Worker it makes. */
@@ -312,7 +314,8 @@ export async function testWorker(
   if (options.keepDb !== true) await d1.reset()
   const calls: Rendered[] = []
   const logs: string[] = []
-  const config = testConfig(options.variant ?? 'sample')
+  const parsed = testConfig(options.variant ?? 'sample')
+  const config = options.configure?.(parsed) ?? parsed
   const clock = testClock(Date.parse(FIXED_NOW))
   const worker = createWorker({
     renderer: stubRenderer(calls),

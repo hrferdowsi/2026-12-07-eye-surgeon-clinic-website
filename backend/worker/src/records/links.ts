@@ -82,6 +82,8 @@ export function selfLinkEmailStatements(
   loginId: number,
   patient: number | { number: string },
   visit: number | null = null,
+  /** (cr-11-T113) The record the visit is linked to now, when the link is being changed. */
+  from: number | null = null,
 ): D1PreparedStatement[] {
   const record =
     typeof patient === 'number' ? '?2' : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
@@ -90,9 +92,9 @@ export function selfLinkEmailStatements(
   // Only while the `self` link stands: a batch that lost its race writes nothing here.
   const linked = `EXISTS (SELECT 1 FROM login_patient WHERE login_id = ?1
     AND patient_id = ${record} AND relationship = 'self')${
-      visit === null ? '' : ` AND ${linkableVisit(record)}`
+      visit === null ? '' : ` AND ${linkableVisit(record, from !== null)}`
     }`
-  const bound = visit === null ? [loginId, key] : [loginId, key, visit]
+  const bound = [loginId, key, ...(visit === null ? [] : [visit, ...(from === null ? [] : [from])])]
   const line = () =>
     audit(ctx, 'patient_edit', { patient, login: loginId, fields: ['email'], afterChange: true })
   return [
