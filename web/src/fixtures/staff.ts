@@ -698,7 +698,7 @@ export function staffStates(
     {
       id: 'booking-calendar',
       label:
-        'bug cr-11-T130-techlead-1: a free row of another calendar; the link to its months keeps it',
+        'bug cr-11-T130-techlead-1: a free row of another calendar; the button to its months keeps it',
       render: (r) =>
         r.staff.bookingForm({
           chrome: chrome(),

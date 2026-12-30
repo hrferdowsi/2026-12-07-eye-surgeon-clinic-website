@@ -4,7 +4,6 @@
 // (change request cr7-staff-route-actions: the server refuses a doctor's closure anyway).
 import {
   paths,
-  portalPaths,
   tehranDate,
   type FormValues,
   type RequestRowVM,
@@ -168,20 +167,21 @@ export function StaffBookingFormPage({
             <Notice line>
               {t.bookingForm.when}: <b>{s.when(vm.fixedSlot.startsAt)}</b>
             </Notice>
-            {/* (bug cr-11-T130-techlead-1; BA-150, DS-163) The months of the same calendar. The
-                address holds no request and no follow-up, so a form that has one has no link; nor
-                has the cr-7 frame, whose server knows no months. */}
+            {/* (bugs cr-11-T130-techlead-1, cr-11-sit3-functional-1; BA-150, DS-163) The months of the
+                same calendar: a month button like the others, so all that was typed is kept. Not
+                beside a request or a follow-up, nor in the cr-7 frame, whose server knows no months. */}
             {s.portal === null || vm.requestId !== null || val(f, 'follow_up') !== '' ? null : (
-              <p className="staff-form__other">
-                <a
-                  href={portalPaths.staff.newBookingMonth(
-                    s.lang,
-                    tehranDate(vm.fixedSlot.startsAt),
-                    vm.doctor?.id ?? 1,
-                  )}
+              <p>
+                <button
+                  className="btn btn--line btn--s"
+                  type="submit"
+                  name="month"
+                  value={tehranDate(vm.fixedSlot.startsAt)}
+                  formAction={there}
+                  formNoValidate
                 >
                   {t.bookingForm.another}
-                </a>
+                </button>
               </p>
             )}
           </>

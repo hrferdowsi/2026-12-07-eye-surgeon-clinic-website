@@ -1,6 +1,7 @@
 // (cr-11-T130; DS-163, BA-150 for staff, openapi Q24) The phone booking's month, day and time in a
 // browser: by keyboard, without script, at 320 px with text at 200%, and what a month button sends.
 import { expect, test, type Page } from '@playwright/test'
+import { staffEn, staffFa } from '../dist/i18n/staff.js'
 import { baseUrl } from './support/env.js'
 import { reachingPast } from './support/page-check.js'
 
@@ -47,6 +48,37 @@ for (const lang of LANGS) {
       await expect(page.locator('button[name="month"][aria-current]')).toHaveCount(1)
       await expect(page.locator('#n-note')).not.toHaveValue('')
       await expect(page.locator('#n-first')).not.toHaveValue('')
+      await context.close()
+    })
+
+  for (const js of [true, false])
+    test(`cr-11-sit3-functional-1 (${lang}, script ${js ? 'on' : 'off'}): "another day or time" on a fixed time sends what was typed`, async ({
+      browser,
+    }) => {
+      const context = await browser.newContext({ javaScriptEnabled: js, serviceWorkers: 'block' })
+      const page = await context.newPage()
+      const sent = await answered(page, lang)
+      await page.goto(gallery(lang, 'booking-calendar'))
+      await page.locator('#n-first').fill('Sample')
+      await page.locator('#n-tel').fill('09120000011')
+      await page.locator('#n-note').fill('typed on the phone')
+      // The last name is still empty: that holds nothing back.
+      const other = page.getByRole('button', {
+        name: (lang === 'fa' ? staffFa : staffEn).bookingForm.another,
+      })
+      expect((await other.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await other.focus()
+      await Promise.all([page.waitForURL('**/staff/bookings/**'), page.keyboard.press('Enter')])
+      expect(sent).toHaveLength(1)
+      const form = Object.fromEntries(sent[0] ?? [])
+      expect(form).toMatchObject({
+        first: 'Sample',
+        tel: '09120000011',
+        note: 'typed on the phone',
+        doctor: '2',
+      })
+      expect(form.month).toBe(form.slot?.slice(0, 10))
+      await expect(page.locator('#n-slot-m')).toBeFocused()
       await context.close()
     })
 
