@@ -77,10 +77,15 @@ async function chooseWho(page: Page, prefix: string, who: string[], all: string[
 /** Presses the one-button offer of step 2 until the visit is made: another test may take the
  *  nearest time first, and the page then offers the next one. */
 async function takeOffer(page: Page) {
+  const done = /\/portal\/book\/done\/$/
   await expect(async () => {
-    await page.locator('form.pnext button[type="submit"]').click()
-    await expect(page).toHaveURL(/\/portal\/book\/done\/$/, { timeout: 5_000 })
-  }).toPass({ timeout: 40_000 })
+    // On a busy machine the confirmation can come after the wait below has ended: the offer is then
+    // gone from the page, so it is pressed only while the confirmation is not open.
+    if (!page.url().endsWith('/portal/book/done/')) {
+      await page.locator('form.pnext button[type="submit"]').click({ timeout: 5_000 })
+    }
+    await expect(page).toHaveURL(done, { timeout: 15_000 })
+  }).toPass({ timeout: 60_000 })
   handBackWebPlaces()
 }
 
