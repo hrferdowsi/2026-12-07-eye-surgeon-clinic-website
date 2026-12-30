@@ -589,15 +589,22 @@ dialog.dialog::backdrop {
 .dp--off b {
   font-weight: 400;
 }
-/* On the narrowest phones a full or a closed day always takes two lines: side by side they broke
-   anew when the web font came, and moved the list (0.101 at 320 px in English). */
+/* On the narrowest phones every day takes two lines, its name and what it holds: side by side they
+   broke anew when the web font came, and moved the list (0.101 at 320 px in English). */
 @media (max-width: 22.49rem) {
+  .daypick summary,
   .dp--off {
     display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-content: center;
   }
+  .daypick summary small,
   .dp--off small {
+    grid-row: 2;
     margin: 0;
+  }
+  .daypick summary .icon {
+    grid-area: 1 / 2 / 3;
   }
 }
 /* The times, as on the public form (public.css), which this stylesheet does not hold. */
