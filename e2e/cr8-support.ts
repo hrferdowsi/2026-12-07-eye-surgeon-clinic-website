@@ -364,16 +364,21 @@ export const visitor = () => ({
 export const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
+/** Months no spec closes or books by date on this server. */
+const OFFICE_MONTHS = ['2027-05-10', '2027-06-10', '2027-07-10', '2027-08-10', '2027-09-05']
+
 /** A booking the office enters (R34) at a free time of Dr Ferdousi's. Unlike guestBooking() it
  *  does not count towards the site's daily ceiling of web bookings (R26a), so any number of tests
- *  may make one, and the server writes it, not the test. */
+ *  may make one, and the server writes it, not the test. The time is months ahead (R33a: the office
+ *  books up to 12): the public page's 45 days hold about 240 places, one diary for every spec of
+ *  this server, and a run of the whole suite without shards filled it (38 tests found no free
+ *  time). Those places are left to the specs that book online. */
 export async function officeBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
   const desk = await assistant()
   const csrf = await desk.csrf()
   for (let attempt = 0; attempt < 12; attempt += 1) {
-    // At the web's daily ceiling the public page offers no time, and the time is read from there.
-    handBackWebPlaces()
-    const slot = freeSlot(await (await desk.get('/booking/')).text())
+    const month = must(OFFICE_MONTHS[int(OFFICE_MONTHS.length)], 'a month')
+    const slot = freeSlot(await (await desk.get(`/staff/bookings/new/month/${month}/1/`)).text())
     const answer = await desk.send('/staff/bookings/', {
       csrf,
       slot,
