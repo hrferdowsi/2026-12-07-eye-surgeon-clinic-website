@@ -297,23 +297,17 @@ for (const size of SIZES) {
 
       const name = `نگه‌داشته ${size.n === 0 ? 'الف' : 'ب'}`
       await bookByPhone(page, date, later, name, phone(4))
-      // The form that closes hours is cr-11-T127's, and the pages it answers with are not built:
-      // until then it is sent as that form will, and its effect is read on the day list, which is
-      // where the visit inside must stay, to be cancelled by a person.
-      const closed = await page.request.post('/staff/closures/', {
-        headers: { Origin: clinic.base },
-        form: {
-          csrf: await page.locator('input[name="csrf"]').first().inputValue(),
-          date,
-          span: 'hours',
-          from: later,
-          to: size.n === 0 ? '17:00' : '19:00',
-          // The visit inside keeps its time (T112: a closing with visits must say so).
-          stand: 'yes',
-        },
-        maxRedirects: 0,
-      })
-      expect(closed.status()).toBe(303)
+      // The form of the working days (cr-11): some hours of the day. The visit inside is listed and
+      // nothing closes until the office says whether it takes place; it stays on the day list.
+      await page.goto(`/staff/closures/${date}/office/close/`)
+      const main = page.getByRole('main')
+      await expect(main.getByRole('listitem').filter({ hasText: name })).toBeVisible()
+      await page.getByRole('radio', { name: 'چند ساعت' }).check()
+      await page.getByLabel('از ساعت').selectOption(later)
+      await page.getByLabel('تا ساعت').selectOption(size.n === 0 ? '17:00' : '19:00')
+      await page.getByRole('radio', { name: 'بله، فقط نوبت تازه گرفته نشود' }).check()
+      await main.getByRole('button', { name: 'بستن این روز', exact: true }).click()
+      await expect(page).toHaveURL(new RegExp(`/staff/closures/${date}/office/$`))
       expect(await offered(visitor, date, size.n === 0 ? '16:45' : '18:45')).toBe(false)
       await page.goto(`/staff/day/${date}/`)
       await expect(row(page, name)).toContainText(fa(later))
@@ -321,6 +315,13 @@ for (const size of SIZES) {
       await expect(row(page, fa(size.n === 0 ? '16:45' : '18:45'))).toContainText('بسته')
       await openVisitMenu(row(page, name))
       await expect(row(page, name).getByRole('link', { name: 'لغو' })).toBeVisible()
+
+      // Opened again from the list of closed hours, so the day is left open.
+      await page.goto(`/staff/closures/${date}/office/`)
+      const closedRow = page.getByRole('listitem').filter({ hasText: `${fa(later)} تا` })
+      await act(page, closedRow.getByRole('button', { name: /^باز کردن/ }))
+      await expect(closedRow).toHaveCount(0)
+      expect(await offered(visitor, date, size.n === 0 ? '16:45' : '18:45')).toBe(true)
       await visitor.context().close()
     })
 
