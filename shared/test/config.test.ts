@@ -64,6 +64,12 @@ describe('loadConfig', () => {
     expect(c.office.optometrist.line.en).toContain('optometrist')
   })
 
+  it('cr-11-T151: a site.yaml with abroad.form_on is refused, naming the key', () => {
+    const tree = configTree('sample') as { abroad: Record<string, unknown> }
+    tree.abroad.form_on = { value: true, class: 1, source: 'x' }
+    expect(() => parseConfig(tree, 'retired')).toThrow(/retired: abroad: .*"form_on"/)
+  })
+
   it('cr-4 (BA-31): links.whatsapp is set exactly when abroad.ways holds whatsapp', () => {
     const raw = readYaml(SAMPLE_CONFIG_PATH) as {
       links: { whatsapp: { value: unknown } }
