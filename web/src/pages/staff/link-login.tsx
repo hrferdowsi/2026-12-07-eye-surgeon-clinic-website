@@ -56,13 +56,9 @@ export function StaffLinkLoginPage({ vm }: { vm: StaffLinkLoginVM }): ReactEleme
           <p>{w.lead(name)}</p>
         </div>
         <Csrf value={vm.chrome.csrf} />
-        {problem === null ? null : problem === 'search_limited' ? (
-          <Notice kind="warning" role="status" focus>
-            <p>{t.patients.limited}</p>
-          </Notice>
-        ) : (
+        {problem === null ? null : (
           <Notice kind="error" role="alert" focus>
-            <p>{t.rec.problems[problem]}</p>
+            <p>{problem === 'search_limited' ? t.patients.limited : t.rec.problems[problem]}</p>
           </Notice>
         )}
         <PickField

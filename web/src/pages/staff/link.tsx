@@ -232,15 +232,11 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
         <BackLink href={portalPaths.staff.day(lang, b.startsAt.slice(0, 10))}>
           {v.linkBack}
         </BackLink>
-        <h1 tabIndex={-1} data-focus={problem === null ? 'heading' : undefined}>
+        <h1 tabIndex={-1} data-focus={problem === null && results === null ? 'heading' : undefined}>
           {v.linkHeading}
         </h1>
         {problem === null ? null : (
-          <Notice
-            kind={problem === 'search_limited' ? 'warning' : 'error'}
-            role={problem === 'search_limited' ? 'status' : 'alert'}
-            focus
-          >
+          <Notice kind="error" role="alert" focus>
             <p>{problem === 'search_limited' ? t.patients.limited : v.linkProblems[problem]}</p>
           </Notice>
         )}
@@ -291,7 +287,9 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
       <LookUp vm={vm} />
       {results === null ? null : (
         <section className="stack" aria-labelledby="ci-r">
-          <h2 id="ci-r" role="status">
+          {/* (bug cr-11-sit2-accessibility-2-5, -2-3) A heading, which takes the focus after a search:
+              a status that is on the page as it loads is not announced. */}
+          <h2 id="ci-r" tabIndex={-1} data-focus={problem === null ? 'heading' : undefined}>
             {v.results}
           </h2>
           {results.length === 0 ? (

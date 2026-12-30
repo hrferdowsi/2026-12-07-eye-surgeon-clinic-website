@@ -131,7 +131,7 @@ describe('cr-8-T15b, S48: the details', () => {
       const html = page(lang, 'record-details')
       expect(posts(html)).toEqual(
         expect.arrayContaining([
-          portalPaths.staff.section(lang, PID, 'details'),
+          `${portalPaths.staff.section(lang, PID, 'details')}#done`,
           portalPaths.staff.verify(lang, PID),
         ]),
       )

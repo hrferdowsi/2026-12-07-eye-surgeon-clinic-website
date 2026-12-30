@@ -294,6 +294,7 @@ function TagKey(): ReactElement {
       <span>{v.key.marks}</span>
       <span className="tag tag--new">{t.day.newTag}</span>
       <span className="tag tag--off">{v.notLinked}</span>
+      <span className="tag tag--off">{t.row.nameCheck}</span>
       <span className="tag">
         <Icon name="info" />
         {v.possibleSurgery}

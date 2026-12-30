@@ -101,7 +101,7 @@ export function StaffBookingFormPage({
           </Notice>
         ) : null}
         {vm.form.problem === 'search_limited' ? (
-          <Notice kind="warning" role="status" focus>
+          <Notice kind="error" role="alert" focus>
             <p>{t.patients.limited}</p>
           </Notice>
         ) : null}
@@ -185,6 +185,11 @@ export function StaffBookingFormPage({
             label={`${words.pick.label} ${t.bookingForm.optional}`}
             hint={words.pick.hint}
             pick={pick}
+            backTo={{
+              action: s.path(paths.staff.bookings()),
+              field: fid(f, 'patient'),
+              without: fid(f, 'first'),
+            }}
             error={pickError === undefined ? null : message(f, pickError, t)}
           />
         )}
@@ -326,6 +331,12 @@ export function StaffEditPage({
           )}
         </Notice>
         <Summary f={f} />
+        {/* (bug cr-11-sit2-functional-2-04, BA-93) A name the migration split, until it is saved. */}
+        {record.nameCheck === true ? (
+          <p>
+            <span className="tag tag--off">{t.row.nameCheck}</span>
+          </p>
+        ) : null}
         <StaffNames f={f} labels={t.bookingForm.names} english="kept" />
         <PhoneField
           {...staffPhone(s, f, 'tel')}

@@ -421,6 +421,10 @@ export function BookingMain({
           <span className="tag tag--new">{t.day.newTag}</span>
         )}
         {b.abroad && b.phone.trim() !== '' ? <span className="tag">{t.row.abroad}</span> : null}
+        {/* (BA-93) Until the booking is saved; a cancelled one cannot be. */}
+        {b.nameCheck === true && !cancelled ? (
+          <span className="tag tag--off">{t.row.nameCheck}</span>
+        ) : null}
       </p>
       <p className="row__meta">
         {withDay ? <span>{s.when(b.startsAt)}</span> : null}

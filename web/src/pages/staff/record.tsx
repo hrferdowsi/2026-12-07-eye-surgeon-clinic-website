@@ -247,7 +247,7 @@ function Emails({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElemen
           <form
             className="act"
             method="post"
-            action={portalPaths.staff.recordEmail(lang, vm.patient.id)}
+            action={`${portalPaths.staff.recordEmail(lang, vm.patient.id)}#done`}
           >
             <Csrf value={vm.chrome.csrf} />
             <input type="hidden" name="op" value="both" />
@@ -402,7 +402,7 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
               className="form staff-form"
               noValidate
               method="post"
-              action={portalPaths.staff.section(lang, pid, 'details')}
+              action={`${portalPaths.staff.section(lang, pid, 'details')}#done`}
             >
               <Csrf value={vm.chrome.csrf} />
               <Summary f={f} />
@@ -530,7 +530,7 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
     <section className="stack rec" aria-labelledby="rl-h">
       <h2 id="rl-h">{w.linksHeading}</h2>
       {problem === null ? null : (
-        <Notice kind="error" role="alert">
+        <Notice kind="error" role="alert" focus>
           <p>{w.problems[problem]}</p>
         </Notice>
       )}

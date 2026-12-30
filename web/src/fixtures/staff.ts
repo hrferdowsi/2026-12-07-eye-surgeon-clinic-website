@@ -600,6 +600,21 @@ export function staffStates(
         }),
     },
     {
+      id: 'find-name-check',
+      label: 'bug cr-11-sit2-functional-2-04, BA-93: bookings found, one with a name to check',
+      render: (r) =>
+        r.staff.find({
+          chrome: chrome(),
+          form: formState({ values: { q: '70000002' } }),
+          searched: true,
+          bookings: [
+            { ...fresh, nameCheck: true },
+            { ...confirmed, nameCheck: false },
+          ],
+          requests: [],
+        }),
+    },
+    {
       id: 'patients-archived',
       label: 'cr-8-T14b, S47: with the tick, archived records too, marked',
       render: (r) =>
@@ -729,6 +744,19 @@ export function staffStates(
             values: { child: 'no', reason: 'eyelids' },
             errors: [{ field: 'patient', code: 'choose' }],
           }),
+        }),
+    },
+    {
+      id: 'booking-search',
+      label: 'bug cr-11-sit2-accessibility-2-3: the plain search of the look-up, a patient found',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({ q: 'نمونه', results: [PICKED] }),
+          form: formState({ values: { child: 'no' } }),
         }),
     },
     {
@@ -959,6 +987,24 @@ export function staffStates(
         r.staff.edit({
           chrome: chrome(),
           target: { kind: 'booking', booking: fresh },
+          form: formState(),
+        }),
+    },
+    {
+      id: 'edit-name-check',
+      label: 'bug cr-11-sit2-functional-2-04, BA-93: a name the migration split, until it is saved',
+      render: (r) =>
+        r.staff.edit({
+          chrome: chrome(),
+          target: {
+            kind: 'booking',
+            booking: {
+              ...fresh,
+              name: 'رضا',
+              person: { first: 'رضا', last: '', firstEn: '', lastEn: '' },
+              nameCheck: true,
+            },
+          },
           form: formState(),
         }),
     },
@@ -3051,6 +3097,8 @@ function visitStates(
             row('16:00', 'booked', {
               patient: null,
               name: 'سارا نادری',
+              // (BA-93) a name the migration split
+              nameCheck: true,
               ...matched({ kind: 'possible', count: 1, rows: [found(mother, ['phone'])] }),
             }),
             row('16:15', 'booked', {

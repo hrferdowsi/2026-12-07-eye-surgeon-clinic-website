@@ -94,6 +94,14 @@ function Marks({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement | n
   const marks: ReactElement[] = []
   if (pre === 'w' && unconfirmed(b)) marks.push(<Unconfirmed key="u" />)
   if (b.patient === null && b.visitStatus !== 'cancelled') marks.push(<RecordMark key="r" b={b} />)
+  // (bug cr-11-sit2-functional-2-04, BA-93) A name the migration split. A linked visit is listed
+  // under its record's name, which has a mark of its own on the record.
+  if (b.nameCheck === true && b.patient === null && b.visitStatus !== 'cancelled')
+    marks.push(
+      <span key="n" className="tag tag--off">
+        {t.row.nameCheck}
+      </span>,
+    )
   if (b.surgeryHint === 'yes' || b.surgeryHint === 'unsure')
     marks.push(
       <span key="s" className="tag">

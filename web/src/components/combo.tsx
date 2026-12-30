@@ -373,6 +373,7 @@ export function PickField<T extends Person>({
   pick,
   error,
   focus = false,
+  backTo,
 }: {
   id: string
   /** F: `patient`, `login`, `keep` or `other`. */
@@ -385,10 +386,18 @@ export function PickField<T extends Person>({
   pick: PickVM<T>
   error?: string | null
   focus?: boolean
+  /** (bug cr-11-sit2-functional-2-01; openapi, StaffBookingForm.clear) Where the page that answers
+   *  `clear` opens: "change" at the field, "continue without a record" at `without`. The answer
+   *  itself does not say what was pressed, so each button names its place in the address, which
+   *  also works without script. */
+  backTo?: { action: string; field: string; without: string }
 }): ReactElement {
   const t = portalDict(lang)
   const w = t.combo
   const chosen = pick.chosen
+  const found = (error ?? null) === null ? 'results' : undefined
+  const to = (place: 'field' | 'without') =>
+    backTo === undefined ? undefined : `${backTo.action}#${backTo[place]}`
   return (
     <div
       className="field combo"
@@ -409,16 +418,34 @@ export function PickField<T extends Person>({
           focus={focus}
           find={name}
         >
+          {backTo === undefined ? null : (
+            <button
+              hidden
+              type="submit"
+              name="clear"
+              value={name}
+              formAction={to('without')}
+              formNoValidate
+              data-do="continue"
+            />
+          )}
+          {/* (bug cr-11-sit2-accessibility-2-3) What a search found, or that it found nobody, takes
+              the focus, unless the page is a refused form: then its error does. */}
           {pick.results === null ? null : pick.results.length === 0 ? (
-            <Notice line lang={lang} role="status">
+            <Notice line lang={lang} role="status" focus={found}>
               {w.none[kind](pick.q)}
             </Notice>
           ) : (
             <fieldset className="choices combo__rows">
               <legend className="vh">{w.list[kind === 'patients' ? 'patients' : 'users']}</legend>
-              {pick.results.map((p) => (
+              {pick.results.map((p, i) => (
                 <label key={p.id} className="choice">
-                  <input type="radio" name={name} value={valueOf(p, kind, place)} />
+                  <input
+                    type="radio"
+                    name={name}
+                    value={valueOf(p, kind, place)}
+                    data-focus={i === 0 ? found : undefined}
+                  />
                   <span className="combo__person">
                     <PersonLines person={p} lang={lang} t={t} />
                   </span>
@@ -447,9 +474,10 @@ export function PickField<T extends Person>({
             type="submit"
             name="clear"
             value={name}
+            formAction={to('field')}
             formNoValidate
             aria-label={w.changeName}
-            data-do="continue"
+            data-do={backTo === undefined ? 'continue' : undefined}
           >
             {w.change}
           </button>
