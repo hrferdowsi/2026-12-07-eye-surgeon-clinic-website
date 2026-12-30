@@ -74,7 +74,7 @@ const timeId = (pre: Drawing, b: PortalBooking): string => `${pre}-t-${String(b.
 function Time({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement {
   const s = useStaff()
   return (
-    <span className="v__time" id={timeId(pre, b)}>
+    <span id={timeId(pre, b)} className="v__time">
       {s.time(b.startsAt)}
       {b.arrivedAt === null ? null : <small>{s.t.visit.arrivedAt(s.time(b.arrivedAt))}</small>}
     </span>
