@@ -31,6 +31,9 @@ async function page(ctx: Ctx, lang: CoreLang): Promise<Response> {
     session.role === 'doctor'
       ? cals.find((c) => c.doctorId !== 1 && c.doctor.login_id === actorOf(session))
       : undefined
+  // (1.27.11) With the notice of a saving: whose hours.
+  const saved =
+    chrome.notice === 'hours_saved' ? await savedCalendar(ctx, actorOf(session), cals) : undefined
   return portalPage(
     200,
     portalRenderer(ctx).staffPortal.doctors({
@@ -44,9 +47,29 @@ async function page(ctx: Ctx, lang: CoreLang): Promise<Response> {
         slotMinutes: c.hours.slotMinutes,
       })),
       ownId: own?.doctorId ?? null,
+      saved: saved === undefined ? null : doctorRef(ctx.config, saved.doctor, lang),
       form: { token: '', values: {}, errors: [], problem: null },
     }),
   )
+}
+
+/** (1.27.11, change request c10-frontend-developer-3-hours-saved) The calendar whose weekly hours
+ *  this login saved last: the notice holds no doctor, the history line written with it does
+ *  (index audit_actor, newest first). */
+async function savedCalendar(
+  ctx: Ctx,
+  actor: number,
+  cals: readonly DoctorCal[],
+): Promise<DoctorCal | undefined> {
+  const line = await ctx.db
+    .prepare(
+      `SELECT fields FROM audit WHERE actor = ?1 AND action = 'hours_set'
+       ORDER BY at DESC, id DESC LIMIT 1`,
+    )
+    .bind(actor)
+    .first<{ fields: string }>()
+  const id = /(?:^|,)doctor=(\d+)(?:,|$)/.exec(line?.fields ?? '')?.[1]
+  return cals.find((c) => String(c.doctorId) === id)
 }
 
 /** The calendar whose hours the session may edit, or the answer: 404 for doctor 1 (its hours are
