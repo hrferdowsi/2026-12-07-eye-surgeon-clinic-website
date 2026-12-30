@@ -245,7 +245,10 @@ for (const lang of LANGS) {
     await field.fill(wanted.number)
     await expect(options).toHaveCount(1)
     await field.press('Enter')
-    await expect(main(page).getByRole('status').filter({ hasText: T[lang].results })).toBeVisible()
+    // The results are a heading, which takes the focus (bug cr-11-sit2-accessibility-2-5).
+    await expect(
+      main(page).getByRole('heading', { name: T[lang].results, exact: true }),
+    ).toBeFocused()
     await expect(
       main(page)
         .getByRole('listitem')
@@ -402,7 +405,7 @@ for (const lang of LANGS) {
       await expect(link).toBeFocused()
       expect(linksOf(record.id)).toEqual([])
       await link.press('Enter')
-      await expect(page).toHaveURL(new RegExp(`${recordPath(lang, record.id)}links/$`))
+      await expect(page).toHaveURL(new RegExp(`${recordPath(lang, record.id)}links/#done$`))
       expect(linksOf(record.id)).toEqual([{ login: parent.signIn, rel: 'mother' }])
     })
   }
@@ -542,7 +545,7 @@ test.describe('with scripts off', () => {
       await row.press('Space')
       await page.getByRole('combobox', { name: T[lang].rel }).selectOption('guardian')
       await page.getByRole('button', { name: T[lang].link, exact: true }).press('Enter')
-      await expect(page).toHaveURL(new RegExp(`${recordPath(lang, record.id)}links/$`))
+      await expect(page).toHaveURL(new RegExp(`${recordPath(lang, record.id)}links/#done$`))
       expect(linksOf(record.id)).toEqual([{ login: parent.signIn, rel: 'guardian' }])
     })
 
