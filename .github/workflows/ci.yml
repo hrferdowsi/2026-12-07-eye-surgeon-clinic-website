@@ -12,7 +12,7 @@ permissions:
 
 # TEMPORARY, to prove the second try of the browser install: removed before review.
 env:
-  BROWSER_DEPS_FIRST_LIMIT: '10'
+  BROWSER_DEPS_FIRST_LIMIT: '4'
 
 concurrency:
   group: ci-${{ github.ref }}
