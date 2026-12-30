@@ -209,9 +209,11 @@ test('preview: staff sign-in leads to the day, and each staff action to its next
   await at(s.requests())
   await page.locator('a[href$="/book/"]').first().click()
   await expect(page).toHaveURL(/\/staff\/requests\/\d+\/book\/$/)
-  await page.locator('#n-slot').selectOption({ index: 1 })
+  await page.locator('.daypick summary').first().click()
+  await page.locator('.daypick input[name="slot"]').first().check({ force: true })
   await page.locator('input[name="child"][value="no"]').check()
-  await act('/staff/bookings/')
+  // The month buttons submit the same form: the last one books.
+  await page.locator('form[action="/staff/bookings/"] button[type="submit"]').last().click()
   await at(s.today())
 
   await page.locator(`nav a[href="${s.closures()}"]`).click()

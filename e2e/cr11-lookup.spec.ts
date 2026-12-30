@@ -435,11 +435,13 @@ for (const lang of LANGS) {
       await field.press('ArrowDown')
       await expect(list).toBeVisible()
 
-      // Tab closes, chooses nothing and goes to the next control: the clear button, then Search.
+      // Tab closes, chooses nothing and goes to the next control: the clear button, the archived tick, then Search.
       await field.press('ArrowDown')
       await field.press('Tab')
       await expect(list).toBeHidden()
       await expect(page.getByRole('button', { name: WORDS[lang].clear })).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(main(page).getByRole('checkbox')).toBeFocused()
       await page.keyboard.press('Tab')
       await expect(
         main(page).getByRole('button', { name: WORDS[lang].search, exact: true }),
@@ -820,6 +822,8 @@ test.describe('with scripts off', () => {
       const { plain } = lookup(page, lang, 'find')
       await plain.fill(last)
       await plain.press('Tab')
+      await expect(main(page).getByRole('checkbox')).toBeFocused()
+      await page.keyboard.press('Tab')
       const search = main(page).getByRole('button', { name: WORDS[lang].search, exact: true })
       await expect(search).toBeFocused()
       await search.press('Enter')

@@ -354,7 +354,9 @@ for (const size of SIZES) {
       // A time of its own: the test of R20 books this day at `at`.
       const own = size.n === 0 ? '16:30' : '18:30'
       const slot = `2026-12-14T${own}`
-      await page.getByLabel('روز و ساعت').selectOption(slot)
+      const time = page.locator(`input[name="slot"][value="${slot}"]`)
+      await page.locator('details').filter({ has: time }).locator('summary').click()
+      await time.check({ force: true })
       await page.getByRole('group', { name: 'این نوبت برای کودک است؟' }).getByLabel('خیر').check()
       await page.getByRole('button', { name: 'ثبت نوبت' }).click()
       await expect(page).toHaveURL(/\/staff\/day\/2026-12-14\/$/)

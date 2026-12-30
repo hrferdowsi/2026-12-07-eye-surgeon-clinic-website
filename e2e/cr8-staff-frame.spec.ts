@@ -107,9 +107,9 @@ for (const view of VIEWS) {
     await signedIn(page, SEEDED.assistant, '/en')
     await page.goto(`/en/staff/day/${b.date}/`)
     await expect(row).toBeVisible()
-    await openTimes(page)
-    await expect(controls.first()).toBeVisible()
+    // The day may be full, so the control looked for is the visit's own.
     await openVisitMenu(row)
+    await expect(controls.filter({ visible: true }).first()).toBeVisible()
     await expect(row.getByRole('link', { name: 'Cancel' })).toBeVisible()
     await expect(admin).toHaveCount(0)
 

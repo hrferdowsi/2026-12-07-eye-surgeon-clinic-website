@@ -169,8 +169,9 @@ for (const lang of ['fa', 'en'] as const) {
     const account = mailbox()
     emailsOf(p.id, null, account)
     await openRecord(page, lang, p.id)
-    await expect(fact(page, t.email)).toContainText(account)
-    await expect(term(page, t.recordEmail)).toHaveCount(0)
+    // (cr-11-T68, R104) Only one is filled: it stands under its own label.
+    await expect(fact(page, t.accountEmail)).toContainText(account)
+    await expect(term(page, t.email)).toHaveCount(0)
   })
 
   test(`BA-114: with only a parent's account linked (${lang}) the child's email is not recorded, and the parent's stands among the accounts`, async ({

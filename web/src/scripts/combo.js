@@ -76,14 +76,12 @@
       pop.hidden = !on
       input.setAttribute('aria-expanded', String(on && picks().length > 0))
       mark(-1)
-      if (!on) return
-      fit()
-      // The open list can make a short page long enough to bring the field up, and with it a second
-      // suggestion over the keyboard (BA-129; bug cr-11-T94-regression-1).
-      const v = window.visualViewport
-      const end = v ? v.offsetTop + v.height : innerHeight
-      if (phone.matches && pop.getBoundingClientRect().bottom > end)
-        input.scrollIntoView({ block: 'start' })
+      if (on) {
+        fit()
+        // On a phone the field goes to the top now that the list has made the page long enough:
+        // two suggestions then show over the keyboard (BA-129).
+        if (phone.matches) input.scrollIntoView({ block: 'start' })
+      }
     }
     const show = (piece) => {
       pop.replaceChildren(piece)
@@ -228,7 +226,6 @@
       typed()
       input.focus()
     })
-    input.addEventListener('focus', () => phone.matches && input.scrollIntoView({ block: 'start' }))
     if (window.visualViewport) window.visualViewport.addEventListener('resize', fit)
     if (picked)
       picked.querySelector('button').addEventListener('click', (e) => {

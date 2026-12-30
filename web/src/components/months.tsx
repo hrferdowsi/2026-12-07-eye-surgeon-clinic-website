@@ -25,7 +25,10 @@ export function monthLabel(first: TehranDate, lang: CoreLang): string {
 
 /** What each pill says: the year stands on the first month, on the last, which has the first one's
  *  name again, and on the first month of a new year. */
-function pillNames(months: readonly MonthVM[], lang: CoreLang): { month: string; year: string }[] {
+export function pillNames(
+  months: readonly MonthVM[],
+  lang: CoreLang,
+): { month: string; year: string }[] {
   let before = ''
   return months.map((m, i) => {
     const { month, year } = partsOf(m.first, lang)

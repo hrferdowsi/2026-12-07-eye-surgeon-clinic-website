@@ -43,7 +43,9 @@ export function VisitSlip({
         <div>
           <dt>{t.reference}</dt>
           <dd>
-            <b className="slip__ref">{referenceLabel(visit.reference, lang)}</b>
+            <b className="slip__ref" dir="ltr">
+              {referenceLabel(visit.reference, lang)}
+            </b>
           </dd>
         </div>
         <div>

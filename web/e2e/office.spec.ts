@@ -46,52 +46,55 @@ for (const spacing of ['normal', '1.4.12'] as const)
       if (spacing === '1.4.12') await page.addStyleTag({ content: TEXT_SPACING })
       await page.emulateMedia({ media: media === 'print' ? 'print' : 'screen' })
       await page.evaluate(() => document.fonts.ready)
-      const { labels, shapes, streets } = await page.locator('.map svg').evaluate((svg) => {
-        const box = svg.getBoundingClientRect()
-        const shapes = [...svg.querySelectorAll('path.ar, rect, path.pin, .north path')].map(
-          (s) => {
-            const r = s.getBoundingClientRect()
-            return {
-              what: s.getAttribute('d') ?? 'box',
-              l: r.left,
-              r: r.right,
-              t: r.top,
-              b: r.bottom,
-            }
-          },
-        )
-        const labels = [...svg.querySelectorAll('text')].flatMap((t) => {
-          const lines = t.querySelectorAll('tspan[x]')
-          return [...(lines.length > 0 ? lines : [t])].map((line) => {
-            const r = line.getBoundingClientRect()
-            // The em box, centred in the font's line box (which adds the font's ascent and
-            // descent and so meets the line under it): the space the letters take.
-            const size = parseFloat(getComputedStyle(t).fontSize) * (box.width / 360)
-            const mid = (r.top + r.bottom) / 2
-            return {
-              text: line.textContent,
-              size,
-              inside:
-                r.left >= box.left - 0.5 &&
-                r.right <= box.right + 0.5 &&
-                r.top >= box.top - 0.5 &&
-                r.bottom <= box.bottom + 0.5,
-              r: { l: r.left, r: r.right, t: mid - size / 2, b: mid + size / 2 },
-            }
+      const { labels, shapes, streets } = await page
+        .locator('.map svg')
+        .filter({ visible: true })
+        .evaluate((svg) => {
+          const box = svg.getBoundingClientRect()
+          const shapes = [...svg.querySelectorAll('path.ar, rect, path.pin, .north path')].map(
+            (s) => {
+              const r = s.getBoundingClientRect()
+              return {
+                what: s.getAttribute('d') ?? 'box',
+                l: r.left,
+                r: r.right,
+                t: r.top,
+                b: r.bottom,
+              }
+            },
+          )
+          const labels = [...svg.querySelectorAll('text')].flatMap((t) => {
+            const lines = t.querySelectorAll('tspan[x]')
+            return [...(lines.length > 0 ? lines : [t])].map((line) => {
+              const r = line.getBoundingClientRect()
+              // The em box, centred in the font's line box (which adds the font's ascent and
+              // descent and so meets the line under it): the space the letters take.
+              const size = parseFloat(getComputedStyle(t).fontSize) * (box.width / 360)
+              const mid = (r.top + r.bottom) / 2
+              return {
+                text: line.textContent,
+                size,
+                inside:
+                  r.left >= box.left - 0.5 &&
+                  r.right <= box.right + 0.5 &&
+                  r.top >= box.top - 0.5 &&
+                  r.bottom <= box.bottom + 0.5,
+                r: { l: r.left, r: r.right, t: mid - size / 2, b: mid + size / 2 },
+              }
+            })
           })
+          // Each street with the width it is drawn with (its path has none of its own).
+          const unit = box.width / 360
+          const streets = [...svg.querySelectorAll('.st')].map((p) => {
+            const r = p.getBoundingClientRect()
+            const half = (parseFloat(getComputedStyle(p).strokeWidth) / 2) * unit
+            const [cx, cy] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2]
+            return r.height > r.width
+              ? { what: 'Shariati St', l: cx - half, r: cx + half, t: r.top, b: r.bottom }
+              : { what: 'Ziba St', l: r.left, r: r.right, t: cy - half, b: cy + half }
+          })
+          return { labels, shapes, streets }
         })
-        // Each street with the width it is drawn with (its path has none of its own).
-        const unit = box.width / 360
-        const streets = [...svg.querySelectorAll('.st')].map((p) => {
-          const r = p.getBoundingClientRect()
-          const half = (parseFloat(getComputedStyle(p).strokeWidth) / 2) * unit
-          const [cx, cy] = [(r.left + r.right) / 2, (r.top + r.bottom) / 2]
-          return r.height > r.width
-            ? { what: 'Shariati St', l: cx - half, r: cx + half, t: r.top, b: r.bottom }
-            : { what: 'Ziba St', l: r.left, r: r.right, t: cy - half, b: cy + half }
-        })
-        return { labels, shapes, streets }
-      })
       expect(labels.length).toBe(LINES[prefix])
       expect(shapes).toHaveLength(8)
       expect(streets).toHaveLength(2)
@@ -118,6 +121,6 @@ for (const spacing of ['normal', '1.4.12'] as const)
       // BA-134: not mirrored. The office is right of Shariati St, the metro left of it.
       const [ziba, main] = streets
       expect(ziba?.l ?? 0).toBeGreaterThan(main?.l ?? Infinity)
-      await expect(page.locator('.map svg .north path')).toHaveCount(2)
+      await expect(page.locator('.map svg .north path').filter({ visible: true })).toHaveCount(2)
       await context.close()
     })

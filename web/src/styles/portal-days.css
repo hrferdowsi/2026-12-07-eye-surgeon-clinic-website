@@ -1,36 +1,6 @@
 /* (cr-11-T126, cr-11-T127; DS-168 to DS-170; schedule.fa.html) Working days: the month as a list of
    days, seven columns from 48rem; the closed days; the forms to close and to open a day. */
 
-/* COPY of the month pills of staff.css (cr-11-T130): remove these three rules when that is merged. */
-.months {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.months a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 4px 12px;
-  border: 1.5px solid var(--edge);
-  border-radius: 999px;
-  background: var(--sheet);
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.months a[aria-current] {
-  padding-inline: 11.5px;
-  border: 2px solid var(--chosen-edge);
-  background: var(--chosen);
-  font-weight: 800;
-}
-/* END OF THE COPY */
-
 .dayshead {
   margin-block: 12px 16px;
 }

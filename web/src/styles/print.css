@@ -19,7 +19,8 @@
     margin: 0;
     padding: 0;
   }
-  body:has(.slip--visit) .skip,
+  /* An empty header still takes a page of its own before the sheet. */
+  body:has(.slip--visit) > :not(:has(.slip--visit)),
   main:has(> .slip--visit) > :not(.slip--visit) {
     display: none !important;
   }
@@ -69,8 +70,6 @@
     font-weight: 400;
   }
   .slip--visit .slip__ref {
-    direction: ltr;
-    unicode-bidi: isolate;
     font-size: 1.5em;
     letter-spacing: 0.08em;
   }

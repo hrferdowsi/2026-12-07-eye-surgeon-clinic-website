@@ -14,6 +14,7 @@ import {
   type WorkDayVM,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
+import { pillNames } from './months.js'
 import { daysDict, type DayTag } from '../i18n/days.js'
 import { useStaff, type StaffView } from '../pages/staff/view.js'
 
@@ -59,7 +60,7 @@ export function MonthPills({
   href: (first: TehranDate) => string
 }): ReactElement {
   const { lang } = useStaff()
-  const names = months.map((m) => partsOf(m.first, lang))
+  const names = pillNames(months, lang)
   return (
     <nav aria-label={daysDict(lang).months}>
       {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- Safari drops a list's role when
@@ -68,9 +69,8 @@ export function MonthPills({
         {months.map((m, i) => (
           <li key={m.first}>
             <a href={href(m.first)} aria-current={m.current ? 'true' : undefined}>
-              {i === 0 || i === months.length - 1 || names[i]?.year !== names[i - 1]?.year
-                ? monthName(m.first, lang)
-                : names[i]?.month}
+              <span>{names[i]?.month}</span>
+              {names[i]?.year === '' ? null : <small> {names[i]?.year}</small>}
             </a>
           </li>
         ))}
