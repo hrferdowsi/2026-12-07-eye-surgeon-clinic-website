@@ -2,12 +2,13 @@
 // data only: the records and numbers are made up.
 import type { MatchVM, StaffDayVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
-import { run } from './helpers/forms.js'
+import { rows, run } from './helpers/forms.js'
 import { insertPatient, portalAs } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
 import { insertBooking, staffVm, tehran } from './helpers/staff.js'
 import { useLocalD1 } from './helpers/worker.js'
-import { matchHits } from '../src/db/index.js'
+import { matchHits, type BookingRow } from '../src/db/index.js'
+import { sameOfRecord } from '../src/records/match.js'
 import type { D1Database } from '../src/bindings.js'
 
 const d1 = useLocalD1()
@@ -168,5 +169,28 @@ describe('cr-11-T109: the likely record of an unlinked booking (BA-143)', () => 
     for (const index of ['patient_mobile', 'patient_landline', 'patient_name_key_en']) {
       expect(detail).toContain(index)
     }
+  })
+})
+
+describe('contract 1.27.10, Q23: `same` of the record a booking is linked to', () => {
+  it('number, phone and name, in that order; archived too; nothing for a record that agrees on none', async () => {
+    const { s, a } = await setUp()
+    const other = await record(s, '1033001', 'رضا', 'کریمی', OTHER)
+    const booking = async (time: string, name: string, phone: string, hint: string | null) => {
+      const id = await visit(s, time, name, phone, hint)
+      await run(s.db, `UPDATE booking SET patient_id = ${String(a)} WHERE id = ${String(id)}`)
+      const [found] = await rows<BookingRow>(s.db, `SELECT * FROM booking WHERE id = ${String(id)}`)
+      if (found === undefined) throw new Error('no booking')
+      return found
+    }
+    const all = await booking('16:00', 'سارا نادری', PHONE, '1033000')
+    const phone = await booking('16:15', 'Sample Person', PHONE, null)
+    const none = await booking('16:30', 'Sample Person', OTHER, null)
+    expect(await sameOfRecord(s.db, all, a)).toEqual(['number', 'phone', 'name'])
+    expect(await sameOfRecord(s.db, phone, a)).toEqual(['phone'])
+    expect(await sameOfRecord(s.db, none, a)).toEqual([])
+    expect(await sameOfRecord(s.db, none, other)).toEqual(['phone'])
+    await run(s.db, `UPDATE patient SET archived_at = 1 WHERE id = ${String(a)}`)
+    expect(await sameOfRecord(s.db, phone, a)).toEqual(['phone'])
   })
 })

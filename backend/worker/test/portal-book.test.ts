@@ -101,6 +101,7 @@ describe('cr-8-T24: booking in the portal (R72, BA-65)', () => {
     expect(done.visits[0]?.startsAt.slice(0, 16)).toBe(
       new Date(tehran(slot) * 1000).toISOString().slice(0, 16),
     )
+    expect(done.visits[0]?.mustChange).toBe(false)
     // Once only (P12).
     const again = await login.get('/portal/book/done/')
     expect(again.statusCode).toBe(303)
@@ -126,6 +127,30 @@ describe('cr-8-T24: booking in the portal (R72, BA-65)', () => {
     })
     expect(repeat.statusCode).toBe(409)
     expect(vm(login.calls, 'portal.book').form.problem).toBe('token_reused')
+  })
+
+  it('contract 1.27.10: the confirmation says when the office has closed the time meanwhile', async () => {
+    const { login, self } = await family()
+    const body = { who: [String(self)], reason: 'eyelids' }
+    await login.post('/portal/book/', body)
+    const slot = freeOf(vm(login.calls, 'portal.book'))[0] ?? ''
+    const res = await login.post('/portal/book/confirm/', {
+      ...body,
+      op: 'unsure',
+      slot: [slot],
+      form_token: 'portal-book-token-02',
+    })
+    expect(res.statusCode).toBe(303)
+    await login.db
+      .prepare(
+        `INSERT INTO closure (starts_at, ends_at, note, created_at, created_by)
+         VALUES (?1, ?1 + 900, '', ?2, ?3)`,
+      )
+      .bind(tehran(slot), NOW, login.loginId)
+      .run()
+    await login.db.prepare('UPDATE booking SET closure_id = (SELECT id FROM closure)').run()
+    await login.get('/portal/book/done/')
+    expect(vm(login.calls, 'portal.bookDone').visits.map((v) => v.mustChange)).toEqual([true])
   })
 
   it('R91: a routine check with no optometrist hours is 409 routine_by_phone; a who not linked is 404 at both steps and nothing is booked; two people at one time is 422', async () => {
