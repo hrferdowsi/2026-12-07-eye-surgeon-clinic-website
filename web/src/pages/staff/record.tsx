@@ -28,13 +28,10 @@ import { Count, PatientNo, SignInName } from '../../components/portal-chrome.js'
 import {
   ActionForm,
   Csrf,
-  FieldErr,
   Notice,
   StaffFrame,
   Summary,
   Tel,
-  fid,
-  invalid,
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
@@ -48,8 +45,6 @@ import { useStaff, type StaffView } from './view.js'
 type Details = Extract<RecordSection, { section: 'details' }>
 type Links = Extract<RecordSection, { section: 'links' }>
 type Patient = StaffRecordVM['patient']
-
-const RELS = ['mother', 'father', 'guardian', 'spouse', 'child', 'other'] as const
 
 /** DS-63: the head on every section. */
 function RecordHead({ p }: { p: Patient }): ReactElement {
@@ -530,14 +525,6 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
   const sentFor = (body.form.values as Record<string, unknown>).login
   const refusedFor = (id: number) =>
     tickRefused && (typeof sentFor !== 'string' || sentFor === '' || sentFor === String(id))
-  const f: StaffForm = {
-    prefix: 'l',
-    values: body.form.values,
-    errors: errors.filter((e) => e.field === 'login'),
-    // (1.15.0, bug cr-8-sit7-accessibility-4) `invalid`: no patient login has what was typed.
-    messages: { login: { required: w.linkError, invalid: w.linkUnknown } },
-  }
-  const addRefused = f.errors.length > 0 || body.form.problem === 'already_linked'
   const problem = body.form.problem
   return (
     <section className="stack rec" aria-labelledby="rl-h">
@@ -597,61 +584,15 @@ function LinksSection({ vm, body }: { vm: StaffRecordVM; body: Links }): ReactEl
       )}
       {body.canEdit ? (
         <div className="stack">
-          <details className="more" open={addRefused}>
-            <summary className="btn btn--line btn--s">{w.linkAnother}</summary>
-            <form className="form" method="post" action={action} noValidate>
-              <Csrf value={csrf} />
-              <input type="hidden" name="form_token" value={body.form.token} />
-              <input type="hidden" name="op" value="add" />
-              <Summary f={f} />
-              <div className="field">
-                <label className="label" htmlFor={fid(f, 'login')}>
-                  {w.linkLogin}
-                </label>
-                <input
-                  className="input input--tel"
-                  id={fid(f, 'login')}
-                  name="login"
-                  autoComplete="off"
-                  maxLength={254}
-                  dir="ltr"
-                  required
-                  defaultValue={
-                    // Only this form's own refusal refills it; a refused password form's
-                    // `login` is a login id (issue-password-which-login), not what was typed.
-                    addRefused && typeof body.form.values.login === 'string'
-                      ? body.form.values.login
-                      : ''
-                  }
-                  aria-invalid={invalid(f, 'login')['aria-invalid']}
-                  aria-describedby={['l-login-h', invalid(f, 'login')['aria-describedby']]
-                    .filter(Boolean)
-                    .join(' ')}
-                />
-                <p className="hint" id="l-login-h">
-                  {w.linkLoginHint}
-                </p>
-                <FieldErr f={f} field="login" />
-              </div>
-              <div className="field">
-                <label className="label" htmlFor="l-rel">
-                  {w.linkRel}
-                </label>
-                <select className="input" id="l-rel" name="rel" defaultValue="mother">
-                  {RELS.map((k) => (
-                    <option key={k} value={k}>
-                      {t.record.rels[k]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="btn-row">
-                <button className="btn btn--line btn--s" type="submit" data-sending={t.sending}>
-                  {w.linkDo}
-                </button>
-              </div>
-            </form>
-          </details>
+          {/* (cr-11-T90) The account is chosen on a page of its own, with the look-up. */}
+          <div className="btn-row">
+            <a
+              className="btn btn--line btn--s"
+              href={portalPaths.staff.linkLogin(lang, vm.patient.id)}
+            >
+              {w.linkAnother}
+            </a>
+          </div>
           {body.canGiveOwnLogin ? (
             <div className="stack-s">
               <ActionForm

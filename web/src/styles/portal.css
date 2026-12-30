@@ -1435,6 +1435,10 @@ details > .vlist {
   margin-block: 4px 6px;
   font-size: var(--t-small);
 }
+/* (cr-11-T90, DS-52) A long name in the way back, the sentence and the label breaks. */
+.link-login {
+  overflow-wrap: anywhere;
+}
 /* (cr-11-T129, DS-161) The records an unlinked visit may belong to. */
 .match,
 .match__rec {

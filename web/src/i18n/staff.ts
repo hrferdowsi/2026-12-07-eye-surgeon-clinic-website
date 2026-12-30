@@ -421,11 +421,16 @@ export interface StaffDict {
     issueError: string
     unlink: string
     linkAnother: string
-    linkLogin: string
-    linkLoginHint: string
-    linkRel: string
+    /** (cr-11-T90, DS-145) The page that links the record to another account. */
+    linkLogin: {
+      heading: string
+      back: (name: string) => string
+      lead: (name: string) => string
+      rel: (name: string) => string
+      relError: (name: string) => string
+      choose: string
+    }
     linkDo: string
-    linkError: string
     /** (1.15.0, bug cr-8-sit7-accessibility-4) `add` named no patient login (422). */
     linkUnknown: string
     ownLogin: string
@@ -1125,11 +1130,17 @@ export const staffFa: StaffDict = {
     issueError: 'پیش از ساختن رمز، بررسی کنید چه کسی درخواست کرده و تیک را بزنید.', // W9
     unlink: 'جدا کردن',
     linkAnother: 'وصل کردن به حسابی دیگر',
-    linkLogin: 'شمارهٔ پرونده یا ایمیل آن حساب', // W9
-    linkLoginHint: 'همان که صاحب حساب با آن وارد می‌شود.', // W9
-    linkRel: 'نسبت صاحب حساب با بیمار', // W9
+    linkLogin: {
+      heading: 'وصل کردن این پرونده به حسابی دیگر',
+      back: (name) => `مشخصات ${name}`,
+      lead: (name) =>
+        `این پرونده را به حساب کدام بیمار وصل می‌کنید؟ او با شماره و رمز خودش وارد می‌شود و پروندهٔ ${name} را هم می‌بیند.`,
+      rel: (name) => `نسبت او با ${name}`,
+      relError: (name) => `نسبت او با ${name} را انتخاب کنید.`,
+      // (proposal)
+      choose: 'صاحب حساب را از فهرست انتخاب کنید.',
+    },
     linkDo: 'وصل کردن', // W9
-    linkError: 'شمارهٔ پرونده یا ایمیل حساب را بنویسید.', // W9
     linkUnknown: 'هیچ حساب بیماری این شمارهٔ پرونده یا ایمیل را ندارد.',
     ownLogin: 'ساختن حساب برای خود بیمار',
     ownLoginHint: 'شمارهٔ پرونده نام کاربری او می‌شود و رمز یک‌بارمصرف را به او می‌دهید.', // W9
@@ -1854,11 +1865,18 @@ export const staffEn: StaffDict = {
     issueError: 'Before making a password, check who is asking and tick the box.', // W9
     unlink: 'Unlink',
     linkAnother: 'Link to another account',
-    linkLogin: 'That account’s patient number or email', // W9
-    linkLoginHint: 'The one its holder signs in with.', // W9
-    linkRel: 'How the account holder is related to the patient', // W9
+    linkLogin: {
+      heading: 'Link this record to another account',
+      // (proposal)
+      back: (name) => `Details of ${name}`,
+      lead: (name) =>
+        `Which patient's account should this record be linked to? They sign in with their own number and password, and will also see ${name}'s record.`,
+      rel: (name) => `How they are related to ${name}`,
+      relError: (name) => `Choose how they are related to ${name}.`,
+      // (proposal)
+      choose: 'Choose the account holder from the list.',
+    },
     linkDo: 'Link', // W9
-    linkError: 'Enter the account’s patient number or email.', // W9
     linkUnknown: 'No patient account has this number or email.',
     ownLogin: 'Make an account for the patient',
     ownLoginHint:

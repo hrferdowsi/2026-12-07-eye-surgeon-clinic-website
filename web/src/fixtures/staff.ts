@@ -34,6 +34,7 @@ import {
   type FollowUpVM,
   type PathwayEventVM,
   type EmailProblem,
+  type StaffLinkLoginVM,
   type StaffLinkVM,
   type StaffMessageVM,
   type VisitWithMoneyVM,
@@ -48,6 +49,7 @@ import {
 import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
 import type { StaffPagesRenderer, WebRenderer } from '../renderer-core.js'
 import { isPortalChrome, type AnyStaffChrome, type WithChrome } from '../pages/staff/view.js'
+import { comboLogins } from './combo.js'
 import { adminStates2 } from './admin-2.js'
 import { historyStates } from './history.js'
 import { hoursStates } from './hours.js'
@@ -1742,37 +1744,101 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     },
     {
       id: 'record-links-problem',
-      label: 'cr-8-T15b: linking an account already linked',
+      label: 'cr-8-T15b: a form of this section sent twice',
       render: (r) =>
-        r.staffPortal.record(
-          vm(
-            'assistant',
-            linksBody(true, { problem: 'already_linked', values: { login: parent.login.signIn } }),
-          ),
-        ),
-    },
-    {
-      // (1.15.0, bug cr-8-sit7-accessibility-4) The 422 for a login no patient account has: the
-      // add form open with what was typed and the error beside it.
-      id: 'record-links-unknown',
-      label: 'cr-8-T15b, WCAG 3.3.1: linking a number no patient account has',
-      render: (r) =>
-        r.staffPortal.record(
-          vm(
-            'assistant',
-            linksBody(true, {
-              values: { login: '9999999' },
-              errors: [{ field: 'login', code: 'invalid' }],
-            }),
-          ),
-        ),
+        r.staffPortal.record(vm('assistant', linksBody(true, { problem: 'token_reused' }))),
     },
     {
       id: 'record-links-none',
       label: 'cr-8-T15b, R66: no account linked: the patient’s own account offered',
       render: (r) => r.staffPortal.record(vm('assistant', linksBody(true, {}, []))),
     },
+    ...linkLoginVMs(lang).map(({ id, label, vm: page }) => ({
+      id,
+      label,
+      render: (r: Pick<WebRenderer, 'staffPortal'>) => r.staffPortal.linkLogin(page),
+    })),
     ...noteStates(config, lang, patient),
+  ]
+}
+
+/** (cr-11-T90, DS-145) The page that links a record to another account: new, each refusal at its
+ *  field, each problem, the plain search with and without a result, and a long name. */
+export function linkLoginVMs(
+  lang: CoreLang,
+): { id: string; label: string; vm: StaffLinkLoginVM }[] {
+  const chosen = comboLogins(lang)[0] ?? null
+  const none = { q: '', chosen: null, results: null, more: false }
+  const typed = lang === 'fa' ? 'نمونه' : 'nemou'
+  const son = PORTAL_NAMES.son
+  const state = (
+    id: string,
+    label: string,
+    login: StaffLinkLoginVM['login'],
+    form: Partial<StaffLinkLoginVM['form']> = {},
+    patient: Partial<StaffLinkLoginVM['patient']> = {},
+  ) => ({
+    id: `record-link-login${id}`,
+    label: `cr-11-T90, DS-145: ${label}`,
+    vm: {
+      chrome: portalStaffChromeOf(lang, 'assistant')(),
+      patient: {
+        id: 12,
+        number: PATIENT_NUMBERS.son,
+        first: son.first,
+        last: son.last,
+        ...patient,
+      },
+      login,
+      form: { token: '', values: {}, errors: [], problem: null, ...form },
+    },
+  })
+  const rel = { values: { rel: 'mother' } }
+  return [
+    state('', 'link a record to another account', none),
+    state('-empty', 'sent with nothing chosen: both refused', none, {
+      errors: [
+        { field: 'login', code: 'required' },
+        { field: 'rel', code: 'required' },
+      ],
+    }),
+    state(
+      '-choose',
+      'a name typed and nobody chosen: the people found, the relationship kept',
+      { ...none, q: typed, results: comboLogins(lang).slice(0, 1) },
+      { ...rel, errors: [{ field: 'login', code: 'choose' }] },
+    ),
+    state('-invalid', 'an account that no patient has', none, {
+      ...rel,
+      errors: [{ field: 'login', code: 'invalid' }],
+    }),
+    state(
+      '-rel',
+      'the account chosen, the relationship not',
+      { ...none, chosen },
+      { errors: [{ field: 'rel', code: 'required' }] },
+    ),
+    state('-self', '409 self_exists', { ...none, chosen }, { ...rel, problem: 'self_exists' }),
+    state(
+      '-linked',
+      '409 already_linked',
+      { ...none, chosen },
+      { ...rel, problem: 'already_linked' },
+    ),
+    state(
+      '-limited',
+      '429 search_limited: what was typed kept',
+      { ...none, q: typed },
+      { ...rel, problem: 'search_limited' },
+    ),
+    state('-none', 'the plain search found nobody', { ...none, q: typed, results: [] }, rel),
+    state(
+      '-long',
+      'DS-52: a long name in the sentence and the label',
+      none,
+      {},
+      { first: 'سارا', last: 'محمدحسینی‌نژادعبدالرحمانی' },
+    ),
   ]
 }
 
