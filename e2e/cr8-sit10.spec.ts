@@ -30,7 +30,7 @@ import {
   word,
   settled,
 } from './cr8-support.js'
-import { openVisit, visitRow } from './portal-page.js'
+import { bubble, conversation, conversationRows, openVisit, visitRow } from './portal-page.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 
@@ -178,26 +178,26 @@ for (const view of VIEWS) {
     await expect(a.page.getByRole('main')).toContainText(text)
 
     const d = await signedIn(browser, to.email, to.password, view.viewport)
-    await d.page.goto('/en/staff/messages/')
-    const mine = d.page.getByRole('main').getByRole('listitem').filter({ hasText: text })
+    // The colleagues' list: in "All", every patient's conversation of the same moment sorts first
+    // for this admin, and late in a full run they would fill its first page.
+    await d.page.goto('/en/staff/messages/colleagues/')
+    const mine = conversationRows(d.page, text)
     await expect(mine).toContainText(from.name)
     await expect(mine).toContainText('Unread')
     await sound(d.page, 'messages')
 
-    await mine.getByRole('link').click()
-    await expect(d.page.getByRole('heading', { level: 2, name: from.name })).toBeVisible()
-    await expect(d.page.getByRole('main')).toContainText('The patient does not')
+    await mine.click()
+    const open = conversation(d.page, from.name)
+    await expect(open.getByRole('heading', { level: 2, name: from.name })).toBeVisible()
+    await expect(open).toContainText('The patient does not')
     const reply = `Done ${word()}`
-    await d.page.getByRole('main').getByRole('textbox').last().fill(reply)
-    await d.page
-      .locator('form.thread__reply')
-      .getByRole('button', { name: 'Send', exact: true })
-      .click()
-    await expect(d.page.getByRole('main')).toContainText(reply)
+    await open.getByRole('textbox').last().fill(reply)
+    await open.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(bubble(open, reply)).toBeVisible()
     await sound(d.page, 'thread')
 
-    await d.page.goto('/en/staff/messages/')
-    const answered = d.page.getByRole('main').getByRole('listitem').filter({ hasText: from.name })
+    await d.page.goto('/en/staff/messages/colleagues/')
+    const answered = conversationRows(d.page, from.name)
     await expect(answered.first()).toBeVisible()
     await expect(answered.first()).not.toContainText('Unread')
     await Promise.all([a.context.close(), d.context.close(), from.actor.close(), to.actor.close()])
