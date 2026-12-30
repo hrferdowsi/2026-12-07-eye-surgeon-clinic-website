@@ -555,7 +555,7 @@ for (const view of VIEWS) {
     const alert = page.getByRole('alert').first()
     // The account to link is chosen on a page of its own (cr-11-T90).
     await page.getByRole('link', { name: 'Link to another account' }).click()
-    const field = page.getByRole('combobox')
+    const field = page.locator('#lk-login')
     await page.getByRole('button', { name: 'Link', exact: true }).click()
     await expect(field).toBeFocused()
     await expect(field).toBeInViewport()

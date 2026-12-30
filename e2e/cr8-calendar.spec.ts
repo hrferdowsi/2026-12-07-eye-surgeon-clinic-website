@@ -114,7 +114,7 @@ async function openDoctorDay(page: Page, date: string, doctor: string) {
   await page.getByLabel('Day', { exact: true }).fill(String(Number(day)))
   await page.getByLabel('Month').fill(String(Number(month)))
   await page.getByLabel('Year').fill(year)
-  await page.getByLabel('Doctor').selectOption({ label: doctor })
+  await page.getByRole('combobox', { name: 'Doctor', exact: true }).selectOption({ label: doctor })
   await page.getByRole('button', { name: 'Show' }).click()
   await expect(page).toHaveURL(new RegExp(`/en/staff/day/${date}/\\d+/$`))
   await openTimes(page)
@@ -606,7 +606,8 @@ test('BA-64, BA-81: a patient number typed on a booking without an account shows
       await expect(row, view.name).toContainText(
         new RegExp(`Patient number the patient typed\\s*${patient_no} \\(not checked\\)`),
       )
-      await expect(row, view.name).toContainText('1 possible record')
+      // The number of a record is a likely one; a number nobody has is none (R70a).
+      await expect(row, view.name).toContainText(i === 0 ? '1 possible record' : 'No record found')
       await expect(row, view.name).toContainText('Possible operation')
       await expect(row.getByRole('link', { name })).toHaveCount(0)
     }

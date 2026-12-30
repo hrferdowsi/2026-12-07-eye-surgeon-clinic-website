@@ -372,7 +372,7 @@ test('BA-111: the look-up finds a patient login by patient number and by name, l
     await expect(actingTag(page)).toHaveCount(0)
   }
   await search(without.last)
-  await expect(page.getByRole('status')).toContainText('No user found')
+  await expect(page.getByRole('main').getByText('No user found')).toBeVisible()
 })
 
 // ---------- BA-108, BA-117: the visits list ----------

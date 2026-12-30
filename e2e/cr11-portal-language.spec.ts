@@ -325,6 +325,8 @@ for (const script of [true, false]) {
         if ((await field.count()) > 0 && (await field.isVisible()))
           await field.fill(`Sample ${word()}`)
       }
+      await form.locator('[name="first_fa"]').fill('نمونه')
+      await form.locator('[name="last_fa"]').fill('آزمایشی')
       await form.locator('[name="email"]').fill(email)
       await form.locator('button[type="submit"]').click()
       await expect.poll(() => loginsNamed(email)).toBe(1)
