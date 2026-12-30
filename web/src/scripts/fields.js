@@ -27,12 +27,10 @@
   // The country of a code: the one chosen, if it has it (Canada keeps 1), else the main one.
   const countryOf = (box, cc) => {
     const f = field(box)
-    const main = JSON.parse(box.dataset.main)[cc]
-    const all = [...f.country.options]
     return (
       (cc && codeOf(f) === cc && f.country.value) ||
-      main ||
-      (all.find((o) => o.dataset.cc === cc) || { value: '' }).value
+      JSON.parse(box.dataset.main)[cc] ||
+      ([...f.country.options].find((o) => o.dataset.cc === cc) || { value: '' }).value
     )
   }
   // What follows the country: the example, and (cr-11-T121, MK-96) the tick, which asks only about a
@@ -132,10 +130,12 @@
       tell(box, digitsOnly(raw) ? '' : box.dataset.digits, done)
   }
   // Leaving a part, or sending: a code whose country the list does not name is "another country".
-  const settle = (box) => {
+  // (bug cr-11-sit4-accessibility-2-10; BA-140, MK-91) An emptied code shows no country (BA-139); sent
+  // like that, it is "another country" without its code, which is refused as the code.
+  const settle = (box, sent) => {
     const f = field(box)
     const named = split(box)
-    if (!f.country.value && f.code.value) setCountry(box, 'other')
+    if (!f.country.value && (sent || f.code.value)) setCountry(box, 'other')
     else if (!named) return
     tell(box, '', true)
   }
@@ -189,13 +189,11 @@
     const box = boxOf(e)
     if (box && e.target.tagName === 'INPUT') settle(box)
   })
-  // (bug cr-11-sit4-accessibility-2-10; BA-140, MK-91) An emptied code shows no country (BA-139); sent
-  // like that, it is "another country" without its code, which is refused as the code.
-  const sending = (box) => {
-    settle(box)
-    if (!field(box).country.value) setCountry(box, 'other')
-  }
-  document.addEventListener('submit', (e) => $$('[data-tel3]', e.target).forEach(sending), true)
+  document.addEventListener(
+    'submit',
+    (e) => $$('[data-tel3]', e.target).forEach((box) => settle(box, true)),
+    true,
+  )
 
   const start = () => {
     $$('form').forEach((form) => {
