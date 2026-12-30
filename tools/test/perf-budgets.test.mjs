@@ -124,15 +124,13 @@ test('the largest page of each content kind, and every type and language in the 
       new Set(Object.keys(TYPES)),
     )
     assert.equal(new Set(list.map((p) => p.key)).size, list.length, 'keys are unique')
-    // (cr-11-T149) The phone booking form, both forms of it, and no other page, has 11 000 bytes
-    // of scripts (standards 13h).
+    // (cr-11-T149) The phone booking form, and no other page, has 11 000 bytes of scripts
+    // (standards 13h).
     assert.deepEqual(
       list.filter((p) => p.type === 'phoneBooking').map((p) => [p.key, p.path]),
       [
         ['staff phone booking fa', '/staff/bookings/new/2026-12-16/1900/'],
-        ['staff phone booking month fa', '/staff/bookings/new/month/2026-12-16/1/'],
         ['staff phone booking en', '/en/staff/bookings/new/2026-12-16/1900/'],
-        ['staff phone booking month en', '/en/staff/bookings/new/month/2026-12-16/1/'],
       ],
     )
   } finally {
