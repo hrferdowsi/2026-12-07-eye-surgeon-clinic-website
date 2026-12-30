@@ -248,7 +248,7 @@ export function AdminProfilePage({ vm }: { vm: AdminProfileVM }): ReactElement {
           </dl>
           {p.status === 'disabled' || own ? null : (
             <NewPassword
-              vm={{ chrome: vm.chrome }}
+              vm={{ chrome: vm.chrome, issue: vm.issue }}
               r={p}
               label={a.newPassword}
               describedBy="ap-h"

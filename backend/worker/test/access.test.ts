@@ -366,7 +366,7 @@ const CASES: Case[] = [
     method: 'POST',
     setup: async (t) =>
       `/staff/logins/${String(await insertAccount(t.db, '2000099', HASH, { role: 'patient' }))}/password/`,
-    body: { checked: 'yes' },
+    body: { checked: 'yes', form_token: 'access-issue-token01' },
   },
   { action: 'portal.view', method: 'GET', setup: () => Promise.resolve('/portal/') },
   {

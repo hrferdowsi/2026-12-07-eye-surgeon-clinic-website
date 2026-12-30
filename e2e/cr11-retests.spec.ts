@@ -399,7 +399,10 @@ test('BA-111, R58: disabling the acting admin, and a new one-time password for t
     const done =
       how === 'disable'
         ? await office.post(`/en/staff/admin/users/${login}/disable/`)
-        : await office.post(`/en/staff/logins/${login}/password/`, { checked: 'yes' })
+        : await office.post(`/en/staff/logins/${login}/password/`, {
+            checked: 'yes',
+            form_token: crypto.randomUUID(),
+          })
     expect(done.status(), how).toBe(how === 'disable' ? 303 : 200)
     // The acting browser comes back.
     await own.actor.get('/en/staff/day/')

@@ -38,7 +38,7 @@ import {
   type UsersFilter,
 } from '../reports/users.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
-import { LANGS, notFoundIn, sessionOf } from './portal-staff.js'
+import { freshToken, LANGS, notFoundIn, sessionOf } from './portal-staff.js'
 import { answer, seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
 import { idOf, onlyMethods } from './staff-kit.js'
@@ -66,6 +66,7 @@ async function usersView(
   values: FormValues,
   errors: FieldError[] = [],
   form?: AdminUsersVM['form'],
+  reused: number | null = null,
 ): Promise<Response> {
   const locked = await lockedOf(ctx)
   let page = wanted
@@ -106,6 +107,8 @@ async function usersView(
       // (1.13.0, change request admin-filter-errors) [] unless the filter answered 422.
       errors,
       ...(form === undefined ? {} : { form }),
+      // (1.27.10, P12) The one-use token of the rows' "new password" forms.
+      issue: { token: freshToken(), reused },
     }),
   )
 }
@@ -118,8 +121,9 @@ export function usersWithForm(
   lang: CoreLang,
   status: number,
   form: NonNullable<AdminUsersVM['form']>,
+  reused: number | null = null,
 ): Promise<Response> {
-  return usersView(ctx, lang, status, 1, 'last', NO_FILTER, {}, [], form)
+  return usersView(ctx, lang, status, 1, 'last', NO_FILTER, {}, [], form, reused)
 }
 
 async function auditView(
