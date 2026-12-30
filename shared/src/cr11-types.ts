@@ -436,7 +436,8 @@ export type StateCode = 'b' | 'c' | 'a' | 'bc' | 'ba' | 'ca' | 'bca'
 /** `unknown`: D1 could not be read; the page then says to call the office. */
 export type SwitchState = 'on' | 'off' | 'unknown'
 /** The state for the page's own language and place. Null: no such row there (`call` in Arabic and Tajik;
- *  `call` and `abroad` in the portal), so nothing is offered. */
+ *  `call` and `abroad` in the portal), so nothing is offered. (1.27.12) On the portal's booking page
+ *  `call` is the state of the public pages' call requests: PortalBookVM. */
 export interface SwitchesVM {
   booking: SwitchState
   call: SwitchState | null
@@ -619,7 +620,8 @@ export interface StaffMoveVM {
   doctor: number
   months: MonthVM[]
   choices: DayVM[]
-  form: FormState<'taken' | 'not_booked' | 'already'>
+  /** (1.27.12) `moved`: the visit no longer has the time or the doctor the page showed. */
+  form: FormState<'taken' | 'not_booked' | 'already' | 'moved'>
 }
 
 /** Q23. BookingRowPortalFields gains `match: MatchVM | null`: null when the visit is linked, not
