@@ -4,6 +4,7 @@
 // Functions named `...Statement` return a bound statement for the caller's batch().
 import type { AnyCr11Notice, PortalNotice, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
+import { recordOpen } from './live.js'
 import { all, changes, first, insertedId } from './run.js'
 
 export type Notice = 'corrected' | 'deleted' | PortalNotice | AnyCr11Notice
@@ -544,9 +545,9 @@ export async function chromeCounts(
     db,
     `SELECT
        (SELECT count(*) FROM staff_unread u JOIN staff_message m ON m.id = u.message_id
-          WHERE u.login_id = ?1 AND m.withdrawn_at IS NULL
+          WHERE u.login_id = ?1 AND m.withdrawn_at IS NULL AND ${recordOpen('m.patient_id')}
        ) + (SELECT count(*) FROM patient_message pm WHERE pm.staff_read_at IS NULL
-          AND pm.withdrawn_at IS NULL) AS unread,
+          AND pm.withdrawn_at IS NULL AND ${recordOpen('pm.patient_id')}) AS unread,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind = 'detail_change'
           AND ?3 IN ('admin', 'assistant')) AS changeRequests,
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change'

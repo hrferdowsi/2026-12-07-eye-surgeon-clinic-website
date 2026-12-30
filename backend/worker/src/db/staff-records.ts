@@ -7,6 +7,7 @@ import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import { freeFollowUpStatement, bookingInsert, type NewBooking } from './bookings.js'
 import type { NewClosure } from './closures.js'
 import { codeOf } from './phone.js'
+import { recordOpen } from './live.js'
 import { all, first, insertedId, uniqueColumn, type Inserted } from './run.js'
 
 /** (cr-8-sit3-pen-01; openapi 1.11.0 P13, P14) Statements run after a write in its batch: the
@@ -108,7 +109,8 @@ const REQUEST = `SELECT id, reference, kind, status, cause, name, phone, email, 
   FROM request`
 
 export function bookingById(db: D1Database, id: number): Promise<BookingRow | null> {
-  return first<BookingRow>(db, `${BOOKING} WHERE id = ?1`, id)
+  // (Q11) A visit of a deleted record has no address of its own: every route by id is 404.
+  return first<BookingRow>(db, `${BOOKING} WHERE id = ?1 AND ${recordOpen('patient_id')}`, id)
 }
 
 /** (cr-8-T25) A record's bookings, newest first, at most 50 (P15): its visits section. */
@@ -124,7 +126,12 @@ export function bookingRowByReference(
   db: D1Database,
   reference: string,
 ): Promise<BookingRow | null> {
-  return first<BookingRow>(db, `${BOOKING} WHERE reference = ?1`, reference)
+  // (Q11) A search never finds a visit of a deleted record.
+  return first<BookingRow>(
+    db,
+    `${BOOKING} WHERE reference = ?1 AND ${recordOpen('patient_id')}`,
+    reference,
+  )
 }
 
 export function bookingsByPhone(db: D1Database, phone: string): Promise<BookingRow[]> {
@@ -185,7 +192,10 @@ export async function confirmBooking(
   after: After = [],
 ): Promise<boolean> {
   const write = db
-    .prepare('UPDATE booking SET confirmed_at = ?2 WHERE id = ?1 AND confirmed_at IS NULL')
+    .prepare(
+      `UPDATE booking SET confirmed_at = ?2
+       WHERE id = ?1 AND confirmed_at IS NULL AND ${recordOpen('patient_id')}`,
+    )
     .bind(id, at)
   return (await changedWith(db, write, after)) === 1
 }
@@ -242,7 +252,7 @@ export async function cancelByStaffBatch(
     db
       .prepare(
         `UPDATE booking SET status = 'cancelled', cancelled_by = 'staff', cancelled_at = ?3
-         WHERE id = ?1 AND reference = ?2 AND status = 'booked'`,
+         WHERE id = ?1 AND reference = ?2 AND status = 'booked' AND ${recordOpen('patient_id')}`,
       )
       .bind(booking.id, booking.reference, at),
   ]
@@ -305,12 +315,12 @@ export async function editBooking(
     note: string
   },
   after: After = [],
-): Promise<void> {
+): Promise<boolean> {
   const write = db
     .prepare(
       `UPDATE booking SET name = ?2, phone = ?3, is_child = ?4, age = ?5, note = ?6,
          phone_cc = ?7, ${splitSet(8)}
-       WHERE id = ?1`,
+       WHERE id = ?1 AND ${recordOpen('patient_id')}`,
     )
     .bind(
       id,
@@ -322,7 +332,7 @@ export async function editBooking(
       codeOf(details.phone),
       ...splitValues(details.person),
     )
-  await changedWith(db, write, after)
+  return (await changedWith(db, write, after)) === 1
 }
 
 /** R37: the row and the patient's details at once. A request made into it keeps no link.

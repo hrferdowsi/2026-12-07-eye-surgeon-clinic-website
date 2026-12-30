@@ -67,7 +67,7 @@ export async function visitsBody(
 ): Promise<RecordSection> {
   const bookings = await bookingsOfPatient(ctx.db, p.id)
   const [rows, money] = await Promise.all([
-    portalRows(ctx.db, ctx.config, lang, bookings, sessionOf(ctx).role),
+    portalRows(ctx.db, ctx.config, lang, bookings, sessionOf(ctx).role, { sealed: true }),
     moneyOf(
       ctx.db,
       bookings.map((b) => b.id),

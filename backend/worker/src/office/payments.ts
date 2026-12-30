@@ -7,6 +7,7 @@
 // payment as it stood into `entry_version` (append-only, D37) in the same batch, then changes the
 // row: the row is always the latest version, by its latest author. A fee is free or an
 // adjustment (an amount or a percentage) with a reason, or cleared. Money is whole toman.
+import { recordOpen } from '../db/live.js'
 import {
   cleanText,
   normaliseDigits,
@@ -135,7 +136,7 @@ export function feeForm(body: FormBody): Form<FeeData> {
 
 /** A visit that takes a payment (R79): booked, linked to a record, arrived or later. */
 const CHECKED_IN = `b.status = 'booked' AND b.patient_id IS NOT NULL
-  AND b.visit_state IN ('arrived', 'in_exam', 'seen')`
+  AND b.visit_state IN ('arrived', 'in_exam', 'seen') AND ${recordOpen('b.patient_id')}`
 
 export interface PaymentRow {
   id: number
@@ -260,7 +261,7 @@ export function feeWriteStatement(
       `INSERT INTO fee_adjustment (booking_id, kind, amount, percent, reason, author, acting_admin,
          created_at)
        SELECT b.id, ?2, ?3, ?4, ?5, ?6, ?7, ?8 FROM booking b
-       WHERE b.id = ?1 AND b.status = 'booked'
+       WHERE b.id = ?1 AND b.status = 'booked' AND ${recordOpen('b.patient_id')}
        ON CONFLICT (booking_id) DO UPDATE SET kind = excluded.kind, amount = excluded.amount,
          percent = excluded.percent, reason = excluded.reason, author = excluded.author,
          acting_admin = excluded.acting_admin, created_at = excluded.created_at`,
@@ -270,5 +271,10 @@ export function feeWriteStatement(
 
 /** The normal fee again: the adjustment removed (one row, or none when there was none). */
 export function feeClearStatement(db: D1Database, bookingId: number): D1PreparedStatement {
-  return db.prepare('DELETE FROM fee_adjustment WHERE booking_id = ?1').bind(bookingId)
+  return db
+    .prepare(
+      `DELETE FROM fee_adjustment WHERE booking_id = ?1 AND EXISTS
+         (SELECT 1 FROM booking b WHERE b.id = ?1 AND ${recordOpen('b.patient_id')})`,
+    )
+    .bind(bookingId)
 }

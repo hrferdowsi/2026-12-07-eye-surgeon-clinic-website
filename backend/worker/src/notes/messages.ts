@@ -3,6 +3,7 @@
 // /{plang}/staff/talk/{mid}/{op}/, /{plang}/portal/record/reply/). Reads are bounded (P15);
 // every change keeps the earlier text in entry_version, in the same batch.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { recordOpen } from '../db/live.js'
 import { all, first } from '../db/run.js'
 
 /** Messages or threads a page shows at most (P15). */
@@ -41,8 +42,10 @@ export interface StaffMessageRow {
 }
 
 /** A thread is read by its sender, its addressee, everyone when sent to all staff, and the
- *  admin; `r` is the thread's first message. Binds ?1 login, ?2 admin (1 or 0). */
-const READABLE_ROOT = `(?2 = 1 OR r.sender = ?1 OR r.addressee = ?1 OR r.addressee IS NULL)`
+ *  admin; `r` is the thread's first message. Binds ?1 login, ?2 admin (1 or 0). (Q11) A thread
+ *  about a deleted record is read by no one. */
+const READABLE_ROOT = `(?2 = 1 OR r.sender = ?1 OR r.addressee = ?1 OR r.addressee IS NULL)
+  AND ${recordOpen('r.patient_id')}`
 
 /** (Bug cr-8-sit10-performance-1, migration 0012) Unread by ?1: a `staff_unread` row, written
  *  with the message for its addressee (every staff login when to all; never its sender) and
@@ -216,7 +219,8 @@ export function talkSummaries(
 export async function unreadReplyCount(db: D1Database): Promise<number> {
   const row = await first<{ n: number }>(
     db,
-    'SELECT count(*) AS n FROM patient_message WHERE staff_read_at IS NULL AND withdrawn_at IS NULL',
+    `SELECT count(*) AS n FROM patient_message
+     WHERE staff_read_at IS NULL AND withdrawn_at IS NULL AND ${recordOpen('patient_id')}`,
   )
   return row?.n ?? 0
 }
@@ -274,14 +278,16 @@ export function markThreadRead(
 
 /** (Bug cr-8-sit10-performance-1) The message the writer `w` has just written, in the same
  *  batch, waits to be read by its addressee, or by every staff login but its sender when it is to
- *  all staff. Put it straight after newThreadStatement or replyStatement. */
+ *  all staff. It writes several rows, so it follows the message's audit line, never precedes it
+ *  (bug cr-11-sit3-pen-04), and writes only when that line was written. */
 export function unreadStatement(db: D1Database, w: Writer): D1PreparedStatement {
   return db
     .prepare(
       `INSERT OR IGNORE INTO staff_unread (login_id, message_id)
        SELECT l.id, m.id FROM staff_message m
        JOIN login l ON l.id = m.addressee OR (m.addressee IS NULL AND l.role <> 'patient')
-       WHERE m.id = (SELECT max(id) FROM staff_message WHERE sender = ?1 AND created_at = ?2)
+       WHERE changes() = 1
+         AND m.id = (SELECT max(id) FROM staff_message WHERE sender = ?1 AND created_at = ?2)
          AND l.id <> m.sender`,
     )
     .bind(w.author, w.at)
@@ -296,7 +302,7 @@ export function newThreadStatement(
   return db
     .prepare(
       `INSERT INTO staff_message (patient_id, sender, acting_admin, addressee, text, created_at)
-       VALUES (?1, ?2, ?3, ?4, ?5, ?6) RETURNING id`,
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE ${recordOpen('?1')} RETURNING id`,
     )
     .bind(m.patient, w.author, w.actingAdmin, m.to, m.text, w.at)
 }
@@ -314,7 +320,7 @@ export function replyStatement(
   return db
     .prepare(
       `INSERT INTO staff_message (thread_id, patient_id, sender, acting_admin, addressee, text,
-         created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)`,
+         created_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE ${recordOpen('?2')} RETURNING id`,
     )
     .bind(root.id, root.patient_id, w.author, w.actingAdmin, to, text, w.at)
 }
@@ -397,7 +403,11 @@ export async function talkPageOf(
 }
 
 export function patientMessageById(db: D1Database, id: number): Promise<PatientMessageRow | null> {
-  return first<PatientMessageRow>(db, `${TALK} WHERE m.id = ?1`, id)
+  return first<PatientMessageRow>(
+    db,
+    `${TALK} WHERE m.id = ?1 AND ${recordOpen('m.patient_id')}`,
+    id,
+  )
 }
 
 /** R77: a question is answered by the first patient reply after it. */
@@ -420,6 +430,7 @@ export function unreadReplies(db: D1Database): Promise<PatientMessageRow[]> {
   return all<PatientMessageRow>(
     db,
     `${TALK} WHERE m.staff_read_at IS NULL AND m.withdrawn_at IS NULL AND l.role = 'patient'
+       AND ${recordOpen('m.patient_id')}
      ORDER BY m.created_at, m.id LIMIT ?1`,
     MESSAGES_MAX,
   )
@@ -481,9 +492,10 @@ export async function recordCounts(
 type Table = 'staff_message' | 'patient_message'
 const AUTHOR: Record<Table, string> = { staff_message: 'sender', patient_message: 'author' }
 
-/** Changeable: not withdrawn, and by its author or the admin. Binds ?1 id, ?2 at, ?3 login,
- *  ?4 admin. */
-const changeable = (t: Table) => `withdrawn_at IS NULL AND (${AUTHOR[t]} = ?3 OR ?4 = 1)`
+/** Changeable: not withdrawn, by its author or the admin, and (Q11) not on a deleted record.
+ *  Binds ?1 id, ?2 at, ?3 login, ?4 admin. */
+const changeable = (t: Table) =>
+  `withdrawn_at IS NULL AND (${AUTHOR[t]} = ?3 OR ?4 = 1) AND ${recordOpen(`${t}.patient_id`)}`
 
 /** The text as it stands, kept as the entry's next earlier version, when the change is allowed.
  *  Put it before the change in the batch. */
