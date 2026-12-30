@@ -76,7 +76,14 @@
       pop.hidden = !on
       input.setAttribute('aria-expanded', String(on && picks().length > 0))
       mark(-1)
-      if (on) fit()
+      if (!on) return
+      fit()
+      // The open list can make a short page long enough to bring the field up, and with it a second
+      // suggestion over the keyboard (BA-129; bug cr-11-T94-regression-1).
+      const v = window.visualViewport
+      const end = v ? v.offsetTop + v.height : innerHeight
+      if (phone.matches && pop.getBoundingClientRect().bottom > end)
+        input.scrollIntoView({ block: 'start' })
     }
     const show = (piece) => {
       pop.replaceChildren(piece)
