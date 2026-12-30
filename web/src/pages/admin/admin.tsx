@@ -159,7 +159,11 @@ export function NewPassword({
   describedBy,
   checkHere = false,
 }: {
-  vm: { chrome: AdminUsersVM['chrome']; form?: AdminUsersVM['form'] }
+  vm: {
+    chrome: AdminUsersVM['chrome']
+    form?: AdminUsersVM['form']
+    issue?: Pick<NonNullable<AdminUsersVM['issue']>, 'token'> | undefined
+  }
   r: Pick<UserRowVM, 'id' | 'role'>
   label: string
   describedBy: string
@@ -191,8 +195,8 @@ export function NewPassword({
       >
         <Csrf value={csrf} />
         <input type="hidden" name="from" value="users" />
-        {vm.form === undefined || vm.form.token === '' ? null : (
-          <input type="hidden" name="form_token" value={vm.form.token} />
+        {vm.issue === undefined ? null : (
+          <input type="hidden" name="form_token" value={vm.issue.token} />
         )}
         {refused ? <Summary f={f} /> : null}
         <p className="small" id={`${id}-note`}>

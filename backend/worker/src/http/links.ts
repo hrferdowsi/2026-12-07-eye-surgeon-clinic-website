@@ -396,7 +396,14 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
         return again(422, { values, errors })
       }
       const token = formToken(body)
-      if (token !== null && !(await takeFormToken(ctx.db, token, ctx.now))) {
+      // (1.27.10, bug cr-11-sit3-functional-3-01) Every page with the form sends a token: none, or a
+      // used one (reload, "back"), shows no password and ends no session. The users table and a
+      // staff login, which has no record, answer with the users page (the admin's).
+      if (token === null || !(await takeFormToken(ctx.db, token, ctx.now))) {
+        if (fromUsers || (record === null && session.role === 'admin')) {
+          const form = { token: '', values, errors: [], problem: null }
+          return usersWithForm(ctx, lang, 409, form, login.id)
+        }
         return again(409, { values, problem: 'token_reused' })
       }
       const otp = await newOneTime(ctx.now, ctx.staffKey)

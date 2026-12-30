@@ -109,6 +109,7 @@ describe('cr-11-sit1-pen-01: every way the act ends writes its act_end line (BA-
     const second = await portalAs(d1(), 'admin', a.admin)
     const res = await second.post(`/staff/logins/${String(a.admin.loginId)}/password/`, {
       checked: 'yes',
+      form_token: 'act-end-reset-token1',
     })
     expect(res.statusCode).toBe(200)
     await expectOneEnd(a)

@@ -2,6 +2,7 @@
 // patient login, the switch (R54, R65, R66, R86; BA-43, BA-47, BA-57, BA-58; openapi.yaml P9, P12,
 // P14). Through the fetch handler on local D1; test data only.
 import { testConfig } from '@clinic/shared/fixtures'
+import type { D1Database } from '../src/bindings.js'
 import { describe, expect, it } from 'vitest'
 import { count, row, rows } from './helpers/forms.js'
 import { insertPatient, link, portalAs, vm } from './helpers/portal.js'
@@ -245,9 +246,102 @@ describe('cr-8-T11: staff-issued one-time passwords (R54, BA-43)', () => {
     const admin = await portalAs(d1(), 'admin', assistant)
     const res = await admin.post(`/staff/logins/${String(doctor.loginId)}/password/`, {
       checked: 'yes',
+      form_token: 'reset-token-admin01',
     })
     expect(res.statusCode).toBe(200)
     expect(vm(admin.calls, 'staffPortal.oneTimePassword').signIn).toBe(doctor.signIn)
+  })
+})
+
+describe('bug cr-11-sit3-functional-3-01 (P12, BA-142): reload or "back" makes no new password', () => {
+  const stored = (db: D1Database, login: number) =>
+    row(db, `SELECT password_hash FROM login WHERE id = ${String(login)}`)
+  const shown = (t: { calls: { name: string }[] }) =>
+    t.calls.filter((c) => c.name === 'staffPortal.oneTimePassword').length
+  const issued = async (db: D1Database) =>
+    (await rows(db, "SELECT 1 FROM audit WHERE action = 'otp_issue'")).length
+
+  for (const role of ['patient', 'assistant'] as const) {
+    for (const page of ['the users table', 'the profile'] as const) {
+      it(`a ${role} login, from ${page}: sent again with the page's token is 409 and nothing changes`, async () => {
+        const admin = await portalAs(d1(), 'admin')
+        const target = await portalAs(d1(), role, admin)
+        if (role === 'patient') {
+          const record = await insertPatient(admin.db, {
+            number: '2200002',
+            first: 'Sample',
+            last: 'Again',
+            key: 'sampleagain',
+          })
+          await link(admin.db, target.loginId, record)
+        }
+        let token: string | undefined
+        if (page === 'the users table') {
+          await admin.get('/en/staff/admin/users/')
+          token = vm(admin.calls, 'admin.users').issue?.token
+        } else {
+          await admin.get(`/en/staff/admin/act/${String(target.loginId)}/`)
+          token = vm(admin.calls, 'admin.profile').issue?.token
+        }
+        const form = { from: 'users', checked: 'yes', form_token: token ?? '' }
+        const url = `/en/staff/logins/${String(target.loginId)}/password/`
+        expect((await admin.post(url, form)).statusCode).toBe(200)
+        const hash = await stored(admin.db, target.loginId)
+        const password = vm(admin.calls, 'staffPortal.oneTimePassword').password
+        const sessions = await count(admin.db, 'session')
+
+        // The browser's reload and "back, send again" are the same request again.
+        for (let i = 0; i < 2; i += 1) {
+          const again = await admin.post(url, form)
+          expect(again.statusCode).toBe(409)
+          expect(again.body).not.toContain(password)
+        }
+        const users = vm(admin.calls, 'admin.users')
+        expect(users.issue?.reused).toBe(target.loginId)
+        expect(users.issue?.token).not.toBe(token)
+        expect(users.rows.map((r) => r.id)).toContain(target.loginId)
+        expect(await stored(admin.db, target.loginId)).toEqual(hash)
+        expect(await count(admin.db, 'session')).toBe(sessions)
+        expect(shown(admin)).toBe(1)
+        expect(await issued(admin.db)).toBe(1)
+      })
+    }
+  }
+
+  it('an absent or malformed token is 409: no password, no session ends; the accounts section says token_reused', async () => {
+    const assistant = await portalAs(d1(), 'assistant')
+    const patient = await portalAs(d1(), 'patient', assistant)
+    const record = await insertPatient(assistant.db, {
+      number: '2200003',
+      first: 'Sample',
+      last: 'Bare',
+      key: 'samplebare',
+    })
+    await link(assistant.db, patient.loginId, record)
+    const url = `/staff/logins/${String(patient.loginId)}/password/`
+    const hash = await stored(assistant.db, patient.loginId)
+    for (const extra of [{}, { form_token: '' }, { form_token: 'short' }]) {
+      const res = await assistant.post(url, { checked: 'yes', ...extra })
+      expect(res.statusCode).toBe(409)
+      expect(vm(assistant.calls, 'staffPortal.record').body).toMatchObject({
+        section: 'links',
+        form: { problem: 'token_reused', values: { login: String(patient.loginId) } },
+      })
+    }
+    expect(await stored(assistant.db, patient.loginId)).toEqual(hash)
+    expect(await count(assistant.db, 'session')).toBe(2)
+    expect(shown(assistant)).toBe(0)
+    expect(await issued(assistant.db)).toBe(0)
+  })
+
+  it('a staff login has no record: without from=users the admin still gets the users page', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const doctor = await portalAs(d1(), 'doctor', admin)
+    const res = await admin.post(`/staff/logins/${String(doctor.loginId)}/password/`, {
+      checked: 'yes',
+    })
+    expect(res.statusCode).toBe(409)
+    expect(vm(admin.calls, 'admin.users').issue?.reused).toBe(doctor.loginId)
   })
 })
 

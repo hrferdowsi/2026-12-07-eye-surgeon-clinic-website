@@ -30,7 +30,7 @@ import {
   type ActableLoginRow,
 } from '../db/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
-import { LANGS, notFoundIn, searchAllowed, sessionOf } from './portal-staff.js'
+import { freshToken, LANGS, notFoundIn, searchAllowed, sessionOf } from './portal-staff.js'
 import { profileFacts } from './profile.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -133,6 +133,8 @@ async function profilePage(
     profile: profileFacts(found.row, found.linked),
     canAct: problemOf(found.row) === null,
     form: { token: '', ...form },
+    // (1.27.10, P12) The one-use token of the "new password" form.
+    issue: { token: freshToken() },
   }
   return portalPage(status, portalRenderer(ctx).admin.profile(vm))
 }
