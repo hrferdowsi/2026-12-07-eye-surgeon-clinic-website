@@ -507,3 +507,26 @@ describe('cr-11-T46: whom to see in the portal (BA-99, R20d)', () => {
     expect(await made(login)).toEqual([{ doctor_id: id, reason: 'routine', patient_id: self }])
   })
 })
+
+describe('cr-11-sit2-functional-03: a closed day in the portal’s booking (MK-93)', () => {
+  it('names the doctor’s closure and the office’s', async () => {
+    const { login, self } = await family()
+    for (const [date, doctorId] of [
+      ['2026-12-14', 1],
+      ['2026-12-16', null],
+    ] as const) {
+      await login.db
+        .prepare(
+          'INSERT INTO closure (starts_at, ends_at, created_at, doctor_id) VALUES (?1, ?2, 0, ?3)',
+        )
+        .bind(tehran(`${date}T00:00`), tehran(`${date}T23:59`), doctorId)
+        .run()
+    }
+    await login.post('/portal/book/', { who: [String(self)], reason: 'eyelids' })
+    const days = vm(login.calls, 'portal.book').weeks.flatMap((w) => w.days)
+    expect(days.filter((d) => d.state === 'closed').map((d) => [d.date, d.closedBy])).toEqual([
+      ['2026-12-14', 'doctor'],
+      ['2026-12-16', 'office'],
+    ])
+  })
+})

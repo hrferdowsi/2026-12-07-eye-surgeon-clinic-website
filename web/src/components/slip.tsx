@@ -18,6 +18,8 @@ export interface SlipVisit {
   /** The optometrist's, or the doctor's as the portal names him; empty when there is none. */
   whomName: string
   patient: string | null
+  /** (cr-11-T131, R33b) The office closed the day: the paper says so too. */
+  mustChange?: boolean | undefined
 }
 
 export function VisitSlip({
@@ -39,6 +41,11 @@ export function VisitSlip({
     <div className="slip slip--visit">
       <p className="slip__top">{t.top(config.doctor.name[lang])}</p>
       <h2>{t.heading}</h2>
+      {visit.mustChange === true ? (
+        <p className="slip__must">
+          {done.mustChange} <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
+        </p>
+      ) : null}
       <dl>
         <div>
           <dt>{t.reference}</dt>

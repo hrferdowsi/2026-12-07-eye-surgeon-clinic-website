@@ -57,7 +57,7 @@ The facts shown on the site are in `config/site.yaml`; the texts in `content/`.
 
 `.github/workflows/ci.yml` runs `npm ci`, then `npm test` in three parts that run side by side
 (the parts of `npm run test:static`, the web unit tests in two jobs of their own, `npm run test:web`
-in six parts, and the regression suite on the Worker in three), on Node 26. Other jobs run the dependency audit and `npm run test:perf` (two jobs, `audit-perf (types)` and `audit-perf (pages)`), scan the whole
+in six parts with three browser workers, and the regression suite on the Worker in three), on Node 26. Other jobs run the dependency audit and `npm run test:perf` (two jobs, `audit-perf (types)` and `audit-perf (pages)`), scan the whole
 history for committed secrets with gitleaks and lint the workflows with actionlint. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
 

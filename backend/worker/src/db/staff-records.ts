@@ -279,12 +279,14 @@ export async function cancelByStaffBatch(
 }
 
 /** (cr-11, Q1) The split of the edited name, at ?from to ?from+3, and the mark "check the name"
- *  cleared. A page from before cr-11 sends one name (values null): the split stands while the
- *  name is unchanged (`name` on the right is the row's old one) and is emptied otherwise. */
+ *  cleared. A page from before cr-11 sends one name (values null): the split stands while that
+ *  name (?2) still says it, and is emptied otherwise. The row's values are the ones before. */
 const splitSet = (from: number): string =>
   ['first_name', 'last_name', 'first_name_en', 'last_name_en']
     .map(
-      (c, i) => `${c} = coalesce(?${String(from + i)}, CASE WHEN name = ?2 THEN ${c} ELSE '' END)`,
+      (c, i) =>
+        `${c} = coalesce(?${String(from + i)},
+          CASE WHEN trim(first_name || ' ' || last_name) = ?2 THEN ${c} ELSE '' END)`,
     )
     .concat('name_check = 0')
     .join(', ')

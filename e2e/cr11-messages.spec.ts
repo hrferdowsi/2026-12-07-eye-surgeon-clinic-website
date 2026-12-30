@@ -88,15 +88,19 @@ test.afterEach(() => {
     )
   }
   const back = String(NOW - 86_400)
-  for (const id of threads.splice(0))
-    sql(
-      `UPDATE staff_message SET created_at = ${back} WHERE coalesce(thread_id, id) = ${String(id)}`,
-    )
+  for (const id of threads.splice(0)) moveMessages(`coalesce(thread_id, id) = ${String(id)}`, back)
   for (const id of talks.splice(0)) {
     sql(`UPDATE patient_message SET created_at = ${back} WHERE patient_id = ${String(id)}`)
     sql(`UPDATE patient SET last_message_at = ${back} WHERE id = ${String(id)}`)
   }
 })
+
+/** Moves a staff message in time, and its thread's latest time with it, as the trigger that sets it
+ *  on a new message would have (migration 0020). */
+function moveMessages(where: string, at: string) {
+  sql(`UPDATE staff_message SET created_at = ${at} WHERE ${where}`)
+  sql(`UPDATE staff_message SET last_at = ${at} WHERE thread_id IS NULL AND ${where}`)
+}
 
 /** A staff message sent by `from`, `seconds` after now (0: as sent); gives the thread's id. */
 async function threadFrom(from: Actor, to: string, seconds: number, patient?: number) {
@@ -111,7 +115,7 @@ async function threadFrom(from: Actor, to: string, seconds: number, patient?: nu
     must(sql(`SELECT id FROM staff_message WHERE text = ${q(text)}`)[0], 'the message').id,
   )
   if (seconds > 0) {
-    sql(`UPDATE staff_message SET created_at = ${String(NOW + seconds)} WHERE id = ${String(id)}`)
+    moveMessages(`id = ${String(id)}`, String(NOW + seconds))
     threads.push(id)
   }
   return { id, text }
@@ -429,7 +433,7 @@ for (const lang of LANGS) {
     const made = []
     for (const at of [midnight, midnight - 60, midnight - 5 * 86_400]) {
       const thread = await threadFrom(from.actor, to, 0)
-      sql(`UPDATE staff_message SET created_at = ${String(at)} WHERE id = ${String(thread.id)}`)
+      moveMessages(`id = ${String(thread.id)}`, String(at))
       made.push(thread)
     }
     const [today, yesterday, older] = made

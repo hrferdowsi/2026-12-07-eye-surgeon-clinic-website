@@ -575,3 +575,43 @@ describe('cr-11-T157 (contract 1.27.7): the doctors the history names', () => {
     ])
   })
 })
+
+describe('cr-11-T165: the linked records of the users table (contract 1.27.9)', () => {
+  it('id, own number, both names and relationship, oldest link first; merged and deleted ones left out', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const s = await seed(admin)
+    const add = (number: string, first: string) =>
+      insertPatient(admin.db, { number, first, last: 'Sample', key: `${first}sample` })
+    const son = await add('2700002', 'Omid')
+    const merged = await add('2700003', 'Merged')
+    const gone = await add('2700004', 'Gone')
+    await link(admin.db, s.patientLogin, son, 'mother')
+    await link(admin.db, s.patientLogin, merged, 'other')
+    await link(admin.db, s.patientLogin, gone, 'child')
+    await admin.db
+      .prepare('UPDATE patient SET merged_into = ?1 WHERE id = ?2')
+      .bind(son, merged)
+      .run()
+    await admin.db.prepare('UPDATE patient SET deleted_at = ?1 WHERE id = ?2').bind(NOW, gone).run()
+    // The number of a record merged into the son is now his alias: his own number is shown.
+    await admin.db
+      .prepare(
+        "UPDATE issued_number SET patient_id = ?1, alias_since = ?2 WHERE number = '2700003'",
+      )
+      .bind(son, NOW)
+      .run()
+    await admin.get('/staff/admin/users/')
+    const table = vm(admin.calls, 'admin.users')
+    expect(table.rows.find((r) => r.id === s.patientLogin)?.linkedRecords).toEqual([
+      {
+        id: s.record,
+        number: '2700001',
+        first: 'سارا',
+        last: 'نمونه',
+        relationship: 'self',
+      },
+      { id: son, number: '2700002', first: 'Omid', last: 'Sample', relationship: 'mother' },
+    ])
+    expect(table.rows.find((r) => r.id === s.disabled)?.linkedRecords).toEqual([])
+  })
+})

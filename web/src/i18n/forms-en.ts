@@ -206,6 +206,7 @@ export const formsEn: FormsDict = {
     persianCalendar: (d) => `In the Persian calendar: ${d}`,
     address: 'Office address',
     officePhone: 'Office phone',
+    mustChange: 'The time of this visit has to change. Please call the office:',
     nothingMore: 'You do not need to do anything else.',
     phoneOnlyIfChanged: 'The office will phone only if the time has to change.',
     toCancel: 'To cancel, use “Check a booking” or phone the office.',

@@ -155,6 +155,8 @@ export interface FormsDict {
     persianCalendar: (date: string) => string
     address: string
     officePhone: string
+    /** (cr-11-T131, MK-93) The office closed the day: the sentence, then its number. Never why. */
+    mustChange: string
     nothingMore: string
     phoneOnlyIfChanged: string
     toCancel: string

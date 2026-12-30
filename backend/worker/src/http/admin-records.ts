@@ -27,6 +27,7 @@ import {
   archiveStatement,
   deleteStatements,
   isEmptyRecord,
+  isEraseAsked,
   mergeCounts,
   mergeStatements,
   recordActionStatement,
@@ -340,13 +341,15 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
         if (op === 'delete' && !(await isEmptyRecord(ctx.db, p.id))) {
           return again(409, [], 'not_empty')
         }
-        // (Bug cr-8-sit9-pen-01) `request` must be an open request for this action and record.
-        const requestId = await requestOf(ctx, body, { op, id: p.id })
-        if (requestId === undefined) {
-          return again(422, [{ field: 'request', code: 'invalid' }], null, {
+        const badRequest = () =>
+          again(422, [{ field: 'request', code: 'invalid' }], null, {
             request: one(body, 'request').trim(),
           })
-        }
+        // (1.27.9, R103) Not while the patient's erase request is open, cited or not.
+        if (op === 'delete' && (await isEraseAsked(ctx.db, p.id))) return badRequest()
+        // (Bug cr-8-sit9-pen-01) `request` must be an open request for this action and record.
+        const requestId = await requestOf(ctx, body, { op, id: p.id })
+        if (requestId === undefined) return badRequest()
         const s = sessionOf(ctx)
         const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
         const [head, ...rest] =
@@ -374,9 +377,11 @@ function registerArchive(routes: RouteTable, lang: CoreLang): void {
               )),
           ...rest,
         ])
-        // Nothing written: already archived or restored (409 `already`), or (delete) the record
-        // gained a visit, note, message or payment meanwhile (409 `not_empty`).
+        // Nothing written: already archived or restored (409 `already`), or (delete) an erase
+        // request arrived meanwhile (422), or the record gained a visit, note, message or payment
+        // (409 `not_empty`).
         if (changed?.meta.changes !== 1) {
+          if (op === 'delete' && (await isEraseAsked(ctx.db, p.id))) return badRequest()
           return again(409, [], op === 'delete' ? 'not_empty' : 'already')
         }
         await noticeFor(ctx, NOTICE_OF[op]).run()
