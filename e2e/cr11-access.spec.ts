@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './cr7-support.js'
 import { must } from './cr2-support.js'
 import { faDigits, latinDigits, clientAddress, word } from './cr8-support.js'
-import { fixtureMobile, openOptional, pre } from './cr11-support.js'
+import { diaryMark, fixtureMobile, openOptional, pre } from './cr11-support.js'
 
 type Lang = 'fa' | 'en'
 
@@ -153,6 +153,16 @@ async function expectNothingPrivate(page: Page, lang: Lang, who: Typed) {
   for (const secret of [who.last, who.email, who.tel.slice(1), who.note])
     expect(words).not.toContain(secret)
 }
+
+// The private server is shared with the other specs of this worker (cr7-support.ts): each test
+// takes its visits away again, also when it fails.
+let dropDiary: (() => void) | undefined
+test.beforeEach(({ clinic }) => {
+  dropDiary = diaryMark(clinic)
+})
+test.afterEach(() => {
+  dropDiary?.()
+})
 
 for (const lang of ['fa', 'en'] as const) {
   test(`BA-100 (${lang}): the confirmation shows name, phone with its code, email and whom; never the reason or note; nothing in the address; the first screen at 360 by 640 keeps reference, time, address and phone`, async ({
