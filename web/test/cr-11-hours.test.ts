@@ -120,6 +120,11 @@ describe('BA-157: the form and what it sends', () => {
 })
 
 describe('BA-157, DS-170: refused', () => {
+  it('bug cr-11-sit2-accessibility-1: it posts with #done, where the next page’s notice takes the focus', () => {
+    for (const lang of LANGS)
+      expect(page(lang, 'hours')).toContain(`action="${portalPaths.staff.hours(lang, 2)}#done"`)
+  })
+
   it('no day: one message under the days, every tick described by it, focus on the first, the length kept', () => {
     for (const lang of LANGS) {
       const m = page(lang, 'hours-none')

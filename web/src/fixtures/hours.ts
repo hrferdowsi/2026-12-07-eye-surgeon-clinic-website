@@ -92,6 +92,14 @@ export function hoursStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): Porta
       render: (r) =>
         r.staffPortal.doctors(doctors({ chrome: chrome('optometrist'), ownId: opt.id })),
     },
+    {
+      id: 'doctors-saved',
+      label: 'bug cr-11-sit2-accessibility-1: an assistant saved a doctor’s weekly hours',
+      render: (r) =>
+        r.staffPortal.doctors(
+          doctors({ chrome: { ...chrome('assistant'), notice: 'hours_saved' as const } }),
+        ),
+    },
     state('hours', 'BA-157: an assistant opens a doctor’s weekly hours'),
     state('hours-own', 'DS-170: a doctor’s own weekly hours', own),
     state('hours-first', 'BA-157: no hours yet', { hours: [], slotMinutes: 20 }),
