@@ -373,6 +373,25 @@ export function linksOfPatient(db: D1Database, patientId: number): Promise<LinkR
   )
 }
 
+/** A statement that fails, and so undoes its whole batch, unless `condition` is true when it
+ *  runs: for a batch of which no part may be stored (a new record with its number, login, link and
+ *  history lines). It writes nothing when the condition holds. */
+export function mustHold(
+  db: D1Database,
+  condition: string,
+  ...values: D1Value[]
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO attempt (kind, subject, at) SELECT NULL, NULL, NULL WHERE NOT (${condition})`,
+    )
+    .bind(...values)
+}
+
+/** True for the error of a `mustHold` statement. */
+export const wasNotHeld = (err: unknown): boolean =>
+  err instanceof Error && err.message.includes('NOT NULL constraint failed: attempt.')
+
 /** A link of a login to a record, for the caller's batch. The login is an id, or a sign-in made
  *  earlier in the same batch; the record is an id, or a number issued earlier in the batch. */
 export function linkStatement(
