@@ -1,6 +1,12 @@
 /* The list of online services (cr-11-T128; R26b, DS-186 to DS-189; design/mockups/site.css, .svc and
    .preview): one row for each service and place, its languages as ticks. Under 64rem a card for each
    row; from 64rem three columns under their headings. Last but one in the portal stylesheet. */
+.svc-page > * + * {
+  margin-block-start: 32px;
+}
+.svc-page > h1 {
+  font-size: 1.5rem;
+}
 .tag--is-on {
   background: var(--leaf-800);
   border-color: var(--leaf-800);

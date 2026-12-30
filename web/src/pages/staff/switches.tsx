@@ -237,7 +237,7 @@ export function SwitchesPage({ vm }: { vm: StaffSwitchesVM }): ReactElement {
   )
   return (
     <StaffFrame chrome={chrome} tab="switches">
-      <div className="stack">
+      <div className="stack svc-page">
         <h1>{w.title}</h1>
         <Answer vm={vm} />
         <div className="stack-s narrow">
