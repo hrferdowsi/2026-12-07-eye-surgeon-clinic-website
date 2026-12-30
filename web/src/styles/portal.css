@@ -1435,6 +1435,37 @@ details > .vlist {
   margin-block: 4px 6px;
   font-size: var(--t-small);
 }
+/* (cr-11-T90, DS-52) A long name in the way back, the sentence and the label breaks. */
+.link-login {
+  overflow-wrap: anywhere;
+}
+/* (cr-11-T129, DS-161) The records an unlinked visit may belong to. */
+.match,
+.match__rec {
+  display: grid;
+  gap: 10px;
+}
+.match {
+  margin-block: 6px 10px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.match__rec + .match__rec {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--rule);
+}
+.match__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+.match__same {
+  color: var(--ink);
+  font-size: var(--t-small);
+}
 .v__act {
   position: relative;
   display: flex;
@@ -1727,6 +1758,10 @@ details[open] > .vfold .vfold__do {
   }
   .v--wide > :is(.v__marks, .more) {
     grid-column: 2 / -1;
+  }
+  /* (cr-11-T129) A probable record is not on paper as this patient's: the mark says enough. */
+  .v .match {
+    display: none;
   }
   .v .more::details-content {
     display: block;
@@ -2394,6 +2429,10 @@ dialog .ask__form {
   border: 1.5px solid var(--chosen-edge);
   border-radius: var(--r);
   background: var(--chosen);
+}
+/* (cr-11-T89) At check-in the button that uses the person chosen stands right under them. */
+[data-picked] > .btn-row {
+  margin-block-start: 12px;
 }
 .combo__chosen > .combo__person {
   flex: 1 1 12rem;

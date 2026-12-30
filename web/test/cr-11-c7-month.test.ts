@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { daysDict } from '../src/i18n/days.js'
 import { staffEn, staffFa } from '../src/i18n/staff.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -84,6 +85,32 @@ describe('cr-11-T130, DS-163: the months', () => {
       expect(pills(html)).toHaveLength(13)
       expect(html).not.toMatch(/<button[^>]*disabled/)
     }
+  })
+})
+
+describe('bug cr-11-T130-techlead-1: from the one fixed time to the months', () => {
+  const link = (html: string) =>
+    /<p class="staff-form__other"><a href="([^"]+)">([^<]+)</.exec(html)
+  it('a link to the months of the same day and calendar', () => {
+    for (const [lang, t, plang] of [
+      ['fa', staffFa, ''],
+      ['en', staffEn, '/en'],
+    ] as const) {
+      const html = page(lang, 'booking-calendar')
+      const day = /name="slot" value="(\d{4}-\d\d-\d\d)T/.exec(html)?.[1] ?? 'no day'
+      expect(link(html)?.[1]).toBe(`${plang}/staff/bookings/new/month/${day}/2/`)
+      expect(link(html)?.[2]).toBe(t.bookingForm.another)
+    }
+  })
+  it('none where the form holds a follow-up, which the address would lose, or shows the months', () => {
+    for (const id of ['booking-follow-up', 'booking-month', 'booking-request'])
+      expect(link(page('fa', id)), id).toBeNull()
+  })
+  it('the tab of the days says what the page says', () => {
+    expect([staffFa.hoursTabs.closures, staffEn.hoursTabs.closures]).toEqual([
+      daysDict('fa').title,
+      daysDict('en').title,
+    ])
   })
 })
 
