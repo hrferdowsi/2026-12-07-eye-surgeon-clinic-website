@@ -147,6 +147,8 @@ export interface Admin2Dict {
     days: (from: string, to: string) => string
     dayHours: (day: string, hours: string) => string
     each: (minutes: string) => string
+    /** (contract 1.27.8; proposal) A moved visit: its day, hours and doctor, old then new. */
+    moved: (old: string, now: string) => string
     none: string
     noRecord: string
     system: string
@@ -400,6 +402,7 @@ const fa: Admin2Dict = {
     days: (from, to) => `از ${from} تا ${to}`,
     dayHours: (day, hours) => `${day} ${hours}`,
     each: (minutes) => `هر نوبت ${minutes}`,
+    moved: (old, now) => `قبلاً: ${old}؛ اکنون: ${now}`,
     none: 'با این مشخصات چیزی در سابقه نیست.',
     noRecord: 'ندارد',
     system: 'سامانه',
@@ -759,6 +762,7 @@ const en: Admin2Dict = {
     days: (from, to) => `${from} to ${to}`,
     dayHours: (day, hours) => `${day} ${hours}`,
     each: (minutes) => `each visit ${minutes}`,
+    moved: (old, now) => `before: ${old}; now: ${now}`,
     none: 'Nothing in the history matches.',
     noRecord: 'None',
     system: 'The system',

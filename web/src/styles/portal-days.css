@@ -269,3 +269,54 @@
     display: none;
   }
 }
+.hours-note {
+  margin-block-start: 16px;
+}
+/* the doctors' table: days with different hours, a line each */
+.hlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* ---- (cr-11-T54; DS-112, DS-121; admin.fa.html#users, #user-new, #act-find) The admin's users. */
+.tbl caption .small {
+  font-weight: 400;
+}
+/* A staff page's heading has the size of the portal's other pages; a more exact rule keeps its own. */
+:where(.staff-main) h1 {
+  font-size: 1.5rem;
+}
+.staff-main > .errsum + .filters {
+  margin-block-start: 24px;
+}
+/* What follows a table stands clear of it: its pages and the note about them. */
+.staff-main > .tblwrap ~ :is(nav, p) {
+  margin-block-start: 16px;
+}
+.staff-main > .tblwrap ~ nav {
+  align-items: center;
+}
+/* The calendar question is a doctor's only; a browser without :has() always shows it. */
+@supports selector(:has(*)) {
+  .newstaff:not(:has(input[name='role'][value='doctor']:checked)) .whichcal {
+    display: none;
+  }
+}
+/* The example address in a refusal breaks rather than push the page at 320 px and 200% text. */
+.newstaff :is(.errsum a, .error) {
+  overflow-wrap: anywhere;
+}
+/* The role stands beside the look-up's field, its label on the line of the hint. */
+.combo__row > .field {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.combo__row:has(> .field) {
+  align-items: flex-end;
+}
+@media (min-width: 40rem) {
+  .combo__row > .field {
+    flex: 0 1 12rem;
+    margin-block-start: -2.25rem;
+  }
+}

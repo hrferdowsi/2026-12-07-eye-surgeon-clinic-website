@@ -248,6 +248,10 @@ function visitsInside(data: MonthData, closing: Closing): DayVisitRow[] {
   )
 }
 
+/** (1.27.8) `visits_shown`: the ids listed when the question was asked, divided by commas. */
+const shownIds = (text: string): number[] =>
+  text.split(',').flatMap((piece) => parseId(piece) ?? [])
+
 /** The form to close: `closing` is null while the form names no day. */
 async function closePage(
   ctx: Ctx,
@@ -304,6 +308,7 @@ async function closePage(
             lang,
             (id) => mayChange(session, data.calendars, id),
           ),
+    today,
     form: newForm<never>(values, errors, null),
   }
   return page(status, ctx.renderer.staff.closeDay(vm))
@@ -325,6 +330,7 @@ async function openPage(
     chrome: head,
     doctors: ownLogin(session) === null ? activeRefs(ctx, calendars, lang) : [],
     own: own === null ? null : doctorRef(ctx.config, own.doctor, lang),
+    today: windowAt(ctx.config, ctx.now).today,
     form: newForm(values, errors, problem),
   }
   return page(status, ctx.renderer.staff.openDay(vm))
@@ -372,14 +378,16 @@ async function close({ ctx, body, session }: StaffInput, lang: CoreLang): Promis
   }
   const { date, toDate, hours, stand, note } = form.data
   const spans = spansOf({ date, toDate, doctorId, hours })
+  // Not answered: no visit may stand inside, whatever was shown.
+  const shown = stand === null ? [] : shownIds(one(body, 'visits_shown'))
   // A visit is at most 120 minutes, so none that reaches into the run starts before `from`.
   const from = (spans[0]?.starts_at ?? 0) - 7200
   const to = spans.at(-1)?.ends_at ?? 0
   const run = { note, created_by: actorOf(session), created_at: ctx.now, doctor_id: doctorId }
   // (cr-8-sit3-pen-01, P14) The audit line is written in the closure's batch: one for a run.
   const [made] = await ctx.db.batch([
-    // (Q22) Not answered: the run is written only when no booked visit stands inside.
-    insertRunStatement(ctx.db, spans, run, ownLogin(session), stand === null ? { from, to } : null),
+    // (Q22) Written only when every booked visit inside was among those asked about.
+    insertRunStatement(ctx.db, spans, run, ownLogin(session), { from, to, shown }),
     audit(ctx, 'closure_create', {
       about: [
         ...(date === toDate ? [`day=${date}`] : [`from=${date}`, `to=${toDate}`]),
@@ -394,10 +402,11 @@ async function close({ ctx, body, session }: StaffInput, lang: CoreLang): Promis
   if (made?.meta.changes !== spans.length) {
     const closing = { date, toDate, doctorId, hours }
     const data = await monthData(ctx.db, ctx.config, ctx.now, date, toDate)
-    if (stand !== null || visitsInside(data, closing).length === 0) return forbidden(ctx, lang)
-    return closePage(ctx, session, lang, 422, closing, { ...form.values, doctor: doctorText }, [
-      { field: 'stand', code: 'choose' },
-    ])
+    if (visitsInside(data, closing).every((v) => shown.includes(v.id))) {
+      return forbidden(ctx, lang)
+    }
+    const again = { ...form.values, doctor: doctorText, stand: '' }
+    return closePage(ctx, session, lang, 422, closing, again, [{ field: 'stand', code: 'choose' }])
   }
   await saveNotice(ctx.db, session.id, 'day_closed')
   // `back` is an enum, never a path: only `day` changes the answer (no open redirect).

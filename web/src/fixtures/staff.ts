@@ -16,6 +16,8 @@ import {
   type DayRowVM,
   type DayVM,
   type FormState,
+  type MatchRowVM,
+  type MatchVM,
   type MonthVM,
   type NextVisitVM,
   type ProfileFactsVM,
@@ -32,6 +34,7 @@ import {
   type FollowUpVM,
   type PathwayEventVM,
   type EmailProblem,
+  type StaffLinkLoginVM,
   type StaffLinkVM,
   type StaffMessageVM,
   type VisitWithMoneyVM,
@@ -46,6 +49,7 @@ import {
 import { FIXED_NOW, NAMES, PATIENT_NUMBERS, PHONES, PORTAL_NAMES } from '@clinic/shared/fixtures'
 import type { StaffPagesRenderer, WebRenderer } from '../renderer-core.js'
 import { isPortalChrome, type AnyStaffChrome, type WithChrome } from '../pages/staff/view.js'
+import { comboLogins } from './combo.js'
 import { adminStates2 } from './admin-2.js'
 import { historyStates } from './history.js'
 import { hoursStates } from './hours.js'
@@ -677,6 +681,40 @@ export function staffStates(
         }),
     },
     {
+      id: 'booking-calendar',
+      label:
+        'bug cr-11-T130-techlead-1: a free row of another calendar; the link to its months keeps it',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          doctor: {
+            id: 2,
+            name: 'دکتر نمونه',
+            role: 'doctor',
+            title: 'optometrist',
+          },
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({}),
+          form: formState(),
+        }),
+    },
+    {
+      id: 'booking-follow-up',
+      label:
+        'cr-8-T36, R94: a check-up booked from the list keeps its follow-up; no other day here',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({ chosen: PICKED }),
+          form: formState({ values: { follow_up: '7', patient: String(PICKED.id) } }),
+        }),
+    },
+    {
       id: 'booking-found',
       label:
         'cr-11-T50, Q16: text typed and nobody chosen: refused beside the field, with the rows',
@@ -1170,6 +1208,8 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
         r.staffPortal.newPatient({
           ...empty,
           booking: desk,
+          // (cr-11-T129, BA-144) What the form only tells.
+          fromBooking: { age: 7, numberHint: PATIENT_NUMBERS.adult },
           // As check-in sends them: the stored number whole, the English spelling with the name.
           form: {
             ...empty.form,
@@ -1266,6 +1306,35 @@ function recordStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
             problem: null,
           },
           bookingId: desk.id,
+          arrives: true,
+        }),
+    },
+    {
+      id: 'record-similar-desk-before',
+      label:
+        'cr-11-T129, R105: before the day of the visit the second button links and adds the email',
+      render: (r) =>
+        r.staffPortal.similar({
+          chrome,
+          similar: PATIENT_ROWS.filter((p) => p.id === 11 || p.id === 16).map((p) => ({
+            ...p,
+            matched: ['name'] as const,
+            // The archived one has none either: a link to it is refused (404), so no button.
+            email: '',
+          })),
+          form: {
+            token: 'fixture-token-new-record-6',
+            values: {
+              first: PORTAL_NAMES.mother.first,
+              last: PORTAL_NAMES.mother.last,
+              email: 'maryam.sample@example.com',
+              login: 'new',
+            },
+            errors: [],
+            problem: null,
+          },
+          bookingId: desk.id,
+          arrives: false,
         }),
     },
     {
@@ -1675,37 +1744,101 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
     },
     {
       id: 'record-links-problem',
-      label: 'cr-8-T15b: linking an account already linked',
+      label: 'cr-8-T15b: a form of this section sent twice',
       render: (r) =>
-        r.staffPortal.record(
-          vm(
-            'assistant',
-            linksBody(true, { problem: 'already_linked', values: { login: parent.login.signIn } }),
-          ),
-        ),
-    },
-    {
-      // (1.15.0, bug cr-8-sit7-accessibility-4) The 422 for a login no patient account has: the
-      // add form open with what was typed and the error beside it.
-      id: 'record-links-unknown',
-      label: 'cr-8-T15b, WCAG 3.3.1: linking a number no patient account has',
-      render: (r) =>
-        r.staffPortal.record(
-          vm(
-            'assistant',
-            linksBody(true, {
-              values: { login: '9999999' },
-              errors: [{ field: 'login', code: 'invalid' }],
-            }),
-          ),
-        ),
+        r.staffPortal.record(vm('assistant', linksBody(true, { problem: 'token_reused' }))),
     },
     {
       id: 'record-links-none',
       label: 'cr-8-T15b, R66: no account linked: the patient’s own account offered',
       render: (r) => r.staffPortal.record(vm('assistant', linksBody(true, {}, []))),
     },
+    ...linkLoginVMs(lang).map(({ id, label, vm: page }) => ({
+      id,
+      label,
+      render: (r: Pick<WebRenderer, 'staffPortal'>) => r.staffPortal.linkLogin(page),
+    })),
     ...noteStates(config, lang, patient),
+  ]
+}
+
+/** (cr-11-T90, DS-145) The page that links a record to another account: new, each refusal at its
+ *  field, each problem, the plain search with and without a result, and a long name. */
+export function linkLoginVMs(
+  lang: CoreLang,
+): { id: string; label: string; vm: StaffLinkLoginVM }[] {
+  const chosen = comboLogins(lang)[0] ?? null
+  const none = { q: '', chosen: null, results: null, more: false }
+  const typed = lang === 'fa' ? 'نمونه' : 'nemou'
+  const son = PORTAL_NAMES.son
+  const state = (
+    id: string,
+    label: string,
+    login: StaffLinkLoginVM['login'],
+    form: Partial<StaffLinkLoginVM['form']> = {},
+    patient: Partial<StaffLinkLoginVM['patient']> = {},
+  ) => ({
+    id: `record-link-login${id}`,
+    label: `cr-11-T90, DS-145: ${label}`,
+    vm: {
+      chrome: portalStaffChromeOf(lang, 'assistant')(),
+      patient: {
+        id: 12,
+        number: PATIENT_NUMBERS.son,
+        first: son.first,
+        last: son.last,
+        ...patient,
+      },
+      login,
+      form: { token: '', values: {}, errors: [], problem: null, ...form },
+    },
+  })
+  const rel = { values: { rel: 'mother' } }
+  return [
+    state('', 'link a record to another account', none),
+    state('-empty', 'sent with nothing chosen: both refused', none, {
+      errors: [
+        { field: 'login', code: 'required' },
+        { field: 'rel', code: 'required' },
+      ],
+    }),
+    state(
+      '-choose',
+      'a name typed and nobody chosen: the people found, the relationship kept',
+      { ...none, q: typed, results: comboLogins(lang).slice(0, 1) },
+      { ...rel, errors: [{ field: 'login', code: 'choose' }] },
+    ),
+    state('-invalid', 'an account that no patient has', none, {
+      ...rel,
+      errors: [{ field: 'login', code: 'invalid' }],
+    }),
+    state(
+      '-rel',
+      'the account chosen, the relationship not',
+      { ...none, chosen },
+      { errors: [{ field: 'rel', code: 'required' }] },
+    ),
+    state('-self', '409 self_exists', { ...none, chosen }, { ...rel, problem: 'self_exists' }),
+    state(
+      '-linked',
+      '409 already_linked',
+      { ...none, chosen },
+      { ...rel, problem: 'already_linked' },
+    ),
+    state(
+      '-limited',
+      '429 search_limited: what was typed kept',
+      { ...none, q: typed },
+      { ...rel, problem: 'search_limited' },
+    ),
+    state('-none', 'the plain search found nobody', { ...none, q: typed, results: [] }, rel),
+    state(
+      '-long',
+      'DS-52: a long name in the sentence and the label',
+      none,
+      {},
+      { first: 'سارا', last: 'محمدحسینی‌نژادعبدالرحمانی' },
+    ),
   ]
 }
 
@@ -2747,6 +2880,31 @@ function visitStates(
       ...extra,
     },
   })
+  // (cr-11-T129, Q23) The records an unlinked visit may belong to; the server sends a doctor null.
+  const found = (
+    p: PatientRowVM | undefined,
+    same: MatchRowVM['same'],
+    extra: Partial<MatchRowVM> = {},
+  ): MatchRowVM => {
+    if (p === undefined) throw new Error('fixture: a patient row')
+    return {
+      id: p.id,
+      number: p.number,
+      first: p.first,
+      last: p.last,
+      birthYear: p.birthYear,
+      same,
+      conflict: false,
+      mark: null,
+      ...extra,
+    }
+  }
+  const matched = (m: MatchVM) => ({ match: who === 'assistant' ? m : null })
+  const likely = matched({
+    kind: 'likely',
+    count: 1,
+    rows: [found(adult, ['number', 'phone', 'name'])],
+  })
   const rows: DayRowVM[] = [
     // (bugs cr-8-sit6-functional-1, -2) the doctor's "no charge" and "fee adjusted" on the row;
     // "not paid" as recorded; a checked-in row with no payment says so.
@@ -2771,6 +2929,7 @@ function visitStates(
       referralName: lang === 'fa' ? 'دکتر نمونه' : 'Dr Sample',
       patientNumberHint: PATIENT_NUMBERS.adult,
       note: SCRIPT_NOTE,
+      ...likely,
     }),
     { kind: 'free', slot: `${DAY}T17:00`, startsAt: at(DAY, '17:00'), bookable: true },
     // Confirmed, made at the desk, in Arabic: the row says all three (R31, R34 criterion 6, R35).
@@ -2808,7 +2967,7 @@ function visitStates(
         phone: `+9891200${String(10_000 + i * 137)}`,
         doctor: i % 3 === 0 ? opt : dr1,
         confirmed: i % 4 !== 0,
-        ...(i % 5 === 0 ? { patient: null, name: 'سارا نادری', note: SCRIPT_NOTE } : {}),
+        ...(i % 5 === 0 ? { patient: null, name: 'سارا نادری', note: SCRIPT_NOTE, ...likely } : {}),
       },
     )
   })
@@ -2820,8 +2979,14 @@ function visitStates(
     chrome,
     booking: unlinked,
     likely: [
-      { ...adult, matched: ['name', 'tel', 'number_hint'], email: 'maryam.record@example.com' },
-      { ...loose, matched: ['name'], email: '' },
+      {
+        ...adult,
+        matched: ['name', 'tel', 'number_hint'],
+        email: 'maryam.record@example.com',
+        kind: 'likely',
+        same: ['number', 'phone', 'name'],
+      },
+      { ...loose, matched: ['name'], email: '', kind: 'possible', same: ['name'] },
     ],
     results: null,
     form: { token: '', values: {}, errors: [], problem: null },
@@ -2876,6 +3041,49 @@ function visitStates(
           counts: { booked: 2, free: 1, unconfirmed: 0 },
         }),
     },
+    {
+      id: `${p}-visits-match`,
+      label: 'cr-11-T129, BA-143, DS-161: possible records, a conflict, an archived one, none',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          rows: [
+            row('16:00', 'booked', {
+              patient: null,
+              name: 'سارا نادری',
+              ...matched({ kind: 'possible', count: 1, rows: [found(mother, ['phone'])] }),
+            }),
+            row('16:15', 'booked', {
+              patient: null,
+              name: 'رضا نمونه',
+              patientNumberHint: PATIENT_NUMBERS.adult,
+              ...matched({
+                kind: 'possible',
+                count: 4,
+                rows: [
+                  found(adult, ['number'], { conflict: true }),
+                  found(loose, ['name'], { mark: 'duplicate' }),
+                  found(mother, ['name'], { mark: 'archived' }),
+                ],
+              }),
+            }),
+            row('16:30', 'booked', {
+              patient: null,
+              name: 'علی موسوی',
+              ...matched({ kind: 'none', count: 0, rows: [] }),
+            }),
+            row('16:45', 'booked', {
+              patient: null,
+              name: 'مریم نمونه',
+              ...matched({
+                kind: 'likely',
+                count: 1,
+                rows: [found(loose, ['phone', 'name'], { mark: 'unverified' })],
+              }),
+            }),
+          ],
+        }),
+    },
   ]
   if (who === 'drFerdousi') return states
   return [
@@ -2926,6 +3134,32 @@ function visitStates(
             likely: [],
             results: [],
             form: { token: '', values: { q: 'ناشناس' }, errors: [], problem: null },
+          }),
+        ),
+    },
+    {
+      id: 'link-results',
+      label: 'cr-11-T89, BA-130: the plain search of the look-up, with the records it found',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            results: PATIENT_ROWS.slice(0, 3).map((x) => ({ ...x, matched: [], email: '' })),
+            form: { token: '', values: { q: 'نمونه' }, errors: [], problem: null },
+          }),
+        ),
+    },
+    {
+      id: 'link-limited',
+      label: 'cr-11-T89, Q17: too many searches (429): the words, no rows, what was typed kept',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            form: {
+              token: '',
+              values: { q: 'نمونه' },
+              errors: [],
+              problem: 'search_limited',
+            },
           }),
         ),
     },

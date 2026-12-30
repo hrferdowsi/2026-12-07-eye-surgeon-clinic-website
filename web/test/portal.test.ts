@@ -417,7 +417,6 @@ describe('cr-8-T7: the account pages', () => {
       const html = page(lang, 'otp-signup')
       expect(html).toMatch(/<dd lang="en" data-otp="">k7mp4tqx9r<\/dd>/)
       expect(html).not.toMatch(/hrefLang=/)
-      expect(body(html)).not.toContain('slip-only')
     }
     expect(page('fa', 'otp-signup')).toContain('<bdi class="code" dir="ltr">۲۰۰۰۰۱۱</bdi>')
     // The sheet's style: 1.75rem monospace, left to right (DS-57: at least 1.5 times body size).
@@ -426,21 +425,70 @@ describe('cr-8-T7: the account pages', () => {
     )
   })
 
-  it('DS-57: the staff slip holds the address, number, password, first-sign-in line and phone in both languages, and no name', () => {
-    const html = page('fa', 'otp-desk')
-    const slip = /<div class="slip slip-only">[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? ''
-    expect(slip).toContain('lang="fa"')
-    expect(slip).toContain('lang="en"')
-    expect(slip).toContain('/sign-in/')
-    expect(slip).toContain('/en/sign-in/')
-    expect(slip.match(/k7mp4tqx9r/g)).toHaveLength(2)
-    expect(slip).toContain('۲۰۰۰۰۱۲')
-    expect(slip).toContain('2000012')
-    for (const p of portalScenario.patients) {
-      expect(slip).not.toContain(p.first)
-      expect(slip).not.toContain(p.last)
+  // The five moments of R51a; `otp-staff-reset` is the second page of the fifth.
+  const MOMENTS = ['otp-signup', 'otp-desk', 'otp-reset', 'otp-own', 'otp-staff', 'otp-staff-reset']
+  const slipOf = (html: string) =>
+    /<div class="slip slip--sign-in">[\s\S]*?<\/ul><\/div>[\s\S]*?<\/ul><\/div><\/div>/.exec(
+      html,
+    )?.[0] ?? ''
+
+  it('BA-142, DS-167, MK-90: each of the five moments has the slip, in both languages, the same whatever the language of the page, and a button that waits for the script', () => {
+    for (const id of MOMENTS) {
+      const slip = slipOf(page('fa', id))
+      expect(slipOf(page('en', id)), id).toBe(slip)
+      expect(slip.match(/k7mp4tqx9r/g), id).toHaveLength(2)
+      const [fa = '', en = ''] = slip.split('<div lang="en" dir="ltr">')
+      expect(fa).toContain('<div lang="fa" dir="rtl">')
+      for (const word of [
+        'مطب دکتر احمدعلی فردوسی',
+        'برگهٔ ورود',
+        '/sign-in</bdi>',
+        'تا چهارشنبه ۹ دی ۱۴۰۵',
+        'این رمز یک بار کار می‌کند. در اولین ورود، رمزی انتخاب کنید که فقط خودتان بدانید.',
+        'تا آن وقت، هر کس این برگه را داشته باشد می‌تواند با آن وارد شود. آن را جای امنی نگه دارید.',
+        'رمز کار نکرد؟ با مطب تماس بگیرید:',
+      ])
+        expect(fa, `${id}: ${word}`).toContain(word)
+      for (const word of [
+        'Office of Dr Ahmadali Ferdousi',
+        'Sign-in slip',
+        '/en/sign-in</bdi>',
+        'Wednesday 30 December 2026',
+        'This password works once. At your first sign-in, choose one that only you know.',
+        'Until then, anyone who has this slip can sign in with it. Keep it safe.',
+        'Password not working? Call the office:',
+      ])
+        expect(en, `${id}: ${word}`).toContain(word)
+      for (const lang of LANGS)
+        expect(page(lang, id), id).toMatch(/<button[^>]*data-print=""[^>]*hidden=""/)
     }
-    expect(html).toContain('data-print=""')
+  })
+
+  it('BA-142, R51a: no name, role, phone or email of the person on the slip', () => {
+    for (const id of MOMENTS) {
+      // The office's name holds "علی", a first name of the fixtures too.
+      const slip = slipOf(page('en', id)).replace('مطب دکتر احمدعلی فردوسی', '')
+      expect(slip, id).not.toBe('')
+      for (const p of portalScenario.patients) {
+        expect(slip, id).not.toContain(p.first)
+        expect(slip, id).not.toContain(p.last)
+      }
+      expect(slip, id).not.toMatch(/@|Patient page|assistant|doctor2|منشی|پزشک/i)
+      const staff = id.startsWith('otp-staff')
+      expect(/200001[12]/.test(slip) && /۲۰۰۰۰۱[۱۲]/.test(slip), id).toBe(!staff)
+      if (staff) expect(page('en', id)).toContain('doctor2@example.com')
+    }
+  })
+
+  it('MK-90: the warning above the button reads as content/messages.md on every page that shows one', () => {
+    for (const id of MOMENTS) {
+      expect(page('fa', id)).toContain(
+        '<b>این رمز فقط همین یک بار نشان داده می‌شود.</b> پیش از بستن صفحه، آن را چاپ یا یادداشت کنید. با چاپگر عمومی یا مشترک چاپ نکنید.',
+      )
+      expect(page('en', id)).toContain(
+        '<b>This password is shown only this once.</b> Print it or write it down before you close the page. Do not use a shared or public printer.',
+      )
+    }
   })
 
   it('DS-58: two different new passwords: the message beside the second field, tied to it', () => {

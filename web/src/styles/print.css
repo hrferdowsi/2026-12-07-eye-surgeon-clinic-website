@@ -1,7 +1,8 @@
-/* The visit slip (cr-11-T124, cr-11-66; R22b, BA-141, DS-166, MK-89; design/mockups/site.css, .slip):
-   on paper the only thing of its page, one A4 sheet for each visit, black on white. On the screen it
-   is not there. Last in the public and the portal stylesheet. */
-.slip--visit {
+/* The two slips (cr-11-66; design/mockups/site.css, .slip): the visit's (cr-11-T124; R22b, BA-141,
+   DS-166, MK-89) and the one-time password's (cr-11-T132; R51a, BA-142, DS-167, MK-90). On paper the
+   only thing of its page, one A4 sheet for each, black on white. On the screen it is not there. Last
+   in the public and the portal stylesheet. */
+.slip {
   display: none;
 }
 [data-print]:not([hidden]) + .unprint {
@@ -12,7 +13,7 @@
   margin: 18mm;
 }
 @media print {
-  main:has(> .slip--visit) {
+  main:has(> .slip) {
     display: block;
     width: auto;
     max-width: none;
@@ -20,11 +21,11 @@
     padding: 0;
   }
   /* An empty header still takes a page of its own before the sheet. */
-  body:has(.slip--visit) > :not(:has(.slip--visit)),
-  main:has(> .slip--visit) > :not(.slip--visit) {
+  body:has(.slip) > :not(:has(.slip)),
+  main:has(> .slip) > :not(.slip) {
     display: none !important;
   }
-  main > .slip--visit {
+  main > .slip {
     display: block;
     page: slip;
     break-inside: avoid;
@@ -33,50 +34,72 @@
     font-size: 11pt;
     line-height: 1.6;
   }
-  .slip--visit + .slip--visit {
+  .slip + .slip {
     break-before: page;
   }
-  .slip--visit bdi {
+  .slip bdi {
     font: inherit;
   }
   .slip__top {
     font-weight: 600;
   }
-  .slip--visit h2 {
+  .slip h2 {
     margin-block: 0.15em 0.7em;
     font-size: 1.7em;
     line-height: 1.3;
   }
-  .slip--visit dl {
+  .slip dl {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     border-block-start: 1.5pt solid #000;
   }
-  .slip--visit dl > div {
+  .slip dl > div {
     display: contents;
   }
-  .slip--visit :is(dt, dd) {
+  .slip :is(dt, dd) {
     padding-block: 0.45em;
     border-block-end: 0.75pt solid #000;
   }
-  .slip--visit dt {
+  .slip dt {
     padding-inline-end: 1.5em;
   }
-  .slip--visit dd {
+  .slip dd {
     font-weight: 700;
   }
-  .slip--visit dd span {
+  .slip dd span {
     display: block;
     font-weight: 400;
   }
-  .slip--visit .slip__ref {
+  .slip .slip__ref {
     font-size: 1.5em;
     letter-spacing: 0.08em;
   }
   .slip__foot {
     margin-block-start: 1em;
   }
-  .slip--visit .map {
+  .slip ul {
+    list-style: disc;
+    display: grid;
+    gap: 0.3em;
+    margin-block-start: 1em;
+    padding-inline-start: 1.2em;
+  }
+  .slip .slip__code {
+    font:
+      700 1.6em/1.4 ui-monospace,
+      'SF Mono',
+      'Cascadia Mono',
+      Menlo,
+      Consolas,
+      monospace;
+    letter-spacing: 0.14em;
+  }
+  .slip > div + div {
+    margin-block-start: 1.5em;
+    padding-block-start: 1.2em;
+    border-block-start: 1.5pt dashed #000;
+  }
+  .slip .map {
     display: block;
     width: 62mm;
     margin-block-start: 1em;

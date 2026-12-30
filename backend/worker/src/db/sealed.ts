@@ -4,13 +4,10 @@
 // the one way to it, and only http/erase.ts, admin only, calls the sealed ones. The statements
 // that delete are in db/erase.ts.
 import type { D1Database } from '../bindings.js'
+import { MEDICAL, SET } from './erase.js'
 import { all, first } from './run.js'
 
 export const SEALED_PER_PAGE = 50
-
-/** The record and every record merged into it (`?1` is the record), as db/erase.ts counts them. */
-const SET = `(WITH RECURSIVE s(id) AS (VALUES (?1)
-  UNION SELECT p.id FROM patient p JOIN s ON p.merged_into = s.id) SELECT id FROM s)`
 
 /** The record's number: the first one issued to it. */
 const NUMBER = `coalesce((SELECT n.number FROM issued_number n
@@ -87,7 +84,7 @@ export async function eraseCounts(
        WHERE m.patient_id IN ${SET} OR t.patient_id IN ${SET}))`
   const row = await first<EraseCounts>(
     db,
-    `WITH c AS (SELECT
+    `SELECT
        (SELECT count(*) ${bookings}
           AND (visit_state IS NOT NULL OR (status = 'booked' AND starts_at <= ?2))) AS visits,
        (SELECT count(*) FROM note WHERE patient_id IN ${SET}) AS notes,
@@ -99,10 +96,7 @@ export async function eraseCounts(
           AND NOT (kind = 'delete' AND erase = 1)
           AND (patient_id IN ${SET} OR other_patient_id IN ${SET}))
         + (SELECT count(*) FROM request WHERE booking_id IN (SELECT id ${bookings})) AS requests,
-       EXISTS (SELECT 1 ${bookings}
-          AND (arrived_at IS NOT NULL OR visit_state IN ('arrived', 'in_exam', 'seen'))) AS seen)
-     SELECT visits, notes, messages, payments, pathway, requests,
-       (seen OR notes > 0 OR messages > 0 OR payments > 0) AS medical FROM c`,
+       ${MEDICAL} AS medical`,
     patient,
     now,
   )
@@ -162,6 +156,25 @@ export async function openEraseRequest(db: D1Database, patient: number): Promise
     patient,
   )
   return row?.id ?? null
+}
+
+/** What the patient's details page says about their requests to erase the record (R103):
+ *  `waiting` while any is open, else the last one declined, with the office's reason. */
+export async function eraseStateOf(
+  db: D1Database,
+  patient: number,
+): Promise<{ waiting: boolean; declined: { at: number; reply: string } | null }> {
+  const row = await first<{ status: string; reply: string; at: number }>(
+    db,
+    `SELECT status, reply, coalesce(decided_at, created_at) AS at FROM admin_request
+     WHERE patient_id = ?1 AND kind = 'delete' AND erase = 1
+     ORDER BY status = 'open' DESC, at DESC, id DESC LIMIT 1`,
+    patient,
+  )
+  return {
+    waiting: row?.status === 'open',
+    declined: row?.status === 'declined' ? { at: row.at, reply: row.reply } : null,
+  }
 }
 
 export interface SealedStaffMessageRow {

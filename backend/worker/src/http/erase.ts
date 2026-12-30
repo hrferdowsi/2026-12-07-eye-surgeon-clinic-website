@@ -31,7 +31,7 @@ import {
   upcomingOfErased,
 } from '../db/sealed.js'
 import { doctorRef } from '../diary/doctors.js'
-import { requestById } from '../office/requests.js'
+import { isEraseRequest, requestById } from '../office/requests.js'
 import { erasePatient } from '../records/erase.js'
 import { rowVM } from '../records/index.js'
 import { requestVMs } from './admin.js'
@@ -250,13 +250,17 @@ function registerErasePage(routes: RouteTable, lang: CoreLang): void {
       const askedBy = ASKED_BY.find((a) => a === one(body, 'asked_by'))
       const checked = one(body, 'checked') === 'yes'
       const sentRequest = one(body, 'request').trim()
-      const open = await openEraseRequest(ctx.db, p.id)
+      const cited = sentRequest === '' ? null : parseId(sentRequest)
+      const request = cited === null ? null : await requestById(ctx.db, cited)
       const errors: FieldError[] = []
       if (askedBy === undefined) errors.push({ field: 'asked_by', code: 'required' })
       if (!checked) errors.push({ field: 'checked', code: 'required' })
       errors.push(...numberError(body, p.number))
-      // As the other record actions: a request cited must be the one this answers.
-      if (sentRequest !== '' && (open === null || parseId(sentRequest) !== open)) {
+      // As the other record actions: a request cited must be one this answers, which is any open
+      // request to erase this record (all of them are done by it).
+      const answers =
+        request?.status === 'open' && isEraseRequest(request) && request.patient_id === p.id
+      if (sentRequest !== '' && !answers) {
         errors.push({ field: 'request', code: 'invalid' })
       }
       if (askedBy === undefined || errors.length > 0) {
@@ -279,8 +283,6 @@ function registerErasePage(routes: RouteTable, lang: CoreLang): void {
         author: actorOf(sessionOf(ctx)),
         mayDelete: ctx.config.portal.medical_records_may_be_deleted,
         ...rows,
-        // The open request is fulfilled whether or not the form named it.
-        adminRequest: open,
       })
       if (done === 'already') return alreadyOrNotFound(ctx, lang, p.id)
       await noticeFor(ctx, 'erased').run()

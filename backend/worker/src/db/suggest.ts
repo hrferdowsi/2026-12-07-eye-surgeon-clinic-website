@@ -8,6 +8,7 @@ import {
   type ActRoleFilter,
   type LoginSuggestionVM,
   type LookupQuery,
+  type SuggestPlace,
 } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 
@@ -314,20 +315,21 @@ export async function foundLoginChoices(
   )
 }
 
-/** The line that says a login reached the look-up's limit: at most one a minute, and nothing that
- *  was typed. */
+/** The line that says a login reached the look-up's limit, and where (BA-130: the place of a
+ *  patient look-up, else `logins` or `users`): at most one a minute, and nothing that was typed. */
 export function suggestLimitStatement(
   db: D1Database,
   at: number,
   actor: number,
   actingAdmin: number | null,
+  place: SuggestPlace | 'logins' | 'users',
 ): D1PreparedStatement {
   return db
     .prepare(
       `INSERT INTO audit (at, actor, acting_admin, action, patient_id, target_login, fields)
-       SELECT ?1, ?2, ?3, 'suggest_limit', NULL, NULL, ''
+       SELECT ?1, ?2, ?3, 'suggest_limit', NULL, NULL, ?4
        WHERE NOT EXISTS (SELECT 1 FROM audit WHERE action = 'suggest_limit' AND at > ?1 - 60
          AND actor = ?2)`,
     )
-    .bind(at, actor, actingAdmin)
+    .bind(at, actor, actingAdmin, `place=${place}`)
 }

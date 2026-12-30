@@ -15,6 +15,7 @@ import {
   type FieldError,
   type PatientQuery,
   type PatientRowVM,
+  type PersonRef,
   type StaffDayVM,
   type StaffFindVM,
   type TehranDate,
@@ -30,7 +31,8 @@ import {
   type PatientLookup,
   type BookingRow,
   type RequestRow,
-  takeMovedNotice,
+  takeVisitNotice,
+  patientById,
 } from '../db/index.js'
 import { promiseDays, staffDay } from '../diary/index.js'
 import { searchRowVM } from '../records/index.js'
@@ -124,6 +126,20 @@ export interface DayExtra {
   form?: StaffDayVM['form']
 }
 
+/** (cr-11-T152, Q23) The record whose email staff are asked to check, as the page names it. */
+async function recordToCheck(ctx: Ctx, id: number | null): Promise<PersonRef | null> {
+  const p = id === null ? null : await patientById(ctx.db, id)
+  if (p === null) return null
+  return {
+    id: p.id,
+    number: p.number,
+    first: p.first_name,
+    last: p.last_name,
+    firstEn: p.first_name_en,
+    lastEn: p.last_name_en,
+  }
+}
+
 /** The day page of `date` for one doctor or all (`null`); 404 for an unknown doctor. */
 export async function dayPage(
   ctx: Ctx,
@@ -133,19 +149,22 @@ export async function dayPage(
   status = 200,
   extra: DayExtra = {},
 ): Promise<Response> {
-  const [c, d, moved] = await Promise.all([
+  const [c, d, visit] = await Promise.all([
     chrome(ctx, lang),
     staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang, sessionOf(ctx).role),
-    // (cr-11-T116) The one notice that names a visit: the page finds it by `about`.
-    ctx.request.method === 'GET' ? takeMovedNotice(ctx.db, sessionOf(ctx).id) : null,
+    // (cr-11-T116, T152) The notices that name a visit: taken here and not by the chrome.
+    ctx.request.method === 'GET' ? takeVisitNotice(ctx.db, sessionOf(ctx).id) : null,
   ])
   if (d === null) return notFound(ctx, lang)
+  // `visit_moved` and `visit_relinked` name the person, the time and the record from the row.
+  const about = visit?.notice === 'visit_unlinked' ? null : (visit?.booking ?? null)
   return page(
     status,
     ctx.renderer.staff.day({
-      chrome: moved === null ? c : { ...c, notice: 'visit_moved' },
+      chrome: visit === null ? c : { ...c, notice: visit.notice },
       ...d,
-      ...(moved === null ? {} : { about: moved.booking }),
+      ...(about === null ? {} : { about }),
+      checkEmail: await recordToCheck(ctx, visit?.patient ?? null),
       problem: extra.problem ?? null,
       ...(extra.form === undefined ? {} : { form: extra.form }),
     }),

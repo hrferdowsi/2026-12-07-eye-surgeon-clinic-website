@@ -178,6 +178,19 @@ export interface StaffDict {
     allDoctors: string
     show: string
     problems: Record<'not_booked' | 'already' | 'not_linked' | 'order' | 'taken' | 'seen', string>
+    /** (cr-11-T129, R70a, DS-161; messages.md) The record an unlinked visit may belong to. */
+    match: {
+      likely: string
+      possible: (n: string, one: boolean) => string
+      none: string
+      /** One record on the check-in page. */
+      possibleRecord: string
+      same: string
+      what: Record<'number' | 'phone' | 'name', string>
+      conflict: string
+      link: string
+      other: string
+    }
     // the link page (DS-68)
     linkBack: string
     linkHeading: string
@@ -190,10 +203,7 @@ export interface StaffDict {
     thisOneLink: string
     openRecord: string
     searchAgain: string
-    searchLabel: string
-    find: string
     results: string
-    resultsNone: string
     noneOfThese: string
     noneLead: string
     create: string
@@ -353,9 +363,14 @@ export interface StaffDict {
     errors: Partial<Record<string, Errors>>
     similarHeading: string
     similarWarning: string
+    /** (cr-11-T129, BA-144) The new record made from a booking. */
+    fromBooking: { line: string; age: (n: string) => string; number: string }
     /** (cr-11-T70, MK-70) A listed record without an email, and the second button beside it. */
     noEmail: string
     openAndAdd: string
+    /** (cr-11-T129, R105, 1.27.8) At the desk the button links the visit too, and checks in on its day. */
+    checkInAndAdd: string
+    linkAndAdd: string
     creating: string
     matched: string
     matchedWhat: Record<PatientRowVM['matched'][number], string>
@@ -406,11 +421,16 @@ export interface StaffDict {
     issueError: string
     unlink: string
     linkAnother: string
-    linkLogin: string
-    linkLoginHint: string
-    linkRel: string
+    /** (cr-11-T90, DS-145) The page that links the record to another account. */
+    linkLogin: {
+      heading: string
+      back: (name: string) => string
+      lead: (name: string) => string
+      rel: (name: string) => string
+      relError: (name: string) => string
+      choose: string
+    }
     linkDo: string
-    linkError: string
     /** (1.15.0, bug cr-8-sit7-accessibility-4) `add` named no patient login (422). */
     linkUnknown: string
     ownLogin: string
@@ -451,6 +471,8 @@ export interface StaffDict {
     headingRequest: string
     when: string
     whenTime: string
+    /** (bug cr-11-T130-techlead-1) From the one fixed time to the months. Proposed to marketing. */
+    another: string
     /** (cr-11-T130, DS-163) The name of the month buttons' group. */
     month: string
     /** (cr-11-T130) Under the days: `n` is `booking.staff_months_ahead`. */
@@ -616,7 +638,7 @@ export const staffFa: StaffDict = {
   hoursTabs: {
     label: 'برنامهٔ مطب',
     hours: 'ساعت کار پزشکان',
-    closures: 'بستن روز و ساعت',
+    closures: 'روزهای کاری',
     week: 'شمار هفته',
   },
   skip: 'رفتن به متن صفحه',
@@ -766,6 +788,17 @@ export const staffFa: StaffDict = {
       // (proposal)
       taken: 'این پزشک در آن ساعت نوبت دیگری دارد، یا آن ساعت کار نمی‌کند؛ نوبت جابه‌جا نشد.',
     },
+    match: {
+      likely: 'پروندهٔ احتمالی',
+      possible: (n) => `${n} پروندهٔ ممکن`,
+      none: 'پرونده‌ای پیدا نشد',
+      possibleRecord: 'پروندهٔ ممکن',
+      same: 'یکسان:',
+      what: { number: 'شمارهٔ پرونده', phone: 'تلفن', name: 'نام' },
+      conflict: 'نام و تلفن این پرونده با نوبت فرق دارد.',
+      link: 'وصل کردن به این پرونده',
+      other: 'یافتن یا ساختن پروندهٔ دیگر',
+    },
     linkBack: 'نوبت‌های امروز',
     linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
     likely: 'پرونده‌های مشابه',
@@ -776,14 +809,11 @@ export const staffFa: StaffDict = {
     thisOneLink: 'همین بیمار است: وصل به پرونده',
     openRecord: 'دیدن پرونده',
     searchAgain: 'جست‌وجوی دیگر',
-    searchLabel: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده',
-    find: 'یافتن',
     // (proposal)
     results: 'نتیجهٔ جست‌وجو',
-    // (proposal)
-    resultsNone: 'با این جست‌وجو بیماری پیدا نشد.',
     noneOfThese: 'هیچ‌کدام نیست؟',
-    noneLead: 'برای این بیمار پروندهٔ تازه بسازید؛ نام و شمارهٔ تلفن از نوبت برداشته می‌شود.',
+    noneLead:
+      'برای این بیمار پروندهٔ تازه بسازید؛ نام، شمارهٔ تلفن و ایمیل از نوبت برداشته می‌شود و می‌توانید هر کدام را تغییر دهید.',
     create: 'ساختن پروندهٔ تازه',
     linkProblems: {
       // (proposal)
@@ -1029,6 +1059,16 @@ export const staffFa: StaffDict = {
     open: 'همین بیمار است: باز کردن پرونده',
     noEmail: 'ایمیل: ثبت نشده',
     openAndAdd: 'باز کردن پرونده و افزودن ایمیل',
+    // (proposal)
+    checkInAndAdd: 'همین بیمار است: پذیرش و افزودن ایمیل',
+    // (proposal)
+    linkAndAdd: 'همین بیمار است: وصل به پرونده و افزودن ایمیل',
+    fromBooking: {
+      line: 'این فرم با اطلاعات نوبت بیمار پر شده است. می‌توانید هر کدام را تغییر دهید؛ خود نوبت تغییر نمی‌کند.',
+      age: (n) => `سنی که هنگام گرفتن نوبت نوشته شد: ${n} سال`,
+      // (proposal)
+      number: 'پروندهٔ تازه شمارهٔ خودش را می‌گیرد.',
+    },
     anyway: 'فرد دیگری است: ساختن پروندهٔ تازه',
     backToForm: 'بازگشت به فرم',
   },
@@ -1090,11 +1130,17 @@ export const staffFa: StaffDict = {
     issueError: 'پیش از ساختن رمز، بررسی کنید چه کسی درخواست کرده و تیک را بزنید.', // W9
     unlink: 'جدا کردن',
     linkAnother: 'وصل کردن به حسابی دیگر',
-    linkLogin: 'شمارهٔ پرونده یا ایمیل آن حساب', // W9
-    linkLoginHint: 'همان که صاحب حساب با آن وارد می‌شود.', // W9
-    linkRel: 'نسبت صاحب حساب با بیمار', // W9
+    linkLogin: {
+      heading: 'وصل کردن این پرونده به حسابی دیگر',
+      back: (name) => `مشخصات ${name}`,
+      lead: (name) =>
+        `این پرونده را به حساب کدام بیمار وصل می‌کنید؟ او با شماره و رمز خودش وارد می‌شود و پروندهٔ ${name} را هم می‌بیند.`,
+      rel: (name) => `نسبت او با ${name}`,
+      relError: (name) => `نسبت او با ${name} را انتخاب کنید.`,
+      // (proposal)
+      choose: 'صاحب حساب را از فهرست انتخاب کنید.',
+    },
     linkDo: 'وصل کردن', // W9
-    linkError: 'شمارهٔ پرونده یا ایمیل حساب را بنویسید.', // W9
     linkUnknown: 'هیچ حساب بیماری این شمارهٔ پرونده یا ایمیل را ندارد.',
     ownLogin: 'ساختن حساب برای خود بیمار',
     ownLoginHint: 'شمارهٔ پرونده نام کاربری او می‌شود و رمز یک‌بارمصرف را به او می‌دهید.', // W9
@@ -1149,6 +1195,7 @@ export const staffFa: StaffDict = {
     headingRequest: 'تبدیل درخواست به نوبت',
     when: 'روز و ساعت',
     whenTime: 'ساعت',
+    another: 'انتخاب روز یا ساعت دیگر',
     month: 'ماه',
     onlyFree: (n) => `فقط ساعت‌های خالی در فهرست هستند. تا ${n} ماه دیگر می‌توانید نوبت ثبت کنید.`,
     noFree: 'ساعت خالی‌ای نمانده است. ماه دیگری را انتخاب کنید.',
@@ -1308,7 +1355,7 @@ export const staffEn: StaffDict = {
   hoursTabs: {
     label: 'Office hours', // M
     hours: 'Doctors’ hours',
-    closures: 'Close days and times',
+    closures: 'Working days',
     week: 'Weekly figures',
   },
   skip: 'Skip to the page content', // M
@@ -1466,6 +1513,17 @@ export const staffEn: StaffDict = {
         'That doctor has another booking at this time, or does not work then. The booking was not moved.',
     },
     // (proposal)
+    match: {
+      likely: 'Likely record',
+      possible: (n, one) => `${n} possible ${one ? 'record' : 'records'}`,
+      none: 'No record found',
+      possibleRecord: 'Possible record',
+      same: 'Matches:',
+      what: { number: 'patient number', phone: 'phone', name: 'name' },
+      conflict: 'The name and phone on this record differ from the visit.',
+      link: 'Link to this record',
+      other: 'Find another or create one',
+    },
     linkBack: 'Today’s visits',
     // (proposal)
     linkHeading: 'Which patient’s record does this booking belong to?',
@@ -1483,17 +1541,13 @@ export const staffEn: StaffDict = {
     openRecord: 'Open the record',
     // (proposal)
     searchAgain: 'Search again',
-    searchLabel: 'Search by name, phone or patient number',
-    find: 'Find',
     // (proposal)
     results: 'Search results',
-    // (proposal)
-    resultsNone: 'No patient was found with this search.',
     // (proposal)
     noneOfThese: 'None of these?',
     // (proposal)
     noneLead:
-      'Create a new record for this patient. The name and phone are taken from the booking.',
+      'Create a new record for this patient. The name, phone and email are taken from the booking, and you can change any of them.',
     create: 'Create a new record',
     linkProblems: {
       // (proposal)
@@ -1740,6 +1794,16 @@ export const staffEn: StaffDict = {
     open: 'It is this patient: open the record', // M
     noEmail: 'Email: not recorded',
     openAndAdd: 'Open the record and add the email',
+    // (proposal)
+    checkInAndAdd: 'It is this patient: check in and add the email',
+    // (proposal)
+    linkAndAdd: 'It is this patient: link and add the email',
+    fromBooking: {
+      line: "This form is filled in from the patient's booking. You can change any of it; the booking itself does not change.",
+      age: (n) => `Age given when the visit was booked: ${n}`,
+      // (proposal)
+      number: 'The new record gets its own number.',
+    },
     anyway: 'It is someone else: create a new record', // M
     backToForm: 'Back to the form',
   },
@@ -1801,11 +1865,18 @@ export const staffEn: StaffDict = {
     issueError: 'Before making a password, check who is asking and tick the box.', // W9
     unlink: 'Unlink',
     linkAnother: 'Link to another account',
-    linkLogin: 'That account’s patient number or email', // W9
-    linkLoginHint: 'The one its holder signs in with.', // W9
-    linkRel: 'How the account holder is related to the patient', // W9
+    linkLogin: {
+      heading: 'Link this record to another account',
+      // (proposal)
+      back: (name) => `Details of ${name}`,
+      lead: (name) =>
+        `Which patient's account should this record be linked to? They sign in with their own number and password, and will also see ${name}'s record.`,
+      rel: (name) => `How they are related to ${name}`,
+      relError: (name) => `Choose how they are related to ${name}.`,
+      // (proposal)
+      choose: 'Choose the account holder from the list.',
+    },
     linkDo: 'Link', // W9
-    linkError: 'Enter the account’s patient number or email.', // W9
     linkUnknown: 'No patient account has this number or email.',
     ownLogin: 'Make an account for the patient',
     ownLoginHint:
@@ -1860,6 +1931,7 @@ export const staffEn: StaffDict = {
     headingRequest: 'Turn the request into a booking',
     when: 'Day and time',
     whenTime: 'Time',
+    another: 'Choose another day or time',
     month: 'Month',
     onlyFree: (n) =>
       `Only open times are in the list. You can enter a visit up to ${n} months ahead.`,

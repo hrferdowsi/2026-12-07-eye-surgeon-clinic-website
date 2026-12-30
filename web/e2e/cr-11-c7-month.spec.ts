@@ -123,3 +123,26 @@ for (const lang of LANGS) {
     expect(await reachingPast(page)).toEqual([])
   })
 }
+
+for (const lang of LANGS)
+  test(`bug cr-11-T130-techlead-1 (${lang}): from the one fixed time, a link of 44 px leads to the months, also at 320 px with text at 200%`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    await page.goto(gallery(lang, 'booking-calendar'))
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'))
+    const link = page.locator('main a[href*="/staff/bookings/new/month/"]')
+    expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+    expect(await reachingPast(page)).toEqual([])
+    await page.locator('main h1').evaluate((h) => {
+      h.tabIndex = -1
+      h.focus()
+    })
+    await page.keyboard.press('Tab')
+    await expect(link).toBeFocused()
+    await page.route('**/staff/bookings/new/month/**', (r) => r.fulfill({ body: 'months' }))
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(
+      new RegExp(`${lang === 'fa' ? '' : '/en'}/staff/bookings/new/month/\\d{4}-\\d\\d-\\d\\d/2/$`),
+    )
+  })

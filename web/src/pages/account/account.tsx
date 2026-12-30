@@ -10,6 +10,7 @@ import {
   PORTAL_LIMITS,
   paths,
   portalPaths,
+  tehranDate,
   type CoreLang,
   type FieldError,
   type FieldName,
@@ -38,6 +39,7 @@ import { dict } from '../../i18n/index.js'
 import { portalDict, type PortalDict } from '../../i18n/portal.js'
 import { serviceOn } from '../../components/service.js'
 import { Notice, Say } from '../../components/notice.js'
+import { staffView } from '../staff/view.js'
 
 function ErrorLine({ id, children }: { id: string; children: ReactNode }): ReactElement {
   return (
@@ -594,9 +596,9 @@ function OtpSheet({
   const a = t.account
   const staffLogin = isStaffLogin(vm)
   return (
-    <div className="otp noprint" role="group" aria-labelledby="otp-h">
+    <div className="otp" role="group" aria-labelledby="otp-h">
       <Notice line lang={ctx.lang} kind="warning" id="otp-h">
-        <b>{a.once}</b> {staff ? (staffLogin ? a.giveItStaff : a.giveIt) : a.onceRest}
+        <b>{a.once}</b> {a.onceRest}
       </Notice>
       <dl>
         <div>
@@ -619,8 +621,11 @@ function OtpSheet({
       <p className="small">
         {a.otpUse} {a.otpDays}
       </p>
-      {staff ? null : <p className="small">{a.saveNumber}</p>}
-      <div className="btn-row noprint">
+      <p className="small">{staff ? (staffLogin ? a.giveItStaff : a.giveIt) : a.saveNumber}</p>
+      <div className="btn-row">
+        <button className="btn btn--line btn--s" type="button" data-print="" hidden>
+          {a.print}
+        </button>
         <button
           className="btn btn--line btn--s"
           type="button"
@@ -630,57 +635,67 @@ function OtpSheet({
         >
           {a.copy}
         </button>
-        {staff ? (
-          <button className="btn btn--line btn--s" type="button" data-print="" hidden>
-            {a.print}
-          </button>
-        ) : null}
       </div>
       <p className="vh" role="status" data-copy-status="" />
     </div>
   )
 }
 
-/** The printed sign-in slip (DS-57): address, number, password, the first-sign-in sentence and
- *  the office phone, in both languages, and no name. Only it prints. */
-function Slip({ ctx, vm }: { ctx: PortalCtx; vm: OneTimePasswordVM }): ReactElement {
-  const host = new URL(ctx.config.site.url).host
+/** (cr-11-T132; R51a, BA-142, DS-167, MK-90) The sign-in slip: Persian above, English below, on one
+ *  sheet that only prints, the same from the button and from the browser's own print. It never says
+ *  whose it is: no name, role, phone or email. A staff login signs in with an email, so its slip says
+ *  which one without giving it. */
+function SignInSlip({ ctx, vm }: { ctx: PortalCtx; vm: OneTimePasswordVM }): ReactElement {
+  const { config } = ctx
+  const host = new URL(config.site.url).host
   const staffLogin = isStaffLogin(vm)
-  const block = (lang: 'fa' | 'en') => {
-    const s = portalDict(lang).account.slip
+  const block = (lang: CoreLang) => {
+    const a = portalDict(lang).account
+    const s = a.slip
     return (
-      <div lang={lang} dir={lang === 'fa' ? 'rtl' : 'ltr'} className="slip__lang">
-        <p>
-          {s.page}{' '}
-          <bdi dir="ltr">
-            {host}
-            {portalPaths.signIn(lang)}
-          </bdi>
-        </p>
-        <p>
-          {staffLogin ? `${portalDict(lang).account.signInName}:` : s.number}{' '}
-          {staffLogin ? (
-            <bdi dir="ltr">{vm.signIn}</bdi>
-          ) : (
-            <PatientNo value={vm.signIn} lang={lang} />
-          )}
-        </p>
-        <p>
-          {s.otp}{' '}
-          <bdi className="code code--otp" dir="ltr" lang="en">
-            {vm.password}
-          </bdi>
-        </p>
-        {staffLogin ? null : <p>{portalDict(lang).account.saveNumber}</p>}
-        <p>{s.first}</p>
-        <p>
-          {s.phone} <bdi dir="ltr">{formatPhone(ctx.config.office.phone, lang)}</bdi>
-        </p>
+      <div lang={lang} dir={lang === 'fa' ? 'rtl' : 'ltr'}>
+        <p className="slip__top">{dict(lang).forms.done.slip.top(config.doctor.name[lang])}</p>
+        <h2>{s.heading}</h2>
+        <dl>
+          <div>
+            <dt>{s.page}</dt>
+            <dd>
+              <bdi dir="ltr">
+                {host}
+                {portalPaths.signIn(lang).replace(/\/$/, '')}
+              </bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{staffLogin ? a.signInName : a.number}</dt>
+            <dd>{staffLogin ? s.ownEmail : <PatientNo value={vm.signIn} lang={lang} />}</dd>
+          </div>
+          <div>
+            <dt>{a.otp}</dt>
+            <dd>
+              <bdi className="slip__code" dir="ltr" lang="en">
+                {vm.password}
+              </bdi>
+            </dd>
+          </div>
+          <div>
+            <dt>{s.useBy}</dt>
+            <dd>{s.until(staffView(config, lang, null).dayWithYear(tehranDate(vm.expiresAt)))}</dd>
+          </div>
+        </dl>
+        <ul>
+          <li>{s.once}</li>
+          <li>{s.keep}</li>
+          <li>{staffLogin ? s.tearStaff : s.tear}</li>
+          <li>
+            {s.help} <bdi dir="ltr">{formatPhone(config.office.phone, lang)}</bdi>
+          </li>
+        </ul>
       </div>
     )
   }
   return (
-    <div className="slip slip-only">
+    <div className="slip slip--sign-in">
       {block('fa')}
       {block('en')}
     </div>
@@ -710,24 +725,25 @@ export function OneTimePasswordPage({
             </a>
           </div>
         </div>
+        <SignInSlip ctx={ctx} vm={vm} />
       </AccountFrame>
     )
   return (
     <PortalFrame ctx={ctx} chrome={vm.chrome} section="patients">
       <div className="stack-l">
-        <h1 tabIndex={-1} data-focus="" className="noprint">
+        <h1 tabIndex={-1} data-focus="">
           {a.otpHeadingStaff}
         </h1>
         <OtpSheet ctx={ctx} vm={vm} staff />
-        <Slip ctx={ctx} vm={vm} />
         {vm.back === null ? null : (
-          <div className="btn-row noprint">
+          <div className="btn-row">
             <a className="btn btn--line" href={vm.back}>
               {a.back}
             </a>
           </div>
         )}
       </div>
+      <SignInSlip ctx={ctx} vm={vm} />
     </PortalFrame>
   )
 }

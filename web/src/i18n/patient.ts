@@ -83,7 +83,7 @@ export interface PatientDict {
   changeHint: string
   send: string
   cancelForm: string
-  changeProblems: Record<'nothing_changed' | 'already_waiting', string>
+  changeProblems: Record<'nothing_changed' | 'already_waiting' | 'other_record', string>
   addHint: string
   relLegend: string
   add: string
@@ -242,6 +242,8 @@ const fa: PatientDict = {
     nothing_changed: 'چیزی تغییر نکرده است. آنچه را عوض شده است بنویسید.', // W9
     already_waiting:
       'یک درخواست تغییر هنوز منتظر تأیید مطب است. پس از پاسخ مطب، درخواست تازه بفرستید.', // W9
+    other_record:
+      'در این فاصله پروندهٔ دیگری باز شده است و چیزی فرستاده نشد. نام بالای صفحه را ببینید و تغییر را دوباره بنویسید.', // contract 1.27.9, for marketing to confirm
   },
   addHint:
     'برای فرزند یا عضو دیگر خانواده پروندهٔ جدا باز می‌شود، با شمارهٔ پروندهٔ خودش. مطب در اولین مراجعه مشخصات را بررسی می‌کند.',
@@ -435,6 +437,8 @@ const en: PatientDict = {
     nothing_changed: 'Nothing has changed. Enter what is different.', // W9
     already_waiting:
       'A change request is still waiting for the office. Send a new one after the office answers.', // W9
+    other_record:
+      'Another record was opened in the meantime, and nothing was sent. Check the name above and enter the change again.', // contract 1.27.9, for marketing to confirm
   },
   addHint:
     'A child or another family member gets a record of their own, with its own patient number. The office checks the details at the first visit.', // W9

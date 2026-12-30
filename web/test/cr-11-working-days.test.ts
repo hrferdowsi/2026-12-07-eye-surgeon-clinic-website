@@ -239,6 +239,59 @@ describe('DS-169: the forms', () => {
     )
   })
 
+  /** The values a select offers, the chosen one marked. */
+  const offered = (html: string, name: string) => {
+    const select = new RegExp(`<select[^>]*name="${name}"[\\s\\S]*?</select>`).exec(html)?.[0] ?? ''
+    return {
+      days: [...select.matchAll(/<option value="([^"]+)"/g)].map((m) => m[1]),
+      chosen: /<option value="([^"]+)" selected/.exec(select)?.[1],
+    }
+  }
+
+  it('1.27.8: the lists of days start today, in one run without a gap; before that, on the form’s day', () => {
+    for (const lang of LANGS) {
+      for (const [id, name, first, chosen, last] of [
+        ['close-day', 'date', '2026-12-12', '2026-12-16', '2027-01-15'],
+        ['close-day', 'to_date', '2026-12-12', '2026-12-16', '2027-03-18'],
+        ['open-day', 'date', '2026-12-12', '2026-12-17', '2027-01-16'],
+        ['close-day-later', 'date', '2026-12-12', '2027-07-17', '2027-08-16'],
+        // a quarter after that day, and never past the twelve months staff may reach
+        ['close-day-later', 'to_date', '2026-12-12', '2027-07-17', '2027-10-17'],
+        ['close-day-no-today', 'date', '2026-12-16', '2026-12-16', '2027-01-15'],
+        ['open-day-no-today', 'date', '2026-12-17', '2026-12-17', '2027-01-16'],
+      ] as const) {
+        const { days, chosen: now } = offered(page(lang, id), name)
+        expect([days[0], now, days.at(-1)], `${id} ${name}`).toEqual([first, chosen, last])
+        expect(days.length - 1).toBe((Date.parse(last) - Date.parse(first)) / 86_400_000)
+      }
+    }
+  })
+
+  it('1.27.8, Q22: sends which visits were listed, and asks again about a new list with the rest kept', () => {
+    for (const lang of LANGS) {
+      const shown = (id: string) =>
+        /<input type="hidden" name="visits_shown" value="([^"]*)"/.exec(page(lang, id))?.[1]
+      expect(shown('close-day')).toBe('1,2')
+      expect(shown('close-day-added')).toBe('1,2,3')
+      expect(shown('close-day-free')).toBeUndefined()
+      const html = page(lang, 'close-day-added')
+      expect(focused(lang, 'close-day-added')).toEqual(['stand'])
+      expect(alert(lang, 'close-day-added', 'k-stand')).toContain(daysDict(lang).standNone)
+      for (const [t] of html.matchAll(/<input[^>]*name="stand"[^>]*>/g))
+        expect(t).not.toContain('checked')
+      // the question is read with the number of visits it is now about
+      expect(html).toMatch(/<fieldset[^>]*id="k-stand"[^>]*aria-describedby="k-inside k-stand-e"/)
+      expect(html).toContain('id="k-inside"')
+      // nothing typed is lost
+      expect(offered(html, 'from').chosen).toBe('16:00')
+      expect(offered(html, 'to').chosen).toBe('19:00')
+      expect(html).toMatch(/<input[^>]*checked=""[^>]*value="hours"/)
+      expect(html).toMatch(
+        lang === 'fa' ? /name="note"[^>]*value="جلسه"/ : /name="note"[^>]*value="Meeting"/,
+      )
+    }
+  })
+
   it.each([
     ['close-day-unanswered', 'k-stand', 'Say whether these visits will take place.', 'stand'],
     ['close-day-hours', 'k-to', 'The end time must be later than the start time.', 'to'],

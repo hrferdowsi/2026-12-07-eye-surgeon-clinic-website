@@ -17,6 +17,7 @@ const STATES = [
   'days-own-optometrist',
   'days-other',
   'close-day',
+  'close-day-added',
   'close-day-hours-run',
   'open-day',
   'open-day-works',
@@ -43,6 +44,7 @@ test('DS-168, DS-169: focus is on the answer, or on the first wrong field', asyn
       ['days-has-visits', '.notice[role=alert]'],
       ['days-date-wrong', '#wd-date'],
       ['close-day-unanswered', 'input[name=stand][value=yes]'],
+      ['close-day-added', 'input[name=stand][value=yes]'],
       ['close-day-hours', '#k-to'],
       ['open-day-works', '#o-date'],
       ['open-day-nobody', 'input[name=doctors][value="1"]'],
@@ -89,6 +91,7 @@ for (const javaScriptEnabled of [true, false])
         from: '17:00',
         to: '18:00',
         note: '',
+        visits_shown: '1,2',
         stand: 'no',
       })
       await page.unrouteAll()
