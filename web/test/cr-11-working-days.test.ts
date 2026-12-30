@@ -161,6 +161,12 @@ describe('DS-168, BA-145: the month', () => {
       expect(posts(own)).toContain(portalPaths.staff.reopenDay(lang, 4))
       expect(own).not.toContain(portalPaths.staff.hours(lang, 1))
       expect(page(lang, 'days-own-optometrist')).toContain(portalPaths.staff.hours(lang, 3))
+      // bug cr-11-sit3-functional-3, MK-93: the doctor's own hours lead back here
+      expect(page(lang, 'days-own-optometrist')).toMatch(
+        lang === 'fa'
+          ? /id="done"[\s\S]*?>ساعت کار هفتگی ثبت شد\.</
+          : /id="done"[\s\S]*?>Your weekly hours are saved\.</,
+      )
     }
   })
 })

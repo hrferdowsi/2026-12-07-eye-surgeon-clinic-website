@@ -317,10 +317,13 @@ function Templates(): ReactElement {
 export function StaffFrame({
   chrome,
   tab,
+  notice = null,
   children,
 }: {
   chrome: AnyStaffChrome
   tab: StaffTab
+  /** The page's own sentence in place of the general word of the one-shot notice. */
+  notice?: string | null
   children: ReactNode
 }): ReactElement {
   const s = useStaff()
@@ -344,7 +347,7 @@ export function StaffFrame({
         section={tab === null ? null : SECTION[tab]}
         subnav={<SubTabs tab={tab} />}
         staffMain
-        notice={doneText}
+        notice={doneText ?? notice}
       >
         <Paused chrome={s.portal} />
         {children}

@@ -125,6 +125,17 @@ describe('BA-157, DS-170: refused', () => {
       expect(page(lang, 'hours')).toContain(`action="${portalPaths.staff.hours(lang, 2)}#done"`)
   })
 
+  it('bug cr-11-sit3-functional-3, MK-93: the notice says whose hours were saved, and never guesses', () => {
+    const said = (lang: CoreLang, id: string) =>
+      /<p [^>]*id="done"[^>]*>[\s\S]*?<\/p>/.exec(page(lang, id))?.[0] ?? ''
+    for (const id of ['doctors-saved', 'doctors-saved-one']) {
+      expect(said('en', id)).toContain('>The weekly hours of Sample Optometrist are saved.<')
+      expect(said('fa', id)).toContain('>ساعت کار هفتگی بینایی‌سنج نمونه ثبت شد.<')
+    }
+    expect(said('en', 'doctors-saved-many')).toContain('>The weekly hours are saved.<')
+    expect(said('fa', 'doctors-saved-many')).toContain('>ساعت کار هفتگی ثبت شد.<')
+  })
+
   it('no day: one message under the days, every tick described by it, focus on the first, the length kept', () => {
     for (const lang of LANGS) {
       const m = page(lang, 'hours-none')

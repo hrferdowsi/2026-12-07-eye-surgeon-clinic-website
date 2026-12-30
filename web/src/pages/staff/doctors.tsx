@@ -3,7 +3,7 @@
 // a visit. Doctor 1's hours are the configured ones, printed on every public page, so his row has
 // no control (R20a). Another doctor's row links to the page of that doctor's hours (hours.tsx),
 // the one hours form: for the admin and an assistant every row, for a doctor their own.
-import { portalPaths, type StaffDoctorsVM, type Weekday } from '@clinic/shared/core'
+import { portalPaths, type StaffDoctorsVM, type StaffRef, type Weekday } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { hoursDict } from '../../i18n/hours.js'
 import { StaffFrame } from './parts.js'
@@ -12,7 +12,12 @@ import { useStaff } from './view.js'
 const DAYS: Weekday[] = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']
 type Doc = StaffDoctorsVM['doctors'][number]
 
-export function StaffDoctorsPage({ vm }: { vm: StaffDoctorsVM }): ReactElement {
+export function StaffDoctorsPage({
+  vm,
+}: {
+  // `saved`: whose hours were just saved (change request c10-frontend-developer-3-hours-saved).
+  vm: StaffDoctorsVM & { saved?: StaffRef | null }
+}): ReactElement {
   const s = useStaff()
   const { t, lang } = s
   const v = t.visit
@@ -43,8 +48,13 @@ export function StaffDoctorsPage({ vm }: { vm: StaffDoctorsVM }): ReactElement {
       </td>
     )
   }
+  // Until the server names the doctor: with one doctor whose hours can be set, it is that one.
+  const others = vm.doctors.filter((d) => d.doctor.id !== 1)
+  const saved = vm.saved ?? (others.length === 1 ? others[0]?.doctor : undefined)
+  const notice =
+    vm.chrome.notice === 'hours_saved' && saved !== undefined ? h.savedFor(saved.name) : null
   return (
-    <StaffFrame chrome={vm.chrome} tab="hours">
+    <StaffFrame chrome={vm.chrome} tab="hours" notice={notice}>
       <h1>{v.hoursHeading}</h1>
       {/* A table wider than a phone scrolls in its region, which takes focus so a keyboard can
           scroll it (WCAG 2.1.1; axe scrollable-region-focusable). */}
