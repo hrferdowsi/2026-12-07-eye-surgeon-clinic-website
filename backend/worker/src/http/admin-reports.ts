@@ -14,6 +14,7 @@ import {
   type FormValues,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
+import { linkedRecordsOf } from '../db/index.js'
 import {
   AUDIT_PER_PAGE,
   auditDoctors,
@@ -89,11 +90,15 @@ async function usersView(
     rows = [...one.rows, ...rows]
   }
   const set = new Set(locked)
+  const records = await linkedRecordsOf(
+    ctx.db,
+    rows.map((r) => r.id),
+  )
   return portalPage(
     status,
     portalRenderer(ctx).admin.users({
       chrome,
-      rows: rows.map((r) => userRowVM(r, lang, set)),
+      rows: rows.map((r) => userRowVM(r, lang, set, records.get(r.id) ?? [])),
       page,
       pages,
       total: found.total,

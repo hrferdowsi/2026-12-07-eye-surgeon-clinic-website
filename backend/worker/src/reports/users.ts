@@ -22,6 +22,7 @@ import {
   type FieldError,
   type FormBody,
   type FormValues,
+  type LinkedRecordVM,
   type LoginStatus,
   type Role,
   type UserRowVM,
@@ -203,8 +204,15 @@ function statusOf(r: UserRow, locked: ReadonlySet<number>): LoginStatus {
   return r.must_change === 1 ? 'must_change' : 'active'
 }
 
-export function userRowVM(r: UserRow, lang: CoreLang, locked: ReadonlySet<number>): UserRowVM {
+export function userRowVM(
+  r: UserRow,
+  lang: CoreLang,
+  locked: ReadonlySet<number>,
+  /** (1.27.9) The linked records by name, for the table; the export holds numbers only. */
+  records?: LinkedRecordVM[],
+): UserRowVM {
   return {
+    ...(records === undefined ? {} : { linkedRecords: records }),
     id: r.id,
     name: displayName(r, lang),
     role: r.role,

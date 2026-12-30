@@ -1,6 +1,6 @@
 // Queries of the admin's pages (cr-8-T12; openapi.yaml /{plang}/staff/admin/,
 // /{plang}/staff/admin/users/new/, /{plang}/staff/admin/users/{lid}/{op}/; R56, R81, BA-45).
-import type { Role } from '@clinic/shared/core'
+import type { LinkedRecordVM, Relationship, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all, first } from './run.js'
 import { endSessionsStatements } from './staff.js'
@@ -94,6 +94,38 @@ export function patientRefsByIds(db: D1Database, ids: readonly number[]): Promis
      FROM patient p WHERE p.id IN (SELECT value FROM json_each(?1))`,
     JSON.stringify(ids),
   )
+}
+
+/** (1.27.9) The records linked to each of the given logins, by name, oldest link first; merged
+ *  and deleted records are left out (UserRowVM.linkedRecords). One read. */
+export async function linkedRecordsOf(
+  db: D1Database,
+  loginIds: readonly number[],
+): Promise<Map<number, LinkedRecordVM[]>> {
+  const rows = await all<PatientRefRow & { login_id: number; relationship: Relationship }>(
+    db,
+    `SELECT lp.login_id, lp.relationship, p.id, p.first_name, p.last_name,
+       (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id AND n.alias_since IS NULL
+        ORDER BY n.issued_at, n.rowid LIMIT 1) AS number
+     FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
+     WHERE lp.login_id IN (SELECT value FROM json_each(?1))
+       AND p.merged_into IS NULL AND p.deleted_at IS NULL
+     ORDER BY lp.id`,
+    JSON.stringify(loginIds),
+  )
+  const out = new Map<number, LinkedRecordVM[]>()
+  for (const r of rows) {
+    const linked = out.get(r.login_id) ?? []
+    linked.push({
+      id: r.id,
+      number: r.number,
+      first: r.first_name,
+      last: r.last_name,
+      relationship: r.relationship,
+    })
+    out.set(r.login_id, linked)
+  }
+  return out
 }
 
 /** Active logins per role (AdminHomeVM.counts). */
