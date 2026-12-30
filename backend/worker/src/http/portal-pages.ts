@@ -276,6 +276,7 @@ async function detailsPage(
   status: number,
   base: Awaited<ReturnType<typeof portalBase>>,
   p: PatientRow,
+  problem: 'other_record' | null = null,
 ): Promise<Response> {
   const [requests, erasure] = await Promise.all([
     changeRequestsOf(ctx.db, p.id),
@@ -302,6 +303,7 @@ async function detailsPage(
         erasure.declined === null
           ? null
           : { at: instant(erasure.declined.at), reply: erasure.declined.reply },
+      ...(problem === null ? {} : { problem }),
     }),
   )
 }
@@ -319,11 +321,10 @@ function registerEraseRequest(routes: RouteTable, lang: CoreLang): void {
       if (session.actingAs !== null) return forbiddenIn(ctx, lang)
       const { base, p } = await openRecord(ctx, lang)
       if (p === null) return seeOther(portalPaths.portal.home(lang))
-      // The page's button is the confirmation; without it nothing is asked. Nor when the page was
-      // drawn for another record than the open one (contract 1.27.9).
-      if (namesAnotherRecord(body, p.id) || one(body, 'sure') !== 'yes') {
-        return detailsPage(ctx, 422, base, p)
-      }
+      // Nothing is asked from a page drawn for another record than the open one (contract 1.27.10),
+      // nor without the page's button, which is the confirmation.
+      if (namesAnotherRecord(body, p.id)) return detailsPage(ctx, 409, base, p, 'other_record')
+      if (one(body, 'sure') !== 'yes') return detailsPage(ctx, 422, base, p)
       const [made] = await ctx.db.batch([
         ...raiseStatements(
           ctx.db,

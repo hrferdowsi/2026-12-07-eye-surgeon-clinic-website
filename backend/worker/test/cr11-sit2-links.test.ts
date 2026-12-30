@@ -201,15 +201,24 @@ describe('bug cr-11-sit2-functional-3-03: another record was opened in a second 
     expect(await requests(db)).toEqual([{ kind: 'detail_change', patient_id: son }])
   })
 
-  it('erase: 422 with the details of the open record, nothing written', async () => {
+  it('erase: 409 `other_record` with the details of the open record, nothing written', async () => {
     const { mother, self, son, stranger, db } = await setUp()
     for (const sent of bad(self, stranger)) {
-      const res = await mother.post('/en/portal/erase/', { record: sent, sure: 'yes' })
-      expect(res.statusCode, sent).toBe(422)
-      const page: PortalDetailsVM = vm(mother.calls, 'portal.details')
-      expect(page.open?.id, sent).toBe(son)
-      expect(page.eraseWaiting, sent).toBe(false)
+      // With and without the button's `sure`, another record's page is answered the same way.
+      for (const body of [{ record: sent, sure: 'yes' }, { record: sent }]) {
+        const res = await mother.post('/en/portal/erase/', body)
+        expect(res.statusCode, sent).toBe(409)
+        const page: PortalDetailsVM = vm(mother.calls, 'portal.details')
+        expect(page.open?.id, sent).toBe(son)
+        expect(page.problem, sent).toBe('other_record')
+        expect(page.eraseWaiting, sent).toBe(false)
+      }
     }
+    // Without `sure` the open record's own page is still 422, with no problem.
+    const unsure = await mother.post('/en/portal/erase/', { record: String(son) })
+    expect(unsure.statusCode).toBe(422)
+    const again: PortalDetailsVM = vm(mother.calls, 'portal.details')
+    expect(again.problem).toBeUndefined()
     expect(await requests(db)).toEqual([])
     const ok = await mother.post('/en/portal/erase/', { record: String(son), sure: 'yes' })
     expect(ok.statusCode).toBe(303)
