@@ -59,8 +59,8 @@ const CONTRACT: [RegExp, string[]][] = [
     /^\/staff\/bookings\/$/,
     [
       ...['age', 'child', 'csrf', ...PERSON, 'note', 'op', 'reason', 'request_id', 'slot'],
-      // (openapi Q24, cr-11-T130)
-      ...['month', 'shown_month'],
+      // (openapi Q24, cr-11-T130; `doctor` cr-8-T17, `follow_up` cr-8-T36)
+      ...['month', 'shown_month', 'doctor', 'follow_up'],
     ],
   ],
   [/^\/staff\/bookings\/\d+\/confirm\/$/, ['csrf']],

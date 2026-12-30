@@ -41,7 +41,9 @@ import {
   patientById,
   searchPatients,
   visitStateStatement,
+  noticeStatement,
   uniqueColumn,
+  withdrawCopiedConsentStatement,
   type BookingRow,
   type VisitStateValue,
 } from '../db/index.js'
@@ -135,6 +137,15 @@ function linkEmail(body: FormBody, b: BookingRow): string | null {
   const typed = cleanText(one(body, 'email'))
   const valid = lengthOf(typed) > LIMITS.emailMax ? null : normaliseEmail(typed)
   return valid ?? normaliseEmail(b.email ?? '')
+}
+
+/** (cr-11-T152, Q23) The earlier record of a changed or removed link when its email equals the
+ *  booking's, for staff to check; its email is never changed. Null otherwise. */
+async function sameEmailRecord(ctx: Ctx, b: BookingRow, from: number): Promise<number | null> {
+  const email = normaliseEmail(b.email ?? '')
+  if (email === null) return null
+  const earlier = await patientById(ctx.db, from)
+  return earlier !== null && normaliseEmail(earlier.email ?? '') === email ? earlier.id : null
 }
 
 type LinkProblem = NonNullable<StaffLinkVM['form']['problem']> | 'seen'
@@ -315,6 +326,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
               audit(ctx, 'booking_relink', { patient: p.id, afterChange: true }),
               audit(ctx, 'booking_relink', { patient: from, afterChange: true }),
               reopenFollowUpStatement(ctx.db, b.id, from),
+              // (cr-11-T152) What the wrong link had copied is undone.
+              withdrawCopiedConsentStatement(ctx.db, b.id, from),
             ]
           : [
               arrives
@@ -330,8 +343,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
         consentFromBookingStatement(ctx.db, b.id, p.id),
       ])
       if (results[emails.length]?.meta.changes !== 1) return refused()
-      const notice = from !== null ? 'visit_relinked' : arrives ? 'checked_in' : 'linked'
-      await noticeFor(ctx, notice).run()
+      if (from === null) {
+        await noticeFor(ctx, arrives ? 'checked_in' : 'linked').run()
+      } else {
+        const check = await sameEmailRecord(ctx, b, from)
+        await noticeStatement(ctx.db, sessionOf(ctx).id, 'visit_relinked', b.id, check).run()
+      }
       return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
     },
     'visits.check_in',
@@ -377,6 +394,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         unlinkVisitStatement(ctx.db, b.id, from),
         audit(ctx, 'booking_unlink', { patient: from, afterChange: true }),
         reopenFollowUpStatement(ctx.db, b.id, from),
+        withdrawCopiedConsentStatement(ctx.db, b.id, from),
       ])
       if (changed?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b
@@ -384,8 +402,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
         const problem = (refusal(now) ?? 'not_linked') as 'not_linked'
         return dayPage(ctx, lang, dayOfBooking(b), null, 409, { problem })
       }
-      await noticeFor(ctx, 'visit_unlinked').run()
-      return seeOther(backOf(lang, body, b))
+      const check = await sameEmailRecord(ctx, b, from)
+      await noticeStatement(ctx.db, sessionOf(ctx).id, 'visit_unlinked', b.id, check).run()
+      // (1.27.0) With a record to check, the booking's day, also when `back` names another page.
+      return seeOther(
+        check === null ? backOf(lang, body, b) : portalPaths.staff.day(lang, dayOfBooking(b)),
+      )
     },
     'visits.check_in',
   )

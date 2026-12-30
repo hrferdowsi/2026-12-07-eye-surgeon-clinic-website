@@ -14,6 +14,7 @@ import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { adminDict } from '../src/i18n/admin.js'
 import { admin2Dict } from '../src/i18n/admin-2.js'
+import { homeDict } from '../src/i18n/home.js'
 import { patientDict } from '../src/i18n/patient.js'
 import { staffDict } from '../src/i18n/staff.js'
 import { createRenderer } from '../src/renderer.js'
@@ -64,17 +65,17 @@ const formTags = (html: string, end: string) =>
   (html.match(/<form\b[^>]*>/g) ?? []).filter((t) => new RegExp(`action="[^"]*${end}"`).test(t))
 
 describe('bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1 (R54, R58; admin.fa.html#users): the users row actions', () => {
-  it('"Work as them" opens the act page with that login, on open non-admin rows only', () => {
+  it('"Details" (cr-11-T54) opens the act page with that login, on open non-admin rows only', () => {
     for (const lang of LANGS) {
       const m = page(lang, 'admin-users')
-      const w = adminDict(lang).users
+      const { open } = homeDict(lang).acting
       for (const id of [3, 5, 41])
         expect(row(m, id)).toContain(
-          `href="${portalPaths.admin.act(lang)}${String(id)}/" aria-describedby="u-${String(id)}">${w.actAs}</a>`,
+          `href="${portalPaths.admin.act(lang)}${String(id)}/" aria-describedby="u-${String(id)}">${open}</a>`,
         )
       // the admin's own row, and the closed account
-      expect(row(m, 1)).not.toContain(w.actAs)
-      expect(row(m, 6)).not.toContain(w.actAs)
+      expect(row(m, 1)).not.toContain(open)
+      expect(row(m, 6)).not.toContain(open)
     }
   })
   it('"New password" is a disclosure with the tick, sent with from=users, on every open row but the own', () => {
@@ -159,7 +160,7 @@ describe('bug cr-8-sit10-functional-4 (R84): sign-in emails keep their digits', 
     const m = page('fa', 'admin-users')
     expect(m).toContain('<bdi dir="ltr">optometrist2@example.com</bdi>')
     expect(m).not.toContain('optometrist۲')
-    expect(row(m, 41)).toMatch(/<bdi>[۰-۹]+<\/bdi>/)
+    expect(row(m, 41)).toMatch(/<bdi class="code" dir="ltr">[۰-۹]{7}<\/bdi>/)
   })
 })
 

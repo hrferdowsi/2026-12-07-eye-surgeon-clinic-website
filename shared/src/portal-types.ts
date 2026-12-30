@@ -409,7 +409,8 @@ export interface SharedNoteVM {
 export interface PortalRecordVM extends PortalBaseVM {
   messages: PatientMessageVM[]
   shared: SharedNoteVM[]
-  form: FormState<never>
+  /** (1.27.9) `other_record`: another record was opened meanwhile; `values.text` is what was typed. */
+  form: FormState<'other_record'>
 }
 /** R60's details as stored, for display and for the change form; dates as TehranDate. */
 export interface RecordDetailsVM {
@@ -468,7 +469,7 @@ export interface PortalDetailsVM extends PortalBaseVM {
 }
 export interface PortalChangeVM extends PortalBaseVM {
   details: RecordDetailsVM
-  form: FormState<'nothing_changed' | 'already_waiting'>
+  form: FormState<'nothing_changed' | 'already_waiting' | 'other_record'>
 }
 export interface PortalAddPersonVM extends PortalBaseVM {
   /** (1.14.0, bug cr-8-sit5-pen-01) `failed`: the per-client limit (429). */
@@ -796,6 +797,13 @@ export interface AdminHomeVM {
   inOffice?: number
   today?: TehranDate
 }
+export interface LinkedRecordVM {
+  id: number
+  number: PatientNumber
+  first: string
+  last: string
+  relationship: Relationship
+}
 export interface UserRowVM {
   id: number
   name: string
@@ -805,6 +813,8 @@ export interface UserRowVM {
   email: string
   status: LoginStatus
   linked: PatientNumber[]
+  /** (1.27.9, optional until cr-11-T63) The same records by name, each a link to the record. */
+  linkedRecords?: LinkedRecordVM[]
   createdAt: Instant
   lastSignInAt: Instant | null
 }

@@ -21,7 +21,8 @@ const ORDER: readonly FieldName[] = [
   'note',
   'stand',
 ]
-/** How far the two lists of days go: a month of first days, and a quarter of a year to end on. */
+/** How far the two lists of days go after the form's own day: a month of first days, and a quarter
+ *  of a year to end on. */
 const FIRST_DAYS = 31
 const LAST_DAYS = 93
 
@@ -96,6 +97,7 @@ export function StaffCloseDayPage({ vm }: { vm: StaffCloseVM }): ReactElement {
               f={f}
               field="date"
               label={w.fromDay}
+              today={vm.today}
               base={date}
               count={FIRST_DAYS}
               first={first}
@@ -104,6 +106,7 @@ export function StaffCloseDayPage({ vm }: { vm: StaffCloseVM }): ReactElement {
               f={f}
               field="to_date"
               label={w.toDay}
+              today={vm.today}
               base={date}
               count={LAST_DAYS}
               first={first}
@@ -130,7 +133,7 @@ export function StaffCloseDayPage({ vm }: { vm: StaffCloseVM }): ReactElement {
           {n === 0 ? null : (
             <>
               <Notice kind="warning">
-                <p>
+                <p id="k-inside">
                   <b>{w.booked(s.n(n), n === 1, run)}</b> {w.notCancelled(n === 1, run)}
                 </p>
                 <ul className="inside">
@@ -149,9 +152,18 @@ export function StaffCloseDayPage({ vm }: { vm: StaffCloseVM }): ReactElement {
                   ))}
                 </ul>
               </Notice>
+              {/* (1.27.8, Q22) The answer is about these visits and no other: when one was booked
+                  meanwhile, or the days changed, the page comes back with the new list and asks
+                  again. The question names their number to a reader who lands on it. */}
+              <input
+                type="hidden"
+                name="visits_shown"
+                value={vm.visits.map((v) => String(v.id)).join(',')}
+              />
               <Cards
                 f={f}
                 field="stand"
+                about="k-inside"
                 legend={w.stand}
                 type="radio"
                 options={[

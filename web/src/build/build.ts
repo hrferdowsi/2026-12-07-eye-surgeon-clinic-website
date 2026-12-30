@@ -147,6 +147,8 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
     public: taskStylesheet(whole),
     staff: buildStylesheet('staff', (n) => out.served(n)),
     portal: buildStylesheet('portal', (n) => out.served(n)),
+    switches: buildStylesheet('switches', (n) => out.served(n)),
+    hours: buildStylesheet('hours', (n) => out.served(n)),
   }
   const seen = seenScript()
   const siteJs = out.emit('site.js', minifyScript(readScript('site.js')))

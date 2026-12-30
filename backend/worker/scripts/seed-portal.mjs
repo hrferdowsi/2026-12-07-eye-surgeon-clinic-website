@@ -52,7 +52,7 @@ const SEED_HOURS = {
     slot: 30,
     spans: [
       ['sun', '10:00', '12:00'],
-      ['tue', '10:00', '12:00'],
+      ['tue', '10:00', '13:00'],
     ],
   },
 }
@@ -60,6 +60,231 @@ const SLOT_MINUTES = 15
 /** Tehran is UTC+3:30 all year (architecture section 4). */
 const TEHRAN = 210
 const OTP_SECONDS = 7 * 86400
+
+/** (cr-11-T53) What the testers need of cr-11 and the scenario of web/'s gallery does not hold.
+ *  Its own numbers, phones, names and days, so that no other row's count or search changes. */
+export const CR11 = {
+  /** A patient's login with two records that asked to be deleted. */
+  login: { key: 'eraser', id: 1101, number: '9100003' },
+  /** A calendar that no login holds. */
+  doctor: { id: 4, title: 'doctor', fa: ['دکتر', 'بی‌حساب آزمایشی'], en: ['Dr', 'Nologin'] },
+  records: {
+    /** Nothing medical: all of it goes. */
+    empty: { id: 2101, number: '9100001', first: 'آزمون', last: 'بی‌پرونده' },
+    /** A visit seen and a note: kept sealed. */
+    medical: { id: 2102, number: '9100002', first: 'آزمون', last: 'پرونده‌دار' },
+    /** Its erase request is open. */
+    asked: { id: 2103, number: '9100003', first: 'آزمون', last: 'درخواست‌داده' },
+    /** Its erase request was declined, with the office's reason. */
+    declined: { id: 2104, number: '9100004', first: 'آزمون', last: 'ردشده' },
+    /** Visits are linked here by mistake; they are `right`'s. */
+    wrong: { id: 2105, number: '9100005', first: 'آزمون', last: 'اشتباهی' },
+    right: { id: 2106, number: '9100006', first: 'آزمون', last: 'درستی' },
+  },
+}
+
+const phoneOf = (record) => `+98935000${record.number.slice(-4)}`
+
+/** A Tehran day, `offset` days from today, then SQLite date modifiers. */
+const dayFrom = (offset, ...then) =>
+  `date(${[`'now'`, `'+${String(TEHRAN)} minutes'`, `'${offset >= 0 ? '+' : ''}${String(offset)} days'`, ...then.map((m) => `'${m}'`)].join(', ')})`
+const instantSql = (day, time) => `(unixepoch(${day} || ' ${time}:00') - ${String(TEHRAN * 60)})`
+
+/** The first Saturday at least this many days ahead starts the closed run of five days. */
+const RUN_AFTER = 200
+
+function cr11Lines(loginId, hash) {
+  const { login, doctor, records } = CR11
+  const lines = ['-- (cr-11-T53) states for the testers']
+  const assistant = loginId.get('assistant')
+  const admin = loginId.get('admin')
+  const insert = (table, row) =>
+    lines.push(
+      `INSERT OR IGNORE INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.values(row).join(', ')});`,
+    )
+  const long = 'unixepoch() - 400 * 86400'
+
+  insert('doctor', {
+    id: doctor.id,
+    title: lit(doctor.title),
+    name_fa: lit(doctor.fa.join(' ')),
+    name_en: lit(doctor.en.join(' ')),
+    first_fa: lit(doctor.fa[0]),
+    last_fa: lit(doctor.fa[1]),
+    first_en: lit(doctor.en[0]),
+    last_en: lit(doctor.en[1]),
+    active: 1,
+    created_at: 'unixepoch()',
+  })
+
+  insert('login', {
+    id: login.id,
+    sign_in: lit(login.number),
+    role: lit('patient'),
+    name_fa: lit(''),
+    name_en: lit(''),
+    password_hash: lit(hash),
+    status: lit('active'),
+    created_at: 'unixepoch()',
+  })
+
+  for (const [key, r] of Object.entries(records)) {
+    insert('patient', {
+      id: r.id,
+      first_name: lit(r.first),
+      last_name: lit(r.last),
+      name_key: lit(nameKey(`${r.first}${r.last}`)),
+      mobile: lit(phoneOf(r)),
+      mobile_cc: lit('98'),
+      email: key === 'medical' ? lit('seed.medical@example.com') : 'NULL',
+      // One record whose split name is still to be checked (R2b).
+      name_check: key === 'empty' ? 1 : 0,
+      created_at: long,
+    })
+    insert('issued_number', { number: lit(r.number), patient_id: r.id, issued_at: long })
+  }
+  for (const [record, relationship] of [
+    [records.asked, 'self'],
+    [records.declined, 'guardian'],
+  ]) {
+    insert('login_patient', {
+      login_id: login.id,
+      patient_id: record.id,
+      relationship: lit(relationship),
+      created_at: 'unixepoch()',
+    })
+  }
+  insert('admin_request', {
+    id: 5101,
+    kind: lit('delete'),
+    erase: 1,
+    raised_by: login.id,
+    patient_id: records.asked.id,
+    status: lit('open'),
+    created_at: 'unixepoch()',
+  })
+  insert('admin_request', {
+    id: 5102,
+    kind: lit('delete'),
+    erase: 1,
+    raised_by: login.id,
+    patient_id: records.declined.id,
+    status: lit('declined'),
+    reply: lit('دلیل نمونه: یک پرداخت هنوز باز است.'),
+    created_at: 'unixepoch() - 2 * 86400',
+    decided_at: 'unixepoch() - 86400',
+    decided_by: admin,
+  })
+  insert('note', {
+    id: 4101,
+    patient_id: records.medical.id,
+    kind: lit('general'),
+    heading: lit('visit'),
+    text: lit('Sample note of a seen visit (test data).'),
+    author: loginId.get('drFerdousi'),
+    created_at: long,
+  })
+
+  let booking = 0
+  const visit = ({ day, time, person, patient = null, state = null, extra = {} }) => {
+    booking += 1
+    const starts = instantSql(day, time)
+    const arrived = ['arrived', 'in_exam', 'seen'].includes(state)
+    insert('booking', {
+      id: 3100 + booking,
+      reference: lit(String(70_000_100 + booking)),
+      view_key: lit(`seed-view-key-cr11-${String(booking)}`),
+      starts_at: starts,
+      ends_at: `${starts} + ${String(SLOT_MINUTES * 60)}`,
+      status: lit(state === 'cancelled' ? 'cancelled' : 'booked'),
+      name: lit(`${person.first} ${person.last}`),
+      first_name: lit(person.first),
+      last_name: lit(person.last),
+      phone: lit(phoneOf(person)),
+      phone_cc: lit('98'),
+      is_child: 0,
+      reason: lit('strabismus'),
+      lang: lit('fa'),
+      source: lit('web'),
+      created_at: 'unixepoch()',
+      doctor_id: 1,
+      patient_id: patient === null ? 'NULL' : patient.id,
+      visit_state: state === 'cancelled' ? 'NULL' : lit(state),
+      arrived_at: arrived ? starts : 'NULL',
+      in_exam_at: ['in_exam', 'seen'].includes(state) ? `${starts} + 300` : 'NULL',
+      seen_at: state === 'seen' ? `${starts} + 900` : 'NULL',
+      ...extra,
+    })
+  }
+
+  const past = dayFrom(-40)
+  visit({
+    day: past,
+    time: '15:00',
+    person: records.medical,
+    patient: records.medical,
+    state: 'seen',
+  })
+  // (Q23) A visit linked to the wrong record in each state.
+  ;['arrived', 'in_exam', 'seen', 'no_show', 'cancelled'].forEach((state, i) =>
+    visit({
+      day: past,
+      time: `1${String(6 + Math.floor(i / 2))}:${i % 2 === 0 ? '00' : '30'}`,
+      person: records.right,
+      patient: records.wrong,
+      state,
+    }),
+  )
+  const ahead = dayFrom(190)
+  visit({ day: ahead, time: '16:00', person: records.right, patient: records.wrong })
+  // Unlinked: likely (phone and name), possible (name alone), and no record.
+  visit({ day: ahead, time: '16:30', person: records.right })
+  visit({ day: ahead, time: '17:00', person: { ...records.right, number: '9100007' } })
+  visit({
+    day: ahead,
+    time: '17:30',
+    person: { first: 'آزمون', last: 'ناشناس', number: '9100008' },
+  })
+
+  // (Q21, Q22) The office closed for five days from a Saturday, two visits marked.
+  const first = dayFrom(RUN_AFTER, 'weekday 6')
+  for (let i = 0; i < 5; i += 1) {
+    const day = dayFrom(RUN_AFTER, 'weekday 6', `+${String(i)} days`)
+    const starts = instantSql(day, '00:00')
+    insert('closure', {
+      id: 8001 + i,
+      starts_at: starts,
+      ends_at: `${starts} + 86400`,
+      note: lit('Sample closed run'),
+      created_by: 'NULL',
+      // One moment for the run, so that it is one row of the page.
+      created_at: `${instantSql(first, '00:00')} - 300 * 86400`,
+    })
+  }
+  for (const [i, number] of [
+    [0, '9100009'],
+    [2, '9100010'],
+  ]) {
+    visit({
+      day: dayFrom(RUN_AFTER, 'weekday 6', `+${String(i)} days`),
+      time: '16:00',
+      person: { first: 'آزمون', last: 'تعطیلی', number },
+      extra: { closure_id: 8001 + i },
+    })
+  }
+  // A Friday opened for doctor 1.
+  insert('opening', {
+    id: 8101,
+    doctor_id: 1,
+    date: dayFrom(220, 'weekday 5'),
+    opens: lit('10:00'),
+    closes: lit('12:00'),
+    note: lit('Sample opened day'),
+    created_by: assistant,
+    created_at: 'unixepoch()',
+  })
+  return lines
+}
 
 /** A SQL literal: a string quoted, a number as written, null as NULL. Values are fixtures only. */
 function lit(v) {
@@ -321,7 +546,7 @@ export function seedSql(scenario, hashes) {
       ].join(', ')});`,
     )
   })
-  lines.push('')
+  lines.push(...cr11Lines(loginId, hashes.get(CR11.login.key)), '')
   return lines.join('\n')
 }
 
@@ -348,6 +573,8 @@ async function main() {
     const typed = l.status === 'must_change' ? normaliseOneTimePassword(password) : password
     hashes.set(l.key, await hashPassword(typed, key))
   }
+  hashes.set(CR11.login.key, await hashPassword(password, key))
+  const logins = portalScenario.logins.length + 1
   const dir = mkdtempSync(join(tmpdir(), 'clinic-seed-'))
   const file = join(dir, 'seed.sql')
   writeFileSync(file, seedSql(portalScenario, hashes), { mode: 0o600, flag: 'wx' })
@@ -355,7 +582,7 @@ async function main() {
   if (persistTo === null) {
     process.stdout.write(
       [
-        `Seed written for ${String(portalScenario.logins.length)} logins (password: SEED_PASSWORD).`,
+        `Seed written for ${String(logins)} logins (password: SEED_PASSWORD).`,
         'Apply it to your local database (from product/):',
         `  npx wrangler d1 execute DB --local --file ${file}`,
         `Then delete ${file}.`,
@@ -385,7 +612,7 @@ async function main() {
   rmSync(dir, { recursive: true, force: true })
   if (ran.status !== 0) throw new Error('wrangler d1 execute --local failed')
   process.stdout.write(
-    `Seeded ${String(portalScenario.logins.length)} logins into the local database at ${target} (password: SEED_PASSWORD).\n`,
+    `Seeded ${String(logins)} logins into the local database at ${target} (password: SEED_PASSWORD).\n`,
   )
 }
 

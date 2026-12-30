@@ -187,7 +187,9 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
         ]),
       )
       expect(main(html)).toContain('name="op" value="remove"')
-      expect(main(html)).toContain('name="op" value="add"')
+      // (cr-11-T90, DS-145) Another account is chosen on a page of its own; no number is typed here.
+      expect(main(html)).toContain(`href="${portalPaths.staff.linkLogin(lang, PID)}"`)
+      expect(main(html)).not.toContain('name="op" value="add"')
       // R66: a record with a self account is not offered another.
       expect(words).not.toContain(t.ownLogin)
     }
@@ -227,14 +229,11 @@ describe('cr-8-T15b, S46, R54: the linked accounts', () => {
       expect(text(m).split(dict(lang).rec.issueError)).toHaveLength(3)
     }
   })
-  it('an account already linked: the problem as an alert; the link form open with what was typed', () => {
+  it('a form of the section sent twice: the problem as an alert', () => {
     for (const lang of LANGS) {
       const m = main(page(lang, 'record-links-problem'))
       expect(m).toContain('role="alert"')
-      expect(text(m)).toContain(dict(lang).rec.problems.already_linked)
-      const typed = [...m.matchAll(/<input\b[^>]*>/g)].find((x) => x[0].includes('id="l-login"'))
-      expect(typed?.[0]).toContain('value="parent.sample@example.com"')
-      expect(m).toMatch(/<details class="more" open="">\s*<summary[^>]*>/)
+      expect(text(m)).toContain(dict(lang).rec.problems.token_reused)
     }
   })
   it('R66: with no account, "Make an account for the patient"', () => {

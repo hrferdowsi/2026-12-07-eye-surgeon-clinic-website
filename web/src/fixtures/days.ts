@@ -278,6 +278,7 @@ export function dayStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): PortalS
     own: null,
     visits: [],
     closures: [],
+    today: TODAY,
     form: { ...FORM, values: { date: '2026-12-16', doctor: '', span: 'day' } },
     ...extra,
   })
@@ -285,9 +286,16 @@ export function dayStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): PortalS
     chrome: chrome('assistant'),
     doctors: [dr1, opt],
     own: null,
+    today: TODAY,
     form: { ...FORM, values: { date: '2026-12-17', doctors: ['1'], from: '16:00', to: '19:30' } },
     ...extra,
   })
+  /** A form as the server sent it before contract 1.27.8. */
+  const beforeToday = <T extends { today?: TehranDate }>(vm: T): T => {
+    const old = { ...vm }
+    delete old.today
+    return old
+  }
   const close = (id: string, label: string, vm: StaffCloseVM): PortalStaffState => ({
     id,
     label,
@@ -437,6 +445,35 @@ export function dayStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): PortalS
       }),
     ),
     close(
+      'close-day-added',
+      'Q22 (422): a visit was booked meanwhile; the answer is asked again, the rest is kept',
+      closeForm({
+        visits: [...visits, visit(3, '18:15', ['سارا', 'نمونه'], ['Sara', 'Sample'])],
+        form: {
+          ...FORM,
+          values: {
+            ...dayValues,
+            span: 'hours',
+            from: '16:00',
+            to: '19:00',
+            note: lang === 'fa' ? 'جلسه' : 'Meeting',
+            stand: '',
+          },
+          errors: [{ field: 'stand', code: 'choose' }],
+        },
+      }),
+    ),
+    close(
+      'close-day-later',
+      'R33a: a day seven months ahead; the lists still start today',
+      closeForm({ form: { ...FORM, values: { date: '2027-07-17', doctor: '', span: 'day' } } }),
+    ),
+    close(
+      'close-day-no-today',
+      'contract 1.27.8: no `today` from the server; the lists start on the form’s day',
+      beforeToday(closeForm({ visits })),
+    ),
+    close(
       'close-day-hours',
       'Q21 (422): some hours, the end before the start',
       closeForm({
@@ -485,6 +522,11 @@ export function dayStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): PortalS
       }),
     ),
     open('open-day', 'DS-169: opening a day for one doctor', openForm()),
+    open(
+      'open-day-no-today',
+      'contract 1.27.8: no `today` from the server; the list starts on the form’s day',
+      beforeToday(openForm()),
+    ),
     open(
       'open-day-own',
       'R68a: a doctor opens a day of their own',

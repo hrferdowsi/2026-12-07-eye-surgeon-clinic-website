@@ -148,6 +148,7 @@ for (const script of [true, false]) {
         `/staff/patients/${String(p.id)}/details/`,
         '/staff/requests/',
         '/staff/messages/',
+        '/staff/messages/new/',
         '/staff/follow-ups/',
         '/staff/profile/',
         '/password/',
@@ -172,6 +173,7 @@ for (const script of [true, false]) {
         `/staff/day/${booking.date}/`,
         `/staff/patients/${String(p.id)}/details/`,
         '/staff/doctors/',
+        '/staff/messages/new/',
         '/staff/admin-requests/',
       ])
         for (const from of ['fa', 'en'] as const) await roundTrip(desk.page, at, from, touch)
@@ -323,6 +325,8 @@ for (const script of [true, false]) {
         if ((await field.count()) > 0 && (await field.isVisible()))
           await field.fill(`Sample ${word()}`)
       }
+      await form.locator('[name="first_fa"]').fill('نمونه')
+      await form.locator('[name="last_fa"]').fill('آزمایشی')
       await form.locator('[name="email"]').fill(email)
       await form.locator('button[type="submit"]').click()
       await expect.poll(() => loginsNamed(email)).toBe(1)

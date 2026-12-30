@@ -74,7 +74,7 @@ function fillActList(count: number, over: Record<string, string> = {}) {
 }
 
 for (const view of VIEWS) {
-  test(`R58, BA-48: a login is acted as from "Act as this user" on its users row, ${view.name}`, async ({
+  test(`R58, BA-48: a login is acted as from "Details" on its users row, ${view.name}`, async ({
     page,
   }) => {
     await page.setViewportSize(view.viewport)
@@ -84,7 +84,7 @@ for (const view of VIEWS) {
     const id = loginIdOf(p.number)
     await adminOnScreen(page)
     const row = await usersRow(page, p.number)
-    await row.getByRole('link', { name: 'Act as this user' }).click()
+    await row.getByRole('link', { name: 'Details' }).click()
     await expect(page).toHaveURL(new RegExp(`/en/staff/admin/act/${String(id)}/$`))
     // The login's own profile, read before anything starts (BA-111).
     await expect(page.getByRole('heading', { level: 1 })).toContainText(p.last)

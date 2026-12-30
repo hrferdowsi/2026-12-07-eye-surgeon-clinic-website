@@ -11,6 +11,7 @@ import { ComboBoard } from '../fixtures/combo.js'
 import { portalStates } from '../fixtures/portal.js'
 import { portalStaffStates, staffStates } from '../fixtures/staff.js'
 import { fixtureTicket, galleryStates } from '../fixtures/states.js'
+import { switchesStates } from '../fixtures/switches.js'
 import { portalDict } from '../i18n/portal.js'
 import { isCoreLang } from '../i18n/langs.js'
 import { createRenderer, readManifest } from '../renderer.js'
@@ -79,7 +80,7 @@ export function writePortalGallery(outDir: string): GalleryResult['pages'] {
       pages.push({ id, lang, path: `${base}${id}/`, label })
     }
     for (const state of portalStates()) write(state.id, state.label, state.render(renderer, lang))
-    for (const state of portalStaffStates(config, lang))
+    for (const state of [...portalStaffStates(config, lang), ...switchesStates(lang)])
       write(state.id, state.label, state.render(renderer))
     // (cr-11-T88) the look-up has no page of its own: its states, with its script
     const asset = (name: string) => readManifest(outDir).assets[name] ?? ''

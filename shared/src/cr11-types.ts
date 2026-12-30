@@ -622,6 +622,9 @@ export interface MatchVM {
   rows: MatchRowVM[]
 }
 export interface MatchRowVM extends PersonRef {
+  /** (1.27.9, optional until cr-11-T63) The whole date, so that the page writes the year of its own
+   *  calendar. */
+  birth?: TehranDate | null
   birthYear: number | null
   same: ('number' | 'phone' | 'name')[]
   /** The typed number is this record's, and name and phone are both different. */

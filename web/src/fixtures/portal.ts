@@ -404,6 +404,31 @@ export function portalStates(): PortalState[] {
         ),
     },
     {
+      id: 'otp-reset',
+      label: "R54: a new password for a patient, from the record's accounts",
+      render: (r, lang) =>
+        r.staffPortal.oneTimePassword(
+          otp(lang, {
+            kind: 'reset',
+            chrome: portalChrome(lang, 'assistant', {}, portalPaths.staff.find),
+            back: portalPaths.staff.section(lang, 1, 'links'),
+          }),
+        ),
+    },
+    {
+      id: 'otp-own',
+      label: "R66: a child's own login",
+      render: (r, lang) =>
+        r.staffPortal.oneTimePassword(
+          otp(lang, {
+            kind: 'own',
+            signIn: PATIENT_NUMBERS.son,
+            chrome: portalChrome(lang, 'assistant', {}, portalPaths.staff.find),
+            back: portalPaths.staff.section(lang, 2, 'links'),
+          }),
+        ),
+    },
+    {
       id: 'otp-staff',
       label: 'DS-57: a new staff login (sign-in by email)',
       render: (r, lang) =>

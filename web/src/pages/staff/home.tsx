@@ -1,12 +1,13 @@
 // (cr-11-T38, R98, BA-106, DS-113; mockups portal.*.html#assistant, #doctor, #admin) The staff homes:
 // the cards the server sends for the role, in its order (what waits first), each with the words of
-// content/messages.md. A key whose page is not built yet is not drawn: `services` (T128), `my_days`
-// (T126) and `sealed`. The reminder of the online services (T128) and the visits that must change
-// (T131) go between the heading and the cards.
+// content/messages.md. A key whose page is not built yet is not drawn: `sealed`. The reminder of the
+// online services (cr-11-T128) stands between the heading and the cards, and so will the visits that
+// must change (T131).
 import {
   portalPaths,
   type AdminHomeVM,
   type HomeCardVM,
+  type HomeServicesVM,
   type NameVM,
   type NextVisitVM,
   type StaffHomeVM,
@@ -14,7 +15,9 @@ import {
 import type { ReactElement } from 'react'
 import { Card, Cards, HomeHead } from '../../components/cards.js'
 import { homeDict } from '../../i18n/home.js'
+import { switchesDict } from '../../i18n/switches.js'
 import { StaffFrame } from './parts.js'
+import { SwitchesReminder } from './switches.js'
 import { useStaff, type StaffView } from './view.js'
 
 const nameIn = (s: StaffView, n: NameVM): string =>
@@ -24,10 +27,12 @@ function StaffCard({
   c,
   next,
   inOffice,
+  services,
 }: {
   c: HomeCardVM
   next: readonly NextVisitVM[]
   inOffice: number | undefined
+  services: HomeServicesVM | undefined
 }): ReactElement | null {
   const s = useStaff()
   const { lang } = s
@@ -128,6 +133,31 @@ function StaffCard({
       return <Card lang={lang} href={portalPaths.admin.figures(lang)} icon="bars" {...w.reports} />
     case 'history':
       return <Card lang={lang} href={portalPaths.admin.audit(lang)} icon="history" {...w.history} />
+    // (cr-11-T128, BA-106) A doctor's only way to the list; the state in words, no number.
+    case 'services': {
+      const { state, title } = switchesDict(lang)
+      const some = services !== undefined && services.off.length > 0
+      return (
+        <Card
+          lang={lang}
+          waits={some}
+          href={portalPaths.staff.switches(lang)}
+          icon="globe"
+          name={title}
+          line={!some ? state.on : services.allOff ? state.off : state.some}
+        />
+      )
+    }
+    // (cr-11-T126, R68a) Every doctor's own calendar.
+    case 'my_days':
+      return (
+        <Card
+          lang={lang}
+          href={portalPaths.staff.days(lang)}
+          icon="clock"
+          {...switchesDict(lang).myDays}
+        />
+      )
     default:
       return null
   }
@@ -144,9 +174,10 @@ export function StaffHomePage({ vm }: { vm: StaffHomeVM | AdminHomeVM }): ReactE
         title={homeDict(s.lang).title}
         {...(vm.today === undefined ? {} : { line: s.dayWithYear(vm.today) })}
       />
+      {vm.services === undefined ? null : <SwitchesReminder services={vm.services} />}
       <Cards>
         {(vm.cards ?? []).map((c) => (
-          <StaffCard key={c.key} c={c} next={next} inOffice={vm.inOffice} />
+          <StaffCard key={c.key} c={c} next={next} inOffice={vm.inOffice} services={vm.services} />
         ))}
       </Cards>
     </StaffFrame>

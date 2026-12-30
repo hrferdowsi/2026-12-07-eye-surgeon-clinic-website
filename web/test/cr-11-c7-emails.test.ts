@@ -8,6 +8,7 @@ import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStaffStates } from '../src/fixtures/staff.js'
+import { staffEn, staffFa } from '../src/i18n/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -176,8 +177,15 @@ describe.each(LANGS)(
         '<input type="hidden" name="email" value="maryam.sample@example.com"/>',
       )
       expect(open).not.toContain('name="op"')
+      // (cr-11-T129, 1.27.8) The button says what the press does: check in on the day, else link.
+      const v = (lang === 'fa' ? staffFa : staffEn).record
+      expect(text(open)).toContain(v.checkInAndAdd)
+      expect(text(open)).not.toContain(w.add)
+      const [before = ''] = items('record-similar-desk-before')
+      expect(text(before)).toContain(v.linkAndAdd)
+      expect(text(before)).not.toContain(v.checkInAndAdd)
       expect(text(archived)).toContain(w.none)
-      expect(archived).not.toContain(w.add)
+      expect(archived).not.toContain('<form')
     })
     it('the link page says each record’s email', () => {
       const [first = '', second = ''] = items('link').map(text)

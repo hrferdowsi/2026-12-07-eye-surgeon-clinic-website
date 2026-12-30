@@ -239,8 +239,16 @@ describe('cr-11-T45: the requests that ask for a deletion (R103, R81)', () => {
 
   it('a patient asks for the open record: one request, nothing deleted, one open at a time; the admin’s deletion answers it', async () => {
     const { admin, person, patient } = await seed()
-    expect((await person.post('/portal/erase/', {})).statusCode).toBe(422)
+    for (const body of [{}, { sure: 'no' }, { sure: '' }] as Record<string, string>[]) {
+      expect((await person.post('/portal/erase/', body)).statusCode).toBe(422)
+      expect(model(person.calls, 'portal.details') as PortalDetailsVM).toMatchObject({
+        eraseWaiting: false,
+        eraseDeclined: null,
+      })
+    }
     expect(await requests(admin)).toEqual([])
+    expect(await rows(admin.db, 'SELECT id FROM admin_request_event')).toEqual([])
+    expect(await linesOf(admin, 'admin_request_raise')).toBe(0)
     await person.get('/portal/details/')
     expect((model(person.calls, 'portal.details') as PortalDetailsVM).eraseWaiting).toBe(false)
 
@@ -293,5 +301,186 @@ describe('cr-11-T45: the requests that ask for a deletion (R103, R81)', () => {
       ['archive', false],
       ['delete', true],
     ])
+  })
+})
+
+/** A record with a request to erase it from the patient and a second one from an assistant, both
+ *  open. */
+async function twoRequests() {
+  const s = await seed()
+  const assistant = await portalAs(d1(), 'assistant', s.admin)
+  expect((await s.person.post('/portal/erase/', { sure: 'yes' })).statusCode).toBe(303)
+  const raised = await assistant.post('/staff/admin-requests/', {
+    kind: 'delete',
+    patient: String(s.patient),
+    erase: 'on',
+    reason: 'Sample reason',
+  })
+  expect(raised.statusCode).toBe(303)
+  const ids = (
+    await rows(s.admin.db, 'SELECT id FROM admin_request WHERE erase = 1 ORDER BY id')
+  ).map((r) => (r as { id: number }).id)
+  const [first = 0, second = 0] = ids
+  const doctor = await portalAs(d1(), 'doctor', s.admin)
+  return { ...s, assistant, doctor, first, second }
+}
+
+const decidePath = (rid: number) => `/staff/admin-requests/${String(rid)}/decide/`
+const everything = async (t: TestWorker) =>
+  JSON.stringify(
+    await Promise.all(
+      ['patient', 'booking', 'admin_request', 'admin_request_event', 'patient_erasure'].map(
+        (name) => rows(t.db, `SELECT * FROM ${name}`),
+      ),
+    ),
+  )
+const statuses = async (t: TestWorker) =>
+  (await rows(t.db, 'SELECT status FROM admin_request ORDER BY id')).map(
+    (r) => (r as { status: string }).status,
+  )
+
+describe('cr-11-T45: what answers a request to erase (R103; contract 1.27.8)', () => {
+  it('done on the request list is refused for each open one, and nothing changes', async () => {
+    const { admin, first, second } = await twoRequests()
+    const before = await everything(admin)
+    for (const rid of [first, second]) {
+      const answer = await admin.post(decidePath(rid), { decision: 'done', reply: 'Sample reply' })
+      expect(answer.statusCode).toBe(422)
+      expect(
+        (model(admin.calls, 'staffPortal.adminRequests') as StaffAdminRequestsVM).form,
+      ).toEqual(
+        expect.objectContaining({
+          errors: [{ field: 'decision', code: 'invalid' }],
+          values: { decision: 'done', reply: 'Sample reply', request: String(rid) },
+        }),
+      )
+    }
+    expect(await everything(admin)).toBe(before)
+    expect(await linesOf(admin, 'admin_request_decide')).toBe(0)
+  })
+
+  it('a doctor and an assistant may neither decide such a request nor erase the record', async () => {
+    const { admin, assistant, doctor, patient, first } = await twoRequests()
+    const before = await everything(admin)
+    for (const who of [assistant, doctor]) {
+      for (const decision of ['done', 'declined']) {
+        const answer = await who.post(decidePath(first), { decision, reply: 'Sample reply' })
+        expect(answer.statusCode).toBe(403)
+      }
+      expect((await who.post(erasePath(patient), { ...FULL })).statusCode).toBe(403)
+      expect((await who.post('/portal/erase/', { sure: 'yes' })).statusCode).toBe(403)
+    }
+    // A doctor raises no request to delete at all.
+    const raised = await doctor.post('/staff/admin-requests/', {
+      kind: 'delete',
+      patient: String(patient),
+      erase: 'on',
+      reason: 'Sample reason',
+    })
+    expect(raised.statusCode).toBe(403)
+    expect(await everything(admin)).toBe(before)
+  })
+
+  it('the patient sees the last declined request with its reason, and only while none is open', async () => {
+    const { admin, person, first, second } = await twoRequests()
+    const details = async () => {
+      await person.get('/portal/details/')
+      return model(person.calls, 'portal.details') as PortalDetailsVM
+    }
+    const decline = async (rid: number, reply: string) => {
+      const answer = await admin.post(decidePath(rid), { decision: 'declined', reply })
+      expect(answer.statusCode).toBe(303)
+    }
+    await decline(first, 'Sample first reason')
+    // The second one is still open: the patient is told that the office has it.
+    expect(await details()).toMatchObject({ eraseWaiting: true, eraseDeclined: null })
+    await decline(second, 'Sample second reason')
+    expect(await details()).toMatchObject({
+      eraseWaiting: false,
+      eraseDeclined: { at: expect.any(String) as string, reply: 'Sample second reason' },
+    })
+    // A new request takes its place.
+    expect((await person.post('/portal/erase/', { sure: 'yes' })).statusCode).toBe(303)
+    expect(await details()).toMatchObject({ eraseWaiting: true, eraseDeclined: null })
+  })
+
+  it('erasing the record marks every open request to erase it done, whichever one is cited, and no other', async () => {
+    const { admin, patient, second } = await twoRequests()
+    const other = await insertPatient(admin.db, {
+      number: '3800009',
+      first: 'Sample',
+      last: 'Other',
+      key: 'sampleother',
+    })
+    // A plain delete request for this record, and an erase request for another one.
+    for (const [kind, id, erase] of [
+      ['delete', patient, ''],
+      ['delete', other, 'on'],
+    ] as const) {
+      await admin.post('/staff/admin-requests/', {
+        kind,
+        patient: String(id),
+        erase,
+        reason: 'Sample reason',
+      })
+    }
+    expect(await statuses(admin)).toEqual(['open', 'open', 'open', 'open'])
+    const done = await admin.post(erasePath(patient), { ...FULL, request: String(second) })
+    expect(done.statusCode).toBe(303)
+    expect(await statuses(admin)).toEqual(['done', 'done', 'declined', 'open'])
+    expect(
+      await rows(
+        admin.db,
+        "SELECT action FROM admin_request_event WHERE action <> 'raised' ORDER BY request_id",
+      ),
+    ).toEqual([{ action: 'done' }, { action: 'done' }, { action: 'declined' }])
+  })
+
+  it('a cited request that is closed or about another record is refused, and nothing changes', async () => {
+    const { admin, patient, first } = await twoRequests()
+    await admin.post(decidePath(first), { decision: 'declined', reply: 'Sample reason' })
+    const before = await everything(admin)
+    const answer = await admin.post(erasePath(patient), { ...FULL, request: String(first) })
+    expect(answer.statusCode).toBe(422)
+    expect((model(admin.calls, 'admin.erase') as AdminEraseVM).form.errors).toEqual([
+      { field: 'request', code: 'invalid' },
+    ])
+    expect(await everything(admin)).toBe(before)
+  })
+})
+
+describe('cr-11-T45: one rule for a medical record (R103)', () => {
+  const note = `INSERT INTO note (patient_id, kind, text, author, created_at)
+     VALUES (?1, 'general', 'Sample note', ?2, ?3)`
+  const message = `INSERT INTO patient_message (patient_id, author, text, created_at)
+     VALUES (?1, ?2, 'Sample message', ?3)`
+
+  it('the page and the erasure agree for a record with nothing medical and with each medical part', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const parts: [string, string, ((id: number) => Promise<unknown>) | null][] = [
+      ['nothing', 'all', null],
+      ['a visit not attended', 'all', (id) => visit(admin, id, NOW - DAY, null)],
+      ['an attended visit', 'sealed', (id) => visit(admin, id, NOW - 2 * DAY, 'seen')],
+      ['a note', 'sealed', (id) => insert(admin, note, id, admin.loginId, NOW)],
+      ['a message', 'sealed', (id) => insert(admin, message, id, admin.loginId, NOW)],
+    ]
+    for (const [index, [what, scope, add]] of parts.entries()) {
+      const number = String(3_810_000 + index)
+      const id = await insertPatient(admin.db, {
+        number,
+        first: 'Sample',
+        last: 'Rule',
+        key: 'samplerule',
+      })
+      await add?.(id)
+      await admin.get(erasePath(id))
+      expect((model(admin.calls, 'admin.erase') as AdminEraseVM).scope, what).toBe(scope)
+      const done = await admin.post(erasePath(id), { ...FULL, patient_no: number })
+      expect(done.statusCode, what).toBe(303)
+      expect(
+        await row(admin.db, `SELECT scope FROM patient_erasure WHERE patient_id = ${String(id)}`),
+        what,
+      ).toEqual({ scope })
+    }
   })
 })

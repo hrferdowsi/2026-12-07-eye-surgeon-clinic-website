@@ -146,7 +146,6 @@ describe('cr-11-sit1-pen-01: every way the act ends writes its act_end line (BA-
         mayDelete: true,
         bookings: [],
         requests: [],
-        adminRequest: null,
       },
     )
     expect(done).toBe('erased')
