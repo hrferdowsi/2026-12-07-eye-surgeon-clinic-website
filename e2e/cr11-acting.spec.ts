@@ -210,7 +210,7 @@ test('BA-111: starting with no reason or one too short is refused on the profile
   await reasonBox(page).fill('Sample reason: the desk asked for help')
   await startButton(page).click()
   await expect(tag(page)).toContainText(`Acting as ${staff.name} (Assistant)`)
-  await expect(page).toHaveURL(`${BASE}/en/staff/`)
+  await expect(page).toHaveURL(`${BASE}/en/staff/#home-h`)
   expect(startLines(id)).toBe(1)
 })
 
@@ -270,7 +270,7 @@ for (const role of ['Assistant', 'Doctor', 'Patient'] as const) {
       .getByRole('banner')
       .getByRole('button', { name: `Stop acting as ${user.name}` })
       .click()
-    await expect(page).toHaveURL(`${BASE}${HOME}`)
+    await expect(page).toHaveURL(`${BASE}${HOME}#home-h`)
     await expect(tag(page)).toHaveCount(0)
     await openMenu(page)
     await expect(page.getByRole('banner').getByRole('button', { name: /Stop acting/ })).toHaveCount(
@@ -325,7 +325,7 @@ for (const role of ['Assistant', 'Doctor', 'Patient'] as const) {
     expect(startLines(other)).toBe(0)
 
     await tag(page).getByRole('button', { name: 'Stop acting' }).click()
-    await expect(page).toHaveURL(`${BASE}${HOME}`)
+    await expect(page).toHaveURL(`${BASE}${HOME}#home-h`)
     expect((await page.goto(ACT))?.status()).toBe(200)
     expect(endLines(id)).toBe(1)
   })
@@ -343,7 +343,7 @@ test('BA-111: by keyboard alone the menu`s "stop acting" ends the act', async ({
   await page.keyboard.press('Tab')
   await expect(stop).toBeFocused()
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(`${BASE}${HOME}`)
+  await expect(page).toHaveURL(`${BASE}${HOME}#home-h`)
   await expect(tag(page)).toHaveCount(0)
 })
 
@@ -382,7 +382,7 @@ test('BA-111, R88: the history holds the start with its reason, what was done as
   await page.goto(`/en/staff/patients/${String(patient.id)}/details/`)
   await expect(main(page).getByRole('heading', { level: 1 })).toContainText(patient.name)
   await tag(page).getByRole('button', { name: 'Stop acting' }).click()
-  await expect(page).toHaveURL(`${BASE}${HOME}`)
+  await expect(page).toHaveURL(`${BASE}${HOME}#home-h`)
 
   await main(page)
     .getByRole('link', { name: /Access and change history/ })

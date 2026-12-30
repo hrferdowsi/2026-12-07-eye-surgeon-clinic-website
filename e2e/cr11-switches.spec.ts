@@ -3,8 +3,7 @@
 // content/messages.md, "Online services switched off", and from the staff's list beside it.
 //
 // The patient's own pages while the portal's booking is off (cr-11-T56, DS-192) are under "BA-148,
-// DS-192". Waiting: the office number in place of "Book a visit" on the visits page (contract
-// 1.27.10) is not on develop yet; that test accepts the button, which leads to the closed page.
+// DS-192".
 // The abroad form alone, and one language of a row alone against the abroad form, the footer and
 // the other addresses, are cr-11-T150's (cr11-services-abroad.spec.ts).
 //
@@ -1526,7 +1525,7 @@ for (const lang of CORE) {
     ])
   })
 
-  test(`BA-148 (${lang}): with the portal's booking off the visits page offers no time to book: its way to book leads to the message`, async ({
+  test(`BA-148 (${lang}): with the portal's booking off the visits page gives the office number in place of its way to book`, async ({
     page,
     site,
   }) => {
@@ -1538,12 +1537,9 @@ for (const lang of CORE) {
     const main = page.getByRole('main')
     await expect(main.getByRole('button', { name: t.cancel, exact: true })).toBeVisible()
     await expect(main.locator(`a[href="${PRE[lang]}/request/"]`)).toHaveCount(0)
-    // Waiting (contract 1.27.10): the number here in place of the button. Either is true today.
-    const button = main.getByRole('link', { name: t.book, exact: true })
-    if ((await button.count()) > 0) {
-      await button.click()
-      await expect(page).toHaveURL(new RegExp(`${PRE[lang]}/portal/book/$`))
-    }
+    // (contract 1.27.10) The number stands in place of the button.
+    await expect(main.getByRole('link', { name: t.book, exact: true })).toHaveCount(0)
+    await expect(main.locator(`a[href="${PRE[lang]}/portal/book/"]`)).toHaveCount(0)
     await expect(main).toContainText(called)
   })
 }
