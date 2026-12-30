@@ -36,6 +36,8 @@ export interface BookingRow {
   name_check?: number
   phone_cc?: string | null
   email?: string | null
+  closure_id?: number | null
+  visit_state?: string | null
 }
 
 export interface RequestRow {
