@@ -66,7 +66,7 @@ import { conversationList, cursorOf, listPath, type ListFilter } from './convers
 import { sharedVMs } from './notes.js'
 import { isLive, recordOf, recordPage } from './patients.js'
 import { emptyPick, patientPick } from './pick.js'
-import { portalBase } from './portal.js'
+import { namesAnotherRecord, portalBase } from './portal.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -802,24 +802,33 @@ function registerPortalReply(routes: RouteTable, lang: CoreLang): void {
       const base = await portalBase(ctx, session, lang)
       if (base.open === null) return seeOther(portalPaths.portal.home(lang))
       const text = cleanText(one(body, 'text'), true)
-      const errors: FieldError[] =
-        text === ''
+      const open = base.open.id
+      // Another record was opened meanwhile (a second tab): nothing is written, the text stays.
+      const other = namesAnotherRecord(body, open)
+      const errors: FieldError[] = other
+        ? []
+        : text === ''
           ? [{ field: 'text', code: 'required' }]
           : lengthOf(text) > REPLY_MAX
             ? [{ field: 'text', code: 'too_long' }]
             : []
-      if (errors.length > 0) {
+      if (other || errors.length > 0) {
         const [messages, shared] = await Promise.all([
-          portalConversation(ctx, lang, base.open.id),
-          sharedVMs(ctx, lang, base.open.id),
+          portalConversation(ctx, lang, open),
+          sharedVMs(ctx, lang, open),
         ])
         return portalPage(
-          422,
+          other ? 409 : 422,
           portalRenderer(ctx).portal.record({
             ...base,
             messages,
             shared,
-            form: { token: '', values: { text }, errors, problem: null },
+            form: {
+              token: '',
+              values: { text },
+              errors,
+              problem: other ? 'other_record' : null,
+            },
           }),
         )
       }
