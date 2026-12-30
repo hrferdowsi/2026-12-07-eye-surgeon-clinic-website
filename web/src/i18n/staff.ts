@@ -145,7 +145,7 @@ export interface StaffDict {
     span: (from: string, to: string) => string
     heading: (day: string) => string
     todayCount: (booked: string, here: string) => string
-    key: { status: string; marks: string }
+    key: { status: string; marks: string; notLinked: string }
     possibleSurgery: string
     stage: string
     number: string
@@ -190,6 +190,38 @@ export interface StaffDict {
       conflict: string
       link: string
       other: string
+    }
+    /** (cr-11-T146, BA-143; messages.md "Correcting a wrong link") {name} and {number} are the
+     *  record's, and are put in by `Filled`. */
+    wrong: {
+      another: string
+      remove: string
+      question: string
+      stays: string
+      again: string
+      cancel: string
+      visit: string
+      changed: string
+      sameEmail: string
+      checkEmail: string
+      now: string
+    }
+    /** (cr-11-T131, BA-146, MK-93) */
+    mustChange: string
+    /** (cr-11-T133, R33b, BA-158; messages.md "Moving a visit") The page that moves a visit. {name},
+     *  {date}, {time} and {doctor} of `done` are put in by `Filled`. */
+    time: {
+      title: string
+      patient: string
+      now: string
+      reference: string
+      legend: string
+      before: string
+      save: string
+      cancel: string
+      none: string
+      taken: string
+      done: string
     }
     // the link page (DS-68)
     linkBack: string
@@ -737,7 +769,11 @@ export const staffFa: StaffDict = {
     span: (from, to) => `${from} تا ${to}`,
     heading: (day) => `نوبت‌های ${day}`,
     todayCount: (booked, here) => `امروز · ${booked} نوبت، ${here} نفر در مطب`,
-    key: { status: 'وضعیت هر نوبت یک برچسب است:', marks: 'و فقط وقتی کاری لازم است:' },
+    key: {
+      status: 'وضعیت هر نوبت یک برچسب است:',
+      marks: 'و فقط وقتی کاری لازم است:',
+      notLinked: '(هر سه یعنی نوبت هنوز به پرونده‌ای وصل نیست)',
+    },
     possibleSurgery: 'احتمال جراحی',
     stage: 'مسیر جراحی',
     number: 'شمارهٔ پرونده',
@@ -798,6 +834,36 @@ export const staffFa: StaffDict = {
       conflict: 'نام و تلفن این پرونده با نوبت فرق دارد.',
       link: 'وصل کردن به این پرونده',
       other: 'یافتن یا ساختن پروندهٔ دیگر',
+    },
+    wrong: {
+      another: 'وصل کردن به پروندهٔ دیگر',
+      remove: 'برداشتن اتصال',
+      question: 'اتصال این نوبت به پروندهٔ {name}، {number}، برداشته شود؟',
+      stays: 'نوبت لغو نمی‌شود، ولی دیگر در صفحهٔ این بیمار دیده نمی‌شود.',
+      again:
+        'وضعیت این نوبت به «ثبت شده» برمی‌گردد. پس از وصل کردن به پروندهٔ درست، بیمار را دوباره پذیرش کنید.',
+      cancel: 'انصراف',
+      visit: 'نوبت',
+      changed: 'این نوبت به پروندهٔ {name}، {number}، وصل شد.',
+      sameEmail:
+        'ایمیل پروندهٔ {name}، {number}، همان ایمیل این نوبت است. شاید ایمیل بیمار دیگری باشد؛ آن را بررسی کنید.',
+      checkEmail: 'بررسی ایمیل پرونده',
+      now: 'اکنون به این پرونده وصل است',
+    },
+    mustChange: 'زمان باید تغییر کند: به بیمار تلفن بزنید',
+    time: {
+      title: 'تغییر زمان نوبت',
+      patient: 'بیمار',
+      now: 'زمان فعلی',
+      reference: 'کد پیگیری',
+      legend: 'روز و ساعت تازه',
+      before:
+        'کد پیگیری همان می‌ماند. پیامی برای بیمار فرستاده نمی‌شود؛ زمان تازه را تلفنی به او بگویید.',
+      save: 'ثبت زمان تازه',
+      cancel: 'انصراف',
+      none: 'یک زمان انتخاب کنید.',
+      taken: 'این زمان چند لحظه پیش گرفته شد. نوبت منتقل نشد؛ زمان دیگری انتخاب کنید.',
+      done: 'نوبت {name} به {date}، ساعت {time}، با {doctor} منتقل شد. کد پیگیری همان است. پیامی برای بیمار فرستاده نمی‌شود؛ به او تلفن بزنید.',
     },
     linkBack: 'نوبت‌های امروز',
     linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
@@ -1459,7 +1525,11 @@ export const staffEn: StaffDict = {
     span: (from, to) => `${from} to ${to}`,
     heading: (day) => `Visits on ${day}`,
     todayCount: (booked, here) => `Today · ${booked} booked, ${here} in the office`,
-    key: { status: 'Each visit has one status tag:', marks: 'and only when something is needed:' },
+    key: {
+      status: 'Each visit has one status tag:',
+      marks: 'and only when something is needed:',
+      notLinked: '(all three mean the visit is not linked to a record yet)',
+    },
     possibleSurgery: 'Possible operation',
     stage: 'Surgical pathway',
     number: 'Patient number',
@@ -1523,6 +1593,36 @@ export const staffEn: StaffDict = {
       conflict: 'The name and phone on this record differ from the visit.',
       link: 'Link to this record',
       other: 'Find another or create one',
+    },
+    wrong: {
+      another: 'Link to another record',
+      remove: 'Remove the link',
+      question: 'Remove the link between this visit and the record of {name}, {number}?',
+      stays: 'The visit is not cancelled, but it no longer shows on this patient’s page.',
+      again:
+        'This visit goes back to “Booked”. After linking it to the right record, check the patient in again.',
+      cancel: 'Cancel',
+      visit: 'Visit',
+      changed: 'This visit is now linked to the record of {name}, {number}.',
+      sameEmail:
+        'The record of {name}, {number}, has the same email as this visit. It may be another patient’s email: check it.',
+      checkEmail: 'Check the email on the record',
+      now: 'Linked to this record now',
+    },
+    mustChange: 'Time must change: phone the patient',
+    time: {
+      title: 'Change the time of the visit',
+      patient: 'Patient',
+      now: 'Current time',
+      reference: 'Reference',
+      legend: 'New day and time',
+      before:
+        'The reference stays the same. Nothing is sent to the patient; phone them with the new time.',
+      save: 'Save the new time',
+      cancel: 'Cancel',
+      none: 'Choose a time.',
+      taken: 'This time was taken a moment ago. The visit was not moved; choose another time.',
+      done: 'The visit of {name} is moved to {date}, {time}, with {doctor}. The reference is the same. Nothing is sent to the patient; phone them.',
     },
     linkBack: 'Today’s visits',
     // (proposal)

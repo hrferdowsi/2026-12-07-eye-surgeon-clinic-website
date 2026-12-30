@@ -152,7 +152,9 @@ export function StaffHoursPage({ vm }: { vm: StaffHoursVM }): ReactElement {
       <form
         className="form hoursform"
         method="post"
-        action={portalPaths.staff.hours(lang, vm.doctor.id)}
+        // The page it lands on keeps the fragment, so the one-shot notice there takes the focus
+        // (bug cr-11-sit2-accessibility-1).
+        action={`${portalPaths.staff.hours(lang, vm.doctor.id)}#done`}
         noValidate
       >
         <Csrf value={vm.chrome.csrf} />

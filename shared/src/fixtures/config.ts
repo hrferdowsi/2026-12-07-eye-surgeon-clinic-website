@@ -11,8 +11,7 @@ import { parseConfig, type SiteConfig } from '../config.js'
 export const PRODUCT_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 export const SAMPLE_CONFIG_PATH = join(PRODUCT_ROOT, 'config', 'site.yaml')
 
-export type ConfigVariant =
-  'sample' | 'filled' | 'minimumAge7' | 'ceiling2' | 'emailWay' | 'abroadOff'
+export type ConfigVariant = 'sample' | 'filled' | 'minimumAge7' | 'ceiling2' | 'emailWay'
 
 /** A test text value. Arabic and Tajik get a fixed sample in their own script (cr-2). */
 const t = (fa: string, en: string) => ({ fa, en, ar: 'نص نموذجي', tg: 'Матни намуна' })
@@ -95,8 +94,6 @@ const PATCHES: Record<ConfigVariant, Record<string, unknown>> = {
   minimumAge7: { 'booking.minimum_age': 7, 'booking.age_line': AGE_LINE },
   ceiling2: { 'booking.daily_booking_ceiling': 2, 'booking.daily_request_ceiling': 2 },
   emailWay: { 'abroad.ways': ['call', 'email'] },
-  // (cr-11-T151) The key is gone, so this is the sample: two backend tests still ask for the name.
-  abroadOff: {},
 }
 
 function setValue(tree: unknown, key: string, value: unknown): void {

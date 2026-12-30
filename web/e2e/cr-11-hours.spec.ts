@@ -72,6 +72,26 @@ for (const javaScriptEnabled of [true, false])
     await context.close()
   })
 
+test('bug cr-11-sit2-accessibility-1: once saved, the notice of the page it lands on has the focus', async ({
+  page,
+}) => {
+  for (const lang of LANGS)
+    for (const [from, to] of [
+      ['hours', 'doctors-saved'],
+      ['hours-own', 'days-own-optometrist'],
+    ] as const) {
+      await page.goto(gallery(lang, from))
+      // The Worker's 303 names no fragment: the browser keeps the form's own (Fetch, "location URL").
+      await page.route('**/staff/doctors/*/hours/', (route) =>
+        route.fulfill({ status: 303, headers: { location: gallery(lang, to) } }),
+      )
+      await page.locator('form.hoursform button[type=submit]').press('Enter')
+      await expect(page).toHaveURL(`${gallery(lang, to)}#done`)
+      await expect(page.locator('#done')).toBeFocused()
+      await page.unrouteAll()
+    }
+})
+
 test('BA-157: after a refusal focus is on the first wrong control', async ({ page }) => {
   for (const lang of LANGS)
     for (const [id, field] of [

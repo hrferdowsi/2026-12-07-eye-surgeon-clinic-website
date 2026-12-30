@@ -66,7 +66,7 @@ import { conversationList, cursorOf, listPath, type ListFilter } from './convers
 import { sharedVMs } from './notes.js'
 import { isLive, recordOf, recordPage } from './patients.js'
 import { emptyPick, patientPick } from './pick.js'
-import { portalBase } from './portal.js'
+import { namesAnotherRecord, portalBase } from './portal.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -209,8 +209,8 @@ async function startThread(
   const w = writerOf(ctx)
   const [made] = await ctx.db.batch([
     newThreadStatement(ctx.db, message, w),
-    unreadStatement(ctx.db, w),
     audit(ctx, 'message_send', { patient: message.patient, afterChange: true }),
+    unreadStatement(ctx.db, w),
     noticeFor(ctx, 'sent'),
   ])
   return (made?.results[0] as { id?: number } | undefined)?.id ?? 0
@@ -293,6 +293,7 @@ function registerNewMessage(routes: RouteTable, lang: CoreLang): void {
       }
       const patient = chosen?.id ?? null
       const id = await startThread(ctx, { to: addressee, patient, text: form.data.text })
+      if (id === 0) return notFoundIn(ctx, lang)
       return seeOther(portalPaths.staff.thread(lang, id))
     },
     'messages.send',
@@ -416,12 +417,13 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       if (d.thread !== null) {
         const root = await staffMessageById(ctx.db, d.thread, readerOf(session))
         if (root?.thread_id !== null) return notFoundIn(ctx, lang)
-        await ctx.db.batch([
+        const [reply] = await ctx.db.batch([
           replyStatement(ctx.db, root, d.text, w),
-          unreadStatement(ctx.db, w),
           audit(ctx, 'message_send', { patient: root.patient_id, afterChange: true }),
+          unreadStatement(ctx.db, w),
           noticeFor(ctx, 'sent'),
         ])
+        if (reply?.results.length !== 1) return notFoundIn(ctx, lang)
         return seeOther(portalPaths.staff.thread(lang, root.id))
       }
       const to = d.to === 'all' ? null : d.to
@@ -430,6 +432,7 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
         return notFoundIn(ctx, lang)
       }
       const id = await startThread(ctx, { to, patient: d.patient, text: d.text })
+      if (id === 0) return notFoundIn(ctx, lang)
       return seeOther(
         d.patient === null
           ? portalPaths.staff.thread(lang, id)
@@ -799,24 +802,33 @@ function registerPortalReply(routes: RouteTable, lang: CoreLang): void {
       const base = await portalBase(ctx, session, lang)
       if (base.open === null) return seeOther(portalPaths.portal.home(lang))
       const text = cleanText(one(body, 'text'), true)
-      const errors: FieldError[] =
-        text === ''
+      const open = base.open.id
+      // Another record was opened meanwhile (a second tab): nothing is written, the text stays.
+      const other = namesAnotherRecord(body, open)
+      const errors: FieldError[] = other
+        ? []
+        : text === ''
           ? [{ field: 'text', code: 'required' }]
           : lengthOf(text) > REPLY_MAX
             ? [{ field: 'text', code: 'too_long' }]
             : []
-      if (errors.length > 0) {
+      if (other || errors.length > 0) {
         const [messages, shared] = await Promise.all([
-          portalConversation(ctx, lang, base.open.id),
-          sharedVMs(ctx, lang, base.open.id),
+          portalConversation(ctx, lang, open),
+          sharedVMs(ctx, lang, open),
         ])
         return portalPage(
-          422,
+          other ? 409 : 422,
           portalRenderer(ctx).portal.record({
             ...base,
             messages,
             shared,
-            form: { token: '', values: { text }, errors, problem: null },
+            form: {
+              token: '',
+              values: { text },
+              errors,
+              problem: other ? 'other_record' : null,
+            },
           }),
         )
       }

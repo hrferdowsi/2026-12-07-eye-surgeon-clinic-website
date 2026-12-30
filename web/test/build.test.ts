@@ -7,9 +7,9 @@ import { PRODUCT_ROOT, writeConfig } from '@clinic/shared/fixtures'
 import { ALL_LANGS } from '@clinic/shared'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { BUDGETS, BudgetError } from '../src/build/budget.js'
-import { buildSite, type BuildResult } from '../src/build/build.js'
+import { buildIdOf, buildSite, type BuildResult } from '../src/build/build.js'
 import { seenScript, serviceWorker } from '../src/build/scripts.js'
-import { THEATRE } from '../src/images/manifest.js'
+import { CLIFF, THEATRE } from '../src/images/manifest.js'
 import { fixtureContent, REAL_CONTENT } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-build-'))
@@ -363,6 +363,37 @@ describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service w
     expect(existsSync(join(outDir, 'sw.js'))).toBe(false)
     expect(Object.keys(result.manifest.assets)).not.toContain('sw.js')
   })
+
+  it('two builds of one tree have one id, in whatever order their files were written', async () => {
+    // A tree of its own: every step of the build twice, with more than one picture.
+    const contentDir = fixtureContent(join(tmp(), 'content'))
+    const configPath = writeConfig(tmp(), 'sample')
+    const twice = [tmp(), tmp()]
+    const built: BuildResult[] = []
+    for (const dir of twice)
+      built.push(
+        await buildSite({
+          productRoot: PRODUCT_ROOT,
+          configPath,
+          outDir: dir,
+          contentDir,
+          testPages: true,
+          states: false,
+          images: () => [CLIFF, THEATRE],
+        }),
+      )
+    const [a, b] = twice.map((dir) => workerSettings(dir).id)
+    expect(a).toMatch(/^[0-9a-f]{12}$/)
+    expect(b).toBe(a)
+    // The order the files happen to be written in does not count; a file's content and a page do.
+    const assets = built[0]?.manifest.assets ?? {}
+    const pages = [{ path: '/fa/', html: '<p>1</p>' }]
+    const id = buildIdOf(assets, pages)
+    expect(buildIdOf(Object.fromEntries(Object.entries(assets).reverse()), pages)).toBe(id)
+    const [name] = Object.keys(assets)
+    expect(buildIdOf({ ...assets, [name ?? '']: '/assets/other.js' }, pages)).not.toBe(id)
+    expect(buildIdOf(assets, [{ path: '/fa/', html: '<p>2</p>' }])).not.toBe(id)
+  }, 300_000)
 
   it('standards 13c: the allow-list is every public built page in every language, and no patient, staff or preview address', () => {
     const s = workerSettings(outDir)

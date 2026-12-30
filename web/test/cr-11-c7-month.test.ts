@@ -89,22 +89,30 @@ describe('cr-11-T130, DS-163: the months', () => {
 })
 
 describe('bug cr-11-T130-techlead-1: from the one fixed time to the months', () => {
-  const link = (html: string) =>
-    /<p class="staff-form__other"><a href="([^"]+)">([^<]+)</.exec(html)
-  it('a link to the months of the same day and calendar', () => {
+  // (bug cr-11-sit3-functional-1) A month button, not a link: what was typed goes with it.
+  const button = (html: string) => {
+    const m = /<button\b([^>]*\bname="month"[^>]*)>([^<]+)<\/button>/.exec(html)
+    return m === null ? null : { attrs: m[1] ?? '', label: m[2] }
+  }
+  it('a button to the months of the same day and calendar, which holds back no empty field', () => {
     for (const [lang, t, plang] of [
       ['fa', staffFa, ''],
       ['en', staffEn, '/en'],
     ] as const) {
       const html = page(lang, 'booking-calendar')
       const day = /name="slot" value="(\d{4}-\d\d-\d\d)T/.exec(html)?.[1] ?? 'no day'
-      expect(link(html)?.[1]).toBe(`${plang}/staff/bookings/new/month/${day}/2/`)
-      expect(link(html)?.[2]).toBe(t.bookingForm.another)
+      const b = button(html)
+      expect(b?.label).toBe(t.bookingForm.another)
+      expect(b?.attrs).toContain(`value="${day}"`)
+      expect(b?.attrs).toMatch(new RegExp(`formaction="${plang}/staff/bookings/#n-slot-m"`, 'i'))
+      expect(b?.attrs).toMatch(/formnovalidate/i)
+      expect(html).toMatch(/<input type="hidden" name="doctor" value="2"/)
+      expect(html).not.toContain('/staff/bookings/new/month/')
     }
   })
-  it('none where the form holds a follow-up, which the address would lose, or shows the months', () => {
+  it('none where the form holds a follow-up, or shows the months', () => {
     for (const id of ['booking-follow-up', 'booking-month', 'booking-request'])
-      expect(link(page('fa', id)), id).toBeNull()
+      expect(page('fa', id), id).not.toContain(staffFa.bookingForm.another)
   })
   it('the tab of the days says what the page says', () => {
     expect([staffFa.hoursTabs.closures, staffEn.hoursTabs.closures]).toEqual([

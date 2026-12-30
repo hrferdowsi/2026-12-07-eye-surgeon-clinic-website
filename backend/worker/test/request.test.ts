@@ -256,17 +256,13 @@ describe('request: from abroad', () => {
     expect((await rows(t))[0]).toMatchObject({ country: 'other', country_other: 'Atlantis' })
   })
 
-  it('cr-11: abroad.form_on is no longer read; GET answers 303 and a POST is taken', async () => {
-    const off = await testApp(undefined, { variant: 'abroadOff' })
-    for (const url of ['/abroad/request/', '/en/abroad/request/']) {
-      expect((await off.app.inject({ url })).statusCode).toBe(303)
-      expect((await post(off.app, url, abroad())).statusCode).toBe(303)
+  it('cr-11: GET /abroad/request/ answers 303 to the abroad page, which holds the form', async () => {
+    const t = await testApp()
+    for (const pre of ['', '/en']) {
+      const res = await t.app.inject({ url: `${pre}/abroad/request/` })
+      expect(res.statusCode, pre).toBe(303)
+      expect(res.headers.location, pre).toBe(`${pre}/abroad/`)
     }
-    expect(await count(off.db, 'request')).toBe(1)
-    const on = await testApp()
-    const res = await on.app.inject({ url: '/abroad/request/' })
-    expect(res.statusCode).toBe(303)
-    expect(res.headers.location).toBe('/abroad/')
   })
 
   it('rule 4: an unknown view key answers 404', async () => {

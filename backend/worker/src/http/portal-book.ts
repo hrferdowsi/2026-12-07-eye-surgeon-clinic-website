@@ -338,6 +338,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
                 endsAt: instant(r.ends_at),
                 doctor: doctorRef(ctx.config, d, lang),
                 reference: r.reference,
+                mustChange: r.must_change === 1,
               },
             ]
           }),

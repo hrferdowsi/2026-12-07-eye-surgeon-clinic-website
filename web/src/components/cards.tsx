@@ -6,7 +6,7 @@ import { Decor } from './drawings.js'
 import type { CoreLang } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon, type IconName } from './icons.js'
-import { num } from './portal-chrome.js'
+import { HOME_HEADING, num } from './portal-chrome.js'
 
 export function Card({
   href,
@@ -64,7 +64,9 @@ export function Card({
 export function HomeHead({ title, line }: { title: string; line?: ReactNode }): ReactElement {
   return (
     <div className="phead-p">
-      <h1>{title}</h1>
+      <h1 id={HOME_HEADING} tabIndex={-1}>
+        {title}
+      </h1>
       {line === undefined ? null : <p>{line}</p>}
     </div>
   )

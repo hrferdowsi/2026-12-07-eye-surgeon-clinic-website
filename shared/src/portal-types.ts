@@ -762,6 +762,8 @@ export interface StaffDoctorsVM {
   }[]
   /** (cr-11, optional until cr-11-T63) The row a doctor may edit; never doctor 1. */
   ownId?: number | null
+  /** (1.27.11) With the notice `hours_saved`: whose weekly hours. */
+  saved?: StaffRef | null
   form: FormState<never>
 }
 export interface AdminRequestVM {

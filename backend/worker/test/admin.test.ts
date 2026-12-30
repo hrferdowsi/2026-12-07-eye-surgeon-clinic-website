@@ -115,6 +115,32 @@ describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
     expect(signIn.headers.location).toBe('/password/')
   })
 
+  it('bug cr-11-sit3-pen-02 (R56): of two accounts sent at once for one free calendar one is made; the other is 422 `doctor` and writes nothing', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const send = (n: number) =>
+      admin.post('/staff/admin/users/new/', {
+        ...OPTOMETRIST,
+        email: `twice${String(n)}@example.com`,
+        doctor: '1',
+        form_token: `two-at-once-token-${String(n)}`,
+      })
+    const answers = await Promise.all([send(1), send(2)])
+    expect(answers.map((r) => r.statusCode).sort()).toEqual([200, 422])
+    expect(vm(admin.calls, 'admin.newUser').form.errors).toEqual([
+      { field: 'doctor', code: 'invalid' },
+    ])
+    expect(
+      await rows(
+        admin.db,
+        `SELECT d.id AS calendar FROM login l LEFT JOIN doctor d ON d.login_id = l.id
+         WHERE l.role = 'doctor'`,
+      ),
+    ).toEqual([{ calendar: 1 }])
+    expect(await rows(admin.db, "SELECT 1 FROM audit WHERE action = 'login_create'")).toHaveLength(
+      1,
+    )
+  })
+
   it('BA-45: a disabled login cannot sign in and keeps its name; disabling the last admin or oneself is refused', async () => {
     const admin = await portalAs(d1(), 'admin')
     const assistant = await portalAs(d1(), 'assistant', admin)

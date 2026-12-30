@@ -284,6 +284,15 @@ describe('cr-11-T106: booking in the portal', () => {
     expect(vm(login.calls, 'portal.book').switches?.booking).toBe('off')
   })
 
+  it('contract 1.27.10: the visits page says whether booking is on in its language', async () => {
+    const { login } = await patient()
+    await off(login.db, 'booking.portal', 'fa')
+    await login.get('/portal/visits/')
+    expect(vm(login.calls, 'portal.visits').switches?.booking).toBe('off')
+    await login.get('/en/portal/visits/')
+    expect(vm(login.calls, 'portal.visits').switches?.booking).toBe('on')
+  })
+
   it('off: the page has no form and says whether a visit is booked; a confirm is 409', async () => {
     const { login, self } = await patient()
     await login.post('/portal/book/', { who: [String(self)], reason: 'eyelids' })

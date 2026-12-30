@@ -23,7 +23,7 @@ for (const lang of ['fa', 'en'] as const) {
     await expect(buttons).toHaveCount(2)
     await expect(buttons.nth(1)).toHaveAccessibleDescription('maryam.account@example.com')
     await buttons.nth(1).focus()
-    await Promise.all([page.waitForURL('**/details/email/'), page.keyboard.press('Enter')])
+    await Promise.all([page.waitForURL('**/details/email/#done'), page.keyboard.press('Enter')])
     expect(sent[0]?.get('op')).toBe('both')
     expect(sent[0]?.get('email')).toBe('maryam.account@example.com')
     await context.close()

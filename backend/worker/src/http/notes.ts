@@ -217,13 +217,20 @@ function registerOps(routes: RouteTable, lang: CoreLang): void {
         // A withdrawn entry cannot be edited, withdrawn again or shared: 409 with problem
         // `withdrawn` on the care or private section (1.13.0, change request note-409-problem).
         const refused = async () =>
-          recordPage(
-            ctx,
-            lang,
-            p,
-            await notesBody(ctx, lang, p, n.kind, { values: {}, errors: [], problem: 'withdrawn' }),
-            409,
-          )
+          // (Q11) Deleted between the read and the write: 404, not the record's section.
+          (await recordOf(ctx, String(p.id))) === null
+            ? notFoundIn(ctx, lang)
+            : recordPage(
+                ctx,
+                lang,
+                p,
+                await notesBody(ctx, lang, p, n.kind, {
+                  values: {},
+                  errors: [],
+                  problem: 'withdrawn',
+                }),
+                409,
+              )
         if (n.withdrawn_at !== null) return refused()
         const w = writerOf(ctx)
         const target = { patient: n.patient_id, afterChange: true }

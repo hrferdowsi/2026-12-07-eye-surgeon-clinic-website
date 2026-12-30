@@ -89,6 +89,7 @@ for (const { prefix, lang } of LANGS) {
     const boss = await admin()
     const answer = await boss.post(`${prefix}/staff/logins/${String(loginId(email))}/password/`, {
       checked: 'yes',
+      form_token: crypto.randomUUID(),
     })
     expect(answer.status()).toBe(200)
     const html = await answer.text()

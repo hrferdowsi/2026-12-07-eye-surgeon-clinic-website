@@ -94,7 +94,7 @@ for (const view of VIEWS) {
     const banner = page.getByRole('region', { name: 'Acting as another user' })
     await expect(banner).toContainText(p.last)
     await banner.getByRole('button', { name: 'Stop acting' }).click()
-    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/#home-h$/)
   })
 
   test(`R54, BA-43: "New password" on a staff login's users row gives a one-time password; the old one stops working, ${view.name}`, async ({

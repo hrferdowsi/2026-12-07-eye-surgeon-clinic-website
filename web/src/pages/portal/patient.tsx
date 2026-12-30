@@ -308,7 +308,7 @@ export const quote = (text: string): string => {
 
 /** (cr-11-T131; R33b, BA-146, MK-93) The office closed the day of a booked visit: the public pages'
  *  own sentence, and the number. It gives no reason. */
-function MustChange({ p }: { p: Page }): ReactElement {
+export function MustChange({ p }: { p: Page }): ReactElement {
   return (
     <Notice line kind="warning" lang={p.lang} role="status">
       {dict(p.lang).forms.done.mustChange} <OfficeTel ctx={p.ctx} />
@@ -702,12 +702,19 @@ export function PortalVisitsPage({
           </ol>
         )}
         <p className="small soft">{t.cancelRule}</p>
-        <div className="btn-row">
-          <a className="btn" href={portalPaths.portal.book(lang)}>
-            <Icon name="calendar" />
-            {t.book}
-          </a>
-        </div>
+        {/* (openapi 1.27.10, Q20, DS-192) Booking is off in this language: whom to call instead. */}
+        {serviceOn(vm, 'booking') ? (
+          <div className="btn-row">
+            <a className="btn" href={portalPaths.portal.book(lang)}>
+              <Icon name="calendar" />
+              {t.book}
+            </a>
+          </div>
+        ) : (
+          <Notice line lang={lang}>
+            {dict(lang).bookingOff.text}: <OfficeTel ctx={ctx} />
+          </Notice>
+        )}
       </section>
       <section className="stack" aria-labelledby="v-past">
         <h2 id="v-past">{t.past}</h2>
@@ -856,6 +863,10 @@ export function PortalDetailsPage({
   return (
     <Frame p={p} vm={vm} section="details" back="details">
       <h1>{heading(p, vm, t.detailsHeading)}</h1>
+      {/* (openapi 1.27.10) The request to delete was for a record that is no longer the open one. */}
+      {vm.problem === 'other_record' ? (
+        <Problem lang={lang} text={t.erase.otherRecord} errors={[]} />
+      ) : null}
       {vm.waiting === null ? null : (
         <Notice line lang={lang} role="status">
           <b className="waits">{t.waiting}</b> {v.dayWithYear(tehranDate(vm.waiting.at))}.{' '}

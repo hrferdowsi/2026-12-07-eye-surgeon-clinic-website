@@ -463,14 +463,13 @@ for (const lang of LANGS) {
     await page.goto(`${w.prefix}/staff/messages/colleagues/`)
     await expect(row).toContainText(`${said.about} ${patient.first} ${patient.last}`)
 
-    // A deleted and sealed record (R103) is opened by no assistant: the thread stays, and says
-    // nothing of the patient.
+    // A deleted and sealed record (R103) is opened by no assistant: its conversations are out of
+    // every list (contract Q11).
     sql(`UPDATE patient SET deleted_at = ${String(NOW)} WHERE id = ${String(patient.id)}`)
     try {
       await page.reload()
-      await expect(row).toBeVisible()
-      await expect(row).not.toContainText(patient.last)
-      await expect(row).not.toContainText(said.about)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(row).toHaveCount(0)
       const record = await page.request.get(`${w.prefix}/staff/patients/${String(patient.id)}/`)
       expect(record.status(), 'the record is not the reader’s to open').toBe(404)
     } finally {

@@ -236,3 +236,39 @@ describe('bug cr-11-sit2-functional-3-03 (openapi 1.27.9): the record a form was
     }
   })
 })
+
+describe.each(LANGS)('openapi 1.27.10 on the patient pages (%s)', (lang) => {
+  const book = `href="${portalPaths.portal.book(lang)}"`
+  const number = formatPhone(config.office.phone, lang)
+
+  it('Q20, BA-148: with booking off the visits page gives the number and no way to book; as before without `switches`', () => {
+    const off = main(lang, 'visits-off')
+    expect(off).not.toContain(book)
+    expect(text(off)).toContain(`${dict(lang).bookingOff.text}:`)
+    expect(text(off)).toContain(number)
+    for (const id of ['visits', 'visits-empty']) {
+      expect(main(lang, id)).toContain(book)
+      expect(text(main(lang, id))).not.toContain(dict(lang).bookingOff.text)
+    }
+  })
+
+  it('R33b, MK-93: a visit booked on a day that closed says so on its own card and its own paper', () => {
+    const said = dict(lang).forms.done.mustChange
+    const cards = main(lang, 'book-done-must-change').split('<li class="pcard"').slice(1)
+    expect(cards.map((c) => c.split('</li>')[0]?.includes(said))).toEqual([true, false])
+    const papers = whole(lang, 'book-done-must-change')
+      .split('<div class="slip slip--visit"')
+      .slice(1)
+    expect(papers.map((x) => x.includes('class="slip__must"'))).toEqual([true, false])
+    expect(whole(lang, 'book-done')).not.toContain(said)
+  })
+
+  it('a request to delete for another record says that nothing was sent, once, and can be sent again', () => {
+    const w = patientDict(lang).erase
+    const html = main(lang, 'details-erase-other')
+    expect(html).toMatch(/role="alert"[^>]*data-focus="problem"/)
+    expect(html.split(w.otherRecord)).toHaveLength(2)
+    expect(html).toContain(`action="${portalPaths.portal.erase(lang)}"`)
+    expect(main(lang, 'details')).not.toContain(w.otherRecord)
+  })
+})

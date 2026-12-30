@@ -197,7 +197,7 @@ describe('bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2 (WCAG 3.3.1, 
       expect(sum).toContain('href="#mg-keep"')
       expect(sum).toContain('href="#mg-other"')
       expect(text(/<p class="error" id="mg-keep-e">[\s\S]*?<\/p>/.exec(m)?.[0] ?? '')).toContain(
-        e.keep?.required,
+        portalDict(lang).combo.choose,
       )
       expect(text(/<p class="error" id="mg-other-e">[\s\S]*?<\/p>/.exec(m)?.[0] ?? '')).toContain(
         e.other?.invalid,

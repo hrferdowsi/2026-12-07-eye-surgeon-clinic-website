@@ -5,6 +5,7 @@
 import type { ChangeRowVM } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import type { AdminRequestRow, PatientRow } from '../db/index.js'
+import { recordOpen } from '../db/live.js'
 import { all, first } from '../db/run.js'
 
 /** Rows a list shows at most (P15). */
@@ -121,8 +122,9 @@ export function raiseStatements(
         `INSERT INTO admin_request (kind, raised_by, acting_admin, patient_id, other_patient_id,
            reason, created_at, erase)
          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
-         WHERE ?9 = 0 OR NOT EXISTS (SELECT 1 FROM admin_request
-           WHERE patient_id = ?4 AND status = 'open' AND kind = 'delete' AND erase = 1)`,
+         WHERE (?9 = 0 OR NOT EXISTS (SELECT 1 FROM admin_request
+             WHERE patient_id = ?4 AND status = 'open' AND kind = 'delete' AND erase = 1))
+           AND ${recordOpen('?4')} AND ${recordOpen('?5')}`,
       )
       .bind(
         r.kind,
@@ -219,7 +221,8 @@ export function decideStatements(
     db
       .prepare(
         `UPDATE admin_request SET status = ?2, reply = ?3, decided_at = ?4, decided_by = ?5
-         WHERE id = ?1 AND status = 'open' ${matches}`,
+         WHERE id = ?1 AND status = 'open' AND ${recordOpen('patient_id')}
+           AND ${recordOpen('other_patient_id')} ${matches}`,
       )
       .bind(id, d.decision, d.reply, w.at, w.author, ...guardValues),
     db

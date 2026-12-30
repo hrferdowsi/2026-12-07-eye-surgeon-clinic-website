@@ -64,6 +64,36 @@ describe('cr-11-T34: my profile (BA-113)', () => {
     })
   })
 
+  it('bug cr-11-sit3-functional-4 (BA-111, BA-113): a guardian with no record of its own has the login’s name, on the profile, to the admin and in the plain search', async () => {
+    const { admin } = await office()
+    const guardian = await portalAs(d1(), 'patient', admin)
+    const child = await insertPatient(admin.db, {
+      number: '3400012',
+      first: 'کیان',
+      last: 'نمونه‌پور',
+      key: 'کیاننمونهپور',
+    })
+    await link(admin.db, guardian.loginId, child, 'guardian')
+    await run(
+      admin.db,
+      `UPDATE login SET name_fa = 'حسین نمونه‌پور', name_en = 'Hossein Sample'
+       WHERE id = ${String(guardian.loginId)}`,
+    )
+    const names = {
+      nameFa: { first: 'حسین', last: 'نمونه‌پور' },
+      nameEn: { first: 'Hossein', last: 'Sample' },
+    }
+    await guardian.get('/portal/profile/')
+    expect(own(guardian)).toMatchObject(names)
+    await admin.get(`/staff/admin/act/${String(guardian.loginId)}/`)
+    expect(shown(admin)).toMatchObject(names)
+    // One result goes to its profile.
+    for (const q of ['Hossein', 'Hossein Sample', 'حسین']) {
+      const res = await admin.post('/staff/admin/act/', { q, role: '' })
+      expect(res.headers.location, q).toBe(`/staff/admin/act/${String(guardian.loginId)}/`)
+    }
+  })
+
   it('staff: the login’s own names and title; no id in the address opens another', async () => {
     const { assistant, doctor } = await office()
     await assistant.get('/en/staff/profile/')

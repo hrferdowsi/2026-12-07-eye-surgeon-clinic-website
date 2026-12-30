@@ -7,6 +7,7 @@ import type {
   BookingRowPortalFields,
   DoctorTitle,
   EntryVM,
+  LinkedRecordVM,
   LoginStatus,
   PathwayEventVM,
   PatientMessageVM,
@@ -252,13 +253,16 @@ export interface AdminEraseVM {
     fields: PortalFieldName[]
     upcoming: NextVisitVM[]
     requests: number
-    logins: { signIn: string; deleted: boolean }[]
+    /** (1.27.11) `opens`: the records a kept login still opens. */
+    logins: { signIn: string; deleted: boolean; opens?: LinkedRecordVM[] }[]
   }
   stays: { visits: number; notes: number; messages: number; payments: number; pathway: number }
   /** Unlinked rows with the same phone or email, for the admin to tick; `value` is `booking:<id>` or `request:<id>`. */
   also: { value: string; name: NameVM; at: Instant; kind: 'booking' | 'request' }[]
   request: AdminRequestVM | null
-  form: FormState<'already'>
+  /** (1.27.11, optional until cr-11-T63) Sent back hidden: a hash of what the page listed. */
+  shown?: string
+  form: FormState<'already' | 'changed'>
 }
 export interface AdminSealedVM {
   chrome: PortalChromeVM

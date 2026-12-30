@@ -13,7 +13,7 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Combo } from '../../components/combo.js'
-import { BackLink, SignInName } from '../../components/portal-chrome.js'
+import { BackLink, HOME_HEADING, SignInName } from '../../components/portal-chrome.js'
 import { adminDict, type AdminDict } from '../../i18n/admin.js'
 import { homeDict } from '../../i18n/home.js'
 import { portalDict } from '../../i18n/portal.js'
@@ -248,7 +248,7 @@ export function AdminProfilePage({ vm }: { vm: AdminProfileVM }): ReactElement {
           </dl>
           {p.status === 'disabled' || own ? null : (
             <NewPassword
-              vm={{ chrome: vm.chrome }}
+              vm={{ chrome: vm.chrome, issue: vm.issue }}
               r={p}
               label={a.newPassword}
               describedBy="ap-h"
@@ -261,7 +261,13 @@ export function AdminProfilePage({ vm }: { vm: AdminProfileVM }): ReactElement {
             <p>{w.act.problems[problem]}</p>
           </Notice>
         ) : (
-          <form className="write" method="post" action={action} noValidate aria-labelledby="as-h">
+          <form
+            className="write"
+            method="post"
+            action={`${action}#${HOME_HEADING}`}
+            noValidate
+            aria-labelledby="as-h"
+          >
             <h2 id="as-h">{a.startHeading}</h2>
             <p className="small">{a.note}</p>
             <Csrf value={vm.chrome.csrf} />

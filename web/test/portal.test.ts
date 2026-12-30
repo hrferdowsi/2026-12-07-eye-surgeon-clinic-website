@@ -176,7 +176,7 @@ describe('cr-8-T6: the chrome (DS-53, DS-59)', () => {
   it('sign-out and Stop are POST forms with the csrf value; the tag has no close control', () => {
     const html = body(page('en', 'chrome-acting'))
     const all = forms(html)
-    const stop = all.filter((f) => f.includes('action="/en/session/act/stop/"'))
+    const stop = all.filter((f) => f.includes('action="/en/session/act/stop/#home-h"'))
     const out = all.filter((f) => f.includes('action="/en/sign-out/"'))
     // First in the menu and in the tag; the idle warning has a sign-out of its own.
     expect(stop).toHaveLength(2)

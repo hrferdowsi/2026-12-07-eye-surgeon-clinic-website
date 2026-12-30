@@ -15,6 +15,7 @@ import type {
   PortalChangeVM,
   PortalDetailsVM,
   PortalHomeVM,
+  PortalRecordVM,
   PortalVisitsVM,
   Role,
   SignUpVM,
@@ -54,6 +55,7 @@ interface VmOf {
   'portal.cancel': PortalCancelVM
   'portal.details': PortalDetailsVM
   'portal.change': PortalChangeVM
+  'portal.record': PortalRecordVM
 }
 
 /** The model of the last portal render named `name`. */

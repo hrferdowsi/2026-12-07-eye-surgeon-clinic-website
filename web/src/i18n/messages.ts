@@ -14,6 +14,8 @@ export interface MessagesDict {
   unread: string
   none: string
   back: string
+  /** From a message's earlier versions. */
+  toThread: string
   menu: string
   placeholder: string
   placeholderTo: (name: string) => string
@@ -49,6 +51,7 @@ const fa: MessagesDict = {
   unread: 'خوانده نشده',
   none: 'گفت‌وگویی نیست.',
   back: 'بازگشت به فهرست پیام‌ها',
+  toThread: 'بازگشت به گفت‌وگو',
   menu: 'کارهای این پیام',
   placeholder: 'پاسخ در همین گفت‌وگو',
   placeholderTo: (name) => `پاسخ به ${name}`,
@@ -75,6 +78,7 @@ const en: MessagesDict = {
   // The sentence of an empty conversation: the design names no English one for an empty list.
   none: 'No messages yet.',
   back: 'Back to the list of messages',
+  toThread: 'Back to the conversation',
   menu: 'Actions for this message',
   placeholder: 'Reply in this conversation',
   // The Persian mockup alone names the patient here; English keeps the approved words.

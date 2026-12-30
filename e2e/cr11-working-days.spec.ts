@@ -2,8 +2,8 @@
 // BA-145 to BA-147, BA-150, BA-157; DS-163, DS-169), on a private server with a fixed clock of
 // Saturday 12 December 2026. Every test makes its own logins, calendars and visits and takes them
 // away again, so the office is never left closed for another spec of the same worker.
-// Not here (not built yet): "time must change" on the homes, "check a booking", the confirmation
-// and the portal (cr-11-T131), and moving a visit (cr-11-T143).
+// Not here: what the patient and the staff homes show of a visit whose time must change
+// (cr-11-T131; web/e2e/cr-11-c9-must-change.spec.ts), and moving a visit (cr-11-T143).
 import AxeBuilder from '@axe-core/playwright'
 import type { Browser, Page } from '@playwright/test'
 import { WCAG_TAGS } from '../web/e2e/support/page-check.js'
@@ -1034,7 +1034,7 @@ for (const js of [true, false]) {
       const theirs = hoursForm(desk.page)
       await expect(theirs.from('tue')).toHaveValue('16:30')
       await theirs.save()
-      await expect(desk.page).toHaveURL(/\/staff\/doctors\/$/)
+      await expect(desk.page).toHaveURL(/\/staff\/doctors\/#done$/)
       expect(storedHours(clinic, opto.doctorId)).toEqual(saved)
       await page.goto(url)
       await expect(form.day('sun')).toBeChecked()

@@ -14,7 +14,7 @@ import type { PortalStaffState } from './staff.js'
 
 export function hoursStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): PortalStaffState[] {
   const form = { token: '', values: {}, errors: [], problem: null }
-  const chrome = (who: 'assistant' | 'optometrist', path = portalPaths.staff.doctors) =>
+  const chrome = (who: 'admin' | 'assistant' | 'optometrist', path = portalPaths.staff.doctors) =>
     portalChrome(lang, who, {}, path)
   const two: StaffRef = {
     id: 2,
@@ -91,6 +91,36 @@ export function hoursStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): Porta
       label: 'R68a: a doctor reads the table and opens their own hours only',
       render: (r) =>
         r.staffPortal.doctors(doctors({ chrome: chrome('optometrist'), ownId: opt.id })),
+    },
+    {
+      id: 'doctors-saved',
+      label: 'bug cr-11-sit2-accessibility-1: an assistant saved a doctor’s weekly hours',
+      render: (r) =>
+        r.staffPortal.doctors(
+          doctors({
+            chrome: { ...chrome('assistant'), notice: 'hours_saved' as const },
+            ...{ saved: opt },
+          }),
+        ),
+    },
+    {
+      id: 'doctors-saved-one',
+      label: 'bug cr-11-sit3-functional-3: the same with one other doctor, not named by the server',
+      render: (r) => {
+        const vm = doctors({ chrome: { ...chrome('admin'), notice: 'hours_saved' as const } })
+        return r.staffPortal.doctors({
+          ...vm,
+          doctors: vm.doctors.filter((d) => d.doctor.id !== two.id),
+        })
+      },
+    },
+    {
+      id: 'doctors-saved-many',
+      label: 'bug cr-11-sit3-functional-3: the same with several, not named by the server',
+      render: (r) =>
+        r.staffPortal.doctors(
+          doctors({ chrome: { ...chrome('admin'), notice: 'hours_saved' as const } }),
+        ),
     },
     state('hours', 'BA-157: an assistant opens a doctor’s weekly hours'),
     state('hours-own', 'DS-170: a doctor’s own weekly hours', own),

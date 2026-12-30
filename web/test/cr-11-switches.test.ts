@@ -70,7 +70,7 @@ describe.each(LANGS)('cr-11-T128, the list (%s)', (lang) => {
       return `${/name="([^"]*)"/.exec(m[0])?.[1] ?? ''}=${/value="([^"]*)"/.exec(m[0])?.[1] ?? ''}`
     })
     expect(sent).toEqual(SWITCH_ROWS.flatMap((row) => row.langs.map((l) => `${row.key}=${l}`)))
-    expect(list?.attrs).toContain(`action="${portalPaths.staff.switches(lang)}"`)
+    expect(list?.attrs).toContain(`action="${portalPaths.staff.switches(lang)}#done"`)
     expect(list?.html).toContain('name="csrf"')
     expect(list?.html).toContain('name="was"')
     // Enter in a tick presses the form's first submit: it saves the ticks and nothing else.

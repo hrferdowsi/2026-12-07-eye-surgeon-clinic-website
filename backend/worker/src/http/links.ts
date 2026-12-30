@@ -125,7 +125,7 @@ async function newSelfLogin(
   }
   const otp = await newOneTime(ctx.now, ctx.staffKey)
   const actor = actorOf(session)
-  await ctx.db.batch([
+  const [, linked] = await ctx.db.batch([
     newLoginWithOtp(ctx.db, otp, {
       signIn: p.number,
       // cr-8-sit3-functional-2 (R50): the record's email, when no other login holds it.
@@ -136,8 +136,12 @@ async function newSelfLogin(
       nameEn: '',
       at: ctx.now,
       by: actor,
+      unlessSelfLinked: p.id,
     }),
+    // Only for the login made just above; its audit lines only for the link made.
     linkStatement(ctx.db, {
+      afterChange: true,
+      onlyIfFree: true,
       login: { signIn: p.number },
       patient: p.id,
       relationship: 'self',
@@ -145,11 +149,33 @@ async function newSelfLogin(
       by: actor,
       actingAdmin: actingAdminOf(session),
     }),
-    audit(ctx, 'login_create', { patient: p.id, login: { signIn: p.number } }),
-    audit(ctx, 'link_add', { patient: p.id, login: { signIn: p.number } }),
+    audit(ctx, 'login_create', { patient: p.id, login: { signIn: p.number }, afterChange: true }),
+    audit(ctx, 'link_add', { patient: p.id, login: { signIn: p.number }, afterChange: true }),
   ])
+  // (bug cr-11-sit2-pen-01) Another request made the self link first: no password is shown.
+  if (linked?.meta.changes !== 1) {
+    return linksPage(ctx, lang, p, 409, { problem: 'self_exists' })
+  }
   const back = portalPaths.staff.section(lang, p.id, 'links')
   return oneTimePage(ctx, lang, kind, p.number, otp, back)
+}
+
+/** Why this link cannot be made, by the links that stand now; null when it can (R65). */
+async function linkRefusal(
+  ctx: Ctx,
+  p: PatientRow,
+  loginId: number,
+  rel: Relationship,
+): Promise<'already_linked' | 'self_exists' | null> {
+  const links = await linksOfPatient(ctx.db, p.id)
+  if (links.some((l) => l.login_id === loginId)) return 'already_linked'
+  if (rel !== 'self') return null
+  const loginSelf = await first<{ id: number }>(
+    ctx.db,
+    "SELECT id FROM login_patient WHERE login_id = ?1 AND relationship = 'self'",
+    loginId,
+  )
+  return loginSelf !== null || links.some((l) => l.relationship === 'self') ? 'self_exists' : null
 }
 
 /** The rules of linking a patient login to a record (R65): one link a login and record, one self
@@ -161,17 +187,11 @@ async function addLink(
   rel: Relationship,
 ): Promise<'already_linked' | 'self_exists' | null> {
   const session = sessionOf(ctx)
-  const links = await linksOfPatient(ctx.db, p.id)
-  if (links.some((l) => l.login_id === loginId)) return 'already_linked'
-  if (rel === 'self') {
-    const loginSelf = await first<{ id: number }>(
-      ctx.db,
-      "SELECT id FROM login_patient WHERE login_id = ?1 AND relationship = 'self'",
-      loginId,
-    )
-    if (loginSelf !== null || links.some((l) => l.relationship === 'self')) return 'self_exists'
-  }
-  await ctx.db.batch([
+  // Read first, so that a refused request writes nothing at all. The insert holds the same rules
+  // itself (bug cr-11-sit2-pen-01): of two requests at the same moment one writes no row.
+  const refused = await linkRefusal(ctx, p, loginId, rel)
+  if (refused !== null) return refused
+  const [made] = await ctx.db.batch([
     linkStatement(ctx.db, {
       login: loginId,
       patient: p.id,
@@ -179,11 +199,13 @@ async function addLink(
       at: ctx.now,
       by: actorOf(session),
       actingAdmin: actingAdminOf(session),
+      onlyIfFree: true,
     }),
+    audit(ctx, 'link_add', { patient: p.id, login: loginId, afterChange: true }),
     ...(rel === 'self' ? selfLinkEmailStatements(ctx, loginId, p.id) : []),
-    audit(ctx, 'link_add', { patient: p.id, login: loginId }),
-    noticeFor(ctx, 'account_linked'),
   ])
+  if (made?.meta.changes !== 1) return (await linkRefusal(ctx, p, loginId, rel)) ?? 'already_linked'
+  await noticeFor(ctx, 'account_linked').run()
   return null
 }
 
@@ -396,7 +418,14 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
         return again(422, { values, errors })
       }
       const token = formToken(body)
-      if (token !== null && !(await takeFormToken(ctx.db, token, ctx.now))) {
+      // (1.27.10, bug cr-11-sit3-functional-3-01) Every page with the form sends a token: none, or a
+      // used one (reload, "back"), shows no password and ends no session. The users table and a
+      // staff login, which has no record, answer with the users page (the admin's).
+      if (token === null || !(await takeFormToken(ctx.db, token, ctx.now))) {
+        if (fromUsers || (record === null && session.role === 'admin')) {
+          const form = { token: '', values, errors: [], problem: null }
+          return usersWithForm(ctx, lang, 409, form, login.id)
+        }
         return again(409, { values, problem: 'token_reused' })
       }
       const otp = await newOneTime(ctx.now, ctx.staffKey)
