@@ -6,6 +6,7 @@ import { audit, type AuditCtx } from '../audit.js'
 import {
   alwaysStatements,
   erasureRow,
+  isErasable,
   LIVE,
   medicalStatements,
   patientStatements,
@@ -14,6 +15,7 @@ import {
   unsealStatement,
   widenErasure,
   type Erasure,
+  type Stamp,
 } from '../db/erase.js'
 
 export interface EraseRequest extends Erasure {
@@ -23,14 +25,20 @@ export interface EraseRequest extends Erasure {
    *  left alone. */
   bookings: readonly number[]
   requests: readonly number[]
+  /** (1.27.11) What the page listed: the batch writes nothing once it has changed. */
+  stamp?: Stamp | null
 }
 
-/** `already` (409): the record was erased or merged meanwhile; nothing changed. */
-export async function erasePatient(ctx: AuditCtx, e: EraseRequest): Promise<'erased' | 'already'> {
+/** `already` (409): the record was erased or merged meanwhile; `changed` (409): the record is
+ *  there, but not what its page listed. In both nothing changed. */
+export async function erasePatient(
+  ctx: AuditCtx,
+  e: EraseRequest,
+): Promise<'erased' | 'already' | 'changed'> {
   const { db } = ctx
   const [merged, identity, mark] = patientStatements(db, e.patient, e.at)
   const statements = [
-    erasureRow(db, e, e.mayDelete),
+    erasureRow(db, e, e.mayDelete, e.stamp),
     // Before the record's phone and email are cleared: the ticked rows are matched on them.
     ...tickedStatements(db, e.patient, e.at, e.bookings, e.requests),
     ...medicalStatements(db, e.patient, LIVE),
@@ -43,7 +51,8 @@ export async function erasePatient(ctx: AuditCtx, e: EraseRequest): Promise<'era
     ...statements,
     audit(ctx, 'patient_erase', { patient: e.patient, afterChange: true }),
   ])
-  return results[statements.length - 1]?.meta.changes === 1 ? 'erased' : 'already'
+  if (results[statements.length - 1]?.meta.changes === 1) return 'erased'
+  return (await isErasable(db, e.patient)) ? 'changed' : 'already'
 }
 
 /** A sealed record's medical part goes too. The caller has checked that the switch is on. False
