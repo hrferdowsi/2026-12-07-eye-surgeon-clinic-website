@@ -19,17 +19,29 @@ test('BA-41, R52: past the daily sign-up ceiling the page says to phone the offi
 }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
   // 39 of the day's 40 places are taken (config/site.yaml, portal.signup_daily_ceiling), on the
-  // run's fixed day.
-  clinic.sql(
-    `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 39)
-     INSERT INTO attempt (kind, subject, at) SELECT 'signup', 'day|2026-12-12', 1797049800 FROM n`,
+  // run's fixed day. The server is shared with the other specs of this worker, so every attempt
+  // written from here on is removed again: the day never ends under the fixed clock, and the
+  // ceiling would stay full for them.
+  const mark = Number(clinic.sql('SELECT COALESCE(MAX(id), 0) AS id FROM attempt')[0]?.id)
+  const taken = Number(
+    clinic.sql(
+      `SELECT count(*) AS n FROM attempt WHERE kind = 'signup' AND subject = 'day|2026-12-12'`,
+    )[0]?.n,
   )
-  await signUp(page, word())
-  await expect(page.locator('[data-otp]'), 'the fortieth of the day').toBeVisible()
-  const refused = word()
-  await signUp(page, refused)
-  await expect(page.getByRole('alert')).toContainText('با مطب تماس بگیرید')
-  await expect(page.getByRole('alert').locator('a[href^="tel:"]')).toBeVisible()
-  await expect(page.locator('[data-otp]')).toHaveCount(0)
-  expect(clinic.sql(`SELECT id FROM patient WHERE last_name = ${q(refused)}`)).toEqual([])
+  try {
+    clinic.sql(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${String(39 - taken)})
+       INSERT INTO attempt (kind, subject, at) SELECT 'signup', 'day|2026-12-12', 1797049800 FROM n`,
+    )
+    await signUp(page, word())
+    await expect(page.locator('[data-otp]'), 'the fortieth of the day').toBeVisible()
+    const refused = word()
+    await signUp(page, refused)
+    await expect(page.getByRole('alert')).toContainText('با مطب تماس بگیرید')
+    await expect(page.getByRole('alert').locator('a[href^="tel:"]')).toBeVisible()
+    await expect(page.locator('[data-otp]')).toHaveCount(0)
+    expect(clinic.sql(`SELECT id FROM patient WHERE last_name = ${q(refused)}`)).toEqual([])
+  } finally {
+    clinic.sql(`DELETE FROM attempt WHERE id > ${String(mark)}`)
+  }
 })
