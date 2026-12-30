@@ -2395,6 +2395,10 @@ dialog .ask__form {
   border-radius: var(--r);
   background: var(--chosen);
 }
+/* (cr-11-T89) At check-in the button that uses the person chosen stands right under them. */
+[data-picked] > .btn-row {
+  margin-block-start: 12px;
+}
 .combo__chosen > .combo__person {
   flex: 1 1 12rem;
 }

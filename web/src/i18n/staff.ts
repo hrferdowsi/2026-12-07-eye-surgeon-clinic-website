@@ -190,10 +190,7 @@ export interface StaffDict {
     thisOneLink: string
     openRecord: string
     searchAgain: string
-    searchLabel: string
-    find: string
     results: string
-    resultsNone: string
     noneOfThese: string
     noneLead: string
     create: string
@@ -778,14 +775,11 @@ export const staffFa: StaffDict = {
     thisOneLink: 'همین بیمار است: وصل به پرونده',
     openRecord: 'دیدن پرونده',
     searchAgain: 'جست‌وجوی دیگر',
-    searchLabel: 'جست‌وجو با نام، شمارهٔ تلفن یا شمارهٔ پرونده',
-    find: 'یافتن',
     // (proposal)
     results: 'نتیجهٔ جست‌وجو',
-    // (proposal)
-    resultsNone: 'با این جست‌وجو بیماری پیدا نشد.',
     noneOfThese: 'هیچ‌کدام نیست؟',
-    noneLead: 'برای این بیمار پروندهٔ تازه بسازید؛ نام و شمارهٔ تلفن از نوبت برداشته می‌شود.',
+    noneLead:
+      'برای این بیمار پروندهٔ تازه بسازید؛ نام، شمارهٔ تلفن و ایمیل از نوبت برداشته می‌شود و می‌توانید هر کدام را تغییر دهید.',
     create: 'ساختن پروندهٔ تازه',
     linkProblems: {
       // (proposal)
@@ -1486,17 +1480,13 @@ export const staffEn: StaffDict = {
     openRecord: 'Open the record',
     // (proposal)
     searchAgain: 'Search again',
-    searchLabel: 'Search by name, phone or patient number',
-    find: 'Find',
     // (proposal)
     results: 'Search results',
-    // (proposal)
-    resultsNone: 'No patient was found with this search.',
     // (proposal)
     noneOfThese: 'None of these?',
     // (proposal)
     noneLead:
-      'Create a new record for this patient. The name and phone are taken from the booking.',
+      'Create a new record for this patient. The name, phone and email are taken from the booking, and you can change any of them.',
     create: 'Create a new record',
     linkProblems: {
       // (proposal)

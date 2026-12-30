@@ -1,14 +1,15 @@
 // (cr-8-T19) "Which patient's record does this booking belong to?" (S42, DS-68, R70; design-spec
 // F14; mockups/staff.fa.html#checkin): the booking with its name, phone, time, reason and the
 // patient number the patient typed; the likely records with what matched, each with "It is this
-// patient: check in" (a POST that links and checks in) and "Open the record"; another search
-// (POST, so the term never reaches an address); and "Create a new record", prefilled from the
+// patient: check in" (a POST that links and checks in) and "Open the record"; the look-up (POST, so
+// the term never reaches an address); and "Create a new record", prefilled from the
 // booking. (cr-11-T70, R105) Each record shows its email or that it has none; choosing one adds the
 // booking's to an empty record, on the server. Focus goes to the heading. A problem (409) is said above it.
 import { portalPaths, type PatientRowVM, type StaffLinkVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { BackLink, PatientNo } from '../../components/portal-chrome.js'
+import { portalDict } from '../../i18n/portal.js'
 import { Born, Csrf, Notice, StaffFrame, Tel, reasonName, type StaffCtx } from './parts.js'
 import { RecordEmail } from './record-fields.js'
 import { useStaff } from './view.js'
@@ -78,14 +79,140 @@ function Candidate({
   )
 }
 
+/** What the page's own search was sent with; null before one. */
+const searchedFor = (vm: StaffLinkVM): string | null => {
+  const q = (vm.form.values as Record<string, unknown>).q
+  return typeof q === 'string' ? q : null
+}
+
+/** (cr-11-T89; cr-11-52, R70, R106 c, BA-125, BA-126, DS-145; openapi Q15, Q16) The look-up, filled
+ *  from the booking. Without script it is this page's own search: its field is `q` here and not
+ *  `patient_q`, so PickField cannot draw it, and what combo.js needs of the parts of combo.tsx
+ *  stands here. A choice fills the field and checks nobody in: the button under the person chosen
+ *  does. "Create a new record" in the list sends the typed name by POST (`start`). */
+function LookUp({ vm }: { vm: StaffLinkVM }): ReactElement {
+  const s = useStaff()
+  const { lang, t } = s
+  const v = t.visit
+  const w = portalDict(lang).combo
+  const { id, name } = vm.booking
+  return (
+    <form
+      className="stack narrow"
+      role="search"
+      method="post"
+      action={portalPaths.staff.link(lang, id)}
+      aria-labelledby="ci-s"
+      noValidate
+    >
+      <h2 id="ci-s">{v.searchAgain}</h2>
+      <Csrf value={vm.chrome.csrf} />
+      <div
+        className="field combo"
+        data-combo={portalPaths.staff.suggest(lang, 'patients')}
+        data-place="check_in"
+        data-chosen={w.chosen}
+      >
+        <div className="field" data-field="">
+          <label className="label" htmlFor="ci-q">
+            {w.pick.label}
+          </label>
+          <p className="hint" id="ci-q-h">
+            {w.pick.hint}
+          </p>
+          <div className="combo__row">
+            <div className="combo__box">
+              <span className="combo__ic">
+                <Icon name="search" />
+              </span>
+              <input
+                className="input"
+                id="ci-q"
+                name="q"
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck="false"
+                maxLength={80}
+                defaultValue={searchedFor(vm) ?? name}
+                aria-describedby="ci-q-h"
+              />
+              <span className="combo__spin" aria-hidden="true" hidden />
+              <button className="combo__clear" type="button" aria-label={w.clear} hidden>
+                <Icon name="close" />
+              </button>
+              <div className="combo__pop" hidden>
+                <div
+                  className="combo__list"
+                  role="listbox"
+                  id="ci-q-list"
+                  aria-label={w.list.patients}
+                  hidden
+                />
+              </div>
+            </div>
+            <button className="btn btn--line" type="submit" data-find="">
+              {w.search}
+            </button>
+          </div>
+          <button
+            hidden
+            type="submit"
+            name="start"
+            value="on"
+            formAction={portalPaths.staff.newPatientAtDesk(lang, id)}
+            data-do="create"
+          />
+          <p className="vh" role="status" data-live="" />
+          <template data-wait="">
+            <div>
+              <p className="combo__msg">
+                <span>{w.searching}</span>
+              </p>
+            </div>
+          </template>
+          <template data-failed="">
+            <div>
+              <p className="combo__msg combo__msg--error">
+                <Icon name="stop" />
+                <span>{w.failed}</span>
+              </p>
+            </div>
+          </template>
+        </div>
+        {/* Only the script chooses here: without it each record found has its own button. */}
+        <div role="group" aria-labelledby="ci-q-l" data-picked="" hidden>
+          <span className="label" id="ci-q-l">
+            {w.pick.label}
+          </span>
+          <div className="combo__chosen">
+            <span className="combo__person" data-who="" />
+            <input type="hidden" name="patient" disabled />
+            <button className="btn btn--quiet btn--s" type="button" aria-label={w.changeName}>
+              {w.change}
+            </button>
+          </div>
+          <div className="btn-row">
+            <button className="btn" type="submit" data-sending={t.sending}>
+              {vm.arrives === false ? v.thisOneLink : v.thisOne}
+            </button>
+          </div>
+        </div>
+      </div>
+    </form>
+  )
+}
+
 export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): ReactElement {
   const s = useStaff()
   const { lang, t } = s
   const v = t.visit
   const b = vm.booking
   const problem = vm.form.problem
-  const q = (vm.form.values as Record<string, unknown>).q
   const results = vm.results
+  const q = searchedFor(vm) ?? ''
   const none = vm.likely.length === 0 && (results === null || results.length === 0)
   return (
     <StaffFrame chrome={vm.chrome} tab="day">
@@ -97,8 +224,12 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
           {v.linkHeading}
         </h1>
         {problem === null ? null : (
-          <Notice kind="error" role="alert" focus>
-            <p>{v.linkProblems[problem]}</p>
+          <Notice
+            kind={problem === 'search_limited' ? 'warning' : 'error'}
+            role={problem === 'search_limited' ? 'status' : 'alert'}
+            focus
+          >
+            <p>{problem === 'search_limited' ? t.patients.limited : v.linkProblems[problem]}</p>
           </Notice>
         )}
         <Notice line>
@@ -137,44 +268,14 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
           </ol>
         )}
       </section>
-      <form
-        className="stack narrow"
-        role="search"
-        method="post"
-        action={portalPaths.staff.link(lang, b.id)}
-        aria-labelledby="ci-s"
-        noValidate
-      >
-        <h2 id="ci-s">{v.searchAgain}</h2>
-        <Csrf value={vm.chrome.csrf} />
-        <div className="field">
-          <label className="label small" htmlFor="ci-q">
-            {v.searchLabel}
-          </label>
-          <div className="find__row">
-            <input
-              className="input"
-              id="ci-q"
-              name="q"
-              type="search"
-              inputMode="search"
-              autoComplete="off"
-              maxLength={80}
-              defaultValue={typeof q === 'string' ? q : b.name}
-            />
-            <button className="btn btn--line" type="submit">
-              {v.find}
-            </button>
-          </div>
-        </div>
-      </form>
+      <LookUp vm={vm} />
       {results === null ? null : (
         <section className="stack" aria-labelledby="ci-r">
           <h2 id="ci-r" role="status">
             {v.results}
           </h2>
           {results.length === 0 ? (
-            <p>{v.resultsNone}</p>
+            <p>{q === '' ? v.likelyNone : portalDict(lang).combo.none.patients(q)}</p>
           ) : (
             <ol className="rows">
               {results.map((p) => (
@@ -187,15 +288,18 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
       <section className="stack narrow" aria-labelledby="ci-n">
         <h2 id="ci-n">{v.noneOfThese}</h2>
         <p>{v.noneLead}</p>
-        <div className="btn-row">
-          <a
-            className={none ? 'btn' : 'btn btn--line'}
-            href={portalPaths.staff.newPatientAtDesk(lang, b.id)}
-          >
+        <form
+          className="btn-row"
+          method="post"
+          action={portalPaths.staff.newPatientAtDesk(lang, b.id)}
+        >
+          <Csrf value={vm.chrome.csrf} />
+          <input type="hidden" name="start" value="on" />
+          <button className={none ? 'btn' : 'btn btn--line'} type="submit">
             <Icon name="plus" />
             {v.create}
-          </a>
-        </div>
+          </button>
+        </form>
       </section>
     </StaffFrame>
   )

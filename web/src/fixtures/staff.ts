@@ -2964,6 +2964,32 @@ function visitStates(
         ),
     },
     {
+      id: 'link-results',
+      label: 'cr-11-T89, BA-130: the plain search of the look-up, with the records it found',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            results: PATIENT_ROWS.slice(0, 3).map((x) => ({ ...x, matched: [], email: '' })),
+            form: { token: '', values: { q: 'نمونه' }, errors: [], problem: null },
+          }),
+        ),
+    },
+    {
+      id: 'link-limited',
+      label: 'cr-11-T89, Q17: too many searches (429): the words, no rows, what was typed kept',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            form: {
+              token: '',
+              values: { q: 'نمونه' },
+              errors: [],
+              problem: 'search_limited',
+            },
+          }),
+        ),
+    },
+    {
       // (bug cr-8-sit5-functional-1, 1.14.0) before the booking's day the button only links
       id: 'link-before-day',
       label: 'R70: link a booking before its day (not checked in)',

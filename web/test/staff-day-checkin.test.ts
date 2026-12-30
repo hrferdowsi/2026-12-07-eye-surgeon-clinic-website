@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
 import { portalStaffStates, staffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
+import { portalDict } from '../src/i18n/portal.js'
 import { staffEn, staffFa } from '../src/i18n/staff.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
@@ -290,7 +291,10 @@ describe('cr-8-T19, DS-68: which record is this booking?', () => {
       }
       expect(filled(html.slice(html.indexOf('ci-found'), html.indexOf('ci-s')))).toBe(1)
       expect(html).toMatch(/role="search"[^>]*action="[^"]*\/link\/" method="post"/)
-      expect(html).toMatch(/href="[^"]*\/staff\/bookings\/\d+\/new-patient\/"/)
+      // (cr-11-T89) "Create a new record" goes by POST.
+      expect(html).toMatch(
+        /<form class="btn-row" action="[^"]*\/staff\/bookings\/\d+\/new-patient\/" method="post"><input type="hidden" name="csrf"[^>]*\/><input type="hidden" name="start" value="on"\/><button class="btn btn--line"/,
+      )
     }
   })
   it('with nothing likely and nothing found: the sentences, and "create" becomes the filled button', () => {
@@ -298,8 +302,41 @@ describe('cr-8-T19, DS-68: which record is this booking?', () => {
       const v = dict(lang).visit
       const html = body(page(lang, 'link-none'))
       expect(text(html)).toContain(v.likelyNone)
-      expect(text(html)).toContain(v.resultsNone)
-      expect(html).toMatch(/<a class="btn" href="[^"]*\/new-patient\/"/)
+      expect(text(html).replaceAll('&quot;', '"')).toContain(
+        portalDict(lang).combo.none.patients('ناشناس'),
+      )
+      expect(html).toMatch(/name="start" value="on"\/><button class="btn" type="submit"/)
+    }
+  })
+  it('cr-11-T89, DS-145, BA-130: the look-up is this page’s search, filled from the booking, after the notice; without script it chooses nobody', () => {
+    for (const lang of LANGS) {
+      const w = portalDict(lang).combo
+      const html = body(page(lang, 'link'))
+      const form = /<form class="stack narrow" role="search"[\s\S]*?<\/form>/.exec(html)?.[0] ?? ''
+      expect(form).toMatch(/action="[^"]*\/link\/" method="post"/)
+      expect(form).toContain(`<label class="label" for="ci-q">${w.pick.label}</label>`)
+      expect(form).toContain(w.pick.hint)
+      expect(form).toMatch(/<input class="input" id="ci-q"[^>]*name="q" value="سارا نادری"/)
+      expect(form).toMatch(/data-combo="[^"]*\/staff\/suggest\/patients\/" data-place="check_in"/)
+      expect(form).toMatch(/data-picked="" hidden=""/)
+      expect(form).toMatch(/<input type="hidden" disabled="" name="patient"\/>/)
+      // Enter without script runs the search: its button is the form's first submit button.
+      expect(/<button[^>]*type="submit"[^>]*>/.exec(form)?.[0]).toContain('data-find=""')
+      expect(form).toMatch(
+        /value="on" data-do="create" name="start" formAction="[^"]*\/new-patient\/"/i,
+      )
+      expect(html.indexOf('class="notice')).toBeLessThan(html.indexOf('id="ci-q"'))
+    }
+  })
+  it('cr-11-T89: the plain search keeps what was typed and lists the records; over the limit it says so', () => {
+    for (const lang of LANGS) {
+      const found = body(page(lang, 'link-results'))
+      expect(found).toMatch(/id="ci-q"[^>]*name="q" value="نمونه"/)
+      expect([...found.matchAll(/<form class="act"/g)]).toHaveLength(5)
+      const limited = body(page(lang, 'link-limited'))
+      expect(text(limited)).toContain(dict(lang).patients.limited)
+      expect(limited).toMatch(/id="ci-q"[^>]*name="q" value="نمونه"/)
+      expect(limited).not.toContain('id="ci-r"')
     }
   })
   it('a problem (409) is an alert that takes focus in place of the heading', () => {
