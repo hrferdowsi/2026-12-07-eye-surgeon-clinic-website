@@ -226,8 +226,11 @@ export function RecordFields({
   f,
   provinces,
   insurers: lists,
+  birthNote,
 }: {
   f: StaffForm
+  /** (cr-11-T129, BA-144) What the booking says of the age, under the birth date it does not fill. */
+  birthNote?: string | undefined
   provinces: readonly string[]
   insurers: { basic: readonly string[]; supplementary: readonly string[] }
 }): ReactElement {
@@ -314,7 +317,11 @@ export function RecordFields({
           className="field"
           id={fid(f, 'birth')}
           tabIndex={birthErr['aria-invalid'] ? -1 : undefined}
-          aria-describedby={[`${f.prefix}-birth-h`, birthErr['aria-describedby']]
+          aria-describedby={[
+            `${f.prefix}-birth-h`,
+            birthNote === undefined ? undefined : `${f.prefix}-birth-n`,
+            birthErr['aria-describedby'],
+          ]
             .filter(Boolean)
             .join(' ')}
         >
@@ -373,6 +380,11 @@ export function RecordFields({
               />
             </div>
           </div>
+          {birthNote === undefined ? null : (
+            <p className="hint" id={`${f.prefix}-birth-n`}>
+              {birthNote}
+            </p>
+          )}
           <FieldErr f={f} field="birth" />
         </fieldset>
         <fieldset className="field">

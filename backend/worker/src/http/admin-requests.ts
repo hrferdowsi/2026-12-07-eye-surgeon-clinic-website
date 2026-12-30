@@ -18,6 +18,7 @@ import {
   parseId,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
+import { anyDeleted } from '../db/live.js'
 import { emailChangedStatements, ownLogin } from '../records/email.js'
 import { codeOf, patientById, patientIdByNumber, type AdminRequestRow } from '../db/index.js'
 import {
@@ -266,6 +267,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const r = rid === null ? null : await requestById(ctx.db, rid)
       if (r === null) return notFoundIn(ctx, lang)
       if (r.kind !== 'detail_change' && session.role !== 'admin') return forbiddenIn(ctx, lang)
+      // (Q11) A decision on an open request about a deleted record: 404, nothing written.
+      if (r.status === 'open' && (await anyDeleted(ctx.db, [r.patient_id, r.other_patient_id]))) {
+        return notFoundIn(ctx, lang)
+      }
       const form = decideForm(body)
       // (1.19.0, bug cr-8-sit11-regression-1, BA-74, BA-75, WCAG 3.3.1) The 422 and every 409
       // name the request, with the decision and reply as typed, so the page draws the error

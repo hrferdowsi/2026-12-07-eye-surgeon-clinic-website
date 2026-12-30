@@ -10,7 +10,6 @@ import {
   type Cr11Renderer,
   type ErrorVM,
   type Lang,
-  type PortalChromeVM,
   type PortalRenderer,
   type Renderer,
   type SiteConfig,
@@ -100,12 +99,13 @@ import { admin2Dict } from './i18n/admin-2.js'
 import { eraseDict } from './i18n/admin-erase.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
-import { CR11_PLACES, PlaceholderPage, type Cr11Page } from './pages/portal/placeholder.js'
 import { Suggestions } from './components/combo.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkLoginPage } from './pages/staff/link-login.js'
 import { StaffLinkPage } from './pages/staff/link.js'
+import { StaffMovePage } from './pages/staff/move.js'
+import { StaffUnlinkPage } from './pages/staff/unlink.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { StaffHoursPage } from './pages/staff/hours.js'
 import { withSwitches } from './components/service.js'
@@ -312,17 +312,6 @@ export function createRendererFrom({
       (ctx) => createElement(OneTimePasswordPage, { ctx, vm }),
       { session: vm.chrome !== null, account: true },
     )
-
-  /** (cr-11, item 9) A page a later cr-11 task builds: no name or number in its title. */
-  const later =
-    (page: Cr11Page) =>
-    (vm: { chrome: PortalChromeVM }): string =>
-      portalPage(
-        vm.chrome.lang,
-        CR11_PLACES[page].heading[vm.chrome.lang],
-        (ctx) => createElement(PlaceholderPage, { ctx, chrome: vm.chrome, page }),
-        { session: true, account: false },
-      )
 
   return {
     account: {
@@ -608,6 +597,7 @@ export function createRendererFrom({
           vm.chrome,
           () => admin2Dict(vm.chrome.lang).merge.title,
           () => createElement(AdminMergePage, { vm }),
+          ['combo'],
         ),
       audit: (vm) =>
         staffDoc(
@@ -732,8 +722,20 @@ export function createRendererFrom({
           () => daysDict(vm.chrome.lang).open,
           () => createElement(StaffOpenDayPage, { vm }),
         ),
-      unlink: later('unlink'),
-      move: later('move'),
+      // (cr-11-T146) the question before a wrong link is removed
+      unlink: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.wrong.remove,
+          () => createElement(StaffUnlinkPage, { vm }),
+        ),
+      // (cr-11-T133) a visit to another day, time or doctor
+      move: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.time.title,
+          (ctx) => createElement(StaffMovePage, { ctx, vm }),
+        ),
       hours: (vm) =>
         staffDoc(
           vm.chrome,

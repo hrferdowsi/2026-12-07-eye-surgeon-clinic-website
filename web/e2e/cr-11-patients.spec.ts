@@ -61,7 +61,7 @@ for (const lang of LANGS) {
     page,
   }) => {
     await page.goto(gallery(lang, 'portal-staff-patients-limited'))
-    await expect(page.locator('main .notice--warn')).toBeFocused()
+    await expect(page.locator('main .notice--danger')).toBeFocused()
     await expect(page.locator('#f-q')).toHaveValue('نمونه')
   })
 

@@ -134,7 +134,7 @@ describe('cr-11-T88: the field', () => {
       )
     const people = comboPatients('en')
     const one = draw({ q: 'nem', chosen: null, results: people.slice(0, 1), more: false })
-    expect(one).toContain('type="radio" name="patient" value="11"')
+    expect(one).toMatch(/type="radio"[^>]* name="patient" value="11"/)
     expect(one).not.toContain('checked')
     // Only one field named `patient` is sent.
     const hidden = /<input type="hidden"[^>]*>/.exec(one)?.[0] ?? ''

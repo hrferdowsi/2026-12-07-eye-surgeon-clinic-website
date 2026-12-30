@@ -959,6 +959,10 @@ html[lang='en'] .signin bdi {
 .portal-main h1:focus {
   outline: none;
 }
+/* The home opened by "act as" or "Stop" has the focus here, and stays at its top: the acting tag shows. */
+#home-h {
+  scroll-margin-block-start: 100vh;
+}
 .trap {
   position: absolute;
   width: 1px;
@@ -2125,6 +2129,14 @@ p.people__card {
 .filters + .export {
   margin-block-start: 12px;
 }
+/* (bug cr-11-sit3-mobile-2) On a phone each button of the users page's heading has its own row: side
+   by side they fit at 430 px in the web font only, and its arrival moved the page. */
+@media (max-width: 29.99rem) {
+  .uhead {
+    display: grid;
+    justify-items: start;
+  }
+}
 /* (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1) a users row's actions; the opened
    "New password" form takes the cell's whole width. */
 .uacts {
@@ -2227,7 +2239,8 @@ dialog .ask__form {
 .combo__box > .input {
   width: 100%;
   padding-inline: 2.75rem 3rem;
-  scroll-margin-block-start: 12px;
+  /* with the page's scroll padding: 12 px over the field, room for its focus ring */
+  scroll-margin-block-start: -4px;
 }
 .combo__ic {
   position: absolute;
@@ -2390,6 +2403,46 @@ dialog .ask__form {
   font-size: var(--t-small);
   line-height: 1.6;
 }
+/* Over a phone's keyboard two people must show, also with two marks each (BA-129): the count goes
+   under the list, and an option's parts share their lines. combo.js sets this, and only when the
+   drawing above does not fit. */
+.combo__pop--tight > div {
+  display: flex;
+  flex-direction: column;
+}
+.combo__pop--tight .combo__msg {
+  order: 1;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--rule);
+}
+.combo__pop--tight .combo__more {
+  order: 2;
+}
+.combo__pop--tight .combo__msg + .combo__list:not([hidden]) {
+  border-block-start: 0;
+}
+.combo__pop--tight .combo__opt {
+  gap: 0 4px;
+  min-height: 48px;
+  padding: 4px;
+  line-height: 1.35;
+}
+.combo__pop--tight .combo__marks {
+  display: contents;
+}
+.combo__pop--tight .combo__marks > * {
+  order: 1;
+  padding: 0 4px;
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+.combo__pop--tight .combo__meta {
+  column-gap: 6px;
+  font-size: 0.8125rem;
+}
+.combo__pop--tight .code {
+  letter-spacing: 0;
+}
 /* One person chosen in a form: text and a way to change it, not a filled field. */
 .combo__chosen {
   display: flex;
@@ -2433,9 +2486,20 @@ dialog .ask__form {
     }
   }
 }
+/* Forced colours paint a transparent edge, so the one that marks the current item is hidden on the
+   others (bugs cr-11-sit2-accessibility-2-2, -3); the letters typed keep the text's colour (-2-1). */
 @media (forced-colors: active) {
+  .combo__opt {
+    outline-color: Canvas;
+  }
   .combo__opt[aria-selected='true'] {
-    outline-color: Highlight;
+    outline: 3px solid Highlight;
+  }
+  .combo__who mark {
+    color: CanvasText;
+  }
+  :is(.tabs a, .path li, .conv):not([aria-current]) {
+    border-color: Canvas;
   }
 }
 /* (cr-11-T48, DS-116) The Patients page: the field, its button and the tick on one row from 40rem. */

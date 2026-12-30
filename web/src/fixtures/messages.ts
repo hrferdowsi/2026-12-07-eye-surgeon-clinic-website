@@ -363,6 +363,24 @@ export function messageStates(given: Given): PortalStaffState[] {
       })),
     }),
     {
+      id: 'message-versions',
+      label: 'bug cr-11-sit2-accessibility-2-4: the earlier versions of a message to a colleague',
+      render: (r) =>
+        r.staffPortal.versions({
+          chrome: chromeOf('assistant'),
+          kind: 'staff_message',
+          back: portalPaths.staff.thread(lang, 24),
+          versions: [
+            {
+              version: 1,
+              at: '2026-12-08T06:35:00Z',
+              editor: by(sec),
+              text: rows[3]?.preview ?? '',
+            },
+          ],
+        }),
+    },
+    {
       id: 'staff-thread-alone',
       label: 'cr-11-T63 not in yet: no list beside the conversation',
       render: (r) => {

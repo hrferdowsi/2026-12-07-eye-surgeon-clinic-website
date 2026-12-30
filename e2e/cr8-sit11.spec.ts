@@ -25,6 +25,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { pickNumber } from './cr11-lookup-support.js'
 
 test.use({ baseURL: BASE, locale: 'en' })
 test.beforeEach(async ({ page }) => {
@@ -166,9 +167,9 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto('/en/staff/admin/merge/')
-    await page.getByLabel('Record that stays (patient number)').fill(keep.number)
-    await page.getByLabel('Record merged into it (patient number)').fill(other.number)
-    await page.getByRole('button', { name: 'Show side by side' }).click()
+    await pickNumber(page, 'First record', keep.number)
+    await pickNumber(page, 'Second record', other.number)
+    await page.getByRole('button', { name: 'Compare the two records' }).click()
     const main = page.getByRole('main')
     await expect(main).toContainText('This cannot be undone.')
     await expect(main).toContainText('What moves: 0 visits, 0 notes, 0 messages, 0 payments')

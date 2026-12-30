@@ -32,11 +32,12 @@ import {
   loginsByIds,
   openAdminRequests,
   patientRefsByIds,
+  staffLoginStatement,
   takeFormToken,
   type AdminRequestRow,
   type PersonRow,
 } from '../db/index.js'
-import { newLoginWithOtp, newOneTime } from '../records/links.js'
+import { newOneTime } from '../records/links.js'
 import { registerAdminFigures } from './admin-figures.js'
 import { registerAdminReports, usersWithForm } from './admin-reports.js'
 import { mustChangeFor } from '../diary/index.js'
@@ -164,7 +165,7 @@ async function home(ctx: Ctx, lang: CoreLang): Promise<Response> {
     activeLoginsPerRole(ctx.db),
   ])
   const home = await staffCounts(ctx, chrome)
-  const cards = cardsFor('admin', home.counts)
+  const cards = cardsFor('admin', home.counts, home.status.services.off.length > 0)
   return portalPage(
     200,
     portalRenderer(ctx).admin.home({
@@ -257,16 +258,20 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
       const otp = await newOneTime(ctx.now, ctx.staffKey)
       const actor = actorOf(sessionOf(ctx))
       // One batch: the login (its email is its sign-in), a doctor's calendar, the audit line.
-      await ctx.db.batch([
-        newLoginWithOtp(ctx.db, otp, {
-          signIn: d.email,
+      // (bug cr-11-sit3-pen-02) The login's insert itself asks that the calendar is free.
+      const [made] = await ctx.db.batch([
+        staffLoginStatement(ctx.db, {
           email: d.email,
           role: d.role,
           nameFa: d.nameFa,
           nameEn: d.nameEn,
+          hash: otp.hash,
+          otpExpiresAt: otp.expires,
           at: ctx.now,
           by: actor,
+          calendar: d.role === 'doctor' ? d.doctor : null,
         }),
+        audit(ctx, 'login_create', { login: { signIn: d.email }, afterChange: true }),
         ...(d.role === 'doctor'
           ? [
               calendarStatement(ctx.db, {
@@ -279,8 +284,11 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
               }),
             ]
           : []),
-        audit(ctx, 'login_create', { login: { signIn: d.email } }),
       ])
+      if (made?.meta.changes !== 1) {
+        const errors: FieldError[] = [{ field: 'doctor', code: 'invalid' }]
+        return page(ctx, 422, { values, errors, problem: null })
+      }
       return oneTimePage(ctx, lang, 'staff', d.email, otp, portalPaths.admin.home(lang))
     },
     'admin.staff_logins',

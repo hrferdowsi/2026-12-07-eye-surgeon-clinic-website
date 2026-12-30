@@ -43,10 +43,11 @@ export function StaffLinkLoginPage({ vm }: { vm: StaffLinkLoginVM }): ReactEleme
   const problem = vm.form.problem
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
+      {/* (bug cr-11-sit3-accessibility-2-3) #done: the 303 keeps it, so the accounts open at the answer. */}
       <form
         className="form link-login"
         method="post"
-        action={portalPaths.staff.linkLogin(lang, vm.patient.id)}
+        action={`${portalPaths.staff.linkLogin(lang, vm.patient.id)}#done`}
         noValidate
       >
         <MainSubmit />
@@ -56,13 +57,9 @@ export function StaffLinkLoginPage({ vm }: { vm: StaffLinkLoginVM }): ReactEleme
           <p>{w.lead(name)}</p>
         </div>
         <Csrf value={vm.chrome.csrf} />
-        {problem === null ? null : problem === 'search_limited' ? (
-          <Notice kind="warning" role="status" focus>
-            <p>{t.patients.limited}</p>
-          </Notice>
-        ) : (
+        {problem === null ? null : (
           <Notice kind="error" role="alert" focus>
-            <p>{t.rec.problems[problem]}</p>
+            <p>{problem === 'search_limited' ? t.patients.limited : t.rec.problems[problem]}</p>
           </Notice>
         )}
         <PickField

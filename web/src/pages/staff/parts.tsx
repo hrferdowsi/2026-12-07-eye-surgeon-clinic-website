@@ -15,6 +15,7 @@ import {
   type FormValues,
   type Instant,
   type PatientRowVM,
+  type PersonRef,
   type Phone,
   type Reason,
   type RequestRowVM,
@@ -26,7 +27,7 @@ import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
 import { Notice as MessageBox, type NoticeProps } from '../../components/notice.js'
-import { Code, Count, PortalFrame } from '../../components/portal-chrome.js'
+import { Code, Count, PatientNo, PortalFrame } from '../../components/portal-chrome.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { telHref } from '../../format.js'
 import { timeLabel } from '../../format-time.js'
@@ -71,6 +72,40 @@ export function Tel({ phone }: { phone: Phone }): ReactElement | null {
         {s.phone(phone)}
       </bdi>
     </a>
+  )
+}
+
+/** (cr-11-T146, T133) A sentence with names and numbers in it: each stands in a part of its own, so
+ *  a Latin name in a Persian sentence does not turn what follows it round. */
+export function Filled({
+  text,
+  parts,
+}: {
+  text: string
+  parts: Readonly<Record<string, ReactNode>>
+}): ReactElement {
+  return (
+    <>{text.split(/\{(\w+)\}/).map((x, i) => (i % 2 === 0 ? x : <bdi key={x}>{parts[x]}</bdi>))}</>
+  )
+}
+
+/** The {name} and {number} of a record, for `Filled`. */
+export function RecordIn({
+  text,
+  person: p,
+}: {
+  text: string
+  person: Pick<PersonRef, 'first' | 'last' | 'number'>
+}): ReactElement {
+  const { lang } = useStaff()
+  return (
+    <Filled
+      text={text}
+      parts={{
+        name: `${p.first} ${p.last}`,
+        number: <PatientNo value={p.number} lang={lang} />,
+      }}
+    />
   )
 }
 
@@ -317,10 +352,16 @@ function Templates(): ReactElement {
 export function StaffFrame({
   chrome,
   tab,
+  notice = null,
+  ownNotice = false,
   children,
 }: {
   chrome: AnyStaffChrome
   tab: StaffTab
+  /** The page's own sentence in place of the general word of the one-shot notice. */
+  notice?: string | null
+  /** (cr-11-T146) The page says the one-shot notice itself, with the names it speaks of. */
+  ownNotice?: boolean
   children: ReactNode
 }): ReactElement {
   const s = useStaff()
@@ -340,11 +381,11 @@ export function StaffFrame({
     return (
       <PortalFrame
         ctx={{ config: s.config, lang: s.lang }}
-        chrome={s.portal}
+        chrome={ownNotice ? { ...s.portal, notice: null } : s.portal}
         section={tab === null ? null : SECTION[tab]}
         subnav={<SubTabs tab={tab} />}
         staffMain
-        notice={doneText}
+        notice={doneText ?? notice}
       >
         <Paused chrome={s.portal} />
         {children}
@@ -421,6 +462,10 @@ export function BookingMain({
           <span className="tag tag--new">{t.day.newTag}</span>
         )}
         {b.abroad && b.phone.trim() !== '' ? <span className="tag">{t.row.abroad}</span> : null}
+        {/* (BA-93) Until the booking is saved; a cancelled one cannot be. */}
+        {b.nameCheck === true && !cancelled ? (
+          <span className="tag tag--off">{t.row.nameCheck}</span>
+        ) : null}
       </p>
       <p className="row__meta">
         {withDay ? <span>{s.when(b.startsAt)}</span> : null}

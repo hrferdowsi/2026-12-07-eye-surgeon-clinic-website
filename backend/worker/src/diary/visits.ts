@@ -39,6 +39,8 @@ export async function portalRows(
   bookings: readonly BookingRow[],
   /** Whose page it is: the next step offered is one this role may take. */
   role: Role,
+  /** Only for a record's own visits section, which the admin reads for a sealed one too. */
+  { sealed = false }: { sealed?: boolean } = {},
 ): Promise<PortalBookingRow[]> {
   const ids = [...new Set(bookings.flatMap((b) => (b.patient_id === null ? [] : [b.patient_id])))]
   // (cr-11-T109, Q23) A doctor is told no name or number of a possible record.
@@ -72,24 +74,60 @@ export async function portalRows(
         }
   const doctorOf = new Map<number, StaffRef>(cals.map((d) => [d.id, doctorRef(config, d, lang)]))
   const patientOf = new Map(patients.map((p) => [p.id, rowVM(p)]))
-  return bookings.map((b) => ({
-    ...bookingRowVM(b),
-    doctor: doctorOf.get(b.doctor_id) ?? { id: b.doctor_id, name: '', role: 'doctor', title: null },
-    patient: b.patient_id === null ? null : (patientOf.get(b.patient_id) ?? null),
-    visitStatus: visitStatusOf(b),
-    arrivedAt: b.arrived_at === null ? null : instantAt(b.arrived_at),
-    patientNumberHint: b.patient_number_hint,
-    surgeryHint: b.surgery_hint,
-    referralName: b.referral_name ?? '',
-    payment: paymentOnRow(money.payments.get(b.id)),
-    fee: feeOnRow(money.fees.get(b.id)),
-    bookedBy: b.source === 'staff' ? 'staff' : b.booked_by !== null ? 'portal' : 'guest',
-    nextStep: nextStepOf(b, role),
-    // (Q22, BA-158) Who may be moved; the page and its POST refuse any other.
-    canMove: b.status === 'booked' && b.visit_state === null && allows(role, 'visits.check_in'),
-    marks: marksOf(b),
-    match: matches.get(b.id) ?? null,
-  }))
+  return bookings.map((b) => {
+    // (Q11, bug cr-11-sit3-pen-03) `patientOf` holds no deleted record: such a visit is a bare
+    // row (time, doctor, state, fee and payment, so the day's totals stand).
+    const shut = !sealed && b.patient_id !== null && !patientOf.has(b.patient_id)
+    const row: PortalBookingRow = {
+      ...bookingRowVM(b),
+      doctor: doctorOf.get(b.doctor_id) ?? {
+        id: b.doctor_id,
+        name: '',
+        role: 'doctor',
+        title: null,
+      },
+      patient: b.patient_id === null ? null : (patientOf.get(b.patient_id) ?? null),
+      visitStatus: visitStatusOf(b),
+      arrivedAt: b.arrived_at === null ? null : instantAt(b.arrived_at),
+      patientNumberHint: b.patient_number_hint,
+      surgeryHint: b.surgery_hint,
+      referralName: b.referral_name ?? '',
+      payment: paymentOnRow(money.payments.get(b.id)),
+      fee: feeOnRow(money.fees.get(b.id)),
+      bookedBy: b.source === 'staff' ? 'staff' : b.booked_by !== null ? 'portal' : 'guest',
+      nextStep: nextStepOf(b, role),
+      // (Q22, BA-158) Who may be moved; the page and its POST refuse any other.
+      canMove: b.status === 'booked' && b.visit_state === null && allows(role, 'visits.check_in'),
+      marks: marksOf(b),
+      match: matches.get(b.id) ?? null,
+    }
+    return shut ? bare(row) : row
+  })
+}
+
+/** Nothing of who it was or what they wrote, and no action. */
+function bare(row: PortalBookingRow): PortalBookingRow {
+  return {
+    ...row,
+    name: '',
+    person: { first: '', last: '', firstEn: '', lastEn: '' },
+    nameCheck: false,
+    phone: '',
+    email: '',
+    phoneCc: '',
+    abroad: false,
+    note: '',
+    age: null,
+    patient: null,
+    patientNumberHint: null,
+    surgeryHint: null,
+    referralName: '',
+    fee: row.fee === null ? null : { ...row.fee, why: '' },
+    nextStep: null,
+    canMove: false,
+    marks: [],
+    match: null,
+  }
 }
 
 /** (cr-11, R100, BA-108) The one main button: the next state the routes would accept from this

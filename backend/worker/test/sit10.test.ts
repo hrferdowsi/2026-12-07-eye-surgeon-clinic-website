@@ -103,7 +103,11 @@ describe('cr-8-sit10-mobile-3 (R54, BA-43): a new password from the users table'
     })
     expect(users.rows.map((r) => r.id)).toContain(assistant.loginId)
 
-    const issued = await admin.post(url, { from: 'users', checked: 'yes' })
+    const issued = await admin.post(url, {
+      from: 'users',
+      checked: 'yes',
+      form_token: 'sit10-users-token01',
+    })
     expect(issued.statusCode).toBe(200)
     expect(last(admin, 'staffPortal.oneTimePassword')).toMatchObject({
       kind: 'reset',

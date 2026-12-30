@@ -4,6 +4,7 @@
 // and numbers of @clinic/shared/fixtures (standards 13g, "Test data"): no real person, no password.
 import {
   portalPaths,
+  type AdminUsersVM,
   type CoreLang,
   type FieldError,
   type HomeCardVM,
@@ -115,6 +116,43 @@ const otp = (lang: CoreLang, over: Partial<OneTimePasswordVM> = {}): OneTimePass
   expiresAt: '2026-12-30T08:00:00.000Z',
   back: null,
   ...over,
+})
+
+/** (openapi 1.27.10) The users page after a "new password" form was sent a second time: the row of
+ *  the staff login 5 is `reused`. */
+export const usersReused = (lang: CoreLang, reused: number | null = 5): AdminUsersVM => ({
+  chrome: portalChrome(lang, 'admin', {}, portalPaths.admin.users),
+  rows: [
+    {
+      id: 5,
+      name: lang === 'fa' ? 'منشی نمونه' : 'Sample Assistant',
+      role: 'assistant',
+      title: null,
+      signIn: PORTAL_EMAILS.assistant,
+      email: PORTAL_EMAILS.assistant,
+      status: 'must_change',
+      linked: [],
+      createdAt: '2026-10-04T08:00:00Z',
+      lastSignInAt: null,
+    },
+    {
+      id: 41,
+      name: `${PORTAL_NAMES.mother.first} ${PORTAL_NAMES.mother.last}`,
+      role: 'patient',
+      title: null,
+      signIn: PATIENT_NUMBERS.mother,
+      email: '',
+      status: 'active',
+      linked: [],
+      createdAt: '2026-10-04T08:00:00Z',
+      lastSignInAt: '2026-11-21T08:00:00Z',
+    },
+  ],
+  page: 1,
+  pages: 1,
+  total: 2,
+  filter: {},
+  issue: { token: 'fixture-token-0000000010', reused },
 })
 
 const password = (
@@ -454,6 +492,11 @@ export function portalStates(): PortalState[] {
             back: portalPaths.admin.users(lang),
           }),
         ),
+    },
+    {
+      id: 'admin-users-password-reused',
+      label: 'bug cr-11-sit3-functional-3-01 (1.27.10): "New password" sent a second time (409)',
+      render: (r, lang) => r.admin.users(usersReused(lang)),
     },
     {
       id: 'password-first',
@@ -843,6 +886,17 @@ function patientStates(): PortalState[] {
         r.portal.visits({ ...base(lang, portalPaths.portal.visits), upcoming: [], past: [] }),
     },
     {
+      id: 'visits-off',
+      label: '1.27.10, Q20: online booking off in this language: the number in place of the button',
+      render: (r, lang) =>
+        r.portal.visits({
+          ...base(lang, portalPaths.portal.visits),
+          upcoming: [visit(lang, 201, '2026-12-19T13:00:00Z', 'booked')],
+          past: [],
+          switches: OFF,
+        }),
+    },
+    {
       id: 'cancel',
       label: 'cr-8-T27, P6: cancel a visit, asked once',
       render: (r, lang) =>
@@ -917,6 +971,18 @@ function patientStates(): PortalState[] {
                 ? 'تلفنی گفتید که درخواست از شما نبوده است.'
                 : 'You told us on the phone that you had not asked for this.',
           },
+        }),
+    },
+    {
+      id: 'details-erase-other',
+      label: '1.27.10: the request to delete was for another record than the open one (409)',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          problem: 'other_record',
         }),
     },
     {
@@ -1312,6 +1378,32 @@ function bookStates(
               endsAt: free[2]?.startsAt ?? pairAt,
               doctor: dr(lang),
               reference: '48291737',
+            },
+          ],
+        }),
+    },
+    {
+      id: 'book-done-must-change',
+      label: '1.27.10, R33b: the office closed the day of one of the two visits meanwhile',
+      render: (r, lang) =>
+        r.portal.bookDone({
+          ...base(lang, portalPaths.portal.bookDone),
+          visits: [
+            {
+              person: { id: 11, number: PATIENT_NUMBERS.mother, ...PORTAL_NAMES.mother },
+              startsAt: free[0]?.startsAt ?? pairAt,
+              endsAt: free[1]?.startsAt ?? pairAt,
+              doctor: dr(lang),
+              reference: '48291736',
+              mustChange: true,
+            },
+            {
+              person: { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son },
+              startsAt: free[1]?.startsAt ?? pairAt,
+              endsAt: free[2]?.startsAt ?? pairAt,
+              doctor: dr(lang),
+              reference: '48291737',
+              mustChange: false,
             },
           ],
         }),

@@ -225,7 +225,7 @@ function ProfileMenu({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): 
           <small>{role}</small>
         </p>
         {acting === null ? null : (
-          <form method="post" action={portalPaths.actStop(lang)}>
+          <form method="post" action={`${portalPaths.actStop(lang)}#${HOME_HEADING}`}>
             <Csrf value={csrf} />
             <button className="me__stop" type="submit">
               <Icon name="close" />
@@ -273,6 +273,11 @@ function ProfileMenu({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): 
   )
 }
 
+/** Where a change of identity lands: the home's heading. "Act as" and "Stop" are posted with this
+ *  fragment, the 303 keeps it, and the browser puts the focus on the heading, with or without
+ *  script (bug cr-11-sit3-accessibility-3-1; design-spec "Keyboard order"). */
+export const HOME_HEADING = 'home-h'
+
 /** (R58, DS-121) The tag under the bar on every page while the admin acts as someone. */
 function ActingTag({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): ReactElement | null {
   const a = chrome.acting
@@ -284,7 +289,7 @@ function ActingTag({ chrome, t }: { chrome: PortalChromeVM; t: PortalDict }): Re
           <Icon name="swap" />
           <span>{t.acting.text(a.as, roleName(t, a.role, chrome.me.title))}</span>
         </p>
-        <form method="post" action={portalPaths.actStop(chrome.lang)}>
+        <form method="post" action={`${portalPaths.actStop(chrome.lang)}#${HOME_HEADING}`}>
           <Csrf value={chrome.csrf} />
           <button className="btn btn--s" type="submit">
             {t.acting.stop}

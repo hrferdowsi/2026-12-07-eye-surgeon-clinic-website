@@ -188,6 +188,21 @@ describe('cr-11-T108: opened days (BA-145)', () => {
     expect(await stored(s, 'opening')).toBe(0)
   })
 
+  it('bug cr-11-sit3-functional-2 (BA-145): a weekly day the office closed is refused as closed, not as a day the doctor works', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    await s.post(PATH, { date: SAT, span: 'day' })
+    const res = await s.post(`${PATH}openings/`, { ...open, date: SAT })
+    expect(res.statusCode).toBe(409)
+    expect(problem(s)).toBe('office_closed')
+    expect(await stored(s, 'opening')).toBe(0)
+  })
+
+  it('1.27.10: the month says which day is today', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    await s.get(PATH)
+    expect(days(s).today).toBe('2026-12-12')
+  })
+
   it('an opening with a visit is neither shrunk past it nor deleted; a second one replaces the first', async () => {
     const s = await portalAs(d1(), 'assistant')
     await s.post(`${PATH}openings/`, open)

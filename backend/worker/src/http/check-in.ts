@@ -59,6 +59,7 @@ import {
 import { addEmailStatements, ownLoginIds } from '../records/email.js'
 import { rowVM, withEmail } from '../records/index.js'
 import { selfLinkEmailStatements } from '../records/links.js'
+import { sameOfRecord } from '../records/match.js'
 import { newRecord, newRecordPage } from './patients.js'
 import {
   forbiddenIn,
@@ -177,7 +178,14 @@ async function linkPage(
       booking,
       likely: likely.filter(other),
       results: extra.results?.filter(other) ?? null,
-      current: current === null ? null : withEmail(rowVM(current), current),
+      // (1.27.10, Q23) `same`: what the record linked now agrees with the visit on.
+      current:
+        current === null
+          ? null
+          : {
+              ...withEmail(rowVM(current), current),
+              same: await sameOfRecord(ctx.db, b, current.id),
+            },
       arrives: current === null && arrivesOnLink(ctx, b),
       form: {
         token: '',

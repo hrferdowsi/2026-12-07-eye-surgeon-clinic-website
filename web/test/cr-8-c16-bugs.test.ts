@@ -113,7 +113,7 @@ describe('bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1 (R54, R58; admin.fa.ht
     for (const lang of LANGS) {
       const to = `${portalPaths.admin.act(lang)}41/`
       expect(row(page(lang, 'admin-users'), 41)).toContain(`href="${to}"`)
-      expect(formAt(page(lang, 'admin-profile'), to)).toContain('name="reason"')
+      expect(formAt(page(lang, 'admin-profile'), `${to}#home-h`)).toContain('name="reason"')
     }
   })
 })

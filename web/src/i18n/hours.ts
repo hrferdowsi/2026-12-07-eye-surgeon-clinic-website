@@ -17,6 +17,9 @@ export interface HoursDict {
   stay: string
   save: string
   cancel: string
+  /** The one-shot notice, to the doctor and to the desk (bug cr-11-sit3-functional-3). */
+  savedOwn: string
+  savedFor: (doctor: string) => string
   noDay: string
   both: string
   order: string
@@ -39,6 +42,8 @@ const fa: HoursDict = {
   stay: 'نوبت‌هایی که پیش از این ثبت شده‌اند سر جای خود می‌مانند.',
   save: 'ثبت',
   cancel: 'انصراف',
+  savedOwn: 'ساعت کار هفتگی ثبت شد.',
+  savedFor: (doctor) => `ساعت کار هفتگی ${doctor} ثبت شد.`,
   noDay: 'دست‌کم یک روز را انتخاب کنید.',
   both: 'ساعت شروع و ساعت پایان را انتخاب کنید.',
   order: 'ساعت پایان باید بعد از ساعت شروع باشد.',
@@ -62,6 +67,8 @@ const en: HoursDict = {
   stay: 'Visits already booked stay as they are.',
   save: 'Save',
   cancel: 'Cancel',
+  savedOwn: 'Your weekly hours are saved.',
+  savedFor: (doctor) => `The weekly hours of ${doctor} are saved.`,
   noDay: 'Choose at least one day.',
   both: 'Choose a start time and an end time.',
   order: 'The end time must be later than the start time.',

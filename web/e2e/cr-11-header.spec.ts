@@ -337,3 +337,34 @@ for (const lang of LANGS)
           await expectNoSideScroll(page)
         }
     })
+
+test('bug cr-11-sit2-accessibility-3: in forced colours only the current section, step and conversation have an edge', async ({
+  page,
+}) => {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme })
+    for (const [id, sel, prop] of [
+      ['days', 'nav.tabs a', 'borderBottomColor'],
+      ['record-path', '.path li', 'borderTopColor'],
+      ['staff-thread', '.conv', 'borderTopColor'],
+    ] as const) {
+      await page.goto(gallery('fa', id))
+      const seen = await page.locator(sel).evaluateAll((els, p) => {
+        const probe = document.createElement('i')
+        probe.style.color = 'Canvas'
+        document.body.append(probe)
+        const canvas = getComputedStyle(probe).color
+        return els.map((el) => [
+          el.hasAttribute('aria-current'),
+          getComputedStyle(el)[p] !== canvas,
+        ])
+      }, prop)
+      expect(seen.length, id).toBeGreaterThan(1)
+      expect(
+        seen.some(([current]) => current),
+        id,
+      ).toBe(true)
+      for (const [current, edge] of seen) expect(edge, `${id} ${sel}`).toBe(current)
+    }
+  }
+})

@@ -7,8 +7,8 @@ import {
   normaliseDigits,
   normalisePatientNumber,
 } from '@clinic/shared/core'
-import type { ActRoleFilter } from '@clinic/shared/core'
-import type { D1Database } from '../bindings.js'
+import type { ActRoleFilter, Role } from '@clinic/shared/core'
+import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all } from './run.js'
 import { selfNameSql, type ActableLoginRow } from './staff.js'
 
@@ -31,6 +31,8 @@ export interface ProfileRow {
   created_at: number
   last_sign_in_at: number | null
   title: 'doctor' | 'optometrist' | null
+  /** Null when the login has no live record of its own. */
+  p_id: number | null
   p_first: string | null
   p_last: string | null
   p_first_en: string | null
@@ -57,7 +59,7 @@ export async function profileOf(
       .prepare(
         `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.first_fa, l.last_fa,
            l.first_en, l.last_en, l.status, l.created_at, l.last_sign_in_at, d.title,
-           p.first_name AS p_first, p.last_name AS p_last, p.first_name_en AS p_first_en,
+           p.id AS p_id, p.first_name AS p_first, p.last_name AS p_last, p.first_name_en AS p_first_en,
            p.last_name_en AS p_last_en, p.mobile AS p_mobile, p.mobile_cc AS p_mobile_cc
          FROM login l LEFT JOIN doctor d ON d.login_id = l.id ${SELF}
          WHERE l.id = ?1`,
@@ -77,10 +79,47 @@ export async function profileOf(
   return row === undefined ? null : { row, linked: (linked?.results ?? []) as LinkedRow[] }
 }
 
+/** (R56; bug cr-11-sit3-pen-02) A new staff login, its email also its sign-in, with a one-time
+ *  password. With `calendar`, the insert itself asks that the calendar still has no login, so of
+ *  several sent at once one is made. For the caller's batch. */
+export function staffLoginStatement(
+  db: D1Database,
+  row: {
+    email: string
+    role: Role
+    nameFa: string
+    nameEn: string
+    hash: string
+    otpExpiresAt: number
+    at: number
+    by: number
+    calendar: number | null
+  },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO login (sign_in, email, role, name_fa, name_en, password_hash, must_change,
+         otp_expires_at, created_at, created_by)
+       SELECT ?1, ?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, ?8
+       WHERE ?9 IS NULL OR EXISTS (SELECT 1 FROM doctor WHERE id = ?9 AND login_id IS NULL)`,
+    )
+    .bind(
+      row.email,
+      row.role,
+      row.nameFa,
+      row.nameEn,
+      row.hash,
+      row.otpExpiresAt,
+      row.at,
+      row.by,
+      row.calendar,
+    )
+}
+
 /** BA-111: at most this many rows. */
 export const FOUND_LOGINS_MAX = 50
 
-interface StaffNames {
+interface LoginNames {
   id: number
   name_fa: string
   name_en: string
@@ -95,14 +134,18 @@ export async function findLogins(
   lang: 'fa' | 'en',
 ): Promise<ActableLoginRow[]> {
   const key = nameKey(q)
-  // Staff names are kept as typed, so their loose names are made here; there are few of them.
-  const staff =
+  // The logins known by their own name: staff, and (bug cr-11-sit3-functional-4) a patient login
+  // that holds a name and has no record of its own. Names are kept as typed, so their loose names
+  // are made here; there are few of them.
+  const named =
     key === ''
       ? []
       : (
-          await all<StaffNames>(
+          await all<LoginNames>(
             db,
-            "SELECT id, name_fa, name_en FROM login WHERE role <> 'patient'",
+            `SELECT l.id, l.name_fa, l.name_en FROM login l ${SELF}
+             WHERE l.role <> 'patient'
+               OR (p.id IS NULL AND (l.name_fa <> '' OR l.name_en <> ''))`,
           )
         )
           .filter((s) => nameKey(s.name_fa).includes(key) || nameKey(s.name_en).includes(key))
@@ -132,7 +175,7 @@ export async function findLogins(
     q === '' ? null : normalisePatientNumber(q),
     q === '' ? null : normaliseEmail(q),
     key,
-    JSON.stringify(staff),
+    JSON.stringify(named),
     FOUND_LOGINS_MAX,
   )
 }

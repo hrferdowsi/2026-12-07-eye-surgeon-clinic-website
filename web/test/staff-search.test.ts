@@ -212,7 +212,7 @@ describe('cr-8-T14b criterion 1 (DS-61): the results', () => {
     for (const lang of LANGS) {
       const t = dict(lang).patients
       const html = page(lang, 'portal-staff-patients-limited')
-      expect(html).toMatch(/class="notice notice--warn" role="status" tabindex="-1"/i)
+      expect(html).toMatch(/class="notice notice--danger" role="alert" tabindex="-1"/i)
       expect(text(html)).toContain(t.limited)
       expect(text(html)).not.toContain(t.none)
       expect(rows(html)).toHaveLength(0)

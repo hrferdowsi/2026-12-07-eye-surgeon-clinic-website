@@ -6,6 +6,7 @@
 // Also here: what the forms to close and to open a day share with this page.
 import {
   instantOf,
+  monthsAhead,
   portalPaths,
   type ClosureRowVM,
   type DaySpanVM,
@@ -19,6 +20,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { MonthDays, MonthPills, MustChange, StateTag, monthName } from '../../components/month.js'
 import { BackLink } from '../../components/portal-chrome.js'
 import { daysDict } from '../../i18n/days.js'
+import { hoursDict } from '../../i18n/hours.js'
 import { ActionForm, Csrf, FieldErr, Notice, StaffFrame, fid, invalid, val } from './parts.js'
 import type { StaffForm } from './parts.js'
 import { StaffViewProvider, useStaff, type StaffView } from './view.js'
@@ -49,7 +51,12 @@ export function DaysFrame({
 }): ReactElement {
   const s = useStaff()
   const frame = (
-    <StaffFrame chrome={chrome} tab={chrome.me.role === 'doctor' ? 'day' : 'closures'}>
+    <StaffFrame
+      chrome={chrome}
+      tab={chrome.me.role === 'doctor' ? 'day' : 'closures'}
+      // A doctor's own hours lead back here (R68a).
+      notice={chrome.notice === 'hours_saved' ? hoursDict(s.lang).savedOwn : null}
+    >
       {children}
     </StaffFrame>
   )
@@ -490,6 +497,9 @@ export function StaffDaysPage({ vm }: { vm: StaffDaysVM }): ReactElement {
         chosen={chosen}
         whose={own ? w.onlyYou : shown === null ? w.office : w.only(doctorName(s, shown))}
         canChange={vm.canChange}
+        last={
+          vm.today === undefined ? null : monthsAhead(vm.today, s.config.booking.staff_months_ahead)
+        }
         label={own ? `${name}${s.t.sep}${w.own}` : name}
       />
       <p className="tagkey">

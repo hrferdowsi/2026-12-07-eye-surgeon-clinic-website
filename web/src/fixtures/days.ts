@@ -260,6 +260,7 @@ export function dayStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): PortalS
       closures: closures.filter((c) => c.days[0]?.id !== 2),
     })
   const later = monthsOf(lang, TODAY)[8]?.first ?? TODAY
+  const lastMonth = monthsOf(lang, TODAY).at(-1)?.first ?? TODAY
 
   const visit = (id: number, hhmm: string, fa: [string, string], en: [string, string]) => ({
     id,
@@ -306,10 +307,24 @@ export function dayStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): PortalS
     label,
     render: (r) => r.staff.openDay(vm),
   })
+  const last = page({
+    chosen: lastMonth,
+    days: days(lastMonth, ['sat', 'mon', 'wed'], {}),
+    months: monthsOf(lang, lastMonth),
+    next: null,
+    closures: [],
+    openings: [],
+  })
   const dayValues = { date: '2026-12-16', to_date: '2026-12-16', doctor: '' }
   const openValues = { date: '2026-12-19', doctors: ['1'], from: '10:00', to: '12:00' }
   return [
     state('days', 'DS-168: the working days of the whole office', page()),
+    state(
+      'days-last',
+      'bug cr-11-T141-regression-2, contract 1.27.10: the last month that can be reached',
+      { ...last, today: TODAY },
+    ),
+    state('days-last-no-today', 'contract 1.27.10: the same, no `today` from the server', last),
     state(
       'days-closed',
       'DS-168: a day was closed; the chosen day is a closed one',

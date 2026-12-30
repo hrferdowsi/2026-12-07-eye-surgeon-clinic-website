@@ -37,7 +37,7 @@ import {
 import { eraseStateOf } from '../db/sealed.js'
 import { losesLastContact, raiseStatements } from '../office/requests.js'
 import { detailsVM, fieldsOf } from '../records/index.js'
-import { portalBase } from './portal.js'
+import { namesAnotherRecord, portalBase } from './portal.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
 import {
   actingAdminOf,
@@ -47,6 +47,7 @@ import {
   notFoundIn,
   sessionOf,
 } from './portal-staff.js'
+import { servicesOf } from './online.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
 import { getRedirect, onlyMethods } from './staff-kit.js'
@@ -86,16 +87,19 @@ function registerVisits(routes: RouteTable, lang: CoreLang): void {
     portalPaths.portal.visits(lang),
     async ({ ctx }) => {
       const base = await portalBase(ctx, sessionOf(ctx), lang)
-      const visits =
+      const [visits, services] = await Promise.all([
         base.open === null
           ? { upcoming: [], past: [] }
-          : await visitsOf(ctx.db, base.open.id, ctx.now, VISITS_MAX)
+          : visitsOf(ctx.db, base.open.id, ctx.now, VISITS_MAX),
+        servicesOf(ctx, 'portal', lang),
+      ])
       return portalPage(
         200,
         portalRenderer(ctx).portal.visits({
           ...base,
           upcoming: visits.upcoming.map((v) => visitRowVM(ctx, lang, v)),
           past: visits.past.map((v) => visitRowVM(ctx, lang, v)),
+          switches: services.switches,
         }),
       )
     },
@@ -276,6 +280,7 @@ async function detailsPage(
   status: number,
   base: Awaited<ReturnType<typeof portalBase>>,
   p: PatientRow,
+  problem: 'other_record' | null = null,
 ): Promise<Response> {
   const [requests, erasure] = await Promise.all([
     changeRequestsOf(ctx.db, p.id),
@@ -302,6 +307,7 @@ async function detailsPage(
         erasure.declined === null
           ? null
           : { at: instant(erasure.declined.at), reply: erasure.declined.reply },
+      ...(problem === null ? {} : { problem }),
     }),
   )
 }
@@ -319,7 +325,9 @@ function registerEraseRequest(routes: RouteTable, lang: CoreLang): void {
       if (session.actingAs !== null) return forbiddenIn(ctx, lang)
       const { base, p } = await openRecord(ctx, lang)
       if (p === null) return seeOther(portalPaths.portal.home(lang))
-      // The page's button is the confirmation; without it nothing is asked.
+      // Nothing is asked from a page drawn for another record than the open one (contract 1.27.10),
+      // nor without the page's button, which is the confirmation.
+      if (namesAnotherRecord(body, p.id)) return detailsPage(ctx, 409, base, p, 'other_record')
       if (one(body, 'sure') !== 'yes') return detailsPage(ctx, 422, base, p)
       const [made] = await ctx.db.batch([
         ...raiseStatements(
@@ -391,6 +399,10 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
       const open = await openRecord(ctx, lang)
       const p = open.p
       if (p === null) return seeOther(portalPaths.portal.home(lang))
+      // Before anything is read from the body: what was typed belongs to the other person.
+      if (namesAnotherRecord(body, p.id)) {
+        return page(ctx, 409, open, { values: {}, errors: [], problem: 'other_record' })
+      }
       const merged = mergedBody(p, lang, body)
       const form = changeRequestForm(ctx.config, merged, lang)
       if (!form.ok) {

@@ -31,7 +31,9 @@ function staffName(name: string, first: string, last: string): { first: string; 
 }
 
 export function profileFacts(row: ProfileRow, linked: readonly LinkedRow[]): ProfileFactsVM {
-  const patient = row.role === 'patient'
+  // (bug cr-11-sit3-functional-4) A patient login's name is its own record's; without such a
+  // record, the one the login holds.
+  const patient = row.role === 'patient' && row.p_id !== null
   const mobile = row.p_mobile
   return {
     id: row.id,

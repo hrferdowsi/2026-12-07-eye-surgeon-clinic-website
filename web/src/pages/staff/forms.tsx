@@ -4,7 +4,6 @@
 // (change request cr7-staff-route-actions: the server refuses a doctor's closure anyway).
 import {
   paths,
-  portalPaths,
   tehranDate,
   type FormValues,
   type RequestRowVM,
@@ -38,6 +37,7 @@ import { MainSubmit, PickField } from '../../components/combo.js'
 import { DayPick, monthHeadId } from '../../components/daypick.js'
 import { PhoneField } from '../../components/phone-field.js'
 import { MonthButtons, monthLabel } from '../../components/months.js'
+import { CalendarSelect } from './calendar-select.js'
 import { portalDict } from '../../i18n/portal.js'
 import { StaffNames, staffPhone } from './record-fields.js'
 
@@ -75,6 +75,8 @@ export function StaffBookingFormPage({
   const shown = months.find((m) => m.current)
   const none = vm.fixedSlot === null && free.length === 0 && months.length === 0
   const slotError = f.errors.find((e) => e.field === 'slot')
+  const calendars = months.length === 0 ? [] : (vm.doctors ?? [])
+  const there = `${s.path(paths.staff.bookings())}#${monthHeadId(fid(f, 'slot'))}`
   return (
     <StaffFrame chrome={vm.chrome} tab={vm.requestId === null ? 'day' : 'requests'}>
       <form
@@ -101,13 +103,21 @@ export function StaffBookingFormPage({
           </Notice>
         ) : null}
         {vm.form.problem === 'search_limited' ? (
-          <Notice kind="warning" role="status" focus>
+          <Notice kind="error" role="alert" focus>
             <p>{t.patients.limited}</p>
           </Notice>
         ) : null}
         <Summary f={f} />
         {/* (cr-8-T19) The calendar and the record booked for, from the page that opened the form. */}
-        {vm.doctor === undefined ? null : (
+        {vm.doctor === undefined ? null : calendars.length > 1 ? (
+          // (cr-11-T133, DS-163) Beside the months, whose calendar they are can be changed.
+          <CalendarSelect
+            id={fid(f, 'doctor')}
+            doctors={calendars}
+            doctor={vm.doctor.id}
+            action={there}
+          />
+        ) : (
           <p className="staff-form__for">
             <input type="hidden" name="doctor" value={String(vm.doctor.id)} />
             {t.visit.doctor} <bdi>{vm.doctor.name}</bdi>
@@ -136,7 +146,7 @@ export function StaffBookingFormPage({
                 months={months}
                 lang={s.lang}
                 label={t.bookingForm.month}
-                action={`${s.path(paths.staff.bookings())}#${monthHeadId(fid(f, 'slot'))}`}
+                action={there}
               />
             )}
             <DayPick
@@ -157,20 +167,21 @@ export function StaffBookingFormPage({
             <Notice line>
               {t.bookingForm.when}: <b>{s.when(vm.fixedSlot.startsAt)}</b>
             </Notice>
-            {/* (bug cr-11-T130-techlead-1; BA-150, DS-163) The months of the same calendar. The
-                address holds no request and no follow-up, so a form that has one has no link; nor
-                has the cr-7 frame, whose server knows no months. */}
+            {/* (bugs cr-11-T130-techlead-1, cr-11-sit3-functional-1; BA-150, DS-163) The months of the
+                same calendar: a month button like the others, so all that was typed is kept. Not
+                beside a request or a follow-up, nor in the cr-7 frame, whose server knows no months. */}
             {s.portal === null || vm.requestId !== null || val(f, 'follow_up') !== '' ? null : (
-              <p className="staff-form__other">
-                <a
-                  href={portalPaths.staff.newBookingMonth(
-                    s.lang,
-                    tehranDate(vm.fixedSlot.startsAt),
-                    vm.doctor?.id ?? 1,
-                  )}
+              <p>
+                <button
+                  className="btn btn--line btn--s"
+                  type="submit"
+                  name="month"
+                  value={tehranDate(vm.fixedSlot.startsAt)}
+                  formAction={there}
+                  formNoValidate
                 >
                   {t.bookingForm.another}
-                </a>
+                </button>
               </p>
             )}
           </>
@@ -185,6 +196,11 @@ export function StaffBookingFormPage({
             label={`${words.pick.label} ${t.bookingForm.optional}`}
             hint={words.pick.hint}
             pick={pick}
+            backTo={{
+              action: s.path(paths.staff.bookings()),
+              field: fid(f, 'patient'),
+              without: fid(f, 'first'),
+            }}
             error={pickError === undefined ? null : message(f, pickError, t)}
           />
         )}
@@ -326,6 +342,12 @@ export function StaffEditPage({
           )}
         </Notice>
         <Summary f={f} />
+        {/* (bug cr-11-sit2-functional-2-04, BA-93) A name the migration split, until it is saved. */}
+        {record.nameCheck === true ? (
+          <p>
+            <span className="tag tag--off">{t.row.nameCheck}</span>
+          </p>
+        ) : null}
         <StaffNames f={f} labels={t.bookingForm.names} english="kept" />
         <PhoneField
           {...staffPhone(s, f, 'tel')}

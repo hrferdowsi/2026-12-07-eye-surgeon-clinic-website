@@ -61,7 +61,11 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
     <StaffFrame chrome={vm.chrome} tab="patients">
       <div className="stack new-head">
         <BackLink href={back}>{b === null ? p.sections.home : p.sections.staffVisits}</BackLink>
-        <h1>{r.heading}</h1>
+        {/* (bug cr-11-sit3-accessibility-2-3; design-spec "Keyboard order") The form is a new screen,
+            opened from the visit by a form. Refused, its error summary has the focus. */}
+        <h1 tabIndex={-1} data-focus={f.errors.length === 0 ? 'heading' : undefined}>
+          {r.heading}
+        </h1>
       </div>
       {vm.form.problem === 'token_reused' ? (
         <Notice role="status">
@@ -69,7 +73,7 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
         </Notice>
       ) : null}
       {/* (cr-11-T129, BA-144) What the booking filled in, and what it only tells: the typed number
-          is never the new record's, and the age is not a birth date. */}
+          is never the new record's. The age stands under the birth date, which stays empty. */}
       {b === null ? null : (
         <Notice>
           <p>{r.fromBooking.line}</p>
@@ -79,7 +83,6 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
               {s.t.visit.notChecked}. {r.fromBooking.number}
             </p>
           )}
-          {given?.age == null ? null : <p>{r.fromBooking.age(s.n(given.age))}</p>}
         </Notice>
       )}
       {/* (bug cr-8-sit3-mobile-3) The server's own errors, not the browser's bubble. */}
@@ -97,7 +100,12 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
         <input type="hidden" name="form_token" value={vm.form.token} />
         <Summary f={f} />
         <p className="hint">{r.lead}</p>
-        <RecordFields f={f} provinces={vm.provinces} insurers={vm.insurers} />
+        <RecordFields
+          f={f}
+          provinces={vm.provinces}
+          insurers={vm.insurers}
+          birthNote={given?.age == null ? undefined : r.fromBooking.age(s.n(given.age))}
+        />
 
         <fieldset className="field group">
           <legend className="label group__legend">{r.account}</legend>
@@ -199,11 +207,14 @@ function SimilarRow({
   const typed = vm.form.values.email
   const email = typeof typed === 'string' && normaliseEmail(typed) !== null ? typed : ''
   const adds = email !== '' && p.email === '' && !p.archived
+  // (bug cr-11-sit3-accessibility-2-1) Whose record: the same words stand on every row.
+  const id = `sim-${String(p.id)}`
+  const who = `${id} ${id}-n`
   return (
     <li className="row row--plain row--stack">
       <div className="row__main">
         <p className="row__name">
-          <bdi className="name-wrap">
+          <bdi className="name-wrap" id={id}>
             {p.first} {p.last}
           </bdi>
           {p.verified ? (
@@ -217,7 +228,7 @@ function SimilarRow({
           {p.archived ? <span className="tag tag--off">{t.archived}</span> : null}
         </p>
         <p className="row__meta">
-          <span>
+          <span id={`${id}-n`}>
             {t.number} <PatientNo value={p.number} lang={s.lang} />
           </span>
           <Born p={p} />
@@ -234,6 +245,7 @@ function SimilarRow({
         <a
           className={first ? 'btn btn--s' : 'btn btn--line btn--s'}
           href={portalPaths.staff.patient(s.lang, p.id)}
+          aria-describedby={who}
         >
           {r.open}
         </a>
@@ -254,7 +266,12 @@ function SimilarRow({
               <input type="hidden" name="patient" value={String(p.id)} />
             )}
             <input type="hidden" name="email" value={email} />
-            <button className="btn btn--line btn--s" type="submit" data-sending={s.t.sending}>
+            <button
+              className="btn btn--line btn--s"
+              type="submit"
+              aria-describedby={who}
+              data-sending={s.t.sending}
+            >
               {vm.bookingId === null
                 ? r.openAndAdd
                 : vm.arrives === false

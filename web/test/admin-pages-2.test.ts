@@ -15,6 +15,7 @@ import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { admin2Dict } from '../src/i18n/admin-2.js'
 import { portalDict } from '../src/i18n/portal.js'
+import { staffDict } from '../src/i18n/staff.js'
 import { createRenderer } from '../src/renderer.js'
 import { fixtureContent } from './support/content-fixture.js'
 
@@ -191,7 +192,64 @@ describe("DS-78: patients' changes of details", () => {
 })
 
 describe('BA-55: the merge', () => {
-  it('choose two records by number, then the compare screen', () => {
+  it('cr-11-T92, DS-145: two look-ups with their own label, list and status; no id twice; the page works as a form', () => {
+    for (const lang of LANGS) {
+      const w = admin2Dict(lang).merge
+      const c = portalDict(lang).combo
+      for (const id of ['admin-merge', 'admin-merge-pick', 'admin-merge-pick-unchosen']) {
+        const m = main(lang, id)
+        expect(text(m)).toContain(w.lead)
+        const ids = [...m.matchAll(/ id="([^"]+)"/g)].map((x) => x[1])
+        expect(ids).toEqual([...new Set(ids)])
+        for (const [k, name] of [
+          ['keep', w.keep],
+          ['other', w.other],
+        ] as const) {
+          expect(m).toContain(`<label class="label" for="mg-${k}">${name}</label>`)
+          expect(m).toMatch(new RegExp(`<input[^>]*name="${k}_q"|<input[^>]*id="mg-${k}"`))
+          expect(m).toContain(`id="mg-${k}-list"`)
+          expect(m).toMatch(new RegExp(`<button(?=[^>]*name="find")(?=[^>]*value="${k}")`))
+        }
+        expect(m.match(/data-place="merge"/g)).toHaveLength(2)
+        expect(m.match(/role="status" data-live=""/g)).toHaveLength(2)
+        // Enter in a field compares: the first submit button is the form's own
+        expect(/<button[^>]*type="submit"[^>]*>/.exec(m)?.[0]).toContain('class="vh"')
+        expect(m).toContain(`${w.compare}</button>`)
+      }
+      // the record chosen in the first field, by its number, is not among the second's
+      const pick = main(lang, 'admin-merge-pick')
+      expect(pick).toMatch(/<input type="hidden" name="keep" value="2000011"\/>/)
+      const second = pick.slice(pick.indexOf('for="mg-other"'))
+      expect(second.match(/<input(?=[^>]*type="radio")(?=[^>]*name="other")/g) ?? []).toHaveLength(
+        1,
+      )
+      expect(second).not.toContain('value="2000011"')
+      expect(text(main(lang, 'admin-merge-pick-none'))).toContain(
+        c.none.patients(lang === 'fa' ? 'رضایی' : 'rezaei'),
+      )
+      const slow = main(lang, 'admin-merge-pick-limited')
+      expect(text(slow)).toContain(staffDict(lang).patients.limited)
+      expect(slow).toContain('data-focus')
+    }
+  })
+  it('cr-11-T92, Q16: each field without a person chosen says so, in the summary and under it', () => {
+    for (const lang of LANGS) {
+      const m = main(lang, 'admin-merge-pick-unchosen')
+      expect(m).toContain('data-focus="summary"')
+      for (const k of ['keep', 'other']) {
+        expect(m).toContain(`href="#mg-${k}"`)
+        expect(m).toContain(`id="mg-${k}-e"`)
+        expect(m).toMatch(new RegExp(`<input(?=[^>]*id="mg-${k}")(?=[^>]*aria-invalid="true")`))
+      }
+      const { choose } = portalDict(lang).combo
+      expect(m.split(`</svg>${choose}</p>`)).toHaveLength(3)
+      // the summary says which field each sentence is about
+      const w = admin2Dict(lang).merge
+      expect(m).toContain(`>${w.keep}: ${choose}</a>`)
+      expect(m).toContain(`>${w.other}: ${choose}</a>`)
+    }
+  })
+  it('choose two records, then the compare screen', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'admin-merge')
       expect(m).toContain(`action="${portalPaths.admin.mergeCompare(lang)}"`)

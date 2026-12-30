@@ -2,7 +2,7 @@
 // D60): worked out each time, never stored, and nothing is linked by it.
 import { nameKey, type MatchRowVM, type MatchVM } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
-import { matchHits, type BookingRow, type MatchHit } from '../db/index.js'
+import { matchHits, type BookingRow, type MatchHit, type MatchSought } from '../db/index.js'
 import { nameValues } from '../http/person-values.js'
 
 /** The rows shown at most; `count` says how many there are. */
@@ -57,6 +57,29 @@ function matchOf(hits: MatchHit[]): MatchVM {
   }
 }
 
+/** What the booking holds that a record may agree with. */
+function soughtOf(b: BookingRow): MatchSought {
+  const { first, last, first_en, last_en } = nameValues(b)
+  return {
+    booking: b.id,
+    phone: b.phone || null,
+    name: key(`${first}${last}`),
+    nameEn: key(`${first_en}${last_en}`),
+    hint: b.patient_number_hint,
+  }
+}
+
+/** (Contract 1.27.10, Q23) `current.same` of the link page: what the record a booking is linked to
+ *  agrees with it on, by the rule of the likely records. */
+export async function sameOfRecord(
+  db: D1Database,
+  booking: BookingRow,
+  record: number,
+): Promise<MatchRowVM['same']> {
+  const hit = (await matchHits(db, [soughtOf(booking)])).find((h) => h.id === record)
+  return hit === undefined ? [] : rowOf(hit).same
+}
+
 /** The match of each unlinked booking among `bookings`, by booking id: one query for them all. */
 export async function matchesOf(
   db: D1Database,
@@ -64,19 +87,7 @@ export async function matchesOf(
 ): Promise<Map<number, MatchVM>> {
   const open = bookings.filter(unlinked)
   if (open.length === 0) return new Map()
-  const hits = await matchHits(
-    db,
-    open.map((b) => {
-      const { first, last, first_en, last_en } = nameValues(b)
-      return {
-        booking: b.id,
-        phone: b.phone || null,
-        name: key(`${first}${last}`),
-        nameEn: key(`${first_en}${last_en}`),
-        hint: b.patient_number_hint,
-      }
-    }),
-  )
+  const hits = await matchHits(db, open.map(soughtOf))
   const byBooking = new Map<number, MatchHit[]>(open.map((b) => [b.id, []]))
   for (const h of hits) byBooking.get(h.booking)?.push(h)
   return new Map([...byBooking].map(([id, found]) => [id, matchOf(found)]))

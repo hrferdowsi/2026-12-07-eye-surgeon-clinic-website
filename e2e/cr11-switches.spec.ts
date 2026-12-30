@@ -2,9 +2,10 @@
 // on a Worker of this file's own (cr11-switches-support.ts). The words are copied from
 // content/messages.md, "Online services switched off", and from the staff's list beside it.
 //
-// Left out: what the portal's booking page, home card and "next step" say while booking is off
-// (cr-11-T56). The abroad form alone, and one language of a row alone against the abroad form, the
-// footer and the other addresses, are cr-11-T150's (cr11-services-abroad.spec.ts).
+// The patient's own pages while the portal's booking is off (cr-11-T56, DS-192) are under "BA-148,
+// DS-192".
+// The abroad form alone, and one language of a row alone against the abroad form, the footer and
+// the other addresses, are cr-11-T150's (cr11-services-abroad.spec.ts).
 //
 // Every test ends with every service on again. A public page follows a change within 30 seconds
 // (D58), so those pages are read again until they do, and no longer than that.
@@ -12,7 +13,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { APIRequestContext, Browser, Page } from '@playwright/test'
 import { AR_PUBLIC } from './ar/cr11-switches.js'
 import { must } from './cr2-support.js'
-import { clientAddress, mobile, word } from './cr8-support.js'
+import { clientAddress, mobile, otpIn, word } from './cr8-support.js'
 import {
   SEEDED,
   allOn,
@@ -196,13 +197,19 @@ test.afterEach(({ site }) => {
 
 // ---------- The screen ----------
 
-async function signInOn(page: Page, site: Site, user: string, lang: Core) {
+async function signInOn(
+  page: Page,
+  site: Site,
+  user: string,
+  lang: Core,
+  password = site.password,
+) {
   await page.goto(`${PRE[lang]}/sign-in/`)
   const en = lang === 'en'
   await page
     .getByLabel(en ? 'Patient number or email' : 'شمارهٔ پرونده یا ایمیل', { exact: true })
     .fill(user)
-  await page.getByLabel(en ? 'Password' : 'رمز', { exact: true }).fill(site.password)
+  await page.getByLabel(en ? 'Password' : 'رمز', { exact: true }).fill(password)
   await page.getByRole('button', { name: en ? 'Sign in' : 'ورود', exact: true }).click()
   await page.waitForURL((url) => !url.pathname.endsWith('/sign-in/'))
 }
@@ -1348,6 +1355,194 @@ test('BA-149, BA-148: with everything off staff enter a phone booking and handle
     .poll(() => site.sql(`SELECT id FROM booking WHERE name LIKE '%${last}%'`).length)
     .toBe(1)
 })
+
+// ---------- BA-148, DS-192: the patient's pages while the portal's booking is off ----------
+
+/** The portal's own words for booking and the next check-up, with booking on and off. */
+const PT: Record<
+  Core,
+  {
+    book: string
+    checkup: string
+    call: string
+    still: string
+    visits: string
+    step: string
+    cancel: string
+    confirm: string
+  }
+> = {
+  fa: {
+    book: 'گرفتن نوبت',
+    checkup: 'گرفتن نوبت این معاینه',
+    call: 'برای گرفتن نوبت این معاینه با مطب تماس بگیرید:',
+    still: 'نوبت‌هایی را که گرفته‌اید همچنان می‌توانید ببینید یا لغو کنید.',
+    visits: 'نوبت‌ها',
+    step: 'قدم بعدی',
+    cancel: 'لغو این نوبت',
+    confirm: 'لغو نوبت',
+  },
+  en: {
+    book: 'Book a visit',
+    checkup: 'Book this check-up',
+    call: 'To book this check-up, call the office:',
+    still: 'You can still see or cancel the visits you have booked.',
+    visits: 'Visits',
+    step: 'Next step',
+    cancel: 'Cancel this visit',
+    confirm: 'Cancel the visit',
+  },
+}
+
+/** A patient of this test's own with a password of its own, a check-up due and no visit. */
+async function ownPatient(site: Site) {
+  const desk = await signedIn(site, SEEDED.assistant)
+  const last = word()
+  const made = await desk.post('/staff/patients/new/', {
+    form: {
+      csrf: await csrfOf(desk),
+      first: 'Sample',
+      last,
+      tel: mobile(),
+      consent: 'on',
+      anyway: 'yes',
+      login: 'new',
+    },
+    maxRedirects: 0,
+  })
+  expect(made.status(), 'the new record and its one-time password').toBe(200)
+  const otp = otpIn(await made.text())
+  await desk.dispose()
+  const own = await client(site)
+  const first = await own.post('/sign-in/', {
+    form: { user: otp.signIn, pass: otp.password },
+    maxRedirects: 0,
+  })
+  expect(first.status()).toBe(303)
+  const password = `pw-${word()}-${word()}`
+  const saved = await own.post('/password/', {
+    form: { csrf: await csrfOf(own), new: password, again: password, agree: 'on' },
+    maxRedirects: 0,
+  })
+  expect(saved.status(), 'the own password').toBe(303)
+  await own.dispose()
+  const id = Number(site.sql(`SELECT id FROM patient WHERE last_name = '${last}'`)[0]?.id)
+  site.sql(
+    `INSERT INTO follow_up (patient_id, kind, due_on, created_at, created_by)
+     SELECT ${String(id)}, 'requested', date('now', '+20 days'), unixepoch(), id
+     FROM login WHERE sign_in = '${SEEDED.doctor}'`,
+  )
+  return { id, last, number: otp.signIn, password }
+}
+
+/** A visit the office books for the record, more than a week ahead, so it can still be cancelled. */
+async function bookFor(site: Site, patient: number) {
+  const desk = await signedIn(site, SEEDED.assistant)
+  const html = await formPage(desk, '/booking/')
+  const slot = must(
+    [...html.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
+      .map((m) => m[0])
+      .filter((tag) => !tag.includes('disabled'))
+      .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
+      .find((v) => v.slice(0, 10) > inAWeek()),
+    'a free time more than a week ahead',
+  )
+  const made = await desk.post('/staff/bookings/', {
+    form: {
+      csrf: await csrfOf(desk),
+      slot,
+      patient: String(patient),
+      child: 'no',
+      reason: 'orbit',
+    },
+    maxRedirects: 0,
+  })
+  expect(made.status(), 'the office books while the portal`s booking is off').toBe(303)
+  await desk.dispose()
+}
+
+for (const lang of CORE) {
+  const other: Core = lang === 'fa' ? 'en' : 'fa'
+  const t = PT[lang]
+  const called = `${P[lang].booking.replace(/\.$/, '')}: ${PHONE[lang]}`
+
+  test(`BA-148, BA-160, DS-192, MK-88 (${lang}): with the portal's booking off in this language the home card, the next step and the booking page say to call; a booked visit can still be seen and cancelled`, async ({
+    page,
+    site,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 })
+    const p = await ownPatient(site)
+    await turnOff(site, { row: 'booking.portal', langs: [lang] })
+    await signInOn(page, site, p.number, lang, p.password)
+    const main = page.getByRole('main')
+    const toBook = main.locator(`a[href="${PRE[lang]}/portal/book/"]`)
+    const step = main.getByRole('region', { name: t.step })
+
+    // The home: the card is no link and says to call, without hours; so does the next step.
+    const card = main.getByRole('listitem').filter({ hasText: t.book }).filter({ hasText: called })
+    await expect(card).toBeVisible()
+    await expect(card.getByRole('link')).toHaveCount(1)
+    await expect(card.getByRole('link')).toHaveAttribute('href', /^tel:/)
+    await expect(step).toContainText(`${t.call} ${PHONE[lang]}`)
+    await expect(step.getByRole('button')).toHaveCount(0)
+    await expect(toBook).toHaveCount(0)
+    await expect(main).not.toContainText(P[lang].hours)
+
+    // The booking page, nothing booked: message, number, hours, and nothing about visits.
+    await page.goto(`${PRE[lang]}/portal/book/`)
+    await expect(main).toContainText(called)
+    await expect(main).toContainText(P[lang].hours)
+    await expect(main.getByRole('radio')).toHaveCount(0)
+    await expect(main.getByRole('textbox')).toHaveCount(0)
+    await expect(main.getByRole('button')).toHaveCount(0)
+    await expect(main).not.toContainText(t.still)
+    expect(await main.innerText()).not.toMatch(P[lang].full)
+
+    // With a visit booked: the sentence and the way to it.
+    await bookFor(site, p.id)
+    await page.reload()
+    await expect(main).toContainText(t.still)
+    await main.getByRole('link', { name: t.visits, exact: true }).click()
+    await expect(page).toHaveURL(new RegExp(`${PRE[lang]}/portal/visits/$`))
+    await expect(main.getByRole('button', { name: t.cancel, exact: true })).toBeVisible()
+
+    // The other language of the portal still books (BA-160).
+    await page.goto(`${PRE[other]}/portal/book/`)
+    await expect(main.getByRole('button').first()).toBeVisible()
+    await expect(main).not.toContainText(P[other].booking.replace(/\.$/, ''))
+    await page.goto(`${PRE[other]}/portal/`)
+    await expect(main.getByRole('region', { name: PT[other].step })).toContainText(
+      PT[other].checkup,
+    )
+
+    // Cancelling works with booking off.
+    await page.goto(`${PRE[lang]}/portal/visits/`)
+    await main.getByRole('button', { name: t.cancel, exact: true }).click()
+    await main.getByRole('button', { name: t.confirm, exact: true }).click()
+    await expect(main.getByRole('button', { name: t.cancel, exact: true })).toHaveCount(0)
+    expect(site.sql(`SELECT status FROM booking WHERE patient_id = ${String(p.id)}`)).toEqual([
+      { status: 'cancelled' },
+    ])
+  })
+
+  test(`BA-148 (${lang}): with the portal's booking off the visits page gives the office number in place of its way to book`, async ({
+    page,
+    site,
+  }) => {
+    const p = await ownPatient(site)
+    await bookFor(site, p.id)
+    await turnOff(site, 'booking.portal')
+    await signInOn(page, site, p.number, lang, p.password)
+    await page.goto(`${PRE[lang]}/portal/visits/`)
+    const main = page.getByRole('main')
+    await expect(main.getByRole('button', { name: t.cancel, exact: true })).toBeVisible()
+    await expect(main.locator(`a[href="${PRE[lang]}/request/"]`)).toHaveCount(0)
+    // (contract 1.27.10) The number stands in place of the button.
+    await expect(main.getByRole('link', { name: t.book, exact: true })).toHaveCount(0)
+    await expect(main.locator(`a[href="${PRE[lang]}/portal/book/"]`)).toHaveCount(0)
+    await expect(main).toContainText(called)
+  })
+}
 
 // ---------- The database away ----------
 

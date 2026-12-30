@@ -384,6 +384,12 @@ export function linkStatement(
     at: number
     by: number | null
     actingAdmin: number | null
+    /** (bug cr-11-sit2-pen-01) Written only while the pair is not linked and, for `self`, neither
+     *  the login nor the record has a self link: two requests at once make one link, and the other
+     *  changes no row (`meta.changes`). */
+    onlyIfFree?: boolean
+    /** Written only when the statement before it in the batch wrote its row. */
+    afterChange?: boolean
   },
 ): D1PreparedStatement {
   const login = typeof link.login === 'number' ? '?1' : '(SELECT id FROM login WHERE sign_in = ?1)'
@@ -391,10 +397,23 @@ export function linkStatement(
     typeof link.patient === 'number'
       ? '?2'
       : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
+  const guards = [
+    ...(link.onlyIfFree === true
+      ? [
+          `NOT EXISTS (SELECT 1 FROM login_patient WHERE login_id = ${login}
+             AND (patient_id = ${patient} OR (?3 = 'self' AND relationship = 'self')))`,
+          `NOT EXISTS (SELECT 1 FROM login_patient WHERE ?3 = 'self' AND patient_id = ${patient}
+             AND relationship = 'self')`,
+        ]
+      : []),
+    ...(link.afterChange === true ? ['changes() = 1'] : []),
+  ]
   return db
     .prepare(
       `INSERT INTO login_patient (login_id, patient_id, relationship, created_at, created_by, acting_admin)
-       VALUES (${login}, ${patient}, ?3, ?4, ?5, ?6)`,
+       SELECT ${login}, ${patient}, ?3, ?4, ?5, ?6${
+         guards.length === 0 ? '' : ` WHERE ${guards.join(' AND ')}`
+       }`,
     )
     .bind(
       typeof link.login === 'number' ? link.login : link.login.signIn,
@@ -520,8 +539,8 @@ export function patientsByIds(db: D1Database, ids: readonly number[]): Promise<P
 }
 
 /** (cr-8-T18, R70, BA-62) Likely records for a booking at check-in: the same phone first, then the
- *  same loose name, then the typed patient-number hint; live (not archived, not merged) records
- *  only, each by an indexed equality, at most 50. */
+ *  same loose name, then the typed patient-number hint; records not merged and not deleted (an
+ *  archived one is listed, marked), each by an indexed equality, at most 50. */
 export function likelyPatients(
   db: D1Database,
   like: { phone: string; nameKey: string; hint: string | null },
@@ -532,7 +551,7 @@ export function likelyPatients(
        (p.name_key = ?2 OR p.name_key_en = ?2) AS m_name,
        coalesce(p.id = (SELECT patient_id FROM issued_number WHERE number = ?3), 0) AS m_hint
      FROM patient p
-     WHERE p.merged_into IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND (p.mobile = ?1 OR p.landline = ?1
+     WHERE p.merged_into IS NULL AND p.deleted_at IS NULL AND (p.mobile = ?1 OR p.landline = ?1
        OR p.name_key = ?2 OR p.name_key_en = ?2 OR p.id = (SELECT patient_id FROM issued_number WHERE number = ?3))
      ORDER BY m_tel DESC, m_name DESC, p.id DESC LIMIT 50`,
     like.phone,

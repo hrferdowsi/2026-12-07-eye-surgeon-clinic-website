@@ -115,6 +115,19 @@ export interface BuildResult {
 const LANGS: readonly Lang[] = ALL_LANGS
 const PUBLIC = 'public'
 
+/** The id written into sw.js: a hash of what was built. The assets are listed by name: pictures are
+ *  written as each is ready, so their order is not the same in two builds of one tree. */
+export const buildIdOf = (
+  assets: Readonly<Record<string, string>>,
+  pages: readonly Pick<Page, 'path' | 'html'>[],
+): string => {
+  const named = Object.entries(assets).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return createHash('sha256')
+    .update(JSON.stringify([named, pages.map((p) => [p.path, p.html])]))
+    .digest('hex')
+    .slice(0, 12)
+}
+
 interface Page {
   path: string
   lang: Lang
@@ -407,12 +420,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   out.write(paths.robots(), robots(config))
   // (cr-4-T8, D25) The service worker, at the public directory's root beside robots.txt
   // (contract /sw.js): this build's id, the public pages it built, the assets prefix.
-  const buildId =
-    opts.buildId ??
-    createHash('sha256')
-      .update(JSON.stringify([out.assets, pages.map((p) => [p.path, p.html])]))
-      .digest('hex')
-      .slice(0, 12)
+  const buildId = opts.buildId ?? buildIdOf(out.assets, pages)
   out.write(
     '/sw.js',
     serviceWorker({

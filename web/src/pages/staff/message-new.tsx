@@ -28,6 +28,17 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
     f.errors.some((e) => e.field === x),
   )
   const back = portalPaths.staff.messages(lang)
+  // (MK-43, bug cr-11-sit2-functional-3-02) The line of the message's kind: the one chosen, everyone,
+  // or both while nobody is. combo.js keeps it true when another is chosen.
+  const words = messagesDict(lang)
+  const to = val(f, 'to')
+  const colleague = vm.staff.find((x) => String(x.id) === to)
+  const sees =
+    to === 'all'
+      ? words.seesAll
+      : colleague === undefined
+        ? w.messages.sees
+        : words.seesColleague(colleague.name)
   /** A doctor by name; anyone else with what they are here, as drawn. */
   const nameOf = (x: StaffRef) =>
     x.role === 'doctor' && x.title !== 'optometrist'
@@ -61,17 +72,21 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
             id={fid(f, 'to')}
             name="to"
             required
-            defaultValue={val(f, 'to')}
+            defaultValue={to}
             data-focus={first === 'to' ? 'field' : undefined}
             {...invalid(f, 'to')}
           >
-            <option value="">{w.messages.choose}</option>
+            <option value="" data-sees={w.messages.sees}>
+              {w.messages.choose}
+            </option>
             {vm.staff.map((x) => (
-              <option key={x.id} value={String(x.id)}>
+              <option key={x.id} value={String(x.id)} data-sees={words.seesColleague(x.name)}>
                 {nameOf(x)}
               </option>
             ))}
-            <option value="all">{w.messages.all}</option>
+            <option value="all" data-sees={words.seesAll}>
+              {w.messages.all}
+            </option>
           </select>
           <FieldErr f={f} field="to" />
         </div>
@@ -80,19 +95,20 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
           name="patient"
           lang={lang}
           kind="patients"
-          label={`${messagesDict(lang).aboutPatient} ${t.bookingForm.optional}`}
+          place="message"
+          label={`${words.aboutPatient} ${t.bookingForm.optional}`}
           hint={p.combo.pick.hint}
           pick={vm.patient}
           focus={first === 'patient'}
           error={pickError === undefined ? null : message(f, pickError, t)}
         />
-        <Box f={f} label={w.messages.label} sees={w.messages.sees} focus={first === 'text'} />
+        <Box f={f} label={w.messages.label} sees={sees} focus={first === 'text'} />
         <div className="btn-row">
           <button className="btn" type="submit" data-sending={t.sending}>
             {w.messages.send}
           </button>
           <a className="btn btn--line" href={back}>
-            {messagesDict(lang).cancel}
+            {words.cancel}
           </a>
         </div>
       </form>

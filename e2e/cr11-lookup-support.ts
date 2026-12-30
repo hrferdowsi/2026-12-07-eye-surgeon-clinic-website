@@ -116,6 +116,13 @@ export async function choose(page: Page, field: Locator, list: Locator, text: st
   throw new Error(`no option with "${text}" was reached by ArrowDown`)
 }
 
+/** (cr-11-T92, DS-145) Types a patient number in the look-up named `name` and takes its record. */
+export async function pickNumber(page: Page, name: string, number: string) {
+  await page.getByRole('combobox', { name, exact: true }).fill(number)
+  await page.getByRole('option').filter({ hasText: number, visible: true }).click()
+  await expect(page.getByRole('combobox', { name, exact: true })).toBeHidden()
+}
+
 /** The phone visit's form at one fixed time, so no test meets the choice of month or day. */
 export const visitPath = (lang: Lang, date: string, time: string) =>
   `${prefix(lang)}/staff/bookings/new/${date}/${time}/`

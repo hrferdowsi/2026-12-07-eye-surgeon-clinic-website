@@ -397,7 +397,7 @@ for (const script of [true, false]) {
       expect(actingSince(id)).toEqual(since)
 
       await tag(page).getByRole('button', { name: 'Stop acting' }).click()
-      await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+      await expect(page).toHaveURL(/\/en\/staff\/admin\/#home-h$/)
       await expect(tag(page)).toHaveCount(0)
       await context.close()
     })

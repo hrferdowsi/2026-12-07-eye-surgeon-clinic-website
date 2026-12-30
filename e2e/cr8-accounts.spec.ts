@@ -345,7 +345,10 @@ test('BA-40: a one-time password expires after 7 days; a new one ends the old pa
   const [{ id } = { id: 0 }] = sql(`SELECT ${loginId(own.number)} AS id`)
   await uiSignIn(page, own.number, own.password)
   await expect(page).toHaveURL(/\/portal\/$/)
-  const reissue = await desk.post(`/staff/logins/${String(id)}/password/`, { checked: 'yes' })
+  const reissue = await desk.post(`/staff/logins/${String(id)}/password/`, {
+    checked: 'yes',
+    form_token: crypto.randomUUID(),
+  })
   expect(reissue.status()).toBe(200)
   expect(await reissue.text()).toContain('data-otp=""')
   // The open session is signed out on its next request, and the old password is useless.
@@ -612,13 +615,25 @@ test('BA-43: an assistant issues a new one-time password only after the check ti
   expect(hashOf(p.number)).toBe(before)
 
   const staffBefore = hashOf(s.email)
-  expect((await issue(desk, staffLogin?.id, { checked: 'yes' })).status()).toBe(403)
+  expect(
+    (
+      await issue(desk, staffLogin?.id, { checked: 'yes', form_token: crypto.randomUUID() })
+    ).status(),
+  ).toBe(403)
   expect(hashOf(s.email)).toBe(staffBefore)
 
-  expect((await issue(desk, patientLogin?.id, { checked: 'yes' })).status()).toBe(200)
+  expect(
+    (
+      await issue(desk, patientLogin?.id, { checked: 'yes', form_token: crypto.randomUUID() })
+    ).status(),
+  ).toBe(200)
   expect(hashOf(p.number)).not.toBe(before)
   const boss = await admin()
-  expect((await issue(boss, staffLogin?.id, { checked: 'yes' })).status()).toBe(200)
+  expect(
+    (
+      await issue(boss, staffLogin?.id, { checked: 'yes', form_token: crypto.randomUUID() })
+    ).status(),
+  ).toBe(200)
   expect(hashOf(s.email)).not.toBe(staffBefore)
 
   const issuers = sql(

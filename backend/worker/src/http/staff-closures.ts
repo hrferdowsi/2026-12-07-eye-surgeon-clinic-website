@@ -28,6 +28,7 @@ import {
 import { audit } from '../audit.js'
 import {
   closureById,
+  closuresStartingStatement,
   deleteClosure,
   deleteOpeningStatement,
   insertRunStatement,
@@ -147,6 +148,7 @@ async function monthPage(
     doctors: activeRefs(ctx, data.calendars, lang),
     canChange: may(who === 'office' ? null : who),
     chosen: view.date,
+    today,
     days,
     months: monthChoices(lang, today, view.date),
     previous: previous >= monthOf(lang, monthsAhead(today, -MONTHS_BACK)).first ? previous : null,
@@ -465,6 +467,15 @@ async function openDays(input: StaffInput, lang: CoreLang): Promise<Response> {
     note,
   }
   const span = { from: timeOn(date, hours.from), to: timeOn(date, hours.to) }
+  const day = daySpan(date)
+  // (1.27.10, bug cr-11-sit3-functional-2) A closed office is judged first: on such a day no
+  // doctor "already works". The insert below refuses it too.
+  const { results: closedThen } = await closuresStartingStatement(ctx.db, day.from, day.to).all<{
+    doctor_id: number | null
+  }>()
+  if (closedThen.some((c) => c.doctor_id === null)) {
+    return openPage(ctx, session, lang, 409, values, [], 'office_closed')
+  }
   const errors: FieldError[] = []
   if (chosen.length !== doctors.length) errors.push({ field: 'doctors', code: 'invalid' })
   if (chosen.some((c) => c.hours.spans.some((s) => s.day === weekdayOf(date)))) {
@@ -474,7 +485,6 @@ async function openDays(input: StaffInput, lang: CoreLang): Promise<Response> {
     errors.push({ field: 'to', code: 'invalid' })
   }
   if (errors.length > 0) return openPage(ctx, session, lang, 422, values, errors)
-  const day = daySpan(date)
   const [made] = await ctx.db.batch([
     upsertOpeningsStatement(ctx.db, {
       doctors,

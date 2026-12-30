@@ -104,6 +104,18 @@ describe('DS-168, BA-145: the month', () => {
     }
   })
 
+  it('bug cr-11-T141-regression-2: in the last month a day past twelve months is no link', () => {
+    for (const lang of LANGS) {
+      const all = cells(lang, 'days-last')
+      const day = (fa: string, en: string) => cell(lang, 'days-last', lang === 'fa' ? fa : en).href
+      expect(day('یکشنبه ۲۱', 'Sunday 12')).toContain('/2027-12-12/office/')
+      expect(day('دوشنبه ۲۲', 'Monday 13')).toBeUndefined()
+      expect(all.filter((c) => c.href === undefined)).toHaveLength(lang === 'fa' ? 9 : 19)
+      // a server that does not say the date yet: every day is a link, as before
+      expect(cells(lang, 'days-last-no-today').filter((c) => c.href === undefined)).toEqual([])
+    }
+  })
+
   it('has every day of the month once, in order, under Saturday first', () => {
     expect(cells('en', 'days')).toHaveLength(31)
     expect(cells('fa', 'days')).toHaveLength(30)
@@ -149,6 +161,12 @@ describe('DS-168, BA-145: the month', () => {
       expect(posts(own)).toContain(portalPaths.staff.reopenDay(lang, 4))
       expect(own).not.toContain(portalPaths.staff.hours(lang, 1))
       expect(page(lang, 'days-own-optometrist')).toContain(portalPaths.staff.hours(lang, 3))
+      // bug cr-11-sit3-functional-3, MK-93: the doctor's own hours lead back here
+      expect(page(lang, 'days-own-optometrist')).toMatch(
+        lang === 'fa'
+          ? /id="done"[\s\S]*?>ساعت کار هفتگی ثبت شد\.</
+          : /id="done"[\s\S]*?>Your weekly hours are saved\.</,
+      )
     }
   })
 })

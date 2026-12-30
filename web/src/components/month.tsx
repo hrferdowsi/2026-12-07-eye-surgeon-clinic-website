@@ -122,6 +122,7 @@ export function MonthDays({
   chosen,
   whose,
   canChange,
+  last,
   label,
 }: {
   days: readonly WorkDayVM[]
@@ -130,6 +131,8 @@ export function MonthDays({
   /** Whose a doctor's closure is, in words. */
   whose: string
   canChange: boolean
+  /** The last day staff may reach; null when the server has not said today's date. */
+  last: TehranDate | null
   label: string
 }): ReactElement {
   const s = useStaff()
@@ -152,7 +155,7 @@ export function MonthDays({
       {days.map((d) => {
         const p = partsOf(d.date, lang)
         const isChosen = d.date === chosen
-        const links = canChange && !d.past
+        const links = canChange && !d.past && (last === null || d.date <= last)
         const line = detail(s, d, whose)
         // A closed day is opened from the buttons under the month, which act on the chosen day;
         // any other day leads to its form.

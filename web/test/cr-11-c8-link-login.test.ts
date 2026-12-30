@@ -38,7 +38,9 @@ describe.each(LANGS)('cr-11-T90, DS-145 (%s)', (lang) => {
     expect(m).toContain(`href="${portalPaths.staff.patient(lang, 12)}"`)
     expect([...m.matchAll(/<form\b/g)]).toHaveLength(1)
     expect(m).toMatch(
-      new RegExp(`<form[^>]*action="${portalPaths.staff.linkLogin(lang, 12)}"[^>]*method="post"`),
+      new RegExp(
+        `<form[^>]*action="${portalPaths.staff.linkLogin(lang, 12)}#done"[^>]*method="post"`,
+      ),
     )
     expect(m).toMatch(/name="csrf" value="[^"]+"/)
     expect(m).toContain(`<label class="label" for="lk-login">${p.combo.logins.label}</label>`)

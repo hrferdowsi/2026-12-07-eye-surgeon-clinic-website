@@ -68,17 +68,20 @@ export function StatusTag({ b }: { b: PortalBooking }): ReactElement {
   }
 }
 
-function Time({ b }: { b: PortalBooking }): ReactElement {
+/** What a button on the row is described with, beside a record: the visit's time. */
+const timeId = (pre: Drawing, b: PortalBooking): string => `${pre}-t-${String(b.id)}`
+
+function Time({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement {
   const s = useStaff()
   return (
-    <span className="v__time">
+    <span id={timeId(pre, b)} className="v__time">
       {s.time(b.startsAt)}
       {b.arrivedAt === null ? null : <small>{s.t.visit.arrivedAt(s.time(b.arrivedAt))}</small>}
     </span>
   )
 }
 
-const nameOf = (b: PortalBooking): string =>
+export const nameOf = (b: PortalBooking): string =>
   b.patient === null ? b.name : `${b.patient.first} ${b.patient.last}`
 
 const unconfirmed = (b: PortalBooking): boolean => b.visitStatus === 'booked' && !b.confirmed
@@ -92,8 +95,24 @@ function Unconfirmed(): ReactElement {
 function Marks({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement | null {
   const { t } = useStaff()
   const marks: ReactElement[] = []
+  // (cr-11-T131, BA-146) Its day was closed over it: first, for someone must phone.
+  if (b.mustChange === true && b.visitStatus !== 'cancelled')
+    marks.push(
+      <span key="m" className="tag tag--move">
+        <Icon name="warn" />
+        {t.visit.mustChange}
+      </span>,
+    )
   if (pre === 'w' && unconfirmed(b)) marks.push(<Unconfirmed key="u" />)
   if (b.patient === null && b.visitStatus !== 'cancelled') marks.push(<RecordMark key="r" b={b} />)
+  // (bug cr-11-sit2-functional-2-04, BA-93) A name the migration split. A linked visit is listed
+  // under its record's name, which has a mark of its own on the record.
+  if (b.nameCheck === true && b.patient === null && b.visitStatus !== 'cancelled')
+    marks.push(
+      <span key="n" className="tag tag--off">
+        {t.row.nameCheck}
+      </span>,
+    )
   if (b.surgeryHint === 'yes' || b.surgeryHint === 'unsure')
     marks.push(
       <span key="s" className="tag">
@@ -137,15 +156,19 @@ const MARKS = {
   archived: 'tag tag--off',
 } as const
 
-/** One record of the match: only what R70a lists, so never a phone or an email. */
+/** One record of the match: only what R70a lists, so never a phone or an email. (bug
+ *  cr-11-sit3-accessibility-2-1) A group named by its record; its button and link, whose words are
+ *  the same for every record, are described by the record and the visit's time. */
 function MatchRecord({
   b,
+  pre,
   m,
   csrf,
   tag,
   other,
 }: {
   b: PortalBooking
+  pre: Drawing
   m: MatchRowVM
   csrf: string
   tag: ReactNode
@@ -155,16 +178,18 @@ function MatchRecord({
   const { t, lang } = s
   const v = t.visit
   const p = t.patients
+  const id = `${pre}-m-${String(b.id)}-${String(m.id)}`
+  const who = `${id} ${id}-n`
   return (
-    <div className="match__rec">
+    <div className="match__rec" role="group" aria-labelledby={who}>
       <p className="match__head">
         {tag}
-        <b>
+        <b id={id}>
           <bdi className="name-wrap">
             {m.first} {m.last}
           </bdi>
         </b>
-        <span>
+        <span id={`${id}-n`}>
           {v.number} <PatientNo value={m.number} lang={lang} />
         </span>
         <Born p={m} />
@@ -187,10 +212,15 @@ function MatchRecord({
             action={portalPaths.staff.link(lang, b.id)}
             csrf={csrf}
             label={v.match.link}
+            describedBy={`${who} ${timeId(pre, b)}`}
             hidden={{ patient: String(m.id), only: 'link' }}
           />
         )}
-        <a className="btn btn--quiet btn--s" href={portalPaths.staff.patient(lang, m.id)}>
+        <a
+          className="btn btn--quiet btn--s"
+          href={portalPaths.staff.patient(lang, m.id)}
+          aria-describedby={who}
+        >
           {v.openVisitRecord}
         </a>
         {other}
@@ -202,20 +232,39 @@ function MatchRecord({
 /** (cr-11-T129, DS-161, R70a) The records an unlinked visit may belong to, at the head of the opened
  *  visit. Nothing is linked until a button is pressed, and the button only links. The button is
  *  outlined: the row's one filled button stays "Check in" (DS-67). */
-function Match({ b, csrf }: { b: PortalBooking; csrf: string }): ReactElement | null {
+function Match({
+  b,
+  csrf,
+  pre,
+}: {
+  b: PortalBooking
+  csrf: string
+  pre: Drawing
+}): ReactElement | null {
   const s = useStaff()
   const m = matchOf(s, b)
   if (m === null || b.patient !== null) return null
   const [first, ...more] = m.rows
   const other = (
-    <a className="btn btn--quiet btn--s" href={portalPaths.staff.link(s.lang, b.id)}>
+    <a
+      className="btn btn--quiet btn--s"
+      href={portalPaths.staff.link(s.lang, b.id)}
+      aria-describedby={timeId(pre, b)}
+    >
       {s.t.visit.match.other}
     </a>
   )
   if (first !== undefined && more.length === 0)
     return (
       <div className="match">
-        <MatchRecord b={b} m={first} csrf={csrf} tag={<RecordMark b={b} />} other={other} />
+        <MatchRecord
+          b={b}
+          pre={pre}
+          m={first}
+          csrf={csrf}
+          tag={<RecordMark b={b} />}
+          other={other}
+        />
       </div>
     )
   return (
@@ -224,9 +273,53 @@ function Match({ b, csrf }: { b: PortalBooking; csrf: string }): ReactElement | 
         <RecordMark b={b} />
       </p>
       {m.rows.map((r) => (
-        <MatchRecord key={r.id} b={b} m={r} csrf={csrf} tag={null} other={null} />
+        <MatchRecord key={r.id} b={b} pre={pre} m={r} csrf={csrf} tag={null} other={null} />
       ))}
       <div className="btn-row">{other}</div>
+    </div>
+  )
+}
+
+/** (cr-11-T146, R70a, BA-143, DS-161) Whose record the visit is linked to, for whoever may correct
+ *  it, until it is seen. */
+const linkedOf = (s: StaffView, b: PortalBooking) =>
+  s.acts && b.visitStatus !== 'seen' && b.visitStatus !== 'cancelled' ? b.patient : null
+
+function Linked({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement | null {
+  const s = useStaff()
+  const p = linkedOf(s, b)
+  if (p === null) return null
+  const { visit: v } = s.t
+  const id = `${pre}-l-${String(b.id)}`
+  const about = `${id} ${id}-n ${timeId(pre, b)}`
+  return (
+    <div className="match match--linked">
+      <p className="match__head">
+        <b className="noprint" id={id}>
+          <bdi className="name-wrap">
+            {p.first} {p.last}
+          </bdi>
+        </b>
+        <span id={`${id}-n`}>
+          {v.number} <PatientNo value={p.number} lang={s.lang} />
+        </span>
+      </p>
+      <div className="btn-row noprint">
+        <a
+          className="btn btn--line btn--s"
+          href={portalPaths.staff.link(s.lang, b.id)}
+          aria-describedby={about}
+        >
+          {v.wrong.another}
+        </a>
+        <a
+          className="btn btn--quiet btn--s"
+          href={portalPaths.staff.unlink(s.lang, b.id)}
+          aria-describedby={about}
+        >
+          {v.wrong.remove}
+        </a>
+      </div>
     </div>
   )
 }
@@ -297,8 +390,10 @@ function Facts({ ctx, b, cls }: { ctx: StaffCtx; b: PortalBooking; cls: string }
   const p = b.patient
   const pay = paymentOf(s, b)
   const facts: [string, ReactNode][] = []
-  if (p !== null) facts.push([v.number, <PatientNo key="n" value={p.number} lang={lang} />])
-  else if (b.patientNumberHint !== null)
+  // The number is in the block above when the link can be corrected.
+  if (p !== null && linkedOf(s, b) === null)
+    facts.push([v.number, <PatientNo key="n" value={p.number} lang={lang} />])
+  else if (p === null && b.patientNumberHint !== null)
     facts.push([v.facts.typed, `${s.digits(b.patientNumberHint)} ${v.notChecked}`])
   facts.push([
     v.facts.reason,
@@ -412,6 +507,13 @@ function Actions({
       </a>,
     )
   }
+  // (cr-11-T133, BA-158, DS-185) Another day, time or doctor: only while the server says it may.
+  if (b.canMove === true && s.acts)
+    rest.push(
+      <a key="tm" href={portalPaths.staff.time(lang, b.id)}>
+        {v.time.title}
+      </a>,
+    )
   if (s.acts && here && status !== 'seen') {
     const link = pay()
     if (link !== null) rest.push(link)
@@ -490,7 +592,7 @@ export function VisitRow(props: VisitRowProps): ReactElement {
   return (
     <li className="visit" data-row={`b${String(b.id)}`}>
       <div className={`v v--wide${tone(b)}`}>
-        <Time b={b} />
+        <Time b={b} pre="w" />
         <p className="v__name">
           {b.patient === null ? (
             <span>{name}</span>
@@ -506,7 +608,8 @@ export function VisitRow(props: VisitRowProps): ReactElement {
         <Marks b={b} pre="w" />
         <details className="more">
           <summary>{t.visit.more}</summary>
-          <Match b={b} csrf={props.csrf} />
+          <Match b={b} csrf={props.csrf} pre="w" />
+          <Linked b={b} pre="w" />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
         </details>
       </div>
@@ -515,7 +618,7 @@ export function VisitRow(props: VisitRowProps): ReactElement {
         open={b.visitStatus === 'in_exam' ? true : undefined}
       >
         <summary className="v__sum">
-          <Time b={b} />
+          <Time b={b} pre="n" />
           <span className="v__head">
             <span className="v__name">
               <span>{name}</span>
@@ -530,7 +633,8 @@ export function VisitRow(props: VisitRowProps): ReactElement {
         <div className="v__body">
           <WithAndPhone b={b} />
           <Marks b={b} pre="n" />
-          <Match b={b} csrf={props.csrf} />
+          <Match b={b} csrf={props.csrf} pre="n" />
+          <Linked b={b} pre="n" />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
           <Actions {...props} pre="n" />
         </div>
