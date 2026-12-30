@@ -170,6 +170,33 @@ for (const [lang, viewport] of [
   })
 }
 
+test('bug cr-11-sit4-functional-2-02, BA-99, R20d: with no optometrist hours the choice stays, shows the office number and the way to ask to be called, and no time (en)', async ({
+  page,
+  site,
+}) => {
+  const kept = site.sql('SELECT * FROM doctor_hours WHERE doctor_id = 3')
+  site.sql('DELETE FROM doctor_hours WHERE doctor_id = 3')
+  try {
+    const p = await patient(site)
+    await signInPage(page, p, 'en')
+    await toTimes(page, 'en', 'optometrist')
+    const main = page.getByRole('main')
+    await expect(page.getByRole('radio', { name: W.en.optometrist })).toBeVisible()
+    await expect(main.locator('input[name="slot"]')).toHaveCount(0)
+    await expect(main.locator('a[href^="tel:"]').first()).toBeVisible()
+    await expect(main.locator('a[href*="/request/"]')).toBeVisible()
+  } finally {
+    for (const row of kept) {
+      const names = Object.keys(row)
+      const values = names.map((n) => {
+        const v = row[n]
+        return typeof v === 'string' ? `'${v}'` : typeof v === 'number' ? String(v) : 'NULL'
+      })
+      site.sql(`INSERT INTO doctor_hours (${names.join(',')}) VALUES (${values.join(',')})`)
+    }
+  }
+})
+
 /** Closes a day for the office and fills another with visits entered by phone. */
 async function closeAndFill(site: Site, office: APIRequestContext) {
   const first = saturday()
