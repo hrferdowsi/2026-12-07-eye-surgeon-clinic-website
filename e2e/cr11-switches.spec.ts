@@ -1012,9 +1012,14 @@ for (const lang of LANGS) {
     await follows(page, `${PRE[lang]}/booking/`, P[lang].booking)
     await closedBooking(page, lang, false)
     await follows(page, HOME[lang], P[lang].heading)
-    await expect(
-      page.getByRole('main').getByRole('link', { name: P[lang].second, exact: true }),
-    ).toHaveCount(0)
+    // The home may still remember the test before this one: booking off, call requests on.
+    await expect(async () => {
+      await page.goto(HOME[lang])
+      await expect(
+        page.getByRole('main').getByRole('link', { name: P[lang].second, exact: true }),
+      ).toHaveCount(0, { timeout: 1_000 })
+      await expect(page.getByRole('main')).toContainText(P[lang].heading, { timeout: 1_000 })
+    }).toPass({ timeout: WITHIN, intervals: [2_000] })
     if (lang === 'fa' || lang === 'en') {
       await follows(page, `${PRE[lang]}/request/`, CALL[lang].only)
       await expect(page.getByRole('main').getByRole('button')).toHaveCount(0)
