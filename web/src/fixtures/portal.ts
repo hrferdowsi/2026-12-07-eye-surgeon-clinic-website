@@ -863,6 +863,37 @@ function patientStates(): PortalState[] {
         }),
     },
     {
+      id: 'details-erase-waiting',
+      label: 'cr-11-T55, R103, DS-111: the request to delete the information waits for the office',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          eraseWaiting: true,
+        }),
+    },
+    {
+      id: 'details-erase-declined',
+      label:
+        'cr-11-T55, R103, DS-111: the request to delete was declined, with the reason; it can be sent again',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          eraseDeclined: {
+            at: '2026-12-08T09:00:00Z',
+            reply:
+              lang === 'fa'
+                ? 'تلفنی گفتید که درخواست از شما نبوده است.'
+                : 'You told us on the phone that you had not asked for this.',
+          },
+        }),
+    },
+    {
       id: 'change',
       label: 'cr-8-T27, R82: ask to change the details, filled in from the record',
       render: (r, lang) =>

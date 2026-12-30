@@ -924,6 +924,7 @@ export function PortalDetailsPage({
           </a>
         ) : null}
       </div>
+      <Erase p={p} vm={vm} />
       <p className="small soft narrow">
         {t.numberStays}
         {vm.declined === null ? null : (
@@ -934,6 +935,57 @@ export function PortalDetailsPage({
         )}
       </p>
     </Frame>
+  )
+}
+
+/** (cr-11-T55; R103, DS-111, patient.fa.html#details) The quiet request to delete the open record's
+ *  information. The button opens its question in place, without script; the form behind it carries
+ *  the "yes" and the record it was drawn for (openapi 1.27.9). Nothing to press while the admin
+ *  acts as the patient (Q10) or while a request waits. */
+function Erase({ p, vm }: { p: Page; vm: PortalDetailsVM }): ReactElement | null {
+  const { t, v, lang } = p
+  const w = t.erase
+  const waiting = vm.eraseWaiting === true
+  const declined = waiting ? null : (vm.eraseDeclined ?? null)
+  const asks = vm.chrome.acting === null && !waiting
+  if (vm.open === null || !(asks || waiting || declined !== null)) return null
+  return (
+    <section className="erase stack-s narrow" aria-labelledby="del-h">
+      <h2 id="del-h">{w.heading}</h2>
+      {waiting ? (
+        <Notice line lang={lang} role="status">
+          {w.waiting}
+        </Notice>
+      ) : null}
+      {declined === null ? null : (
+        <p className="small soft">
+          <bdi>{w.declined(declined.reply)}</bdi> ({v.dayWithYear(tehranDate(declined.at))})
+        </p>
+      )}
+      {asks ? (
+        <details className="more">
+          <summary className="btn btn--quiet btn--s">{w.ask}</summary>
+          <form
+            className="stack-s"
+            data-account=""
+            method="post"
+            action={portalPaths.portal.erase(lang)}
+          >
+            <Csrf value={vm.chrome.csrf} />
+            <OfRecord vm={vm} />
+            <input type="hidden" name="sure" value="yes" />
+            <h3>{heading(p, vm, w.question)}</h3>
+            <p>{w.what}</p>
+            <div className="btn-row">
+              <button className="btn btn--line" type="submit" data-sending={v.t.sending}>
+                {w.send}
+              </button>
+            </div>
+          </form>
+        </details>
+      ) : null}
+      <p className="small soft">{w.phones}</p>
+    </section>
   )
 }
 // ---------- Change request (R82) and adding a person (R65) ----------
