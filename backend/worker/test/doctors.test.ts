@@ -320,6 +320,7 @@ describe('cr-8-T17b: a booking moves to another doctor at the same time (R68, BA
       from: '16:45',
       to: '17:00',
       stand: 'yes',
+      visits_shown: String(office),
     })
     expect(
       (await s.post(`/staff/bookings/${String(office)}/move/`, { doctor: String(second) }))

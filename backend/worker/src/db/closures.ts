@@ -134,14 +134,15 @@ export function closuresStartingStatement(
 }
 
 /** (cr-11-T108, Q21) A run: one closure for each day, in one statement. With `ownLogin` (a
- *  doctor), only for the calendar that login holds. (cr-11-T112, Q22) With `noVisits`, the
- *  question was not answered: nothing is written when a booked visit stands inside. */
+ *  doctor), only for the calendar that login holds. (cr-11-T112, Q22; 1.27.8) Nothing is written
+ *  when a booked visit stands inside whose id is not in `asked.shown`, the visits the reader was
+ *  shown with the question. `asked.from` and `asked.to` bound the run's visits. */
 export function insertRunStatement(
   db: D1Database,
   spans: readonly Span[],
   row: Pick<NewClosure, 'note' | 'created_by' | 'created_at'> & { doctor_id: number | null },
   ownLogin: number | null,
-  noVisits: { from: number; to: number } | null,
+  asked: { from: number; to: number; shown: readonly number[] },
 ): D1PreparedStatement {
   return db
     .prepare(
@@ -149,12 +150,13 @@ export function insertRunStatement(
        SELECT json_extract(j.value, '$.starts_at'), json_extract(j.value, '$.ends_at'),
          ?2, ?3, ?4, ?5 FROM json_each(?1) j
        WHERE (?6 IS NULL OR EXISTS (SELECT 1 FROM doctor WHERE id = ?5 AND login_id = ?6))
-         AND (?7 IS NULL OR NOT EXISTS (SELECT 1 FROM booking b
+         AND NOT EXISTS (SELECT 1 FROM booking b
            WHERE b.status = 'booked' AND b.starts_at >= ?7 AND b.starts_at < ?8
              AND (?5 IS NULL OR b.doctor_id = ?5)
+             AND b.id NOT IN (SELECT value FROM json_each(?9))
              AND EXISTS (SELECT 1 FROM json_each(?1) k
                WHERE b.starts_at < json_extract(k.value, '$.ends_at')
-                 AND b.ends_at > json_extract(k.value, '$.starts_at'))))`,
+                 AND b.ends_at > json_extract(k.value, '$.starts_at')))`,
     )
     .bind(
       JSON.stringify(spans),
@@ -163,8 +165,9 @@ export function insertRunStatement(
       row.created_at,
       row.doctor_id,
       ownLogin,
-      noVisits?.from ?? null,
-      noVisits?.to ?? null,
+      asked.from,
+      asked.to,
+      JSON.stringify(asked.shown),
     )
 }
 

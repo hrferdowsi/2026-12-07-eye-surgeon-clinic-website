@@ -2,7 +2,7 @@
 // bookings inside, reopening (R33, criterion 7; cr-11-T108), through the Worker on local D1.
 import { BODIES, NAMES, PHONES, SLOT } from '@clinic/shared/fixtures'
 import { describe, expect, it } from 'vitest'
-import { count, lastVm, post, row } from './helpers/forms.js'
+import { count, lastVm, post, row, rows } from './helpers/forms.js'
 import { bookingRow } from './helpers/rows.js'
 import { insertBooking, staffTest as staffOn, staffVm, tehran } from './helpers/staff.js'
 import { useLocalD1 } from './helpers/worker.js'
@@ -70,6 +70,7 @@ describe('closures (R33, criterion 7)', () => {
       to: '17:00',
       // (cr-11-T112, Q22) A booked visit stands inside: the question must be answered.
       stand: 'yes',
+      visits_shown: String(inside),
     })
     expect(res.statusCode).toBe(303)
     expect(await row(s.db, "SELECT count(*) AS n FROM booking WHERE status = 'booked'")).toEqual({
@@ -126,5 +127,61 @@ describe('closures (R33, criterion 7)', () => {
     expect((await s.post('/staff/closures/', { date: '2026-12-12', span: 'day' })).statusCode).toBe(
       303,
     )
+  })
+
+  it('Q22 (1.27.8): a visit booked between the page and the button closes nothing and is shown', async () => {
+    const s = await staffTest()
+    const page = `/staff/closures/${MONDAY}/office/close/`
+    expect((await s.get(page)).statusCode).toBe(200)
+    expect(staffVm(s.calls, 'staff.closeDay')).toMatchObject({ today: '2026-12-12', visits: [] })
+
+    const late = await insertBooking(s.db, bookingRow(SLOT_START))
+    for (const stand of ['yes', 'no']) {
+      const res = await s.post('/staff/closures/', {
+        date: MONDAY,
+        span: 'day',
+        note: 'Sample',
+        stand,
+        visits_shown: '',
+      })
+      expect(res.statusCode, stand).toBe(422)
+      expect(staffVm(s.calls, 'staff.closeDay')).toMatchObject({
+        visits: [{ id: late }],
+        form: {
+          values: { date: MONDAY, note: 'Sample', stand: '' },
+          errors: [{ field: 'stand', code: 'choose' }],
+        },
+      })
+    }
+    expect(await rows(s.db, 'SELECT id FROM closure')).toEqual([])
+    expect(await rows(s.db, "SELECT id FROM audit WHERE action = 'closure_create'")).toEqual([])
+    expect(await row(s.db, 'SELECT closure_id FROM booking')).toEqual({ closure_id: null })
+  })
+
+  it('Q22 (1.27.8): every visit inside must be among those shown; a gone or garbled id does no harm', async () => {
+    const s = await staffTest()
+    const first = await insertBooking(s.db, bookingRow(SLOT_START))
+    const second = await insertBooking(s.db, bookingRow(tehran(`${MONDAY}T18:00`)))
+    const close = (shown?: string) =>
+      s.post('/staff/closures/', {
+        date: MONDAY,
+        span: 'day',
+        stand: 'no',
+        ...(shown === undefined ? {} : { visits_shown: shown }),
+      })
+    // Absent: read as none shown.
+    for (const shown of [undefined, String(first), `${String(first)}x,${String(second)}`]) {
+      expect((await close(shown)).statusCode, String(shown)).toBe(422)
+    }
+    expect(await rows(s.db, 'SELECT id FROM closure')).toEqual([])
+    // One more id than stands inside: a visit that went away meanwhile.
+    expect((await close(`${String(first)},${String(second)},999999`)).statusCode).toBe(303)
+    expect(await rows(s.db, 'SELECT id FROM booking WHERE closure_id IS NOT NULL')).toHaveLength(2)
+  })
+
+  it('1.27.8: the form to open a day starts its list of days at today', async () => {
+    const s = await staffTest()
+    expect((await s.get(`/staff/closures/2026-12-18/office/open/`)).statusCode).toBe(200)
+    expect(staffVm(s.calls, 'staff.openDay').today).toBe('2026-12-12')
   })
 })

@@ -52,7 +52,14 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
     const s = await portalAs(d1(), 'assistant')
     const id = await visit(s, `${MON}T16:00`)
     expect(
-      (await s.post('/staff/closures/', { date: MON, span: 'day', stand: 'no' })).statusCode,
+      (
+        await s.post('/staff/closures/', {
+          date: MON,
+          span: 'day',
+          stand: 'no',
+          visits_shown: String(id),
+        })
+      ).statusCode,
     ).toBe(303)
     expect((await stored(s, id))?.closure_id).not.toBeNull()
     const before = await rows(s.db, 'SELECT reference, view_key FROM booking')
