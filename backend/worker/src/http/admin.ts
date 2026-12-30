@@ -18,7 +18,7 @@ import {
   type StaffRef,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
-import { isRemovedLogin } from '../db/erase.js'
+import { isRemovedLogin } from '../db/staff.js'
 import {
   activeLoginsPerRole,
   calendarStatement,

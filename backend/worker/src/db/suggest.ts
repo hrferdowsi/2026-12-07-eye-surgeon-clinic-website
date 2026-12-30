@@ -11,7 +11,7 @@ import {
   type SuggestPlace,
 } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
-import { removedLogin } from './erase.js'
+import { removedLogin } from './staff.js'
 
 export interface SuggestRow {
   id: number

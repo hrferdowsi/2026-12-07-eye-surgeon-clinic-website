@@ -23,17 +23,20 @@ export interface LoginRow {
   paused_until: number | null
 }
 
-/** (contract 1.27.11, Q11 d; bug cr-11-sit4-pen-01) SQL on a `login` row: it is not removed. A
- *  removed login keeps its row, under a sign-in that begins `erased-` (db/erase.ts). */
-export const KEPT = "sign_in NOT LIKE 'erased-%'"
+/** Contract Q11 (e) (bug cr-11-sit4-functional-06): a login a deletion removed. Its row stays
+ *  for the messages that point to it (db/erase.ts empties it), and it is in no list, count,
+ *  look-up or export and has no address. As SQL on `login` (the table or its alias), and on a row
+ *  read. A staff login is never one: its sign-in is an email, which may begin with any word. */
+export const removedLogin = (login: string): string =>
+  `(${login}.role = 'patient' AND ${login}.sign_in GLOB 'erased-*')`
+export const isRemovedLogin = (login: { role: string; sign_in: string }): boolean =>
+  login.role === 'patient' && login.sign_in.startsWith('erased-')
 
-/** SQL: true while the login `id` (a column, a parameter or a subquery from this code, never a
- *  value) is not removed. Every write that names a login carries it in its own statement. */
+/** (contract 1.27.11, Q11 d; bug cr-11-sit4-pen-01) SQL: true while the login `id` (a column, a
+ *  parameter or a subquery from this code, never a value) is not removed. Every write that names
+ *  a login carries it in its own statement. */
 export const loginKept = (id: string): string =>
-  `EXISTS (SELECT 1 FROM login kl WHERE kl.id = ${id} AND kl.${KEPT})`
-
-/** A login that was removed: every address that names it is 404 (Q11 e). */
-export const isRemovedLogin = (l: { sign_in: string }): boolean => l.sign_in.startsWith('erased-')
+  `EXISTS (SELECT 1 FROM login kl WHERE kl.id = ${id} AND NOT ${removedLogin('kl')})`
 
 const LOGIN_COLUMNS = `id, sign_in, email, role, name_fa, name_en, password_hash, must_change,
   otp_expires_at, status, paused_until`
@@ -199,7 +202,7 @@ export function setPasswordStatement(
   return db
     .prepare(
       `UPDATE login SET password_hash = ?2, must_change = 0, otp_expires_at = NULL,
-       paused_until = NULL WHERE id = ?1 AND ${KEPT}`,
+       paused_until = NULL WHERE id = ?1 AND NOT ${removedLogin('login')}`,
     )
     .bind(loginId, hash)
 }
@@ -218,7 +221,7 @@ export function oneTimePasswordStatements(
     db
       .prepare(
         `UPDATE login SET password_hash = ?2, must_change = 1, otp_expires_at = ?3,
-         paused_until = NULL WHERE id = ?1 AND ${KEPT}`,
+         paused_until = NULL WHERE id = ?1 AND NOT ${removedLogin('login')}`,
       )
       .bind(loginId, hash, expires),
     ...endSessionsStatements(db, at, 'account_id = ?1', loginId),

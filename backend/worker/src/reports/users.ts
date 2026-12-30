@@ -29,7 +29,7 @@ import {
 } from '@clinic/shared/core'
 import { PAUSE_SECONDS } from '../auth/sign-in.js'
 import type { D1Database } from '../bindings.js'
-import { removedLogin } from '../db/erase.js'
+import { removedLogin } from '../db/staff.js'
 import { all, displayName, first, LOCK_PREFIX, selfNameSql } from '../db/index.js'
 import { dateRange, type DateRange } from './filter.js'
 

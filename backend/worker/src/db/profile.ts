@@ -9,9 +9,8 @@ import {
 } from '@clinic/shared/core'
 import type { ActRoleFilter, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
-import { removedLogin } from './erase.js'
 import { all } from './run.js'
-import { selfNameSql, type ActableLoginRow } from './staff.js'
+import { removedLogin, selfNameSql, type ActableLoginRow } from './staff.js'
 
 const LIVE = 'p.deleted_at IS NULL AND p.merged_into IS NULL'
 const SELF = `LEFT JOIN login_patient me ON me.login_id = l.id AND me.relationship = 'self'
