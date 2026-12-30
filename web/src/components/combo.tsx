@@ -374,6 +374,8 @@ export function PickField<T extends Person>({
   error,
   focus = false,
   backTo,
+  own,
+  children,
 }: {
   id: string
   /** F: `patient`, `login`, `keep` or `other`. */
@@ -391,6 +393,11 @@ export function PickField<T extends Person>({
    *  itself does not say what was pressed, so each button names its place in the address, which
    *  also works without script. */
   backTo?: { action: string; field: string; without: string }
+  /** (cr-11-T146) On a page that is itself the search and does something with the person: the text
+   *  field's own name, and what stands under the person chosen. The page draws what a search found,
+   *  and only the script chooses in the field. */
+  own?: { field: string; act: ReactNode }
+  children?: ReactNode
 }): ReactElement {
   const t = portalDict(lang)
   const w = t.combo
@@ -408,7 +415,7 @@ export function PickField<T extends Person>({
       <div className="field" data-field="" hidden={chosen !== null}>
         <Field
           id={id}
-          name={`${name}_q`}
+          name={own?.field ?? `${name}_q`}
           lang={lang}
           kind={kind}
           label={label}
@@ -416,8 +423,9 @@ export function PickField<T extends Person>({
           value={chosen === null ? pick.q : ''}
           error={error ?? null}
           focus={focus}
-          find={name}
+          {...(own === undefined ? { find: name } : {})}
         >
+          {children}
           {backTo === undefined ? null : (
             <button
               hidden
@@ -471,17 +479,18 @@ export function PickField<T extends Person>({
           />
           <button
             className="btn btn--quiet btn--s"
-            type="submit"
-            name="clear"
-            value={name}
+            type={own === undefined ? 'submit' : 'button'}
+            name={own === undefined ? 'clear' : undefined}
+            value={own === undefined ? name : undefined}
             formAction={to('field')}
-            formNoValidate
+            formNoValidate={own === undefined}
             aria-label={w.changeName}
-            data-do={backTo === undefined ? 'continue' : undefined}
+            data-do={own === undefined && backTo === undefined ? 'continue' : undefined}
           >
             {w.change}
           </button>
         </div>
+        {own?.act}
       </div>
     </div>
   )

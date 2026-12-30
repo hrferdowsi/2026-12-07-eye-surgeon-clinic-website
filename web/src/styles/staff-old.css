@@ -1,0 +1,10 @@
+/* (cr-11-T146) What only the cr-7 frame has: the portal's pages are at their budget (standards 13h)
+   and never have these rules. */
+.staff-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.staff-who form {
+  display: contents;
+}

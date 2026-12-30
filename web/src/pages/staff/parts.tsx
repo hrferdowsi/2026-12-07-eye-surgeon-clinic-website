@@ -15,6 +15,7 @@ import {
   type FormValues,
   type Instant,
   type PatientRowVM,
+  type PersonRef,
   type Phone,
   type Reason,
   type RequestRowVM,
@@ -26,7 +27,7 @@ import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
 import { Notice as MessageBox, type NoticeProps } from '../../components/notice.js'
-import { Code, Count, PortalFrame } from '../../components/portal-chrome.js'
+import { Code, Count, PatientNo, PortalFrame } from '../../components/portal-chrome.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { telHref } from '../../format.js'
 import { timeLabel } from '../../format-time.js'
@@ -71,6 +72,33 @@ export function Tel({ phone }: { phone: Phone }): ReactElement | null {
         {s.phone(phone)}
       </bdi>
     </a>
+  )
+}
+
+/** (cr-11-T146) A sentence that names a record: {name} and {number} are parts of their own, so a
+ *  Latin name in a Persian sentence does not turn the number round. */
+export function Filled({
+  text,
+  person: p,
+}: {
+  text: string
+  person: Pick<PersonRef, 'first' | 'last' | 'number'>
+}): ReactElement {
+  const { lang } = useStaff()
+  return (
+    <>
+      {text.split(/(\{name\}|\{number\})/).map((part, i) =>
+        part === '{name}' ? (
+          <bdi key={i} className="name-wrap">
+            {p.first} {p.last}
+          </bdi>
+        ) : part === '{number}' ? (
+          <PatientNo key={i} value={p.number} lang={lang} />
+        ) : (
+          part
+        ),
+      )}
+    </>
   )
 }
 
@@ -317,10 +345,13 @@ function Templates(): ReactElement {
 export function StaffFrame({
   chrome,
   tab,
+  ownNotice = false,
   children,
 }: {
   chrome: AnyStaffChrome
   tab: StaffTab
+  /** (cr-11-T146) The page says the one-shot notice itself, with the names it speaks of. */
+  ownNotice?: boolean
   children: ReactNode
 }): ReactElement {
   const s = useStaff()
@@ -340,7 +371,7 @@ export function StaffFrame({
     return (
       <PortalFrame
         ctx={{ config: s.config, lang: s.lang }}
-        chrome={s.portal}
+        chrome={ownNotice ? { ...s.portal, notice: null } : s.portal}
         section={tab === null ? null : SECTION[tab]}
         subnav={<SubTabs tab={tab} />}
         staffMain

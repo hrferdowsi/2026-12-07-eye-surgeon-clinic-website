@@ -3039,6 +3039,16 @@ function visitStates(
     form: { token: '', values: {}, errors: [], problem: null },
     ...extra,
   })
+  const arrived = rows[2]?.kind === 'booking' ? (rows[2].booking as typeof unlinked) : unlinked
+  const wrong: Partial<StaffLinkVM> = {
+    booking: arrived,
+    current: { ...adult, tel: '+989120000015', matched: [], email: 'maryam.record@example.com' },
+    likely: [
+      { ...loose, matched: ['tel'], email: 'loose@example.com', kind: 'possible', same: ['phone'] },
+    ],
+    arrives: false,
+  }
+  const ref = (x: PatientRowVM) => ({ id: x.id, number: x.number, first: x.first, last: x.last })
   const p = who === 'assistant' ? 'portal-staff' : 'portal-doctor'
   const states: PortalStaffState[] = [
     {
@@ -3086,6 +3096,19 @@ function visitStates(
             { kind: 'free', slot: `${DAY}T16:40`, startsAt: at(DAY, '16:40'), bookable: true },
           ],
           counts: { booked: 2, free: 1, unconfirmed: 0 },
+        }),
+    },
+    {
+      id: `${p}-visits-must-change`,
+      label: 'cr-11-T131, BA-146: a linked and an unlinked visit on a day closed over them',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          rows: [
+            row('16:00', 'booked', { patient: adult, mustChange: true }),
+            row('16:15', 'booked', { patient: null, name: 'سارا نادری', mustChange: true }),
+            row('16:30', 'cancelled', { patient: null, name: 'علی موسوی', mustChange: true }),
+          ],
         }),
     },
     {
@@ -3243,6 +3266,69 @@ function visitStates(
         r.staffPortal.link(
           link({ form: { token: '', values: {}, errors: [], problem: 'already_linked' } }),
         ),
+    },
+    // (cr-11-T146) a visit linked to the wrong record
+    {
+      id: 'link-again',
+      label: 'cr-11-T146, BA-143: link to another record; the record linked now has no button',
+      render: (r) => r.staffPortal.link(link(wrong)),
+    },
+    {
+      id: 'link-again-results',
+      label: 'cr-11-T146, BA-143: link to another record, after a plain search',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            ...wrong,
+            likely: [],
+            results: [{ ...loose, matched: [], email: '' }],
+            form: { token: '', values: { q: 'نمونه' }, errors: [], problem: null },
+          }),
+        ),
+    },
+    {
+      id: 'link-again-seen',
+      label: 'cr-11-T146 (409): the visit was seen meanwhile, its link stays',
+      render: (r) =>
+        r.staffPortal.link(
+          link({ ...wrong, form: { token: '', values: {}, errors: [], problem: 'seen' } }),
+        ),
+    },
+    {
+      id: 'unlink',
+      label: 'cr-11-T146, DS-161: the question before a link is removed, the patient here',
+      render: (r) => r.staff.unlink({ chrome, booking: arrived, patient: ref(adult) }),
+    },
+    {
+      id: 'unlink-booked',
+      label: 'cr-11-T146: the same question for a visit that is only booked',
+      render: (r) =>
+        r.staff.unlink({
+          chrome,
+          booking: { ...arrived, visitStatus: 'booked', arrivedAt: null },
+          patient: ref(adult),
+        }),
+    },
+    {
+      id: `${p}-visits-relinked`,
+      label: 'cr-11-T146, BA-143: the link changed, and the earlier record has the same email',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          chrome: { ...chrome, notice: 'visit_relinked' },
+          about: arrived.id,
+          checkEmail: ref(loose),
+        }),
+    },
+    {
+      id: `${p}-visits-unlinked`,
+      label: 'cr-11-T146, BA-143: the link removed, and that record has the same email',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          chrome: { ...chrome, notice: 'visit_unlinked' },
+          checkEmail: ref(adult),
+        }),
     },
     // (cr-11-T145) the doctors' table and a doctor's weekly hours
     ...hoursStates(lang, dr1, opt),

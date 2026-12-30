@@ -18,6 +18,7 @@ import {
   BookingMain,
   Csrf,
   FieldErr,
+  Filled,
   Notice,
   StaffFrame,
   Summary,
@@ -337,8 +338,34 @@ function VisitsPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactElement {
   const notice = s.portal?.notice ?? null
   const landed =
     problem === null && (notice === 'booked' || notice === 'checked_in' || notice === 'linked')
+  // (cr-11-T146, BA-143) A changed link names the record; both answers may name the earlier one.
+  const about = vm.about ?? null
+  const relinked =
+    notice === 'visit_relinked'
+      ? (vm.rows
+          .map((r) => (r.kind === 'booking' && isPortalBooking(r.booking) ? r.booking : null))
+          .find((b) => b?.id === about)?.patient ?? null)
+      : null
+  const check = vm.checkEmail ?? null
   return (
-    <StaffFrame chrome={vm.chrome} tab="day">
+    <StaffFrame chrome={vm.chrome} tab="day" ownNotice={relinked !== null}>
+      {relinked === null ? null : (
+        <Notice line kind="success" role="status" id="done" target>
+          <Filled text={v.wrong.changed} person={relinked} />
+        </Notice>
+      )}
+      {check === null ? null : (
+        <Notice kind="warning" role="status">
+          <p>
+            <Filled text={v.wrong.sameEmail} person={check} />
+          </p>
+          <p>
+            <a href={portalPaths.staff.section(s.lang, check.id, 'details')}>
+              {v.wrong.checkEmail}
+            </a>
+          </p>
+        </Notice>
+      )}
       {problem === null ? null : (
         <Notice kind="error" role="alert" focus>
           <p>{v.problems[problem]}</p>

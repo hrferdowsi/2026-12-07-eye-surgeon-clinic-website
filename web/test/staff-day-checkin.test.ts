@@ -320,7 +320,7 @@ describe('cr-8-T19, DS-68: which record is this booking?', () => {
       expect(form).toMatch(/<input class="input" id="ci-q"[^>]*name="q" value="سارا نادری"/)
       expect(form).toMatch(/data-combo="[^"]*\/staff\/suggest\/patients\/" data-place="check_in"/)
       expect(form).toMatch(/data-picked="" hidden=""/)
-      expect(form).toMatch(/<input type="hidden" disabled="" name="patient"\/>/)
+      expect(form).toMatch(/<input type="hidden" disabled="" name="patient"[^>]*\/>/)
       // Enter without script runs the search: its button is the form's first submit button.
       expect(/<button[^>]*type="submit"[^>]*>/.exec(form)?.[0]).toContain('data-find=""')
       expect(form).toMatch(

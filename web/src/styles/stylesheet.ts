@@ -20,7 +20,7 @@ const PORTAL: readonly string[] = [
 
 const PARTS: Record<StyleKind, readonly string[]> = {
   public: ['base.css', 'public.css', 'parts.css', 'motion.css', 'tail.css', 'print.css'],
-  staff: ['base.css', 'parts.css', 'staff.css', 'staff-motion.css'],
+  staff: ['base.css', 'parts.css', 'staff.css', 'staff-old.css', 'staff-motion.css'],
   // (cr-8) The staff parts and the design's (cr-8) block: one system (design-spec "Change request cr-8").
   portal: PORTAL,
   // (cr-11-T128, T145) The list of online services with its question, and the weekly hours' form: the

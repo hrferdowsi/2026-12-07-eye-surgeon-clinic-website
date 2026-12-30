@@ -92,6 +92,14 @@ function Unconfirmed(): ReactElement {
 function Marks({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement | null {
   const { t } = useStaff()
   const marks: ReactElement[] = []
+  // (cr-11-T131, BA-146) Its day was closed over it: first, for someone must phone.
+  if (b.mustChange === true && b.visitStatus !== 'cancelled')
+    marks.push(
+      <span key="m" className="tag tag--move">
+        <Icon name="warn" />
+        {t.visit.mustChange}
+      </span>,
+    )
   if (pre === 'w' && unconfirmed(b)) marks.push(<Unconfirmed key="u" />)
   if (b.patient === null && b.visitStatus !== 'cancelled') marks.push(<RecordMark key="r" b={b} />)
   // (bug cr-11-sit2-functional-2-04, BA-93) A name the migration split. A linked visit is listed
@@ -239,6 +247,40 @@ function Match({ b, csrf }: { b: PortalBooking; csrf: string }): ReactElement | 
   )
 }
 
+/** (cr-11-T146, R70a, BA-143, DS-161) Whose record the visit is linked to, for whoever may correct
+ *  it, until it is seen. */
+const linkedOf = (s: StaffView, b: PortalBooking) =>
+  s.acts && b.visitStatus !== 'seen' && b.visitStatus !== 'cancelled' ? b.patient : null
+
+function Linked({ b }: { b: PortalBooking }): ReactElement | null {
+  const s = useStaff()
+  const p = linkedOf(s, b)
+  if (p === null) return null
+  const { visit: v } = s.t
+  return (
+    <div className="match match--linked">
+      <p className="match__head">
+        <b className="noprint">
+          <bdi className="name-wrap">
+            {p.first} {p.last}
+          </bdi>
+        </b>
+        <span>
+          {v.number} <PatientNo value={p.number} lang={s.lang} />
+        </span>
+      </p>
+      <div className="btn-row noprint">
+        <a className="btn btn--line btn--s" href={portalPaths.staff.link(s.lang, b.id)}>
+          {v.wrong.another}
+        </a>
+        <a className="btn btn--quiet btn--s" href={portalPaths.staff.unlink(s.lang, b.id)}>
+          {v.wrong.remove}
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function WithAndPhone({ b }: { b: PortalBooking }): ReactElement {
   return (
     <>
@@ -305,8 +347,10 @@ function Facts({ ctx, b, cls }: { ctx: StaffCtx; b: PortalBooking; cls: string }
   const p = b.patient
   const pay = paymentOf(s, b)
   const facts: [string, ReactNode][] = []
-  if (p !== null) facts.push([v.number, <PatientNo key="n" value={p.number} lang={lang} />])
-  else if (b.patientNumberHint !== null)
+  // The number is in the block above when the link can be corrected.
+  if (p !== null && linkedOf(s, b) === null)
+    facts.push([v.number, <PatientNo key="n" value={p.number} lang={lang} />])
+  else if (p === null && b.patientNumberHint !== null)
     facts.push([v.facts.typed, `${s.digits(b.patientNumberHint)} ${v.notChecked}`])
   facts.push([
     v.facts.reason,
@@ -515,6 +559,7 @@ export function VisitRow(props: VisitRowProps): ReactElement {
         <details className="more">
           <summary>{t.visit.more}</summary>
           <Match b={b} csrf={props.csrf} />
+          <Linked b={b} />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
         </details>
       </div>
@@ -539,6 +584,7 @@ export function VisitRow(props: VisitRowProps): ReactElement {
           <WithAndPhone b={b} />
           <Marks b={b} pre="n" />
           <Match b={b} csrf={props.csrf} />
+          <Linked b={b} />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
           <Actions {...props} pre="n" />
         </div>

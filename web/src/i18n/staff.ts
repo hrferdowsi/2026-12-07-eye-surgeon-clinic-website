@@ -191,6 +191,23 @@ export interface StaffDict {
       link: string
       other: string
     }
+    /** (cr-11-T146, BA-143; messages.md "Correcting a wrong link") {name} and {number} are the
+     *  record's, and are put in by `Filled`. */
+    wrong: {
+      another: string
+      remove: string
+      question: string
+      stays: string
+      again: string
+      cancel: string
+      visit: string
+      changed: string
+      sameEmail: string
+      checkEmail: string
+      now: string
+    }
+    /** (cr-11-T131, BA-146, MK-93) */
+    mustChange: string
     // the link page (DS-68)
     linkBack: string
     linkHeading: string
@@ -803,6 +820,22 @@ export const staffFa: StaffDict = {
       link: 'وصل کردن به این پرونده',
       other: 'یافتن یا ساختن پروندهٔ دیگر',
     },
+    wrong: {
+      another: 'وصل کردن به پروندهٔ دیگر',
+      remove: 'برداشتن اتصال',
+      question: 'اتصال این نوبت به پروندهٔ {name}، {number}، برداشته شود؟',
+      stays: 'نوبت لغو نمی‌شود، ولی دیگر در صفحهٔ این بیمار دیده نمی‌شود.',
+      again:
+        'وضعیت این نوبت به «ثبت شده» برمی‌گردد. پس از وصل کردن به پروندهٔ درست، بیمار را دوباره پذیرش کنید.',
+      cancel: 'انصراف',
+      visit: 'نوبت',
+      changed: 'این نوبت به پروندهٔ {name}، {number}، وصل شد.',
+      sameEmail:
+        'ایمیل پروندهٔ {name}، {number}، همان ایمیل این نوبت است. شاید ایمیل بیمار دیگری باشد؛ آن را بررسی کنید.',
+      checkEmail: 'بررسی ایمیل پرونده',
+      now: 'اکنون به این پرونده وصل است',
+    },
+    mustChange: 'زمان باید تغییر کند: به بیمار تلفن بزنید',
     linkBack: 'نوبت‌های امروز',
     linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
     likely: 'پرونده‌های مشابه',
@@ -1532,6 +1565,22 @@ export const staffEn: StaffDict = {
       link: 'Link to this record',
       other: 'Find another or create one',
     },
+    wrong: {
+      another: 'Link to another record',
+      remove: 'Remove the link',
+      question: 'Remove the link between this visit and the record of {name}, {number}?',
+      stays: 'The visit is not cancelled, but it no longer shows on this patient’s page.',
+      again:
+        'This visit goes back to “Booked”. After linking it to the right record, check the patient in again.',
+      cancel: 'Cancel',
+      visit: 'Visit',
+      changed: 'This visit is now linked to the record of {name}, {number}.',
+      sameEmail:
+        'The record of {name}, {number}, has the same email as this visit. It may be another patient’s email: check it.',
+      checkEmail: 'Check the email on the record',
+      now: 'Linked to this record now',
+    },
+    mustChange: 'Time must change: phone the patient',
     linkBack: 'Today’s visits',
     // (proposal)
     linkHeading: 'Which patient’s record does this booking belong to?',

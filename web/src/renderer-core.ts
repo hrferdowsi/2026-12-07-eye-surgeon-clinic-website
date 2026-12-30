@@ -104,6 +104,7 @@ import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
 import { StaffLinkLoginPage } from './pages/staff/link-login.js'
 import { StaffLinkPage } from './pages/staff/link.js'
+import { StaffUnlinkPage } from './pages/staff/unlink.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { StaffHoursPage } from './pages/staff/hours.js'
 import { withSwitches } from './components/service.js'
@@ -711,7 +712,13 @@ export function createRendererFrom({
           () => daysDict(vm.chrome.lang).open,
           () => createElement(StaffOpenDayPage, { vm }),
         ),
-      unlink: later('unlink'),
+      // (cr-11-T146) the question before a wrong link is removed
+      unlink: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.visit.wrong.remove,
+          () => createElement(StaffUnlinkPage, { vm }),
+        ),
       move: later('move'),
       hours: (vm) =>
         staffDoc(
