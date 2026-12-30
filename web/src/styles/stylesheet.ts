@@ -4,7 +4,15 @@ import { readFileSync } from 'node:fs'
 import { fontFaces } from './fonts.js'
 import { pruneStylesheet } from './prune.js'
 
-export type StyleKind = 'public' | 'staff' | 'portal' | 'switches' | 'hours' | 'book'
+export type StyleKind =
+  | 'public'
+  | 'staff'
+  | 'portal'
+  | 'switches'
+  | 'hours'
+  | 'book'
+  | 'erase'
+  | 'record'
 
 const PORTAL: readonly string[] = [
   'base.css',
@@ -37,6 +45,10 @@ const PARTS: Record<StyleKind, readonly string[]> = {
   hours: [...PORTAL, 'portal-hours.css'],
   // (cr-11-T56) The patient page's booking: whom to see and the weeks, as on the public page.
   book: [...PORTAL, 'slots.css', 'portal-book.css'],
+  // (cr-11-T55) the two lists of the page that deletes a patient's information
+  erase: [...PORTAL, 'portal-erase.css'],
+  // (cr-11-T55) A patient's record, the fullest page, has neither a conversation nor a calendar.
+  record: PORTAL.filter((x) => x !== 'portal-messages.css' && x !== 'portal-days.css'),
 }
 
 const dir = new URL('../../src/styles/', import.meta.url)

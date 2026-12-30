@@ -94,8 +94,10 @@ import {
   StaffAdminRequestsPage,
   StaffChangeRequestsPage,
 } from './pages/admin/admin-2.js'
+import { AdminErasePage, AdminSealedPage, AdminSealedRecordPage } from './pages/admin/erase.js'
 import { adminDict } from './i18n/admin.js'
 import { admin2Dict } from './i18n/admin-2.js'
+import { eraseDict } from './i18n/admin-erase.js'
 import { StaffVersionsPage } from './pages/staff/versions.js'
 import { notesDict } from './i18n/notes.js'
 import { CR11_PLACES, PlaceholderPage, type Cr11Page } from './pages/portal/placeholder.js'
@@ -493,6 +495,7 @@ export function createRendererFrom({
           (d) => d.rec.title,
           (ctx) => createElement(StaffRecordPage, { vm, ctx }),
           vm.body.section === 'details' && vm.body.canEdit ? ['fields'] : [],
+          data.css.record,
         ),
       // (cr-8-T35) every earlier version of a note or message
       versions: (vm) =>
@@ -552,9 +555,27 @@ export function createRendererFrom({
           () => homeDict(vm.chrome.lang).acting.title,
           () => createElement(AdminProfilePage, { vm }),
         ),
-      erase: later('erase'),
-      sealed: later('sealed'),
-      sealedRecord: later('sealedRecord'),
+      // (cr-11-T55) deleting a patient's information, and the locked records; no tab names a patient
+      erase: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).title,
+          () => createElement(AdminErasePage, { vm }),
+          [],
+          data.css.erase,
+        ),
+      sealed: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).sealed.title,
+          () => createElement(AdminSealedPage, { vm }),
+        ),
+      sealedRecord: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => eraseDict(vm.chrome.lang).sealed.heading,
+          () => createElement(AdminSealedRecordPage, { vm }),
+        ),
       // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
       home: (vm) =>
         staffDoc(

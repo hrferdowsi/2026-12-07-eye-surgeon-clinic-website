@@ -282,10 +282,6 @@
 .tbl caption .small {
   font-weight: 400;
 }
-/* A staff page's heading has the size of the portal's other pages; a more exact rule keeps its own. */
-:where(.staff-main) h1 {
-  font-size: 1.5rem;
-}
 .staff-main > .errsum + .filters {
   margin-block-start: 24px;
 }
@@ -305,18 +301,4 @@
 /* The example address in a refusal breaks rather than push the page at 320 px and 200% text. */
 .newstaff :is(.errsum a, .error) {
   overflow-wrap: anywhere;
-}
-/* The role stands beside the look-up's field, its label on the line of the hint. */
-.combo__row > .field {
-  flex: 1 1 8rem;
-  min-width: 0;
-}
-.combo__row:has(> .field) {
-  align-items: flex-end;
-}
-@media (min-width: 40rem) {
-  .combo__row > .field {
-    flex: 0 1 12rem;
-    margin-block-start: -2.25rem;
-  }
 }

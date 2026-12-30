@@ -19,7 +19,8 @@ export interface RenderData {
   /** (cr-8-T6) `portal`: the portal pages' stylesheet. Absent in a file written before cr-8 (and
    *  in the backend's test fixture): the renderer then uses the staff one. (cr-11-T128) `switches`:
    *  the portal's with the rules of the list of online services, for its two pages; `hours`: the
-   *  same for the weekly hours' form, `book`: for the patient page's booking. */
+   *  same for the weekly hours' form, `book`: for the patient page's booking, `erase` and `record`:
+   *  for the deletion page and a patient's record. */
   css: {
     public: string
     staff: string
@@ -27,6 +28,8 @@ export interface RenderData {
     switches?: string
     hours?: string
     book?: string
+    erase?: string
+    record?: string
   }
   areas: Record<Lang, AreaSummary[]>
   images: Record<string, ImageSet>

@@ -308,7 +308,7 @@ function RequestHead({ r, w }: { r: AdminRequestVM; w: Admin2Dict }): ReactEleme
         >
           {adminDict(s.lang).requestStatus[r.status]}
         </span>
-        <b>{w.requests.kinds[r.kind]}</b>
+        <b>{kindOf(w, r)}</b>
         <span>{s.when(r.at)}</span>
       </p>
       <p className="small">
@@ -354,6 +354,11 @@ function RequestHead({ r, w }: { r: AdminRequestVM; w: Admin2Dict }): ReactEleme
     </>
   )
 }
+
+/** (R103) A request to delete the patient's information, whoever asked: only that page answers it. */
+const isErase = (r: AdminRequestVM) => r.kind === 'delete' && r.erase === true
+const kindOf = (w: Admin2Dict, r: AdminRequestVM) =>
+  isErase(r) ? w.requests.erase : w.requests.kinds[r.kind]
 
 /** The admin's decision on an open request: reply (needed to decline), done, not done. */
 function Decide({
@@ -406,7 +411,12 @@ function Decide({
             {w.requests.toMerge}
           </a>
         ) : null}
-        {(r.kind === 'archive' || r.kind === 'delete') && r.patient !== null ? (
+        {isErase(r) && r.patient !== null ? (
+          <a className="btn btn--s" href={portalPaths.admin.erase(s.lang, r.patient.id)}>
+            {w.requests.toErase}
+          </a>
+        ) : null}
+        {(r.kind === 'archive' || (r.kind === 'delete' && !isErase(r))) && r.patient !== null ? (
           <a
             className="btn btn--s"
             href={`${portalPaths.staff.section(s.lang, r.patient.id, 'details')}#ad-h`}
@@ -414,15 +424,18 @@ function Decide({
             {w.requests.toRecord}
           </a>
         ) : null}
-        <button
-          className="btn btn--line btn--s"
-          type="submit"
-          name="decision"
-          value="done"
-          data-sending={s.t.sending}
-        >
-          {w.requests.done}
-        </button>
+        {/* (1.27.8) the deletion itself marks its request done: no such button, and 422 without it */}
+        {isErase(r) ? null : (
+          <button
+            className="btn btn--line btn--s"
+            type="submit"
+            name="decision"
+            value="done"
+            data-sending={s.t.sending}
+          >
+            {w.requests.done}
+          </button>
+        )}
         <button
           className="btn btn--line btn--s"
           type="submit"
@@ -517,7 +530,7 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
             <li className="entry" key={r.id}>
               <section className="stack-s" aria-labelledby={`rq-${String(r.id)}-h`}>
                 <h2 className="vh" id={`rq-${String(r.id)}-h`}>
-                  {w.requests.kinds[r.kind]}, {adminDict(s.lang).requestStatus[r.status]}
+                  {kindOf(w, r)}, {adminDict(s.lang).requestStatus[r.status]}
                 </h2>
                 <RequestHead r={r} w={w} />
                 {r.history.length <= 1 ? null : (
@@ -540,7 +553,14 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
           ))}
         </ol>
       )}
-      {admin ? <p className="small soft narrow">{w.requests.note}</p> : null}
+      {admin ? (
+        <>
+          <p className="small soft narrow">{w.requests.note}</p>
+          <p>
+            <a href={portalPaths.admin.sealed(s.lang)}>{w.requests.sealed}</a>
+          </p>
+        </>
+      ) : null}
     </>
   )
   return admin ? (
@@ -1142,6 +1162,10 @@ export function RecordAdminForms({
         {/* (DS-64) restore stands in the archived record's head (RecordArchived) */}
         {archived ? null : one('archive')}
         {one('delete')}
+        {/* (cr-11-T55, R103) asked by phone or at the desk: no request on the site leads there */}
+        <a className="btn btn--line" href={portalPaths.admin.erase(s.lang, p.id)}>
+          {admin2Dict(s.lang).requests.toErase}
+        </a>
       </div>
     </section>
   )
@@ -1262,6 +1286,8 @@ function calendarWords(
     if (name !== '') return name
     return value === '1' ? s.config.doctor.name[s.lang] : a.doctorNo(s.digits(value))
   }
+  if (key === 'place') return a.places[value] ?? value
+  if (key === 'asked_by') return a.askedBy[value] ?? value
   if (key === 'slot_minutes') return a.each(s.t.visit.minutes(s.digits(value)))
   return key in s.t.weekdays ? a.dayHours(s.t.weekdays[key as Weekday], hours()) : null
 }

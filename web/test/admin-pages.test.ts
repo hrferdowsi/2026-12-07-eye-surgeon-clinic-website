@@ -111,6 +111,16 @@ describe('cr-8-T40, S60, DS-80: the users table', () => {
       expect(m).toContain(`action="${portalPaths.admin.user(lang, 5, 'disable')}"`)
     }
   })
+  it('contract 1.27.9: the linked records by name, each a link; without the names, the number', () => {
+    for (const lang of LANGS) {
+      const m = main(page(lang, 'admin-users'))
+      for (const id of [42, 12])
+        expect(m).toContain(`<a href="${portalPaths.staff.section(lang, id, 'details')}"><bdi>`)
+      const numbers = main(page(lang, 'admin-users-numbers'))
+      expect(numbers).toContain('class="code"')
+      expect(numbers).not.toContain('/staff/patients/')
+    }
+  })
   it('a refused date: the summary takes focus and links to the date', () => {
     for (const lang of LANGS) {
       const m = main(page(lang, 'admin-users-refused'))
@@ -148,10 +158,20 @@ describe('cr-8-T40, S61, R56: a new staff account', () => {
       const bad = main(page(lang, 'admin-new-user-refused'))
       expect(bad).toContain('data-focus="summary"')
       expect(bad).toContain(w.newUser.errors.email?.required)
+      for (const field of ['first_fa', 'last_fa', 'first_en', 'last_en'])
+        expect(bad).toMatch(new RegExp(`id="nu-${field}"[^>]*aria-invalid="true"`))
       const taken = main(page(lang, 'admin-new-user-taken'))
       expect(taken).toMatch(/role="alert" tabindex="-1" data-focus="summary"/)
       expect(taken).toContain(w.newUser.problems.email_taken)
       expect(taken).toContain('value="assistant@example.com"')
+      // the four names typed are still there
+      for (const [field, typed] of [
+        ['first_fa', 'منشی'],
+        ['last_fa', 'نمونه'],
+        ['first_en', 'Assistant'],
+        ['last_en', 'Sample'],
+      ] as const)
+        expect(taken).toMatch(new RegExp(`id="nu-${field}"[^>]*value="${typed}"`))
     }
   })
   it('cr-11-T54, Q1: each name in its own language, refused under its own field', () => {
