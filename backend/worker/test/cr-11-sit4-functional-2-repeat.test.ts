@@ -16,7 +16,8 @@ function listUnreadable(db: D1Database): D1Database {
     get(target, name) {
       if (name === 'prepare') {
         return (sql: string) => {
-          if (/FROM site_switch/.test(sql) && !/INSERT/.test(sql)) throw new Error('no list')
+          if (sql.includes('FROM site_switch') && !sql.includes('INSERT'))
+            throw new Error('no list')
           return target.prepare(sql)
         }
       }
