@@ -159,7 +159,7 @@ export function NewPassword({
   describedBy,
   checkHere = false,
 }: {
-  vm: { chrome: AdminUsersVM['chrome']; form?: AdminUsersVM['form'] }
+  vm: Pick<AdminUsersVM, 'chrome' | 'form' | 'issue'>
   r: Pick<UserRowVM, 'id' | 'role'>
   label: string
   describedBy: string
@@ -178,8 +178,10 @@ export function NewPassword({
     messages: { checked: { required: s.t.rec.issueError } },
   }
   const tickErr = f.errors.length > 0
+  // (bug cr-11-sit3-functional-3-01, P12) Reload or "back" sent the form a second time: no password.
+  const reused = vm.issue?.reused === r.id
   return (
-    <details className="more issue" open={refused ? true : undefined}>
+    <details className="more issue" open={refused || reused ? true : undefined}>
       <summary className="btn btn--quiet btn--s" aria-describedby={describedBy}>
         {label}
       </summary>
@@ -195,6 +197,11 @@ export function NewPassword({
           <input type="hidden" name="form_token" value={vm.form.token} />
         )}
         {refused ? <Summary f={f} /> : null}
+        {reused ? (
+          <Notice kind="error" role="alert" focus>
+            <p>{u.passwordReused}</p>
+          </Notice>
+        ) : null}
         <p className="small" id={`${id}-note`}>
           {u.passwordNote}
         </p>
@@ -295,7 +302,7 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
       <BackLink href={portalPaths.admin.home(s.lang)}>{homeDict(s.lang).title}</BackLink>
       <div className="daybar">
         <h1>{u.title}</h1>
-        <div className="btn-row">
+        <div className="btn-row uhead">
           <a className="btn btn--line btn--s" href={portalPaths.admin.newUser(s.lang)}>
             <Icon name="plus" />
             {u.newUser}

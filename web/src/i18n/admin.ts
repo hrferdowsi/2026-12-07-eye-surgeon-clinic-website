@@ -64,6 +64,8 @@ export interface AdminDict {
     /** (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1; admin.fa.html#users) the row actions */
     password: string
     passwordNote: string
+    /** (bug cr-11-sit3-functional-3-01) The form was sent a second time. For marketing. */
+    passwordReused: string
     staffTick: string
     /** (1.18.0) the 409 of a users op */
     problems: Record<'self' | 'last_admin', string>
@@ -173,6 +175,8 @@ const fa: AdminDict = {
     password: 'رمز تازه',
     passwordNote:
       'رمز فعلی این حساب از کار می‌افتد و هر جا باز مانده باشد بسته می‌شود. پیامک یا ایمیلی فرستاده نمی‌شود؛ رمز را خودتان به او می‌دهید.',
+    passwordReused:
+      'با این فرم پیش‌تر یک رمز ساخته شده است و آن رمز دوباره نشان داده نمی‌شود. اگر آن را ندارید، رمز تازه‌ای بسازید؛ رمز قبلی از کار می‌افتد.', // W9
     staffTick: 'بررسی کردم که درخواست‌کننده خود صاحب این حساب است.',
     problems: {
       self: 'حساب خودتان را نمی‌توانید ببندید.',
@@ -314,6 +318,8 @@ const en: AdminDict = {
     password: 'New password',
     passwordNote:
       'The account’s current password stops working, and it is signed out wherever it is open. No text or email is sent: you give the password to them yourself.',
+    passwordReused:
+      'A password was already made with this form, and it is not shown again. If you do not have it, make a new one; the earlier one then stops working.', // W9
     staffTick: 'I have checked that the person asking owns this account.',
     problems: {
       self: 'You cannot close your own account.',

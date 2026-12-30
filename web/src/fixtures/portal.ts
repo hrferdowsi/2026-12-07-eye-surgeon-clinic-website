@@ -4,6 +4,7 @@
 // and numbers of @clinic/shared/fixtures (standards 13g, "Test data"): no real person, no password.
 import {
   portalPaths,
+  type AdminUsersVM,
   type CoreLang,
   type FieldError,
   type HomeCardVM,
@@ -115,6 +116,43 @@ const otp = (lang: CoreLang, over: Partial<OneTimePasswordVM> = {}): OneTimePass
   expiresAt: '2026-12-30T08:00:00.000Z',
   back: null,
   ...over,
+})
+
+/** (openapi 1.27.10) The users page after a "new password" form was sent a second time: the row of
+ *  the staff login 5 is `reused`. */
+export const usersReused = (lang: CoreLang, reused: number | null = 5): AdminUsersVM => ({
+  chrome: portalChrome(lang, 'admin', {}, portalPaths.admin.users),
+  rows: [
+    {
+      id: 5,
+      name: lang === 'fa' ? 'منشی نمونه' : 'Sample Assistant',
+      role: 'assistant',
+      title: null,
+      signIn: PORTAL_EMAILS.assistant,
+      email: PORTAL_EMAILS.assistant,
+      status: 'must_change',
+      linked: [],
+      createdAt: '2026-10-04T08:00:00Z',
+      lastSignInAt: null,
+    },
+    {
+      id: 41,
+      name: `${PORTAL_NAMES.mother.first} ${PORTAL_NAMES.mother.last}`,
+      role: 'patient',
+      title: null,
+      signIn: PATIENT_NUMBERS.mother,
+      email: '',
+      status: 'active',
+      linked: [],
+      createdAt: '2026-10-04T08:00:00Z',
+      lastSignInAt: '2026-11-21T08:00:00Z',
+    },
+  ],
+  page: 1,
+  pages: 1,
+  total: 2,
+  filter: {},
+  issue: { token: 'fixture-token-0000000010', reused },
 })
 
 const password = (
@@ -454,6 +492,11 @@ export function portalStates(): PortalState[] {
             back: portalPaths.admin.users(lang),
           }),
         ),
+    },
+    {
+      id: 'admin-users-password-reused',
+      label: 'bug cr-11-sit3-functional-3-01 (1.27.10): "New password" sent a second time (409)',
+      render: (r, lang) => r.admin.users(usersReused(lang)),
     },
     {
       id: 'password-first',
