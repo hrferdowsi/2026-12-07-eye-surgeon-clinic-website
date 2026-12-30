@@ -68,20 +68,23 @@ const LABELS: Record<Lang, MapLabels> = {
   tg: mapTg,
 }
 
-/** One label, a line to each <tspan>. */
+/** One label, a line to each <tspan>, each at its own height: WebKit passes over a `dy` in text that
+ *  runs right to left and drew both lines on one (bug cr-11-sit1-mobile-1). */
 function Lines({
   x,
+  y,
   lines,
   dy,
 }: {
   x: number
+  y: number
   lines: readonly string[]
   dy: number
 }): ReactElement {
   return (
     <>
       {lines.map((line, i) => (
-        <tspan key={line} x={x} dy={i === 0 ? undefined : dy}>
+        <tspan key={line} x={x} y={y + i * dy}>
           <Figures text={line} />
         </tspan>
       ))}
@@ -116,8 +119,8 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
         <text x="120" y="226" textAnchor="middle" transform="rotate(-90 120 226)" dy="5">
           {l.shariati}
         </text>
-        <text x="236" y="88" textAnchor="middle" className="t-soft">
-          <Lines x={236} lines={l.ziba} dy={18} />
+        <text textAnchor="middle" className="t-soft">
+          <Lines x={236} y={88} lines={l.ziba} dy={18} />
         </text>
         <path className="ar" d="M120,38 V20 m-5,6 5,-6 5,6" />
         <text x="54" y="34" textAnchor="middle" className="t-soft">
@@ -140,8 +143,8 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
           d={`M${String(x)},${String(y)} c-8,-9.6 -12,-14.4 -12,-20.8 a12,12 0 0 1 24,0 c0,6.4 -4,11.2 -12,20.8Z`}
         />
         <circle className="pin-dot" cx={x} cy={Math.round((y - 20.8) * 10) / 10} r="4" />
-        <text x="270" y="192" textAnchor="middle" className="t-b">
-          <Lines x={270} lines={l.office} dy={20} />
+        <text textAnchor="middle" className="t-b">
+          <Lines x={270} y={192} lines={l.office} dy={20} />
         </text>
         <rect className="stop__box" x="136" y="204" width="26" height="22" rx="5" />
         <path
@@ -155,8 +158,8 @@ export function OfficeMap({ config, lang }: { config: SiteConfig; lang: Lang }):
           className="metro-m"
           d="M46,262 V248 h2.6 l5.4,8 5.4,-8 H62 V262 h-3.2 v-8.6 l-4.8,7 -4.8,-7 V262 Z"
         />
-        <text x="54" y="284" textAnchor="middle" className="t-soft">
-          <Lines x={54} lines={l.metro} dy={18} />
+        <text textAnchor="middle" className="t-soft">
+          <Lines x={54} y={284} lines={l.metro} dy={18} />
         </text>
         {/* North, 30 degrees clockwise: a drawn N, so no font changes it; the words are in the name. */}
         <g className="north" aria-hidden="true">

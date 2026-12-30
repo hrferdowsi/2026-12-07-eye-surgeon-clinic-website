@@ -151,7 +151,7 @@ describe('BA-5, BA-6: Arabic and Tajik key pages from the existing templates', (
     ] as const) {
       const page = html(path)
       const strip =
-        /<div class="langbar on-dark"><div class="langbar__in">(<details class="lang"[\s\S]*?<\/details>)<a class="top__signin"[\s\S]*?<\/a><\/div><\/div><header/.exec(
+        /<nav class="langbar on-dark" aria-label="[^"]+"><div class="langbar__in">(<details class="lang"[\s\S]*?<\/details>)<a class="top__signin"[\s\S]*?<\/a><\/div><\/nav><header/.exec(
           page,
         )?.[1] ?? ''
       const links = [
