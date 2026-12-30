@@ -412,10 +412,13 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
   }
   routes.get(
     path,
-    async ({ ctx, params }) =>
-      (await loginAt(ctx, params.lid)) === null
+    async ({ ctx, params }) => {
+      const lid = idOf(params.lid)
+      const login = lid === null ? null : await loginById(ctx.db, lid)
+      return login !== null && isRemovedLogin(login)
         ? notFoundIn(ctx, lang)
-        : seeOther(portalPaths.staff.home(lang)),
+        : seeOther(portalPaths.staff.home(lang))
+    },
     'signed-in',
   )
   routes.post(

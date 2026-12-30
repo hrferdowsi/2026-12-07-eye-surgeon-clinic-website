@@ -427,15 +427,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
 
   // R70, BA-63: a new record from the booking, with the similar step and the login choice.
   const desk = pattern(portalPaths.staff.newPatientAtDesk)
-  /** Only a booked, unlinked booking that has not arrived is linked to a new record; else the
-   *  409 with the link page, from the booking as it is now. */
-  const unlinkable = (ctx: Ctx, b: BookingRow): Promise<Response> | null => {
-    if (b.status === 'booked' && b.patient_id === null && b.visit_state === null) return null
-    const problem = b.status !== 'booked' ? 'not_booked' : 'already_linked'
-    return linkPage(ctx, lang, b, 409, { problem })
-  }
   const deskBooking = async (ctx: Ctx, b: BookingRow) => ({
-    refused: async () => unlinkable(ctx, (await bookingById(ctx.db, b.id)) ?? b),
     booking: await rowOf(ctx, lang, b),
     arrives: arrivesOnLink(ctx, b),
     // (cr-11-T114, BA-144) Shown on the form and never saved: the child's age beside the empty
@@ -465,8 +457,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, params, body }) => {
       const b = await bookingOf(ctx, params.id)
       if (b === null) return notFoundIn(ctx, lang)
-      const refused = unlinkable(ctx, b)
-      if (refused !== null) return refused
+      // Only a booked, unlinked booking that has not arrived is linked to a new record.
+      if (b.status !== 'booked' || b.patient_id !== null || b.visit_state !== null) {
+        const problem = b.status !== 'booked' ? 'not_booked' : 'already_linked'
+        return linkPage(ctx, lang, b, 409, { problem })
+      }
       return newRecord(ctx, lang, body, await deskBooking(ctx, b), prefill(b))
     },
     'patients.create',

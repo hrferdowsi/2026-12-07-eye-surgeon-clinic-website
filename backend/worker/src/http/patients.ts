@@ -181,9 +181,6 @@ export interface DeskBooking {
   arrives: boolean
   /** (cr-11-T114, BA-144) */
   fromBooking: NonNullable<StaffNewPatientVM['fromBooking']>
-  /** (contract 1.27.11, bug cr-11-sit4-pen-02) The answer when the visit was linked, or stopped
-   *  being one that can be, while the form was on its way; null while it can still be linked. */
-  refused: () => Promise<Response | null>
 }
 
 /** The new-record form (StaffNewPatientVM), prefilled from the booking at the desk. */
@@ -297,21 +294,9 @@ export async function newRecord(
       by: actor,
       actingAdmin,
     })
-  // (Q11 d, BA-144) The whole batch stands or falls with the visit still being unlinked and the
-  // guardian's login not removed: otherwise no record, number, login or history line is left.
-  const requires = [
-    ...(desk === null
-      ? []
-      : [
-          mustHold(
-            ctx.db,
-            `EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND status = 'booked'
-               AND patient_id IS NULL AND visit_state IS NULL)`,
-            desk.booking.id,
-          ),
-        ]),
-    ...(guardian === null ? [] : [mustHold(ctx.db, loginKept('?1'), guardian.id)]),
-  ]
+  // (Q11 d) The whole batch stands or falls with the guardian's login not being removed:
+  // otherwise no record, number, login or history line is left.
+  const requires = guardian === null ? [] : [mustHold(ctx.db, loginKept('?1'), guardian.id)]
   const creating = createPatient(
     ctx.db,
     {
@@ -373,8 +358,7 @@ export async function newRecord(
     if (wasNotHeld(err)) return null
     throw err
   })
-  // The visit's own answer; else the guardian's login is gone.
-  if (made === null) return (await desk?.refused()) ?? notFoundIn(ctx, lang)
+  if (made === null) return notFoundIn(ctx, lang)
   const back = portalPaths.staff.section(lang, made.id, 'details')
   if (otp !== null) return oneTimePage(ctx, lang, 'desk', made.number, otp, back)
   // (1.20.0, bug cr-8-audience-1-p1-4; design-spec Decisions 7) The desk ends on the day list of
