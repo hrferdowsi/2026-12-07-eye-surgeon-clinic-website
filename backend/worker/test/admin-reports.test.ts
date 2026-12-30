@@ -550,3 +550,28 @@ describe('bug cr-8-sit11-performance-1 (architecture section 8): the audit view 
     expect(plan.join('\n')).not.toContain('TEMP B-TREE')
   })
 })
+
+describe('cr-11-T157 (contract 1.27.7): the doctors the history names', () => {
+  it('sends each doctor named by `doctor=<id>` in the page’s rows, with the name of that language, and none otherwise', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    await admin.get('/staff/admin/audit/')
+    expect(vm(admin.calls, 'admin.audit').doctors).toEqual([])
+
+    const made = await admin.db
+      .prepare(
+        "INSERT INTO doctor (title, name_fa, name_en, active, created_at) VALUES ('optometrist', 'نمونه', 'Sample Two', 1, 0) RETURNING id",
+      )
+      .first<{ id: number }>()
+    const second = made?.id ?? 0
+    await admin.db
+      .prepare(
+        "INSERT INTO audit (at, actor, action, fields) VALUES (?1, ?2, 'hours_set', ?3), (?1, ?2, 'closure_create', 'day=2026-12-21,office')",
+      )
+      .bind(NOW, admin.loginId, `sat=16:00-19:00,doctor=${String(second)}`)
+      .run()
+    await admin.get('/en/staff/admin/audit/')
+    expect(vm(admin.calls, 'admin.audit').doctors).toEqual([
+      { id: second, name: 'Sample Two', role: 'doctor', title: 'optometrist' },
+    ])
+  })
+})
