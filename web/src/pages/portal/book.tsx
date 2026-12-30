@@ -80,7 +80,7 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
     <Notice
       lang={p.lang}
       kind={warns ? 'warning' : 'error'}
-      role={routine ? 'status' : 'alert'}
+      role={warns ? 'status' : 'alert'}
       focus="problem"
     >
       <p>
