@@ -94,7 +94,10 @@ test('cr-8-sit1-accessibility-6: the booking confirmation opens with focus on it
 }) => {
   await page.goto('/booking/')
   const form = page.locator('[data-form-region="booking"]')
-  await page.locator('label.slot:visible').last().click()
+  // Other specs' bookings can fill the first week (seen in a full run): page on to a free time.
+  const free = page.locator('label.slot:visible:has(input:enabled)')
+  while ((await free.count()) === 0) await page.locator('[data-pager="next"]:visible').click()
+  await free.last().click()
   const next = page.locator('[data-continue]')
   if (await next.isVisible()) await next.click()
   await fillName(form, `Sample ${word()}`)
