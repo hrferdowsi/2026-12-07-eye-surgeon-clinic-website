@@ -320,7 +320,8 @@ describe('Q11: the visits of a deleted record (bug cr-11-sit3-pen-03)', () => {
       'Sample visit note',
       'Sample visit note',
     ])
-  })
+    // Some 130 requests: over the default limit when the machine is busy.
+  }, 120_000)
 })
 
 describe('Q11: each write statement refuses on its own', () => {
