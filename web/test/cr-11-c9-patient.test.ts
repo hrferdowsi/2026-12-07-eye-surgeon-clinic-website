@@ -148,7 +148,7 @@ describe('BA-148, BA-159, BA-160, DS-192: online booking off', () => {
   it('a time sent after it went off: says the visit was not booked, takes focus, shows what was asked', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'book-off-sent')
-      expect(m).toMatch(/notice--warn" role="alert" tabindex="-1" data-focus="problem"/)
+      expect(m).toMatch(/notice--warn" role="status" tabindex="-1" data-focus="problem"/)
       expect(text(m)).toContain(dict(lang).bookingOff.refused)
       expect(text(m)).toContain(phone(lang))
       expect(/<p class="chosen">[\s\S]*?<\/p>/.exec(m)?.[0]).toContain(PORTAL_NAMES.son.first)
@@ -215,6 +215,16 @@ describe('bug cr-11-sit2-functional-3-03 (openapi 1.27.9): the record a form was
       expect(to(m, portalPaths.portal.reply(lang))).toMatch(
         lang === 'fa' ? /پیام برای پروندهٔ دیگر/ : /For the other record\./,
       )
+    }
+  })
+  it('one message only asks for the focus: the summary, when fields are refused too', () => {
+    for (const lang of LANGS) {
+      expect(main(lang, 'change-refused').match(/data-focus="[a-z]+"/g)).toEqual([
+        'data-focus="summary"',
+      ])
+      expect(main(lang, 'change-other').match(/data-focus="[a-z]+"/g)).toEqual([
+        'data-focus="problem"',
+      ])
     }
   })
   it('a change for another record: said, and nothing typed for the other is in the form', () => {
