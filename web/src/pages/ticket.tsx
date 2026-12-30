@@ -149,7 +149,7 @@ export function Ticket({
     sheet
   ) : (
     <div className="stack">
-      <Notice line kind="warning" lang={lang} role="status">
+      <Notice line kind="warning" lang={lang} role="status" className="before-ticket">
         {t.mustChange} <OfficePhone ctx={ctx} />
       </Notice>
       {sheet}
