@@ -47,6 +47,7 @@ import {
   notFoundIn,
   sessionOf,
 } from './portal-staff.js'
+import { servicesOf } from './online.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
 import { getRedirect, onlyMethods } from './staff-kit.js'
@@ -86,16 +87,19 @@ function registerVisits(routes: RouteTable, lang: CoreLang): void {
     portalPaths.portal.visits(lang),
     async ({ ctx }) => {
       const base = await portalBase(ctx, sessionOf(ctx), lang)
-      const visits =
+      const [visits, services] = await Promise.all([
         base.open === null
           ? { upcoming: [], past: [] }
-          : await visitsOf(ctx.db, base.open.id, ctx.now, VISITS_MAX)
+          : visitsOf(ctx.db, base.open.id, ctx.now, VISITS_MAX),
+        servicesOf(ctx, 'portal', lang),
+      ])
       return portalPage(
         200,
         portalRenderer(ctx).portal.visits({
           ...base,
           upcoming: visits.upcoming.map((v) => visitRowVM(ctx, lang, v)),
           past: visits.past.map((v) => visitRowVM(ctx, lang, v)),
+          switches: services.switches,
         }),
       )
     },
