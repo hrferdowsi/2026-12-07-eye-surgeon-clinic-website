@@ -1,6 +1,8 @@
 // cr-11: helpers for the specs of the new names, phones, email and "Request a call" rules. The
 // forms are sent as a browser without script sends them, to the portal's seeded Worker
 // (cr8-support.ts), and what was stored is read from its database.
+// (cr-11-T139) At the end of the file: a page printed to PDF and its words read back.
+import { inflateSync } from 'node:zlib'
 import { expect, type APIResponse, type Page } from '@playwright/test'
 import { Actor, freeSlot, handBackWebPlaces, q, sql, tokenIn } from './cr8-support.js'
 import { must } from './cr2-support.js'
@@ -153,3 +155,135 @@ export async function openOptional(page: Page) {
   const open = await line.evaluate((el) => (el.parentElement as HTMLDetailsElement).open)
   if (!open) await line.click()
 }
+
+// ---------------------------------------------------------------- A page on paper (T139, T143)
+//
+// The words are read out of the PDF itself, by what Chromium (Skia) writes: plain objects, deflated
+// streams, and for every font a ToUnicode map from the drawn glyph to its characters. No program or
+// package beyond Node is needed, so it runs the same on a Mac and in CI.
+// Right to left text is drawn from left to right, so its glyphs come back in reverse order. `has()`
+// therefore looks for the words in both orders, without spaces, half-spaces, direction marks and
+// combining marks. It answers "are these words on the paper", not "in this order on the page".
+
+export interface Printed {
+  pages: number
+  /** Every page is A4 (595 by 842 points, a point either way). */
+  a4: boolean
+  has: (words: string) => boolean
+}
+
+const flat = (s: string) =>
+  s.normalize('NFKC').replace(/[\s\p{M}\u0640\u200c-\u200f\u202a-\u202e\u2066-\u2069]/gu, '')
+
+const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+const utf16 = (hex: string) =>
+  String.fromCharCode(...(hex.match(/.{4}/g) ?? []).map((h) => parseInt(h, 16)))
+
+/** A ToUnicode map: glyph code to characters. */
+function unicodeMap(cmap: string): Map<number, string> {
+  const map = new Map<number, string>()
+  for (const [, block = ''] of cmap.matchAll(/beginbfchar([\s\S]*?)endbfchar/g))
+    for (const [, from = '', to = ''] of block.matchAll(/<(\w+)>\s*<(\w*)>/g))
+      map.set(parseInt(from, 16), utf16(to))
+  for (const [, block = ''] of cmap.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
+    const line = /<(\w+)>\s*<(\w+)>\s*(?:<(\w+)>|\[([^\]]*)\])/g
+    for (const [, lo = '', hi = '', first, list] of block.matchAll(line)) {
+      const each = [...(list ?? '').matchAll(/<(\w*)>/g)].map((m) => utf16(m[1] ?? ''))
+      for (let code = parseInt(lo, 16), i = 0; code <= parseInt(hi, 16); code += 1, i += 1) {
+        const start = utf16(first ?? '')
+        map.set(
+          code,
+          first === undefined
+            ? (each[i] ?? '')
+            : start.slice(0, -1) + String.fromCharCode(start.charCodeAt(start.length - 1) + i),
+        )
+      }
+    }
+  }
+  return map
+}
+
+export function readPdf(pdf: Buffer): Printed {
+  const text = pdf.toString('latin1')
+  const objects = new Map<string, { dict: string; stream: string }>()
+  for (const [, id = '', body = ''] of text.matchAll(/(\d+) 0 obj\b([\s\S]*?)endobj/g)) {
+    const at = body.indexOf('stream')
+    const dict = at < 0 ? body : body.slice(0, at)
+    let stream = ''
+    if (at >= 0 && !dict.includes('/Subtype /Image')) {
+      const from = body.indexOf('\n', at) + 1
+      const raw = Buffer.from(body.slice(from, body.lastIndexOf('endstream')), 'latin1')
+      stream = (dict.includes('/FlateDecode') ? inflateSync(raw) : raw).toString('latin1')
+    }
+    objects.set(id, { dict, stream })
+  }
+  const object = (id: string) => must(objects.get(id), `the PDF object ${id}`)
+  /** A dictionary entry, written in place or as a reference to an object. */
+  const entry = (dict: string, key: string) => {
+    const ref = new RegExp(`/${key} (\\d+) 0 R`).exec(dict)?.[1]
+    if (ref !== undefined) return object(ref).dict
+    return new RegExp(`/${key}\\s*<<([\\s\\S]*?)>>`).exec(dict)?.[1] ?? ''
+  }
+  /** A page's or a form's resources: in place in its own dictionary, or an object of their own. */
+  const resourcesOf = (dict: string, inherited = dict) => {
+    const ref = /\/Resources (\d+) 0 R/.exec(dict)?.[1]
+    if (ref !== undefined) return object(ref).dict
+    return dict.includes('/Resources') ? dict : inherited
+  }
+  const named = (dict: string) =>
+    new Map([...dict.matchAll(/\/([\w.+-]+) (\d+) 0 R/g)].map((m) => [m[1] ?? '', m[2] ?? '']))
+
+  const glyphs: string[] = []
+  const draw = (content: string, resources: string) => {
+    const fonts = named(entry(resources, 'Font'))
+    const forms = named(entry(resources, 'XObject'))
+    let map = new Map<number, string>()
+    let width = 2
+    const token = /\/([\w.+-]+) [-\d.]+ Tf|\/([\w.+-]+) Do|<([0-9A-Fa-f]*)>\s*(?=Tj|[^<\]]*[<\]])/g
+    for (const [, font, form, hex] of content.matchAll(token)) {
+      if (font !== undefined) {
+        const { dict } = object(must(fonts.get(font), `the font ${font}`))
+        width = dict.includes('/Type0') ? 2 : 1
+        const cmap = /\/ToUnicode (\d+) 0 R/.exec(dict)?.[1]
+        map = unicodeMap(cmap === undefined ? '' : object(cmap).stream)
+      } else if (form !== undefined) {
+        const id = forms.get(form)
+        if (id === undefined) continue
+        const inner = object(id)
+        if (inner.dict.includes('/Subtype /Form'))
+          draw(inner.stream, resourcesOf(inner.dict, resources))
+      } else {
+        const code = new RegExp(`.{${String(width * 2)}}`, 'g')
+        for (const c of (hex ?? '').match(code) ?? []) glyphs.push(map.get(parseInt(c, 16)) ?? '')
+      }
+    }
+  }
+
+  const sheets = [...objects.values()].filter((o) => /\/Type \/Page\b/.test(o.dict))
+  let a4 = sheets.length > 0
+  for (const { dict } of sheets) {
+    const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(dict)
+    a4 &&= Math.abs(Number(box?.[1]) - 595) <= 1 && Math.abs(Number(box?.[2]) - 842) <= 1
+    const contents = /\/Contents (\d+) 0 R/.exec(dict)?.[1]
+    draw(object(must(contents, 'the content of a page')).stream, resourcesOf(dict))
+  }
+  const forward = flat(glyphs.join(''))
+  const backward = flat([...glyphs].reverse().join(''))
+  return {
+    pages: sheets.length,
+    a4,
+    has: (words) => {
+      // Skia can give a half-space's blank glyph the letter before it: that letter may repeat there.
+      const parts = words.split('\u200c').map(flat)
+      const w = parts.reduce((all, part, i) => {
+        const before = parts[i - 1]?.at(-1)
+        return all + (before === undefined ? '' : `(?:${literal(before)})?`) + literal(part)
+      }, '')
+      return w !== '' && (new RegExp(w, 'u').test(forward) || new RegExp(w, 'u').test(backward))
+    },
+  }
+}
+
+/** The page as the browser's own print makes it: the page's own paper size, no backgrounds. */
+export const printed = async (page: Page) => readPdf(await page.pdf({ preferCSSPageSize: true }))
