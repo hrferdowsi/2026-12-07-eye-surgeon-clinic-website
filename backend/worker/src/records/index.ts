@@ -116,11 +116,19 @@ export async function createPatient(
   more: (number: string) => D1PreparedStatement[],
   /** Where numbers come from; tests give a fixed sequence to show the retry. */
   next: () => string = randomPatientNumber,
+  /** (`mustHold`) Run before the record is made: when one fails, nothing at all is stored and the
+   *  error is thrown to the caller (`wasNotHeld`). */
+  requires: readonly D1PreparedStatement[] = [],
 ): Promise<{ id: number; number: string }> {
   for (let i = 0; i < TRIES; i += 1) {
     const number = next()
     try {
-      const [made] = await db.batch([...newPatientStatements(db, row, number), ...more(number)])
+      const results = await db.batch([
+        ...requires,
+        ...newPatientStatements(db, row, number),
+        ...more(number),
+      ])
+      const made = results[requires.length]
       if (made === undefined) throw new Error('createPatient: no result')
       return { id: made.meta.last_row_id, number }
     } catch (err) {

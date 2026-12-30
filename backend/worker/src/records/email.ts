@@ -7,7 +7,7 @@
 import { recordOpen } from '../db/live.js'
 import { audit, type AuditCtx } from '../audit.js'
 import type { D1PreparedStatement, D1Database } from '../bindings.js'
-import { all, first } from '../db/index.js'
+import { all, first, KEPT } from '../db/index.js'
 
 export interface OwnLogin {
   id: number
@@ -44,7 +44,7 @@ export async function ownLoginIds(db: D1Database, patients: readonly number[]): 
 
 /** The login takes the record's email, an empty one included, unless another login holds it. */
 const TAKE = `UPDATE login SET email = (SELECT nullif(email, '') FROM patient WHERE id = ?2)
-  WHERE id = ?1
+  WHERE id = ?1 AND ${KEPT}
     AND email IS NOT (SELECT nullif(email, '') FROM patient WHERE id = ?2)
     AND NOT EXISTS (SELECT 1 FROM login o WHERE o.id <> ?1
       AND o.email = (SELECT nullif(email, '') FROM patient WHERE id = ?2))`
