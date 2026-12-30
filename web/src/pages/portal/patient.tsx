@@ -310,7 +310,7 @@ export const quote = (text: string): string => {
  *  own sentence, and the number. It gives no reason. */
 export function MustChange({ p }: { p: Page }): ReactElement {
   return (
-    <Notice line kind="warning" lang={p.lang} role="status">
+    <Notice line kind="warning" lang={p.lang} role="status" className="callus">
       {dict(p.lang).forms.done.mustChange} <OfficeTel ctx={p.ctx} />
     </Notice>
   )
@@ -676,13 +676,14 @@ export function PortalVisitsPage({
                     <span>{t.withDoctor(x.doctor.name)}</span>
                     <span>{reasonName(p, x)}</span>
                   </p>
-                  {x.mustChange === true ? <MustChange p={p} /> : null}
-                  {x.cancellable ? null : (
-                    <Notice line lang={lang}>
-                      {t.tooLate} <OfficeTel ctx={ctx} />
-                    </Notice>
-                  )}
                 </div>
+                {/* (bug cr-11-sit4-mobile-3) A sentence with the office's number has the row's width. */}
+                {x.mustChange === true ? <MustChange p={p} /> : null}
+                {x.cancellable ? null : (
+                  <Notice line lang={lang} className="callus">
+                    {t.tooLate} <OfficeTel ctx={ctx} />
+                  </Notice>
+                )}
                 <div className="row__act">
                   {x.cancellable ? (
                     <form data-account="" method="post" action={portalPaths.portal.cancel(lang)}>
@@ -711,7 +712,7 @@ export function PortalVisitsPage({
             </a>
           </div>
         ) : (
-          <Notice line lang={lang}>
+          <Notice line lang={lang} className="callus">
             {dict(lang).bookingOff.text}: <OfficeTel ctx={ctx} />
           </Notice>
         )}
@@ -767,7 +768,7 @@ export function PortalCancelPage({
       </h1>
       {vm.problem === 'too_late' || !vm.visit.cancellable ? (
         <>
-          <Notice line lang={lang} role="status">
+          <Notice line lang={lang} role="status" className="callus">
             {t.tooLate} <OfficeTel ctx={ctx} />
           </Notice>
           <div className="btn-row">

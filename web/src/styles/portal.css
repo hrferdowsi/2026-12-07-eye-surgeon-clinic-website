@@ -2011,6 +2011,27 @@ details[open] > .vfold .vfold__do {
   line-height: 1.5;
   cursor: pointer;
 }
+/* (bug cr-11-sit4-mobile-3; BA-146, DS-52) The office's number in a sentence stays on one line at 320 px
+   and 200% text: the sentence has the row's width and, only when the text is enlarged, its icon goes
+   above it, the box takes half the gutter and the digits their own widths (base.css, cr-11-T7). */
+.notice.callus {
+  flex-wrap: wrap;
+  padding-inline: clamp(8px, 100vw - 18rem, 16px);
+  margin-inline: clamp(-8px, 100vw - 18rem, 0px);
+}
+.pcard > .notice.callus {
+  margin-inline: clamp(-29px, 100vw - 18rem, 0px);
+}
+.callus > :not(.icon, .vh) {
+  flex: 1 1 min(100%, 10rem);
+}
+.portal-main .callus a > bdi {
+  white-space: nowrap;
+  font-variant-numeric: proportional-nums;
+}
+.row > .callus {
+  grid-column: 1 / -1;
+}
 /* (cr-11-T30) What waits for the office has its first words on their own line in English on a phone:
    in a wide fallback font the day went under them, and the page moved when the web font came. */
 @media (max-width: 29.99rem) {
