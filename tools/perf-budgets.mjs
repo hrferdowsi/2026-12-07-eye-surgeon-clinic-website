@@ -29,10 +29,11 @@ export const TYPES = {
     fonts: { fa: 26_000, en: 34_000 },
     everything: 100_000,
   },
-  // Standards 13h, from 2026-12-30: as a portal page, with a scripts limit of its own. Staff only,
-  // on the office's connection, and all four scripts are used.
+  // Standards 13h, from 2026-12-30: as a portal page, with HTML and scripts limits of its own.
+  // Staff only, on the office's connection; the page grows with the free times of the month, and
+  // all four scripts are used.
   phoneBooking: {
-    html: 28_000,
+    html: 30_000,
     scripts: 11_000,
     fonts: { fa: 26_000, en: 34_000 },
     everything: 100_000,
@@ -54,9 +55,9 @@ export const PHONE_BOOKING_HOLDS = [
   { what: 'the phone and name script', selector: 'script[src*="fields"]', atLeast: 1 },
 ]
 /** A free time of the test week: the Wednesday after perf-types' fixed clock. The form without a
- *  fixed time (portal-staff-booking-month) is not in the list yet: its Persian HTML is just over
- *  28 000 bytes, a figure only the tech lead changes (change request c8-devsecops). */
+ *  fixed time lists the free times of the month from that day. */
 const PHONE_BOOKING_PATH = '/staff/bookings/new/2026-12-16/1900/'
+const PHONE_BOOKING_MONTH_PATH = '/staff/bookings/new/month/2026-12-16/1/'
 
 export function limitsFor(type, lang) {
   const t = TYPES[type]
@@ -313,6 +314,17 @@ export function pageList(publicDir) {
     add('phoneBooking', 'staff phone booking', lang, PHONE_BOOKING_PATH, {
       who: 'admin',
       holds: PHONE_BOOKING_HOLDS,
+    })
+    add('phoneBooking', 'staff phone booking month', lang, PHONE_BOOKING_MONTH_PATH, {
+      who: 'admin',
+      holds: [
+        ...PHONE_BOOKING_HOLDS,
+        {
+          what: 'the free times of the month',
+          selector: 'input[type="radio"][name="slot"]',
+          atLeast: 10,
+        },
+      ],
     })
   }
   return pages

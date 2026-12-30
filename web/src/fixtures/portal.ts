@@ -15,6 +15,7 @@ import {
   type PortalVisitRowVM,
   type RecordDetailsVM,
   type StaffRef,
+  type SwitchesVM,
   type OneTimePasswordVM,
   type ProfileFactsVM,
   type PasswordVM,
@@ -668,6 +669,48 @@ function patientStates(): PortalState[] {
         }),
     },
     {
+      id: 'home-must-change',
+      label: 'cr-11-T131, R33b, MK-93: the time of the next visit must change',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home),
+          next: { ...visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'), mustChange: true },
+          questionsWaiting: 0,
+          cards: patientCards(0),
+          nextStep: null,
+          satisfaction: null,
+        }),
+    },
+    {
+      id: 'visits-must-change',
+      label: 'cr-11-T131, R33b, MK-93: one of two booked visits must change',
+      render: (r, lang) =>
+        r.portal.visits({
+          ...base(lang, portalPaths.portal.visits),
+          upcoming: [
+            { ...visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'), mustChange: true },
+            visit(lang, 203, '2026-12-26T13:00:00Z', 'booked'),
+          ],
+          past: [],
+        }),
+    },
+    {
+      id: 'home-off',
+      label:
+        'cr-11-T56, BA-148, DS-192: online booking off in this language: the still card, and the check-up by phone',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home),
+          next: null,
+          questionsWaiting: 0,
+          cards: patientCards(0),
+          nextStep: { dueOn: '2026-12-26', note: '', stage: 'operated', surgery: null },
+          satisfaction: null,
+          latestShared: null,
+          switches: OFF,
+        }),
+    },
+    {
       id: 'home-questions',
       label:
         'cr-9-T4, DS-89 state P14: three questions waiting, the oldest from the office, longer than 200 characters',
@@ -846,6 +889,37 @@ function patientStates(): PortalState[] {
         }),
     },
     {
+      id: 'details-erase-waiting',
+      label: 'cr-11-T55, R103, DS-111: the request to delete the information waits for the office',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          eraseWaiting: true,
+        }),
+    },
+    {
+      id: 'details-erase-declined',
+      label:
+        'cr-11-T55, R103, DS-111: the request to delete was declined, with the reason; it can be sent again',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          eraseDeclined: {
+            at: '2026-12-08T09:00:00Z',
+            reply:
+              lang === 'fa'
+                ? 'تلفنی گفتید که درخواست از شما نبوده است.'
+                : 'You told us on the phone that you had not asked for this.',
+          },
+        }),
+    },
+    {
       id: 'change',
       label: 'cr-8-T27, R82: ask to change the details, filled in from the record',
       render: (r, lang) =>
@@ -872,6 +946,55 @@ function patientStates(): PortalState[] {
             problem: 'already_waiting',
           },
         }),
+    },
+    {
+      id: 'change-phone-refused',
+      label:
+        'cr-11-T56, DS-100, DS-158: a refused code, half an English name and half a contact’s name',
+      render: (r, lang) =>
+        r.portal.change({
+          ...base(lang, portalPaths.portal.change),
+          details: details(lang),
+          form: {
+            token: '',
+            values: {
+              tel_country: 'other',
+              tel_cc: '999',
+              tel_was: 'IR',
+              tel: '912000123',
+              first_en: 'Sample',
+              last_en: '',
+              em_first: lang === 'fa' ? 'رضا' : 'Reza',
+              em_last: '',
+            },
+            errors: [
+              { field: 'tel_cc', code: 'invalid' },
+              { field: 'last_en', code: 'required' },
+              { field: 'em_last', code: 'required' },
+            ],
+            problem: null,
+          },
+        }),
+    },
+    {
+      id: 'change-other',
+      label:
+        'openapi 1.27.9, bug cr-11-sit2-functional-3-03: another record was opened meanwhile: nothing sent, the open record’s own details',
+      render: (r, lang) => {
+        const list = people('son')
+        return r.portal.change({
+          chrome: portalChrome(lang, 'mother', {}, portalPaths.portal.change),
+          people: list,
+          open: list[1] ?? null,
+          details: { ...details(lang), ...PORTAL_NAMES.son, email: '' },
+          form: {
+            token: '',
+            values: { city: 'TYPED-FOR-ANOTHER' },
+            errors: [],
+            problem: 'other_record',
+          },
+        })
+      },
     },
     {
       id: 'add',
@@ -925,6 +1048,10 @@ function patientStates(): PortalState[] {
   return states.map((x) => ({ ...x, id: `patient-${x.id}` }))
 }
 
+const ON: SwitchesVM = { booking: 'on', call: 'on', abroad: 'on' }
+const OFF: SwitchesVM = { ...ON, booking: 'off' }
+const OPTOMETRIST = { fa: 'بینایی‌سنج نمونه', en: 'Sample Optometrist' } as const
+
 /** (cr-8-T28) Booking from the patient page (#book, #book-time, #book-done; DS-66, DS-72) and
  *  the messages and medical record page (#record; R77, R78), in each state the screens show. */
 function bookStates(
@@ -952,6 +1079,9 @@ function bookStates(
     weeks: [],
     pairs: [],
     limited: null,
+    whom: 'doctor',
+    switches: ON,
+    hasBooked: false,
     ...over,
   })
   const time = (lang: CoreLang, who: string[], over: Partial<PortalBookVM> = {}): PortalBookVM =>
@@ -959,7 +1089,7 @@ function bookStates(
       step: 'time',
       doctor: dr(lang),
       weeks,
-      form: form({ values: { who, reason: 'strabismus', op: 'unsure' } }),
+      form: form({ values: { who, whom: 'doctor', reason: 'strabismus', op: 'unsure' } }),
       ...over,
     })
   const mother = PORTAL_NAMES.mother
@@ -1035,6 +1165,41 @@ function bookStates(
       render: (r, lang) => r.portal.book(vm(lang)),
     },
     {
+      id: 'book-one',
+      label: 'cr-11-T56, DS-106: an account with one person: the questions name them',
+      render: (r, lang) => {
+        const v = vm(lang)
+        return r.portal.book({ ...v, people: v.people.slice(0, 1) })
+      },
+    },
+    {
+      id: 'book-off',
+      label: 'cr-11-T56, BA-148, DS-192: online booking off in this language, a visit is booked',
+      render: (r, lang) => r.portal.book(vm(lang, { switches: OFF, hasBooked: true })),
+    },
+    {
+      id: 'book-off-none',
+      label: 'cr-11-T56, BA-148: online booking off, no visit booked',
+      render: (r, lang) => r.portal.book(vm(lang, { switches: OFF })),
+    },
+    {
+      id: 'book-off-sent',
+      label:
+        'cr-11-T56, BA-159: a time sent after booking went off: not booked, and what was asked',
+      render: (r, lang) =>
+        r.portal.book(
+          vm(lang, {
+            step: 'time',
+            switches: OFF,
+            hasBooked: true,
+            form: form({
+              values: { who: ['12'], whom: 'doctor', reason: 'eyelids', slot: s0 },
+              problem: 'switched_off',
+            }),
+          }),
+        ),
+    },
+    {
       id: 'book-refused',
       label: 'cr-8-T28: step 1 refused: nobody ticked, no reason',
       render: (r, lang) =>
@@ -1064,6 +1229,18 @@ function bookStates(
       id: 'book-time',
       label: 'cr-8-T28, #book-time: one person, the next free time and the other times',
       render: (r, lang) => r.portal.book(time(lang, ['12'])),
+    },
+    {
+      id: 'book-time-optometrist',
+      label: 'cr-11-T56, DS-106: the optometrist’s times, without a reason',
+      render: (r, lang) =>
+        r.portal.book(
+          time(lang, ['12'], {
+            whom: 'optometrist',
+            doctor: { ...dr(lang), title: 'optometrist', name: OPTOMETRIST[lang] },
+            form: form({ values: { who: ['12'], whom: 'optometrist', reason: 'routine' } }),
+          }),
+        ),
     },
     {
       id: 'book-time-checkup',
@@ -1160,6 +1337,22 @@ function bookStates(
             messages: record(lang).messages.map((m) =>
               m.isQuestion ? { ...m, withdrawn: true, text: '' } : m,
             ),
+          }),
+        ),
+    },
+    {
+      id: 'record-other',
+      label:
+        'openapi 1.27.9, bug cr-11-sit2-functional-3-03: a reply written while another record was opened: not sent, the text kept',
+      render: (r, lang) =>
+        r.portal.record(
+          record(lang, {
+            form: {
+              token: '',
+              values: { text: lang === 'fa' ? 'پیام برای پروندهٔ دیگر.' : 'For the other record.' },
+              errors: [],
+              problem: 'other_record',
+            },
           }),
         ),
     },

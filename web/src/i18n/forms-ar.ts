@@ -150,6 +150,7 @@ export const formsAr: KeyFormsDict = {
     persianCalendar: (d) => `بالتقويم الإيراني: ${d}`,
     address: 'عنوان العيادة',
     officePhone: 'هاتف العيادة',
+    mustChange: 'يجب تغيير وقت هذا الموعد. يُرجى الاتصال بالعيادة:',
     nothingMore: 'لا حاجة إلى أي شيء آخر.',
     phoneOnlyIfChanged: 'لا تتصل العيادة إلا إذا اضطرت إلى تغيير الوقت.',
     toCancel: 'للإلغاء، استخدم «متابعة الحجز» أو اتصل بالعيادة.',

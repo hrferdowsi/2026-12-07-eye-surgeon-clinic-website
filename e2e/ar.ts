@@ -71,3 +71,16 @@ export const MAP_LABELS_AR = [
 ]
 export const MAP_NAME_AR =
   'خريطة الطريق إلى العيادة؛ علامة الشمال تشير إلى الأعلى واليمين. يمتد شارع شريعتي من ظفر شمالًا إلى ميرداماد جنوبًا. العيادة في رقم 58، شارع زيبا (كودكان ميناب): شرق شارع شريعتي، على الجانب الجنوبي من شارع زيبا. يوجد موقف حافلات على الجانب نفسه من شارع شريعتي، جنوب شارع زيبا بقليل. مترو شريعتي على الجانب الغربي من شارع شريعتي، أبعد نحو الجنوب.'
+
+// cr-11-T150 (cr11-services-abroad.spec.ts): the form for patients from abroad and booking switched
+// off (content/messages.md, "Online services switched off").
+export const ABROAD_CLOSED_AR = {
+  heading: 'اتصل بالعيادة',
+  text: 'نموذج الأسئلة غير متاح في هذه الصفحة حاليًا. يُرجى الاتصال بالعيادة.',
+  refused: 'لم يُرسل سؤالك، لأن إرسال الأسئلة من هذه الصفحة لم يعد متاحًا. اتصل بالعيادة:',
+}
+export const ABROAD_FOOTER_AR = 'المرضى من خارج إيران'
+export const CALL_THE_OFFICE_AR = 'اتصل بالعيادة:'
+export const NOT_BOOKABLE_HERE_AR = 'لا يمكنك الحجز عبر الإنترنت من هنا حاليًا.'
+export const SEND_WORDS_AR = 'أرسل سؤالك|إرسال سؤال|أرسل التفاصيل'
+export const PREFERENCES_NAV_AR = 'اللغة، تسجيل الدخول'

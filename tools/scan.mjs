@@ -450,6 +450,10 @@ const RETIRED_WORDS = [
   /last_visit/,
   /(?<!\$)\{since\}/,
 ]
+// cr-11-T151 (BA-159): `abroad.form_on` is retired; whether the form shows is the staff's list
+// (R26b). A line comment may still record that the key is gone.
+const RETIRED_KEY = /form_on/
+const withoutLineComments = (text) => text.replace(/^\s*\/\/.*$/gm, '')
 
 // cr-11-T134: the cookies contract 1.27.3 holds (openapi.yaml), written here because the contract
 // is not in this repository. In production each name has the `__Host-` prefix, elsewhere none (P5,
@@ -555,6 +559,8 @@ for (const { path, file } of files) {
       const found = re.exec(text)?.[0]
       if (found) listed('retired-word', file, found, 'a retired word (cr-11)')
     }
+    const key = RETIRED_KEY.exec(isCode(file) ? withoutLineComments(text) : text)?.[0]
+    if (key) listed('retired-word', file, key, 'a retired configuration key (cr-11-T151)')
     for (const name of unknownCookies(file, text))
       listed('cookie-name', file, name, 'a cookie name the contract does not hold')
   }

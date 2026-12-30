@@ -2,14 +2,25 @@
 // #record; R77, R78; openapi /portal/record/, /portal/record/reply/): the conversation in the
 // server's order (questions waiting first), each waiting question marked; the reply form with who
 // sees it, the length and the safety line (DS-83); then what the doctor shared, read-only. Opening
-// the page marks nothing read for the staff. The reply is a plain form POST.
+// the page marks nothing read for the staff. The reply is a plain form POST. (openapi 1.27.9) It says
+// which record it was written in: when another was opened meanwhile nothing is sent, and the text
+// stays for the reader to check the name and send again.
 import type { PatientMessageVM, PortalRecordVM } from '@clinic/shared/core'
 import { portalPaths } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
 import { Csrf, type PortalCtx } from '../../components/portal-chrome.js'
-import { Frame, Safety, Summary, heading, usePage, type Page } from './patient.js'
+import {
+  Frame,
+  OfRecord,
+  Problem,
+  Safety,
+  Summary,
+  heading,
+  usePage,
+  type Page,
+} from './patient.js'
 
 /** Who wrote a message, as the patient reads it: "You", a doctor by name, else "The office". */
 function authorOf(p: Page, m: PatientMessageVM): string {
@@ -77,6 +88,9 @@ export function PortalRecordPage({
             })}
           </ol>
         )}
+        {vm.form.problem === null ? null : (
+          <Problem lang={lang} text={r.otherRecord} errors={errors} />
+        )}
         <Summary p={p} errors={errors} prefix="r" />
         <form
           data-account=""
@@ -86,6 +100,7 @@ export function PortalRecordPage({
           noValidate
         >
           <Csrf value={vm.chrome.csrf} />
+          <OfRecord vm={vm} />
           <div className="field">
             <label className="label" htmlFor="r-text">
               {waiting === undefined ? r.write : r.replyTo(authorOf(p, waiting))}
