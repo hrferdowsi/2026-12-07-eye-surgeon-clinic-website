@@ -159,7 +159,10 @@ export function NewPassword({
   describedBy,
   checkHere = false,
 }: {
-  vm: Pick<AdminUsersVM, 'chrome' | 'form' | 'issue'>
+  vm: Pick<AdminUsersVM, 'chrome' | 'form'> & {
+    /** The profile sends the token alone; `reused` is the users page's answer to a second send. */
+    issue?: { token: string; reused?: number | null } | undefined
+  }
   r: Pick<UserRowVM, 'id' | 'role'>
   label: string
   describedBy: string
