@@ -104,7 +104,9 @@ for (const view of VIEWS) {
     await expect(banner(page).getByRole('button', { name: 'Stop acting' })).toBeFocused()
 
     await banner(page).getByRole('button', { name: 'Stop acting' }).click()
-    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/#home-h$/)
+    // (bug cr-11-sit3-accessibility-3-1) A change of identity lands on the heading.
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
     await page.goto('/en/staff/day/')
     await expect(banner(page)).toHaveCount(0)
     await expect(nav).toBeVisible()
@@ -306,7 +308,7 @@ for (const view of VIEWS) {
     ).toEqual([{ actor: id, acting_admin: loginId(SEEDED.admin) }])
     expect(actLines(id)).toEqual({ reasons: [reason], ends: 0 })
     await banner(page).getByRole('button', { name: 'Stop acting' }).click()
-    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/#home-h$/)
     expect(actLines(id)).toEqual({ reasons: [reason], ends: 1 })
     await staff.actor.close()
   })

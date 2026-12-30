@@ -103,16 +103,25 @@
   font-weight: 700;
 }
 .svc__ticks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* Two to a row, and one where a language or its state would break in the middle: with enlarged text
+   or wider spacing (WCAG 1.4.4, 1.4.12; bug cr-11-sit3-accessibility-2). A card is never narrower than
+   its longest word, which `anywhere` would not count. */
+.svc__ticks > * {
+  flex: 1 1 calc(50% - 4px);
+  min-width: min-content;
+  overflow-wrap: break-word;
+}
 .staff .svc__lang {
   gap: 10px;
-  min-width: 0;
+  min-width: min-content;
+  overflow-wrap: break-word;
   padding: 6px 10px;
 }
 .svc__txt {
@@ -146,7 +155,6 @@
   gap: 4px 10px;
   align-items: center;
   justify-content: space-between;
-  min-width: 0;
   min-height: 44px;
   padding: 6px 12px;
   border: 1px solid var(--rule);
@@ -241,13 +249,14 @@
   vertical-align: bottom;
 }
 @media (min-width: 40rem) {
-  .svc__ticks {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .svc__ticks > * {
+    flex: 0 1 calc(25% - 6px);
   }
 }
 @media (min-width: 64rem) {
   .svc {
-    --svc-cols: minmax(0, 15rem) minmax(0, 13rem) minmax(0, 1fr);
+    /* The shares hold the first two back at 64rem and with enlarged text, so the ticks keep theirs. */
+    --svc-cols: minmax(0, min(15rem, 23%)) minmax(0, min(13rem, 19%)) minmax(0, 1fr);
   }
   .svc__head {
     display: grid;

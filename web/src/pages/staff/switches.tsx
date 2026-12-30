@@ -218,7 +218,8 @@ export function SwitchesPage({ vm }: { vm: StaffSwitchesVM }): ReactElement {
   const s = useStaff()
   const { w } = words(s)
   const { chrome, rows, canChange } = vm
-  const action = portalPaths.staff.switches(s.lang)
+  // (bug cr-11-sit3-accessibility-1) The 303 keeps the fragment: the answer takes the focus.
+  const action = `${portalPaths.staff.switches(s.lang)}#done`
   const anyOff = rows.some((r) => offOf(r).length > 0)
   const allOff = rows.every((r) => offOf(r).length === r.langs.length)
   const list = (
@@ -383,7 +384,7 @@ export function SwitchConfirmPage({ vm }: { vm: StaffSwitchConfirmVM }): ReactEl
   const s = useStaff()
   const { w, line, names } = words(s)
   const { chrome, after } = vm
-  const action = portalPaths.staff.switches(s.lang)
+  const page = portalPaths.staff.switches(s.lang)
   const off = vm.changes.filter((c) => c.off.length > 0)
   const on = vm.changes.filter((c) => c.on.length > 0)
   const features = new Set(off.map((c) => rowOf(c.row).feature))
@@ -397,10 +398,10 @@ export function SwitchConfirmPage({ vm }: { vm: StaffSwitchConfirmVM }): ReactEl
   )
   return (
     <StaffFrame chrome={chrome} tab="switches">
-      <form className="form" method="post" action={action}>
+      <form className="form" method="post" action={`${page}#done`}>
         <Csrf value={chrome.csrf} />
         <input type="hidden" name="change" value={vm.change} />
-        <BackLink href={action}>{w.title}</BackLink>
+        <BackLink href={page}>{w.title}</BackLink>
         <h1 className="svc-q" tabIndex={-1} data-focus="heading">
           {switchQuestion(s, vm)}
         </h1>
@@ -443,7 +444,7 @@ export function SwitchConfirmPage({ vm }: { vm: StaffSwitchConfirmVM }): ReactEl
           <button className="btn" type="submit">
             {vm.all ? w.every.off : w.ask.go}
           </button>
-          <a className="btn btn--line" href={action}>
+          <a className="btn btn--line" href={page}>
             {w.cancel}
           </a>
         </div>

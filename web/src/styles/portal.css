@@ -959,6 +959,10 @@ html[lang='en'] .signin bdi {
 .portal-main h1:focus {
   outline: none;
 }
+/* The home opened by "act as" or "Stop" has the focus here, and stays at its top: the acting tag shows. */
+#home-h {
+  scroll-margin-block-start: 100vh;
+}
 .trap {
   position: absolute;
   width: 1px;
@@ -2124,6 +2128,14 @@ p.people__card {
 }
 .filters + .export {
   margin-block-start: 12px;
+}
+/* (bug cr-11-sit3-mobile-2) On a phone each button of the users page's heading has its own row: side
+   by side they fit at 430 px in the web font only, and its arrival moved the page. */
+@media (max-width: 29.99rem) {
+  .uhead {
+    display: grid;
+    justify-items: start;
+  }
 }
 /* (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1) a users row's actions; the opened
    "New password" form takes the cell's whole width. */

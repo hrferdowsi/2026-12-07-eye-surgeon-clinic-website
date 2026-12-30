@@ -333,7 +333,7 @@ for (const view of VIEWS) {
     const banner = page.getByRole('region', { name: 'Acting as another user' })
     await expect(banner).toContainText(open.name)
     await banner.getByRole('button', { name: 'Stop acting' }).click()
-    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/#home-h$/)
     await Promise.all([boss.close(), open.actor.close(), closed.actor.close()])
   })
 }
