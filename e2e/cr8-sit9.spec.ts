@@ -81,6 +81,9 @@ const visitsOf = (patient: number) =>
 /** Ticks one of the free times of step 2 at random: parallel tests take times too. */
 async function pickTime(page: Page) {
   const times = page.getByRole('group').getByRole('radio')
+  // A long run of the whole suite can fill the first week shown.
+  await expect(page.getByRole('heading', { name: /^Or choose another time/ }).first()).toBeVisible()
+  if ((await times.count()) === 0) await page.getByRole('link', { name: 'Later week' }).click()
   await expect(times.first()).toBeVisible()
   const count = await times.count()
   // (cr-11-T56) The time's own words lie over its radio button, as on the public page.
