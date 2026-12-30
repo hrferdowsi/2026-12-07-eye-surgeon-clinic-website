@@ -63,7 +63,7 @@
       const { offsetTop, height } = visualViewport
       const list = $('[role="listbox"]')
       const { top, bottom } = list.getBoundingClientRect()
-      const left = phone.matches ? offsetTop + height - top - 12 : height - 80
+      const left = phone.matches ? offsetTop + height - top - 2 : height - 80
       const second = picks()[1]
       const two = second ? second.offsetTop + second.offsetHeight - list.offsetTop + 4 : 0
       pop.style.setProperty(
