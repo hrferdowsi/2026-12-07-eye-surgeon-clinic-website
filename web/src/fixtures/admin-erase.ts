@@ -79,6 +79,7 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
     52,
     by(sec),
     fa ? 'بیمار تلفنی خواست.' : 'The patient asked for it by phone.',
+    { at: '2026-12-09T07:15:00Z' },
   )
   const contact = ['tel', 'email', 'province', 'city', 'address', 'postal']
   const numbers = ['nid', 'insurer', 'insurance_no', 'supp', 'supp_no']

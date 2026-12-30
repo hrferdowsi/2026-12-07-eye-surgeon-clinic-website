@@ -501,7 +501,7 @@ test('BA-104: the deletion, the locked list and a locked record are refused to e
   await Promise.all([desk.close(), doc.close(), boss.close(), nobody.close(), live.actor.close()])
 })
 
-test('BA-104, BA-74: an assistant can ask the admin, from the record, for the patient’s information to be deleted (bug cr-11-T61-regression-2)', async ({
+test('BA-104, BA-74: an assistant asks the admin, from the record, for the patient’s information to be deleted; the admin finds it by the patient’s name, with the way to the page (bug cr-11-T61-regression-2, cr-11-sit4-functional-01, cr-11-sit4-accessibility-2)', async ({
   page,
 }) => {
   const desk = await assistant()
@@ -509,20 +509,69 @@ test('BA-104, BA-74: an assistant can ask the admin, from the record, for the pa
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
   await expect(page).toHaveURL(/\/en\/staff\//)
   await page.goto(recordPath(made.id))
+  // A request of its own, apart from "Delete a record" (R64, a mistake or a duplicate), which
+  // names it.
   await page.getByText('Ask the admin to delete', { exact: true }).click()
-  const form = page.getByRole('form', { name: 'Ask the admin to delete' })
-  await expect(form.getByLabel('Reason (required)', { exact: true })).toBeVisible()
-  // The choice that says the patient asked for their information to be deleted: a control of its
-  // own, apart from "Delete a record" (R64, a mistake or a duplicate).
-  const mark = form
-    .getByRole('checkbox', { name: /information/i })
-    .or(form.getByRole('radio', { name: /information/i }))
-  await expect(mark).toBeVisible()
-  await mark.check()
+  await expect(page.getByRole('form', { name: 'Ask the admin to delete' })).toContainText(
+    'If the patient asked for it, use “Ask to delete the patient’s information”.',
+  )
+  const label = 'Ask to delete the patient’s information'
+  await page.getByText(label, { exact: true }).press('Enter')
+  const form = page.getByRole('form', { name: label })
+  // No reason: refused, and it is still the same request.
+  await form.getByRole('button', { name: 'Send to the admin', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Write the reason.')
+  await expect(form).toContainText(made.last)
   await form.getByLabel('Reason (required)', { exact: true }).fill(`Sample asked ${made.last}`)
   await form.getByRole('button', { name: 'Send to the admin', exact: true }).click()
-  await expect
-    .poll(() => sql(`SELECT kind, erase FROM admin_request WHERE patient_id = ${String(made.id)}`))
-    .toEqual([{ kind: 'delete', erase: 1 }])
+  await expect(page.getByRole('status').filter({ hasText: /sent/i })).toBeVisible()
+  expect(
+    sql(`SELECT kind, erase FROM admin_request WHERE patient_id = ${String(made.id)}`),
+  ).toEqual([{ kind: 'delete', erase: 1 }])
+
+  await page.context().clearCookies()
+  await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, '/en')
+  await expect(page).toHaveURL(/\/en\/staff\//)
+  await page.goto('/en/staff/admin-requests/')
+  const row = page.getByRole('region', {
+    name: new RegExp(`^Delete a patient’s information, Open, ${made.first} ${made.last}, `),
+  })
+  await expect(row).toHaveCount(1)
+  await row.getByRole('link', { name: 'Delete the information', exact: true }).click()
+  await expect(page).toHaveURL(new RegExp(`${erasePath(made.id)}$`))
+  await desk.close()
+})
+
+test('R64, R103: the plain delete of a record whose patient asked is refused with the reason and the way to the right page (bug cr-11-sit4-functional-02)', async ({
+  page,
+}) => {
+  const desk = await assistant()
+  const made = await newPatient(desk)
+  const raised = await desk.post('/en/staff/admin-requests/', {
+    kind: 'delete',
+    erase: 'on',
+    patient: String(made.id),
+    reason: `Sample asked ${made.last}`,
+  })
+  expect(raised.status()).toBe(303)
+  await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, '/en')
+  await expect(page).toHaveURL(/\/en\/staff\//)
+  await page.goto(recordPath(made.id))
+  await page.locator('#ad-delete > summary').click()
+  // With script the question is a dialog, and a refusal opens it again.
+  const ask = page.getByRole('alertdialog')
+  await ask.getByLabel('Reason', { exact: true }).fill('Sample duplicate')
+  await ask.getByLabel('I am sure.').check()
+  await ask.getByRole('button', { name: 'Delete it', exact: true }).click()
+  await expect(page.locator('#ad-delete-request')).toContainText(
+    'The patient has asked for their information to be deleted, and that request is still open.',
+  )
+  await expect(ask.locator('.errsum')).toBeFocused()
+  await expect(ask).not.toContainText('has already been answered')
+  await page
+    .locator('#ad-delete-request')
+    .getByRole('link', { name: 'Delete the information', exact: true })
+    .click()
+  await expect(page).toHaveURL(new RegExp(`${erasePath(made.id)}$`))
   await desk.close()
 })
