@@ -20,7 +20,8 @@ async function linesApart(page: Page) {
     all
       .map((text) => ({
         words: text.textContent,
-        tops: [...text.querySelectorAll('tspan')].map((t) => t.getBoundingClientRect().top),
+        // A second line starts again at an `x` of its own; a `tspan` without one stays on its line.
+        tops: [...text.querySelectorAll('tspan[x]')].map((t) => t.getBoundingClientRect().top),
       }))
       .filter((label) => label.tops.length > 1),
   )

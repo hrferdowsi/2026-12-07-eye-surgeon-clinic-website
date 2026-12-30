@@ -42,6 +42,10 @@ async function chooseTime(page: Page, lang: L, value?: string): Promise<string> 
   await page.goto(`${pre(lang)}/booking/`)
   const slot = value ?? freeSlot(await page.content())
   const label = page.locator(`label.slot:has(input[value="${slot}"])`)
+  // Another spec may have taken a time that was asked for since it was read. Say so at once, so that
+  // the caller chooses again: the pager below would look for it until the test ran out of time.
+  if (value !== undefined)
+    await expect(label.locator('input'), `${slot} is still free`).toBeEnabled({ timeout: 2000 })
   while (!(await label.isVisible())) await page.locator('[data-pager="next"]:visible').click()
   await label.click()
   const next = page.locator('[data-continue]')
