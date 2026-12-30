@@ -3043,7 +3043,14 @@ function visitStates(
   const arrived = rows[2]?.kind === 'booking' ? (rows[2].booking as typeof unlinked) : unlinked
   const wrong: Partial<StaffLinkVM> = {
     booking: arrived,
-    current: { ...adult, tel: '+989120000015', matched: [], email: 'maryam.record@example.com' },
+    current: {
+      ...adult,
+      tel: '+989120000015',
+      matched: [],
+      email: 'maryam.record@example.com',
+      // (1.27.10) as the likely rows have it
+      same: ['phone', 'name'],
+    },
     likely: [
       { ...loose, matched: ['tel'], email: 'loose@example.com', kind: 'possible', same: ['phone'] },
     ],
@@ -3201,6 +3208,33 @@ function visitStates(
       id: 'link',
       label: 'cr-8-T19, DS-68: which record is this booking?',
       render: (r) => r.staffPortal.link(link()),
+    },
+    {
+      id: 'link-conflict',
+      label:
+        'cr-11-T129, R70a, Q23: an archived record without a button; one that has only the typed number',
+      render: (r) =>
+        r.staffPortal.link(
+          link({
+            likely: [
+              {
+                ...loose,
+                matched: ['tel'],
+                email: '',
+                kind: 'possible',
+                same: ['phone'],
+                archived: true,
+              },
+              {
+                ...adult,
+                matched: ['number_hint'],
+                email: 'maryam.record@example.com',
+                kind: 'possible',
+                same: ['number'],
+              },
+            ],
+          }),
+        ),
     },
     {
       id: 'link-none',

@@ -93,7 +93,7 @@ describe.each(LANGS)('cr-11-T129, BA-143: the visits list (%s)', (lang) => {
   })
   it('a conflict says so; an archived record opens and has no link button', () => {
     for (const d of at(several)) {
-      const records = block(d).split('<div class="match__rec">').slice(1)
+      const records = block(d).split('<div class="match__rec"').slice(1)
       expect(records).toHaveLength(3)
       const [conflict = '', other = '', archived = ''] = records
       expect(text(conflict)).toContain(v.match.conflict)

@@ -40,6 +40,9 @@ function Candidate({
   // its record's name and number, and the one that links by the visit too.
   const id = `ci-${list}${String(p.id)}`
   const who = `${id} ${id}-n`
+  // (bug cr-11-sit3-functional-2-02, R70a) The typed number alone agrees: the name and the phone are
+  // another's. The record linked now was chosen by somebody, so it carries no such warning.
+  const conflict = !now && p.same?.length === 1 && p.same[0] === 'number'
   return (
     <li className="row row--plain row--stack">
       <div className="row__main">
@@ -66,6 +69,7 @@ function Candidate({
           ) : (
             <span className="tag tag--off">{t.unverified}</span>
           )}
+          {p.archived ? <span className="tag tag--off">{t.archived}</span> : null}
           {p.possibleDuplicate ? <span className="tag tag--new">{t.duplicate}</span> : null}
         </p>
         <p className="row__meta">
@@ -79,6 +83,7 @@ function Candidate({
             p.same.length === 0 ? null : (
               <span>
                 <b>{v.match.same}</b> {p.same.map((k) => v.match.what[k]).join(s.t.sep)}
+                {conflict ? `. ${v.match.conflict}` : null}
               </span>
             )
           ) : p.matched.length === 0 ? null : (
@@ -89,7 +94,7 @@ function Candidate({
         </p>
       </div>
       <div className="row__act">
-        {now ? null : (
+        {now || p.archived ? null : (
           <form method="post" action={portalPaths.staff.link(lang, vm.booking.id)} className="act">
             <Csrf value={vm.chrome.csrf} />
             <input type="hidden" name="patient" value={String(p.id)} />
@@ -222,7 +227,9 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
   const rows = current === null ? vm.likely : [current, ...vm.likely]
   // (cr-11-T146) The visit is over: its link no longer changes, so nothing is offered.
   const over = current !== null && (problem === 'seen' || problem === 'not_booked')
-  const none = vm.likely.length === 0 && (results === null || results.length === 0)
+  // (bug cr-11-sit3-functional-2-01, Q23) An archived record is listed, and cannot be linked.
+  const linkable = vm.likely.filter((p) => !p.archived)
+  const none = linkable.length === 0 && (results === null || results.length === 0)
   return (
     <StaffFrame chrome={vm.chrome} tab="day">
       <div className="stack">
@@ -278,7 +285,7 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
             ) : (
               <ol className="rows">
                 {rows.map((p) => (
-                  <Candidate key={p.id} vm={vm} list="l" p={p} primary={p === vm.likely[0]} />
+                  <Candidate key={p.id} vm={vm} list="l" p={p} primary={p === linkable[0]} />
                 ))}
               </ol>
             )}

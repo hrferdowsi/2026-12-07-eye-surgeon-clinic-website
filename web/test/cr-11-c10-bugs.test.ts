@@ -110,6 +110,29 @@ describe.each(LANGS)('sit round 3 (%s)', (lang) => {
         }
     },
   )
+  const rows = (id: string) =>
+    [...main(id).matchAll(/<li class="row[\s\S]*?<\/li>/g)].map((m) => m[0])
+  it('functional-2-02, R70a: a record that has only the typed number says that name and phone differ', () => {
+    const [, other = ''] = rows('link-conflict')
+    expect(text(other)).toContain(`${v.match.same} ${v.match.what.number}. ${v.match.conflict}`)
+    // It may still be linked: the name on the booking can be a parent's.
+    expect(other).toContain(v.thisOne)
+    for (const id of ['link', 'link-again']) expect(main(id)).not.toContain(v.match.conflict)
+  })
+  it('functional-2-01, BA-143, Q23: an archived record is marked and has no button to link it', () => {
+    const [archived = '', other = ''] = rows('link-conflict')
+    expect(archived).toContain(`>${t.patients.archived}</span>`)
+    expect(archived).not.toContain('<form')
+    expect(archived).toContain(v.openRecord)
+    // The first record that can be linked has the filled button.
+    expect(other).toMatch(/<button class="btn btn--s"/)
+    expect(other).not.toContain(t.patients.archived)
+  })
+  it('cr-11-T146, 1.27.10: the record linked now says what agrees, when the server sends it', () => {
+    const [now = '', other = ''] = rows('link-again')
+    expect(text(now)).toContain(`${v.match.same} ${v.match.what.phone}${t.sep}${v.match.what.name}`)
+    expect(text(other)).toContain(`${v.match.same} ${v.match.what.phone}`)
+  })
   it.each(['record-similar', 'record-similar-desk'])(
     'accessibility-2-1: %s: "open the record" and "add the email" say whose',
     (id) => {
