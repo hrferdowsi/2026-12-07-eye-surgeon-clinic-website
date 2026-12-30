@@ -244,16 +244,52 @@ test('DS-57: the one-time password page puts focus on its heading; copy writes t
   await expect(page.locator('[data-copy-status]')).toHaveText('The password is copied.')
 })
 
-test('DS-57: the staff slip prints alone on one page: no header, sections, sheet or name', async ({
-  page,
+for (const id of [
+  'otp-signup',
+  'otp-desk',
+  'otp-reset',
+  'otp-own',
+  'otp-staff',
+  'otp-staff-reset',
+] as const)
+  test(`BA-142, DS-167, MK-90 ${id}: the sign-in slip prints alone on one A4 page, black, with the password in one run`, async ({
+    page,
+  }) => {
+    for (const lang of ['fa', 'en'] as const) {
+      await page.goto(gallery(lang, `portal-${id}`))
+      await expect(page.locator('button[data-print]')).toBeVisible()
+      await expect(page.locator('.slip')).toBeHidden()
+      const shown = await page.locator('[data-otp]').innerText()
+      const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+      expect(pdf.match(/\/Type\s*\/Page\b/g) ?? []).toHaveLength(1)
+      expect(pdf).toMatch(/\/MediaBox\s*\[\s*0 0 59[45][.\d]* 84[12][.\d]*\s*\]/)
+      await page.emulateMedia({ media: 'print' })
+      const slip = page.locator('.slip')
+      await expect(slip).toBeVisible()
+      // Nothing else of the page is on the paper: the same words with the slip alone.
+      const paper = (await page.locator('body').innerText()).trim()
+      expect(paper).toBe((await slip.innerText()).trim())
+      for (const code of await page.locator('.slip__code').all()) {
+        expect(await code.innerText()).toBe(shown)
+        expect(await code.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/monospace/)
+      }
+      const colours = await slip.evaluate((e) => [
+        ...new Set([e, ...e.querySelectorAll('*')].map((x) => getComputedStyle(x).color)),
+      ])
+      expect(colours).toEqual(['rgb(0, 0, 0)'])
+      await page.emulateMedia({ media: null })
+    }
+  })
+
+test('BA-142, DS-175: without the script the password is there and no print button', async ({
+  browser,
 }) => {
-  await page.goto(gallery('fa', 'portal-otp-desk'))
-  await expect(page.getByRole('button', { name: 'چاپ برگهٔ ورود' })).toBeVisible()
-  await expect(page.locator('.slip')).toBeHidden()
-  await page.emulateMedia({ media: 'print' })
-  await expect(page.locator('.slip')).toBeVisible()
-  for (const sel of ['.ptop', '.tabs', '.testline', '.otp', 'h1', '.skip'])
-    await expect(page.locator(sel).first(), sel).toBeHidden()
-  const pdf = await page.pdf({ format: 'A4' })
-  expect(pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g) ?? []).toHaveLength(1)
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  for (const id of ['otp-signup', 'otp-desk', 'otp-staff']) {
+    await page.goto(gallery('en', `portal-${id}`))
+    await expect(page.locator('[data-otp]')).toBeVisible()
+    await expect(page.locator('button[data-print]')).toBeHidden()
+  }
+  await context.close()
 })
