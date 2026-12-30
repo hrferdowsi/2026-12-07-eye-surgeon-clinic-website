@@ -58,8 +58,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The tests import the packages' compiled output, which the type check writes.
-      - run: npm run typecheck
+      # The tests import the packages' compiled output. The type check itself is in `test`.
+      - run: npm run build:libs
       - run: npm run test:unit:web -- --shard=${{ matrix.shard }}
 
   # The browser tests of web/ (they need the build and the preview build), in six parts: in four
@@ -84,7 +84,10 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: web
         timeout-minutes: 8
-      - run: npm run test:web -- --shard=${{ matrix.shard }}
+      # test:web compiles the packages and builds the preview; the browser tests build the sites
+      # they need themselves, so out/ is not built here (the `test` job builds and checks it).
+      # Three workers on the runner's four processors; Playwright's own choice is two.
+      - run: npm run test:web -- --shard=${{ matrix.shard }} --workers=3
 
   # The regression suite in e2e/ against the Cloudflare Worker, which Playwright starts itself with
   # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
