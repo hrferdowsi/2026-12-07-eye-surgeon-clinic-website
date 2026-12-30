@@ -219,6 +219,8 @@ export function createRendererFrom({
         title: errorHeading(vm, lang),
         pageType: null,
         languages: keyAlternates(paths.home),
+        // (BA-161) The same words whatever is switched off, as in the built 404.html and 500.html.
+        footer: 'error',
         switches: vm.switches,
       },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
