@@ -639,6 +639,24 @@ describe('cr-11-T144: the page of a doctor’s weekly hours (Q21, BA-157)', () =
     })
   })
 
+  it('contract 1.27.11: after a saving the list names whose hours were saved, once', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const first = await addDoctor(s, 'doctor', 'First')
+    const second = await addDoctor(s, 'optometrist', 'Second')
+    const listed = async () => {
+      await s.get('/staff/doctors/')
+      return s.calls.filter((c) => c.name === 'staffPortal.doctors').at(-1)?.vm as {
+        saved: { id: number } | null
+      }
+    }
+    expect((await listed()).saved).toBeNull()
+    for (const id of [first, second, first]) {
+      expect((await s.post(pathOf(id), twoDays)).statusCode).toBe(303)
+      expect((await listed()).saved?.id).toBe(id)
+      expect((await listed()).saved).toBeNull()
+    }
+  })
+
   it('doctor 1 and an unknown doctor are 404 for everyone; another’s page is 403 for a doctor; their own goes back to working days', async () => {
     const desk = await portalAs(d1(), 'assistant')
     const doctor = await portalAs(d1(), 'doctor', desk)
