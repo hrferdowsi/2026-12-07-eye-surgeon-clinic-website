@@ -2,6 +2,7 @@
 // BA-105) and the edges of the visits list (BA-117). The home's cards, acting from a profile, the
 // visits row by keyboard and the check-up link are in the sit round's cr11-portal.spec.ts.
 import { expect, test as base, type Page } from '@playwright/test'
+import { must } from './cr2-support.js'
 import { test as clinicTest } from './cr7-support.js'
 import {
   BASE,
@@ -156,13 +157,43 @@ base.describe(() => {
 // ---------- BA-105: the calendar question ----------
 
 // A calendar without an account would make every other test's new doctor answer the question, so
-// this one has a diary of its own (cr7-support.ts).
+// this one is on a private server (cr7-support.ts). Other specs of the worker share that server:
+// the calendars are put back after the test, also when it fails.
+let restore: (() => void) | undefined
+clinicTest.afterEach(() => {
+  restore?.()
+  restore = undefined
+})
+
 clinicTest(
   'BA-105: with a calendar that has no account a doctor’s login needs a choice, takes over that calendar and its bookings; an assistant’s is asked nothing',
   async ({ page, clinic }) => {
     const name = `Calendar ${word()}`
-    clinic.sql(`INSERT INTO doctor (id, title, name_fa, name_en, active, created_at)
-     VALUES (8, 'doctor', '${name}', '${name}', 1, 0)`)
+    // What this test changes of the shared server's calendars, to put back at the end: the first
+    // doctor's row (the new login's names go to it) and every calendar made from here on.
+    const columns = ['login_id', 'name_fa', 'name_en', 'first_fa', 'last_fa', 'first_en', 'last_en']
+    const own = must(
+      clinic.sql(`SELECT ${columns.join(', ')} FROM doctor WHERE id = 1`)[0],
+      'the first calendar',
+    )
+    const newest = Number(clinic.sql('SELECT MAX(id) AS id FROM doctor')[0]?.id)
+    const calendar = Number(
+      clinic.sql(`INSERT INTO doctor (title, name_fa, name_en, active, created_at)
+       VALUES ('doctor', '${name}', '${name}', 1, 0) RETURNING id`)[0]?.id,
+    )
+    restore = () => {
+      const back = columns.map((c) => {
+        const v = own[c]
+        if (typeof v === 'number') return `${c} = ${String(v)}`
+        return `${c} = ${typeof v === 'string' ? `'${v.replaceAll("'", "''")}'` : 'NULL'}`
+      })
+      clinic.sql(
+        [
+          `UPDATE doctor SET active = 0, login_id = NULL WHERE id > ${String(newest)}`,
+          `UPDATE doctor SET ${back.join(', ')} WHERE id = 1`,
+        ].join('; '),
+      )
+    }
     const boss = clinic.addStaff(`boss${word().toLowerCase()}`)
     await page.context().setExtraHTTPHeaders(visitor().extraHTTPHeaders)
     await uiSignIn(page, boss.user, boss.password, '/en')
@@ -197,14 +228,16 @@ clinicTest(
     // Bug cr-11-T52-regression-1: a new calendar is a choice of its own; the free one stays free.
     await make('Doctor', `new${doctor}`, 'A new, empty calendar')
     await expect(page.getByRole('main')).toContainText('One-time password')
-    expect(clinic.sql('SELECT login_id FROM doctor WHERE id = 8')[0]?.login_id).toBeNull()
+    expect(
+      clinic.sql(`SELECT login_id FROM doctor WHERE id = ${String(calendar)}`)[0]?.login_id,
+    ).toBeNull()
 
     await make('Doctor', doctor, new RegExp(`${name}’s calendar \\(0 upcoming bookings\\)`))
     await expect(page.getByRole('main')).toContainText('One-time password')
     expect(made(doctor)).toBe(1)
     expect(
       clinic.sql(
-        `SELECT l.sign_in FROM doctor d JOIN login l ON l.id = d.login_id WHERE d.id = 8`,
+        `SELECT l.sign_in FROM doctor d JOIN login l ON l.id = d.login_id WHERE d.id = ${String(calendar)}`,
       )[0]?.sign_in,
     ).toBe(doctor)
 
@@ -216,24 +249,12 @@ clinicTest(
     await expect(question).toBeVisible()
     await expect(question.getByRole('radio', { name: new RegExp(name) })).toHaveCount(0)
     const first = `dr${word().toLowerCase()}@example.com`
-    // The new login's names go to the calendar. This server is shared with the specs that run after
-    // this one and name the first doctor (cr11-working-days), so his row is put back.
-    const names = ['name_fa', 'name_en', 'first_fa', 'last_fa', 'first_en', 'last_en']
-    const own = clinic.sql(`SELECT ${names.join(', ')} FROM doctor WHERE id = 1`)[0] ?? {}
     await make('Doctor', first, /’s calendar/)
     await expect(page.getByRole('main')).toContainText('One-time password')
-    const back = names.map((n) => {
-      const v = own[n]
-      return `${n} = ${typeof v === 'string' ? `'${v.replaceAll("'", "''")}'` : 'NULL'}`
-    })
-    clinic.sql(`UPDATE doctor SET ${back.join(', ')} WHERE id = 1`)
     await page.goto('/en/staff/admin/users/new/')
     await expect(question).toHaveCount(0)
     const desk = `desk${word().toLowerCase()}@example.com`
     await make('Assistant', desk)
     await expect(page.getByRole('main')).toContainText('One-time password')
-    clinic.sql(
-      `UPDATE doctor SET login_id = NULL WHERE id = 1; UPDATE doctor SET active = 0 WHERE id = 8`,
-    )
   },
 )

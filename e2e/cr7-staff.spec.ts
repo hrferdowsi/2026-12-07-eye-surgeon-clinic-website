@@ -4,6 +4,7 @@
 // Each test makes its own account and uses its own day and time, so the order does not matter.
 import type { Browser, Locator, Page } from '@playwright/test'
 import { ownClient } from './cr2-support.js'
+import { diaryMark } from './cr11-support.js'
 import { expect, test, WORKER_TARGET, type Account, type Clinic } from './cr7-support.js'
 import { fillName } from './names.js'
 import { openTimes, openVisitMenu, signOutFromMenu, visitRow } from './portal-page.js'
@@ -149,6 +150,16 @@ async function bookByPhone(page: Page, date: string, time: string, name: string,
   await page.getByRole('button', { name: 'ثبت نوبت' }).click()
   await expect(row(page, name)).toBeVisible()
 }
+
+// The private server is shared with the other specs of this worker (cr7-support.ts): each test
+// takes its visits, requests and closures away again, also when it fails.
+let dropDiary: (() => void) | undefined
+test.beforeEach(({ clinic }) => {
+  dropDiary = WORKER_TARGET ? diaryMark(clinic) : undefined
+})
+test.afterEach(() => {
+  dropDiary?.()
+})
 
 for (const size of SIZES) {
   test.describe(size.name, () => {
