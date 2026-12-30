@@ -25,6 +25,9 @@ export interface RequestFilter {
 const KINDS = new Set(['general', 'archive', 'delete', 'merge', 'detail_change'])
 const STATUSES = new Set(['open', 'done', 'declined'])
 
+/** (R103) A request to erase the record's information. Only the erasure itself marks it done. */
+export const isEraseRequest = (r: AdminRequestRow): boolean => r.kind === 'delete' && r.erase === 1
+
 /** The filter as sent, with anything unknown read as "any" (the list is never refused). */
 export function filterOf(body: Readonly<Record<string, unknown>>): RequestFilter {
   const text = (name: string) => (typeof body[name] === 'string' ? body[name].trim() : '')

@@ -469,7 +469,6 @@ async function world(medical: boolean) {
       mayDelete: false,
       bookings: [ticked],
       requests: [byPhone],
-      adminRequest: asked,
       ...over,
     })
   return {
