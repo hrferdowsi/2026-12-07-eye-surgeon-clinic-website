@@ -15,7 +15,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
-import { before, test } from 'node:test'
+import { afterEach, before, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { MOVED, NOTE } from '../rules.mjs'
 import { movedPage, placeLinked } from '../build.mjs'
@@ -48,9 +48,22 @@ before(() => {
   assert.equal(built.status, 0, built.stderr)
 })
 
+// (cr-11-T167) A copy of the preview is about 100 MB: each goes when its test ends, passed or not.
+const made = []
+afterEach(() => {
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+/** An empty folder of this test's own. */
+function scratch() {
+  const dir = mkdtempSync(join(tmpdir(), 'clinic-preview-test-'))
+  made.push(dir)
+  return dir
+}
+
 /** A copy of the real folder a test may spoil. */
 function seeded(change) {
-  const dir = mkdtempSync(join(tmpdir(), 'clinic-preview-test-'))
+  const dir = scratch()
   cpSync(previewDir, dir, { recursive: true })
   change((path, text) => {
     mkdirSync(dirname(join(dir, path)), { recursive: true })
@@ -128,7 +141,7 @@ test('a footer link to the sign-in page passes the link check (cr-8-T9)', () => 
   ])
   const placed = placeLinked(files)
   assert.deepEqual(placed.map((p) => p.path).sort(), ['/en/sign-in/', '/sign-in/'])
-  const dir = mkdtempSync(join(tmpdir(), 'clinic-preview-test-'))
+  const dir = scratch()
   cpSync(join(previewDir, 'preview'), join(dir, 'preview'), { recursive: true })
   for (const [file, html] of files) {
     mkdirSync(dirname(join(dir, file)), { recursive: true })
