@@ -1,3 +1,5 @@
+// (cr-11-T167) The run's temporary folders go when it ends.
+import '../tools/run-tmp.mjs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 
