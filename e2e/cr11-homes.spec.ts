@@ -216,12 +216,24 @@ clinicTest(
     await expect(question).toBeVisible()
     await expect(question.getByRole('radio', { name: new RegExp(name) })).toHaveCount(0)
     const first = `dr${word().toLowerCase()}@example.com`
+    // The new login's names go to the calendar. This server is shared with the specs that run after
+    // this one and name the first doctor (cr11-working-days), so his row is put back.
+    const names = ['name_fa', 'name_en', 'first_fa', 'last_fa', 'first_en', 'last_en']
+    const own = clinic.sql(`SELECT ${names.join(', ')} FROM doctor WHERE id = 1`)[0] ?? {}
     await make('Doctor', first, /’s calendar/)
     await expect(page.getByRole('main')).toContainText('One-time password')
+    const back = names.map((n) => {
+      const v = own[n]
+      return `${n} = ${typeof v === 'string' ? `'${v.replaceAll("'", "''")}'` : 'NULL'}`
+    })
+    clinic.sql(`UPDATE doctor SET ${back.join(', ')} WHERE id = 1`)
     await page.goto('/en/staff/admin/users/new/')
     await expect(question).toHaveCount(0)
     const desk = `desk${word().toLowerCase()}@example.com`
     await make('Assistant', desk)
     await expect(page.getByRole('main')).toContainText('One-time password')
+    clinic.sql(
+      `UPDATE doctor SET login_id = NULL WHERE id = 1; UPDATE doctor SET active = 0 WHERE id = 8`,
+    )
   },
 )

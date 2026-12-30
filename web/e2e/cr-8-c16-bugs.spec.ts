@@ -164,7 +164,7 @@ test('bug cr-8-sit10-accessibility-2: a new message opens its conversation with 
   }
 })
 
-test('bug cr-8-sit10-mobile-6: in the users filter each date stays together from 360 to 412 px, with space before the export', async ({
+test('bug cr-8-sit10-mobile-6: in the users filter each date stays together from 360 to 412 px, with space after the export', async ({
   page,
 }) => {
   for (const width of [360, 375, 412]) {
@@ -182,10 +182,11 @@ test('bug cr-8-sit10-mobile-6: in the users filter each date stays together from
       expect(tops.length).toBe(2)
       for (const t of tops) expect(new Set(t).size).toBe(1)
       const gap = await page.evaluate(() => {
-        const show = document.querySelector('form.filters > button')
+        // The export stands above the filter (cr-11-T54).
+        const show = document.querySelector('form.filters')
         const exp = document.querySelector('form.export')
         return show && exp
-          ? exp.getBoundingClientRect().top - show.getBoundingClientRect().bottom
+          ? show.getBoundingClientRect().top - exp.getBoundingClientRect().bottom
           : -1
       })
       expect(gap).toBeGreaterThanOrEqual(8)

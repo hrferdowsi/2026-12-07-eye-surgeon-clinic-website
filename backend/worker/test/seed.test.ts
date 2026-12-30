@@ -23,6 +23,23 @@ const backend = fileURLToPath(new URL('../../', import.meta.url))
 const SCRIPT = join(backend, 'worker', 'scripts', 'seed-portal.mjs')
 /** A test value only, for this file's scratch database. */
 const SEED_PASSWORD = 'seed sample password 12'
+// The script imports the compiled Worker, which a clean checkout does not have yet.
+const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc')
+execFileSync(
+  process.execPath,
+  [
+    tsc,
+    '-p',
+    'worker/tsconfig.json',
+    '--noEmit',
+    'false',
+    '--outDir',
+    'worker/dist',
+    '--rootDir',
+    'worker/src',
+  ],
+  { cwd: backend },
+)
 const { CR11 } = (await import(pathToFileURL(SCRIPT).href)) as {
   CR11: {
     login: { number: string }
@@ -53,22 +70,6 @@ describe('cr-8-T13: seed:worker', () => {
   let first: Ran | undefined
 
   beforeAll(() => {
-    const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc')
-    execFileSync(
-      process.execPath,
-      [
-        tsc,
-        '-p',
-        'worker/tsconfig.json',
-        '--noEmit',
-        'false',
-        '--outDir',
-        'worker/dist',
-        '--rootDir',
-        'worker/src',
-      ],
-      { cwd: backend },
-    )
     expect(wranglerD1Local(['migrations', 'apply', 'DB'], dbDir).status).toBe(0)
     first = seed(['--persist-to', dbDir], { SEED_PASSWORD, STAFF_PASSWORD_KEY: STAFF_KEY })
   }, 180_000)
