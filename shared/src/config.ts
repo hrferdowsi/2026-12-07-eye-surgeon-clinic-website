@@ -248,7 +248,6 @@ const fields = z.strictObject({
     paused_line: entry(1, text),
   }),
   abroad: z.strictObject({
-    form_on: entry(1, z.boolean()),
     ways: entry(1, z.array(z.enum(['call', 'whatsapp', 'email'])).min(1)),
     removed_countries: entry(2, z.array(z.string().regex(/^[A-Z]{2}$/))),
     countries_first: entry(

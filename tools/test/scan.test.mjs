@@ -587,6 +587,19 @@ test('cr-11-T134: each retired word fails outside the tests', () => {
   passes({ 'web/src/a.ts': 'export const a = (since: number) => `from ${since}`\n' })
 })
 
+test('cr-11-T151: the retired form key fails in the product; a line comment and a test pass', () => {
+  const key = 'form_' + 'on'
+  for (const [file, text] of Object.entries({
+    'config/site.yaml': `abroad:\n  ${key}:\n    value: true\n`,
+    'shared/src/a.ts': `export const a = { ${key}: true }\n`,
+    'web/src/a.tsx': `export const a = config.abroad.${key}.value\n`,
+    'out/site.config.json': `{"abroad":{"${key}":{"value":true}}}\n`,
+  }))
+    fails({ [file]: text }, /retired configuration key/, file)
+  passes({ 'backend/src/a.ts': `  // \`abroad.${key}\` is no longer read.\n` })
+  passes({ 'backend/test/a.test.ts': `export const a = 'abroad.${key}'\n` })
+})
+
 test('cr-11-T134: the cookie names of the contract pass, with and without the prefix', () => {
   for (const name of ['session', 'visit', 'number', 'prefs'])
     passes(
