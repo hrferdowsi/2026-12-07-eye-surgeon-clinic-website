@@ -111,6 +111,8 @@ describe('DS-168, BA-145: the month', () => {
       expect(day('یکشنبه ۲۱', 'Sunday 12')).toContain('/2027-12-12/office/')
       expect(day('دوشنبه ۲۲', 'Monday 13')).toBeUndefined()
       expect(all.filter((c) => c.href === undefined)).toHaveLength(lang === 'fa' ? 9 : 19)
+      // a server that does not say the date yet: every day is a link, as before
+      expect(cells(lang, 'days-last-no-today').filter((c) => c.href === undefined)).toEqual([])
     }
   })
 

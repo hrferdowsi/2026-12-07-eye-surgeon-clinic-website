@@ -386,12 +386,7 @@ export function HasVisits({ href }: { href: string }): ReactElement {
   )
 }
 
-export function StaffDaysPage({
-  vm,
-}: {
-  // `today` as on the two forms: change request c9-frontend-developer-3-days-today.
-  vm: StaffDaysVM & { today?: TehranDate }
-}): ReactElement {
+export function StaffDaysPage({ vm }: { vm: StaffDaysVM }): ReactElement {
   const s = useStaff()
   const { lang } = s
   const w = daysDict(lang)
