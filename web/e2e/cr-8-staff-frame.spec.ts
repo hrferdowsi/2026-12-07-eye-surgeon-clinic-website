@@ -20,9 +20,12 @@ for (const lang of LANGS)
   for (const id of STATES)
     test(`cr-8-T14a criterion 1: the page checks pass on ${id} (${lang})`, async ({ browser }) => {
       // (cr-11-T47, DS-118) An open conversation's own heading is the screen's on a phone; the
-      // page's heading stays for screen readers. No other page has this class.
+      // page's heading stays for screen readers. No other page has this class. (cr-11-T141-regression-2)
+      // The month button that leads nowhere is dimmed, as every disabled button is.
       expect(
-        await checkPage(browser, gallery(lang, id), { hiddenByDesign: '.msgs-h1, .msgs-h1 *' }),
+        await checkPage(browser, gallery(lang, id), {
+          hiddenByDesign: ".msgs-h1, .msgs-h1 *, .btn[aria-disabled='true']",
+        }),
       ).toEqual([])
     })
 

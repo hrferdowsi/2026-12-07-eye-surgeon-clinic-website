@@ -220,7 +220,9 @@ describe('BA-55: the merge', () => {
       const pick = main(lang, 'admin-merge-pick')
       expect(pick).toMatch(/<input type="hidden" name="keep" value="2000011"\/>/)
       const second = pick.slice(pick.indexOf('for="mg-other"'))
-      expect(second.match(/type="radio" name="other"/g) ?? []).toHaveLength(1)
+      expect(second.match(/<input(?=[^>]*type="radio")(?=[^>]*name="other")/g) ?? []).toHaveLength(
+        1,
+      )
       expect(second).not.toContain('value="2000011"')
       expect(text(main(lang, 'admin-merge-pick-none'))).toContain(
         c.none.patients(lang === 'fa' ? 'رضایی' : 'rezaei'),

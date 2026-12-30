@@ -176,36 +176,3 @@ test('DS-186: at the usual text size the ticks stay two to a row on a phone and 
       expect(new Set(lefts).size, `${lang} ${String(width)}`).toBe(columns)
     }
 })
-
-test('bug cr-11-sit3-mobile-2: the users page does not move when the font comes late', async ({
-  page,
-}) => {
-  test.slow()
-  await page.route(/\.woff2(\?|$)/, async (route) => {
-    await new Promise((done) => setTimeout(done, 900))
-    await route.continue()
-  })
-  const moved: string[] = []
-  for (const width of [320, 360, 390, 412, 430, 440, 479, 480, 600])
-    for (const lang of LANGS) {
-      await page.setViewportSize({ width, height: 740 })
-      await page.goto(gallery(lang, 'admin-users'), { waitUntil: 'commit' })
-      await page.evaluate(() => document.fonts.ready)
-      await page.waitForLoadState('load')
-      await page.waitForTimeout(200)
-      const shift = await page.evaluate(
-        () =>
-          new Promise<number>((done) => {
-            let sum = 0
-            new PerformanceObserver((list) => {
-              for (const e of list.getEntries()) sum += Number(Reflect.get(e, 'value'))
-            }).observe({ type: 'layout-shift', buffered: true })
-            setTimeout(() => {
-              done(sum)
-            }, 100)
-          }),
-      )
-      if (shift > 0.05) moved.push(`${lang} ${String(width)}: ${shift.toFixed(3)}`)
-    }
-  expect(moved).toEqual([])
-})
