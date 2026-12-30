@@ -98,7 +98,7 @@ export interface Admin2Dict {
     sure: string
     confirm: string
     cancel: string
-    problems: Record<'same' | 'merged', string> & { search_limited?: string }
+    problems: Record<'same' | 'merged', string>
     errors: Partial<Record<string, Codes>>
   }
   record: {
@@ -316,10 +316,11 @@ const fa: Admin2Dict = {
   merge: {
     title: 'یکی کردن دو پرونده',
     back: 'درخواست‌ها',
-    lead: 'شمارهٔ دو پرونده‌ای را که یک نفرند بنویسید. ابتدا دو پرونده کنار هم نشان داده می‌شوند.',
-    keep: 'پرونده‌ای که می‌ماند (شمارهٔ پرونده)',
-    other: 'پرونده‌ای که در آن یکی می‌شود (شمارهٔ پرونده)',
-    compare: 'کنار هم دیدن',
+    // content/messages.md, "The look-up", merging (cr-11-52)
+    lead: 'دو پروندهٔ یک بیمار را انتخاب کنید. در گام بعد آن‌ها را کنار هم می‌بینید. تا تأیید نکنید، چیزی یکی نمی‌شود.',
+    keep: 'پروندهٔ اول',
+    other: 'پروندهٔ دوم',
+    compare: 'مقایسهٔ دو پرونده',
     caption: 'برای هر مشخصه‌ای که فرق دارد، یکی را انتخاب کنید',
     detail: 'مشخصه',
     keeps: (no) => `${no} (می‌ماند)`,
@@ -334,17 +335,15 @@ const fa: Admin2Dict = {
     confirm: 'یکی شوند',
     cancel: 'انصراف',
     problems: {
-      same: 'هر دو شماره به یک پرونده می‌رسند. دو پروندهٔ جدا بنویسید.',
+      same: 'در هر دو خانه یک پرونده انتخاب شده است. دو پروندهٔ جدا انتخاب کنید.', // (proposal)
       merged: 'یکی از این دو پرونده پیش‌تر در پروندهٔ دیگری یکی شده است.',
     },
     errors: {
       // (cr-9-T4, bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2; 1.20.0 422)
       keep: {
-        required: 'شمارهٔ پرونده‌ای را که می‌ماند بنویسید.',
         invalid: 'پرونده‌ای با این شمارهٔ پرونده نیست. شماره را دوباره ببینید.',
       },
       other: {
-        required: 'شمارهٔ پروندهٔ دوم را بنویسید.',
         invalid: 'پرونده‌ای با این شمارهٔ پرونده نیست. شماره را دوباره ببینید.',
       },
       sure: { required: 'برای یکی کردن، تأیید کنید که هر دو پرونده را دیده‌اید.' },
@@ -675,10 +674,10 @@ const en: Admin2Dict = {
   merge: {
     title: 'Merge two records',
     back: 'Requests',
-    lead: 'Enter the numbers of two records that are the same person. The two are shown side by side first.',
-    keep: 'Record that stays (patient number)',
-    other: 'Record merged into it (patient number)',
-    compare: 'Show side by side',
+    lead: 'Choose the two records of one patient. In the next step you see them side by side. Nothing is merged until you confirm.',
+    keep: 'First record',
+    other: 'Second record',
+    compare: 'Compare the two records',
     caption: 'For each detail that differs, choose one',
     detail: 'Detail',
     keeps: (no) => `${no} (stays)`,
@@ -693,16 +692,14 @@ const en: Admin2Dict = {
     confirm: 'Merge them',
     cancel: 'Cancel',
     problems: {
-      same: 'Both numbers lead to the same record. Enter two different records.',
+      same: 'The same record is chosen in both fields. Choose two different records.', // (proposal)
       merged: 'One of these records has already been merged into another.',
     },
     errors: {
       keep: {
-        required: 'Enter the number of the record that stays.',
         invalid: 'No record has this patient number. Check the number.',
       },
       other: {
-        required: 'Enter the number of the second record.',
         invalid: 'No record has this patient number. Check the number.',
       },
       sure: { required: 'To merge, confirm that you have checked both records.' },
