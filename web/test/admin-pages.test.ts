@@ -90,8 +90,10 @@ describe('cr-8-T40, S60, DS-80: the users table', () => {
       const exp = new RegExp(
         `<form class="export" action="${portalPaths.admin.export(lang)}" method="post">(?:(?!</form>)[\\s\\S])*</form>`,
       ).exec(m)?.[0]
-      expect(exp).toContain(
-        `<button class="btn btn--line btn--s" type="submit">${w.users.export}</button>`,
+      expect(exp).toMatch(
+        new RegExp(
+          `<button class="btn btn--line btn--s" type="submit"><svg[\\s\\S]*?</svg>${w.users.export}</button>`,
+        ),
       )
       expect(exp).toContain('<input type="hidden" name="role" value="assistant"/>')
       expect(m).toContain('<input type="hidden" name="page" value="1"/>')
@@ -127,8 +129,22 @@ describe('cr-8-T40, S61, R56: a new staff account', () => {
     for (const lang of LANGS) {
       const w = adminDict(lang)
       const m = main(page(lang, 'admin-new-user'))
-      for (const name of ['name_fa', 'name_en', 'role', 'title', 'email', 'doctor', 'form_token'])
-        expect(m).toContain(`name="${name}"`)
+      const sent = [...m.slice(m.indexOf('newstaff')).matchAll(/<input[^>]* name="(\w+)"/g)].map(
+        (x) => x[1],
+      )
+      // in the page's order (admin.fa.html#user-new)
+      expect([...new Set(sent)]).toEqual([
+        'csrf',
+        'form_token',
+        'first_fa',
+        'last_fa',
+        'first_en',
+        'last_en',
+        'role',
+        'title',
+        'doctor',
+        'email',
+      ])
       const bad = main(page(lang, 'admin-new-user-refused'))
       expect(bad).toContain('data-focus="summary"')
       expect(bad).toContain(w.newUser.errors.email?.required)
@@ -138,18 +154,76 @@ describe('cr-8-T40, S61, R56: a new staff account', () => {
       expect(taken).toContain('value="assistant@example.com"')
     }
   })
-  it('bug cr-11-T52-regression-1, BA-105: a new calendar has a value of its own; none is chosen; not answering is refused in words', () => {
+  it('cr-11-T54, Q1: each name in its own language, refused under its own field', () => {
     for (const lang of LANGS) {
       const n = adminDict(lang).newUser
-      const m = main(page(lang, 'admin-new-user'))
-      const select = /<select[^>]*name="doctor"[^>]*>.*?<\/select>/s.exec(m)?.[0] ?? ''
-      expect(select).toContain(`<option value="" selected="">${n.calendarChoose}</option>`)
-      expect(select).toContain(`<option value="new">${n.calendarNew}</option>`)
-      const refused = main(calendarPage(lang, ''))
-      expect(refused).toContain(n.errors.doctor?.required)
-      expect(refused).toMatch(/<select[^>]*id="nu-doctor"[^>]*aria-invalid="true"/)
+      const m = main(page(lang, 'admin-new-user-names'))
+      for (const [field, code] of [
+        ['first_fa', 'required'],
+        ['last_fa', 'chars'],
+        ['last_en', 'required'],
+      ] as const) {
+        expect(m).toMatch(
+          new RegExp(
+            `<input(?=[^>]*id="nu-${field}")(?=[^>]*lang="${field.slice(-2)}")(?=[^>]*aria-invalid="true")(?=[^>]*aria-describedby="nu-${field}-e")`,
+          ),
+        )
+        expect(m).toContain(`href="#nu-${field}"`)
+        expect(m.split(n.errors[field]?.[code] ?? '?')).toHaveLength(3)
+      }
+      expect(m).toContain('value="Sample"')
+    }
+  })
+  it('cr-11-T54: the summary names the wrong fields in the page’s order, whatever the server’s', () => {
+    for (const lang of LANGS) {
+      const html = renderer.admin.newUser({
+        chrome: portalChrome(lang, 'admin', {}, portalPaths.admin.newUser),
+        calendarsWithoutLogin: [],
+        form: {
+          token: 't',
+          values: {},
+          errors: (['role', 'first_fa', 'email', 'last_en'] as const).map((field) => ({
+            field,
+            code: 'required',
+          })),
+          problem: null,
+        },
+      })
+      expect([...main(html).matchAll(/href="#nu-(\w+)"/g)].map((x) => x[1])).toEqual([
+        'first_fa',
+        'last_en',
+        'role',
+        'email',
+      ])
+    }
+  })
+  it('DS-112, bug cr-11-T52-regression-1, BA-105: the calendar question, nothing chosen in advance; not answering is refused in words', () => {
+    const question = (html: string) =>
+      /<fieldset class="field whichcal"[\s\S]*?<\/fieldset>/.exec(main(html))?.[0] ?? ''
+    for (const lang of LANGS) {
+      const n = adminDict(lang).newUser
+      const asked = question(page(lang, 'admin-new-user-calendar'))
+      expect(asked).toContain(`<legend class="label">${n.calendar}</legend>`)
+      expect(asked).toContain(n.calendarNew)
+      expect(asked).toContain(n.calendarHint)
+      expect(asked).toContain(
+        lang === 'fa'
+          ? 'تقویم بینایی‌سنج نمونه (۴ نوبت پیش رو)'
+          : 'Sample Optometrist’s calendar (4 upcoming bookings)',
+      )
+      expect(asked).toContain(lang === 'fa' ? '(۱ نوبت پیش رو)' : '(1 upcoming booking)')
+      expect(asked.match(/name="doctor"/g)).toHaveLength(3)
+      expect(asked).not.toContain('checked=')
+      expect(asked).toContain(n.errors.doctor?.required)
+      // `upcoming` is optional: without it the calendar has its name only
+      const plain = question(page(lang, 'admin-new-user-names'))
+      expect(plain).not.toMatch(/\([\d۰-۹]+ /)
       // Another field refused: the new calendar stays chosen.
-      expect(main(calendarPage(lang, 'new'))).toContain('<option value="new" selected="">')
+      expect(plain).toMatch(/checked="" value="new"|value="new" checked=""/)
+      expect(question(calendarPage(lang, ''))).toContain('aria-invalid="true"')
+      // every calendar has an account: no question
+      expect(question(page(lang, 'admin-new-user-taken'))).toBe('')
+      expect(page(lang, 'admin-new-user-calendar')).not.toContain('Existing calendar')
     }
   })
 })

@@ -39,7 +39,9 @@ import { BookingPage } from './pages/booking.js'
 import { CheckPage } from './pages/check.js'
 import { ErrorPage, errorHeading } from './pages/error.js'
 import { FormNotices, RequestDonePage, RequestFormPage } from './pages/request.js'
+import { SwitchConfirmPage, switchQuestion, SwitchesPage } from './pages/staff/switches.js'
 import { TicketPage, ticketTitle } from './pages/ticket.js'
+import { switchesDict } from './i18n/switches.js'
 import { StaffConfirmPage } from './pages/staff/confirm.js'
 import { StaffDayPage } from './pages/staff/day.js'
 import { StaffBookingFormPage, StaffClosuresPage, StaffEditPage } from './pages/staff/forms.js'
@@ -100,6 +102,7 @@ import { CR11_PLACES, PlaceholderPage, type Cr11Page } from './pages/portal/plac
 import { Suggestions } from './components/combo.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
+import { StaffLinkLoginPage } from './pages/staff/link-login.js'
 import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { StaffHoursPage } from './pages/staff/hours.js'
@@ -217,6 +220,8 @@ export function createRendererFrom({
         title: errorHeading(vm, lang),
         pageType: null,
         languages: keyAlternates(paths.home),
+        // (BA-161) The same words whatever is switched off, as in the built 404.html and 500.html.
+        footer: 'error',
         switches: vm.switches,
       },
       (ctx) => createElement(ErrorPage, { ctx, vm }),
@@ -246,6 +251,7 @@ export function createRendererFrom({
     page: (ctx: StaffCtx) => ReactElement,
     // (cr-11-T48) `combo` where the page has a look-up, `fields` where it has names and phones.
     more: readonly ('combo' | 'fields')[] = [],
+    css = data.css.portal,
   ): string => {
     const portal = isPortalChrome(chrome) ? chrome : null
     const lang: CoreLang = portal?.lang ?? 'fa'
@@ -259,7 +265,7 @@ export function createRendererFrom({
     return renderDocument({
       lang,
       title: `${title(view.t)} | ${config.doctor.name[lang]}`,
-      css: data.css.portal ?? data.css.staff,
+      css: css ?? data.css.staff,
       font: asset(fontFor(lang).name),
       formsScript: asset('forms.js'),
       scripts: [asset('session.js'), ...more.map((n) => asset(`${n}.js`))].filter((x) => x !== ''),
@@ -428,7 +434,13 @@ export function createRendererFrom({
           () => createElement(StaffHomePage, { vm }),
         ),
       suggest: (vm) => renderToStaticMarkup(createElement(Suggestions, { vm })),
-      linkLogin: later('linkLogin'),
+      linkLogin: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.rec.linkLogin.heading,
+          () => createElement(StaffLinkLoginPage, { vm }),
+          ['combo'],
+        ),
       // (cr-11-T91) a new message to a colleague
       newMessage: (vm) =>
         staffDoc(
@@ -437,13 +449,29 @@ export function createRendererFrom({
           () => createElement(StaffNewMessagePage, { vm }),
           ['combo'],
         ),
-      switches: later('switches'),
-      switchConfirm: later('switchConfirm'),
+      switches: (vm) =>
+        staffDoc(
+          // (1.27.0) The page itself says what the save changed.
+          { ...vm.chrome, notice: null },
+          () => switchesDict(vm.chrome.lang).title,
+          () => createElement(SwitchesPage, { vm }),
+          [],
+          data.css.switches,
+        ),
+      switchConfirm: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => switchQuestion(staffView(config, vm.chrome.lang, vm.chrome), vm),
+          () => createElement(SwitchConfirmPage, { vm }),
+          [],
+          data.css.switches,
+        ),
       link: (vm) =>
         staffDoc(
           vm.chrome,
           (d) => d.visit.linkHeading,
           (ctx) => createElement(StaffLinkPage, { ctx, vm }),
+          ['combo'],
         ),
       newPatient: (vm) =>
         staffDoc(
@@ -551,6 +579,7 @@ export function createRendererFrom({
           vm.chrome,
           () => homeDict(vm.chrome.lang).acting.title,
           () => createElement(AdminActPage, { vm }),
+          ['combo'],
         ),
       // (cr-8-T40 part 2) merge (BA-55), history (R88), figures (DS-81)
       merge: (vm) =>
@@ -692,6 +721,8 @@ export function createRendererFrom({
             return vm.own ? h.own : h.of(vm.doctor.name)
           },
           () => createElement(StaffHoursPage, { vm }),
+          [],
+          data.css.hours,
         ),
       signIn: (vm) =>
         staffPage(

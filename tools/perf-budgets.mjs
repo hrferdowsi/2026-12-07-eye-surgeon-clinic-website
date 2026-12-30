@@ -29,6 +29,14 @@ export const TYPES = {
     fonts: { fa: 26_000, en: 34_000 },
     everything: 100_000,
   },
+  // Standards 13h, from 2026-12-30: as a portal page, with a scripts limit of its own. Staff only,
+  // on the office's connection, and all four scripts are used.
+  phoneBooking: {
+    html: 28_000,
+    scripts: 11_000,
+    fonts: { fa: 26_000, en: 34_000 },
+    everything: 100_000,
+  },
 }
 
 /** What the booking page must hold while it is measured, or its figure means nothing. A later
@@ -36,6 +44,19 @@ export const TYPES = {
 export const BOOKING_HOLDS = [
   { what: 'the full country list', selector: 'select[name="tel_country"] option', atLeast: 200 },
 ]
+
+/** (cr-11-T149) The staff's phone booking form: the one page that has both the look-up and the
+ *  phone and name script, so its scripts are the portal's heaviest. */
+export const PHONE_BOOKING_HOLDS = [
+  { what: 'the phone field', selector: 'input[name="tel"]', atLeast: 1 },
+  { what: 'the look-up script', selector: 'script[src*="combo"]', atLeast: 1 },
+  { what: 'the forms script', selector: 'script[src*="forms"]', atLeast: 1 },
+  { what: 'the phone and name script', selector: 'script[src*="fields"]', atLeast: 1 },
+]
+/** A free time of the test week: the Wednesday after perf-types' fixed clock. The form without a
+ *  fixed time (portal-staff-booking-month) is not in the list yet: its Persian HTML is just over
+ *  28 000 bytes, a figure only the tech lead changes (change request c8-devsecops). */
+const PHONE_BOOKING_PATH = '/staff/bookings/new/2026-12-16/1900/'
 
 export function limitsFor(type, lang) {
   const t = TYPES[type]
@@ -289,6 +310,10 @@ export function pageList(publicDir) {
     ])
       add('portal', name, lang, path, { who: 'staff' })
     add('portal', 'staff closures', lang, '/staff/closures/', { who: 'admin' })
+    add('phoneBooking', 'staff phone booking', lang, PHONE_BOOKING_PATH, {
+      who: 'admin',
+      holds: PHONE_BOOKING_HOLDS,
+    })
   }
   return pages
 }

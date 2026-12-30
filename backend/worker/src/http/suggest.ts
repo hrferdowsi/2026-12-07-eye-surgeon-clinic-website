@@ -77,6 +77,13 @@ function offerFor(ctx: Ctx, place: SuggestPlace): 'create' | 'continue' | null {
   return creating && allows(sessionOf(ctx).role, 'patients.create') ? 'create' : null
 }
 
+/** (Q15, BA-130) The one history line of a reached limit: who, when and where. */
+async function limitReached(ctx: Ctx, place: SuggestPlace | 'logins' | 'users'): Promise<void> {
+  const session = sessionOf(ctx)
+  const [actor, admin] = [actorOf(session), actingAdminOf(session)]
+  await suggestLimitStatement(ctx.db, ctx.now, actor, admin, place).run()
+}
+
 async function patients(ctx: Ctx, lang: CoreLang, body: FormBody): Promise<Response> {
   const session = sessionOf(ctx)
   const place = one(body, 'place')
@@ -110,7 +117,7 @@ async function patients(ctx: Ctx, lang: CoreLang, body: FormBody): Promise<Respo
     except: place === 'merge' ? except : '',
   })
   if (rows === null) {
-    await suggestLimitStatement(ctx.db, ctx.now, actorOf(session), actingAdminOf(session)).run()
+    await limitReached(ctx, place)
     return piece(429, 'paused')
   }
   return piece(200, rows.length === 0 ? 'none' : 'results', rows)
@@ -168,7 +175,7 @@ async function logins(
     lang,
   )
   if (rows === null) {
-    await suggestLimitStatement(ctx.db, ctx.now, actorOf(session), actingAdminOf(session)).run()
+    await limitReached(ctx, kind)
     return piece(429, 'paused')
   }
   return piece(200, rows.length === 0 ? 'none' : 'results', rows)

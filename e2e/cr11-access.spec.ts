@@ -77,8 +77,9 @@ interface Made {
  *  16:00, 16:30, 18:00 and 18:30 of set days, cr7-worker 16:00). */
 const TIME = '19:15'
 
-/** Not this day either: cr7-staff reads it as a day with no booking. */
-const EMPTY_DAY = '2027-01-23'
+/** Before this day only: cr11-working-days reads and closes days from here on, and cr7-staff reads
+ *  2027-01-23 as a day with no booking. */
+const BEFORE = '2027-01-06'
 
 /** A booking made on the page, at TIME of a day after today. */
 async function bookOnPage(
@@ -93,7 +94,7 @@ async function bookOnPage(
     .locator('input[name="slot"]:not([disabled])')
     .evaluateAll((all) => all.map((o) => (o as HTMLInputElement).value))
   const late = free.filter(
-    (v) => v.endsWith(`T${TIME}`) && !v.startsWith('2026-12-12') && !v.startsWith(EMPTY_DAY),
+    (v) => v.endsWith(`T${TIME}`) && !v.startsWith('2026-12-12') && v < BEFORE,
   )
   const slot = must(late[Math.floor(Math.random() * late.length)], `a free time at ${TIME}`)
   const label = page.locator(`label.slot:has(input[value="${slot}"])`)

@@ -83,6 +83,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
         working-directory: web
+        timeout-minutes: 8
       - run: npm run test:web -- --shard=${{ matrix.shard }}
 
   # The regression suite in e2e/ against the Cloudflare Worker, which Playwright starts itself with
@@ -111,6 +112,7 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
         working-directory: web
+        timeout-minutes: 8
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
   # Dependency audit and the performance budgets run apart from `test`, so no job nears its time
@@ -137,6 +139,7 @@ jobs:
         if: matrix.part == 'types'
       - run: npx playwright install --with-deps chromium
         working-directory: web
+        timeout-minutes: 8
       # Builds the site, then measures it.
       - run: npm run test:perf --if-present -- --only=${{ matrix.part }}
 

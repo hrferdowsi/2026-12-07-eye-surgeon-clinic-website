@@ -27,6 +27,12 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
   const admin = portalStaffChromeOf(lang, 'admin')()
   const assistant = portalStaffChromeOf(lang, 'assistant')()
   const dr: StaffRef = { id: 1, name: config.doctor.name[lang], role: 'doctor', title: 'doctor' }
+  const optometrist: StaffRef = {
+    id: 3,
+    name: fa ? 'بینایی‌سنج نمونه' : 'Sample Optometrist',
+    role: 'doctor',
+    title: 'optometrist',
+  }
   const sec: StaffRef = {
     id: 5,
     name: fa ? 'منشی نمونه' : 'Sample Assistant',
@@ -630,6 +636,52 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
           form: form(),
         }),
     },
+    // (cr-11-T54, DS-112, BA-105) the calendar question of a doctor's account, unanswered; the names
+    // refused, with the calendar's number of bookings not sent; an assistant is asked nothing
+    ...(
+      [
+        ['admin-new-user-calendar', 'cr-11-T54, DS-112: a doctor, the calendar not chosen (422)'],
+        ['admin-new-user-names', 'cr-11-T54, Q1: the names refused (422); no number of bookings'],
+        ['admin-new-user-assistant', 'cr-11-T54, BA-105: an assistant has no calendar question'],
+      ] as const
+    ).map(([id, label]): PortalStaffState => {
+      const names = id === 'admin-new-user-names'
+      return {
+        id,
+        label,
+        render: (r) =>
+          r.admin.newUser({
+            chrome: admin,
+            calendarsWithoutLogin: [
+              names ? dr : { ...dr, upcoming: 1 },
+              ...(names ? [] : [{ ...optometrist, upcoming: 4 }]),
+            ],
+            form: {
+              token: 'sample-form-token',
+              values: {
+                first_fa: names ? '' : 'نمونه',
+                last_fa: names ? 'Sample' : 'بینایی‌سنج',
+                first_en: 'Sample',
+                last_en: names ? '' : 'Optometrist',
+                role: id === 'admin-new-user-assistant' ? 'assistant' : 'doctor',
+                title: names ? '' : 'optometrist',
+                email: id === 'admin-new-user-assistant' ? 'sample' : 'optometrist2@example.com',
+                doctor: names ? 'new' : '',
+              },
+              errors: names
+                ? [
+                    { field: 'first_fa', code: 'required' },
+                    { field: 'last_fa', code: 'chars' },
+                    { field: 'last_en', code: 'required' },
+                  ]
+                : id === 'admin-new-user-assistant'
+                  ? [{ field: 'email', code: 'invalid' }]
+                  : [{ field: 'doctor', code: 'required' }],
+              problem: null,
+            },
+          }),
+      }
+    }),
     {
       id: 'admin-merge',
       label: 'cr-8-T40 part 2, R63: choose the two records',

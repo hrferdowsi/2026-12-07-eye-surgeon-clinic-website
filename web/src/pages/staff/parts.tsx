@@ -31,6 +31,7 @@ import { portalDict, type PortalSection } from '../../i18n/portal.js'
 import { telHref } from '../../format.js'
 import { timeLabel } from '../../format-time.js'
 import type { StaffDict } from '../../i18n/staff.js'
+import { switchesDict } from '../../i18n/switches.js'
 import { useStaff, type AnyStaffChrome } from './view.js'
 
 export interface StaffCtx {
@@ -51,6 +52,7 @@ export type StaffTab =
   | 'messages'
   | 'admin'
   | 'home'
+  | 'switches'
   | null
 
 /** Latin "HH:mm" in Tehran, for a form value. */
@@ -194,6 +196,8 @@ const SECTION: Record<Exclude<StaffTab, null>, PortalSection> = {
   messages: 'messages',
   admin: 'admin',
   home: 'home',
+  // (cr-11-T128) the list of online services stands among the pages of the office's hours
+  switches: 'hours',
 }
 
 interface SubLink {
@@ -239,7 +243,10 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
         count: c?.adminRequests ?? 0,
       },
     ]
-  } else if ((tab === 'closures' || tab === 'week' || tab === 'hours') && role !== 'doctor') {
+  } else if (
+    (tab === 'closures' || tab === 'week' || tab === 'hours' || tab === 'switches') &&
+    role !== 'doctor'
+  ) {
     label = t.hoursTabs.label
     links = [
       { key: 'hours', href: portalPaths.staff.doctors(lang), label: t.hoursTabs.hours, count: 0 },
@@ -247,6 +254,12 @@ function SubTabs({ tab }: { tab: StaffTab }): ReactElement | null {
         key: 'closures',
         href: s.path(paths.staff.closures()),
         label: t.hoursTabs.closures,
+        count: 0,
+      },
+      {
+        key: 'switches',
+        href: portalPaths.staff.switches(lang),
+        label: switchesDict(lang).title,
         count: 0,
       },
       { key: 'week', href: s.path(paths.staff.week()), label: t.hoursTabs.week, count: 0 },

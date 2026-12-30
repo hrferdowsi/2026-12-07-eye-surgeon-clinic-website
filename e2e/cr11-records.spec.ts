@@ -2,8 +2,9 @@
 // nothing else (bug cr-11-25, R104, BA-114): address and postal code under their own labels, one
 // email or two, the patient's agreement (BA-110) and "check the name" (BA-93), in Persian and
 // English; actions are buttons (BA-107); a refused correction comes back open with every entry.
-// The two emails' buttons are cr-11-T68's and are not tested here. No test books a visit. Every
-// test makes its own records; the seeded staff logins only sign in.
+// (cr-11-T68) "Use this for both": who is offered it, when it is not offered and the three refusals
+// without script; what a press does to the sign-in is cr11-email.spec.ts's. No test books a visit.
+// Every test makes its own records; the seeded staff logins only sign in.
 import { expect, test, type Page } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
@@ -45,6 +46,13 @@ const L = {
     edit: 'اصلاح مشخصات',
     save: 'ثبت اصلاح',
     verify: 'مشخصات بررسی شد',
+    both: 'استفاده از این برای هر دو',
+    changed: 'این ایمیل در این فاصله تغییر کرده است.',
+    inUse: 'حساب دیگری این ایمیل را دارد؛ برای همین نمی‌توان آن را برای این حساب ثبت کرد.',
+    has: 'این ایمیل از قبل در این پرونده ثبت شده است.',
+    openAndAdd: 'باز کردن پرونده و افزودن ایمیل',
+    number: 'شماره',
+    submit: 'ساختن پرونده',
     city: 'شهر',
     nid: 'کد ملی',
     first: 'نام',
@@ -65,6 +73,13 @@ const L = {
     edit: 'Edit details',
     save: 'Save changes',
     verify: 'Details checked',
+    both: 'Use this for both',
+    changed: 'This email has changed since you opened the page.',
+    inUse: 'Another account already uses this email, so it cannot be used for this account.',
+    has: 'This record already has this email.',
+    openAndAdd: 'Open the record and add the email',
+    number: 'Number',
+    submit: 'Create the record',
     city: 'City',
     nid: 'National code',
     first: 'First name',
@@ -243,4 +258,99 @@ for (const lang of ['fa', 'en'] as const) {
       await expect(fact(page, t.address)).toContainText(address)
     })
   }
+}
+
+// ---------- cr-11-T68: "use this for both" (R104, BA-114) ----------
+
+/** A patient with a login whose record's email and account's email differ. */
+async function twoEmails() {
+  const p = await made({ login: 'new' })
+  const [record, account] = [mailbox(), mailbox()]
+  emailsOf(p.id, record, account)
+  return { ...p, record, account }
+}
+/** Another patient's login takes `email`. */
+const takenBy = async (email: string) => {
+  const other = await made({ login: 'new' })
+  emailsOf(other.id, null, email)
+}
+
+for (const lang of ['fa', 'en'] as const) {
+  const t = L[lang]
+  for (const who of ['assistant', 'admin'] as const) {
+    test(`BA-114, R104: the ${who} has "use this for both" beside each of two emails (${lang})`, async ({
+      page,
+    }) => {
+      const p = await twoEmails()
+      await uiSignIn(page, SEEDED[who], SEED_PASSWORD, t.prefix)
+      await expect(page).toHaveURL(new RegExp(`${t.prefix}/staff/(admin/)?$`))
+      await page.goto(`${t.prefix}/staff/patients/${String(p.id)}/details/`)
+      for (const name of [t.recordEmail, t.accountEmail]) {
+        await expect(fact(page, name).getByRole('button', { name: t.both })).toBeVisible()
+      }
+    })
+  }
+
+  test(`BA-114 (e): a record's email that another account uses has no button, and says why (${lang})`, async ({
+    page,
+  }) => {
+    const p = await twoEmails()
+    await takenBy(p.record)
+    await openRecord(page, lang, p.id)
+    await expect(fact(page, t.recordEmail).getByRole('button')).toHaveCount(0)
+    await expect(fact(page, t.recordEmail)).toContainText(t.inUse)
+    await expect(fact(page, t.accountEmail).getByRole('button', { name: t.both })).toBeVisible()
+  })
+
+  test.describe(`script off (${lang})`, () => {
+    test.use({ javaScriptEnabled: false })
+
+    test(`BA-114: an email changed after the page was opened is refused with its reason (${lang})`, async ({
+      page,
+    }) => {
+      const p = await twoEmails()
+      await openRecord(page, lang, p.id)
+      const newer = mailbox()
+      emailsOf(p.id, newer, p.account)
+      await fact(page, t.recordEmail).getByRole('button', { name: t.both }).click()
+      await expect(page.getByRole('alert')).toContainText(t.changed)
+      await expect(fact(page, t.recordEmail)).toContainText(newer)
+      await expect(fact(page, t.accountEmail)).toContainText(p.account)
+    })
+
+    test(`BA-114 (e): an email another account took meanwhile is refused with its reason (${lang})`, async ({
+      page,
+    }) => {
+      const p = await twoEmails()
+      await openRecord(page, lang, p.id)
+      await takenBy(p.record)
+      await fact(page, t.recordEmail).getByRole('button', { name: t.both }).click()
+      await expect(page.getByRole('alert')).toContainText(t.inUse)
+      await expect(fact(page, t.accountEmail)).toContainText(p.account)
+    })
+
+    test(`BA-115: adding the email to a record that got it meanwhile says it already has it (${lang})`, async ({
+      page,
+    }) => {
+      const old = await made()
+      const email = mailbox()
+      await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, t.prefix)
+      await expect(page).toHaveURL(new RegExp(`${t.prefix}/staff/$`))
+      await page.goto(`${t.prefix}/staff/patients/new/`)
+      await page.getByLabel(t.first, { exact: true }).fill('Sample')
+      await page.getByLabel(t.last, { exact: true }).fill(word())
+      await page
+        .getByRole('group', { name: t.mobile, exact: true })
+        .getByLabel(t.number, { exact: true })
+        .fill(old.tel)
+      await page.getByLabel(t.email, { exact: true }).fill(email)
+      await page.getByRole('button', { name: t.submit, exact: true }).click()
+      const row = page.getByRole('listitem').filter({ hasText: old.last })
+      await expect(row.getByRole('button', { name: t.openAndAdd })).toBeVisible()
+      sql(`UPDATE patient SET email = ${q(email)} WHERE id = ${String(old.id)}`)
+      await row.getByRole('button', { name: t.openAndAdd }).click()
+      await expect(page.getByRole('alert')).toContainText(t.has)
+      await expect(fact(page, t.email)).toContainText(email)
+    })
+  })
 }

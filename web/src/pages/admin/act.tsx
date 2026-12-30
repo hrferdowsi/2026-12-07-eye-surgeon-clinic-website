@@ -1,8 +1,8 @@
 // (cr-11-T38, taken over from T54; bug cr-11-T34-regression-1; R58, BA-48, BA-111, DS-121;
 // admin.fa.html#act-find, #act-profile) The admin acting as a user, in the page's order: find a
-// login, read its whole profile, give a reason, start. Nothing starts from the list. The look-up is
-// a plain POST form here; T54 adds the suggestions. The profile of an admin or of a closed login
-// has no form, and says why.
+// login, read its whole profile, give a reason, start. Nothing starts from the list. The field is the
+// portal's look-up with the role beside it (cr-11-T54): without script a plain POST form. The
+// profile of an admin or of a closed login has no form, and says why.
 import {
   portalPaths,
   tehranDate,
@@ -12,6 +12,7 @@ import {
   type CoreLang,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
+import { Combo } from '../../components/combo.js'
 import { BackLink, SignInName } from '../../components/portal-chrome.js'
 import { adminDict, type AdminDict } from '../../i18n/admin.js'
 import { homeDict } from '../../i18n/home.js'
@@ -25,6 +26,7 @@ import {
   Summary,
   Tel,
   invalid,
+  message,
   val,
   type StaffForm,
 } from '../staff/parts.js'
@@ -54,6 +56,7 @@ export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
     messages: a.errors,
   }
   const q = val(f, 'q')
+  const qError = f.errors.find((e) => e.field === 'q')
   const found = vm.users.length
   const act = portalPaths.admin.act(lang)
   return (
@@ -69,51 +72,48 @@ export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
           <p>{a.limited}</p>
         </Notice>
       ) : null}
-      <form className="filters" role="search" method="post" action={act} noValidate>
+      <form
+        className="filters filters--lookup"
+        role="search"
+        method="post"
+        action={act}
+        aria-label={a.title}
+        noValidate
+      >
         <Csrf value={vm.chrome.csrf} />
-        <div className="field filters__wide">
-          <label className="label small" htmlFor="af-q">
-            {a.q}
-          </label>
-          <input
-            className="input"
-            id="af-q"
-            name="q"
-            type="text"
-            inputMode="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={80}
-            defaultValue={q}
-            {...invalid(f, 'q')}
-          />
-          <FieldErr f={f} field="q" />
-        </div>
-        <div className="field">
-          <label className="label small" htmlFor="af-role">
-            {a.role}
-          </label>
-          <select
-            className="input"
-            id="af-role"
-            name="role"
-            defaultValue={val(f, 'role')}
-            {...invalid(f, 'role')}
-          >
-            <option value="">{a.all}</option>
-            {FILTERS.map((r) => (
-              <option key={r} value={r}>
-                {filterName(lang, w, r)}
-              </option>
-            ))}
-          </select>
-          <FieldErr f={f} field="role" />
-        </div>
-        <button className="btn btn--line" type="submit" data-sending={s.t.sending}>
-          {a.search}
-        </button>
+        {/* Choosing a suggestion opens the profile and starts nothing (BA-111). */}
+        <Combo
+          id="af-q"
+          lang={lang}
+          kind="users"
+          label={a.q}
+          hint={portalDict(lang).combo.users.hint}
+          value={q}
+          error={qError === undefined ? null : message(f, qError, s.t)}
+          open={(id) => `${act}${String(id)}/`}
+          before={
+            <div className="field">
+              <label className="label small" htmlFor="af-role">
+                {a.role}
+              </label>
+              <select
+                className="input"
+                id="af-role"
+                name="role"
+                defaultValue={val(f, 'role')}
+                {...invalid(f, 'role')}
+              >
+                <option value="">{a.all}</option>
+                {FILTERS.map((r) => (
+                  <option key={r} value={r}>
+                    {filterName(lang, w, r)}
+                  </option>
+                ))}
+              </select>
+              <FieldErr f={f} field="role" />
+            </div>
+          }
+        />
       </form>
       {vm.searched !== true ? null : found === 0 ? (
         <Notice role="status">

@@ -215,3 +215,90 @@ describe('cr-11-T115: the phone visit, one month of free times at a time (Q24, B
     expect(current(s)).toBe(1)
   })
 })
+
+describe('contract 1.27.8, DS-163: `show` beside the select of calendars saves nothing', () => {
+  it('offers the calendars; a complete valid form with `show` books nothing and keeps what was typed', async () => {
+    const { s, other } = await setUp()
+    await s.get(monthUrl('2027-02-01'))
+    expect(form(s).doctors?.map((d) => d.id)).toEqual([1, Number(other)])
+
+    const res = await s.post('/staff/bookings/', {
+      ...booking(other),
+      note: 'keep me',
+      shown_month: '2026-12-19',
+      show: '1',
+    })
+    expect(res.statusCode).toBe(200)
+    expect(await rows(s.db, 'SELECT id FROM booking')).toEqual([])
+    expect(await rows(s.db, "SELECT action FROM audit WHERE action <> 'sign_in'")).toEqual([])
+    expect(form(s)).toMatchObject({
+      fixedSlot: null,
+      doctor: { id: Number(other) },
+      form: {
+        errors: [],
+        problem: null,
+        values: { doctor: other, note: 'keep me', reason: 'eyelids', child: 'no' },
+      },
+    })
+    expect(form(s).form.values.slot).toBeUndefined()
+    expect(form(s).months?.find((m) => m.current)?.first).toBeDefined()
+    // The times are the chosen calendar's: Saturdays only.
+    const free = form(s).choices.filter((d) => d.slots.length > 0)
+    expect(free.length).toBeGreaterThan(0)
+    expect(free.every((d) => new Date(d.date).getUTCDay() === 6)).toBe(true)
+  })
+
+  it('wins over every other field: month, look-up buttons, a follow-up and an unknown patient', async () => {
+    const { s } = await setUp()
+    const res = await s.post('/en/staff/bookings/', {
+      ...booking('1'),
+      show: '1',
+      shown_month: '2027-02-01',
+      month: 'soon',
+      find: 'patient',
+      patient: '999999',
+      patient_q: 'nobody',
+      follow_up: '7',
+    })
+    expect(res.statusCode).toBe(200)
+    expect(dates(s).every((d) => d.startsWith('2027-02-'))).toBe(true)
+    expect(form(s).form).toMatchObject({ errors: [], problem: null })
+    expect(form(s).pick).toMatchObject({ q: 'nobody', chosen: null, results: null })
+    expect(await rows(s.db, 'SELECT id FROM booking')).toEqual([])
+    expect(await rows(s.db, "SELECT id FROM attempt WHERE kind = 'search'")).toEqual([])
+  })
+
+  it('an unknown calendar is 422 and nothing is saved; a fixed time offers no select', async () => {
+    const { s } = await setUp()
+    const res = await s.post('/staff/bookings/', { ...booking('99'), show: '1' })
+    expect(res.statusCode).toBe(422)
+    expect(form(s).form.errors).toEqual([{ field: 'doctor', code: 'invalid' }])
+    expect(await rows(s.db, 'SELECT id FROM booking')).toEqual([])
+
+    await s.get(`/staff/bookings/new/${SATURDAY}/1600/`)
+    expect(form(s).fixedSlot?.value).toBe(TIME)
+    expect(form(s).doctors).toBeUndefined()
+  })
+})
+
+describe('BA-150, DS-163: the full and the closed days stay in the month', () => {
+  it('a full day is `none_free` and a closed one `closed`, both without times', async () => {
+    const { s, other } = await setUp()
+    // Saturday 19 December: the second doctor's four times are all taken.
+    for (const time of ['16:00', '16:15', '16:30', '16:45']) {
+      const res = await s.post('/staff/bookings/', booking(other, `${SATURDAY}T${time}`))
+      expect(res.statusCode, time).toBe(303)
+    }
+    const closed = await s.post('/staff/closures/', {
+      date: '2026-12-26',
+      span: 'day',
+      stand: 'no',
+    })
+    expect(closed.statusCode).toBe(303)
+
+    expect((await s.get(monthUrl(SATURDAY, '/en', other))).statusCode).toBe(200)
+    const day = (date: string) => form(s).choices.find((d) => d.date === date)
+    expect(day(SATURDAY)).toEqual({ date: SATURDAY, state: 'none_free', slots: [] })
+    expect(day('2026-12-26')).toEqual({ date: '2026-12-26', state: 'closed', slots: [] })
+  })
+})

@@ -1338,6 +1338,15 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
   /** The fields of a line in words. A first and a last day are one part; the bare names `hours`
    *  and `slot_minutes` are left out where their values stand beside them (Q21). */
   const fieldWords = (r: AdminAuditVM['rows'][number]): string => {
+    // (1.27.8) A moved visit, after its field names: the old time's day, hours and doctor, then the
+    // new one's. A line from before has the names alone.
+    const times = r.fields.filter((x) => x.includes('='))
+    const second = times.findLastIndex((x) => x.startsWith('day='))
+    if (r.action === 'booking_move' && second > 0) {
+      const say = (list: readonly string[]) =>
+        list.map((x, i) => auditValue(r.action, i, x)).join(w.sep)
+      return a.moved(say(times.slice(0, second)), say(times.slice(second)))
+    }
     const valueOf = (key: string) =>
       r.fields.find((x) => x.startsWith(`${key}=`))?.slice(key.length + 1)
     const [from, to] = [valueOf('from'), valueOf('to')]

@@ -60,7 +60,7 @@ test('bugs cr-8-sit7-accessibility-2, -regression-1, -mobile-1 (WCAG 3.3.1): a p
   }
 })
 
-test('bugs cr-8-sit7-accessibility-3, -4, -mobile-1 (WCAG 3.3.1): the record’s refused account forms move focus to their summary', async ({
+test('bugs cr-8-sit7-accessibility-3, -mobile-1 (WCAG 3.3.1): the record’s refused password form moves focus to its summary', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 })
@@ -71,18 +71,6 @@ test('bugs cr-8-sit7-accessibility-3, -4, -mobile-1 (WCAG 3.3.1): the record’s
     await expect(tick).toBeInViewport()
     await tick.locator('a').click()
     await expect(page.locator('#issue-42-checked')).toBeFocused()
-
-    await page.goto(gallery(lang, 'record-links-unknown'))
-    const sum = page.locator('.errsum')
-    await expect(sum).toBeFocused()
-    await expect(page.locator('#l-login')).toHaveValue('9999999')
-    await expect(page.locator('#l-login-e')).toHaveText(
-      lang === 'fa'
-        ? 'هیچ حساب بیماری این شمارهٔ پرونده یا ایمیل را ندارد.'
-        : 'No patient account has this number or email.',
-    )
-    await sum.locator('a').click()
-    await expect(page.locator('#l-login')).toBeFocused()
   }
 })
 

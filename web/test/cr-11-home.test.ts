@@ -4,11 +4,11 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { portalPaths, type CoreLang } from '@clinic/shared'
+import { portalPaths, type CoreLang, type UserRowVM } from '@clinic/shared'
 import { PRODUCT_ROOT, testConfig, writeConfig } from '@clinic/shared/fixtures'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { buildSite } from '../src/build/build.js'
-import { portalStates } from '../src/fixtures/portal.js'
+import { portalChrome, portalStates } from '../src/fixtures/portal.js'
 import { portalStaffStates } from '../src/fixtures/staff.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { adminDict } from '../src/i18n/admin.js'
@@ -19,6 +19,7 @@ import { fixtureContent } from './support/content-fixture.js'
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-home-'))
 const LANGS: CoreLang[] = ['fa', 'en']
 const pages = new Map<string, string>()
+let renderer: ReturnType<typeof createRenderer>
 
 beforeAll(async () => {
   const outDir = tmp()
@@ -30,7 +31,7 @@ beforeAll(async () => {
     contentDir: fixtureContent(join(tmp(), 'content')),
     images: () => [THEATRE],
   })
-  const renderer = createRenderer(outDir)
+  renderer = createRenderer(outDir)
   for (const lang of LANGS) {
     for (const s of portalStaffStates(testConfig('sample'), lang))
       pages.set(`${lang}/${s.id}`, s.render(renderer))
@@ -88,7 +89,7 @@ describe('R98, BA-106, DS-113: the homes of cards', () => {
       expect(m).toContain(homeDict(lang).visits.none)
     }
   })
-  it('the assistant: one next visit; the doctor: three, a wide card, and no card to a page that is not built', () => {
+  it('the assistant: one next visit; the doctor: three, a wide card, and the two pages of cr-11-T128 and T126', () => {
     for (const lang of LANGS) {
       const w = homeDict(lang)
       const one = main(page(lang, 'assistant-home'))
@@ -96,7 +97,9 @@ describe('R98, BA-106, DS-113: the homes of cards', () => {
       expect(one).toContain(lang === 'fa' ? 'سارا نمونه' : 'Sara Sample')
       expect(one).toContain(w.patients.line)
       const m = main(page(lang, 'doctor-home'))
-      expect(cards(m)).toHaveLength(5)
+      expect(cards(m)).toHaveLength(7)
+      for (const to of [portalPaths.staff.switches, portalPaths.staff.days])
+        expect(m).toContain(`href="${to(lang)}"`)
       expect(m).toMatch(/<li class="card--wide"><a class="card card--act"/)
       // a name not recorded in English is shown in Persian
       expect(m).toContain('مینا نمونه')
@@ -139,8 +142,14 @@ describe('R58, BA-111, DS-121: finding the user to act as', () => {
     for (const lang of LANGS) {
       const a = homeDict(lang).acting
       const m = main(page(lang, 'admin-act'))
-      expect(m).toMatch(/<form class="filters" role="search"[^>]*method="post"/)
-      expect(m).toContain(`<label class="label small" for="af-q">${a.q}</label>`)
+      expect(m).toMatch(/<form class="filters filters--lookup" role="search"[^>]*method="post"/)
+      // MK-71, word for word; the look-up of T88 asks for users and opens their profile
+      expect(m).toContain(`<label class="label" for="af-q">${a.q}</label>`)
+      expect(m).toContain(a.lead)
+      expect(m).toContain(`data-combo="${portalPaths.staff.suggest(lang, 'users')}"`)
+      expect(m).toContain(`data-open="${portalPaths.admin.act(lang)}*/"`)
+      expect(m.indexOf('id="af-q"')).toBeLessThan(m.indexOf('id="af-role"'))
+      expect(m.indexOf('id="af-role"')).toBeLessThan(m.indexOf(`>${a.search}</button>`))
       expect(m.match(/<option value="[a-z]*"/g)).toHaveLength(6)
       expect(m).not.toContain('name="reason"')
       expect(m).not.toContain('class="found"')
@@ -157,6 +166,40 @@ describe('R58, BA-111, DS-121: finding the user to act as', () => {
       expect(rows[4]).toContain(adminDict(lang).statuses.disabled)
       expect(main(page(lang, 'admin-act-none'))).toContain(
         a.none(lang === 'fa' ? 'رضایی' : 'rezaei'),
+      )
+    }
+  })
+  it('cr-11-T54, MK-71: a role alone, found or not, and a single match have sentences of their own', () => {
+    const user = (id: number): UserRowVM => ({
+      id,
+      name: 'Sample Assistant',
+      role: 'assistant',
+      title: null,
+      signIn: 'assistant@example.com',
+      email: 'assistant@example.com',
+      status: 'active',
+      linked: [],
+      createdAt: '2026-10-04T08:00:00Z',
+      lastSignInAt: null,
+    })
+    for (const lang of LANGS) {
+      const a = homeDict(lang).acting
+      const shown = (q: string, users: UserRowVM[]) =>
+        main(
+          renderer.admin.act({
+            chrome: portalChrome(lang, 'admin', {}, portalPaths.admin.act),
+            users,
+            searched: true,
+            form: { token: '', values: { q, role: 'assistant' }, errors: [], problem: null },
+          }),
+        )
+      const two = shown('', [user(3), user(4)])
+      expect(two).toContain(`${a.foundRole(num(2, lang), false)}</h2>`)
+      expect(two).toContain('<option value="assistant" selected="">')
+      expect(shown('', [user(3)])).toContain(`${a.foundRole(num(1, lang), true)}</h2>`)
+      expect(shown('', [])).toContain(a.noneRole)
+      expect(shown('sample', [user(3)])).toContain(
+        lang === 'fa' ? '۱ کاربر برای «sample»</h2>' : '1 user for “sample”</h2>',
       )
     }
   })

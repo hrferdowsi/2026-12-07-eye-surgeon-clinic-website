@@ -156,8 +156,7 @@ base.describe(() => {
 // ---------- BA-105: the calendar question ----------
 
 // A calendar without an account would make every other test's new doctor answer the question, so
-// this one has a diary of its own (cr7-support.ts). The question's own look, with the number of
-// upcoming bookings, comes with cr-11-T54.
+// this one has a diary of its own (cr7-support.ts).
 clinicTest(
   'BA-105: with a calendar that has no account a doctor’s login needs a choice, takes over that calendar and its bookings; an assistant’s is asked nothing',
   async ({ page, clinic }) => {
@@ -168,19 +167,23 @@ clinicTest(
     await page.context().setExtraHTTPHeaders(visitor().extraHTTPHeaders)
     await uiSignIn(page, boss.user, boss.password, '/en')
     await expect(page).toHaveURL(/\/en\/staff\//)
-    const make = async (role: 'Doctor' | 'Assistant', email: string, calendar?: string) => {
+    const question = page.getByRole('group', { name: 'Which calendar does this doctor use?' })
+    const make = async (
+      role: 'Doctor' | 'Assistant',
+      email: string,
+      calendar?: string | RegExp,
+    ) => {
       await page.goto('/en/staff/admin/users/new/')
-      await page.getByLabel('Name in Persian').fill('Sample Name')
-      await page.getByLabel('Name in English').fill('Sample Name')
+      await page.getByLabel('First name in Persian').fill('نمونه')
+      await page.getByLabel('Last name in Persian').fill('آزمایشی')
+      await page.getByLabel('First name in English').fill('Sample')
+      await page.getByLabel('Last name in English').fill('Name')
       await page
         .getByRole('group', { name: 'Role' })
         .getByRole('radio', { name: role, exact: true })
         .check()
       await page.getByLabel('Email').fill(email)
-      if (calendar !== undefined)
-        await page
-          .getByLabel(/Existing calendar without an account/)
-          .selectOption({ label: calendar })
+      if (calendar !== undefined) await question.getByRole('radio', { name: calendar }).check()
       await page.getByRole('button', { name: /Create the account/ }).click()
     }
     const made = (email: string) =>
@@ -196,7 +199,7 @@ clinicTest(
     await expect(page.getByRole('main')).toContainText('One-time password')
     expect(clinic.sql('SELECT login_id FROM doctor WHERE id = 8')[0]?.login_id).toBeNull()
 
-    await make('Doctor', doctor, name)
+    await make('Doctor', doctor, new RegExp(`${name}’s calendar \\(0 upcoming bookings\\)`))
     await expect(page.getByRole('main')).toContainText('One-time password')
     expect(made(doctor)).toBe(1)
     expect(
@@ -208,15 +211,29 @@ clinicTest(
     // The linked calendar is not offered again. The first doctor's is still without an account: once
     // it has one too, the question is gone.
     await page.goto('/en/staff/admin/users/new/')
-    const question = page.getByLabel(/Existing calendar without an account/)
-    await expect(question.getByRole('option', { name })).toHaveCount(0)
+    await expect(question, 'asked of a doctor only').toBeHidden()
+    await page.getByRole('radio', { name: 'Doctor', exact: true }).first().check()
+    await expect(question).toBeVisible()
+    await expect(question.getByRole('radio', { name: new RegExp(name) })).toHaveCount(0)
     const first = `dr${word().toLowerCase()}@example.com`
-    await make('Doctor', first, (await question.getByRole('option').nth(2).textContent()) ?? '')
+    // The new login's names go to the calendar. This server is shared with the specs that run after
+    // this one and name the first doctor (cr11-working-days), so his row is put back.
+    const names = ['name_fa', 'name_en', 'first_fa', 'last_fa', 'first_en', 'last_en']
+    const own = clinic.sql(`SELECT ${names.join(', ')} FROM doctor WHERE id = 1`)[0] ?? {}
+    await make('Doctor', first, /’s calendar/)
     await expect(page.getByRole('main')).toContainText('One-time password')
+    const back = names.map((n) => {
+      const v = own[n]
+      return `${n} = ${typeof v === 'string' ? `'${v.replaceAll("'", "''")}'` : 'NULL'}`
+    })
+    clinic.sql(`UPDATE doctor SET ${back.join(', ')} WHERE id = 1`)
     await page.goto('/en/staff/admin/users/new/')
     await expect(question).toHaveCount(0)
     const desk = `desk${word().toLowerCase()}@example.com`
     await make('Assistant', desk)
     await expect(page.getByRole('main')).toContainText('One-time password')
+    clinic.sql(
+      `UPDATE doctor SET login_id = NULL WHERE id = 1; UPDATE doctor SET active = 0 WHERE id = 8`,
+    )
   },
 )

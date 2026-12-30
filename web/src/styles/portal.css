@@ -31,6 +31,15 @@
   padding: 6px var(--gut);
   text-align: center;
 }
+/* Two lines high on every phone: between 380 and 430 px it is one line in the web font and two in a
+   device's own, and the whole page would move when the font comes (standards 13h). */
+@media (max-width: 27.99rem) {
+  .testline {
+    display: grid;
+    align-content: center;
+    min-block-size: calc(3.4em + 12px);
+  }
+}
 /* (cr-11-T37, DS-121) The tag under the bar while the admin acts as someone: it has no close. */
 .acting {
   background: var(--ochre);
@@ -565,7 +574,7 @@ header:not(.staff-top) ~ .tabs .icon {
   background: var(--cream-2);
   max-width: 44rem;
 }
-/* the one-time password, shown once (R51), and the printed sign-in slip */
+/* the one-time password, shown once (R51); its printed slip is in print.css */
 .otp {
   display: grid;
   gap: 16px;
@@ -619,9 +628,6 @@ html[lang='fa'] .otp dd .code {
   font-family:
     'Vazirmatn', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2', 'Vazirmatn fallback 3', system-ui,
     sans-serif;
-}
-.slip-only {
-  display: none;
 }
 /* tables: users, requests, figures, history. Wide ones scroll inside their own focusable region. */
 .tblwrap {
@@ -789,9 +795,6 @@ html[lang='fa'] .otp dd .code {
   .noprint,
   .skip {
     display: none !important;
-  }
-  .slip-only {
-    display: block;
   }
   .otp {
     border-color: #000;
@@ -1048,29 +1051,6 @@ html[lang='en'] .signin bdi {
 .narrow-form {
   max-width: none;
 }
-.slip {
-  display: none;
-}
-.slip__lang {
-  display: grid;
-  gap: 4px;
-  padding-block: 12px;
-  line-height: 1.6;
-}
-.slip__lang + .slip__lang {
-  border-block-start: 1px solid #000;
-}
-.slip bdi {
-  font:
-    700 1.25rem/1.4 ui-monospace,
-    'SF Mono',
-    'Cascadia Mono',
-    Menlo,
-    Consolas,
-    monospace;
-  /* the shorthand above sets it back to normal (cr-11-T7) */
-  font-variant-numeric: tabular-nums;
-}
 @media print {
   .staff-top,
   .ptop,
@@ -1078,12 +1058,6 @@ html[lang='en'] .signin bdi {
   .noprint,
   .portal-main > .notice {
     display: none !important;
-  }
-  .slip.slip-only {
-    display: grid;
-    border: 2px solid #000;
-    border-radius: 12px;
-    padding: 8px 16px;
   }
 }
 .portal-main .notice bdi {
@@ -1435,6 +1409,37 @@ details > .vlist {
   margin-block: 4px 6px;
   font-size: var(--t-small);
 }
+/* (cr-11-T90, DS-52) A long name in the way back, the sentence and the label breaks. */
+.link-login {
+  overflow-wrap: anywhere;
+}
+/* (cr-11-T129, DS-161) The records an unlinked visit may belong to. */
+.match,
+.match__rec {
+  display: grid;
+  gap: 10px;
+}
+.match {
+  margin-block: 6px 10px;
+  padding: 12px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.match__rec + .match__rec {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--rule);
+}
+.match__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+.match__same {
+  color: var(--ink);
+  font-size: var(--t-small);
+}
 .v__act {
   position: relative;
   display: flex;
@@ -1727,6 +1732,10 @@ details[open] > .vfold .vfold__do {
   }
   .v--wide > :is(.v__marks, .more) {
     grid-column: 2 / -1;
+  }
+  /* (cr-11-T129) A probable record is not on paper as this patient's: the mark says enough. */
+  .v .match {
+    display: none;
   }
   .v .more::details-content {
     display: block;
@@ -2394,6 +2403,10 @@ dialog .ask__form {
   border: 1.5px solid var(--chosen-edge);
   border-radius: var(--r);
   background: var(--chosen);
+}
+/* (cr-11-T89) At check-in the button that uses the person chosen stands right under them. */
+[data-picked] > .btn-row {
+  margin-block-start: 12px;
 }
 .combo__chosen > .combo__person {
   flex: 1 1 12rem;

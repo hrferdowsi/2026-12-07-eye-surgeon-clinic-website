@@ -54,7 +54,19 @@ export function historyStates(lang: CoreLang): PortalStaffState[] {
               'tue=16:30-19:00',
               'slot_minutes=15',
             ]),
-            line(38, 'suggest_limit'),
+            // (1.27.8) a moved visit, old then new; one from before the tokens
+            line(39, 'booking_move', [
+              'starts_at',
+              'doctor',
+              'day=2026-12-19',
+              'hours=16:30-16:45',
+              'doctor=1',
+              'day=2026-12-21',
+              'hours=17:00-17:20',
+              'doctor=2',
+            ]),
+            line(38, 'booking_move', ['doctor']),
+            line(37, 'suggest_limit'),
             // (Q20) the lines of the list of online services, as the server splits them
             line(36, 'switches', ['booking.public:ar=0', 'tg=0']),
             line(34, 'switches', ['call.public:fa=1', 'en=1']),

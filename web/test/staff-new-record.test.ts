@@ -294,7 +294,7 @@ describe('cr-8-T15a criterion 1 (#otp): the staff one-time password page and its
       const html = page(lang, 'portal-otp-desk')
       const a = portalDict(lang).account
       expect(html).toContain(a.otpHeadingStaff)
-      expect(html).toContain('class="slip slip-only"')
+      expect(html).toContain('class="slip slip--sign-in"')
       expect(html).toContain('data-print=""')
       expect(html).not.toContain('class="psearch')
       expect(html).toContain(lang === 'fa' ? '۲۰۰۰۰۱۲' : PATIENT_NUMBERS.son)

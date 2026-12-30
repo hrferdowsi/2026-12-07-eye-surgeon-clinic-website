@@ -351,10 +351,11 @@ for (const view of VIEWS) {
     await page.getByRole('link', { name: 'New staff account' }).click()
     await page.getByRole('button', { name: /Create the account/ }).click()
     await expect(page.getByRole('alert')).toContainText('Enter the email.')
-    const name = `Sample ${word()}`
     const email = `${word()}@example.com`
-    await page.getByLabel('Name in Persian').fill(name)
-    await page.getByLabel('Name in English').fill(name)
+    await page.getByLabel('First name in Persian').fill('نمونه')
+    await page.getByLabel('Last name in Persian').fill('آزمایشی')
+    await page.getByLabel('First name in English').fill('Sample')
+    await page.getByLabel('Last name in English').fill(word())
     await page.getByRole('radio', { name: 'Assistant' }).check()
     await page.getByLabel('Email', { exact: true }).fill(email)
     await sound(page, 'new user')

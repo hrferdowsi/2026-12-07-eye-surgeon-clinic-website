@@ -197,18 +197,20 @@ describe('bug cr-8-sit2-functional-2: a staff login reissued (kind reset) reads 
     for (const lang of LANGS) {
       const a = portalDict(lang).account
       const html = page(lang, 'portal-otp-staff-reset')
-      const sheet = tag(html, /<div class="otp noprint"[\s\S]*?<\/dl>/)
+      const sheet = tag(html, /<div class="otp"[\s\S]*?<\/dl>/)
       expect(text(sheet)).toContain(a.signInName)
       expect(text(sheet)).not.toContain(a.number)
       expect(sheet).toContain('doctor2@example.com')
       expect(text(html)).toContain(a.giveItStaff)
       expect(text(html)).not.toContain(a.giveIt)
-      const slip = tag(html, /<div class="slip slip-only">[\s\S]*$/)
-      expect(slip).toContain('doctor2@example.com')
-      expect(slip).not.toContain('doctor۲')
+      // (cr-11-T132, R51a) The paper names the email without giving it.
+      const slip = tag(html, /<div class="slip slip--sign-in">[\s\S]*$/)
+      expect(slip).not.toContain('@example.com')
       for (const l of LANGS) {
-        expect(text(slip)).toContain(portalDict(l).account.slip.page)
-        expect(text(slip)).not.toContain(portalDict(l).account.slip.number)
+        const own = portalDict(l).account
+        expect(text(slip)).toContain(own.slip.page)
+        expect(text(slip)).toContain(own.slip.ownEmail)
+        expect(text(slip)).not.toContain(own.number)
       }
       // A patient's reset keeps the patient wording.
       expect(text(page(lang, 'portal-otp-desk'))).toContain(a.number)

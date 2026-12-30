@@ -1,7 +1,7 @@
 // Regression suite for the delivered product (change request cr-1 and its flows).
 // It builds the site and serves it itself, on E2E_PORT (default 4120), with a scratch database
 // and a fixed clock. Run from the repository root: `npm run test:e2e`. Chromium, and for the
-// language spec WebKit as well; no retries.
+// language spec and one file of retests WebKit as well; no retries.
 //
 // cr-11-T10 (architecture D54; a declared exception for this file): the target is the Cloudflare
 // Worker in Wrangler's local mode, and nothing else; the Node server is frozen. The site is built
@@ -91,10 +91,15 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   reporter: 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, locale: 'fa' },
-  // (cr-11-T136, BA-136) The language spec runs in WebKit too; everything else in Chromium only.
+  // (cr-11-T136, BA-136) The language spec runs in WebKit too, and so do the retests of what only
+  // Safari's engine showed (bug cr-11-sit1-mobile-1); everything else in Chromium only.
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
-    { name: 'webkit', testMatch: 'cr11-language.spec.ts', use: { browserName: 'webkit' } },
+    {
+      name: 'webkit',
+      testMatch: ['cr11-language.spec.ts', 'cr11-retests-webkit.spec.ts'],
+      use: { browserName: 'webkit' },
+    },
   ],
   webServer: [workerServer, portalServer],
 })

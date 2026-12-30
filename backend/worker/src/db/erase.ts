@@ -10,7 +10,7 @@ import { all } from './run.js'
 import { actEndLinesStatement } from './staff.js'
 
 /** The record and every record merged into it, which keep their own copy of the details. */
-const SET = `(WITH RECURSIVE s(id) AS (VALUES (?1)
+export const SET = `(WITH RECURSIVE s(id) AS (VALUES (?1)
   UNION SELECT p.id FROM patient p JOIN s ON p.merged_into = s.id) SELECT id FROM s)`
 
 /** The record can still be erased. */
@@ -22,8 +22,9 @@ export const SEALED = `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND sealed_at
 /** The medical part goes: the erasure says `all` (written earlier in the batch). */
 const ALL = `EXISTS (SELECT 1 FROM patient_erasure WHERE patient_id = ?1 AND scope = 'all')`
 
-/** R103: what makes a record one the office must keep. */
-const MEDICAL = `(EXISTS (SELECT 1 FROM booking WHERE patient_id IN ${SET}
+/** R103: what makes a record one the office must keep. The one place for the rule: the erasure
+ *  itself and the counts its page shows (db/sealed.ts) both use it. */
+export const MEDICAL = `(EXISTS (SELECT 1 FROM booking WHERE patient_id IN ${SET}
       AND (arrived_at IS NOT NULL OR visit_state IN ('arrived', 'in_exam', 'seen')))
   OR EXISTS (SELECT 1 FROM note WHERE patient_id IN ${SET})
   OR EXISTS (SELECT 1 FROM patient_message WHERE patient_id IN ${SET})
@@ -171,18 +172,14 @@ const ONLY_THIS = `(SELECT l.id FROM login l JOIN login_patient lp ON lp.login_i
       AND o.patient_id NOT IN ${SET}))`
 
 /** Everything that goes whatever the record holds, but the patient rows themselves. */
-export function alwaysStatements(
-  db: D1Database,
-  e: Erasure,
-  /** The admin_request this answers, or null. */
-  request: number | null,
-): D1PreparedStatement[] {
+export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatement[] {
   const { patient, at, author } = e
   const one = (sql: string): D1PreparedStatement => db.prepare(sql).bind(patient)
   const visits = `(SELECT id FROM booking WHERE patient_id IN ${SET})`
   const open = `status = 'open' AND (patient_id IN ${SET} OR other_patient_id IN ${SET})`
-  // The one answered is done; no other request about an erased record can still be carried out.
-  const answered = `CASE WHEN id = ?4 AND kind = 'delete' AND erase = 1 THEN 'done'
+  // Every open request to erase this record is answered by this (contract 1.27.8); no other
+  // request about an erased record can still be carried out.
+  const answered = `CASE WHEN kind = 'delete' AND erase = 1 AND patient_id IN ${SET} THEN 'done'
     ELSE 'declined' END`
   return [
     one(`DELETE FROM request WHERE booking_id IN ${visits} AND ${LIVE}`),
@@ -195,13 +192,13 @@ export function alwaysStatements(
         `INSERT INTO admin_request_event (request_id, action, author, at)
          SELECT id, ${answered}, ?2, ?3 FROM admin_request WHERE ${open} AND ${LIVE}`,
       )
-      .bind(patient, author, at, request),
+      .bind(patient, author, at),
     db
       .prepare(
         `UPDATE admin_request SET status = ${answered}, decided_by = ?2, decided_at = ?3
          WHERE ${open} AND ${LIVE}`,
       )
-      .bind(patient, author, at, request),
+      .bind(patient, author, at),
     one(`UPDATE admin_request SET reason = '', proposed = '', reply = ''
       WHERE (patient_id IN ${SET} OR other_patient_id IN ${SET}) AND ${LIVE}`),
     // A login linked to this record only: its sessions end (and any acting as it), and it keeps

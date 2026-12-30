@@ -24,6 +24,7 @@ import {
   changeRowsOf,
   decideStatements,
   filterOf,
+  isEraseRequest,
   losesLastContact,
   raiseStatements,
   requestById,
@@ -275,6 +276,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!form.ok) return again(422, { errors: form.errors })
       if (r.status !== 'open') return again(409, { problem: 'closed' })
       const d = form.data
+      // (R103, contract 1.27.8) Done would say the information was deleted while nothing was:
+      // only the erase page marks such a request done.
+      if (d.decision === 'done' && isEraseRequest(r)) {
+        return again(422, { errors: [{ field: 'decision', code: 'invalid' }] })
+      }
       let apply: Apply | null = null
       if (r.kind === 'detail_change' && d.decision === 'done') {
         const p = r.patient_id === null ? null : await patientById(ctx.db, r.patient_id)

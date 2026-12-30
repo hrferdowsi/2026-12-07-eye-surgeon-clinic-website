@@ -190,6 +190,8 @@ export async function newStaffOtp(role: StaffRole, extra: Record<string, string>
     name_fa: name,
     name_en: name,
     email,
+    // The seed holds a calendar without an account, so a doctor's login answers R56's question.
+    ...(role === 'doctor' ? { doctor: 'new' } : {}),
     ...extra,
   })
   expect(answer.status(), 'the new staff login page').toBe(200)
@@ -310,7 +312,11 @@ export function handBackWebPlaces(): void {
 }
 
 /** A booking made without an account, at a free time of the public page (Dr Ferdousi's). */
-export async function guestBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
+export async function guestBooking(
+  name = `Sample ${word()}`,
+  tel = mobile(),
+  extra: Record<string, string> = {},
+): Promise<Booking> {
   const guest = await Actor.make()
   for (let attempt = 0; attempt < 12; attempt += 1) {
     const page = await (await guest.get('/booking/')).text()
@@ -323,6 +329,7 @@ export async function guestBooking(name = `Sample ${word()}`, tel = mobile()): P
       child: 'no',
       reason: 'orbit',
       consent: 'on',
+      ...extra,
     })
     if (answer.status() === 409) continue
     expect(answer.status(), 'the public booking').toBe(303)

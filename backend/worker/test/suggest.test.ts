@@ -243,7 +243,8 @@ describe('cr-11-T77: access, limits and what is recorded (BA-124, BA-130)', () =
       expect(answer(t)).toMatchObject({ state: 'paused', items: [], offer: null, more: false })
     }
     expect(await rows(t.db, "SELECT actor, fields FROM audit WHERE action <> 'sign_in'")).toEqual([
-      { actor: t.loginId, fields: '' },
+      // BA-130, R106: who, when and where.
+      { actor: t.loginId, fields: 'place=find' },
     ])
     expect(JSON.stringify(t.logs)).not.toContain('amina')
     // The Search button's limit is its own.
@@ -357,6 +358,26 @@ describe('cr-11-T79: suggestions of logins (Q15, R65, R106)', () => {
     expect(found.items?.[0]).toMatchObject({ disabled: true, role: 'doctor' })
     expect(JSON.stringify(found.items)).not.toContain('email')
     expect((await askLogins(t, 'users', 'par', { role: 'owner' })).status).toBe(422)
+  })
+
+  it.each([
+    ['patients', 'visit', 'place=visit'],
+    ['patients', 'check_in', 'place=check_in'],
+    ['logins', '', 'place=logins'],
+    ['users', '', 'place=users'],
+  ] as const)('BA-130: the limit line says where (%s %s)', async (kind, place, fields) => {
+    const t = await portalAs(d1(), 'admin')
+    await run(
+      t.db,
+      `INSERT INTO attempt (kind, subject, at)
+       WITH RECURSIVE q(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM q WHERE i < 60)
+       SELECT 'suggest', '${String(t.loginId)}', 1797064200 - 10 FROM q`,
+    )
+    if (kind === 'patients') await t.post(PATH, { q: 'par', place })
+    else await askLogins(t, kind, 'par')
+    expect(await rows(t.db, "SELECT fields FROM audit WHERE action = 'suggest_limit'")).toEqual([
+      { fields },
+    ])
   })
 
   it('an acting admin may link and not act; the two lists and the patients share one count', async () => {
