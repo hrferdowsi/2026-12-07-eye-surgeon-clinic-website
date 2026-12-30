@@ -241,7 +241,7 @@ const fa: Admin2Dict = {
     askDelete: 'درخواست حذف از مدیر',
     askErase: 'درخواست پاک کردن اطلاعات بیمار',
     deleteAbout:
-      'برای پروندهٔ تکراری یا اشتباه. اگر خود بیمار خواسته است، «درخواست پاک کردن اطلاعات بیمار» را بزنید.',
+      'اگر خود بیمار خواسته است اطلاعاتش پاک شود، به جای این «درخواست پاک کردن اطلاعات بیمار» را بزنید.',
     eraseAbout:
       'وقتی خود بیمار، تلفنی یا حضوری، خواسته است اطلاعاتش پاک شود. در دلیل بنویسید کی و چطور خواست. مدیر پیش از پاک کردن می‌بیند چه پاک می‌شود و چه می‌ماند.',
     askMerge: 'درخواست یکی کردن دو پرونده',
@@ -618,7 +618,7 @@ const en: Admin2Dict = {
     askDelete: 'Ask the admin to delete',
     askErase: 'Ask to delete the patient’s information',
     deleteAbout:
-      'For a duplicate record or a mistake. If the patient asked for it, use “Ask to delete the patient’s information”.',
+      'If the patient asked for their information to be deleted, use “Ask to delete the patient’s information” instead.',
     eraseAbout:
       'For when the patient has asked, by phone or in person, for their information to be deleted. Say in the reason when and how they asked. Before deleting, the admin sees what goes and what stays.',
     askMerge: 'Ask to merge with another record',

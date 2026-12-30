@@ -513,7 +513,7 @@ test('BA-104, BA-74: an assistant asks the admin, from the record, for the patie
   // names it.
   await page.getByText('Ask the admin to delete', { exact: true }).click()
   await expect(page.getByRole('form', { name: 'Ask the admin to delete' })).toContainText(
-    'If the patient asked for it, use “Ask to delete the patient’s information”.',
+    'use “Ask to delete the patient’s information” instead',
   )
   const label = 'Ask to delete the patient’s information'
   await page.getByText(label, { exact: true }).press('Enter')
