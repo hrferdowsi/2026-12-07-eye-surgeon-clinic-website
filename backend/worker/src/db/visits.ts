@@ -91,6 +91,25 @@ export function consentFromBookingStatement(
     .bind(id, typeof patient === 'number' ? patient : patient.number)
 }
 
+/** (cr-11-T152, Q23, BA-143) After a changed or removed link in the same batch: the earlier record
+ *  loses the agreement that was copied from this booking; one given in any other way stays.
+ *  Nothing while the visit is still that record's, so a link refused by its guard changes
+ *  nothing. */
+export function withdrawCopiedConsentStatement(
+  db: D1Database,
+  id: number,
+  from: number,
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE patient SET consent_at = NULL, consent_by = NULL, consent_source = NULL
+       WHERE id = ?2 AND consent_source = 'booking'
+         AND consent_at = (SELECT created_at FROM booking WHERE id = ?1)
+         AND NOT EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND patient_id = ?2)`,
+    )
+    .bind(id, from)
+}
+
 /** As linkAndArriveStatement, for the record made earlier in the same batch (its number).
  *  (1.19.0, bug cr-8-functional-p1-01) `at` null: on another day than the booking's, the record
  *  only, as linkOnlyStatement; the visit stays `booked` with no arrival time. */

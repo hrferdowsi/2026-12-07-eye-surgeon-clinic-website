@@ -1174,6 +1174,149 @@ describe('cr-11-T113: link without checking in, change a link, remove it (Q23, B
   })
 })
 
+describe('cr-11-T152: what a wrong link had copied is undone (Q23, BA-143)', () => {
+  const TODAY = '2026-12-12T16:00'
+  const DAY = '/staff/day/2026-12-12/'
+  const EMAIL = 'booked@example.com'
+  const path = (id: number, what = 'link') => `/staff/bookings/${String(id)}/${what}/`
+  const consent = (t: TestWorker, patient: number) =>
+    row(t.db, `SELECT consent_at, consent_source, email FROM patient WHERE id = ${String(patient)}`)
+  const made = async (t: TestWorker, id: number) =>
+    (
+      await row<{ at: number }>(
+        t.db,
+        `SELECT created_at AS at FROM booking WHERE id = ${String(id)}`,
+      )
+    )?.at ?? 0
+
+  async function linked(email: string | null = EMAIL) {
+    const s = await portalAs(d1(), 'assistant')
+    const a = await insertPatient(s.db, {
+      number: '1033000',
+      first: 'سارا',
+      last: 'نمونه',
+      key: 'سارانمونه',
+    })
+    const b = await insertPatient(s.db, {
+      number: '1033018',
+      first: 'مینا',
+      last: 'نمونه',
+      key: 'میناونمونه',
+    })
+    const id = await booking(s, TODAY, { email })
+    expect((await s.post(path(id), { patient: String(a), only: 'link' })).statusCode).toBe(303)
+    expect(await consent(s, a)).toEqual({
+      consent_at: await made(s, id),
+      consent_source: 'booking',
+      email,
+    })
+    return { s, a, b, id }
+  }
+  type Signed = Awaited<ReturnType<typeof portalAs>>
+  const change = (t: Signed, how: 'change' | 'removal', id: number, a: number, b: number) =>
+    how === 'change'
+      ? t.post(path(id), { patient: String(b), replace: String(a) })
+      : t.post(path(id, 'unlink'), {
+          patient: String(a),
+          back: '/staff/day/2026-12-12/1/',
+        })
+  const dayPage = async (t: Signed) => {
+    await t.get(DAY)
+    return staffVm(t.calls, 'staff.day')
+  }
+
+  it.each(['change', 'removal'] as const)(
+    'BA-143: after a %s the earlier record has no agreement, keeps its email and is named to staff, once',
+    async (how) => {
+      const { s, a, b, id } = await linked()
+      // The page before had its own notice; take it, so that only the next one is read.
+      await dayPage(s)
+      const res = await change(s, how, id, a, b)
+      expect(res.statusCode).toBe(303)
+      // The booking's day, also when `back` names another page.
+      expect(res.headers.location).toBe(DAY)
+      expect(await consent(s, a)).toEqual({
+        consent_at: null,
+        consent_source: null,
+        email: EMAIL,
+      })
+      // The new record is filled as by any link (Q13 a).
+      if (how === 'change') {
+        expect(await consent(s, b)).toEqual({
+          consent_at: await made(s, id),
+          consent_source: 'booking',
+          email: EMAIL,
+        })
+      }
+
+      const day = await dayPage(s)
+      expect(day.checkEmail).toEqual(expect.objectContaining({ id: a, number: '1033000' }))
+      expect((day.chrome as unknown as { notice: string }).notice).toBe(
+        how === 'change' ? 'visit_relinked' : 'visit_unlinked',
+      )
+      expect(day.about).toBe(how === 'change' ? id : undefined)
+      const again = await dayPage(s)
+      expect(again.checkEmail).toBeNull()
+      expect(again.about).toBeUndefined()
+
+      // The history names the records and no value.
+      const lines = await rows(
+        s.db,
+        `SELECT patient_id, fields FROM audit
+         WHERE action IN ('booking_relink', 'booking_unlink') ORDER BY id`,
+      )
+      expect(lines).toEqual(
+        (how === 'change' ? [b, a] : [a]).map((patient_id) => ({ patient_id, fields: '' })),
+      )
+    },
+  )
+
+  it.each([
+    ['another email', 'other@example.com'],
+    ['no email', null],
+  ] as const)('BA-143: with %s on the earlier record `checkEmail` is null', async (_, email) => {
+    const { s, a, b, id } = await linked()
+    await s.db.prepare('UPDATE patient SET email = ?2 WHERE id = ?1').bind(a, email).run()
+    const res = await change(s, 'removal', id, a, b)
+    expect(res.headers.location).toBe('/staff/day/2026-12-12/1/')
+    expect((await dayPage(s)).checkEmail).toBeNull()
+    expect(await consent(s, a)).toMatchObject({ consent_at: null, email })
+  })
+
+  it.each([
+    ['sign_up', 0],
+    ['first_sign_in', 0],
+    ['booking', 1],
+  ] as const)(
+    'BA-143: an agreement from %s that is not this booking’s stays',
+    async (source, after) => {
+      const { s, a, b, id } = await linked()
+      const at = (await made(s, id)) + after
+      await s.db
+        .prepare('UPDATE patient SET consent_at = ?2, consent_source = ?3 WHERE id = ?1')
+        .bind(a, at, source)
+        .run()
+      expect((await change(s, 'change', id, a, b)).statusCode).toBe(303)
+      expect(await consent(s, a)).toMatchObject({ consent_at: at, consent_source: source })
+    },
+  )
+
+  it('a change or a removal refused by its guard (409) leaves the agreement and sets no notice', async () => {
+    const { s, a, b, id } = await linked()
+    await s.db
+      .prepare("UPDATE booking SET visit_state = 'seen', arrived_at = 1 WHERE id = ?1")
+      .bind(id)
+      .run()
+    await dayPage(s)
+    for (const how of ['change', 'removal'] as const) {
+      expect((await change(s, how, id, a, b)).statusCode, how).toBe(409)
+    }
+    expect(await consent(s, a)).toMatchObject({ consent_source: 'booking', email: EMAIL })
+    expect(await consent(s, b)).toMatchObject({ consent_at: null, email: null })
+    expect((await dayPage(s)).checkEmail).toBeNull()
+  })
+})
+
 describe('cr-11-T114: a new record filled from the booking (BA-144)', () => {
   it('BA-144: names, English spelling, phone with its code, email, language and referral; the age and the typed number are shown only; no reason, no note', async () => {
     const s = await portalAs(d1(), 'assistant')

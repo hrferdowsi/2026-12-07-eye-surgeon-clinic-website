@@ -456,28 +456,38 @@ export function noticeStatement(
   db: D1Database,
   sessionId: number,
   notice: Notice,
-  /** (cr-11-T116) The visit the notice speaks of (`visit_moved`). */
+  /** (cr-11-T116) The visit the notice speaks of (`visit_moved`, `visit_relinked`). */
   bookingId: number | null = null,
+  /** (cr-11-T152) The record staff are asked to check (`StaffDayVM.checkEmail`). */
+  patientId: number | null = null,
 ): D1PreparedStatement {
   return db
     .prepare(
-      `INSERT INTO staff_notice (session_id, notice, booking_id) VALUES (?1, ?2, ?3)
+      `INSERT INTO staff_notice (session_id, notice, booking_id, patient_id)
+       VALUES (?1, ?2, ?3, ?4)
        ON CONFLICT (session_id) DO UPDATE SET notice = excluded.notice,
-         booking_id = excluded.booking_id`,
+         booking_id = excluded.booking_id, patient_id = excluded.patient_id`,
     )
-    .bind(sessionId, notice, bookingId)
+    .bind(sessionId, notice, bookingId, patientId)
 }
 
-/** (cr-11-T116) Takes a waiting `visit_moved` notice with the visit it names, in one statement;
- *  null when there is none. */
-export async function takeMovedNotice(
+export interface VisitNotice {
+  notice: 'visit_moved' | 'visit_relinked' | 'visit_unlinked'
+  booking: number | null
+  patient: number | null
+}
+
+/** (cr-11-T116, T152) Takes a waiting notice about a visit, with what it names, in one statement;
+ *  only the day list shows them. Null when there is none. */
+export async function takeVisitNotice(
   db: D1Database,
   sessionId: number,
-): Promise<{ booking: number | null } | null> {
-  const rows = await all<{ booking: number | null }>(
+): Promise<VisitNotice | null> {
+  const rows = await all<VisitNotice>(
     db,
-    `DELETE FROM staff_notice WHERE session_id = ?1 AND notice = 'visit_moved'
-     RETURNING booking_id AS booking`,
+    `DELETE FROM staff_notice WHERE session_id = ?1
+       AND notice IN ('visit_moved', 'visit_relinked', 'visit_unlinked')
+     RETURNING notice, booking_id AS booking, patient_id AS patient`,
     sessionId,
   )
   return rows[0] ?? null
