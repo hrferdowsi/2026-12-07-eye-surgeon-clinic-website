@@ -105,6 +105,29 @@ describe('cr-11-T109: the likely record of an unlinked booking (BA-143)', () => 
     expect((await matches(s)).get(arch)?.rows).toMatchObject([{ id: archived, mark: 'archived' }])
   })
 
+  it('1.27.9: a row carries the record’s whole birth date, or null', async () => {
+    const { s, a } = await setUp()
+    const id = await visit(s, '16:00', 'سارا نادری', PHONE)
+    expect((await matches(s)).get(id)?.rows).toMatchObject([{ birth: null, birthYear: null }])
+    await run(s.db, `UPDATE patient SET birth_date = '1985-03-02' WHERE id = ${String(a)}`)
+    expect((await matches(s)).get(id)?.rows).toMatchObject([
+      { birth: '1985-03-02', birthYear: 1985 },
+    ])
+  })
+
+  it('cr-11-T53: the name matched is that of the two boxes, not the old combined one', async () => {
+    const { s } = await setUp()
+    const id = await visit(s, '16:00', 'نگار نمونه', PHONE)
+    await run(
+      s.db,
+      `UPDATE booking SET first_name = 'سارا', last_name = 'نادری' WHERE id = ${String(id)}`,
+    )
+    expect((await matches(s)).get(id)).toMatchObject({
+      kind: 'likely',
+      rows: [{ same: ['phone', 'name'] }],
+    })
+  })
+
   it('a doctor’s answer holds no name or number of a possible record; a linked visit has none', async () => {
     const { s, a } = await setUp()
     const id = await visit(s, '16:00', 'Typed Sample', PHONE)

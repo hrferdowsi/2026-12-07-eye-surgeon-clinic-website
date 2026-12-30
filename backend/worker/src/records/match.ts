@@ -13,6 +13,9 @@ const unlinked = (b: BookingRow): boolean =>
 
 const key = (text: string): string | null => nameKey(text) || null
 
+/** (cr-11-T53) The two name boxes; `name` only for a row that has none. */
+const typedName = (b: BookingRow): string => `${b.first_name}${b.last_name}` || b.name
+
 const points = (h: MatchHit): number => h.m_number + h.m_tel + h.m_name
 
 function rowOf(h: MatchHit): MatchRowVM {
@@ -27,6 +30,7 @@ function rowOf(h: MatchHit): MatchRowVM {
     last: h.last_name,
     firstEn: h.first_name_en,
     lastEn: h.last_name_en,
+    birth: h.birth_date,
     birthYear: h.birth_date === null ? null : Number(h.birth_date.slice(0, 4)),
     same,
     conflict: h.m_number === 1 && h.m_tel === 0 && h.m_name === 0,
@@ -67,7 +71,7 @@ export async function matchesOf(
     open.map((b) => ({
       booking: b.id,
       phone: b.phone || null,
-      name: key(b.name),
+      name: key(typedName(b)),
       nameEn: key(`${b.first_name_en}${b.last_name_en}`),
       hint: b.patient_number_hint,
     })),
