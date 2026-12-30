@@ -26,8 +26,7 @@ import { newSession, type PortalSession } from '../auth/sessions.js'
 import { PAUSE_SECONDS, signIn } from '../auth/sign-in.js'
 import {
   deleteAttemptStatement,
-  deleteOtherSessionsStatement,
-  deleteSessionStatement,
+  endSessionsStatements,
   loginById,
   noticeStatement,
   ownNames,
@@ -182,7 +181,9 @@ function registerSignIn(routes: RouteTable, lang: CoreLang): void {
       const earlier = await sessionFor(ctx)
       const fresh = await newSession(ctx.db, ctx.now, login.id)
       await ctx.db.batch([
-        ...(earlier.kind === 'ok' ? [deleteSessionStatement(ctx.db, earlier.session.id)] : []),
+        ...(earlier.kind === 'ok'
+          ? endSessionsStatements(ctx.db, ctx.now, 'id = ?1', earlier.session.id)
+          : []),
         deleteAttemptStatement(ctx.db, result.place),
         signedInStatement(ctx.db, login.id, ctx.now),
         fresh.statement,
@@ -213,8 +214,7 @@ function registerSignOut(routes: RouteTable, lang: CoreLang): void {
       // P13: an act in progress ends with the session, and is audited; the admin signs out.
       const own = { ...ctx, session: { ...session, actingAs: null } }
       await ctx.db.batch([
-        ...(session.actingAs === null ? [] : [audit(own, 'act_end', { login: session.actingAs })]),
-        deleteSessionStatement(ctx.db, session.id),
+        ...endSessionsStatements(ctx.db, ctx.now, 'id = ?1', session.id),
         audit(own, 'sign_out', { login: session.loginId }),
       ])
       const response = seeOther(portalPaths.signIn(lang))
@@ -324,7 +324,14 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       await ctx.db.batch([
         setPasswordStatement(ctx.db, login.id, hash),
         ...(askAgreement ? [firstSignInAgreementStatement(ctx.db, login.id, ctx.now)] : []),
-        deleteOtherSessionsStatement(ctx.db, login.id, session.id),
+        // R53: every other session of the login ends.
+        ...endSessionsStatements(
+          ctx.db,
+          ctx.now,
+          'account_id = ?1 AND id <> ?2',
+          login.id,
+          session.id,
+        ),
         ...(place === null ? [] : [deleteAttemptStatement(ctx.db, place)]),
         noticeStatement(ctx.db, session.id, 'password_changed'),
         audit(ctx, 'password_change', {

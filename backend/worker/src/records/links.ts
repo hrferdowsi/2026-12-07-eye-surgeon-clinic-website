@@ -26,6 +26,8 @@ import { linkableVisit } from './email.js'
 export const OTP_SECONDS = 7 * 86_400
 
 export interface OneTime {
+  /** When it was issued (UTC seconds). */
+  issuedAt: number
   /** As shown once (DS-57); never stored. */
   password: string
   hash: string
@@ -38,7 +40,7 @@ export async function newOneTime(now: number, rawKey: string | undefined): Promi
   const password = generateOneTimePassword()
   const hash = await hashPassword(normaliseOneTimePassword(password), rawKey)
   const expires = now + OTP_SECONDS
-  return { password, hash, expires, expiresAt: toInstant(new Date(expires * 1000)) }
+  return { password, hash, issuedAt: now, expires, expiresAt: toInstant(new Date(expires * 1000)) }
 }
 
 /** The insert of a new login holding `otp`, for the caller's batch. */
@@ -66,7 +68,7 @@ export function reissueStatements(
   loginId: number,
   otp: OneTime,
 ): D1PreparedStatement[] {
-  return oneTimePasswordStatements(db, loginId, otp.hash, otp.expires)
+  return oneTimePasswordStatements(db, loginId, otp.hash, otp.expires, otp.issuedAt)
 }
 
 /** (cr-11-T4, bug cr-11-25; openapi.yaml Q13 a and d, R104) A login and a record joined by a

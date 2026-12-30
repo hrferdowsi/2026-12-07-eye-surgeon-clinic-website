@@ -184,6 +184,42 @@ describe('cr-7-T4: staff:sql', () => {
     })
   }, 120_000)
 
+  it('cr-11-sit1-pen-01 (BA-111): a new one-time password for an admin who is acting ends the act with its line', async () => {
+    const ran = staffSql(['maryam', '--key', 'staff.key'], scratch)
+    expect(ran.status, ran.err).toBe(0)
+    const { file } = printed(ran)
+    made.push(file)
+    const t = await apply(file)
+    await run(
+      t.db,
+      `INSERT INTO login (sign_in, password_hash, created_at, role)
+       VALUES ('acted@example.com', '', 1, 'assistant')`,
+    )
+    await run(
+      t.db,
+      "UPDATE session SET acting_as = (SELECT id FROM login WHERE sign_in = 'acted@example.com'), acting_since = 1",
+    )
+    await run(
+      t.db,
+      `INSERT INTO session (token_hash, account_id, csrf, created_at, last_seen_at, acting_as, acting_since)
+       SELECT 'sample-hash', id, 'sample-csrf', 1, 1,
+         (SELECT id FROM login WHERE sign_in = 'acted@example.com'), 1
+       FROM login WHERE sign_in = 'maryam' AND NOT EXISTS (SELECT 1 FROM session)`,
+    )
+    const lines = "SELECT count(*) AS n FROM audit WHERE action = 'act_end'"
+    const before = (await row<{ n: number }>(t.db, lines))?.n ?? NaN
+
+    const again = staffSql(['maryam', '--key', 'staff.key'], scratch)
+    expect(again.status, again.err).toBe(0)
+    const second = printed(again).file
+    made.push(second)
+    await apply(second)
+    expect((await row<{ n: number }>(t.db, lines))?.n).toBe(before + 1)
+    expect(await count(t.db, 'session')).toBe(0)
+    // The tests after this one count the logins of the shared database.
+    await run(t.db, "DELETE FROM login WHERE sign_in = 'acted@example.com'")
+  }, 120_000)
+
   it('cr-8-T12 (cycle 4): --new-key with a key file present refuses and never overwrites the key', () => {
     const before = readFileSync(keyFile, 'utf8')
     const dirs = sqlDirs()
