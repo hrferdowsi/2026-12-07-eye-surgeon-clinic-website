@@ -595,7 +595,7 @@ async function patientHome() {
         .prepare(
           `INSERT OR IGNORE INTO booking (reference, view_key, starts_at, ends_at, status, name,
              phone, is_child, reason, note, lang, source, created_at, doctor_id, patient_id)
-           VALUES (?1, ?2, ?3, ?3 + 900, 'booked', 'Sample Person1', '+989130000001', 0,
+           VALUES (?1, ?2, ?3, ?3 + 900, 'booked', 'Sample Person1', '+98913${String(1).padStart(7, '0')}', 0,
              'strabismus', '', 'fa', 'web', ?4, 1, ?5)`,
         )
         .bind(
@@ -632,7 +632,7 @@ async function erasable() {
         .prepare(
           `INSERT INTO booking (reference, view_key, starts_at, ends_at, status, name, phone,
              is_child, reason, note, lang, source, created_at, doctor_id, patient_id)
-           VALUES (?1, ?2, ?3, ?3 + 900, 'booked', 'Sample Person4001', '+989130004001', 0,
+           VALUES (?1, ?2, ?3, ?3 + 900, 'booked', 'Sample Person4001', '+98913${String(4001).padStart(7, '0')}', 0,
              'strabismus', '', 'fa', 'web', ?4, 1, ?5)`,
         )
         .bind(
