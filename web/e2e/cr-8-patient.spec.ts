@@ -43,7 +43,7 @@ test('cr-8-T27, DS-86: the question after a visit is answered by keyboard', asyn
   await expect(page.getByRole('radio', { name: 'می‌توانست بهتر باشد' })).toBeChecked()
   await page.getByLabel(/اگر مطب می‌توانست/).fill('سالن انتظار شلوغ بود.')
   await Promise.all([
-    page.waitForURL('**/portal/satisfaction/'),
+    page.waitForURL('**/portal/satisfaction/#done'),
     page.getByRole('button', { name: 'فرستادن پاسخ' }).click(),
   ])
   expect(sent[0]).toContain('answer=could_be_better')

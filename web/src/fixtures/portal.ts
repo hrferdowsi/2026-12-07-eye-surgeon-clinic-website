@@ -880,6 +880,16 @@ function patientStates(): PortalState[] {
         }),
     },
     {
+      id: 'visits-cancelled',
+      label: 'bug cr-11-sit4-accessibility-2-8, its sibling: the answer to a cancelled visit',
+      render: (r, lang) =>
+        r.portal.visits({
+          ...base(lang, portalPaths.portal.visits, { notice: 'cancelled' }),
+          upcoming: [],
+          past: [],
+        }),
+    },
+    {
       id: 'visits-empty',
       label: 'cr-8-T27, DS-87: nothing booked and no visit yet',
       render: (r, lang) =>
@@ -940,6 +950,29 @@ function patientStates(): PortalState[] {
                 ? 'کد ملی با کارت شناسایی یکی نبود؛ کارت را روز ویزیت همراه بیاورید.'
                 : 'The national code did not match the identity card; bring the card on the day of the visit.',
           },
+        }),
+    },
+    {
+      id: 'details-sent',
+      label: 'bug cr-11-sit4-accessibility-2-8: the answer to an accepted change request',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details, { notice: 'change_sent' }),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+        }),
+    },
+    {
+      id: 'details-erase-sent',
+      label: 'bug cr-11-sit4-accessibility-1: the answer to an accepted request to delete',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details, { notice: 'erase_asked' }),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          eraseWaiting: true,
         }),
     },
     {
