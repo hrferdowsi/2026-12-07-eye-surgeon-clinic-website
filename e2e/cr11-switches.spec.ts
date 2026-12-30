@@ -185,12 +185,19 @@ const ROWS: { key: string; langs: Lang[] }[] = [
 const EVERY = ROWS.flatMap((r) => r.langs.map((l) => `${r.key}:${l}`)).sort()
 const offIn = (row: string, langs: Lang[]) => langs.map((l) => `${row}:${l}`).sort()
 
-test.use({ locale: 'fa' })
+// No service worker: a page it keeps may show the old state once (BA-148's named exception; the
+// kept page is cr-11-T150's), which would make what a reload shows depend on the reload before.
+test.use({ locale: 'fa', serviceWorkers: 'block' })
+// Several waits of up to 30 seconds each are part of what is tested.
+test.describe.configure({ timeout: 300_000 })
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
 })
 test.afterEach(({ site }) => {
   allOn(site)
+  // R26a: the server takes 24 web bookings a day. The bookings stay, dated two days before, so
+  // the next test on this server still finds the booking form (cr8-support's handBackWebPlaces).
+  site.sql("UPDATE booking SET created_at = created_at - 172800 WHERE source = 'web'")
 })
 
 // ---------- The screen ----------
@@ -465,6 +472,7 @@ test('BA-149: an unsaved tick in one row is not saved by another row`s button or
   await signInOn(page, site, SEEDED.assistant, 'en')
   await openList(page, 'en')
   const before = historyCount(site)
+  await nextSecond(site)
   await tick(page, 'en', 0, 'ar').uncheck()
   await rowButton(page, 'en', 2, W.en.rowOff).click()
   await expect(heading(page)).toContainText('call requests')
@@ -1044,8 +1052,26 @@ interface Sent {
 const formToken = (html: string) =>
   must(
     /name="form_token" value="([^"]*)"/.exec(html)?.[1],
-    `a form token on ${html.replace(/<(style|script|svg)[\s\S]*?<\/\1>|<[^>]+>|\s+/g, ' ').slice(0, 600)}`,
+    `a form token on ${(/<main[\s\S]*<\/main>/.exec(html)?.[0] ?? html).replace(/<[^>]+>|\s+/g, ' ').slice(0, 600)}`,
   )
+
+/** A form's page once it has its form: a built page may remember, for up to 30 seconds, what the
+ *  test before this one turned off. */
+async function formPage(http: APIRequestContext, path: string): Promise<string> {
+  let html = ''
+  await expect
+    .poll(
+      async () => {
+        html = await (await http.get(path)).text()
+        return html.includes('name="form_token"')
+      },
+      { message: `${path} has its form`, timeout: WITHIN, intervals: [2_000] },
+    )
+    .toBe(true)
+    // The message of a failure then shows what the page said instead.
+    .catch(() => formToken(html))
+  return html
+}
 
 function freeSlotIn(html: string): string {
   const free = [...html.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
@@ -1141,7 +1167,7 @@ for (const kind of ['booking', 'request', 'abroad'] as const) {
       site,
     }) => {
       const http = await client(site)
-      const opened = await (await http.get(`${PRE[lang]}${f.page}`)).text()
+      const opened = await formPage(http, `${PRE[lang]}${f.page}`)
       const fields = { ...f.fields(opened), ...(await abroadToken(http, kind)) }
       await turnOff(site, 'everything')
       const before = count(site, f.table)
@@ -1165,7 +1191,7 @@ for (const kind of ['booking', 'request', 'abroad'] as const) {
   }) => {
     const http = await client(site)
     const fields = {
-      ...f.fields(await (await http.get(`/en${f.page}`)).text()),
+      ...f.fields(await formPage(http, `/en${f.page}`)),
       ...(await abroadToken(http, kind)),
     }
     const before = count(site, f.table)
@@ -1238,7 +1264,7 @@ for (const lang of CORE) {
     site,
   }) => {
     const http = await client(site)
-    const fields = FORMS.booking.fields(await (await http.get('/booking/')).text())
+    const fields = FORMS.booking.fields(await formPage(http, '/booking/'))
     const made = await send(http, `${PRE[lang]}/booking/`, fields)
     expect(made.status).toBe(303)
     const reference = must(
@@ -1293,7 +1319,7 @@ test('BA-149, BA-148: with everything off staff enter a phone booking and handle
   site,
 }) => {
   const http = await client(site)
-  const asked_ = FORMS.request.fields(await (await http.get('/en/request/')).text())
+  const asked_ = FORMS.request.fields(await formPage(http, '/en/request/'))
   expect((await send(http, '/en/request/', asked_)).status).toBe(303)
   await http.dispose()
   await turnOff(site, 'everything')
@@ -1345,10 +1371,10 @@ for (const lang of CORE) {
   }) => {
     const http = await client(site)
     const sent = {
-      booking: FORMS.booking.fields(await (await http.get(`${PRE[lang]}/booking/`)).text()),
-      request: FORMS.request.fields(await (await http.get(`${PRE[lang]}/request/`)).text()),
+      booking: FORMS.booking.fields(await formPage(http, `${PRE[lang]}/booking/`)),
+      request: FORMS.request.fields(await formPage(http, `${PRE[lang]}/request/`)),
       abroad: {
-        ...FORMS.abroad.fields(await (await http.get(`${PRE[lang]}/abroad/`)).text()),
+        ...FORMS.abroad.fields(await formPage(http, `${PRE[lang]}/abroad/`)),
         ...(await abroadToken(http, 'abroad')),
       },
     }
