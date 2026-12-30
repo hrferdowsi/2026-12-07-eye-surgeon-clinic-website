@@ -41,7 +41,8 @@ import {
 } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { freshToken } from './booking.js'
-import { servicesOf, type Services } from './online.js'
+import { errorFields } from './log.js'
+import { servicesForRepeat, servicesOf, type Services } from './online.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
 import { actorOf, LANGS, noticeFor, notFoundIn, sessionOf } from './portal-staff.js'
 import { portalBase } from './portal.js'
@@ -110,9 +111,14 @@ async function bookPage(
     cal === null || s.step === 'who'
       ? Promise.resolve([])
       : portalDays(ctx.db, ctx.config, ctx.now, cal),
-    switches.booking === 'off'
-      ? hasBookedVisit(ctx.db, actorOf(session), ctx.now)
-      : Promise.resolve(false),
+    switches.booking === 'on'
+      ? Promise.resolve(false)
+      : hasBookedVisit(ctx.db, actorOf(session), ctx.now).catch((err: unknown) => {
+          // (bug cr-11-sit4-functional-2-05) Said when the visits can be read; the 503 stays.
+          if (!unknown) throw err
+          ctx.log.error(errorFields(err), 'visits.unreadable')
+          return false
+        }),
   ])
   const vm: PortalBookVM = {
     ...base,
@@ -227,16 +233,27 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const routed: Reason | undefined = routineWithDoctor ? 'other' : reason
       const cal =
         routed === undefined ? null : await routedCalendar(ctx.db, ctx.config, routed, ctx.now)
+      // (cr-11, Q20) Read first: without the list nothing is booked. A token already accepted is
+      // answered as while booking is on.
+      const read = await servicesOf(ctx, 'portal', lang)
+      const token = form.ok ? form.data.token : null
+      const repeat = await servicesForRepeat(ctx, read, 'booking', token, bookingByToken)
+      const services = repeat ?? read
       const again = (status: number, s: Omit<StepInput, 'step' | 'values' | 'cal' | 'count'>) =>
-        bookPage(ctx, session, lang, status, {
-          step: 'time',
-          values,
-          cal,
-          count,
-          ...s,
-        })
-      // (cr-11, Q20) Read first: without the list nothing is booked.
-      const services = await servicesOf(ctx, 'portal', lang)
+        bookPage(
+          ctx,
+          session,
+          lang,
+          status,
+          {
+            step: 'time',
+            values,
+            cal,
+            count,
+            ...s,
+          },
+          repeat ?? undefined,
+        )
       if (services.unknown) return again(503, {})
       // (1.14.0, bug cr-8-sit5-pen-01; R72 with R26, rule 14) The per-client limit of /booking/,
       // one attempt per confirm, before the field rules.
@@ -244,13 +261,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!(await takeAttempt(ctx.db, ctx.now, 'booking', await ctx.client(), window))) {
         return again(429, { problem: 'failed' })
       }
-      // (cr-11, Q20) Off, before the field rules; a token already accepted answers as before.
-      if (services.switches.booking === 'off') {
-        const token = form.ok ? form.data.token : null
-        if (token === null || (await bookingByToken(ctx.db, token)) === null) {
-          return again(409, { problem: 'switched_off' })
-        }
-      }
+      // (cr-11, Q20) Off, before the field rules.
+      if (services.switches.booking === 'off') return again(409, { problem: 'switched_off' })
       const who = form.ok ? form.data.who : []
       const people = form.ok ? await peopleOf(ctx, session, who) : []
       if (people === null) return notFoundIn(ctx, lang)
