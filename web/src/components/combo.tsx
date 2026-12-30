@@ -206,6 +206,8 @@ interface FieldProps {
   error?: string | null
   /** The Search button; in a longer form it is `find=F` and asks for nothing else. */
   find?: string
+  /** (cr-11-T68) What the search goes by beside the text, before its button. */
+  before?: ReactNode
   children?: ReactNode
 }
 
@@ -255,6 +257,7 @@ function Field(p: FieldProps): ReactElement {
             />
           </div>
         </div>
+        {p.before}
         <button
           className="btn btn--line"
           type="submit"
@@ -301,6 +304,7 @@ export function Combo({
   value,
   error,
   open,
+  before,
 }: {
   id: string
   lang: CoreLang
@@ -311,6 +315,7 @@ export function Combo({
   error?: string | null
   /** The page of the person chosen, by the id an option holds. */
   open: (id: number) => string
+  before?: ReactNode
 }): ReactElement {
   return (
     <div
@@ -328,6 +333,7 @@ export function Combo({
         hint={hint}
         value={value}
         error={error ?? null}
+        before={before}
       >
         {/* "Create a new record": the typed name goes with the POST, never in an address. */}
         {kind === 'patients' ? (

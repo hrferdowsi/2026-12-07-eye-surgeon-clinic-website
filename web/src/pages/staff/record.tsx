@@ -13,6 +13,7 @@ import {
   jalaliOf,
   portalPaths,
   tehranDate,
+  type EmailProblem,
   type FormValues,
   type LinkVM,
   type Phone,
@@ -198,21 +199,94 @@ function joined(parts: ReactNode[]): ReactNode {
   ))
 }
 
-/** (cr-11-25, R104, Q13) "Not recorded" only when neither the record nor its own account has an
- *  email. Two that differ stand under a label each; settling them is cr-11-T68's. */
-function Emails({ body }: { body: Details }): ReactElement {
-  const { t } = useStaff()
+/** (cr-11-T68; R104, Q13, DS-129) The record's email and its own account's. The same in both, in
+ *  neither, or a record without an account of its own: one row. Otherwise a row each, and for the
+ *  roles that settle it "use this for both" beside every address but one that another account
+ *  has, which says why. A refused press says so at the address it was about. */
+function Emails({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElement {
+  const { t, lang } = useStaff()
+  const w = t.rec.emails
   const record = body.emails?.record ?? body.details.email
-  const account = body.emails?.account ?? ''
-  const mail = (x: string) => (x === '' ? null : <bdi dir="ltr">{x}</bdi>)
-  if (record !== '' && account !== '' && record !== account)
+  const account = body.emails?.account ?? null
+  const settles = body.emails?.canSettle === true
+  const { op, email: tried } = body.form.values
+  const bad = typeof op === 'string' ? body.form.errors.find((e) => e.field === 'email') : undefined
+  const refused =
+    body.form.problem !== null && body.form.problem in w.problems
+      ? w.problems[body.form.problem as EmailProblem]
+      : bad === undefined
+        ? null
+        : (t.record.errors.email?.[bad.code] ?? t.required)
+  const two = account !== null && account !== record
+  const refusal =
+    refused === null ? null : (
+      <p className="error kv__note" role="alert" tabIndex={-1} data-focus="">
+        <Icon name="stop" />
+        {refused}
+      </p>
+    )
+  const address = (x: string, id: string) =>
+    x === '' ? (
+      <span className="soft unset">{t.rec.notSet}</span>
+    ) : (
+      <bdi dir="ltr" id={id}>
+        {x}
+      </bdi>
+    )
+  if (!two)
     return (
       <>
-        <Fact term={t.rec.recordEmail}>{mail(record)}</Fact>
-        <Fact term={t.rec.accountEmail}>{mail(account)}</Fact>
+        <dt>{t.record.email}</dt>
+        <dd>
+          {address(record, 'rd-mail')}
+          {refusal}
+        </dd>
       </>
     )
-  return <Fact term={t.record.email}>{mail(record === '' ? account : record)}</Fact>
+  const row = (term: string, x: string, id: string, reason: string | null, note: string | null) => (
+    <>
+      <dt>{term}</dt>
+      <dd className="kv__two">
+        {address(x, id)}
+        {!settles || x === '' || reason !== null ? null : (
+          <form
+            className="act"
+            method="post"
+            action={portalPaths.staff.recordEmail(lang, vm.patient.id)}
+          >
+            <Csrf value={vm.chrome.csrf} />
+            <input type="hidden" name="op" value="both" />
+            <input type="hidden" name="email" value={x} />
+            <button
+              className="btn btn--quiet btn--s"
+              type="submit"
+              aria-describedby={id}
+              data-sending={t.sending}
+            >
+              {w.both}
+            </button>
+          </form>
+        )}
+        {/* The refusal stands at the address that was pressed; at the record's when neither is it. */}
+        {(tried === account) === (id === 'rd-mail-a') ? refusal : null}
+        {reason === null || reason === refused ? null : <span className="kv__note">{reason}</span>}
+        {note === null ? null : <span className="kv__note">{note}</span>}
+      </dd>
+    </>
+  )
+  const inUse = body.emails?.recordInUse === true && record !== ''
+  return (
+    <>
+      {row(t.rec.recordEmail, record, 'rd-mail-r', inUse ? w.problems.email_in_use : null, null)}
+      {row(
+        t.rec.accountEmail,
+        account,
+        'rd-mail-a',
+        null,
+        settles && record !== '' && account !== '' ? w.differ : null,
+      )}
+    </>
+  )
 }
 
 function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElement {
@@ -277,7 +351,7 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
             <Tel phone={d.landline} />
           </Fact>
         )}
-        <Emails body={body} />
+        <Emails vm={vm} body={body} />
         <Fact term={r.address}>
           {[province, d.city, d.address].filter((x) => x !== '').join(t.sep)}
         </Fact>

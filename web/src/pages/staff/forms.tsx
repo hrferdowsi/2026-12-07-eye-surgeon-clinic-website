@@ -34,8 +34,11 @@ import {
 import { useStaff, type WithChrome } from './view.js'
 import { Code } from '../../components/portal-chrome.js'
 import { MainSubmit, PickField } from '../../components/combo.js'
+import { DayPick, monthHeadId } from '../../components/daypick.js'
+import { PhoneField } from '../../components/phone-field.js'
+import { MonthButtons, monthLabel } from '../../components/months.js'
 import { portalDict } from '../../i18n/portal.js'
-import { StaffNames, StaffPhone } from './record-fields.js'
+import { StaffNames, staffPhone } from './record-fields.js'
 
 export function StaffBookingFormPage({
   ctx,
@@ -66,7 +69,11 @@ export function StaffBookingFormPage({
   const pick = s.portal === null ? undefined : vm.pick
   const chosen = pick?.chosen ?? null
   const pickError = f.errors.find((e) => e.field === 'patient')
-  const none = vm.fixedSlot === null && free.length === 0
+  // (cr-11-T130, Q24) The month on screen; without one (cr-7's server) only its times are offered.
+  const months = vm.fixedSlot === null ? (vm.months ?? []) : []
+  const shown = months.find((m) => m.current)
+  const none = vm.fixedSlot === null && free.length === 0 && months.length === 0
+  const slotError = f.errors.find((e) => e.field === 'slot')
   return (
     <StaffFrame chrome={vm.chrome} tab={vm.requestId === null ? 'day' : 'requests'}>
       <form
@@ -75,7 +82,7 @@ export function StaffBookingFormPage({
         action={s.path(paths.staff.bookings())}
         noValidate
       >
-        {pick === undefined || none ? null : <MainSubmit />}
+        {(pick === undefined && months.length === 0) || none ? null : <MainSubmit />}
         <h1>{vm.requestId === null ? t.bookingForm.heading : t.bookingForm.headingRequest}</h1>
         <Csrf value={vm.chrome.csrf} />
         {vm.requestId === null ? null : (
@@ -119,46 +126,30 @@ export function StaffBookingFormPage({
           </p>
         )}
         {vm.fixedSlot === null ? (
-          free.length === 0 ? (
-            <Notice>
-              <p>{t.bookingForm.noFree}</p>
-            </Notice>
-          ) : (
-            <div className="field">
-              <label className="label" htmlFor={fid(f, 'slot')}>
-                {t.bookingForm.when}
-              </label>
-              <p className="hint" id={`${fid(f, 'slot')}-h`}>
-                {t.bookingForm.onlyFree}
-              </p>
-              <select
-                className="input"
-                id={fid(f, 'slot')}
-                name="slot"
-                required
-                defaultValue={slot}
-                aria-invalid={invalid(f, 'slot')['aria-invalid']}
-                aria-describedby={[`${fid(f, 'slot')}-h`, invalid(f, 'slot')['aria-describedby']]
-                  .filter((x) => x !== undefined)
-                  .join(' ')}
-              >
-                {vm.choices.map((d) =>
-                  d.slots.some((x) => x.state === 'free') ? (
-                    <optgroup key={d.date} label={s.dayOf(d.date)}>
-                      {d.slots
-                        .filter((x) => x.state === 'free')
-                        .map((x) => (
-                          <option key={x.value} value={x.value}>
-                            {`${s.dayOf(d.date)}${t.sep}${s.time(x.startsAt)}`}
-                          </option>
-                        ))}
-                    </optgroup>
-                  ) : null,
-                )}
-              </select>
-              <FieldErr f={f} field="slot" />
-            </div>
-          )
+          <>
+            {shown === undefined ? null : (
+              <input type="hidden" name="shown_month" value={shown.first} />
+            )}
+            {months.length === 0 ? null : (
+              <MonthButtons
+                months={months}
+                lang={s.lang}
+                label={t.bookingForm.month}
+                action={`${s.path(paths.staff.bookings())}#${monthHeadId(fid(f, 'slot'))}`}
+              />
+            )}
+            <DayPick
+              id={fid(f, 'slot')}
+              lang={s.lang}
+              legend={t.bookingForm.when}
+              month={shown === undefined ? null : monthLabel(shown.first, s.lang)}
+              days={vm.choices}
+              chosen={slot}
+              none={t.bookingForm.noFree}
+              hint={t.bookingForm.onlyFree(s.n(ctx.config.booking.staff_months_ahead))}
+              error={slotError === undefined ? null : message(f, slotError, t)}
+            />
+          </>
         ) : (
           <>
             <input type="hidden" name="slot" value={vm.fixedSlot.value} />
@@ -184,7 +175,7 @@ export function StaffBookingFormPage({
             portal.css puts these away when the script has chosen somebody. */}
         <div className="visitor">
           <StaffNames f={f} labels={t.bookingForm.names} english="kept" />
-          <StaffPhone f={f} field="tel" legend={t.bookingForm.tel} required />
+          <PhoneField {...staffPhone(s, f, 'tel')} legend={t.bookingForm.tel} />
         </div>
         <YesNo f={f} field="child" legend={t.bookingForm.child} chosen={val(f, 'child')} />
         <div data-age="">
@@ -319,12 +310,11 @@ export function StaffEditPage({
         </Notice>
         <Summary f={f} />
         <StaffNames f={f} labels={t.bookingForm.names} english="kept" />
-        <StaffPhone
-          f={f}
-          field="tel"
+        <PhoneField
+          {...staffPhone(s, f, 'tel')}
           legend={t.bookingForm.tel}
           mark={emailOnly ? t.edit.telOptional : undefined}
-          required={!emailOnly}
+          optional={emailOnly}
         />
         {target.kind === 'booking' ? (
           <>

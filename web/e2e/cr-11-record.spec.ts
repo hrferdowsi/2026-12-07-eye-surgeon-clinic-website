@@ -13,6 +13,13 @@ const STATES = [
   'record-details-account-email',
   'record-details-admin-archived',
   'record-links',
+  // (cr-11-T130) The months wrap by the width of their names.
+  'record-emails-settle',
+  'record-emails-taken',
+  'record-similar',
+  'portal-staff-patients',
+  'portal-staff-booking-month',
+  'portal-staff-booking-month-chosen',
 ]
 
 const LIMIT = 0.1
@@ -30,10 +37,10 @@ function wideFace(lang: 'fa' | 'en'): string {
 }
 
 for (const lang of ['fa', 'en'] as const)
-  test(`cr-11-T49 (${lang}): the web font moves the record's page by at most 0.1, at 320 to 1280 px`, async ({
+  test(`cr-11-T49 (${lang}): the web font moves the record's and the phone booking's pages by at most 0.1, at 320 to 1280 px`, async ({
     browser,
   }) => {
-    test.setTimeout(120_000)
+    test.setTimeout(240_000)
     const moved: string[] = []
     const face = wideFace(lang)
     for (const id of STATES)

@@ -11,6 +11,8 @@ import {
   mainCountryOf,
   normaliseDigits,
   phoneCountries,
+  type FieldError,
+  type FieldName,
   type Lang,
   type PhoneOpensVM,
   type SiteConfig,
@@ -56,6 +58,7 @@ const oneRun = (text: string) => text.replace(/(\d) (?=\d)/g, '$1\u00a0')
 
 export function PhoneField({
   f,
+  field = 'tel',
   config,
   opens,
   legend,
@@ -63,9 +66,14 @@ export function PhoneField({
   more,
   optional = false,
   describe,
+  hint,
   keep = false,
+  says,
+  autofill = true,
 }: {
   f: FormCtx
+  /** The number's name in its form; its other parts are `X_country`, `X_cc` and `X_was`. */
+  field?: 'tel' | 'landline' | 'em_tel'
   config: SiteConfig
   /** What the field opens with (R1b); Iran when the page does not say. */
   opens?: PhoneOpensVM | undefined
@@ -78,23 +86,31 @@ export function PhoneField({
   optional?: boolean
   /** Id of an error that stands elsewhere and is about this number too. */
   describe?: string | undefined
+  /** Id of a hint that stands under more than this number. */
+  hint?: string | undefined
+  /** (cr-11-T68) The form's own words for an error, where they are not the public forms'. */
+  says?: ((e: FieldError) => ReactNode) | undefined
+  /** Off where the number is not the one of the person at the keyboard. */
+  autofill?: boolean
   /** (cr-11-T121, R1b, DS-159) The form can remember the country on this device. */
   keep?: boolean
 }): ReactElement {
   const { lang } = f
   const t = dict(lang).forms.phone
-  const sent = (name: 'tel_country' | 'tel_cc' | 'tel_was' | 'tel') => {
-    const v = f.values[name]
+  const named = (part: '' | '_country' | '_cc' | '_was') => `${field}${part}` as FieldName
+  const sent = (part: '' | '_country' | '_cc' | '_was') => {
+    const v = f.values[named(part)]
     return typeof v === 'string' ? v : undefined
   }
+  const fills = (what: string) => (autofill ? what : 'off')
   // The example is a phrase of its own until a sentence follows it.
   const iran = oneRun(t.iran) + (more === undefined ? '' : '.')
   const served = opens?.country ?? HOME
-  const was = sent('tel_was') ?? served
-  const country = sent('tel_country') ?? was
-  const cc = sent('tel_cc') ?? callingCodeOf(country) ?? ''
-  const id = fieldId(f, 'tel')
-  const [countryId, ccId] = [fieldId(f, 'tel_country'), fieldId(f, 'tel_cc')]
+  const was = sent('_was') ?? served
+  const country = sent('_country') ?? was
+  const cc = sent('_cc') ?? callingCodeOf(country) ?? ''
+  const id = fieldId(f, named(''))
+  const [countryId, ccId] = [fieldId(f, named('_country')), fieldId(f, named('_cc'))]
   const [nCountry, nCode, nNumber] = t.labels
   const codes = phoneCountries(config)
   const first = config.phone.countries
@@ -103,9 +119,9 @@ export function PhoneField({
     lang,
   )
   const [eCountry, eCode, eNumber] = [
-    errorOf(f, 'tel_country'),
-    errorOf(f, 'tel_cc'),
-    errorOf(f, 'tel'),
+    errorOf(f, named('_country')),
+    errorOf(f, named('_cc')),
+    errorOf(f, named('')),
   ]
   // The line says a country only with its own code: nothing while the two disagree.
   const plain = normaliseDigits(cc).replace(/^(?:\+|00)|\s/g, '')
@@ -114,7 +130,7 @@ export function PhoneField({
   // The tick is asked only about a country that is not Iran (MK-96); fields.js shows and hides it as
   // the country changes. A form that came back keeps the answer it was sent with.
   const held = opens?.remembered === true
-  const ticked = sent('tel_country') === undefined ? held : f.values.remember_country === 'on'
+  const ticked = sent('_country') === undefined ? held : f.values.remember_country === 'on'
   const keepId = fieldId(f, 'remember_country')
   const ids = (...list: (string | undefined | false)[]) =>
     list.filter((x) => typeof x === 'string').join(' ') || undefined
@@ -142,7 +158,7 @@ export function PhoneField({
         </span>
         {more === undefined ? null : ` ${more}`}
       </p>
-      <input type="hidden" name="tel_was" value={was} />
+      <input type="hidden" name={named('_was')} value={was} />
       <div className="tel3__row">
         <div className="tel3__p tel3__p--c">
           <label className="tel3__l" htmlFor={countryId}>
@@ -151,8 +167,8 @@ export function PhoneField({
           <select
             className="input"
             id={countryId}
-            name="tel_country"
-            autoComplete="country"
+            name={named('_country')}
+            autoComplete={fills('country')}
             defaultValue={country}
             aria-invalid={eCountry || eCode?.code === 'mismatch' ? true : undefined}
             aria-describedby={ids(
@@ -183,10 +199,10 @@ export function PhoneField({
             <input
               className="input"
               id={ccId}
-              name="tel_cc"
+              name={named('_cc')}
               data-code=""
               inputMode="numeric"
-              autoComplete="tel-country-code"
+              autoComplete={fills('tel-country-code')}
               maxLength={6}
               size={4}
               dir="ltr"
@@ -204,15 +220,15 @@ export function PhoneField({
           <input
             className="input"
             id={id}
-            name="tel"
+            name={named('')}
             type="tel"
             inputMode="numeric"
-            autoComplete="tel-national"
+            autoComplete={fills('tel-national')}
             dir="ltr"
             required={!optional}
-            defaultValue={sent('tel') ?? ''}
+            defaultValue={sent('') ?? ''}
             aria-invalid={eNumber || describe !== undefined ? true : undefined}
-            aria-describedby={ids(`${id}-h`, `${id}-s`, eNumber && `${id}-e`, describe)}
+            aria-describedby={ids(`${id}-h`, `${id}-s`, eNumber && `${id}-e`, describe, hint)}
           />
         </div>
       </div>
@@ -229,9 +245,7 @@ export function PhoneField({
         e === undefined ? null : (
           <div key={e.field} data-code-error={e === eNumber ? undefined : ''}>
             <ErrorLine id={`${fieldId(f, e.field)}-e`}>
-              <span>
-                <ErrorWords f={f} e={e} link />
-              </span>
+              <span>{says === undefined ? <ErrorWords f={f} e={e} link /> : says(e)}</span>
             </ErrorLine>
           </div>
         ),

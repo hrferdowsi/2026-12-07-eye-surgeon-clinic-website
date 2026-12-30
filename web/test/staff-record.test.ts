@@ -260,7 +260,9 @@ describe('cr-11-T49 (cr-11-25, R104, BA-93, DS-127): details that read right', (
     for (const lang of LANGS) {
       const { rec, record } = dict(lang)
       const own = main(page(lang, 'record-details-account-email'))
-      expect(fact(own, record.email)).toBe('maryam.account@example.com')
+      // (cr-11-T68, DS-129) With one of the two, both rows stand.
+      expect(fact(own, rec.recordEmail)).toBe(rec.notSet)
+      expect(fact(own, rec.accountEmail)).toContain('maryam.account@example.com')
       const two = main(page(lang, 'record-details-two-emails'))
       expect(fact(two, rec.recordEmail)).toBe('maryam.record@example.com')
       expect(fact(two, rec.accountEmail)).toBe('maryam.account@example.com')

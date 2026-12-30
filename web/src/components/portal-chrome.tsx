@@ -399,20 +399,28 @@ export function PortalFrame({
       <a className="skip" href="#main">
         {t.skip}
       </a>
-      <header className="ptop on-dark">
-        <div className="wrap">
-          {minimal ? (
-            <span className="ptop__home ptop__home--cut">{office}</span>
-          ) : (
-            <a className="ptop__home" href={homeOf(chrome)}>
-              {office}
-            </a>
-          )}
-          {minimal ? <MinimalLinks chrome={chrome} t={t} /> : <ProfileMenu chrome={chrome} t={t} />}
+      {/* (bug cr-11-sit1-accessibility-4) The bar, the acting tag and the test line are one
+          landmark, so that a reader who moves by landmarks meets all three. */}
+      <header>
+        <div className="ptop on-dark">
+          <div className="wrap">
+            {minimal ? (
+              <span className="ptop__home ptop__home--cut">{office}</span>
+            ) : (
+              <a className="ptop__home" href={homeOf(chrome)}>
+                {office}
+              </a>
+            )}
+            {minimal ? (
+              <MinimalLinks chrome={chrome} t={t} />
+            ) : (
+              <ProfileMenu chrome={chrome} t={t} />
+            )}
+          </div>
         </div>
+        <ActingTag chrome={chrome} t={t} />
+        {chrome.testNotice ? <p className="testline">{config.portal.test_line[lang]}</p> : null}
       </header>
-      <ActingTag chrome={chrome} t={t} />
-      {chrome.testNotice ? <p className="testline">{config.portal.test_line[lang]}</p> : null}
       {minimal ? null : (
         <nav className="tabs" aria-label={patient ? t.navPatient : t.navStaff}>
           {sectionsOf(chrome).map((s) => (
@@ -464,28 +472,30 @@ export function AccountFrame({
       <a className="skip" href="#main">
         {t.skip}
       </a>
-      <header className="staff-top on-dark">
-        <div className="wrap">
-          {otherPath === null ? (
-            <b>{config.doctor.name[lang]}</b>
-          ) : (
-            <a className="staff-top__home" href={paths.home(lang)}>
-              {config.doctor.name[lang]}
-            </a>
-          )}
-          {otherPath === null && extra === undefined ? null : (
-            <span className="staff-top__me">
-              {extra}
-              {otherPath === null ? null : (
-                <a href={otherPath} lang={other} hrefLang={other}>
-                  {portalDict(other).langName}
-                </a>
-              )}
-            </span>
-          )}
+      <header>
+        <div className="staff-top on-dark">
+          <div className="wrap">
+            {otherPath === null ? (
+              <b>{config.doctor.name[lang]}</b>
+            ) : (
+              <a className="staff-top__home" href={paths.home(lang)}>
+                {config.doctor.name[lang]}
+              </a>
+            )}
+            {otherPath === null && extra === undefined ? null : (
+              <span className="staff-top__me">
+                {extra}
+                {otherPath === null ? null : (
+                  <a href={otherPath} lang={other} hrefLang={other}>
+                    {portalDict(other).langName}
+                  </a>
+                )}
+              </span>
+            )}
+          </div>
         </div>
+        {testNotice ? <p className="testline">{config.portal.test_line[lang]}</p> : null}
       </header>
-      {testNotice ? <p className="testline">{config.portal.test_line[lang]}</p> : null}
       <main id="main" className="wrap portal-main" tabIndex={-1}>
         {children}
       </main>

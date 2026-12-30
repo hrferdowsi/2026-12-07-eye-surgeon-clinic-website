@@ -305,20 +305,20 @@
 }
 /* The sections row (DS-114), the one straight in the page: an icon beside each word from
    48rem. */
-.ptop ~ .tabs:not(.tabs--sub) {
+header:not(.staff-top) ~ .tabs:not(.tabs--sub) {
   gap: 0;
 }
-.ptop ~ .tabs:not(.tabs--sub) a {
+header:not(.staff-top) ~ .tabs:not(.tabs--sub) a {
   min-height: 52px;
   padding-inline: 14px;
 }
-.ptop ~ .tabs .icon {
+header:not(.staff-top) ~ .tabs .icon {
   width: 20px;
   height: 20px;
   color: var(--leaf-700);
 }
 @media (max-width: 47.99rem) {
-  .ptop ~ .tabs .icon {
+  header:not(.staff-top) ~ .tabs .icon {
     display: none;
   }
 }
@@ -367,6 +367,10 @@
 }
 .portal-main h1 {
   font-size: 1.5rem;
+}
+/* (bug cr-11-sit1-accessibility-3) A word longer than the line breaks: 320 px, 200% text. */
+:is(.portal-main, .staff-main) h1 {
+  overflow-wrap: break-word;
 }
 .portal-main h2 {
   font-size: 1.25rem;
@@ -455,6 +459,32 @@
   .kv dd {
     margin-block-end: 10px;
   }
+}
+/* (cr-11-T68, DS-129) An email with its button beside it from 64rem and under it before that, not
+   wherever it happens to fit: that changed with the web font. The note under both. */
+.kv__two {
+  display: grid;
+  gap: 4px 12px;
+  justify-items: start;
+}
+@media (min-width: 64rem) {
+  .kv__two {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+.kv__note {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+  line-height: 1.6;
+}
+.kv .error.kv__note {
+  color: var(--danger);
+  font-weight: 700;
 }
 .entries {
   display: grid;
@@ -1089,6 +1119,34 @@ html[lang='en'] .signin bdi {
 .row.row--stack {
   grid-template-columns: minmax(0, 1fr);
 }
+.creating {
+  margin-block: 16px;
+}
+.staff .row--stack .row__act {
+  justify-content: flex-start;
+  max-width: none;
+}
+.rows:has(> .row--stack) + .btn-row {
+  margin-block-start: 20px;
+}
+@media (max-width: 63.99rem) {
+  /* (cr-11-T70, standards 13h) Below 64rem the name and each fact have a line of their own: side by
+     side they broke at other places when the web font came, and moved the page by 0.4. */
+  .row--stack .row__name .name-wrap {
+    flex-basis: 100%;
+  }
+  .row--stack .row__meta {
+    display: grid;
+    justify-items: start;
+  }
+  .creating {
+    display: grid;
+    justify-items: start;
+  }
+  .creating__sep {
+    display: none;
+  }
+}
 .row--stack .row__act {
   grid-column: 1;
   grid-row: auto;
@@ -1103,6 +1161,7 @@ html[lang='en'] .signin bdi {
 .staff-main h1:focus-visible {
   scroll-margin-block-start: 16px;
 }
+.row__meta .mail,
 .creating,
 .creating bdi {
   overflow-wrap: anywhere;
@@ -2455,14 +2514,22 @@ dialog .ask__form {
   flex: 1 1 100%;
   max-width: none;
 }
+/* (cr-11-T68) "Archived too" stands before the Search button: under the field with it, and in one
+   row with both from 40rem. */
+.filters--lookup .combo__box {
+  flex-basis: 100%;
+}
+.filters--lookup .combo__row > .choice {
+  flex: 1 1 0;
+  min-height: 48px;
+}
 @media (min-width: 40rem) {
-  .filters--lookup > .combo {
-    flex: 1 1 22rem;
-    max-width: 36rem;
+  .filters--lookup .combo__box {
+    flex: 1 1 14rem;
+    max-width: 28rem;
   }
-  .filters--lookup > .choice {
+  .filters--lookup .combo__row > .choice {
     flex: 0 1 auto;
-    min-height: 48px;
   }
 }
 /* The gallery's board of answers: the box in the page, not over it. */
