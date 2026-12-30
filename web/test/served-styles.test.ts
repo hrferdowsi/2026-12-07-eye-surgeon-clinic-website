@@ -75,6 +75,25 @@ describe('cr-11: the rules a page is served', () => {
     }
   })
 
+  // (bug cr-11-sit2-accessibility-3-2) forms.js puts the server's answer into the page the form was
+  // sent from and leaves the answer's own stylesheet behind.
+  it('a page with a form has the rules of every answer that is put into it', () => {
+    let answers = 0
+    const lost = new Set<string>()
+    for (const [id, html] of pages) {
+      const region = /<form[^>]* data-form-region="abroad"[\s\S]*?<\/form>/.exec(html)?.[0]
+      if (!id.includes(' state abroad-') || region === undefined) continue
+      answers++
+      const used = classesIn([region], [])
+      const has = (name: string) => used.has(name)
+      const served = new Set(pruneStylesheet(result.css.form, has).split('\n'))
+      for (const line of pruneStylesheet(whole, has).split('\n'))
+        if (!served.has(line)) lost.add(line)
+    }
+    expect([...lost]).toEqual([])
+    expect(answers).toBeGreaterThan(4)
+  })
+
   it('a reading page is served no form, and a form no home page', () => {
     expect(result.css.reading).not.toMatch(/\.(?:tel3|errsum|choice|ticket)\b/)
     expect(result.css.public).not.toMatch(/\.(?:dush|phead|toc)\b/)
