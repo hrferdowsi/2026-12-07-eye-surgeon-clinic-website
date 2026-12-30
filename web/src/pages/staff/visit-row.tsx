@@ -78,7 +78,7 @@ function Time({ b }: { b: PortalBooking }): ReactElement {
   )
 }
 
-const nameOf = (b: PortalBooking): string =>
+export const nameOf = (b: PortalBooking): string =>
   b.patient === null ? b.name : `${b.patient.first} ${b.patient.last}`
 
 const unconfirmed = (b: PortalBooking): boolean => b.visitStatus === 'booked' && !b.confirmed
@@ -464,6 +464,13 @@ function Actions({
       </a>,
     )
   }
+  // (cr-11-T133, BA-158, DS-185) Another day, time or doctor: only while the server says it may.
+  if (b.canMove === true && s.acts)
+    rest.push(
+      <a key="tm" href={portalPaths.staff.time(lang, b.id)}>
+        {v.time.title}
+      </a>,
+    )
   if (s.acts && here && status !== 'seen') {
     const link = pay()
     if (link !== null) rest.push(link)

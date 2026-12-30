@@ -13,7 +13,6 @@ interface Place {
 
 /** The headings are working titles in the design's words; each page's own task writes its own. */
 export const CR11_PLACES = {
-  move: { section: 'staffVisits', heading: { fa: 'تغییر زمان نوبت', en: 'Change the visit time' } },
   erase: { section: 'admin', heading: { fa: 'پاک کردن اطلاعات', en: 'Delete the information' } },
   sealed: { section: 'admin', heading: { fa: 'پرونده‌های بسته', en: 'Sealed records' } },
   sealedRecord: { section: 'admin', heading: { fa: 'پروندهٔ بسته', en: 'Sealed record' } },

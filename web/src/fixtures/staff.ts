@@ -2908,6 +2908,7 @@ function visitStates(
       doctor: dr1,
       patient: mother ?? null,
       visitStatus: status,
+      canMove: status === 'booked' && who === 'assistant',
       arrivedAt:
         status === 'booked' || status === 'no_show' || status === 'cancelled'
           ? null
@@ -3048,6 +3049,10 @@ function visitStates(
     ],
     arrives: false,
   }
+  const moveFirsts = Array.from({ length: 13 }, (_, i) => monthFirst(lang, i))
+  const moveDays: DayVM[] = fixtureWeeks(config, { days: 120, full: [86], closed: [91] })
+    .flatMap((w) => w.days)
+    .filter((d) => d.date >= (moveFirsts[3] ?? '') && d.date < (moveFirsts[4] ?? ''))
   const ref = (x: PatientRowVM) => ({ id: x.id, number: x.number, first: x.first, last: x.last })
   const p = who === 'assistant' ? 'portal-staff' : 'portal-doctor'
   const states: PortalStaffState[] = [
@@ -3328,6 +3333,77 @@ function visitStates(
           ...day,
           chrome: { ...chrome, notice: 'visit_unlinked' },
           checkEmail: ref(adult),
+        }),
+    },
+    // (cr-11-T133) a visit to another day, time or doctor
+    ...(
+      [
+        ['move', 'BA-158, DS-185: another time for a visit whose time must change', {}],
+        [
+          'move-doctor',
+          'BA-158: the other calendar, after "show"',
+          { doctor: opt.id, form: { values: { doctor: String(opt.id) } } },
+        ],
+        [
+          'move-none',
+          'BA-158, DS-185: sent with no time chosen',
+          { form: { errors: [{ field: 'slot', code: 'required' }] } },
+        ],
+        [
+          'move-taken',
+          'BA-158, DS-185: the time taken meanwhile (409)',
+          { form: { problem: 'taken' } },
+        ],
+        [
+          'move-arrived',
+          'BA-158: the patient came meanwhile (409): no time to choose',
+          { form: { problem: 'already' } },
+        ],
+      ] as const
+    ).map(([id, label, x]): PortalStaffState => ({
+      id,
+      label: `cr-11-T133, ${label}`,
+      render: (r) =>
+        r.staff.move({
+          chrome,
+          booking: { ...unlinked, mustChange: true },
+          doctors: [dr1, opt],
+          doctor: 'doctor' in x ? x.doctor : dr1.id,
+          months: moveFirsts.map((first, i) => ({ first, current: i === 3 })),
+          choices: moveDays,
+          form: {
+            token: '',
+            values: {},
+            errors: [],
+            problem: null,
+            ...('form' in x ? (x.form as object) : {}),
+          },
+        }),
+    })),
+    {
+      id: `${p}-visits-moved`,
+      label: 'cr-11-T133, BA-158: the visit moved: whose, to when, with whom, and to phone',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          chrome: { ...chrome, notice: 'visit_moved' },
+          about: unlinked.id,
+        }),
+    },
+    {
+      id: 'booking-calendars',
+      label: 'cr-11-T133, DS-163: the phone booking with the select of calendars and "show"',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome,
+          fixedSlot: null,
+          doctor: opt,
+          doctors: [dr1, opt],
+          choices: moveDays,
+          months: moveFirsts.map((first, i) => ({ first, current: i === 3 })),
+          requestId: null,
+          pick: { q: '', chosen: null, results: null, more: false },
+          form: { token: '', values: {}, errors: [], problem: null },
         }),
     },
     // (cr-11-T145) the doctors' table and a doctor's weekly hours

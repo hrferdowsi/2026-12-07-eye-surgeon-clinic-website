@@ -208,6 +208,21 @@ export interface StaffDict {
     }
     /** (cr-11-T131, BA-146, MK-93) */
     mustChange: string
+    /** (cr-11-T133, R33b, BA-158; messages.md "Moving a visit") The page that moves a visit. {name},
+     *  {date}, {time} and {doctor} of `done` are put in by `Filled`. */
+    time: {
+      title: string
+      patient: string
+      now: string
+      reference: string
+      legend: string
+      before: string
+      save: string
+      cancel: string
+      none: string
+      taken: string
+      done: string
+    }
     // the link page (DS-68)
     linkBack: string
     linkHeading: string
@@ -836,6 +851,20 @@ export const staffFa: StaffDict = {
       now: 'اکنون به این پرونده وصل است',
     },
     mustChange: 'زمان باید تغییر کند: به بیمار تلفن بزنید',
+    time: {
+      title: 'تغییر زمان نوبت',
+      patient: 'بیمار',
+      now: 'زمان فعلی',
+      reference: 'کد پیگیری',
+      legend: 'روز و ساعت تازه',
+      before:
+        'کد پیگیری همان می‌ماند. پیامی برای بیمار فرستاده نمی‌شود؛ زمان تازه را تلفنی به او بگویید.',
+      save: 'ثبت زمان تازه',
+      cancel: 'انصراف',
+      none: 'یک زمان انتخاب کنید.',
+      taken: 'این زمان چند لحظه پیش گرفته شد. نوبت منتقل نشد؛ زمان دیگری انتخاب کنید.',
+      done: 'نوبت {name} به {date}، ساعت {time}، با {doctor} منتقل شد. کد پیگیری همان است. پیامی برای بیمار فرستاده نمی‌شود؛ به او تلفن بزنید.',
+    },
     linkBack: 'نوبت‌های امروز',
     linkHeading: 'این نوبت به پروندهٔ کدام بیمار مربوط است؟',
     likely: 'پرونده‌های مشابه',
@@ -1581,6 +1610,20 @@ export const staffEn: StaffDict = {
       now: 'Linked to this record now',
     },
     mustChange: 'Time must change: phone the patient',
+    time: {
+      title: 'Change the time of the visit',
+      patient: 'Patient',
+      now: 'Current time',
+      reference: 'Reference',
+      legend: 'New day and time',
+      before:
+        'The reference stays the same. Nothing is sent to the patient; phone them with the new time.',
+      save: 'Save the new time',
+      cancel: 'Cancel',
+      none: 'Choose a time.',
+      taken: 'This time was taken a moment ago. The visit was not moved; choose another time.',
+      done: 'The visit of {name} is moved to {date}, {time}, with {doctor}. The reference is the same. Nothing is sent to the patient; phone them.',
+    },
     linkBack: 'Today’s visits',
     // (proposal)
     linkHeading: 'Which patient’s record does this booking belong to?',

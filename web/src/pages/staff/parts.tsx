@@ -75,9 +75,22 @@ export function Tel({ phone }: { phone: Phone }): ReactElement | null {
   )
 }
 
-/** (cr-11-T146) A sentence that names a record: {name} and {number} are parts of their own, so a
- *  Latin name in a Persian sentence does not turn the number round. */
+/** (cr-11-T146, T133) A sentence with names and numbers in it: each stands in a part of its own, so
+ *  a Latin name in a Persian sentence does not turn what follows it round. */
 export function Filled({
+  text,
+  parts,
+}: {
+  text: string
+  parts: Readonly<Record<string, ReactNode>>
+}): ReactElement {
+  return (
+    <>{text.split(/\{(\w+)\}/).map((x, i) => (i % 2 === 0 ? x : <bdi key={x}>{parts[x]}</bdi>))}</>
+  )
+}
+
+/** The {name} and {number} of a record, for `Filled`. */
+export function RecordIn({
   text,
   person: p,
 }: {
@@ -86,19 +99,13 @@ export function Filled({
 }): ReactElement {
   const { lang } = useStaff()
   return (
-    <>
-      {text.split(/(\{name\}|\{number\})/).map((part, i) =>
-        part === '{name}' ? (
-          <bdi key={i} className="name-wrap">
-            {p.first} {p.last}
-          </bdi>
-        ) : part === '{number}' ? (
-          <PatientNo key={i} value={p.number} lang={lang} />
-        ) : (
-          part
-        ),
-      )}
-    </>
+    <Filled
+      text={text}
+      parts={{
+        name: `${p.first} ${p.last}`,
+        number: <PatientNo value={p.number} lang={lang} />,
+      }}
+    />
   )
 }
 

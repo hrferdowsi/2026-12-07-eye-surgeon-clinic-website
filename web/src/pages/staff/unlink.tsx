@@ -4,7 +4,7 @@
 import { portalPaths, tehranDate, type StaffUnlinkVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { BackLink } from '../../components/portal-chrome.js'
-import { Csrf, Filled, Notice, StaffFrame } from './parts.js'
+import { Csrf, Notice, RecordIn, StaffFrame } from './parts.js'
 import { useStaff } from './view.js'
 
 export function StaffUnlinkPage({ vm }: { vm: StaffUnlinkVM }): ReactElement {
@@ -26,7 +26,7 @@ export function StaffUnlinkPage({ vm }: { vm: StaffUnlinkVM }): ReactElement {
         <input type="hidden" name="patient" value={String(vm.patient.id)} />
         <BackLink href={day}>{v.linkBack}</BackLink>
         <h1 tabIndex={-1} data-focus="heading">
-          <Filled text={v.wrong.question} person={vm.patient} />
+          <RecordIn text={v.wrong.question} person={vm.patient} />
         </h1>
         <dl className="kv narrow">
           <dt>{v.wrong.visit}</dt>

@@ -38,6 +38,7 @@ import { MainSubmit, PickField } from '../../components/combo.js'
 import { DayPick, monthHeadId } from '../../components/daypick.js'
 import { PhoneField } from '../../components/phone-field.js'
 import { MonthButtons, monthLabel } from '../../components/months.js'
+import { CalendarSelect } from './calendar-select.js'
 import { portalDict } from '../../i18n/portal.js'
 import { StaffNames, staffPhone } from './record-fields.js'
 
@@ -75,6 +76,8 @@ export function StaffBookingFormPage({
   const shown = months.find((m) => m.current)
   const none = vm.fixedSlot === null && free.length === 0 && months.length === 0
   const slotError = f.errors.find((e) => e.field === 'slot')
+  const calendars = months.length === 0 ? [] : (vm.doctors ?? [])
+  const there = `${s.path(paths.staff.bookings())}#${monthHeadId(fid(f, 'slot'))}`
   return (
     <StaffFrame chrome={vm.chrome} tab={vm.requestId === null ? 'day' : 'requests'}>
       <form
@@ -107,7 +110,15 @@ export function StaffBookingFormPage({
         ) : null}
         <Summary f={f} />
         {/* (cr-8-T19) The calendar and the record booked for, from the page that opened the form. */}
-        {vm.doctor === undefined ? null : (
+        {vm.doctor === undefined ? null : calendars.length > 1 ? (
+          // (cr-11-T133, DS-163) Beside the months, whose calendar they are can be changed.
+          <CalendarSelect
+            id={fid(f, 'doctor')}
+            doctors={calendars}
+            doctor={vm.doctor.id}
+            action={there}
+          />
+        ) : (
           <p className="staff-form__for">
             <input type="hidden" name="doctor" value={String(vm.doctor.id)} />
             {t.visit.doctor} <bdi>{vm.doctor.name}</bdi>
@@ -136,7 +147,7 @@ export function StaffBookingFormPage({
                 months={months}
                 lang={s.lang}
                 label={t.bookingForm.month}
-                action={`${s.path(paths.staff.bookings())}#${monthHeadId(fid(f, 'slot'))}`}
+                action={there}
               />
             )}
             <DayPick

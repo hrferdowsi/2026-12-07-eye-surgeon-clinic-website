@@ -64,7 +64,8 @@ describe('item 9: a page for every function of Cr11Renderer', () => {
           const chrome = portalChrome(lang, 'admin')
           // built: combo.test.ts (cr-11-T88); cr-11-home.test.ts (cr-11-T38); cr-11-hours.test.ts;
           // cr-11-switches.test.ts (cr-11-T128); cr-11-c8-link-login.test.ts (cr-11-T90);
-          // cr-11-c9-relink.test.ts (cr-11-T146)
+          // cr-11-c9-relink.test.ts (cr-11-T146);
+          // cr-11-c9-move.test.ts (cr-11-T133)
           if (
             [
               'suggest',
@@ -79,6 +80,7 @@ describe('item 9: a page for every function of Cr11Renderer', () => {
               'switchConfirm',
               'linkLogin',
               'unlink',
+              'move',
             ].includes(name)
           )
             continue

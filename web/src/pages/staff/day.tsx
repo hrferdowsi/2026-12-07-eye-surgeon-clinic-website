@@ -6,6 +6,7 @@ import {
   jalaliOf,
   paths,
   portalPaths,
+  tehranDate,
   type DayRowVM,
   type StaffDayVM,
   type StaffRef,
@@ -20,6 +21,7 @@ import {
   FieldErr,
   Filled,
   Notice,
+  RecordIn,
   StaffFrame,
   Summary,
   hhmm,
@@ -27,7 +29,7 @@ import {
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
-import { VisitRow, isPortalBooking } from './visit-row.js'
+import { VisitRow, isPortalBooking, nameOf } from './visit-row.js'
 import { useStaff, type StaffView, type WithChrome } from './view.js'
 
 type DayVM = WithChrome<StaffDayVM>
@@ -340,24 +342,38 @@ function VisitsPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactElement {
     problem === null && (notice === 'booked' || notice === 'checked_in' || notice === 'linked')
   // (cr-11-T146, BA-143) A changed link names the record; both answers may name the earlier one.
   const about = vm.about ?? null
-  const relinked =
-    notice === 'visit_relinked'
-      ? (vm.rows
-          .map((r) => (r.kind === 'booking' && isPortalBooking(r.booking) ? r.booking : null))
-          .find((b) => b?.id === about)?.patient ?? null)
-      : null
+  const of =
+    vm.rows
+      .map((r) => (r.kind === 'booking' && isPortalBooking(r.booking) ? r.booking : null))
+      .find((b) => b?.id === about) ?? null
+  const relinked = notice === 'visit_relinked' ? (of?.patient ?? null) : null
+  // (cr-11-T133, BA-158) A moved visit: whose, to when and with whom, and that someone must phone.
+  const moved = notice === 'visit_moved' ? of : null
   const check = vm.checkEmail ?? null
   return (
-    <StaffFrame chrome={vm.chrome} tab="day" ownNotice={relinked !== null}>
+    <StaffFrame chrome={vm.chrome} tab="day" ownNotice={relinked !== null || moved !== null}>
       {relinked === null ? null : (
         <Notice line kind="success" role="status" id="done" target>
-          <Filled text={v.wrong.changed} person={relinked} />
+          <RecordIn text={v.wrong.changed} person={relinked} />
+        </Notice>
+      )}
+      {moved === null ? null : (
+        <Notice line kind="success" role="status" id="done" target>
+          <Filled
+            text={v.time.done}
+            parts={{
+              name: nameOf(moved),
+              date: s.dayOf(tehranDate(moved.startsAt)),
+              time: s.time(moved.startsAt),
+              doctor: moved.doctor.name,
+            }}
+          />
         </Notice>
       )}
       {check === null ? null : (
         <Notice kind="warning" role="status">
           <p>
-            <Filled text={v.wrong.sameEmail} person={check} />
+            <RecordIn text={v.wrong.sameEmail} person={check} />
           </p>
           <p>
             <a href={portalPaths.staff.section(s.lang, check.id, 'details')}>
