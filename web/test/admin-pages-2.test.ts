@@ -291,6 +291,29 @@ describe('R88: the history', () => {
       expect(text(m)).toContain(lang === 'fa' ? 'دلیل:' : 'Reason:')
     }
   })
+  it('Q20: a change of the online services is a sentence, with every language of the row at once', () => {
+    const cells = (lang: 'fa' | 'en') =>
+      [...main(lang, 'admin-audit-calendar').matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) =>
+        text(m[1]?.split('<td>')[3] ?? '').trim(),
+      )
+    expect(cells('en').slice(-3)).toEqual([
+      'Turned off online booking on the public site in Arabic and Tajik',
+      'Turned on call requests on the public site in all languages',
+      'Online booking on the patient page: English off; Persian on',
+    ])
+    expect(cells('fa').slice(-3)).toEqual([
+      'نوبت‌گیری آنلاین در سایت به عربی و تاجیکی را خاموش کرد',
+      'درخواست تماس در سایت در همهٔ زبان‌ها را روشن کرد',
+      'نوبت‌گیری آنلاین در صفحهٔ بیمار: انگلیسی خاموش؛ فارسی روشن',
+    ])
+  })
+  it('1.27.7: a calendar line names the doctor the page names, not a number', () => {
+    expect(text(main('en', 'admin-audit-calendar'))).toContain('Sample Optometrist')
+    expect(text(main('en', 'admin-audit-calendar'))).not.toContain(
+      admin2Dict('en').audit.doctorNo('2'),
+    )
+    expect(text(main('fa', 'admin-audit-calendar'))).toContain('بینایی‌سنج نمونه')
+  })
   it('a refused filter refills and names the errors (AdminAuditVM.errors); empty in words', () => {
     for (const lang of LANGS) {
       const w = admin2Dict(lang).audit

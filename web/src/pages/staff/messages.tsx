@@ -25,11 +25,9 @@ import { notesDict } from '../../i18n/notes.js'
 import { patientDict } from '../../i18n/patient.js'
 import { Csrf, StaffFrame, Summary, type StaffForm } from './parts.js'
 import {
-  Box,
   Controls,
   Text,
   authorName,
-  formOf,
   messageVersions,
   splitEdit,
   talkVersions,
@@ -53,12 +51,40 @@ function rowName(s: StaffView, c: ConversationVM): string {
   return messagesDict(s.lang).names(names)
 }
 
-function Row({ c, open }: { c: ConversationVM; open: boolean }): ReactElement {
+/** When the last message was: its time today, "yesterday", else its day. */
+function rowTime(s: StaffView, at: string, today: TehranDate | undefined): string {
+  const day = tehranDate(at)
+  if (day === today) return s.time(at)
+  return today !== undefined && nextDay(day) === today
+    ? messagesDict(s.lang).yesterday
+    : s.shortDay(at)
+}
+
+const nextDay = (day: TehranDate): TehranDate =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+
+function Row({
+  c,
+  open,
+  today,
+}: {
+  c: ConversationVM
+  open: boolean
+  today: TehranDate | undefined
+}): ReactElement {
   const s = useStaff()
   const { lang } = s
   const w = messagesDict(lang)
   const patient = c.kind === 'patient'
   const name = rowName(s, c)
+  // (1.27.7) Whom a colleagues' conversation is about; the language of a patient's account, when it
+  // is not this page's, because the answer should be in it.
+  const more =
+    c.about != null
+      ? w.about(nameOf(s, c.about))
+      : c.lang != null && c.lang !== lang
+        ? w.language[c.lang]
+        : null
   const href = patient
     ? portalPaths.staff.patientThread(lang, c.id)
     : portalPaths.staff.thread(lang, c.id)
@@ -76,10 +102,19 @@ function Row({ c, open }: { c: ConversationVM; open: boolean }): ReactElement {
           <b>
             <bdi>{name}</bdi>
           </b>
-          <time dateTime={c.at}>{s.shortDay(c.at)}</time>
+          <time dateTime={c.at}>{rowTime(s, c.at, today)}</time>
         </span>
         <span className="conv__last">
-          <span className="conv__kind">{patient ? w.patient : w.colleague} ·&nbsp;</span>
+          <span className="conv__kind">
+            {patient ? w.patient : w.colleague}
+            {more === null ? null : (
+              <>
+                {' · '}
+                <bdi>{more}</bdi>
+              </>
+            )}{' '}
+            ·&nbsp;
+          </span>
           {c.withdrawn ? notesDict(lang).withdrawn : <bdi dir="auto">{c.preview}</bdi>}
           {c.unread ? <span className="dot" aria-hidden="true" /> : null}
         </span>
@@ -134,6 +169,7 @@ function Conversations({
             <Row
               key={`${c.kind}-${String(c.id)}`}
               c={c}
+              today={vm?.today}
               open={c.kind === open?.kind && c.id === open.id}
             />
           ))}
@@ -148,73 +184,6 @@ function Conversations({
   )
 }
 
-/** A new message to a colleague, about no patient (its own page is cr-11-T91's). */
-function NewMessage({ vm }: { vm: StaffMessagesVM }): ReactElement {
-  const s = useStaff()
-  const { lang } = s
-  const w = notesDict(lang)
-  const f = formOf(w, 'nm', vm.form)
-  const sentTo = typeof vm.form.values.to === 'string' ? vm.form.values.to : ''
-  const toErr = f.errors.find((e) => e.field === 'to')
-  const typed = f.errors.length > 0 || sentTo !== ''
-  return (
-    <details className="more msgs-new" open={typed ? true : undefined}>
-      <summary className="btn btn--line btn--s">
-        <Icon name="plus" />
-        {w.inbox.new}
-      </summary>
-      <form
-        className="write"
-        method="post"
-        action={portalPaths.staff.messages(lang)}
-        noValidate
-        aria-labelledby="nm-h"
-      >
-        <Csrf value={vm.chrome.csrf} />
-        <h2 id="nm-h" className="vh">
-          {w.inbox.new}
-        </h2>
-        <Summary f={f} />
-        <div className="field field--narrow">
-          <label className="label" htmlFor="nm-to">
-            {w.messages.to}
-          </label>
-          <select
-            className="input"
-            id="nm-to"
-            name="to"
-            required
-            defaultValue={sentTo}
-            aria-invalid={toErr === undefined ? undefined : true}
-            aria-describedby={toErr === undefined ? undefined : 'nm-to-e'}
-          >
-            <option value="">{w.messages.choose}</option>
-            {vm.staff.map((x) => (
-              <option key={x.id} value={String(x.id)}>
-                {x.name}
-              </option>
-            ))}
-            <option value="all">{w.messages.all}</option>
-          </select>
-          {toErr === undefined ? null : (
-            <p className="error" id="nm-to-e">
-              <Icon name="stop" />
-              {w.to.required}
-            </p>
-          )}
-        </div>
-        <Box f={f} label={w.messages.label} sees={w.messages.sees} />
-        <div className="btn-row">
-          <button className="btn" type="submit" data-sending={s.t.sending}>
-            {w.messages.send}
-          </button>
-        </div>
-        <p className="small soft">{w.inbox.newNote}</p>
-      </form>
-    </details>
-  )
-}
-
 /** S55, DS-117: the conversations. No conversation is open here, so from 60rem the other side is
  *  an empty pane; on a phone the list is the screen. */
 export function StaffMessagesPage({ vm }: { vm: StaffMessagesVM }): ReactElement {
@@ -223,7 +192,10 @@ export function StaffMessagesPage({ vm }: { vm: StaffMessagesVM }): ReactElement
     <StaffFrame chrome={vm.chrome} tab="messages">
       <div className="phead-p">
         <h1>{notesDict(lang).inbox.title}</h1>
-        <NewMessage vm={vm} />
+        <a className="btn btn--line btn--s" href={portalPaths.staff.newMessage(lang)}>
+          <Icon name="plus" />
+          {notesDict(lang).inbox.new}
+        </a>
       </div>
       <div className="msgs msgs--list">
         <Conversations vm={vm.conversations} />
@@ -251,6 +223,8 @@ interface Bubble {
     edit: string
     withdraw: string
     versions: string
+    /** The page its edit and its withdrawal come back to (contract 1.27.7). */
+    from?: 'messages'
   }
 }
 
@@ -306,6 +280,7 @@ function BubbleItem({
             versions={m.menu.versions}
             sees="th-sees"
             f={f}
+            {...(m.menu.from === undefined ? {} : { from: m.menu.from })}
           />
         </details>
       )}
@@ -629,6 +604,7 @@ function PatientThread({
             edit: portalPaths.staff.talk(lang, m.id, 'edit'),
             withdraw: portalPaths.staff.talk(lang, m.id, 'withdraw'),
             versions: talkVersions(lang, m.id),
+            from: 'messages',
           },
         }))}
       >
