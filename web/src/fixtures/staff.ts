@@ -2938,6 +2938,7 @@ function visitStates(
       number: p.number,
       first: p.first,
       last: p.last,
+      birth: p.birth ?? null,
       birthYear: p.birthYear,
       same,
       conflict: false,

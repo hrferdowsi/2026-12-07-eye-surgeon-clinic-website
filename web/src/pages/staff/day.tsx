@@ -275,9 +275,10 @@ function folded(rows: readonly DayRowVM[]): (DayRowVM | FreeRow[])[] {
   return out
 }
 
-/** Every tag of the list with its word (R100: its meaning can be read on the page). */
+/** Every tag of the list with its word (R100: its meaning can be read on the page). (cr-11-T129,
+ *  DS-161) The three that mean "not linked"; a doctor sees that alone (R70a). */
 function TagKey(): ReactElement {
-  const { t } = useStaff()
+  const { t, n, acts } = useStaff()
   const v = t.visit
   return (
     <p className="tagkey noprint">
@@ -293,7 +294,16 @@ function TagKey(): ReactElement {
       <span className="tag tag--bad">{t.day.cancelled}</span>
       <span>{v.key.marks}</span>
       <span className="tag tag--new">{t.day.newTag}</span>
-      <span className="tag tag--off">{v.notLinked}</span>
+      {acts ? (
+        <>
+          <span className="tag tag--likely">{v.match.likely}</span>
+          <span className="tag tag--off">{v.match.possible(n(2), false)}</span>
+          <span className="tag tag--off">{v.match.none}</span>
+          <span>{v.key.notLinked}</span>
+        </>
+      ) : (
+        <span className="tag tag--off">{v.notLinked}</span>
+      )}
       <span className="tag tag--off">{t.row.nameCheck}</span>
       <span className="tag">
         <Icon name="info" />

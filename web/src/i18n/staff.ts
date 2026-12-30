@@ -145,7 +145,7 @@ export interface StaffDict {
     span: (from: string, to: string) => string
     heading: (day: string) => string
     todayCount: (booked: string, here: string) => string
-    key: { status: string; marks: string }
+    key: { status: string; marks: string; notLinked: string }
     possibleSurgery: string
     stage: string
     number: string
@@ -737,7 +737,11 @@ export const staffFa: StaffDict = {
     span: (from, to) => `${from} تا ${to}`,
     heading: (day) => `نوبت‌های ${day}`,
     todayCount: (booked, here) => `امروز · ${booked} نوبت، ${here} نفر در مطب`,
-    key: { status: 'وضعیت هر نوبت یک برچسب است:', marks: 'و فقط وقتی کاری لازم است:' },
+    key: {
+      status: 'وضعیت هر نوبت یک برچسب است:',
+      marks: 'و فقط وقتی کاری لازم است:',
+      notLinked: '(هر سه یعنی نوبت هنوز به پرونده‌ای وصل نیست)',
+    },
     possibleSurgery: 'احتمال جراحی',
     stage: 'مسیر جراحی',
     number: 'شمارهٔ پرونده',
@@ -1459,7 +1463,11 @@ export const staffEn: StaffDict = {
     span: (from, to) => `${from} to ${to}`,
     heading: (day) => `Visits on ${day}`,
     todayCount: (booked, here) => `Today · ${booked} booked, ${here} in the office`,
-    key: { status: 'Each visit has one status tag:', marks: 'and only when something is needed:' },
+    key: {
+      status: 'Each visit has one status tag:',
+      marks: 'and only when something is needed:',
+      notLinked: '(all three mean the visit is not linked to a record yet)',
+    },
     possibleSurgery: 'Possible operation',
     stage: 'Surgical pathway',
     number: 'Patient number',

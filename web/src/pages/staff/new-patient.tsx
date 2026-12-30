@@ -69,7 +69,7 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
         </Notice>
       ) : null}
       {/* (cr-11-T129, BA-144) What the booking filled in, and what it only tells: the typed number
-          is never the new record's, and the age is not a birth date. */}
+          is never the new record's. The age stands under the birth date, which stays empty. */}
       {b === null ? null : (
         <Notice>
           <p>{r.fromBooking.line}</p>
@@ -79,7 +79,6 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
               {s.t.visit.notChecked}. {r.fromBooking.number}
             </p>
           )}
-          {given?.age == null ? null : <p>{r.fromBooking.age(s.n(given.age))}</p>}
         </Notice>
       )}
       {/* (bug cr-8-sit3-mobile-3) The server's own errors, not the browser's bubble. */}
@@ -97,7 +96,12 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
         <input type="hidden" name="form_token" value={vm.form.token} />
         <Summary f={f} />
         <p className="hint">{r.lead}</p>
-        <RecordFields f={f} provinces={vm.provinces} insurers={vm.insurers} />
+        <RecordFields
+          f={f}
+          provinces={vm.provinces}
+          insurers={vm.insurers}
+          birthNote={given?.age == null ? undefined : r.fromBooking.age(s.n(given.age))}
+        />
 
         <fieldset className="field group">
           <legend className="label group__legend">{r.account}</legend>

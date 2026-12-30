@@ -124,6 +124,22 @@ describe.each(LANGS)('cr-11-T129, BA-143: the visits list (%s)', (lang) => {
         expect([...d.matchAll(/class="btn btn--s"/g)]).toHaveLength(1)
       }
   })
+  it('BA-108: the key of the tags has the three marks and says that each means "not linked"', () => {
+    const key = (id: string) =>
+      text(/<p class="tagkey[\s\S]*?<\/p>/.exec(main(lang, id))?.[0] ?? '')
+    const k = key('portal-staff-visits-match')
+    expect(k).toContain(
+      [v.match.likely, v.match.possible(n(2), false), v.match.none, v.key.notLinked].join(' '),
+    )
+    expect(k).not.toContain(` ${v.notLinked} `)
+    expect(key('portal-doctor-visits')).toContain(` ${v.notLinked} `)
+    expect(key('portal-doctor-visits')).not.toContain(v.match.likely)
+  })
+  it('R60, contract 1.27.9: the year is that of the page’s calendar when the whole birth date is there', () => {
+    // 2 April 1988 is 13 Farvardin 1367.
+    for (const d of at(one))
+      expect(text(block(d))).toContain(dict(lang).patients.born(lang === 'fa' ? '۱۳۶۷' : '1988'))
+  })
   it('a doctor sees "not linked", no record named and no control', () => {
     for (const id of ['portal-doctor-visits', 'portal-doctor-visits-match']) {
       const html = main(lang, id)
@@ -157,7 +173,14 @@ describe.each(LANGS)('cr-11-T129: check-in and the new record (%s)', (lang) => {
     const seven = lang === 'fa' ? '۷' : '7'
     const html = text(main(lang, 'record-new-desk'))
     expect(html).toContain(r.line)
-    expect(html).toContain(r.age(seven))
+    // The age stands under the birth date, read with it, and nowhere else.
+    const birth =
+      /<fieldset[^>]*id="p-birth"[\s\S]*?<\/fieldset>/.exec(main(lang, 'record-new-desk'))?.[0] ??
+      ''
+    expect(birth).toContain(`<p class="hint" id="p-birth-n">${r.age(seven)}</p>`)
+    expect(birth).toMatch(/aria-describedby="p-birth-h p-birth-n"/)
+    expect(html.split(r.age(seven))).toHaveLength(2)
+    expect(main(lang, 'record-new')).not.toContain('p-birth-n')
     expect(html).toContain(lang === 'fa' ? '۲۰۰۰۰۱۵' : '2000015')
     expect(html).toContain(r.number)
     // The birth date itself stays empty.

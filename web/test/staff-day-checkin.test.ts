@@ -262,7 +262,7 @@ describe('cr-11-T39, T72 (R100, BA-108, BA-117, DS-115): one booking, one item, 
     const html = page('en', 'portal-staff-visits')
     expect(html).toContain('aria-label="More for سارا نادری"')
     const key = text(/<p class="tagkey noprint">[\s\S]*?<\/p>/.exec(html)?.[0] ?? '')
-    for (const w of [...Object.values(staffEn.visit.status), staffEn.visit.notLinked])
+    for (const w of [...Object.values(staffEn.visit.status), staffEn.visit.key.notLinked])
       expect(key).toContain(w)
   })
   it('60 bookings with both drawings stay within 28 kB of HTML with its CSS (Brotli)', () => {
