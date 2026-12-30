@@ -31,6 +31,15 @@
   padding: 6px var(--gut);
   text-align: center;
 }
+/* Two lines high on every phone: between 380 and 430 px it is one line in the web font and two in a
+   device's own, and the whole page would move when the font comes (standards 13h). */
+@media (max-width: 27.99rem) {
+  .testline {
+    display: grid;
+    align-content: center;
+    min-block-size: calc(3.4em + 12px);
+  }
+}
 /* (cr-11-T37, DS-121) The tag under the bar while the admin acts as someone: it has no close. */
 .acting {
   background: var(--ochre);
