@@ -29,6 +29,7 @@ import { audit } from '../audit.js'
 import {
   bookingById,
   checkInStatement,
+  isLiveRecord,
   likelyPatients,
   linkAndArriveStatement,
   linkOnlyStatement,
@@ -310,6 +311,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const replaceText = one(body, 'replace')
       const from = replaceText === '' ? null : (parseId(replaceText) ?? 0)
       const refused = async () => {
+        // (Q11 d) The record was deleted or merged away meanwhile: 404, not "already linked".
+        if (!(await isLiveRecord(ctx.db, p.id))) return notFoundIn(ctx, lang)
         const now = (await bookingById(ctx.db, b.id)) ?? b
         return linkPage(ctx, lang, now, 409, { problem: refusal(now) ?? 'already_linked' })
       }
