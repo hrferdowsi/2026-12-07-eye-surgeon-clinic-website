@@ -183,7 +183,7 @@ describe('DS-100, DS-158: the change request', () => {
   it('says each refusal in words that fit it', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'change-phone-refused')
-      const said = [...m.matchAll(/<a href="#[^"]+">([^<]+)<\/a><\/li>/g)].map((x) => x[1])
+      const said = [...m.matchAll(/<a href="#[^"]+">(.+?)<\/a><\/li>/g)].map((x) => x[1])
       expect(new Set(said).size).toBe(said.length)
       expect(said.length).toBe(3)
       for (const [, id = ''] of m.matchAll(/<li><a href="#([^"]+)">/g))
