@@ -61,7 +61,11 @@ export function StaffNewPatientPage({ vm }: { vm: StaffNewPatientVM }): ReactEle
     <StaffFrame chrome={vm.chrome} tab="patients">
       <div className="stack new-head">
         <BackLink href={back}>{b === null ? p.sections.home : p.sections.staffVisits}</BackLink>
-        <h1>{r.heading}</h1>
+        {/* (bug cr-11-sit3-accessibility-2-3; design-spec "Keyboard order") The form is a new screen,
+            opened from the visit by a form. Refused, its error summary has the focus. */}
+        <h1 tabIndex={-1} data-focus={f.errors.length === 0 ? 'heading' : undefined}>
+          {r.heading}
+        </h1>
       </div>
       {vm.form.problem === 'token_reused' ? (
         <Notice role="status">

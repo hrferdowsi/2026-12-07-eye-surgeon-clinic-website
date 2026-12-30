@@ -110,6 +110,17 @@ describe.each(LANGS)('sit round 3 (%s)', (lang) => {
         }
     },
   )
+  it('accessibility-2-3: a new record opens on its heading; sent back, on its error summary', () => {
+    for (const id of ['record-new', 'record-new-desk', 'record-new-started']) {
+      const html = main(id)
+      expect(html, id).toContain(`<h1 tabindex="-1" data-focus="heading">${t.record.heading}</h1>`)
+      expect(html.split('data-focus="'), id).toHaveLength(2)
+    }
+    const refused = main('record-new-errors')
+    expect(refused).toContain(`<h1 tabindex="-1">${t.record.heading}</h1>`)
+    expect(refused.split('data-focus="')).toHaveLength(2)
+    expect(refused).toContain('data-focus="summary"')
+  })
   const rows = (id: string) =>
     [...main(id).matchAll(/<li class="row[\s\S]*?<\/li>/g)].map((m) => m[0])
   it('functional-2-02, R70a: a record that has only the typed number says that name and phone differ', () => {

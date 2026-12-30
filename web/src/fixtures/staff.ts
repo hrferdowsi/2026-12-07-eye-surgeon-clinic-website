@@ -1761,6 +1761,17 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
       render: (r) => r.staffPortal.record(vm('assistant', linksBody(true))),
     },
     {
+      id: 'record-links-linked',
+      label: 'cr-11-T90, cr-11-sit3-accessibility-2-3: the accounts after one was linked',
+      render: (r) => {
+        const state = vm('assistant', linksBody(true))
+        return r.staffPortal.record({
+          ...state,
+          chrome: { ...state.chrome, notice: 'account_linked' },
+        })
+      },
+    },
+    {
       id: 'record-links-doctor',
       label: 'cr-8-T15b, DS-60: the linked accounts for a doctor: no link or password control',
       render: (r) => r.staffPortal.record(vm('drFerdousi', linksBody(false))),

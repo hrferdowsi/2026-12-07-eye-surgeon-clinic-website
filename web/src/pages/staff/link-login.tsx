@@ -43,10 +43,11 @@ export function StaffLinkLoginPage({ vm }: { vm: StaffLinkLoginVM }): ReactEleme
   const problem = vm.form.problem
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
+      {/* (bug cr-11-sit3-accessibility-2-3) #done: the 303 keeps it, so the accounts open at the answer. */}
       <form
         className="form link-login"
         method="post"
-        action={portalPaths.staff.linkLogin(lang, vm.patient.id)}
+        action={`${portalPaths.staff.linkLogin(lang, vm.patient.id)}#done`}
         noValidate
       >
         <MainSubmit />
