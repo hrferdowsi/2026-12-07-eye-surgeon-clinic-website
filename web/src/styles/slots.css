@@ -126,6 +126,13 @@
   border-radius: 50%;
   background: var(--chosen-edge);
 }
+/* Forced colours take every ground away, the dot too (bug cr-11-sit4-accessibility-2-5). */
+@media (forced-colors: active) {
+  .weeks__wk[aria-current]::after {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
 .weeks__days {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
@@ -234,6 +241,29 @@
   border-style: dashed;
   border-color: var(--edge);
   color: var(--ink-2);
+}
+/* (bug cr-11-sit4-accessibility-2-4; WCAG 2.1.1) The way from a week's heading row into its times, seen
+   only while it has the focus. Chromium keeps the last time that had focus as the Tab stop of all
+   the weeks together; the scripts move it, and once they show one week the link is gone. */
+.to-times {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  align-content: center;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1.5px solid var(--edge);
+  border-radius: var(--r);
+  background: var(--sheet);
+  color: var(--ink);
+  font-weight: 600;
+}
+.to-times:not(:focus) {
+  clip-path: inset(50%);
+}
+.week-block[hidden] ~ .week-block .to-times,
+.week-block:has(~ [hidden]) .to-times {
+  display: none;
 }
 .slots {
   clear: both;
@@ -357,6 +387,24 @@ html:is([lang='en'], [lang='tg']) .who small {
 .who a.choice[aria-current]::before {
   border: 2px solid var(--action);
   background: radial-gradient(circle, var(--action) 5px, var(--sheet) 5.5px);
+}
+/* (bug cr-11-sit4-accessibility-3-2) The dot, and the ground of the chosen time below, stay. */
+@media (forced-colors: active) {
+  .who a.choice[aria-current]::before {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: radial-gradient(circle, CanvasText 5px, Canvas 5.5px);
+  }
+  .slot input:checked + span {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .legend .i-yours {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }
 @media (min-width: 40rem) {
   .who .choices {

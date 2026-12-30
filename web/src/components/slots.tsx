@@ -48,6 +48,25 @@ const closedLine =
     return t.closedDoctor(isCoreLang(lang) ? coreDict(lang).forms.whom[whom].name : DOCTOR[lang])
   }
 
+const freeOf = (day: DayVM): SlotVM[] => day.slots.filter((s) => s.state === 'free')
+
+/** A day's name and how many of its times are free. */
+function DayWords({ day, lang }: { day: DayVM; lang: Lang }): ReactElement {
+  const t = dict(lang).forms.booking
+  const free = freeOf(day).length
+  const note =
+    day.state === 'closed'
+      ? t.closed
+      : free === 0
+        ? t.noneFree
+        : t.freeCount(digits(String(free), lang))
+  return (
+    <>
+      {dayLabel(dayStart(day), lang)} <small>{note}</small>
+    </>
+  )
+}
+
 function Day({
   day,
   lang,
@@ -59,19 +78,10 @@ function Day({
   chosen: string
   whom: Whom
 }): ReactElement {
-  const t = dict(lang).forms.booking
-  const label = dayLabel(dayStart(day), lang)
-  const free = day.slots.filter((s) => s.state === 'free').length
-  const note =
-    day.state === 'closed'
-      ? t.closed
-      : free === 0
-        ? t.noneFree
-        : t.freeCount(digits(String(free), lang))
   return (
     <fieldset className={day.state === 'closed' ? 'day day--closed' : 'day'}>
       <legend>
-        {label} <small>{note}</small>
+        <DayWords day={day} lang={lang} />
       </legend>
       {day.state === 'closed' ? (
         <p>{closedLine(lang, whom)(day)}</p>
@@ -105,6 +115,7 @@ export function Week({
 }): ReactElement {
   const t = dict(lang).forms.booking
   const id = `week-${String(index + 1)}`
+  const open = week.days.find((d) => freeOf(d).length > 0)
   return (
     <div className="week-block" id={id} data-week={index}>
       <div className="week-head">
@@ -132,6 +143,13 @@ export function Week({
           <Weeks weeks={weeks} lang={lang} closedBy={closedLine(lang, whom)} callOnly={callOnly} />
         ) : null}
       </div>
+      {/* (bug cr-11-sit4-accessibility-2-4) Without the script the Tab key passes this week's times over
+          once a time of another week has had focus: a link leads to the first (slots.css). */}
+      {open === undefined ? null : (
+        <a className="to-times" href={`#${slotId(freeOf(open)[0]?.value ?? '')}`}>
+          <DayWords day={open} lang={lang} />
+        </a>
+      )}
       <div className="days">
         {week.days.map((d) => (
           <Day key={d.date} day={d} lang={lang} chosen={chosen} whom={whom} />
