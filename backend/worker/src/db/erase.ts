@@ -13,6 +13,12 @@ import { actEndLinesStatement } from './staff.js'
 export const SET = `(WITH RECURSIVE s(id) AS (VALUES (?1)
   UNION SELECT p.id FROM patient p JOIN s ON p.merged_into = s.id) SELECT id FROM s)`
 
+/** The staff messages about those records, replies included, found by record and by thread. */
+export const threadsAbout = (records: string): string =>
+  `(SELECT id FROM staff_message WHERE patient_id IN ${records}
+    UNION SELECT m.id FROM staff_message t JOIN staff_message m ON m.thread_id = t.id
+      WHERE t.patient_id IN ${records})`
+
 /** The record can still be erased. */
 export const LIVE = `EXISTS (SELECT 1 FROM patient
   WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL)`
@@ -55,15 +61,22 @@ export interface UnlinkedRow {
  *  page offers to tick (a phone can belong to a relative). */
 export function unlinkedRows(db: D1Database, patient: number): Promise<UnlinkedRow[]> {
   const names = 'first_name, last_name, first_name_en, last_name_en, name'
+  // The bookings and requests are found by the record's phones and emails, not by reading every one.
+  const phones = `(SELECT mobile FROM patient WHERE id IN ${SET}
+    UNION SELECT landline FROM patient WHERE id IN ${SET})`
+  const emails = `(SELECT email FROM patient WHERE id IN ${SET})`
   return all<UnlinkedRow>(
     db,
     `SELECT 'booking' AS kind, b.id AS id, ${names}, starts_at AS at FROM booking b
-       WHERE b.patient_id IS NULL AND b.phone <> '' AND ${sameContact('b')}
+       WHERE b.id IN (SELECT id FROM booking WHERE phone IN ${phones}
+           UNION SELECT id FROM booking WHERE email IN ${emails})
+         AND +b.patient_id IS NULL AND b.phone <> ''
      UNION ALL
      SELECT 'request', r.id, ${names}, created_at FROM request r
-       WHERE (r.booking_id IS NULL OR r.booking_id IN
-           (SELECT id FROM booking WHERE patient_id IS NULL))
-         AND ${sameContact('r')}
+       WHERE r.id IN (SELECT id FROM request WHERE phone IN ${phones}
+           UNION SELECT id FROM request WHERE email IN ${emails})
+         AND (r.booking_id IS NULL OR EXISTS
+           (SELECT 1 FROM booking u WHERE u.id = r.booking_id AND u.patient_id IS NULL))
      ORDER BY at DESC, id DESC LIMIT 100`,
     patient,
   )
@@ -140,9 +153,7 @@ export function medicalStatements(
   guard: string,
 ): D1PreparedStatement[] {
   const where = `${guard} AND ${ALL}`
-  const threads = `(SELECT m.id FROM staff_message m
-    LEFT JOIN staff_message t ON t.id = m.thread_id
-    WHERE m.patient_id IN ${SET} OR t.patient_id IN ${SET})`
+  const threads = threadsAbout(SET)
   const visits = `(SELECT id FROM booking WHERE patient_id IN ${SET})`
   const versions = (type: string, ids: string): string =>
     `DELETE FROM entry_version WHERE entry_type = '${type}' AND entry_id IN ${ids} AND ${where}`
