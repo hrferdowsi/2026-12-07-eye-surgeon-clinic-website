@@ -121,7 +121,9 @@ describe('DS-168, BA-145: the month', () => {
   it('offers thirteen months, the shown one marked, and the year where it is needed', () => {
     for (const lang of LANGS) {
       const nav = /<ol class="months"[\s\S]*?<\/ol>/.exec(page(lang, 'days'))?.[0] ?? ''
-      const names = [...nav.matchAll(/<a [^>]*>([^<]+)<\/a>/g)].map((m) => m[1] ?? '')
+      const names = [...nav.matchAll(/<a [^>]*>(.*?)<\/a>/g)].map((m) =>
+        (m[1] ?? '').replace(/<[^>]+>/g, ''),
+      )
       expect(names).toHaveLength(13)
       expect(nav.match(/aria-current="true"/g)).toHaveLength(1)
       expect(names.filter((n) => /[\d۰-۹]/.test(n))).toEqual(
