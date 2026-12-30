@@ -189,7 +189,13 @@
     const box = boxOf(e)
     if (box && e.target.tagName === 'INPUT') settle(box)
   })
-  document.addEventListener('submit', (e) => $$('[data-tel3]', e.target).forEach(settle), true)
+  // (bug cr-11-sit4-accessibility-2-10; BA-140, MK-91) An emptied code shows no country (BA-139); sent
+  // like that, it is "another country" without its code, which is refused as the code.
+  const sending = (box) => {
+    settle(box)
+    if (!field(box).country.value) setCountry(box, 'other')
+  }
+  document.addEventListener('submit', (e) => $$('[data-tel3]', e.target).forEach(sending), true)
 
   const start = () => {
     $$('form').forEach((form) => {
