@@ -359,6 +359,8 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
     const similar = await s.post(`/staff/bookings/${String(id)}/new-patient/`, body)
     expect(similar.statusCode).toBe(200)
     expect(vm(s.calls, 'staffPortal.similar').bookingId).toBe(id)
+    // (1.27.8) The page can say that linking also checks in.
+    expect(vm(s.calls, 'staffPortal.similar').arrives).toBe(true)
     expect(await count(s.db, 'patient')).toBe(1)
 
     const made = await s.post(`/staff/bookings/${String(id)}/new-patient/`, {

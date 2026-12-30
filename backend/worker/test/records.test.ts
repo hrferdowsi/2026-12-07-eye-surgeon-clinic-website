@@ -175,6 +175,8 @@ describe('cr-8-T10: the similar-patient step (R61, BA-53)', () => {
     })
     expect(res.statusCode).toBe(200)
     const similar = vm(s.calls, 'staffPortal.similar')
+    // (1.27.8) No booking: nothing to check in.
+    expect(similar.arrives).toBeUndefined()
     expect(similar.similar).toEqual([
       expect.objectContaining({ id, number: '2345678', archived: true, matched: ['name'] }),
     ])
