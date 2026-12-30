@@ -478,3 +478,55 @@ test('BA-126: the admin who finds nobody is offered a new record, and a doctor i
   await expect(page.getByRole('button', { name: 'Create a new record' })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Create a new record' })).toHaveCount(0)
 })
+
+// (cr-11-T70, R105, DS-130) What the similar page offers for an email. That the button adds it, and
+// that opening a record changes nothing, is cr11-email.spec.ts's (BA-115).
+for (const [prefix, button] of [
+  ['', 'باز کردن پرونده و افزودن ایمیل'],
+  ['/en', 'Open the record and add the email'],
+] as const) {
+  const lang = prefix === '' ? 'fa' : 'en'
+  test(`BA-115: with no email typed, or one that is not an address, no record offers to add it (${lang})`, async ({
+    page,
+  }) => {
+    const desk = await assistant()
+    const old = await newPatient(desk)
+    await desk.close()
+    await newForm(page, prefix)
+    for (const typed of ['', 'sample@']) {
+      await page.goto(`${prefix}/staff/patients/new/`)
+      await page.locator('input[name="first"]').fill('Sample')
+      await page.locator('input[name="last"]').fill(word())
+      await page.locator('input[name="tel"]').fill(old.tel)
+      await page.locator('input[name="email"]').fill(typed)
+      await page.locator('form.new-record button[type="submit"]').click()
+      if (typed === '') {
+        await expect(page.getByRole('listitem').filter({ hasText: old.last })).toBeVisible()
+      } else {
+        // The form comes back with the address refused; there is no similar page yet.
+        await expect(page.getByRole('alert')).toBeFocused()
+      }
+      await expect(page.getByRole('button', { name: button })).toHaveCount(0)
+    }
+  })
+
+  test(`DS-130: a 36-character email on the similar page wraps at 320 px and 200% text (${lang})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 })
+    const email = `${word()}.${word()}.${word().slice(0, 6)}@example.com`
+    expect(email).toHaveLength(36)
+    const desk = await assistant()
+    const old = await newPatient(desk, { email })
+    await desk.close()
+    await newForm(page, prefix)
+    await page.locator('input[name="first"]').fill('Sample')
+    await page.locator('input[name="last"]').fill(word())
+    await page.locator('input[name="tel"]').fill(old.tel)
+    await page.locator('input[name="email"]').fill(`x${email.slice(1)}`)
+    await page.locator('form.new-record button[type="submit"]').click()
+    await expect(page.getByRole('listitem').filter({ hasText: old.last })).toContainText(email)
+    await enlarge(page)
+    expect(await sideways(page)).toBe(0)
+  })
+}
