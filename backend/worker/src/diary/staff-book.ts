@@ -46,8 +46,8 @@ export function staffWindow(config: SiteConfig, now: number) {
   return { ...w, earliest: now, lastDate, to: seconds(instantOf(addDays(lastDate, 1))) }
 }
 
-/** Free grid times of the staff window from `from` to `to`, by day; days without one are left
- *  out. */
+/** The office days of the staff window from `from` to `to` with their free grid times; a day
+ *  without one is `none_free` or `closed` and has none. */
 async function freeBetween(
   db: D1Database,
   config: SiteConfig,
@@ -72,21 +72,21 @@ async function freeBetween(
     },
     cal,
   )
-  return days
-    .map((d) => ({ ...d, slots: d.slots.filter((s) => s.state === 'free') }))
-    .filter((d) => d.slots.length > 0)
+  return days.map((d) => ({ ...d, slots: d.slots.filter((s) => s.state === 'free') }))
 }
+
+const hasTime = (d: DayVM): boolean => d.slots.length > 0
 
 /** The free times of one day (the choices after a time was taken); of doctor 1 unless another
  *  calendar is given (cr-8, R68). */
-export function staffChoices(
+export async function staffChoices(
   db: D1Database,
   config: SiteConfig,
   now: number,
   date: TehranDate,
   cal: Cal = mainCal(config),
 ): Promise<DayVM[]> {
-  return freeBetween(db, config, now, date, date, cal)
+  return (await freeBetween(db, config, now, date, date, cal)).filter(hasTime)
 }
 
 /** (cr-11-T115, Q24) The month buttons of the form: the months the staff may reach, the one that
@@ -113,8 +113,9 @@ export function staffMonthOpen(
   return month.last >= w.today && month.first <= w.lastDate
 }
 
-/** (Q24) The free times of one month: the month of `asked`. Without it, this month, or the next one
- *  when this one has no free time left. `shown` is a day of the month given. */
+/** (Q24, BA-150) The office days of one month, the full and closed ones included: the month of
+ *  `asked`. Without it, this month, or the next one when this one has no free time left. `shown` is
+ *  a day of the month given. */
 export async function staffMonth(
   db: D1Database,
   config: SiteConfig,
@@ -127,10 +128,10 @@ export async function staffMonth(
   const shown = asked ?? today
   const month = monthOf(lang, shown)
   const choices = await freeBetween(db, config, now, month.first, month.last, cal)
-  if (asked !== null || choices.length > 0) return { shown, choices }
+  if (asked !== null || choices.some(hasTime)) return { shown, choices }
   const next = monthOf(lang, addDays(month.last, 1))
   const later = await freeBetween(db, config, now, next.first, next.last, cal)
-  return later.length > 0 ? { shown: next.first, choices: later } : { shown, choices }
+  return later.some(hasTime) ? { shown: next.first, choices: later } : { shown, choices }
 }
 
 /** (1.17.0, change request follow-up-book-link) The first free grid time of `cal` on or after

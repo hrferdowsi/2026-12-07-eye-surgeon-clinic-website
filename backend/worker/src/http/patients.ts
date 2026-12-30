@@ -262,6 +262,8 @@ export async function newRecord(
           similar,
           form: { token: d.token ?? '', values: form.values, errors: [], problem: null },
           bookingId: desk?.booking.id ?? null,
+          // (1.27.8) As StaffLinkVM: linking the booking to a record also checks in.
+          ...(desk === null ? {} : { arrives: desk.arrives }),
         }),
       )
     }

@@ -122,7 +122,11 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
     const slot = `${MON}T16:30`
     expect((await s.post(path(id), { month: '2027-03-01', slot })).statusCode).toBe(200)
     expect(offered(page(s)).every((value) => value > '2027-01')).toBe(true)
-    expect((await s.post(path(id), { doctor: '1', show: '1', slot })).statusCode).toBe(200)
+    // (1.27.8) `show` wins over every other field, and the chosen time is dropped.
+    const shown = await s.post(path(id), { doctor: '1', show: '1', month: 'soon', slot })
+    expect(shown.statusCode).toBe(200)
+    expect(page(s).form).toMatchObject({ errors: [], values: { doctor: '1' } })
+    expect(page(s).form.values.slot).toBeUndefined()
     expect((await s.post(path(id), { month: '2030-01-01' })).statusCode).toBe(404)
     expect(await stored(s, id)).toEqual(before)
   })
