@@ -104,6 +104,16 @@ describe('DS-168, BA-145: the month', () => {
     }
   })
 
+  it('bug cr-11-T141-regression-2: in the last month a day past twelve months is no link', () => {
+    for (const lang of LANGS) {
+      const all = cells(lang, 'days-last')
+      const day = (fa: string, en: string) => cell(lang, 'days-last', lang === 'fa' ? fa : en).href
+      expect(day('یکشنبه ۲۱', 'Sunday 12')).toContain('/2027-12-12/office/')
+      expect(day('دوشنبه ۲۲', 'Monday 13')).toBeUndefined()
+      expect(all.filter((c) => c.href === undefined)).toHaveLength(lang === 'fa' ? 9 : 19)
+    }
+  })
+
   it('has every day of the month once, in order, under Saturday first', () => {
     expect(cells('en', 'days')).toHaveLength(31)
     expect(cells('fa', 'days')).toHaveLength(30)

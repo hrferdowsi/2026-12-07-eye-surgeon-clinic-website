@@ -6,6 +6,7 @@
 // Also here: what the forms to close and to open a day share with this page.
 import {
   instantOf,
+  monthsAhead,
   portalPaths,
   type ClosureRowVM,
   type DaySpanVM,
@@ -385,7 +386,12 @@ export function HasVisits({ href }: { href: string }): ReactElement {
   )
 }
 
-export function StaffDaysPage({ vm }: { vm: StaffDaysVM }): ReactElement {
+export function StaffDaysPage({
+  vm,
+}: {
+  // `today` as on the two forms: change request c9-frontend-developer-3-days-today.
+  vm: StaffDaysVM & { today?: TehranDate }
+}): ReactElement {
   const s = useStaff()
   const { lang } = s
   const w = daysDict(lang)
@@ -490,6 +496,9 @@ export function StaffDaysPage({ vm }: { vm: StaffDaysVM }): ReactElement {
         chosen={chosen}
         whose={own ? w.onlyYou : shown === null ? w.office : w.only(doctorName(s, shown))}
         canChange={vm.canChange}
+        last={
+          vm.today === undefined ? null : monthsAhead(vm.today, s.config.booking.staff_months_ahead)
+        }
         label={own ? `${name}${s.t.sep}${w.own}` : name}
       />
       <p className="tagkey">
