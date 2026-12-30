@@ -23,7 +23,8 @@
     let last = 0
     // Suggestions are paused until then: of performance.now(), never the visitor's clock.
     let until = 0
-    let asking, timer, saying
+    // `answer`: the last one; while paused, the line that says so.
+    let asking, timer, saying, answer
 
     input.setAttribute('role', 'combobox')
     input.setAttribute('aria-autocomplete', 'list')
@@ -145,7 +146,7 @@
       if (asking !== mine) return
       stop()
       if (over) until = performance.now() + 60000
-      show(piece || own('data-failed'))
+      show((answer = piece || own('data-failed')))
     }
     const typed = () => {
       stop()
@@ -157,7 +158,7 @@
         pop.replaceChildren(empty)
         return open(false)
       }
-      if (last < until) return open(true)
+      if (last < until) return show(answer)
       timer = setTimeout(ask, 250)
     }
 
