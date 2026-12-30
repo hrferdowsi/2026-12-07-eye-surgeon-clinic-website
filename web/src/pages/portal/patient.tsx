@@ -64,6 +64,11 @@ import { Notice } from '../../components/notice.js'
 
 export type Back = 'home' | 'visits' | 'record' | 'details' | 'book'
 
+/** (bugs cr-11-sit4-accessibility-1, -2-8; design-spec "Keyboard order") Where a form that can be
+ *  accepted is sent: the 303 keeps #done, so the next page opens at its success message, which takes
+ *  the focus. A refused form has no such message, and its summary or problem takes it as before. */
+const answered = (path: string) => `${path}#done`
+
 /** The card's word for a person, from the link's relationship: the account holder's relation to
  *  the person (as the staff forms set it), so "mother" on the link is "Child" on the card. */
 export function cardRel(r: Relationship): CardRel {
@@ -230,11 +235,30 @@ export function Summary({
       <ul>
         {errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${prefix}-${e.field}`}>{words?.[e.field] ?? errorText(p, e)}</a>
+            <a href={`#${prefix}-${e.field}`}>{words?.[e.field] ?? errorWords(p, e)}</a>
           </li>
         ))}
       </ul>
     </div>
+  )
+}
+/** (bug cr-11-sit4-accessibility-2-9; MK-91) An unknown country code in the public forms' sentence,
+ *  with the office's number: the staff forms' shorter one is for the office itself. A link beside
+ *  the field; plain in the summary, where the whole line is a link. */
+function errorWords(p: Page, e: FieldError, link = false): ReactNode {
+  if (!e.field.endsWith('_cc') || e.code !== 'invalid') return errorText(p, e)
+  const unknown = dict(p.lang).forms.phone.errors.tel_cc?.invalid ?? ''
+  const [before = '', after = ''] = unknown.split('{phone}')
+  return (
+    <>
+      {before}
+      {link ? (
+        <OfficeTel ctx={p.ctx} />
+      ) : (
+        <bdi dir="ltr">{formatPhone(p.ctx.config.office.phone, p.lang)}</bdi>
+      )}
+      {after}
+    </>
   )
 }
 /** The page's own words, then those the staff forms have for the same field of a record. */
@@ -600,7 +624,7 @@ function Satisfaction({
       data-account=""
       className="pcard"
       method="post"
-      action={portalPaths.portal.satisfaction(lang)}
+      action={answered(portalPaths.portal.satisfaction(lang))}
     >
       <Csrf value={vm.chrome.csrf} />
       <input type="hidden" name="booking" value={String(s.bookingId)} />
@@ -781,7 +805,7 @@ export function PortalCancelPage({
           data-account=""
           className="stack"
           method="post"
-          action={portalPaths.portal.cancel(lang)}
+          action={answered(portalPaths.portal.cancel(lang))}
         >
           <Csrf value={vm.chrome.csrf} />
           <input type="hidden" name="booking" value={String(vm.visit.bookingId)} />
@@ -1001,7 +1025,7 @@ function Erase({ p, vm }: { p: Page; vm: PortalDetailsVM }): ReactElement | null
             className="stack-s"
             data-account=""
             method="post"
-            action={portalPaths.portal.erase(lang)}
+            action={answered(portalPaths.portal.erase(lang))}
           >
             <Csrf value={vm.chrome.csrf} />
             <OfRecord vm={vm} />
@@ -1135,8 +1159,21 @@ function Choose({
   )
 }
 
-/** Three date fields (P16): Jalali on a Persian page, Gregorian on an English one. */
-function Birth({ p, f, required }: { p: Page; f: F; required: boolean }): ReactElement {
+/** Three date fields (P16): Jalali on a Persian page, Gregorian on an English one. `own`: the date is
+ *  the reader's (bug cr-11-sit4-accessibility-2-3; WCAG 1.3.5). A browser keeps a birthday in the
+ *  Gregorian calendar only, so on a Persian page it would fill in a wrong date: there it stays off. */
+function Birth({
+  p,
+  f,
+  required,
+  own = false,
+}: {
+  p: Page
+  f: F
+  required: boolean
+  own?: boolean
+}): ReactElement {
+  const auto = (part: 'day' | 'month' | 'year') => (own && p.lang === 'en' ? `bday-${part}` : 'off')
   const r = p.v.t.record
   const e = errOf(f, 'birth')
   const id = `${f.prefix}-birth`
@@ -1166,7 +1203,7 @@ function Birth({ p, f, required }: { p: Page; f: F; required: boolean }): ReactE
             id={`${id}_day`}
             name="birth_day"
             inputMode="numeric"
-            autoComplete="off"
+            autoComplete={auto('day')}
             maxLength={2}
             defaultValue={valOf(f, 'birth_day')}
             aria-invalid={e === undefined ? undefined : true}
@@ -1180,6 +1217,7 @@ function Birth({ p, f, required }: { p: Page; f: F; required: boolean }): ReactE
             className="input"
             id={`${id}_month`}
             name="birth_month"
+            autoComplete={auto('month')}
             defaultValue={valOf(f, 'birth_month')}
             aria-invalid={e === undefined ? undefined : true}
           >
@@ -1200,7 +1238,7 @@ function Birth({ p, f, required }: { p: Page; f: F; required: boolean }): ReactE
             id={`${id}_year`}
             name="birth_year"
             inputMode="numeric"
-            autoComplete="off"
+            autoComplete={auto('year')}
             maxLength={4}
             defaultValue={valOf(f, 'birth_year')}
             aria-invalid={e === undefined ? undefined : true}
@@ -1298,7 +1336,7 @@ export function PortalChangePage({
   const phone = (field: PhoneFieldName, legend: string, optional = true) => (
     <PhoneField
       {...staffPhone(v, { ...f, messages: {} }, field)}
-      says={(e) => errorText(p, e)}
+      says={(e) => errorWords(p, e, true)}
       autofill={own && field === 'tel'}
       legend={legend}
       mark={optional ? t.satisfaction.optional : undefined}
@@ -1323,7 +1361,7 @@ export function PortalChangePage({
         data-account=""
         className="form"
         method="post"
-        action={portalPaths.portal.change(lang)}
+        action={answered(portalPaths.portal.change(lang))}
         noValidate
       >
         <Csrf value={vm.chrome.csrf} />
@@ -1361,7 +1399,7 @@ export function PortalChangePage({
           <Field p={p} f={f} name="father" label={r.father} max={60} optional />
           <Field p={p} f={f} name="nid" label={r.nid} kind="numeric" max={12} optional />
         </div>
-        <Birth p={p} f={f} required={false} />
+        <Birth p={p} f={f} required={false} own={own} />
         {phone('landline', r.landline)}
         <div className="pairs">
           <Choose
@@ -1467,7 +1505,7 @@ export function PortalAddPersonPage({
         data-account=""
         className="form"
         method="post"
-        action={portalPaths.portal.addPerson(lang)}
+        action={answered(portalPaths.portal.addPerson(lang))}
         noValidate
       >
         <Csrf value={vm.chrome.csrf} />

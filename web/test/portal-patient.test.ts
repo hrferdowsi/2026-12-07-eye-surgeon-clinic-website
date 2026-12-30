@@ -273,7 +273,7 @@ describe('cr-8-T27, DS-78, R82, R65: details and forms', () => {
     for (const lang of LANGS) {
       const t = patientDict(lang)
       const m = main(page(lang, 'change'))
-      expect(m).toContain(`action="${portalPaths.portal.change(lang)}"`)
+      expect(m).toContain(`action="${portalPaths.portal.change(lang)}#done"`)
       expect(m).toMatch(/name="first"[^>]*value="مریم"|value="مریم"[^>]*name="first"/)
       expect(text(m)).toContain(t.sees)
       const refused = main(page(lang, 'change-refused'))
@@ -289,7 +289,7 @@ describe('cr-8-T27, DS-78, R82, R65: details and forms', () => {
     for (const lang of LANGS) {
       const t = patientDict(lang)
       const m = main(page(lang, 'add'))
-      expect(m).toContain(`action="${portalPaths.portal.addPerson(lang)}"`)
+      expect(m).toContain(`action="${portalPaths.portal.addPerson(lang)}#done"`)
       expect(text(m)).toContain(t.relLegend)
       expect([...m.matchAll(/name="rel"/g)].length).toBe(4)
       expect(m).toContain('name="form_token"')

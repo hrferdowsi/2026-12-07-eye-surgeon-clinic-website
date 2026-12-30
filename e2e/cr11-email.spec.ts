@@ -323,7 +323,7 @@ for (const lang of LANGS) {
     await page.goto(`${t.prefix}/portal/details/change/`)
     await page.getByRole('textbox', { name: t.email, exact: true }).fill(next)
     await page.getByRole('button', { name: t.change, exact: true }).click()
-    await expect(page).toHaveURL(new RegExp(`${t.prefix}/portal/details/$`))
+    await expect(page).toHaveURL(new RegExp(`${t.prefix}/portal/details/#done$`))
     expect(loginOf(p.number).email, 'nothing changes before the decision').toBe(old)
 
     const context = await browser.newContext(visitor())

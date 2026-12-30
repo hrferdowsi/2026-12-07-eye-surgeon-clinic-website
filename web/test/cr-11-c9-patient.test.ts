@@ -268,7 +268,7 @@ describe.each(LANGS)('openapi 1.27.10 on the patient pages (%s)', (lang) => {
     const html = main(lang, 'details-erase-other')
     expect(html).toMatch(/role="alert"[^>]*data-focus="problem"/)
     expect(html.split(w.otherRecord)).toHaveLength(2)
-    expect(html).toContain(`action="${portalPaths.portal.erase(lang)}"`)
+    expect(html).toContain(`action="${portalPaths.portal.erase(lang)}#done"`)
     expect(main(lang, 'details')).not.toContain(w.otherRecord)
   })
 })

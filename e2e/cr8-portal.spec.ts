@@ -377,7 +377,7 @@ for (const [lang, w] of Object.entries(WORDS)) {
 
         await page.getByRole('button', { name: w.cancel }).click()
         await page.getByRole('button', { name: w.cancelDo }).click()
-        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/visits/$`))
+        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/visits/#done$`))
         await expect(page.getByRole('main')).toContainText(w.noVisit)
         await expect(page.getByText(w.cancelled)).toBeVisible()
         expect(visit(b.id).status).toBe('cancelled')
@@ -455,7 +455,7 @@ for (const [lang, w] of Object.entries(WORDS)) {
         const address = `${word()}@example.com`
         await email.fill(address)
         await send.click()
-        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/details/$`))
+        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/details/#done$`))
         await expect(page.getByRole('main')).toContainText(w.waiting)
         await expect(page.getByRole('main')).toContainText(w.waitingTag)
         await expect(page.getByRole('main')).not.toContainText(address)
@@ -490,7 +490,7 @@ for (const [lang, w] of Object.entries(WORDS)) {
         await page.getByRole('textbox', { name: w.year, exact: true }).fill(w.birthYear)
         await page.getByRole('radio', { name: w.child, exact: true }).check()
         await add.click()
-        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/$`))
+        await expect(page).toHaveURL(new RegExp(`${w.prefix}/portal/#done$`))
         // The home names whose record is open beside its heading (DS-114).
         await expect(page.getByRole('main')).toContainText(new RegExp(`${w.openRecord}: .*${last}`))
         await expect(page.getByRole('navigation', { name: w.people })).toContainText(w.unverified)
