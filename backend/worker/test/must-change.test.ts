@@ -34,6 +34,10 @@ const marks = (s: Signed) =>
     'SELECT id, closure_id FROM booking ORDER BY id',
   )
 
+/** (1.27.8) What the question's hidden field holds when it listed every visit. */
+const shown = async (s: Signed): Promise<string> =>
+  (await rows<{ id: number }>(s.db, 'SELECT id FROM booking')).map((b) => b.id).join(',')
+
 async function reopen(s: Signed, id: number): Promise<void> {
   const res = await s.post(`${PATH}${String(id)}/reopen/`)
   await s.get(String(res.headers.location))
@@ -56,7 +60,10 @@ describe('cr-11-T112: the question on closing (BA-146)', () => {
     expect(await rows(s.db, 'SELECT id FROM closure')).toHaveLength(0)
     expect(await rows(s.db, "SELECT id FROM audit WHERE action = 'closure_create'")).toHaveLength(0)
 
-    expect((await s.post(PATH, { date: MON, span: 'day', stand: 'yes' })).statusCode).toBe(303)
+    expect(
+      (await s.post(PATH, { date: MON, span: 'day', stand: 'yes', visits_shown: await shown(s) }))
+        .statusCode,
+    ).toBe(303)
     expect((await marks(s)).map((m) => m.closure_id)).toEqual([null, null])
     expect(await summary(s)).toBeNull()
   })
@@ -71,6 +78,7 @@ describe('cr-11-T112: the question on closing (BA-146)', () => {
       to_date: TUE,
       span: 'day',
       stand: 'no',
+      visits_shown: await shown(s),
     })
     expect(res.statusCode).toBe(303)
     const made = await rows<{ id: number }>(s.db, 'SELECT id FROM closure ORDER BY starts_at')
@@ -105,6 +113,7 @@ describe('cr-11-T112: the question on closing (BA-146)', () => {
       to: '19:00',
       doctor: '1',
       stand: 'no',
+      visits_shown: await shown(s),
     })
     expect((await marks(s)).map((m) => m.closure_id !== null)).toEqual([false, true])
   })
@@ -114,7 +123,7 @@ describe('cr-11-T112: the question on closing (BA-146)', () => {
     const a = await visit(s, `${MON}T16:00`)
     await visit(s, `${MON}T16:15`)
     await run(s.db, `UPDATE booking SET visit_state = 'arrived' WHERE id = ${String(a)}`)
-    await s.post(PATH, { date: MON, span: 'day', stand: 'no' })
+    await s.post(PATH, { date: MON, span: 'day', stand: 'no', visits_shown: await shown(s) })
     expect((await marks(s)).map((m) => m.closure_id !== null)).toEqual([false, true])
     await run(s.db, "UPDATE booking SET visit_state = 'arrived'")
     expect(await summary(s)).toBeNull()
@@ -132,7 +141,7 @@ describe('cr-11-T112: the question on closing (BA-146)', () => {
   it('the home count is for the admin and assistants only, from today on', async () => {
     const s = await portalAs(d1(), 'assistant')
     await visit(s, `${MON}T16:00`)
-    await s.post(PATH, { date: MON, span: 'day', stand: 'no' })
+    await s.post(PATH, { date: MON, span: 'day', stand: 'no', visits_shown: await shown(s) })
     expect(await mustChangeFor(s.db, 'admin', NOW)).toEqual({ count: 1, first: MON })
     expect(await mustChangeFor(s.db, 'doctor', NOW)).toBeNull()
     expect(await mustChangeFor(s.db, 'patient', NOW)).toBeNull()
@@ -146,8 +155,14 @@ describe('cr-11-T112: a mark stays while another closure covers the visit (Q22)'
       it(`reopening the ${first} first, the second close answered "${stand}"`, async () => {
         const s = await portalAs(d1(), 'assistant')
         await visit(s, `${MON}T16:00`)
-        await s.post(PATH, { date: MON, span: 'day', stand: 'no' })
-        await s.post(PATH, { date: MON, span: 'day', doctor: '1', stand })
+        await s.post(PATH, { date: MON, span: 'day', stand: 'no', visits_shown: await shown(s) })
+        await s.post(PATH, {
+          date: MON,
+          span: 'day',
+          doctor: '1',
+          stand,
+          visits_shown: await shown(s),
+        })
         const second = first === 'office' ? 'doctor' : 'office'
 
         await reopen(s, await closureOf(s, first))
@@ -204,7 +219,7 @@ describe('cr-11-T112: what the patient is told (BA-146)', () => {
       ]
     }
     expect(await seen()).toEqual([false, false, false, false])
-    await s.post(PATH, { date: MON, span: 'day', stand: 'no' })
+    await s.post(PATH, { date: MON, span: 'day', stand: 'no', visits_shown: await shown(s) })
     expect(await seen()).toEqual([true, true, true, true])
     const after = await ics()
     expect(after.body).toBe(before.body)
@@ -238,7 +253,10 @@ describe('cr-11-T159: `mustChange` on the staff rows (Q22, BA-146)', () => {
     const arrived = await visit(s, `${MON}T16:15`)
     const seen = await visit(s, `${MON}T16:30`)
     const cancelled = await visit(s, `${MON}T16:45`)
-    expect((await s.post(PATH, { date: MON, span: 'day', stand: 'no' })).statusCode).toBe(303)
+    expect(
+      (await s.post(PATH, { date: MON, span: 'day', stand: 'no', visits_shown: await shown(s) }))
+        .statusCode,
+    ).toBe(303)
     const free = await visit(s, `${TUE}T16:00`)
     await run(s.db, `UPDATE booking SET visit_state = 'arrived' WHERE id = ${String(arrived)}`)
     await run(s.db, `UPDATE booking SET visit_state = 'seen' WHERE id = ${String(seen)}`)
