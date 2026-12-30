@@ -293,6 +293,12 @@
 .staff-form h1 {
   font-size: 1.375rem;
 }
+/* (bug cr-11-T130-techlead-1) The way from the one fixed time to the months. */
+.staff-form__other > a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 44px;
+}
 .h-staff {
   font-size: var(--t-h3);
 }

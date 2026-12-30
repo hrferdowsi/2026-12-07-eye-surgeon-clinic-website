@@ -677,6 +677,40 @@ export function staffStates(
         }),
     },
     {
+      id: 'booking-calendar',
+      label:
+        'bug cr-11-T130-techlead-1: a free row of another calendar; the link to its months keeps it',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          doctor: {
+            id: 2,
+            name: 'دکتر نمونه',
+            role: 'doctor',
+            title: 'optometrist',
+          },
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({}),
+          form: formState(),
+        }),
+    },
+    {
+      id: 'booking-follow-up',
+      label:
+        'cr-8-T36, R94: a check-up booked from the list keeps its follow-up; no other day here',
+      render: (r) =>
+        r.staff.bookingForm({
+          chrome: chrome(),
+          fixedSlot: firstFree,
+          choices: [],
+          requestId: null,
+          pick: pickOf({ chosen: PICKED }),
+          form: formState({ values: { follow_up: '7', patient: String(PICKED.id) } }),
+        }),
+    },
+    {
       id: 'booking-found',
       label:
         'cr-11-T50, Q16: text typed and nobody chosen: refused beside the field, with the rows',

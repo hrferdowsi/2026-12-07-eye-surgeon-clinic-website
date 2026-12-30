@@ -451,6 +451,8 @@ export interface StaffDict {
     headingRequest: string
     when: string
     whenTime: string
+    /** (bug cr-11-T130-techlead-1) From the one fixed time to the months. Proposed to marketing. */
+    another: string
     /** (cr-11-T130, DS-163) The name of the month buttons' group. */
     month: string
     /** (cr-11-T130) Under the days: `n` is `booking.staff_months_ahead`. */
@@ -616,7 +618,7 @@ export const staffFa: StaffDict = {
   hoursTabs: {
     label: 'برنامهٔ مطب',
     hours: 'ساعت کار پزشکان',
-    closures: 'بستن روز و ساعت',
+    closures: 'روزهای کاری',
     week: 'شمار هفته',
   },
   skip: 'رفتن به متن صفحه',
@@ -1149,6 +1151,7 @@ export const staffFa: StaffDict = {
     headingRequest: 'تبدیل درخواست به نوبت',
     when: 'روز و ساعت',
     whenTime: 'ساعت',
+    another: 'انتخاب روز یا ساعت دیگر',
     month: 'ماه',
     onlyFree: (n) => `فقط ساعت‌های خالی در فهرست هستند. تا ${n} ماه دیگر می‌توانید نوبت ثبت کنید.`,
     noFree: 'ساعت خالی‌ای نمانده است. ماه دیگری را انتخاب کنید.',
@@ -1308,7 +1311,7 @@ export const staffEn: StaffDict = {
   hoursTabs: {
     label: 'Office hours', // M
     hours: 'Doctors’ hours',
-    closures: 'Close days and times',
+    closures: 'Working days',
     week: 'Weekly figures',
   },
   skip: 'Skip to the page content', // M
@@ -1860,6 +1863,7 @@ export const staffEn: StaffDict = {
     headingRequest: 'Turn the request into a booking',
     when: 'Day and time',
     whenTime: 'Time',
+    another: 'Choose another day or time',
     month: 'Month',
     onlyFree: (n) =>
       `Only open times are in the list. You can enter a visit up to ${n} months ahead.`,
