@@ -198,6 +198,55 @@ describe('cr-11-T106: what a switch does not touch', () => {
   })
 })
 
+describe('cr-11-sit2-mobile-2-1: /booking/routine/ while booking is off (BA-148, DS-190)', () => {
+  const PATHS = { fa: '/booking/', en: '/en/booking/' } as const
+  /** What the page is drawn from, but for what is new or names the calendar on every request. */
+  function closedPage(t: TestWorker) {
+    const { booking, calendar, routineBookable, ...rest } = lastVm(t.calls, 'booking')
+    return { rest, booking: { ...booking, token: '' }, calendar, routineBookable }
+  }
+
+  it.each([
+    { name: 'fa', turnOff: (db: D1Database) => off(db, 'booking.public', 'fa'), closed: ['fa'] },
+    { name: 'en', turnOff: (db: D1Database) => off(db, 'booking.public', 'en'), closed: ['en'] },
+    {
+      name: 'fa and en',
+      turnOff: (db: D1Database) => off(db, 'booking.public', 'fa', 'en'),
+      closed: ['fa', 'en'],
+    },
+    { name: 'everything', turnOff: allOff, closed: ['fa', 'en'] },
+  ])('off: $name', async ({ turnOff, closed }) => {
+    const t = await testWorker(d1())
+    await turnOff(t.db)
+    for (const lang of ['fa', 'en'] as const) {
+      expect((await t.app.inject({ url: PATHS[lang] })).statusCode).toBe(200)
+      const main = closedPage(t)
+      expect((await t.app.inject({ url: `${PATHS[lang]}routine/` })).statusCode).toBe(200)
+      const routine = closedPage(t)
+      if (closed.includes(lang)) {
+        // No kept value, so the page is not drawn as a refused form (no form at all).
+        expect(routine.booking.values, lang).toEqual({})
+        expect(routine.booking, lang).toEqual(main.booking)
+        expect(routine.rest, lang).toEqual(main.rest)
+        expect(routine.rest.switches?.booking, lang).toBe('off')
+      } else {
+        expect(routine.booking.values, lang).toEqual({ reason: 'routine' })
+        expect(routine.rest.switches?.booking, lang).toBe('on')
+      }
+    }
+  })
+
+  it('a send refused there still keeps what was typed', async () => {
+    const t = await testWorker(d1())
+    await off(t.db, 'booking.public', 'fa')
+    const res = await post(t.app, '/booking/routine/', BODIES.booking)
+    expect(res.statusCode).toBe(409)
+    const page = lastVm(t.calls, 'booking')
+    expect(page.booking.problem).toBe('switched_off')
+    expect(page.booking.values.name).toBeDefined()
+  })
+})
+
 describe('cr-11-T106: booking in the portal', () => {
   async function patient() {
     const login = await portalAs(d1(), 'patient')

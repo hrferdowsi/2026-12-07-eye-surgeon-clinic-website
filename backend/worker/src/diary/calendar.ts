@@ -56,7 +56,11 @@ export async function daysOf(
     const ahead = grid.filter((t) => t >= w.earliest)
     if (ahead.length === 0) continue
     if (grid.every((t) => overlaps(t, t + length, closed))) {
-      days.push({ date, state: 'closed', slots: [] })
+      // MK-93: the office's closure says more than the doctor's, so it is named when both stand.
+      const office = closed.some(
+        (c) => c.doctor_id === null && grid.some((t) => overlaps(t, t + length, [c])),
+      )
+      days.push({ date, state: 'closed', closedBy: office ? 'office' : 'doctor', slots: [] })
       continue
     }
     const slots = ahead.map((t) =>

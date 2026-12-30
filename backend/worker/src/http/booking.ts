@@ -254,11 +254,14 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): P
 export function registerBooking(routes: RouteTable): void {
   // (cr-8) The routine page exists in Persian and English only; /ar/ and /tg/ answer 404 (rule 4).
   for (const lang of CORE_LANGS) {
-    routes.get(portalPaths.bookingRoutine(lang), ({ ctx }) =>
-      page(ctx, lang, 200, { values: { reason: 'routine' } }, 'routine').then((r) =>
-        renewPrefs(ctx, r),
-      ),
-    )
+    routes.get(portalPaths.bookingRoutine(lang), async ({ ctx }) => {
+      // BA-148, DS-190: kept values make the page a refused send. A visitor has sent nothing, so
+      // while booking is not on the page gets none and is the closed one.
+      const services = await servicesOf(ctx, 'public', lang)
+      const refill: Refill =
+        services.switches.booking === 'on' ? { values: { reason: 'routine' } } : {}
+      return renewPrefs(ctx, await page(ctx, lang, 200, refill, 'routine', services))
+    })
     routes.post(portalPaths.bookingRoutine(lang), ({ ctx, body }) =>
       post(ctx, body, lang, 'routine'),
     )
