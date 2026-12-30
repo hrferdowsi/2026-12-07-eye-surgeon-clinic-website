@@ -183,7 +183,7 @@ describe('DS-100, DS-158: the change request', () => {
   it('says each refusal in words that fit it', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'change-phone-refused')
-      const said = [...m.matchAll(/<a href="#[^"]+">([^<]+)<\/a><\/li>/g)].map((x) => x[1])
+      const said = [...m.matchAll(/<a href="#[^"]+">(.+?)<\/a><\/li>/g)].map((x) => x[1])
       expect(new Set(said).size).toBe(said.length)
       expect(said.length).toBe(3)
       for (const [, id = ''] of m.matchAll(/<li><a href="#([^"]+)">/g))
@@ -268,7 +268,7 @@ describe.each(LANGS)('openapi 1.27.10 on the patient pages (%s)', (lang) => {
     const html = main(lang, 'details-erase-other')
     expect(html).toMatch(/role="alert"[^>]*data-focus="problem"/)
     expect(html.split(w.otherRecord)).toHaveLength(2)
-    expect(html).toContain(`action="${portalPaths.portal.erase(lang)}"`)
+    expect(html).toContain(`action="${portalPaths.portal.erase(lang)}#done"`)
     expect(main(lang, 'details')).not.toContain(w.otherRecord)
   })
 })

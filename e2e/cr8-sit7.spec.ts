@@ -137,7 +137,7 @@ for (const view of VIEWS) {
     await expect(page.getByRole('heading', { level: 1 })).toContainText('Cancel the visit for')
     expect(await sideways(page)).toBe(0)
     await page.getByRole('button', { name: 'Cancel the visit', exact: true }).click()
-    await expect(page).toHaveURL(/\/en\/portal\/visits\/$/)
+    await expect(page).toHaveURL(/\/en\/portal\/visits\/#done$/)
     await expect(page.getByRole('button', { name: 'Cancel this visit' })).toHaveCount(0)
     await expect(page.getByRole('main')).toContainText('No visit is booked.')
     expect(sql(`SELECT status FROM booking WHERE id = ${String(next.id)}`)[0]?.status).toBe(
@@ -160,7 +160,7 @@ for (const view of VIEWS) {
     await expect(page.getByRole('alert')).toContainText('Nothing has changed')
     await page.getByLabel('City').fill('Karaj')
     await page.getByRole('button', { name: 'Send the request' }).click()
-    await expect(page).toHaveURL(/\/en\/portal\/details\/$/)
+    await expect(page).toHaveURL(/\/en\/portal\/details\/#done$/)
     await expect(page.getByRole('main')).toContainText('Waiting for the office')
     await expect(page.getByRole('main')).toContainText('Change waiting for approval')
     await expect(page.getByRole('main')).not.toContainText('Karaj')
@@ -195,7 +195,7 @@ for (const view of VIEWS) {
     await page.getByRole('radio', { name: 'Child' }).check()
     expect(await sideways(page)).toBe(0)
     await page.getByRole('button', { name: 'Add', exact: true }).click()
-    await expect(page).toHaveURL(/\/en\/portal\/$/)
+    await expect(page).toHaveURL(/\/en\/portal\/#done$/)
     await expect(page.getByRole('main')).toContainText(`Open record: Sample ${last}`)
     await expect(page.locator('[aria-current="true"]').filter({ hasText: last })).toContainText(
       'The office has not checked the details yet',

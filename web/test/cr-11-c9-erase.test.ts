@@ -66,7 +66,7 @@ describe('R103, DS-111: asking the office to delete the information', () => {
   it('sends the yes and the record it was drawn for', () => {
     for (const lang of LANGS) {
       const form = /<form[\s\S]*<\/form>/.exec(section(lang, 'details'))?.[0] ?? ''
-      expect(form).toContain(`action="${portalPaths.portal.erase(lang)}"`)
+      expect(form).toContain(`action="${portalPaths.portal.erase(lang)}#done"`)
       expect(form).toContain('name="sure" value="yes"')
       expect(form).toContain('name="record" value="11"')
       expect(form).toContain('name="csrf"')
