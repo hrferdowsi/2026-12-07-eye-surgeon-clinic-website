@@ -4,13 +4,16 @@
 // thread the session may not read is never read at all.
 import {
   portalPaths,
+  tehranDate,
   toInstant,
   type ConversationListVM,
   type ConversationVM,
   type CoreLang,
+  type PersonRef,
   type PortalChromeVM,
   type StaffRef,
 } from '@clinic/shared/core'
+import { allows } from '../access.js'
 import { loginsByIds } from '../db/index.js'
 import {
   MESSAGES_MAX,
@@ -81,6 +84,19 @@ export async function conversationList(
   }
   const instant = (seconds: number) => toInstant(new Date(seconds * 1000))
 
+  const opens = allows(session.role, 'patients.open')
+  /** (1.27.7) The patient a colleagues' thread is about, for a reader who may open the record. */
+  const aboutOf = (t: ThreadSummaryRow): PersonRef | null =>
+    !opens || t.about_id === null
+      ? null
+      : {
+          id: t.about_id,
+          number: t.about_number ?? '',
+          first: t.about_first ?? '',
+          last: t.about_last ?? '',
+          firstEn: t.about_first_en ?? '',
+          lastEn: t.about_last_en ?? '',
+        }
   const items: ConversationVM[] = page.map((e) => {
     if ('thread' in e) {
       const t = e.thread
@@ -98,6 +114,7 @@ export async function conversationList(
         mine: t.last_sender === me,
         at: instant(t.last_at),
         unread: t.unread === 1,
+        about: aboutOf(t),
       }
     }
     const p = e.talk
@@ -118,12 +135,15 @@ export async function conversationList(
       mine: p.last_author === me,
       at: instant(p.last_at),
       unread: p.unread === 1,
+      // The portal speaks Persian and English; a record's other language is not said.
+      lang: p.lang === 'fa' || p.lang === 'en' ? p.lang : null,
     }
   })
   const last = page.at(-1)
   const total = chrome.counts?.unread ?? replies
   return {
     list,
+    today: tehranDate(instant(ctx.now)),
     items,
     unread: { colleagues: Math.max(0, total - replies), patients: replies },
     earlier:

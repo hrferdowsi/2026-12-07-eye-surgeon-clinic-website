@@ -659,6 +659,8 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
         if (m === null) return notFoundIn(ctx, lang)
         const admin = session.role === 'admin'
         if (m.author !== actorOf(session) && !admin) return forbiddenIn(ctx, lang)
+        // (1.27.7) Sent by the messages page's conversation: the 303 and a refusal go there.
+        const beside = one(body, 'from') === 'messages'
         // (1.17.0, bug cr-8-sit9-accessibility-2) A refused edit is the talk section again with
         // the entry's edit form and its error; nothing changes. Never a silent 303.
         if (op === 'edit') {
@@ -666,6 +668,9 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
           const p = form.ok ? null : await patientById(ctx.db, m.patient_id)
           if (!form.ok && p !== null) {
             const values = { edit: String(m.id), text: cleanText(one(body, 'text'), true) }
+            if (beside) {
+              return patientThreadPage(ctx, lang, p, 422, { values, errors: form.errors })
+            }
             // A line older than the newest page is shown on the page that ends with it.
             const newest = await talkPageOf(ctx.db, p.id, null)
             const upto = newest.rows.some((r) => r.id === m.id)
@@ -674,7 +679,9 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
             return talkPage(ctx, lang, p, 422, form.errors, values, upto)
           }
         }
-        const back = portalPaths.staff.section(lang, m.patient_id, 'talk')
+        const back = beside
+          ? portalPaths.staff.patientThread(lang, m.patient_id)
+          : portalPaths.staff.section(lang, m.patient_id, 'talk')
         return change(ctx, lang, 'patient_message', m.id, op, body, admin, back, m.patient_id)
       },
       'talk.edit',

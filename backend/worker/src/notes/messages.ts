@@ -103,6 +103,13 @@ export interface ThreadSummaryRow {
   preview: string
   withdrawn: 0 | 1
   unread: 0 | 1
+  /** The live record the thread is about, with its number; all null without one. */
+  about_id: number | null
+  about_number: string | null
+  about_first: string | null
+  about_last: string | null
+  about_first_en: string | null
+  about_last_en: string | null
 }
 
 export interface TalkSummaryRow {
@@ -113,6 +120,8 @@ export interface TalkSummaryRow {
   last_name: string
   first_name_en: string
   last_name_en: string
+  /** The record's preferred language, or null. */
+  lang: string | null
   last_author: number
   preview: string
   withdrawn: 0 | 1
@@ -145,8 +154,15 @@ export function threadSummaries(
          AS preview,
        (z.withdrawn_at IS NOT NULL) AS withdrawn,
        EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = p.id
-         AND m.withdrawn_at IS NULL AND ${UNREAD}) AS unread
+         AND m.withdrawn_at IS NULL AND ${UNREAD}) AS unread,
+       a.id AS about_id,
+       (SELECT n.number FROM issued_number n WHERE n.patient_id = a.id AND n.alias_since IS NULL
+          ORDER BY n.issued_at, n.rowid LIMIT 1) AS about_number,
+       a.first_name AS about_first, a.last_name AS about_last,
+       a.first_name_en AS about_first_en, a.last_name_en AS about_last_en
      FROM p JOIN staff_message r ON r.id = p.id
+       LEFT JOIN patient a ON a.id = r.patient_id AND a.merged_into IS NULL
+         AND a.deleted_at IS NULL
        JOIN staff_message z ON z.id = (SELECT x.id FROM staff_message x
          WHERE coalesce(x.thread_id, x.id) = p.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
      ORDER BY p.last_at DESC, p.id DESC`,
@@ -168,12 +184,13 @@ export function talkSummaries(
   return all<TalkSummaryRow>(
     db,
     `WITH p AS MATERIALIZED (
-       SELECT id, last_message_at AS last_at, first_name, last_name, first_name_en, last_name_en
+       SELECT id, last_message_at AS last_at, first_name, last_name, first_name_en, last_name_en,
+         lang
        FROM patient
        WHERE last_message_at <= ?1 AND (last_message_at < ?1 OR id * 2 + 1 < ?2)
          AND merged_into IS NULL AND deleted_at IS NULL
        ORDER BY last_message_at DESC, id DESC LIMIT ?3)
-     SELECT p.id, p.last_at, p.first_name, p.last_name, p.first_name_en, p.last_name_en,
+     SELECT p.id, p.last_at, p.first_name, p.last_name, p.first_name_en, p.last_name_en, p.lang,
        (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id AND n.alias_since IS NULL
           ORDER BY n.issued_at, n.rowid LIMIT 1) AS number,
        z.author AS last_author,
