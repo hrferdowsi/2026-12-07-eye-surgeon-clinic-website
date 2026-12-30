@@ -224,6 +224,14 @@
   background: var(--sheet);
   color: var(--ink);
 }
+/* (cr-11-T146) On paper the number of the record a visit is linked to stays. */
+@media print {
+  .v .match.match--linked {
+    display: grid;
+    padding: 0;
+    border: 0;
+  }
+}
 .tag--bad {
   color: var(--ink-2);
 }
@@ -255,14 +263,6 @@
   align-items: start;
 }
 /* W9: parts the mockup set inline (no style attributes under the policy, D1). */
-.staff-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.staff-who form {
-  display: contents;
-}
 .staff-main {
   padding-block-end: var(--s8);
 }
@@ -298,12 +298,6 @@
 }
 .staff-form h1 {
   font-size: 1.375rem;
-}
-/* (bug cr-11-T130-techlead-1) The way from the one fixed time to the months. */
-.staff-form__other > a {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 44px;
 }
 .h-staff {
   font-size: var(--t-h3);
@@ -450,10 +444,6 @@ dialog.dialog::backdrop {
   }
 }
 @media print {
-  .bar,
-  .top,
-  .progress,
-  .foot,
   .tabs,
   .row__act,
   .staff-top a {
@@ -466,11 +456,6 @@ dialog.dialog::backdrop {
   .row {
     padding-block: 4pt;
     break-inside: avoid;
-  }
-}
-@media print {
-  .top__call {
-    display: none !important;
   }
 }
 /* Text a patient or a staff member wrote wraps; only numbers stay whole (base.css bdi). */

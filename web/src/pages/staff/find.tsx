@@ -132,7 +132,7 @@ export function PortalFindPage({
       </div>
       <Summary f={f} />
       {limited ? (
-        <Notice kind="warning" role="status" focus>
+        <Notice kind="error" role="alert" focus>
           <p>{t.patients.limited}</p>
         </Notice>
       ) : null}

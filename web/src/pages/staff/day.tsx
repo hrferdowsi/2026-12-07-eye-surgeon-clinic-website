@@ -6,6 +6,7 @@ import {
   jalaliOf,
   paths,
   portalPaths,
+  tehranDate,
   type DayRowVM,
   type StaffDayVM,
   type StaffRef,
@@ -18,7 +19,9 @@ import {
   BookingMain,
   Csrf,
   FieldErr,
+  Filled,
   Notice,
+  RecordIn,
   StaffFrame,
   Summary,
   hhmm,
@@ -26,7 +29,7 @@ import {
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
-import { VisitRow, isPortalBooking } from './visit-row.js'
+import { VisitRow, isPortalBooking, nameOf } from './visit-row.js'
 import { useStaff, type StaffView, type WithChrome } from './view.js'
 
 type DayVM = WithChrome<StaffDayVM>
@@ -275,9 +278,10 @@ function folded(rows: readonly DayRowVM[]): (DayRowVM | FreeRow[])[] {
   return out
 }
 
-/** Every tag of the list with its word (R100: its meaning can be read on the page). */
+/** Every tag of the list with its word (R100: its meaning can be read on the page). (cr-11-T129,
+ *  DS-161) The three that mean "not linked"; a doctor sees that alone (R70a). */
 function TagKey(): ReactElement {
-  const { t } = useStaff()
+  const { t, n, acts } = useStaff()
   const v = t.visit
   return (
     <p className="tagkey noprint">
@@ -293,7 +297,17 @@ function TagKey(): ReactElement {
       <span className="tag tag--bad">{t.day.cancelled}</span>
       <span>{v.key.marks}</span>
       <span className="tag tag--new">{t.day.newTag}</span>
-      <span className="tag tag--off">{v.notLinked}</span>
+      {acts ? (
+        <>
+          <span className="tag tag--likely">{v.match.likely}</span>
+          <span className="tag tag--off">{v.match.possible(n(2), false)}</span>
+          <span className="tag tag--off">{v.match.none}</span>
+          <span>{v.key.notLinked}</span>
+        </>
+      ) : (
+        <span className="tag tag--off">{v.notLinked}</span>
+      )}
+      <span className="tag tag--off">{t.row.nameCheck}</span>
       <span className="tag">
         <Icon name="info" />
         {v.possibleSurgery}
@@ -326,8 +340,48 @@ function VisitsPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactElement {
   const notice = s.portal?.notice ?? null
   const landed =
     problem === null && (notice === 'booked' || notice === 'checked_in' || notice === 'linked')
+  // (cr-11-T146, BA-143) A changed link names the record; both answers may name the earlier one.
+  const about = vm.about ?? null
+  const of =
+    vm.rows
+      .map((r) => (r.kind === 'booking' && isPortalBooking(r.booking) ? r.booking : null))
+      .find((b) => b?.id === about) ?? null
+  const relinked = notice === 'visit_relinked' ? (of?.patient ?? null) : null
+  // (cr-11-T133, BA-158) A moved visit: whose, to when and with whom, and that someone must phone.
+  const moved = notice === 'visit_moved' ? of : null
+  const check = vm.checkEmail ?? null
   return (
-    <StaffFrame chrome={vm.chrome} tab="day">
+    <StaffFrame chrome={vm.chrome} tab="day" ownNotice={relinked !== null || moved !== null}>
+      {relinked === null ? null : (
+        <Notice line kind="success" role="status" id="done" target>
+          <RecordIn text={v.wrong.changed} person={relinked} />
+        </Notice>
+      )}
+      {moved === null ? null : (
+        <Notice line kind="success" role="status" id="done" target>
+          <Filled
+            text={v.time.done}
+            parts={{
+              name: nameOf(moved),
+              date: s.dayOf(tehranDate(moved.startsAt)),
+              time: s.time(moved.startsAt),
+              doctor: moved.doctor.name,
+            }}
+          />
+        </Notice>
+      )}
+      {check === null ? null : (
+        <Notice kind="warning" role="status">
+          <p>
+            <RecordIn text={v.wrong.sameEmail} person={check} />
+          </p>
+          <p>
+            <a href={portalPaths.staff.section(s.lang, check.id, 'details')}>
+              {v.wrong.checkEmail}
+            </a>
+          </p>
+        </Notice>
+      )}
       {problem === null ? null : (
         <Notice kind="error" role="alert" focus>
           <p>{v.problems[problem]}</p>

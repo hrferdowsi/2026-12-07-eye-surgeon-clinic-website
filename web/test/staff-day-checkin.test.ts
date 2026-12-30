@@ -262,7 +262,7 @@ describe('cr-11-T39, T72 (R100, BA-108, BA-117, DS-115): one booking, one item, 
     const html = page('en', 'portal-staff-visits')
     expect(html).toContain('aria-label="More for سارا نادری"')
     const key = text(/<p class="tagkey noprint">[\s\S]*?<\/p>/.exec(html)?.[0] ?? '')
-    for (const w of [...Object.values(staffEn.visit.status), staffEn.visit.notLinked])
+    for (const w of [...Object.values(staffEn.visit.status), staffEn.visit.key.notLinked])
       expect(key).toContain(w)
   })
   it('60 bookings with both drawings stay within 28 kB of HTML with its CSS (Brotli)', () => {
@@ -320,7 +320,7 @@ describe('cr-8-T19, DS-68: which record is this booking?', () => {
       expect(form).toMatch(/<input class="input" id="ci-q"[^>]*name="q" value="سارا نادری"/)
       expect(form).toMatch(/data-combo="[^"]*\/staff\/suggest\/patients\/" data-place="check_in"/)
       expect(form).toMatch(/data-picked="" hidden=""/)
-      expect(form).toMatch(/<input type="hidden" disabled="" name="patient"\/>/)
+      expect(form).toMatch(/<input type="hidden" disabled="" name="patient"[^>]*\/>/)
       // Enter without script runs the search: its button is the form's first submit button.
       expect(/<button[^>]*type="submit"[^>]*>/.exec(form)?.[0]).toContain('data-find=""')
       expect(form).toMatch(
