@@ -86,6 +86,8 @@ export interface PatientDict {
     send: string
     waiting: string
     declined: (reason: string) => string
+    /** (openapi 1.27.10) Another record was opened meanwhile: nothing was sent. */
+    otherRecord: string
   }
   numberStays: string
   name: string
@@ -265,6 +267,8 @@ const fa: PatientDict = {
     send: 'فرستادن درخواست پاک کردن', // for marketing (cr-11-T55)
     waiting: 'درخواست پاک کردن اطلاعات فرستاده شده و منتظر مطب است.', // for marketing (cr-11-T55)
     declined: (reason) => `مطب اطلاعات را پاک نکرد: ${reason}`, // for marketing (cr-11-T55)
+    otherRecord:
+      'در این فاصله پروندهٔ دیگری باز شده است و درخواستی فرستاده نشد. نام بالای صفحه را ببینید؛ اگر درخواست برای همین پرونده است، دوباره بفرستید.', // for marketing (1.27.10)
   },
   numberStays: 'شمارهٔ پرونده تغییر نمی‌کند.',
   name: 'نام و نام خانوادگی',
@@ -483,6 +487,8 @@ const en: PatientDict = {
     send: 'Send the request to delete', // for marketing (cr-11-T55)
     waiting: 'Your request to delete the information was sent and is waiting for the office.', // for marketing (cr-11-T55)
     declined: (reason) => `The office did not delete the information: ${reason}`, // for marketing (cr-11-T55)
+    otherRecord:
+      'Another record was opened in the meantime, and no request was sent. Check the name above; if the request is for this record, send it again.', // for marketing (1.27.10)
   },
   numberStays: 'The patient number does not change.', // W9
   name: 'Name',

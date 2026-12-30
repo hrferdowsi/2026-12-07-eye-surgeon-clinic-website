@@ -18,6 +18,9 @@ const STATES = [
   'book-time-optometrist',
   'book-off',
   'book-off-sent',
+  'visits-off',
+  'book-done-must-change',
+  'details-erase-other',
   'home-off',
   'change',
   'change-phone-refused',
@@ -95,7 +98,7 @@ for (const script of [true, false])
 
 test('BA-159, openapi 1.27.9: what was not sent takes focus on load', async ({ page }) => {
   for (const lang of LANGS)
-    for (const id of ['book-off-sent', 'record-other', 'change-other']) {
+    for (const id of ['book-off-sent', 'record-other', 'change-other', 'details-erase-other']) {
       await page.goto(at(lang, id))
       await expect.poll(() => focused(page), id).toContain('notice')
     }
@@ -105,6 +108,12 @@ test('BA-148: with booking off, the office number is a link of the home card, an
   page,
 }) => {
   for (const lang of LANGS) {
+    // (openapi 1.27.10) and of the visits page
+    await page.goto(at(lang, 'visits-off'))
+    await expect(
+      page.locator('section[aria-labelledby="v-up"] .notice a[href^="tel:"]'),
+    ).toBeVisible()
+    await expect(page.locator('main a[href$="/portal/book/"]')).toHaveCount(0)
     await page.goto(at(lang, 'home-off'))
     await expect(page.locator('.card--still a[href^="tel:"]')).toBeVisible()
     await expect(
