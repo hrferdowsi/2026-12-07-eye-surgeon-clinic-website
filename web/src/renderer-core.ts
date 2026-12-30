@@ -283,12 +283,12 @@ export function createRendererFrom({
     lang: CoreLang,
     title: string,
     body: (ctx: PortalCtx) => ReactElement,
-    opts: { session: boolean; account: boolean; fields?: boolean },
+    opts: { session: boolean; account: boolean; fields?: boolean; css?: string | undefined },
   ): string =>
     renderDocument({
       lang,
       title: `${title} | ${config.doctor.name[lang]}`,
-      css: data.css.portal ?? data.css.staff,
+      css: opts.css ?? data.css.portal ?? data.css.staff,
       font: asset(fontFor(lang).name),
       noindex: true,
       bodyClass: 'staff portal',
@@ -401,14 +401,14 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.change),
           (ctx) => createElement(PortalChangePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, fields: true },
         ),
       addPerson: (vm) =>
         portalPage(
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.addPerson),
           (ctx) => createElement(PortalAddPersonPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, fields: true },
         ),
       // (cr-8-T28) booking from the patient page and its confirmation
       book: (vm) =>
@@ -416,7 +416,7 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.book),
           (ctx) => createElement(PortalBookPage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, css: data.css.book },
         ),
       bookDone: (vm) =>
         portalPage(

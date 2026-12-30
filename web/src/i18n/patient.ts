@@ -43,6 +43,8 @@ export interface PatientDict {
   /** (R95, BA-86) before the operation's date and place on the next-step card. */
   surgery: string
   bookCheckup: string
+  /** (cr-11-T56, MK-88) In place of that button while online booking is off; the number follows. */
+  callCheckup: string
   record: string
   recordLink: string
   /** (DS-82, bug cr-8-sit7-functional-5) before the latest shared entry's heading. */
@@ -81,6 +83,10 @@ export interface PatientDict {
   notSet: string
   sees: string
   changeHint: string
+  /** (cr-11-T56, R104) Under the email of the patient's own record. */
+  emailSignsIn: string
+  /** An emergency contact stored in one piece, over its two fields. */
+  emStored: (name: string) => string
   send: string
   cancelForm: string
   changeProblems: Record<'nothing_changed' | 'already_waiting' | 'other_record', string>
@@ -103,7 +109,15 @@ export interface PatientDict {
     whoHint: string
     addOther: string
     reason: string
-    reasonRoutine: string
+    /** (cr-11-T56, R20d) The account has one person: the questions name them. */
+    whom: string
+    whomFor: (name: string) => string
+    reasonFor: (name: string) => string
+    /** The closed optional group: its line, and the line under it (BA-138). */
+    group: readonly [string, string]
+    /** (MK-88) Booking is off and a visit is booked: the sentence and its link. */
+    stillBooked: string
+    visitsLink: string
     reasonPostOp: string
     reasonOther: string
     op: string
@@ -129,8 +143,6 @@ export interface PatientDict {
       taken: string
       phone_limit: (name: string) => string
       no_times: string
-      /** (cr-11-T1) Optional until the task that shows it brings the words. */
-      switched_off?: string
       token_reused: string
       failed: string
     }
@@ -145,6 +157,8 @@ export interface PatientDict {
   rec: {
     heading: (name: string) => string
     talk: string
+    /** (openapi 1.27.9) A reply written while another record was opened. */
+    otherRecord: string
     office: string
     you: string
     waiting: string
@@ -198,6 +212,7 @@ const fa: PatientDict = {
   checkup: (date) => `دکتر فردوسی خواسته است حدود ${date} برای معاینهٔ پس از عمل مراجعه کنید.`,
   surgery: 'عمل شما:',
   bookCheckup: 'گرفتن نوبت این معاینه',
+  callCheckup: 'برای گرفتن نوبت این معاینه با مطب تماس بگیرید:',
   record: 'پیام‌ها و پروندهٔ پزشکی',
   recordLink: 'دیدن همه و نوشتن پیام به مطب',
   latest: 'تازه‌ترین:',
@@ -236,6 +251,8 @@ const fa: PatientDict = {
   notSet: 'ثبت نشده',
   sees: 'چه کسی این را می‌بیند: کارکنان مطب.',
   changeHint: 'فقط آنچه را عوض شده است تغییر دهید. تا مطب تأیید نکند، مشخصات قبلی می‌ماند.',
+  emailSignsIn: 'با تغییر ایمیل، ایمیل ورود به حساب هم تغییر می‌کند.',
+  emStored: (name) => `نامی که ثبت شده است: ${name}`, // for marketing (cr-11-T56)
   send: 'فرستادن درخواست',
   cancelForm: 'انصراف',
   changeProblems: {
@@ -265,7 +282,15 @@ const fa: PatientDict = {
       'برای هر نفر یک نوبت جدا ثبت می‌شود. اگر دو نفر را انتخاب کنید، دو زمان پشت سر هم پیشنهاد می‌شود.',
     addOther: 'افزودن یک نفر دیگر',
     reason: 'علت مراجعه',
-    reasonRoutine: 'عینک، لنز تماسی یا معاینهٔ معمول چشم',
+    whom: 'این نوبت با چه کسی باشد؟', // for marketing (cr-11-T56)
+    whomFor: (name) => `می‌خواهید چه کسی ${name} را ببیند؟`,
+    reasonFor: (name) => `علت مراجعهٔ ${name}`,
+    group: [
+      'یک پرسش اختیاری: احتمال نیاز به عمل', // for marketing (cr-11-T56)
+      'می‌توانید این بخش را باز نکنید و نوبت بگیرید.',
+    ],
+    stillBooked: 'نوبت‌هایی را که گرفته‌اید همچنان می‌توانید ببینید یا لغو کنید.',
+    visitsLink: 'نوبت‌ها',
     reasonPostOp: 'معاینهٔ پس از عمل با دکتر فردوسی',
     reasonOther: 'مورد دیگر یا مطمئن نیستم',
     op: 'پزشکی گفته است که شاید به عمل نیاز باشد؟',
@@ -306,6 +331,8 @@ const fa: PatientDict = {
   rec: {
     heading: (name) => `پیام‌ها و پروندهٔ پزشکی ${name}`,
     talk: 'پیام‌ها',
+    otherRecord:
+      'در این فاصله پروندهٔ دیگری باز شده است و پیام شما فرستاده نشد. نام بالای صفحه را ببینید؛ اگر پیام برای همین پرونده است، دوباره بفرستید.', // for marketing (cr-11-T56)
     office: 'مطب',
     you: 'شما',
     waiting: 'پرسش: منتظر پاسخ شما',
@@ -324,8 +351,9 @@ const fa: PatientDict = {
     readOnly: 'این نوشته‌ها را فقط می‌توانید بخوانید. اگر چیزی نادرست است، در پیام به مطب بنویسید.',
   },
   errors: {
-    first: { required: 'نام را بنویسید.', too_long: 'نام بیش از ۶۰ حرف است.' },
-    last: { required: 'نام خانوادگی را بنویسید.', too_long: 'نام خانوادگی بیش از ۶۰ حرف است.' },
+    // (cr-11-T56) What is not here has the words of the staff's record form.
+    first: { required: 'نام را بنویسید.' },
+    last: { required: 'نام خانوادگی را بنویسید.' },
     tel: { invalid: 'شمارهٔ موبایل را کامل بنویسید؛ مثل ۰۹۱۲۰۰۰۱۲۳۴.' },
     email: { invalid: 'نشانی ایمیل را کامل بنویسید.' },
     nid: {
@@ -392,6 +420,7 @@ const en: PatientDict = {
     `Dr Ferdousi has asked you to come for a check-up after your operation around ${date}.`,
   surgery: 'Your operation:',
   bookCheckup: 'Book this check-up',
+  callCheckup: 'To book this check-up, call the office:',
   record: 'Messages and medical record',
   recordLink: 'See everything and write to the office',
   latest: 'Latest:',
@@ -431,6 +460,8 @@ const en: PatientDict = {
   sees: 'Who sees this: the office staff.',
   changeHint:
     'Change only what is different. Your details stay as they are until the office approves.', // W9
+  emailSignsIn: 'If you change this email, the email you sign in with changes too.',
+  emStored: (name) => `The name we have: ${name}`, // for marketing (cr-11-T56)
   send: 'Send the request', // W9
   cancelForm: 'Cancel',
   changeProblems: {
@@ -461,7 +492,15 @@ const en: PatientDict = {
       'Each person gets a visit of their own. If you choose two people, two times in a row are offered.',
     addOther: 'Add another person',
     reason: 'Reason for the visit',
-    reasonRoutine: 'Glasses, contact lenses or a routine eye check',
+    whom: 'Who should this visit be with?', // for marketing (cr-11-T56)
+    whomFor: (name) => `Who would you like ${name} to see?`, // for marketing (cr-11-T56)
+    reasonFor: (name) => `Reason for the visit of ${name}`, // for marketing (cr-11-T56)
+    group: [
+      'One optional question: a possible operation', // for marketing (cr-11-T56)
+      'You can leave this closed and still book.',
+    ],
+    stillBooked: 'You can still see or cancel the visits you have booked.',
+    visitsLink: 'Visits',
     reasonPostOp: 'Check-up after an operation with Dr Ferdousi',
     reasonOther: 'Something else, or not sure',
     op: 'Has a doctor told you that you may need an operation?',
@@ -503,6 +542,8 @@ const en: PatientDict = {
   rec: {
     heading: (name) => `Messages and medical record: ${name}`,
     talk: 'Messages',
+    otherRecord:
+      'Another record was opened in the meantime, and your message was not sent. Check the name above; if the message is for this record, send it again.', // for marketing (cr-11-T56)
     office: 'The office',
     you: 'You',
     waiting: 'Question: waiting for your answer',
@@ -522,8 +563,9 @@ const en: PatientDict = {
       'You can only read these notes. If something is wrong, write to the office in a message.',
   },
   errors: {
-    first: { required: 'Enter the first name.', too_long: 'The first name is over 60 letters.' },
-    last: { required: 'Enter the last name.', too_long: 'The last name is over 60 letters.' },
+    // (cr-11-T56) What is not here has the words of the staff's record form.
+    first: { required: 'Enter the first name.' },
+    last: { required: 'Enter the last name.' },
     tel: { invalid: 'Enter the full mobile number, for example 0912 000 1234.' },
     email: { invalid: 'Enter the full email address.' },
     nid: {
