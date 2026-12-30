@@ -4,13 +4,13 @@
 // tried by the roles that may use it, and the rows are compared before and after. Each write
 // statement is then run on its own, as in a race past the route's check. Test data only.
 import type {
-  RecordSection,
   StaffAdminRequestsVM,
   StaffDayVM,
   StaffFindVM,
   StaffMessagesVM,
   AdminSealedRecordVM,
 } from '@clinic/shared/core'
+import { instantAt } from '@clinic/backend/pure'
 import { describe, expect, it } from 'vitest'
 import { moveTimeStatement } from '../src/db/bookings.js'
 import { bookingById, cancelByStaffBatch, confirmBooking, editBooking } from '../src/db/index.js'
@@ -210,7 +210,7 @@ describe('Q11: what starts from a message, a note or a version of a deleted reco
       for (const [path, body] of posts) {
         const res = await who.post(path, body)
         // Sharing is not the assistant's action at all: 403 before anything is looked up.
-        const never = who === s.assistant && /share/.test(path)
+        const never = who === s.assistant && path.includes('share/')
         expect(res.statusCode, `${name} ${path}`).toBe(never ? 403 : 404)
       }
     }
@@ -262,7 +262,7 @@ describe('Q11: the visits of a deleted record (bug cr-11-sit3-pen-03)', () => {
         expect(b).toMatchObject({ canMove: false, marks: [], match: null })
       }
       expect(bare[0]).toMatchObject({
-        startsAt: expect.any(String),
+        startsAt: instantAt(Math.floor(Date.parse(`${DATE}T16:00:00+03:30`) / 1000)),
         payment: { state: 'paid', amount: 500_000 },
         fee: { kind: 'free', why: '' },
       })
@@ -300,7 +300,7 @@ describe('Q11: the visits of a deleted record (bug cr-11-sit3-pen-03)', () => {
         for (const [op, body] of posts) {
           const res = await who.post(`${at}/${op}/`, body)
           // 403: the role never had this action.
-          expect([403, 404], `${op}`).toContain(res.statusCode)
+          expect([403, 404], op).toContain(res.statusCode)
         }
       }
     }
