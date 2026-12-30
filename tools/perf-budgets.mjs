@@ -29,6 +29,14 @@ export const TYPES = {
     fonts: { fa: 26_000, en: 34_000 },
     everything: 100_000,
   },
+  // Standards 13h, from 2026-12-30: as a portal page, with a scripts limit of its own. Staff only,
+  // on the office's connection, and all four scripts are used.
+  phoneBooking: {
+    html: 28_000,
+    scripts: 11_000,
+    fonts: { fa: 26_000, en: 34_000 },
+    everything: 100_000,
+  },
 }
 
 /** What the booking page must hold while it is measured, or its figure means nothing. A later
@@ -45,8 +53,18 @@ export const PHONE_BOOKING_HOLDS = [
   { what: 'the forms script', selector: 'script[src*="forms"]', atLeast: 1 },
   { what: 'the phone and name script', selector: 'script[src*="fields"]', atLeast: 1 },
 ]
-/** A free time of the test week: the Wednesday after perf-types' fixed clock. */
+/** A free time of the test week (the Wednesday after perf-types' fixed clock), and the same form
+ *  without a fixed time, on that day's month, for doctor 1 (portal-staff-booking-month). */
 const PHONE_BOOKING_PATH = '/staff/bookings/new/2026-12-16/1900/'
+const PHONE_MONTH_PATH = '/staff/bookings/new/month/2026-12-16/1/'
+export const PHONE_MONTH_HOLDS = [
+  ...PHONE_BOOKING_HOLDS,
+  {
+    what: 'the free times of the month',
+    selector: 'input[type="radio"][name="slot"]',
+    atLeast: 10,
+  },
+]
 
 export function limitsFor(type, lang) {
   const t = TYPES[type]
@@ -300,10 +318,11 @@ export function pageList(publicDir) {
     ])
       add('portal', name, lang, path, { who: 'staff' })
     add('portal', 'staff closures', lang, '/staff/closures/', { who: 'admin' })
-    add('portal', 'staff phone booking', lang, PHONE_BOOKING_PATH, {
-      who: 'admin',
-      holds: PHONE_BOOKING_HOLDS,
-    })
+    for (const [name, path, holds] of [
+      ['staff phone booking', PHONE_BOOKING_PATH, PHONE_BOOKING_HOLDS],
+      ['staff phone booking month', PHONE_MONTH_PATH, PHONE_MONTH_HOLDS],
+    ])
+      add('phoneBooking', name, lang, path, { who: 'admin', holds })
   }
   return pages
 }

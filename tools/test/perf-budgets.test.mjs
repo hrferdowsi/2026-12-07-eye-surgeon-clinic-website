@@ -57,7 +57,15 @@ test('the table of standards 13h: fonts as the home of the language; portal fa a
   assert.equal(limitsFor('portal', 'en').fonts, 34_000)
   assert.equal(limitsFor('abroad', 'tg').scripts, 9000)
   assert.throws(() => limitsFor('other', 'fa'))
-  assert.equal(Object.keys(TYPES).length, 8)
+  assert.equal(Object.keys(TYPES).length, 9)
+})
+
+test('standards 13h: the phone booking has a scripts limit of its own, the portal keeps 9 000', () => {
+  const form = row({ type: 'phoneBooking', lang: 'en', fonts: 34_000, html: 28_000 })
+  assert.deepEqual(failuresOf({ ...form, scripts: 11_000, everything: 100_000 }), [])
+  assert.deepEqual(failuresOf({ ...form, scripts: 11_001 }), ['scripts 11.0 kB over 11.0'])
+  assert.equal(failuresOf({ ...form, type: 'portal', scripts: 9001 }).length, 1)
+  assert.deepEqual({ ...limitsFor('phoneBooking', 'fa'), scripts: 9000 }, limitsFor('portal', 'fa'))
 })
 
 test('photographs are outside the total of a content page only', () => {
@@ -116,13 +124,17 @@ test('the largest page of each content kind, and every type and language in the 
       new Set(Object.keys(TYPES)),
     )
     assert.equal(new Set(list.map((p) => p.key)).size, list.length, 'keys are unique')
-    // (cr-11-T149) The phone booking form, judged as a portal page: 9 000 bytes of scripts.
-    for (const lang of ['fa', 'en']) {
-      const form = list.find((p) => p.key === `staff phone booking ${lang}`)
-      assert.equal(form?.type, 'portal')
-      assert.match(form.path, /\/staff\/bookings\/new\/2026-12-16\/1900\/$/)
-      assert.equal(limitsFor(form.type, lang).scripts, 9000)
-    }
+    // (cr-11-T149) The phone booking form, both forms of it, and no other page, has 11 000 bytes
+    // of scripts (standards 13h).
+    assert.deepEqual(
+      list.filter((p) => p.type === 'phoneBooking').map((p) => [p.key, p.path]),
+      [
+        ['staff phone booking fa', '/staff/bookings/new/2026-12-16/1900/'],
+        ['staff phone booking month fa', '/staff/bookings/new/month/2026-12-16/1/'],
+        ['staff phone booking en', '/en/staff/bookings/new/2026-12-16/1900/'],
+        ['staff phone booking month en', '/en/staff/bookings/new/month/2026-12-16/1/'],
+      ],
+    )
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
