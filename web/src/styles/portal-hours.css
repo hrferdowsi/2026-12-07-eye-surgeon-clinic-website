@@ -4,9 +4,6 @@
 .hoursform {
   max-width: 36rem;
 }
-.hours-note {
-  margin-block-start: 16px;
-}
 .hdays {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -58,10 +55,4 @@
   .hday:has(.error) .choice {
     margin-block-start: calc(var(--t-small) * 1.7 + 4px);
   }
-}
-/* the doctors' table: days with different hours, a line each */
-.hlist {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }

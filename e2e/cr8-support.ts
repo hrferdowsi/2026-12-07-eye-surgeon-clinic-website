@@ -190,6 +190,8 @@ export async function newStaffOtp(role: StaffRole, extra: Record<string, string>
     name_fa: name,
     name_en: name,
     email,
+    // The seed holds a calendar without an account, so a doctor's login answers R56's question.
+    ...(role === 'doctor' ? { doctor: 'new' } : {}),
     ...extra,
   })
   expect(answer.status(), 'the new staff login page').toBe(200)

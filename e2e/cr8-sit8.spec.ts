@@ -224,7 +224,7 @@ test('BA-64, BA-83, DS-84: a typed patient number is a hint and links nothing; "
   await expect(shown).toContainText('Possible operation')
   await expect(shown).toContainText('Dr Test')
   await expect(shown).toContainText(existing.number)
-  await expect(shown).toContainText('No record yet')
+  await expect(shown).toContainText('1 possible record')
 })
 
 // ---------------------------------------------------------------- requests (cr-8-T33)

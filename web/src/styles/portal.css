@@ -565,7 +565,7 @@ header:not(.staff-top) ~ .tabs .icon {
   background: var(--cream-2);
   max-width: 44rem;
 }
-/* the one-time password, shown once (R51), and the printed sign-in slip */
+/* the one-time password, shown once (R51); its printed slip is in print.css */
 .otp {
   display: grid;
   gap: 16px;
@@ -619,9 +619,6 @@ html[lang='fa'] .otp dd .code {
   font-family:
     'Vazirmatn', 'Vazirmatn fallback 1', 'Vazirmatn fallback 2', 'Vazirmatn fallback 3', system-ui,
     sans-serif;
-}
-.slip-only {
-  display: none;
 }
 /* tables: users, requests, figures, history. Wide ones scroll inside their own focusable region. */
 .tblwrap {
@@ -789,9 +786,6 @@ html[lang='fa'] .otp dd .code {
   .noprint,
   .skip {
     display: none !important;
-  }
-  .slip-only {
-    display: block;
   }
   .otp {
     border-color: #000;
@@ -1048,29 +1042,6 @@ html[lang='en'] .signin bdi {
 .narrow-form {
   max-width: none;
 }
-.slip {
-  display: none;
-}
-.slip__lang {
-  display: grid;
-  gap: 4px;
-  padding-block: 12px;
-  line-height: 1.6;
-}
-.slip__lang + .slip__lang {
-  border-block-start: 1px solid #000;
-}
-.slip bdi {
-  font:
-    700 1.25rem/1.4 ui-monospace,
-    'SF Mono',
-    'Cascadia Mono',
-    Menlo,
-    Consolas,
-    monospace;
-  /* the shorthand above sets it back to normal (cr-11-T7) */
-  font-variant-numeric: tabular-nums;
-}
 @media print {
   .staff-top,
   .ptop,
@@ -1078,12 +1049,6 @@ html[lang='en'] .signin bdi {
   .noprint,
   .portal-main > .notice {
     display: none !important;
-  }
-  .slip.slip-only {
-    display: grid;
-    border: 2px solid #000;
-    border-radius: 12px;
-    padding: 8px 16px;
   }
 }
 .portal-main .notice bdi {

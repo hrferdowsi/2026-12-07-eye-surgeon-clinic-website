@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { fontFaces } from './fonts.js'
 import { pruneStylesheet } from './prune.js'
 
-export type StyleKind = 'public' | 'staff' | 'portal' | 'switches'
+export type StyleKind = 'public' | 'staff' | 'portal' | 'switches' | 'hours'
 
 const PORTAL: readonly string[] = [
   'base.css',
@@ -12,7 +12,6 @@ const PORTAL: readonly string[] = [
   'staff.css',
   'portal.css',
   'portal-messages.css',
-  'portal-hours.css',
   'portal-days.css',
   'reminder.css',
   'staff-motion.css',
@@ -24,9 +23,10 @@ const PARTS: Record<StyleKind, readonly string[]> = {
   staff: ['base.css', 'parts.css', 'staff.css', 'staff-motion.css'],
   // (cr-8) The staff parts and the design's (cr-8) block: one system (design-spec "Change request cr-8").
   portal: PORTAL,
-  // (cr-11-T128) The list of online services and its question alone: the other portal pages are at
-  // their budget (standards 13h) and never have these rules.
+  // (cr-11-T128, T145) The list of online services with its question, and the weekly hours' form: the
+  // other portal pages are at their budget (standards 13h) and never have these rules.
   switches: [...PORTAL, 'switches.css'],
+  hours: [...PORTAL, 'portal-hours.css'],
 }
 
 const dir = new URL('../../src/styles/', import.meta.url)

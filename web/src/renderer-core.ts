@@ -102,6 +102,7 @@ import { CR11_PLACES, PlaceholderPage, type Cr11Page } from './pages/portal/plac
 import { Suggestions } from './components/combo.js'
 import { PortalErrorPage, portalErrorHeading } from './pages/portal/error.js'
 import { StaffNewPatientPage, StaffSimilarPage } from './pages/staff/new-patient.js'
+import { StaffLinkLoginPage } from './pages/staff/link-login.js'
 import { StaffLinkPage } from './pages/staff/link.js'
 import { StaffDoctorsPage } from './pages/staff/doctors.js'
 import { StaffHoursPage } from './pages/staff/hours.js'
@@ -433,7 +434,13 @@ export function createRendererFrom({
           () => createElement(StaffHomePage, { vm }),
         ),
       suggest: (vm) => renderToStaticMarkup(createElement(Suggestions, { vm })),
-      linkLogin: later('linkLogin'),
+      linkLogin: (vm) =>
+        staffDoc(
+          vm.chrome,
+          (d) => d.rec.linkLogin.heading,
+          () => createElement(StaffLinkLoginPage, { vm }),
+          ['combo'],
+        ),
       // (cr-11-T91) a new message to a colleague
       newMessage: (vm) =>
         staffDoc(
@@ -464,6 +471,7 @@ export function createRendererFrom({
           vm.chrome,
           (d) => d.visit.linkHeading,
           (ctx) => createElement(StaffLinkPage, { ctx, vm }),
+          ['combo'],
         ),
       newPatient: (vm) =>
         staffDoc(
@@ -571,6 +579,7 @@ export function createRendererFrom({
           vm.chrome,
           () => homeDict(vm.chrome.lang).acting.title,
           () => createElement(AdminActPage, { vm }),
+          ['combo'],
         ),
       // (cr-8-T40 part 2) merge (BA-55), history (R88), figures (DS-81)
       merge: (vm) =>
@@ -712,6 +721,8 @@ export function createRendererFrom({
             return vm.own ? h.own : h.of(vm.doctor.name)
           },
           () => createElement(StaffHoursPage, { vm }),
+          [],
+          data.css.hours,
         ),
       signIn: (vm) =>
         staffPage(

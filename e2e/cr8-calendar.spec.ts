@@ -264,6 +264,7 @@ for (const view of VIEWS) {
         await expect(row.getByRole('link', { name: b.name }), key).toHaveCount(0)
         // A cancelled row carries no such mark in the mockup.
         if (key !== 'cancelledYesterday') {
+          // A doctor is told no likely record (R70a).
           await expect(row, key).toContainText('No record yet')
         }
       } else {
@@ -322,7 +323,8 @@ for (const view of VIEWS) {
 
     await deskOnScreen(page)
     await page.goto(`/en/staff/day/${b.date}/`)
-    await expect(rowOf(page, b.name)).toContainText('No record yet')
+    // One record by the name, one by the phone (R70a).
+    await expect(rowOf(page, b.name)).toContainText('2 possible records')
     await expect(rowOf(page, b.name).getByRole('button', { name: 'Seen' })).toHaveCount(0)
     await checkIn(page, b.name)
 
@@ -365,7 +367,7 @@ async function createFromCheckIn(page: Page, b: Booking) {
   await page.goto(`/en/staff/day/${b.date}/`)
   await checkIn(page, b.name)
   await expect(page.getByRole('region', { name: 'Similar records' })).toBeVisible()
-  await page.getByRole('link', { name: 'Create a new record' }).click()
+  await page.getByRole('button', { name: 'Create a new record' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Create a new record')
 }
 
@@ -604,7 +606,7 @@ test('BA-64, BA-81: a patient number typed on a booking without an account shows
       await expect(row, view.name).toContainText(
         new RegExp(`Patient number the patient typed\\s*${patient_no} \\(not checked\\)`),
       )
-      await expect(row, view.name).toContainText('No record yet')
+      await expect(row, view.name).toContainText('1 possible record')
       await expect(row, view.name).toContainText('Possible operation')
       await expect(row.getByRole('link', { name })).toHaveCount(0)
     }

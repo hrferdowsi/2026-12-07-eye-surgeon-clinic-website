@@ -61,9 +61,22 @@ const HOMES = {
     'Office figures',
     'Access and change history',
     'Act as a user',
+    'Online services',
   ],
-  assistant: [...COMMON, 'Requests', 'Check-ups after an operation', 'Office hours'],
-  doctor: [...COMMON, 'My requests', 'Check-ups after an operation'],
+  assistant: [
+    ...COMMON,
+    'Requests',
+    'Check-ups after an operation',
+    'Office hours',
+    'Online services',
+  ],
+  doctor: [
+    ...COMMON,
+    'My requests',
+    'Check-ups after an operation',
+    'My working days',
+    'Online services',
+  ],
 }
 const ALL_STAFF_CARDS = [...new Set(Object.values(HOMES).flat())]
 

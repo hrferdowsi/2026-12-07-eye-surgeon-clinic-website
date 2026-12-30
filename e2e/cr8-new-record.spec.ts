@@ -72,7 +72,7 @@ for (const view of VIEWS) {
 
     await page.emulateMedia({ media: 'print' })
     const printed = latinDigits(await page.locator('body').innerText())
-    for (const words of ['Sign in at:', 'One-time password:', 'Office phone:', 'رمز']) {
+    for (const words of ['Sign in at', 'One-time password', 'Call the office:', 'رمز']) {
       expect(printed).toContain(words)
     }
     expect(printed).not.toContain(last)

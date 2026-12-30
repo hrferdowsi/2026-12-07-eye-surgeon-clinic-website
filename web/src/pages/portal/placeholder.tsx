@@ -18,10 +18,6 @@ export const CR11_PLACES = {
     heading: { fa: 'جدا کردن نوبت از پرونده', en: 'Unlink the visit from the record' },
   },
   move: { section: 'staffVisits', heading: { fa: 'تغییر زمان نوبت', en: 'Change the visit time' } },
-  linkLogin: {
-    section: 'patients',
-    heading: { fa: 'وصل کردن پرونده به حساب', en: 'Link the record to an account' },
-  },
   erase: { section: 'admin', heading: { fa: 'پاک کردن اطلاعات', en: 'Delete the information' } },
   sealed: { section: 'admin', heading: { fa: 'پرونده‌های بسته', en: 'Sealed records' } },
   sealedRecord: { section: 'admin', heading: { fa: 'پروندهٔ بسته', en: 'Sealed record' } },

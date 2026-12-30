@@ -254,8 +254,10 @@ for (const view of VIEWS) {
     const summary = page.getByRole('alert')
     await expect(summary).toBeFocused()
     for (const line of [
-      'Enter the name in Persian.',
-      'Enter the name in English.',
+      'Enter the first name in Persian.',
+      'Enter the last name in Persian.',
+      'Enter the first name in English.',
+      'Enter the last name in English.',
       'Choose the role.',
       'Enter the email.',
     ]) {
@@ -263,18 +265,20 @@ for (const view of VIEWS) {
     }
     expect(await sideways(page)).toBe(0)
 
-    const name = `Sample ${word()}`
-    await page.getByLabel('Name in Persian').fill(name)
-    await page.getByLabel('Name in English').fill(name)
+    const last = word()
+    await page.getByLabel('First name in Persian').fill('نمونه')
+    await page.getByLabel('Last name in Persian').fill('آزمایشی')
+    await page.getByLabel('First name in English').fill('Sample')
+    await page.getByLabel('Last name in English').fill(last)
     await page.getByRole('radio', { name: 'Assistant' }).check()
     await page.getByLabel('Email').fill(SEEDED.assistant)
     answer = answered()
     await create.click()
     expect((await answer).status()).toBe(409)
     await expect(page.getByRole('alert')).toContainText('This email belongs to another account.')
-    await expect(page.getByLabel('Name in English')).toHaveValue(name)
+    await expect(page.getByLabel('Last name in English')).toHaveValue(last)
     await expect(page.getByRole('radio', { name: 'Assistant' })).toBeChecked()
-    expect(sql(`SELECT id FROM login WHERE name_en = ${q(name)}`)).toHaveLength(0)
+    expect(sql(`SELECT id FROM login WHERE name_en LIKE ${q(`%${last}`)}`)).toHaveLength(0)
 
     const email = `${word()}@example.com`
     await page.getByLabel('Email').fill(email)
