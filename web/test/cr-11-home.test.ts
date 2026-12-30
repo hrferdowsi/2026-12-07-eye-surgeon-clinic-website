@@ -88,7 +88,7 @@ describe('R98, BA-106, DS-113: the homes of cards', () => {
       expect(m).toContain(homeDict(lang).visits.none)
     }
   })
-  it('the assistant: one next visit; the doctor: three, a wide card, and no card to a page that is not built', () => {
+  it('the assistant: one next visit; the doctor: three, a wide card, and the two pages of cr-11-T128 and T126', () => {
     for (const lang of LANGS) {
       const w = homeDict(lang)
       const one = main(page(lang, 'assistant-home'))
@@ -96,7 +96,9 @@ describe('R98, BA-106, DS-113: the homes of cards', () => {
       expect(one).toContain(lang === 'fa' ? 'سارا نمونه' : 'Sara Sample')
       expect(one).toContain(w.patients.line)
       const m = main(page(lang, 'doctor-home'))
-      expect(cards(m)).toHaveLength(5)
+      expect(cards(m)).toHaveLength(7)
+      for (const to of [portalPaths.staff.switches, portalPaths.staff.days])
+        expect(m).toContain(`href="${to(lang)}"`)
       expect(m).toMatch(/<li class="card--wide"><a class="card card--act"/)
       // a name not recorded in English is shown in Persian
       expect(m).toContain('مینا نمونه')

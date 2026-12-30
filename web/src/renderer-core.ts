@@ -39,7 +39,9 @@ import { BookingPage } from './pages/booking.js'
 import { CheckPage } from './pages/check.js'
 import { ErrorPage, errorHeading } from './pages/error.js'
 import { FormNotices, RequestDonePage, RequestFormPage } from './pages/request.js'
+import { SwitchConfirmPage, switchQuestion, SwitchesPage } from './pages/staff/switches.js'
 import { TicketPage, ticketTitle } from './pages/ticket.js'
+import { switchesDict } from './i18n/switches.js'
 import { StaffConfirmPage } from './pages/staff/confirm.js'
 import { StaffDayPage } from './pages/staff/day.js'
 import { StaffBookingFormPage, StaffClosuresPage, StaffEditPage } from './pages/staff/forms.js'
@@ -437,8 +439,19 @@ export function createRendererFrom({
           () => createElement(StaffNewMessagePage, { vm }),
           ['combo'],
         ),
-      switches: later('switches'),
-      switchConfirm: later('switchConfirm'),
+      switches: (vm) =>
+        staffDoc(
+          // (1.27.0) The page itself says what the save changed.
+          { ...vm.chrome, notice: null },
+          () => switchesDict(vm.chrome.lang).title,
+          () => createElement(SwitchesPage, { vm }),
+        ),
+      switchConfirm: (vm) =>
+        staffDoc(
+          vm.chrome,
+          () => switchQuestion(staffView(config, vm.chrome.lang, vm.chrome), vm),
+          () => createElement(SwitchConfirmPage, { vm }),
+        ),
       link: (vm) =>
         staffDoc(
           vm.chrome,

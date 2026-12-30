@@ -27,8 +27,6 @@ export const CR11_PLACES = {
     heading: { fa: 'وصل کردن پرونده به حساب', en: 'Link the record to an account' },
   },
   newMessage: { section: 'messages', heading: { fa: 'پیام تازه به همکار', en: 'New message' } },
-  switches: { section: 'admin', heading: { fa: 'خدمات آنلاین', en: 'Online services' } },
-  switchConfirm: { section: 'admin', heading: { fa: 'خدمات آنلاین', en: 'Online services' } },
   erase: { section: 'admin', heading: { fa: 'پاک کردن اطلاعات', en: 'Delete the information' } },
   sealed: { section: 'admin', heading: { fa: 'پرونده‌های بسته', en: 'Sealed records' } },
   sealedRecord: { section: 'admin', heading: { fa: 'پروندهٔ بسته', en: 'Sealed record' } },

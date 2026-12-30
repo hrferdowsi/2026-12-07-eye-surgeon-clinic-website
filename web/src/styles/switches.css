@@ -1,0 +1,317 @@
+/* The list of online services (cr-11-T128; R26b, DS-186 to DS-189; design/mockups/site.css, .svc and
+   .preview): one row for each service and place, its languages as ticks. Under 64rem a card for each
+   row; from 64rem three columns under their headings. Last but one in the portal stylesheet. */
+.tag--is-on {
+  background: var(--leaf-800);
+  border-color: var(--leaf-800);
+  color: var(--on-dark);
+}
+.tag--is-off {
+  border: 2px dashed var(--ink);
+  background: var(--sheet);
+  color: var(--ink);
+}
+.svc-every {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+}
+.svc-every form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  min-width: 0;
+}
+.svc-every p {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+}
+.svc {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.svc__head {
+  display: none;
+}
+.svc__rows {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.svc__row {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--sheet);
+}
+.portal-main .svc__what,
+.staff-main .svc__what {
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+.svc__h {
+  font-size: var(--t-h3);
+}
+.svc__where {
+  margin: 0;
+}
+.svc__state {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  min-width: 0;
+}
+.svc__row .tag {
+  white-space: normal;
+}
+.svc__set {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  min-width: 0;
+}
+.svc__langs {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.svc__langs legend,
+.svc__legend {
+  margin: 0 0 6px;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 700;
+}
+.svc__ticks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.staff .svc__lang {
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 10px;
+}
+.svc__txt {
+  display: grid;
+  min-width: 0;
+  line-height: 1.4;
+}
+.svc__txt b {
+  font-weight: 700;
+}
+.svc__is {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  font-weight: 400;
+}
+.svc__lang input:checked ~ .svc__txt .svc__is--off,
+.svc__lang input:not(:checked) ~ .svc__txt .svc__is--on {
+  display: none;
+}
+.svc__lang:has(input:checked) {
+  font-weight: 400;
+}
+@supports selector(:has(*)) {
+  .svc__lang:not(:has(input:checked)) {
+    border-style: dashed;
+  }
+}
+.svc__read li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r);
+  background: var(--sheet);
+}
+.svc__acts {
+  gap: 8px;
+}
+/* A tick or a button that takes the focus is never under the save bar. */
+.svc :is(input, button, a) {
+  scroll-margin-block-end: 6rem;
+}
+.svc__save {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-inline: calc(-1 * var(--gut));
+  padding: 12px var(--gut);
+  border-block-start: 1px solid var(--rule);
+  background: var(--cream);
+}
+@media (max-width: 39.99rem) {
+  .svc__read li {
+    display: grid;
+    justify-items: start;
+  }
+}
+.svc-doctor {
+  margin: 0;
+  color: var(--ink-2);
+}
+.svc-hist.row {
+  grid-template-columns: minmax(0, 1fr);
+}
+.svc-hist .row__name {
+  font-weight: 600;
+}
+.svc-q {
+  font-size: 1.375rem;
+  line-height: 1.5;
+}
+.svc-change {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+  font-weight: 700;
+  line-height: 1.7;
+}
+.preview {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 14px;
+  background: var(--cream);
+}
+.preview__row,
+.preview__item {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.preview__row + .preview__row {
+  margin-block-start: 8px;
+}
+.preview__label {
+  margin: 0;
+  font-size: var(--t-small);
+  font-weight: 700;
+}
+.preview__means {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--t-small);
+  line-height: 1.7;
+}
+.preview__rest {
+  display: grid;
+  gap: 12px;
+}
+.preview .notice {
+  margin: 0;
+}
+/* The number stays on one line while it fits, and breaks between its groups only when it cannot. */
+.preview .notice bdi {
+  display: inline-block;
+  max-inline-size: 100%;
+  white-space: normal;
+  vertical-align: bottom;
+}
+.svc-remind {
+  margin-block-end: 24px;
+}
+.svc-remind ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  list-style: disc;
+}
+@media (min-width: 40rem) {
+  .svc__ticks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .svc {
+    --svc-cols: minmax(0, 15rem) minmax(0, 13rem) minmax(0, 1fr);
+  }
+  .svc__head {
+    display: grid;
+    grid-template-columns: var(--svc-cols);
+    gap: 24px;
+    padding-inline: 20px;
+    color: var(--ink-2);
+    font-size: var(--t-small);
+    font-weight: 700;
+  }
+  .svc__rows {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--rule);
+    border-radius: 20px;
+    background: var(--sheet);
+  }
+  .svc__row {
+    grid-template-areas:
+      'what where set'
+      'state where set';
+    grid-template-rows: auto 1fr;
+    grid-template-columns: var(--svc-cols);
+    gap: 6px 24px;
+    padding: 16px 20px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+  .svc__row + .svc__row {
+    border-block-start: 1px solid var(--rule);
+  }
+  .svc__what {
+    grid-area: what;
+  }
+  .svc__where {
+    grid-area: where;
+  }
+  .svc__state {
+    display: grid;
+    grid-area: state;
+    justify-items: start;
+    align-self: start;
+  }
+  .svc__set {
+    grid-area: set;
+  }
+  .svc__langs legend,
+  .svc__legend {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .svc__save {
+    position: static;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
