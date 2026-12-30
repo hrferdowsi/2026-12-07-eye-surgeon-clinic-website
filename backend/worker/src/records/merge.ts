@@ -80,10 +80,14 @@ export function mergeStatements(
     s(`UPDATE follow_up SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE admin_request SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     s(`UPDATE admin_request SET other_patient_id = ?1 WHERE other_patient_id = ?2 AND ${LIVE}`),
-    // Links: a login linked to both keeps its link to the kept record; a second self link of a
-    // login is impossible (one self link per login), so the rest move as they are.
+    // Links: a login linked to both keeps its link to the kept record. When the kept record has a
+    // `self` link, the merged record's `self` login moves as `other` (contract 1.27.10): a record
+    // never has two. Then the rest move.
     s(`DELETE FROM login_patient WHERE patient_id = ?2 AND login_id IN
          (SELECT login_id FROM login_patient WHERE patient_id = ?1) AND ${LIVE}`),
+    s(`UPDATE login_patient SET relationship = 'other'
+       WHERE patient_id = ?2 AND relationship = 'self' AND EXISTS (SELECT 1 FROM login_patient
+         WHERE patient_id = ?1 AND relationship = 'self') AND ${LIVE}`),
     s(`UPDATE login_patient SET patient_id = ?1 WHERE patient_id = ?2 AND ${LIVE}`),
     // (change request merge-keeps-number) The moved numbers become aliases, so the kept
     // record's own number stays its own even when the merged record is the older one.

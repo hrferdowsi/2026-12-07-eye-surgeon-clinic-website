@@ -183,6 +183,53 @@ describe('cr-8-T34: merge (R63, BA-55)', () => {
     ).toBe(409)
   })
 
+  it('contract 1.27.10: of two `self` logins the kept record’s stays; the merged one’s is `other`', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep, other, keepNo, otherNo } = await twoRecords(admin)
+    const account = async (signIn: string, record: number) => {
+      const id = await insertAccount(admin.db, signIn, PORTAL_HASH, { role: 'patient' })
+      await link(admin.db, id, record)
+      return id
+    }
+    const kept = await account(keepNo, keep)
+    const moved = await account(otherNo, other)
+    const form = { keep: String(keep), other: String(other), sure: 'yes' }
+    expect((await admin.post('/staff/admin/merge/confirm/', form)).statusCode).toBe(303)
+    expect(
+      await rows(
+        admin.db,
+        'SELECT login_id, patient_id, relationship FROM login_patient ORDER BY login_id',
+      ),
+    ).toEqual([
+      { login_id: kept, patient_id: keep, relationship: 'self' },
+      { login_id: moved, patient_id: keep, relationship: 'other' },
+    ])
+    // The merged record's number still signs its login in, and opens the kept record.
+    const x = await signedIn(admin, otherNo, PORTAL_PASS)
+    await x.get('/portal/')
+    expect((last(x, 'portal.home') as PortalHomeVM).open?.id).toBe(keep)
+  })
+
+  it('a `self` login stays `self` when the kept record has none', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const { keep, other, otherNo } = await twoRecords(admin)
+    const login = await insertAccount(admin.db, otherNo, PORTAL_HASH, { role: 'patient' })
+    await link(admin.db, login, other)
+    // The kept record has a link, but not a `self` one.
+    const parent = await insertAccount(admin.db, 'sample@example.com', PORTAL_HASH, {
+      role: 'patient',
+    })
+    await link(admin.db, parent, keep, 'mother')
+    const form = { keep: String(keep), other: String(other), sure: 'yes' }
+    expect((await admin.post('/staff/admin/merge/confirm/', form)).statusCode).toBe(303)
+    expect(
+      await row(
+        admin.db,
+        `SELECT patient_id, relationship FROM login_patient WHERE login_id = ${String(login)}`,
+      ),
+    ).toEqual({ patient_id: keep, relationship: 'self' })
+  })
+
   it('a merge interrupted by a failing statement leaves both records unchanged (one batch)', async () => {
     const admin = await portalAs(d1(), 'admin')
     const { keep, other } = await twoRecords(admin)
