@@ -2,7 +2,7 @@
 // draws while a service is off in the page's language or cannot be read, and a form sent after it went
 // off: the message, the number, the hours, the second way only while it is on, the entries kept. The
 // words are those of content/messages.md, "Online services switched off", tables A to D.
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { ALL_LANGS, paths, type BookingPageVM, type CoreLang, type Lang } from '@clinic/shared'
@@ -97,9 +97,10 @@ const CALLS = {
 } as const
 
 let renderer: ReturnType<typeof createRenderer>
+let outDir: string
 beforeAll(async () => {
   const tmp = () => mkdtempSync(join(tmpdir(), 'web-off-forms-'))
-  const outDir = tmp()
+  outDir = tmp()
   await buildSite({
     productRoot: PRODUCT_ROOT,
     configPath: writeConfig(tmp(), 'sample'),
@@ -315,9 +316,10 @@ for (const lang of ALL_LANGS)
     })
     it('cr-11-T160: the footer of a drawn page names the form only while it is there', () => {
       const footer = (off: string | null) => {
-        const html = renderer.error(
+        const html = renderer.requestForm(
           {
-            status: 404,
+            kind: 'abroad',
+            form: { token: 'x', values: {}, errors: [], problem: null },
             ...(off === null ? {} : { switches: switches(lang, off) }),
           },
           lang,
@@ -331,6 +333,27 @@ for (const lang of ALL_LANGS)
         expect(footer(off), off).not.toContain(named)
         expect(footer(off), off).toContain(dict(lang).home.abroadButton)
       }
+    })
+    it('BA-161: the error pages are the same in every state, and their footer has no line about patients abroad', () => {
+      const footerOf = (html: string) => between(html, '<footer', '</footer>')
+      for (const [file, status] of [
+        ['404.html', 404],
+        ['500.html', 500],
+      ] as const) {
+        const built = readFileSync(join(outDir, 'public', lang === 'fa' ? '' : lang, file), 'utf8')
+        const states = ['', 'a', 'b', 'c', '?'].map((off) =>
+          renderer.error({ status, switches: switches(lang, off) }, lang),
+        )
+        for (const html of states) expect(html).toBe(built)
+        const footer = footerOf(built)
+        expect(footer).not.toContain('foot__out')
+        expect(footer).not.toContain(paths.abroad(lang))
+        expect(footer).toContain(config.office.address[lang])
+        expect(footer).toContain('href="tel:')
+      }
+      // The check can fail: another page of the same language has the line.
+      const form = { token: 'x', values: {}, errors: [], problem: null }
+      expect(footerOf(renderer.requestForm({ kind: 'abroad', form }, lang))).toContain('foot__out')
     })
     it('cr-11-T160: a question answered with 503 keeps the entries and has no send button', () => {
       const html = renderer.requestForm(
