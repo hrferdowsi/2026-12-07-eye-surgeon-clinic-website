@@ -21,10 +21,13 @@ import {
   type PortalFieldName,
   type StaffRef,
 } from '@clinic/shared/core'
-import { unlinkedRows, type UnlinkedRow } from '../db/erase.js'
+import { unlinkedRows, type Stamp, type UnlinkedRow } from '../db/erase.js'
 import { doctors, patientById, type PatientRow } from '../db/index.js'
+import { linkedRecordsOf } from '../db/admin.js'
 import {
   eraseCounts,
+  eraseStamp,
+  eraseStampSql,
   erasedNumber,
   loginsOfErased,
   openEraseRequest,
@@ -59,6 +62,9 @@ const IDENTITY_FIELDS: ReadonlySet<string> = new Set([
   'sex',
 ])
 
+/** The columns a deletion may empty, whose filled ones the page lists (`goingFields`). */
+const LISTED_COLUMNS = [...ALL_CHANGEABLE.map((f) => COLUMN_OF[f]), 'lang', 'referral_name']
+
 /** The record's filled details that the deletion clears. */
 function goingFields(p: PatientRow, scope: 'sealed' | 'all'): PortalFieldName[] {
   const filled = (v: unknown) => v !== null && v !== ''
@@ -77,17 +83,38 @@ const unlinkedValue = (r: UnlinkedRow) => `${r.kind}:${String(r.id)}`
 interface EraseForm {
   values: FormValues
   errors: FieldError[]
-  problem: 'already' | null
+  problem: 'already' | 'changed' | null
 }
 
 const NO_FORM: EraseForm = { values: {}, errors: [], problem: null }
 
+type View = Omit<AdminEraseVM, 'chrome' | 'form'>
+
+/** (1.27.11, bug cr-11-sit4-pen-04) `shown`: a hash of what the page lists. No name, date or word
+ *  of a language is in it, so it is the same on the Persian and the English page. */
+async function shownOf(view: View): Promise<string> {
+  const listed = [
+    view.scope,
+    view.goes.fields,
+    view.goes.upcoming.map((v) => [v.bookingId, v.startsAt]),
+    view.goes.requests,
+    view.goes.logins.map((l) => [
+      l.signIn,
+      l.deleted,
+      (l.opens ?? []).map((r) => [r.id, r.relationship]),
+    ]),
+    view.stays,
+    view.also.map((r) => r.value),
+  ]
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(JSON.stringify(listed)),
+  )
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** AdminEraseVM of a live record: what goes and what stays. */
-async function eraseView(
-  ctx: Ctx,
-  lang: CoreLang,
-  p: PatientRow,
-): Promise<Omit<AdminEraseVM, 'chrome' | 'form'>> {
+async function eraseView(ctx: Ctx, lang: CoreLang, p: PatientRow): Promise<View> {
   const [counts, upcoming, logins, also, requestId, calendars] = await Promise.all([
     eraseCounts(ctx.db, p.id, ctx.now),
     upcomingOfErased(ctx.db, p.id, ctx.now),
@@ -98,9 +125,13 @@ async function eraseView(
   ])
   const row = requestId === null ? null : await requestById(ctx.db, requestId)
   const [request = null] = await requestVMs(ctx, lang, row === null ? [] : [row], () => true)
+  // (bug cr-11-sit4-functional-05) What a kept login still opens.
+  const opened = await linkedRecordsOf(
+    ctx.db,
+    logins.filter((l) => l.other === 1).map((l) => l.id),
+  )
   const scope =
     counts.medical === 1 && !ctx.config.portal.medical_records_may_be_deleted ? 'sealed' : 'all'
-  const kept = scope === 'sealed'
   const doctorOf = new Map<number, StaffRef>(
     calendars.map((d) => [d.id, doctorRef(ctx.config, d, lang)]),
   )
@@ -117,7 +148,7 @@ async function eraseView(
     firstEn: r.first_name_en,
     lastEn: r.last_name_en,
   })
-  return {
+  const view: View = {
     patient: rowVM(p),
     scope,
     goes: {
@@ -129,14 +160,23 @@ async function eraseView(
           : [{ bookingId: b.id, startsAt: instantAt(b.starts_at), name: nameOf(b), doctor }]
       }),
       requests: counts.requests,
-      logins: logins.map((l) => ({ signIn: l.sign_in, deleted: l.other === 0 })),
+      logins: logins.map((l) =>
+        l.other === 0
+          ? { signIn: l.sign_in, deleted: true }
+          : {
+              signIn: l.sign_in,
+              deleted: false,
+              opens: (opened.get(l.id) ?? []).filter((r) => r.id !== p.id),
+            },
+      ),
     },
+    // (1.27.11, bug cr-11-sit4-functional-04) In either scope: with `all` these go.
     stays: {
-      visits: kept ? counts.visits : 0,
-      notes: kept ? counts.notes : 0,
-      messages: kept ? counts.messages : 0,
-      payments: kept ? counts.payments : 0,
-      pathway: kept ? counts.pathway : 0,
+      visits: counts.visits,
+      notes: counts.notes,
+      messages: counts.messages,
+      payments: counts.payments,
+      pathway: counts.pathway,
     },
     also: also.map((r) => ({
       value: unlinkedValue(r),
@@ -146,6 +186,7 @@ async function eraseView(
     })),
     request,
   }
+  return { ...view, shown: await shownOf(view) }
 }
 
 /** The row of a record that was erased meanwhile: its number, and no detail. */
@@ -169,7 +210,7 @@ async function erasePage(
   ctx: Ctx,
   lang: CoreLang,
   status: number,
-  view: Omit<AdminEraseVM, 'chrome' | 'form'>,
+  view: View,
   form: EraseForm = NO_FORM,
 ): Promise<Response> {
   return portalPage(
@@ -244,6 +285,27 @@ function registerErasePage(routes: RouteTable, lang: CoreLang): void {
       const p = id === null ? null : await patientById(ctx.db, id)
       if (!isLive(p)) return alreadyOrNotFound(ctx, lang, id)
       const also = many(body, 'also')
+      const typed = {
+        asked_by: one(body, 'asked_by'),
+        patient_no: one(body, 'patient_no'),
+        also,
+      }
+      // (1.27.11, bug cr-11-sit4-pen-04) The page that was sent must still be true. The stamp is
+      // read before the view, so a change after either of them keeps the batch from writing.
+      // Until cr-11-T63 a form without `shown` is taken as it is.
+      const changed = async () =>
+        erasePage(ctx, lang, 409, await eraseView(ctx, lang, p), {
+          values: typed,
+          errors: [],
+          problem: 'changed',
+        })
+      const shown = one(body, 'shown')
+      let stamp: Stamp | null = null
+      if (shown !== '') {
+        const sql = eraseStampSql(LISTED_COLUMNS)
+        stamp = { sql, value: await eraseStamp(ctx.db, sql, p.id, ctx.now) }
+        if ((await eraseView(ctx, lang, p)).shown !== shown) return changed()
+      }
       const rows = ticked(also, also.length === 0 ? [] : await unlinkedRows(ctx.db, p.id))
       if (rows === null) return notFoundIn(ctx, lang)
 
@@ -265,12 +327,7 @@ function registerErasePage(routes: RouteTable, lang: CoreLang): void {
       }
       if (askedBy === undefined || errors.length > 0) {
         return erasePage(ctx, lang, 422, await eraseView(ctx, lang, p), {
-          values: {
-            asked_by: one(body, 'asked_by'),
-            checked: one(body, 'checked'),
-            patient_no: one(body, 'patient_no'),
-            also,
-          },
+          values: { ...typed, checked: one(body, 'checked') },
           errors,
           problem: null,
         })
@@ -283,8 +340,10 @@ function registerErasePage(routes: RouteTable, lang: CoreLang): void {
         author: actorOf(sessionOf(ctx)),
         mayDelete: ctx.config.portal.medical_records_may_be_deleted,
         ...rows,
+        stamp,
       })
       if (done === 'already') return alreadyOrNotFound(ctx, lang, p.id)
+      if (done === 'changed') return changed()
       await noticeFor(ctx, 'erased').run()
       return seeOther(portalPaths.admin.home(lang))
     },
