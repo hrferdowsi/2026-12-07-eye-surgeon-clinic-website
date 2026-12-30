@@ -10,6 +10,7 @@ import {
   type CoreLang,
   type PatientRowVM,
   type PortalFieldName,
+  type Reason,
   type SiteConfig,
   type StaffAdminRequestsVM,
   type StaffRef,
@@ -36,6 +37,7 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
   }
   const by = (login: AuthorVM['login']): AuthorVM => ({ login, actingAdmin: null })
   const mother = { id: 11, number: PATIENT_NUMBERS.mother, ...PORTAL_NAMES.mother }
+  const son = { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son }
   const patientBy = by({ id: 41, patient: true, name: `${mother.first} ${mother.last}` })
   const patient: PatientRowVM = {
     ...mother,
@@ -100,11 +102,18 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
         },
       ],
       requests: 1,
-      logins: [{ signIn: PATIENT_NUMBERS.mother, deleted: false }],
+      logins: [
+        {
+          signIn: PATIENT_NUMBERS.mother,
+          deleted: false,
+          opens: [{ ...son, relationship: 'mother' }],
+        },
+      ],
     },
     stays: { visits: 3, notes: 2, messages: 4, payments: 2, pathway: 1 },
     also: [],
     request: asks,
+    shown: 'sample-shown-1',
     form: { token: '', values: {}, errors: [], problem: null },
     ...extra,
   })
@@ -128,7 +137,6 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
     filter: { kind: '', status: '', raisedBy: '' },
     form: { token: '', values: {}, errors: [], problem: null },
   })
-  const son = { id: 12, number: PATIENT_NUMBERS.son, ...PORTAL_NAMES.son }
   const sealedRows: AdminSealedVM['rows'] = [
     { ...mother, sealedAt: '2026-12-11T09:00:00Z' },
     { ...son, sealedAt: '2026-11-02T09:00:00Z' },
@@ -137,6 +145,7 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
     date: string,
     status: 'seen' | 'no_show',
     extra: Partial<VisitWithMoneyVM> = {},
+    reason: Reason = 'strabismus',
   ): VisitWithMoneyVM => ({
     booking: {
       id: Number(date.replace(/-/g, '').slice(4)),
@@ -151,7 +160,7 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
       abroad: false,
       child: false,
       age: null,
-      reason: 'strabismus',
+      reason,
       note: '',
       lang,
       source: 'staff',
@@ -193,7 +202,8 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
           corrected: false,
         },
       }),
-      visit('2026-10-04', 'no_show'),
+      visit('2026-10-04', 'no_show', {}, 'eyelids'),
+      visit('2026-08-15', 'seen', {}, 'other'),
     ],
     notes: [
       {
@@ -359,6 +369,49 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
                 { field: 'patient_no', code: 'invalid' },
               ],
               problem: null,
+            },
+          }),
+        ),
+    },
+    {
+      id: 'admin-erase-medical',
+      label:
+        'cr-11-sit4-functional-04: medical records may be deleted: the visits, notes and messages go too',
+      render: (r) =>
+        r.admin.erase(
+          erase({
+            scope: 'all',
+            goes: {
+              ...erase().goes,
+              fields: fields('first', 'last', 'father', 'birth', 'sex', ...contact, ...numbers),
+              logins: [
+                {
+                  signIn: PATIENT_NUMBERS.mother,
+                  deleted: false,
+                  opens: [
+                    { ...mother, id: 13, number: '1048218', relationship: 'self' },
+                    { ...son, relationship: 'mother' },
+                  ],
+                },
+              ],
+            },
+          }),
+        ),
+    },
+    {
+      id: 'admin-erase-changed',
+      label:
+        'cr-11-sit4-pen-04 (409 changed): the record changed since the page was opened; nothing went',
+      render: (r) =>
+        r.admin.erase(
+          erase({
+            shown: 'sample-shown-2',
+            form: {
+              token: '',
+              // the page never ticks it again by itself, whatever is sent back
+              values: { asked_by: 'phone', checked: 'yes', patient_no: PATIENT_NUMBERS.mother },
+              errors: [],
+              problem: 'changed',
             },
           }),
         ),

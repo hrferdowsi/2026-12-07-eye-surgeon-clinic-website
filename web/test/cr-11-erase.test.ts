@@ -91,7 +91,7 @@ describe('cr-11-T55, DS-111: deleting a patient’s information', () => {
       const m = main(lang, 'admin-erase')
       expect(box(m, 'er-g')).toContain(w.link.after)
       expect(box(m, 'er-g')).not.toContain(w.login.after)
-      expect(box(m, 'er-k')).toContain(w.loginOther)
+      expect(box(m, 'er-k')).toContain(w.opens.one.after)
       expect(text(m)).toContain(`${w.undo} ${w.tell}`)
       expect(text(m)).not.toContain(w.tellGone)
       // the drawn lines, a thing once: insurer and its number are one insurance
