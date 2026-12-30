@@ -4,7 +4,7 @@
 // the one way to it, and only http/erase.ts, admin only, calls the sealed ones. The statements
 // that delete are in db/erase.ts.
 import type { D1Database } from '../bindings.js'
-import { MEDICAL, SET } from './erase.js'
+import { MEDICAL, SET, threadsAbout } from './erase.js'
 import { all, first } from './run.js'
 
 export const SEALED_PER_PAGE = 50
@@ -80,8 +80,7 @@ export async function eraseCounts(
 ): Promise<EraseCounts> {
   const bookings = `FROM booking WHERE patient_id IN ${SET}`
   const messages = `((SELECT count(*) FROM patient_message WHERE patient_id IN ${SET})
-    + (SELECT count(*) FROM staff_message m LEFT JOIN staff_message t ON t.id = m.thread_id
-       WHERE m.patient_id IN ${SET} OR t.patient_id IN ${SET}))`
+    + (SELECT count(*) FROM ${threadsAbout(SET)}))`
   const row = await first<EraseCounts>(
     db,
     `SELECT
@@ -138,9 +137,10 @@ export function loginsOfErased(
 ): Promise<{ sign_in: string; other: 0 | 1 }[]> {
   return all<{ sign_in: string; other: 0 | 1 }>(
     db,
+    // `+l.role`: the few linked logins are read by id, not every patient login by role.
     `SELECT l.sign_in, EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
        AND o.patient_id NOT IN ${SET}) AS other
-     FROM login l WHERE l.role = 'patient' AND l.id IN
+     FROM login l WHERE +l.role = 'patient' AND l.id IN
        (SELECT login_id FROM login_patient WHERE patient_id IN ${SET})
      ORDER BY l.id LIMIT 50`,
     patient,
@@ -196,11 +196,10 @@ export function sealedStaffMessages(
 ): Promise<SealedStaffMessageRow[]> {
   return all<SealedStaffMessageRow>(
     db,
-    `SELECT m.id, m.thread_id, m.sender, m.acting_admin, m.addressee, m.text, m.created_at,
-       m.edited_at, m.withdrawn_at
-     FROM staff_message m LEFT JOIN staff_message t ON t.id = m.thread_id
-     WHERE m.patient_id = ?1 OR t.patient_id = ?1
-     ORDER BY m.created_at, m.id LIMIT 200`,
+    `SELECT id, thread_id, sender, acting_admin, addressee, text, created_at, edited_at,
+       withdrawn_at
+     FROM staff_message WHERE id IN ${threadsAbout('(?1)')}
+     ORDER BY created_at, id LIMIT 200`,
     patient,
   )
 }
