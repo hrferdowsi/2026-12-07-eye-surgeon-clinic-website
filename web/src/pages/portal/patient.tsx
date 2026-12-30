@@ -245,9 +245,18 @@ const errorText = (p: Page, e: FieldError) =>
   ] ??
   p.v.t.required
 
-export function Problem({ lang, text }: { lang: CoreLang; text: string }): ReactElement {
+export function Problem({
+  lang,
+  text,
+  errors,
+}: {
+  lang: CoreLang
+  text: string
+  /** With errors in fields the summary takes the focus, and only one may. */
+  errors: readonly FieldError[]
+}): ReactElement {
   return (
-    <Notice lang={lang} kind="error" role="alert" focus="problem">
+    <Notice lang={lang} kind="error" role="alert" focus={errors.length > 0 ? undefined : 'problem'}>
       <p>{text}</p>
     </Notice>
   )
@@ -1297,7 +1306,7 @@ export function PortalChangePage({
     <Frame p={p} vm={vm} section="details" back="details">
       <h1>{heading(p, vm, t.changeHeading)}</h1>
       {vm.form.problem === null ? null : (
-        <Problem lang={lang} text={t.changeProblems[vm.form.problem]} />
+        <Problem lang={lang} text={t.changeProblems[vm.form.problem]} errors={vm.form.errors} />
       )}
       <form
         data-account=""
@@ -1441,7 +1450,7 @@ export function PortalAddPersonPage({
     <Frame p={p} vm={vm} section="home" back="home">
       <h1>{t.addHeading}</h1>
       {vm.form.problem === null ? null : (
-        <Problem lang={lang} text={t.addProblems[vm.form.problem]} />
+        <Problem lang={lang} text={t.addProblems[vm.form.problem]} errors={vm.form.errors} />
       )}
       <form
         data-account=""

@@ -88,7 +88,9 @@ export function PortalRecordPage({
             })}
           </ol>
         )}
-        {vm.form.problem === null ? null : <Problem lang={lang} text={r.otherRecord} />}
+        {vm.form.problem === null ? null : (
+          <Problem lang={lang} text={r.otherRecord} errors={errors} />
+        )}
         <Summary p={p} errors={errors} prefix="r" />
         <form
           data-account=""
