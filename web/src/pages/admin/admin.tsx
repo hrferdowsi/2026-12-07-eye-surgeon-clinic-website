@@ -1,6 +1,7 @@
-// (cr-8-T40 part 1) The admin's pages (F16; S59 to S61; DS-80; R56, R58, R84; admin.fa.html
-// #users, #user-new): the users table in its own named scrolling region with filters above and
-// "Export for Excel" as a button, and the new staff account. The home of cards is staff/home.tsx
+// (cr-8-T40 part 1; cr-11-T54) The admin's pages (F16; S59 to S61; DS-80, DS-112; R56, R58, R84;
+// admin.fa.html#users, #user-new): the users table in its own named scrolling region with "New staff
+// account" and "Export for Excel" beside the heading and the filters above it, and the new staff
+// account with both spellings of the name and, for a doctor, the calendar question (BA-105). The home of cards is staff/home.tsx
 // and acting as a user is act.tsx (cr-11-T38). Every control is a POST form or a link;
 // filters and pages go by POST, so nothing typed reaches the address. A refused form comes back
 // with its summary, which takes focus. The acting banner is the portal chrome's (DS-59).
@@ -9,20 +10,21 @@ import {
   tehranDate,
   type AdminNewUserVM,
   type AdminUsersVM,
+  type CoreLang,
   type FormValues,
   type Role,
   type UserRowVM,
 } from '@clinic/shared/core'
-import { BackLink } from '../../components/portal-chrome.js'
-import type { ReactElement } from 'react'
+import { BackLink, Code } from '../../components/portal-chrome.js'
+import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { adminDict, type AdminDict } from '../../i18n/admin.js'
+import { homeDict } from '../../i18n/home.js'
 import { portalDict } from '../../i18n/portal.js'
 import {
   ActionForm,
   Csrf,
   FieldErr,
-  Input,
   Notice,
   StaffFrame,
   Summary,
@@ -32,6 +34,9 @@ import {
   type StaffForm,
 } from '../staff/parts.js'
 import { useStaff, type StaffView } from '../staff/view.js'
+
+/** Each part of a name (Q1). */
+const NAME_MAX = 40
 
 const ROLES: readonly Role[] = ['admin', 'doctor', 'assistant', 'patient']
 
@@ -129,12 +134,14 @@ export function Date3({
 
 export function StatusTag({ status }: { status: UserRowVM['status'] }): ReactElement {
   const s = useStaff()
-  const tone = { active: 'on', disabled: 'off', locked: 'bad', must_change: 'new' }[status]
-  return <span className={`tag tag--${tone}`}>{adminDict(s.lang).statuses[status]}</span>
+  const tone = { active: '', disabled: ' tag--off', locked: ' tag--new', must_change: ' tag--new' }
+  return (
+    <span className={`tag${tone[status]}`}>
+      {status === 'active' ? <Icon name="check" /> : null}
+      {adminDict(s.lang).statuses[status]}
+    </span>
+  )
 }
-
-/** A sign-in that is a number (a patient number): written in the page's digits. */
-export const NUMBER = /^[0-9]+$/
 
 /** The users row's own login: the admin's row has no close button (1.18.0, mockup #users). */
 const isMe = (s: StaffView, r: UserRowVM) => {
@@ -221,7 +228,7 @@ export function NewPassword({
 }
 
 /** (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1; R54, R58; admin.fa.html#users) A row's
- *  actions: "Work as them" opens the act page with this login chosen (open non-admin rows);
+ *  actions: "Details" opens this login's profile, where acting starts (open non-admin rows);
  *  "New password" is the one-time password form with its tick, sent with `from=users` so its
  *  422 is this page with only this row's form open; close or reopen, never on the own row. */
 function RowActions({ vm, r }: { vm: AdminUsersVM; r: UserRowVM }): ReactElement | null {
@@ -240,7 +247,7 @@ function RowActions({ vm, r }: { vm: AdminUsersVM; r: UserRowVM }): ReactElement
           href={`${portalPaths.admin.act(s.lang)}${String(r.id)}/`}
           aria-describedby={name}
         >
-          {u.actAs}
+          {homeDict(s.lang).acting.open}
         </a>
       ) : null}
       {open && !me ? <NewPassword vm={vm} r={r} label={u.password} describedBy={name} /> : null}
@@ -284,13 +291,24 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
   )
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <AdminNav at="users" />
+      <BackLink href={portalPaths.admin.home(s.lang)}>{homeDict(s.lang).title}</BackLink>
       <div className="daybar">
         <h1>{u.title}</h1>
-        <a className="btn btn--line btn--s" href={portalPaths.admin.newUser(s.lang)}>
-          <Icon name="plus" />
-          {u.newUser}
-        </a>
+        <div className="btn-row">
+          <a className="btn btn--line btn--s" href={portalPaths.admin.newUser(s.lang)}>
+            <Icon name="plus" />
+            {u.newUser}
+          </a>
+          {/* The rows of the table below: the filter it was made with, not what is being typed. */}
+          <form className="export" method="post" action={portalPaths.admin.export(s.lang)}>
+            <Csrf value={csrf} />
+            <Kept filter={vm.filter} />
+            <button className="btn btn--line btn--s" type="submit">
+              <Icon name="doc" />
+              {u.export}
+            </button>
+          </form>
+        </div>
       </div>
       {vm.form?.problem == null ? null : (
         <Notice kind="error" role="alert" focus>
@@ -348,13 +366,6 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
           {u.show}
         </button>
       </form>
-      <form className="export" method="post" action={portalPaths.admin.export(s.lang)}>
-        <Csrf value={csrf} />
-        <Kept filter={vm.filter} />
-        <button className="btn btn--line btn--s" type="submit">
-          {u.export}
-        </button>
-      </form>
       {vm.rows.length === 0 ? (
         <p className="soft">{u.noMatch}</p>
       ) : (
@@ -389,7 +400,11 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                   <td>{roleName(s, w, r)}</td>
                   <td>
                     {/* (bug cr-8-sit10-functional-4) Page digits for a number, never in an email. */}
-                    <bdi dir="ltr">{NUMBER.test(r.signIn) ? s.digits(r.signIn) : r.signIn}</bdi>
+                    {/^[0-9]+$/.test(r.signIn) ? (
+                      <Code>{s.digits(r.signIn)}</Code>
+                    ) : (
+                      <bdi dir="ltr">{r.signIn}</bdi>
+                    )}
                     {r.email === '' || r.email === r.signIn ? null : (
                       <>
                         <br />
@@ -401,13 +416,14 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                     <StatusTag status={r.status} />
                   </td>
                   <td>
-                    {r.linked.length === 0 ? (
-                      u.none
-                    ) : (
-                      <bdi>
-                        {r.linked.map((n) => s.digits(n)).join(s.lang === 'fa' ? '، ' : ', ')}
-                      </bdi>
-                    )}
+                    {r.linked.length === 0
+                      ? u.none
+                      : r.linked.map((n, i) => (
+                          <span key={n}>
+                            {i === 0 ? null : s.t.sep}
+                            <Code>{s.digits(n)}</Code>
+                          </span>
+                        ))}
                   </td>
                   <td>{day(r.createdAt)}</td>
                   <td>{r.lastSignInAt === null ? u.never : day(r.lastSignInAt)}</td>
@@ -444,19 +460,39 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
     errors: vm.form.errors,
     messages: n.errors,
   }
-  const role = val(f, 'role')
-  const title = val(f, 'title')
+  /** One part of a name, in the script the page is not always written in. */
+  const name = (field: keyof typeof n.names, inLang: CoreLang) => (
+    <div className="field">
+      <label className="label" htmlFor={fid(f, field)}>
+        {n.names[field]}
+      </label>
+      <input
+        className={inLang === 'en' ? 'input input--tel' : 'input'}
+        id={fid(f, field)}
+        name={field}
+        type="text"
+        lang={inLang}
+        autoComplete="off"
+        autoCapitalize="words"
+        maxLength={NAME_MAX}
+        required
+        defaultValue={val(f, field)}
+        {...invalid(f, field)}
+      />
+      <FieldErr f={f} field={field} />
+    </div>
+  )
   const radios = (
-    field: 'role' | 'title',
-    legend: string,
-    options: readonly { value: string; label: string }[],
-    chosen: string,
+    field: 'role' | 'title' | 'doctor',
+    legend: ReactNode,
+    options: readonly { value: string; label: ReactNode }[],
     hint?: string,
   ) => {
+    const chosen = val(f, field)
     const e = f.errors.some((x) => x.field === field)
     return (
       <fieldset
-        className="field"
+        className={field === 'doctor' ? 'field whichcal' : 'field'}
         id={fid(f, field)}
         tabIndex={e ? -1 : undefined}
         aria-describedby={
@@ -469,7 +505,7 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
         }
       >
         <legend className="label">{legend}</legend>
-        <div className="choices choices--row">
+        <div className={field === 'doctor' ? 'choices' : 'choices choices--row'}>
           {options.map((o) => (
             <label className="choice" key={o.value}>
               {/* eslint-disable-next-line jsx-a11y/role-supports-aria-props */}
@@ -495,9 +531,16 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
   }
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
-      <BackLink href={portalPaths.admin.users(s.lang)}>{w.back}</BackLink>
-      <h1>{n.title}</h1>
-      <form className="form" method="post" action={portalPaths.admin.newUser(s.lang)} noValidate>
+      <div className="stack">
+        <BackLink href={portalPaths.admin.users(s.lang)}>{w.back}</BackLink>
+        <h1>{n.title}</h1>
+      </div>
+      <form
+        className="form newstaff"
+        method="post"
+        action={portalPaths.admin.newUser(s.lang)}
+        noValidate
+      >
         <Csrf value={vm.chrome.csrf} />
         <input type="hidden" name="form_token" value={vm.form.token} />
         {vm.form.problem === null ? null : (
@@ -507,22 +550,50 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
         )}
         <Summary f={f} />
         <div className="pairs">
-          <Input f={f} field="name_fa" label={n.nameFa} maxLength={80} />
-          <Input f={f} field="name_en" label={n.nameEn} maxLength={80} />
+          {name('first_fa', 'fa')}
+          {name('last_fa', 'fa')}
+        </div>
+        <div className="pairs">
+          {name('first_en', 'en')}
+          {name('last_en', 'en')}
         </div>
         {radios(
           'role',
           n.role,
           (['admin', 'doctor', 'assistant'] as const).map((r) => ({ value: r, label: roles[r] })),
-          role,
         )}
         {radios(
           'title',
-          n.title2,
-          (['doctor', 'optometrist'] as const).map((t) => ({ value: t, label: w.titles[t] })),
-          title,
+          <>
+            {n.title2} <span className="optional">{n.title2Note}</span>
+          </>,
+          (['doctor', 'optometrist'] as const).map((t) => ({ value: t, label: n.titles[t] })),
           n.titleHint,
         )}
+        {/* (R56, BA-105, bug cr-11-T52-regression-1) Asked only when a calendar has no account, and
+            shown for a doctor only (portal-days.css). Nothing is chosen in advance. */}
+        {vm.calendarsWithoutLogin.length === 0
+          ? null
+          : radios(
+              'doctor',
+              n.calendar,
+              [
+                ...vm.calendarsWithoutLogin.map((c) => ({
+                  value: String(c.id),
+                  label: (
+                    <span>
+                      {n.calendarOf(
+                        c.name,
+                        c.upcoming === undefined ? null : s.n(c.upcoming),
+                        c.upcoming === 1,
+                      )}
+                    </span>
+                  ),
+                })),
+                { value: 'new', label: n.calendarNew },
+              ],
+              n.calendarHint,
+            )}
         <div className="field">
           <label className="label" htmlFor="nu-email">
             {n.email}
@@ -547,31 +618,6 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
           </p>
           <FieldErr f={f} field="email" />
         </div>
-        {vm.calendarsWithoutLogin.length === 0 ? null : (
-          <div className="field">
-            <label className="label" htmlFor="nu-doctor">
-              {n.calendar}
-            </label>
-            <select
-              className="input"
-              id="nu-doctor"
-              name="doctor"
-              defaultValue={val(f, 'doctor')}
-              {...invalid(f, 'doctor')}
-            >
-              {/* (bug cr-11-T52-regression-1; R56, BA-105) Nothing is chosen in advance: an empty value
-                  is "not answered", and a new calendar says so. */}
-              <option value="">{n.calendarChoose}</option>
-              <option value="new">{n.calendarNew}</option>
-              {vm.calendarsWithoutLogin.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-            <FieldErr f={f} field="doctor" />
-          </div>
-        )}
         <div className="btn-row">
           <button className="btn" type="submit" data-sending={s.t.sending}>
             {n.create}

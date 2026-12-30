@@ -139,8 +139,14 @@ describe('R58, BA-111, DS-121: finding the user to act as', () => {
     for (const lang of LANGS) {
       const a = homeDict(lang).acting
       const m = main(page(lang, 'admin-act'))
-      expect(m).toMatch(/<form class="filters" role="search"[^>]*method="post"/)
-      expect(m).toContain(`<label class="label small" for="af-q">${a.q}</label>`)
+      expect(m).toMatch(/<form class="filters filters--lookup" role="search"[^>]*method="post"/)
+      // MK-71, word for word; the look-up of T88 asks for users and opens their profile
+      expect(m).toContain(`<label class="label" for="af-q">${a.q}</label>`)
+      expect(m).toContain(a.lead)
+      expect(m).toContain(`data-combo="${portalPaths.staff.suggest(lang, 'users')}"`)
+      expect(m).toContain(`data-open="${portalPaths.admin.act(lang)}*/"`)
+      expect(m.indexOf('id="af-q"')).toBeLessThan(m.indexOf('id="af-role"'))
+      expect(m.indexOf('id="af-role"')).toBeLessThan(m.indexOf(`>${a.search}</button>`))
       expect(m.match(/<option value="[a-z]*"/g)).toHaveLength(6)
       expect(m).not.toContain('name="reason"')
       expect(m).not.toContain('class="found"')
