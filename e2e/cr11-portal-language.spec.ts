@@ -148,6 +148,7 @@ for (const script of [true, false]) {
         `/staff/patients/${String(p.id)}/details/`,
         '/staff/requests/',
         '/staff/messages/',
+        '/staff/messages/new/',
         '/staff/follow-ups/',
         '/staff/profile/',
         '/password/',
@@ -172,6 +173,7 @@ for (const script of [true, false]) {
         `/staff/day/${booking.date}/`,
         `/staff/patients/${String(p.id)}/details/`,
         '/staff/doctors/',
+        '/staff/messages/new/',
         '/staff/admin-requests/',
       ])
         for (const from of ['fa', 'en'] as const) await roundTrip(desk.page, at, from, touch)

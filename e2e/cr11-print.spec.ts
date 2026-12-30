@@ -529,10 +529,10 @@ test('MK-83, DS-154, DS-155: every public page holds no more drawings than allow
       if (/<(text|image|use|a|foreignObject)\b|url\(|href=|tabindex/i.test(d.html))
         faults.push(`${path}: a drawing with words, a control or a file`)
       // The drawings of DS-155 have the byte budget; the branch is older and has its own.
-      if (/class="decor/.test(d.html) && bytes(d.html) > 400)
+      if (d.html.includes('class="decor') && bytes(d.html) > 400)
         faults.push(`${path}: a drawing of ${String(bytes(d.html))} bytes`)
     }
-    const decor = drawings.filter((d) => /class="decor/.test(d.html))
+    const decor = drawings.filter((d) => d.html.includes('class="decor'))
     if (decor.length > 0 && bytes(decor.map((d) => d.html).join('')) > 900)
       faults.push(`${path}: the drawings pass 900 bytes`)
   }
