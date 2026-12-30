@@ -61,6 +61,10 @@ in six parts with three browser workers, and the regression suite on the Worker 
 history for committed secrets with gitleaks and lint the workflows with actionlint. It needs no secret and no service. It runs only when GitHub Actions is turned on for
 this repository.
 
+The jobs that need a browser install it with `.github/scripts/install-browsers.sh`: the downloads
+(system packages, then browsers) have a time limit and one more try, the second from Ubuntu's main
+archive, for the times the runner's mirror is very slow.
+
 ## Preview
 
 `npm run build:preview` writes every page of the site as plain files into `out/preview`

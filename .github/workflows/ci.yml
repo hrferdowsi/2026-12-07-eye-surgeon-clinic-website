@@ -15,6 +15,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The browsers are installed by .github/scripts/install-browsers.sh, which has its own time
+  # limits and tries once more. Its step limit is the outer bound of both tries.
+  #
   # `npm test` is these jobs in one: the jobs run apart so that each ends well inside its
   # time limit (the slowest at most two thirds of it) and a run is not held up by one of them;
   # several pull requests run at once. Add a test to the group it belongs to.
@@ -81,9 +84,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: bash ../.github/scripts/install-browsers.sh chromium
         working-directory: web
-        timeout-minutes: 8
+        timeout-minutes: 10
       # test:web compiles the packages and builds the preview; the browser tests build the sites
       # they need themselves, so out/ is not built here (the `test` job builds and checks it).
       # Three workers on the runner's four processors; Playwright's own choice is two.
@@ -113,9 +116,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - run: bash ../.github/scripts/install-browsers.sh chromium webkit
         working-directory: web
-        timeout-minutes: 8
+        timeout-minutes: 10
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}
 
   # Dependency audit and the performance budgets run apart from `test`, so no job nears its time
@@ -140,9 +143,9 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
         if: matrix.part == 'types'
-      - run: npx playwright install --with-deps chromium
+      - run: bash ../.github/scripts/install-browsers.sh chromium
         working-directory: web
-        timeout-minutes: 8
+        timeout-minutes: 10
       # Builds the site, then measures it.
       - run: npm run test:perf --if-present -- --only=${{ matrix.part }}
 
