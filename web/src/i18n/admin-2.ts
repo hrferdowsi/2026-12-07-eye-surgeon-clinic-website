@@ -9,6 +9,7 @@ import type {
   PayMethod,
   Satisfaction,
   SwitchRow,
+  SuggestPlace,
 } from '@clinic/shared/core'
 
 type Codes = Partial<Record<string, string>>
@@ -54,6 +55,10 @@ export interface Admin2Dict {
     declined: string
     toMerge: string
     toRecord: string
+    /** (cr-11-T55, R103) A request of kind `delete` with `erase`, and the way to its page. */
+    erase: string
+    toErase: string
+    sealed: string
     problems: Record<'closed' | 'stale', string>
     errors: Partial<Record<string, Codes>>
     note: string
@@ -149,6 +154,9 @@ export interface Admin2Dict {
     each: (minutes: string) => string
     /** (contract 1.27.8; proposal) A moved visit: its day, hours and doctor, old then new. */
     moved: (old: string, now: string) => string
+    /** (1.27.8, BA-130) `place=`: where the look-up was paused; (R103) `asked_by=`. */
+    places: Partial<Record<string, string>> & Record<SuggestPlace | 'logins' | 'users', string>
+    askedBy: Partial<Record<string, string>> & Record<'phone' | 'desk' | 'portal', string>
     none: string
     noRecord: string
     system: string
@@ -270,6 +278,9 @@ const fa: Admin2Dict = {
     declined: 'انجام نشد',
     toMerge: 'یکی کردن دو پرونده',
     toRecord: 'بایگانی یا حذف',
+    erase: 'پاک کردن اطلاعات بیمار',
+    toErase: 'پاک کردن اطلاعات',
+    sealed: 'پرونده‌های قفل‌شده',
     problems: {
       closed: 'این درخواست پیش‌تر پاسخ گرفته است.',
       stale:
@@ -403,6 +414,16 @@ const fa: Admin2Dict = {
     dayHours: (day, hours) => `${day} ${hours}`,
     each: (minutes) => `هر نوبت ${minutes}`,
     moved: (old, now) => `قبلاً: ${old}؛ اکنون: ${now}`,
+    places: {
+      find: 'در صفحهٔ بیماران',
+      visit: 'هنگام ثبت نوبت',
+      check_in: 'هنگام پذیرش',
+      message: 'در پیام تازه',
+      merge: 'هنگام یکی کردن دو پرونده',
+      logins: 'هنگام وصل کردن حساب',
+      users: 'هنگام انتخاب کاربر',
+    },
+    askedBy: { phone: 'درخواست تلفنی', desk: 'درخواست حضوری', portal: 'درخواست از صفحهٔ بیمار' },
     none: 'با این مشخصات چیزی در سابقه نیست.',
     noRecord: 'ندارد',
     system: 'سامانه',
@@ -482,7 +503,7 @@ const fa: Admin2Dict = {
       patient_archive: 'بایگانی پرونده',
       patient_restore: 'بیرون آوردن از بایگانی',
       patient_erase: 'پاک کردن اطلاعات بیمار',
-      sealed_open: 'باز کردن پروندهٔ بسته',
+      sealed_open: 'باز کردن پروندهٔ قفل‌شده',
       patient_delete: 'حذف پرونده',
       switches: 'تغییر خدمات آنلاین',
     },
@@ -627,6 +648,9 @@ const en: Admin2Dict = {
     declined: 'Not done',
     toMerge: 'Merge two records',
     toRecord: 'Archive or delete',
+    erase: 'Delete a patient’s information',
+    toErase: 'Delete the information',
+    sealed: 'Locked records',
     problems: {
       closed: 'This request has already been answered.',
       stale:
@@ -763,6 +787,20 @@ const en: Admin2Dict = {
     dayHours: (day, hours) => `${day} ${hours}`,
     each: (minutes) => `each visit ${minutes}`,
     moved: (old, now) => `before: ${old}; now: ${now}`,
+    places: {
+      find: 'on the Patients page',
+      visit: 'while adding a visit',
+      check_in: 'while checking in',
+      message: 'in a new message',
+      merge: 'while merging two records',
+      logins: 'while linking an account',
+      users: 'while choosing a user',
+    },
+    askedBy: {
+      phone: 'asked by phone',
+      desk: 'asked in person',
+      portal: 'asked from the patient’s page',
+    },
     none: 'Nothing in the history matches.',
     noRecord: 'None',
     system: 'The system',
@@ -842,7 +880,7 @@ const en: Admin2Dict = {
       patient_archive: 'Record archived',
       patient_restore: 'Record restored',
       patient_erase: 'Patient’s information erased',
-      sealed_open: 'Sealed record opened',
+      sealed_open: 'Locked record opened',
       patient_delete: 'Record deleted',
       switches: 'Online services changed',
     },

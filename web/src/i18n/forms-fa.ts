@@ -218,6 +218,7 @@ export const formsFa: FormsDict = {
     persianCalendar: (d) => d,
     address: 'نشانی مطب',
     officePhone: 'تلفن مطب',
+    mustChange: 'زمان این نوبت باید تغییر کند. لطفاً با مطب تماس بگیرید:',
     nothingMore: 'کار دیگری لازم نیست.',
     phoneOnlyIfChanged: 'مطب فقط اگر زمان نوبت باید تغییر کند با شما تماس می‌گیرد.',
     toCancel: 'برای لغو، از «پیگیری نوبت» استفاده کنید یا با مطب تماس بگیرید.',

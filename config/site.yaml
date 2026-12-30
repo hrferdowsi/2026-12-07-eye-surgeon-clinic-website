@@ -369,10 +369,6 @@ booking:
     source: 'R26a; content/messages.md (Change request cr-2: ar and tg shortened, no request form)'
 
 abroad:
-  form_on:
-    value: true
-    class: 1
-    source: 'R15a; business-plan.md section 9 item 11'
   ways:
     value: [call]
     class: 1

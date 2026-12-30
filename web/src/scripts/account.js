@@ -123,30 +123,50 @@
   // (cr-9-T4, bug cr-8-audience-2-p1-6; DS-66) The patient's time step one week at a time, as
   // on the public booking page, with `hidden`, so what is hidden leaves the tab order. The week
   // shown is the one holding the chosen time, else the reader's place, else the first.
+  // (cr-11-T56, BA-150, DS-162) The list of weeks stands in the heading row of the week on screen.
   $$('form[data-weeks]').forEach((form) => {
-    const weeks = $$('[data-pweek]', form)
-    if (weeks.length < 2) return
-    const show = (week) => weeks.forEach((w) => (w.hidden = w !== week))
-    const at = (el) => el && el.closest('[data-pweek]')
-    show(
-      at(form.querySelector('input[name=slot]:checked')) ||
-        at(form.contains(document.activeElement) ? document.activeElement : null) ||
-        weeks[0],
-    )
+    const weeks = $$('[data-week]', form)
+    const far = form.querySelector('.weeks')
+    if (!far) return
+    const show = (week) => {
+      weeks.forEach((w) => (w.hidden = w !== week))
+      const head = week.querySelector('.week-head')
+      if (far.parentNode !== head) head.append(far)
+      $$('.weeks__wk', far).forEach((h, i) => {
+        if (weeks[i] === week) h.setAttribute('aria-current', 'true')
+        else h.removeAttribute('aria-current')
+      })
+    }
+    const at = (el) => el && el.closest('[data-week]')
+    const inside = form.contains(document.activeElement)
+    // A list the reader has opened stays where it is.
+    if (!(inside && far.open))
+      show(
+        at(form.querySelector('input[name=slot]:checked')) ||
+          at(inside ? document.activeElement : null) ||
+          weeks[0],
+      )
     form.addEventListener('click', (e) => {
-      const a = e.target.closest('a[data-pager]')
+      const a = e.target.closest('a')
       if (!a) return
-      e.preventDefault()
-      const week = weeks[weeks.indexOf(at(a)) + (a.dataset.pager === 'next' ? 1 : -1)]
+      const step = { next: 1, prev: -1 }[a.dataset.pager]
+      const week = far.contains(a)
+        ? weeks.find((w) => `#${w.id}-h` === a.hash)
+        : step && weeks[weeks.indexOf(at(a)) + step]
       if (!week) return
+      e.preventDefault()
+      far.open = false
       show(week)
       // (cr-9-T8, bug cr-9-accessibility-1; WCAG 2.1.1) with no time chosen Chromium keeps the
       // last time that had focus as the group's Tab stop, so a hidden one would leave the shown
       // week with none: a time of the shown week takes its place, then focus goes to the heading
-      week.querySelector('input[name=slot]').focus()
-      const h = week.querySelector('h3')
-      h.tabIndex = -1
-      h.focus()
+      week.querySelector('input[name=slot]')?.focus()
+      week.querySelector('h2').focus()
+    })
+    form.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !far.open || !far.contains(e.target)) return
+      far.open = false
+      far.querySelector('summary').focus()
     })
   })
 

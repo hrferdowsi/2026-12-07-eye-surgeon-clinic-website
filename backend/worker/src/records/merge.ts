@@ -158,7 +158,7 @@ export function requestDoneStatements(
     'merged' in done
       ? `kind = 'merge' AND patient_id = ?5 AND other_patient_id = ?5`
       : 'deleted' in done
-        ? `kind = 'delete' AND patient_id = ?4`
+        ? `kind = 'delete' AND erase = 0 AND patient_id = ?4`
         : `kind = 'archive' AND patient_id = ?4`
   return [
     db
@@ -189,6 +189,8 @@ export function requestAnswers(
     | { op: 'archive' | 'restore' | 'delete'; id: number },
 ): boolean {
   if (req?.status !== 'open') return false
+  // (1.27.9, R103) A patient's erase request is answered on the erase page only.
+  if ('op' in action && action.op === 'delete' && req.erase === 1) return false
   if ('merge' in action) {
     const { keep, other } = action.merge
     return (
@@ -228,6 +230,16 @@ const EMPTY = `NOT EXISTS (SELECT 1 FROM booking WHERE patient_id = ?1
   AND NOT EXISTS (SELECT 1 FROM payment pa JOIN booking b ON b.id = pa.booking_id
     WHERE b.patient_id = ?1)`
 
+/** (1.27.9, R103) The patient has asked for this record's information to be deleted and the
+ *  request is open: the record's delete (R64) is not the answer to it. Binds ?1, the record. */
+const ERASE_ASKED = `EXISTS (SELECT 1 FROM admin_request
+  WHERE patient_id = ?1 AND status = 'open' AND kind = 'delete' AND erase = 1)`
+
+/** True while an erase request of the record is open (then delete is 422). */
+export async function isEraseAsked(db: D1Database, id: number): Promise<boolean> {
+  return (await first<{ ok: number }>(db, `SELECT (${ERASE_ASKED}) AS ok`, id))?.ok === 1
+}
+
 /** True when the record may be deleted (else 409 `not_empty`). */
 export async function isEmptyRecord(db: D1Database, id: number): Promise<boolean> {
   return (await first<{ ok: number }>(db, `SELECT (${EMPTY}) AS ok`, id))?.ok === 1
@@ -235,7 +247,7 @@ export async function isEmptyRecord(db: D1Database, id: number): Promise<boolean
 
 /** (Change request admin-delete-tombstone; contract 1.16.0) Delete erases the record in place:
  *  one guarded statement empties every personal column and sets `deleted_at` and `archived_at`,
- *  only when the record is live and empty. The statements after it run only when it did: its
+ *  only when the record is live, empty and has no open erase request. The statements after it run only when it did: its
  *  links are removed, its bookings (never checked in, by the guard) are unlinked and kept (R37),
  *  no session keeps it open, and its pathway events and follow-ups are deleted. Its numbers stay issued and point at the erased row. Put the
  *  reason (recordActionStatement) straight after the first statement. */
@@ -252,7 +264,8 @@ export function deleteStatements(db: D1Database, id: number, at: number): D1Prep
          possible_duplicate = 0, pathway_stage = 'none', first_name_en = '', last_name_en = '',
          name_key_en = '', name_check = 0, mobile_cc = NULL, landline_cc = NULL, em_first = '',
          em_last = '', em_tel_cc = NULL, consent_source = NULL, last_message_at = NULL, deleted_at = ?2, archived_at = coalesce(archived_at, ?2)
-       WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${EMPTY}`),
+       WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${EMPTY}
+         AND NOT ${ERASE_ASKED}`),
     s(`DELETE FROM login_patient WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE booking SET patient_id = NULL WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE session SET current_patient = NULL WHERE current_patient = ?1 AND ${done}`),

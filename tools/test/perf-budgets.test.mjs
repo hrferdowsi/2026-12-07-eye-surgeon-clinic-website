@@ -60,12 +60,16 @@ test('the table of standards 13h: fonts as the home of the language; portal fa a
   assert.equal(Object.keys(TYPES).length, 9)
 })
 
-test('standards 13h: the phone booking has a scripts limit of its own, the portal keeps 9 000', () => {
-  const form = row({ type: 'phoneBooking', lang: 'en', fonts: 34_000, html: 28_000 })
+test('standards 13h: the phone booking has HTML and scripts limits of its own', () => {
+  const form = row({ type: 'phoneBooking', lang: 'en', fonts: 34_000, html: 30_000 })
   assert.deepEqual(failuresOf({ ...form, scripts: 11_000, everything: 100_000 }), [])
   assert.deepEqual(failuresOf({ ...form, scripts: 11_001 }), ['scripts 11.0 kB over 11.0'])
-  assert.equal(failuresOf({ ...form, type: 'portal', scripts: 9001 }).length, 1)
-  assert.deepEqual({ ...limitsFor('phoneBooking', 'fa'), scripts: 9000 }, limitsFor('portal', 'fa'))
+  assert.deepEqual(failuresOf({ ...form, html: 30_001 }), ['HTML with CSS 30.0 kB over 30.0'])
+  assert.equal(failuresOf({ ...form, type: 'portal', scripts: 9001, html: 28_000 }).length, 1)
+  assert.deepEqual(
+    { ...limitsFor('phoneBooking', 'fa'), html: 28_000, scripts: 9000 },
+    limitsFor('portal', 'fa'),
+  )
 })
 
 test('photographs are outside the total of a content page only', () => {
@@ -124,13 +128,15 @@ test('the largest page of each content kind, and every type and language in the 
       new Set(Object.keys(TYPES)),
     )
     assert.equal(new Set(list.map((p) => p.key)).size, list.length, 'keys are unique')
-    // (cr-11-T149) The phone booking form, and no other page, has 11 000 bytes of scripts
-    // (standards 13h).
+    // (cr-11-T149, T166) The phone booking form, with and without a fixed time, and no other
+    // page, has limits of its own (standards 13h).
     assert.deepEqual(
       list.filter((p) => p.type === 'phoneBooking').map((p) => [p.key, p.path]),
       [
         ['staff phone booking fa', '/staff/bookings/new/2026-12-16/1900/'],
+        ['staff phone booking month fa', '/staff/bookings/new/month/2026-12-16/1/'],
         ['staff phone booking en', '/en/staff/bookings/new/2026-12-16/1900/'],
+        ['staff phone booking month en', '/en/staff/bookings/new/month/2026-12-16/1/'],
       ],
     )
   } finally {

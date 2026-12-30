@@ -12,10 +12,8 @@ import {
   paths,
   portalPaths,
   type BookingPageVM,
-  type DayVM,
   type Lang,
   type SlotVM,
-  type WeekVM,
   type Whom,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
@@ -46,148 +44,17 @@ import { OptionalGroup } from '../components/optional-group.js'
 import { PhoneField, officePhone } from '../components/phone-field.js'
 import { AgeLine } from '../components/reading.js'
 import { digits, formatPhone, telHref } from '../format.js'
-import { dayLabel, dayStart, slotLabel, timeLabel, weekRange } from '../format-time.js'
+import { slotLabel } from '../format-time.js'
 import { coreDict, dict } from '../i18n/index.js'
 import { isCoreLang } from '../i18n/langs.js'
 import type { DynamicContext } from './dynamic-context.js'
 import { FormNotices, reasonChoices } from './request.js'
 import { Notice } from '../components/notice.js'
 import { serviceOn, withSwitches } from '../components/service.js'
-import { Weeks, weekHeadId } from '../components/weeks.js'
+import { Week, slotId } from '../components/slots.js'
 import { WhomLinks, bookingPath, requestPath } from '../components/whom.js'
 
 const whomOf = (vm: BookingPageVM): Whom => (vm.calendar === 'routine' ? 'optometrist' : 'doctor')
-const slotId = (value: string) => `s-${value.replace(/[^0-9]/g, '')}`
-
-function Slot({ slot, lang, chosen }: { slot: SlotVM; lang: Lang; chosen: string }): ReactElement {
-  const time = timeLabel(slot.startsAt, lang)
-  if (slot.state === 'taken')
-    return (
-      <span className="slot slot--taken">
-        <s>{time}</s>
-        <span className="vh">{dict(lang).forms.booking.taken}</span>
-      </span>
-    )
-  return (
-    <label className="slot">
-      <input
-        type="radio"
-        name="slot"
-        id={slotId(slot.value)}
-        value={slot.value}
-        defaultChecked={slot.value === chosen}
-        data-say={slotLabel(slot.startsAt, lang)}
-      />
-      <span>{time}</span>
-    </label>
-  )
-}
-
-/** Dr Ferdousi in the Arabic and Tajik pages, which offer no other calendar (R20d). */
-const DOCTOR = { ar: 'الدكتور فردوسي', tg: 'Духтур Фирдавсӣ' } as const
-
-/** (cr-11-T120, MK-93) A closed day says whose closure it is, and never why. */
-const closedLine =
-  (lang: Lang, whom: Whom) =>
-  (day: DayVM): string => {
-    const t = dict(lang).forms.booking
-    if (day.closedBy !== 'doctor') return t.closedLine
-    return t.closedDoctor(isCoreLang(lang) ? coreDict(lang).forms.whom[whom].name : DOCTOR[lang])
-  }
-
-function Day({
-  day,
-  lang,
-  chosen,
-  whom,
-}: {
-  day: DayVM
-  lang: Lang
-  chosen: string
-  whom: Whom
-}): ReactElement {
-  const t = dict(lang).forms.booking
-  const label = dayLabel(dayStart(day), lang)
-  const free = day.slots.filter((s) => s.state === 'free').length
-  const note =
-    day.state === 'closed'
-      ? t.closed
-      : free === 0
-        ? t.noneFree
-        : t.freeCount(digits(String(free), lang))
-  return (
-    <fieldset className={day.state === 'closed' ? 'day day--closed' : 'day'}>
-      <legend>
-        {label} <small>{note}</small>
-      </legend>
-      {day.state === 'closed' ? (
-        <p>{closedLine(lang, whom)(day)}</p>
-      ) : (
-        <div className="slots">
-          {day.slots.map((s) => (
-            <Slot key={s.value} slot={s} lang={lang} chosen={chosen} />
-          ))}
-        </div>
-      )}
-    </fieldset>
-  )
-}
-
-function Week({
-  week,
-  index,
-  weeks,
-  lang,
-  chosen,
-  whom,
-  callOnly,
-}: {
-  week: WeekVM
-  index: number
-  weeks: readonly WeekVM[]
-  lang: Lang
-  chosen: string
-  whom: Whom
-  callOnly: boolean
-}): ReactElement {
-  const t = dict(lang).forms.booking
-  const id = `week-${String(index + 1)}`
-  return (
-    <div className="week-block" id={id} data-week={index}>
-      <div className="week-head">
-        <h2 id={weekHeadId(index)} tabIndex={-1}>
-          <small>{t.orAnother}</small>
-          {t.week(weekRange(week.days, lang))}
-        </h2>
-        <div className="pager">
-          {index > 0 ? (
-            <a className="btn btn--line btn--s" href={`#week-${String(index)}`} data-pager="prev">
-              {t.earlier}
-            </a>
-          ) : null}
-          {index < weeks.length - 1 ? (
-            <a
-              className="btn btn--line btn--s"
-              href={`#week-${String(index + 2)}`}
-              data-pager="next"
-            >
-              {t.later}
-            </a>
-          ) : null}
-        </div>
-        {index === 0 ? (
-          <Weeks weeks={weeks} lang={lang} closedBy={closedLine(lang, whom)} callOnly={callOnly} />
-        ) : null}
-      </div>
-      <div className="days">
-        {week.days.map((d) => (
-          <Day key={d.date} day={d} lang={lang} chosen={chosen} whom={whom} />
-        ))}
-      </div>
-    </div>
-  )
-}
-
 /** The next free time carries the "Tehran time" label on pages whose dates are Gregorian (R3);
  *  the Persian page's legend says it once. */
 const NEXT_FREE_LABEL: Record<Lang, boolean> = { fa: false, en: true, ar: true, tg: true }

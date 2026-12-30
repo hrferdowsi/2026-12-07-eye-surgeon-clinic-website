@@ -183,9 +183,10 @@ bdi {
   white-space: nowrap;
 }
 /* (cr-11-T7) Digits of one width make an English phone number a tenth wider: 310 px at 200% text,
-   more than a 320 px screen has. There, and only where the line is too short for the whole number,
-   it breaks between its groups; everywhere else it stays on one line. */
-@media (max-width: 22.49rem) {
+   more than a 320 px screen has. On a phone, and only where the line is too short for the whole
+   number, it breaks between its groups; everywhere else it stays on one line. (Bug
+   cr-11-sit2-accessibility-3-2) A phone of 360 px has too short a line inside a message. */
+@media (max-width: 29.99rem) {
   :where(a, .small) > bdi[dir='ltr'] {
     display: inline-block;
     max-width: 100%;

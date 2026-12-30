@@ -193,6 +193,8 @@ export interface AdminProfileVM {
   profile: ProfileFactsVM
   canAct: boolean
   form: FormState<'admin' | 'disabled'>
+  /** (1.27.10, optional until cr-11-T63) As AdminUsersVM.issue. */
+  issue?: { token: string }
 }
 /** AdminActVM: `users` is empty until a search; gains `searched: boolean`; `form.values.q` and
  *  (1.23.0) `form.values.role`, one of ActRoleFilter. */
@@ -548,6 +550,9 @@ export interface StaffDaysVM {
   canChange: boolean
   /** The day the form buttons act on. */
   chosen: TehranDate
+  /** (1.27.10, optional until cr-11-T63) As on the two day forms: a day past the last bookable one is
+   *  no link. */
+  today?: TehranDate
   days: WorkDayVM[]
   months: MonthVM[]
   previous: TehranDate | null

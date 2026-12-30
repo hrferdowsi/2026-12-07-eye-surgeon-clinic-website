@@ -137,7 +137,7 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInPatient(page, p)
     await page.goto('/en/portal/details/change/')
-    await page.getByLabel(/^Landline/).fill('02188000111')
+    await page.locator('input[name="landline"]').fill('02188000111')
     await page.getByRole('button', { name: 'Send the request' }).click()
     await expect(page.getByRole('main')).toContainText('Waiting for the office')
 

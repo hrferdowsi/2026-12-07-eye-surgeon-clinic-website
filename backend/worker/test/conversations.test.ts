@@ -259,3 +259,42 @@ describe('cr-11: what a row of the list says (contract 1.27.7)', () => {
     }
   })
 })
+
+describe('cr-11-T164: the same list for every role (BA-69), read from the stored latest time', () => {
+  it('matches the latest message of each readable thread, page after page', async () => {
+    const { assistant, doctor, other } = await office()
+    const ids = [assistant.loginId, doctor.loginId, other.loginId]
+    // 120 threads between the three, some to all, with replies and equal times.
+    for (let i = 1; i <= 120; i++) {
+      const from = ids[i % 3] ?? 0
+      const to = i % 4 === 0 ? null : (ids[(i + 1) % 3] ?? 0)
+      await thread(assistant, i, from, to, 1000 + (i % 10))
+      if (i % 3 === 0) {
+        await run(
+          assistant.db,
+          `INSERT INTO staff_message (id, thread_id, sender, addressee, text, created_at)
+           VALUES (${String(1000 + i)}, ${String(i)}, ${String(from)}, ${to === null ? 'NULL' : String(to)},
+             'Sample reply', ${String(2000 - (i % 7))})`,
+        )
+      }
+    }
+    for (const who of [assistant, doctor, other]) {
+      const expected = await rows<{ id: number }>(
+        who.db,
+        `SELECT r.id FROM staff_message r WHERE r.thread_id IS NULL
+           AND (r.sender = ${String(who.loginId)} OR r.addressee = ${String(who.loginId)}
+             OR r.addressee IS NULL)
+         ORDER BY (SELECT max(m.created_at) FROM staff_message m
+           WHERE coalesce(m.thread_id, m.id) = +r.id) DESC, r.id DESC`,
+      )
+      const found: number[] = []
+      let url: string | null = '/staff/messages/colleagues/'
+      while (url !== null) {
+        const page: ReturnType<typeof listOf> = await inbox(who, url)
+        found.push(...page.items.map((t) => t.id))
+        url = page.earlier
+      }
+      expect(found).toEqual(expected.map((r) => r.id))
+    }
+  })
+})

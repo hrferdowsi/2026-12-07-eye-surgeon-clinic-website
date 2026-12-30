@@ -128,7 +128,7 @@ export function Ticket({
       {children}
     </>
   )
-  return (
+  const sheet = (
     <div className={map ? 'ticket ticket--map' : 'ticket'}>
       <TicketTop refNo={vm.reference} lang={lang} />
       <div className="ticket__body">
@@ -141,6 +141,18 @@ export function Ticket({
           body
         )}
       </div>
+    </div>
+  )
+  // (cr-11-T131; R33b, BA-146, MK-93, off-states.fa.html#move) Above the details, on every page
+  // that shows the visit.
+  return cancelled || vm.mustChange !== true ? (
+    sheet
+  ) : (
+    <div className="stack">
+      <Notice line kind="warning" lang={lang} role="status">
+        {t.mustChange} <OfficePhone ctx={ctx} />
+      </Notice>
+      {sheet}
     </div>
   )
 }
@@ -178,7 +190,12 @@ export function TicketWording({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }
   const { lang, config } = ctx
   const t = dict(lang).forms.done
   const phoning = vm.abroad ? config.booking.abroad_ticket_line[lang] : t.phoneOnlyIfChanged
-  return <p className="small">{`${t.nothingMore} ${phoning} ${t.toCancel}`}</p>
+  // (cr-11-T131) Something is still to be done: the warning above says what.
+  return (
+    <p className="small">
+      {vm.mustChange === true ? t.toCancel : `${t.nothingMore} ${phoning} ${t.toCancel}`}
+    </p>
+  )
 }
 
 export function TicketPage({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }): ReactElement {
@@ -233,6 +250,7 @@ export function TicketPage({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }): 
             startsAt: vm.startsAt,
             whom: vm.whom ?? null,
             whomName: vm.whomName ?? '',
+            mustChange: vm.mustChange === true,
             patient: vm.details ? `${vm.details.name.first} ${vm.details.name.last}`.trim() : null,
           }}
         />

@@ -194,8 +194,9 @@ export async function fixedSlot(
   return { kind: 'free', slot: { value: toSlotValue(startsAt), startsAt, state: 'free' } }
 }
 
-const splitOf = (r: RequestRow): NameVM | null =>
-  r.first_name === ''
+/** The request's split name, when the one name a page from before cr-11 sent is still it. */
+const splitOf = (r: RequestRow | null, sent: string): NameVM | null =>
+  r === null || r.first_name === '' || `${r.first_name} ${r.last_name}`.trim() !== sent
     ? null
     : {
         first: r.first_name,
@@ -248,7 +249,7 @@ export async function staffBook(
       name: data.name,
       // (cr-11) From a request, a page from before cr-11 that left the name as it was still
       // carries its split; the form has no email field, so the request's goes with the visit.
-      person: data.person ?? (request?.name === data.name ? splitOf(request) : null),
+      person: data.person ?? splitOf(request, data.name),
       phone: data.phone.e164,
       email: request?.email ?? null,
       is_child: data.child ? 1 : 0,

@@ -6,22 +6,34 @@
 // free time as a choice. Two or more: the nearest times in a row as one button, and a way to
 // choose each person's time (DS-66). The confirmation names each person and has no "keep this
 // page" line. Every step is a plain form POST and works without script.
+// (cr-11-T56) Whom to see on step 1 (R20d, DS-106), the optional question in its closed group (BA-138),
+// and the public page's weeks with their list (BA-150, DS-162). While online booking is off in the
+// page's language: the number, the hours and the way to booked visits, and no form (BA-148, BA-160,
+// DS-192); a form sent just then says that the visit was not booked.
+import type { FormCtx } from '../../components/form-parts.js'
+import { OptionalGroup } from '../../components/optional-group.js'
+import { serviceOn } from '../../components/service.js'
 import { PrintButton, VisitSlip } from '../../components/slip.js'
+import { Week } from '../../components/slots.js'
+import { WhomRadios } from '../../components/whom.js'
 import {
   portalPaths,
+  fromSlotValue,
   paths,
   tehranDate,
   type PersonCardVM,
   type PortalBookDoneVM,
   type PortalBookVM,
   type SlotVM,
+  type Whom,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
 import { Code, Csrf, OfficeTel, type PortalCtx } from '../../components/portal-chrome.js'
-import { dayLabel, slotLabel, timeLabel, weekRange } from '../../format-time.js'
-import { dict } from '../../i18n/index.js'
+import { hoursLine } from '../../format.js'
+import { slotLabel, timeLabel } from '../../format-time.js'
+import { coreDict, dict } from '../../i18n/index.js'
 import { cardRel, Frame, fullName, reasonName, Summary, usePage, type Page } from './patient.js'
 import { Notice } from '../../components/notice.js'
 
@@ -29,6 +41,9 @@ const many = (v: string | string[] | undefined): string[] =>
   v === undefined ? [] : Array.isArray(v) ? v : [v]
 const one = (v: string | string[] | undefined): string =>
   typeof v === 'string' ? v : (v?.[0] ?? '')
+
+const whomOf = (vm: PortalBookVM): Whom =>
+  vm.whom ?? (one(vm.form.values.whom) === 'optometrist' ? 'optometrist' : 'doctor')
 
 function Steps({ p, at }: { p: Page; at: 0 | 1 }): ReactElement {
   const b = p.t.booking
@@ -53,16 +68,19 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
   const problem = vm.form.problem
   if (problem === null) return null
   const routine = problem === 'routine' || problem === 'routine_by_phone'
+  const warns = routine || problem === 'switched_off'
   const text = routine
     ? `${b.routineNote} ${b.routinePhone}`
     : problem === 'phone_limit'
       ? b.problems.phone_limit(vm.limited === null ? '' : fullName(vm.limited))
-      : b.problems[problem]
+      : problem === 'switched_off'
+        ? dict(p.lang).bookingOff.refused
+        : b.problems[problem]
   return (
     <Notice
       lang={p.lang}
-      kind={routine ? 'warning' : 'error'}
-      role={routine ? 'status' : 'alert'}
+      kind={warns ? 'warning' : 'error'}
+      role={warns ? 'status' : 'alert'}
       focus="problem"
     >
       <p>
@@ -116,10 +134,11 @@ function WhoStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
   const err = (field: string) => vm.form.errors.some((e) => e.field === field)
   const reasons = [
     ...p.areas.map((a) => ({ value: a.id, label: a.name })),
-    { value: 'routine', label: b.reasonRoutine },
     { value: 'post-op', label: b.reasonPostOp },
     { value: 'other', label: b.reasonOther },
   ]
+  const only = vm.people.length === 1 ? vm.people[0] : undefined
+  const f: FormCtx = { lang, form: 'booking', prefix: 'bk', values, errors: vm.form.errors }
   const ticked = (c: PersonCardVM) => (sent ? sentWho.includes(String(c.id)) : c.open)
   return (
     <>
@@ -172,13 +191,22 @@ function WhoStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
               <a href={portalPaths.portal.addPerson(lang)}>{b.addOther}</a>
             </p>
           </fieldset>
+          <WhomRadios
+            f={f}
+            lang={lang}
+            whom={vm.whom}
+            legend={only === undefined ? b.whom : b.whomFor(fullName(only))}
+          />
           <fieldset
-            className="field"
+            className="field for-doctor"
             id="bk-reason"
             tabIndex={err('reason') ? -1 : undefined}
             aria-describedby={err('reason') ? 'bk-reason-e' : undefined}
           >
-            <legend className="label">{b.reason}</legend>
+            <legend className="label">
+              {only === undefined ? b.reason : b.reasonFor(fullName(only))}{' '}
+              <span className="optional">{coreDict(lang).forms.request.forDoctor}</span>
+            </legend>
             <div className="choices">
               {reasons.map((r) => (
                 <label className="choice" key={r.value}>
@@ -195,19 +223,21 @@ function WhoStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
             </div>
             <FieldErr p={p} vm={vm} field="reason" />
           </fieldset>
-          <fieldset className="field">
-            <legend className="label">
-              {b.op} <span className="optional">{t.satisfaction.optional}</span>
-            </legend>
-            <div className="choices choices--row">
-              {(['yes', 'no', 'unsure'] as const).map((k) => (
-                <label className="choice" key={k}>
-                  <input type="radio" name="op" value={k} defaultChecked={op === k} />
-                  {b.opChoices[k]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <OptionalGroup f={f} fields={['op']} words={b.group}>
+            <fieldset className="field">
+              <legend className="label">
+                {b.op} <span className="optional">{t.satisfaction.optional}</span>
+              </legend>
+              <div className="choices choices--row">
+                {(['yes', 'no', 'unsure'] as const).map((k) => (
+                  <label className="choice" key={k}>
+                    <input type="radio" name="op" value={k} defaultChecked={op === k} />
+                    {b.opChoices[k]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </OptionalGroup>
           <div className="btn-row">
             <button className="btn btn--wide" type="submit" data-sending={p.v.t.sending}>
               {b.continue}
@@ -229,26 +259,96 @@ function Carried({ vm, who }: { vm: PortalBookVM; who: string[] }): ReactElement
       {who.map((id) => (
         <input key={id} type="hidden" name="who" value={id} />
       ))}
-      <input type="hidden" name="reason" value={one(v.reason)} />
+      <input type="hidden" name="whom" value={whomOf(vm)} />
+      {whomOf(vm) === 'optometrist' ? null : (
+        <input type="hidden" name="reason" value={one(v.reason)} />
+      )}
       {one(v.op) === '' ? null : <input type="hidden" name="op" value={one(v.op)} />}
     </>
   )
 }
 
+/** Who, whom and why, as step 1 sent them. */
+function Chosen({
+  p,
+  vm,
+  change = false,
+}: {
+  p: Page
+  vm: PortalBookVM
+  change?: boolean
+}): ReactElement {
+  const { t, v, lang } = p
+  const names = peopleOf(vm).map(fullName).join(v.t.sep)
+  const reason = one(vm.form.values.reason)
+  const slots = many(vm.form.values.slot).map(fromSlotValue)
+  return (
+    <p className="chosen">
+      <span>
+        <bdi>{names}</bdi>
+        {whomOf(vm) === 'optometrist' || reason === '' ? null : ` · ${reasonName(p, { reason })}`}
+        {vm.doctor === null ? null : (
+          <>
+            {' '}
+            · <b>{t.withDoctor(vm.doctor.name)}</b>
+          </>
+        )}
+        {/* Not booked: the times that were asked for, which the page can no longer show. */}
+        {change
+          ? null
+          : slots.map((at, i) => (at === null ? null : <b key={i}> · {slotLabel(at, lang)}</b>))}
+      </span>
+      {change ? <a href={portalPaths.portal.book(lang)}>{t.booking.change}</a> : null}
+    </p>
+  )
+}
+
+/** (BA-148, BA-160, DS-192) Online booking is off in this language, or nobody can say whether it
+ *  is on: the number, the hours and, when one is booked, the way to it. No call request. */
+function BookingOff({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
+  const { lang, ctx } = p
+  const b = p.t.booking
+  // A confirm that was sent before: it came back with its times (openapi 409 and 503).
+  const sent = many(vm.form.values.slot).some((x) => x !== '')
+  return (
+    <>
+      <h1>{b.heading}</h1>
+      {sent ? (
+        <>
+          <BookProblem p={p} vm={{ ...vm, form: { ...vm.form, problem: 'switched_off' } }} />
+          <Chosen p={p} vm={vm} />
+        </>
+      ) : (
+        <Notice lang={lang} role="status" line>
+          {dict(lang).bookingOff.text}: <OfficeTel ctx={ctx} />
+        </Notice>
+      )}
+      <p>{`${dict(lang).cant.hours} ${hoursLine(ctx.config, lang)}`}</p>
+      {vm.hasBooked === true ? (
+        <p>
+          {b.stillBooked} <a href={portalPaths.portal.visits(lang)}>{b.visitsLink}</a>
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+const peopleOf = (vm: PortalBookVM): PersonCardVM[] =>
+  many(vm.form.values.who)
+    .map((id) => vm.people.find((c) => String(c.id) === id))
+    .filter((c): c is PersonCardVM => c !== undefined)
+
 function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
   const { t, v, lang } = p
   const b = t.booking
   const who = many(vm.form.values.who)
-  const people = who
-    .map((id) => vm.people.find((c) => String(c.id) === id))
-    .filter((c): c is PersonCardVM => c !== undefined)
+  const people = peopleOf(vm)
   const names = people.map(fullName).join(v.t.sep)
   const free: SlotVM[] = vm.weeks
     .flatMap((w) => w.days.flatMap((d) => d.slots))
     .filter((s) => s.state === 'free')
   const first = free[0]
   const confirm = portalPaths.portal.bookConfirm(lang)
-  const reason = reasonName(p, { reason: one(vm.form.values.reason) })
   const chosen = many(vm.form.values.slot)
   const pair = vm.pairs[0]
   const alone = people.length <= 1
@@ -256,8 +356,6 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
   const slotErr = vm.form.errors.find((e) => e.field === 'slot')
   const slotText = alone && slotErr !== undefined ? b.slotOne : undefined
   const refused = vm.form.errors.length > 0 || vm.form.problem !== null
-  const weeks = vm.weeks.filter((w) => w.days.some((d) => d.slots.some((s) => s.state === 'free')))
-  const pub = dict(lang).forms.booking
   return (
     <>
       {/* (bugs cr-8-sit9-accessibility-4, -mobile-3) the step changed: focus on its heading,
@@ -273,18 +371,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
         prefix="bk"
         words={slotText === undefined ? undefined : { slot: slotText }}
       />
-      <p className="chosen">
-        <span>
-          <bdi>{names}</bdi> · {reason}
-          {vm.doctor === null ? null : (
-            <>
-              {' '}
-              · <b>{t.withDoctor(vm.doctor.name)}</b>
-            </>
-          )}
-        </span>
-        <a href={portalPaths.portal.book(lang)}>{b.change}</a>
-      </p>
+      <Chosen p={p} vm={vm} change />
       {alone ? (
         <>
           {first === undefined ? null : (
@@ -315,75 +402,29 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
               data-weeks=""
             >
               <Carried vm={vm} who={who} />
-              <h2 id="bk-slot-h">{b.chooseLegend}</h2>
               <div
                 role="group"
                 id="bk-slot"
                 tabIndex={-1}
-                aria-labelledby="bk-slot-h"
+                aria-label={b.chooseLegend}
                 aria-describedby={slotErr === undefined ? undefined : 'bk-slot-e'}
                 className="stack"
               >
                 <FieldErr p={p} vm={vm} field="slot" text={slotText} />
-                {/* (cr-9-T4, bug cr-8-audience-2-p1-6; DS-66, patient.fa.html#book-time) one
-                    block per week with "Earlier week" and "Later week": account.js shows one
-                    week at a time; without script every week stays, the links jump. */}
-                {weeks.map((w, i) => (
-                  <div
-                    className="stack pweek"
-                    id={`bk-week-${String(i + 1)}`}
-                    data-pweek={i}
+                {/* (cr-9-T4, bug cr-8-audience-2-p1-6; DS-66; cr-11-T56, DS-162) account.js shows
+                    one week at a time; without script every week stays and the links jump. The
+                    patient page offers no call request, so after the last day the office is called. */}
+                {vm.weeks.map((w, i) => (
+                  <Week
                     key={w.days[0]?.date ?? String(i)}
-                  >
-                    <div className="week-head">
-                      <h3 id={`bk-week-${String(i + 1)}-h`}>{pub.week(weekRange(w.days, lang))}</h3>
-                      <div className="pager">
-                        {i > 0 ? (
-                          <a
-                            className="btn btn--line btn--s"
-                            href={`#bk-week-${String(i)}`}
-                            data-pager="prev"
-                          >
-                            {pub.earlier}
-                          </a>
-                        ) : null}
-                        {i < weeks.length - 1 ? (
-                          <a
-                            className="btn btn--line btn--s"
-                            href={`#bk-week-${String(i + 2)}`}
-                            data-pager="next"
-                          >
-                            {pub.later}
-                          </a>
-                        ) : null}
-                      </div>
-                    </div>
-                    {w.days
-                      .filter((d) => d.slots.some((s) => s.state === 'free'))
-                      .map((d) => (
-                        <fieldset className="field" key={d.date}>
-                          <legend className="label">
-                            {dayLabel(d.slots[0]?.startsAt ?? `${d.date}T12:00:00Z`, lang)}
-                          </legend>
-                          <div className="choices choices--row">
-                            {d.slots
-                              .filter((s) => s.state === 'free')
-                              .map((s) => (
-                                <label className="choice" key={s.value}>
-                                  <input
-                                    type="radio"
-                                    name="slot"
-                                    value={s.value}
-                                    required
-                                    defaultChecked={chosen.includes(s.value)}
-                                  />
-                                  <span>{timeLabel(s.startsAt, lang)}</span>
-                                </label>
-                              ))}
-                          </div>
-                        </fieldset>
-                      ))}
-                  </div>
+                    week={w}
+                    index={i}
+                    weeks={vm.weeks}
+                    lang={lang}
+                    chosen={chosen[0] ?? ''}
+                    whom={whomOf(vm)}
+                    callOnly
+                  />
                 ))}
               </div>
               <div className="btn-row">
@@ -468,7 +509,13 @@ export function PortalBookPage({
   const p = usePage(ctx, vm.chrome, areas)
   return (
     <Frame p={p} vm={vm} section="visits" back="book">
-      {vm.step === 'who' ? <WhoStep p={p} vm={vm} /> : <TimeStep p={p} vm={vm} />}
+      {vm.form.problem === 'switched_off' || !serviceOn(vm, 'booking') ? (
+        <BookingOff p={p} vm={vm} />
+      ) : vm.step === 'who' ? (
+        <WhoStep p={p} vm={vm} />
+      ) : (
+        <TimeStep p={p} vm={vm} />
+      )}
     </Frame>
   )
 }

@@ -98,6 +98,19 @@ export function handBackRequestPlace(address: string): void {
   sql(`UPDATE request SET created_at = created_at - 172800 WHERE view_key = ${q(key)}`)
 }
 
+/** For the specs that share a private server (cr7-support.ts): every visit, request and closure
+ *  made after this call is gone after the function it returns is called, so the next spec of the
+ *  same Playwright worker finds the diary, and the day's ceiling of web bookings, as they were. The
+ *  tests of one worker run one after another, so nobody else writes in between. */
+export function diaryMark(clinic: { sql: (query: string) => Record<string, unknown>[] }) {
+  const tables = ['request', 'booking', 'closure']
+  const last = tables.map((t) => `(SELECT COALESCE(MAX(id), 0) FROM ${t}) AS ${t}`)
+  const mark = must(clinic.sql(`SELECT ${last.join(', ')}`)[0], 'the newest rows')
+  return () => {
+    clinic.sql(tables.map((t) => `DELETE FROM ${t} WHERE id > ${String(mark[t])}`).join('; '))
+  }
+}
+
 async function send(path: string, page: string, fields: Fields): Promise<Sent> {
   const guest = await Actor.make()
   const html = await (await guest.get(page)).text()

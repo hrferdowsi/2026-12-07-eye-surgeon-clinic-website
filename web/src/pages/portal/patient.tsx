@@ -8,6 +8,9 @@
 // "Visited" (DS-87). Beside every box where a patient writes, the safety line with the office
 // number (DS-83). No payment, private note, colleague message or pathway word (DS-82, MK-47).
 // Every control is a plain form or link; nothing needs script.
+// (cr-11-T56) While online booking is off in the page's language the booking card and the next step
+// give the office number (BA-148, BA-160, DS-192). The change request asks for each name in two fields and each phone in
+// three parts (DS-100, DS-158); it and the reply carry the record they were drawn for (openapi 1.27.9).
 import {
   portalPaths,
   type CoreLang,
@@ -36,6 +39,10 @@ import type { ReactElement, ReactNode } from 'react'
 import type { AreaSummary } from '../../components/context.js'
 import { Card, Cards, HomeHead } from '../../components/cards.js'
 import { Icon } from '../../components/icons.js'
+import type { FormCtx } from '../../components/form-parts.js'
+import { EnglishName } from '../../components/name-pair.js'
+import { PhoneField } from '../../components/phone-field.js'
+import { serviceOn } from '../../components/service.js'
 import { formatPhone, telHref } from '../../format.js'
 import {
   Count,
@@ -46,9 +53,12 @@ import {
   type PortalCtx,
 } from '../../components/portal-chrome.js'
 import { homeDict } from '../../i18n/home.js'
+import { dict } from '../../i18n/index.js'
 import { patientDict, type CardRel, type PatientDict } from '../../i18n/patient.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
+import type { PhoneFieldName } from '../../i18n/staff.js'
 import { reasonName as staffReasonName } from '../staff/parts.js'
+import { staffPhone } from '../staff/record-fields.js'
 import { staffView, type StaffView } from '../staff/view.js'
 import { Notice } from '../../components/notice.js'
 
@@ -227,11 +237,26 @@ export function Summary({
     </div>
   )
 }
-const errorText = (p: Page, e: FieldError) => p.t.errors[e.field]?.[e.code] ?? p.v.t.required
+/** The page's own words, then those the staff forms have for the same field of a record. */
+const errorText = (p: Page, e: FieldError) =>
+  p.t.errors[e.field]?.[e.code] ??
+  (p.v.t.record.errors as Partial<Record<string, Partial<Record<string, string>>>>)[e.field]?.[
+    e.code
+  ] ??
+  p.v.t.required
 
-export function Problem({ lang, text }: { lang: CoreLang; text: string }): ReactElement {
+export function Problem({
+  lang,
+  text,
+  errors,
+}: {
+  lang: CoreLang
+  text: string
+  /** With errors in fields the summary takes the focus, and only one may. */
+  errors: readonly FieldError[]
+}): ReactElement {
   return (
-    <Notice lang={lang} kind="error" role="alert">
+    <Notice lang={lang} kind="error" role="alert" focus={errors.length > 0 ? undefined : 'problem'}>
       <p>{text}</p>
     </Notice>
   )
@@ -281,16 +306,46 @@ export const quote = (text: string): string => {
   return chars.length <= 200 ? text : `${chars.slice(0, 200).join('')}…`
 }
 
+/** (cr-11-T131; R33b, BA-146, MK-93) The office closed the day of a booked visit: the public pages'
+ *  own sentence, and the number. It gives no reason. */
+function MustChange({ p }: { p: Page }): ReactElement {
+  return (
+    <Notice line kind="warning" lang={p.lang} role="status">
+      {dict(p.lang).forms.done.mustChange} <OfficeTel ctx={p.ctx} />
+    </Notice>
+  )
+}
+
+/** (cr-11-T56, DS-192) "Book a visit" while it is off: no link, the sentence and the number. */
+function StillBook({ p }: { p: Page }): ReactElement {
+  return (
+    <li>
+      <div className="card card--still">
+        <span className="card__ic">
+          <Icon name="plus" />
+        </span>
+        <b>{homeDict(p.lang).patient.book.name}</b>
+        <span className="line">
+          {dict(p.lang).bookingOff.text}: <OfficeTel ctx={p.ctx} />
+        </span>
+      </div>
+    </li>
+  )
+}
+
 /** (cr-11-T38, R98, DS-113) One card of the patient's home. Messages and the record are one page,
  *  so the server's `records` is the same card as `messages`; "people" only with more than one. */
 function PatientCard({
   p,
   c,
   people,
+  booking,
 }: {
   p: Page
   c: HomeCardVM
   people: number
+  /** Online booking is on in this language. */
+  booking: boolean
 }): ReactElement | null {
   const { lang, v } = p
   const w = homeDict(lang).patient
@@ -309,7 +364,11 @@ function PatientCard({
         />
       )
     case 'book':
-      return <Card lang={lang} href={portalPaths.portal.book(lang)} icon="plus" {...w.book} />
+      return booking ? (
+        <Card lang={lang} href={portalPaths.portal.book(lang)} icon="plus" {...w.book} />
+      ) : (
+        <StillBook p={p} />
+      )
     case 'my_visits':
       return <Card lang={lang} href={portalPaths.portal.visits(lang)} icon="repeat" {...w.visits} />
     case 'details':
@@ -344,6 +403,7 @@ export function PortalHomePage({
   const open = vm.open
   const step = nextStepOf(p, vm.nextStep)
   const waiting = vm.questionsWaiting > 0
+  const booking = serviceOn(vm, 'booking')
   const under = waiting || step !== null || vm.satisfaction !== null || vm.latestShared != null
   return (
     <Frame
@@ -367,6 +427,7 @@ export function PortalHomePage({
         </Notice>
       ) : (
         <>
+          {vm.next?.mustChange === true ? <MustChange p={p} /> : null}
           <Cards>
             {vm.next === null ? (
               // (patient.fa.html#states, P1) nothing booked: not a link but a card with its button
@@ -374,12 +435,14 @@ export function PortalHomePage({
                 <section className="pcard" aria-labelledby="h-next">
                   <h2 id="h-next">{w.patient.next}</h2>
                   <p>{t.noVisit}</p>
-                  <div className="btn-row">
-                    <a className="btn btn--s" href={portalPaths.portal.book(lang)}>
-                      <Icon name="calendar" />
-                      {t.book}
-                    </a>
-                  </div>
+                  {booking ? (
+                    <div className="btn-row">
+                      <a className="btn btn--s" href={portalPaths.portal.book(lang)}>
+                        <Icon name="calendar" />
+                        {t.book}
+                      </a>
+                    </div>
+                  ) : null}
                 </section>
               </li>
             ) : (
@@ -402,7 +465,7 @@ export function PortalHomePage({
               />
             )}
             {(vm.cards ?? []).map((c) => (
-              <PatientCard key={c.key} p={p} c={c} people={vm.people.length} />
+              <PatientCard key={c.key} p={p} c={c} people={vm.people.length} booking={booking} />
             ))}
           </Cards>
           {under ? (
@@ -456,12 +519,17 @@ export function PortalHomePage({
                         <bdi dir="auto">{step.note}</bdi>
                       </p>
                     )}
-                    {step.dueOn === null ? null : (
+                    {step.dueOn === null ? null : !booking ? (
+                      <p>
+                        {t.callCheckup} <OfficeTel ctx={ctx} />
+                      </p>
+                    ) : (
                       // (bug cr-8-audience-2-p3-1, MK-47) step 1 is sent for the open record with the
                       // check-up reason, so the answer is the doctor's times, not an empty step 1.
                       <form data-account="" method="post" action={portalPaths.portal.book(lang)}>
                         <Csrf value={vm.chrome.csrf} />
                         <input type="hidden" name="who" value={String(open.id)} />
+                        <input type="hidden" name="whom" value="doctor" />
                         <input type="hidden" name="reason" value="post-op" />
                         <div className="btn-row">
                           <button className="btn btn--s" type="submit" data-sending={v.t.sending}>
@@ -608,6 +676,7 @@ export function PortalVisitsPage({
                     <span>{t.withDoctor(x.doctor.name)}</span>
                     <span>{reasonName(p, x)}</span>
                   </p>
+                  {x.mustChange === true ? <MustChange p={p} /> : null}
                   {x.cancellable ? null : (
                     <Notice line lang={lang}>
                       {t.tooLate} <OfficeTel ctx={ctx} />
@@ -876,6 +945,7 @@ export function PortalDetailsPage({
           </a>
         ) : null}
       </div>
+      <Erase p={p} vm={vm} />
       <p className="small soft narrow">
         {t.numberStays}
         {vm.declined === null ? null : (
@@ -886,6 +956,57 @@ export function PortalDetailsPage({
         )}
       </p>
     </Frame>
+  )
+}
+
+/** (cr-11-T55; R103, DS-111, patient.fa.html#details) The quiet request to delete the open record's
+ *  information. The button opens its question in place, without script; the form behind it carries
+ *  the "yes" and the record it was drawn for (openapi 1.27.9). Nothing to press while the admin
+ *  acts as the patient (Q10) or while a request waits. */
+function Erase({ p, vm }: { p: Page; vm: PortalDetailsVM }): ReactElement | null {
+  const { t, v, lang } = p
+  const w = t.erase
+  const waiting = vm.eraseWaiting === true
+  const declined = waiting ? null : (vm.eraseDeclined ?? null)
+  const asks = vm.chrome.acting === null && !waiting
+  if (vm.open === null || !(asks || waiting || declined !== null)) return null
+  return (
+    <section className="erase stack-s narrow" aria-labelledby="del-h">
+      <h2 id="del-h">{w.heading}</h2>
+      {waiting ? (
+        <Notice line lang={lang} role="status">
+          {w.waiting}
+        </Notice>
+      ) : null}
+      {declined === null ? null : (
+        <p className="small soft">
+          <bdi>{w.declined(declined.reply)}</bdi> ({v.dayWithYear(tehranDate(declined.at))})
+        </p>
+      )}
+      {asks ? (
+        <details className="more">
+          <summary className="btn btn--quiet btn--s">{w.ask}</summary>
+          <form
+            className="stack-s"
+            data-account=""
+            method="post"
+            action={portalPaths.portal.erase(lang)}
+          >
+            <Csrf value={vm.chrome.csrf} />
+            <OfRecord vm={vm} />
+            <input type="hidden" name="sure" value="yes" />
+            <h3>{heading(p, vm, w.question)}</h3>
+            <p>{w.what}</p>
+            <div className="btn-row">
+              <button className="btn btn--line" type="submit" data-sending={v.t.sending}>
+                {w.send}
+              </button>
+            </div>
+          </form>
+        </details>
+      ) : null}
+      <p className="small soft">{w.phones}</p>
+    </section>
   )
 }
 // ---------- Change request (R82) and adding a person (R65) ----------
@@ -918,9 +1039,9 @@ function Field({
   label: string
   kind?: 'text' | 'tel' | 'email' | 'numeric' | 'area'
   optional?: boolean
-  hint?: string
+  hint?: string | undefined
   max?: number
-  auto?: string
+  auto?: string | undefined
 }): ReactElement {
   const id = `${f.prefix}-${name}`
   const e = errOf(f, name)
@@ -1085,9 +1206,22 @@ function Birth({ p, f, required }: { p: Page; f: F; required: boolean }): ReactE
   )
 }
 
+/** (openapi 1.27.9, bug cr-11-sit2-functional-3-03) The record the form was drawn for: the server
+ *  takes nothing for another one that was opened meanwhile in this account. */
+export function OfRecord({ vm }: { vm: PortalBaseVM }): ReactElement | null {
+  return vm.open === null ? null : <input type="hidden" name="record" value={String(vm.open.id)} />
+}
+
+/** (R2b, DS-100) The English spelling is the public forms' own part, with their words. */
+const englishOf = (p: Page, f: F): FormCtx => ({ ...f, lang: p.lang, form: 'booking' })
+
+/** The longest name a form takes (shared, `pair`). */
+const NAME_MAX = 40
+
 /** The change form's starting values: the stored details, the date in the page's calendar. */
 function valuesOf(v: StaffView, d: RecordDetailsVM): FormValues {
-  const phone = (x: Phone | null) => (x === null ? '' : v.phone(x))
+  // As stored: the phone field divides it into its three parts.
+  const phone = (x: Phone | null) => x ?? ''
   const date =
     d.birth === null
       ? null
@@ -1101,6 +1235,8 @@ function valuesOf(v: StaffView, d: RecordDetailsVM): FormValues {
   return {
     first: d.first,
     last: d.last,
+    first_en: d.firstEn ?? '',
+    last_en: d.lastEn ?? '',
     father: d.father,
     nid: d.nid,
     birth_year: date === null ? '' : String(date.year),
@@ -1113,7 +1249,8 @@ function valuesOf(v: StaffView, d: RecordDetailsVM): FormValues {
     city: d.city,
     address: d.address,
     postal: d.postal,
-    em_name: d.emName,
+    em_first: d.emFirst ?? '',
+    em_last: d.emLast ?? '',
     em_rel: d.emRel,
     em_tel: phone(d.emTel),
     insurer: d.insurer,
@@ -1136,13 +1273,29 @@ export function PortalChangePage({
   const { t, v, lang } = p
   const r = v.t.record
   const cfg = ctx.config.portal
-  const sent = Object.keys(vm.form.values).length > 0
+  // (openapi 1.27.9) What was typed for another record is not shown here.
+  const sent = Object.keys(vm.form.values).length > 0 && vm.form.problem !== 'other_record'
   const f: F = {
     prefix: 'c',
     // A refused form keeps what was sent; a field it did not send shows the stored value.
     values: sent ? { ...valuesOf(v, vm.details), ...vm.form.values } : valuesOf(v, vm.details),
     errors: vm.form.errors,
   }
+  // Autofill puts in the details of the person at the keyboard: right for their own record only.
+  const own = vm.open?.relationship === 'self'
+  const auto = (what: string) => (own ? what : undefined)
+  const phone = (field: PhoneFieldName, legend: string, optional = true) => (
+    <PhoneField
+      {...staffPhone(v, { ...f, messages: {} }, field)}
+      says={(e) => errorText(p, e)}
+      autofill={own && field === 'tel'}
+      legend={legend}
+      mark={optional ? t.satisfaction.optional : undefined}
+      optional
+    />
+  )
+  const d = vm.details
+  const oneName = d.emName !== '' && (d.emFirst ?? '') === '' && (d.emLast ?? '') === ''
   const insurers = (list: readonly { key: string; fa: string; en: string }[]) =>
     [
       ...list.map((i) => [i.key, i[lang]] as const),
@@ -1153,7 +1306,7 @@ export function PortalChangePage({
     <Frame p={p} vm={vm} section="details" back="details">
       <h1>{heading(p, vm, t.changeHeading)}</h1>
       {vm.form.problem === null ? null : (
-        <Problem lang={lang} text={t.changeProblems[vm.form.problem]} />
+        <Problem lang={lang} text={t.changeProblems[vm.form.problem]} errors={vm.form.errors} />
       )}
       <form
         data-account=""
@@ -1163,6 +1316,7 @@ export function PortalChangePage({
         noValidate
       >
         <Csrf value={vm.chrome.csrf} />
+        <OfRecord vm={vm} />
         <Summary p={p} errors={vm.form.errors} prefix="c" />
         <p className="sees">
           <Icon name="user" />
@@ -1170,20 +1324,35 @@ export function PortalChangePage({
         </p>
         <p className="hint">{t.changeHint}</p>
         <div className="pairs">
-          <Field p={p} f={f} name="first" label={r.first} max={60} auto="given-name" />
-          <Field p={p} f={f} name="last" label={r.last} max={60} auto="family-name" />
+          <Field
+            p={p}
+            f={f}
+            name="first"
+            label={r.first}
+            max={NAME_MAX}
+            auto={auto('given-name')}
+          />
+          <Field p={p} f={f} name="last" label={r.last} max={NAME_MAX} auto={auto('family-name')} />
         </div>
-        <div className="pairs">
-          <Field p={p} f={f} name="tel" label={r.tel} kind="tel" auto="tel" />
-          <Field p={p} f={f} name="email" label={r.email} kind="email" max={254} auto="email" />
-        </div>
+        <EnglishName f={englishOf(p, f)} />
+        {phone('tel', r.tel, false)}
+        <Field
+          p={p}
+          f={f}
+          name="email"
+          label={r.email}
+          kind="email"
+          max={254}
+          auto={auto('email')}
+          hint={own ? t.emailSignsIn : undefined}
+        />
         <div className="pairs">
           <Field p={p} f={f} name="father" label={r.father} max={60} optional />
           <Field p={p} f={f} name="nid" label={r.nid} kind="numeric" max={12} optional />
         </div>
         <Birth p={p} f={f} required={false} />
+        {phone('landline', r.landline)}
         <div className="pairs">
-          <Field p={p} f={f} name="landline" label={r.landline} kind="tel" optional />
           <Choose
             p={p}
             f={f}
@@ -1191,7 +1360,7 @@ export function PortalChangePage({
             label={r.province}
             options={cfg.provinces.map((x) => [x.key, x[lang]] as const)}
           />
-          <Field p={p} f={f} name="city" label={r.city} max={60} auto="address-level2" />
+          <Field p={p} f={f} name="city" label={r.city} max={60} auto={auto('address-level2')} />
         </div>
         <Field
           p={p}
@@ -1200,7 +1369,7 @@ export function PortalChangePage({
           label={r.address}
           kind="area"
           max={300}
-          auto="street-address"
+          auto={auto('street-address')}
         />
         <Field
           p={p}
@@ -1211,7 +1380,7 @@ export function PortalChangePage({
           max={12}
           optional
           hint={r.postalHint}
-          auto="postal-code"
+          auto={auto('postal-code')}
         />
         <div className="pairs">
           <Choose
@@ -1232,10 +1401,19 @@ export function PortalChangePage({
           <Field p={p} f={f} name="supp_no" label={r.suppNo} kind="numeric" max={30} />
         </div>
         <div className="pairs">
-          <Field p={p} f={f} name="em_name" label={r.emName} max={80} optional />
+          <Field
+            p={p}
+            f={f}
+            name="em_first"
+            label={r.emFirst}
+            max={NAME_MAX}
+            optional
+            hint={oneName ? t.emStored(d.emName) : undefined}
+          />
+          <Field p={p} f={f} name="em_last" label={r.emLast} max={NAME_MAX} optional />
           <Field p={p} f={f} name="em_rel" label={r.emRel} max={40} optional />
-          <Field p={p} f={f} name="em_tel" label={r.emTel} kind="tel" optional />
         </div>
+        {phone('em_tel', r.emTel)}
         <Safety p={p} id="c-safety" />
         <div className="btn-row">
           <button className="btn" type="submit" data-sending={v.t.sending}>
@@ -1272,7 +1450,7 @@ export function PortalAddPersonPage({
     <Frame p={p} vm={vm} section="home" back="home">
       <h1>{t.addHeading}</h1>
       {vm.form.problem === null ? null : (
-        <Problem lang={lang} text={t.addProblems[vm.form.problem]} />
+        <Problem lang={lang} text={t.addProblems[vm.form.problem]} errors={vm.form.errors} />
       )}
       <form
         data-account=""
@@ -1286,9 +1464,10 @@ export function PortalAddPersonPage({
         <Summary p={p} errors={vm.form.errors} prefix="a" />
         <p className="hint">{t.addHint}</p>
         <div className="pairs">
-          <Field p={p} f={f} name="first" label={r.first} max={60} />
-          <Field p={p} f={f} name="last" label={r.last} max={60} />
+          <Field p={p} f={f} name="first" label={r.first} max={NAME_MAX} />
+          <Field p={p} f={f} name="last" label={r.last} max={NAME_MAX} />
         </div>
+        <EnglishName f={englishOf(p, f)} />
         <Birth p={p} f={f} required />
         <fieldset
           className="field"

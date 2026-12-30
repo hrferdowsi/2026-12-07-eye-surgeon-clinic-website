@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs'
 import { fontFaces } from './fonts.js'
 import { pruneStylesheet } from './prune.js'
 
-export type StyleKind = 'public' | 'staff' | 'portal' | 'switches' | 'hours'
+export type StyleKind =
+  'public' | 'staff' | 'portal' | 'switches' | 'hours' | 'book' | 'erase' | 'record'
 
 const PORTAL: readonly string[] = [
   'base.css',
@@ -19,7 +20,15 @@ const PORTAL: readonly string[] = [
 ]
 
 const PARTS: Record<StyleKind, readonly string[]> = {
-  public: ['base.css', 'public.css', 'parts.css', 'motion.css', 'tail.css', 'print.css'],
+  public: [
+    'base.css',
+    'public.css',
+    'slots.css',
+    'parts.css',
+    'motion.css',
+    'tail.css',
+    'print.css',
+  ],
   staff: ['base.css', 'parts.css', 'staff.css', 'staff-old.css', 'staff-motion.css'],
   // (cr-8) The staff parts and the design's (cr-8) block: one system (design-spec "Change request cr-8").
   portal: PORTAL,
@@ -27,6 +36,12 @@ const PARTS: Record<StyleKind, readonly string[]> = {
   // other portal pages are at their budget (standards 13h) and never have these rules.
   switches: [...PORTAL, 'switches.css'],
   hours: [...PORTAL, 'portal-hours.css'],
+  // (cr-11-T56) The patient page's booking: whom to see and the weeks, as on the public page.
+  book: [...PORTAL, 'slots.css', 'portal-book.css'],
+  // (cr-11-T55) the two lists of the page that deletes a patient's information
+  erase: [...PORTAL, 'portal-erase.css'],
+  // (cr-11-T55) A patient's record, the fullest page, has neither a conversation nor a calendar.
+  record: PORTAL.filter((x) => x !== 'portal-messages.css' && x !== 'portal-days.css'),
 }
 
 const dir = new URL('../../src/styles/', import.meta.url)

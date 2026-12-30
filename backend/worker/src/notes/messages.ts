@@ -53,24 +53,31 @@ const MESSAGE = `SELECT m.id, m.thread_id, m.patient_id, m.sender, m.acting_admi
   m.text, m.created_at, m.edited_at, m.withdrawn_at, ${UNREAD} AS unread
   FROM staff_message m JOIN staff_message r ON r.id = coalesce(m.thread_id, m.id)`
 
+/** A thread's first message (`r`), read in the order of its latest activity: `last_at`, which a
+ *  trigger keeps (migration 0020). Named, so that a page stops after the threads it shows. */
+const LATEST_ROOTS = 'staff_message r INDEXED BY staff_thread_latest'
+
 /** The threads `rd` may read (each as its first message, `unread` when any message in it is),
  *  latest activity first; only those on `patient` when given. One query (cr-8-sit8-performance-1):
- *  the 50 threads are chosen first, each by one seek of `staff_message_root` (migration 0008),
- *  and `unread` is worked out for those 50 only. `+r.id` keeps SQLite on that index: with a bare
- *  `r.id` (the rowid) it scans the table instead. */
+ *  the 50 threads are chosen first, from `staff_thread_latest` or from the record's own messages,
+ *  and `unread` is worked out for those 50 only. `+r.id` keeps SQLite on `staff_message_root`
+ *  (migration 0008): with a bare `r.id` (the rowid) it scans the table instead. */
 export function threadsFor(
   db: D1Database,
   rd: Reader,
   patient: number | null = null,
 ): Promise<StaffMessageRow[]> {
+  // `+r.last_at`: a record's few threads are found by the record, then sorted.
+  const [from, order, onRecord] =
+    patient === null
+      ? [LATEST_ROOTS, 'r.last_at', '']
+      : ['staff_message r', '+r.last_at', ' AND r.patient_id = ?3']
   return all<StaffMessageRow>(
     db,
     `WITH t AS (
-       SELECT r.id, (SELECT max(m.created_at) FROM staff_message m
-           WHERE coalesce(m.thread_id, m.id) = +r.id) AS last_at
-       FROM staff_message r
-       WHERE r.thread_id IS NULL AND ${READABLE_ROOT} AND (?3 IS NULL OR r.patient_id = ?3)
-       ORDER BY last_at DESC, r.id DESC
+       SELECT r.id, r.last_at FROM ${from}
+       WHERE r.thread_id IS NULL AND ${READABLE_ROOT}${onRecord}
+       ORDER BY ${order} DESC, r.id DESC
        LIMIT ${String(MESSAGES_MAX)})
      SELECT r.id, r.thread_id, r.patient_id, r.sender, r.acting_admin, r.addressee, r.text,
        r.created_at, r.edited_at, r.withdrawn_at,
@@ -80,7 +87,7 @@ export function threadsFor(
      ORDER BY t.last_at DESC, t.id DESC`,
     rd.login,
     rd.admin ? 1 : 0,
-    patient,
+    ...(patient === null ? [] : [patient]),
   )
 }
 
@@ -140,20 +147,17 @@ export function threadSummaries(
 ): Promise<ThreadSummaryRow[]> {
   return all<ThreadSummaryRow>(
     db,
-    `WITH t AS (
-       SELECT r.id, (SELECT max(m.created_at) FROM staff_message m
-           WHERE coalesce(m.thread_id, m.id) = +r.id) AS last_at
-       FROM staff_message r WHERE r.thread_id IS NULL AND ${READABLE_ROOT}),
-     p AS MATERIALIZED (
-       SELECT id, last_at FROM t
-       WHERE ?3 IS NULL OR last_at < ?3 OR (last_at = ?3 AND id * 2 < ?4)
-       ORDER BY last_at DESC, id DESC LIMIT ?5)
+    `WITH p AS MATERIALIZED (
+       SELECT r.id, r.last_at FROM ${LATEST_ROOTS}
+       WHERE r.thread_id IS NULL AND ${READABLE_ROOT}
+         AND r.last_at <= ?3 AND (r.last_at < ?3 OR r.id * 2 < ?4)
+       ORDER BY r.last_at DESC, r.id DESC LIMIT ?5)
      SELECT p.id, p.last_at, r.sender AS root_sender, r.addressee AS root_addressee,
        z.sender AS last_sender,
        CASE WHEN z.withdrawn_at IS NULL THEN substr(z.text, 1, ${String(PREVIEW)}) ELSE '' END
          AS preview,
        (z.withdrawn_at IS NOT NULL) AS withdrawn,
-       EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = p.id
+       EXISTS (SELECT 1 FROM staff_message m WHERE coalesce(m.thread_id, m.id) = +p.id
          AND m.withdrawn_at IS NULL AND ${UNREAD}) AS unread,
        a.id AS about_id,
        (SELECT n.number FROM issued_number n WHERE n.patient_id = a.id AND n.alias_since IS NULL
@@ -164,12 +168,12 @@ export function threadSummaries(
        LEFT JOIN patient a ON a.id = r.patient_id AND a.merged_into IS NULL
          AND a.deleted_at IS NULL
        JOIN staff_message z ON z.id = (SELECT x.id FROM staff_message x
-         WHERE coalesce(x.thread_id, x.id) = p.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
+         WHERE coalesce(x.thread_id, x.id) = +p.id ORDER BY x.created_at DESC, x.id DESC LIMIT 1)
      ORDER BY p.last_at DESC, p.id DESC`,
     rd.login,
     rd.admin ? 1 : 0,
-    before?.at ?? null,
-    before?.key ?? null,
+    before?.at ?? Number.MAX_SAFE_INTEGER,
+    before?.key ?? Number.MAX_SAFE_INTEGER,
     limit,
   )
 }
@@ -556,8 +560,9 @@ export function staffLogins(
 ): Promise<{ id: number; role: 'admin' | 'doctor' | 'assistant' }[]> {
   return all(
     db,
-    `SELECT id, role FROM login WHERE role <> 'patient' AND status <> 'disabled'
-     ORDER BY role, id LIMIT 100`,
+    // The roles named, so that the index on role skips the patients' logins.
+    `SELECT id, role FROM login WHERE role IN ('admin', 'doctor', 'assistant')
+       AND status <> 'disabled' ORDER BY role, id LIMIT 100`,
   )
 }
 

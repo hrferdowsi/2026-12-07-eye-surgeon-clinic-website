@@ -185,3 +185,36 @@ describe('closures (R33, criterion 7)', () => {
     expect(staffVm(s.calls, 'staff.openDay').today).toBe('2026-12-12')
   })
 })
+
+describe('cr-11-sit2-functional-03: a closed day says whose closure it is (MK-93)', () => {
+  const DOCTOR_ONLY = '2026-12-14'
+  const OFFICE_ONLY = '2026-12-16'
+  const BOTH = '2026-12-19'
+
+  it('the public page: a doctor’s closure says doctor; the office’s, or both, say office', async () => {
+    const s = await staffTest()
+    const close = (date: string, from: string, to: string, doctorId: number | null) =>
+      s.db
+        .prepare(
+          'INSERT INTO closure (starts_at, ends_at, created_at, doctor_id) VALUES (?1, ?2, 0, ?3)',
+        )
+        .bind(tehran(`${date}T${from}`), tehran(`${date}T${to}`), doctorId)
+        .run()
+    await close(DOCTOR_ONLY, '00:00', '23:59', 1)
+    await close(OFFICE_ONLY, '00:00', '23:59', null)
+    await close(BOTH, '00:00', '23:59', 1)
+    await close(BOTH, '00:00', '23:59', null)
+
+    await s.app.inject({ url: '/booking/' })
+    const days = lastVm(s.calls, 'booking').weeks.flatMap((w) => w.days)
+    const closed = days.filter((d) => d.state === 'closed').map((d) => [d.date, d.closedBy])
+    expect(closed).toEqual([
+      [DOCTOR_ONLY, 'doctor'],
+      [OFFICE_ONLY, 'office'],
+      [BOTH, 'office'],
+    ])
+    expect(days.filter((d) => d.state !== 'closed').every((d) => d.closedBy === undefined)).toBe(
+      true,
+    )
+  })
+})
