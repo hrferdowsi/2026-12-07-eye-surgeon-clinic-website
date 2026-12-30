@@ -218,6 +218,27 @@ describe('cr-8-T18: check-in links every visit (R70, BA-62, BA-63)', () => {
     expect(await row(s.db, state)).toMatchObject({ patient_id: p, visit_state: 'arrived' })
   })
 
+  it('BA-143, Q23: an archived likely record is listed, marked, and cannot be linked (bug cr-11-sit3-functional-2-01)', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const old = await insertPatient(s.db, {
+      number: '2200009',
+      first: 'زهرا',
+      last: 'نمونه‌پور',
+      key: 'زهرانمونهپور',
+      mobile: '+989120000001',
+    })
+    await s.db.prepare('UPDATE patient SET archived_at = 1 WHERE id = ?1').bind(old).run()
+    const id = await booking(s, '2026-12-14T16:15', {}, '+989120000001')
+    await s.get(`/staff/bookings/${String(id)}/link/`)
+    const page = last(s.calls, 'staffPortal.link') as StaffLinkVM
+    expect(page.likely).toMatchObject([{ id: old, archived: true }])
+    const res = await s.post(`/staff/bookings/${String(id)}/link/`, { patient: String(old) })
+    expect(res.statusCode).toBe(404)
+    expect(await row(s.db, `SELECT patient_id FROM booking WHERE id = ${String(id)}`)).toEqual({
+      patient_id: null,
+    })
+  })
+
   it('BA-62: checking in an unlinked booking made with 09120000001 lists that record first; linking sets arrived with the time; `seen` on an unlinked booking is refused, by page and directly', async () => {
     const s = await portalAs(d1(), 'assistant')
     const byName = await insertPatient(s.db, {

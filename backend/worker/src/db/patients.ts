@@ -532,7 +532,7 @@ export function likelyPatients(
        (p.name_key = ?2 OR p.name_key_en = ?2) AS m_name,
        coalesce(p.id = (SELECT patient_id FROM issued_number WHERE number = ?3), 0) AS m_hint
      FROM patient p
-     WHERE p.merged_into IS NULL AND p.deleted_at IS NULL AND p.archived_at IS NULL AND (p.mobile = ?1 OR p.landline = ?1
+     WHERE p.merged_into IS NULL AND p.deleted_at IS NULL AND (p.mobile = ?1 OR p.landline = ?1
        OR p.name_key = ?2 OR p.name_key_en = ?2 OR p.id = (SELECT patient_id FROM issued_number WHERE number = ?3))
      ORDER BY m_tel DESC, m_name DESC, p.id DESC LIMIT 50`,
     like.phone,
