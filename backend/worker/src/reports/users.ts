@@ -29,6 +29,7 @@ import {
 } from '@clinic/shared/core'
 import { PAUSE_SECONDS } from '../auth/sign-in.js'
 import type { D1Database } from '../bindings.js'
+import { removedLogin } from '../db/erase.js'
 import { all, displayName, first, LOCK_PREFIX, selfNameSql } from '../db/index.js'
 import { dateRange, type DateRange } from './filter.js'
 
@@ -135,7 +136,8 @@ function whereOf(
     values.push(v)
     return `?${String(values.length)}`
   }
-  const parts: string[] = []
+  // A removed login is in no list, count or export (Q11 (e)).
+  const parts: string[] = [`NOT ${removedLogin('login')}`]
   if (f.role !== null) parts.push(`role = ${bind(f.role)}`)
   if (f.q !== '') {
     // (cr-8-sit4-functional-1) instr has no pattern limit (D1 refuses a LIKE pattern over 50
@@ -161,7 +163,7 @@ function whereOf(
   if (f.created.from !== null) parts.push(`created_at >= ${bind(f.created.from)}`)
   if (f.created.to !== null) parts.push(`created_at < ${bind(f.created.to)}`)
   if (f.login !== undefined) parts.push(`id = ${bind(f.login)}`)
-  return { sql: parts.length === 0 ? '' : `WHERE ${parts.join(' AND ')}`, values }
+  return { sql: `WHERE ${parts.join(' AND ')}`, values }
 }
 
 /** One page of the filtered logins (every row, `page` null, for the export) and the total. */
