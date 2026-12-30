@@ -11,14 +11,19 @@ import { fileURLToPath } from 'node:url'
 const root = new URL('../../', import.meta.url)
 const script = fileURLToPath(new URL('.github/scripts/install-browsers.sh', root))
 
-function run(failures) {
+function run(failures, lockedDpkg = 0) {
   const dir = mkdtempSync(join(tmpdir(), 'install-browsers-'))
   const stub = (name, body) => {
     writeFileSync(join(dir, name), `#!/usr/bin/env bash\n${body}\n`)
     chmodSync(join(dir, name), 0o755)
   }
   // Only `sudo timeout ...` goes on; the other root commands are written down and not run.
-  stub('sudo', 'echo "sudo $*" >>"$LOG"\n[ "$1" = timeout ] && exec "$@"\ncat >/dev/null')
+  // dpkg answers that its lock is held as many times as `lockedDpkg` says.
+  stub(
+    'sudo',
+    'echo "sudo $*" >>"$LOG"\n[ "$1" = timeout ] && exec "$@"\ncat >/dev/null\n[ "$1" != dpkg ] || [ "$(grep -c "^sudo dpkg" "$LOG")" -gt "$LOCKED" ]',
+  )
+  stub('sleep', ':')
   stub('timeout', 'shift 2\nexec "$@"')
   stub(
     'npx',
@@ -31,6 +36,7 @@ function run(failures) {
       LOG: log,
       COUNT: join(dir, 'count'),
       FAILURES: String(failures),
+      LOCKED: String(lockedDpkg),
     },
     encoding: 'utf8',
     input: '',
@@ -55,6 +61,12 @@ test('a browser install that fails is tried once more', () => {
   assert.equal(status, 0)
   assert.deepEqual(calls, [deps, deps, browsers])
   assert.ok(all.includes('sudo dpkg --configure -a'))
+})
+
+test('the second try waits for the lock of a dpkg still at work', () => {
+  const { status, all } = run(1, 2)
+  assert.equal(status, 0)
+  assert.equal(all.filter((c) => c === 'sudo dpkg --configure -a').length, 3)
 })
 
 test('a browser install that fails twice fails the step', () => {
