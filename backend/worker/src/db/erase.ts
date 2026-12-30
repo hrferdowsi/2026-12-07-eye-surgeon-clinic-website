@@ -204,6 +204,15 @@ export function medicalStatements(
   ].map((sql) => db.prepare(sql).bind(patient))
 }
 
+/** Contract Q11 (e) (bug cr-11-sit4-functional-06): a login a deletion removed. Its row stays
+ *  for the messages that point to it (`alwaysStatements` empties it), and it is in no list, count,
+ *  look-up or export and has no address. As SQL on `login` (the table or its alias), and on a row
+ *  read. A staff login is never one: its sign-in is an email, which may begin with any word. */
+export const removedLogin = (login: string): string =>
+  `(${login}.role = 'patient' AND ${login}.sign_in GLOB 'erased-*')`
+export const isRemovedLogin = (login: { role: string; sign_in: string }): boolean =>
+  login.role === 'patient' && login.sign_in.startsWith('erased-')
+
 /** The logins that lose everything: patient logins linked to this record and to no other. */
 const ONLY_THIS = `(SELECT l.id FROM login l JOIN login_patient lp ON lp.login_id = l.id
   WHERE l.role = 'patient' AND lp.patient_id IN ${SET}

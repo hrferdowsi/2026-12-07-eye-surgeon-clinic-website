@@ -11,6 +11,7 @@ import {
   type SuggestPlace,
 } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
+import { removedLogin } from './erase.js'
 
 export interface SuggestRow {
   id: number
@@ -166,8 +167,8 @@ function loginQuery(
   const bind: Bind = (value) => `?${String(values.push(value))}`
   const conditions = [
     ...(counted ? ['changes() = 1'] : []),
-    // A login emptied by a deletion (db/erase.ts) names nobody.
-    "l.sign_in NOT LIKE 'erased-%'",
+    // A login emptied by a deletion names nobody.
+    `NOT ${removedLogin('l')}`,
     ...(ask.patientsOnly ? ["l.role = 'patient'"] : []),
   ]
   if (ask.role === 'doctor' || ask.role === 'optometrist') {
