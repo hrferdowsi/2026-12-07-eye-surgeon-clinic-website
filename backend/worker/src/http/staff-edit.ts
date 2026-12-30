@@ -132,7 +132,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           [audit(ctx, 'request_edit', { fields: ['name', 'phone', 'note'], afterChange: true })],
         )
       } else {
-        await editBooking(
+        const written = await editBooking(
           ctx.db,
           found.row.id,
           {
@@ -152,6 +152,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
             }),
           ],
         )
+        if (!written) return notFound(ctx, lang)
       }
       await done(ctx, 'corrected')
       return seeOther(backTo(lang, found))

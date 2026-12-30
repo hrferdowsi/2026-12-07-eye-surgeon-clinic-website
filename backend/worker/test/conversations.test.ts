@@ -224,11 +224,12 @@ describe('cr-11: what a row of the list says (contract 1.27.7)', () => {
     expect(about?.about).toMatchObject({ id: p, number: '3600013', first: 'Sample' })
     expect(plain?.about).toBeNull()
 
-    // A language the portal does not speak is not said; a deleted record is not named.
+    // A language the portal does not speak is not said; a deleted record's conversations, its own
+    // and the colleagues' about it, are out of the list (Q11).
     await run(assistant.db, `UPDATE patient SET lang = 'ar' WHERE id = ${String(p)}`)
     expect((await inbox(assistant)).items[0]?.lang).toBeNull()
     await run(assistant.db, `UPDATE patient SET deleted_at = 1 WHERE id = ${String(p)}`)
-    expect((await inbox(assistant)).items.map((i) => i.about ?? null)).toEqual([null, null])
+    expect((await inbox(assistant)).items.map((i) => i.about ?? null)).toEqual([null])
   })
 
   it('an edit or withdrawal sent from the messages page answers there', async () => {

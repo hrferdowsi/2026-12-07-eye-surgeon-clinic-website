@@ -209,8 +209,8 @@ async function startThread(
   const w = writerOf(ctx)
   const [made] = await ctx.db.batch([
     newThreadStatement(ctx.db, message, w),
-    unreadStatement(ctx.db, w),
     audit(ctx, 'message_send', { patient: message.patient, afterChange: true }),
+    unreadStatement(ctx.db, w),
     noticeFor(ctx, 'sent'),
   ])
   return (made?.results[0] as { id?: number } | undefined)?.id ?? 0
@@ -293,6 +293,7 @@ function registerNewMessage(routes: RouteTable, lang: CoreLang): void {
       }
       const patient = chosen?.id ?? null
       const id = await startThread(ctx, { to: addressee, patient, text: form.data.text })
+      if (id === 0) return notFoundIn(ctx, lang)
       return seeOther(portalPaths.staff.thread(lang, id))
     },
     'messages.send',
@@ -416,12 +417,13 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       if (d.thread !== null) {
         const root = await staffMessageById(ctx.db, d.thread, readerOf(session))
         if (root?.thread_id !== null) return notFoundIn(ctx, lang)
-        await ctx.db.batch([
+        const [reply] = await ctx.db.batch([
           replyStatement(ctx.db, root, d.text, w),
-          unreadStatement(ctx.db, w),
           audit(ctx, 'message_send', { patient: root.patient_id, afterChange: true }),
+          unreadStatement(ctx.db, w),
           noticeFor(ctx, 'sent'),
         ])
+        if (reply?.results.length !== 1) return notFoundIn(ctx, lang)
         return seeOther(portalPaths.staff.thread(lang, root.id))
       }
       const to = d.to === 'all' ? null : d.to
@@ -430,6 +432,7 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
         return notFoundIn(ctx, lang)
       }
       const id = await startThread(ctx, { to, patient: d.patient, text: d.text })
+      if (id === 0) return notFoundIn(ctx, lang)
       return seeOther(
         d.patient === null
           ? portalPaths.staff.thread(lang, id)

@@ -17,6 +17,7 @@ import {
 } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all, first } from '../db/index.js'
+import { recordOpen } from '../db/live.js'
 
 export const NOTE_MAX = 4000
 /** P15: a section shows at most this many notes, newest first. */
@@ -101,7 +102,14 @@ export function notesOf(
 
 /** One note `r` may read, or null (unknown, or another author's private note: P9). */
 export function readableNote(db: D1Database, id: number, r: Reader): Promise<NoteRow | null> {
-  return first<NoteRow>(db, `${NOTE} WHERE id = ?1 AND ${READABLE}`, id, r.login, r.admin ? 1 : 0)
+  return first<NoteRow>(
+    db,
+    // (Q11) A note on a deleted record is not there for these addresses, versions included.
+    `${NOTE} WHERE id = ?1 AND ${READABLE} AND ${recordOpen('patient_id')}`,
+    id,
+    r.login,
+    r.admin ? 1 : 0,
+  )
 }
 
 export interface Writer {
@@ -124,8 +132,10 @@ export function noteInsertStatement(
     .bind(n.patient, n.kind, n.heading, n.text, w.author, w.actingAdmin, w.at)
 }
 
-/** Who may change a note (R75): its author or the admin, and only while it is not withdrawn. */
-const CHANGEABLE = `withdrawn_at IS NULL AND (author = ?3 OR ?4 = 1)`
+/** Who may change a note (R75): its author or the admin, and only while it is not withdrawn and
+ *  (Q11) its record is not deleted. */
+const CHANGEABLE = `withdrawn_at IS NULL AND (author = ?3 OR ?4 = 1)
+  AND ${recordOpen('note.patient_id')}`
 
 /** The text as it stands, kept as the note's next earlier version, when the change after it is
  *  allowed. `edited_at`, `editor` and `acting_admin` say when and by whom it was replaced. */

@@ -4,13 +4,15 @@
 // record, or "seen" before "arrived", cannot be written whatever the page sent.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { MAX_VISIT_SECONDS } from './bookings.js'
+import { recordOpen } from './live.js'
 
 /** R70: a linked, booked booking that has not arrived becomes arrived with the time. */
 export function checkInStatement(db: D1Database, id: number, at: number): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE booking SET visit_state = 'arrived', arrived_at = ?2
-       WHERE id = ?1 AND status = 'booked' AND patient_id IS NOT NULL AND visit_state IS NULL`,
+       WHERE id = ?1 AND status = 'booked' AND patient_id IS NOT NULL AND visit_state IS NULL
+         AND ${recordOpen('patient_id')}`,
     )
     .bind(id, at)
 }
@@ -143,14 +145,17 @@ export function visitStateStatement(
 ): D1PreparedStatement {
   const sql: Record<VisitStateValue, string> = {
     in_exam: `UPDATE booking SET visit_state = 'in_exam', in_exam_at = ?2
-      WHERE id = ?1 AND status = 'booked' AND patient_id IS NOT NULL AND visit_state = 'arrived'`,
+      WHERE id = ?1 AND status = 'booked' AND patient_id IS NOT NULL AND visit_state = 'arrived'
+        AND ${recordOpen('patient_id')}`,
     seen: `UPDATE booking SET visit_state = 'seen', seen_at = ?2
       WHERE id = ?1 AND status = 'booked' AND patient_id IS NOT NULL
-        AND visit_state IN ('arrived', 'in_exam')`,
+        AND visit_state IN ('arrived', 'in_exam') AND ${recordOpen('patient_id')}`,
     no_show: `UPDATE booking SET visit_state = 'no_show'
-      WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND ?2 IS NOT NULL`,
+      WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND ?2 IS NOT NULL
+        AND ${recordOpen('patient_id')}`,
     booked: `UPDATE booking SET visit_state = NULL
-      WHERE id = ?1 AND status = 'booked' AND visit_state = 'no_show' AND ?2 IS NOT NULL`,
+      WHERE id = ?1 AND status = 'booked' AND visit_state = 'no_show' AND ?2 IS NOT NULL
+        AND ${recordOpen('patient_id')}`,
   }
   return db.prepare(sql[state]).bind(id, at)
 }
@@ -171,6 +176,7 @@ export function moveStatement(
     .prepare(
       `UPDATE booking SET doctor_id = ?2
        WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND doctor_id <> ?2 AND ?3 = 1
+         AND ${recordOpen('patient_id')}
          AND EXISTS (SELECT 1 FROM doctor WHERE id = ?2 AND active = 1)
          AND NOT EXISTS (SELECT 1 FROM booking o WHERE o.status = 'booked' AND o.doctor_id = ?2
                AND o.id <> ?1 AND o.starts_at < booking.ends_at AND o.ends_at > booking.starts_at
@@ -193,6 +199,7 @@ export function relinkStatement(
     .prepare(
       `UPDATE booking SET patient_id = ?3
        WHERE id = ?1 AND status = 'booked' AND patient_id = ?2 AND ?3 <> ?2
+         AND ${recordOpen('patient_id')}
          AND coalesce(visit_state, '') <> 'seen'
          AND EXISTS (SELECT 1 FROM patient WHERE id = ?3 AND archived_at IS NULL
            AND merged_into IS NULL AND deleted_at IS NULL)`,
@@ -213,7 +220,7 @@ export function unlinkVisitStatement(
          visit_state = CASE WHEN visit_state = 'no_show' THEN 'no_show' END,
          arrived_at = NULL, in_exam_at = NULL
        WHERE id = ?1 AND status = 'booked' AND patient_id = ?2
-         AND coalesce(visit_state, '') <> 'seen'`,
+         AND coalesce(visit_state, '') <> 'seen' AND ${recordOpen('patient_id')}`,
     )
     .bind(id, from)
 }

@@ -4,6 +4,7 @@
 import type { AllLang, NameVM } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { codeOf } from './phone.js'
+import { recordOpen } from './live.js'
 import { all, first, guardedRun, type Inserted } from './run.js'
 
 export interface NewBooking {
@@ -507,7 +508,7 @@ export function moveTimeStatement(
   return db
     .prepare(
       `UPDATE booking SET starts_at = ?2, ends_at = ?3, doctor_id = ?4, closure_id = NULL
-       WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL
+       WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND ${recordOpen('patient_id')}
          AND EXISTS (SELECT 1 FROM doctor WHERE id = ?4 AND active = 1)
          AND NOT EXISTS (SELECT 1 FROM booking o WHERE o.status = 'booked' AND o.doctor_id = ?4
                AND o.id <> ?1 AND o.starts_at < ?3 AND o.ends_at > ?2

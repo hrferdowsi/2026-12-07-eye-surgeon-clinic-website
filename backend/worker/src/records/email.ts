@@ -4,6 +4,7 @@
 // both" and "add" (c) are here. An address another login holds stays on the record only (d), and
 // that test is inside every write of `login.email`, so two requests cannot both take it. Staff
 // logins are outside the rule. No password, session or sign-in number changes.
+import { recordOpen } from '../db/live.js'
 import { audit, type AuditCtx } from '../audit.js'
 import type { D1PreparedStatement, D1Database } from '../bindings.js'
 import { all, first } from '../db/index.js'
@@ -58,7 +59,7 @@ export const linkableVisit = (record: string, relink = false): string =>
   `EXISTS (SELECT 1 FROM booking WHERE id = ?3 AND status = 'booked' AND ${
     // (cr-11-T113) A changed link: still linked to the record ?4, and not seen.
     relink
-      ? "patient_id = ?4 AND coalesce(visit_state, '') <> 'seen'"
+      ? `patient_id = ?4 AND coalesce(visit_state, '') <> 'seen' AND ${recordOpen('patient_id')}`
       : 'patient_id IS NULL AND visit_state IS NULL'
   })
    AND EXISTS (SELECT 1 FROM patient WHERE id = ${record} AND archived_at IS NULL
