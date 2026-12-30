@@ -7,8 +7,11 @@ import type {
   DoctorTitle,
   LoginStatus,
 } from '@clinic/shared/core'
+import { names as namesFa } from './forms-fa.js'
 
-type Codes = Partial<Record<'required' | 'invalid' | 'too_long' | 'too_short' | 'taken', string>>
+type Codes = Partial<
+  Record<'required' | 'invalid' | 'too_long' | 'too_short' | 'taken' | 'chars', string>
+>
 
 export interface AdminDict {
   navLabel: string
@@ -59,7 +62,6 @@ export interface AdminDict {
     pager: string
     errors: Partial<Record<'q' | 'from' | 'to', Codes>>
     /** (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1; admin.fa.html#users) the row actions */
-    actAs: string
     password: string
     passwordNote: string
     staffTick: string
@@ -68,19 +70,28 @@ export interface AdminDict {
   }
   newUser: {
     title: string
-    nameFa: string
-    nameEn: string
+    names: Record<'first_fa' | 'last_fa' | 'first_en' | 'last_en', string>
     role: string
     title2: string
+    title2Note: string
+    titles: Record<DoctorTitle, string>
     titleHint: string
     email: string
     emailHint: string
+    /** (R56, BA-105) content/messages.md, "Two staff and sign-in strings". */
     calendar: string
-    calendarChoose: string
+    /** `n`, the bookings to come, when the server sends it. */
+    calendarOf: (name: string, n: string | null, one: boolean) => string
     calendarNew: string
+    calendarHint: string
     create: string
     problems: Record<'email_taken' | 'token_reused', string>
-    errors: Partial<Record<'name_fa' | 'name_en' | 'role' | 'title' | 'email' | 'doctor', Codes>>
+    errors: Partial<
+      Record<
+        'first_fa' | 'last_fa' | 'first_en' | 'last_en' | 'role' | 'title' | 'email' | 'doctor',
+        Codes
+      >
+    >
   }
   act: {
     reason: string
@@ -159,7 +170,6 @@ const fa: AdminDict = {
       from: { invalid: 'این تاریخ وجود ندارد.' },
       to: { invalid: 'این تاریخ وجود ندارد.' },
     },
-    actAs: 'کار به جای او',
     password: 'رمز تازه',
     passwordNote:
       'رمز فعلی این حساب از کار می‌افتد و هر جا باز مانده باشد بسته می‌شود. پیامک یا ایمیلی فرستاده نمی‌شود؛ رمز را خودتان به او می‌دهید.',
@@ -171,24 +181,37 @@ const fa: AdminDict = {
   },
   newUser: {
     title: 'حساب تازه برای کارکنان',
-    nameFa: 'نام به فارسی',
-    nameEn: 'نام به انگلیسی',
+    names: {
+      first_fa: 'نام',
+      last_fa: 'نام خانوادگی',
+      first_en: 'نام به انگلیسی',
+      last_en: 'نام خانوادگی به انگلیسی',
+    },
     role: 'نقش',
-    title2: 'عنوان (فقط برای نقش پزشک)',
+    title2: 'عنوان',
+    title2Note: '(فقط برای نقش پزشک)',
+    titles: { doctor: 'پزشک', optometrist: 'بینایی‌سنج (اپتومتریست)' },
     titleHint: 'بینایی‌سنج همان دسترسی پزشک را دارد؛ فقط نام و تقویمش جداست.',
     email: 'ایمیل',
     emailHint: 'با این ایمیل وارد می‌شود.',
-    calendar: 'تقویم موجود بدون حساب (فقط برای پزشک)',
-    calendarChoose: 'انتخاب کنید',
+    calendar: 'این پزشک از کدام تقویم استفاده می‌کند؟',
+    calendarOf: (name, n) => (n === null ? `تقویم ${name}` : `تقویم ${name} (${n} نوبت پیش رو)`),
     calendarNew: 'یک تقویم تازه و خالی',
+    calendarHint: 'اگر تقویم موجود را انتخاب کنید، نوبت‌های آن در همین حساب دیده می‌شود.',
     create: 'ساختن حساب و نشان دادن رمز یک‌بارمصرف',
     problems: {
       email_taken: 'این ایمیل برای حساب دیگری است.',
       token_reused: 'این فرم پیش‌تر فرستاده شده است؛ فهرست کاربران را ببینید.',
     },
     errors: {
-      name_fa: { required: 'نام به فارسی را بنویسید.', too_long: 'حداکثر ۸۰ حرف.' },
-      name_en: { required: 'نام به انگلیسی را بنویسید.', too_long: 'حداکثر ۸۰ حرف.' },
+      // (proposal) here the first pair is in Persian letters only; the rest as "Names (cr-11-3)"
+      first_fa: { ...namesFa.first, chars: 'نام را فقط با حروف فارسی بنویسید، بدون عدد و نشانه.' },
+      last_fa: {
+        ...namesFa.last,
+        chars: 'نام خانوادگی را فقط با حروف فارسی بنویسید، بدون عدد و نشانه.',
+      },
+      first_en: { ...namesFa.first_en, required: 'نام به انگلیسی را بنویسید.' },
+      last_en: { ...namesFa.last_en, required: 'نام خانوادگی به انگلیسی را بنویسید.' },
       role: { required: 'نقش را انتخاب کنید.', invalid: 'نقش را انتخاب کنید.' },
       title: { invalid: 'عنوان را انتخاب کنید.' },
       email: {
@@ -288,7 +311,6 @@ const en: AdminDict = {
       from: { invalid: 'This date does not exist.' },
       to: { invalid: 'This date does not exist.' },
     },
-    actAs: 'Act as this user',
     password: 'New password',
     passwordNote:
       'The account’s current password stops working, and it is signed out wherever it is open. No text or email is sent: you give the password to them yourself.',
@@ -300,24 +322,54 @@ const en: AdminDict = {
   },
   newUser: {
     title: 'New staff account',
-    nameFa: 'Name in Persian',
-    nameEn: 'Name in English',
+    // (proposal) the first pair; the page is only drawn in Persian
+    names: {
+      first_fa: 'First name in Persian',
+      last_fa: 'Last name in Persian',
+      first_en: 'First name in English',
+      last_en: 'Last name in English',
+    },
     role: 'Role',
-    title2: 'Title (doctors only)',
+    title2: 'Title',
+    title2Note: '(doctors only)',
+    titles: { doctor: 'Doctor', optometrist: 'Optometrist' },
     titleHint: 'An optometrist has the same access as a doctor; only the name and calendar differ.',
     email: 'Email',
     emailHint: 'They sign in with this email.',
-    calendar: 'Existing calendar without an account (doctors only)',
-    calendarChoose: 'Choose',
+    calendar: 'Which calendar does this doctor use?',
+    calendarOf: (name, n, one) =>
+      n === null
+        ? `${name}’s calendar`
+        : `${name}’s calendar (${n} upcoming ${one ? 'booking' : 'bookings'})`,
     calendarNew: 'A new, empty calendar',
+    calendarHint: 'Choose the existing one to see its bookings in this account.',
     create: 'Create the account and show the one-time password',
     problems: {
       email_taken: 'This email belongs to another account.',
       token_reused: 'This form was already sent; see the users list.',
     },
     errors: {
-      name_fa: { required: 'Enter the name in Persian.', too_long: 'Up to 80 characters.' },
-      name_en: { required: 'Enter the name in English.', too_long: 'Up to 80 characters.' },
+      // (proposal)
+      first_fa: {
+        required: 'Enter the first name in Persian.',
+        chars: 'Use only Persian letters for the first name in Persian.',
+        too_long: 'The first name in Persian is longer than 40 letters.',
+      },
+      last_fa: {
+        required: 'Enter the last name in Persian.',
+        chars: 'Use only Persian letters for the last name in Persian.',
+        too_long: 'The last name in Persian is longer than 40 letters.',
+      },
+      first_en: {
+        required: 'Enter the first name in English.',
+        chars: 'Use only English letters for the first name in English.',
+        too_long: 'The first name in English is longer than 40 letters.',
+      },
+      last_en: {
+        required: 'Enter the last name in English.',
+        chars: 'Use only English letters for the last name in English.',
+        too_long: 'The last name in English is longer than 40 letters.',
+      },
       role: { required: 'Choose the role.', invalid: 'Choose the role.' },
       title: { invalid: 'Choose the title.' },
       email: {
