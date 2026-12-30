@@ -177,7 +177,7 @@ export interface StaffDict {
     doctorField: string
     allDoctors: string
     show: string
-    problems: Record<'not_booked' | 'already' | 'not_linked' | 'order' | 'taken', string>
+    problems: Record<'not_booked' | 'already' | 'not_linked' | 'order' | 'taken' | 'seen', string>
     // the link page (DS-68)
     linkBack: string
     linkHeading: string
@@ -197,7 +197,9 @@ export interface StaffDict {
     noneOfThese: string
     noneLead: string
     create: string
-    linkProblems: Record<'already_linked' | 'not_booked', string> & { search_limited?: string }
+    linkProblems: Record<'already_linked' | 'not_booked' | 'seen', string> & {
+      search_limited?: string
+    }
     // the doctors' hours (staff.fa.html#hours)
     hoursHeading: string
     colDoctor: string
@@ -758,6 +760,8 @@ export const staffFa: StaffDict = {
       not_linked:
         'این نوبت به پرونده‌ای وصل نیست. اول «پذیرش» را بزنید و پروندهٔ بیمار را انتخاب کنید.',
       // (proposal)
+      seen: 'این نوبت دیگر «ویزیت شد» است؛ پروندهٔ وصل به آن عوض نمی‌شود.',
+      // (proposal)
       order: 'اول «پذیرش» را بزنید؛ بیمار هنوز در مطب ثبت نشده است.',
       // (proposal)
       taken: 'این پزشک در آن ساعت نوبت دیگری دارد، یا آن ساعت کار نمی‌کند؛ نوبت جابه‌جا نشد.',
@@ -786,6 +790,8 @@ export const staffFa: StaffDict = {
       already_linked: 'این نوبت پیش‌تر به پرونده‌ای وصل شده است.',
       // (proposal)
       not_booked: 'این نوبت لغو شده است و پذیرش نمی‌شود.',
+      // (proposal)
+      seen: 'این نوبت دیگر «ویزیت شد» است؛ پروندهٔ وصل به آن عوض نمی‌شود.',
     },
     hoursHeading: 'ساعت کار پزشکان',
     colDoctor: 'پزشک',
@@ -1452,6 +1458,8 @@ export const staffEn: StaffDict = {
       not_linked:
         'This booking is not linked to a record. Press “Check in” first and choose the patient’s record.',
       // (proposal)
+      seen: 'This visit is already “seen”. Its record can no longer be changed.',
+      // (proposal)
       order: 'Press “Check in” first: the patient is not yet recorded as in the office.',
       // (proposal)
       taken:
@@ -1492,6 +1500,8 @@ export const staffEn: StaffDict = {
       already_linked: 'This booking is already linked to a record.',
       // (proposal)
       not_booked: 'This booking is cancelled and cannot be checked in.',
+      // (proposal)
+      seen: 'This visit is already “seen”. Its record can no longer be changed.',
     },
     // (proposal)
     hoursHeading: 'Doctors’ hours',

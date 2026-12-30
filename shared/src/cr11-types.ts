@@ -585,12 +585,16 @@ export interface StaffCloseVM {
   /** The booked visits inside what is typed; with any, `stand` is required and starts unanswered. */
   visits: { id: number; startsAt: Instant; name: NameVM; phone: PhoneVM | null; doctor: StaffRef }[]
   closures: ClosureRowVM[]
+  /** (1.27.8, optional until cr-11-T63) The lists of days start here. */
+  today?: TehranDate
   form: FormState<never>
 }
 export interface StaffOpenVM {
   chrome: PortalChromeVM
   doctors: StaffRef[]
   own: StaffRef | null
+  /** (1.27.8, optional until cr-11-T63) The lists of days start here. */
+  today?: TehranDate
   form: FormState<'office_closed' | 'closed' | 'has_visits'>
 }
 /** StaffClosuresVM and ClosureVM are retired by StaffDaysVM (cr-11-T63). StaffDoctorsVM gains

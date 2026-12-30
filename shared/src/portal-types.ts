@@ -462,6 +462,9 @@ export interface PortalDetailsVM extends PortalBaseVM {
   declined: { at: Instant; reply: string } | null
   /** (cr-11, optional until cr-11-T63) R103. */
   eraseWaiting?: boolean
+  /** (1.27.8, optional until cr-11-T63) R103: the last declined erase request, with the office's reason,
+   *  until a new one is sent. */
+  eraseDeclined?: { at: Instant; reply: string } | null
 }
 export interface PortalChangeVM extends PortalBaseVM {
   details: RecordDetailsVM
@@ -564,7 +567,8 @@ export interface StaffLinkVM {
   arrives?: boolean
   /** (cr-11, optional until cr-11-T63) Q23: the record linked now; not in `likely` or `results`. */
   current?: PatientRowVM | null
-  form: FormState<'already_linked' | 'not_booked' | 'search_limited'>
+  /** (1.27.8) `seen`: the visit is over, its link no longer changes (Q23). */
+  form: FormState<'already_linked' | 'not_booked' | 'search_limited' | 'seen'>
 }
 export interface StaffNewPatientVM {
   chrome: PortalChromeVM
@@ -581,6 +585,8 @@ export interface StaffSimilarVM {
   similar: PatientRowVM[]
   form: FormState<never>
   bookingId: number | null
+  /** (1.27.8, optional until cr-11-T63) As StaffLinkVM: linking also checks in. */
+  arrives?: boolean
 }
 
 export interface EntryVM {

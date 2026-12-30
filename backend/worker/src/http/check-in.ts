@@ -172,7 +172,7 @@ async function linkPage(
         values: extra.values ?? {},
         errors: [],
         // The contract's 409 problem `seen` is not in StaffLinkVM's type yet (change request).
-        problem: (extra.problem ?? null) as StaffLinkVM['form']['problem'],
+        problem: extra.problem ?? null,
       },
     }),
   )
