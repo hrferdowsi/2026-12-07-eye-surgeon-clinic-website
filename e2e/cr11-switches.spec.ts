@@ -10,6 +10,7 @@
 // (D58), so those pages are read again until they do, and no longer than that.
 import AxeBuilder from '@axe-core/playwright'
 import type { APIRequestContext, Browser, Page } from '@playwright/test'
+import { AR_PUBLIC } from './ar/cr11-switches.js'
 import { must } from './cr2-support.js'
 import { clientAddress, mobile, word } from './cr8-support.js'
 import {
@@ -61,14 +62,7 @@ const P: Record<
     full: /no free (time|appointment)/i,
     old: 'your visit is booked at once',
   },
-  ar: {
-    booking: 'لا يمكنك الحجز عبر الإنترنت من هنا حاليًا. لحجز موعد، اتصل بالعيادة.',
-    hours: 'مواعيد العيادة:',
-    heading: 'احجز موعدك بالهاتف',
-    second: 'أرسل سؤالك إلى العيادة',
-    full: /لا توجد مواعيد/,
-    old: 'احجز موعدك عبر الإنترنت',
-  },
+  ar: AR_PUBLIC,
   tg: {
     booking: 'Ҳоло аз ин ҷо онлайн сабт шудан мумкин нест. Барои сабт ба кабинет занг занед.',
     hours: 'Вақти кори кабинет:',
