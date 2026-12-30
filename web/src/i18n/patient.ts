@@ -76,6 +76,17 @@ export interface PatientDict {
   waiting: string
   waitingTag: string
   declined: (reason: string) => string
+  /** (cr-11-T55, R103, DS-111) Asking the office to delete the information of the open record. */
+  erase: {
+    heading: string
+    ask: string
+    phones: string
+    question: (name: string) => string
+    what: string
+    send: string
+    waiting: string
+    declined: (reason: string) => string
+  }
   numberStays: string
   name: string
   /** (cr-11) Shown when the record holds one or a change to it is waiting. */
@@ -245,6 +256,16 @@ const fa: PatientDict = {
   waiting: 'منتظر تأیید مطب:',
   waitingTag: 'تغییر در انتظار تأیید',
   declined: (reason) => `مطب این تغییر را انجام نداد: ${reason}`,
+  erase: {
+    heading: 'پاک کردن اطلاعات',
+    ask: 'درخواست پاک کردن اطلاعات من',
+    phones: 'مطب پیش از پاک کردن با شما تماس می‌گیرد تا مطمئن شود درخواست از خود شماست.',
+    question: (name) => `از مطب می‌خواهید اطلاعات ${name} را پاک کند؟`, // for marketing (cr-11-T55)
+    what: 'با فرستادن این درخواست چیزی همان لحظه پاک نمی‌شود. وقتی مطب اطلاعات را پاک کند، نوبت‌های گرفته‌شده هم لغو می‌شوند و این کار برگشت ندارد.', // for marketing (cr-11-T55)
+    send: 'فرستادن درخواست پاک کردن', // for marketing (cr-11-T55)
+    waiting: 'درخواست پاک کردن اطلاعات فرستاده شده و منتظر مطب است.', // for marketing (cr-11-T55)
+    declined: (reason) => `مطب اطلاعات را پاک نکرد: ${reason}`, // for marketing (cr-11-T55)
+  },
   numberStays: 'شمارهٔ پرونده تغییر نمی‌کند.',
   name: 'نام و نام خانوادگی',
   nameEn: 'نام به انگلیسی',
@@ -453,6 +474,16 @@ const en: PatientDict = {
   waiting: 'Waiting for the office:', // W9
   waitingTag: 'Change waiting for approval', // W9
   declined: (reason) => `The office did not make this change: ${reason}`,
+  erase: {
+    heading: 'Deleting the information',
+    ask: 'Ask the office to delete my information',
+    phones: 'The office phones you first, to make sure the request is yours.',
+    question: (name) => `Ask the office to delete the information of ${name}?`, // for marketing (cr-11-T55)
+    what: 'Sending this request deletes nothing at once. When the office deletes the information, booked visits are cancelled too, and this cannot be undone.', // for marketing (cr-11-T55)
+    send: 'Send the request to delete', // for marketing (cr-11-T55)
+    waiting: 'Your request to delete the information was sent and is waiting for the office.', // for marketing (cr-11-T55)
+    declined: (reason) => `The office did not delete the information: ${reason}`, // for marketing (cr-11-T55)
+  },
   numberStays: 'The patient number does not change.', // W9
   name: 'Name',
   nameEn: 'Name in English',

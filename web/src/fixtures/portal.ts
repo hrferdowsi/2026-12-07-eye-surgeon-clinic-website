@@ -669,6 +669,32 @@ function patientStates(): PortalState[] {
         }),
     },
     {
+      id: 'home-must-change',
+      label: 'cr-11-T131, R33b, MK-93: the time of the next visit must change',
+      render: (r, lang) =>
+        r.portal.home({
+          ...base(lang, home),
+          next: { ...visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'), mustChange: true },
+          questionsWaiting: 0,
+          cards: patientCards(0),
+          nextStep: null,
+          satisfaction: null,
+        }),
+    },
+    {
+      id: 'visits-must-change',
+      label: 'cr-11-T131, R33b, MK-93: one of two booked visits must change',
+      render: (r, lang) =>
+        r.portal.visits({
+          ...base(lang, portalPaths.portal.visits),
+          upcoming: [
+            { ...visit(lang, 201, '2026-12-19T13:00:00Z', 'booked'), mustChange: true },
+            visit(lang, 203, '2026-12-26T13:00:00Z', 'booked'),
+          ],
+          past: [],
+        }),
+    },
+    {
       id: 'home-off',
       label:
         'cr-11-T56, BA-148, DS-192: online booking off in this language: the still card, and the check-up by phone',
@@ -859,6 +885,37 @@ function patientStates(): PortalState[] {
               lang === 'fa'
                 ? 'کد ملی با کارت شناسایی یکی نبود؛ کارت را روز ویزیت همراه بیاورید.'
                 : 'The national code did not match the identity card; bring the card on the day of the visit.',
+          },
+        }),
+    },
+    {
+      id: 'details-erase-waiting',
+      label: 'cr-11-T55, R103, DS-111: the request to delete the information waits for the office',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          eraseWaiting: true,
+        }),
+    },
+    {
+      id: 'details-erase-declined',
+      label:
+        'cr-11-T55, R103, DS-111: the request to delete was declined, with the reason; it can be sent again',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          eraseDeclined: {
+            at: '2026-12-08T09:00:00Z',
+            reply:
+              lang === 'fa'
+                ? 'تلفنی گفتید که درخواست از شما نبوده است.'
+                : 'You told us on the phone that you had not asked for this.',
           },
         }),
     },

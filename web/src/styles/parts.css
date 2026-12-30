@@ -1050,6 +1050,14 @@ html:is([lang='en'], [lang='tg']) .privacy-note {
   background: var(--sheet);
   transform: none;
 }
+/* (cr-11-T55, patient.fa.html#details) The quiet request to delete, apart from the details. */
+.erase {
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--rule);
+}
+.staff .erase :is(h2, h3) {
+  font-size: 1.0625rem;
+}
 .done-leaves {
   position: relative;
   block-size: 44px;
