@@ -6,7 +6,7 @@ import { lastVm, post, rows, run } from './helpers/forms.js'
 import { insertPatient, link, NOW, portalAs, vm } from './helpers/portal.js'
 import { bookingRow } from './helpers/rows.js'
 import { insertBooking, staffVm, tehran } from './helpers/staff.js'
-import { useLocalD1 } from './helpers/worker.js'
+import { useLocalD1, type Injected } from './helpers/worker.js'
 
 const d1 = useLocalD1()
 const MON = '2026-12-14'
@@ -38,9 +38,15 @@ const marks = (s: Signed) =>
 const shown = async (s: Signed): Promise<string> =>
   (await rows<{ id: number }>(s.db, 'SELECT id FROM booking')).map((b) => b.id).join(',')
 
+/** Opens the page a POST sent to, and says what the Worker logged when it did not draw it. */
+async function follow(s: Signed, res: Injected): Promise<void> {
+  expect(res.statusCode, s.logs.join('\n')).toBe(303)
+  const page = await s.get(String(res.headers.location))
+  expect(page.statusCode, s.logs.join('\n')).toBe(200)
+}
+
 async function reopen(s: Signed, id: number): Promise<void> {
-  const res = await s.post(`${PATH}${String(id)}/reopen/`)
-  await s.get(String(res.headers.location))
+  await follow(s, await s.post(`${PATH}${String(id)}/reopen/`))
 }
 
 describe('cr-11-T112: the question on closing (BA-146)', () => {
@@ -80,7 +86,7 @@ describe('cr-11-T112: the question on closing (BA-146)', () => {
       stand: 'no',
       visits_shown: await shown(s),
     })
-    expect(res.statusCode).toBe(303)
+    expect(res.statusCode, s.logs.join('\n')).toBe(303)
     const made = await rows<{ id: number }>(s.db, 'SELECT id FROM closure ORDER BY starts_at')
     expect(await marks(s)).toEqual([
       { id: a, closure_id: made[0]?.id },
@@ -88,7 +94,7 @@ describe('cr-11-T112: the question on closing (BA-146)', () => {
       { id: later, closure_id: made[1]?.id },
     ])
     expect(await summary(s)).toEqual({ count: 3, first: MON })
-    await s.get(String(res.headers.location))
+    await follow(s, res)
     expect(days(s).days.find((d) => d.date === TUE)?.mustChange).toBe(2)
     // Nothing is cancelled or moved.
     expect(await rows(s.db, "SELECT id FROM booking WHERE status = 'booked'")).toHaveLength(3)
