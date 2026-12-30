@@ -18,10 +18,13 @@ import { useStaff } from './view.js'
 
 function Candidate({
   vm,
+  list,
   p,
   primary,
 }: {
   vm: StaffLinkVM
+  /** Which list it stands in: a record may be in both, and an id is on the page once. */
+  list: 'l' | 'r'
   /** (cr-11-T129, DS-161) `kind` and `same` on the likely rows; a search result has neither. */
   p: StaffLinkVM['likely'][number]
   primary: boolean
@@ -33,11 +36,15 @@ function Candidate({
   const v = s.t.visit
   // (cr-11-T146) The record linked now is named, and is not a choice.
   const now = p.id === vm.current?.id
+  // (bug cr-11-sit3-accessibility-2-1) The buttons say the same on every row: each is described by
+  // its record's name and number, and the one that links by the visit too.
+  const id = `ci-${list}${String(p.id)}`
+  const who = `${id} ${id}-n`
   return (
     <li className="row row--plain row--stack">
       <div className="row__main">
         <p className="row__name">
-          <bdi className="name-wrap">
+          <bdi className="name-wrap" id={id}>
             {p.first} {p.last}
           </bdi>
           {now ? (
@@ -62,7 +69,7 @@ function Candidate({
           {p.possibleDuplicate ? <span className="tag tag--new">{t.duplicate}</span> : null}
         </p>
         <p className="row__meta">
-          <span>
+          <span id={`${id}-n`}>
             {t.number} <PatientNo value={p.number} lang={lang} />
           </span>
           <Born p={p} />
@@ -86,10 +93,18 @@ function Candidate({
           <form method="post" action={portalPaths.staff.link(lang, vm.booking.id)} className="act">
             <Csrf value={vm.chrome.csrf} />
             <input type="hidden" name="patient" value={String(p.id)} />
-            <DoIt vm={vm} className={primary ? 'btn btn--s' : 'btn btn--line btn--s'} />
+            <DoIt
+              vm={vm}
+              className={primary ? 'btn btn--s' : 'btn btn--line btn--s'}
+              about={`${who} ci-when`}
+            />
           </form>
         )}
-        <a className="btn btn--quiet btn--s" href={portalPaths.staff.patient(lang, p.id)}>
+        <a
+          className="btn btn--quiet btn--s"
+          href={portalPaths.staff.patient(lang, p.id)}
+          aria-describedby={who}
+        >
           {v.openRecord}
         </a>
       </div>
@@ -161,7 +176,16 @@ function LookUp({ vm }: { vm: StaffLinkVM }): ReactElement {
 
 /** What a choice is sent with, and its button: check in, link, or (cr-11-T146, Q23) link in place of
  *  the record linked now. `replace` is the button's own value, so a search never sends it. */
-function DoIt({ vm, className }: { vm: StaffLinkVM; className: string }): ReactElement {
+function DoIt({
+  vm,
+  className,
+  about,
+}: {
+  vm: StaffLinkVM
+  className: string
+  /** The ids of the record and the visit it would link. */
+  about?: string
+}): ReactElement {
   const s = useStaff()
   const v = s.t.visit
   const current = vm.current ?? null
@@ -173,13 +197,14 @@ function DoIt({ vm, className }: { vm: StaffLinkVM; className: string }): ReactE
         name="replace"
         value={String(current.id)}
         formAction={`${portalPaths.staff.link(s.lang, vm.booking.id)}#done`}
+        aria-describedby={about}
         data-sending={s.t.sending}
       >
         {v.match.link}
       </button>
     )
   return (
-    <button className={className} type="submit" data-sending={s.t.sending}>
+    <button className={className} type="submit" aria-describedby={about} data-sending={s.t.sending}>
       {vm.arrives === false ? v.thisOneLink : v.thisOne}
     </button>
   )
@@ -225,7 +250,7 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
             </>
           )}
           {t.sep}
-          {s.when(b.startsAt)}
+          <span id="ci-when">{s.when(b.startsAt)}</span>
           {t.sep}
           {reasonName(ctx, t, b.reason)}
           {b.patientNumberHint === null ? null : (
@@ -253,7 +278,7 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
             ) : (
               <ol className="rows">
                 {rows.map((p) => (
-                  <Candidate key={p.id} vm={vm} p={p} primary={p === vm.likely[0]} />
+                  <Candidate key={p.id} vm={vm} list="l" p={p} primary={p === vm.likely[0]} />
                 ))}
               </ol>
             )}
@@ -271,7 +296,7 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
               ) : (
                 <ol className="rows">
                   {results.map((p) => (
-                    <Candidate key={p.id} vm={vm} p={p} primary={false} />
+                    <Candidate key={p.id} vm={vm} list="r" p={p} primary={false} />
                   ))}
                 </ol>
               )}

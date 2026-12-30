@@ -203,11 +203,14 @@ function SimilarRow({
   const typed = vm.form.values.email
   const email = typeof typed === 'string' && normaliseEmail(typed) !== null ? typed : ''
   const adds = email !== '' && p.email === '' && !p.archived
+  // (bug cr-11-sit3-accessibility-2-1) Whose record: the same words stand on every row.
+  const id = `sim-${String(p.id)}`
+  const who = `${id} ${id}-n`
   return (
     <li className="row row--plain row--stack">
       <div className="row__main">
         <p className="row__name">
-          <bdi className="name-wrap">
+          <bdi className="name-wrap" id={id}>
             {p.first} {p.last}
           </bdi>
           {p.verified ? (
@@ -221,7 +224,7 @@ function SimilarRow({
           {p.archived ? <span className="tag tag--off">{t.archived}</span> : null}
         </p>
         <p className="row__meta">
-          <span>
+          <span id={`${id}-n`}>
             {t.number} <PatientNo value={p.number} lang={s.lang} />
           </span>
           <Born p={p} />
@@ -238,6 +241,7 @@ function SimilarRow({
         <a
           className={first ? 'btn btn--s' : 'btn btn--line btn--s'}
           href={portalPaths.staff.patient(s.lang, p.id)}
+          aria-describedby={who}
         >
           {r.open}
         </a>
@@ -258,7 +262,12 @@ function SimilarRow({
               <input type="hidden" name="patient" value={String(p.id)} />
             )}
             <input type="hidden" name="email" value={email} />
-            <button className="btn btn--line btn--s" type="submit" data-sending={s.t.sending}>
+            <button
+              className="btn btn--line btn--s"
+              type="submit"
+              aria-describedby={who}
+              data-sending={s.t.sending}
+            >
               {vm.bookingId === null
                 ? r.openAndAdd
                 : vm.arrives === false
