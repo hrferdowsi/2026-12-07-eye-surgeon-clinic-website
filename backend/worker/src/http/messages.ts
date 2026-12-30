@@ -9,6 +9,8 @@ import {
   entryEditForm,
   lengthOf,
   one,
+  parseId,
+  pickSent,
   portalPaths,
   staffMessageForm,
   toInstant,
@@ -17,6 +19,8 @@ import {
   type FormBody,
   type FormValues,
   type PatientMessageVM,
+  type PatientSuggestionVM,
+  type PickVM,
   type PersonRef,
   type StaffMessageVM,
   type StaffRef,
@@ -61,6 +65,7 @@ import { authorOf } from './admin.js'
 import { conversationList, cursorOf, listPath, type ListFilter } from './conversations.js'
 import { sharedVMs } from './notes.js'
 import { isLive, recordOf, recordPage } from './patients.js'
+import { emptyPick, patientPick } from './pick.js'
 import { portalBase } from './portal.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import {
@@ -196,6 +201,105 @@ async function staffList(ctx: Ctx, lang: CoreLang): Promise<StaffRef[]> {
   return logins.map((l) => staffRef(people, lang, l.id))
 }
 
+/** R76: a new thread, with its unread marks, audit line and notice `sent`; its id. */
+async function startThread(
+  ctx: Ctx,
+  message: { to: number | null; patient: number | null; text: string },
+): Promise<number> {
+  const w = writerOf(ctx)
+  const [made] = await ctx.db.batch([
+    newThreadStatement(ctx.db, message, w),
+    unreadStatement(ctx.db, w),
+    audit(ctx, 'message_send', { patient: message.patient, afterChange: true }),
+    noticeFor(ctx, 'sent'),
+  ])
+  return (made?.results[0] as { id?: number } | undefined)?.id ?? 0
+}
+
+/** (cr-11-T81, Q16, R76) The page of a new message: the patient it is about is chosen with a
+ *  look-up. It sends by the rules of the POST on the messages page and ends on the thread. */
+function registerNewMessage(routes: RouteTable, lang: CoreLang): void {
+  const path = portalPaths.staff.newMessage(lang)
+  const page = async (
+    ctx: Ctx,
+    status: number,
+    patient: PickVM<PatientSuggestionVM>,
+    form: {
+      values?: Record<string, string>
+      errors?: FieldError[]
+      problem?: 'search_limited' | null
+    } = {},
+  ) => {
+    const [chrome, staff] = await Promise.all([
+      portalChrome(ctx, sessionOf(ctx), lang),
+      staffList(ctx, lang),
+    ])
+    return portalPage(
+      status,
+      portalRenderer(ctx).staffPortal.newMessage({
+        chrome,
+        staff,
+        patient,
+        form: {
+          token: '',
+          values: form.values ?? {},
+          errors: form.errors ?? [],
+          problem: form.problem ?? null,
+        },
+      }),
+    )
+  }
+  routes.get(path, ({ ctx }) => page(ctx, 200, emptyPick()), 'messages.send')
+  routes.post(
+    path,
+    async ({ ctx, body }) => {
+      const sent = pickSent(body, 'patient')
+      const pid = sent.act === 'find' || sent.act === 'clear' ? null : parseId(sent.value)
+      const row = pid === null ? null : await patientById(ctx.db, pid)
+      const chosen = isLive(row) ? row : null
+      const values: Record<string, string> = {}
+      const to = one(body, 'to').trim()
+      const text = cleanText(one(body, 'text'), true)
+      if (to !== '') values.to = to
+      if (text !== '') values.text = text
+      if (chosen !== null) values.patient = String(chosen.id)
+
+      // Q16: `find`, `pick` and `clear` save nothing and check no other field.
+      if (sent.act !== null) {
+        const { pick, limited } = await patientPick(ctx, sent, chosen, sent.act === 'find')
+        if (limited) return page(ctx, 429, pick, { values, problem: 'search_limited' })
+        return page(ctx, 200, pick, { values })
+      }
+
+      // The message's own fields; this page starts a thread and takes no other `patient`.
+      const fields = Object.fromEntries(
+        Object.entries(body).filter(([name]) => name !== 'thread' && name !== 'patient'),
+      )
+      const form = staffMessageForm(fields)
+      const errors: FieldError[] = form.ok ? [] : [...form.errors]
+      if (sent.error !== null) errors.push({ field: 'patient', code: sent.error })
+      else if (sent.value !== '' && chosen === null) {
+        errors.push({ field: 'patient', code: 'invalid' })
+      }
+      if (!form.ok || errors.length > 0) {
+        const search = sent.error === 'choose'
+        const { pick, limited } = await patientPick(ctx, sent, chosen, search)
+        if (limited) return page(ctx, 429, pick, { values, problem: 'search_limited' })
+        return page(ctx, 422, pick, { values, errors })
+      }
+      const addressee = form.data.to === 'all' ? null : form.data.to
+      if (addressee !== null && !(await isStaffLogin(ctx.db, addressee))) {
+        return notFoundIn(ctx, lang)
+      }
+      const patient = chosen?.id ?? null
+      const id = await startThread(ctx, { to: addressee, patient, text: form.data.text })
+      return seeOther(portalPaths.staff.thread(lang, id))
+    },
+    'messages.send',
+  )
+  onlyMethods(routes, path, true)
+}
+
 function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
   const inbox = portalPaths.staff.messages(lang)
   const page = async (
@@ -325,13 +429,7 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
       if (d.patient !== null && !isLive(await patientById(ctx.db, d.patient))) {
         return notFoundIn(ctx, lang)
       }
-      const [made] = await ctx.db.batch([
-        newThreadStatement(ctx.db, { to, patient: d.patient, text: d.text }, w),
-        unreadStatement(ctx.db, w),
-        audit(ctx, 'message_send', { patient: d.patient, afterChange: true }),
-        noticeFor(ctx, 'sent'),
-      ])
-      const id = (made?.results[0] as { id?: number } | undefined)?.id ?? 0
+      const id = await startThread(ctx, { to, patient: d.patient, text: d.text })
       return seeOther(
         d.patient === null
           ? portalPaths.staff.thread(lang, id)
@@ -812,6 +910,8 @@ function registerMessageVersions(routes: RouteTable, lang: CoreLang): void {
 export function registerMessages(routes: RouteTable): void {
   for (const lang of LANGS) {
     registerMessageVersions(routes, lang)
+    // A fixed segment: before the thread's `:tid`.
+    registerNewMessage(routes, lang)
     registerStaffMessages(routes, lang)
     registerTalk(routes, lang)
     registerPortalReply(routes, lang)

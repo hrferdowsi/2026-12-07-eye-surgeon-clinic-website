@@ -149,22 +149,31 @@ const TYPES: Record<string, string> = {
 
 /** A stand-in for Workers static assets over `root` (html_handling "auto-trailing-slash",
  *  not_found_handling "none"): GET and HEAD, an ETag and 304, `/x/` serves `/x/index.html`,
- *  `/x/index.html` redirects to `/x/`, anything else 404 with no body. Precompressed copies are
+ *  `/x/index.html` and `/x.html` (with `/x/index.html`) redirect to `/x/`. A file `x.html` is served at `/x`; `/x.html`, `/x/` and
+ *  `/x/index/` redirect to the address without that ending (as `wrangler dev` 4.176.1 answers).
+ *  Anything else 404 with no body. Precompressed copies are
  *  not served: on Cloudflare they are left out of the upload (.assetsignore). */
 export function fixtureAssets(root: string = FIXTURE_PUBLIC): Fetcher {
   return {
     fetch: (request: Request) => {
       const path = decodeURIComponent(new URL(request.url).pathname)
       const none = () => Promise.resolve(new Response(null, { status: 404 }))
-      if (path.endsWith('/index.html')) {
-        return Promise.resolve(
-          new Response(null, { status: 307, headers: { location: path.slice(0, -10) } }),
-        )
-      }
-      const file = join(root, path.endsWith('/') ? `${path}index.html` : path)
+      const to = (location: string) =>
+        Promise.resolve(new Response(null, { status: 307, headers: { location } }))
+      const isFile = (file: string) => existsSync(file) && statSync(file).isFile()
+      if (path.endsWith('/index.html')) return to(path.slice(0, -10))
+      let file = join(root, path.endsWith('/') ? `${path}index.html` : path)
       const inside = relative(root, file)
       if (inside.startsWith(`..${sep}`) || inside === '..' || /\.(br|gz)$/.test(file)) return none()
-      if (!existsSync(file) || !statSync(file).isFile()) return none()
+      if (path.endsWith('.html') && isFile(file)) return to(path.slice(0, -5))
+      const dirPage = join(root, path.slice(0, -5), 'index.html')
+      if (path.endsWith('.html') && !isFile(file) && isFile(dirPage))
+        return to(`${path.slice(0, -5)}/`)
+      const bare = path.slice(0, -1)
+      const slashedFile = path.endsWith('/index/') || !isFile(file)
+      if (path.endsWith('/') && slashedFile && isFile(join(root, `${bare}.html`))) return to(bare)
+      if (!path.endsWith('/') && !isFile(file)) file = `${file}.html`
+      if (!isFile(file)) return none()
       const bytes = readFileSync(file)
       const etag = `"${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}"`
       const headers = {
