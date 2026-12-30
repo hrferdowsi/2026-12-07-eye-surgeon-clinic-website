@@ -406,6 +406,126 @@ for (const lang of LANGS) {
   })
 }
 
+// ---------------------------------------------------------------- What a row of the list says (1.27.7)
+
+const rowWords = {
+  en: { yesterday: 'Yesterday', about: 'about', other: { code: 'fa', name: 'Persian' } },
+  fa: { yesterday: 'دیروز', about: 'درباره\u0654', other: { code: 'en', name: 'انگلیسی' } },
+} as const
+
+/** A row's time of day, in either figures. */
+const CLOCK = /[\d۰-۹]{1,2}:[\d۰-۹]{2}/
+
+for (const lang of LANGS) {
+  const w = messageWords[lang]
+  const said = rowWords[lang]
+
+  test(`BA-109, DS-145 (${lang}): a row shows the time for today, "yesterday" from the last minute of the day before, else the day`, async ({
+    browser,
+  }) => {
+    const [me, from] = await Promise.all([newStaff('assistant'), newStaff('assistant')])
+    const to = String(loginIdOf(me.email))
+    const midnight = Date.parse('2026-12-12T00:00:00+03:30') / 1000
+    const made = []
+    for (const at of [midnight, midnight - 60, midnight - 5 * 86_400]) {
+      const thread = await threadFrom(from.actor, to, 0)
+      sql(`UPDATE staff_message SET created_at = ${String(at)} WHERE id = ${String(thread.id)}`)
+      made.push(thread)
+    }
+    const [today, yesterday, older] = made
+    const { context, page } = await signedIn(browser, me.email, me.password, lang)
+    await page.goto(`${w.prefix}/staff/messages/colleagues/`)
+    const time = (text = '') => conversationRows(page, text).locator('time')
+    await expect(time(today?.text)).toHaveText(CLOCK)
+    await expect(time(yesterday?.text)).toHaveText(said.yesterday)
+    await expect(time(older?.text)).not.toHaveText(CLOCK)
+    await expect(time(older?.text)).not.toHaveText(said.yesterday)
+    await expect(time(older?.text)).toHaveText(lang === 'en' ? /7\s+Dec/ : /آذر/)
+    await Promise.all([context.close(), me.actor.close(), from.actor.close()])
+  })
+
+  test(`BA-109, BA-69 (${lang}): a colleagues' conversation names the patient it is about, and not one whose record the reader may not open`, async ({
+    browser,
+  }) => {
+    const [me, from, front] = await Promise.all([
+      newStaff('assistant'),
+      newStaff('assistant'),
+      assistant(),
+    ])
+    const patient = await newPatient(front)
+    const thread = await threadFrom(from.actor, String(loginIdOf(me.email)), 0, patient.id)
+    const { context, page } = await signedIn(browser, me.email, me.password, lang)
+    const row = conversationRows(page, thread.text)
+    await page.goto(`${w.prefix}/staff/messages/colleagues/`)
+    await expect(row).toContainText(`${said.about} ${patient.first} ${patient.last}`)
+
+    // A deleted and sealed record (R103) is opened by no assistant: the thread stays, and says
+    // nothing of the patient.
+    sql(`UPDATE patient SET deleted_at = ${String(NOW)} WHERE id = ${String(patient.id)}`)
+    try {
+      await page.reload()
+      await expect(row).toBeVisible()
+      await expect(row).not.toContainText(patient.last)
+      await expect(row).not.toContainText(said.about)
+      const record = await page.request.get(`${w.prefix}/staff/patients/${String(patient.id)}/`)
+      expect(record.status(), 'the record is not the reader’s to open').toBe(404)
+    } finally {
+      sql(`UPDATE patient SET deleted_at = NULL WHERE id = ${String(patient.id)}`)
+    }
+    await Promise.all([context.close(), ...[me.actor, from.actor, front].map((a) => a.close())])
+  })
+
+  test(`BA-109, R2b (${lang}): a patient's row says when their account is in the other language, and the first words run in their own direction`, async ({
+    browser,
+  }) => {
+    const [me, front] = await Promise.all([newStaff('assistant'), assistant()])
+    const patient = await patientWithLogin(front)
+    const english = await replyFrom(patient, 70)
+    const { context, page } = await signedIn(browser, me.email, me.password, lang)
+    const row = conversationRows(page, patient.last)
+    const language = (code: string) =>
+      sql(`UPDATE patient SET lang = ${code} WHERE id = ${String(patient.id)}`)
+    const direction = (text: string) =>
+      row.getByText(text).evaluate((el) => getComputedStyle(el).direction)
+
+    language(q(said.other.code))
+    await page.goto(`${w.prefix}/staff/messages/patients/`)
+    await expect(row).toContainText(`${w.patient} · ${said.other.name}`)
+    expect(await direction(english), 'English words run left to right').toBe('ltr')
+
+    for (const same of [q(lang), 'NULL']) {
+      language(same)
+      await page.reload()
+      await expect(row).toBeVisible()
+      await expect(row).not.toContainText(said.other.name)
+    }
+
+    const persian = `سلام ${word()}`
+    sql(`UPDATE patient_message SET text = ${q(persian)} WHERE text = ${q(english)}`)
+    await page.reload()
+    expect(await direction(persian), 'Persian words run right to left').toBe('rtl')
+    await Promise.all([context.close(), me.actor.close(), front.close(), patient.actor.close()])
+  })
+
+  test(`BA-107 (${lang}): a refused new message keeps buttons, links and fields as they should be at the four widths`, async ({
+    browser,
+  }) => {
+    test.setTimeout(300_000)
+    const { context, page } = await signedIn(browser, SEEDED.assistant, SEED_PASSWORD, lang)
+    await page.goto(`${w.prefix}/staff/messages/new/`)
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: lang === 'en' ? 'Send message' : 'فرستادن پیام', exact: true })
+      .click()
+    await expect(page.getByRole('main').getByRole('combobox').first()).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    )
+    await drawnHolds(page, 'the refused new message')
+    await context.close()
+  })
+}
+
 // ---------------------------------------------------------------- BA-107
 
 /** What every portal page type owes at each of the four widths, and every link on it leads to a
@@ -516,6 +636,7 @@ const STAFF_PAGES: Record<string, (f: Filled) => string[] | Promise<string[]>> =
     '/staff/messages/',
     '/staff/messages/colleagues/',
     '/staff/messages/patients/',
+    '/staff/messages/new/',
     `/staff/messages/${String(f.thread.id)}/`,
     `/staff/messages/patient/${String(f.patient.id)}/`,
     `/staff/messages/${String(f.thread.id)}/versions/`,
@@ -586,6 +707,7 @@ for (const lang of LANGS) {
         '/staff/',
         '/staff/day/',
         '/staff/find/',
+        '/staff/messages/new/',
         `/staff/messages/${String(f.thread.id)}/`,
         record(f, 'details'),
       ])
