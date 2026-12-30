@@ -20,9 +20,10 @@ const pages = (): string[] => [
 function redOutsideErrors(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const RED = ['rgb(180, 35, 44)', 'rgb(142, 26, 34)', 'rgb(249, 227, 222)']
-    // The autumn drawing keeps its leaves; the allergy line means "stop and check" too (MK-56).
+    // The autumn drawing keeps its leaves; the allergy line means "stop and check" too (MK-56);
+    // the box of what a deletion takes away has a red edge, the design's one warning (DS-111).
     const OWN =
-      '.errsum, .error, .notice--danger, .combo__msg--error, .btn--danger, [aria-invalid="true"], .branch, [data-decor]'
+      '.errsum, .error, .notice--danger, .combo__msg--error, .btn--danger, .twolists--gone, [aria-invalid="true"], .branch, [data-decor]'
     const out = new Set<string>()
     for (const el of document.querySelectorAll('body *')) {
       if (el.closest(OWN) !== null || !el.checkVisibility()) continue

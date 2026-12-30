@@ -34,6 +34,10 @@
 .twolists li {
   overflow-wrap: anywhere;
 }
+/* a sign-in email may take two lines, so that the page does not scroll sideways at 200% text */
+.twolists li > bdi[dir='ltr'] {
+  white-space: normal;
+}
 .twolists ul + h2 {
   margin-block-start: 12px;
 }

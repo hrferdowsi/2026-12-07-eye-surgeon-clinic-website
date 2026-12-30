@@ -106,9 +106,6 @@ function sqlReaders(path: string, text: string): string[] {
   return found
 }
 
-/** records/match.ts is being changed beside this task (cycle 9): its line goes with it. */
-const NOT_YET: string[] = ['records/match.ts: b.name']
-
 describe('cr-11-T53: the old combined name of a booking or request', () => {
   it('is read by nothing but the fallback', () => {
     const config = fileURLToPath(new URL('../tsconfig.json', import.meta.url))
@@ -122,7 +119,7 @@ describe('cr-11-T53: the old combined name of a booking or request', () => {
     )
     if (parsed === undefined) throw new Error('tsconfig not read')
     const program = ts.createProgram(parsed.fileNames, parsed.options)
-    expect(readers(program).filter((r) => !NOT_YET.includes(r))).toEqual([])
+    expect(readers(program)).toEqual([])
   }, 60_000)
 
   it('is in no condition or expression of any SQL', () => {

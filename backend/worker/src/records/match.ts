@@ -3,6 +3,7 @@
 import { nameKey, type MatchRowVM, type MatchVM } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
 import { matchHits, type BookingRow, type MatchHit } from '../db/index.js'
+import { nameValues } from '../http/person-values.js'
 
 /** The rows shown at most; `count` says how many there are. */
 const SHOWN = 3
@@ -12,9 +13,6 @@ const unlinked = (b: BookingRow): boolean =>
   b.status === 'booked' && b.visit_state !== 'no_show' && b.patient_id === null
 
 const key = (text: string): string | null => nameKey(text) || null
-
-/** (cr-11-T53) The two name boxes; `name` only for a row that has none. */
-const typedName = (b: BookingRow): string => `${b.first_name}${b.last_name}` || b.name
 
 const points = (h: MatchHit): number => h.m_number + h.m_tel + h.m_name
 
@@ -68,13 +66,16 @@ export async function matchesOf(
   if (open.length === 0) return new Map()
   const hits = await matchHits(
     db,
-    open.map((b) => ({
-      booking: b.id,
-      phone: b.phone || null,
-      name: key(typedName(b)),
-      nameEn: key(`${b.first_name_en}${b.last_name_en}`),
-      hint: b.patient_number_hint,
-    })),
+    open.map((b) => {
+      const { first, last, first_en, last_en } = nameValues(b)
+      return {
+        booking: b.id,
+        phone: b.phone || null,
+        name: key(`${first}${last}`),
+        nameEn: key(`${first_en}${last_en}`),
+        hint: b.patient_number_hint,
+      }
+    }),
   )
   const byBooking = new Map<number, MatchHit[]>(open.map((b) => [b.id, []]))
   for (const h of hits) byBooking.get(h.booking)?.push(h)

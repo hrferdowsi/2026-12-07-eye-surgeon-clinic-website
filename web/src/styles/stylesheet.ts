@@ -5,14 +5,7 @@ import { fontFaces } from './fonts.js'
 import { pruneStylesheet } from './prune.js'
 
 export type StyleKind =
-  | 'public'
-  | 'staff'
-  | 'portal'
-  | 'switches'
-  | 'hours'
-  | 'book'
-  | 'erase'
-  | 'record'
+  'public' | 'staff' | 'portal' | 'switches' | 'hours' | 'book' | 'erase' | 'record'
 
 const PORTAL: readonly string[] = [
   'base.css',
