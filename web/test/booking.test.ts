@@ -71,8 +71,8 @@ describe('dates and the reference', () => {
   })
 
   it('BA-94, DS-101 (R2a): the reference is one run in the page’s digits', () => {
-    expect(renderer.ticket(ticket, 'fa')).toContain('<b class="ref">۴۸۲۹۱۷۳۵</b>')
-    expect(renderer.ticket(ticket, 'en')).toContain('<b class="ref">48291735</b>')
+    expect(renderer.ticket(ticket, 'fa')).toContain('<b class="ref">۴۸۲۹<wbr/>۱۷۳۵</b>')
+    expect(renderer.ticket(ticket, 'en')).toContain('<b class="ref">4829<wbr/>1735</b>')
   })
 
   it('R22: a number that is not Iranian gets the configured variant, never the sentence about phoning', () => {

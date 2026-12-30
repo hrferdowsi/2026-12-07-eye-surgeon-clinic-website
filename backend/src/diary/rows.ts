@@ -42,6 +42,13 @@ export function bookingRowVM(b: BookingRow): BookingRowVM {
   return {
     ...cr11Of(b),
     ...(b.email === undefined || b.email === null ? {} : { email: b.email }),
+    // (Q22) Who is counted: marked, booked and not arrived. The Node server reads no mark.
+    ...(b.closure_id === undefined
+      ? {}
+      : {
+          mustChange:
+            b.closure_id !== null && b.status === 'booked' && (b.visit_state ?? null) === null,
+        }),
     id: b.id,
     reference: b.reference,
     startsAt: instantAt(b.starts_at),

@@ -77,12 +77,15 @@ export function Box({
   sees,
   lock = false,
   extra,
+  focus = false,
 }: {
   f: StaffForm
   label: string
   sees: string
   lock?: boolean
   extra?: string
+  /** (cr-11-T91) The first wrong field of a form without a summary takes focus. */
+  focus?: boolean
 }): ReactElement {
   const { n } = useStaff()
   const w = notesDict(useStaff().lang)
@@ -105,6 +108,7 @@ export function Box({
         maxLength={TEXT_MAX}
         required
         defaultValue={typeof typed === 'string' ? typed : ''}
+        data-focus={focus ? 'field' : undefined}
         aria-invalid={e === undefined ? undefined : true}
         aria-describedby={[
           `${f.prefix}-sees`,
@@ -139,6 +143,7 @@ export function Controls({
   versions,
   sees,
   f,
+  from,
 }: {
   id: string
   text: string
@@ -150,6 +155,8 @@ export function Controls({
   sees: string
   /** The refused edit of this entry (bug cr-8-sit9-accessibility-2): opens with its error. */
   f?: StaffForm | undefined
+  /** (1.27.7) Sent with the edit and the withdrawal: the answer goes back to that page. */
+  from?: 'messages'
 }): ReactElement | null {
   const s = useStaff()
   const w = notesDict(s.lang)
@@ -165,6 +172,7 @@ export function Controls({
           <summary className="btn btn--quiet btn--s">{w.edit}</summary>
           <form className="form" method="post" action={edit} noValidate>
             <Csrf value={csrf} />
+            {from === undefined ? null : <input type="hidden" name="from" value={from} />}
             {f === undefined ? null : <Summary f={f} />}
             <div className="field">
               <label className="label" htmlFor={boxId}>
@@ -201,6 +209,7 @@ export function Controls({
           csrf={csrf}
           label={w.withdraw}
           className="btn btn--quiet btn--s"
+          {...(from === undefined ? {} : { hidden: { from } })}
         />
       ) : null}
       {can.share === true && share !== undefined ? (

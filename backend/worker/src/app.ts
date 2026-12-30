@@ -121,6 +121,14 @@ function servedFile(response: Response, path: string): Response {
   return out
 }
 
+/** Rule 4: the static assets drop a slash (`/404/` -> `/404`, also `/404.html` -> `/404`) where
+ *  rule 2 adds it, so passing such a redirect on never ends: the address names no page. */
+function sentBack(response: Response, url: URL): boolean {
+  const to = response.headers.get('location')
+  if (to === null || response.status < 300 || response.status >= 400) return false
+  return slashTarget(new URL(to, url).pathname) !== null
+}
+
 export function createWorker(deps: WorkerDeps): Worker {
   const policy = contentSecurityPolicy(deps.manifest)
   const canonical = new URL(deps.config.site.url).origin
@@ -319,7 +327,7 @@ export function createWorker(deps: WorkerDeps): Worker {
       if (reading) {
         const files = isPortalPath(decoded) ? env.ASSETS : stateAssets(env.ASSETS, memory.last())
         const served = await files.fetch(request)
-        if (served.status === 404) {
+        if (served.status === 404 || sentBack(served, url)) {
           return { response: errorPage(pages, lang, 404), route: 'not-found' }
         }
         return { response: servedFile(served, decoded), route: '/*' }
@@ -327,7 +335,7 @@ export function createWorker(deps: WorkerDeps): Worker {
       // Rules 3 and 4: another method on a path that GET answers is 405, else 404.
       const methods = routes.methodsOf(decoded)
       const head = await env.ASSETS.fetch(new Request(url, { method: 'HEAD' }))
-      if (methods.includes('GET') || head.status < 400) {
+      if (methods.includes('GET') || (head.status < 400 && !sentBack(head, url))) {
         const response = errorPage(pages, lang, 405, { allow: allowOf(methods) })
         return { response, route: 'not-found' }
       }

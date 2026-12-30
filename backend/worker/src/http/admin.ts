@@ -25,7 +25,7 @@ import {
   calendarWithoutLogin,
   disableLoginStatement,
   enableLoginStatement,
-  endSessionsIfDisabledStatement,
+  endSessionsIfDisabledStatements,
   eventsOfRequests,
   first,
   loginById,
@@ -152,6 +152,7 @@ export async function requestVMs(
         event: e.action === 'done' || e.action === 'declined' ? e.action : 'raised',
       })),
     can: { decide: r.status === 'open' && canDecide(r) },
+    erase: r.erase === 1,
   }))
 }
 
@@ -328,7 +329,7 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
         const [disabled] = await ctx.db.batch([
           disableLoginStatement(ctx.db, login.id),
           audit(ctx, 'login_disable', { login: login.id, afterChange: true }),
-          endSessionsIfDisabledStatement(ctx.db, login.id),
+          ...endSessionsIfDisabledStatements(ctx.db, login.id, ctx.now),
         ])
         if (disabled?.meta.changes !== 1) {
           // Refused by the last-admin guard (a concurrent disable): 409; already disabled: done.

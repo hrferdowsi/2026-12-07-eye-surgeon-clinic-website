@@ -3,8 +3,8 @@
 import type { SuggestVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { rows, run } from './helpers/forms.js'
-import { insertPatient, portalAs } from './helpers/portal.js'
-import { FORM } from './helpers/staff.js'
+import { insertPatient, link, PORTAL_HASH, portalAs } from './helpers/portal.js'
+import { FORM, insertAccount } from './helpers/staff.js'
 import { useLocalD1 } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -260,5 +260,121 @@ describe('cr-11-T77: access, limits and what is recorded (BA-124, BA-130)', () =
        SELECT 'suggest', '${String(u.loginId)}', 1797064200 - 3000 FROM q`,
     )
     expect((await u.post(PATH, { q: 'amina', place: 'find' })).statusCode).toBe(429)
+  })
+})
+
+type Logins = Extract<SuggestVM, { kind: 'logins' | 'users' }>
+
+async function askLogins(
+  t: Signed,
+  kind: 'logins' | 'users',
+  q: string,
+  more: Record<string, string> = {},
+) {
+  const res = await t.post(`/staff/suggest/${kind}/`, { q, ...more })
+  const vm =
+    res.statusCode === 200
+      ? (t.calls.filter((c) => c.name === 'staffPortal.suggest').at(-1)?.vm as Logins)
+      : undefined
+  return { status: res.statusCode, ...vm }
+}
+
+const signIns = async (
+  t: Signed,
+  kind: 'logins' | 'users',
+  q: string,
+  more: Record<string, string> = {},
+) => (await askLogins(t, kind, q, more)).items?.map((l) => l.signIn) ?? []
+
+/** A guardian with no record, a patient login with its own record, a record without a login, a
+ *  disabled doctor and an emptied (erased) login. */
+async function seedLogins(t: Signed) {
+  const login = async (signIn: string, role: 'patient' | 'doctor', email: string, name: string) => {
+    const id = await insertAccount(t.db, signIn, PORTAL_HASH, { role, email })
+    await run(
+      t.db,
+      `UPDATE login SET name_fa = '${name}', name_en = '${name}' WHERE id = ${String(id)}`,
+    )
+    return id
+  }
+  const guardian = await login('6100001', 'patient', 'guardian@example.com', 'Parvin Guardian')
+  const own = await login('6200002', 'patient', 'own@example.com', '')
+  const record = await insertPatient(t.db, {
+    number: '6200002',
+    first: 'Parisa',
+    last: 'Sample',
+    key: 'parisasample',
+  })
+  await link(t.db, own, record)
+  await insertPatient(t.db, { number: '6300003', first: 'Parto', last: 'Nologin', key: 'parto' })
+  const doctor = await login('doc@example.com', 'doctor', 'doc@example.com', 'Parsa Doctor')
+  await run(t.db, `UPDATE login SET status = 'disabled' WHERE id = ${String(doctor)}`)
+  await login('erased-0000', 'patient', 'gone@example.com', 'Parviz Gone')
+  return { guardian, own, doctor }
+}
+
+describe('cr-11-T79: suggestions of logins (Q15, R65, R106)', () => {
+  it('linking: patient logins by name, whole email and sign-in number, a guardian with no record too', async () => {
+    const t = await portalAs(d1(), 'assistant')
+    const { guardian, own } = await seedLogins(t)
+    expect(await signIns(t, 'logins', 'par')).toEqual(['6200002', '6100001'])
+    for (const q of ['guardian', 'guardian@example.com', '6100', '۶۱۰۰۰۰۱']) {
+      expect(await signIns(t, 'logins', q), q).toEqual(['6100001'])
+    }
+    expect((await askLogins(t, 'logins', 'parvin')).items).toEqual([
+      {
+        id: guardian,
+        name: 'Parvin Guardian',
+        role: 'patient',
+        title: null,
+        signIn: '6100001',
+        disabled: false,
+      },
+    ])
+    expect((await askLogins(t, 'logins', 'parisa')).items?.[0]).toMatchObject({
+      id: own,
+      name: 'Parisa Sample',
+    })
+    for (const q of ['parto', 'parsa', 'doc@example.com', 'parviz', 'guardian@', 'zzqx']) {
+      expect(await askLogins(t, 'logins', q), q).toMatchObject({
+        status: 200,
+        state: 'none',
+        items: [],
+      })
+    }
+    // `role` belongs to the acting page only.
+    expect(await signIns(t, 'logins', 'par', { role: 'doctor' })).toHaveLength(2)
+    expect(await askLogins(t, 'logins', 'p')).toEqual({ status: 422 })
+  })
+
+  it('acting: every login, kept to a role when one is sent; disabled marked; never an email', async () => {
+    const t = await portalAs(d1(), 'admin')
+    await seedLogins(t)
+    expect(await signIns(t, 'users', 'par')).toEqual(['doc@example.com', '6200002', '6100001'])
+    expect(await signIns(t, 'users', 'par', { role: 'patient' })).toEqual(['6200002', '6100001'])
+    expect(await signIns(t, 'users', 'par', { role: 'optometrist' })).toEqual([])
+    const found = await askLogins(t, 'users', 'parsa', { role: 'doctor' })
+    expect(found.items?.[0]).toMatchObject({ disabled: true, role: 'doctor' })
+    expect(JSON.stringify(found.items)).not.toContain('email')
+    expect((await askLogins(t, 'users', 'par', { role: 'owner' })).status).toBe(422)
+  })
+
+  it('an acting admin may link and not act; the two lists and the patients share one count', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const assistant = await portalAs(d1(), 'assistant', admin)
+    await seedLogins(admin)
+    await run(
+      admin.db,
+      `INSERT INTO attempt (kind, subject, at)
+       WITH RECURSIVE q(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM q WHERE i < 58)
+       SELECT 'suggest', '${String(admin.loginId)}', 1797064200 - 10 FROM q`,
+    )
+    expect((await askLogins(admin, 'users', 'par')).status).toBe(200)
+    await admin.post(`/staff/admin/act/${String(assistant.loginId)}/`, { reason: 'Sample reason' })
+    expect((await askLogins(admin, 'users', 'par')).status).toBe(403)
+    expect((await askLogins(admin, 'logins', 'par')).status).toBe(200)
+    expect((await admin.post(PATH, { q: 'par', place: 'find' })).statusCode).toBe(429)
+    expect((await askLogins(admin, 'logins', 'par')).status).toBe(429)
+    expect(JSON.stringify(admin.logs)).not.toContain('parvin')
   })
 })

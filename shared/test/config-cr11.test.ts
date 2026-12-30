@@ -32,7 +32,8 @@ describe('cr-11 configuration keys (T2)', () => {
     expect(config.booking.days_ahead).toBe(45)
     expect(config.first_language.elsewhere).toBe('browser')
     expect(config.first_language.countries.ar).toHaveLength(22)
-    expect(config.identity.mark).toBe(true)
+    // The user may turn the mark off (deploy/CLOUDFLARE.md): either value is right.
+    expect(typeof config.identity.mark).toBe('boolean')
   })
 
   it('R20b: a removed country, or one without a calling code, fails and names both keys', () => {

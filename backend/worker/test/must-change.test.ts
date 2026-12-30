@@ -230,3 +230,35 @@ describe('cr-11-T112: the reads and writes of the marks are indexed', () => {
     }
   })
 })
+
+describe('cr-11-T159: `mustChange` on the staff rows (Q22, BA-146)', () => {
+  it('true for a marked, booked visit not arrived; false once arrived, seen, cancelled or without the mark', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const marked = await visit(s, `${MON}T16:00`)
+    const arrived = await visit(s, `${MON}T16:15`)
+    const seen = await visit(s, `${MON}T16:30`)
+    const cancelled = await visit(s, `${MON}T16:45`)
+    expect((await s.post(PATH, { date: MON, span: 'day', stand: 'no' })).statusCode).toBe(303)
+    const free = await visit(s, `${TUE}T16:00`)
+    await run(s.db, `UPDATE booking SET visit_state = 'arrived' WHERE id = ${String(arrived)}`)
+    await run(s.db, `UPDATE booking SET visit_state = 'seen' WHERE id = ${String(seen)}`)
+    await run(
+      s.db,
+      `UPDATE booking SET status = 'cancelled', cancelled_by = 'staff', cancelled_at = 1
+       WHERE id = ${String(cancelled)}`,
+    )
+    const flags = async (date: string) => {
+      await s.get(`/staff/day/${date}/`)
+      return staffVm(s.calls, 'staff.day')
+        .rows.flatMap((r) => ('booking' in r ? [r.booking] : []))
+        .map((b) => [b.id, b.mustChange])
+    }
+    expect(await flags(MON)).toEqual([
+      [marked, true],
+      [arrived, false],
+      [seen, false],
+      [cancelled, false],
+    ])
+    expect(await flags(TUE)).toEqual([[free, false]])
+  })
+})

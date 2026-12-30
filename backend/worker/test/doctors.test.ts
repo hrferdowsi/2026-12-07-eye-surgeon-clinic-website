@@ -45,6 +45,18 @@ const staffBooking = (time: string, doctor: number, tel = '0912 000 0011') => ({
 })
 
 describe('cr-8-T17: a calendar per doctor (R68, BA-60)', () => {
+  it('more than 100 calendars: the booking pages and the hours still open (bug cr-11-T60-regression-1)', async () => {
+    const s = await portalAs(d1(), 'admin')
+    await s.db
+      .prepare(
+        `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 101)
+         INSERT INTO doctor (title, name_fa, name_en, active, created_at)
+         SELECT 'doctor', 'نمونه', 'Sample', 1, 0 FROM n`,
+      )
+      .run()
+    for (const path of ['/booking/', '/booking/routine/', '/staff/doctors/'])
+      expect((await s.get(path)).statusCode, path).toBe(200)
+  })
   it('BA-60: a second doctor given Saturday 16:00 to 17:00 offers only those times; a doctor with no hours offers nothing', async () => {
     const s = await portalAs(d1(), 'assistant')
     const second = await addDoctor(s, 'doctor')

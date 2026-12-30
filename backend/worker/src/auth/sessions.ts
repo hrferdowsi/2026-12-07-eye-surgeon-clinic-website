@@ -4,7 +4,12 @@
 // after sign-in. A disabled login's sessions end too (R56).
 import type { Role } from '@clinic/shared/core'
 import { randomBytes, sameBytes, toBase64Url } from '../bytes.js'
-import { deleteSession, sessionByHash, sessionInsertStatement, touchSession } from '../db/index.js'
+import {
+  endSessionsStatements,
+  sessionByHash,
+  sessionInsertStatement,
+  touchSession,
+} from '../db/index.js'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 
 export const PATIENT_IDLE_SECONDS = 30 * 60
@@ -82,7 +87,8 @@ export async function sessionOf(
   const idle = row.last_seen_at + idleSecondsOf(row.role) <= now
   const old = row.created_at + MAX_SECONDS <= now
   if (idle || old || row.status !== 'active') {
-    await deleteSession(db, row.id)
+    // With the `act_end` line, when this was an admin still acting (BA-111).
+    await db.batch(endSessionsStatements(db, now, 'id = ?1', row.id))
     return { kind: 'ended' }
   }
   await touchSession(db, row.id, now)

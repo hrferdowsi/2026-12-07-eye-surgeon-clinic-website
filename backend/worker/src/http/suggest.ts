@@ -1,7 +1,8 @@
-// The look-up that suggests (cr-11-T77; openapi.yaml Q15, /{plang}/staff/suggest/patients/; R106,
+// The look-up that suggests (cr-11-T77, T79; openapi.yaml Q15, /{plang}/staff/suggest/...; R106,
 // BA-123, BA-124, BA-130). The answer is a piece of HTML from web/, never a document. The guard
-// has checked the session, Origin, CSRF and `patients.search` before this runs; the place adds
-// its own action. Nothing typed goes into a log, an audit line or an address.
+// has checked the session, Origin, CSRF and the route's action before this runs; a patient
+// suggestion's place adds its own action. Nothing typed goes into a log, an audit line or an
+// address.
 import {
   cleanText,
   lengthOf,
@@ -12,15 +13,22 @@ import {
   portalPaths,
   readLookup,
   SUGGEST,
+  type ActRoleFilter,
   type CoreLang,
   type FormBody,
+  type LoginSuggestionVM,
   type PatientSuggestionVM,
   type PortalAction,
   type SuggestPlace,
   type SuggestVM,
 } from '@clinic/shared/core'
 import { allows } from '../access.js'
-import { suggestedPatients, suggestLimitStatement, type SuggestRow } from '../db/index.js'
+import {
+  suggestedLogins,
+  suggestedPatients,
+  suggestLimitStatement,
+  type SuggestRow,
+} from '../db/index.js'
 import { actingAdminOf, actorOf, forbiddenIn, LANGS, sessionOf } from './portal-staff.js'
 import { portalPage, portalRenderer } from './portal-kit.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -108,11 +116,79 @@ async function patients(ctx: Ctx, lang: CoreLang, body: FormBody): Promise<Respo
   return piece(200, rows.length === 0 ? 'none' : 'results', rows)
 }
 
+const ROLES: readonly string[] = [
+  '',
+  'patient',
+  'doctor',
+  'optometrist',
+  'assistant',
+  'admin',
+] satisfies ActRoleFilter[]
+
+/** `logins/` (patient logins, to link a record) and `users/` (every login, to act as one). */
+async function logins(
+  ctx: Ctx,
+  lang: CoreLang,
+  kind: 'logins' | 'users',
+  body: FormBody,
+): Promise<Response> {
+  const session = sessionOf(ctx)
+  const q = cleanText(one(body, 'q'))
+  const role = kind === 'users' ? one(body, 'role') : ''
+  if (wrongLength(q) || !ROLES.includes(role)) return portalPage(422, EMPTY)
+
+  const piece = (
+    status: number,
+    state: 'results' | 'none' | 'paused',
+    rows: LoginSuggestionVM[] = [],
+  ) => {
+    const vm: SuggestVM = {
+      kind,
+      lang,
+      state,
+      q,
+      items: rows.slice(0, SUGGEST.max),
+      more: rows.length > SUGGEST.max,
+    }
+    return portalPage(status, portalRenderer(ctx).staffPortal.suggest(vm))
+  }
+
+  const query = readLookup(q)
+  if (query === null) return piece(200, 'none')
+  const rows = await suggestedLogins(
+    ctx.db,
+    session.loginId,
+    ctx.now,
+    {
+      query,
+      typed: normaliseDigits(q).trim(),
+      patientsOnly: kind === 'logins',
+      role: role as ActRoleFilter,
+    },
+    lang,
+  )
+  if (rows === null) {
+    await suggestLimitStatement(ctx.db, ctx.now, actorOf(session), actingAdminOf(session)).run()
+    return piece(429, 'paused')
+  }
+  return piece(200, rows.length === 0 ? 'none' : 'results', rows)
+}
+
 export function registerSuggest(routes: RouteTable): void {
   for (const lang of LANGS) {
     const path = portalPaths.staff.suggest(lang, 'patients')
     getRedirect(routes, path, portalPaths.staff.find(lang))
     routes.post(path, ({ ctx, body }) => patients(ctx, lang, body), 'patients.search')
     onlyMethods(routes, path, true)
+
+    const linking = portalPaths.staff.suggest(lang, 'logins')
+    getRedirect(routes, linking, portalPaths.staff.find(lang))
+    routes.post(linking, ({ ctx, body }) => logins(ctx, lang, 'logins', body), 'links.edit')
+    onlyMethods(routes, linking, true)
+
+    const acting = portalPaths.staff.suggest(lang, 'users')
+    getRedirect(routes, acting, portalPaths.admin.act(lang))
+    routes.post(acting, ({ ctx, body }) => logins(ctx, lang, 'users', body), 'admin.act')
+    onlyMethods(routes, acting, true)
   }
 }

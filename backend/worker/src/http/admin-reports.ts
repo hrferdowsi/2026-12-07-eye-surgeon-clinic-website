@@ -16,6 +16,7 @@ import {
 import { audit } from '../audit.js'
 import {
   AUDIT_PER_PAGE,
+  auditDoctors,
   auditFilterForm,
   auditPage,
   auditRowsVM,
@@ -138,11 +139,13 @@ async function auditView(
     page = pages
     found = await auditPage(ctx.db, filter, page)
   }
+  const rows = await auditRowsVM(ctx.db, found.lines, lang)
   return portalPage(
     status,
     portalRenderer(ctx).admin.audit({
       chrome,
-      rows: await auditRowsVM(ctx.db, found.lines, lang),
+      rows,
+      doctors: await auditDoctors(ctx.db, ctx.config, rows, lang),
       page,
       pages,
       filter: values,

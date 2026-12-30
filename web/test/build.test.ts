@@ -134,6 +134,20 @@ describe('static build', () => {
     await expect(run).rejects.toThrow(/\/fa\/: HTML with CSS \d+ B over 5000 B/)
   })
 
+  it('MK-83, D63: the build fails, naming the page, for a drawing over its bytes or a page over its own', async () => {
+    const run = buildSite({
+      productRoot: PRODUCT_ROOT,
+      configPath: writeConfig(tmp(), 'sample'),
+      outDir: tmp(),
+      contentDir: fixtureContent(join(tmp(), 'content')),
+      images,
+      states: false,
+      decor: { drawing: 100, page: 900 },
+    })
+    await expect(run).rejects.toThrow(BudgetError)
+    await expect(run).rejects.toThrow(/\/fa\/: drawings \d+ \+ \d+ = \d+ bytes \(100 each/)
+  })
+
   // T6: the real content set, as it is in product/content, with the real photographs.
   it('T6: the real content set in product/content loads, builds and keeps every page in budget', async () => {
     const real = await buildReal()

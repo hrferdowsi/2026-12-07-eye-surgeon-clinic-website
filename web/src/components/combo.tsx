@@ -206,7 +206,11 @@ interface FieldProps {
   error?: string | null
   /** The Search button; in a longer form it is `find=F` and asks for nothing else. */
   find?: string
+  /** (cr-11-T68) What the search goes by beside the text, before its button. */
+  before?: ReactNode
   children?: ReactNode
+  /** (cr-11-T91) The first wrong field of a form without a summary takes focus. */
+  focus?: boolean
 }
 
 function Field(p: FieldProps): ReactElement {
@@ -238,6 +242,7 @@ function Field(p: FieldProps): ReactElement {
             spellCheck="false"
             maxLength={80}
             defaultValue={p.value}
+            data-focus={p.focus === true ? 'field' : undefined}
             aria-invalid={error === null ? undefined : true}
             aria-describedby={error === null ? `${p.id}-h` : `${p.id}-h ${p.id}-e`}
           />
@@ -255,6 +260,7 @@ function Field(p: FieldProps): ReactElement {
             />
           </div>
         </div>
+        {p.before}
         <button
           className="btn btn--line"
           type="submit"
@@ -301,6 +307,7 @@ export function Combo({
   value,
   error,
   open,
+  before,
 }: {
   id: string
   lang: CoreLang
@@ -311,6 +318,7 @@ export function Combo({
   error?: string | null
   /** The page of the person chosen, by the id an option holds. */
   open: (id: number) => string
+  before?: ReactNode
 }): ReactElement {
   return (
     <div
@@ -328,6 +336,7 @@ export function Combo({
         hint={hint}
         value={value}
         error={error ?? null}
+        before={before}
       >
         {/* "Create a new record": the typed name goes with the POST, never in an address. */}
         {kind === 'patients' ? (
@@ -363,6 +372,7 @@ export function PickField<T extends Person>({
   hint,
   pick,
   error,
+  focus = false,
 }: {
   id: string
   /** F: `patient`, `login`, `keep` or `other`. */
@@ -374,6 +384,7 @@ export function PickField<T extends Person>({
   hint: string
   pick: PickVM<T>
   error?: string | null
+  focus?: boolean
 }): ReactElement {
   const t = portalDict(lang)
   const w = t.combo
@@ -395,6 +406,7 @@ export function PickField<T extends Person>({
           hint={hint}
           value={chosen === null ? pick.q : ''}
           error={error ?? null}
+          focus={focus}
           find={name}
         >
           {pick.results === null ? null : pick.results.length === 0 ? (

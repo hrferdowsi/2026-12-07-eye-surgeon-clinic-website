@@ -154,11 +154,18 @@ export function PortalFindPage({
           value={q}
           error={error === undefined ? null : message(f, error, t)}
           open={(id) => portalPaths.staff.patient(lang, id)}
+          before={
+            <label className="choice choice--plain">
+              <input
+                type="checkbox"
+                name="archived"
+                value="on"
+                defaultChecked={vm.archived === true}
+              />
+              <span>{t.patients.withArchived}</span>
+            </label>
+          }
         />
-        <label className="choice choice--plain">
-          <input type="checkbox" name="archived" value="on" defaultChecked={vm.archived === true} />
-          <span>{t.patients.withArchived}</span>
-        </label>
       </form>
       {patients.length === 0 ? null : (
         <section aria-labelledby="find-p" className="stack-s">

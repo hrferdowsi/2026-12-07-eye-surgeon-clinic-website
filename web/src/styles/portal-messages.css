@@ -1,8 +1,8 @@
 /* (cr-11-T47; DS-117, DS-118; mockups staff.*.html#messages, #thread) Messages as a messaging app: the
    list of conversations at the start side and the open one beside it from 60rem; on a phone two
    screens of the same HTML, so the other one's part is hidden here. */
-.msgs-new[open] {
-  flex-basis: 100%;
+.msg-new h1 {
+  font-size: 1.375rem;
 }
 .msgs {
   display: grid;

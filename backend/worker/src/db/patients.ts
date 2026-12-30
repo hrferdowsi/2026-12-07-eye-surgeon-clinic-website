@@ -512,11 +512,10 @@ export function nextVisitOf(
 /** (cr-8-T18, R69) The records of a day's bookings, one read; merged ones are left out. */
 export function patientsByIds(db: D1Database, ids: readonly number[]): Promise<PatientRow[]> {
   if (ids.length === 0) return Promise.resolve([])
-  const marks = ids.map((_, i) => `?${String(i + 1)}`).join(', ')
   return all<PatientRow>(
     db,
-    `SELECT ${COLUMNS} FROM patient p WHERE p.id IN (${marks}) AND p.merged_into IS NULL AND p.deleted_at IS NULL`,
-    ...ids,
+    `SELECT ${COLUMNS} FROM patient p WHERE p.id IN (SELECT value FROM json_each(?1)) AND p.merged_into IS NULL AND p.deleted_at IS NULL`,
+    JSON.stringify(ids),
   )
 }
 

@@ -4,7 +4,7 @@ import { paths, type CoreLang, type Lang } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Approach } from '../components/approach.js'
 import type { PageContext } from '../components/context.js'
-import { Branch, Sketch } from '../components/drawings.js'
+import { Branch, Decor, Sketch } from '../components/drawings.js'
 import { DushanbePanel } from '../components/dushanbe.js'
 import { LanguagesLine, languagesLine, Phone } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
@@ -308,11 +308,14 @@ function Reading({ ctx, lang }: { ctx: PageContext; lang: CoreLang }): ReactElem
 function Abroad({ ctx, follow }: { ctx: PageContext; follow: boolean }): ReactElement {
   const { lang } = ctx
   const t = dict(lang).home
+  const drawn = ctx.config.identity.sprig && lang === 'fa'
   return (
     // (cr-4-T15, DS-40) Directly under the Tajik Dushanbe panel it takes no space of its own above.
     <section className={follow ? 'sec sec--follow' : 'sec'} aria-labelledby="h-abroad">
       <div className="wrap">
-        <div className="abroad">
+        <div className={drawn ? 'abroad abroad--decor' : 'abroad'}>
+          {/* (cr-11-T125, DS-154) On the Persian home no other drawing is in view beside it. */}
+          {drawn ? <Decor name="bough" light /> : null}
           <div className="stack">
             <h2 id="h-abroad">{t.abroadHeading}</h2>
             <p className="lead">{serviceOn(ctx, 'abroad') ? t.abroadLead : t.abroadLeadNoForm}</p>

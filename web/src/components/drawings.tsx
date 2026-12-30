@@ -145,6 +145,7 @@ export function Branch(): ReactElement {
   return (
     <svg
       className="branch"
+      data-decor=""
       viewBox="0 0 200 190"
       width="200"
       height="190"
@@ -160,6 +161,82 @@ export function Branch(): ReactElement {
           <path className={`leaf c${String(c)} i${String(i)}`} d={LEAF} />
         </g>
       ))}
+    </svg>
+  )
+}
+
+type DecorName = 'bough' | 'sprig' | 'leaves'
+/** (design/src/build.mjs, DECOR) The view box; the stems, each before the leaves or after them; the
+ *  leaves as x, y, turn, scale and colour. */
+const DECOR: Record<
+  DecorName,
+  {
+    size: readonly [number, number]
+    stems: readonly string[]
+    leaves: readonly (readonly [number, number, number, number, number])[]
+  }
+> = {
+  bough: {
+    size: [120, 140],
+    stems: ['M126,-5 C108 16 88 24 68 48', 'M68,48 L65,59'],
+    leaves: [
+      [107, 13.1, -11, 0.8, 2],
+      [91.9, 25, -191, 0.74, 3],
+      [76.4, 38.8, -35, 0.64, 1],
+    ],
+  },
+  sprig: {
+    size: [56, 96],
+    stems: ['M50,-3 C40 14 28 36 18 66'],
+    leaves: [
+      [40.6, 13.7, -102, 0.78, 2],
+      [30, 35.1, -206, 0.8, 1],
+      [18, 66, -162, 0.88, 3],
+    ],
+  },
+  leaves: {
+    size: [96, 44],
+    stems: ['M43,7 L37,12', 'M92,24 L85,27'],
+    leaves: [
+      [37, 12, -106, 1, 2],
+      [85, 27, -78, 0.8, 1],
+    ],
+  },
+}
+
+/** (cr-11-T125; brand.md 6, DS-154, DS-155) The autumn drawings beside the branch: still, never under
+ *  a word, never printed. `light` is for a light ground. The build weighs every `data-decor`. */
+export function Decor({ name, light = false }: { name: DecorName; light?: boolean }): ReactElement {
+  const { size, stems, leaves } = DECOR[name]
+  const [w, h] = size
+  return (
+    <svg
+      className={light ? 'decor decor--light' : 'decor'}
+      data-decor=""
+      viewBox={`0 0 ${String(w)} ${String(h)}`}
+      width={w}
+      height={h}
+      aria-hidden="true"
+      focusable="false"
+    >
+      {stems.map((d) => (
+        <path key={d} className="stem" d={d} />
+      ))}
+      {leaves.map(([x, y, a, s, c]) => (
+        <path
+          key={x}
+          className={`leaf c${String(c)}`}
+          transform={`translate(${String(x)} ${String(y)}) rotate(${String(a)}) scale(${String(s)})`}
+          d={LEAF}
+        />
+      ))}
+      {name === 'bough' ? (
+        <path
+          className="fruit"
+          transform="translate(30 39) rotate(187 33 40)"
+          d="M28,20 L26.5,11 L30.5,14.5 L33,9 L35.5,14.5 L39.5,11 L38,20 C48,23 55,31 55,40 C55,52 45,61 33,61 C21,61 11,52 11,40 C11,31 18,23 28,20Z"
+        />
+      ) : null}
     </svg>
   )
 }

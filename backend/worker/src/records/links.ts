@@ -26,6 +26,8 @@ import { linkableVisit } from './email.js'
 export const OTP_SECONDS = 7 * 86_400
 
 export interface OneTime {
+  /** When it was issued (UTC seconds). */
+  issuedAt: number
   /** As shown once (DS-57); never stored. */
   password: string
   hash: string
@@ -38,7 +40,7 @@ export async function newOneTime(now: number, rawKey: string | undefined): Promi
   const password = generateOneTimePassword()
   const hash = await hashPassword(normaliseOneTimePassword(password), rawKey)
   const expires = now + OTP_SECONDS
-  return { password, hash, expires, expiresAt: toInstant(new Date(expires * 1000)) }
+  return { password, hash, issuedAt: now, expires, expiresAt: toInstant(new Date(expires * 1000)) }
 }
 
 /** The insert of a new login holding `otp`, for the caller's batch. */
@@ -66,7 +68,7 @@ export function reissueStatements(
   loginId: number,
   otp: OneTime,
 ): D1PreparedStatement[] {
-  return oneTimePasswordStatements(db, loginId, otp.hash, otp.expires)
+  return oneTimePasswordStatements(db, loginId, otp.hash, otp.expires, otp.issuedAt)
 }
 
 /** (cr-11-T4, bug cr-11-25; openapi.yaml Q13 a and d, R104) A login and a record joined by a
@@ -80,6 +82,8 @@ export function selfLinkEmailStatements(
   loginId: number,
   patient: number | { number: string },
   visit: number | null = null,
+  /** (cr-11-T113) The record the visit is linked to now, when the link is being changed. */
+  from: number | null = null,
 ): D1PreparedStatement[] {
   const record =
     typeof patient === 'number' ? '?2' : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
@@ -88,9 +92,9 @@ export function selfLinkEmailStatements(
   // Only while the `self` link stands: a batch that lost its race writes nothing here.
   const linked = `EXISTS (SELECT 1 FROM login_patient WHERE login_id = ?1
     AND patient_id = ${record} AND relationship = 'self')${
-      visit === null ? '' : ` AND ${linkableVisit(record)}`
+      visit === null ? '' : ` AND ${linkableVisit(record, from !== null)}`
     }`
-  const bound = visit === null ? [loginId, key] : [loginId, key, visit]
+  const bound = [loginId, key, ...(visit === null ? [] : [visit, ...(from === null ? [] : [from])])]
   const line = () =>
     audit(ctx, 'patient_edit', { patient, login: loginId, fields: ['email'], afterChange: true })
   return [

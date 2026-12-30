@@ -104,7 +104,6 @@ test('DS-98, DS-152: by keyboard, the open list has 44 px options, marks the cho
     list.weights.map((_, i) => i === list.chosen),
   )
   expect(list).toMatchObject({ bar: 'thin', ends: 'contain' })
-  // That the page behind stays still is not true yet: bug cr-11-T9-techlead-1 puts the check back.
   await page.keyboard.press('End')
   await expect(select.locator('option').last()).toBeFocused()
   await page.keyboard.press('Home')
@@ -115,6 +114,50 @@ test('DS-98, DS-152: by keyboard, the open list has 44 px options, marks the cho
   await expect(select).toBeFocused()
   expect(await select.inputValue()).toBe(value)
 })
+
+// (bug cr-11-T9-techlead-1) With reduced motion, so that a page that moves has moved at once.
+for (const [width, height] of [
+  [1280, 900],
+  [390, 844],
+  [360, 740],
+  [360, 568],
+] as const)
+  test(`DS-98, DS-152: End and Home in the open list leave the page behind it where it was (${String(width)} x ${String(height)})`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height })
+    await page.goto(gallery('en', 'booking-chosen'))
+    await page.evaluate(() => document.fonts.ready)
+    const select = page.locator('select[name="source"]')
+    await select.focus()
+    await page.keyboard.press('Space')
+    await expect(select.locator('option').first()).toBeVisible()
+    const place = () =>
+      page.evaluate(async () => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        return scrollY
+      })
+    const before = await place()
+    expect(before).toBeGreaterThan(0)
+    for (const [key, option] of [
+      ['End', 'last'],
+      ['Home', 'first'],
+      ['End', 'last'],
+    ] as const) {
+      await page.keyboard.press(key)
+      await expect(select.locator('option')[option]()).toBeFocused()
+      expect(await place(), key).toBe(before)
+      const end = select.locator('option')[option]()
+      const inside = await end.evaluate((el) => {
+        const r = el.getBoundingClientRect()
+        return r.top >= 0 && r.bottom <= innerHeight
+      })
+      expect(inside, key).toBe(true)
+    }
+    await page.keyboard.press('Escape')
+    expect(await place(), 'closed').toBe(before)
+  })
 
 /** The tops of the controls of each pair, row by row, when the first field alone has an error. */
 async function uneven(page: Page): Promise<string[]> {

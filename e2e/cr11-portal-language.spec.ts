@@ -326,6 +326,8 @@ for (const script of [true, false]) {
       await form.locator('[name="email"]').fill(email)
       await form.locator('button[type="submit"]').click()
       await expect.poll(() => loginsNamed(email)).toBe(1)
+      // The login is stored before the page with the password has come.
+      await expect(boss.page.locator('[data-otp-number]').first()).toBeAttached()
       const password = otpIn(await boss.page.content()).password
       expect(password).not.toBe('')
       await change(boss.page, 'fa', touch)

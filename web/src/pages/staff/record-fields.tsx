@@ -4,24 +4,24 @@
 // (S44) and the record's "Correct the details" form (S48), which post the same RecordForm
 // fields. Dates are three fields (P16): Jalali on a Persian page, Gregorian on an English one.
 // (cr-11-T48, DS-100, DS-158) Every name is two fields, with the English spelling behind its closed
-// control, and every phone stands in three parts. StaffNames and StaffPhone also serve the phone
+// control, and every phone stands in three parts. StaffNames and staffPhone also serve the phone
 // booking and the correction (forms.tsx).
 import {
   OTHER_COUNTRY,
   countryCodes,
   mainCountryOf,
   splitPhone,
+  type FieldError,
   type FieldName,
   type FormValues,
   type HeardFrom,
 } from '@clinic/shared/core'
-import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react'
-import { ErrorWords } from '../../components/form-parts.js'
+import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { PhoneField } from '../../components/phone-field.js'
 import type { PhoneFieldName } from '../../i18n/staff.js'
 import { FieldErr, Input, fid, invalid, message, val, type StaffForm } from './parts.js'
-import { useStaff } from './view.js'
+import { useStaff, type StaffView } from './view.js'
 
 export const SOURCES: HeardFrom[] = [
   'acquaintance',
@@ -120,95 +120,58 @@ export function StaffNames({
 
 /** The three parts of a stored number; a number typed in the form keeps the parts it was sent
  *  with. An Iranian mobile is written as the example under the field, with its zero. */
-function partsOf(f: StaffForm, field: PhoneFieldName): FormValues {
+function phoneValues(f: StaffForm, field: PhoneFieldName): FormValues {
   const typed = val(f, field)
-  const own = (part: 'country' | 'cc' | 'was') => {
-    const v = f.values[`${field}_${part}` as FieldName]
-    return typeof v === 'string' ? { [`tel_${part}`]: v } : {}
-  }
-  const sent = { ...own('country'), ...own('cc'), ...own('was') }
-  const stored = Object.keys(sent).length === 0 && typed.startsWith('+') ? splitPhone(typed) : null
-  if (stored === null) return { ...sent, tel: typed }
+  const sent = (['country', 'cc', 'was'] as const).some(
+    (part) => typeof f.values[`${field}_${part}` as FieldName] === 'string',
+  )
+  const stored = !sent && typed.startsWith('+') ? splitPhone(typed) : null
+  if (stored === null) return { ...f.values, [field]: typed }
   const { cc, number } = stored
   const n = cc === '98' ? `0${number}` : number
   return {
-    tel_country: mainCountryOf(cc) ?? OTHER_COUNTRY,
-    tel_cc: cc,
-    tel: /^09\d{9}$/.test(n) ? `${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7)}` : n,
+    [`${field}_country`]: mainCountryOf(cc) ?? OTHER_COUNTRY,
+    [`${field}_cc`]: cc,
+    [field]: /^09\d{9}$/.test(n) ? `${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7)}` : n,
   }
 }
 
-/** The one phone field of the site (components/phone-field.tsx) on a staff form. It names its parts
- *  `tel…` and says the public forms' words; here they are given this field's names, the staff
- *  form's words, and no autofill, which would put in the staff member's own number. */
-export function StaffPhone({
-  f,
-  field,
-  legend,
-  mark,
-  required = false,
-  hint,
-}: {
-  f: StaffForm
-  field: PhoneFieldName
-  legend: string
-  mark?: string | undefined
-  required?: boolean
-  /** Id of a hint that stands under more than this field. */
-  hint?: string
-}): ReactElement {
-  const { t, lang, config } = useStaff()
-  const own = (name: string) => name.replace(/^tel(?=$|_)/, field)
-  const ids = (list: string) =>
-    list
-      .split(' ')
-      .map((id) =>
-        id.startsWith(`${f.prefix}-`)
-          ? `${f.prefix}-${id.slice(f.prefix.length + 1).replace(/^tel(?=$|[-_])/, field)}`
-          : id,
-      )
-      .join(' ')
-  const drawn = PhoneField({
+/** What the site's one phone field needs on a staff form: the staff form's words, and no autofill,
+ *  which would put in the staff member's own number. */
+export function staffPhone(s: StaffView, f: StaffForm, field: PhoneFieldName) {
+  return {
     f: {
-      lang,
-      form: 'booking',
+      lang: s.lang,
+      form: 'booking' as const,
       prefix: f.prefix,
-      values: partsOf(f, field),
-      errors: f.errors.flatMap((e) =>
-        e.field === field || e.field.startsWith(`${field}_`)
-          ? [{ ...e, field: e.field.replace(field, 'tel') as FieldName }]
-          : [],
-      ),
+      values: phoneValues(f, field),
+      errors: f.errors,
     },
-    config,
-    legend,
-    mark,
-    optional: !required,
-  })
-  const renamed = (node: ReactNode): ReactNode => {
-    if (Array.isArray(node)) return (node as ReactNode[]).map(renamed)
-    if (!isValidElement<Record<string, unknown>>(node)) return node
-    const p = node.props
-    if (node.type === ErrorWords) {
-      const e = p.e as StaffForm['errors'][number]
-      return message(f, { ...e, field: own(e.field) as FieldName }, t)
-    }
-    const next: Record<string, unknown> = {}
-    if (typeof p.name === 'string') next.name = own(p.name)
-    if (typeof p.id === 'string') next.id = ids(p.id)
-    if (typeof p.htmlFor === 'string') next.htmlFor = ids(p.htmlFor)
-    if (typeof p['aria-describedby'] === 'string')
-      next['aria-describedby'] = ids(p['aria-describedby'])
-    if (p.type === 'tel' && hint !== undefined)
-      next['aria-describedby'] = `${String(next['aria-describedby'])} ${hint}`
-    if (p.autoComplete !== undefined) next.autoComplete = 'off'
-    const kids = p.children as ReactNode
-    if (kids === undefined) return cloneElement(node, next)
-    return Array.isArray(kids)
-      ? cloneElement(node, next, ...(kids as ReactNode[]).map(renamed))
-      : cloneElement(node, next, renamed(kids))
+    field,
+    config: s.config,
+    says: (e: FieldError) => message(f, e, s.t),
+    autofill: false,
   }
-  return <>{renamed(drawn)}</>
+}
+
+/** (cr-11-T70, DS-130) A listed record's email in its line of facts; nothing where the server sends
+ *  none (only the similar-patient page and check-in have it). */
+export function RecordEmail({ email }: { email: string | undefined }): ReactElement | null {
+  const { t } = useStaff()
+  return email === undefined ? null : (
+    <span>
+      {email === '' ? (
+        t.record.noEmail
+      ) : (
+        <>
+          {t.row.email}{' '}
+          <bdi dir="ltr" className="mail">
+            {email}
+          </bdi>
+        </>
+      )}
+    </span>
+  )
 }
 
 function Group({ legend, children }: { legend: string; children: ReactNode }): ReactElement {
@@ -287,7 +250,7 @@ export function RecordFields({
     <>
       <StaffNames f={f} />
       <div className="pairs">
-        <StaffPhone f={f} field="tel" legend={r.tel} hint={`${f.prefix}-one`} />
+        <PhoneField {...staffPhone(s, f, 'tel')} legend={r.tel} hint={`${f.prefix}-one`} optional />
         <div className="field">
           <label className="label" htmlFor={fid(f, 'email')}>
             {r.email}
@@ -427,7 +390,7 @@ export function RecordFields({
 
       <Group legend={r.contact}>
         <div className="pairs">
-          <StaffPhone f={f} field="landline" legend={r.landline} />
+          <PhoneField {...staffPhone(s, f, 'landline')} legend={r.landline} optional />
           <Select
             f={f}
             field="lang"
@@ -484,7 +447,7 @@ export function RecordFields({
           <Input f={f} field="em_first" label={r.emFirst} maxLength={NAME_MAX} required={false} />
           <Input f={f} field="em_last" label={r.emLast} maxLength={NAME_MAX} required={false} />
           <Input f={f} field="em_rel" label={r.emRel} maxLength={40} required={false} />
-          <StaffPhone f={f} field="em_tel" legend={r.emTel} />
+          <PhoneField {...staffPhone(s, f, 'em_tel')} legend={r.emTel} optional />
         </div>
       </Group>
 

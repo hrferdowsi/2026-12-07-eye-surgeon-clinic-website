@@ -495,9 +495,25 @@ export function visitsStartingStatement(
     .bind(from, to)
 }
 
-/** (cr-11, Q22) How many booked visits each closure has marked: read on booking_closure. */
-export const markedVisitsStatement = (db: D1Database): D1PreparedStatement =>
-  db.prepare(
-    `SELECT closure_id, count(*) AS n FROM booking
-     WHERE closure_id IS NOT NULL AND status = 'booked' GROUP BY closure_id`,
-  )
+/** (cr-11-T116, Q22) A visit moved to another time, of the same or another doctor, in one guarded
+ *  update with the guards of a staff booking: only while it is booked and has not arrived, the
+ *  doctor is active and nothing booked or closed is in the way. Its mark goes. The caller has
+ *  checked the grid; `booking_one_per_doctor_time` stays the last guard. */
+export function moveTimeStatement(
+  db: D1Database,
+  id: number,
+  to: { doctorId: number; startsAt: number; endsAt: number },
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `UPDATE booking SET starts_at = ?2, ends_at = ?3, doctor_id = ?4, closure_id = NULL
+       WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL
+         AND EXISTS (SELECT 1 FROM doctor WHERE id = ?4 AND active = 1)
+         AND NOT EXISTS (SELECT 1 FROM booking o WHERE o.status = 'booked' AND o.doctor_id = ?4
+               AND o.id <> ?1 AND o.starts_at < ?3 AND o.ends_at > ?2
+               AND o.starts_at > ?2 - ${String(MAX_VISIT_SECONDS)})
+         AND NOT EXISTS (SELECT 1 FROM closure WHERE (doctor_id IS NULL OR doctor_id = ?4)
+               AND starts_at < ?3 AND ends_at > ?2)`,
+    )
+    .bind(id, to.startsAt, to.endsAt, to.doctorId)
+}

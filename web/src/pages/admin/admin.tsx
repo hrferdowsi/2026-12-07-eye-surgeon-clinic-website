@@ -552,8 +552,17 @@ export function AdminNewUserPage({ vm }: { vm: AdminNewUserVM }): ReactElement {
             <label className="label" htmlFor="nu-doctor">
               {n.calendar}
             </label>
-            <select className="input" id="nu-doctor" name="doctor" defaultValue={val(f, 'doctor')}>
-              <option value="">{n.calendarNone}</option>
+            <select
+              className="input"
+              id="nu-doctor"
+              name="doctor"
+              defaultValue={val(f, 'doctor')}
+              {...invalid(f, 'doctor')}
+            >
+              {/* (bug cr-11-T52-regression-1; R56, BA-105) Nothing is chosen in advance: an empty value
+                  is "not answered", and a new calendar says so. */}
+              <option value="">{n.calendarChoose}</option>
+              <option value="new">{n.calendarNew}</option>
               {vm.calendarsWithoutLogin.map((c) => (
                 <option key={c.id} value={String(c.id)}>
                   {c.name}

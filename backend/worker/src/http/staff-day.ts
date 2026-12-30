@@ -30,6 +30,7 @@ import {
   type PatientLookup,
   type BookingRow,
   type RequestRow,
+  takeMovedNotice,
 } from '../db/index.js'
 import { promiseDays, staffDay } from '../diary/index.js'
 import { searchRowVM } from '../records/index.js'
@@ -132,16 +133,19 @@ export async function dayPage(
   status = 200,
   extra: DayExtra = {},
 ): Promise<Response> {
-  const [c, d] = await Promise.all([
+  const [c, d, moved] = await Promise.all([
     chrome(ctx, lang),
     staffDay(ctx.db, ctx.config, ctx.now, date, doctorId, lang, sessionOf(ctx).role),
+    // (cr-11-T116) The one notice that names a visit: the page finds it by `about`.
+    ctx.request.method === 'GET' ? takeMovedNotice(ctx.db, sessionOf(ctx).id) : null,
   ])
   if (d === null) return notFound(ctx, lang)
   return page(
     status,
     ctx.renderer.staff.day({
-      chrome: c,
+      chrome: moved === null ? c : { ...c, notice: 'visit_moved' },
       ...d,
+      ...(moved === null ? {} : { about: moved.booking }),
       problem: extra.problem ?? null,
       ...(extra.form === undefined ? {} : { form: extra.form }),
     }),

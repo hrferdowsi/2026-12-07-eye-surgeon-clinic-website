@@ -42,8 +42,10 @@ async function open(page: Page, user = SEEDED.assistant) {
 async function search(page: Page, term: string, archived = false) {
   handBackSearches()
   await page.goto('/en/staff/find/')
-  await page.locator('#f-q').fill(term)
-  await page.getByRole('main').getByRole('button', { name: 'Search', exact: true }).click()
+  const field = page.getByRole('combobox', { name: 'Find a patient', exact: true })
+  await field.fill(term)
+  // Enter with nothing highlighted is the plain search (R106); the open list cannot be in its way.
+  await field.press('Enter')
   await expect(page).toHaveURL(/\/en\/staff\/find\/$/)
   if (!archived) return
   handBackSearches()
@@ -96,8 +98,9 @@ for (const view of VIEWS) {
     await expect(row).toContainText(/Born 19\d\d/)
     await expect(row).toContainText('Details checked')
     await expect(row.getByRole('link', { name: new RegExp(head) })).toBeVisible()
-    // (cr-11-T78, Q17) A plain search sends no whole number and no link to one. The last four
-    // digits, which the page shows from cr-11-T48 on, are not read here yet.
+    // (cr-11-T78, Q17; BA-54) A row shows the last four digits and sends no whole number and no
+    // link to one.
+    await expect(row).toContainText(tel.slice(-4))
     await expect(page.getByRole('main').locator('a[href^="tel:"]')).toHaveCount(0)
     expect(await page.getByRole('main').innerText()).not.toContain(tel.slice(1))
     for (const value of [head, tel.slice(1), nid]) {
@@ -143,7 +146,12 @@ test.describe('with scripts off', () => {
     const p = await newPatient(desk)
     await desk.close()
     await open(page)
-    await search(page, p.last)
+    handBackSearches()
+    await page.goto('/en/staff/find/')
+    // Without script the field has no role of its own, and Enter sends the form.
+    const field = page.getByRole('textbox', { name: 'Find a patient', exact: true })
+    await field.fill(p.last)
+    await field.press('Enter')
     await expect(found(page, p.last)).toBeVisible()
     expect(page.url()).not.toContain(p.last)
   })

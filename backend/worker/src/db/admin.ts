@@ -3,6 +3,7 @@
 import type { Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all, first } from './run.js'
+import { endSessionsStatements } from './staff.js'
 
 export interface AdminRequestRow {
   id: number
@@ -16,6 +17,8 @@ export interface AdminRequestRow {
   proposed: string
   reply: string
   created_at: number
+  /** 1: the patient asked for their information to be deleted (R103). */
+  erase: 0 | 1
 }
 
 /** The open requests to the admin, oldest first, at most 50 (P15). */
@@ -23,7 +26,7 @@ export function openAdminRequests(db: D1Database): Promise<AdminRequestRow[]> {
   return all<AdminRequestRow>(
     db,
     `SELECT id, kind, status, raised_by, acting_admin, patient_id, other_patient_id, reason,
-       proposed, reply, created_at
+       proposed, reply, created_at, erase
      FROM admin_request WHERE status = 'open' ORDER BY created_at, id LIMIT 50`,
   )
 }
@@ -184,10 +187,11 @@ export function enableLoginStatement(db: D1Database, id: number): D1PreparedStat
 }
 
 /** R56: a disabled login's sessions end with it (only when the disable took effect). */
-export function endSessionsIfDisabledStatement(db: D1Database, id: number): D1PreparedStatement {
-  return db
-    .prepare(
-      "DELETE FROM session WHERE account_id = ?1 AND (SELECT status FROM login WHERE id = ?1) = 'disabled'",
-    )
-    .bind(id)
+export function endSessionsIfDisabledStatements(
+  db: D1Database,
+  id: number,
+  at: number,
+): D1PreparedStatement[] {
+  const where = "account_id = ?1 AND (SELECT status FROM login WHERE id = ?1) = 'disabled'"
+  return endSessionsStatements(db, at, where, id)
 }

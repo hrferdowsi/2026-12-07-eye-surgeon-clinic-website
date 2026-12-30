@@ -1,0 +1,193 @@
+// What the pages of a deletion read (cr-11-T45; R103, BA-104; architecture 3.10, D51;
+// openapi.yaml /{plang}/staff/admin/patients/{pid}/erase/, /staff/admin/sealed/ and
+// /sealed/{pid}/). A sealed record has `deleted_at`, so every other read leaves it out: these are
+// the one way to it, and only http/erase.ts, admin only, calls the sealed ones. The statements
+// that delete are in db/erase.ts.
+import type { D1Database } from '../bindings.js'
+import { all, first } from './run.js'
+
+export const SEALED_PER_PAGE = 50
+
+/** The record and every record merged into it (`?1` is the record), as db/erase.ts counts them. */
+const SET = `(WITH RECURSIVE s(id) AS (VALUES (?1)
+  UNION SELECT p.id FROM patient p JOIN s ON p.merged_into = s.id) SELECT id FROM s)`
+
+/** The record's number: the first one issued to it. */
+const NUMBER = `coalesce((SELECT n.number FROM issued_number n
+  WHERE coalesce(n.first_patient_id, n.patient_id) = p.id
+  ORDER BY n.alias_since IS NOT NULL, n.issued_at, n.number LIMIT 1), '')`
+
+export interface SealedRow {
+  id: number
+  number: string
+  first_name: string
+  last_name: string
+  father_name: string
+  birth_date: string | null
+  sex: 'female' | 'male' | null
+  sealed_at: number
+}
+
+const SEALED = `SELECT p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.father_name,
+  p.birth_date, p.sex, p.sealed_at FROM patient p WHERE p.sealed_at IS NOT NULL`
+
+/** One page of sealed records, newest first, and how many there are. */
+export async function sealedPageOf(
+  db: D1Database,
+  page: number,
+): Promise<{ rows: SealedRow[]; total: number }> {
+  const [rows, count] = await Promise.all([
+    all<SealedRow>(
+      db,
+      `${SEALED} ORDER BY p.sealed_at DESC, p.id DESC LIMIT ?1 OFFSET ?2`,
+      SEALED_PER_PAGE,
+      (page - 1) * SEALED_PER_PAGE,
+    ),
+    first<{ n: number }>(db, 'SELECT count(*) AS n FROM patient WHERE sealed_at IS NOT NULL'),
+  ])
+  return { rows, total: count?.n ?? 0 }
+}
+
+export function sealedById(db: D1Database, id: number): Promise<SealedRow | null> {
+  return first<SealedRow>(db, `${SEALED} AND p.id = ?1`, id)
+}
+
+/** The number of a record whose information was deleted, or null: a second submit is 409. */
+export async function erasedNumber(db: D1Database, id: number): Promise<string | null> {
+  const row = await first<{ number: string }>(
+    db,
+    `SELECT ${NUMBER} AS number FROM patient p
+     WHERE p.id = ?1 AND EXISTS (SELECT 1 FROM patient_erasure WHERE patient_id = p.id)`,
+    id,
+  )
+  return row?.number ?? null
+}
+
+export interface EraseCounts {
+  /** Visits that stay with a sealed record: every one but those the deletion cancels. */
+  visits: number
+  notes: number
+  messages: number
+  payments: number
+  pathway: number
+  /** Requests that go: the other open ones to the admin and those made from the visits. */
+  requests: number
+  /** 1 when the record holds what the office must keep (R103), as db/erase.ts decides it. */
+  medical: 0 | 1
+}
+
+export async function eraseCounts(
+  db: D1Database,
+  patient: number,
+  now: number,
+): Promise<EraseCounts> {
+  const bookings = `FROM booking WHERE patient_id IN ${SET}`
+  const messages = `((SELECT count(*) FROM patient_message WHERE patient_id IN ${SET})
+    + (SELECT count(*) FROM staff_message m LEFT JOIN staff_message t ON t.id = m.thread_id
+       WHERE m.patient_id IN ${SET} OR t.patient_id IN ${SET}))`
+  const row = await first<EraseCounts>(
+    db,
+    `WITH c AS (SELECT
+       (SELECT count(*) ${bookings}
+          AND (visit_state IS NOT NULL OR (status = 'booked' AND starts_at <= ?2))) AS visits,
+       (SELECT count(*) FROM note WHERE patient_id IN ${SET}) AS notes,
+       ${messages} AS messages,
+       (SELECT count(*) FROM payment pa JOIN booking b ON b.id = pa.booking_id
+          WHERE b.patient_id IN ${SET}) AS payments,
+       (SELECT count(*) FROM pathway_event WHERE patient_id IN ${SET}) AS pathway,
+       (SELECT count(*) FROM admin_request WHERE status = 'open'
+          AND NOT (kind = 'delete' AND erase = 1)
+          AND (patient_id IN ${SET} OR other_patient_id IN ${SET}))
+        + (SELECT count(*) FROM request WHERE booking_id IN (SELECT id ${bookings})) AS requests,
+       EXISTS (SELECT 1 ${bookings}
+          AND (arrived_at IS NOT NULL OR visit_state IN ('arrived', 'in_exam', 'seen'))) AS seen)
+     SELECT visits, notes, messages, payments, pathway, requests,
+       (seen OR notes > 0 OR messages > 0 OR payments > 0) AS medical FROM c`,
+    patient,
+    now,
+  )
+  if (row === null) throw new Error('eraseCounts: no row')
+  return row
+}
+
+export interface UpcomingRow {
+  id: number
+  starts_at: number
+  doctor_id: number
+  name: string
+  first_name: string
+  last_name: string
+  first_name_en: string
+  last_name_en: string
+}
+
+/** The visits the deletion cancels, soonest first. */
+export function upcomingOfErased(
+  db: D1Database,
+  patient: number,
+  now: number,
+): Promise<UpcomingRow[]> {
+  return all<UpcomingRow>(
+    db,
+    `SELECT id, starts_at, doctor_id, name, first_name, last_name, first_name_en, last_name_en
+     FROM booking WHERE patient_id IN ${SET} AND status = 'booked' AND visit_state IS NULL
+       AND starts_at > ?2 ORDER BY starts_at, id LIMIT 50`,
+    patient,
+    now,
+  )
+}
+
+/** The patient logins linked to the record; `other` 1 when they keep another record. */
+export function loginsOfErased(
+  db: D1Database,
+  patient: number,
+): Promise<{ sign_in: string; other: 0 | 1 }[]> {
+  return all<{ sign_in: string; other: 0 | 1 }>(
+    db,
+    `SELECT l.sign_in, EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
+       AND o.patient_id NOT IN ${SET}) AS other
+     FROM login l WHERE l.role = 'patient' AND l.id IN
+       (SELECT login_id FROM login_patient WHERE patient_id IN ${SET})
+     ORDER BY l.id LIMIT 50`,
+    patient,
+  )
+}
+
+/** The open request to delete this record's information (R103: one at a time), or null. */
+export async function openEraseRequest(db: D1Database, patient: number): Promise<number | null> {
+  const row = await first<{ id: number }>(
+    db,
+    `SELECT id FROM admin_request WHERE patient_id = ?1 AND status = 'open'
+       AND kind = 'delete' AND erase = 1 ORDER BY id LIMIT 1`,
+    patient,
+  )
+  return row?.id ?? null
+}
+
+export interface SealedStaffMessageRow {
+  id: number
+  thread_id: number | null
+  sender: number
+  acting_admin: number | null
+  addressee: number | null
+  text: string
+  created_at: number
+  edited_at: number | null
+  withdrawn_at: number | null
+}
+
+/** The staff messages about a sealed record, replies included, oldest first (at most 200). */
+export function sealedStaffMessages(
+  db: D1Database,
+  patient: number,
+): Promise<SealedStaffMessageRow[]> {
+  return all<SealedStaffMessageRow>(
+    db,
+    `SELECT m.id, m.thread_id, m.sender, m.acting_admin, m.addressee, m.text, m.created_at,
+       m.edited_at, m.withdrawn_at
+     FROM staff_message m LEFT JOIN staff_message t ON t.id = m.thread_id
+     WHERE m.patient_id = ?1 OR t.patient_id = ?1
+     ORDER BY m.created_at, m.id LIMIT 200`,
+    patient,
+  )
+}

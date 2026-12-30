@@ -191,6 +191,11 @@ clinicTest(
     await expect(page.getByRole('alert').first()).toBeVisible()
     expect(made(doctor), 'refused without a choice').toBe(0)
 
+    // Bug cr-11-T52-regression-1: a new calendar is a choice of its own; the free one stays free.
+    await make('Doctor', `new${doctor}`, 'A new, empty calendar')
+    await expect(page.getByRole('main')).toContainText('One-time password')
+    expect(clinic.sql('SELECT login_id FROM doctor WHERE id = 8')[0]?.login_id).toBeNull()
+
     await make('Doctor', doctor, name)
     await expect(page.getByRole('main')).toContainText('One-time password')
     expect(made(doctor)).toBe(1)
@@ -206,7 +211,7 @@ clinicTest(
     const question = page.getByLabel(/Existing calendar without an account/)
     await expect(question.getByRole('option', { name })).toHaveCount(0)
     const first = `dr${word().toLowerCase()}@example.com`
-    await make('Doctor', first, (await question.getByRole('option').nth(1).textContent()) ?? '')
+    await make('Doctor', first, (await question.getByRole('option').nth(2).textContent()) ?? '')
     await expect(page.getByRole('main')).toContainText('One-time password')
     await page.goto('/en/staff/admin/users/new/')
     await expect(question).toHaveCount(0)

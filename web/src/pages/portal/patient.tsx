@@ -164,6 +164,7 @@ export function Frame({
   section,
   back,
   head,
+  paper,
   children,
 }: {
   p: Page
@@ -172,6 +173,8 @@ export function Frame({
   back: Back
   /** (cr-11-T38) The home's heading, before the people. */
   head?: ReactNode
+  /** (cr-11-T124) What only prints: beside the page's content, so that the rest can go. */
+  paper?: ReactNode
   children: ReactNode
 }): ReactElement {
   return (
@@ -181,6 +184,7 @@ export function Frame({
         <People p={p} vm={vm} back={back} />
         {children}
       </div>
+      {paper}
       {/* (cr-9-T4, bug cr-8-audience-2-p1-4) P11: account.js puts this at the top of a form
           sent while offline, on the same page, so what was typed stays */}
       <template data-notice="offline">

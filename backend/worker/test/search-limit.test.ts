@@ -47,7 +47,10 @@ describe('cr-11-T78: a plain search shows the last four digits (BA-54)', () => {
     for (const q of ['3800015', '۰۹۱۲۰۰۰۰۰۱۲', 'sample searched']) {
       expect((await t.post(link, { q })).statusCode, q).toBe(200)
       const found = (last(t, 'staffPortal.link') as StaffLinkVM).results
-      expect(found?.map((p) => [p.number, p.tel, p.telEnd])).toEqual([['3800015', null, '0012']])
+      // (cr-11-T113, Q23) On the link page the phone is whole: staff decide whose file it is.
+      expect(found?.map((p) => [p.number, p.tel, p.telEnd])).toEqual([
+        ['3800015', '+989120000012', undefined],
+      ])
     }
   })
 })

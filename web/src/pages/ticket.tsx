@@ -8,6 +8,8 @@ import type { ReactElement, ReactNode } from 'react'
 import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
 import { OfficeMap } from '../components/map.js'
+import { Decor } from '../components/drawings.js'
+import { PrintButton, VisitSlip } from '../components/slip.js'
 import { LinkList } from '../components/reading.js'
 import { formatPhoneWithCode } from '../format.js'
 import { persianDate, whenLabel } from '../format-time.js'
@@ -198,9 +200,14 @@ export function TicketPage({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }): 
         {booked ? (
           <>
             <Notice line lang={lang}>
-              {t.noSms}
+              {/* (MK-89) forms.js shows the words with "print" where the browser can. */}
+              <span data-print="" hidden>
+                {t.noSmsPrint}
+              </span>
+              <span className="unprint">{t.noSms}</span>
             </Notice>
             <div className="btn-row">
+              <PrintButton lang={lang} />
               {/* (D53) site.js asks the service worker to keep this page for a day without a
                   connection. */}
               <a className="btn btn--line" href={paths.office(lang)} data-keep="">
@@ -211,7 +218,25 @@ export function TicketPage({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }): 
           </>
         ) : null}
         <LinkList items={[{ href: paths.check(lang), label: t.checkLink }]} />
+        {booked && ctx.config.identity.sprig ? (
+          <div className="done-leaves">
+            <Decor name="leaves" light />
+          </div>
+        ) : null}
       </div>
+      {booked ? (
+        <VisitSlip
+          config={ctx.config}
+          lang={lang}
+          visit={{
+            reference: vm.reference,
+            startsAt: vm.startsAt,
+            whom: vm.whom ?? null,
+            whomName: vm.whomName ?? '',
+            patient: vm.details ? `${vm.details.name.first} ${vm.details.name.last}`.trim() : null,
+          }}
+        />
+      ) : null}
     </>
   )
 }

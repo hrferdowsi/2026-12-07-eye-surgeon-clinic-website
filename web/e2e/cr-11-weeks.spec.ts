@@ -95,6 +95,8 @@ test('DS-162: Escape closes the list with focus on its button; the pager and the
   await page.keyboard.press('Escape')
   await expect(page.locator('.weeks')).not.toHaveAttribute('open')
   await expect(button).toBeFocused()
+  // (cr-11-T160) Taking the focus by script leaves the button in the Tab order.
+  expect(await button.evaluate((el) => el.tabIndex)).toBe(0)
   await page.locator('[data-week="0"] [data-pager=next]').click()
   await expect(page.locator('#week-2-h')).toBeFocused()
   await expect(page.locator('[data-week="1"] .weeks')).toHaveCount(1)
