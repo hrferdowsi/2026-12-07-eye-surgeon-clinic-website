@@ -33,9 +33,12 @@ export async function mergeCounts(db: D1Database, other: number): Promise<MergeC
   return row ?? { visits: 0, notes: 0, messages: 0, payments: 0, links: 0 }
 }
 
-/** Both records live (not merged) and different: the guard of every statement. */
-const LIVE = `EXISTS (SELECT 1 FROM patient k WHERE k.id = ?1 AND k.merged_into IS NULL AND k.deleted_at IS NULL)
-  AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ?2 AND o.merged_into IS NULL AND o.deleted_at IS NULL AND o.id <> ?1)`
+/** Both records live (not merged) and different: the guard of every statement. A statement of
+ *  another file that belongs to the merge stands before the tombstone and carries it too. */
+export const mergeable = (keep: string, other: string): string =>
+  `EXISTS (SELECT 1 FROM patient k WHERE k.id = ${keep} AND k.merged_into IS NULL AND k.deleted_at IS NULL)
+  AND EXISTS (SELECT 1 FROM patient o WHERE o.id = ${other} AND o.merged_into IS NULL AND o.deleted_at IS NULL AND o.id <> ${keep})`
+const LIVE = mergeable('?1', '?2')
 
 const MOVES_WITH: Readonly<Record<string, readonly string[]>> = {
   mobile: ['mobile_cc'],
@@ -46,7 +49,8 @@ const MOVES_WITH: Readonly<Record<string, readonly string[]>> = {
 
 /** The merge's statements, in order; `columns` are the record columns whose value is taken from
  *  `other` (each a fixed column name of COLUMN_OF, never typed by a user). The tombstone update
- *  comes last but one; put the audit lines after it. */
+ *  comes last: it changes its row only when the merge happened (else 409 `merged`); put the
+ *  audit lines straight after it. */
 export function mergeStatements(
   db: D1Database,
   keep: number,

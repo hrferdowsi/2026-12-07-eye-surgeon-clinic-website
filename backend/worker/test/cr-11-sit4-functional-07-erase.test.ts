@@ -6,14 +6,16 @@ import { describe, expect, it } from 'vitest'
 import { eraseStamp, eraseStampSql } from '../src/db/sealed.js'
 import { erasePatient } from '../src/records/erase.js'
 import { row, rows } from './helpers/forms.js'
+import { bookingRow } from './helpers/rows.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
-import { staffWorker } from './helpers/staff.js'
+import { insertBooking, staffWorker } from './helpers/staff.js'
 import { useLocalD1, type Rendered, type TestWorker } from './helpers/worker.js'
 
 const d1 = useLocalD1()
 
 const EMAIL = 'holder.sample@example.com'
 const NUMBER = '3810001'
+const PHONE = '+989120000081'
 const CHILD = '3810002'
 const FULL = { asked_by: 'desk', checked: 'yes', patient_no: NUMBER }
 
@@ -202,6 +204,43 @@ describe('bug cr-11-sit4-pen-04: a page that is out of date (R103)', () => {
     })
     expect(answer.statusCode).toBe(409)
     expect(view(admin.calls).form.problem).toBe('changed')
+  })
+
+  // (cr-11 c11-frontend-developer-3-changed-with-errors; contract 1.27.12)
+  it('a page that changed is `changed` also when a field is wrong at the same time', async () => {
+    const { admin, person, holder, child, shown } = await alone()
+    await link(admin.db, person.loginId, child, 'child')
+    const answer = await admin.post(erasePath(holder), { patient_no: NUMBER, shown })
+    expect(answer.statusCode).toBe(409)
+    const page = view(admin.calls)
+    expect(page.form.problem).toBe('changed')
+    expect(page.goes.logins).toMatchObject([{ deleted: false }])
+    expect(await rows(admin.db, 'SELECT * FROM patient_erasure')).toEqual([])
+  })
+
+  it('a listed row that was ticked and has gone since: `changed`, and what was typed stays', async () => {
+    const { admin, holder } = await alone()
+    const at = NOW + 86_400
+    const booking = await insertBooking(admin.db, { ...bookingRow(at), name: 'Sample Relative' })
+    await admin.db.prepare('UPDATE booking SET phone = ?2 WHERE id = ?1').bind(booking, PHONE).run()
+    await admin.db.prepare('UPDATE patient SET mobile = ?2 WHERE id = ?1').bind(holder, PHONE).run()
+    await admin.get(erasePath(holder))
+    const page = view(admin.calls)
+    const value = `booking:${String(booking)}`
+    expect(page.also.map((r) => r.value)).toContain(value)
+    await admin.db.prepare('DELETE FROM booking WHERE id = ?1').bind(booking).run()
+    const answer = await admin.post(erasePath(holder), {
+      ...FULL,
+      shown: page.shown ?? '',
+      also: value,
+    })
+    expect(answer.statusCode).toBe(409)
+    expect(view(admin.calls).form).toMatchObject({
+      problem: 'changed',
+      values: { asked_by: 'desk', patient_no: NUMBER, also: [value] },
+    })
+    expect(view(admin.calls).also).toEqual([])
+    expect(await rows(admin.db, 'SELECT * FROM patient_erasure')).toEqual([])
   })
 
   it('the batch itself writes nothing when the change comes after the page was checked', async () => {

@@ -321,8 +321,14 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       // Saved in one batch: the new hash (always the PBKDF2 form, so a cr-7 hash is rewritten),
       // every other session ended, the notice, the audit line.
       const hash = await hashPassword(next, ctx.staffKey)
-      await ctx.db.batch([
+      const [saved] = await ctx.db.batch([
         setPasswordStatement(ctx.db, login.id, hash),
+        // Straight after the write: a login removed meanwhile gets no history line (Q11 (d)).
+        audit(ctx, 'password_change', {
+          login: login.id,
+          fields: askAgreement ? ['password', 'agree'] : ['password'],
+          afterChange: true,
+        }),
         ...(askAgreement ? [firstSignInAgreementStatement(ctx.db, login.id, ctx.now)] : []),
         // R53: every other session of the login ends.
         ...endSessionsStatements(
@@ -334,11 +340,9 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
         ),
         ...(place === null ? [] : [deleteAttemptStatement(ctx.db, place)]),
         noticeStatement(ctx.db, session.id, 'password_changed'),
-        audit(ctx, 'password_change', {
-          login: login.id,
-          fields: askAgreement ? ['password', 'agree'] : ['password'],
-        }),
       ])
+      // The notice needs the session, which the removal ended.
+      if (saved?.meta.changes !== 1) return errorPage(ctx.renderer, lang, 404)
       return seeOther(homeOf(login.role, lang))
     },
     'own.password',
