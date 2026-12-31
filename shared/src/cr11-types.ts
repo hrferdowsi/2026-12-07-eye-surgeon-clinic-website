@@ -256,7 +256,15 @@ export interface AdminEraseVM {
     /** (1.27.11) `opens`: the records a kept login still opens. */
     logins: { signIn: string; deleted: boolean; opens?: LinkedRecordVM[] }[]
   }
-  stays: { visits: number; notes: number; messages: number; payments: number; pathway: number }
+  /** (1.27.13, `followUps` optional until cr-11-T63) Check-ups and the next step (Q11 g). */
+  stays: {
+    visits: number
+    notes: number
+    messages: number
+    payments: number
+    pathway: number
+    followUps?: number
+  }
   /** Unlinked rows with the same phone or email, for the admin to tick; `value` is `booking:<id>` or `request:<id>`. */
   also: { value: string; name: NameVM; at: Instant; kind: 'booking' | 'request' }[]
   request: AdminRequestVM | null
@@ -282,6 +290,14 @@ export interface AdminSealedRecordVM {
   messages: PatientMessageVM[]
   staffMessages: StaffMessageVM[]
   pathway: PathwayEventVM[]
+  /** (1.27.13, optional until cr-11-T63) Check-ups and the next step, soonest first; `cleared`:
+   *  replaced or done. */
+  followUps?: {
+    dueOn: TehranDate
+    kind: 'post_op' | 'requested'
+    note: string
+    cleared: boolean
+  }[]
   /** `portal.medical_records_may_be_deleted`. */
   mayDelete: boolean
   form: FormState<never>

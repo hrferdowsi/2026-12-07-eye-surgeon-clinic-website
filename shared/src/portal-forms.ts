@@ -370,7 +370,8 @@ function recordFields(
   const birth = f.date('birth_', 'birth', lang, false)
   const sex = f.optChoice('sex', ['female', 'male'] as const)
   const tel = f.phoneOf('tel', ['mobile', 'foreign'])
-  const landline = f.phoneOf('landline', ['landline'])
+  // R20b: with Iran chosen a landline only; a number of another country has no kind of its own.
+  const landline = f.phoneOf('landline', ['landline', 'foreign'])
   const email = f.email()
   if (contactRule && tel === undefined && email === undefined) {
     f.fail('tel', 'required')

@@ -268,6 +268,30 @@ describe('the phone field of a form', () => {
     expect(r.ok ? [] : r.errors).toEqual([{ field: 'tel', code: 'invalid' }])
   })
 
+  // Bug cr-11-sit6-functional-3-03 (R20b): the landline field offers every country.
+  it.each([
+    ['DE', '49', '030 1234567', '+49301234567'],
+    ['IR', '98', '021 0000 0011', '+982100000011'],
+    ['IR', '98', '0912 000 0011', null],
+  ])('a landline of %s (+%s): %s', (country, cc, number, stored) => {
+    const r = recordForm(
+      config,
+      {
+        first: 'Sample',
+        last: 'Adult',
+        tel: '09120000011',
+        landline_country: country,
+        landline_cc: cc,
+        landline_was: country,
+        landline: number,
+      },
+      'en',
+    )
+    expect(r.ok ? r.data.landline?.e164 : r.errors).toEqual(
+      stored ?? [{ field: 'landline', code: 'invalid' }],
+    )
+  })
+
   it('every phone field has its own parts, and /check/ compares E.164', () => {
     const r = recordForm(
       config,
