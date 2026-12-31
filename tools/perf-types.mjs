@@ -5,6 +5,8 @@
 //   3. layout shift with the fonts late, at 360 and 1280 px, in every language: with this
 //      machine's fonts, and as on a device with none of the fonts the CSS fallbacks are sized for,
 //      on a Mac, for Persian and Arabic at 360 px, with the Arabic letters at several widths.
+//   4. (cr-11-T180) movement alone on every built public page and on one staff day list
+//      (MOVEMENT in tools/perf-states.mjs).
 // The pages of the switched-off states are measured from a copy of out/public/_state/.
 // Nothing beyond localhost is contacted.
 /* global window, document -- the functions handed to the page run there */
@@ -28,7 +30,14 @@ import {
   table,
   withoutDesktopFonts,
 } from './perf-budgets.mjs'
-import { copyStatePages, stateRows } from './perf-states.mjs'
+import {
+  MOVEMENT,
+  builtPages,
+  copyStatePages,
+  movementFailures,
+  movementPages,
+  stateRows,
+} from './perf-states.mjs'
 import { startWorker } from './worker-server.mjs'
 
 const PRODUCT = fileURLToPath(new URL('../', import.meta.url))
@@ -145,12 +154,13 @@ async function lateShift(browser, url, viewport, size, { session, locale, countr
       type === 'stylesheet' ? withoutDesktopFonts(text, size) : pageWithoutDesktopFonts(text, size)
     return route.fulfill({ status: 200, headers, body })
   })
-  await page.goto(url, { waitUntil: 'load' })
+  const answer = await page.goto(url, { waitUntil: 'load' })
   await page.evaluate(() => document.fonts.ready)
   await page.waitForTimeout(200)
   const { cls } = await page.evaluate(() => window.__perf)
+  const at = new URL(page.url()).pathname
   await context.close()
-  return cls
+  return { cls, status: answer.status(), at }
 }
 
 /** Fills the first form of `region` in the page and sends it, in any language. */
@@ -285,6 +295,31 @@ async function inParallel(items, job, width = 4) {
 
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 
+/** Movement on every built public page (cr-11-T180). Returns the failures. */
+async function movement(browser, base, sessions, log) {
+  const loads = movementPages(builtPages(join(PRODUCT, 'out', 'public'))).flatMap((p) =>
+    MOVEMENT.widths.map((width) => ({ ...p, width })),
+  )
+  const started = Date.now()
+  await inParallel(loads, async (l) => {
+    const viewport = { width: l.width, height: MOVEMENT.height }
+    Object.assign(
+      l,
+      await lateShift(browser, base + l.path, viewport, MOVEMENT.size, {
+        session: sessions[l.who],
+        locale: LOCALES[l.lang],
+      }),
+    )
+  })
+  const failures = movementFailures(loads)
+  log(
+    `Movement on every built public page and one staff day list: ${loads.length} loads in ` +
+      `${Math.round((Date.now() - started) / 1000)} s, largest shift ` +
+      `${Math.max(...loads.map((l) => l.cls)).toFixed(3)}, ${failures.length} over ${TIMES.cls} or not measured.`,
+  )
+  return failures
+}
+
 /** Measures what is in out/ now, `picks` being one built page of each state. Returns the rows,
  *  the slow-3G rows and the failures. */
 export async function measureTypes(picks = [], log = console.log) {
@@ -360,11 +395,12 @@ export async function measureTypes(picks = [], log = console.log) {
           shifts.push({ row, viewport, ...width })
     const started = Date.now()
     await inParallel(shifts, async (s) => {
-      s.cls = await lateShift(browser, base + s.row.path, s.viewport, s.size, {
+      const late = await lateShift(browser, base + s.row.path, s.viewport, s.size, {
         session: sessions[s.row.who],
         locale: LOCALES[s.row.lang],
         country: s.row.country,
       })
+      s.cls = late.cls
     })
     log(
       `Layout shift with late fonts: ${shifts.length} loads in ${Math.round((Date.now() - started) / 1000)} s.`,
@@ -386,6 +422,7 @@ export async function measureTypes(picks = [], log = console.log) {
       log(`Also over ${TIMES.cls}, at widths of the stand-in that are not judged:`)
       for (const line of shown) log(`  ${line}`)
     }
+    failures.push(...(await movement(browser, base, sessions, log)))
     for (const row of rows) for (const why of failuresOf(row)) failures.push(`${row.key}: ${why}`)
     return { rows, slow, failures }
   } finally {

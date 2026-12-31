@@ -4,7 +4,7 @@
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { ASSETSIGNORE } from './assetsignore.mjs'
-import { countedBytes, limitsFor } from './perf-budgets.mjs'
+import { TIMES, countedBytes, limitsFor } from './perf-budgets.mjs'
 
 /** Workers static assets on the free plan, the smaller of the two
  *  (https://developers.cloudflare.com/workers/platform/limits/, read 2026-12-29). */
@@ -56,6 +56,36 @@ export function builtPages(publicDir) {
       }
     })
     .sort((a, b) => a.path.localeCompare(b.path))
+}
+
+// (cr-11-T180; solution architect, 2027-01-01, 1e) Movement alone is judged on every built public
+// page, not only on the largest of each kind: 25 pages were over 0.1 while every measured one
+// passed. Two widths, the fonts late, the stand-in at the one size the architect measured with.
+export const MOVEMENT = { widths: [360, 412], height: 740, size: 105 }
+
+/** A day of the staff list whose line under the date takes a second line with a doctor named
+ *  (cr-11-sit5-mobile-2). Persian, signed in as staff. */
+export const MOVEMENT_DAY = '/staff/day/2027-04-21/1/'
+
+/** What is measured for movement: every built page in its normal state, and that day list. */
+export function movementPages(pages) {
+  return [
+    ...pages.filter((p) => p.state === null).map(({ path, lang }) => ({ path, lang })),
+    { path: MOVEMENT_DAY, lang: 'fa', who: 'staff' },
+  ]
+}
+
+/** The failures of the measured loads, each naming its page; a page that did not answer as itself
+ *  was not measured, and that fails too. */
+export function movementFailures(loads, limit = TIMES.cls) {
+  return loads.flatMap(({ path, width, cls, status, at }) => {
+    const name = `${path} at ${width} px`
+    if (status !== 200 || at !== path)
+      return [`movement: ${name}: not measured, answers ${String(status)} at ${at}`]
+    return cls > limit
+      ? [`movement: ${name}: layout shift ${cls.toFixed(3)} over ${String(limit)}`]
+      : []
+  })
 }
 
 /** The page nearest its limit: "the longest", whatever the limit of its type. */
