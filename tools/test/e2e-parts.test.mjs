@@ -24,7 +24,17 @@ test('ci.yml runs every part, each once', () => {
     shards,
     shards.map((_, i) => [i + 1, shards.length]),
   )
-  assert.match(job, /run: node tools\/e2e-parts\.mjs \$\{\{ matrix\.shard \}\}\n/)
+  assert.match(
+    job,
+    /run: node tools\/e2e-parts\.mjs \$\{\{ matrix\.shard \}\} --output=e2e-results\n/,
+  )
+})
+
+test('a failed part uploads the results from where it wrote them (cr-11-T173)', () => {
+  assert.match(
+    job,
+    /- if: failure\(\)\n\s+uses: actions\/upload-artifact@[0-9a-f]{40} [^\n]*\n(\s+[^\n]*\n)*?\s+path: e2e-results\n\s+retention-days: 7\n/,
+  )
 })
 
 test('a new spec file goes into a part although it has no time yet', () => {
