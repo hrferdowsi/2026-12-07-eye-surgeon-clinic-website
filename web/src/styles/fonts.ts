@@ -68,15 +68,16 @@ const NOTO_RANGES = {
   'cyrillic-ext': 'U+0492-0493,U+049A-049B,U+04B2-04B3,U+04B6-04B7,U+04E2-04E3,U+04EE-04EF',
 } as const
 
-const LIBERATION = ['Liberation Sans', 'LiberationSans', 'Arimo', 'Arimo-Regular']
-const LIBERATION_BOLD = ['Liberation Sans Bold', 'LiberationSans-Bold', 'Arimo Bold', 'Arimo-Bold']
+// A face's full name and its PostScript name are enough for local(); every page carries these names.
+const LIBERATION = ['Liberation Sans', 'LiberationSans', 'Arimo']
+const LIBERATION_BOLD = ['Liberation Sans Bold', 'LiberationSans-Bold', 'Arimo Bold']
 const ROBOTO = ['Roboto', 'Roboto-Regular']
 const ROBOTO_BOLD = ['Roboto Bold', 'Roboto-Bold']
-const NOTO = ['Noto Sans', 'Noto Sans Regular', 'NotoSans-Regular']
+const NOTO = ['Noto Sans', 'NotoSans-Regular']
 const NOTO_BOLD = ['Noto Sans Bold', 'NotoSans-Bold']
 
 // (cr-11-T178, DS-203) Android's face for Persian and Arabic letters.
-const NASKH = ['Noto Naskh Arabic', 'NotoNaskhArabic', 'NotoNaskhArabic-Regular']
+const NASKH = ['Noto Naskh Arabic', 'NotoNaskhArabic-Regular']
 const NASKH_BOLD = ['Noto Naskh Arabic Bold', 'NotoNaskhArabic-Bold']
 
 const NOTO_FALLBACKS: FontFile['fallbacks'] = [
