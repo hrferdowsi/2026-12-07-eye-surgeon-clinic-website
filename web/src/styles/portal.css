@@ -1548,6 +1548,12 @@ details > .vlist {
       grid-template-columns: minmax(0, 1fr);
     }
   }
+  /* and a date's month keeps clear of them */
+  @container (min-width: 17.01rem) and (max-width: 40rem) {
+    .row:has(> .row__time) {
+      grid-template-columns: minmax(min-content, 4.5rem) minmax(0, 1fr) auto;
+    }
+  }
 }
 .v__chev {
   display: grid;
