@@ -79,7 +79,7 @@ describe('bug cr-11-sit8-accessibility-2: the page after "Show"', () => {
   const html = (lang: Lang, change: (vm: StaffAdminRequestsVM) => StaffAdminRequestsVM) =>
     portalStaffStates(config, lang)
       .find((s) => s.id === 'admin-requests')
-      ?.render(changedVm(renderer, 'adminRequests', change as (vm: never) => unknown)) ?? ''
+      ?.render(changedVm(renderer, 'adminRequests', change)) ?? ''
   const focused = (page: string) => {
     const at = /<(\w+)(?=[^>]*\sautofocus="")([^>]*)>([^<]*)/.exec(page)
     return at === null
