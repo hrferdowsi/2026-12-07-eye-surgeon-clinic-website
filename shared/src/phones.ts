@@ -65,12 +65,13 @@ export function phoneReader(rules: PhoneRules): ReadPhone {
   }
 
   return (sent) => {
-    const was = named(sent.was ?? '') ?? HOME
-    const wasCode = callingCodeOf(was) ?? '98'
+    // (1.27.15) `other` names no country, so nothing says which part was changed: the two must agree.
+    const was = sent.was === OTHER_COUNTRY ? OTHER_COUNTRY : (named(sent.was ?? '') ?? HOME)
+    const wasCode = callingCodeOf(was)
     const country = sent.country ?? was
     const other = country === OTHER_COUNTRY
     const countryCode = other ? null : callingCodeOf(named(country) ?? '')
-    const cc = normaliseDigits(sent.cc ?? wasCode)
+    const cc = normaliseDigits(sent.cc ?? wasCode ?? '')
       .replace(SEPARATORS, '')
       .replace(/^(?:\+|00)/, '')
 

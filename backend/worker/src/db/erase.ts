@@ -209,22 +209,32 @@ export function medicalStatements(
   ].map((sql) => db.prepare(sql).bind(patient))
 }
 
-/** The logins that lose everything: patient logins linked to this record and to no other. */
-const ONLY_THIS = `(SELECT l.id FROM login l JOIN login_patient lp ON lp.login_id = l.id
-  WHERE l.role = 'patient' AND lp.patient_id IN ${SET}
-    AND NOT EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
-      AND o.patient_id NOT IN ${SET}))`
-
 /** A login's email and own names, emptied. */
 const NO_EMAIL_OR_NAMES = `email = NULL, name_fa = '', name_en = '', first_fa = '', last_fa = '',
   first_en = '', last_en = '', name_check = 0`
 
+/** (Q11 f, 1.27.14, bug cr-11-sit7-pen-01) The patient logins that sign in with a number issued to
+ *  the record or to one merged into it: made for it, so theirs even with the link taken off. */
+const NUMBERED = `SELECT n.id FROM login n WHERE +n.role = 'patient' AND n.sign_in IN
+  (SELECT number FROM issued_number WHERE patient_id IN ${SET})`
+
+/** Every login a deletion touches: those linked to the record and those made for it. */
+export const LOGINS_OF_ERASED = `(SELECT login_id FROM login_patient WHERE patient_id IN ${SET}
+  UNION ${NUMBERED})`
+
+/** The logins that lose everything: patient logins of this record that open no other. */
+const ONLY_THIS = `(SELECT l.id FROM login l WHERE +l.role = 'patient' AND l.id IN ${LOGINS_OF_ERASED}
+    AND NOT EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
+      AND o.patient_id NOT IN ${SET}))`
+
 /** R103, BA-104, contract Q11 (f) (bug cr-11-sit4-functional-07): the logins whose own record is
- *  this one. One that is kept, for it opens another record too, held the deleted person's email
- *  and names all the same: they go, and its sign-in number, password and other links stay. A login
- *  linked in any other way loses the link only. The one place for the rule. */
+ *  this one, by a `self` link or by their sign-in number. One that is kept, for it opens another
+ *  record too, held the deleted person's email and names all the same: they go, and its sign-in
+ *  number, password and other links stay. A login linked in any other way loses the link only. The
+ *  one place for the rule. */
 export const OWN_OF_ERASED = `(SELECT lp.login_id FROM login_patient lp JOIN login l ON l.id = lp.login_id
-  WHERE l.role = 'patient' AND lp.relationship = 'self' AND lp.patient_id IN ${SET})`
+  WHERE l.role = 'patient' AND lp.relationship = 'self' AND lp.patient_id IN ${SET}
+  UNION ${NUMBERED})`
 
 /** Everything that goes whatever the record holds, but the patient rows themselves. */
 export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatement[] {
@@ -264,7 +274,7 @@ export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatemen
       .bind(patient, author, at),
     one(`UPDATE admin_request SET reason = '', proposed = '', reply = ''
       WHERE (patient_id IN ${SET} OR other_patient_id IN ${SET}) AND ${LIVE}`),
-    // A login linked to this record only: its sessions end (and any acting as it), and it keeps
+    // A login of this record only: its sessions end (and any acting as it), and it keeps
     // nothing that names anyone. The row stays, because messages point to it.
     one(`DELETE FROM session WHERE account_id IN ${ONLY_THIS} AND ${LIVE}`),
     actEndLinesStatement(db, at, `acting_as IN ${ONLY_THIS} AND ${LIVE}`, patient),

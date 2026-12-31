@@ -135,8 +135,13 @@
     const weeks = $$('[data-week]', form)
     const far = form.querySelector('.weeks')
     if (!far) return
+    // (bug cr-9-accessibility-3) The time chosen in a hidden week stands outside the group, as in forms.js.
+    let aside
     const show = (week) => {
       weeks.forEach((w) => (w.hidden = w !== week))
+      if (aside) aside.type = 'radio'
+      aside = form.querySelector('input[name=slot]:checked')
+      if (aside && !week.contains(aside)) aside.type = 'checkbox'
       const head = week.querySelector('.week-head')
       if (far.parentNode !== head) head.append(far)
       $$('.weeks__wk', far).forEach((h, i) => {
@@ -169,6 +174,9 @@
       // week with none: a time of the shown week takes its place, then focus goes to the heading
       week.querySelector('input[name=slot]')?.focus()
       week.querySelector('h2').focus()
+    })
+    form.addEventListener('change', (e) => {
+      if (aside && e.target.name === 'slot') aside.checked = aside === e.target
     })
     form.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !far.open || !far.contains(e.target)) return

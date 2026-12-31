@@ -115,7 +115,7 @@ jobs:
       # Three workers on the runner's four processors; Playwright's own choice is two.
       - run: npm run test:web -- --shard=${{ matrix.shard }} --workers=3
       # A failed run keeps what Playwright wrote about each failed test (the page's state, and any
-      # screenshot or trace), for 7 days. Only the tests' made-up data is in it, and no secret.
+      # screenshot), for 7 days. Only the tests' made-up data is in it, and no secret.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -128,8 +128,8 @@ jobs:
   # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
   # remote Wrangler command). The Node server is frozen (D54), so this is the only run of the
   # suite, in six parts of about the same time, cut by file (tools/e2e-parts.mjs): cut by the
-  # number of tests in three, one part took 29 of its 30 minutes (cr-11-T173). Needs no secret. WebKit too: the language choice is checked in both
-  # engines (BA-136).
+  # number of tests in three, one part took 29 of its 30 minutes (cr-11-T173). Needs no secret.
+  # WebKit too: the language choice is checked in both engines (BA-136).
   e2e:
     timeout-minutes: 30
     strategy:
@@ -155,7 +155,7 @@ jobs:
       # The configuration writes results into a temporary folder that goes with the run.
       - run: node tools/e2e-parts.mjs ${{ matrix.shard }} --output=e2e-results
       # A failed run keeps what Playwright wrote about each failed test (the page's state, and any
-      # screenshot or trace), for 7 days. Only the tests' made-up data is in it, and no secret.
+      # screenshot), for 7 days. Only the tests' made-up data is in it, and no secret.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

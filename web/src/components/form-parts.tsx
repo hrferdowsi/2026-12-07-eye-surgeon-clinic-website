@@ -85,12 +85,15 @@ export function Trap(): ReactElement {
   )
 }
 
-/** State 06: the summary first, each item a link to its field. Focus moves here after a send. */
+/** State 06: the summary first, each item a link to its field. Focus moves here after a send, without
+ *  the script too (bug cr-11-sit7-accessibility-2): when a page has several, the first one takes it,
+ *  as in the scripts. */
 export function ErrorSummary({ f }: { f: FormCtx }): ReactElement | null {
   if (f.errors.length === 0) return null
   const t = dict(f.lang).forms
   return (
-    <div className="errsum enter" role="alert" tabIndex={-1} data-focus="summary">
+    // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+    <div className="errsum enter" role="alert" tabIndex={-1} data-focus="summary" autoFocus>
       <h2>{t.notice.summary(digits(String(f.errors.length), f.lang))}</h2>
       <ul>
         {f.errors.map((e) => (
@@ -407,7 +410,16 @@ export function DangerNotice({
   focus?: string
 }): ReactElement {
   return (
-    <Notice lang={lang} kind="error" role="alert" focus={focus} className="enter">
+    <Notice
+      lang={lang}
+      kind="error"
+      role="alert"
+      focus={focus}
+      // (cr-11-sit7-accessibility-2) without the script too; a "notice" waits in a template for it
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+      autoFocus={focus !== undefined && focus !== 'notice'}
+      className="enter"
+    >
       {children}
     </Notice>
   )

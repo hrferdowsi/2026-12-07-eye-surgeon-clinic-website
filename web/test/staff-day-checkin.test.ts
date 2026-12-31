@@ -193,7 +193,7 @@ describe('cr-8-T19: the day page around the list', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'portal-staff-visits-problem'))
       expect(html).toMatch(
-        /<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary">/,
+        /<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary" autofocus="">/,
       )
       expect(text(html)).toContain(dict(lang).visit.problems.not_linked)
     }

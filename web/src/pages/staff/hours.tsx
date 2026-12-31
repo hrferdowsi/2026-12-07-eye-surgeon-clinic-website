@@ -17,7 +17,7 @@ import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { BackLink } from '../../components/portal-chrome.js'
 import { hoursDict, type HoursDict } from '../../i18n/hours.js'
-import { Csrf, StaffFrame } from './parts.js'
+import { Csrf, StaffFrame, focusField } from './parts.js'
 import { useStaff } from './view.js'
 
 const DAYS: Weekday[] = ['sat', 'sun', 'mon', 'tue', 'wed', 'thu', 'fri']
@@ -69,7 +69,7 @@ function DayRow({ d, noDay, first }: { d: DayState; noDay: boolean; first: strin
           defaultValue={value}
           aria-invalid={err === undefined ? undefined : true}
           aria-describedby={err === undefined ? undefined : `${id}-e`}
-          data-focus={first === `${d.day}_${part}` ? 'field' : undefined}
+          {...focusField(first === `${d.day}_${part}`)}
         >
           <option value="">{h.choose}</option>
           {withValue(TIMES, value).map((t) => (
@@ -91,7 +91,7 @@ function DayRow({ d, noDay, first }: { d: DayState; noDay: boolean; first: strin
           defaultChecked={d.on}
           aria-invalid={noDay ? true : undefined}
           aria-describedby={noDay ? 'h-days-e' : undefined}
-          data-focus={first === 'days' && d.day === DAYS[0] ? 'field' : undefined}
+          {...focusField(first === 'days' && d.day === DAYS[0])}
         />
         {name}
       </label>
@@ -186,7 +186,7 @@ export function StaffHoursPage({ vm }: { vm: StaffHoursVM }): ReactElement {
             defaultValue={slot}
             aria-invalid={errSlot === undefined ? undefined : true}
             aria-describedby={errSlot === undefined ? undefined : 'h-len-e'}
-            data-focus={first === 'slot_minutes' ? 'field' : undefined}
+            {...focusField(first === 'slot_minutes')}
           >
             {slot === '' ? <option value="">{h.choose}</option> : null}
             {withValue(LENGTHS, slot).map((n) => (

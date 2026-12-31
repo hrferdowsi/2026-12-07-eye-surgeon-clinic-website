@@ -102,6 +102,8 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
       kind={warns ? 'warning' : 'error'}
       role={warns ? 'status' : 'alert'}
       focus="problem"
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- as the summary (cr-11-sit7-accessibility-2)
+      autoFocus
       className="callus"
     >
       <p>
@@ -547,6 +549,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
                     chosen={chosen[0] ?? ''}
                     whom={whomOf(vm)}
                     callOnly
+                    inside
                   />
                 ))}
               </div>
@@ -650,7 +653,9 @@ export function PortalBookDonePage({
       ))}
     >
       <div className="done-head">
-        <h1 tabIndex={-1} data-focus="heading">
+        {/* (bug cr-11-sit7-accessibility-2-2) focus on it, without the script too */}
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
+        <h1 tabIndex={-1} data-focus="heading" autoFocus>
           {b.doneHeading(names, vm.visits.length > 1)}
         </h1>
       </div>

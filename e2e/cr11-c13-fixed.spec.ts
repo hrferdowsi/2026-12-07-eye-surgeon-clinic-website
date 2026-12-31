@@ -230,7 +230,9 @@ for (const [name, viewport] of [
     await expect(page).toHaveURL(/\/en\/staff\//)
     await page.goto(path)
     const before = bookingRow(visit.id)
-    const was = `${slotOf(Number(before.starts_at))}/${String(before.doctor_id)}`
+    // The page's own hidden field: the visit as it stood when the page was made.
+    const was = await page.locator('input[name="was"]').inputValue()
+    expect(was).toBe(`${slotOf(Number(before.starts_at))}/${String(before.doctor_id)}`)
 
     // Somebody else moves it.
     const boss = await admin()

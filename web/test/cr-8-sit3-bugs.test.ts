@@ -200,7 +200,7 @@ describe('bug cr-8-sit2-functional-2: a staff login reissued (kind reset) reads 
       const sheet = tag(html, /<div class="otp"[\s\S]*?<\/dl>/)
       expect(text(sheet)).toContain(a.signInName)
       expect(text(sheet)).not.toContain(a.number)
-      expect(sheet).toContain('doctor2@example.com')
+      expect(sheet.replaceAll('<wbr/>', '')).toContain('doctor2@example.com')
       expect(text(html)).toContain(a.giveItStaff)
       expect(text(html)).not.toContain(a.giveIt)
       // (cr-11-T132, R51a) The paper names the email without giving it.

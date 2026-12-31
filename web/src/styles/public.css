@@ -668,6 +668,34 @@ ul.facts > li > span {
 .facts dd + dd {
   margin-block-start: 2px;
 }
+/* (DS-30, DS-44; bug cr-11-sit7-mobile-2-1) The office number whole on one line at 320 px with text
+   at 200%. Beside its icon it asks for a line as long as itself (9.25em), so it drops under the icon
+   when there is less, and the line of the footer gives its gap way. On a phone narrower than 360 px
+   its digits keep their own widths: with the even ones (cr-11-T7) an English number is 309 px there
+   and the screen has 288. */
+ul.facts > li > span:has(> a > bdi[dir='ltr']) {
+  min-width: min(100%, 9.25em);
+}
+.foot .foot__facts li {
+  gap: clamp(4px, 100vw - 17rem, 12px);
+}
+@media (max-width: 22.49rem) {
+  .hero__actions bdi,
+  .facts a > bdi,
+  .visit__office bdi,
+  .foot__facts bdi {
+    font-variant-numeric: normal;
+  }
+}
+/* (DS-26) The same in the panel of the page for patients abroad, up to 390 px: it is narrower. */
+.aside > .panel {
+  padding-inline: clamp(16px, 100vw - 17rem, 24px);
+}
+@media (max-width: 24.49rem) {
+  .aside .facts a > bdi {
+    font-variant-numeric: normal;
+  }
+}
 @media (min-width: 60rem) {
   .about {
     grid-template-columns: 0.8fr 1.2fr;
@@ -1136,7 +1164,8 @@ ul.facts > li > span {
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  padding: 88px 24px 28px;
+  /* the sides give way under enlarged text only: the office number stays whole (cr-11-sit7-mobile-2-1) */
+  padding: 88px clamp(8px, 100vw - 17rem, 24px) 28px;
   border-radius: 24px;
   background: var(--leaf-800);
   box-shadow: var(--shadow-1);

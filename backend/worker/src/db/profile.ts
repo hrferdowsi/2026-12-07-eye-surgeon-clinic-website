@@ -2,14 +2,15 @@
 // /staff/admin/act/; R58, R99). A patient login's name and phone are those of its own (self)
 // record; a record with no login is never read here as a person to find.
 import {
-  nameKey,
   normaliseEmail,
   normaliseDigits,
   normalisePatientNumber,
+  readLookup,
 } from '@clinic/shared/core'
 import type { ActRoleFilter, Role } from '@clinic/shared/core'
-import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import { all } from './run.js'
+import { holdsName, loginWays, NAMED_LOGIN, type Bind, type OwnNames } from './suggest.js'
 import { removedLogin, selfNameSql, type ActableLoginRow } from './staff.js'
 
 const LIVE = 'p.deleted_at IS NULL AND p.merged_into IS NULL'
@@ -119,42 +120,51 @@ export function staffLoginStatement(
 /** BA-111: at most this many rows. */
 export const FOUND_LOGINS_MAX = 50
 
-interface LoginNames {
-  id: number
-  name_fa: string
-  name_en: string
-}
-
-/** The logins that match `q` (name in either script by the loose name of Q1, email, sign-in
- *  number), kept to `role`; an empty `q` lists the role. By last name. */
+/** The logins that match `q`: all the look-up offers for it (`loginWays`, `holdsName`: a name in
+ *  either script, the email, the start of a sign-in number), and a whole sign-in, patient number
+ *  (any digits) or email. Kept to `role`; an empty `q` lists the role. By last name. */
 export async function findLogins(
   db: D1Database,
   q: string,
   role: ActRoleFilter,
   lang: 'fa' | 'en',
 ): Promise<ActableLoginRow[]> {
-  const key = nameKey(q)
-  // The logins known by their own name: staff, and (bug cr-11-sit3-functional-4) a patient login
-  // that holds a name and has no record of its own. Names are kept as typed, so their loose names
-  // are made here; there are few of them.
+  const lookup = readLookup(q)
+  // Names are kept as typed, so their loose names are made here; there are few of them.
   const named =
-    key === ''
+    lookup?.kind !== 'name'
       ? []
       : (
-          await all<LoginNames>(
+          await all<OwnNames & { id: number }>(
             db,
-            `SELECT l.id, l.name_fa, l.name_en FROM login l ${SELF}
-             WHERE l.role <> 'patient'
-               OR (p.id IS NULL AND (l.name_fa <> '' OR l.name_en <> ''))`,
+            `SELECT l.id, l.name_fa, l.name_en, l.first_fa, l.last_fa, l.first_en, l.last_en
+             FROM login l WHERE ${NAMED_LOGIN}`,
           )
         )
-          .filter((s) => nameKey(s.name_fa).includes(key) || nameKey(s.name_en).includes(key))
-          .map((s) => s.id)
+          .filter((r) => holdsName(r, lookup.key))
+          .map((r) => r.id)
   const last =
     lang === 'en'
       ? "coalesce(nullif(p.last_name_en, ''), nullif(l.last_en, ''), nullif(p.last_name, ''), l.name_en)"
       : "coalesce(nullif(p.last_name, ''), nullif(l.last_fa, ''), l.name_fa)"
-  const signIn = q === '' ? null : normaliseDigits(q).trim().toLowerCase()
+  const values: D1Value[] = []
+  const bind: Bind = (value) => `?${String(values.push(value))}`
+  const conditions = [`NOT ${removedLogin('l')}`]
+  if (role === 'doctor' || role === 'optometrist') {
+    const is = role === 'optometrist' ? 'IS' : 'IS NOT'
+    conditions.push("l.role = 'doctor'", `d.title ${is} 'optometrist'`)
+  } else if (role !== '') conditions.push(`l.role = ${bind(role)}`)
+  if (q !== '') {
+    const typed = normaliseDigits(q).trim()
+    const ways = [
+      `l.sign_in = ${bind(typed.toLowerCase())}`,
+      `l.sign_in = ${bind(normalisePatientNumber(q))}`,
+      `l.email = ${bind(normaliseEmail(q))}`,
+      `l.id IN (SELECT value FROM json_each(${bind(JSON.stringify(named))}))`,
+      ...(lookup === null ? [] : [loginWays(lookup, typed, bind)]),
+    ]
+    conditions.push(`(${ways.join(' OR ')})`)
+  }
   return all<ActableLoginRow>(
     db,
     `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
@@ -162,20 +172,8 @@ export async function findLogins(
        (SELECT group_concat(n.number) FROM login_patient lp
           JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
      FROM login l LEFT JOIN doctor d ON d.login_id = l.id ${SELF}
-     WHERE NOT ${removedLogin('l')} AND (?1 = ''
-         OR (?1 = 'doctor' AND l.role = 'doctor' AND coalesce(d.title, 'doctor') <> 'optometrist')
-         OR (?1 = 'optometrist' AND l.role = 'doctor' AND d.title = 'optometrist')
-         OR (?1 IN ('patient', 'assistant', 'admin') AND l.role = ?1))
-       AND (?2 IS NULL OR l.sign_in = ?2 OR l.sign_in = ?3 OR l.email = ?4
-         OR (?5 <> '' AND (instr(p.name_key, ?5) > 0 OR instr(p.name_key_en, ?5) > 0))
-         OR l.id IN (SELECT value FROM json_each(?6)))
-     ORDER BY ${last}, l.id LIMIT ?7`,
-    role,
-    signIn,
-    q === '' ? null : normalisePatientNumber(q),
-    q === '' ? null : normaliseEmail(q),
-    key,
-    JSON.stringify(named),
-    FOUND_LOGINS_MAX,
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY ${last}, l.id LIMIT ${String(FOUND_LOGINS_MAX)}`,
+    ...values,
   )
 }

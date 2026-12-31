@@ -24,7 +24,7 @@ import {
   sealedStaffMessages,
   type SealedRow,
 } from '../db/sealed.js'
-import { pathwayEvents } from '../diary/pathway.js'
+import { intervalOf, pathwayEvents } from '../diary/pathway.js'
 import { eraseMedical } from '../records/erase.js'
 import { authorOf } from './admin.js'
 import { numberError } from './erase.js'
@@ -154,6 +154,7 @@ async function sealedRecordPage(
       followUps: followUps.map((f) => ({
         dueOn: f.due_on,
         kind: f.kind,
+        interval: intervalOf(f.operated_on, f.due_on),
         note: f.note,
         cleared: f.cleared === 1,
       })),

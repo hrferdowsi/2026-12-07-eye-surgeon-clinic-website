@@ -5,6 +5,7 @@ import type { AdminEraseVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { eraseStamp, eraseStampSql } from '../src/db/sealed.js'
 import { erasePatient } from '../src/records/erase.js'
+import { postErase } from './helpers/erase.js'
 import { row, rows } from './helpers/forms.js'
 import { bookingRow } from './helpers/rows.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
@@ -82,7 +83,7 @@ describe('bug cr-11-sit4-functional-07: a login kept for a second record (BA-104
   it('its own record erased: the email and names go; the sign-in number, password and other link stay', async () => {
     const { admin, person, holder, child } = await seed()
     const before = await loginRow(admin, person.loginId)
-    expect((await admin.post(erasePath(holder), FULL)).statusCode).toBe(303)
+    expect((await postErase(admin, erasePath(holder), FULL)).statusCode).toBe(303)
     expect(await loginRow(admin, person.loginId)).toEqual({
       sign_in: person.signIn,
       email: null,
@@ -100,7 +101,7 @@ describe('bug cr-11-sit4-functional-07: a login kept for a second record (BA-104
     async (relationship) => {
       const { admin, person, holder, child } = await seed(relationship)
       const before = await loginRow(admin, person.loginId)
-      expect((await admin.post(erasePath(holder), FULL)).statusCode).toBe(303)
+      expect((await postErase(admin, erasePath(holder), FULL)).statusCode).toBe(303)
       expect(await loginRow(admin, person.loginId)).toEqual(before)
       expect(await linkedIds(admin, person.loginId)).toEqual([child])
     },

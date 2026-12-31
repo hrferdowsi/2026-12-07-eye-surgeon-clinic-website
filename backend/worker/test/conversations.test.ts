@@ -256,7 +256,9 @@ describe('cr-11: what a row of the list says (contract 1.27.7)', () => {
       ['withdraw', { from: 'messages' }],
     ] as const) {
       const res = await op(name, body)
-      expect([res.statusCode, res.headers.location], name).toEqual([303, page])
+      // (bug cr-11-sit8-accessibility-1) The edit's 303 ends at #done.
+      const answer = name === 'edit' ? `${page}#done` : page
+      expect([res.statusCode, res.headers.location], name).toEqual([303, answer])
     }
   })
 })

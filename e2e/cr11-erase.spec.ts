@@ -42,6 +42,11 @@ test.beforeEach(async ({ page }) => {
 const erasePath = (pid: number, p = '/en') => `${p}/staff/admin/patients/${String(pid)}/erase/`
 const sealedPath = (pid: number) => `/en/staff/admin/sealed/${String(pid)}/`
 const recordPath = (pid: number) => `/en/staff/patients/${String(pid)}/details/`
+/** The hidden `shown` of a record's erase page as the admin is given it: a post carries it. */
+const shownOn = async (who: Actor, pid: number) => {
+  const answer = await who.get(erasePath(pid))
+  return must(/name="shown" value="([^"]+)"/.exec(await answer.text())?.[1], "the page's shown")
+}
 /** Three days before the server's fixed today: nobody else's visits are moved there by id. */
 const PAST_DAY = '2026-12-09'
 
@@ -200,6 +205,8 @@ test('BA-104, BA-74 (fa, 360 px): a patient with nothing medical asks from "my d
   await expect(goes).toContainText(`${faDigits('1')} نوبت پیش رو`)
   await expect(page.getByRole('main')).toContainText('درخواست از صفحهٔ بیمار')
   await expect(page.getByRole('region', { name: /قفل می‌شود/ })).toHaveCount(0)
+  // All of it goes: the sentence of a record whose medical part is locked is not on the page.
+  await expect(page.getByRole('main')).not.toContainText('بخش پزشکی آن پاک نمی‌شود')
   await expect(page.getByRole('main')).toContainText('این کار برگشت ندارد.')
   expect(await sideways(page)).toBe(0)
 
@@ -310,6 +317,9 @@ test('BA-104 (en, 1280 px): a record with a seen visit and a note, asked by phon
   const locked = page.getByRole('region', { name: 'Will be locked; only the admin can open it' })
   await expect(locked).toContainText('1 note')
   await expect(locked).toContainText('past visit')
+  await expect(page.getByRole('main')).toContainText(
+    'The medical part is not deleted: it is locked, and only the admin can open it.',
+  )
   expect(await sideways(page)).toBe(0)
   await confirm(page, 'By phone', made.number)
   await expect(page).toHaveURL(/\/en\/staff\/admin\/(#done)?$/)
@@ -366,7 +376,7 @@ test('BA-104 (en, 1280 px): a record with a seen visit and a note, asked by phon
 
   // The history, as the admin reads it: one line of the deletion, with no name.
   await page.goto('/en/staff/admin/audit/')
-  await page.getByLabel('Record number', { exact: true }).fill(made.number)
+  await page.getByLabel('Patient number', { exact: true }).fill(made.number)
   await page.getByRole('button', { name: 'Show', exact: true }).click()
   const history = page.getByRole('table', { name: /Who did what/ })
   const deletion = history.getByRole('row').filter({ hasText: 'Patient’s information erased' })
@@ -448,7 +458,10 @@ test('BA-104: the deletion, the locked list and a locked record are refused to e
   const sealed = await newPatient(desk)
   await medicalPart(desk, sealed)
   const full = (number: string) => ({ asked_by: 'desk', checked: 'yes', patient_no: number })
-  expect((await boss.post(erasePath(sealed.id), full(sealed.number))).status()).toBe(303)
+  const first = { ...full(sealed.number), shown: await shownOn(boss, sealed.id) }
+  expect((await boss.post(erasePath(sealed.id), first)).status()).toBe(303)
+  // The live record's post is the whole form, so that only who sends it can be why it is refused.
+  const whole = { ...full(live.number), shown: await shownOn(boss, live.id) }
 
   const pages = [erasePath(live.id), '/en/staff/admin/sealed/', sealedPath(sealed.id)]
   // P8: a page of another area is refused or sent to the session's own home; never shown.
@@ -464,7 +477,7 @@ test('BA-104: the deletion, the locked list and a locked record are refused to e
   }
   const sends = async (who: Actor, label: string, csrf: string) => {
     for (const [path, body] of [
-      [erasePath(live.id), full(live.number)],
+      [erasePath(live.id), whole],
       [sealedPath(sealed.id), { sure: 'yes', patient_no: sealed.number }],
     ] as const) {
       const answer = await who.send(path, { csrf, ...body })

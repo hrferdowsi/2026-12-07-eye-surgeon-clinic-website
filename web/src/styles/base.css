@@ -197,6 +197,12 @@ bdi {
 .sys {
   font-family: system-ui, sans-serif;
 }
+/* (bug cr-11-sit7-functional-2-01) The sign-in email on a one-time password page: smaller and closer
+   than the password, so that its parts fit a line at 320 px with text at 200%. */
+.otp dd .otp__mail {
+  font-size: 1.125rem;
+  letter-spacing: 0;
+}
 /* (cr-11-T7, R2a, DS-101) A code (reference, patient or sign-in number, one-time password): one run in
    the text, spaced for the eye only; one press selects it whole. */
 .code {

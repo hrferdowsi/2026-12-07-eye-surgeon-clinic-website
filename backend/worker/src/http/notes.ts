@@ -268,11 +268,18 @@ function registerOps(routes: RouteTable, lang: CoreLang): void {
         }
         const results = await ctx.db.batch(statements)
         const changed = results[isShare ? 0 : 1]?.meta.changes === 1
-        // Withdrawn between the read and the write: the same 409. A share of a note already
-        // shared (or an unshare of one not shared) changes nothing and is no error.
+        // Withdrawn between the read and the write: the same 409.
         if (!changed && !isShare) return refused()
+        if (!changed) {
+          // (Q11 d, bug cr-11-sit8-pen-01) Read again: the record is gone 404, the note withdrawn
+          // 409. Else it is shared (or not) already: no error, and no word of saving.
+          const now = await readableNote(ctx.db, n.id, r)
+          if (now === null) return notFoundIn(ctx, lang)
+          return now.withdrawn_at === null ? seeOther(backTo(lang, n)) : refused()
+        }
         await noticeFor(ctx, 'saved').run()
-        return seeOther(backTo(lang, n))
+        // (bug cr-11-sit8-accessibility-1) The edit form posts natively: #done takes the focus.
+        return seeOther(op === 'edit' ? `${backTo(lang, n)}#done` : backTo(lang, n))
       },
       sharing(op) ? 'notes.share' : 'notes.edit',
     )

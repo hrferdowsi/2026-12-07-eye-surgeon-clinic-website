@@ -182,7 +182,7 @@ for (const view of VIEWS) {
       await page.getByLabel('رمز تازه', { exact: true }).fill(password)
       await page.getByLabel('تکرار رمز تازه').fill(password)
       await page.getByRole('button', { name: 'ثبت رمز تازه' }).click()
-      await expect(page).toHaveURL(/\/portal\/$/)
+      await expect(page).toHaveURL(/\/portal\/#done$/)
 
       // DS-53: the header of a portal page.
       await expect(page.getByRole('link', { name: 'رفتن به متن صفحه' })).toBeAttached()
@@ -393,7 +393,7 @@ test('BA-42: a patient password of 7 characters is refused and 8 accepted; anoth
   await change('not-the-password', 'kite-9fz')
   await expect(page.getByLabel('رمز فعلی')).toHaveAttribute('aria-invalid', 'true')
   await change(p.password, 'kite-9fz')
-  await expect(page).toHaveURL(/\/portal\/$/)
+  await expect(page).toHaveURL(/\/portal\/#done$/)
   await expect(page.getByRole('status').filter({ hasText: 'رمز تازهٔ شما ثبت شد' })).toBeVisible()
   const other = await p.actor.get('/portal/')
   expect(other.status()).toBe(303)

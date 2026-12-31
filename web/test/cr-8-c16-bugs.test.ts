@@ -140,7 +140,7 @@ describe('bugs cr-8-sit10-accessibility-1, -mobile-4, -regression-1 (P12; 1.18.0
         const m = page(lang, id)
         expect(m).toMatch(
           new RegExp(
-            `<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary">[\\s\\S]*?${w.problems[k]}`,
+            `<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary" autofocus="">[\\s\\S]*?${w.problems[k]}`,
           ),
         )
       }

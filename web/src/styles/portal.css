@@ -442,7 +442,9 @@ header:not(.staff-top) ~ .tabs .icon {
     display: grid;
     grid-template-columns: auto 1fr;
   }
-  .rechead__meta > :nth-child(n + 3) {
+  /* Without a birth date there is no age, and the phone is the second (bug cr-11-sit7-mobile-1). The
+     age is the one fact that holds no element. */
+  .rechead__meta > * + :is(:has(*), :nth-child(n + 3)) {
     grid-column: 1 / -1;
     justify-self: start;
   }
@@ -1507,11 +1509,19 @@ details > .vlist {
   min-width: 0;
 }
 /* Large text on a small screen: the time above the name, so neither is squeezed. A container's rem
-   follows the reader's text size, which a media query's does not. */
-.vlist {
+   follows the reader's text size, which a media query's does not. The staff's other rows that begin
+   with a time or a date too, a record's visits first (bug cr-11-sit7-mobile-2). */
+.vlist,
+.staff .rows:has(.row__time) {
   container-type: inline-size;
 }
 @container (max-width: 17rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .row__act {
+    grid-column: 1;
+  }
   .v__sum {
     grid-template-columns: minmax(0, 1fr) 28px;
   }
@@ -1527,6 +1537,22 @@ details > .vlist {
   }
   .v .tag {
     white-space: normal;
+  }
+}
+/* (bug cr-11-sit8-mobile-1) From 64rem a row's name has a column of 20rem. In a list that stands in
+   half the page it took all of the row, and the words beside it stood one letter a line: there they
+   go under the name. */
+@media (min-width: 64rem) {
+  @container (max-width: 40rem) {
+    .row__main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  /* and a date's month keeps clear of them */
+  @container (min-width: 17.01rem) and (max-width: 40rem) {
+    .row:has(> .row__time) {
+      grid-template-columns: minmax(min-content, 4.5rem) minmax(0, 1fr) auto;
+    }
   }
 }
 .v__chev {

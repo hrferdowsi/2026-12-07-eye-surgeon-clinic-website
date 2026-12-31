@@ -32,7 +32,10 @@ export async function suggests(page: Page, vm: SuggestVM): Promise<URLSearchPara
 }
 
 /** Keeps the body of every post to `path` and answers with nothing, so the page stays. */
-export async function posts(page: Page, path: string): Promise<URLSearchParams[]> {
+export async function posts(
+  page: Page,
+  path: string | ((url: URL) => boolean),
+): Promise<URLSearchParams[]> {
   const sent: URLSearchParams[] = []
   await page.route(path, async (route) => {
     if (route.request().method() !== 'POST') return route.fallback()

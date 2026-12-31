@@ -92,7 +92,12 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 20_000 },
   reporter: 'list',
-  use: { baseURL: `http://127.0.0.1:${port}`, locale: 'fa' },
+  use: {
+    baseURL: `http://127.0.0.1:${port}`,
+    locale: 'fa',
+    // (c14-devsecops-screenshots) A failure's screenshot is kept from a CI run only.
+    screenshot: process.env.CI ? 'only-on-failure' : 'off',
+  },
   // (cr-11-T136, BA-136) The language spec runs in WebKit too, and so do the retests of what only
   // Safari's engine showed (bug cr-11-sit1-mobile-1); everything else in Chromium only.
   projects: [
