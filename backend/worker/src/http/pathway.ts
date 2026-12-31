@@ -22,7 +22,15 @@ import {
 } from '@clinic/shared/core'
 import { allows } from '../access.js'
 import { audit } from '../audit.js'
-import { doctors, loginsByIds, patientsByIds, type PatientRow } from '../db/index.js'
+import type { D1PreparedStatement } from '../bindings.js'
+import {
+  doctors,
+  loginsByIds,
+  mustHold,
+  patientsByIds,
+  wasNotHeld,
+  type PatientRow,
+} from '../db/index.js'
 import { doctorRef } from '../diary/index.js'
 import {
   followUpsDue,
@@ -193,7 +201,7 @@ function registerPath(routes: RouteTable, lang: CoreLang): void {
         }
         return recordPage(ctx, lang, p, await pathBody(ctx, lang, p, { values, errors }), 422)
       }
-      await ctx.db.batch([
+      return written(ctx, lang, p.id, [
         ...pathwayStatements(
           ctx.db,
           p.id,
@@ -209,7 +217,6 @@ function registerPath(routes: RouteTable, lang: CoreLang): void {
         audit(ctx, 'pathway_set', { patient: p.id, fields: ['stage'] }),
         noticeFor(ctx, 'saved'),
       ])
-      return seeOther(portalPaths.staff.section(lang, p.id, 'path'))
     },
     'pathway.set',
   )
@@ -256,16 +263,39 @@ function registerPath(routes: RouteTable, lang: CoreLang): void {
         })
         return recordPage(ctx, lang, p, body422, 422)
       }
-      await ctx.db.batch([
+      return written(ctx, lang, p.id, [
         ...nextStepStatements(ctx.db, p.id, set, writerOf(ctx)),
         audit(ctx, 'pathway_set', { patient: p.id, fields: ['next_step'] }),
         noticeFor(ctx, 'saved'),
       ])
-      return seeOther(portalPaths.staff.section(lang, p.id, 'path'))
     },
     'pathway.set',
   )
   onlyMethods(routes, next, true)
+}
+
+/** (Q11 d, bug cr-11-arch-1) The writes of a record's pathway and their answer. The record is
+ *  tested inside the batch: one deleted, merged or archived meanwhile keeps nothing of it, no
+ *  history line and no notice either, and is 404. */
+async function written(
+  ctx: Ctx,
+  lang: CoreLang,
+  patient: number,
+  statements: D1PreparedStatement[],
+): Promise<Response> {
+  const live = mustHold(
+    ctx.db,
+    `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL
+       AND archived_at IS NULL)`,
+    patient,
+  )
+  try {
+    await ctx.db.batch([live, ...statements])
+  } catch (err) {
+    if (wasNotHeld(err)) return notFoundIn(ctx, lang)
+    throw err
+  }
+  return seeOther(portalPaths.staff.section(lang, patient, 'path'))
 }
 
 /** R94, BA-85: follow-ups due in the next 14 days and overdue, with the phone and the booking. */
