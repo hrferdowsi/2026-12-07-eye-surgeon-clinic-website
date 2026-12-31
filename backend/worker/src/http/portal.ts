@@ -49,6 +49,7 @@ import {
   setCurrentPatientStatement,
   takeFormToken,
   wasNotHeld,
+  personRefOf,
 } from '../db/index.js'
 import { doctorRef } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
@@ -103,10 +104,7 @@ export async function portalBase(
     rows[0] ??
     null
   const people: PersonCardVM[] = rows.map((r) => ({
-    id: r.id,
-    number: r.number,
-    first: r.first_name,
-    last: r.last_name,
+    ...personRefOf(r),
     relationship: r.relationship as Relationship,
     open: r.id === chosen?.id,
     verified: r.verified === 1,

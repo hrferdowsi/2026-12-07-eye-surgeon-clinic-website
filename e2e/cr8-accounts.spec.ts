@@ -35,6 +35,7 @@ import {
 } from './cr8-support.js'
 import { expect, test } from '@playwright/test'
 import { openMenu, signOutFromMenu } from './portal-page.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -44,7 +45,7 @@ test.beforeEach(async ({ page }) => {
 const WRONG = 'نتوانستیم شما را وارد کنیم. شمارهٔ پرونده یا ایمیل، و رمز را دوباره بررسی کنید'
 const LOCKED = 'ورود برای مدتی بسته است'
 const EXPIRED = 'این رمز یک‌بارمصرف دیگر کار نمی‌کند'
-const ENDED = 'پس از مدتی بی‌کاری از حساب خارج شدید'
+const ENDED = 'دیگر وارد حساب نیستید'
 
 const loginId = (signIn: string) => `(SELECT id FROM login WHERE sign_in = ${q(signIn)})`
 
@@ -254,7 +255,7 @@ for (const width of [320, 360]) {
   }) => {
     await page.setViewportSize({ width, height: 800 })
     for (const path of ['/sign-in/', '/en/sign-in/', '/sign-up/', '/en/sign-up/']) {
-      await page.goto(path)
+      await gotoInSiteFont(page, path)
       expect(await sideways(page), path).toBe(0)
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%'

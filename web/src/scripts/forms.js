@@ -35,7 +35,7 @@
     const el = note(name, region)
     if (!el) return
     const at = region.matches('form') ? region : $('form', region) || region
-    at.insertBefore(el, $(':scope > :not(input[type=hidden])', at))
+    at.insertBefore(el, $(':scope > :not([type=hidden])', at))
     focus(el)
   }
   // A fetch that is given up after 15 s; `read` belongs to the 15 s too.
@@ -114,7 +114,7 @@
     const time = $('#time', form)
     const details = $('#details', form)
     const weeks = $$('[data-week]', form)
-    const chosen = () => $('input[name=slot]:checked', form)
+    const chosen = () => $('[name=slot]:checked', form)
     const say = () => {
       const c = chosen()
       const out = $('[data-chosen-time]', form)
@@ -182,7 +182,7 @@
       if (a.dataset.pager) {
         e.preventDefault()
         goTo(weeks[weeks.indexOf(a.closest('[data-week]')) + (a.dataset.pager === 'next' ? 1 : -1)])
-      } else if (far && far.contains(a)) {
+      } else if (far?.contains(a)) {
         e.preventDefault()
         far.open = false
         goTo(weeks.find((w) => `#${w.id}-h` === a.hash))
@@ -241,8 +241,8 @@
       if (!field) return
       const sync = () => {
         const v = $(`[name=${name}]:checked`, region) || $(`select[name=${name}]`, region)
-        const visible = v?.value === answer
-        if (field.hidden === visible) keep(document.activeElement, () => (field.hidden = !visible))
+        const hide = v?.value !== answer
+        if (field.hidden !== hide) keep(document.activeElement, () => (field.hidden = hide))
       }
       syncs.push(sync)
       const rect = field.getBoundingClientRect()
@@ -271,7 +271,7 @@
     // Only the booking form has times, and a refused one has none: then there are no steps.
     if ($('#time', region)) booking(region)
     toggles(region)
-    $$('textarea[data-counter]', region).forEach((t) => {
+    $$('[data-counter]', region).forEach((t) => {
       const out = document.getElementById(t.dataset.counter)
       const count = () => {
         // The page's digits (R2, R41; cr-9-T8): Persian on Persian pages, else Latin.
@@ -282,8 +282,8 @@
       count()
       t.addEventListener('input', count)
     })
-    $$('input[name=form_token]', region).forEach((t) => {
-      if (t.value !== '') return
+    $$('[name=form_token]', region).forEach((t) => {
+      if (t.value) return
       const bytes = crypto.getRandomValues(new Uint8Array(16))
       t.value = btoa(String.fromCharCode(...bytes)).replace(
         /[+/=]/g,
@@ -292,8 +292,8 @@
     })
     const area = decodeURIComponent(location.hash.slice(1))
     if (/^[a-z0-9-]+$/.test(area))
-      $$(`input[name=reason][value="${area}"]`, region).forEach((r) => {
-        if (!$('input[name=reason]:checked', r.form)) r.checked = true
+      $$(`[name=reason][value="${area}"]`, region).forEach((r) => {
+        if (!$('[name=reason]:checked', r.form)) r.checked = true
       })
     const forms = region.matches('form') ? [region] : $$('form', region)
     forms.forEach((f) => {
@@ -416,8 +416,9 @@
         if (!open.includes(target)) target.tabIndex = -1
         target.focus({ preventScroll: true })
         // (bug cr-11-sit3-accessibility-2-2) The page stays where it was, unless that leaves the
-        // focused control outside the window.
-        target.scrollIntoView({ block: 'nearest' })
+        // focused control outside the window. (bug cr-11-sit9-accessibility-4) Once the notice is
+        // back in its line, for it pushes the page down, and WebKit does not make up for that.
+        setTimeout(() => target.scrollIntoView({ block: 'nearest' }), 50)
       }
       return true
     }
@@ -484,7 +485,7 @@
       if (!a.hasAttribute('aria-disabled')) open(a)
     })
     document.addEventListener('submit', (e) => {
-      const form = e.target.closest('form[data-staff-action]')
+      const form = e.target.closest('[data-staff-action]')
       if (!form) return
       if (form.dataset.busy || !navigator.onLine) return void e.preventDefault()
       if (form.closest('dialog')) return void leave(form)
@@ -499,12 +500,20 @@
       $$('[name=slot]').forEach((el) => (el.checked = false))
     })
     $$('form', main).forEach(toggles)
+    // (DS-204, cr-11-sit7-mobile-3) A record's sections on a phone: the row moves sideways, so that
+    // the open one is in it with a part of its neighbour (portal.css). The page stays.
+    const y = scrollY
+    $('.tabs--rec [aria-current]')?.scrollIntoView({ block: 'nearest' })
     // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:
     // focus moves to its error summary, as on the public forms (design-spec "Accessibility";
     // bug cr-8-sit1-accessibility-2). Not when the reader has already moved into the page.
     // (cr-8-T15a, DS-62) The similar-patient page puts focus on its heading.
-    const summary = $('[data-focus="summary"], [data-focus="heading"]', main)
-    if (summary && document.activeElement === document.body) focus(summary)
+    // What the page itself has given the focus (autofocus) comes into view last: the row's scroll above
+    // stops the browser's own, and left a refused form's summary off the screen.
+    if (document.activeElement === document.body) {
+      scrollTo(scrollX, y)
+      focus($('[data-focus=summary], [data-focus=heading]', main))
+    } else document.activeElement.scrollIntoView({ block: 'nearest' })
   }
 
   // (cr-11-T124; R22b, DS-175) What offers to print, only where the browser can: the page's own, and

@@ -48,7 +48,7 @@ function WeekDay({
           <span className="vh">{`. ${closedBy(day)}`}</span>
         </small>
       ) : (
-        <small>{t.noneFree}</small>
+        <small>{(inside ? t.noneOpen : undefined) ?? t.noneFree}</small>
       )}
     </span>
   )

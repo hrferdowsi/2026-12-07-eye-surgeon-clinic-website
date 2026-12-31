@@ -535,6 +535,71 @@ test('BA-144: linking an existing record changes none of its details, and a reco
   }
 })
 
+test('BA-144, BA-83, R92 (cr-11, 2027-01-01): linking a booking fills the email, the referral with its name and the agreement only where the record has none, and changes nothing else', async ({
+  page,
+}) => {
+  await deskOnScreen(page)
+  /** What linking may fill; the last-change stamp moves with any write. */
+  const filled = [
+    'email',
+    'referral_source',
+    'referral_name',
+    'consent_at',
+    'consent_by',
+    'consent_source',
+  ]
+  const rest = (id: number) =>
+    Object.fromEntries(
+      Object.entries(patient(id)).filter(
+        ([column]) => !filled.includes(column) && column !== 'updated_at',
+      ),
+    )
+  for (const has of [true, false]) {
+    const last = word()
+    const email = `${word()}@example.com`
+    const desk = await assistant()
+    const a = await newPatient(desk, has ? { last, email } : { last })
+    await desk.close()
+    sql(
+      has
+        ? `UPDATE patient SET referral_source = 'doctor', referral_name = 'Dr Own', consent_at = 1700000000, consent_by = NULL, consent_source = 'sign_up' WHERE id = ${String(a.id)}`
+        : `UPDATE patient SET email = NULL, referral_source = NULL, referral_name = '', consent_at = NULL, consent_by = NULL, consent_source = NULL WHERE id = ${String(a.id)}`,
+    )
+    const v = await englishVisit('Sample', last)
+    const before = rest(a.id)
+    const row = await opened(page, 'en', v)
+    await row.getByRole('button', { name: T.en.checkIn, exact: true }).click()
+    await page
+      .getByRole('region', { name: T.en.similar })
+      .getByRole('button', { name: 'It is this patient: check in' })
+      .click()
+    await expect(page).toHaveURL(new RegExp(`${listPath('en', v.date)}$`))
+    expect(booking(v.id)).toMatchObject({ patient_id: a.id })
+    const sent = must(
+      sql(`SELECT created_at FROM booking WHERE id = ${String(v.id)}`)[0],
+      'the booking',
+    )
+    expect(patient(a.id), has ? 'its own are kept' : 'the booking’s are taken').toMatchObject(
+      has
+        ? {
+            email,
+            referral_source: 'doctor',
+            referral_name: 'Dr Own',
+            consent_at: 1700000000,
+            consent_source: 'sign_up',
+          }
+        : {
+            email: v.fields.email,
+            referral_source: 'doctor',
+            referral_name: 'Dr Test',
+            consent_at: sent.created_at,
+            consent_source: 'booking',
+          },
+    )
+    expect(rest(a.id), 'name, phone and every other field').toEqual(before)
+  }
+})
+
 // ---------- BA-143: a doctor ----------
 
 for (const lang of ['fa', 'en'] as const) {

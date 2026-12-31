@@ -298,7 +298,9 @@ function BookingForm({
       {closed ? (
         <input type="hidden" name="slot" value={chosen} />
       ) : (
-        <section className="step" id="time" aria-labelledby="week-1-h" data-step="1">
+        // (bug cr-11-sit10-accessibility-3-1) Named for the step, "1. Time": every week stands in it,
+        // and its own heading says which one is on screen.
+        <section className="step" id="time" aria-labelledby="step-1" data-step="1">
           {vm.weeks.map((w, i) => (
             <Week
               key={i}
@@ -448,16 +450,35 @@ function BookingForm({
 }
 
 /** State 03 (R25d, R26a): no time of Dr Ferdousi is free, or booking is paused for today. The call
- *  link and the second action are the page's main action. */
-function NoTimes({ ctx, vm }: { ctx: DynamicContext; vm: BookingPageVM }): ReactElement {
+ *  link and the second action are the page's main action.
+ *  `sent` (BA-168; bugs cr-11-sit10-functional-2-01, cr-11-sit10-accessibility-3-2): the answer to a
+ *  form sent after the day's ceiling was reached. It is the booking region, so forms.js puts it in
+ *  the form's place (`data-closed` takes away what offered the old times around it), and its message
+ *  takes the focus, with the script and without. */
+function NoTimes({
+  ctx,
+  vm,
+  sent = false,
+}: {
+  ctx: DynamicContext
+  vm: BookingPageVM
+  sent?: boolean
+}): ReactElement {
   const { lang, config } = ctx
   const t = dict(lang)
   const to = secondAction(ctx, whomOf(vm))
+  const answer = {
+    kind: 'warning',
+    role: 'alert',
+    focus: 'problem',
+    autoFocus: true,
+    className: 'enter refused',
+  } as const
   return (
-    <div className="stack">
-      <Notice lang={lang} role="status">
+    <div className="stack" {...(sent ? { 'data-form-region': 'booking', 'data-closed': '' } : {})}>
+      <Notice lang={lang} {...(sent ? answer : { role: 'status' as const })}>
         <p>
-          {vm.requestFirstCause === 'paused' ? (
+          {sent || vm.requestFirstCause === 'paused' ? (
             // (cr-11-T123, R26a) That line invites a Persian or English reader to leave a number.
             isCoreLang(lang) && to === null ? (
               `${t.bookingOff.text}.`
@@ -524,7 +545,8 @@ export function BookingPage({
   const t = dict(lang).forms.booking
   const cr8 = dict(lang).forms.cr8
   const whom = whomOf(vm)
-  const paused = vm.mode === 'request_first' && vm.requestFirstCause === 'paused'
+  const sentPaused = vm.booking.problem === 'paused'
+  const paused = sentPaused || (vm.mode === 'request_first' && vm.requestFirstCause === 'paused')
   if (vm.booking.problem === 'switched_off' || !serviceOn(ctx, 'booking'))
     return (
       <>
@@ -537,7 +559,9 @@ export function BookingPage({
       </>
     )
   const none =
-    vm.mode === 'request_first' || (whom === 'optometrist' && vm.routineBookable === false)
+    paused ||
+    vm.mode === 'request_first' ||
+    (whom === 'optometrist' && vm.routineBookable === false)
   return (
     <>
       <h1 id="booking-h">{t.heading}</h1>
@@ -551,7 +575,7 @@ export function BookingPage({
       <ol className="steps" aria-label={t.steps} data-offer="">
         {t.stepLabels.map((label, i) => (
           <li key={label} aria-current={i === 0 ? 'step' : undefined} data-step-label={i + 1}>
-            <span>{label}</span>
+            <span id={`step-${String(i + 1)}`}>{label}</span>
           </li>
         ))}
       </ol>
@@ -561,7 +585,7 @@ export function BookingPage({
         whom === 'optometrist' && !paused ? (
           <CantFind ctx={ctx} whom={whom} none />
         ) : (
-          <NoTimes ctx={ctx} vm={vm} />
+          <NoTimes ctx={ctx} vm={vm} sent={sentPaused} />
         )
       ) : (
         <>

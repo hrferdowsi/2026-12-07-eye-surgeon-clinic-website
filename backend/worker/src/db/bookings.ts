@@ -429,6 +429,8 @@ export function latestPortalBookings(
     patient_id: number
     first_name: string
     last_name: string
+    first_name_en: string
+    last_name_en: string
     number: string
     must_change: 0 | 1
   }[]
@@ -442,7 +444,7 @@ export function latestPortalBookings(
        WHERE lp.login_id = ?1 AND b.booked_by = ?1 AND b.source = 'web'
      )
      SELECT b.id, b.reference, b.starts_at, b.ends_at, b.doctor_id, b.patient_id, p.first_name,
-       p.last_name, (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
+       p.last_name, p.first_name_en, p.last_name_en, (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id
          AND n.alias_since IS NULL ORDER BY n.issued_at, n.number LIMIT 1) AS number,
        (b.closure_id IS NOT NULL AND b.visit_state IS NULL) AS must_change
      FROM mine b JOIN patient p ON p.id = b.patient_id

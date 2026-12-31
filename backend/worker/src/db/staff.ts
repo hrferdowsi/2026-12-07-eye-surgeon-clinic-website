@@ -6,6 +6,7 @@ import type { AnyCr11Notice, PortalNotice, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import { recordOpen } from './live.js'
 import { all, changes, first, insertedId } from './run.js'
+import { nameFor } from '@clinic/shared/core'
 
 export type Notice = 'corrected' | 'deleted' | PortalNotice | AnyCr11Notice
 
@@ -371,18 +372,24 @@ export function sessionInsertStatement(
     .bind(row.hash, row.login, row.csrf, row.at)
 }
 
-export function sessionByHash(db: D1Database, hash: string): Promise<SessionRow | null> {
-  return first<SessionRow>(
+export async function sessionByHash(db: D1Database, hash: string): Promise<SessionRow | null> {
+  const row = await first<SessionRow & { self_first_en: string; self_last_en: string }>(
     db,
     `SELECT s.id, s.account_id, s.csrf, s.created_at, s.last_seen_at, s.acting_as, s.acting_since,
        l.role, l.sign_in, l.email, l.name_fa, l.name_en, l.must_change, l.status,
        a.role AS a_role, a.sign_in AS a_sign_in, a.email AS a_email, a.name_fa AS a_name_fa,
-       a.name_en AS a_name_en, a.status AS a_status, ${selfNameSql('s.acting_as')} AS a_self_name
+       a.name_en AS a_name_en, a.status AS a_status, ${selfNameSql('s.acting_as')} AS a_self_name,
+       ${selfSpellingSql('s.acting_as')}
      FROM session s JOIN login l ON l.id = s.account_id
        LEFT JOIN login a ON a.id = s.acting_as
      WHERE s.token_hash = ?1`,
     hash,
   )
+  if (row === null) return null
+  if (row.acting_as === null) return row
+  // (cr-11-T175, Q25) While acting, an English page names the person by their spelling.
+  const spelled = selfNameFor('en', { ...row, self_name: row.a_self_name })
+  return { ...row, a_name_en: (row.a_name_en ?? '') || spelled }
 }
 
 /** (cr-8-T16; R58, D41) The admin's session starts acting as `login`, with the reason: only when
@@ -433,18 +440,38 @@ export interface ActableLoginRow {
 /** (cr-8-sit4-functional-2, R84, R58) The name on a login's own (self-linked) record, '' when it
  *  has none (a staff login, or a guardian-only login). `login` is the SQL of the login's id. Read
  *  through the unique index login_patient_one_self. */
-export const selfNameSql = (login: string): string =>
-  `coalesce((SELECT trim(p.first_name || ' ' || p.last_name) FROM login_patient lp
+const selfSql = (login: string, value: string): string =>
+  `coalesce((SELECT ${value} FROM login_patient lp
      JOIN patient p ON p.id = lp.patient_id
      WHERE lp.login_id = ${login} AND lp.relationship = 'self'), '')`
+export const selfNameSql = (login: string): string =>
+  selfSql(login, "trim(p.first_name || ' ' || p.last_name)")
+/** (cr-11-T175, Q25) The two parts of that record's English spelling, as two columns. */
+export const selfSpellingSql = (login: string): string =>
+  `${selfSql(login, 'p.first_name_en')} AS self_first_en,
+     ${selfSql(login, 'p.last_name_en')} AS self_last_en`
+
+/** (cr-11-T175, Q25) The self record's name in the page's language, '' without one. */
+export const selfNameFor = (
+  lang: 'fa' | 'en',
+  r: { self_name: string; self_first_en?: string; self_last_en?: string },
+): string =>
+  nameFor(lang, { first: r.self_name, last: '', firstEn: r.self_first_en, lastEn: r.self_last_en })
 
 /** A login's display name (tech lead's decision, cr-8 cycle 10): its own name in the page's
  *  language, else the name on its own record, else its sign-in. */
 export function displayName(
-  r: { name_fa: string; name_en: string; self_name: string; sign_in: string },
+  r: {
+    name_fa: string
+    name_en: string
+    self_name: string
+    self_first_en?: string
+    self_last_en?: string
+    sign_in: string
+  },
   lang: 'fa' | 'en',
 ): string {
-  return (lang === 'fa' ? r.name_fa : r.name_en) || r.self_name || r.sign_in
+  return (lang === 'fa' ? r.name_fa : r.name_en) || selfNameFor(lang, r) || r.sign_in
 }
 
 export async function touchSession(db: D1Database, id: number, at: number): Promise<void> {

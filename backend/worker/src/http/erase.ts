@@ -198,6 +198,8 @@ const erasedRow = (id: number, number: string): PatientRowVM => ({
   number,
   first: '',
   last: '',
+  firstEn: '',
+  lastEn: '',
   verified: false,
   possibleDuplicate: false,
   archived: true,

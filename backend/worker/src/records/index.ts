@@ -21,6 +21,7 @@ import {
   type NewPatientRow,
   type PatientFields,
   type PatientRow,
+  personRefOf,
 } from '../db/index.js'
 
 /** D38: 7 digits, never starting with 0. */
@@ -146,10 +147,7 @@ type Matched = PatientRowVM['matched'][number]
 /** The head of a record and its rows in lists (PatientRowVM, PatientMarksVM). */
 export function rowVM(p: PatientRow, matched: Matched[] = []): PatientRowVM {
   return {
-    id: p.id,
-    number: p.number,
-    first: p.first_name,
-    last: p.last_name,
+    ...personRefOf(p),
     verified: p.verified === 1,
     possibleDuplicate: p.possible_duplicate === 1,
     archived: p.archived_at !== null,

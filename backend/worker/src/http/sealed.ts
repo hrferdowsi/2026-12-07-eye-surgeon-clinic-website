@@ -15,7 +15,7 @@ import {
   type StaffRef,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
-import { loginsByIds } from '../db/index.js'
+import { loginsByIds, personRefOf } from '../db/index.js'
 import {
   SEALED_PER_PAGE,
   sealedById,
@@ -50,13 +50,7 @@ async function sealedList(ctx: Ctx, lang: CoreLang, page: number): Promise<Respo
     200,
     portalRenderer(ctx).admin.sealed({
       chrome,
-      rows: found.rows.map((r) => ({
-        id: r.id,
-        number: r.number,
-        first: r.first_name,
-        last: r.last_name,
-        sealedAt: instant(r.sealed_at),
-      })),
+      rows: found.rows.map((r) => ({ ...personRefOf(r), sealedAt: instant(r.sealed_at) })),
       page,
       pages,
     }),
@@ -78,7 +72,7 @@ async function staffMessagesOf(ctx: Ctx, lang: CoreLang, r: SealedRow): Promise<
     const ref = authorOf(people, lang, id, null).login
     return 'patient' in ref ? { id, name: ref.name, role: 'assistant', title: null } : ref
   }
-  const person = { id: r.id, number: r.number, first: r.first_name, last: r.last_name }
+  const person = personRefOf(r)
   return messages.map((m) => ({
     id: m.id,
     threadId: m.thread_id ?? m.id,
@@ -131,7 +125,7 @@ async function sealedRecordPage(
     status,
     portalRenderer(ctx).admin.sealedRecord({
       chrome,
-      person: { id: r.id, number: r.number, first: r.first_name, last: r.last_name },
+      person: personRefOf(r),
       father: r.father_name,
       birth: r.birth_date,
       sex: r.sex ?? '',

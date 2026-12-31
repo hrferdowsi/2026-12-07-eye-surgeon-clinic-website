@@ -111,10 +111,13 @@ for (const lang of LANGS) {
   })
 }
 
-test('DS-119: the first sign-in without an agreement: refused, focus goes to the first field in error; the tick is sent as agree=on', async ({
+test('DS-119: the first sign-in without an agreement: refused, focus goes to the summary, whose first line leads to the first field in error; the tick is sent as agree=on', async ({
   page,
 }) => {
   await open(page, 'fa', 'password-first-refused')
+  // (bug cr-11-sit7-accessibility-2)
+  await expect(page.locator('.errsum')).toBeFocused()
+  await page.locator('.errsum a').first().click()
   await expect(page.locator('#p-new')).toBeFocused()
   await expect(page.locator('#p-agree')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.locator('#p-agree')).toHaveAccessibleDescription(/تیک موافقت/)

@@ -29,6 +29,7 @@ import {
   latestPortalBookings,
   patientsOfLogin,
   type PatientRow,
+  personRefOf,
 } from '../db/index.js'
 import {
   adjacentRuns,
@@ -153,13 +154,6 @@ async function peopleOf(
   const people = who.map((id) => linked.find((p) => p.id === id))
   return people.every((p) => p !== undefined) ? people : null
 }
-
-const personRef = (p: PatientRow): PersonRef => ({
-  id: p.id,
-  number: p.number,
-  first: p.first_name,
-  last: p.last_name,
-})
 
 function register(routes: RouteTable, lang: CoreLang): void {
   const path = portalPaths.portal.book(lang)
@@ -315,7 +309,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           const p = people.find((x) => x.id === result.patientId)
           return again(409, {
             problem: 'phone_limit',
-            limited: p === undefined ? null : personRef(p),
+            limited: p === undefined ? null : personRefOf(p),
           })
         }
       }
@@ -346,12 +340,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
             if (d === undefined) return []
             return [
               {
-                person: {
-                  id: r.patient_id,
-                  number: r.number,
-                  first: r.first_name,
-                  last: r.last_name,
-                },
+                person: personRefOf({ ...r, id: r.patient_id }),
                 startsAt: instant(r.starts_at),
                 endsAt: instant(r.ends_at),
                 doctor: doctorRef(ctx.config, d, lang),

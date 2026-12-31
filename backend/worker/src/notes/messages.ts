@@ -343,12 +343,16 @@ export interface PatientMessageRow {
   /** 1 when the author is a patient login. */
   from_patient: 0 | 1
   /** The name of the record the line is on (a patient author without a self record). */
-  record_name: string
+  record_first: string
+  record_last: string
+  record_first_en: string
+  record_last_en: string
 }
 
 const TALK = `SELECT m.id, m.patient_id, m.author, m.acting_admin, m.is_question, m.text,
   m.created_at, m.staff_read_at, m.edited_at, m.withdrawn_at, (l.role = 'patient') AS from_patient,
-  trim(pt.first_name || ' ' || pt.last_name) AS record_name
+  pt.first_name AS record_first, pt.last_name AS record_last,
+  pt.first_name_en AS record_first_en, pt.last_name_en AS record_last_en
   FROM patient_message m JOIN login l ON l.id = m.author JOIN patient pt ON pt.id = m.patient_id`
 
 /** A record's conversation, oldest first (the latest 100). */

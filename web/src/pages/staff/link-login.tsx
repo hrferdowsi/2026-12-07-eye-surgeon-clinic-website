@@ -3,7 +3,7 @@
 // patient logins; the relationship, with nothing chosen; the button. One POST form that works
 // without script: Search and Change bring the page back with everything kept. After a refusal each
 // sentence stands by its field, or as the problem above, and focus goes to the first of them.
-import { portalPaths, type StaffLinkLoginVM } from '@clinic/shared/core'
+import { nameFor, portalPaths, type StaffLinkLoginVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { MainSubmit, PickField } from '../../components/combo.js'
 import { BackLink } from '../../components/portal-chrome.js'
@@ -30,7 +30,7 @@ export function StaffLinkLoginPage({ vm }: { vm: StaffLinkLoginVM }): ReactEleme
   const w = t.rec.linkLogin
   const p = portalDict(lang)
   // Isolated, so that a Latin name does not turn a Persian sentence around, and the reverse.
-  const name = `\u2068${vm.patient.first} ${vm.patient.last}\u2069`
+  const name = `\u2068${nameFor(lang, vm.patient)}\u2069`
   const f: StaffForm = {
     prefix: 'lk',
     values: vm.form.values,

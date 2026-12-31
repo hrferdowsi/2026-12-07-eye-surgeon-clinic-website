@@ -817,11 +817,17 @@ export interface LinkedRecordVM {
   number: PatientNumber
   first: string
   last: string
+  /** (1.27.17, Q25) As in PersonRef. */
+  firstEn?: string
+  lastEn?: string
   relationship: Relationship
 }
 export interface UserRowVM {
   id: number
+  /** (1.27.17, Q25) In the page's language. */
   name: string
+  /** (1.27.17, Q25) A patient's name as typed when `name` is the English spelling; else ''. */
+  typed?: string
   role: Role
   title: DoctorTitle | null
   signIn: string
@@ -862,6 +868,8 @@ export interface AdminActVM {
   users: UserRowVM[]
   /** (cr-11, see the head) `users` is empty until a search. */
   searched?: boolean
+  /** (1.27.17) More than the 50 rows match. */
+  more?: boolean
   form: FormState<'admin' | 'disabled' | 'search_limited'>
 }
 export interface AdminMergeVM {

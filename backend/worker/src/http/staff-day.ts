@@ -34,6 +34,7 @@ import {
   type RequestRow,
   takeVisitNotice,
   patientById,
+  personRefOf,
 } from '../db/index.js'
 import { promiseDays, staffDay } from '../diary/index.js'
 import { searchRowVM } from '../records/index.js'
@@ -155,15 +156,7 @@ export interface DayExtra {
 /** (cr-11-T152, Q23) The record whose email staff are asked to check, as the page names it. */
 async function recordToCheck(ctx: Ctx, id: number | null): Promise<PersonRef | null> {
   const p = id === null ? null : await patientById(ctx.db, id)
-  if (p === null) return null
-  return {
-    id: p.id,
-    number: p.number,
-    first: p.first_name,
-    last: p.last_name,
-    firstEn: p.first_name_en,
-    lastEn: p.last_name_en,
-  }
+  return p === null ? null : personRefOf(p)
 }
 
 /** The day page of `date` for one doctor or all (`null`); 404 for an unknown doctor. */

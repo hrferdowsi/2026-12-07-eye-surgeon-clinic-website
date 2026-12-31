@@ -338,6 +338,8 @@ export interface PatientSuggestionVM extends PersonRef {
 export interface LoginSuggestionVM {
   id: number
   name: string
+  /** (1.27.17, Q25) As in UserRowVM. */
+  typed?: string
   role: Role
   title: DoctorTitle | null
   signIn: string

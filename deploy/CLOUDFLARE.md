@@ -153,7 +153,24 @@ Compared row by row before and after:
   was left empty), how consent was recorded, and the time of the last message of each patient and
   thread. New tables: `opening`, `patient_erasure`, `site_switch`.
 
-The screens of the new release were not opened on that database.
+The screens of the new release were not opened on that database. A small set of them was opened
+later (2026-12-31, the `sit` branch at b33288c, Chromium on this Mac) on another one: made by `main`
+b4272f3 with migrations 0001 to 0014, its seed and a few made-up rows, then migrated 0015 to 0020.
+It did not hold the thousands of rows above.
+
+- **Opened, with no server error:** sign-in as an admin, a doctor, two assistants and three patient
+  logins (one by email; a one-time password led to choosing a new one and was refused the second
+  time), a patient seeing no more than the page they landed on. In the English staff pages: a
+  record, opened and saved unchanged; the day list, today and a later day; the patient search by
+  English and Persian name, phone number, patient number and email; the messages, with a patient
+  and a colleague thread and each filter; a booking under a one-word name, with "check the name"
+  and "Create a new record" from it; the requests, one's own profile, the list of users, one user
+  and the page to act as that user.
+- **Found:** a staff account with a one-word name is marked "to be checked" in the database, but no
+  page shows the mark or corrects a staff name (bug cr-11-sit9-regression-1).
+- **Not opened:** the patient's pages beyond that first one, the Persian staff pages, the public
+  pages, deleting a patient's information, and the list of online services. The layout at phone and
+  desktop widths was not judged. What changed after b33288c was not opened on such a database.
 
 **Not run:** every command with `--remote` or time travel, the deploy workflow, the dashboard
 settings (the rate-limit expression has not been entered into Cloudflare), the roll back, the

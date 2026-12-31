@@ -140,7 +140,8 @@ const fa: EraseDict = {
     `${count} نوبت پیش رو (${times}): لغو ${many ? 'می‌شوند' : 'می‌شود'}`,
   link: { before: 'پیوند حساب ورود', after: 'به این پرونده' },
   login: { before: 'حساب ورود', after: 'و نشست‌های آن' },
-  requests: (count) => `${count} درخواست باز`,
+  requests: (count, many) =>
+    `${count} درخواست باز: ${many ? 'بسته می‌شوند و متن آن‌ها پاک می‌شود' : 'بسته می‌شود و متن آن پاک می‌شود'}`,
   texts:
     'متن درخواست‌های قبلی به مدیر دربارهٔ این پرونده و نظرهایی که بیمار پس از ویزیت نوشته است، اگر باشد',
   identity: 'نام، نام پدر، تاریخ تولد، جنسیت، شمارهٔ پرونده، تاریخ موافقت بیمار',
@@ -285,7 +286,10 @@ const en: EraseDict = {
     `${count} upcoming ${many ? 'visits' : 'visit'} (${times}): cancelled`,
   link: { before: 'The link of sign-in', after: 'to this record' },
   login: { before: 'The sign-in', after: 'and its sessions' },
-  requests: (count, many) => `${count} open ${many ? 'requests' : 'request'}`,
+  requests: (count, many) =>
+    many
+      ? `${count} open requests: closed, and their words deleted`
+      : `${count} open request: closed, and its words deleted`,
   texts:
     'The text of earlier requests to the admin about this record and the comments the patient left after visits, if there are any',
   identity:

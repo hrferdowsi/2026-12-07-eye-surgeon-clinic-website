@@ -325,12 +325,12 @@ describe('BA-12, DS-8: fonts', () => {
     }).not.toThrow()
   })
 
-  it("cr-11-T6: every font face swaps, holds the weights 400 to 800 and is the site's own file", () => {
+  it("cr-11-T6: no font face replaces the text that is drawn (cr-11-T178), each holds the weights 400 to 800 and is the site's own file", () => {
     for (const css of [result.css.public, result.css.staff, result.css.portal]) {
       const own = [...css.matchAll(/@font-face\{[^}]*src:url[^}]*\}/g)].map((m) => m[0])
       expect(own).toHaveLength(5)
       for (const face of own) {
-        expect(face).toContain('font-display:swap')
+        expect(face).toContain('font-display:optional')
         expect(face).toContain('font-weight:400 800')
         expect(face).toMatch(/src:url\("\/assets\//)
       }

@@ -22,9 +22,18 @@
       out.textContent = first
       form.querySelector('[data-change]')?.click()
     })
+    // (DS-200, bug cr-11-sit9-accessibility-3-2) The bar is pinned from now on, and a time the
+    // keyboard reaches is brought clear of it: WebKit does not scroll for the arrow keys. Not on the
+    // focus of a press, which would move the time from under the finger.
+    document.documentElement.dataset.pin = ''
+    const clear = (t) => t.scrollIntoView({ block: 'nearest' })
+    document.addEventListener('focusin', (e) => {
+      if (e.target.name === 'slot' && e.target.matches(':focus-visible')) clear(e.target)
+    })
     document.addEventListener('change', (e) => {
       const t = e.target
       if (!(t instanceof HTMLInputElement) || t.name !== 'slot' || !t.checked) return
+      clear(t)
       const b = document.createElement('b')
       b.className = 'swap'
       b.textContent = t.dataset.say ?? ''

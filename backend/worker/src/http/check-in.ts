@@ -29,7 +29,6 @@ import { audit } from '../audit.js'
 import {
   bookingById,
   checkInStatement,
-  isLiveRecord,
   likelyPatients,
   linkAndArriveStatement,
   linkOnlyStatement,
@@ -253,7 +252,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         audit(ctx, 'visit_check_in', { patient: { booking: b.id }, afterChange: true }),
       ])
       if (changed?.meta.changes !== 1) {
-        const now = (await bookingById(ctx.db, b.id)) ?? b
+        const now = await bookingById(ctx.db, b.id)
+        if (now === null) return notFoundIn(ctx, lang)
         const problem = checkInProblem(now)
         if (problem === 'not_linked') return seeOther(portalPaths.staff.link(lang, b.id))
         // 409 `not_booked` or `already`: the day again with its problem (openapi 1.9.0).
@@ -314,15 +314,21 @@ function register(routes: RouteTable, lang: CoreLang): void {
       const replaceText = one(body, 'replace')
       const from = replaceText === '' ? null : (parseId(replaceText) ?? 0)
       const refused = async () => {
-        // (Q11 d) The record was deleted or merged away meanwhile: 404, not "already linked".
-        if (!(await isLiveRecord(ctx.db, p.id))) return notFoundIn(ctx, lang)
-        const now = (await bookingById(ctx.db, b.id)) ?? b
+        // (Q11 d; bug cr-11-sit10-pen-01) The record was deleted, merged away or archived, or the
+        // visit removed, since they were read: 404, not "already linked".
+        const [record, now] = await Promise.all([
+          patientById(ctx.db, p.id),
+          bookingById(ctx.db, b.id),
+        ])
+        if (now === null || !(record?.archived_at === null && record.merged_into === null)) {
+          return notFoundIn(ctx, lang)
+        }
         return linkPage(ctx, lang, now, 409, { problem: refusal(now) ?? 'already_linked' })
       }
       if (from !== null && from !== b.patient_id) return refused()
       // The record already linked: nothing changes.
       if (from !== null && from === p.id && refusal(b) === null) {
-        return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
+        return seeOther(backOf(lang, body, b))
       }
       const email = linkEmail(body, b)
       const own = await ownLoginIds(ctx.db, [p.id])
@@ -373,13 +379,18 @@ function register(routes: RouteTable, lang: CoreLang): void {
         return write(false)
       })
       if (!linked) return refused()
+      let check: number | null = null
       if (from === null) {
         await noticeFor(ctx, arrives ? 'checked_in' : 'linked').run()
       } else {
-        const check = await sameEmailRecord(ctx, b, from)
+        check = await sameEmailRecord(ctx, b, from)
         await noticeStatement(ctx.db, sessionOf(ctx).id, 'visit_relinked', b.id, check).run()
       }
-      return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
+      // (1.27.17, bug cr-11-sit10-functional-2) To the list the link was sent from; as with a
+      // removed link, to the booking's day when there is a record to check.
+      return seeOther(
+        check === null ? backOf(lang, body, b) : portalPaths.staff.day(lang, dayOfBooking(b)),
+      )
     },
     'visits.check_in',
   )
@@ -427,7 +438,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         withdrawCopiedConsentStatement(ctx.db, b.id, from),
       ])
       if (changed?.meta.changes !== 1) {
-        const now = (await bookingById(ctx.db, b.id)) ?? b
+        const now = await bookingById(ctx.db, b.id)
+        if (now === null) return notFoundIn(ctx, lang)
         // The contract's 409 problem `seen` is not in StaffDayVM's type yet (change request).
         const problem = (refusal(now) ?? 'not_linked') as 'not_linked'
         return dayPage(ctx, lang, dayOfBooking(b), null, 409, { problem })
@@ -518,7 +530,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         audit(ctx, 'visit_state', { patient: { booking: b.id }, afterChange: true }),
       ])
       if (changed?.meta.changes !== 1) {
-        const now = (await bookingById(ctx.db, b.id)) ?? b
+        const now = await bookingById(ctx.db, b.id)
+        if (now === null) return notFoundIn(ctx, lang)
         // 409 `not_linked`, `not_booked` or `order`: the day again with its problem (openapi
         // 1.9.0); the state it already has is no change and no error.
         const problem = stateProblem(now, value)
@@ -571,7 +584,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         changed = 0
       }
       if (changed !== 1) {
-        const now = (await bookingById(ctx.db, b.id)) ?? b
+        const now = await bookingById(ctx.db, b.id)
+        if (now === null) return notFoundIn(ctx, lang)
         const problem = moveProblem(now) ?? 'taken'
         return dayPage(ctx, lang, day, null, 409, { problem })
       }

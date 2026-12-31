@@ -30,7 +30,15 @@ import {
 import { PAUSE_SECONDS } from '../auth/sign-in.js'
 import type { D1Database } from '../bindings.js'
 import { removedLogin } from '../db/staff.js'
-import { all, displayName, first, LOCK_PREFIX, selfNameSql } from '../db/index.js'
+import {
+  all,
+  displayName,
+  first,
+  LOCK_PREFIX,
+  selfNameFor,
+  selfNameSql,
+  selfSpellingSql,
+} from '../db/index.js'
 import { dateRange, type DateRange } from './filter.js'
 
 export const USERS_PER_PAGE = 50
@@ -109,6 +117,8 @@ interface UserRow {
   title: DoctorTitle | null
   linked: string | null
   self_name: string
+  self_first_en: string
+  self_last_en: string
 }
 
 /** The ids of the logins whose all-clients pause is live now: their lock rows, read by a range on
@@ -186,7 +196,7 @@ export async function usersPage(
            last_sign_in_at
          FROM login ${where.sql} ORDER BY role = 'patient', id ${limit}
        )
-       SELECT c.*, d.title, ${selfNameSql('c.id')} AS self_name,
+       SELECT c.*, d.title, ${selfNameSql('c.id')} AS self_name, ${selfSpellingSql('c.id')},
          (SELECT group_concat(n.number, ' ') FROM login_patient lp
             JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = c.id) AS linked
        FROM chosen c LEFT JOIN doctor d ON d.login_id = c.id
@@ -217,6 +227,9 @@ export function userRowVM(
     ...(records === undefined ? {} : { linkedRecords: records }),
     id: r.id,
     name: displayName(r, lang),
+    // (Q25) The name as typed, when `name` is the English spelling of the self record.
+    typed:
+      lang === 'en' && r.name_en === '' && selfNameFor(lang, r) !== r.self_name ? r.self_name : '',
     role: r.role,
     title: r.title,
     signIn: r.sign_in,
@@ -282,7 +295,8 @@ export function usersCsvRows(rows: readonly UserRowVM[], lang: CoreLang): string
   return [
     [...w.head],
     ...rows.map((r) => [
-      r.name,
+      // (Q25) An export keeps the name as typed.
+      r.typed === undefined || r.typed === '' ? r.name : r.typed,
       w.role[r.role],
       r.title === null ? '' : w.title[r.title],
       r.signIn,

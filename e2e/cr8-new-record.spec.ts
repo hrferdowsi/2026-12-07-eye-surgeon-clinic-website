@@ -25,6 +25,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 type Box = { x: number; y: number; width: number; height: number }
@@ -42,7 +43,7 @@ async function enlarge(page: Page) {
 async function newForm(page: Page, prefix = '/en') {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, prefix)
   await expect(page).toHaveURL(new RegExp(`${prefix}/staff/$`))
-  await page.goto(`${prefix}/staff/day/`)
+  await gotoInSiteFont(page, `${prefix}/staff/day/`)
   await page.goto(`${prefix}/staff/patients/new/`)
 }
 
@@ -177,7 +178,7 @@ for (const width of [320, 360]) {
       page,
     }) => {
       await page.setViewportSize({ width, height: 800 })
-      await page.goto(`${prefix}/sign-up/`)
+      await gotoInSiteFont(page, `${prefix}/sign-up/`)
       await page.locator('input[name="first"]').fill('Sample')
       await page.locator('input[name="last"]').fill(word())
       await page.locator('input[name="tel"]').fill(mobile())

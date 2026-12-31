@@ -30,6 +30,8 @@ const freePort = () =>
 
 export interface Product {
   url: string
+  /** What ended the server before anyone stopped it, with its stderr; else null. */
+  died: () => string | null
   /** The `staff` scenario's account password, as the seed printed it once (W11); else null. */
   password: string | null
   stop: () => Promise<void>
@@ -42,12 +44,10 @@ export async function startProduct(
   variant: Variant = 'sample',
 ): Promise<Product> {
   const scratch = mkdtempSync(join(tmpdir(), 'clinic-flows-'))
-  const port = await freePort()
   const env = {
     ...process.env,
     NODE_ENV: 'test',
     HOST: '127.0.0.1',
-    PORT: String(port),
     OUT_DIR: outDir(variant),
     DATABASE_PATH: join(scratch, 'flows.db'),
     BACKUP_DIR: join(scratch, 'backups'),
@@ -62,32 +62,53 @@ export async function startProduct(
   })
   if (seed.status !== 0) throw new Error(`seed ${scenario} failed: ${seed.stderr}`)
   const password = /staff account \S+, password (\S+)/.exec(seed.stdout)?.[1] ?? null
-  const server: ChildProcess = spawn(process.execPath, ['backend/dist/main.js'], {
+  // Another test's server may take the port between the choice and the listening: one more try.
+  const server = await serve(env).catch(() => serve(env))
+  return { password, ...server }
+}
+
+const gone = (server: ChildProcess) => server.exitCode !== null || server.signalCode !== null
+
+/** The server on a port chosen now, once it answers. It fails, with the server's stderr, if the
+ *  server ends: then whatever answers on that port is another test's. */
+async function serve(env: NodeJS.ProcessEnv): Promise<Omit<Product, 'password'>> {
+  const port = String(await freePort())
+  const server = spawn(process.execPath, ['backend/dist/main.js'], {
     cwd: productRoot,
-    env,
+    env: { ...env, PORT: port },
     stdio: ['ignore', 'ignore', 'pipe'],
   })
   let errors = ''
-  server.stderr?.on('data', (d: Buffer) => (errors += d.toString()))
-  const url = `http://127.0.0.1:${String(port)}`
+  server.stderr.on('data', (d: Buffer) => (errors += d.toString()))
+  const died = () =>
+    gone(server)
+      ? `the server ended (exit code ${String(server.exitCode)}, signal ${String(server.signalCode)}): ${errors}`
+      : null
+  const stop = () =>
+    new Promise<void>((resolve) => {
+      if (gone(server)) {
+        resolve()
+        return
+      }
+      server.on('exit', () => {
+        resolve()
+      })
+      server.kill('SIGTERM')
+    })
+  const url = `http://127.0.0.1:${port}`
   for (let i = 0; ; i++) {
-    try {
-      if ((await fetch(`${url}/healthz`)).ok) break
-    } catch {
-      if (i > 100) throw new Error(`the server did not start: ${errors}`)
-      await new Promise((r) => setTimeout(r, 100))
+    const answers = await fetch(`${url}/healthz`).then(
+      (r) => r.ok,
+      () => false,
+    )
+    const end = died()
+    if (end !== null) throw new Error(end)
+    if (answers) return { url, died, stop }
+    if (i > 100) {
+      await stop()
+      throw new Error(`the server did not start: ${errors}`)
     }
-  }
-  return {
-    url,
-    password,
-    stop: () =>
-      new Promise<void>((resolve) => {
-        server.on('exit', () => {
-          resolve()
-        })
-        server.kill('SIGTERM')
-      }),
+    await new Promise((r) => setTimeout(r, 100))
   }
 }
 
@@ -105,7 +126,9 @@ export const test = base.extend<{
   product: async ({ scenario, variant }, use) => {
     const product = await startProduct(scenario, variant)
     await use(product)
+    const end = product.died()
     await product.stop()
+    if (end !== null) throw new Error(end)
   },
 })
 

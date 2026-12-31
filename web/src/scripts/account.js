@@ -96,7 +96,9 @@
         n.setAttribute('data-js-notice', '')
         n.tabIndex = -1
         form.prepend(n)
-        return void n.focus()
+        // (bug cr-11-sit10-accessibility-2-1) WebKit may leave it above the window after a press.
+        n.focus({ preventScroll: true })
+        return void n.scrollIntoView({ block: 'nearest' })
       }
       form.dataset.busy = '1'
       // Passwords leave as passwords, whatever the tick says.

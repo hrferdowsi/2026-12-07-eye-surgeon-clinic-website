@@ -6,6 +6,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 import { WCAG_TAGS } from '../web/e2e/support/page-check.js'
 import { BASE, freeSlot, handBackWebPlaces, q, sql, visitor, word } from './cr8-support.js'
 import { ALL_LANGS, fixtureMobile, pre, type AllLang } from './cr11-support.js'
+import { gotoInSiteFont } from './site-font.js'
 
 /** The tech lead's limits and their way of counting (tools/perf-budgets.mjs, which has no types). */
 interface Budgets {
@@ -208,7 +209,7 @@ for (const lang of ALL_LANGS)
         )
       })
 
-    await page.goto(`${pre(lang)}/booking/`)
+    await gotoInSiteFont(page, `${pre(lang)}/booking/`)
     await page.locator('.weeks > summary:visible').click()
     await expect(page.locator('.weeks__list').first()).toBeVisible()
     await settle()

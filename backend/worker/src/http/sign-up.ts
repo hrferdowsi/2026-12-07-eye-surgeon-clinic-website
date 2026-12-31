@@ -1,7 +1,7 @@
 // Patient self sign-up (cr-8-T12; openapi.yaml /{plang}/sign-up/, /{plang}/sign-up/done/; P6,
 // P10, P12; R52; BA-41). Order: Origin and the body (app.ts); the per-client limit (kind signup,
-// as R26) 429; the trap 422 `failed`; field rules 422; a repeated token 409 `token_reused`; the
-// daily ceiling 429 `failed`. One batch makes the record (unverified, numbered), the login (its
+// as R26) 429; the trap 422 `failed`; field rules 422; a repeated token 409 `token_reused` (also
+// ahead of "email taken"); the daily ceiling 429 `failed`. One batch makes the record (unverified, numbered), the login (its
 // sign-in is the record's number, holding a one-time password) and the self link. The answer is
 // the same whether or not the phone, email or name matches a record: a match only sets
 // `possible_duplicate`, which staff see (R61). A sign-in email must be unique (R52), so an email
@@ -18,7 +18,14 @@ import {
 } from '@clinic/shared/core'
 import { homeOf } from '../access.js'
 import { audit } from '../audit.js'
-import { changes, first, linkStatement, takeFormToken, type PatientFields } from '../db/index.js'
+import {
+  changes,
+  first,
+  formTokenTaken,
+  linkStatement,
+  takeFormToken,
+  type PatientFields,
+} from '../db/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { createPatient, similarTo } from '../records/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
@@ -100,6 +107,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
           d.email,
         )
         if (used !== null) {
+          // A form sent again finds the login it made itself (bug cr-11-sit9-functional-2-01), and
+          // took its token before making it: the token answers, not the email. Read only, so a
+          // refused email leaves the token unused.
+          if (d.token !== null && (await formTokenTaken(ctx.db, d.token))) {
+            return page(ctx, lang, 409, { values, problem: 'token_reused' })
+          }
           return page(ctx, lang, 422, { values, errors: [{ field: 'email', code: 'taken' }] })
         }
       }

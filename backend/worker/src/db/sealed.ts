@@ -26,13 +26,16 @@ export interface SealedRow {
   number: string
   first_name: string
   last_name: string
+  first_name_en: string
+  last_name_en: string
   father_name: string
   birth_date: string | null
   sex: 'female' | 'male' | null
   sealed_at: number
 }
 
-const SEALED = `SELECT p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.father_name,
+const SEALED = `SELECT p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.first_name_en,
+  p.last_name_en, p.father_name,
   p.birth_date, p.sex, p.sealed_at FROM patient p WHERE p.sealed_at IS NOT NULL`
 
 /** One page of sealed records, newest first, and how many there are. */
@@ -129,6 +132,8 @@ export function eraseStampSql(columns: readonly string[]): string {
     `(SELECT json_array(${filled.join(', ')}) FROM patient WHERE id = ?1)`,
     list('id', `${BOOKINGS} AND ${upcomingAt('?3')}`),
     list('id', `FROM login WHERE +role = 'patient' AND id IN ${LOGINS_OF_ERASED}`),
+    // (bug cr-11-sit9-pen-02) Whose email goes turns on emails, which the links do not show.
+    list('id', `FROM login WHERE +role = 'patient' AND id IN ${OWN_OF_ERASED}`),
     list(
       "login_id || ':' || patient_id || ':' || relationship",
       `FROM login_patient WHERE login_id IN ${LOGINS_OF_ERASED}`,
