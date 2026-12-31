@@ -102,7 +102,10 @@ for (const lang of LANGS) {
         () =>
           new Promise((done) => {
             let n = 0
-            const next = () => (++n > 5 ? done(null) : requestAnimationFrame(next))
+            const next = () => {
+              if (++n > 5) done(null)
+              else requestAnimationFrame(next)
+            }
             next()
           }),
       )
