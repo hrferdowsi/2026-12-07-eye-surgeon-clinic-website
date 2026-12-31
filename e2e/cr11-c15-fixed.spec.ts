@@ -36,7 +36,7 @@ import {
   word,
   type Patient,
 } from './cr8-support.js'
-import { WORDS, deskOnScreen, lookup, prefix, type Lang } from './cr11-lookup-support.js'
+import { WORDS, deskOnScreen, lookup, prefix } from './cr11-lookup-support.js'
 import {
   desk as siteDesk,
   handBack,
@@ -361,7 +361,10 @@ test.describe(() => {
     const slot = freeSlot(await page.content())
     const choice = page.locator(`input[name="slot"][value="${slot}"]`)
     const days = page.locator('details').filter({ has: choice })
-    if ((await days.count()) > 0) await days.locator('summary').first().click()
+    // A day can be open already: pressing its line again would close it.
+    for (const day of await days.all()) {
+      if ((await day.getAttribute('open')) === null) await day.locator('summary').first().click()
+    }
     await page.locator('label').filter({ has: choice }).click()
     await expect(choice).toBeChecked()
     const answer = page.waitForResponse((r) => r.request().method() === 'POST')
@@ -680,7 +683,7 @@ test.describe(() => {
     }) => {
       const desk = await assistant()
       const [keep, other]: Patient[] = [await newPatient(desk), await newPatient(desk)]
-      await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, prefix(lang as Lang))
+      await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, prefix(lang))
       await expect(page).toHaveURL(/\/staff\//)
       await page.goto(`${prefix(lang)}/staff/admin/merge/`)
       const boxes = page.getByRole('main').getByRole('combobox')
