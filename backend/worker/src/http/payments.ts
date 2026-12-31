@@ -205,6 +205,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
         }),
       ])
       if (written?.meta.changes !== 1) {
+        // (Q11 d) The record was deleted meanwhile: 404.
+        if ((await bookingById(ctx.db, b.id)) === null) return notFoundIn(ctx, lang)
         // The visit changed between the read and the write (cancelled or undone): nothing kept.
         return recordPage(ctx, lang, p, await notCheckedIn(ctx, lang, p, b), 409)
       }
@@ -245,10 +247,16 @@ function register(routes: RouteTable, lang: CoreLang): void {
               audit(ctx, 'fee_set', { ...target, fields: ['kind', 'amount', 'percent', 'why'] }),
             ],
       )
-      if (d.kind !== 'normal' && written?.meta.changes !== 1) {
-        return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_booked' })
+      const wrote = written?.meta.changes === 1
+      if (!wrote) {
+        // (Q11 d, bug cr-11-sit8-pen-01) The visit can no longer be read: 404.
+        if ((await bookingById(ctx.db, b.id)) === null) return notFoundIn(ctx, lang)
+        if (d.kind !== 'normal') {
+          return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_booked' })
+        }
       }
-      await noticeFor(ctx, 'fee_saved').run()
+      // The normal fee on a visit that has it already: no error, and no word of saving.
+      if (wrote) await noticeFor(ctx, 'fee_saved').run()
       return seeOther(back ?? portalPaths.staff.day(lang, dayOf(b)))
     },
     'payments.fee',
