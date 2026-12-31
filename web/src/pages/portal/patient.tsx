@@ -340,17 +340,22 @@ export function MustChange({ p }: { p: Page }): ReactElement {
   )
 }
 
-/** (cr-11-T56, DS-192) "Book a visit" while it is off: no link, the sentence and the number. */
+/** (cr-11-T56, DS-192) "Book a visit" while it is off: no link, the sentence and the number. (Bug
+ *  cr-11-sit5-mobile-2-4) A column of the cards can be shorter than the number, so the card has the
+ *  width of the "nothing booked" one, and the number is one box that goes whole to the next line. */
 function StillBook({ p }: { p: Page }): ReactElement {
   return (
-    <li>
+    <li className="card--wide">
       <div className="card card--still">
         <span className="card__ic">
           <Icon name="plus" />
         </span>
         <b>{homeDict(p.lang).patient.book.name}</b>
         <span className="line">
-          {dict(p.lang).bookingOff.text}: <OfficeTel ctx={p.ctx} />
+          {dict(p.lang).bookingOff.text}:{' '}
+          <span className="pphone">
+            <OfficeTel ctx={p.ctx} />
+          </span>
         </span>
       </div>
     </li>
@@ -545,7 +550,10 @@ export function PortalHomePage({
                     )}
                     {step.dueOn === null ? null : !booking ? (
                       <p>
-                        {t.callCheckup} <OfficeTel ctx={ctx} />
+                        {t.callCheckup}{' '}
+                        <span className="pphone">
+                          <OfficeTel ctx={ctx} />
+                        </span>
                       </p>
                     ) : (
                       // (bug cr-8-audience-2-p3-1, MK-47) step 1 is sent for the open record with the

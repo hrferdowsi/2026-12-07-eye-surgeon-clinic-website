@@ -116,7 +116,9 @@ export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
         />
       </form>
       {vm.searched !== true ? null : found === 0 ? (
-        <Notice role="status">
+        // (bug cr-11-sit5-accessibility-2-1) The page is new, so the answer takes the focus, as the
+        // heading of the results does.
+        <Notice role="status" focus>
           <p>{q === '' ? a.noneRole : a.none(q)}</p>
         </Notice>
       ) : (
