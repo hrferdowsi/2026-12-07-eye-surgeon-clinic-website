@@ -562,7 +562,13 @@ test('BA-83: a booking referred by "Dr Test" shows the referrer on its row, befo
   await expect(rowOf(page, name)).toContainText(REFERRED)
   await checkIn(page, name)
   // R70 (1.14.0): before the booking's own day it is only linked; then checked in.
-  await page.getByRole('button', { name: 'It is this patient: link' }).click()
+  // Another test's record may agree with this booking too: the button of this test's own record.
+  await page
+    .getByRole('button', {
+      name: 'It is this patient: link',
+      description: new RegExp(`Patient number ${p.number}`),
+    })
+    .click()
   await expect(rowOf(page, `${p.first} ${p.last}`)).toContainText(REFERRED)
   await checkIn(page, `${p.first} ${p.last}`)
   for (const view of VIEWS) {
