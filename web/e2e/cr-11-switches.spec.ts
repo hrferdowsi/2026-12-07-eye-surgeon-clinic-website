@@ -47,10 +47,12 @@ const posted = async (page: Page, act: () => Promise<unknown>): Promise<URLSearc
   let body: string | undefined
   await page.route('**/staff/switches/', (route) => {
     body = route.request().postData() ?? ''
-    return route.fulfill({ status: 200, contentType: 'text/html', body: 'ok' })
+    return route.fulfill({ status: 200, contentType: 'text/html', body: '<p id="sent">ok</p>' })
   })
   await act()
-  await expect.poll(() => body).toBeDefined()
+  // The answer's page, not only the request: a goto while the send is under way is interrupted by it.
+  await expect(page.locator('#sent')).toBeVisible()
+  await page.waitForLoadState()
   return new URLSearchParams(body)
 }
 const without = (sent: URLSearchParams, ...names: string[]) =>
