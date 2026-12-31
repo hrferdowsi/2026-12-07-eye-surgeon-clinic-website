@@ -220,7 +220,6 @@ test.describe('on the portal server', () => {
       const parent = await patientWithLogin(desk)
       const child = `Child${word()}`
       const b = onToday(await officeBooking(`Sample ${child}`, fixtureMobile()))
-      const logins = () => Number(sql('SELECT COUNT(*) AS n FROM login')[0]?.n)
 
       await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, PRE[lang])
       await expect(page).toHaveURL(new RegExp(`${PRE[lang]}/staff/`))
@@ -244,14 +243,15 @@ test.describe('on the portal server', () => {
       await page.getByRole('radio', { name: L.radio, exact: true }).check()
       await page.getByLabel(L.guardian, { exact: true }).fill(parent.number)
       await page.getByLabel(L.rel, { exact: true }).selectOption('father')
-      const before = logins()
       await page.getByRole('button', { name: L.submit, exact: true }).click()
       await expect(page).toHaveURL(new RegExp(`${PRE[lang]}/staff/day/`))
 
       const records = patientByLast(child)
       expect(records).toHaveLength(1)
       const pid = Number(records[0]?.id)
-      expect(logins(), 'no new login').toBe(before)
+      // No login of the child's own. Not a count of all logins: other tests make logins meanwhile.
+      const own = q(String(records[0]?.number))
+      expect(sql(`SELECT id FROM login WHERE sign_in = ${own}`), 'no new login').toEqual([])
       expect(
         sql(`SELECT login_id, relationship FROM login_patient WHERE patient_id = ${String(pid)}`),
       ).toEqual([{ login_id: loginIdOf(parent.number), relationship: 'father' }])
