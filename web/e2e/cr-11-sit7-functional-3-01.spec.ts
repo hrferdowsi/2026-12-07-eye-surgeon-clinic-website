@@ -210,7 +210,8 @@ for (const form of FORMS)
         expect(await send()).toEqual([{ field: `${field}_cc`, code: 'mismatch' }])
         await expect(p.country).toHaveValue('IQ')
         await expect(p.code).toHaveValue('992')
-        await expect(p.was).toHaveValue('DE')
+        // (contract 1.27.15) No country explains the two.
+        await expect(p.was).toHaveValue('other')
       }
       await p.code.fill('964')
       await p.number.fill('7701112233')
@@ -218,3 +219,29 @@ for (const form of FORMS)
       await close()
     })
   }
+
+// The rest of the bug (manager decision 36): Germany and 964 are refused beside each other, then the
+// country alone is put back to Iran, and the 964 nobody chose with it must not be stored.
+for (const form of FORMS)
+  for (const field of form.fields)
+    test(`BA-140, script off: after "do not match", one part alone is not enough (${form.name}, ${field})`, async ({
+      browser,
+    }) => {
+      const mismatch = [{ field: `${field}_cc`, code: 'mismatch' }]
+      const iran = field === 'landline' ? '02100001234' : '09120001234'
+      const { p, send, close } = await open(browser, form, field, `+98${iran.slice(1)}`)
+      await p.country.selectOption('DE')
+      await p.code.fill('964')
+      await p.number.fill(iran)
+      expect(await send()).toEqual(mismatch)
+      await expect(p.was).toHaveValue('other')
+      for (const country of ['IR', 'KW', 'IR']) {
+        await p.country.selectOption(country)
+        expect(await send(), country).toEqual(mismatch)
+        await expect(p.country).toHaveValue(country)
+        await expect(p.code).toHaveValue('964')
+      }
+      await p.code.fill('98')
+      expect(await send()).toBe(`+98${iran.slice(1)}`)
+      await close()
+    })

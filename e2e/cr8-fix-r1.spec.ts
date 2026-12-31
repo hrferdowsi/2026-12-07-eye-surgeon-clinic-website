@@ -195,7 +195,7 @@ for (const view of VIEWS) {
     const line = (action: string) => table.getByRole('row').filter({ hasText: action })
     const find = async (number: string) => {
       await page.goto('/en/staff/admin/audit/')
-      await page.getByLabel('Record number').fill(number)
+      await page.getByLabel('Patient number').fill(number)
       await page.getByRole('button', { name: 'Show', exact: true }).click()
       await expect(line('Records merged').first()).toBeVisible()
     }

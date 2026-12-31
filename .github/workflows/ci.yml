@@ -114,6 +114,15 @@ jobs:
       # they need themselves, so out/ is not built here (the `test` job builds and checks it).
       # Three workers on the runner's four processors; Playwright's own choice is two.
       - run: npm run test:web -- --shard=${{ matrix.shard }} --workers=3
+      # A failed run keeps what Playwright wrote about each failed test (the page's state, and any
+      # screenshot), for 7 days. Only the tests' made-up data is in it, and no secret.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-web-results-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
+          path: web/test-results/playwright
+          retention-days: 7
+          if-no-files-found: ignore
 
   # The regression suite in e2e/ against the Cloudflare Worker, which Playwright starts itself with
   # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
@@ -142,7 +151,17 @@ jobs:
       - run: bash ../.github/scripts/install-browsers.sh chromium webkit
         working-directory: web
         timeout-minutes: 10
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}
+      # The configuration writes results into a temporary folder that goes with the run.
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }} --output=e2e-results
+      # A failed run keeps what Playwright wrote about each failed test (the page's state, and any
+      # screenshot), for 7 days. Only the tests' made-up data is in it, and no secret.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-results-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
+          path: e2e-results
+          retention-days: 7
+          if-no-files-found: ignore
 
   # Dependency audit and the performance budgets run apart from `test`, so no job nears its time
   # limit. Two jobs (cr-11-T30): `types` measures every page type against its budget and judges

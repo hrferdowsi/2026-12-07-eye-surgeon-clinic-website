@@ -129,14 +129,39 @@ describe('bug cr-11-sit7-functional-3-01: the page after a refusal', () => {
     })
     expect(phoneShown({ country: 'IR', cc: '+999', was: 'IR' }).country).toBe('other')
   })
-  it('two parts that disagree, an empty code and letters come back as sent', () => {
+  it('an empty code and letters come back as sent', () => {
     for (const sent of [
-      { country: 'IQ', cc: '992', was: 'IR' },
       { country: 'IR', cc: '', was: 'IR' },
       { country: 'IR', cc: 'abc', was: 'IR' },
-      { country: 'other', cc: '870', was: 'IR' },
     ])
       expect(phoneShown(sent)).toEqual(sent)
+  })
+  it('two parts that disagree, and "another country", come back as sent with `was` naming no country', () => {
+    for (const sent of [
+      { country: 'IQ', cc: '992', was: 'IR' },
+      { country: 'DE', cc: '964', was: 'IR' },
+      { country: 'DE', cc: '964', was: 'other' },
+      { country: 'other', cc: '870', was: 'IR' },
+    ])
+      expect(phoneShown(sent)).toEqual({ ...sent, was: 'other' })
+  })
+  it('no code that the person did not choose is stored after a refusal, whatever was sent', () => {
+    const all = ['IR', 'DE', 'IQ', 'US', 'other']
+    const codes = ['98', '49', '964', '1', '870']
+    const number = '2015550111'
+    for (const was of all)
+      for (const country of all)
+        for (const cc of codes) {
+          const page = phoneShown({ country, cc, was })
+          // The country alone is changed: its own code, or the form asks again.
+          for (const next of all) {
+            if (next === page.country || next === 'other') continue
+            const got = read({ ...page, country: next, number })
+            const at = JSON.stringify({ was, country, cc, next })
+            if (got.ok) expect(got.cc, at).toBe(callingCodeOf(next))
+            else expect(got.code, at).toBe('mismatch')
+          }
+        }
   })
   it('whatever one part is changed next, that part counts', () => {
     const all = ['IR', 'DE', 'IQ', 'US', 'KZ', 'CA']

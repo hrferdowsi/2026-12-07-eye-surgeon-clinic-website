@@ -205,6 +205,8 @@ test('BA-104, BA-74 (fa, 360 px): a patient with nothing medical asks from "my d
   await expect(goes).toContainText(`${faDigits('1')} نوبت پیش رو`)
   await expect(page.getByRole('main')).toContainText('درخواست از صفحهٔ بیمار')
   await expect(page.getByRole('region', { name: /قفل می‌شود/ })).toHaveCount(0)
+  // All of it goes: the sentence of a record whose medical part is locked is not on the page.
+  await expect(page.getByRole('main')).not.toContainText('بخش پزشکی آن پاک نمی‌شود')
   await expect(page.getByRole('main')).toContainText('این کار برگشت ندارد.')
   expect(await sideways(page)).toBe(0)
 
@@ -315,6 +317,9 @@ test('BA-104 (en, 1280 px): a record with a seen visit and a note, asked by phon
   const locked = page.getByRole('region', { name: 'Will be locked; only the admin can open it' })
   await expect(locked).toContainText('1 note')
   await expect(locked).toContainText('past visit')
+  await expect(page.getByRole('main')).toContainText(
+    'The medical part is not deleted: it is locked, and only the admin can open it.',
+  )
   expect(await sideways(page)).toBe(0)
   await confirm(page, 'By phone', made.number)
   await expect(page).toHaveURL(/\/en\/staff\/admin\/(#done)?$/)
@@ -371,7 +376,7 @@ test('BA-104 (en, 1280 px): a record with a seen visit and a note, asked by phon
 
   // The history, as the admin reads it: one line of the deletion, with no name.
   await page.goto('/en/staff/admin/audit/')
-  await page.getByLabel('Record number', { exact: true }).fill(made.number)
+  await page.getByLabel('Patient number', { exact: true }).fill(made.number)
   await page.getByRole('button', { name: 'Show', exact: true }).click()
   const history = page.getByRole('table', { name: /Who did what/ })
   const deletion = history.getByRole('row').filter({ hasText: 'Patient’s information erased' })

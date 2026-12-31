@@ -252,6 +252,12 @@
   white-space: normal;
   flex-wrap: wrap;
 }
+/* (bug cr-11-c15-tech-lead-1) The icon and the words keep together; the number stands at the other
+   edge, or whole on a line beneath. The words wrap before the icon loses them. */
+.hero__actions .btn--line > :nth-child(2) {
+  max-width: calc(100% - 1.3em - 8px);
+  margin-inline-end: auto;
+}
 .week li {
   min-width: 0;
 }

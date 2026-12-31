@@ -29,7 +29,9 @@ import { Icon } from '../../components/icons.js'
 import { Notice as MessageBox, type NoticeProps } from '../../components/notice.js'
 import { Code, Count, PatientNo, PortalFrame } from '../../components/portal-chrome.js'
 import { portalDict, type PortalSection } from '../../i18n/portal.js'
+import { foreignLandline } from '../../components/phone-field.js'
 import { telHref } from '../../format.js'
+import { dict } from '../../i18n/index.js'
 import { timeLabel } from '../../format-time.js'
 import type { StaffDict } from '../../i18n/staff.js'
 import { switchesDict } from '../../i18n/switches.js'
@@ -188,7 +190,16 @@ export function Notice({
   ...rest
 }: Omit<NoticeProps, 'lang' | 'focus'> & { focus?: boolean }): ReactElement {
   const s = useStaff()
-  return <MessageBox {...rest} lang={s.lang} focus={focus ? 'summary' : undefined} />
+  return (
+    <MessageBox
+      {...rest}
+      lang={s.lang}
+      focus={focus ? 'summary' : undefined}
+      // (bug cr-11-sit7-accessibility-2) without the script too; it comes before a summary there
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+      autoFocus={focus}
+    />
+  )
 }
 
 function Tabs({ chrome, tab }: { chrome: StaffChromeVM; tab: StaffTab }): ReactElement {
@@ -697,6 +708,11 @@ export function FieldErr({ f, field }: { f: StaffForm; field: FieldName }): Reac
   )
 }
 
+/** The field a refused form without a summary gives the focus to (DS-169), with the script and
+ *  without it (bug cr-11-sit7-accessibility-2). */
+export const focusField = (on: boolean) =>
+  on ? ({ 'data-focus': 'field', autoFocus: true } as const) : {}
+
 export function invalid(f: StaffForm, field: FieldName) {
   const e = errorFor(f, field) !== undefined
   return {
@@ -707,15 +723,20 @@ export function invalid(f: StaffForm, field: FieldName) {
 
 /** State 06's summary on a staff form: each problem a link to its field. */
 export function Summary({ f }: { f: StaffForm }): ReactElement | null {
-  const { t, n } = useStaff()
+  const { t, n, lang } = useStaff()
   if (f.errors.length === 0) return null
+  const whole = dict(lang).forms.phone.errors.tel?.invalid
   return (
-    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary">
+    // (bug cr-11-sit7-accessibility-2) without the script too
+    // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the summary
+    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary" autoFocus>
       <h2>{t.bookingForm.summary(n(f.errors.length))}</h2>
       <ul>
         {f.errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${fid(f, e.field)}`}>{message(f, e, t)}</a>
+            <a href={`#${fid(f, e.field)}`}>
+              {foreignLandline(f.values, e) ? whole : message(f, e, t)}
+            </a>
           </li>
         ))}
       </ul>

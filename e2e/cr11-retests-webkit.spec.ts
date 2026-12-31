@@ -92,8 +92,11 @@ test.describe(() => {
     const day = page.locator('.daypick details').first()
     if ((await day.count()) > 0 && (await day.getAttribute('open')) === null)
       await day.locator('summary').click()
-    const first = page.locator('label.slot:visible').first()
-    await first.click()
+    // With the script one week is shown, and other tests may have taken all of it: page on.
+    const free = page.locator('label.slot:visible')
+    await expect(free.or(page.locator('[data-pager="next"]:visible')).first()).toBeVisible()
+    while ((await free.count()) === 0) await page.locator('[data-pager="next"]:visible').click()
+    await free.first().click()
     await expect(chosenTimes(page)).toHaveCount(1)
   }
 

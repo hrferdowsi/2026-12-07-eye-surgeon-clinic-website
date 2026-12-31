@@ -122,10 +122,10 @@ for (const view of VIEWS) {
     // Past visits: one attended, one not. Times differ so the unique slot index holds; `+ id`
     // keeps them apart from another test's visit moved from the same time.
     sql(
-      `UPDATE booking SET starts_at = starts_at - 8640000 + id, ends_at = ends_at - 8640000 + id, visit_state = 'seen' WHERE id = ${String(seen.id)}`,
+      `UPDATE booking SET starts_at = unixepoch('2026-09-03 09:00:00') + id, ends_at = unixepoch('2026-09-03 09:15:00') + id, visit_state = 'seen' WHERE id = ${String(seen.id)}`,
     )
     sql(
-      `UPDATE booking SET starts_at = starts_at - 9504000 + id, ends_at = ends_at - 9504000 + id WHERE id = ${String(missed.id)}`,
+      `UPDATE booking SET starts_at = unixepoch('2026-08-24 09:00:00') + id, ends_at = unixepoch('2026-08-24 09:15:00') + id WHERE id = ${String(missed.id)}`,
     )
     await page.setViewportSize(view.viewport)
     await uiSignIn(page, p.number, p.password, '/en')

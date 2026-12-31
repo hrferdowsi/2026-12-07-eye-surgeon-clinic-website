@@ -63,6 +63,9 @@ export interface FormsDict {
     earlier: string
     later: string
     freeCount: (n: string) => string
+    /** (bug cr-11-sit8-functional-3-07; MK-35) The count on staff pages and in the portal, in a language
+     *  whose word for a free time is not used there. */
+    openCount?: (n: string) => string
     noneFree: string
     closed: string
     closedLine: string

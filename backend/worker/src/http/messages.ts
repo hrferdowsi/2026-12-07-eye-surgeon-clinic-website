@@ -561,7 +561,8 @@ async function change(
     return (await anyDeleted(ctx.db, [patient])) ? notFoundIn(ctx, lang) : forbiddenIn(ctx, lang)
   }
   await noticeFor(ctx, 'saved').run()
-  return seeOther(back)
+  // (bug cr-11-sit8-accessibility-1) The edit form posts natively: #done takes the focus.
+  return seeOther(op === 'edit' ? `${back}#done` : back)
 }
 
 /** The record's messages section (R76): the threads on it the session may read. */
@@ -807,7 +808,8 @@ function registerPortalReply(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, body }) => {
       const session = sessionOf(ctx)
       const base = await portalBase(ctx, session, lang)
-      if (base.open === null) return seeOther(portalPaths.portal.home(lang))
+      // (Q11 d, bug cr-11-sit7-pen-02) The open record is gone: nothing was sent.
+      if (base.open === null) return notFoundIn(ctx, lang)
       const text = cleanText(one(body, 'text'), true)
       const open = base.open.id
       // Another record was opened meanwhile (a second tab): nothing is written, the text stays.

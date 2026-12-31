@@ -11,7 +11,7 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { daysDict } from '../../i18n/days.js'
-import { FieldErr, fid, invalid, val, type StaffForm } from './parts.js'
+import { FieldErr, fid, focusField, invalid, val, type StaffForm } from './parts.js'
 import { useStaff } from './view.js'
 
 const DAY_MS = 86_400_000
@@ -30,8 +30,7 @@ export const firstWrong = (
   order: readonly FieldName[],
 ): FieldName | null => order.find((f) => errors.some((e) => e.field === f)) ?? null
 
-const focusOn = (first: FieldName | null, field: FieldName) =>
-  first === field ? 'field' : undefined
+const focusOn = (first: FieldName | null, field: FieldName) => focusField(first === field)
 
 /** A day to choose, from `today` (the server's: no reader of the clock here) to `count` days from the
  *  form's own day `base`, and never past what staff may reach. Without `today` (optional until
@@ -61,7 +60,7 @@ export function DayField({
     className: 'input',
     id: fid(f, field),
     name: field,
-    'data-focus': focusOn(first, field),
+    ...focusOn(first, field),
     ...invalid(f, field),
   }
   const start = today ?? base
@@ -123,7 +122,7 @@ export function TimeField({
         id={fid(f, field)}
         name={field}
         defaultValue={value}
-        data-focus={focusOn(first, field)}
+        {...focusOn(first, field)}
         {...invalid(f, field)}
       >
         <option value="">{daysDict(s.lang).choose}</option>
@@ -153,7 +152,7 @@ export function DayNote({ f, first }: { f: StaffForm; first: FieldName | null })
         maxLength={120}
         autoComplete="off"
         defaultValue={val(f, 'note')}
-        data-focus={focusOn(first, 'note')}
+        {...focusOn(first, 'note')}
         {...invalid(f, 'note')}
       />
       <FieldErr f={f} field="note" />
@@ -201,7 +200,7 @@ export function Cards({
               defaultChecked={chosen.includes(o.value)}
               aria-invalid={wrong['aria-invalid']}
               aria-describedby={wrong['aria-describedby']}
-              data-focus={i === 0 ? focusOn(first, field) : undefined}
+              {...focusField(i === 0 && first === field)}
             />
             <bdi>{o.label}</bdi>
           </label>

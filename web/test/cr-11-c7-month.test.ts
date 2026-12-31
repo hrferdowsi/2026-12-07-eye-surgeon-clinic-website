@@ -137,7 +137,7 @@ describe('cr-11-T130, BA-150: the days and times', () => {
     expect(off.join()).toContain('نوبت خالی ندارد')
     expect(off.join()).toContain('بسته')
     const en = page('en', 'booking-month')
-    const free = [...en.matchAll(/<small>(\d+) free<\/small>/g)].map((m) => Number(m[1]))
+    const free = [...en.matchAll(/<small>(\d+) open<\/small>/g)].map((m) => Number(m[1]))
     expect(free.length).toBeGreaterThan(8)
     expect(Math.max(...free)).toBeLessThanOrEqual(14)
     expect([...en.matchAll(/<input [^>]*type="radio"[^>]* name="slot"/g)]).toHaveLength(

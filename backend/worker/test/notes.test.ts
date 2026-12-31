@@ -220,7 +220,7 @@ describe('cr-8-T26: edits, versions and withdrawal (R75, BA-68)', () => {
     expect((await one.post(note('edit'), { text: '' })).statusCode).toBe(422)
     const edited = await one.post(note('edit'), { text: 'Sample second text' })
     expect(edited.statusCode).toBe(303)
-    expect(edited.headers.location).toBe(care)
+    expect(edited.headers.location).toBe(`${care}#done`)
     await two.get(care)
     expect(entriesOf(vm(two.calls, 'staffPortal.record'))[0]).toMatchObject({
       text: 'Sample second text',
