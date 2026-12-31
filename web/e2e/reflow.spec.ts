@@ -6,6 +6,7 @@
 import type { Lang } from '@clinic/shared'
 import { expect, test, type Page } from '@playwright/test'
 import { baseUrl } from './support/env.js'
+import { linesOf } from './support/lines.js'
 import { reachingPast } from './support/page-check.js'
 
 const LANGS = ['fa', 'en', 'ar', 'tg'] as const
@@ -28,8 +29,7 @@ for (const lang of LANGS) {
     expect(await reachingPast(page)).toEqual([])
     const tel = page.locator('.aside ul.facts a[href^="tel:"]')
     await expect(tel).toHaveCount(1)
-    const lines = await tel.evaluate((a) => a.getClientRects().length)
-    expect(lines).toBe(1)
+    expect(await linesOf(tel)).toEqual([1])
   })
 
   test(`DS-26: at 360 px with text at 200% the booking page with a time chosen has no sideways scroll (${lang})`, async ({
@@ -100,8 +100,9 @@ for (const lang of LANGS) {
       .evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))
     expect(widths).toHaveLength(2)
     for (const w of widths) expect(w).toBeLessThanOrEqual(288.5)
-    const tel = page.locator('.hero__actions a[href^="tel:"]')
-    expect(await tel.evaluate((a) => a.getClientRects().length)).toBe(1)
+    // The number on the button, in the office strip and in the footer (bug cr-11-sit7-mobile-2-1)
+    for (const place of ['.hero__actions', '.office-strip', '.foot'])
+      expect(await linesOf(page.locator(`${place} a[href^="tel:"] bdi`)), place).toEqual([1])
   })
 
   test(`DS-44: at 320 px with text at 200% the office page has no sideways scroll and the number is whole (${lang})`, async ({
@@ -109,10 +110,18 @@ for (const lang of LANGS) {
   }) => {
     await at320(page, at('/office/'), true)
     expect(await reachingPast(page)).toEqual([])
-    const tels = page.locator('main .facts a[href^="tel:"]')
-    expect(await tels.count()).toBeGreaterThan(0)
-    for (const n of await tels.evaluateAll((as) => as.map((a) => a.getClientRects().length)))
-      expect(n).toBe(1)
+    // beside the map and under the services
+    expect(await linesOf(page.locator('main .facts a[href^="tel:"] bdi'))).toEqual([1, 1])
+  })
+
+  test(`cr-11-sit7-mobile-2-1: at 320 px with text at 200% the number in a reading page's visit panel is whole (${lang})`, async ({
+    page,
+  }) => {
+    await at320(page, at('/eyelids/'), true)
+    expect(await reachingPast(page)).toEqual([])
+    const lines = await linesOf(page.locator('.visit__office a[href^="tel:"] bdi'))
+    expect(lines.length).toBeGreaterThan(0)
+    for (const n of lines) expect(n).toBe(1)
   })
 
   test(`DS-44: at 320 px with text at 200% the abroad page's choices fit and drop their drawing (${lang})`, async ({

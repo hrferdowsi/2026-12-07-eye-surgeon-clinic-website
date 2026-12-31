@@ -33,9 +33,10 @@ const HERO_OFFICE: Record<Lang, 'city' | 'hours'> = {
   tg: 'hours',
 }
 
-/** (DS-17, S28, S29) The Arabic and Tajik role line ends with the city and country, in the
- *  page's list separator ("…, Теҳрон, Эрон"; the Arabic comma on Arabic pages). */
-const ROLE_CITY: Record<Lang, boolean> = { fa: false, en: false, ar: true, tg: true }
+/** (DS-17, S28, S29; M1, bug cr-11-sit2-regression-1) The English, Arabic and Tajik role line ends
+ *  with the city and country, in the page's list separator ("…, Теҳрон, Эрон"; the Arabic comma on
+ *  Arabic pages). */
+const ROLE_CITY: Record<Lang, boolean> = { fa: false, en: true, ar: true, tg: true }
 
 function Hero({ ctx }: { ctx: PageContext }): ReactElement {
   const { config, lang } = ctx
