@@ -92,9 +92,14 @@ for (const role of ['admin', 'assistant', 'doctor'] as const) {
       await expect(cards(page).first()).toBeVisible()
       for (const name of ALL_STAFF_CARDS)
         await expect(card(page, name), name).toHaveCount(HOMES[role].includes(name) ? 1 : 0)
-      await expect(cards(page)).toHaveCount(HOMES[role].length)
+      // (DS-113, BA-146) "Visits must change" is a card only while there are such visits, and other
+      // tests leave some; cr11-must-change.spec.ts looks at it. A doctor never has it.
+      const own = cards(page).filter({
+        hasNot: page.locator('b').filter({ hasText: /^\s*\d+ visits? must change\s*$/ }),
+      })
+      await expect(role === 'doctor' ? cards(page) : own).toHaveCount(HOMES[role].length)
       expect(await sideways(page)).toBe(0)
-      const hrefs = await cards(page).evaluateAll((all) => all.map((a) => a.getAttribute('href')))
+      const hrefs = await own.evaluateAll((all) => all.map((a) => a.getAttribute('href')))
       for (const href of hrefs) {
         const answer = await page.goto(must(href, 'the address of a card'))
         expect(answer?.status(), `${String(href)} from the ${role}'s home`).toBe(200)
