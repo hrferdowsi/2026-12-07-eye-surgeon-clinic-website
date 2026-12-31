@@ -46,7 +46,8 @@ async function still(page: Page): Promise<void> {
   }
 }
 
-/** The focused control: its name, whether it was met before, and whether any of it can be seen. */
+/** The focused control: its name, whether it was met before, whether any of it can be seen, and whether a
+ *  bar lies over it. */
 const look = (page: Page) =>
   page.evaluate((bars) => {
     const el = document.activeElement
@@ -54,16 +55,18 @@ const look = (page: Page) =>
     const met = el.dataset.met !== undefined
     el.dataset.met = ''
     const name = (el.getAttribute('aria-label') ?? el.textContent).trim() || el.outerHTML
-    if (el.closest(bars)) return { met, name, seen: true }
+    if (el.closest(bars)) return { met, name, seen: true, bar: false }
     let seen = false
+    let bar = false
     for (const box of el.getClientRects())
       for (let x = box.left + 2; x < box.right - 1; x += 8)
         for (let y = box.top + 2; y < box.bottom - 1; y += 3) {
           const top = document.elementFromPoint(x, y)
           if (top && (el.contains(top) || top.contains(el) || top.closest('label')?.contains(el)))
             seen = true
+          if (top?.closest(bars)) bar = true
         }
-    return { met, name: name.replace(/\s+/g, ' ').slice(0, 60), seen }
+    return { met, name: name.replace(/\s+/g, ' ').slice(0, 60), seen, bar }
   }, BARS)
 
 /** Presses `key` until the page is left or a control comes round again; gives back what was not seen. */
@@ -85,7 +88,7 @@ export async function walk(
     await still(page)
     const at = await look(page)
     if (!at || at.met) break
-    if (!at.seen) unseen.push(`${key}: ${at.name}`)
+    if (!at.seen) unseen.push(`${key}: ${at.name}, ${at.bar ? 'behind the bar' : 'off the screen'}`)
   }
   return { steps, unseen }
 }

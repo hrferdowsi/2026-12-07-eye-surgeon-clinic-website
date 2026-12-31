@@ -903,9 +903,10 @@ ul.facts > li > span:has(> a > bdi[dir='ltr']) {
    only while the screen is 30 times the page's text size high; on a shorter one the offset is far below
    zero and the bar lies in the page. Measured here and not in a media query, whose rem is the browser's
    setting and not the page's own text size. While the bar is pinned the page keeps its height and a
-   little more free for the focus. */
+   little more free for the focus: in em, for WebKit reads a rem on the root as 16 px whatever its text
+   size. */
 html:has(.bar) {
-  scroll-padding-block-end: clamp(16px, (100vh - 30rem + 1px) * 999, max(104px, 7.5rem));
+  scroll-padding-block-end: clamp(16px, (100vh - 30em + 1px) * 999, max(104px, 7.5em));
 }
 .bar {
   order: 99;
@@ -1564,7 +1565,7 @@ html:is([lang='en'], [lang='tg']) .life > .life__lead {
    under the times. Its height is the same 480 px at the default text size and grows faster with larger
    text: the bar's words wrap, and at 130% it takes 181 px, more than a quarter of a 640 px screen. */
 html:has([data-pin]:not([hidden])) {
-  scroll-padding-block-end: clamp(16px, (100vh - 52rem + 353px) * 999, max(136px, 9.5rem));
+  scroll-padding-block-end: clamp(16px, (100vh - 52em + 353px) * 999, max(136px, 9.5em));
 }
 [data-pin] > .sticky-next {
   position: sticky;

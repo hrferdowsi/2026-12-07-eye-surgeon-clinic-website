@@ -167,7 +167,7 @@
 /* (DS-200) A tick or a button that takes the focus is never under the save bar, which stays at the edge
    only while the screen is 30 times the page's text size high (public.css, .bar). */
 html:has(.svc__save) {
-  scroll-padding-block-end: clamp(16px, (100vh - 30rem + 1px) * 999, max(136px, 9.5rem));
+  scroll-padding-block-end: clamp(16px, (100vh - 30em + 1px) * 999, max(136px, 9.5em));
 }
 .svc__save {
   position: sticky;
