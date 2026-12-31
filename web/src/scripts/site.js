@@ -2,7 +2,26 @@
 ;(() => {
   // Booking: say the chosen time in the summary bar.
   const out = document.querySelector('[data-chosen]')
-  if (out instanceof HTMLElement)
+  if (out instanceof HTMLElement) {
+    // (bug cr-11-sit6-functional-3-02; R25 (f), BA-164, DS-107) A page the browser kept whole
+    // (back-forward cache) is after Back as it first opens: no time chosen, and "change the time"
+    // leads to the times. One that was sent is asked for anew: its one-time value is spent.
+    const first = out.textContent
+    if (
+      performance.getEntriesByType('navigation')[0]?.type === 'back_forward' &&
+      document.activeElement === document.body
+    )
+      out.dataset.back = ''
+    addEventListener('pageshow', (e) => {
+      const form = document.querySelector('form[data-form-region=booking]')
+      if (!e.persisted || !form) return
+      if (form.dataset.busy) return void location.reload()
+      const c = form.querySelector('[name=slot]:checked')
+      if (!c) return
+      c.checked = false
+      out.textContent = first
+      form.querySelector('[data-change]')?.click()
+    })
     document.addEventListener('change', (e) => {
       const t = e.target
       if (!(t instanceof HTMLInputElement) || t.name !== 'slot' || !t.checked) return
@@ -11,6 +30,7 @@
       b.textContent = t.dataset.say ?? ''
       out.replaceChildren(out.dataset.chosen ?? '', b)
     })
+  }
   // (cr-4-4, DS-35; cr-10-1, DS-94) The header's two panels, the languages and the menu. Without
   // this script they open, and a tap outside closes them (their buttons' own pseudo-element). With
   // it: Escape closes the open one and puts focus on its button; one closes when focus leaves it,

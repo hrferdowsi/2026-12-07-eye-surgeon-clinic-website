@@ -34,7 +34,7 @@
   const notice = (region, name) => {
     const el = note(name, region)
     if (!el) return
-    const at = region.tagName === 'FORM' ? region : $('form', region) || region
+    const at = region.matches('form') ? region : $('form', region) || region
     at.insertBefore(el, $(':scope > :not(input[type=hidden])', at))
     focus(el)
   }
@@ -54,7 +54,7 @@
   // A part of a fetched page, ready to stand in this one: without its scripts and styles.
   const part = (sel, doc) => {
     const el = $(sel, doc)
-    if (!el) return null
+    if (!el) return
     drop('script, style', el)
     return document.importNode(el, true)
   }
@@ -160,11 +160,10 @@
       $$('input, textarea', details).some(
         (i) => i.value !== i.defaultValue || i.checked !== i.defaultChecked,
       ) || $('.optgroup[open]:not([data-kept])', details)
-    const refused = $('.errsum, [data-focus]', form)
-    // (bug cr-11-sit6-functional-3-02; BA-164, DS-107) After Back it was the browser that typed: the
-    // page is as it first opens, with no time chosen.
-    const back = performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
-    if (refused || !(c || (typed && !back) || form.contains(document.activeElement))) {
+    // (bug cr-11-sit6-functional-3-02; BA-164, DS-107) So does one after Back, which site.js marks:
+    // it was the browser that typed.
+    const refused = $('.errsum, [data-focus], [data-back]', form)
+    if (refused || !(c || typed || form.contains(document.activeElement))) {
       showWeek(c?.closest('[data-week]') || weeks[0])
       showStep(c && refused ? 2 : 1)
       say()
@@ -201,20 +200,8 @@
     form.addEventListener('change', (e) => {
       if (e.target.name === 'slot') say()
     })
-    // The same for a page kept whole (back-forward cache). One that was sent is asked for anew: its
-    // times and its one-time value are spent.
-    const bar = $('[data-chosen]', form)
-    const prompt = bar?.textContent
-    addEventListener('pageshow', (e) => {
-      if (!e.persisted || !form.isConnected) return
-      if (form.dataset.busy) return void location.reload()
-      if (!chosen()) return
-      chosen().checked = false
-      if (bar) bar.textContent = prompt
-      showStep(1)
-    })
-    const next = $('[data-choose]')
-    if (next && !next.dataset.bound) {
+    const next = $('[data-choose]:not([data-bound])')
+    if (next) {
       next.dataset.bound = '1'
       next.addEventListener('click', (e) => {
         const f = $('form[data-form-region=booking]')
@@ -297,7 +284,7 @@
       $$(`input[name=reason][value="${area}"]`, region).forEach((r) => {
         if (!$('input[name=reason]:checked', r.form)) r.checked = true
       })
-    const forms = region.tagName === 'FORM' ? [region] : $$('form', region)
+    const forms = region.matches('form') ? [region] : $$('form', region)
     forms.forEach((f) => {
       if (f.dataset.bound) return
       f.dataset.bound = '1'
@@ -378,7 +365,7 @@
       $$('summary, button[type=submit], a[href]', li).filter((el) => el.checkVisibility?.() ?? true)
     const swap = (doc, url, row, sender) => {
       const fresh = part('[data-staff-main]', doc)
-      if (!fresh) return false
+      if (!fresh) return
       const at = $$(ROW, main).indexOf(row)
       const id = row?.dataset.row
       const which = row?.matches('li.entry') ? reach(row).indexOf(sender) : -1
@@ -469,16 +456,14 @@
         // reach it); one without opens on the safe answer (bug cr-8-sit1-accessibility-1).
         const first = $('input:not([type=hidden])', dialog)
         const choice = first?.type === 'radio' && $('input[type=radio]:checked', dialog)
-        const target = choice || first || $('[data-dialog-close]', dialog)
-        target?.focus()
+        ;(choice || first || $('[data-dialog-close]', dialog))?.focus()
       } catch {
         location.assign(a.href)
       }
     }
 
     document.addEventListener('click', (e) => {
-      const close = e.target.closest('dialog [data-dialog-close]')
-      if (close) {
+      if (e.target.closest('dialog [data-dialog-close]')) {
         e.preventDefault()
         return void dialog.close()
       }
@@ -497,7 +482,10 @@
     })
     // Back from the next page (back-forward cache): the question is closed, not still sending.
     addEventListener('pageshow', (e) => {
-      if (e.persisted) dialog.close()
+      if (!e.persisted) return
+      dialog.close()
+      // (bug cr-11-sit6-functional-3-02; BA-164) And no time is chosen.
+      $$('[name=slot]').forEach((el) => (el.checked = false))
     })
     $$('form', main).forEach(toggles)
     // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:

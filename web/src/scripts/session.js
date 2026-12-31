@@ -82,15 +82,6 @@
     target.setAttribute('tabindex', '-1')
   target.focus()
 })()
-// (bug cr-11-sit6-functional-3-02; R25 (f), BA-164) A page kept whole by the browser holds no chosen
-// time after Back: the buttons, and the selects for several people.
-addEventListener('pageshow', (e) => {
-  if (e.persisted)
-    document.querySelectorAll('[name=slot]').forEach((el) => {
-      el.checked = false
-      el.selectedIndex = 0
-    })
-})
 ;(() => {
   const tpl = document.querySelector('template[data-idle]')
   if (!tpl) return
