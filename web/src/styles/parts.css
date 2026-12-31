@@ -771,8 +771,10 @@ select.input {
   outline: none;
 }
 /* DS-44: the decorative drawing gives way under enlarged text (16rem is wider than the screen
-   only then), so no word of a reason is split. */
+   only then), so no word of a reason is split. Hidden, for a drawing with no width is painted at its
+   full size outside its box (bug cr-11-sit7-mobile-2-2). */
 .choice .sketch {
+  overflow: hidden;
   width: clamp(0px, 100vw - 16rem, 60px);
   margin-inline-start: auto;
   flex: none;

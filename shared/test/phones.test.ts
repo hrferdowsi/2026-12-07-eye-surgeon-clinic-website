@@ -118,6 +118,21 @@ describe('which code counts (Q2 a to e)', () => {
     )
   })
 
+  // Bug cr-11-sit7-functional-3-01: a stored code without a country, and a page that came back with
+  // two parts that disagree, are served with `other`. One part put right alone never wins by itself.
+  it('BA-140: served with another country, the country and the code must agree', () => {
+    const was = 'other'
+    const n = '0912 000 0011'
+    expect(e164(read({ country: 'IR', cc: '870', number: n, was }))).toBe('cc:mismatch')
+    expect(e164(read({ country: 'IR', cc: '964', number: n, was }))).toBe('cc:mismatch')
+    expect(e164(read({ country: 'DE', cc: '98', number: n, was }))).toBe('cc:mismatch')
+    expect(e164(read({ country: 'IR', cc: '98', number: n, was }))).toBe('+989120000011')
+    expect(e164(read({ country: 'other', cc: '870', number: '772 123456', was }))).toBe(
+      '+870772123456',
+    )
+    expect(e164(read({ number: '772 123456', was }))).toBe('cc:required')
+  })
+
   it('BA-140: 999 and an empty code are refused on the code', () => {
     expect(e164(read({ country: 'IR', cc: '999', number: '5000 1234', was: 'IR' }))).toBe(
       'cc:invalid',

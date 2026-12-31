@@ -255,7 +255,6 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       if (login === null) throw new Error('password: the session names no login')
       // The shared form reads the fields; the rule on `new`, and `again` beside it, are Q7's.
       const form = passwordForm(body, {
-        role: 'patient',
         mustChange: session.mustChange,
         avoid: [],
       })
@@ -350,7 +349,8 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       ])
       // The notice needs the session, which the removal ended.
       if (saved?.meta.changes !== 1) return errorPage(ctx.renderer, lang, 404)
-      return seeOther(homeOf(login.role, lang))
+      // The home shows the notice; the address puts focus on it.
+      return seeOther(`${homeOf(login.role, lang)}#done`)
     },
     'own.password',
   )

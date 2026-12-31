@@ -1,6 +1,10 @@
 // (cr-8) The clinic portal: the view models and codes of contracts/shared-types.ts, block
 // "(cr-8) The clinic portal" (openapi.yaml rules P1 to P17), copied unchanged by cr-8-T1.
 // Owner: tech lead. Re-exported from the main entry and from `@clinic/shared/core`.
+// (cr-11-T63, closed 2026-12-31) A field marked "see the head": it stays optional. The server
+// leaves it out, and so do the frozen Node server and the gallery's fixtures, where its state does
+// not apply; the page is then drawn without that part. What protects a write (`shown` of the erase
+// page, `was` of a move) is required by the server, whatever the type says.
 import type {
   AgreementVM,
   AnyCr11Notice,
@@ -239,7 +243,7 @@ export interface PersonRef {
   number: PatientNumber
   first: string
   last: string
-  /** (cr-11, optional until cr-11-T63) The English spelling, '' when not given. */
+  /** (cr-11, see the head) The English spelling, '' when not given. */
   firstEn?: string
   lastEn?: string
 }
@@ -294,7 +298,7 @@ export interface SignInVM {
   testNotice: boolean
   problem: AccountProblem | null
   user: string
-  /** (cr-11, optional until cr-11-T63) Q6 and Q20. */
+  /** (cr-11, see the head) Q6 and Q20. */
   remembered?: PatientNumber | null
   switches?: SwitchesVM
 }
@@ -302,7 +306,7 @@ export interface SignUpVM {
   lang: CoreLang
   testNotice: boolean
   form: FormState<'failed' | 'token_reused'>
-  /** (cr-11, optional until cr-11-T63) Q19 and Q20. */
+  /** (cr-11, see the head) Q19 and Q20. */
   phoneCountry?: PhoneOpensVM
   switches?: SwitchesVM
 }
@@ -328,7 +332,7 @@ export interface PasswordVM {
   first: boolean
   staff: boolean
   form: FormState<'locked'>
-  /** (cr-11, optional until cr-11-T63) Q8. */
+  /** (cr-11, see the head) Q8. */
   askAgreement?: boolean
 }
 
@@ -355,7 +359,7 @@ export interface PortalVisitRowVM {
   status: VisitStatus
   /** False within 2 hours of the start (R72). */
   cancellable: boolean
-  /** (cr-11, optional until cr-11-T63) Q22. */
+  /** (cr-11, see the head) Q22. */
   mustChange?: boolean
 }
 export interface PortalHomeVM extends PortalBaseVM {
@@ -376,12 +380,12 @@ export interface PortalHomeVM extends PortalBaseVM {
   satisfaction: { bookingId: number; startsAt: Instant; doctor: StaffRef } | null
   /** (1.15.0, DS-82, bug cr-8-sit7-functional-5) The newest note shared with this person (R78). */
   latestShared?: { heading: string; author: StaffRef; sharedAt: Instant } | null
-  /** (cr-11, optional until cr-11-T63) Q9 and Q20. */
+  /** (cr-11, see the head) Q9 and Q20. */
   cards?: HomeCardVM[]
   switches?: SwitchesVM
 }
 export interface PortalVisitsVM extends PortalBaseVM {
-  /** (1.27.10, optional until cr-11-T63) Q20: while booking is off the page gives the number. */
+  /** (1.27.10, see the head) Q20: while booking is off the page gives the number. */
   switches?: SwitchesVM
   upcoming: PortalVisitRowVM[]
   past: PortalVisitRowVM[]
@@ -444,7 +448,7 @@ export interface RecordDetailsVM {
   lang: '' | AllLang
   source: HeardFrom | null
   refName: string
-  /** (cr-11, optional until cr-11-T63) `emName` is retired by `emFirst` and `emLast`. */
+  /** (cr-11, see the head) `emName` is retired by `emFirst` and `emLast`. */
   firstEn?: string
   lastEn?: string
   nameCheck?: boolean
@@ -466,9 +470,9 @@ export interface PortalDetailsVM extends PortalBaseVM {
   waiting: { at: Instant; rows: ChangeRowVM[] } | null
   /** The last declined one, with the office's reason, until a new one is sent. */
   declined: { at: Instant; reply: string } | null
-  /** (cr-11, optional until cr-11-T63) R103. */
+  /** (cr-11, see the head) R103. */
   eraseWaiting?: boolean
-  /** (1.27.8, optional until cr-11-T63) R103: the last declined erase request, with the office's reason,
+  /** (1.27.8, see the head) R103: the last declined erase request, with the office's reason,
    *  until a new one is sent. */
   eraseDeclined?: { at: Instant; reply: string } | null
   /** (1.27.10) 409 of the erase request: another record was opened meanwhile, nothing was sent. */
@@ -502,7 +506,7 @@ export interface PortalBookVM extends PortalBaseVM {
   pairs: { slots: SlotValue[]; startsAt: Instant }[]
   /** `phone_limit`: whose limit was reached. */
   limited: PersonRef | null
-  /** (cr-11, optional until cr-11-T63) `hasBooked`: a linked record has an upcoming booked visit (Q20). */
+  /** (cr-11, see the head) `hasBooked`: a linked record has an upcoming booked visit (Q20). */
   whom?: Whom
   switches?: SwitchesVM
   hasBooked?: boolean
@@ -514,7 +518,7 @@ export interface PortalBookDoneVM extends PortalBaseVM {
     endsAt: Instant
     doctor: StaffRef
     reference: Reference
-    /** (1.27.10, optional until cr-11-T63) As TicketVM: the office closed the day meanwhile (Q22). */
+    /** (1.27.10, see the head) As TicketVM: the office closed the day meanwhile (Q22). */
     mustChange?: boolean
   }[]
 }
@@ -536,7 +540,7 @@ export interface PatientRowVM extends PersonRef, PatientMarksVM {
   tel: Phone | null
   /** What matched (similar page, link page): R61. */
   matched: ('tel' | 'landline' | 'email' | 'nid' | 'passport' | 'name' | 'number_hint')[]
-  /** (cr-11, optional until cr-11-T63) `email`: StaffSimilarVM and StaffLinkVM only (R105). `telEnd`: with `tel: null` on the
+  /** (cr-11, see the head) `email`: StaffSimilarVM and StaffLinkVM only (R105). `telEnd`: with `tel: null` on the
    *  rows of a plain search (Q17). */
   email?: string
   telEnd?: string
@@ -560,7 +564,7 @@ export interface BookingRowPortalFields {
     by?: AuthorVM
   } | null
   bookedBy: 'guest' | 'portal' | 'staff'
-  /** (cr-11, optional until cr-11-T63) R100, and Q23 (`match`: null when linked, not booked, or for a doctor). */
+  /** (cr-11, see the head) R100, and Q23 (`match`: null when linked, not booked, or for a doctor). */
   nextStep?: VisitActionsVM['nextStep']
   marks?: VisitActionsVM['marks']
   match?: MatchVM | null
@@ -568,14 +572,14 @@ export interface BookingRowPortalFields {
 export interface StaffLinkVM {
   chrome: PortalChromeVM
   booking: BookingRowVM & BookingRowPortalFields
-  /** (cr-11, Q23) `same` and `kind` are optional until cr-11-T63. */
+  /** (cr-11, Q23) `same` and `kind` are optional, see the head. */
   likely: (PatientRowVM & { same?: MatchRowVM['same']; kind?: 'likely' | 'possible' })[]
   results: PatientRowVM[] | null
   /** (1.14.0, bug cr-8-sit5-functional-1, R70) True when the booking is on today's Tehran date:
    *  linking also checks in. False before (or after) its day: linking only links, the visit stays
    *  booked. Absent is read as true. */
   arrives?: boolean
-  /** (cr-11, optional until cr-11-T63) Q23: the record linked now; not in `likely` or `results`. */
+  /** (cr-11, see the head) Q23: the record linked now; not in `likely` or `results`. */
   current?: (PatientRowVM & { /** (1.27.10) As in `likely`. */ same?: MatchRowVM['same'] }) | null
   /** (1.27.8) `seen`: the visit is over, its link no longer changes (Q23). */
   form: FormState<'already_linked' | 'not_booked' | 'search_limited' | 'seen'>
@@ -586,7 +590,7 @@ export interface StaffNewPatientVM {
   booking: (BookingRowVM & BookingRowPortalFields) | null
   insurers: { basic: string[]; supplementary: string[] }
   provinces: string[]
-  /** (cr-11, optional until cr-11-T63) BA-144. */
+  /** (cr-11, see the head) BA-144. */
   fromBooking?: { age: number | null; numberHint: PatientNumber | null } | null
   form: FormState<'token_reused'>
 }
@@ -595,7 +599,7 @@ export interface StaffSimilarVM {
   similar: PatientRowVM[]
   form: FormState<never>
   bookingId: number | null
-  /** (1.27.8, optional until cr-11-T63) As StaffLinkVM: linking also checks in. */
+  /** (1.27.8, see the head) As StaffLinkVM: linking also checks in. */
   arrives?: boolean
 }
 
@@ -676,7 +680,7 @@ export type RecordSection =
       details: RecordDetailsVM
       /** (1.16.0, change request admin-delete-tombstone) the admin's 409 `already` or `not_empty`. */
       form: FormState<'already' | 'not_empty' | EmailProblem>
-      /** (cr-11, optional until cr-11-T63) Q13. */
+      /** (cr-11, see the head) Q13. */
       emails?: RecordEmailsVM
       canEdit: boolean
       insurers: { basic: string[]; supplementary: string[] }
@@ -735,7 +739,7 @@ export interface StaffMessagesVM {
   chrome: PortalChromeVM
   patientReplies: (PatientMessageVM & { patient: PersonRef })[]
   threads: StaffMessageVM[]
-  /** (cr-11, optional until cr-11-T63) It retires the two lists above. */
+  /** (cr-11, see the head) It retires the two lists above. */
   conversations?: ConversationListVM
   staff: StaffRef[]
   form: FormState<never>
@@ -743,7 +747,7 @@ export interface StaffMessagesVM {
 export interface StaffThreadVM {
   chrome: PortalChromeVM
   messages: StaffMessageVM[]
-  /** (cr-11, optional until cr-11-T63) R102. */
+  /** (cr-11, see the head) R102. */
   conversations?: ConversationListVM
   patient?: { person: PersonRef; messages: PatientMessageVM[]; earlier: string | null } | null
   form: FormState<never>
@@ -763,7 +767,7 @@ export interface StaffDoctorsVM {
     hours: { day: Weekday; opens: string; closes: string }[]
     slotMinutes: number
   }[]
-  /** (cr-11, optional until cr-11-T63) The row a doctor may edit; never doctor 1. */
+  /** (cr-11, see the head) The row a doctor may edit; never doctor 1. */
   ownId?: number | null
   /** (1.27.11) With the notice `hours_saved`: whose weekly hours. */
   saved?: StaffRef | null
@@ -782,7 +786,7 @@ export interface AdminRequestVM {
   reply: string
   history: { at: Instant; by: AuthorVM; event: 'raised' | 'done' | 'declined' }[]
   can: { decide: boolean }
-  /** (cr-11, optional until cr-11-T63) A patient's request to erase the record. */
+  /** (cr-11, see the head) A patient's request to erase the record. */
   erase?: boolean
 }
 export interface StaffAdminRequestsVM {
@@ -800,7 +804,7 @@ export interface AdminHomeVM {
   chrome: PortalChromeVM
   openRequests: AdminRequestVM[]
   counts: Record<Role, number>
-  /** (cr-11, optional until cr-11-T63) Q9, Q20 and Q22; `openRequests` is retired. */
+  /** (cr-11, see the head) Q9, Q20 and Q22; `openRequests` is retired. */
   cards?: HomeCardVM[]
   services?: HomeServicesVM
   mustChange?: MustChangeVM | null
@@ -824,7 +828,7 @@ export interface UserRowVM {
   email: string
   status: LoginStatus
   linked: PatientNumber[]
-  /** (1.27.9, optional until cr-11-T63) The same records by name, each a link to the record. */
+  /** (1.27.9, see the head) The same records by name, each a link to the record. */
   linkedRecords?: LinkedRecordVM[]
   createdAt: Instant
   lastSignInAt: Instant | null
@@ -843,20 +847,20 @@ export interface AdminUsersVM {
    *  users op (`problem`), and the 422 of a new password sent from the users table
    *  (`values.login`, `errors`). Absent until the backend sets it. */
   form?: FormState<'self' | 'last_admin'>
-  /** (1.27.10, bug cr-11-sit3-functional-3-01, optional until cr-11-T63) P12: the one-use `form_token`
+  /** (1.27.10, bug cr-11-sit3-functional-3-01, see the head) P12: the one-use `form_token`
    *  of the "new password" forms; `reused`: the login whose form was already used (409). */
   issue?: { token: string; reused: number | null }
 }
 export interface AdminNewUserVM {
   chrome: PortalChromeVM
-  /** (cr-11, R56) `upcoming` is optional until cr-11-T63. */
+  /** (cr-11, R56) `upcoming` is optional, see the head. */
   calendarsWithoutLogin: (StaffRef & { upcoming?: number })[]
   form: FormState<'email_taken' | 'token_reused'>
 }
 export interface AdminActVM {
   chrome: PortalChromeVM
   users: UserRowVM[]
-  /** (cr-11, optional until cr-11-T63) `users` is empty until a search. */
+  /** (cr-11, see the head) `users` is empty until a search. */
   searched?: boolean
   form: FormState<'admin' | 'disabled' | 'search_limited'>
 }
@@ -867,7 +871,7 @@ export interface AdminMergeVM {
   other: (PatientRowVM & { details: RecordDetailsVM }) | null
   differing: PortalFieldName[]
   moves: { visits: number; notes: number; messages: number; payments: number; links: number }
-  /** (cr-11, optional until cr-11-T63) Q16, the choose step. */
+  /** (cr-11, see the head) Q16, the choose step. */
   pick?: { keep: PickVM<PatientSuggestionVM>; other: PickVM<PatientSuggestionVM> } | null
   form: FormState<'same' | 'merged' | 'search_limited'>
 }

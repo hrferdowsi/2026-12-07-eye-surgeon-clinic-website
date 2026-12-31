@@ -5,7 +5,7 @@
 // that exists, a record the session may reach, a free time) is the server's, not here.
 import type { SiteConfig } from './config.js'
 import { countryCodes } from './countries.js'
-import type { NameVM } from './cr11-types.js'
+import { PASSWORD_MIN, type NameVM } from './cr11-types.js'
 import {
   Fields,
   LIMITS,
@@ -62,9 +62,6 @@ export const PORTAL_LIMITS = {
   filterMax: 80,
   moneyMax: 1_000_000_000,
   who: 4,
-  /** R53: chosen passwords, in code points. */
-  patientPasswordMin: 8,
-  staffPasswordMin: 12,
 } as const
 
 export const RELATIONSHIPS: readonly Relationship[] = [
@@ -299,16 +296,14 @@ export interface PasswordData {
  *  and email; a new password equal to one of them (case ignored) is `weak`. */
 export function passwordForm(
   body: FormBody,
-  opts: { role: Role; mustChange: boolean; avoid: readonly string[] },
+  opts: { mustChange: boolean; avoid: readonly string[] },
 ): FormResult<PasswordData> {
   const f = new PortalFields(body)
   const current = opts.mustChange ? null : f.secret('current', true)
   const next = f.secret('new', true)
   const again = f.secret('again', true)
-  const min =
-    opts.role === 'patient' ? PORTAL_LIMITS.patientPasswordMin : PORTAL_LIMITS.staffPasswordMin
   if (next) {
-    if (lengthOf(next) < min) f.fail('new', 'too_short')
+    if (lengthOf(next) < PASSWORD_MIN) f.fail('new', 'too_short')
     else if (opts.avoid.some((a) => a !== '' && a.toLowerCase() === next.toLowerCase()))
       f.fail('new', 'weak')
     else if (again && again !== next) f.fail('again', 'mismatch')
@@ -337,7 +332,7 @@ export interface RecordData {
   city: string
   address: string
   postal: string
-  /** The first and last name joined; retired in cr-11-T63. */
+  /** The first and last name joined. */
   emName: string
   emFirst: string
   emLast: string
@@ -461,7 +456,7 @@ export interface NewPatientData extends RecordData {
 
 /** POST /staff/patients/new/ and /staff/bookings/{id}/new-patient/ (NewPatientForm, R61, R70).
  *  `asksConsent` false (cr-11, Q8): no staff form sends the tick; cr-11-T24 passes it, and the
- *  parameter goes in cr-11-T63. */
+ *  parameter stays (cr-11-T63). */
 export function newPatientForm(
   config: SiteConfig,
   body: FormBody,
@@ -522,7 +517,7 @@ export const CHANGEABLE_FIELDS = [
 ] as const
 
 /** (cr-11, Q1) Added to them once the record has the columns: the backend and web/ take these in
- *  with their own cr-11 tasks, and cr-11-T63 makes one list of the two. */
+ *  with their own cr-11 tasks, so the two lists stay (cr-11-T63). */
 export const CHANGEABLE_NAME_FIELDS = ['first_en', 'last_en', 'em_first', 'em_last'] as const
 
 export type ChangeData = Omit<RecordData, 'lang' | 'source' | 'refName'>
@@ -839,7 +834,7 @@ export function hoursForm(body: FormBody): FormResult<HoursData> {
   const f = new PortalFields(body)
   const hours: HoursData['hours'] = []
   // (1.26.0, 1.27.0) With `ticks`, a day counts when its own tick is on; the times of any other
-  // day are given back and not read. Without it, the forms of cr-8 (gone in cr-11-T63).
+  // day are given back and not read. Without it, a page opened before the release.
   const ticks = one(body, 'ticks') === 'on'
   let chosen = 0
   for (const day of WEEKDAYS) {

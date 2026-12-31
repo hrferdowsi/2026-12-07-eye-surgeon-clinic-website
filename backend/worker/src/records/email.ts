@@ -5,6 +5,7 @@
 // that test is inside every write of `login.email`, so two requests cannot both take it. Staff
 // logins are outside the rule. No password, session or sign-in number changes.
 import { recordOpen } from '../db/live.js'
+import { NOT_ARRIVED } from '../db/visits.js'
 import { audit, type AuditCtx } from '../audit.js'
 import type { D1PreparedStatement, D1Database } from '../bindings.js'
 import { all, first, removedLogin } from '../db/index.js'
@@ -60,7 +61,7 @@ export const linkableVisit = (record: string, relink = false): string =>
     // (cr-11-T113) A changed link: still linked to the record ?4, and not seen.
     relink
       ? `patient_id = ?4 AND coalesce(visit_state, '') <> 'seen' AND ${recordOpen('patient_id')}`
-      : 'patient_id IS NULL AND visit_state IS NULL'
+      : `patient_id IS NULL AND ${NOT_ARRIVED}`
   })
    AND EXISTS (SELECT 1 FROM patient WHERE id = ${record} AND archived_at IS NULL
      AND merged_into IS NULL AND deleted_at IS NULL)`

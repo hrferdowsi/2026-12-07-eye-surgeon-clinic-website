@@ -79,6 +79,8 @@ async function setUp() {
 }
 
 const time = (id: number) => `/staff/bookings/${String(id)}/time/`
+/** The hidden `was` of a page that showed the visit at 16:00 with doctor 1. */
+const WAS = `${DAY}T16:00/1`
 const problem = (calls: Parameters<typeof vm>[0]) =>
   (vm(calls, 'staff.move' as 'staffPortal.record') as unknown as { form: { problem: string } }).form
     .problem
@@ -88,9 +90,11 @@ describe('bug cr-11-sit5-pen-01: two moves of one visit sent together', () => {
     const s = await setUp()
     const id = await s.visit(`${DAY}T16:00`)
     s.beforeNextBatch(async () => {
-      expect((await s.admin.post(time(id), { slot: `${DAY}T16:15` })).statusCode).toBe(303)
+      expect((await s.admin.post(time(id), { slot: `${DAY}T16:15`, was: WAS })).statusCode).toBe(
+        303,
+      )
     })
-    const res = await s.assistant.post(time(id), { slot: `${DAY}T16:30` })
+    const res = await s.assistant.post(time(id), { slot: `${DAY}T16:30`, was: WAS })
     expect(s.ran()).toBe(true)
     expect(res.statusCode).toBe(409)
     expect(problem(s.assistant.calls)).toBe('moved')
@@ -107,8 +111,8 @@ describe('bug cr-11-sit5-pen-01: two moves of one visit sent together', () => {
     const s = await setUp()
     const id = await s.visit(`${DAY}T16:00`)
     const both = await Promise.all([
-      s.admin.post(time(id), { slot: `${DAY}T16:15` }),
-      s.assistant.post(time(id), { slot: `${DAY}T16:30` }),
+      s.admin.post(time(id), { slot: `${DAY}T16:15`, was: WAS }),
+      s.assistant.post(time(id), { slot: `${DAY}T16:30`, was: WAS }),
     ])
     expect(both.map((r) => r.statusCode).sort()).toEqual([303, 409])
     expect(await s.lines('booking_move')).toHaveLength(1)
@@ -144,7 +148,8 @@ describe('bug cr-11-sit5-functional-2-02: a move page left open', () => {
     ['another doctor', `${DAY}T16:00/2`, 409],
     ['malformed', 'yesterday', 409],
     ['as the visit stands', `${DAY}T16:00/1`, 303],
-    ['absent (a page from before)', null, 303],
+    ['absent', null, 409],
+    ['empty', '', 409],
   ])('`was` %s', async (_, was, status) => {
     const s = await setUp()
     const id = await s.visit(`${DAY}T16:00`)
@@ -171,7 +176,11 @@ describe('bug cr-11-sit5-pen-01: a link changed beside another write of the visi
     ['fee_clear', 'booked', (s, id) => s.admin.post(at(id, 'fee'), { fee: 'normal' })],
     ['booking_cancel', 'booked', (s, id) => s.admin.post(at(id, 'cancel'), { free: 'open' })],
     ['booking_confirm', 'booked', (s, id) => s.admin.post(at(id, 'confirm'), {})],
-    ['booking_move', 'booked', (s, id) => s.admin.post(time(id), { slot: `${DAY}T17:00` })],
+    [
+      'booking_move',
+      'booked',
+      (s, id) => s.admin.post(time(id), { slot: `${DAY}T17:00`, was: WAS }),
+    ],
     ['visit_check_in', 'booked', (s, id) => s.admin.post(at(id, 'check-in'), {})],
     ['visit_state', 'arrived', (s, id) => s.admin.post(at(id, 'state'), { state: 'in_exam' })],
     [

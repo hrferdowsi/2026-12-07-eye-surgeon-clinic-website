@@ -157,6 +157,8 @@ describe('cr-8-T11: staff-issued one-time passwords (R54, BA-43)', () => {
       back: `/staff/patients/${String(record)}/links/`,
     })
     expect(page.password).toMatch(/^[a-hjkmnp-z2-9]{10}$/)
+    // (bug cr-11-sit7-functional-2-02) A patient's page names nobody.
+    expect(page).not.toHaveProperty('owner')
     // The patient's session ended; the assistant's stays.
     expect(await rows(assistant.db, 'SELECT account_id FROM session')).toEqual([
       { account_id: assistant.loginId },
@@ -250,6 +252,26 @@ describe('cr-8-T11: staff-issued one-time passwords (R54, BA-43)', () => {
     })
     expect(res.statusCode).toBe(200)
     expect(vm(admin.calls, 'staffPortal.oneTimePassword').signIn).toBe(doctor.signIn)
+  })
+
+  it('bug cr-11-sit7-functional-2-02: the password page of a staff login names its owner in the page’s language', async () => {
+    const admin = await portalAs(d1(), 'admin')
+    const doctor = await portalAs(d1(), 'doctor', admin)
+    await admin.db
+      .prepare("UPDATE login SET name_fa = 'سارا نمونه', name_en = 'Sara Sample' WHERE id = ?1")
+      .bind(doctor.loginId)
+      .run()
+    for (const [prefix, owner] of [
+      ['', 'سارا نمونه'],
+      ['/en', 'Sara Sample'],
+    ] as const) {
+      const res = await admin.post(`${prefix}/staff/logins/${String(doctor.loginId)}/password/`, {
+        checked: 'yes',
+        form_token: `reset-token-owner-${owner.length.toString()}${prefix.slice(1)}`,
+      })
+      expect(res.statusCode).toBe(200)
+      expect(vm(admin.calls, 'staffPortal.oneTimePassword')).toMatchObject({ kind: 'reset', owner })
+    }
   })
 })
 
