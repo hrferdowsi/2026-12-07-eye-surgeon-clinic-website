@@ -719,7 +719,8 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
     expect(JSON.stringify(vm)).not.toContain(PATIENT_PASS)
     const ok = await change({ current: PATIENT_PASS, new: 'kite-9fz', again: 'kite-9fz' })
     expect(ok.statusCode).toBe(303)
-    expect(ok.headers.location).toBe('/portal/')
+    // (bug cr-11-sit7-accessibility-2-1) The address puts focus on the notice.
+    expect(ok.headers.location).toBe('/portal/#done')
     expect((await signIn(t, { user: PATIENT, pass: 'kite-9fz' })).statusCode).toBe(303)
   })
 
@@ -737,7 +738,7 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
       { field: 'again', code: 'mismatch' },
     ])
     const ok = await change({ current: PASS, new: 'kite-9fz', again: 'kite-9fz' })
-    expect(ok.headers.location).toBe('/staff/')
+    expect(ok.headers.location).toBe('/staff/#done')
   })
 
   it('BA-42, Q7: the sign-in or the email (any case) as the new password is personal', async () => {
@@ -781,7 +782,7 @@ describe('cr-8-T4: changing one’s own password (R53, BA-42)', () => {
       { field: 'new', code: 'personal' },
     ])
     const ok = await s.post('/password/', { new: 'a-new-one!', again: 'a-new-one!' })
-    expect(ok.headers.location).toBe('/portal/')
+    expect(ok.headers.location).toBe('/portal/#done')
     expect(
       await row(
         t.db,

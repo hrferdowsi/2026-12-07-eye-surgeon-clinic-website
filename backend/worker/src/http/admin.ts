@@ -290,7 +290,8 @@ function registerNewUser(routes: RouteTable, lang: CoreLang): void {
         const errors: FieldError[] = [{ field: 'doctor', code: 'invalid' }]
         return page(ctx, 422, { values, errors, problem: null })
       }
-      return oneTimePage(ctx, lang, 'staff', d.email, otp, portalPaths.admin.home(lang))
+      const owner = lang === 'fa' ? d.nameFa : d.nameEn
+      return oneTimePage(ctx, lang, 'staff', d.email, otp, portalPaths.admin.home(lang), owner)
     },
     'admin.staff_logins',
   )

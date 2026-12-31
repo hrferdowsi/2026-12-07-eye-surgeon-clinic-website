@@ -350,7 +350,8 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       ])
       // The notice needs the session, which the removal ended.
       if (saved?.meta.changes !== 1) return errorPage(ctx.renderer, lang, 404)
-      return seeOther(homeOf(login.role, lang))
+      // The home shows the notice; the address puts focus on it.
+      return seeOther(`${homeOf(login.role, lang)}#done`)
     },
     'own.password',
   )
