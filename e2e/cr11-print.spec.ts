@@ -26,6 +26,7 @@ import {
   word,
 } from './cr8-support.js'
 import { fixtureMobile, pre, printed, type AllLang } from './cr11-support.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -588,8 +589,7 @@ async function expectQuiet(page: Page, path: string) {
   let found = 0
   for (const width of [360, 768, 1280]) {
     await page.setViewportSize({ width, height: 800 })
-    await page.goto(path)
-    await page.evaluate(() => document.fonts.ready)
+    await gotoInSiteFont(page, path)
     const drawings = await shown(page)
     const at = `${path} at ${String(width)} px`
     for (const d of drawings) {

@@ -15,6 +15,7 @@ import {
 } from './cr8-support.js'
 import { fillName } from './names.js'
 import { openTimes, openVisitMenu, visitRow } from './portal-page.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa', viewport: { width: 360, height: 740 } })
 test.beforeEach(async ({ page }) => {
@@ -31,7 +32,7 @@ async function enlarge(page: Page) {
 async function staffDay(page: Page, date: string) {
   await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD)
   await expect(page).toHaveURL(/\/staff\/$/)
-  await page.goto(`/staff/day/${date}/`)
+  await gotoInSiteFont(page, `/staff/day/${date}/`)
 }
 
 test('cr-8-sit1-accessibility-1: the staff cancel dialog opens with focus on its first choice', async ({

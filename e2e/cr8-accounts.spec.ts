@@ -35,6 +35,7 @@ import {
 } from './cr8-support.js'
 import { expect, test } from '@playwright/test'
 import { openMenu, signOutFromMenu } from './portal-page.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -254,7 +255,7 @@ for (const width of [320, 360]) {
   }) => {
     await page.setViewportSize({ width, height: 800 })
     for (const path of ['/sign-in/', '/en/sign-in/', '/sign-up/', '/en/sign-up/']) {
-      await page.goto(path)
+      await gotoInSiteFont(page, path)
       expect(await sideways(page), path).toBe(0)
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%'

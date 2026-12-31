@@ -46,6 +46,7 @@ import {
   sendRequest,
   type AllLang,
 } from './cr11-support.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE })
 test.beforeEach(async ({ page }) => {
@@ -108,7 +109,7 @@ for (const lang of ['fa', 'en'] as const) {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 })
-    await page.goto(`${pre(lang)}/sign-up/`)
+    await gotoInSiteFont(page, `${pre(lang)}/sign-up/`)
     expect(await sideways(page), 'at 100%').toBe(0)
     await page.evaluate(async () => {
       document.documentElement.style.fontSize = '200%'
@@ -160,14 +161,13 @@ for (const lang of ['fa', 'en'] as const) {
 /** The page at this width with its text at this size, once the fonts are in. */
 async function sized(page: Page, path: string, width: number, text = 200) {
   await page.setViewportSize({ width, height: 700 })
-  await page.goto(path)
+  await gotoInSiteFont(page, path)
   await page.evaluate(
     (size) => {
       document.documentElement.style.fontSize = size
     },
     `${String(text)}%`,
   )
-  await page.evaluate(() => document.fonts.ready)
 }
 
 /** How many characters of the reference lie outside its ticket, which hides what passes its edge. */
@@ -293,6 +293,8 @@ test('DS-98, DS-152: End and Home in the open list leave the page behind it wher
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  // The font is stored before the form is walked through: its later pages answer a form.
+  await gotoInSiteFont(page, '/en/booking/')
   for (const [width, height] of [
     [1280, 900],
     [390, 844],

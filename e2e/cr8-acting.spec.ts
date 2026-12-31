@@ -21,6 +21,7 @@ import {
   uiSignIn,
 } from './cr8-support.js'
 import { openMenu, openVisit, visitRow } from './portal-page.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -163,7 +164,7 @@ for (const prefix of ['', '/en']) {
     await page.setViewportSize({ width: 320, height: 800 })
     await adminOnScreen(page, prefix)
     expect(await act(page, loginId(staff.email), 'Checking zoom', prefix)).toBe(303)
-    await page.goto(`${prefix}/staff/day/`)
+    await gotoInSiteFont(page, `${prefix}/staff/day/`)
     await expect(page.locator('[data-acting]')).toBeVisible()
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%'
