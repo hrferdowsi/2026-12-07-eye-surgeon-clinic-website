@@ -247,7 +247,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       }
       const [changed] = await ctx.db.batch([
         checkInStatement(ctx.db, b.id, ctx.now),
-        audit(ctx, 'visit_check_in', { patient: b.patient_id, afterChange: true }),
+        audit(ctx, 'visit_check_in', { patient: { booking: b.id }, afterChange: true }),
       ])
       if (changed?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b
@@ -490,7 +490,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       }
       const [changed] = await ctx.db.batch([
         visitStateStatement(ctx.db, b.id, value, ctx.now),
-        audit(ctx, 'visit_state', { patient: b.patient_id, afterChange: true }),
+        audit(ctx, 'visit_state', { patient: { booking: b.id }, afterChange: true }),
       ])
       if (changed?.meta.changes !== 1) {
         const now = (await bookingById(ctx.db, b.id)) ?? b
@@ -533,7 +533,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         const [result] = await ctx.db.batch([
           moveStatement(ctx.db, b.id, cal.doctorId, onGrid),
           audit(ctx, 'booking_move', {
-            patient: b.patient_id,
+            patient: { booking: b.id },
             fields: ['doctor'],
             afterChange: true,
           }),
