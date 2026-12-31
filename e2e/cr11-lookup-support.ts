@@ -29,7 +29,7 @@ export const WORDS = {
     create: 'Create a new record',
     carryOn: 'Continue without a record',
     failed: 'Suggestions could not be loaded. Press Search.',
-    paused: 'Suggestions are paused for a minute. Press Search.',
+    paused: 'Suggestions are paused for now. Press Search.',
     choose: 'Choose the patient from the list.',
   },
   fa: {
@@ -49,7 +49,7 @@ export const WORDS = {
     create: 'ساختن پروندهٔ تازه',
     carryOn: 'ادامه بدون پرونده',
     failed: 'پیشنهادها نمایش داده نشد. «جست‌وجو» را بزنید.',
-    paused: 'پیشنهادها برای یک دقیقه متوقف شد. «جست‌وجو» را بزنید.',
+    paused: 'پیشنهادها فعلاً متوقف شده است. «جست‌وجو» را بزنید.',
     choose: 'بیمار را از فهرست انتخاب کنید.',
   },
 } as const

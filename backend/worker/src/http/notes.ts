@@ -177,9 +177,9 @@ function registerSections(routes: RouteTable, lang: CoreLang): void {
             fields: heading === '' ? ['text'] : ['heading', 'text'],
             afterChange: true,
           }),
-          noticeFor(ctx, 'saved'),
         ])
         if (made?.meta.changes !== 1) return notFoundIn(ctx, lang)
+        await noticeFor(ctx, 'saved').run()
         return seeOther(portalPaths.staff.section(lang, p.id, SECTION[kind]))
       },
       'notes.write',

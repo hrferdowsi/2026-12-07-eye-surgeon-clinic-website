@@ -165,18 +165,27 @@ test('BA-28 as amended: a language left in storage by the earlier site changes n
 })
 
 for (const lang of CLANGS) {
-  test(`MK-24 (${lang}): the privacy notice says the browser keeps the chosen language and copies of public pages`, async ({
+  test(`MK-24 (${lang}): the privacy notice says that one cookie keeps the chosen language, for 180 days, and that the browser keeps copies of public pages`, async ({
     page,
   }) => {
     await page.goto(`${lp(lang)}/privacy/`)
     const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ')
-    const sentence: Record<CLang, string> = {
-      fa: 'مرورگر فقط زبانی را که انتخاب کرده‌اید نگه می‌دارد',
-      en: 'The browser keeps only the language you chose',
-      ar: '\u064aحفظ المتصفح فقط اللغة الت\u064a اخترتها',
-      tg: 'Браузер танҳо забони интихобкардаи шуморо нигоҳ медорад',
+    // (cr-11-T62, MK-96) The words of content/<lang>/pages/privacy.md.
+    const sentences: Record<CLang, readonly string[]> = {
+      fa: ['زبانی که در فهرست زبان‌ها انتخاب کرده‌اید', '۱۸۰ روز', 'نسخه‌ای از صفحه‌های عمومی'],
+      en: [
+        'the language you chose in the language list',
+        'deleted after 180 days',
+        'copies of the public pages',
+      ],
+      ar: ['اللغة التي اخترتها من قائمة اللغات', '180 يومًا', 'نسخًا من الصفحات العامة'],
+      tg: [
+        'забонеро, ки дар рӯйхати забонҳо интихоб кардаед',
+        '180 рӯз',
+        'нусхаи саҳифаҳои умумиро',
+      ],
     }
-    expect(text).toContain(sentence[lang])
+    for (const sentence of sentences[lang]) expect(text).toContain(sentence)
   })
 }
 

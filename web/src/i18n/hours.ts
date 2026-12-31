@@ -50,7 +50,7 @@ const fa: HoursDict = {
   fixed:
     'ساعت کار دکتر فردوسی در همهٔ صفحه‌های سایت نوشته شده است و از اینجا تغییر نمی‌کند؛ برای بستن یا باز کردن یک روز به «روزهای کاری» بروید.',
   table:
-    'بیماری که در قدم اول «بینایی‌سنج» را انتخاب می‌کند فقط نوبت‌های او را می‌بیند. تا وقتی ساعتی برای او ثبت نشده، بیمار به جای نوبت‌ها شمارهٔ مطب را می‌بیند. نوبتی را می‌توان در همان ساعت به پزشک دیگری داد، اگر آن ساعتِ او خالی باشد (از «اصلاح» نوبت).',
+    'بیماری که در قدم اول «بینایی‌سنج» را انتخاب می‌کند فقط نوبت‌های او را می‌بیند. تا وقتی ساعتی برای او ثبت نشده، بیمار به جای نوبت‌ها شمارهٔ مطب را می‌بیند. نوبتی را می‌توان در همان ساعت به پزشک دیگری داد، اگر او در آن ساعت کار کند و نوبت دیگری نداشته باشد («دادن به پزشک دیگر» در کارهای نوبت).',
 }
 
 const en: HoursDict = {
@@ -75,7 +75,7 @@ const en: HoursDict = {
   fixed:
     'Dr Ferdousi’s hours are shown on every page of the site and cannot be changed here. To close or open a day, go to “Working days”.',
   table:
-    'A patient who chooses the optometrist in the first step sees only the optometrist’s times. Until hours are set for the optometrist, the patient sees the office number instead. A visit can be given to another doctor at the same time if that doctor has no booking then (from “Edit” on the visit).',
+    'A patient who chooses the optometrist in the first step sees only the optometrist’s times. Until hours are set for the optometrist, the patient sees the office number instead. A visit can be given to another doctor at the same time if that doctor works then and has no other booking (“Move to another doctor” in the visit’s actions).',
 }
 
 export const hoursDict = (lang: CoreLang): HoursDict => (lang === 'fa' ? fa : en)

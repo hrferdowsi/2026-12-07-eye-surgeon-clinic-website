@@ -297,7 +297,7 @@ const en: VisitsDict = {
     nextDate: 'Next check-up, around',
     nextNote: 'The doctor’s words for the patient',
     nextSees:
-      'Who sees this: the patient (and anyone who signs in with their account) and the office staff.',
+      'Who sees this: the patient (and anyone who signs in to their account) and the office staff.',
     nextSet: 'Save next step',
     nextClear: 'Remove the next step',
     errors: {

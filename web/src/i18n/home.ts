@@ -1,12 +1,13 @@
 // (cr-11-T38) The words of the homes of cards, the profile page and the admin's acting pages:
 // content/messages.md, "The portal's home, cards and profile menu" and "Acting as a user: the
 // look-up"; the profile's from the mockups (portal.*.html#profile, admin.fa.html#act-profile).
-// "(proposal)" marks words neither gives; they are listed in the cycle's report.
 import type { CoreLang } from '@clinic/shared/core'
 
 export interface HomeDict {
   title: string
   openRecord: (name: string) => string
+  /** (DS-113, BA-146) After the first day, on the card of the visits that must change. */
+  phonePatient: string
   /** The staff cards: a name, and the line with something waiting or with nothing. */
   visits: {
     name: string
@@ -40,6 +41,8 @@ export interface HomeDict {
     title: string
     number: string
     email: string
+    /** (R56, BA-45, DS-120, DS-121) The email of a staff login, which signs in with it. */
+    signInEmail: string
     role: string
     name: string
     tel: string
@@ -80,6 +83,7 @@ export interface HomeDict {
 const fa: HomeDict = {
   title: 'خانه',
   openRecord: (name) => `پروندهٔ باز: ${name}`,
+  phonePatient: 'به بیمار تلفن بزنید',
   visits: {
     name: 'نوبت‌های امروز',
     line: (n, m) => (m === undefined ? `${n} نوبت` : `${n} نوبت، ${m} نفر در مطب`),
@@ -130,6 +134,7 @@ const fa: HomeDict = {
     title: 'مشخصات من',
     number: 'شمارهٔ ورود',
     email: 'ایمیل',
+    signInEmail: 'ایمیل ورود',
     role: 'نقش',
     name: 'نام',
     tel: 'شمارهٔ موبایل',
@@ -140,7 +145,7 @@ const fa: HomeDict = {
     none: 'ثبت نشده',
     never: 'هنوز وارد نشده',
     correctStaff: 'برای اصلاح نام یا ایمیل، از مدیر بخواهید.',
-    correctPatient: 'برای دیدن یا اصلاح مشخصات پرونده:', // (proposal)
+    correctPatient: 'برای دیدن یا اصلاح مشخصات پرونده:',
     correctLink: 'مشخصات شما',
   },
   acting: {
@@ -151,12 +156,11 @@ const fa: HomeDict = {
     all: 'همه',
     search: 'جست‌وجو',
     found: (n, q) => `${n} کاربر برای «${q}»`,
-    foundRole: (n) => `${n} کاربر با این نقش`, // (proposal)
+    foundRole: (n) => `${n} کاربر با این نقش`,
     none: (q) =>
       `کاربری برای «${q}» پیدا نشد. املا را بررسی کنید یا با شمارهٔ پرونده جست‌وجو کنید. بیماری که حساب ندارد در این فهرست نیست.`,
-    noneRole: 'کاربری با این نقش نیست.', // (proposal)
-    limited:
-      'در زمان کوتاهی جست‌وجوهای زیادی انجام شده است؛ لطفاً یک دقیقهٔ دیگر دوباره جست‌وجو کنید.',
+    noneRole: 'کاربری با این نقش نیست.',
+    limited: 'در زمان کوتاهی جست‌وجوهای زیادی انجام شده است؛ لطفاً کمی بعد دوباره جست‌وجو کنید.',
     open: 'مشخصات',
     last: 'آخرین ورود',
     startHeading: 'کار به جای این کاربر',
@@ -165,10 +169,10 @@ const fa: HomeDict = {
     errors: {
       q: {
         required: 'نام، ایمیل یا شماره را بنویسید، یا یک نقش انتخاب کنید.',
-        too_short: 'دست‌کم ۲ حرف بنویسید.', // (proposal)
+        too_short: 'دست‌کم ۲ حرف بنویسید.',
         too_long: 'حداکثر ۸۰ حرف.',
       },
-      role: { invalid: 'یک نقش از فهرست انتخاب کنید.' }, // (proposal)
+      role: { invalid: 'یک نقش از فهرست انتخاب کنید.' },
     },
   },
 }
@@ -176,18 +180,19 @@ const fa: HomeDict = {
 const en: HomeDict = {
   title: 'Home',
   openRecord: (name) => `Open record: ${name}`,
+  phonePatient: 'phone the patient',
   visits: {
     name: 'Today’s visits',
     line: (n, m) => (m === undefined ? `${n} booked` : `${n} booked, ${m} in the office`),
     none: 'No visits today',
     next: 'next:',
   },
-  patients: { name: 'Patients', line: 'Find or create a record', lineDoctor: 'Find a record' }, // the doctor's: (proposal)
+  patients: { name: 'Patients', line: 'Find or create a record', lineDoctor: 'Find a record' },
   messages: { name: 'Messages', line: (n) => `${n} new`, none: 'Nothing new' },
   requests: { name: 'Requests', line: (n) => `${n} waiting for you`, none: 'Nothing waiting' },
   myRequests: {
     name: 'My requests',
-    line: (n) => `${n} waiting for the admin`, // (proposal)
+    line: (n) => `${n} waiting for the admin`,
     none: 'Nothing waiting',
   },
   followUps: {
@@ -218,6 +223,7 @@ const en: HomeDict = {
     title: 'My profile',
     number: 'Sign-in number',
     email: 'Email',
+    signInEmail: 'Sign-in email',
     role: 'Role',
     name: 'Name',
     tel: 'Mobile number',
@@ -228,7 +234,7 @@ const en: HomeDict = {
     none: 'Not recorded',
     never: 'Not signed in yet',
     correctStaff: 'To correct your name or email, ask the admin.',
-    correctPatient: 'To see or correct the details on your record:', // (proposal)
+    correctPatient: 'To see or correct the details on your record:',
     correctLink: 'Your details',
   },
   acting: {
@@ -239,24 +245,23 @@ const en: HomeDict = {
     all: 'All',
     search: 'Search',
     found: (n, q, one) => (one ? `1 user for “${q}”` : `${n} users for “${q}”`),
-    foundRole: (n, one) => (one ? '1 user with this role' : `${n} users with this role`), // (proposal)
+    foundRole: (n, one) => (one ? '1 user with this role' : `${n} users with this role`),
     none: (q) =>
       `No user found for “${q}”. Check the spelling, or search by patient number. A patient without an account is not listed here.`,
-    noneRole: 'No user has this role.', // (proposal)
-    limited: 'There have been many searches in a short time; please search again in a minute.',
+    noneRole: 'No user has this role.',
+    limited: 'There have been many searches in a short time; please search again a little later.',
     open: 'Details',
     last: 'Last sign-in',
     startHeading: 'Act as this user',
-    // (proposal) the English of admin.fa.html#act-profile
     note: 'You will have the same pages and the same access as this user, for 30 minutes or until you press “Stop acting”. Their password and sign-in email cannot be changed this way. The start, the end and the reason are recorded in the history.',
     newPassword: 'New one-time password',
     errors: {
       q: {
         required: 'Enter a name, email or number, or choose a role.',
-        too_short: 'Enter at least 2 characters.', // (proposal)
+        too_short: 'Enter at least 2 characters.',
         too_long: 'Up to 80 characters.',
       },
-      role: { invalid: 'Choose a role from the list.' }, // (proposal)
+      role: { invalid: 'Choose a role from the list.' },
     },
   },
 }

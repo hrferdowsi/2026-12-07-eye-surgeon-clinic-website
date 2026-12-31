@@ -52,7 +52,9 @@ import {
 import { useStaff, type StaffView } from '../staff/view.js'
 import { AdminNav, Date3, Kept } from './admin.js'
 
-const KINDS = ['general', 'archive', 'delete', 'merge', 'detail_change'] as const
+/** (contract 1.27.13, bug cr-11-sit6-functional-2-01) The filter's kinds: `erase`, to delete a patient's
+ *  information, is a kind of its own there, and `delete` is the plain delete of a record. */
+const KINDS = ['general', 'archive', 'delete', 'erase', 'merge', 'detail_change'] as const
 const STATUSES = ['open', 'done', 'declined'] as const
 
 const sees = (s: StaffView, a: AuthorVM): string => {
@@ -411,7 +413,13 @@ function Decide({
   )
   const reply = invalid(f, 'reply')
   return (
-    <form className="form" method="post" action={portalPaths.staff.decide(s.lang, r.id)} noValidate>
+    // (bug cr-11-sit5-accessibility-1) #done: the 303 keeps it, so the list opens at the answer.
+    <form
+      className="form"
+      method="post"
+      action={`${portalPaths.staff.decide(s.lang, r.id)}#done`}
+      noValidate
+    >
       <Csrf value={vm.chrome.csrf} />
       <input type="hidden" name="request" value={String(r.id)} />
       <Summary f={f} />
@@ -515,7 +523,7 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
               <option value="">{w.requests.all}</option>
               {KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {w.requests.kinds[k]}
+                  {k === 'erase' ? w.requests.erase : w.requests.kinds[k]}
                 </option>
               ))}
             </select>
@@ -781,7 +789,7 @@ export function StaffChangeRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): R
               <form
                 className="form"
                 method="post"
-                action={portalPaths.staff.decide(s.lang, r.id)}
+                action={`${portalPaths.staff.decide(s.lang, r.id)}#done`}
                 noValidate
               >
                 <Csrf value={vm.chrome.csrf} />
@@ -911,7 +919,16 @@ export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
     <StaffFrame chrome={vm.chrome} tab="admin">
       <div className="stack">
         <BackLink href={portalPaths.staff.adminRequests(s.lang)}>{m.back}</BackLink>
-        <h1>{m.title}</h1>
+        {/* (bug cr-11-sit5-accessibility-2-2) The two records are a new screen: it opens at its
+            heading, unless a refusal has something to say first. */}
+        <h1
+          tabIndex={compare ? -1 : undefined}
+          data-focus={
+            compare && vm.form.problem === null && f.errors.length === 0 ? 'heading' : undefined
+          }
+        >
+          {m.title}
+        </h1>
         {compare ? null : <p className="narrow">{m.lead}</p>}
       </div>
       {vm.form.problem === null ? null : vm.form.problem === 'search_limited' ? (
@@ -966,7 +983,7 @@ export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
         <form
           className="form"
           method="post"
-          action={portalPaths.admin.mergeConfirm(s.lang)}
+          action={`${portalPaths.admin.mergeConfirm(s.lang)}#done`}
           noValidate
         >
           <Csrf value={vm.chrome.csrf} />
@@ -1135,7 +1152,7 @@ export function RecordAdminForms({
         <form
           className="form ask__form"
           method="post"
-          action={portalPaths.admin.patient(s.lang, p.id, op)}
+          action={`${portalPaths.admin.patient(s.lang, p.id, op)}#done`}
           noValidate
           aria-labelledby={`${id}-h`}
         >
@@ -1414,7 +1431,7 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
       return ad.requestStatus[x as AdminRequestStatus]
     if (i === 0 && action === 'admin_request_raise' && x in ad.kinds)
       return ad.kinds[x as AdminRequestKind]
-    return calendarWords(s, w, x, vm.doctors ?? []) ?? fieldName(s, w, x)
+    return calendarWords(s, w, x, vm.doctors ?? []) ?? a.names[x] ?? fieldName(s, w, x)
   }
   /** A line that is a sentence of its own, without a list of fields. */
   const said = (r: AdminAuditVM['rows'][number]): string | null =>

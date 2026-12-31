@@ -242,20 +242,20 @@ const CLOSED: Record<AllLang, { heading: string; text: string; refused: string }
     heading: 'تماس با مطب',
     text: 'فرم پرسش فعلاً در این صفحه نیست. لطفاً با مطب تماس بگیرید.',
     refused:
-      'پرسش شما فرستاده نشد، چون دیگر نمی‌توانید از این صفحه پرسش بفرستید. با مطب تماس بگیرید:',
+      'پرسش شما فرستاده نشد، چون فعلاً نمی‌توانید از این صفحه پرسش بفرستید. با مطب تماس بگیرید:',
   },
   en: {
     heading: 'Call the office',
     text: 'The question form is not on this page at the moment. Please call the office.',
     refused:
-      'Your question was not sent, because you can no longer send one from this page. Call the office:',
+      'Your question was not sent, because you cannot send one from this page at the moment. Call the office:',
   },
   ar: ABROAD_CLOSED_AR,
   tg: {
     heading: 'Ба кабинет занг занед',
     text: 'Ҳоло дар ин саҳифа формаи савол нест. Лутфан ба кабинет занг занед.',
     refused:
-      'Саволи шумо фиристода нашуд, зеро аз ин саҳифа дигар савол фиристодан мумкин нест. Ба кабинет занг занед:',
+      'Саволи шумо фиристода нашуд, зеро ҳоло аз ин саҳифа савол фиристодан мумкин нест. Ба кабинет занг занед:',
   },
 }
 

@@ -212,24 +212,44 @@ test('cr-11-sit4-accessibility-2-4: with the script, which sees to it itself, th
   }
 })
 
-// The bug is the Arabic page's. English (320 px) and Tajik (375 px) still gain a line on a system
-// without a fallback font of matched width, such as CI's Linux: they come back with that fix.
-for (const lang of LANGS.filter((l) => l === 'ar' || l === 'fa'))
+// The page with its web font, and without it: with the fallback faces of this system, with none of them
+// (CI's Linux has none for Persian and Arabic), and with letters a little narrower and wider.
+const FACES: Record<string, ((css: string) => string) | null> = {
+  ours: null,
+  'as served': (css) => css,
+  'no matched font': (css) => css.replace(/src:local\([^;]*;/g, 'src:local("none here");'),
+  narrower: (css) =>
+    css.replace(/size-adjust:([\d.]+)%/g, (_, n) => `size-adjust:${String(+n * 0.95)}%`),
+  wider: (css) =>
+    css.replace(/size-adjust:([\d.]+)%/g, (_, n) => `size-adjust:${String(+n * 1.05)}%`),
+}
+for (const lang of LANGS)
   test(`bug cr-11-sit4-mobile-2-3 (layout shift): the warning of a visit whose time must change has one height in the fallback font and in ours (${lang})`, async ({
-    page,
+    browser,
   }) => {
-    for (const id of ['ticket-must-change', 'check-must-change'])
-      for (const width of [320, 330, 344, 360, 375, 384, 390, 400, 412, 420, 430, 450, 479]) {
-        const heights: number[] = []
-        for (const font of [true, false]) {
-          await page.route(/\.woff2(\?|$)/, (route) => (font ? route.continue() : route.abort()))
-          await page.setViewportSize({ width, height: 740 })
-          await page.goto(gallery(lang, id))
-          await page.evaluate(() => document.fonts.ready)
-          const box = await page.locator('.notice--warn').first().boundingBox()
-          heights.push(Math.round(box?.height ?? 0))
-          await page.unrouteAll()
-        }
-        expect(heights[0], `${id} ${String(width)}`).toBe(heights[1])
+    const heights = new Map<string, number[]>()
+    for (const change of Object.values(FACES)) {
+      // The page's own policy knows its style sheet by its hash.
+      const page = await browser.newPage({ bypassCSP: true })
+      if (change !== null) {
+        await page.route(/\.woff2(\?|$)/, (route) => route.abort())
+        await page.route(/\/_gallery\//, async (route) => {
+          const answer = await route.fetch()
+          await route.fulfill({ response: answer, body: change(await answer.text()) })
+        })
       }
+      for (const id of ['ticket-must-change', 'check-must-change']) {
+        await page.goto(gallery(lang, id))
+        await page.evaluate(() => document.fonts.ready)
+        for (const width of [320, 330, 344, 360, 375, 384, 390, 400, 412, 420, 430, 450, 479]) {
+          await page.setViewportSize({ width, height: 740 })
+          const box = await page.locator('.notice--warn').first().boundingBox()
+          const at = `${id} ${String(width)}`
+          heights.set(at, [...(heights.get(at) ?? []), Math.round(box?.height ?? 0)])
+        }
+      }
+      await page.close()
+    }
+    const uneven = [...heights].filter(([, h]) => new Set(h).size > 1)
+    expect(uneven, Object.keys(FACES).join(', ')).toEqual([])
   })

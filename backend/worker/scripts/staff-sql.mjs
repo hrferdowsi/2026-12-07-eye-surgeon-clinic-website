@@ -26,7 +26,13 @@ import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from '
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { LIMITS, cleanText, lengthOf, normaliseOneTimePassword } from '@clinic/shared/core'
+import {
+  LIMITS,
+  PASSWORD_MIN,
+  cleanText,
+  lengthOf,
+  normaliseOneTimePassword,
+} from '@clinic/shared/core'
 import { secretBytes } from '../dist/bytes.js'
 import { generateOneTimePassword, hashPassword } from '../dist/password.js'
 
@@ -136,7 +142,7 @@ async function main() {
   }
   out.push(
     `One-time password for ${user}, shown only now, valid 7 days (spaces and capitals do not matter);`,
-    'sign in at /sign-in/ and choose a new password of at least 12 characters:',
+    `sign in at /sign-in/ and choose a new password of at least ${String(PASSWORD_MIN)} characters:`,
     `  ${shown}`,
     '',
     'Apply the account to the live database (from product/):',

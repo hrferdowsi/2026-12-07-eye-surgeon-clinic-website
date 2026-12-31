@@ -1158,6 +1158,8 @@ function bookStates(
   dr: (lang: CoreLang) => StaffRef,
 ): PortalState[] {
   const weeks = fixtureWeeks(testConfig('sample'), { days: 14, closed: [2] })
+  /** The same times, with a full day beside the closed one. */
+  const withFull = fixtureWeeks(testConfig('sample'), { days: 14, closed: [2], full: [4] })
   const free = freeSlots(weeks)
   const s0 = free[0]?.value ?? ''
   const s1 = free[1]?.value ?? ''
@@ -1388,8 +1390,34 @@ function bookStates(
       id: 'book-time-two',
       label: 'cr-8-T28, DS-66: two people, the nearest times in a row and a time for each',
       render: (r, lang) =>
-        r.portal.book(time(lang, ['11', '12'], { pairs: [{ slots: [s0, s1], startsAt: pairAt }] })),
+        r.portal.book(
+          time(lang, ['11', '12'], {
+            weeks: withFull,
+            pairs: [{ slots: [s0, s1], startsAt: pairAt }],
+          }),
+        ),
     },
+    // (DS-196) The server gives an empty select back as '' beside the time of the other person.
+    ...(
+      [
+        ['empty', 'one select left empty', [s0, ''], 'required'],
+        ['same', 'one time chosen for both', [s0, s0], 'invalid'],
+      ] as const
+    ).map(([id, what, slot, code]): PortalState => ({
+      id: `book-time-two-${id}`,
+      label: `bug cr-11-sit4-accessibility-2-7, DS-196: two people, refused: ${what}`,
+      render: (r, lang) =>
+        r.portal.book(
+          time(lang, ['11', '12'], {
+            weeks: withFull,
+            pairs: [{ slots: [s0, s1], startsAt: pairAt }],
+            form: form({
+              values: { who: ['11', '12'], reason: 'eyelids', slot: [...slot] },
+              errors: [{ field: 'slot', code }],
+            }),
+          }),
+        ),
+    })),
     {
       id: 'book-time-limit',
       label: 'cr-8-T28, P8 (R67, R26): this person already has two upcoming visits',

@@ -116,6 +116,11 @@ describe('cr-8-T40, S60, DS-80: the users table', () => {
       const m = main(page(lang, 'admin-users'))
       for (const id of [42, 12])
         expect(m).toContain(`<a href="${portalPaths.staff.section(lang, id, 'details')}"><bdi>`)
+      // DS-80, bug cr-11-sit4-mobile-2-2: after the link who it is to the account holder, then the number.
+      const said = [...m.matchAll(/<\/bdi><\/a> \(([^)]+)\)(.)[^<]*<(\w+) class="code"/g)]
+      expect(said.map((x) => x[1])).toEqual(
+        lang === 'fa' ? ['خودش', 'پدر یا مادر'] : ['own record', 'parent'],
+      )
       const numbers = main(page(lang, 'admin-users-numbers'))
       expect(numbers).toContain('class="code"')
       expect(numbers).not.toContain('/staff/patients/')

@@ -265,26 +265,52 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
       const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
       // (cr-11-T67, Q13 a) The two sides meet: an empty email is filled from the other.
       const owners = await ownLoginIds(ctx.db, [keep.id, other.id])
-      await ctx.db.batch([
-        ...mergeStatements(
-          ctx.db,
-          keep.id,
-          other.id,
-          picked.map((f) => COLUMN_OF[f]),
-          ctx.now,
-          namesAfter(keep, other, picked),
-        ),
+      const merge = mergeStatements(
+        ctx.db,
+        keep.id,
+        other.id,
+        picked.map((f) => COLUMN_OF[f]),
+        ctx.now,
+        namesAfter(keep, other, picked),
+      )
+      // (cr-11-arch-7) The emails meet before the tombstone, under the merge's own guard.
+      const tombstone = merge.length - 1
+      const emails = owners.flatMap((login) =>
+        selfLinkEmailStatements(ctx, login, keep.id, null, null, other.id),
+      )
+      const results = await ctx.db.batch([
+        ...merge.slice(0, tombstone),
+        ...emails,
+        ...merge.slice(tombstone),
         // P14: the merge names both records (one line each, the fields copied on the kept one).
+        // The first is written only when the tombstone before it was, the second only with it.
         audit(ctx, 'patient_merge', { patient: keep.id, fields: picked, afterChange: true }),
-        audit(ctx, 'patient_merge', { patient: other.id }),
+        audit(ctx, 'patient_merge', { patient: other.id, afterChange: true }),
         ...(requestId === null
           ? []
-          : requestDoneStatements(ctx.db, requestId, w, {
-              merged: { id: other.id, into: keep.id },
-            })),
-        ...owners.flatMap((login) => selfLinkEmailStatements(ctx, login, keep.id)),
-        noticeFor(ctx, 'merged'),
+          : requestDoneStatements(
+              ctx.db,
+              requestId,
+              w,
+              { merged: { id: other.id, into: keep.id } },
+              true,
+            )),
       ])
+      // (Bug cr-11-sit4-pen-03) The tombstone, the merge's last statement, changed nothing: one of
+      // the two was merged or deleted meanwhile.
+      if (results[tombstone + emails.length]?.meta.changes !== 1) {
+        const [keptNow, otherNow] = await Promise.all([
+          patientById(ctx.db, keep.id),
+          patientById(ctx.db, other.id),
+        ])
+        return mergePage(ctx, lang, 409, {
+          keep: keptNow,
+          other: otherNow,
+          values,
+          problem: 'merged',
+        })
+      }
+      await noticeFor(ctx, 'merged').run()
       return seeOther(portalPaths.staff.patient(lang, keep.id))
     },
     'admin.merge',

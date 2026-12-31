@@ -31,13 +31,6 @@
     input.setAttribute('aria-expanded', false)
     input.setAttribute('aria-controls', `${id}-list`)
 
-    // (bug cr-11-sit2-functional-3-02, MK-43) Who sees a new message follows whom it is for.
-    const { to } = form.elements
-    if (to)
-      (to.onchange = () => {
-        form.querySelector('.sees').lastChild.data = to.selectedOptions[0].dataset.sees
-      })()
-
     // Once typing stops, never at each key.
     const say = (text) => {
       clearTimeout(saying)

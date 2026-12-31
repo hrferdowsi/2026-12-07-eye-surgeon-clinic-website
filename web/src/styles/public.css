@@ -1662,6 +1662,18 @@ html:is([lang='en'], [lang='tg']) .life > .life__lead {
     width: fit-content;
   }
 }
+/* English at 320 px and Tajik at 375 px were one word from a line more or less: narrower lines, whose
+   number no font changes. */
+@media (max-width: 29.99rem) {
+  .notice.before-ticket:lang(tg) > span:last-child {
+    max-inline-size: 14rem;
+  }
+}
+@media (max-width: 22.49rem) {
+  .notice.before-ticket:lang(en) > span:last-child {
+    max-inline-size: 12.5rem;
+  }
+}
 .after-ticket {
   margin-block-start: var(--s5);
   max-inline-size: 30rem;

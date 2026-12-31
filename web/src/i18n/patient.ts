@@ -2,7 +2,7 @@
 // change request and adding a person (F13, F17; S41, S66 to S70; DS-65, DS-78, DS-82, DS-83,
 // DS-86, DS-87; mockups/patient.fa.html, patient.en.html). From content/messages.md, "The patient
 // page (cr-8-10)", "Next step", "After a visit" and "Confirmed from the design", and from the
-// mockup. Words neither gives are marked "W9" and listed in the cycle report for marketing. No
+// mockup; the rest marketing approved for the build of cr-11 (cr-11-T58). No
 // payment, private note, colleague message or pathway word is here (DS-82, MK-47).
 import type { CoreLang, FieldErrorCode, PortalFieldErrorCode } from '@clinic/shared/core'
 
@@ -112,8 +112,7 @@ export interface PatientDict {
   offline: string
   errors: Partial<Record<string, Errors>>
   /** (cr-8-T28) Booking from the patient page (patient.fa.html #book, #book-time, #book-done;
-   *  DS-66, DS-72; R67, R72, R91). Words from content/messages.md (cr-8) and the mockup; "W9"
-   *  where neither gives them. */
+   *  DS-66, DS-72; R67, R72, R91). Words from content/messages.md (cr-8) and the mockup. */
   booking: {
     heading: string
     steps: string
@@ -195,7 +194,7 @@ const fa: PatientDict = {
   detailsHeading: (name) => `مشخصات ${name}`,
   changeHeading: (name) => `درخواست تغییر مشخصات ${name}`,
   addHeading: 'افزودن یک نفر به این حساب',
-  cancelHeading: (when, name) => `نوبت ${when} برای ${name} لغو شود؟`, // W9: the name added (DS-65)
+  cancelHeading: (when, name) => `نوبت ${when} برای ${name} لغو شود؟`, // the name added (DS-65)
   noPersonHeading: 'صفحهٔ بیمار',
   people: 'افراد این حساب',
   openHidden: '(این پرونده باز است)',
@@ -209,13 +208,13 @@ const fa: PatientDict = {
   },
   unverified: 'مطب هنوز مشخصات را بررسی نکرده است',
   addPerson: 'افزودن فرزند یا عضو دیگر خانواده',
-  noPerson: 'هنوز پرونده‌ای به این حساب وصل نیست. یک نفر را اضافه کنید یا با مطب تماس بگیرید.', // W9
-  allArchived: 'پرونده‌های این حساب بایگانی شده است. برای باز کردن دوباره با مطب تماس بگیرید.', // W9
+  noPerson: 'هنوز پرونده‌ای به این حساب وصل نیست. یک نفر را اضافه کنید یا با مطب تماس بگیرید.',
+  allArchived: 'پرونده‌های این حساب بایگانی شده است. برای باز کردن دوباره با مطب تماس بگیرید.',
   withDoctor: (doctor) => `با ${doctor}`,
   noVisit: 'نوبتی ثبت نشده است.',
   book: 'گرفتن نوبت',
   questions: 'پرسش‌هایی که منتظر پاسخ شماست',
-  questionsWaiting: (n) => `${n} پرسش منتظر پاسخ شماست.`, // W9
+  questionsWaiting: (n) => `${n} پرسش منتظر پاسخ شماست.`,
   asked: (who) => `${who} از شما پرسیده است:`,
   drShort: (surname) => `دکتر ${surname}`,
   officeWho: (name) => `${name} (مطب)`,
@@ -262,13 +261,13 @@ const fa: PatientDict = {
     heading: 'پاک کردن اطلاعات',
     ask: 'درخواست پاک کردن اطلاعات من',
     phones: 'مطب پیش از پاک کردن با شما تماس می‌گیرد تا مطمئن شود درخواست از خود شماست.',
-    question: (name) => `از مطب می‌خواهید اطلاعات ${name} را پاک کند؟`, // for marketing (cr-11-T55)
-    what: 'با فرستادن این درخواست چیزی همان لحظه پاک نمی‌شود. وقتی مطب اطلاعات را پاک کند، نوبت‌های گرفته‌شده هم لغو می‌شوند و این کار برگشت ندارد.', // for marketing (cr-11-T55)
-    send: 'فرستادن درخواست پاک کردن', // for marketing (cr-11-T55)
-    waiting: 'درخواست پاک کردن اطلاعات فرستاده شده و منتظر مطب است.', // for marketing (cr-11-T55)
-    declined: (reason) => `مطب اطلاعات را پاک نکرد: ${reason}`, // for marketing (cr-11-T55)
+    question: (name) => `از مطب می‌خواهید اطلاعات ${name} را پاک کند؟`,
+    what: 'با فرستادن این درخواست چیزی همان لحظه پاک نمی‌شود. وقتی مطب اطلاعات را پاک کند، نوبت‌های گرفته‌شده هم لغو می‌شوند و این کار برگشت ندارد. بخش پزشکی پرونده، اگر باشد، پاک نمی‌شود: قفل می‌شود و در مطب می‌ماند.',
+    send: 'فرستادن درخواست پاک کردن',
+    waiting: 'درخواست پاک کردن اطلاعات فرستاده شده و منتظر مطب است.',
+    declined: (reason) => `مطب اطلاعات را پاک نکرد: ${reason}`,
     otherRecord:
-      'در این فاصله پروندهٔ دیگری باز شده است و درخواستی فرستاده نشد. نام بالای صفحه را ببینید؛ اگر درخواست برای همین پرونده است، دوباره بفرستید.', // for marketing (1.27.10)
+      'در این فاصله پروندهٔ دیگری باز شده است و درخواستی فرستاده نشد. نام بالای صفحه را ببینید؛ اگر درخواست برای همین پرونده است، دوباره بفرستید.', // contract 1.27.10
   },
   numberStays: 'شمارهٔ پرونده تغییر نمی‌کند.',
   name: 'نام و نام خانوادگی',
@@ -277,23 +276,23 @@ const fa: PatientDict = {
   sees: 'چه کسی این را می‌بیند: کارکنان مطب.',
   changeHint: 'فقط آنچه را عوض شده است تغییر دهید. تا مطب تأیید نکند، مشخصات قبلی می‌ماند.',
   emailSignsIn: 'با تغییر ایمیل، ایمیل ورود به حساب هم تغییر می‌کند.',
-  emStored: (name) => `نامی که ثبت شده است: ${name}`, // for marketing (cr-11-T56)
+  emStored: (name) => `نامی که ثبت شده است: ${name}`,
   send: 'فرستادن درخواست',
   cancelForm: 'انصراف',
   changeProblems: {
-    nothing_changed: 'چیزی تغییر نکرده است. آنچه را عوض شده است بنویسید.', // W9
+    nothing_changed: 'چیزی تغییر نکرده است. آنچه را عوض شده است بنویسید.',
     already_waiting:
-      'یک درخواست تغییر هنوز منتظر تأیید مطب است. پس از پاسخ مطب، درخواست تازه بفرستید.', // W9
+      'یک درخواست تغییر هنوز منتظر تأیید مطب است. پس از پاسخ مطب، درخواست تازه بفرستید.',
     other_record:
-      'در این فاصله پروندهٔ دیگری باز شده است و چیزی فرستاده نشد. نام بالای صفحه را ببینید و تغییر را دوباره بنویسید.', // contract 1.27.9, for marketing to confirm
+      'در این فاصله پروندهٔ دیگری باز شده است و چیزی فرستاده نشد. نام بالای صفحه را ببینید و تغییر را دوباره بنویسید.', // contract 1.27.9
   },
   addHint:
     'برای فرزند یا عضو دیگر خانواده پروندهٔ جدا باز می‌شود، با شمارهٔ پروندهٔ خودش. مطب در اولین مراجعه مشخصات را بررسی می‌کند.',
   relLegend: 'این فرد چه نسبتی با شما دارد؟',
   add: 'افزودن',
   addProblems: {
-    self_exists: 'پروندهٔ خود شما از پیش به این حساب وصل است.', // W9
-    token_reused: 'این فرم یک بار فرستاده شده است. فهرست افراد این حساب را ببینید.', // W9
+    self_exists: 'پروندهٔ خود شما از پیش به این حساب وصل است.',
+    token_reused: 'این فرم یک بار فرستاده شده است. فهرست افراد این حساب را ببینید.',
     failed: 'فرستاده نشد. چند دقیقهٔ دیگر دوباره بفرستید یا با مطب تماس بگیرید.', // 1.14.0, cr-8-sit5-pen-01
   },
   summary: (n) => `${n} مورد را کامل کنید`,
@@ -307,13 +306,10 @@ const fa: PatientDict = {
       'برای هر نفر یک نوبت جدا ثبت می‌شود. اگر دو نفر را انتخاب کنید، دو زمان پشت سر هم پیشنهاد می‌شود.',
     addOther: 'افزودن یک نفر دیگر',
     reason: 'علت مراجعه',
-    whom: 'این نوبت با چه کسی باشد؟', // for marketing (cr-11-T56)
+    whom: 'این نوبت با چه کسی باشد؟',
     whomFor: (name) => `می‌خواهید چه کسی ${name} را ببیند؟`,
     reasonFor: (name) => `علت مراجعهٔ ${name}`,
-    group: [
-      'یک پرسش اختیاری: احتمال نیاز به عمل', // for marketing (cr-11-T56)
-      'می‌توانید این بخش را باز نکنید و نوبت بگیرید.',
-    ],
+    group: ['یک پرسش اختیاری: احتمال نیاز به عمل', 'می‌توانید این بخش را باز نکنید و نوبت بگیرید.'],
     stillBooked: 'نوبت‌هایی را که گرفته‌اید همچنان می‌توانید ببینید یا لغو کنید.',
     visitsLink: 'نوبت‌ها',
     reasonPostOp: 'معاینهٔ پس از عمل با دکتر فردوسی',
@@ -327,13 +323,13 @@ const fa: PatientDict = {
     takeThis: 'گرفتن این نوبت',
     slotOne: 'یک زمان انتخاب کنید.',
     chooseLegend: 'یا زمان دیگری انتخاب کنید',
-    bookChosen: 'گرفتن نوبت در زمان انتخاب‌شده', // W9
+    bookChosen: 'گرفتن نوبت در زمان انتخاب‌شده',
     pairLead: 'نزدیک‌ترین نوبت‌ها پشت سر هم',
     takePair: 'گرفتن این نوبت‌ها',
     separate: 'انتخاب زمان هر نفر، جدا',
     timeFor: (name) => `زمان ${name}`,
     choose: 'انتخاب کنید',
-    bookEach: 'گرفتن نوبت‌ها', // W9
+    bookEach: 'گرفتن نوبت‌ها',
     routineNote:
       'این معاینه‌ها را بینایی‌سنج مطب انجام می‌دهد و اگر لازم باشد، دکتر فردوسی هم شما را می‌بیند.',
     routinePhone: 'برای این معاینه‌ها با مطب تماس بگیرید.',
@@ -341,8 +337,8 @@ const fa: PatientDict = {
       taken: 'این زمان چند لحظه پیش گرفته شد. زمان دیگری انتخاب کنید.',
       phone_limit: (name) =>
         `${name} دو نوبت در پیش دارد. برای نوبت دیگر، یکی را لغو کنید یا با مطب تماس بگیرید.`,
-      no_times: 'در ۴۵ روز آینده زمان خالی نیست. با مطب تماس بگیرید.', // W9
-      token_reused: 'این فرم یک بار فرستاده شده است. نوبت‌های خود را ببینید.', // W9
+      no_times: 'در ۴۵ روز آینده زمان خالی نیست. با مطب تماس بگیرید.',
+      token_reused: 'این فرم یک بار فرستاده شده است. نوبت‌های خود را ببینید.',
       // (1.14.0, bug cr-8-sit5-pen-01) the per-client limit or the daily ceiling
       failed: 'فرستاده نشد. چند دقیقهٔ دیگر دوباره بفرستید یا با مطب تماس بگیرید.',
     },
@@ -357,19 +353,19 @@ const fa: PatientDict = {
     heading: (name) => `پیام‌ها و پروندهٔ پزشکی ${name}`,
     talk: 'پیام‌ها',
     otherRecord:
-      'در این فاصله پروندهٔ دیگری باز شده است و پیام شما فرستاده نشد. نام بالای صفحه را ببینید؛ اگر پیام برای همین پرونده است، دوباره بفرستید.', // for marketing (cr-11-T56)
+      'در این فاصله پروندهٔ دیگری باز شده است و پیام شما فرستاده نشد. نام بالای صفحه را ببینید؛ اگر پیام برای همین پرونده است، دوباره بفرستید.',
     office: 'مطب',
     you: 'شما',
     waiting: 'پرسش: منتظر پاسخ شما',
-    noMessages: 'هنوز پیامی نیست. اگر پرسشی دارید، همین‌جا بنویسید.', // W9
-    withdrawn: 'این پیام پس گرفته شد.', // W9
+    noMessages: 'هنوز پیامی نیست. اگر پرسشی دارید، همین‌جا بنویسید.',
+    withdrawn: 'این پیام پس گرفته شد.',
     edited: 'اصلاح شده',
     replyTo: (name) => `پاسخ شما به ${name}`,
-    write: 'پیام شما به مطب', // W9
+    write: 'پیام شما به مطب',
     sees: 'چه کسی این را می‌بیند: کارکنان مطب.',
     max: 'حداکثر ۱۰۰۰ حرف',
     sendAnswer: 'فرستادن پاسخ',
-    sendMessage: 'فرستادن پیام', // W9
+    sendMessage: 'فرستادن پیام',
     shared: 'پروندهٔ پزشکی: آنچه پزشک برای شما نوشته است',
     sharedNone:
       'هنوز چیزی از پرونده با شما به اشتراک گذاشته نشده است. پس از ویزیت، آنچه پزشک برای شما بنویسد اینجا دیده می‌شود.',
@@ -386,16 +382,16 @@ const fa: PatientDict = {
       checksum: 'این کد ملی درست نیست. ۱۰ رقم را دوباره ببینید.',
     },
     birth: {
-      required: 'تاریخ تولد را بنویسید.', // W9
-      invalid: 'این تاریخ وجود ندارد. روز، ماه و سال را دوباره ببینید.',
+      required: 'تاریخ تولد را بنویسید.',
+      invalid: 'این تاریخ وجود ندارد یا هنوز نرسیده است. روز، ماه و سال را دوباره ببینید.',
     },
     landline: { invalid: 'تلفن ثابت را با کد شهر بنویسید.' },
     postal: { invalid: 'کد پستی ۱۰ رقم است.' },
     em_tel: { invalid: 'شمارهٔ تماس ضروری را کامل بنویسید.' },
-    rel: { required: 'نسبت این فرد با خودتان را انتخاب کنید.' }, // W9
-    answer: { required: 'یکی از سه پاسخ را انتخاب کنید.' }, // W9
-    comment: { too_long: 'این متن بیش از ۳۰۰ حرف است.' }, // W9
-    // (cr-8-T28) W9
+    rel: { required: 'نسبت این فرد با خودتان را انتخاب کنید.' },
+    answer: { required: 'یکی از سه پاسخ را انتخاب کنید.' },
+    comment: { too_long: 'این متن بیش از ۳۰۰ حرف است.' },
+    // (cr-8-T28)
     who: {
       required: 'انتخاب کنید این نوبت برای کیست.',
       invalid: 'انتخاب کنید این نوبت برای کیست.',
@@ -410,11 +406,11 @@ const fa: PatientDict = {
 }
 
 const en: PatientDict = {
-  visitsHeading: (name) => `Visits: ${name}`, // W9
-  detailsHeading: (name) => `Details: ${name}`, // W9
-  changeHeading: (name) => `Ask to change the details: ${name}`, // W9
+  visitsHeading: (name) => `Visits: ${name}`,
+  detailsHeading: (name) => `Details: ${name}`,
+  changeHeading: (name) => `Ask to change the details: ${name}`,
   addHeading: 'Add a person to this account',
-  cancelHeading: (when, name) => `Cancel the visit for ${name} on ${when}?`, // W9
+  cancelHeading: (when, name) => `Cancel the visit for ${name} on ${when}?`,
   noPersonHeading: 'Patient page',
   people: 'People on this account',
   openHidden: '(this record is open)',
@@ -428,13 +424,13 @@ const en: PatientDict = {
   },
   unverified: 'The office has not checked the details yet',
   addPerson: 'Add a child or another family member',
-  noPerson: 'No record is linked to this account yet. Add a person, or phone the office.', // W9
-  allArchived: 'The records on this account are archived. Phone the office to open them again.', // W9
+  noPerson: 'No record is linked to this account yet. Add a person, or phone the office.',
+  allArchived: 'The records on this account are archived. Phone the office to open them again.',
   withDoctor: (doctor) => `with ${doctor}`,
   noVisit: 'No visit is booked.',
   book: 'Book a visit',
   questions: 'Questions waiting for your answer',
-  questionsWaiting: (n) => `${n} waiting for your answer.`, // W9
+  questionsWaiting: (n) => `${n} waiting for your answer.`,
   asked: (who) => `${who} has asked you:`,
   drShort: (surname) => `Dr ${surname}`,
   officeWho: (name) => `${name} (office)`,
@@ -466,55 +462,55 @@ const en: PatientDict = {
   upcoming: 'Next visit',
   cancel: 'Cancel this visit',
   directions: 'Address and directions',
-  cancelRule: 'You can cancel here up to 2 hours before the visit; after that, phone the office.', // W9
-  tooLate: 'The visit is less than 2 hours away. To cancel it, phone the office.', // W9
+  cancelRule: 'You can cancel here up to 2 hours before the visit; after that, phone the office.',
+  tooLate: 'The visit is less than 2 hours away. To cancel it, phone the office.',
   past: 'Past visits',
   visited: 'Visited',
   noPast: 'No visit to the office is recorded yet.',
-  cancelOpens: 'The time opens for another patient.', // W9
-  cancelDo: 'Cancel the visit', // W9
-  keep: 'Keep the visit', // W9
+  cancelOpens: 'The time opens for another patient.',
+  cancelDo: 'Cancel the visit',
+  keep: 'Keep the visit',
   changeAsk: 'Ask to change your details',
-  waiting: 'Waiting for the office:', // W9
-  waitingTag: 'Change waiting for approval', // W9
+  waiting: 'Waiting for the office:',
+  waitingTag: 'Change waiting for approval',
   declined: (reason) => `The office did not make this change: ${reason}`,
   erase: {
     heading: 'Deleting the information',
     ask: 'Ask the office to delete my information',
     phones: 'The office phones you first, to make sure the request is yours.',
-    question: (name) => `Ask the office to delete the information of ${name}?`, // for marketing (cr-11-T55)
-    what: 'Sending this request deletes nothing at once. When the office deletes the information, booked visits are cancelled too, and this cannot be undone.', // for marketing (cr-11-T55)
-    send: 'Send the request to delete', // for marketing (cr-11-T55)
-    waiting: 'Your request to delete the information was sent and is waiting for the office.', // for marketing (cr-11-T55)
-    declined: (reason) => `The office did not delete the information: ${reason}`, // for marketing (cr-11-T55)
+    question: (name) => `Ask the office to delete the information of ${name}?`,
+    what: 'Sending this request deletes nothing at once. When the office deletes the information, booked visits are cancelled too, and this cannot be undone. The medical part of the record, if there is one, is not deleted: it is locked and stays with the office.',
+    send: 'Send the request to delete',
+    waiting: 'Your request to delete the information was sent and is waiting for the office.',
+    declined: (reason) => `The office did not delete the information: ${reason}`,
     otherRecord:
-      'Another record was opened in the meantime, and no request was sent. Check the name above; if the request is for this record, send it again.', // for marketing (1.27.10)
+      'Another record was opened in the meantime, and no request was sent. Check the name above; if the request is for this record, send it again.', // contract 1.27.10
   },
-  numberStays: 'The patient number does not change.', // W9
+  numberStays: 'The patient number does not change.',
   name: 'Name',
   nameEn: 'Name in English',
   notSet: 'Not given',
   sees: 'Who sees this: the office staff.',
   changeHint:
-    'Change only what is different. Your details stay as they are until the office approves.', // W9
+    'Change only what is different. Your details stay as they are until the office approves.',
   emailSignsIn: 'If you change this email, the email you sign in with changes too.',
-  emStored: (name) => `The name we have: ${name}`, // for marketing (cr-11-T56)
-  send: 'Send the request', // W9
+  emStored: (name) => `The name we have: ${name}`,
+  send: 'Send the request',
   cancelForm: 'Cancel',
   changeProblems: {
-    nothing_changed: 'Nothing has changed. Enter what is different.', // W9
+    nothing_changed: 'Nothing has changed. Enter what is different.',
     already_waiting:
-      'A change request is still waiting for the office. Send a new one after the office answers.', // W9
+      'A change request is still waiting for the office. Send a new one after the office answers.',
     other_record:
-      'Another record was opened in the meantime, and nothing was sent. Check the name above and enter the change again.', // contract 1.27.9, for marketing to confirm
+      'Another record was opened in the meantime, and nothing was sent. Check the name above and enter the change again.', // contract 1.27.9
   },
   addHint:
-    'A child or another family member gets a record of their own, with its own patient number. The office checks the details at the first visit.', // W9
-  relLegend: 'How is this person related to you?', // W9
-  add: 'Add', // W9
+    'A child or another family member gets a record of their own, with its own patient number. The office checks the details at the first visit.',
+  relLegend: 'How is this person related to you?',
+  add: 'Add',
   addProblems: {
-    self_exists: 'Your own record is already linked to this account.', // W9
-    token_reused: 'This form was already sent. See the people on this account.', // W9
+    self_exists: 'Your own record is already linked to this account.',
+    token_reused: 'This form was already sent. See the people on this account.',
     failed: 'This could not be sent. Try again in a few minutes, or phone the office.', // 1.14.0, cr-8-sit5-pen-01
   },
   summary: (n) => `${n} ${n === '1' ? 'field needs' : 'fields need'} your attention`,
@@ -529,11 +525,11 @@ const en: PatientDict = {
       'Each person gets a visit of their own. If you choose two people, two times in a row are offered.',
     addOther: 'Add another person',
     reason: 'Reason for the visit',
-    whom: 'Who should this visit be with?', // for marketing (cr-11-T56)
-    whomFor: (name) => `Who would you like ${name} to see?`, // for marketing (cr-11-T56)
-    reasonFor: (name) => `Reason for the visit of ${name}`, // for marketing (cr-11-T56)
+    whom: 'Who should this visit be with?',
+    whomFor: (name) => `Who would you like ${name} to see?`,
+    reasonFor: (name) => `Reason for the visit of ${name}`,
     group: [
-      'One optional question: a possible operation', // for marketing (cr-11-T56)
+      'One optional question: a possible operation',
       'You can leave this closed and still book.',
     ],
     stillBooked: 'You can still see or cancel the visits you have booked.',
@@ -549,13 +545,13 @@ const en: PatientDict = {
     takeThis: 'Book this time',
     slotOne: 'Choose a time.',
     chooseLegend: 'Or choose another time',
-    bookChosen: 'Book the chosen time', // W9
+    bookChosen: 'Book the chosen time',
     pairLead: 'The nearest times in a row',
     takePair: 'Book these times',
     separate: 'Choose a time for each person',
     timeFor: (name) => `Time for ${name}`,
     choose: 'Choose',
-    bookEach: 'Book the visits', // W9
+    bookEach: 'Book the visits',
     routineNote:
       'These examinations are done by the office’s optometrist, and Dr Ferdousi also sees you if needed.',
     routinePhone: 'For these examinations, phone the office.',
@@ -563,8 +559,8 @@ const en: PatientDict = {
       taken: 'This time was taken a moment ago. Choose another time.',
       phone_limit: (name) =>
         `${name} already has two upcoming visits. To book another, cancel one or phone the office.`,
-      no_times: 'There is no open time in the next 45 days. Phone the office.', // W9
-      token_reused: 'This form was already sent. See your visits.', // W9
+      no_times: 'There is no open time in the next 45 days. Phone the office.',
+      token_reused: 'This form was already sent. See your visits.',
       // (1.14.0, bug cr-8-sit5-pen-01) the per-client limit or the daily ceiling
       failed: 'This could not be sent. Try again in a few minutes, or phone the office.',
     },
@@ -580,19 +576,19 @@ const en: PatientDict = {
     heading: (name) => `Messages and medical record: ${name}`,
     talk: 'Messages',
     otherRecord:
-      'Another record was opened in the meantime, and your message was not sent. Check the name above; if the message is for this record, send it again.', // for marketing (cr-11-T56)
+      'Another record was opened in the meantime, and your message was not sent. Check the name above; if the message is for this record, send it again.',
     office: 'The office',
     you: 'You',
     waiting: 'Question: waiting for your answer',
-    noMessages: 'No messages yet. If you have a question, write it here.', // W9
-    withdrawn: 'This message was withdrawn.', // W9
+    noMessages: 'No messages yet. If you have a question, write it here.',
+    withdrawn: 'This message was withdrawn.',
     edited: 'Edited',
     replyTo: (name) => `Your answer to ${name}`,
-    write: 'Your message to the office', // W9
+    write: 'Your message to the office',
     sees: 'Who sees this: the office staff.',
     max: 'Up to 1000 characters',
     sendAnswer: 'Send the answer',
-    sendMessage: 'Send the message', // W9
+    sendMessage: 'Send the message',
     shared: 'Medical record: what the doctor wrote for you',
     sharedNone:
       'Nothing from your record has been shared with you yet. After a visit, what the doctor writes for you shows here.',
@@ -610,16 +606,16 @@ const en: PatientDict = {
       checksum: 'This national code is not valid. Check the 10 digits.',
     },
     birth: {
-      required: 'Enter the date of birth.', // W9
-      invalid: 'This date does not exist. Check the day, month and year.',
+      required: 'Enter the date of birth.',
+      invalid: 'This date does not exist or is in the future. Check the day, month and year.',
     },
     landline: { invalid: 'Enter the landline with its area code.' },
     postal: { invalid: 'The postal code has 10 digits.' },
     em_tel: { invalid: 'Enter the full emergency contact number.' },
-    rel: { required: 'Choose how this person is related to you.' }, // W9
-    answer: { required: 'Choose one of the three answers.' }, // W9
-    comment: { too_long: 'This is over 300 characters.' }, // W9
-    // (cr-8-T28) W9
+    rel: { required: 'Choose how this person is related to you.' },
+    answer: { required: 'Choose one of the three answers.' },
+    comment: { too_long: 'This is over 300 characters.' },
+    // (cr-8-T28)
     who: { required: 'Choose who the visit is for.', invalid: 'Choose who the visit is for.' },
     reason: {
       required: 'Choose the reason for the visit.',

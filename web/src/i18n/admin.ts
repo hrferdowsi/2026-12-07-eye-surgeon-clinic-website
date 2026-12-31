@@ -64,7 +64,7 @@ export interface AdminDict {
     /** (bugs cr-8-sit10-mobile-3, cr-8-c15-regression-1; admin.fa.html#users) the row actions */
     password: string
     passwordNote: string
-    /** (bug cr-11-sit3-functional-3-01) The form was sent a second time. For marketing. */
+    /** (bug cr-11-sit3-functional-3-01) The form was sent a second time. */
     passwordReused: string
     staffTick: string
     /** (1.18.0) the 409 of a users op */
@@ -176,7 +176,7 @@ const fa: AdminDict = {
     passwordNote:
       'رمز فعلی این حساب از کار می‌افتد و هر جا باز مانده باشد بسته می‌شود. پیامک یا ایمیلی فرستاده نمی‌شود؛ رمز را خودتان به او می‌دهید.',
     passwordReused:
-      'با این فرم پیش‌تر یک رمز ساخته شده است و آن رمز دوباره نشان داده نمی‌شود. اگر آن را ندارید، رمز تازه‌ای بسازید؛ رمز قبلی از کار می‌افتد.', // W9
+      'با این فرم پیش‌تر یک رمز ساخته شده است و آن رمز دوباره نشان داده نمی‌شود. اگر آن را ندارید، رمز تازه‌ای بسازید؛ رمز قبلی از کار می‌افتد.',
     staffTick: 'بررسی کردم که درخواست‌کننده خود صاحب این حساب است.',
     problems: {
       self: 'حساب خودتان را نمی‌توانید ببندید.',
@@ -208,7 +208,7 @@ const fa: AdminDict = {
       token_reused: 'این فرم پیش‌تر فرستاده شده است؛ فهرست کاربران را ببینید.',
     },
     errors: {
-      // (proposal) here the first pair is in Persian letters only; the rest as "Names (cr-11-3)"
+      // here the first pair is in Persian letters only; the rest as "Names (cr-11-3)"
       first_fa: { ...namesFa.first, chars: 'نام را فقط با حروف فارسی بنویسید، بدون عدد و نشانه.' },
       last_fa: {
         ...namesFa.last,
@@ -319,7 +319,7 @@ const en: AdminDict = {
     passwordNote:
       'The account’s current password stops working, and it is signed out wherever it is open. No text or email is sent: you give the password to them yourself.',
     passwordReused:
-      'A password was already made with this form, and it is not shown again. If you do not have it, make a new one; the earlier one then stops working.', // W9
+      'A password was already made with this form, and it is not shown again. If you do not have it, make a new one; the earlier one then stops working.',
     staffTick: 'I have checked that the person asking owns this account.',
     problems: {
       self: 'You cannot close your own account.',
@@ -328,7 +328,6 @@ const en: AdminDict = {
   },
   newUser: {
     title: 'New staff account',
-    // (proposal) the first pair; the page is only drawn in Persian
     names: {
       first_fa: 'First name in Persian',
       last_fa: 'Last name in Persian',
@@ -355,7 +354,6 @@ const en: AdminDict = {
       token_reused: 'This form was already sent; see the users list.',
     },
     errors: {
-      // (proposal)
       first_fa: {
         required: 'Enter the first name in Persian.',
         chars: 'Use only Persian letters for the first name in Persian.',

@@ -121,8 +121,12 @@ describe('R99, BA-113, DS-120: my profile', () => {
       const w = homeDict(lang).profile
       const m = main(page(lang, 'portal-profile-staff'))
       expect(m).toContain(`<h1>${w.title}</h1>`)
-      for (const k of [w.number, w.email, w.role, w.last, w.created])
-        expect(m).toContain(`<dt>${k}</dt>`)
+      for (const k of [w.role, w.last, w.created]) expect(m).toContain(`<dt>${k}</dt>`)
+      // R56, BA-45: the email signs in, so it is the first row and there is no number.
+      expect(w.signInEmail).toBe(lang === 'fa' ? 'ایمیل ورود' : 'Sign-in email')
+      expect(m).toContain(`<dl class="kv"><dt>${w.signInEmail}</dt>`)
+      expect(m).not.toContain(`<dt>${w.number}</dt>`)
+      expect(m).not.toContain(`<dt>${w.email}</dt>`)
       expect(m).toContain(`href="${portalPaths.password(lang)}"`)
       expect(m).toContain(w.correctStaff)
     }
@@ -132,6 +136,8 @@ describe('R99, BA-113, DS-120: my profile', () => {
       const m = main(page(lang, 'portal-profile-patient'))
       expect(m).toContain(`href="${portalPaths.portal.details(lang)}"`)
       expect(m).not.toContain(homeDict(lang).profile.correctStaff)
+      expect(m).toContain(`<dl class="kv"><dt>${homeDict(lang).profile.number}</dt>`)
+      expect(m).toContain(`<dt>${homeDict(lang).profile.email}</dt>`)
       expect(main(page(lang, 'portal-profile-acting'))).not.toContain(portalPaths.password(lang))
     }
   })
@@ -226,6 +232,10 @@ describe('R58, BA-48, BA-111, bug cr-11-T34-regression-1: the profile, the reaso
         new RegExp(`<form class="write"[^>]*action="${portalPaths.admin.act(lang)}41/#home-h"`),
       )
       expect(m).toMatch(/<textarea[^>]*name="reason"[^>]*aria-describedby="as-reason-h"/)
+      const w = homeDict(lang).profile
+      expect(m).toContain(`<dt>${w.number}</dt>`)
+      expect(m).toContain(`<dt>${w.email}</dt>`)
+      expect(m).not.toContain(`<dt>${w.signInEmail}</dt>`)
       const bad = main(page(lang, 'admin-profile-refused'))
       expect(bad).toContain('data-focus="summary"')
       expect(bad).toContain('href="#as-reason"')
@@ -243,6 +253,12 @@ describe('R58, BA-48, BA-111, bug cr-11-T34-regression-1: the profile, the reaso
         expect(m).toContain(words)
         expect(m).not.toContain('name="reason"')
       }
+      // R56, DS-121: a member of staff has the email that signs in, once, and no number.
+      const w = homeDict(lang).profile
+      const admin = main(page(lang, 'admin-profile-admin'))
+      expect(admin).toContain(`<dt>${w.signInEmail}</dt>`)
+      expect(admin).not.toContain(`<dt>${w.number}</dt>`)
+      expect(admin).not.toContain(`<dt>${w.email}</dt>`)
       expect(p.disabled).toBe(lang === 'fa' ? 'این حساب بسته است.' : 'This account is closed.')
     }
   })

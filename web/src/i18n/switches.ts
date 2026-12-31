@@ -1,7 +1,6 @@
 // (cr-11-T128; R26b, BA-149, MK-88) The words of the list of online services, its question, its history
 // and its reminder: content/messages.md, "Online services: the staff's list". What patients read is
 // not here: it is read from the pages' own words, so the preview cannot say something else.
-// "(proposal)" marks words that document does not give; they are listed in the cycle's report.
 import type { CoreLang, Lang, SwitchFeature, SwitchPlace } from '@clinic/shared/core'
 
 export interface SwitchesDict {
@@ -225,7 +224,6 @@ const en: SwitchesDict = {
     go: 'Go to online services',
     doctor: 'To change this, speak to the admin or an assistant.',
   },
-  // the line: (proposal)
   myDays: { name: 'My working days', line: 'Close or open a day in my own calendar' },
 }
 

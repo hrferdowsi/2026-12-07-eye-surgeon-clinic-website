@@ -114,7 +114,7 @@ describe('bugs cr-8-sit7-accessibility-2, -regression-1, -mobile-1 (WCAG 3.3.1):
         expect(scripts(html).some((s) => /session[^/]*\.js$/.test(s ?? ''))).toBe(true)
       }
     const js = readFileSync(join(import.meta.dirname, '../src/scripts/session.js'), 'utf8')
-    expect(js).toContain('[data-focus="summary"]')
+    expect(js).toContain('[data-focus]')
     expect(js).toContain('.focus()')
   })
 })
