@@ -624,7 +624,7 @@ dialog.dialog::backdrop {
   padding: 6px 14px;
   border-radius: 11px;
   background: var(--sheet);
-  color: var(--ink);
+  color: var(--link);
   font-weight: 600;
 }
 .dp__times:not(:focus) {
