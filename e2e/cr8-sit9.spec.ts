@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
+  anyTime,
   Actor,
   BASE,
   SEEDED,
@@ -85,9 +86,9 @@ async function pickTime(page: Page) {
   await expect(page.getByRole('heading', { name: /^Or choose another time/ }).first()).toBeVisible()
   if ((await times.count()) === 0) await page.getByRole('link', { name: 'Later week' }).click()
   await expect(times.first()).toBeVisible()
-  const count = await times.count()
+  const values = await times.evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value))
   // (cr-11-T56) The time's own words lie over its radio button, as on the public page.
-  await times.nth(Math.floor(Math.random() * count)).check({ force: true })
+  await times.nth(values.indexOf(anyTime(values))).check({ force: true })
 }
 
 /** Picks a time and books it. Specs run side by side on one diary, so the time may be taken by

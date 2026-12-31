@@ -13,7 +13,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { APIRequestContext, Browser, Page } from '@playwright/test'
 import { AR_PUBLIC } from './ar/cr11-switches.js'
 import { must } from './cr2-support.js'
-import { clientAddress, mobile, otpIn, word } from './cr8-support.js'
+import { anyTime, clientAddress, mobile, otpIn, word } from './cr8-support.js'
 import {
   SEEDED,
   allOn,
@@ -1084,8 +1084,7 @@ function freeSlotIn(html: string): string {
     .map((m) => m[0])
     .filter((tag) => !tag.includes('disabled'))
     .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
-    .filter((v) => v !== '')
-  return must(free[Math.floor(Math.random() * free.length)], 'a free time')
+  return anyTime(free)
 }
 
 async function send(
