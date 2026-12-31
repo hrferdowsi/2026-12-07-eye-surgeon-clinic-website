@@ -70,7 +70,7 @@ function DayWords({
       ? t.closed
       : free === 0
         ? t.noneFree
-        : ((inside && t.openCount) || t.freeCount)(digits(String(free), lang))
+        : ((inside ? t.openCount : undefined) ?? t.freeCount)(digits(String(free), lang))
   return (
     <>
       {dayLabel(dayStart(day), lang)} <small>{note}</small>

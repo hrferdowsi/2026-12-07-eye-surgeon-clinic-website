@@ -10,7 +10,11 @@ import { axe, settle, type Problems } from './support/page-check.js'
 
 const PAGES = [
   { name: 'public', id: 'booking', send: '#details [type=submit][data-sending]' },
-  { name: 'portal', id: 'portal-patient-book-time', send: 'form[data-weeks] [type=submit][data-sending]' },
+  {
+    name: 'portal',
+    id: 'portal-patient-book-time',
+    send: 'form[data-weeks] [type=submit][data-sending]',
+  },
 ] as const
 const at = (lang: L, id: string) => `${baseUrl('sample')}${plang(lang)}/_gallery/${id}/`
 

@@ -33,7 +33,10 @@ function WeekDay({
   if (free > 0)
     return (
       <a href={href}>
-        {name} <small>{((inside && t.openCount) || t.far.free)(digits(String(free), lang))}</small>
+        {name}{' '}
+        <small>
+          {((inside ? t.openCount : undefined) ?? t.far.free)(digits(String(free), lang))}
+        </small>
       </a>
     )
   return (
