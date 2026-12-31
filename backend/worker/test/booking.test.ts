@@ -211,8 +211,21 @@ describe('booking: refusals answer the page with what was sent, never the trap',
     const vm = lastVm(t.calls, 'booking')
     expect(vm.mode).toBe('request_first')
     expect(vm.requestFirstCause).toBe('paused')
+    // BA-168, bug cr-11-sit10-functional-2-01: a refused send says so; a page opened does not.
+    expect(vm.booking.problem).toBe('paused')
     expect(vm.booking.values.slot).toBe('2026-12-14T17:15')
     expect(await count(t.db, 'booking')).toBe(2)
+
+    for (const path of ['/booking/', '/en/booking/', '/ar/booking/', '/tg/booking/']) {
+      const opened = await t.app.inject({ method: 'GET', url: path })
+      const seen = lastVm(t.calls, 'booking')
+      expect([path, opened.statusCode, seen.requestFirstCause, seen.booking.problem]).toEqual([
+        path,
+        200,
+        'paused',
+        null,
+      ])
+    }
   })
 })
 
