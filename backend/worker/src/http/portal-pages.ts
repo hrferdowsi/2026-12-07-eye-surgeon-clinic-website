@@ -135,7 +135,7 @@ function registerCancel(routes: RouteTable, lang: CoreLang): void {
       if (one(body, 'confirm') !== 'yes') return page(200, null)
       const [changed] = await ctx.db.batch([
         portalCancelStatement(ctx.db, login, v.id, ctx.now, latest),
-        audit(ctx, 'booking_cancel', { patient: v.patient_id, afterChange: true }),
+        audit(ctx, 'booking_cancel', { patient: { booking: v.id }, afterChange: true }),
         freeFollowUpStatement(ctx.db, v.id),
       ])
       if (changed?.meta.changes !== 1) {

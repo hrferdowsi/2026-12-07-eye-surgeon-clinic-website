@@ -254,7 +254,7 @@ function registerSatisfaction(routes: RouteTable, lang: CoreLang): void {
           at: ctx.now,
           since,
         }),
-        audit(ctx, 'satisfaction_answer', { patient: seen.patient_id, afterChange: true }),
+        audit(ctx, 'satisfaction_answer', { patient: { booking: seen.id }, afterChange: true }),
       ])
       // Answered meanwhile (two sends at once): the guard stored nothing.
       if (stored?.meta.changes !== 1) return home(ctx, lang, 409)
