@@ -55,6 +55,7 @@ function Day({
               name="slot"
               value={s.value}
               defaultChecked={s.value === chosen}
+              autoComplete="off" // Back chooses no time (BA-164): slots.tsx
               aria-invalid={error ? true : undefined}
             />
             <span>{timeLabel(s.startsAt, lang)}</span>

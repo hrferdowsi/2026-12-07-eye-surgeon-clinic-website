@@ -161,7 +161,10 @@
         (i) => i.value !== i.defaultValue || i.checked !== i.defaultChecked,
       ) || $('.optgroup[open]:not([data-kept])', details)
     const refused = $('.errsum, [data-focus]', form)
-    if (refused || !(c || typed || form.contains(document.activeElement))) {
+    // (bug cr-11-sit6-functional-3-02; BA-164, DS-107) After Back it was the browser that typed: the
+    // page is as it first opens, with no time chosen.
+    const back = performance.getEntriesByType('navigation')[0]?.type === 'back_forward'
+    if (refused || !(c || (typed && !back) || form.contains(document.activeElement))) {
       showWeek(c?.closest('[data-week]') || weeks[0])
       showStep(c && refused ? 2 : 1)
       say()
@@ -197,6 +200,18 @@
     })
     form.addEventListener('change', (e) => {
       if (e.target.name === 'slot') say()
+    })
+    // The same for a page kept whole (back-forward cache). One that was sent is asked for anew: its
+    // times and its one-time value are spent.
+    const bar = $('[data-chosen]', form)
+    const prompt = bar?.textContent
+    addEventListener('pageshow', (e) => {
+      if (!e.persisted || !form.isConnected) return
+      if (form.dataset.busy) return void location.reload()
+      if (!chosen()) return
+      chosen().checked = false
+      if (bar) bar.textContent = prompt
+      showStep(1)
     })
     const next = $('[data-choose]')
     if (next && !next.dataset.bound) {
