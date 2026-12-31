@@ -24,6 +24,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { reloadInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -167,11 +168,11 @@ for (const lang of ['fa', 'en'] as const) {
       await expect(fact(page, t.recordEmail)).toContainText(record)
       await expect(fact(page, t.accountEmail)).toContainText(account)
       await expect(term(page, t.email)).toHaveCount(0)
+      await reloadInSiteFont(page)
       expect(await sideways(page)).toBe(0)
       await page.setViewportSize({ width: 320, height: 640 })
       await page.evaluate(() => {
         document.documentElement.style.fontSize = '200%'
-        return document.fonts.ready
       })
       expect(await sideways(page), '320 px, 200%').toBe(0)
     })

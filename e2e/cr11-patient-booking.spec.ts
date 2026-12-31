@@ -267,8 +267,8 @@ for (const javaScriptEnabled of [true, false]) {
         }
         // Full and closed days are told apart in words, and neither is a link.
         const cells = list.getByRole('listitem').filter({ hasNot: page.getByRole('heading') })
-        await expect(cells.filter({ hasText: 'No free time' })).toHaveCount(1)
-        await expect(cells.filter({ hasText: 'No free time' }).getByRole('link')).toHaveCount(0)
+        await expect(cells.filter({ hasText: 'No open time' })).toHaveCount(1)
+        await expect(cells.filter({ hasText: 'No open time' }).getByRole('link')).toHaveCount(0)
         const closed = cells.filter({ hasText: 'Closed' })
         await expect(closed).toHaveCount(1)
         await expect(closed).toContainText('The office is closed on this day.')

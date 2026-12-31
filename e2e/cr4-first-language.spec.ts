@@ -16,6 +16,7 @@ import {
   visitor,
   type CLang,
 } from './cr4-support.js'
+import { gotoInSiteFont } from './site-font.js'
 
 /** The header that stands for Cloudflare's country on the test Worker (playwright.config.ts). */
 const COUNTRY = 'x-test-country'
@@ -279,6 +280,9 @@ for (const lang of ['en', 'ar', 'tg'] as const) {
       })
       try {
         const page = await ctx.newPage()
+        // Measured in the web font: on Linux the text is wider in the font it waits in. The note is
+        // shown at the first opening of `/` only, so the font is stored from another page first.
+        await gotoInSiteFont(page, `/${lang}/office/`)
         expect(await openRoot(page)).toBe(lang)
         const note = page.locator('#langnote')
         await expect(note).toBeVisible()
@@ -289,10 +293,6 @@ for (const lang of ['en', 'ar', 'tg'] as const) {
         const name = await button.getAttribute('aria-label')
         expect((name ?? '').trim().length).toBeGreaterThan(1)
         if (lang === 'en') expect(name).toMatch(n.close)
-        // Measured in the web font: on Linux the text is wider in the font it waits in.
-        await page.evaluate(async () => {
-          await document.fonts.ready
-        })
         const b = must(await button.boundingBox(), 'the close button box')
         expect(b.width).toBeGreaterThanOrEqual(44)
         expect(b.height).toBeGreaterThanOrEqual(44)

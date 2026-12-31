@@ -206,11 +206,15 @@ test('A11: sent offline, the form stays with what was typed and says so', async 
   await context.setOffline(false)
 })
 
-test('DS-58: two different new passwords: focus on the second field with its message; the order holds', async ({
+test('DS-58: two different new passwords: focus on the summary, whose line leads to the second field with its message; the order holds', async ({
   page,
 }) => {
   await page.goto(gallery('fa', 'portal-password-first-mismatch'))
   const again = page.getByLabel('تکرار رمز تازه')
+  // (bug cr-11-sit7-accessibility-2) the summary first, as on the other forms
+  await expect(page.locator('.errsum')).toBeFocused()
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
   await expect(again).toBeFocused()
   await expect(again).toHaveAccessibleDescription('دو رمز یکی نیستند. دوباره بنویسید.')
   await page.keyboard.press('Shift+Tab')

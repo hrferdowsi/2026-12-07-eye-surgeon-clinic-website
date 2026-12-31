@@ -4,11 +4,11 @@
 // online services (cr-11-T128) stands between the heading and the cards; the visits that must change
 // (T131) are the first card.
 import {
+  nameFor,
   portalPaths,
   type AdminHomeVM,
   type HomeCardVM,
   type HomeServicesVM,
-  type NameVM,
   type NextVisitVM,
   type StaffHomeVM,
 } from '@clinic/shared/core'
@@ -19,10 +19,7 @@ import { daysDict } from '../../i18n/days.js'
 import { switchesDict } from '../../i18n/switches.js'
 import { StaffFrame } from './parts.js'
 import { SwitchesReminder } from './switches.js'
-import { useStaff, type StaffView } from './view.js'
-
-const nameIn = (s: StaffView, n: NameVM): string =>
-  (s.lang === 'en' && n.firstEn !== '' ? `${n.firstEn} ${n.lastEn}` : `${n.first} ${n.last}`).trim()
+import { useStaff } from './view.js'
 
 function StaffCard({
   c,
@@ -65,7 +62,7 @@ function StaffCard({
                   {next.map((v, i) => (
                     <span key={v.bookingId}>
                       {i === 0 ? null : s.t.sep}
-                      {s.time(v.startsAt)} <bdi>{nameIn(s, v.name)}</bdi>
+                      {s.time(v.startsAt)} <bdi>{nameFor(lang, v.name)}</bdi>
                     </span>
                   ))}
                 </>

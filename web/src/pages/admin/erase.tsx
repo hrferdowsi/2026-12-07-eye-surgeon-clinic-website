@@ -5,6 +5,7 @@
 // rows and the record is the record's own sections. Every control is a form or a link and works
 // without script.
 import {
+  nameFor,
   portalPaths,
   tehranDate,
   type AdminEraseVM,
@@ -13,8 +14,6 @@ import {
   type AuthorVM,
   type FieldName,
   type LinkedRecordVM,
-  type NameVM,
-  type PersonRef,
   type RecordSection,
   type StaffRecordVM,
 } from '@clinic/shared/core'
@@ -42,6 +41,7 @@ import { checkupName } from '../staff/record-path.js'
 import { VisitsSection } from '../staff/record-visits.js'
 import { StaffViewProvider, useStaff, type StaffView } from '../staff/view.js'
 import { AdminNav } from './admin.js'
+import { TypedLine } from './names.js'
 
 const ASKED = ['portal', 'phone', 'desk'] as const
 /** What the record holds, in the design's order (DS-111, 2026-12-31). */
@@ -69,7 +69,6 @@ const listed = (s: StaffView, items: readonly string[]): string =>
     ? (items[0] ?? '')
     : `${items.slice(0, -1).join(s.lang === 'fa' ? '، ' : ', ')}${s.lang === 'fa' ? ' و ' : ' and '}${items.at(-1) ?? ''}`
 const capital = (x: string) => x.charAt(0).toUpperCase() + x.slice(1)
-const nameOf = (p: Pick<PersonRef | NameVM, 'first' | 'last'>) => `${p.first} ${p.last}`.trim()
 
 /** The page of a record whose information was deleted meanwhile (409): nothing is left to do. */
 function Already({ vm, w }: { vm: AdminEraseVM; w: EraseDict }): ReactElement {
@@ -152,7 +151,7 @@ function StillOpens({ opens, w }: { opens: LinkedRecordVM[]; w: EraseDict }): Re
       {opens.map((o, i) => (
         <Fragment key={o.id}>
           {i === 0 ? '' : i === opens.length - 1 ? and : comma}
-          <bdi>{nameOf(o)}</bdi> ({w.rels[cardRel(o.relationship)]})
+          <bdi>{nameFor(s.lang, o)}</bdi> ({w.rels[cardRel(o.relationship)]})
         </Fragment>
       ))}{' '}
       {words.after}
@@ -202,7 +201,8 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
     <StaffFrame chrome={vm.chrome} tab="admin">
       <div className="stack">
         <BackLink href={back}>{w.back}</BackLink>
-        <h1>{w.heading(nameOf(vm.patient))}</h1>
+        <h1>{w.heading(nameFor(s.lang, vm.patient))}</h1>
+        <TypedLine person={vm.patient} />
         {changed ? (
           <Notice kind="error" role="alert" focus>
             <p>{w.changed}</p>
@@ -328,7 +328,7 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
                     value={x.value}
                     defaultChecked={also.includes(x.value)}
                   />
-                  <bdi>{w.alsoKinds[x.kind](nameOf(x.name), s.when(x.at))}</bdi>
+                  <bdi>{w.alsoKinds[x.kind](nameFor(s.lang, x.name), s.when(x.at))}</bdi>
                 </label>
               ))}
             </div>
@@ -409,7 +409,7 @@ export function AdminSealedPage({ vm }: { vm: AdminSealedVM }): ReactElement {
               <li className="entry" key={r.id}>
                 <p className="entry__head">
                   <a href={portalPaths.admin.sealedRecord(s.lang, r.id)}>
-                    <bdi>{nameOf(r)}</bdi>
+                    <bdi>{nameFor(s.lang, r)}</bdi>
                     {s.lang === 'fa' ? '، ' : ', '}
                     <PatientNo value={r.number} lang={s.lang} />
                   </a>
@@ -486,12 +486,13 @@ function SealedRecord({ ctx, vm }: { ctx: StaffCtx; vm: AdminSealedRecordVM }): 
       <div className="stack">
         <BackLink href={portalPaths.admin.sealed(s.lang)}>{w.back}</BackLink>
         <h1>
-          <bdi>{nameOf(vm.person)}</bdi>{' '}
+          <bdi>{nameFor(s.lang, vm.person)}</bdi>{' '}
           <span className="tag tag--off">
             <Icon name="lock" />
             {w.heading}
           </span>
         </h1>
+        <TypedLine person={vm.person} />
         <p className="narrow">
           {w.on(s.date(tehranDate(vm.sealedAt)))}. {w.readOnly}
         </p>

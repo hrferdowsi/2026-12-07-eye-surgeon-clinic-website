@@ -10,6 +10,7 @@
 // doctor; a doctor only sends a patient in and marks them seen. Every control is a link or a POST
 // form that works without script.
 import {
+  nameFor,
   paths,
   portalPaths,
   type BookingRowPortalFields,
@@ -18,9 +19,19 @@ import {
   type StaffRef,
 } from '@clinic/shared/core'
 import { Fragment, type ReactElement, type ReactNode } from 'react'
+import { Typed } from '../../components/combo.js'
 import { Icon } from '../../components/icons.js'
 import { Code, PatientNo } from '../../components/portal-chrome.js'
-import { ActionForm, Born, Csrf, LangName, Tel, reasonName, type StaffCtx } from './parts.js'
+import {
+  rowName,
+  ActionForm,
+  Born,
+  Csrf,
+  LangName,
+  Tel,
+  reasonName,
+  type StaffCtx,
+} from './parts.js'
 import { visitsDict } from '../../i18n/visits.js'
 import { useStaff, type StaffView } from './view.js'
 
@@ -80,9 +91,6 @@ function Time({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement {
     </span>
   )
 }
-
-export const nameOf = (b: PortalBooking): string =>
-  b.patient === null ? b.name : `${b.patient.first} ${b.patient.last}`
 
 const unconfirmed = (b: PortalBooking): boolean => b.visitStatus === 'booked' && !b.confirmed
 
@@ -164,6 +172,7 @@ function MatchRecord({
   pre,
   m,
   csrf,
+  back,
   tag,
   other,
 }: {
@@ -171,6 +180,7 @@ function MatchRecord({
   pre: Drawing
   m: MatchRowVM
   csrf: string
+  back: string
   tag: ReactNode
   other: ReactNode
 }): ReactElement {
@@ -185,10 +195,9 @@ function MatchRecord({
       <p className="match__head">
         {tag}
         <b id={id}>
-          <bdi className="name-wrap">
-            {m.first} {m.last}
-          </bdi>
+          <bdi className="name-wrap">{nameFor(lang, m)}</bdi>
         </b>
+        <Typed person={m} lang={lang} soft />
         <span id={`${id}-n`}>
           {v.number} <PatientNo value={m.number} lang={lang} />
         </span>
@@ -213,7 +222,8 @@ function MatchRecord({
             csrf={csrf}
             label={v.match.link}
             describedBy={`${who} ${timeId(pre, b)}`}
-            hidden={{ patient: String(m.id), only: 'link' }}
+            // (bug cr-11-sit10-functional-2) the same list again, with its doctor
+            hidden={{ patient: String(m.id), only: 'link', back }}
           />
         )}
         <a
@@ -235,10 +245,12 @@ function MatchRecord({
 function Match({
   b,
   csrf,
+  back,
   pre,
 }: {
   b: PortalBooking
   csrf: string
+  back: string
   pre: Drawing
 }): ReactElement | null {
   const s = useStaff()
@@ -262,6 +274,7 @@ function Match({
           pre={pre}
           m={first}
           csrf={csrf}
+          back={back}
           tag={<RecordMark b={b} />}
           other={other}
         />
@@ -273,7 +286,16 @@ function Match({
         <RecordMark b={b} />
       </p>
       {m.rows.map((r) => (
-        <MatchRecord key={r.id} b={b} pre={pre} m={r} csrf={csrf} tag={null} other={null} />
+        <MatchRecord
+          key={r.id}
+          b={b}
+          pre={pre}
+          m={r}
+          csrf={csrf}
+          back={back}
+          tag={null}
+          other={null}
+        />
       ))}
       <div className="btn-row">{other}</div>
     </div>
@@ -296,9 +318,7 @@ function Linked({ b, pre }: { b: PortalBooking; pre: Drawing }): ReactElement | 
     <div className="match match--linked">
       <p className="match__head">
         <b className="noprint" id={id}>
-          <bdi className="name-wrap">
-            {p.first} {p.last}
-          </bdi>
+          <bdi className="name-wrap">{nameFor(s.lang, p)}</bdi>
         </b>
         <span id={`${id}-n`}>
           {v.number} <PatientNo value={p.number} lang={s.lang} />
@@ -566,7 +586,7 @@ function Actions({
       {main}
       {rest.length === 0 ? null : (
         <details className="vmenu" data-menu="">
-          <summary aria-label={v.menuFor(nameOf(b))}>
+          <summary aria-label={v.menuFor(rowName(lang, b))}>
             <Icon name="dots" />
           </summary>
           <div className="me__panel">{rest}</div>
@@ -628,7 +648,7 @@ export function VisitRow(props: VisitRowProps): ReactElement {
 function OpenVisit(props: VisitRowProps): ReactElement {
   const { ctx, b } = props
   const { t, lang } = useStaff()
-  const name = <bdi className="name-wrap">{nameOf(b)}</bdi>
+  const name = <bdi className="name-wrap">{rowName(lang, b)}</bdi>
   return (
     <li className="visit" data-row={`b${String(b.id)}`}>
       <div className={`v v--wide${tone(b)}`}>
@@ -648,7 +668,7 @@ function OpenVisit(props: VisitRowProps): ReactElement {
         <Marks b={b} pre="w" />
         <details className="more">
           <summary>{t.visit.more}</summary>
-          <Match b={b} csrf={props.csrf} pre="w" />
+          <Match b={b} csrf={props.csrf} back={props.back} pre="w" />
           <Linked b={b} pre="w" />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
         </details>
@@ -673,7 +693,7 @@ function OpenVisit(props: VisitRowProps): ReactElement {
         <div className="v__body">
           <WithAndPhone b={b} />
           <Marks b={b} pre="n" />
-          <Match b={b} csrf={props.csrf} pre="n" />
+          <Match b={b} csrf={props.csrf} back={props.back} pre="n" />
           <Linked b={b} pre="n" />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
           <Actions {...props} pre="n" />

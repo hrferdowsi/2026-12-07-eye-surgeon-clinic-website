@@ -127,15 +127,15 @@ jobs:
   # The regression suite in e2e/ against the Cloudflare Worker, which Playwright starts itself with
   # `wrangler dev --local` (a local D1 in a scratch folder; no Cloudflare account, no token, no
   # remote Wrangler command). The Node server is frozen (D54), so this is the only run of the
-  # suite, in three parts. Needs no secret. WebKit too: the language choice is checked in both
-  # engines (BA-136).
+  # suite, in six parts of about the same time, cut by file (tools/e2e-parts.mjs): cut by the
+  # number of tests in three, one part took 29 of its 30 minutes (cr-11-T173). Needs no secret.
+  # WebKit too: the language choice is checked in both engines (BA-136).
   e2e:
-    # On a slow runner one part takes more than 30 minutes; cr-11-T173 cuts the parts anew.
-    timeout-minutes: 45
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: ['1/3', '2/3', '3/3']
+        shard: ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
     runs-on: ubuntu-24.04
     env:
       WRANGLER_SEND_METRICS: 'false'
@@ -153,7 +153,7 @@ jobs:
         working-directory: web
         timeout-minutes: 10
       # The configuration writes results into a temporary folder that goes with the run.
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }} --output=e2e-results
+      - run: node tools/e2e-parts.mjs ${{ matrix.shard }} --output=e2e-results
       # A failed run keeps what Playwright wrote about each failed test (the page's state, and any
       # screenshot), for 7 days. Only the tests' made-up data is in it, and no secret.
       - if: failure()

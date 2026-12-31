@@ -8,13 +8,14 @@ import { expect, test, type Page } from '@playwright/test'
 import { baseUrl } from './support/env.js'
 import { linesOf } from './support/lines.js'
 import { reachingPast } from './support/page-check.js'
+import { gotoInWebFont } from './support/web-font.js'
 
 const LANGS = ['fa', 'en', 'ar', 'tg'] as const
 const prefix = (lang: Lang) => (lang === 'fa' ? '' : `/${lang}`)
 
 async function at200(page: Page, url: string): Promise<void> {
   await page.setViewportSize({ width: 360, height: 800 })
-  await page.goto(url)
+  await gotoInWebFont(page, url)
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'
     return document.fonts.ready
@@ -79,7 +80,7 @@ for (const lang of LANGS) {
 // button keeps its 14 px padding, the steps share one row and each drawing is 60 px.
 async function at320(page: Page, url: string, big: boolean): Promise<void> {
   await page.setViewportSize({ width: 320, height: 640 })
-  await page.goto(url)
+  await gotoInWebFont(page, url)
   await page.evaluate((big) => {
     if (big) document.documentElement.style.fontSize = '200%'
     return document.fonts.ready

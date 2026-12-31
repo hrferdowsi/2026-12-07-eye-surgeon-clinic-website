@@ -327,8 +327,10 @@ describe('bug cr-11-sit2-functional-3-01: every look-up of patients says where i
 describe('cr-8-T14a: budgets (standards section 10; a portal page)', () => {
   // (cr-8-T45) Brotli at the highest level on every state takes about 17 s alone and passed 30 s
   // when the whole suite ran in parallel: the time limit is the test's, the budget is unchanged.
-  it('HTML with its inlined stylesheet under 25 kB Brotli on every state', () => {
-    for (const [id, html] of pages) expect(br(html), id).toBeLessThan(25_000)
+  // (cr-11, standards 13h, architecture section 8) 28 kB for portal and staff pages, in place of
+  // section 10's 25; tools/perf-budgets.mjs holds the built pages to the same number.
+  it('HTML with its inlined stylesheet under 28 kB Brotli on every state', () => {
+    for (const [id, html] of pages) expect(br(html), id).toBeLessThan(28_000)
   }, 300_000)
   it('forms.js and session.js together under 5 kB Brotli', () => {
     const js = (name: string) => {

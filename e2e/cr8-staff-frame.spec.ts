@@ -15,6 +15,7 @@ import {
   uiSignIn,
 } from './cr8-support.js'
 import { openMenu, openTimes, openVisitMenu, visitRow } from './portal-page.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -67,7 +68,7 @@ for (const { role, user } of ROLES) {
         // A doctor has no record form (DS-60).
         const paths = PAGES.filter((p) => role !== 'doctor' || p !== '/staff/patients/new/')
         for (const path of [...paths, `/staff/day/${b.date}/`]) {
-          await page.goto(`${prefix}${path}`)
+          await gotoInSiteFont(page, `${prefix}${path}`)
           await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
           await enlarge(page)
           expect.soft(await sideways(page), `${prefix}${path}`).toBe(0)

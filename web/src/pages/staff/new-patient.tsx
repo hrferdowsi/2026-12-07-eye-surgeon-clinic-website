@@ -7,6 +7,8 @@
 // open the record", and "It is someone else: create a new record" apart below, as the outlined
 // button, which sends the same fields again with `anyway=yes`. Focus goes to its heading.
 import {
+  nameFor,
+  typedBeside,
   normaliseEmail,
   paths,
   phoneReader,
@@ -17,6 +19,7 @@ import {
   type StaffSimilarVM,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
+import { Typed } from '../../components/combo.js'
 import { Icon } from '../../components/icons.js'
 import { formatPhoneWithCode } from '../../format.js'
 import { portalDict } from '../../i18n/portal.js'
@@ -215,7 +218,7 @@ function SimilarRow({
       <div className="row__main">
         <p className="row__name">
           <bdi className="name-wrap" id={id}>
-            {p.first} {p.last}
+            {nameFor(s.lang, p)}
           </bdi>
           {p.verified ? (
             <span className="tag tag--held">
@@ -228,6 +231,7 @@ function SimilarRow({
           {p.archived ? <span className="tag tag--off">{t.archived}</span> : null}
         </p>
         <p className="row__meta">
+          <Typed person={p} lang={s.lang} />
           <span id={`${id}-n`}>
             {t.number} <PatientNo value={p.number} lang={s.lang} />
           </span>
@@ -312,6 +316,12 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
     ...sent('was'),
   })
   const phone = tel === '' ? '' : number.ok ? formatPhoneWithCode(number) : s.digits(tel)
+  const typed = {
+    first: str('first'),
+    last: str('last'),
+    firstEn: str('first_en'),
+    lastEn: str('last_en'),
+  }
   return (
     <StaffFrame chrome={vm.chrome} tab="patients">
       <h1 tabIndex={-1} data-focus="heading">
@@ -325,10 +335,15 @@ export function StaffSimilarPage({ vm }: { vm: StaffSimilarVM }): ReactElement {
       <p className="creating">
         <span>{r.creating}</span>{' '}
         <b>
-          <bdi>
-            {str('first')} {str('last')}
-          </bdi>
+          <bdi>{nameFor(s.lang, typed)}</bdi>
         </b>
+        {/* (cr-11-T176) As typed too: it is compared with the records under it. */}
+        {typedBeside(s.lang, typed) === '' ? null : (
+          <span>
+            <span className="creating__sep"> · </span>
+            <Typed person={typed} lang={s.lang} />
+          </span>
+        )}
         {[phone, str('email')]
           .filter((x) => x !== '')
           .map((x) => (

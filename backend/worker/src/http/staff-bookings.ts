@@ -312,6 +312,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
     if (result.kind === 'none') return notFound(ctx, lang)
     const b = result.booking
     if (result.kind === 'cancelled') {
+      // (bug cr-11-sit5-accessibility-1) The day list says the visit was cancelled.
+      await noticeFor(ctx, 'cancelled').run()
       tell(ctx.log, () => {
         ctx.notify.bookingCancelled({
           bookingId: b.id,
@@ -824,7 +826,9 @@ function registerMove(routes: RouteTable, lang: CoreLang): void {
       changed = 0
     }
     if (changed !== 1) {
-      const now = (await bookingById(ctx.db, booking.id)) ?? booking
+      // (Q11 c, d; bug cr-11-sit9-pen-01) The record was deleted since the visit was read: 404.
+      const now = await bookingById(ctx.db, booking.id)
+      if (now === null) return notFound(ctx, lang)
       const stale = now.starts_at !== booking.starts_at || now.doctor_id !== booking.doctor_id
       return again(409, now, { problem: moveRefusal(now) ?? (stale ? 'moved' : 'taken') })
     }

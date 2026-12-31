@@ -10,6 +10,7 @@ import { MAP_LABELS_AR, MAP_NAME_AR } from './ar.js'
 import { ROOT, at, doctorName, shippedConfig, startScratchSite } from './cr4-scratch.js'
 import { BASE, SEEDED, SEED_PASSWORD, clientAddress, sideways, uiSignIn } from './cr8-support.js'
 import { ALL_LANGS, pre, sendBooking, type AllLang } from './cr11-support.js'
+import { reloadInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE })
 test.beforeEach(async ({ page }) => {
@@ -55,9 +56,9 @@ const NAME: Record<AllLang, string> = {
 
 /** What the map draws: its labels, its sizes, the lean of the north sign and the drawing itself. */
 async function theMap(page: Page, lang: AllLang) {
+  await reloadInSiteFont(page)
   const svg = page.getByRole('img', { name: NAME[lang], exact: true })
   await expect(svg).toBeVisible()
-  await page.evaluate(() => document.fonts.ready)
   return svg.evaluate((el) => {
     const root = el as unknown as SVGSVGElement
     const scale = root.getBoundingClientRect().width / root.viewBox.baseVal.width

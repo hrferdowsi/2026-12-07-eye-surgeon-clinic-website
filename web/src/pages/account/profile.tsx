@@ -3,7 +3,14 @@
 // with (R56), role and title, last sign-in, and "change password". No id is in the address. Staff ask
 // the admin to correct theirs; a patient's page leads to their details (R82). While the admin acts,
 // the password link is absent, as in the menu (P13).
-import { portalPaths, tehranDate, type ProfileFactsVM, type ProfileVM } from '@clinic/shared/core'
+import {
+  nameFor,
+  portalPaths,
+  tehranDate,
+  typedBeside,
+  type ProfileFactsVM,
+  type ProfileVM,
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import {
@@ -19,12 +26,12 @@ import { homeDict } from '../../i18n/home.js'
 import { portalDict } from '../../i18n/portal.js'
 import { staffView, type StaffView } from '../staff/view.js'
 
-const joined = (n: { first: string; last: string }) => `${n.first} ${n.last}`.trim()
-
 /** The name in the page's language and in the other one; the sign-in when neither is recorded. */
 export function profileNames(p: ProfileFactsVM, lang: 'fa' | 'en') {
-  const fa = joined(p.nameFa)
-  const en = joined(p.nameEn)
+  const names = { ...p.nameFa, firstEn: p.nameEn.first, lastEn: p.nameEn.last }
+  const fa = nameFor('fa', names)
+  // (Q25) The English spelling only when it is whole.
+  const en = typedBeside('en', names) === '' && fa !== '' ? '' : nameFor('en', names)
   const [own, other] = lang === 'fa' ? [fa, en] : [en, fa]
   if (own !== '')
     return { own, other, otherLang: lang === 'fa' ? ('en' as const) : ('fa' as const) }

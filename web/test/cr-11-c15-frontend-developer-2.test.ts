@@ -94,14 +94,26 @@ describe('bug cr-11-sit8-accessibility-2: the page after "Show"', () => {
     chrome: { ...vm.chrome, otherLangPath: '/staff/admin-requests/filter/' },
   })
 
-  it('gives the focus to the heading of the list, also when "All" was chosen three times', () => {
-    for (const lang of LANGS)
+  it('gives the focus to the line that says how many, also when "All" was chosen three times (cr-11-T177)', () => {
+    for (const lang of LANGS) {
+      const n = (x: number) => new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-GB').format(x)
+      const { shown } = admin2Dict(lang).requests
       for (const status of ['open', ''])
-        expect(focused(html(lang, (vm) => sent(vm, vm.items, status)))).toEqual({
-          tag: 'h1',
-          status: false,
-          text: admin2Dict(lang).requests.titleAll,
-        })
+        for (const many of [1, 3, 49, 50])
+          expect(
+            focused(
+              html(lang, (vm) =>
+                sent(
+                  vm,
+                  Array.from({ length: many }, (_, i) =>
+                    vm.items.slice(0, 1).map((r) => ({ ...r, id: i + 1 })),
+                  ).flat(),
+                  status,
+                ),
+              ),
+            ),
+          ).toEqual({ tag: 'p', status: true, text: shown(n(many), many, many === 50) })
+    }
   })
   it('gives it to the line that says nothing was found, as a status', () => {
     for (const lang of LANGS) {

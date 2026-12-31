@@ -165,6 +165,8 @@ export interface PortalDict {
     otpTitle: string
     otpHeading: string
     otpHeadingStaff: string
+    /** (cr-11-T177, bug cr-11-sit7-functional-2-02) A staff login's, when the server says whose it is. */
+    otpHeadingOwner: (name: string) => string
     once: string
     onceRest: string
     number: string
@@ -318,7 +320,7 @@ const fa: PortalDict = {
     saved: 'ثبت شد.',
     verified: 'ثبت شد.',
     // (bug cr-8-sit5-functional-1, R70) linked before the day: not checked in
-    linked: 'نوبت به پرونده وصل شد. تا آمدن بیمار «ثبت شده» می‌ماند.',
+    linked: 'نوبت به پرونده وصل شد. وضعیت نوبت تغییری نکرد.',
     unlinked: 'ثبت شد.',
     request_sent: 'درخواست شما فرستاده شد.',
     decided: 'ثبت شد.',
@@ -381,7 +383,7 @@ const fa: PortalDict = {
     create: 'ساختن حساب بیمار',
     wrong: 'نتوانستیم شما را وارد کنیم. شمارهٔ پرونده یا ایمیل، و رمز را دوباره بررسی کنید.',
     locked: 'ورود برای مدتی بسته است، چون چند بار رمز نادرست وارد شد. کمی بعد دوباره امتحان کنید.',
-    ended: 'برای حفظ امنیت پرونده، پس از مدتی بی‌کاری از حساب خارج شدید. دوباره وارد شوید.',
+    ended: 'دیگر وارد حساب نیستید. این مثلاً پس از مدتی بی‌کاری پیش می‌آید. دوباره وارد شوید.',
     expired: 'این رمز یک‌بارمصرف دیگر کار نمی‌کند. برای رمز تازه با مطب تماس بگیرید:',
     signUpTitle: 'ساختن حساب بیمار',
     signUpHeading: 'ساختن حساب بیمار',
@@ -404,6 +406,7 @@ const fa: PortalDict = {
     otpTitle: 'رمز یک‌بارمصرف',
     otpHeading: 'حساب شما ساخته شد',
     otpHeadingStaff: 'رمز یک‌بارمصرف',
+    otpHeadingOwner: (name) => `رمز یک‌بارمصرف ${name}`,
     once: 'این رمز فقط همین یک بار نشان داده می‌شود.',
     onceRest: 'پیش از بستن صفحه، آن را چاپ یا یادداشت کنید. با چاپگر عمومی یا مشترک چاپ نکنید.',
     number: 'شمارهٔ پرونده',
@@ -625,7 +628,7 @@ const en: PortalDict = {
     saved: 'Saved.',
     verified: 'Saved.',
     // (bug cr-8-sit5-functional-1, R70) linked before the day: not checked in
-    linked: 'The booking is linked to the record. It stays “Booked” until the patient arrives.',
+    linked: 'The booking is linked to the record. Its status has not changed.',
     unlinked: 'Saved.',
     request_sent: 'Your request was sent.',
     decided: 'Saved.',
@@ -692,7 +695,7 @@ const en: PortalDict = {
     wrong: 'We could not sign you in. Check your patient number or email, and your password.',
     locked: 'Sign-in is paused for a while after several wrong passwords. Try again later.',
     ended:
-      'To keep your record safe, you were signed out after a while without activity. Please sign in again.',
+      'You are no longer signed in. This happens, for example, after a while without activity. Please sign in again.',
     expired: 'This one-time password no longer works. For a new one, phone the office:',
     signUpTitle: 'Create a patient account',
     signUpHeading: 'Create a patient account',
@@ -714,6 +717,7 @@ const en: PortalDict = {
     otpTitle: 'One-time password',
     otpHeading: 'Your account is ready',
     otpHeadingStaff: 'One-time password',
+    otpHeadingOwner: (name) => `One-time password for ${name}`,
     once: 'This password is shown only this once.',
     onceRest:
       'Print it or write it down before you close the page. Do not use a shared or public printer.',

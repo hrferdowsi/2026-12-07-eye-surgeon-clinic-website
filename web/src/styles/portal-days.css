@@ -59,6 +59,7 @@
   color: var(--ink);
 }
 .month {
+  container: month / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
@@ -76,9 +77,10 @@
   display: none;
 }
 .md {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
   align-content: start;
   justify-items: start;
   min-width: 0;
@@ -114,50 +116,55 @@
   background: none;
   color: var(--ink-2);
 }
-@media (max-width: 47.99rem) {
-  .md {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 10px;
-    align-items: center;
-  }
-}
+/* (DS-205; bug cr-11-sit10-mobile-2; WCAG 1.4.4) Seven columns only on a screen 48 times the page's own
+   text size wide: under that they are narrower than the names of the days, and the month stays the
+   list of a phone. */
 @media (min-width: 48rem) {
   .month {
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
-  .month > li.month__wd {
-    display: block;
-    padding-block: 4px;
-    color: var(--ink-2);
-    font-size: var(--t-small);
-    font-weight: 700;
-    text-align: center;
-    overflow-wrap: anywhere;
-  }
-  .month > .is-off,
-  .month:not(.month--gone) > .is-past {
-    display: grid;
-  }
-  .md {
-    min-height: 6.5rem;
-    padding: 8px;
-  }
-  .md[aria-current] {
-    padding: 7px;
-  }
-  .md--past {
-    min-height: 0;
-  }
-  .md__wd {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
   .month > li {
-    position: relative;
+    grid-column: 1 / -1;
+  }
+  @container month (min-width: calc((48rem - 100vw) * 999)) {
+    .month > li {
+      position: relative;
+      grid-column: auto;
+    }
+    .month > li.month__wd {
+      display: block;
+      padding-block: 4px;
+      color: var(--ink-2);
+      font-size: var(--t-small);
+      font-weight: 700;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .month > .is-off,
+    .month:not(.month--gone) > .is-past {
+      display: grid;
+    }
+    .md {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 4px;
+      align-items: normal;
+      min-height: 6.5rem;
+      padding: 8px;
+    }
+    .md[aria-current] {
+      padding: 7px;
+    }
+    .md--past {
+      min-height: 0;
+    }
+    .md__wd {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
   }
 }
 @media (hover: hover) and (pointer: fine) {

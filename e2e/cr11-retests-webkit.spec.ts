@@ -32,6 +32,7 @@ import {
   uiSignIn,
   word,
 } from './cr8-support.js'
+import { gotoInSiteFont, reloadInSiteFont } from './site-font.js'
 
 test.beforeEach(async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
@@ -44,8 +45,8 @@ test.describe(() => {
   /** Every label of two lines has its second line under its first. */
   async function linesApart(page: Page) {
     const labels = page.locator('.map svg text').filter({ visible: true })
+    await reloadInSiteFont(page)
     await expect(labels.first()).toBeVisible()
-    await page.evaluate(() => document.fonts.ready)
     const two = await labels.evaluateAll((all) =>
       all
         .map((text) => ({
@@ -270,7 +271,7 @@ test.describe(() => {
         for (let i = 0; i < 6; i += 1) made.push(await newPatient(office, { first, last }))
         await office.close()
         await deskOnScreen(page, 'assistant', lang)
-        await page.goto(`${prefix(lang)}/staff/messages/new/`)
+        await gotoInSiteFont(page, `${prefix(lang)}/staff/messages/new/`)
         await page.evaluate((text) => {
           document.documentElement.style.fontSize = text
         }, size.text)
@@ -279,7 +280,6 @@ test.describe(() => {
         await field.tap()
         await field.fill(last)
         await expect(options).toHaveCount(6)
-        await page.evaluate(() => document.fonts.ready)
         const boxes = () =>
           options.evaluateAll((all) =>
             all.map((el) => {
@@ -421,7 +421,7 @@ siteTest(
       const daysSayWhy = async () => {
         for (const [date, words] of [
           [closed, 'Closed'],
-          [full, 'No free time'],
+          [full, 'No open time'],
         ] as const) {
           await expect(
             main.getByText(dayName(date)).filter({ visible: true }).first(),

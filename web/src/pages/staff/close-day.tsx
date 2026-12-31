@@ -2,14 +2,14 @@
 // a run of days or some hours of one, for the office or one doctor. The visits inside are listed
 // with a phone to call, and one question about them starts with no answer; closing cancels none.
 // The hours show for "some hours" by the styles alone, so the form is the same without script.
-import { portalPaths, type FieldName, type StaffCloseVM } from '@clinic/shared/core'
+import { nameFor, portalPaths, type FieldName, type StaffCloseVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { BackLink } from '../../components/portal-chrome.js'
 import { daysDict } from '../../i18n/days.js'
 import { Cards, DayField, DayNote, TimeField, firstWrong, isRun, sentDay } from './day-fields.js'
 import { ClosedDays, DaysFrame, doctorName } from './days.js'
 import { Csrf, Notice, Tel, val, type StaffForm } from './parts.js'
-import { useStaff, type StaffView } from './view.js'
+import { useStaff } from './view.js'
 
 const ORDER: readonly FieldName[] = [
   'doctor',
@@ -25,9 +25,6 @@ const ORDER: readonly FieldName[] = [
  *  of a year to end on. */
 const FIRST_DAYS = 31
 const LAST_DAYS = 93
-
-const nameIn = (s: StaffView, n: StaffCloseVM['visits'][number]['name']): string =>
-  (s.lang === 'en' && n.firstEn !== '' ? `${n.firstEn} ${n.lastEn}` : `${n.first} ${n.last}`).trim()
 
 export function StaffCloseDayPage({ vm }: { vm: StaffCloseVM }): ReactElement {
   const s = useStaff()
@@ -141,7 +138,7 @@ export function StaffCloseDayPage({ vm }: { vm: StaffCloseVM }): ReactElement {
                     <li key={v.id}>
                       {run ? s.when(v.startsAt) : s.time(v.startsAt)}
                       {s.t.sep}
-                      <bdi className="name-wrap">{nameIn(s, v.name)}</bdi>
+                      <bdi className="name-wrap">{nameFor(lang, v.name)}</bdi>
                       {v.phone === null ? null : (
                         <>
                           {s.t.sep}

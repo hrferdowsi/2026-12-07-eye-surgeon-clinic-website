@@ -6,10 +6,14 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { buildCost } from '../perf-build.mjs'
 import {
+  MOVEMENT,
+  MOVEMENT_DAY,
   builtPages,
   copyStatePages,
   deployment,
   judgeBuilt,
+  movementFailures,
+  movementPages,
   pageOf,
   statePicks,
   stateRows,
@@ -105,4 +109,36 @@ test('the build cost is split by the calls on the stack', () => {
     timeDeltas: [1e6, 2e6, 3e6, 4e6, 5e6],
   })
   assert.deepEqual(cost, { weighing: 1, copies: 2, rendering: 3, waiting: 4, other: 5 })
+})
+
+test('movement: every built page in its normal state, and the day list (cr-11-T180)', () => {
+  assert.deepEqual(MOVEMENT.widths, [360, 412])
+  const pages = [
+    { path: '/fa/', lang: 'fa', state: null },
+    { path: '/en/articles/a/', lang: 'en', state: null },
+    { path: '/_state/b/fa/', lang: 'fa', state: 'b' },
+    { path: '/_perf-state/b/fa/', lang: 'fa', state: null },
+  ]
+  assert.deepEqual(movementPages(pages), [
+    { path: '/fa/', lang: 'fa' },
+    { path: '/en/articles/a/', lang: 'en' },
+    { path: MOVEMENT_DAY, lang: 'fa', who: 'staff' },
+  ])
+  assert.equal(movementPages(pages, { day: false }).length, 2)
+})
+
+test('movement: a failure names the page and the width (cr-11-T180)', () => {
+  const load = (path, width, cls, status = 200, at = path) => ({ path, width, cls, status, at })
+  assert.deepEqual(movementFailures([load('/a/', 360, 0.1), load('/a/', 412, 0)], 'filled'), [])
+  assert.deepEqual(
+    movementFailures(
+      [load('/a/', 412, 0.2112), load('/b/', 360, 0, 404), load('/c/', 360, 0, 200, '/sign-in/')],
+      'shipped',
+    ),
+    [
+      'movement (shipped): /a/ at 412 px: layout shift 0.211 over 0.1',
+      'movement (shipped): /b/ at 360 px: not measured, answers 404 at /b/',
+      'movement (shipped): /c/ at 360 px: not measured, answers 200 at /sign-in/',
+    ],
+  )
 })

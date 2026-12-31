@@ -35,8 +35,8 @@ const pre = (lang: Lang) => (lang === 'fa' ? '' : '/en')
 /** The other language's own name, as the control shows it on a page in `lang`. */
 const NAME: Record<Lang, string> = { fa: 'English', en: 'فارسی' }
 const ENDED: Record<Lang, RegExp> = {
-  fa: /پس از مدتی بی‌کاری از حساب خارج شدید/,
-  en: /you were signed out after a while without activity/,
+  fa: /دیگر وارد حساب نیستید/,
+  en: /You are no longer signed in/,
 }
 const WIDTHS = [320, 1280] as const
 

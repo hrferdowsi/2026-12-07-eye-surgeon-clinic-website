@@ -1,6 +1,6 @@
 // Queries of the admin's pages (cr-8-T12; openapi.yaml /{plang}/staff/admin/,
 // /{plang}/staff/admin/users/new/, /{plang}/staff/admin/users/{lid}/{op}/; R56, R81, BA-45).
-import type { LinkedRecordVM, Relationship, Role } from '@clinic/shared/core'
+import type { LinkedRecordVM, Relationship, PersonRef, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all, first } from './run.js'
 import { endSessionsStatements, removedLogin } from './staff.js'
@@ -59,8 +59,11 @@ export interface PersonRow {
   name_en: string
   sign_in: string
   title: 'doctor' | 'optometrist' | null
-  /** The name of the login's self record, or null. */
-  person: string | null
+  /** The name of the login's self record and its English spelling; null without one. */
+  self_first: string | null
+  self_last: string | null
+  self_first_en: string | null
+  self_last_en: string | null
 }
 
 /** Logins by id, with a doctor login's title (AuthorVM, StaffRef). One read. */
@@ -70,10 +73,11 @@ export function loginsByIds(db: D1Database, ids: readonly number[]): Promise<Per
     // A removed login has no sign-in to show: history lines name no account (Q11 (e)).
     `SELECT l.id, l.role, l.name_fa, l.name_en,
        CASE WHEN ${removedLogin('l')} THEN '' ELSE l.sign_in END AS sign_in, d.title,
-       (SELECT trim(p.first_name || ' ' || p.last_name) FROM login_patient lp
-        JOIN patient p ON p.id = lp.patient_id
-        WHERE lp.login_id = l.id AND lp.relationship = 'self') AS person
+       p.first_name AS self_first, p.last_name AS self_last,
+       p.first_name_en AS self_first_en, p.last_name_en AS self_last_en
      FROM login l LEFT JOIN doctor d ON d.login_id = l.id
+       LEFT JOIN login_patient lp ON lp.login_id = l.id AND lp.relationship = 'self'
+       LEFT JOIN patient p ON p.id = lp.patient_id
      WHERE l.id IN (SELECT value FROM json_each(?1))`,
     JSON.stringify(ids),
   )
@@ -84,13 +88,26 @@ export interface PatientRefRow {
   number: string
   first_name: string
   last_name: string
+  first_name_en: string
+  last_name_en: string
 }
+
+/** (cr-11-T175, Q25) Every PersonRef the Worker builds: the name as typed and the English
+ *  spelling, '' when there is none. The page, or `nameFor`, chooses. */
+export const personRefOf = (p: PatientRefRow): Required<PersonRef> => ({
+  id: p.id,
+  number: p.number,
+  first: p.first_name,
+  last: p.last_name,
+  firstEn: p.first_name_en,
+  lastEn: p.last_name_en,
+})
 
 /** Records by id (PersonRef), with their own number. One read. */
 export function patientRefsByIds(db: D1Database, ids: readonly number[]): Promise<PatientRefRow[]> {
   return all<PatientRefRow>(
     db,
-    `SELECT p.id, p.first_name, p.last_name,
+    `SELECT p.id, p.first_name, p.last_name, p.first_name_en, p.last_name_en,
        (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id AND n.alias_since IS NULL
         ORDER BY n.issued_at, n.rowid LIMIT 1) AS number
      FROM patient p WHERE p.id IN (SELECT value FROM json_each(?1)) AND p.deleted_at IS NULL`,
@@ -106,7 +123,8 @@ export async function linkedRecordsOf(
 ): Promise<Map<number, LinkedRecordVM[]>> {
   const rows = await all<PatientRefRow & { login_id: number; relationship: Relationship }>(
     db,
-    `SELECT lp.login_id, lp.relationship, p.id, p.first_name, p.last_name,
+    `SELECT lp.login_id, lp.relationship, p.id, p.first_name, p.last_name, p.first_name_en,
+       p.last_name_en,
        (SELECT n.number FROM issued_number n WHERE n.patient_id = p.id AND n.alias_since IS NULL
         ORDER BY n.issued_at, n.rowid LIMIT 1) AS number
      FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
@@ -118,13 +136,7 @@ export async function linkedRecordsOf(
   const out = new Map<number, LinkedRecordVM[]>()
   for (const r of rows) {
     const linked = out.get(r.login_id) ?? []
-    linked.push({
-      id: r.id,
-      number: r.number,
-      first: r.first_name,
-      last: r.last_name,
-      relationship: r.relationship,
-    })
+    linked.push({ ...personRefOf(r), relationship: r.relationship })
     out.set(r.login_id, linked)
   }
   return out

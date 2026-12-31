@@ -6,6 +6,7 @@
 // filters and pages go by POST, so nothing typed reaches the address. A refused form comes back
 // with its summary, which takes focus. The acting banner is the portal chrome's (DS-59).
 import {
+  nameFor,
   portalPaths,
   tehranDate,
   type AdminNewUserVM,
@@ -443,9 +444,7 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                         : r.linkedRecords.map((x) => (
                             <p key={x.id}>
                               <a href={portalPaths.staff.section(s.lang, x.id, 'details')}>
-                                <bdi>
-                                  {x.first} {x.last}
-                                </bdi>
+                                <bdi>{nameFor(s.lang, x)}</bdi>
                               </a>{' '}
                               ({eraseDict(s.lang).rels[cardRel(x.relationship)]}){s.t.sep}
                               <Code>{s.digits(x.number)}</Code>

@@ -14,7 +14,8 @@
 //
 // (cr-11-T30) Two parts, both run by default; CI runs them as two jobs:
 //   --only=types  the budgets by page type (tools/perf-types.mjs, tools/perf-budgets.mjs), on the
-//                 `filled` configuration. These are the limits that decide.
+//                 `filled` configuration. These are the limits that decide. (cr-11-T180) Movement
+//                 is judged on the shipped configuration's build too.
 //   --only=pages  everything above.
 // `--baseline=<file> --label=<text>` measures the page types only and writes their figures to
 // <file>, failing nothing: how tools/perf-main.json was made.
@@ -32,7 +33,7 @@ import { writeConfig } from '@clinic/shared/fixtures'
 import { PHONE_3X } from './perf-budgets.mjs'
 import { buildCost, printBuildCost } from './perf-build.mjs'
 import { builtPages, judgeBuilt } from './perf-states.mjs'
-import { measureTypes, printTypes } from './perf-types.mjs'
+import { measureShippedMovement, measureTypes, printTypes } from './perf-types.mjs'
 import { startWorker } from './worker-server.mjs'
 
 const pages = [
@@ -217,6 +218,11 @@ async function types() {
     console.log(`perf: ${result.failures.length} things over or not measured (not failed here):`)
     for (const f of result.failures) console.log(`  ${f}`)
   } else failures.push(...result.failures)
+  // (cr-11-T180) The same pages as shipped: their texts wrap otherwise than the filled ones.
+  if (!baselineFile) {
+    build({})
+    failures.push(...(await measureShippedMovement()))
+  }
 }
 
 async function pageChecks() {

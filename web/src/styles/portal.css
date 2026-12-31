@@ -479,6 +479,23 @@ header:not(.staff-top) ~ .tabs .icon {
     margin-block-end: 10px;
   }
 }
+/* (DS-205; bug cr-11-sit9-mobile-1; WCAG 1.4.4) With the text enlarged the screen is narrower than its
+   pixels say: under 30 times the page's own text size the value goes under its label, as on a phone.
+   A media query cannot see that, for its rem is the browser's setting; a container's length can. The
+   other rules of DS-205 below are written the same way. */
+.kv {
+  container: kv / inline-size;
+}
+@media (min-width: 30rem) {
+  @container kv (max-width: calc((30rem - 100vw) * 999)) {
+    .kv > :is(dt, dd) {
+      grid-column: 1 / -1;
+    }
+    .kv > dt {
+      margin-block-end: -8px;
+    }
+  }
+}
 /* (cr-11-T68, DS-129) An email with its button beside it from 64rem and under it before that, not
    wherever it happens to fit: that changed with the web font. The note under both. */
 .kv__two {
@@ -1174,6 +1191,11 @@ html[lang='en'] .signin bdi {
   padding-inline: 0;
   margin-block-end: 16px;
 }
+/* (DS-204, cr-11-sit7-mobile-3) forms.js brings the open section into a row that scrolls, with a
+   part of the next one; where there is no room for both, the open one is whole. */
+.tabs--rec [aria-current] {
+  scroll-margin-inline-end: 24px;
+}
 .btn-row > .rec-edit[open] {
   flex-basis: 100%;
   order: 1;
@@ -1219,20 +1241,6 @@ html[lang='en'] .signin bdi {
   flex: 1 1 10rem;
   min-width: 0;
 }
-.hours__day {
-  border: 0;
-  padding: 0;
-  margin: 0;
-}
-.hours__pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.hours__pair > .field {
-  flex: 1 1 7rem;
-  min-width: 0;
-}
 /* a summary's words wrap at 200% text (DS-52) */
 .more > summary > span {
   min-width: 0;
@@ -1254,14 +1262,6 @@ html[lang='en'] .signin bdi {
   }
   .move__form {
     justify-content: flex-end;
-  }
-}
-/* (cr-8-T19, DS-52) Below the wide layout a visit's controls take the whole row under the time and
-   the details: at 320 px and 200% text "Gone in for examination" is wider than the details
-   column, and a word is not broken. */
-@media (max-width: 63.99rem) {
-  .row__act--full {
-    grid-column: 1 / -1;
   }
 }
 /* ---- (cr-11-T39, T72; R100, DS-115; staff.*.html#day) The visits list. Each booking is drawn twice:
@@ -1515,6 +1515,31 @@ details > .vlist {
 .staff .rows:has(.row__time) {
   container-type: inline-size;
 }
+/* (DS-205; bug cr-11-sit10-mobile-1) A screen under 64 times the page's own text size has the rows of a
+   phone: the words under the name, the buttons under both. */
+@media (min-width: 64rem) {
+  @container (max-width: calc((64rem - 100vw) * 999)) {
+    .row {
+      grid-template-columns: minmax(min-content, clamp(0px, 100vw - 16rem, 3.75rem)) minmax(0, 1fr);
+      align-items: start;
+    }
+    .row__main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .row__act {
+      grid-column: 2;
+      grid-row: auto;
+      max-width: none;
+      margin-block-start: 8px;
+      justify-content: flex-start;
+    }
+    .move,
+    .move__form {
+      justify-content: flex-start;
+      text-align: start;
+    }
+  }
+}
 @container (max-width: 17rem) {
   .row {
     grid-template-columns: minmax(0, 1fr);
@@ -1552,6 +1577,16 @@ details > .vlist {
   @container (min-width: 17.01rem) and (max-width: 40rem) {
     .row:has(> .row__time) {
       grid-template-columns: minmax(min-content, 4.5rem) minmax(0, 1fr) auto;
+    }
+  }
+  /* (DS-205; bug cr-11-sit9-accessibility-1) The column of a date is as wide as the longest one of the
+     language: a day of Ordibehesht, "30 September" in English. */
+  @container (min-width: 40.01rem) {
+    .row:has(> .row__time.small) {
+      grid-template-columns: 6.5rem minmax(0, 1fr) auto;
+    }
+    html[lang='en'] .row:has(> .row__time.small) {
+      grid-template-columns: 8rem minmax(0, 1fr) auto;
     }
   }
 }
@@ -1678,54 +1713,66 @@ details[open] > .vfold .vfold__do {
     max-width: none;
   }
 }
+/* (DS-205; bug cr-11-sit9-accessibility-2) The table, where the screen is 64 times the page's own text size
+   wide; with larger text the list keeps the cards of a phone. The headings stand outside the list, so
+   they fold away by their height. */
 @media (min-width: 64rem) {
-  .v--narrow {
-    display: none;
-  }
-  .vhead,
-  .v--wide {
-    display: grid;
-    grid-template-columns:
-      4.5rem minmax(9rem, 1.3fr) minmax(8rem, 0.9fr) minmax(7rem, 0.9fr) minmax(9rem, 0.8fr)
-      15rem;
-    gap: 4px 12px;
-  }
   .vhead {
-    padding: 8px 12px;
-    border-block-end: 1px solid var(--rule);
+    display: grid;
+    grid-template-columns: var(--vcols);
+    gap: 4px 12px;
+    overflow: hidden;
+    max-height: calc((100vw - 64rem + 1px) * 999);
+    padding-inline: 12px;
+    box-shadow: inset 0 -1px var(--rule);
     color: var(--ink-2);
     font-size: var(--t-small);
     font-weight: 700;
   }
-  .v--wide {
-    align-items: center;
-    padding: 10px 12px;
+  .vhead > * {
+    padding-block: 8px 9px;
   }
-  .v--wide > * {
-    grid-row: 1;
+  .staff-main {
+    --vcols: 4.5rem minmax(9rem, 1.3fr) minmax(8rem, 0.9fr) minmax(7rem, 0.9fr) minmax(9rem, 0.8fr)
+      15rem;
   }
-  .v--wide > .v__act {
-    grid-column: 6;
-    justify-content: flex-end;
-  }
-  .v--wide > .v__marks {
-    grid-column: 2 / 7;
-    grid-row: 2;
-  }
-  .v--wide > .more {
-    grid-column: 2 / 7;
-    grid-row: 3;
-  }
-  .v .more > summary {
-    min-height: 36px;
-    font-size: var(--t-small);
-  }
-  .v--free {
-    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
-    padding: 8px 12px;
-  }
-  .v--free .v__act {
-    grid-column: auto;
+  @container (min-width: calc((64rem - 100vw) * 999)) {
+    .v--narrow {
+      display: none;
+    }
+    .v--wide {
+      display: grid;
+      grid-template-columns: var(--vcols);
+      gap: 4px 12px;
+      align-items: center;
+      padding: 10px 12px;
+    }
+    .v--wide > * {
+      grid-row: 1;
+    }
+    .v--wide > .v__act {
+      grid-column: 6;
+      justify-content: flex-end;
+    }
+    .v--wide > .v__marks {
+      grid-column: 2 / 7;
+      grid-row: 2;
+    }
+    .v--wide > .more {
+      grid-column: 2 / 7;
+      grid-row: 3;
+    }
+    .v .more > summary {
+      min-height: 36px;
+      font-size: var(--t-small);
+    }
+    .v--free {
+      grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+      padding: 8px 12px;
+    }
+    .v--free .v__act {
+      grid-column: auto;
+    }
   }
   .vctl {
     justify-content: flex-end;
@@ -1998,10 +2045,6 @@ details[open] > .vfold .vfold__do {
 .write h2 {
   font-size: 1.125rem;
 }
-.filters > .filters__wide {
-  flex: 2 1 16rem;
-  max-width: 28rem;
-}
 .found li > div > .tag {
   margin-inline-start: 4px;
 }
@@ -2269,7 +2312,7 @@ dialog .ask__form {
    the web font came: on a phone the search field has a row of its own and the day's controls stand
    in two columns; the record's sections stand in columns of one width. */
 @media (max-width: 47.99rem) {
-  .filters > :is(.find__q, .choice) {
+  .filters > .choice {
     flex: 0 0 100%;
     max-width: none;
   }
@@ -2687,6 +2730,9 @@ dialog .ask__form {
 }
 .filters--lookup .combo__row > .choice {
   flex: 1 1 0;
+  /* (DS-205; bug cr-11-sit9-accessibility-3) as wide as its longest word: the button goes under it */
+  overflow-wrap: break-word;
+  min-width: min-content;
   min-height: 48px;
 }
 @media (min-width: 40rem) {

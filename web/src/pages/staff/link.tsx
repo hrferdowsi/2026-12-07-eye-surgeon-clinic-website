@@ -6,13 +6,18 @@
 // booking. (cr-11-T70, R105) Each record shows its email or that it has none; choosing one adds the
 // booking's to an empty record, on the server. (cr-11-T146, R70a, BA-143) Of a visit that is linked
 // already the same page changes the link: the record linked now stands first, without a button. Focus goes to the heading. A problem (409) is said above it.
-import { portalPaths, type PatientSuggestionVM, type StaffLinkVM } from '@clinic/shared/core'
+import {
+  nameFor,
+  portalPaths,
+  type PatientSuggestionVM,
+  type StaffLinkVM,
+} from '@clinic/shared/core'
 import type { ReactElement } from 'react'
-import { PickField } from '../../components/combo.js'
+import { Typed, PickField } from '../../components/combo.js'
 import { Icon } from '../../components/icons.js'
 import { BackLink, PatientNo } from '../../components/portal-chrome.js'
 import { portalDict } from '../../i18n/portal.js'
-import { Born, Csrf, Notice, StaffFrame, Tel, reasonName, type StaffCtx } from './parts.js'
+import { rowName, Born, Csrf, Notice, StaffFrame, Tel, reasonName, type StaffCtx } from './parts.js'
 import { RecordEmail } from './record-fields.js'
 import { useStaff } from './view.js'
 
@@ -48,7 +53,7 @@ function Candidate({
       <div className="row__main">
         <p className="row__name">
           <bdi className="name-wrap" id={id}>
-            {p.first} {p.last}
+            {nameFor(lang, p)}
           </bdi>
           {now ? (
             <span className="tag tag--held">
@@ -73,6 +78,7 @@ function Candidate({
           {p.possibleDuplicate ? <span className="tag tag--new">{t.duplicate}</span> : null}
         </p>
         <p className="row__meta">
+          <Typed person={p} lang={lang} />
           <span id={`${id}-n`}>
             {t.number} <PatientNo value={p.number} lang={lang} />
           </span>
@@ -246,7 +252,7 @@ export function StaffLinkPage({ ctx, vm }: { ctx: StaffCtx; vm: StaffLinkVM }): 
         )}
         <Notice line>
           <b>
-            <bdi className="name-wrap">{b.name}</bdi>
+            <bdi className="name-wrap">{rowName(lang, b)}</bdi>
           </b>
           {b.phone.trim() === '' ? null : (
             <>

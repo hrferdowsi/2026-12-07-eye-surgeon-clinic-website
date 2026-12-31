@@ -34,6 +34,7 @@ import {
 import { must } from './cr2-support.js'
 import { fillName } from './names.js'
 import { openTimes, openVisit, visitRow } from './portal-page.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -718,7 +719,7 @@ test('BA-62, DS-52: a day with an arrived visit does not scroll sideways at 320 
   await page.setViewportSize({ width: 320, height: 800 })
   await deskOnScreen(page)
   const b = seeded('arrivedToday')
-  await page.goto(`/en/staff/day/${b.date}/`)
+  await gotoInSiteFont(page, `/en/staff/day/${b.date}/`)
   await expect(seededRow(page, b)).toBeVisible()
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%'

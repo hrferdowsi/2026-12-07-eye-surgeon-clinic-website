@@ -17,6 +17,7 @@ import { PrintButton, VisitSlip } from '../../components/slip.js'
 import { Week } from '../../components/slots.js'
 import { requestPath, WhomRadios } from '../../components/whom.js'
 import {
+  nameFor,
   portalPaths,
   fromSlotValue,
   paths,
@@ -34,16 +35,7 @@ import { Code, Csrf, OfficeTel, type PortalCtx } from '../../components/portal-c
 import { hoursLine } from '../../format.js'
 import { dayLabel, dayStart, slotLabel, timeLabel } from '../../format-time.js'
 import { coreDict, dict } from '../../i18n/index.js'
-import {
-  cardRel,
-  Frame,
-  fullName,
-  MustChange,
-  reasonName,
-  Summary,
-  usePage,
-  type Page,
-} from './patient.js'
+import { cardRel, Frame, MustChange, reasonName, Summary, usePage, type Page } from './patient.js'
 import { Notice } from '../../components/notice.js'
 
 const many = (v: string | string[] | undefined): string[] =>
@@ -87,12 +79,12 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
   const warns = routine || noTimes || problem === 'switched_off'
   const text = noTimes
     ? calls
-      ? cant.optometrist
-      : cant.optometristOnly
+      ? (cant.portalOptometrist ?? cant.optometrist)
+      : (cant.portalOptometristOnly ?? cant.optometristOnly)
     : routine
       ? `${b.routineNote} ${b.routinePhone}`
       : problem === 'phone_limit'
-        ? b.problems.phone_limit(vm.limited === null ? '' : fullName(vm.limited))
+        ? b.problems.phone_limit(vm.limited === null ? '' : nameFor(p.lang, vm.limited))
         : problem === 'switched_off'
           ? dict(p.lang).bookingOff.refused
           : b.problems[problem]
@@ -210,7 +202,7 @@ function WhoStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
                     aria-invalid={err('who') ? true : undefined}
                   />
                   <span>
-                    <bdi>{fullName(c)}</bdi>{' '}
+                    <bdi>{nameFor(lang, c)}</bdi>{' '}
                     <span className="small soft">{t.rels[cardRel(c.relationship)]}</span>
                   </span>
                 </label>
@@ -225,7 +217,7 @@ function WhoStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
             f={f}
             lang={lang}
             whom={vm.whom}
-            legend={only === undefined ? b.whom : b.whomFor(fullName(only))}
+            legend={only === undefined ? b.whom : b.whomFor(nameFor(lang, only))}
           />
           <fieldset
             className="field for-doctor"
@@ -234,7 +226,7 @@ function WhoStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
             aria-describedby={err('reason') ? 'bk-reason-e' : undefined}
           >
             <legend className="label">
-              {only === undefined ? b.reason : b.reasonFor(fullName(only))}{' '}
+              {only === undefined ? b.reason : b.reasonFor(nameFor(lang, only))}{' '}
               <span className="optional">{coreDict(lang).forms.request.forDoctor}</span>
             </legend>
             <div className="choices">
@@ -309,7 +301,9 @@ function Chosen({
   change?: boolean
 }): ReactElement {
   const { t, v, lang } = p
-  const names = peopleOf(vm).map(fullName).join(v.t.sep)
+  const names = peopleOf(vm)
+    .map((x) => nameFor(lang, x))
+    .join(v.t.sep)
   const reason = one(vm.form.values.reason)
   const slots = many(vm.form.values.slot).map(fromSlotValue)
   return (
@@ -419,7 +413,7 @@ function EachTime({
       {people.map((c, i) => (
         <div className="field" key={c.id}>
           <label className="label" htmlFor={selectId(i)}>
-            {b.timeFor(fullName(c))}
+            {b.timeFor(nameFor(lang, c))}
           </label>
           <select
             className="input"
@@ -436,7 +430,7 @@ function EachTime({
               return free.length === 0
                 ? [
                     <option key={d.date} value={d.date} disabled>
-                      {`${dayLabel(dayStart(d), lang)}: ${d.state === 'closed' ? t.closed : t.noneFree}`}
+                      {`${dayLabel(dayStart(d), lang)}: ${d.state === 'closed' ? t.closed : (t.noneOpen ?? t.noneFree)}`}
                     </option>,
                   ]
                 : free.map((s) => (
@@ -466,7 +460,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
   const b = t.booking
   const who = many(vm.form.values.who)
   const people = peopleOf(vm)
-  const names = people.map(fullName).join(v.t.sep)
+  const names = people.map((x) => nameFor(lang, x)).join(v.t.sep)
   const free: SlotVM[] = vm.weeks
     .flatMap((w) => w.days.flatMap((d) => d.slots))
     .filter((s) => s.state === 'free')
@@ -484,7 +478,9 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
     <>
       {/* (bugs cr-8-sit9-accessibility-4, -mobile-3) the step changed: focus on its heading,
           unless a problem or the summary takes it */}
-      <h1 tabIndex={-1} data-focus={refused ? undefined : 'heading'}>
+      {/* (bug cr-11-sit9-accessibility-2-1) without the script too */}
+      {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
+      <h1 tabIndex={-1} data-focus={refused ? undefined : 'heading'} autoFocus={!refused}>
         {b.timeHeading(names)}
       </h1>
       <Steps p={p} at={1} />
@@ -576,7 +572,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
                   {people
                     .map((c, i) => {
                       const s = free.find((x) => x.value === pair.slots[i])
-                      return `${fullName(c)} ${s === undefined ? '' : timeLabel(s.startsAt, lang)}`
+                      return `${nameFor(lang, c)} ${s === undefined ? '' : timeLabel(s.startsAt, lang)}`
                     })
                     .join(v.t.sep)}
                 </span>
@@ -629,7 +625,7 @@ export function PortalBookDonePage({
   const { t, v, lang } = p
   const b = t.booking
   const people = [...new Map(vm.visits.map((x) => [x.person.id, x.person])).values()]
-  const names = people.map(fullName).join(v.t.sep)
+  const names = people.map((x) => nameFor(lang, x)).join(v.t.sep)
   return (
     <Frame
       p={p}
@@ -646,7 +642,7 @@ export function PortalBookDonePage({
             startsAt: x.startsAt,
             whom: x.doctor.title === 'optometrist' ? 'optometrist' : 'doctor',
             whomName: x.doctor.name,
-            patient: fullName(x.person),
+            patient: nameFor(lang, x.person),
             mustChange: x.mustChange,
           }}
         />
@@ -670,7 +666,7 @@ export function PortalBookDonePage({
               </b>
             </p>
             <p>
-              <bdi>{fullName(x.person)}</bdi> · {t.withDoctor(x.doctor.name)}
+              <bdi>{nameFor(lang, x.person)}</bdi> · {t.withDoctor(x.doctor.name)}
             </p>
             <p className="small">
               {b.reference} <Code>{v.reference(x.reference)}</Code>
@@ -686,7 +682,7 @@ export function PortalBookDonePage({
       </p>
       {people.map((x) => (
         <p className="narrow" key={x.id}>
-          {b.doneIn(fullName(x))}
+          {b.doneIn(nameFor(lang, x))}
         </p>
       ))}
       <p className="narrow">{b.noSms}</p>

@@ -244,9 +244,10 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): P
       return again(409, { values, problem: 'token_reused', earlierViewKey: result.earlierViewKey })
     case 'under_age':
       return again(422, { values, problem: 'under_age' })
-    // R26a: the page leads with the request form (mode `request_first`, cause `paused`).
+    // R26a: the page leads with the request form (mode `request_first`, cause `paused`). The
+    // problem says that a send was refused, which a page only opened never does (BA-168).
     case 'paused':
-      return again(429, { values })
+      return again(429, { values, problem: 'paused' })
     case 'phone_limit':
       return again(422, { values, problem: 'phone_limit' })
     case 'taken':

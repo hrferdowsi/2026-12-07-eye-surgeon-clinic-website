@@ -80,7 +80,7 @@ for (const view of VIEWS) {
         .check()
       await createRecord(page)
       if (account === 'with a new account') await expect(slip(page)).toBeVisible()
-      else await expect(page.getByRole('status')).toContainText('until the patient arrives')
+      else await expect(page.getByRole('status')).toContainText('Its status has not changed')
       const record = must(patientByLast(lastOf(b.name))[0], 'the new record')
       expect(visitOf(b.id).patient_id, 'the booking is linked').toBe(record.id)
       expect([null, 'booked']).toContain(visitOf(b.id).visit_state)

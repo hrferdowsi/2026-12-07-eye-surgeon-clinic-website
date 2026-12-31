@@ -432,7 +432,7 @@ test.describe(() => {
     })
   }
 
-  test('R70a, BA-143: the day list names the likely record beside a visit marked "did not attend" (contract Q23, bug cr-11-sit5-functional-02)', async ({
+  test('R70a, BA-143: the day list names the likely record beside a visit marked "did not attend" (contract Q23, bugs cr-11-sit5-functional-02, cr-11-T61-regression-3)', async ({
     page,
   }) => {
     const desk = await assistant()
@@ -699,7 +699,7 @@ for (const javaScriptEnabled of [true, false]) {
           for (const select of await selects.all()) {
             const off = select.locator('option[disabled]')
             await expect(off.filter({ hasText: /: Closed$/i })).not.toHaveCount(0)
-            await expect(off.filter({ hasText: /: No free time/i })).not.toHaveCount(0)
+            await expect(off.filter({ hasText: /: No open time/i })).not.toHaveCount(0)
           }
           await expect(page.getByRole('main')).toContainText(/You can book online up to/)
           expect(await sideways(page)).toBe(0)
@@ -757,7 +757,7 @@ siteTest.describe('without script, a refused send', () => {
   siteTest.use({ javaScriptEnabled: false })
 
   siteTest(
-    'DS-196 (d, e), BA-150: with two selects left empty the summary takes the focus without script too (bug cr-11-sit7-accessibility-2)',
+    'DS-196 (d, e), BA-150: with two selects left empty the summary takes the focus without script too (bugs cr-11-sit7-accessibility-2, cr-11-T61-regression-4)',
     async ({ page, site }) => {
       await page.setExtraHTTPHeaders({ 'X-Forwarded-For': clientAddress() })
       const office = await siteDesk(site)

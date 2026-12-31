@@ -13,6 +13,7 @@ import { ROOT, shippedConfig, text, type Tree } from './cr4-scratch.js'
 import { ABOUT_AR, ABOUT_GONE_AR } from './ar.js'
 import { allSitemapPaths } from './cr3-support.js'
 import { must } from './cr2-support.js'
+import { gotoInSiteFont } from './site-font.js'
 
 const LANGS = ['fa', 'en', 'ar', 'tg'] as const
 type Lang = (typeof LANGS)[number]
@@ -247,8 +248,7 @@ for (const lang of LANGS)
       )
     for (const width of [320, 360, 1120, 1280]) {
       await page.setViewportSize({ width, height: 800 })
-      await page.goto(about(lang))
-      await page.evaluate(() => document.fonts.ready)
+      await gotoInSiteFont(page, about(lang))
       expect(await sideways(), String(width)).toBeLessThanOrEqual(0)
       const name = must(await page.getByRole('heading', { level: 1 }).boundingBox(), 'the name')
       const portrait = must(await page.locator('main img').first().boundingBox(), 'the portrait')

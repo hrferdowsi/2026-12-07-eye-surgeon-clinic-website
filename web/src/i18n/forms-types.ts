@@ -67,6 +67,8 @@ export interface FormsDict {
      *  whose word for a free time is not used there. */
     openCount?: (n: string) => string
     noneFree: string
+    /** (cr-11-T177, MK-35) As `openCount`: a day without one, on staff pages and in the portal. */
+    noneOpen?: string
     closed: string
     closedLine: string
     /** (cr-11-T120, MK-93) A day closed for one doctor only. */

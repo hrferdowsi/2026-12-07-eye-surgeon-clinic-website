@@ -4,12 +4,15 @@
 // portal's look-up with the role beside it (cr-11-T54): without script a plain POST form. The
 // profile of an admin or of a closed login has no form, and says why.
 import {
+  nameFor,
   portalPaths,
   tehranDate,
+  typedBeside,
   type ActRoleFilter,
   type AdminActVM,
   type AdminProfileVM,
   type CoreLang,
+  type PersonNames,
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Combo } from '../../components/combo.js'
@@ -32,6 +35,7 @@ import {
 } from '../staff/parts.js'
 import { useStaff } from '../staff/view.js'
 import { NewPassword, StatusTag, roleName } from './admin.js'
+import { Typed, TypedLine } from './names.js'
 
 const FILTERS: readonly Exclude<ActRoleFilter, ''>[] = [
   'patient',
@@ -141,6 +145,13 @@ export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
                     </>
                   )}
                   <small>
+                    {/* (1.27.17, Q25) the server sends it only beside an English spelling */}
+                    {u.typed === undefined || u.typed === '' ? null : (
+                      <>
+                        <Typed>{u.typed}</Typed>
+                        {' · '}
+                      </>
+                    )}
                     {w.users.cols.signIn} <SignInName value={u.signIn} lang={lang} />
                     {u.email === '' || u.email === u.signIn ? null : (
                       <>
@@ -179,7 +190,16 @@ export function AdminProfilePage({ vm }: { vm: AdminProfileVM }): ReactElement {
   const a = h.acting
   const t = h.profile
   const p = vm.profile
-  const names = profileNames(p, lang)
+  // A patient's spelling counts only whole (Q25); a staff login has both names.
+  const person: PersonNames = {
+    ...p.nameFa,
+    firstEn: p.nameEn.first,
+    lastEn: p.nameEn.last,
+  }
+  const names =
+    p.role === 'patient' && lang === 'en'
+      ? { own: nameFor(lang, person), other: typedBeside(lang, person), otherLang: 'fa' as const }
+      : profileNames(p, lang)
   const action = `${portalPaths.admin.act(lang)}${String(p.id)}/`
   const f: StaffForm = {
     prefix: 'as',
@@ -200,6 +220,7 @@ export function AdminProfilePage({ vm }: { vm: AdminProfileVM }): ReactElement {
           {names.own === '' ? <SignInName value={p.signIn} lang={lang} /> : <bdi>{names.own}</bdi>}{' '}
           <span className="tag">{roleName(s, w, p)}</span>
         </h1>
+        {p.role === 'patient' ? <TypedLine person={person} /> : null}
       </div>
       <div className="pgrid">
         <div className="profile">
@@ -244,9 +265,7 @@ export function AdminProfilePage({ vm }: { vm: AdminProfileVM }): ReactElement {
                     <span key={r.id}>
                       {i === 0 ? null : s.t.sep}
                       <a href={portalPaths.staff.section(lang, r.id, 'details')}>
-                        <bdi>
-                          {r.first} {r.last}
-                        </bdi>
+                        <bdi>{nameFor(lang, r)}</bdi>
                       </a>
                     </span>
                   ))}

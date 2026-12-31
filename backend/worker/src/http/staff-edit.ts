@@ -78,9 +78,12 @@ async function targetOf(ctx: Ctx, found: Found): Promise<Target> {
 
 /** Where the office goes after a change: the booking's day, or the request list. */
 const backTo = (lang: CoreLang, found: Found) =>
-  found.kind === 'booking'
-    ? paths.staff.day(tehranDate(instantAt(found.row.starts_at)))
-    : inLang(lang, paths.staff.requests())
+  inLang(
+    lang,
+    found.kind === 'booking'
+      ? paths.staff.day(tehranDate(instantAt(found.row.starts_at)))
+      : paths.staff.requests(),
+  )
 
 async function editPage(
   ctx: Ctx,

@@ -213,10 +213,6 @@ bdi {
   -webkit-user-select: all;
   user-select: all;
 }
-.code--otp {
-  font-family: ui-monospace, 'SF Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
-  letter-spacing: 0.14em;
-}
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
