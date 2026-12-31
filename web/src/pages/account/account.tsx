@@ -461,12 +461,15 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
       <div className="stack-l narrow-form">
         <h1>{a.signUpHeading}</h1>
         {f.problem === 'failed' ? (
-          <Notice line lang={lang} kind="error" role="alert">
+          // (bug cr-11-sit10-accessibility-3-4) as the summary
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+          <Notice line lang={lang} kind="error" role="alert" focus="summary" autoFocus>
             {a.signUpFailed} <OfficeTel ctx={ctx} />
           </Notice>
         ) : null}
         {f.problem === 'token_reused' ? (
-          <Notice line lang={lang} role="status">
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- it is the answer to the send
+          <Notice line lang={lang} role="status" focus="summary" autoFocus>
             {a.tokenReused} <OfficeTel ctx={ctx} />{' '}
             <a href={portalPaths.signIn(lang)}>{a.signInLink}</a>
           </Notice>
@@ -731,7 +734,9 @@ export function OneTimePasswordPage({
     return (
       <AccountFrame ctx={ctx} testNotice={false} otherPath={null}>
         <div className="stack-l">
-          <h1 tabIndex={-1} data-focus="">
+          {/* (bug cr-11-sit9-accessibility-2-1) without the script too */}
+          {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
+          <h1 tabIndex={-1} data-focus="" autoFocus>
             {a.otpHeading}
           </h1>
           <OtpSheet ctx={ctx} vm={vm} staff={false} />
@@ -747,7 +752,9 @@ export function OneTimePasswordPage({
   return (
     <PortalFrame ctx={ctx} chrome={vm.chrome} section={isStaffLogin(vm) ? 'admin' : 'patients'}>
       <div className="stack-l">
-        <h1 tabIndex={-1} data-focus="">
+        {/* (bug cr-11-sit9-accessibility-2-1) without the script too */}
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
+        <h1 tabIndex={-1} data-focus="" autoFocus>
           {a.otpHeadingStaff}
         </h1>
         <OtpSheet ctx={ctx} vm={vm} staff />
@@ -766,6 +773,13 @@ export function OneTimePasswordPage({
 
 // ---------- First password and change of password (S38, S39, R51, R53, DS-58) ----------
 
+const PASSWORD_ID: Partial<Record<FieldName, string>> = {
+  current: 'p-current',
+  new: 'p-new',
+  again: 'p-again',
+  agree: 'p-agree',
+}
+
 export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): ReactElement {
   const { lang } = ctx
   const t = portalDict(lang)
@@ -777,6 +791,7 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
   const own = [me.name, me.signIn.replace(/@.*$/, ''), doctor.fa, doctor.en]
   const ask = vm.askAgreement === true
   const agreeErr = errorOf(e, 'agree')
+  const refusals = vm.form.errors.filter((x) => PASSWORD_ID[x.field] !== undefined)
   const ids = vm.first ? ['p-new', 'p-again'] : ['p-current', 'p-new', 'p-again']
   const home =
     vm.chrome.me.role === 'patient' ? portalPaths.portal.home(lang) : portalPaths.staff.home(lang)
@@ -793,10 +808,32 @@ export function PasswordPage({ ctx, vm }: { ctx: PortalCtx; vm: PasswordVM }): R
           data-account=""
         >
           {vm.form.problem === 'locked' ? (
-            <Notice line lang={lang} kind="error" role="alert">
+            // (bug cr-11-sit7-accessibility-2) as on sign-in
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+            <Notice line lang={lang} kind="error" role="alert" focus="summary" autoFocus>
               {a.lockedPassword}
             </Notice>
           ) : null}
+          {refusals.length === 0 ? null : (
+            // (bug cr-11-sit7-accessibility-2) as on sign-up
+            <div
+              className="errsum"
+              role="alert"
+              tabIndex={-1}
+              data-focus=""
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the summary
+              autoFocus={vm.form.problem !== 'locked'}
+            >
+              <h2>{a.summary(num(refusals.length, lang))}</h2>
+              <ul>
+                {refusals.map((x) => (
+                  <li key={x.field}>
+                    <a href={`#${PASSWORD_ID[x.field] ?? ''}`}>{errorText(e, x)}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <Csrf value={vm.chrome.csrf} />
           {vm.first ? null : (
             <PasswordField

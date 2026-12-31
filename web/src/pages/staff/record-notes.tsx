@@ -245,7 +245,7 @@ export function Head({ children }: { children: ReactNode }): ReactElement {
 
 function problemOf(w: NotesDict, problem: 'withdrawn' | null): ReactElement | null {
   return problem === null ? null : (
-    <Notice kind="error" role="alert">
+    <Notice kind="error" role="alert" focus>
       <p>{w.problems[problem]}</p>
     </Notice>
   )
