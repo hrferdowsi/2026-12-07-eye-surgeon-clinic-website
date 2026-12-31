@@ -46,7 +46,8 @@ const MOVES_WITH: Readonly<Record<string, readonly string[]>> = {
 
 /** The merge's statements, in order; `columns` are the record columns whose value is taken from
  *  `other` (each a fixed column name of COLUMN_OF, never typed by a user). The tombstone update
- *  comes last but one; put the audit lines after it. */
+ *  comes last: it changes its row only when the merge happened (else 409 `merged`); put the
+ *  audit lines straight after it. */
 export function mergeStatements(
   db: D1Database,
   keep: number,

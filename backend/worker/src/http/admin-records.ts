@@ -265,26 +265,46 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
       const w = { at: ctx.now, author: actorOf(s), actingAdmin: actingAdminOf(s) }
       // (cr-11-T67, Q13 a) The two sides meet: an empty email is filled from the other.
       const owners = await ownLoginIds(ctx.db, [keep.id, other.id])
-      await ctx.db.batch([
-        ...mergeStatements(
-          ctx.db,
-          keep.id,
-          other.id,
-          picked.map((f) => COLUMN_OF[f]),
-          ctx.now,
-          namesAfter(keep, other, picked),
-        ),
+      const merge = mergeStatements(
+        ctx.db,
+        keep.id,
+        other.id,
+        picked.map((f) => COLUMN_OF[f]),
+        ctx.now,
+        namesAfter(keep, other, picked),
+      )
+      const results = await ctx.db.batch([
+        ...merge,
         // P14: the merge names both records (one line each, the fields copied on the kept one).
+        // The first is written only when the tombstone before it was, the second only with it.
         audit(ctx, 'patient_merge', { patient: keep.id, fields: picked, afterChange: true }),
-        audit(ctx, 'patient_merge', { patient: other.id }),
+        audit(ctx, 'patient_merge', { patient: other.id, afterChange: true }),
         ...(requestId === null
           ? []
-          : requestDoneStatements(ctx.db, requestId, w, {
-              merged: { id: other.id, into: keep.id },
-            })),
+          : requestDoneStatements(
+              ctx.db,
+              requestId,
+              w,
+              { merged: { id: other.id, into: keep.id } },
+              true,
+            )),
         ...owners.flatMap((login) => selfLinkEmailStatements(ctx, login, keep.id)),
-        noticeFor(ctx, 'merged'),
       ])
+      // (Bug cr-11-sit4-pen-03) The tombstone is the merge's last statement. It changed nothing:
+      // one of the two was merged or deleted meanwhile.
+      if (results[merge.length - 1]?.meta.changes !== 1) {
+        const [keptNow, otherNow] = await Promise.all([
+          patientById(ctx.db, keep.id),
+          patientById(ctx.db, other.id),
+        ])
+        return mergePage(ctx, lang, 409, {
+          keep: keptNow,
+          other: otherNow,
+          values,
+          problem: 'merged',
+        })
+      }
+      await noticeFor(ctx, 'merged').run()
       return seeOther(portalPaths.staff.patient(lang, keep.id))
     },
     'admin.merge',
