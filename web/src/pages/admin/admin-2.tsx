@@ -1414,7 +1414,7 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
       return ad.requestStatus[x as AdminRequestStatus]
     if (i === 0 && action === 'admin_request_raise' && x in ad.kinds)
       return ad.kinds[x as AdminRequestKind]
-    return calendarWords(s, w, x, vm.doctors ?? []) ?? fieldName(s, w, x)
+    return calendarWords(s, w, x, vm.doctors ?? []) ?? a.names[x] ?? fieldName(s, w, x)
   }
   /** A line that is a sentence of its own, without a list of fields. */
   const said = (r: AdminAuditVM['rows'][number]): string | null =>
