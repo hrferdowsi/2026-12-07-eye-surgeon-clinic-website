@@ -339,6 +339,11 @@ describe('Q11: each write statement refuses on its own', () => {
     )
     if (root === null) throw new Error('no thread')
     const before = await snapshot(s.admin)
+    const stands = await db
+      .prepare('SELECT starts_at AS startsAt, doctor_id AS doctorId FROM booking WHERE id = ?1')
+      .bind(fresh)
+      .first<{ startsAt: number; doctorId: number }>()
+    if (stands === null) throw new Error('no visit')
     const statements = [
       newThreadStatement(db, { to: null, patient: s.patient, text: 'x' }, w),
       replyStatement(db, root, 'x', w),
@@ -369,11 +374,13 @@ describe('Q11: each write statement refuses on its own', () => {
       visitStateStatement(db, fresh, 'no_show', NOW),
       visitStateStatement(db, missed, 'booked', NOW),
       moveStatement(db, fresh, 2, true),
-      moveTimeStatement(db, fresh, {
-        doctorId: 1,
-        startsAt: NOW + 11 * DAY,
-        endsAt: NOW + 11 * DAY + 900,
-      }),
+      moveTimeStatement(
+        db,
+        fresh,
+        { doctorId: 1, startsAt: NOW + 11 * DAY, endsAt: NOW + 11 * DAY + 900 },
+        // As the visit stands, so the seal is what refuses.
+        stands,
+      ),
       relinkStatement(db, s.arrived, s.patient, s.other),
       unlinkVisitStatement(db, s.arrived, s.patient),
       ...raiseStatements(

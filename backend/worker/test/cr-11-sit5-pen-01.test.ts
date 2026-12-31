@@ -54,9 +54,7 @@ async function setUp() {
     await run(
       db,
       `UPDATE booking SET patient_id = ${String(first)}${
-        state === 'arrived'
-          ? `, visit_state = 'arrived', arrived_at = ${String(tehran(at))}`
-          : ''
+        state === 'arrived' ? `, visit_state = 'arrived', arrived_at = ${String(tehran(at))}` : ''
       } WHERE id = ${String(id)}`,
     )
     return id
@@ -69,7 +67,12 @@ async function setUp() {
       `SELECT patient_id, fields FROM audit WHERE action = '${action}' ORDER BY id`,
     )
   const startOf = async (id: number) =>
-    (await rows<{ starts_at: number }>(db, `SELECT starts_at FROM booking WHERE id = ${String(id)}`))
+    (
+      await rows<{ starts_at: number }>(
+        db,
+        `SELECT starts_at FROM booking WHERE id = ${String(id)}`,
+      )
+    )
       .map((r) => r.starts_at)
       .at(0)
   return { ...beside, admin, assistant, db, first, second, visit, relink, lines, startOf }
@@ -164,11 +167,7 @@ describe('bug cr-11-sit5-pen-01: a link changed beside another write of the visi
       (s, id) =>
         s.admin.post(at(id, 'payment'), { paid: 'paid', amount: '1000', pay_method: 'cash' }),
     ],
-    [
-      'fee_set',
-      'booked',
-      (s, id) => s.admin.post(at(id, 'fee'), { fee: 'free', why: 'Sample' }),
-    ],
+    ['fee_set', 'booked', (s, id) => s.admin.post(at(id, 'fee'), { fee: 'free', why: 'Sample' })],
     ['fee_clear', 'booked', (s, id) => s.admin.post(at(id, 'fee'), { fee: 'normal' })],
     ['booking_cancel', 'booked', (s, id) => s.admin.post(at(id, 'cancel'), { free: 'open' })],
     ['booking_confirm', 'booked', (s, id) => s.admin.post(at(id, 'confirm'), {})],
@@ -187,16 +186,19 @@ describe('bug cr-11-sit5-pen-01: a link changed beside another write of the visi
           note: '',
         }),
     ],
-  ])('%s: the line stands on the record the visit has at the write', async (action, state, send) => {
-    const s = await setUp()
-    const id = await s.visit(`${state === 'arrived' ? TODAY : DAY}T16:00`, state)
-    // A fee to clear.
-    if (action === 'fee_clear') {
-      await s.admin.post(at(id, 'fee'), { fee: 'free', why: 'Sample' })
-    }
-    s.beforeNextBatch(() => s.relink(id))
-    await send(s, id)
-    expect(s.ran()).toBe(true)
-    expect((await s.lines(action)).map((l) => l.patient_id)).toEqual([s.second])
-  })
+  ])(
+    '%s: the line stands on the record the visit has at the write',
+    async (action, state, send) => {
+      const s = await setUp()
+      const id = await s.visit(`${state === 'arrived' ? TODAY : DAY}T16:00`, state)
+      // A fee to clear.
+      if (action === 'fee_clear') {
+        await s.admin.post(at(id, 'fee'), { fee: 'free', why: 'Sample' })
+      }
+      s.beforeNextBatch(() => s.relink(id))
+      await send(s, id)
+      expect(s.ran()).toBe(true)
+      expect((await s.lines(action)).map((l) => l.patient_id)).toEqual([s.second])
+    },
+  )
 })
