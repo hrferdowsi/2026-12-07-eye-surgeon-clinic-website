@@ -13,6 +13,9 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     optometrist:
       'The optometrist has no free time at the moment. Call the office or request a call.',
     optometristOnly: 'The optometrist has no free time at the moment. Call the office.',
+    portalOptometrist:
+      'The optometrist has no open time at the moment. Call the office or request a call.',
+    portalOptometristOnly: 'The optometrist has no open time at the moment. Call the office.',
     call: 'Call the office:',
     hours: 'Office hours:',
     go: 'Request a call',

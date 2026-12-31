@@ -26,13 +26,14 @@ const full: DayVM = {
 }
 const closed: DayVM = { date: '2026-12-16', state: 'closed', slots: [], closedBy: 'doctor' }
 const weeks: WeekVM[] = [{ days: [open, full] }, { days: [closed] }]
-const draw = (lang: Lang, callOnly = false) =>
+const draw = (lang: Lang, callOnly = false, inside = false) =>
   renderToStaticMarkup(
     createElement(Weeks, {
       weeks,
       lang,
       closedBy: (d) => `closed by ${d.closedBy ?? 'none'}`,
       callOnly,
+      inside,
     }),
   )
 const items = (html: string) =>
@@ -46,6 +47,13 @@ describe('cr-11-T120: the list of weeks', () => {
     expect(c).toContain('<b>Wednesday 16</b> <small>Closed')
     expect(c).toContain('closed by doctor')
     expect(b + c).not.toContain('<a ')
+  })
+
+  it('cr-11-T177, MK-35: on the patient page an English day has open times or none; Persian says one thing', () => {
+    const [a = '', b = ''] = items(draw('en', false, true))
+    expect(a).toContain('<small>1 open</small>')
+    expect(b).toContain('<b>Monday 14</b> <small>No open time</small>')
+    expect(draw('fa', false, true)).toBe(draw('fa'))
   })
 
   it('MK-92: the control, the headings and the last day, in each language', () => {

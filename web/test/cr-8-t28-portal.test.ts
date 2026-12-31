@@ -88,7 +88,7 @@ describe('cr-8-T28, #book: step 1, who and why', () => {
   it('BA-99: no optometrist hours: the office phone, taking focus', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'book-routine-phone')
-      expect(text(m)).toContain(dict(lang).cant.optometrist)
+      expect(text(m)).toContain(dict(lang).cant.portalOptometrist ?? dict(lang).cant.optometrist)
       // (cr-11-T117) a warning, not an error of the form: a status
       expect(m).toMatch(/notice--warn callus" role="status" tabindex="-1" data-focus="problem"/)
       expect(m).toMatch(/href="tel:\+98/)

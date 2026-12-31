@@ -102,9 +102,9 @@ describe('bug cr-8-sit5-functional-1 (R70, 1.14.0): link before the day', () => 
       expect(text(page(lang, 'link'))).toContain(v.thisOne)
     }
   })
-  it('the notice `linked` says the booking stays booked', () => {
-    expect(portalDict('en').notices.linked).toContain('Booked')
-    expect(portalDict('fa').notices.linked).toContain('«ثبت شده»')
+  it('the notice `linked` says that linking changes no status (cr-11-sit8-functional-2-01)', () => {
+    expect(portalDict('en').notices.linked).toContain('Its status has not changed.')
+    expect(portalDict('fa').notices.linked).toContain('وضعیت نوبت تغییری نکرد.')
   })
 })
 
