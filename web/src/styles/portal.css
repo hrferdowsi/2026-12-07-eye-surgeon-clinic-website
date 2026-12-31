@@ -1539,6 +1539,16 @@ details > .vlist {
     white-space: normal;
   }
 }
+/* (bug cr-11-sit8-mobile-1) From 64rem a row's name has a column of 20rem. In a list that stands in
+   half the page it took all of the row, and the words beside it stood one letter a line: there they
+   go under the name. */
+@media (min-width: 64rem) {
+  @container (max-width: 40rem) {
+    .row__main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
 .v__chev {
   display: grid;
   place-content: center;
