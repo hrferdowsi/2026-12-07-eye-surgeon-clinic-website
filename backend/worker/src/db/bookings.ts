@@ -501,16 +501,20 @@ export function visitsStartingStatement(
 /** (cr-11-T116, Q22) A visit moved to another time, of the same or another doctor, in one guarded
  *  update with the guards of a staff booking: only while it is booked and has not arrived, the
  *  doctor is active and nothing booked or closed is in the way. Its mark goes. The caller has
- *  checked the grid; `booking_one_per_doctor_time` stays the last guard. */
+ *  checked the grid; `booking_one_per_doctor_time` stays the last guard. (1.27.12, bugs
+ *  cr-11-sit5-pen-01 and -functional-2-02) Only while the visit still has the time and doctor of
+ *  `from`, which the page showed and the history line names. */
 export function moveTimeStatement(
   db: D1Database,
   id: number,
   to: { doctorId: number; startsAt: number; endsAt: number },
+  from: { doctorId: number; startsAt: number },
 ): D1PreparedStatement {
   return db
     .prepare(
       `UPDATE booking SET starts_at = ?2, ends_at = ?3, doctor_id = ?4, closure_id = NULL
        WHERE id = ?1 AND status = 'booked' AND visit_state IS NULL AND ${recordOpen('patient_id')}
+         AND starts_at = ?5 AND doctor_id = ?6
          AND EXISTS (SELECT 1 FROM doctor WHERE id = ?4 AND active = 1)
          AND NOT EXISTS (SELECT 1 FROM booking o WHERE o.status = 'booked' AND o.doctor_id = ?4
                AND o.id <> ?1 AND o.starts_at < ?3 AND o.ends_at > ?2
@@ -518,5 +522,5 @@ export function moveTimeStatement(
          AND NOT EXISTS (SELECT 1 FROM closure WHERE (doctor_id IS NULL OR doctor_id = ?4)
                AND starts_at < ?3 AND ends_at > ?2)`,
     )
-    .bind(id, to.startsAt, to.endsAt, to.doctorId)
+    .bind(id, to.startsAt, to.endsAt, to.doctorId, from.startsAt, from.doctorId)
 }

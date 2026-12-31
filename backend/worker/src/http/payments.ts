@@ -199,7 +199,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         paymentVersionStatement(ctx.db, b.id, w),
         paymentWriteStatement(ctx.db, b.id, form.data, w),
         audit(ctx, before === undefined ? 'payment_record' : 'payment_correct', {
-          patient: p.id,
+          patient: { booking: b.id },
           fields: paymentFields(before, form.data),
           afterChange: true,
         }),
@@ -236,7 +236,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         return dayPage(ctx, lang, dayOf(b), null, 409, { problem: 'not_booked' })
       }
       const d = form.data
-      const target = { patient: b.patient_id, afterChange: true }
+      const target = { patient: { booking: b.id }, afterChange: true }
       const [written] = await ctx.db.batch(
         d.kind === 'normal'
           ? [feeClearStatement(ctx.db, b.id), audit(ctx, 'fee_clear', target)]

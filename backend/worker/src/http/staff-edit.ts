@@ -146,7 +146,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           // (cr-8-sit3-pen-01, P14) Field names only, never the values.
           [
             audit(ctx, 'booking_edit', {
-              patient: found.row.patient_id,
+              patient: { booking: found.row.id },
               fields: ['name', 'phone', 'is_child', 'age', 'note'],
               afterChange: true,
             }),
