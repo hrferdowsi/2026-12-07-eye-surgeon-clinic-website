@@ -119,7 +119,8 @@ export function StaffNames({
 }
 
 /** The three parts of a stored number; a number typed in the form keeps the parts it was sent
- *  with. An Iranian mobile is written as the example under the field, with its zero. */
+ *  with. An Iranian mobile is written as the example under the field, with its zero. The page is served
+ *  with the number's own country (Q2; bug cr-11-sit7-functional-3-01), not with the default. */
 function phoneValues(f: StaffForm, field: PhoneFieldName): FormValues {
   const typed = val(f, field)
   const sent = (['country', 'cc', 'was'] as const).some(
@@ -129,8 +130,10 @@ function phoneValues(f: StaffForm, field: PhoneFieldName): FormValues {
   if (stored === null) return { ...f.values, [field]: typed }
   const { cc, number } = stored
   const n = cc === '98' ? `0${number}` : number
+  const country = mainCountryOf(cc) ?? OTHER_COUNTRY
   return {
-    [`${field}_country`]: mainCountryOf(cc) ?? OTHER_COUNTRY,
+    [`${field}_country`]: country,
+    [`${field}_was`]: country,
     [`${field}_cc`]: cc,
     [field]: /^09\d{9}$/.test(n) ? `${n.slice(0, 4)} ${n.slice(4, 7)} ${n.slice(7)}` : n,
   }
