@@ -7,6 +7,8 @@ import type { CoreLang } from '@clinic/shared/core'
 export interface HomeDict {
   title: string
   openRecord: (name: string) => string
+  /** (DS-113, BA-146) After the first day, on the card of the visits that must change. */
+  phonePatient: string
   /** The staff cards: a name, and the line with something waiting or with nothing. */
   visits: {
     name: string
@@ -80,6 +82,7 @@ export interface HomeDict {
 const fa: HomeDict = {
   title: 'خانه',
   openRecord: (name) => `پروندهٔ باز: ${name}`,
+  phonePatient: 'به بیمار تلفن بزنید',
   visits: {
     name: 'نوبت‌های امروز',
     line: (n, m) => (m === undefined ? `${n} نوبت` : `${n} نوبت، ${m} نفر در مطب`),
@@ -176,6 +179,7 @@ const fa: HomeDict = {
 const en: HomeDict = {
   title: 'Home',
   openRecord: (name) => `Open record: ${name}`,
+  phonePatient: 'phone the patient',
   visits: {
     name: 'Today’s visits',
     line: (n, m) => (m === undefined ? `${n} booked` : `${n} booked, ${m} in the office`),

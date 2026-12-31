@@ -3669,6 +3669,18 @@ function adminStates(config: SiteConfig, lang: CoreLang): PortalStaffState[] {
         }),
     },
     {
+      id: 'admin-home-must-change',
+      label: 'cr-11-T131, DS-113: visits that must change are the first card',
+      render: (r) =>
+        r.admin.home({
+          chrome,
+          openRequests: [],
+          counts: { admin: 1, doctor: 3, assistant: 2, patient: 214 },
+          cards: homeCards(ADMIN_CARDS, { visits: 8, messages: 3, requests: 4 }),
+          mustChange: { count: 2, first: '2026-12-16' },
+        }),
+    },
+    {
       id: 'admin-home-empty',
       label: 'cr-11-T38: the admin home with nothing waiting',
       render: (r) =>
