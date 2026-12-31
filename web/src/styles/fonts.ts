@@ -1,7 +1,12 @@
 // The two web fonts and their metric-adjusted fallback faces (standards section 9, "Fonts";
 // architecture section 0, suggestion 2). The web font's own @font-face names our file only.
 // Each fallback face takes a system font through local() and scales it to the web font's width,
-// so the swap at font arrival re-wraps as little as possible.
+// so a page drawn in it looks as much like the web font's as possible.
+//
+// (cr-11-T178, DS-203; bugs cr-11-sit10-performance-1, cr-11-sit5-mobile-2, cr-11-c16-tech-lead-1)
+// `font-display: optional`: a font that is late never replaces the fallback on that page, so no line
+// breaks anew under the reader. It is in the cache for the next page. A browser test that measures
+// text in the web font loads the page, waits for the fonts and loads it again.
 //
 // Measured in W1 (Chromium 1255 on macOS arm64, canvas measureText at 100 px over the sample
 // content): width of the web font divided by the width of the system font, at weight 400 for the
@@ -20,7 +25,7 @@
 //    (for Arial the two differ by 1.5 %).
 //  - Segoe UI: from the same table.
 // Noto Naskh Arabic (Android's Persian and Arabic letters) has no figure for its Arabic letters
-// anywhere we could read, so it is not matched. The last Vazirmatn face holds Latin fonts only: it
+// anywhere we could read, so (cr-11-T178, DS-203) it is named at 100 %, not matched. The last Vazirmatn face holds Latin fonts only: it
 // draws no Persian letter, but it gives every line Vazirmatn's height and baseline.
 //
 // (cr-7-T1) This module loads no `node:` module, so the renderer core can run in a Worker: a font
@@ -70,6 +75,10 @@ const ROBOTO_BOLD = ['Roboto Bold', 'Roboto-Bold']
 const NOTO = ['Noto Sans', 'Noto Sans Regular', 'NotoSans-Regular']
 const NOTO_BOLD = ['Noto Sans Bold', 'NotoSans-Bold']
 
+// (cr-11-T178, DS-203) Android's face for Persian and Arabic letters.
+const NASKH = ['Noto Naskh Arabic', 'NotoNaskhArabic', 'NotoNaskhArabic-Regular']
+const NASKH_BOLD = ['Noto Naskh Arabic Bold', 'NotoNaskhArabic-Bold']
+
 const NOTO_FALLBACKS: FontFile['fallbacks'] = [
   {
     family: 'Noto fallback 1',
@@ -96,6 +105,13 @@ export const FONTS: readonly FontFile[] = [
         family: 'Vazirmatn fallback 1',
         regular: { local: ['Geeza Pro', 'GeezaPro'], sizeAdjust: 1.074 },
         bold: { local: ['Geeza Pro Bold', 'GeezaPro-Bold'], sizeAdjust: 0.945 },
+      },
+      // Two faces of one family: the browser asks the later one first, so a device with Tahoma keeps
+      // it, and Android, which has none, draws its own Arabic letters in this one.
+      {
+        family: 'Vazirmatn fallback 2',
+        regular: { local: NASKH, sizeAdjust: 1 },
+        bold: { local: NASKH_BOLD, sizeAdjust: 1 },
       },
       {
         family: 'Vazirmatn fallback 2',
@@ -172,7 +188,7 @@ export function fontFaces(served: (name: string) => string): string {
     const range = font.unicodeRange === undefined ? '' : `;unicode-range:${font.unicodeRange}`
     const own =
       `@font-face{font-family:"${font.family}";src:url("${served(font.name)}") format("woff2");` +
-      `font-weight:${font.weight};font-display:swap${range}}`
+      `font-weight:${font.weight};font-display:optional${range}}`
     const fallbacks = font.fallbacks.flatMap((f) => [
       fallbackFace(font, f.family, f.regular, '100 549'),
       fallbackFace(font, f.family, f.bold, '550 900'),
