@@ -93,19 +93,21 @@
     setCountry(box, countryOf(box, code.value))
     tell(box, digitsOnly(raw) ? '' : box.dataset.digits)
   }
-  // "+964 770 123 4567" or 00964…: its own code, when the list has it. Nine Tajik digits may
-  // begin with 00 and are a whole number.
+  // "+964 770 123 4567" or 00964…: its own code, by the list; one the list does not have (BA-139) has
+  // three digits, as every code in use without a country there. Nine Tajik digits may begin with 00
+  // and are a whole number.
   const codeIn = (box) => {
-    const m = /^(\+|00)(\d+)$/.exec(latin(field(box).number.value).replace(/[^\d+]/g, ''))
-    if (!m || m[2].length < 8) return []
-    return [[1, 2, 3].map((n) => m[2].slice(0, n)).find((c) => countryOf(box, c)), m[1]]
+    const m = /^(\+|00)([1-9]\d{7,})$/.exec(latin(field(box).number.value).replace(/[^\d+]/g, ''))
+    if (!m) return []
+    const at = (n) => m[2].slice(0, n)
+    return [[1, 2, 3].map(at).find((c) => countryOf(box, c)) || at(3), m[1]]
   }
   const split = (box) => {
     const f = field(box)
     const [cc, sign] = codeIn(box)
     if (!cc) return false
     changed(box)
-    setCountry(box, countryOf(box, cc))
+    setCountry(box, countryOf(box, cc) || 'other')
     f.code.value = cc
     // The rest as it was written, its spaces kept.
     let left = sign.length + cc.length

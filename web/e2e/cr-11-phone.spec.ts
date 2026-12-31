@@ -286,9 +286,34 @@ test('BA-139: a whole number pasted into the number is taken apart; the change i
   await paste(page, '#b-tel', '001 23 45 67')
   await expect(p.number).toHaveValue('001 23 45 67')
   await expect(p.code).toHaveValue('992')
-  // A code the list does not have stays with its number; the server reads it.
-  await paste(page, '#b-tel', '+999 770 123 4567')
-  await expect(p.number).toHaveValue('+999 770 123 4567')
+  // (bug cr-11-sit7-functional-3-02) A code the list does not have is set too, as when it is typed;
+  // the server says whether anybody uses it.
+  for (const [text, code, rest] of [
+    ['+870 772 123456', '870', '772 123456'],
+    ['00870772123456', '870', '772123456'],
+    ['+۸۷۰ ۷۷۲ ۱۲۳۴۵۶', '870', '772 123456'],
+    ['+999 770 123 4567', '999', '770 123 4567'],
+  ] as const) {
+    await p.country.selectOption('IR')
+    await paste(page, '#b-tel', text)
+    await expect(p.country, text).toHaveValue('other')
+    await expect(p.code).toHaveValue(code)
+    await expect(p.number).toHaveValue(rest)
+    await expect(p.number).toBeFocused()
+    await expect(p.line).toHaveText(`Another country, +${code}`)
+  }
+  // Typed whole, it is taken apart as the field is left.
+  await p.country.selectOption('IR')
+  await p.number.fill('')
+  await p.number.pressSequentially('+870772123456')
+  await p.code.focus()
+  await expect(p.code).toHaveValue('870')
+  await expect(p.line).toHaveText('Another country, +870')
+  // Neither a code nor a whole number: left for the server, as before.
+  await p.country.selectOption('IR')
+  await paste(page, '#b-tel', '000 123 456 789')
+  await expect(p.country).toHaveValue('IR')
+  await expect(p.code).toHaveValue('98')
 })
 
 for (const lang of LANGS)
