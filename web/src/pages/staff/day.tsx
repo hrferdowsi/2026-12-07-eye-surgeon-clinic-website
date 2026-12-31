@@ -14,6 +14,7 @@ import {
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import {
+  rowName,
   ActionForm,
   BookingActions,
   BookingMain,
@@ -29,7 +30,7 @@ import {
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
-import { VisitRow, isPortalBooking, nameOf } from './visit-row.js'
+import { VisitRow, isPortalBooking } from './visit-row.js'
 import { useStaff, type StaffView, type WithChrome } from './view.js'
 
 type DayVM = WithChrome<StaffDayVM>
@@ -367,7 +368,7 @@ function VisitsPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactElement {
           <Filled
             text={v.time.done}
             parts={{
-              name: nameOf(moved),
+              name: rowName(s.lang, moved),
               date: s.dayOf(tehranDate(moved.startsAt)),
               time: s.time(moved.startsAt),
               doctor: moved.doctor.name,

@@ -10,6 +10,7 @@
 // Every control is a POST form that works without script; a refused form comes back open, with
 // its summary or its error beside the field.
 import {
+  nameFor,
   jalaliOf,
   portalPaths,
   tehranDate,
@@ -22,6 +23,7 @@ import {
   type StaffRecordVM,
 } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
+import { Typed } from '../../components/combo.js'
 import { Icon } from '../../components/icons.js'
 import { StopNotice } from '../../components/notice.js'
 import { Count, PatientNo, SignInName } from '../../components/portal-chrome.js'
@@ -55,9 +57,7 @@ function RecordHead({ p }: { p: Patient }): ReactElement {
   return (
     <div className="rechead">
       <h1>
-        <bdi className="name-wrap">
-          {p.first} {p.last}
-        </bdi>
+        <bdi className="name-wrap">{nameFor(lang, p)}</bdi>
         {p.verified ? (
           <span className="tag tag--held">
             <Icon name="check" />
@@ -75,6 +75,7 @@ function RecordHead({ p }: { p: Patient }): ReactElement {
         )}
       </h1>
       <p className="rechead__meta">
+        <Typed person={p} lang={lang} />
         <span>
           {w.number} <PatientNo value={p.number} lang={lang} />
         </span>
@@ -320,10 +321,8 @@ function DetailsSection({ vm, body }: { vm: StaffRecordVM; body: Details }): Rea
         {/* (BA-93) A name the migration split at its last space. */}
         {d.nameCheck === true ? (
           <Fact term={t.rec.name}>
-            <bdi>
-              {d.first} {d.last}
-            </bdi>{' '}
-            <span className="tag tag--off">{t.row.nameCheck}</span>
+            {/* As typed, on the English page too: this is the name to check. */}
+            <bdi>{nameFor('fa', d)}</bdi> <span className="tag tag--off">{t.row.nameCheck}</span>
           </Fact>
         ) : null}
         {english === '' ? null : (

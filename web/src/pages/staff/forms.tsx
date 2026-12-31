@@ -3,6 +3,7 @@
 // (cr-8-T14a) In the page's language; on the closures page a doctor sees the closed spans only
 // (change request cr7-staff-route-actions: the server refuses a doctor's closure anyway).
 import {
+  nameFor,
   paths,
   tehranDate,
   type FormValues,
@@ -13,6 +14,7 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import {
+  rowName,
   ActionForm,
   Csrf,
   FieldErr,
@@ -130,10 +132,7 @@ export function StaffBookingFormPage({
         {pick !== undefined || vm.patient === undefined || vm.patient === null ? null : (
           <p>
             <input type="hidden" name="patient" value={String(vm.patient.id)} />
-            {t.visit.patient}{' '}
-            <bdi>
-              {vm.patient.first} {vm.patient.last}
-            </bdi>
+            {t.visit.patient} <bdi>{nameFor(s.lang, vm.patient)}</bdi>
           </p>
         )}
         {vm.fixedSlot === null ? (
@@ -572,7 +571,7 @@ export function StaffClosuresPage({
                             <li key={b.id}>
                               {s.time(b.startsAt)}
                               {t.sep}
-                              <bdi className="name-wrap">{b.name}</bdi>
+                              <bdi className="name-wrap">{rowName(s.lang, b)}</bdi>
                               {t.sep}
                               <Tel phone={b.phone} />
                               {s.acts ? (

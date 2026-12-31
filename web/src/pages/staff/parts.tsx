@@ -6,6 +6,7 @@
 // closure or call-request control.
 import {
   jalaliOf,
+  nameFor,
   paths,
   portalPaths,
   type BookingRowVM,
@@ -15,6 +16,7 @@ import {
   type FormValues,
   type Instant,
   type PatientRowVM,
+  type PersonNames,
   type PersonRef,
   type Phone,
   type Reason,
@@ -91,20 +93,34 @@ export function Filled({
   )
 }
 
+/** (cr-11-T176, Q25, BA-167) Whom a booking or a request is for, in the page's language: the record it
+ *  is linked to, else the names of the row itself, whose `name` is always as typed. */
+export function rowName(
+  lang: Lang,
+  r: {
+    name: string
+    person?: PersonNames | null | undefined
+    patient?: PersonNames | null | undefined
+  },
+): string {
+  const who = r.patient ?? r.person ?? null
+  return who === null ? r.name : nameFor(lang, who) || r.name
+}
+
 /** The {name} and {number} of a record, for `Filled`. */
 export function RecordIn({
   text,
   person: p,
 }: {
   text: string
-  person: Pick<PersonRef, 'first' | 'last' | 'number'>
+  person: Pick<PersonRef, 'first' | 'last' | 'firstEn' | 'lastEn' | 'number'>
 }): ReactElement {
   const { lang } = useStaff()
   return (
     <Filled
       text={text}
       parts={{
-        name: `${p.first} ${p.last}`,
+        name: nameFor(lang, p),
         number: <PatientNo value={p.number} lang={lang} />,
       }}
     />
@@ -459,7 +475,7 @@ export function BookingMain({
   return (
     <div className="row__main">
       <p className="row__name">
-        <bdi>{b.name}</bdi>
+        <bdi>{rowName(s.lang, b)}</bdi>
         {cancelled ? (
           <span className="tag tag--bad">
             {b.cancelledBy === 'patient' ? t.day.cancelledByPatient : t.day.cancelled}
@@ -549,7 +565,7 @@ export function RequestMain({ ctx, r }: { ctx: StaffCtx; r: RequestRowVM }): Rea
   return (
     <div className="row__main">
       <p className="row__name">
-        <bdi>{r.name}</bdi>
+        <bdi>{rowName(s.lang, r)}</bdi>
         {r.status === 'new' ? <span className="tag tag--new">{t.requests.newTag}</span> : null}
         {r.status === 'called' ? (
           <span className="tag">

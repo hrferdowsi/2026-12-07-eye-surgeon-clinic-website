@@ -9,6 +9,7 @@ import { MonthButtons, monthLabel } from '../../components/months.js'
 import { BackLink, Code } from '../../components/portal-chrome.js'
 import { CalendarSelect } from './calendar-select.js'
 import {
+  rowName,
   Csrf,
   Notice,
   StaffFrame,
@@ -20,7 +21,6 @@ import {
   type StaffForm,
 } from './parts.js'
 import { useStaff } from './view.js'
-import { nameOf } from './visit-row.js'
 
 export function StaffMovePage({ ctx, vm }: { ctx: StaffCtx; vm: StaffMoveVM }): ReactElement {
   const s = useStaff()
@@ -84,7 +84,7 @@ export function StaffMovePage({ ctx, vm }: { ctx: StaffCtx; vm: StaffMoveVM }): 
         <dl className="kv">
           <dt>{w.patient}</dt>
           <dd>
-            <bdi className="name-wrap">{nameOf(b)}</bdi>
+            <bdi className="name-wrap">{rowName(lang, b)}</bdi>
             {b.phone.trim() === '' ? null : (
               <>
                 {' · '}
