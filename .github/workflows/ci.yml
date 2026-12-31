@@ -130,7 +130,8 @@ jobs:
   # suite, in three parts. Needs no secret. WebKit too: the language choice is checked in both
   # engines (BA-136).
   e2e:
-    timeout-minutes: 30
+    # On a slow runner one part takes more than 30 minutes; cr-11-T173 cuts the parts anew.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
