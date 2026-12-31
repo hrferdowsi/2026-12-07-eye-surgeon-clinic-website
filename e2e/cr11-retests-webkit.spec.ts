@@ -421,7 +421,7 @@ siteTest(
       const daysSayWhy = async () => {
         for (const [date, words] of [
           [closed, 'Closed'],
-          [full, 'No free time'],
+          [full, 'No open time'],
         ] as const) {
           await expect(
             main.getByText(dayName(date)).filter({ visible: true }).first(),

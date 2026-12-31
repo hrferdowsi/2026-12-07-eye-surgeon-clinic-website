@@ -44,7 +44,7 @@ test.beforeEach(async ({ page }) => {
 const WRONG = 'نتوانستیم شما را وارد کنیم. شمارهٔ پرونده یا ایمیل، و رمز را دوباره بررسی کنید'
 const LOCKED = 'ورود برای مدتی بسته است'
 const EXPIRED = 'این رمز یک‌بارمصرف دیگر کار نمی‌کند'
-const ENDED = 'پس از مدتی بی‌کاری از حساب خارج شدید'
+const ENDED = 'دیگر وارد حساب نیستید'
 
 const loginId = (signIn: string) => `(SELECT id FROM login WHERE sign_in = ${q(signIn)})`
 

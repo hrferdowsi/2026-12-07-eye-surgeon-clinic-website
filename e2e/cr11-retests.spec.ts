@@ -549,7 +549,7 @@ const DAY_NAMES = {
     closed: 'Monday 5 April',
     full: 'Monday 12 April',
     free: 'Monday 19 April',
-    said: { closed: 'Closed', full: 'No free time' },
+    said: { closed: 'Closed', full: 'No open time' },
   },
 } as const
 
