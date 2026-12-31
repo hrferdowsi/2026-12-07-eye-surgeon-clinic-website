@@ -248,7 +248,7 @@ for (const [prefix, tick, save, fields] of [
     await fill()
     await box.check()
     await submit()
-    await expect(page).toHaveURL(new RegExp(`${prefix}/portal/$`))
+    await expect(page).toHaveURL(new RegExp(`${prefix}/portal/#done$`))
     const after = consent(p.id)
     expect(after.consent_source).toBe('first_sign_in')
     expect(Number(after.consent_at)).toBeGreaterThan(0)
