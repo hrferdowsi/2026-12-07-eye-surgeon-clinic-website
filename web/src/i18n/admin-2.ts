@@ -48,6 +48,8 @@ export interface Admin2Dict {
     show: string
     none: string
     noMatch: string
+    /** The status line above the list; `full`: the list holds no more, so there may be others. */
+    shown: (count: string, n: number, full: boolean) => string
     reason: string
     patient: string
     other: string
@@ -276,6 +278,7 @@ const fa: Admin2Dict = {
     show: 'نمایش',
     none: 'درخواستی نیست.',
     noMatch: 'با این مشخصات درخواستی نیست.',
+    shown: (count, _, full) => (full ? `${count} درخواست تازه‌تر` : `${count} درخواست`),
     reason: 'دلیل:',
     patient: 'پرونده:',
     other: 'پروندهٔ دیگر:',
@@ -675,6 +678,8 @@ const en: Admin2Dict = {
     show: 'Show',
     none: 'No requests.',
     noMatch: 'No request matches.',
+    shown: (count, n, full) =>
+      full ? `The ${count} newest requests` : `${count} ${n === 1 ? 'request' : 'requests'}`,
     reason: 'Reason:',
     patient: 'Record:',
     other: 'Other record:',

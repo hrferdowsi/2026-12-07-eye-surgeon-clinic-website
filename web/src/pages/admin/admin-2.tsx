@@ -7,6 +7,7 @@
 // comes back with its summary, which takes focus; a 409 problem is said once above the form.
 import {
   SWITCH_ROWS,
+  nameFor,
   portalPaths,
   tehranDate,
   type CHANGEABLE_FIELDS,
@@ -22,6 +23,7 @@ import {
   type FieldError,
   type FormValues,
   type Lang,
+  type PatientRowVM,
   type PersonRef,
   type RecordDetailsVM,
   type StaffAdminRequestsVM,
@@ -51,6 +53,10 @@ import {
 } from '../staff/parts.js'
 import { useStaff, type StaffView } from '../staff/view.js'
 import { AdminNav, Date3, Kept } from './admin.js'
+import { TypedFirst } from './names.js'
+
+/** The server lists the newest 50 at most (contract, `/admin-requests/`). */
+const REQUESTS_LIMIT = 50
 
 /** (contract 1.27.13, bug cr-11-sit6-functional-2-01) The filter's kinds: `erase`, to delete a patient's
  *  information, is a kind of its own there, and `delete` is the plain delete of a record. */
@@ -146,9 +152,7 @@ export function RaiseForm({
           <p className="raise__subject">
             {r.about}{' '}
             <b>
-              <bdi>
-                {subject.first} {subject.last}
-              </bdi>
+              <bdi>{nameFor(s.lang, subject)}</bdi>
             </b>
             {w.sep}
             {s.t.rec.number} <PatientNo value={subject.number} lang={s.lang} />
@@ -350,9 +354,7 @@ function RequestHead({ r, w }: { r: AdminRequestVM; w: Admin2Dict }): ReactEleme
         <p className="small">
           {w.requests.patient}{' '}
           <a href={portalPaths.staff.section(s.lang, r.patient.id, 'details')}>
-            <bdi>
-              {r.patient.first} {r.patient.last}
-            </bdi>
+            <bdi>{nameFor(s.lang, r.patient)}</bdi>
             {s.lang === 'fa' ? '، ' : ', '}
             <PatientNo value={r.patient.number} lang={s.lang} />
           </a>
@@ -362,9 +364,7 @@ function RequestHead({ r, w }: { r: AdminRequestVM; w: Admin2Dict }): ReactEleme
         <p className="small">
           {w.requests.other}{' '}
           <a href={portalPaths.staff.section(s.lang, r.otherPatient.id, 'details')}>
-            <bdi>
-              {r.otherPatient.first} {r.otherPatient.last}
-            </bdi>
+            <bdi>{nameFor(s.lang, r.otherPatient)}</bdi>
             {s.lang === 'fa' ? '، ' : ', '}
             <PatientNo value={r.otherPatient.number} lang={s.lang} />
           </a>
@@ -503,7 +503,7 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
     if ('role' in r.raisedBy.login) raisers.set(String(r.raisedBy.login.id), r.raisedBy.login.name)
   const filtered = vm.filter.kind !== '' || vm.filter.status !== '' || vm.filter.raisedBy !== ''
   // (bug cr-11-sit8-accessibility-2; "Keyboard order", 2.4.3) The page "Show" answers with: the focus
-  // goes to the list's heading, or to the line that says nothing matches. "All" chosen three times
+  // goes to the line that says how many match, or that nothing does. "All" chosen three times
   // is no filter, so the page is known by its address too.
   const answer =
     admin &&
@@ -511,6 +511,44 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
     vm.form.errors.length === 0 &&
     (filtered || vm.chrome.otherLangPath.endsWith('/admin-requests/filter/'))
   const empty = vm.items.length === 0
+  const found = vm.items.length
+  const list = (
+    <ol className="entries">
+      {vm.items.map((r) => (
+        <li className="entry" key={r.id}>
+          <section className="stack-s" aria-labelledby={`rq-${String(r.id)}-h`}>
+            {/* (cr-11-sit4-accessibility-2) whose request, and when it came: two of one kind
+                    and one patient are told apart too */}
+            <h2 className="vh" id={`rq-${String(r.id)}-h`}>
+              {kindOf(w, r)}
+              {w.sep}
+              {adminDict(s.lang).requestStatus[r.status]}
+              {w.sep}
+              <bdi>{r.patient === null ? r.raisedBy.login.name : nameFor(s.lang, r.patient)}</bdi>
+              {w.sep}
+              {s.when(r.at)}
+            </h2>
+            <RequestHead r={r} w={w} />
+            {r.history.length <= 1 ? null : (
+              <details className="more">
+                <summary className="btn btn--quiet btn--s">{w.requests.history}</summary>
+                <ul className="small">
+                  {r.history.map((h, i) => (
+                    <li key={`${h.at}-${String(i)}`}>
+                      {s.when(h.at)} · {w.requests.events[h.event](sees(s, h.by))}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+            {admin && r.status === 'open' && r.can.decide && r.kind !== 'detail_change' ? (
+              <Decide r={r} vm={vm} w={w} />
+            ) : null}
+          </section>
+        </li>
+      ))}
+    </ol>
+  )
   const body = (
     <>
       {problem === null ? null : (
@@ -576,46 +614,16 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
         <p className="soft" {...(answer ? { ...resultFocus, role: 'status' } : {})}>
           {filtered ? w.requests.noMatch : w.requests.none}
         </p>
+      ) : answer ? (
+        <section className="stack">
+          {/* (cr-11-T177) how many "Show" found; a full list may not be all of them */}
+          <p className="small" role="status" {...resultFocus}>
+            {w.requests.shown(s.n(found), found, found >= REQUESTS_LIMIT)}
+          </p>
+          {list}
+        </section>
       ) : (
-        <ol className="entries">
-          {vm.items.map((r) => (
-            <li className="entry" key={r.id}>
-              <section className="stack-s" aria-labelledby={`rq-${String(r.id)}-h`}>
-                {/* (cr-11-sit4-accessibility-2) whose request, and when it came: two of one kind
-                    and one patient are told apart too */}
-                <h2 className="vh" id={`rq-${String(r.id)}-h`}>
-                  {kindOf(w, r)}
-                  {w.sep}
-                  {adminDict(s.lang).requestStatus[r.status]}
-                  {w.sep}
-                  <bdi>
-                    {r.patient === null
-                      ? r.raisedBy.login.name
-                      : `${r.patient.first} ${r.patient.last}`}
-                  </bdi>
-                  {w.sep}
-                  {s.when(r.at)}
-                </h2>
-                <RequestHead r={r} w={w} />
-                {r.history.length <= 1 ? null : (
-                  <details className="more">
-                    <summary className="btn btn--quiet btn--s">{w.requests.history}</summary>
-                    <ul className="small">
-                      {r.history.map((h, i) => (
-                        <li key={`${h.at}-${String(i)}`}>
-                          {s.when(h.at)} · {w.requests.events[h.event](sees(s, h.by))}
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                )}
-                {admin && r.status === 'open' && r.can.decide && r.kind !== 'detail_change' ? (
-                  <Decide r={r} vm={vm} w={w} />
-                ) : null}
-              </section>
-            </li>
-          ))}
-        </ol>
+        list
       )}
       {admin ? (
         <>
@@ -630,7 +638,7 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
   return admin ? (
     <StaffFrame chrome={vm.chrome} tab="admin">
       <AdminNav at="requests" />
-      <h1 {...(answer && !empty ? resultFocus : {})}>{w.requests.titleAll}</h1>
+      <h1>{w.requests.titleAll}</h1>
       {body}
     </StaffFrame>
   ) : (
@@ -755,7 +763,7 @@ export function StaffChangeRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): R
             w.requests.errors,
           )
           const reply = invalid(f, 'reply')
-          const name = r.patient === null ? '' : `${r.patient.first} ${r.patient.last}`
+          const name = r.patient === null ? '' : nameFor(s.lang, r.patient)
           return (
             <section className="stack" key={r.id} aria-labelledby={`cr-${id}-h`}>
               <h2 id={`cr-${id}-h`}>
@@ -901,6 +909,40 @@ const detailText = (d: RecordDetailsVM, field: string): string => {
   return typeof v === 'string' ? v : ''
 }
 
+/** (cr-11-T176, DS-202, BA-167) The two people by name, on an English page only: the table names them
+ *  just where they differ. */
+function Sides({
+  keep,
+  other,
+  m,
+}: {
+  keep: PatientRowVM
+  other: PatientRowVM
+  m: Admin2Dict['merge']
+}): ReactElement | null {
+  const s = useStaff()
+  if (s.lang !== 'en') return null
+  const one = (p: PatientRowVM, number: string) => (
+    <li>
+      <div>
+        <b>
+          <bdi>{nameFor(s.lang, p)}</bdi>
+        </b>
+        <small>
+          <TypedFirst person={p} />
+          {number}
+        </small>
+      </div>
+    </li>
+  )
+  return (
+    <ul className="found">
+      {one(keep, m.keeps(s.digits(keep.number)))}
+      {one(other, s.digits(other.number))}
+    </ul>
+  )
+}
+
 /** R63, BA-55: choose two records, then compare them with the counts that move, "cannot be
  *  undone", a tick box and the confirmation. */
 export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
@@ -1011,6 +1053,7 @@ export function AdminMergePage({ vm }: { vm: AdminMergeVM }): ReactElement {
             />
           ) : null}
           <Summary f={f} />
+          <Sides keep={keep} other={other} m={m} />
           {vm.differing.length === 0 ? (
             <p>{m.noDiff}</p>
           ) : (
@@ -1138,11 +1181,7 @@ export function RecordAdminForms({
       <a href={portalPaths.admin.erase(s.lang, p.id)}>{admin2Dict(s.lang).requests.toErase}</a>
     </span>
   )
-  const name = (
-    <bdi>
-      {p.first} {p.last}
-    </bdi>
-  )
+  const name = <bdi>{nameFor(s.lang, p)}</bdi>
   const number = <PatientNo value={p.number} lang={s.lang} />
   const one = (op: 'archive' | 'delete') => {
     const f = adminFormOf(s, form, archived, op)
