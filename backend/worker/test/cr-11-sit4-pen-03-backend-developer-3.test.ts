@@ -5,6 +5,7 @@
 import type { AdminMergeVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import type { D1Database, D1PreparedStatement } from '../src/bindings.js'
+import { postErase } from './helpers/erase.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
 import { useLocalD1 } from './helpers/worker.js'
@@ -218,7 +219,7 @@ describe('Q11 (d): a password change of a login removed meanwhile', () => {
       .run()
     let erased = 0
     s.beforeNextBatch(async () => {
-      const res = await s.second.post(`/staff/admin/patients/${String(s.other)}/erase/`, {
+      const res = await postErase(s.second, `/staff/admin/patients/${String(s.other)}/erase/`, {
         asked_by: 'desk',
         checked: 'yes',
         patient_no: OTHER,

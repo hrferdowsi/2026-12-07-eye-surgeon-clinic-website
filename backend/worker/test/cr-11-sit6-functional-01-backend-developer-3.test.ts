@@ -11,6 +11,7 @@ import type {
 } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { chromeCounts } from '../src/db/staff.js'
+import { postErase } from './helpers/erase.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
 import { staffWorker } from './helpers/staff.js'
@@ -97,13 +98,13 @@ describe('cr-11-sit6-functional-01: a deletion keeps the check-ups and says so',
 
     await s.admin.get(erasePath(s.patient))
     expect(erasePage(s.admin)).toMatchObject({ scope: 'sealed', stays: { followUps: 2 } })
-    expect((await s.admin.post(erasePath(s.patient), FULL)).statusCode).toBe(303)
+    expect((await postErase(s.admin, erasePath(s.patient), FULL)).statusCode).toBe(303)
     expect((await s.held()).map((f) => f.note)).toEqual([WORDS, WORDS])
 
     await s.admin.get(sealedPath(s.patient))
     expect(locked(s.admin).followUps).toEqual([
-      { dueOn: '2026-12-01', kind: 'requested', note: WORDS, cleared: true },
-      { dueOn: '2027-03-15', kind: 'requested', note: WORDS, cleared: false },
+      { dueOn: '2026-12-01', kind: 'requested', interval: null, note: WORDS, cleared: true },
+      { dueOn: '2027-03-15', kind: 'requested', interval: null, note: WORDS, cleared: false },
     ])
   })
 
@@ -116,7 +117,7 @@ describe('cr-11-sit6-functional-01: a deletion keeps the check-ups and says so',
       return (model(assistant.calls, 'staffPortal.followUps') as StaffFollowUpsVM).items
     }
     expect([await s.due(), (await list()).length]).toEqual([1, 1])
-    expect((await s.admin.post(erasePath(s.patient), FULL)).statusCode).toBe(303)
+    expect((await postErase(s.admin, erasePath(s.patient), FULL)).statusCode).toBe(303)
     expect([await s.due(), (await list()).length]).toEqual([0, 0])
     expect((await assistant.get(`/staff/follow-ups/${String(id)}/book/`)).statusCode).toBe(404)
     const booked = await assistant.post('/staff/bookings/new/', {
@@ -151,7 +152,7 @@ describe('cr-11-sit6-functional-01: a deletion keeps the check-ups and says so',
       .prepare('UPDATE follow_up SET booking_id = ?2 WHERE id = ?1')
       .bind(id, booking?.id ?? 0)
       .run()
-    expect((await s.admin.post(erasePath(s.patient), FULL)).statusCode).toBe(303)
+    expect((await postErase(s.admin, erasePath(s.patient), FULL)).statusCode).toBe(303)
     expect((await s.held()).map((f) => f.booking_id)).toEqual([null])
   })
 
@@ -168,7 +169,7 @@ describe('cr-11-sit6-functional-01: a deletion keeps the check-ups and says so',
       expect(refused.statusCode).toBe(409)
       const record = model(s.admin.calls, 'staffPortal.record') as StaffRecordVM
       expect(record.body.section === 'details' && record.body.form.problem).toBe('not_empty')
-      expect((await s.admin.post(erasePath(s.patient), FULL)).statusCode).toBe(303)
+      expect((await postErase(s.admin, erasePath(s.patient), FULL)).statusCode).toBe(303)
       expect(await row(s.admin.db, `SELECT scope FROM patient_erasure`)).toEqual({
         scope: 'sealed',
       })
@@ -179,14 +180,14 @@ describe('cr-11-sit6-functional-01: a deletion keeps the check-ups and says so',
     const s = await seed()
     await s.checkUp('2027-03-15')
     const admin = await s.withSwitch()
-    expect((await admin.post(erasePath(s.patient), FULL)).statusCode).toBe(303)
+    expect((await postErase(admin, erasePath(s.patient), FULL)).statusCode).toBe(303)
     expect(await s.held()).toEqual([])
   })
 
   it('and later from the locked record', async () => {
     const s = await seed()
     await s.checkUp('2027-03-15')
-    expect((await s.admin.post(erasePath(s.patient), FULL)).statusCode).toBe(303)
+    expect((await postErase(s.admin, erasePath(s.patient), FULL)).statusCode).toBe(303)
     expect(await s.held()).toHaveLength(1)
     const admin = await s.withSwitch()
     const done = await admin.post(sealedPath(s.patient), { sure: 'yes', patient_no: NUMBER })
