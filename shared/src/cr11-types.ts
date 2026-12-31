@@ -7,7 +7,6 @@ import type {
   BookingRowPortalFields,
   DoctorTitle,
   EntryVM,
-  FollowUpVM,
   LinkedRecordVM,
   LoginStatus,
   PathwayEventVM,
@@ -298,7 +297,7 @@ export interface AdminSealedRecordVM {
     dueOn: TehranDate
     kind: 'post_op' | 'requested'
     /** (1.27.14) As FollowUpVM.interval: which check-up it is. */
-    interval?: FollowUpVM['interval']
+    interval?: 'day_1' | 'week_1' | 'month_1' | 'month_3' | null
     note: string
     cleared: boolean
   }[]
