@@ -1388,3 +1388,12 @@ p > a.chip:only-child {
     width: 128px;
   }
 }
+/* R7: a licence box placed "after the first screen" must never enter it, so the first screen then fills the viewport */
+.licence-first > .hero {
+  min-height: 100vh;
+  min-height: 100svh;
+}
+/* The autumn drawing on green (parts.css has the others): the home page only. */
+.decor--light .c3 {
+  fill: var(--leaf-700);
+}

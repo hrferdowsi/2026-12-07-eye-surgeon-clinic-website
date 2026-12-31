@@ -691,6 +691,11 @@ ul.facts > li > span:has(> a > bdi[dir='ltr']) {
 .aside > .panel {
   padding-inline: clamp(16px, 100vw - 17rem, 24px);
 }
+/* (DS-205; bug cr-11-sit9-mobile-2-2) At 320 px that is not enough: the number's line takes the panel's
+   padding too. 10.5rem is wider than the screen only there and with the text at twice its size. */
+.aside ul.facts > li > span:has(> a > bdi[dir='ltr']) {
+  margin-inline: calc(-1 * clamp(0px, (10.5rem - 100vw) * 999, 14px));
+}
 @media (max-width: 24.49rem) {
   .aside .facts a > bdi {
     font-variant-numeric: normal;
