@@ -307,9 +307,12 @@ export async function newRecord(
       : [
           mustHold(
             ctx.db,
+            // The guard of linkNewAndArriveStatement: a check-in needs a visit not marked.
             `EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND status = 'booked'
-               AND patient_id IS NULL AND visit_state IS NULL)`,
+               AND patient_id IS NULL
+               AND (visit_state IS NULL OR (visit_state = 'no_show' AND ?2 = 0)))`,
             desk.booking.id,
+            desk.arrives ? 1 : 0,
           ),
         ]),
   ]
