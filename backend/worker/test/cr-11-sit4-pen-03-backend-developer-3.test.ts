@@ -142,6 +142,50 @@ describe('bug cr-11-sit4-pen-03: a merge that loses says so (P14, BA-79)', () =>
   })
 })
 
+describe('bug cr-11-arch-7: the emails meet only when the merge happens (Q13 a)', () => {
+  const EMAIL = 'holder.sample@example.com'
+
+  /** The kept record's own login has an email and the record has none. */
+  async function meeting() {
+    const s = await setUp()
+    const person = await portalAs(s.d1, 'patient', s.admin)
+    await link(s.db, person.loginId, s.keep)
+    await s.db
+      .prepare('UPDATE login SET email = ?2 WHERE id = ?1')
+      .bind(person.loginId, EMAIL)
+      .run()
+    const email = async () =>
+      (
+        await row<{ email: string | null }>(
+          s.db,
+          `SELECT email FROM patient WHERE id = ${String(s.keep)}`,
+        )
+      )?.email
+    const merge = () =>
+      s.admin.post(MERGE, { keep: String(s.keep), other: String(s.other), sure: 'yes' })
+    return { ...s, email, merge }
+  }
+
+  it('a merge that loses changes no email and writes no line', async () => {
+    const s = await meeting()
+    s.beforeNextBatch(() => s.remove(s.other, OTHER))
+    expect((await s.merge()).statusCode).toBe(409)
+    expect(await s.email()).toBeNull()
+    expect(await s.lines('patient_edit')).toEqual([])
+  })
+
+  it('a merge that happens fills the record, with its line', async () => {
+    const s = await meeting()
+    expect((await s.merge()).statusCode).toBe(303)
+    expect(await s.email()).toBe(EMAIL)
+    expect(await s.lines('patient_edit')).toEqual([{ patient_id: s.keep }])
+    expect(await s.lines('patient_merge')).toEqual([
+      { patient_id: s.keep },
+      { patient_id: s.other },
+    ])
+  })
+})
+
 describe('Q11 (d): a staff request about a record deleted meanwhile', () => {
   it.each(['archive', 'merge'])('%s: 404, nothing stored, no notice', async (kind) => {
     const s = await setUp()

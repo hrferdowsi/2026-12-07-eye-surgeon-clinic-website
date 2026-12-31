@@ -21,6 +21,7 @@ import {
 } from '../db/index.js'
 import { generateOneTimePassword, hashPassword } from '../password.js'
 import { linkableVisit } from './email.js'
+import { mergeable } from './merge.js'
 
 /** R51: a one-time password is valid 7 days. */
 export const OTP_SECONDS = 7 * 86_400
@@ -85,6 +86,10 @@ export function selfLinkEmailStatements(
   visit: number | null = null,
   /** (cr-11-T113) The record the visit is linked to now, when the link is being changed. */
   from: number | null = null,
+  /** (cr-11-arch-7) They meet because this record is being merged into `patient` (an id): these
+   *  stand before the merge's tombstone and write only while the merge can still happen. Not
+   *  with `visit`. */
+  merging: number | null = null,
 ): D1PreparedStatement[] {
   const record =
     typeof patient === 'number' ? '?2' : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
@@ -94,8 +99,13 @@ export function selfLinkEmailStatements(
   const linked = `EXISTS (SELECT 1 FROM login_patient WHERE login_id = ?1
     AND patient_id = ${record} AND relationship = 'self')${
       visit === null ? '' : ` AND ${linkableVisit(record, from !== null)}`
-    }`
-  const bound = [loginId, key, ...(visit === null ? [] : [visit, ...(from === null ? [] : [from])])]
+    }${merging === null ? '' : ` AND ${mergeable(record, '?3')}`}`
+  const bound = [
+    loginId,
+    key,
+    ...(visit === null ? [] : [visit, ...(from === null ? [] : [from])]),
+    ...(merging === null ? [] : [merging]),
+  ]
   const line = () =>
     audit(ctx, 'patient_edit', { patient, login: loginId, fields: ['email'], afterChange: true })
   return [

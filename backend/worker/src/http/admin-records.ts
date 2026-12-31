@@ -273,8 +273,15 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
         ctx.now,
         namesAfter(keep, other, picked),
       )
+      // (cr-11-arch-7) The emails meet before the tombstone, under the merge's own guard.
+      const tombstone = merge.length - 1
+      const emails = owners.flatMap((login) =>
+        selfLinkEmailStatements(ctx, login, keep.id, null, null, other.id),
+      )
       const results = await ctx.db.batch([
-        ...merge,
+        ...merge.slice(0, tombstone),
+        ...emails,
+        ...merge.slice(tombstone),
         // P14: the merge names both records (one line each, the fields copied on the kept one).
         // The first is written only when the tombstone before it was, the second only with it.
         audit(ctx, 'patient_merge', { patient: keep.id, fields: picked, afterChange: true }),
@@ -288,11 +295,10 @@ function registerMerge(routes: RouteTable, lang: CoreLang): void {
               { merged: { id: other.id, into: keep.id } },
               true,
             )),
-        ...owners.flatMap((login) => selfLinkEmailStatements(ctx, login, keep.id)),
       ])
-      // (Bug cr-11-sit4-pen-03) The tombstone is the merge's last statement. It changed nothing:
-      // one of the two was merged or deleted meanwhile.
-      if (results[merge.length - 1]?.meta.changes !== 1) {
+      // (Bug cr-11-sit4-pen-03) The tombstone, the merge's last statement, changed nothing: one of
+      // the two was merged or deleted meanwhile.
+      if (results[tombstone + emails.length]?.meta.changes !== 1) {
         const [keptNow, otherNow] = await Promise.all([
           patientById(ctx.db, keep.id),
           patientById(ctx.db, other.id),
