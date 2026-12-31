@@ -4,6 +4,7 @@
 // Test data only.
 import { describe, expect, it } from 'vitest'
 import type { D1Database, D1PreparedStatement } from '../src/bindings.js'
+import { postErase } from './helpers/erase.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, portalAs } from './helpers/portal.js'
 import { useLocalD1 } from './helpers/worker.js'
@@ -53,7 +54,7 @@ async function setUp() {
     return { id, number }
   }
   const erase = async (p: { id: number; number: string }) => {
-    const res = await admin.post(`/staff/admin/patients/${String(p.id)}/erase/`, {
+    const res = await postErase(admin, `/staff/admin/patients/${String(p.id)}/erase/`, {
       asked_by: 'phone',
       checked: 'yes',
       patient_no: p.number,
