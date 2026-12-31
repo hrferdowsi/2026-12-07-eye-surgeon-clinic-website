@@ -2,10 +2,12 @@
 // "Patient records, numbers and links" and section 4; R59 to R62, R65, R66; D38). Every value is
 // bound. A record's number is the first number issued to it; numbers re-pointed by a merge are its
 // aliases. Functions named `...Statement(s)` return bound statements for the caller's batch().
+import type { LookupQuery } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import { codeOf } from './phone.js'
 import { all, first } from './run.js'
 import { loginKept } from './staff.js'
+import { waysOf, type Bind } from './suggest.js'
 
 export interface PatientRow {
   id: number
@@ -275,51 +277,25 @@ export function similarPatients(
   )
 }
 
-export type PatientLookup =
-  | { by: 'number'; number: string }
-  | { by: 'nid'; nid: string }
-  | { by: 'phone'; e164: string }
-  | { by: 'email'; email: string }
-  | { by: 'passport'; passport: string }
-  | { by: 'name'; key: string }
-
 /** R62: records for a staff search, newest first, at most `limit` (51, so the page can say there
  *  are more). Archived ones only when `archived`; merged ones never (their numbers find the kept
- *  record). A name is a substring of `name_key`. */
+ *  record). What `q` matches is what the look-up matches (`waysOf`, BA-124). */
 export function searchPatients(
   db: D1Database,
-  q: PatientLookup,
+  q: LookupQuery,
   archived: boolean,
   limit: number,
 ): Promise<PatientRow[]> {
-  const where: Record<PatientLookup['by'], string> = {
-    number: 'p.id = (SELECT patient_id FROM issued_number WHERE number = ?1)',
-    nid: 'p.national_code = ?1',
-    phone: '(p.mobile = ?1 OR p.landline = ?1)',
-    email: 'p.email = ?1',
-    passport: 'p.passport_no = ?1',
-    name: '(instr(p.name_key, ?1) > 0 OR instr(p.name_key_en, ?1) > 0)',
-  }
-  const value =
-    q.by === 'number'
-      ? q.number
-      : q.by === 'nid'
-        ? q.nid
-        : q.by === 'phone'
-          ? q.e164
-          : q.by === 'email'
-            ? q.email
-            : q.by === 'passport'
-              ? q.passport
-              : q.key
+  const values: D1Value[] = []
+  const bind: Bind = (value) => `?${String(values.push(value))}`
+  const ways = waysOf(q, bind)
+  const archivedToo = archived ? '' : 'AND p.archived_at IS NULL'
   return all<PatientRow>(
     db,
     `SELECT ${COLUMNS} FROM patient p
-     WHERE ${where[q.by]} AND p.merged_into IS NULL AND p.deleted_at IS NULL AND (?2 = 1 OR p.archived_at IS NULL)
-     ORDER BY p.id DESC LIMIT ?3`,
-    value,
-    archived ? 1 : 0,
-    limit,
+     WHERE (${ways}) AND p.merged_into IS NULL AND p.deleted_at IS NULL ${archivedToo}
+     ORDER BY p.id DESC LIMIT ${bind(limit)}`,
+    ...values,
   )
 }
 
