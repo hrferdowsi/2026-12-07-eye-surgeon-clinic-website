@@ -46,6 +46,8 @@ export function suggestionOfRow(r: PatientRowVM): PatientSuggestionVM {
     number: r.number,
     first: r.first,
     last: r.last,
+    firstEn: r.firstEn ?? '',
+    lastEn: r.lastEn ?? '',
     birthYear: r.birthYear ?? null,
     birth: r.birth ?? null,
     telEnd: (r.tel ?? '').slice(-4),

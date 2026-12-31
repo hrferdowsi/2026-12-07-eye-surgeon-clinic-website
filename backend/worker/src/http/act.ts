@@ -24,10 +24,10 @@ import {
   actReasonStatement,
   actEndStatement,
   actStartStatement,
-  displayName,
   findLogins,
+  FOUND_LOGINS_MAX,
+  loginName,
   profileOf,
-  type ActableLoginRow,
 } from '../db/index.js'
 import { portalChrome, portalPage, portalRenderer } from './portal-kit.js'
 import { freshToken, LANGS, notFoundIn, searchAllowed, sessionOf } from './portal-staff.js'
@@ -53,11 +53,19 @@ const ROLE_FILTERS: readonly ActRoleFilter[] = [
 
 const instant = (seconds: number) => toInstant(new Date(seconds * 1000))
 
-function userRow(r: ActableLoginRow, lang: CoreLang): UserRowVM {
+type FoundLogin = Awaited<ReturnType<typeof findLogins>>[number]
+
+function userRow(r: FoundLogin, lang: CoreLang): UserRowVM {
+  const record = {
+    first: r.self_first,
+    last: r.self_last,
+    firstEn: r.self_first_en,
+    lastEn: r.self_last_en,
+  }
   return {
     id: r.id,
     // (cr-8-sit4-functional-2) Own name, else its own record's, else its sign-in.
-    name: displayName(r, lang),
+    ...loginName(lang, lang === 'fa' ? r.name_fa : r.name_en, record, r.sign_in),
     role: r.role,
     title: r.title,
     signIn: r.sign_in,
@@ -69,7 +77,7 @@ function userRow(r: ActableLoginRow, lang: CoreLang): UserRowVM {
   }
 }
 
-type Search = Pick<AdminActVM, 'form' | 'users'> & { searched: boolean }
+type Search = Pick<AdminActVM, 'form' | 'users' | 'more'> & { searched: boolean }
 
 async function actPage(
   ctx: Ctx,
@@ -174,7 +182,9 @@ function register(routes: RouteTable, lang: CoreLang): void {
       // (DS-121) One result: to its profile.
       if (only !== undefined) return seeOther(`${path}${String(only.id)}/`)
       return actPage(ctx, lang, 200, {
-        users: rows.map((r) => userRow(r, lang)),
+        users: rows.slice(0, FOUND_LOGINS_MAX).map((r) => userRow(r, lang)),
+        // (P15; bug cr-11-sit10-functional-1) The page says that more match.
+        ...(rows.length > FOUND_LOGINS_MAX ? { more: true } : {}),
         searched: true,
         form: actForm(values),
       })
