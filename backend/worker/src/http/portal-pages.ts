@@ -4,6 +4,7 @@
 // open one of portalBase. A booking or record id in a body that is not linked to the session's
 // login (the acted-as one while acting) answers 404 (P9). No answer here holds a payment, a note
 // or a staff message: the view models have no place for them and no query reads them.
+import { instantAt } from '@clinic/backend/pure'
 import {
   CHANGEABLE_FIELDS,
   CHANGEABLE_NAME_FIELDS,
@@ -21,6 +22,7 @@ import {
   type PortalChangeVM,
   type PortalFieldName,
   type PortalVisitRowVM,
+  tehranDate,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import {
@@ -135,7 +137,7 @@ function registerCancel(routes: RouteTable, lang: CoreLang): void {
       if (one(body, 'confirm') !== 'yes') return page(200, null)
       const [changed] = await ctx.db.batch([
         portalCancelStatement(ctx.db, login, v.id, ctx.now, latest),
-        audit(ctx, 'booking_cancel', { patient: v.patient_id, afterChange: true }),
+        audit(ctx, 'booking_cancel', { patient: { booking: v.id }, afterChange: true }),
         freeFollowUpStatement(ctx.db, v.id),
       ])
       if (changed?.meta.changes !== 1) {
@@ -409,7 +411,7 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
         return page(ctx, 409, open, { values: {}, errors: [], problem: 'other_record' })
       }
       const merged = mergedBody(p, lang, body)
-      const form = changeRequestForm(ctx.config, merged, lang)
+      const form = changeRequestForm(ctx.config, merged, lang, tehranDate(instantAt(ctx.now)))
       if (!form.ok) {
         return page(ctx, 422, open, { values: form.values, errors: form.errors, problem: null })
       }

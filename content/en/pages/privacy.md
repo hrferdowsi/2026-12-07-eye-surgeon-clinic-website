@@ -8,7 +8,7 @@ This page says in plain words what the office's site does with your details.
 
 ## What is collected? {#what}
 
-When you book a visit or ask to be called: name, phone number, whether the patient is a child and the child's age, the reason for the visit, and a short note if you choose to write one.
+When you book a visit or request a call: first and last name (and its spelling in other letters, such as English, if you add it), phone number with its country code, an email address if you give one, whether the patient is a child and the child's age, the reason for the visit, and a short note if you choose to write one.
 
 On the form for patients abroad: country, phone number, the reason for the visit and an optional short note. An email address is asked for only when the office has set email as a way to reach patients.
 
@@ -20,7 +20,7 @@ The site asks for nothing more, and never puts any of these details in a page ad
 
 ## What for? {#why}
 
-So that the office can arrange your visit, contact you when needed, and look after your eyes over time: your visits, your treatment, payments and insurance. The answers about how a visit went, and where patients heard of the doctor, are also counted without names, to see how well the office serves its patients. Your details are not used for advertising, selling or anything else. Because the reason for a visit is about your health, the forms ask for your clear agreement with a tick before sending.
+So that the office can arrange your visit, contact you when needed, and look after your eyes over time: your visits, your treatment, payments and insurance. The answers about how a visit went, and where patients heard of the doctor, are also counted without names, to see how well the office serves its patients. An email address lets the office set up your patient page. Your details are not used for advertising, selling or anything else. Because the reason for a visit is about your health, the forms ask for your clear agreement with a tick before sending.
 
 ## Who sees them? {#who}
 
@@ -28,13 +28,19 @@ The office staff, each with their own sign-in, and each sees only what their wor
 
 ## Tracking and cookies {#tracking}
 
-This site has no statistics, advertising or tracking tools, and every page loads from the site itself. No cookie is set for patients who do not sign in. If you sign in to the patient page, a sign-in cookie is set; it is removed when you sign out, or after a time without activity. Office staff get the same kind of cookie when they sign in.
+This site has no statistics, advertising or tracking tools, and every page loads from the site itself.
 
-Nothing about you is kept in your browser. The browser keeps only the language you chose, so that the site opens in it next time, and copies of the public pages, so that they open faster; you can delete both in your browser's settings. The chosen language is kept for one year (365 days) and then deleted automatically.
+One small cookie keeps what you asked the site to remember: the language you chose in the language list and, if you ticked "Remember this country and its code on this device" in a form, the country of the phone number and its code. If you asked for neither, this cookie is not made. The cookie does not say who you are: it has no name, phone number, patient number, reason for a visit or date of your visits in it. Only this site can read it. It is deleted after 180 days; each time you open the site's first page or one of its forms, the 180 days start again. You can delete it at any time in your browser's settings, and the site works without it.
+
+Until you choose a language, the site's first page picks one from the country your internet connection comes from, or from your browser's language. That country is used for this choice and is not kept. You can change the language on every page.
+
+If you sign in to the patient page, a sign-in cookie is set too; it is removed when you sign out, or after a time without activity. Office staff get the same kind of cookie when they sign in.
+
+The browser also keeps copies of the public pages, so that they open faster. If you tick "Remember my patient number on this device" when you sign in, it keeps that number as well for one year (365 days), so that the form is filled in next time. It never keeps your password or anything from your record. To remove the number, take the tick away on the sign-in page. If the site opens in a language other than Persian, a note says that you can choose another one. The browser keeps a small mark that this note was shown, so that it does not come up again; the mark says nothing about you and stays until you delete it in your browser. You can delete all of this in your browser's settings too.
 
 ## How long are they kept? {#how-long}
 
-Details of a booking that does not lead to a visit are deleted {{retention_months}} months after the date of the visit. Details of a request to be called, or of a request from a patient abroad, are deleted {{retention_months}} months after the office closes the request.
+Details of a booking that does not lead to a visit are deleted {{retention_months}} months after the date of the visit. Details of a request for a call, or of a request from a patient abroad, are deleted {{retention_months}} months after the office closes the request.
 
 So that nothing is lost if the server fails, a backup copy of the site's database is made every day. Each backup is kept for at most thirty days and then deleted, so deleted details can stay in backups for up to thirty more days. The server's technical logs hold no patient details.
 
@@ -42,7 +48,9 @@ When you come to the office, your details and the visit become part of your pati
 
 ## Seeing, correcting or deleting your details {#your-rights}
 
-At any time you can phone the office to have your details read out to you or corrected. If you use the patient page, you can see your details there and ask for a change. You can also ask for your details to be deleted: booking details and requests are deleted at once, and your account is closed. A patient record is archived instead of deleted, because the doctors may need your earlier treatment to look after you safely, and medical records may have to be kept by law.
+At any time you can phone the office to have your details read out to you or corrected. If you use the patient page, you can see your details there and ask for a change. You can also ask for your details to be deleted, by phone, at the office, or from your patient page. The office first makes sure that the request is yours. Then it deletes your phone numbers, email, address, national code, insurance details, upcoming visits and requests. Your account is deleted too, unless it also opens another person's record, such as your child's: then the account stays with its sign-in number, but your email and name are deleted from it, and it no longer opens your record.
+
+If the office holds anything medical about you (a visit, a doctor's note, a message, a surgical pathway, a check-up after an operation or a payment), the medical part of your record is locked away instead of deleted. It holds your name, father's name, date of birth, sex, patient number, the date of your agreement, your visits, the doctors' notes, messages, the surgical pathway and check-ups, and payments. Your name is then in no list and no search, and only the site admin can open this part. Medical records may have to be kept by law. A line in the history says, without your name, for which patient number a deletion was done, when, and how it was asked for.
 
 Office phone: {{office_phone}}
 

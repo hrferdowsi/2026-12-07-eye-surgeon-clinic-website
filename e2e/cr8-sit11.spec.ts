@@ -223,7 +223,7 @@ for (const view of VIEWS) {
     await dialog.getByLabel('Reason').fill('Sample: made by mistake')
     await dialog.getByLabel('I am sure.').check()
     await dialog.getByRole('button', { name: 'Delete it' }).click()
-    await expect(page).toHaveURL(/\/en\/staff\/admin\/$/)
+    await expect(page).toHaveURL(/\/en\/staff\/admin\/(#done)?$/)
     const gone = await page.goto(`/en/staff/patients/${String(p.id)}/details/`)
     expect(gone?.status()).toBe(404)
   })

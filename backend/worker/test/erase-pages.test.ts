@@ -455,6 +455,11 @@ describe('cr-11-T45: one rule for a medical record (R103)', () => {
   const message = `INSERT INTO patient_message (patient_id, author, text, created_at)
      VALUES (?1, ?2, 'Sample message', ?3)`
 
+  const stage = `INSERT INTO pathway_event (patient_id, stage, author, at)
+     VALUES (?1, 'consultation', ?2, ?3)`
+  const checkUp = `INSERT INTO follow_up (patient_id, kind, due_on, created_by, created_at)
+     VALUES (?1, 'requested', '2027-03-15', ?2, ?3)`
+
   it('the page and the erasure agree for a record with nothing medical and with each medical part', async () => {
     const admin = await portalAs(d1(), 'admin')
     const parts: [string, string, ((id: number) => Promise<unknown>) | null][] = [
@@ -463,6 +468,8 @@ describe('cr-11-T45: one rule for a medical record (R103)', () => {
       ['an attended visit', 'sealed', (id) => visit(admin, id, NOW - 2 * DAY, 'seen')],
       ['a note', 'sealed', (id) => insert(admin, note, id, admin.loginId, NOW)],
       ['a message', 'sealed', (id) => insert(admin, message, id, admin.loginId, NOW)],
+      ['a stage of the pathway', 'sealed', (id) => insert(admin, stage, id, admin.loginId, NOW)],
+      ['a check-up', 'sealed', (id) => insert(admin, checkUp, id, admin.loginId, NOW)],
     ]
     for (const [index, [what, scope, add]] of parts.entries()) {
       const number = String(3_810_000 + index)

@@ -91,11 +91,12 @@ describe('cr-11-sit4-functional-03 (R103, BA-104): a locked record says the reas
 })
 
 describe('cr-11-sit4-functional-04 (R103, DS-111): everything that goes is named and counted', () => {
-  it('medical records may be deleted: the visits, notes, messages, pathway and payments are under "will be deleted"', () => {
+  it('medical records may be deleted: the notes, messages, pathway and check-ups are under "will be deleted"', () => {
     const said = {
-      fa: ['۳ ویزیت گذشته', '۲ یادداشت', '۴ پیام', 'مسیر جراحی', '۲ پرداخت'],
-      en: ['3 past visits', '2 notes', '4 messages', 'surgery pathway', '2 payments'],
+      fa: ['۲ یادداشت', '۴ پیام', 'مسیر جراحی', '۲ معاینهٔ پس از عمل یا قدم بعدی'],
+      en: ['2 notes', '4 messages', 'the surgical pathway', '2 check-ups or next steps'],
     }
+    const rows = { fa: ['۳ ویزیت گذشته', '۲ پرداخت'], en: ['3 past visits', '2 payments'] }
     for (const lang of LANGS) {
       const w = eraseDict(lang)
       const m = main(lang, 'admin-erase-medical')
@@ -103,16 +104,22 @@ describe('cr-11-sit4-functional-04 (R103, DS-111): everything that goes is named
         expect(box(m, 'er-g'), words).toContain(words)
         expect(box(m, 'er-s'), words).not.toContain(words)
       }
-      expect(text(m)).toContain(w.whole)
+      // (cr-11-sit6-functional-04) the visits and payments stay, naming nobody
+      for (const words of rows[lang]) {
+        expect(box(m, 'er-g'), words).not.toContain(words)
+        expect(box(m, 'er-s'), words).toContain(words)
+      }
       expect(text(m)).not.toContain(w.locked)
-      // with the switch off they stay where they were
+      // with the switch off they are all locked
       const locked = main(lang, 'admin-erase')
-      for (const words of said[lang]) {
+      for (const words of [...said[lang], ...rows[lang]]) {
         expect(box(locked, 'er-g'), words).not.toContain(words)
         expect(box(locked, 'er-k'), words).toContain(words)
       }
-      // nothing medical: no line about it
-      expect(box(main(lang, 'admin-erase-all'), 'er-g')).not.toMatch(/ویزیت|visit|۰|\b0\b/)
+      // nothing medical: no line about it ("after visits" is in the line that is always there)
+      expect(box(main(lang, 'admin-erase-all'), 'er-g').replace(w.texts, '')).not.toMatch(
+        /ویزیت|visit|۰|\b0\b/,
+      )
     }
   })
 })

@@ -158,8 +158,8 @@ describe('cr-8-sit10-accessibility-1, -mobile-4, -regression-1: users ops answer
   })
 })
 
-describe('cr-8-sit10-pen-01 (R64, BA-56, R97): delete removes the pathway and follow-ups; the figures leave deleted records out', () => {
-  it('a record with a pathway, post-op follow-ups and a next step: delete removes them all and resets the stage; the figures count nothing of it', async () => {
+describe('cr-8-sit10-pen-01 (R64, BA-56, R97): a record with a pathway or check-up is not deleted; the figures leave deleted records out', () => {
+  it('a record with a pathway, post-op follow-ups and a next step: (cr-11, Q11 g) delete is 409 not_empty; nothing is removed', async () => {
     const admin = await portalAs(d1(), 'admin')
     const doctor = await portalAs(d1(), 'doctor', admin)
     const p = await record(admin)
@@ -200,20 +200,15 @@ describe('cr-8-sit10-pen-01 (R64, BA-56, R97): delete removes the pathway and fo
       sure: 'yes',
       reason: 'Sample made by mistake',
     })
-    expect(res.statusCode).toBe(303)
+    expect(res.statusCode).toBe(409)
     const id = String(p)
-    expect(await rows(admin.db, `SELECT id FROM pathway_event WHERE patient_id = ${id}`)).toEqual(
+    expect(await rows(admin.db, `SELECT id FROM follow_up WHERE patient_id = ${id}`)).not.toEqual(
       [],
     )
-    expect(await rows(admin.db, `SELECT id FROM follow_up WHERE patient_id = ${id}`)).toEqual([])
     expect(
-      await row(
-        admin.db,
-        `SELECT pathway_stage, deleted_at IS NOT NULL AS d FROM patient WHERE id = ${id}`,
-      ),
-    ).toEqual({ pathway_stage: 'none', d: 1 })
-    const after = await figuresOf(admin.db, period)
-    expect([after.reachedBooked, after.followUpsDue]).toEqual([0, 0])
+      await row(admin.db, `SELECT pathway_stage, deleted_at FROM patient WHERE id = ${id}`),
+    ).toEqual({ pathway_stage: 'operated', deleted_at: null })
+    expect(await figuresOf(admin.db, period)).toEqual(before)
   })
 
   it('a refused delete (409 not_empty) removes nothing; rows of a record deleted earlier are not counted by the figures', async () => {

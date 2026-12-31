@@ -71,10 +71,14 @@ async function portalPatient() {
   return { login, self, body }
 }
 
-/** The status and the model drawn, without what is new on every page. */
+/** The status and the model drawn, without what is new on every page; of the switches only the
+ *  booking's, since an unreadable list leaves the call requests unknown (contract 1.27.12). */
 function answerOf(t: TestWorker, res: Injected) {
   const page = vm(t.calls, 'portal.book')
-  return { status: res.statusCode, page: { ...page, form: { ...page.form, token: '' } } }
+  return {
+    status: res.statusCode,
+    page: { ...page, form: { ...page.form, token: '' }, switches: page.switches?.booking },
+  }
 }
 
 describe.each(STATES)('the portal confirm sent again, the service %s', (state) => {

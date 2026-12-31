@@ -221,12 +221,15 @@ export function Summary({
   errors,
   prefix,
   words,
+  to,
 }: {
   p: Page
   errors: readonly FieldError[]
   prefix: string
   /** A field's sentence where the page asks it differently (one person: "Choose a time."). */
   words?: Partial<Record<string, string>> | undefined
+  /** The id a field's line leads to, where it is not the prefix and the field's name. */
+  to?: Partial<Record<string, string>> | undefined
 }): ReactElement | null {
   if (errors.length === 0) return null
   return (
@@ -235,7 +238,9 @@ export function Summary({
       <ul>
         {errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${prefix}-${e.field}`}>{words?.[e.field] ?? errorWords(p, e)}</a>
+            <a href={`#${to?.[e.field] ?? `${prefix}-${e.field}`}`}>
+              {words?.[e.field] ?? errorWords(p, e)}
+            </a>
           </li>
         ))}
       </ul>
@@ -340,17 +345,22 @@ export function MustChange({ p }: { p: Page }): ReactElement {
   )
 }
 
-/** (cr-11-T56, DS-192) "Book a visit" while it is off: no link, the sentence and the number. */
+/** (cr-11-T56, DS-192) "Book a visit" while it is off: no link, the sentence and the number. (Bug
+ *  cr-11-sit5-mobile-2-4) A column of the cards can be shorter than the number, so the card has the
+ *  width of the "nothing booked" one, and the number is one box that goes whole to the next line. */
 function StillBook({ p }: { p: Page }): ReactElement {
   return (
-    <li>
+    <li className="card--wide">
       <div className="card card--still">
         <span className="card__ic">
           <Icon name="plus" />
         </span>
         <b>{homeDict(p.lang).patient.book.name}</b>
         <span className="line">
-          {dict(p.lang).bookingOff.text}: <OfficeTel ctx={p.ctx} />
+          {dict(p.lang).bookingOff.text}:{' '}
+          <span className="pphone">
+            <OfficeTel ctx={p.ctx} />
+          </span>
         </span>
       </div>
     </li>
@@ -545,7 +555,10 @@ export function PortalHomePage({
                     )}
                     {step.dueOn === null ? null : !booking ? (
                       <p>
-                        {t.callCheckup} <OfficeTel ctx={ctx} />
+                        {t.callCheckup}{' '}
+                        <span className="pphone">
+                          <OfficeTel ctx={ctx} />
+                        </span>
                       </p>
                     ) : (
                       // (bug cr-8-audience-2-p3-1, MK-47) step 1 is sent for the open record with the

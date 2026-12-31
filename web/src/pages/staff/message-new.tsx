@@ -29,7 +29,7 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
   )
   const back = portalPaths.staff.messages(lang)
   // (MK-43, bug cr-11-sit2-functional-3-02) The line of the message's kind: the one chosen, everyone,
-  // or both while nobody is. combo.js keeps it true when another is chosen.
+  // or both while nobody is. sees.js keeps it true when another is chosen.
   const words = messagesDict(lang)
   const to = val(f, 'to')
   const colleague = vm.staff.find((x) => String(x.id) === to)

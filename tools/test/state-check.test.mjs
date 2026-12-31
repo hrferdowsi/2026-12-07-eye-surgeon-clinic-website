@@ -9,6 +9,7 @@ import { SWITCH_ROWS } from '@clinic/shared/core'
 import {
   FOOTER_LINK,
   FORBIDDEN,
+  PRIVACY_OPENING,
   SENTENCES,
   checkStates,
   readPage,
@@ -140,6 +141,25 @@ test('booking off: a promise of a booking at once, in every language', () => {
     const phrase = FORBIDDEN.b[lang][0]
     named(plant(`public/${file}`, `<p>x ${phrase}.</p>`), 'b', file, 'promises that a visit')
   }
+})
+
+test('calls off: the privacy page may say what a call request holds, and nothing more (cr-11-T62)', () => {
+  const opening = `<p>${PRIVACY_OPENING.text}your name.</p>`
+  const add = (kind, words) =>
+    check((files, manifest) => {
+      const normal = manifest.pages.find((p) => p.lang === 'en' && p.path === '/en/home/')
+      const path = `/en/${kind}/`
+      if (kind !== 'home') manifest.pages.push({ ...normal, path })
+      for (const file of Object.keys(files).filter((f) => f.endsWith('en/home/index.html')))
+        files[file.replace('en/home/', `en/${kind}/`)] = files[file].replace(
+          '</main>',
+          `${words}</main>`,
+        )
+    }).filter((f) => f.includes('offers a call request'))
+  assert.deepEqual(add('privacy', opening), [])
+  assert.notDeepEqual(add('privacy', '<p>You can request a call.</p>'), [])
+  assert.notDeepEqual(add('privacy', opening.replace('your name', 'or request a call')), [])
+  assert.notDeepEqual(add('home', opening), [])
 })
 
 test('booking off: another answer to "How do I book?"', () => {

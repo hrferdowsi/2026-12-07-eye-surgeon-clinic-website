@@ -88,7 +88,8 @@ const dayOfBooking = (b: BookingRow): string => tehranDate(instantAt(b.starts_at
 
 /** (1.14.0, R70) Linking checks in only on the booking's own Tehran date. */
 const arrivesOnLink = (ctx: Ctx, b: BookingRow): boolean =>
-  dayOfBooking(b) === tehranDate(instantAt(ctx.now))
+  // (Q23) A missed visit is linked and stays missed: a link never checks it in.
+  b.visit_state !== 'no_show' && dayOfBooking(b) === tehranDate(instantAt(ctx.now))
 
 /** `back`: a day path of this language the 303 may return to; anything else is ignored (no open
  *  redirect). */
@@ -427,10 +428,15 @@ function register(routes: RouteTable, lang: CoreLang): void {
 
   // R70, BA-63: a new record from the booking, with the similar step and the login choice.
   const desk = pattern(portalPaths.staff.newPatientAtDesk)
-  /** Only a booked, unlinked booking that has not arrived is linked to a new record; else the
+  /** Only a booked, unlinked booking that has not arrived (a missed one too, Q23) is linked to a new record; else the
    *  409 with the link page, from the booking as it is now. */
   const unlinkable = (ctx: Ctx, b: BookingRow): Promise<Response> | null => {
-    if (b.status === 'booked' && b.patient_id === null && b.visit_state === null) return null
+    if (
+      b.status === 'booked' &&
+      b.patient_id === null &&
+      (b.visit_state ?? 'no_show') === 'no_show'
+    )
+      return null
     const problem = b.status !== 'booked' ? 'not_booked' : 'already_linked'
     return linkPage(ctx, lang, b, 409, { problem })
   }
