@@ -231,10 +231,17 @@ const ONLY_THIS = `(SELECT l.id FROM login l WHERE +l.role = 'patient' AND l.id 
  *  this one, by a `self` link or by their sign-in number. One that is kept, for it opens another
  *  record too, held the deleted person's email and names all the same: they go, and its sign-in
  *  number, password and other links stay. A login linked in any other way loses the link only. The
- *  one place for the rule. */
+ *  one place for the rule.
+ *
+ *  (1.27.17, bug cr-11-sit9-pen-02) Not a login found by its number alone that is by now the
+ *  `self` login of another living record, when its email is that record's, or it has none: that
+ *  email is that person's (Q13). Any other email may be the deleted person's, so it goes. */
 export const OWN_OF_ERASED = `(SELECT lp.login_id FROM login_patient lp JOIN login l ON l.id = lp.login_id
   WHERE l.role = 'patient' AND lp.relationship = 'self' AND lp.patient_id IN ${SET}
-  UNION ${NUMBERED})`
+  UNION ${NUMBERED} AND NOT EXISTS (SELECT 1 FROM login_patient o JOIN patient b ON b.id = o.patient_id
+    WHERE o.login_id = n.id AND o.relationship = 'self' AND o.patient_id NOT IN ${SET}
+      AND b.deleted_at IS NULL AND b.merged_into IS NULL
+      AND (n.email IS NULL OR n.email = b.email)))`
 
 /** Everything that goes whatever the record holds, but the patient rows themselves. */
 export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatement[] {
