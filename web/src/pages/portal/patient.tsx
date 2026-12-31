@@ -1040,7 +1040,15 @@ function Erase({ p, vm }: { p: Page; vm: PortalDetailsVM }): ReactElement | null
     <section className="erase stack-s narrow" aria-labelledby="del-h">
       <h2 id="del-h">{w.heading}</h2>
       {waiting ? (
-        <Notice line lang={lang} role="status">
+        // (bug cr-11-sit9-accessibility-2-2) A request sent a second time is answered with this page
+        // and no notice, at the address's #done: this is its answer. The frame's notice has the id
+        // when there is one.
+        <Notice
+          line
+          lang={lang}
+          role="status"
+          {...(vm.chrome.notice === null ? { id: 'done', target: true } : {})}
+        >
           {w.waiting}
         </Notice>
       ) : null}

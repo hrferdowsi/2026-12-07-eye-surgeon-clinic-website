@@ -283,6 +283,9 @@ function Field(p: FieldProps): ReactElement {
             maxLength={80}
             defaultValue={p.value}
             data-focus={p.focus === true ? 'field' : undefined}
+            // (bug cr-11-sit7-accessibility-2) without the script too, as `focusField` of the staff forms
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refused field
+            autoFocus={p.focus === true}
             aria-invalid={error === null ? undefined : true}
             aria-describedby={error === null ? `${p.id}-h` : `${p.id}-h ${p.id}-e`}
           />

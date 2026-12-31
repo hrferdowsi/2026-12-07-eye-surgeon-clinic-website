@@ -172,6 +172,7 @@ function MatchRecord({
   pre,
   m,
   csrf,
+  back,
   tag,
   other,
 }: {
@@ -179,6 +180,7 @@ function MatchRecord({
   pre: Drawing
   m: MatchRowVM
   csrf: string
+  back: string
   tag: ReactNode
   other: ReactNode
 }): ReactElement {
@@ -220,7 +222,8 @@ function MatchRecord({
             csrf={csrf}
             label={v.match.link}
             describedBy={`${who} ${timeId(pre, b)}`}
-            hidden={{ patient: String(m.id), only: 'link' }}
+            // (bug cr-11-sit10-functional-2) the same list again, with its doctor
+            hidden={{ patient: String(m.id), only: 'link', back }}
           />
         )}
         <a
@@ -242,10 +245,12 @@ function MatchRecord({
 function Match({
   b,
   csrf,
+  back,
   pre,
 }: {
   b: PortalBooking
   csrf: string
+  back: string
   pre: Drawing
 }): ReactElement | null {
   const s = useStaff()
@@ -269,6 +274,7 @@ function Match({
           pre={pre}
           m={first}
           csrf={csrf}
+          back={back}
           tag={<RecordMark b={b} />}
           other={other}
         />
@@ -280,7 +286,16 @@ function Match({
         <RecordMark b={b} />
       </p>
       {m.rows.map((r) => (
-        <MatchRecord key={r.id} b={b} pre={pre} m={r} csrf={csrf} tag={null} other={null} />
+        <MatchRecord
+          key={r.id}
+          b={b}
+          pre={pre}
+          m={r}
+          csrf={csrf}
+          back={back}
+          tag={null}
+          other={null}
+        />
       ))}
       <div className="btn-row">{other}</div>
     </div>
@@ -653,7 +668,7 @@ function OpenVisit(props: VisitRowProps): ReactElement {
         <Marks b={b} pre="w" />
         <details className="more">
           <summary>{t.visit.more}</summary>
-          <Match b={b} csrf={props.csrf} pre="w" />
+          <Match b={b} csrf={props.csrf} back={props.back} pre="w" />
           <Linked b={b} pre="w" />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
         </details>
@@ -678,7 +693,7 @@ function OpenVisit(props: VisitRowProps): ReactElement {
         <div className="v__body">
           <WithAndPhone b={b} />
           <Marks b={b} pre="n" />
-          <Match b={b} csrf={props.csrf} pre="n" />
+          <Match b={b} csrf={props.csrf} back={props.back} pre="n" />
           <Linked b={b} pre="n" />
           <Facts ctx={ctx} b={b} cls="kv v__more" />
           <Actions {...props} pre="n" />

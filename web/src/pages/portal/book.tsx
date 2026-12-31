@@ -478,7 +478,9 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
     <>
       {/* (bugs cr-8-sit9-accessibility-4, -mobile-3) the step changed: focus on its heading,
           unless a problem or the summary takes it */}
-      <h1 tabIndex={-1} data-focus={refused ? undefined : 'heading'}>
+      {/* (bug cr-11-sit9-accessibility-2-1) without the script too */}
+      {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
+      <h1 tabIndex={-1} data-focus={refused ? undefined : 'heading'} autoFocus={!refused}>
         {b.timeHeading(names)}
       </h1>
       <Steps p={p} at={1} />

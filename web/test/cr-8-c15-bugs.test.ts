@@ -163,10 +163,10 @@ describe('bugs cr-8-sit9-accessibility-4, -mobile-3: the time step puts focus on
   it('the h1 is the focus target when nothing was refused, and not when a summary is shown', () => {
     for (const lang of LANGS) {
       expect(page(lang, 'portal-patient-book-time')).toMatch(
-        /<h1 tabindex="-1" data-focus="heading">/,
+        /<h1 tabindex="-1" data-focus="heading" autofocus="">/,
       )
       expect(page(lang, 'portal-patient-book-time-two')).toMatch(
-        /<h1 tabindex="-1" data-focus="heading">/,
+        /<h1 tabindex="-1" data-focus="heading" autofocus="">/,
       )
       expect(page(lang, 'portal-patient-book-time-refused')).not.toContain('data-focus="heading"')
     }

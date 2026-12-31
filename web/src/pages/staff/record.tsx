@@ -217,7 +217,9 @@ function Emails({ vm, body }: { vm: StaffRecordVM; body: Details }): ReactElemen
   const two = account !== null && account !== record
   const refusal =
     refused === null ? null : (
-      <p className="error kv__note" role="alert" tabIndex={-1} data-focus="">
+      // (bug cr-11-sit7-accessibility-2) without the script too
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+      <p className="error kv__note" role="alert" tabIndex={-1} data-focus="" autoFocus>
         <Icon name="stop" />
         {refused}
       </p>
