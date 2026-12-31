@@ -74,7 +74,7 @@ describe.each(LANGS)('cycle 9, bugs of round 2 (%s)', (lang) => {
       expect(at, id).toBeGreaterThan(0)
       const box = m.slice(m.lastIndexOf('<div class="notice', at), at)
       expect(box, id).toMatch(
-        /^<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary">/,
+        /^<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary" autofocus="">/,
       )
     }
   })
@@ -107,7 +107,7 @@ describe.each(LANGS)('cycle 9, bugs of round 2 (%s)', (lang) => {
       `action="${portalPaths.staff.recordEmail(lang, 11)}#done"`,
     )
     expect(main('record-links-problem')).toMatch(
-      /<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary">/,
+      /<div class="notice notice--danger" role="alert" tabindex="-1" data-focus="summary" autofocus="">/,
     )
   })
   it('accessibility-2-5: the results of the check-in search have a heading, and it takes the focus', () => {
