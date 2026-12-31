@@ -312,7 +312,8 @@ test('R54, BA-43: by direct request an assistant cannot give a staff login a new
   await Promise.all([desk.close(), staff.actor.close()])
 })
 
-test("R64, BA-56: deleting a record removes its pathway and follow-ups, and leaves another record's", async () => {
+// (cr-11-T170, contract Q11 (g)) A pathway stage or a check-up is medical, so the office keeps it.
+test('R64, BA-56: a record with a pathway or follow-ups is not deleted (409), and nothing is removed', async () => {
   const [desk, doc, boss] = await Promise.all([assistant(), doctor(), admin()])
   const [gone, kept] = [await newPatient(desk), await patientWithLogin(desk)]
   const rows = (table: 'pathway_event' | 'follow_up', id: number) =>
@@ -344,8 +345,9 @@ test("R64, BA-56: deleting a record removes its pathway and follow-ups, and leav
     sure: 'yes',
     reason: 'Sample: made by mistake',
   })
-  expect(deleted.status()).toBe(303)
-  expect([rows('pathway_event', gone.id), rows('follow_up', gone.id)]).toEqual([0, 0])
+  expect(deleted.status()).toBe(409)
+  expect(rows('pathway_event', gone.id)).toBeGreaterThan(0)
+  expect(rows('follow_up', gone.id)).toBeGreaterThan(0)
   expect([rows('pathway_event', kept.id), rows('follow_up', kept.id)]).toEqual(others)
   await Promise.all([desk.close(), doc.close(), boss.close(), kept.actor.close()])
 })
