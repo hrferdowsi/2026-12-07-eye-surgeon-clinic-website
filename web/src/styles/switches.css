@@ -164,13 +164,14 @@
 .svc__acts {
   gap: 8px;
 }
-/* A tick or a button that takes the focus is never under the save bar. */
-.svc :is(input, button, a) {
-  scroll-margin-block-end: 6rem;
+/* (DS-200) A tick or a button that takes the focus is never under the save bar, which stays at the edge
+   only while the screen is 30 times the page's text size high (public.css, .bar). */
+html:has(.svc__save) {
+  scroll-padding-block-end: clamp(16px, (100vh - 30em + 1px) * 999, max(136px, 9.5em));
 }
 .svc__save {
   position: sticky;
-  bottom: 0;
+  bottom: min(0px, (100vh - 30rem) * 999);
   z-index: 5;
   margin-inline: calc(-1 * var(--gut));
   padding: 12px var(--gut);
