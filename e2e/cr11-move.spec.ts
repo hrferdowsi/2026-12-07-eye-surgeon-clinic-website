@@ -50,7 +50,7 @@ const W = {
     show: 'Show',
     months: 'Month',
     closed: 'Closed',
-    full: 'No free time',
+    full: 'No open time',
   },
   fa: {
     prefix: '',

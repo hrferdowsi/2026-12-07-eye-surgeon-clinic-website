@@ -699,7 +699,7 @@ for (const javaScriptEnabled of [true, false]) {
           for (const select of await selects.all()) {
             const off = select.locator('option[disabled]')
             await expect(off.filter({ hasText: /: Closed$/i })).not.toHaveCount(0)
-            await expect(off.filter({ hasText: /: No free time/i })).not.toHaveCount(0)
+            await expect(off.filter({ hasText: /: No open time/i })).not.toHaveCount(0)
           }
           await expect(page.getByRole('main')).toContainText(/You can book online up to/)
           expect(await sideways(page)).toBe(0)
