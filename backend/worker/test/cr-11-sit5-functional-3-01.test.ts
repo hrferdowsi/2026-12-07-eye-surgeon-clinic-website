@@ -90,7 +90,7 @@ async function searches(t: Signed): Promise<[string, (q: string) => Promise<Foun
     `INSERT INTO booking (reference, view_key, starts_at, ends_at, name, phone, is_child, reason,
        lang, source, created_at, doctor_id)
      VALUES ('90000001', 'search', ${String(NOW + 3600)}, ${String(NOW + 4500)}, 'Sample',
-       '+989350000000', 0, 'other', 'fa', 'web', ${String(NOW)}, 1)`,
+       '+989120000099', 0, 'other', 'fa', 'web', ${String(NOW)}, 1)`,
   )
   const booked = await t.db
     .prepare("SELECT id FROM booking WHERE reference = '90000001'")
