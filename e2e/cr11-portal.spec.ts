@@ -298,7 +298,7 @@ for (const view of [PHONE, DESKTOP]) {
     await expect(page).toHaveURL(/\/en\/staff\/admin\/act\/\d+\/$/)
     await expect(page.getByRole('heading', { level: 1 })).toContainText(staff.name)
     await expect(actingTag(page)).toHaveCount(0)
-    for (const term of ['Name', 'Role', 'Sign-in number', 'Email', 'Status', 'Account created'])
+    for (const term of ['Name', 'Role', 'Sign-in email', 'Status', 'Account created'])
       await expect(page.getByRole('term').filter({ hasText: term }).first()).toBeVisible()
 
     // Without a reason nothing starts.

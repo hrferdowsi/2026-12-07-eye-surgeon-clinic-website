@@ -22,13 +22,14 @@ export const en: Dict & { dushanbe: DushanbeWords } = {
     text: 'You cannot book online here at the moment. To book a visit, call the office',
     existing: ['Already have a booking? See it or cancel it in ', '"Check a booking"', '.'],
     refused:
-      'This visit was not booked, because you can no longer book online here. To book, call the office:',
+      'This visit was not booked, because you cannot book online here at the moment. To book, call the office:',
   },
   abroadOff: {
     heading: 'Call the office',
     text: 'The question form is not on this page at the moment. Please call the office.',
     refused:
-      'Your question was not sent, because you can no longer send one from this page. Call the office:',
+      'Your question was not sent, because you cannot send one from this page at the moment. Call the office:',
+    had: 'If you have already been given a reference for this question, the office has it.',
   },
   messageKind: {
     information: 'Information:',

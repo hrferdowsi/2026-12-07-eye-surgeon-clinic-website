@@ -76,7 +76,7 @@ const en: MessagesDict = {
   colleague: 'Colleague',
   unread: 'Unread',
   // The sentence of an empty conversation: the design names no English one for an empty list.
-  none: 'No messages yet.',
+  none: 'No conversations.',
   back: 'Back to the list of messages',
   toThread: 'Back to the conversation',
   menu: 'Actions for this message',
