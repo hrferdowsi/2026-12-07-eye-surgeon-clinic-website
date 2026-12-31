@@ -12,17 +12,19 @@ import {
   type AdminSealedVM,
   type AuthorVM,
   type FieldName,
+  type LinkedRecordVM,
   type NameVM,
   type PersonRef,
   type RecordSection,
   type StaffRecordVM,
 } from '@clinic/shared/core'
-import type { ReactElement } from 'react'
+import { Fragment, type ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
 import { BackLink, PatientNo, SignInName } from '../../components/portal-chrome.js'
 import { eraseDict, type EraseDict, type StayKey } from '../../i18n/admin-erase.js'
 import { notesDict } from '../../i18n/notes.js'
 import { visitsDict } from '../../i18n/visits.js'
+import { cardRel } from '../portal/patient.js'
 import {
   Csrf,
   FieldErr,
@@ -32,6 +34,7 @@ import {
   fid,
   invalid,
   val,
+  type StaffCtx,
   type StaffForm,
 } from '../staff/parts.js'
 import { Head, Text, authorName } from '../staff/record-notes.js'
@@ -124,15 +127,39 @@ function Tick({
   )
 }
 
+/** What a login that stays opens from now on: the records by name, each with whose it is; without
+ *  their names (a server before contract 1.27.11), that it no longer opens this one. */
+function StillOpens({ opens, w }: { opens: LinkedRecordVM[]; w: EraseDict }): ReactElement {
+  const s = useStaff()
+  if (opens.length === 0) return <>{w.loginOther}</>
+  const words = opens.length === 1 ? w.opens.one : w.opens.more
+  const comma = s.lang === 'fa' ? '، ' : ', '
+  const and = s.lang === 'fa' ? ' و ' : ' and '
+  return (
+    <>
+      {words.before}{' '}
+      {opens.map((o, i) => (
+        <Fragment key={o.id}>
+          {i === 0 ? '' : i === opens.length - 1 ? and : comma}
+          <bdi>{nameOf(o)}</bdi> ({w.rels[cardRel(o.relationship)]})
+        </Fragment>
+      ))}{' '}
+      {words.after}
+    </>
+  )
+}
+
 /** S72: what goes, what stays, and the one form that does it. */
 export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
   const s = useStaff()
   const w = eraseDict(s.lang)
   if (vm.form.problem === 'already') return <Already vm={vm} w={w} />
   const back = portalPaths.staff.adminRequests(s.lang)
+  const changed = vm.form.problem === 'changed'
   const f: StaffForm = {
     prefix: 'er',
-    values: vm.form.values,
+    // (cr-11-sit4-pen-04) the tick was made for what the page showed before: it is made again
+    values: changed ? { ...vm.form.values, checked: '' } : vm.form.values,
     errors: vm.form.errors,
     messages: w.errors,
   }
@@ -144,6 +171,7 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
   const counts = STAYS.filter((k) => vm.stays[k] > 0).map((k) =>
     w.counts[k](s.n(vm.stays[k]), vm.stays[k] > 1),
   )
+  const medical = counts.length === 0 ? null : capital(counts.join(s.lang === 'fa' ? '، ' : ', '))
   const keptLogins = logins.filter((l) => !l.deleted)
   const r = vm.request
   const byPatient = r !== null && 'patient' in r.raisedBy.login
@@ -158,6 +186,11 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
       <div className="stack">
         <BackLink href={back}>{w.back}</BackLink>
         <h1>{w.heading(nameOf(vm.patient))}</h1>
+        {changed ? (
+          <Notice kind="error" role="alert" focus>
+            <p>{w.changed}</p>
+          </Notice>
+        ) : null}
         <p className="narrow">
           {r === null ? null : (
             <>
@@ -165,14 +198,8 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
               {r.reason === '' ? null : <bdi dir="auto">{w.quoted(r.reason)}</bdi>}{' '}
             </>
           )}
-          {sealed ? (
-            <>
-              {counts.length === 0 ? null : `${w.has(listed(s, counts.slice(0, 2)))} `}
-              {w.medicalStays}
-            </>
-          ) : (
-            w.whole
-          )}
+          {counts.length === 0 ? null : `${w.has(listed(s, counts.slice(0, 2)))} `}
+          {sealed ? w.medicalStays : w.whole}
         </p>
       </div>
       <div className="twolists">
@@ -182,6 +209,8 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
             {lines.map((x) => (
               <li key={x[0]}>{capital(listed(s, x))}</li>
             ))}
+            {/* (cr-11-sit4-functional-04) nothing is locked: the medical part goes too */}
+            {sealed || medical === null ? null : <li>{medical}</li>}
             {upcoming.length === 0 ? null : (
               <li>
                 {w.upcoming(
@@ -208,9 +237,7 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
               <h2 id="er-k">{w.locked}</h2>
               <ul>
                 <li>{w.identity}</li>
-                {counts.length === 0 ? null : (
-                  <li>{capital(counts.join(s.lang === 'fa' ? '، ' : ', '))}</li>
-                )}
+                {medical === null ? null : <li>{medical}</li>}
               </ul>
             </>
           ) : null}
@@ -219,7 +246,8 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
             <ul>
               {keptLogins.map((l) => (
                 <li key={l.signIn}>
-                  {w.loginStays} <SignInName value={l.signIn} lang={s.lang} />. {w.loginOther}
+                  {w.loginStays} <SignInName value={l.signIn} lang={s.lang} />.{' '}
+                  <StillOpens opens={l.opens ?? []} w={w} />
                 </li>
               ))}
             </ul>
@@ -235,6 +263,8 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
         noValidate
       >
         <Csrf value={vm.chrome.csrf} />
+        {/* (cr-11-sit4-pen-04) what this page listed, so that a changed record is not deleted */}
+        {vm.shown === undefined ? null : <input type="hidden" name="shown" value={vm.shown} />}
         {/* a request that was refused is not sent again */}
         {r === null || requestErr ? null : (
           <input type="hidden" name="request" value={String(r.id)} />
@@ -360,7 +390,13 @@ export function AdminSealedPage({ vm }: { vm: AdminSealedVM }): ReactElement {
 }
 
 /** One locked record, read only: who it was, then the record's sections, one after another. */
-export function AdminSealedRecordPage({ vm }: { vm: AdminSealedRecordVM }): ReactElement {
+export function AdminSealedRecordPage({
+  ctx,
+  vm,
+}: {
+  ctx: StaffCtx
+  vm: AdminSealedRecordVM
+}): ReactElement {
   const s = useStaff()
   const words = eraseDict(s.lang)
   const w = words.sealed
@@ -428,7 +464,7 @@ export function AdminSealedRecordPage({ vm }: { vm: AdminSealedRecordVM }): Reac
           )}
         </dl>
       </div>
-      <VisitsSection vm={record} body={visits} />
+      <VisitsSection vm={record} body={visits} ctx={ctx} />
       <section className="stack" aria-labelledby="se-n">
         <h2 id="se-n">{w.notes}</h2>
         {vm.notes.length === 0 ? (

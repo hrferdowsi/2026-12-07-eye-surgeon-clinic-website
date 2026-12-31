@@ -6,6 +6,7 @@ import type { ChangeRowVM } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import type { AdminRequestRow, PatientRow } from '../db/index.js'
 import { recordOpen } from '../db/live.js'
+import { loginKept } from '../db/staff.js'
 import { all, first } from '../db/run.js'
 
 /** Rows a list shows at most (P15). */
@@ -124,7 +125,7 @@ export function raiseStatements(
          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
          WHERE (?9 = 0 OR NOT EXISTS (SELECT 1 FROM admin_request
              WHERE patient_id = ?4 AND status = 'open' AND kind = 'delete' AND erase = 1))
-           AND ${recordOpen('?4')} AND ${recordOpen('?5')}`,
+           AND ${recordOpen('?4')} AND ${recordOpen('?5')} AND ${loginKept('?2')}`,
       )
       .bind(
         r.kind,

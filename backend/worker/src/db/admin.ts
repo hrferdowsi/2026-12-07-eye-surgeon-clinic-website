@@ -2,9 +2,8 @@
 // /{plang}/staff/admin/users/new/, /{plang}/staff/admin/users/{lid}/{op}/; R56, R81, BA-45).
 import type { LinkedRecordVM, Relationship, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
-import { removedLogin } from './erase.js'
 import { all, first } from './run.js'
-import { endSessionsStatements } from './staff.js'
+import { endSessionsStatements, removedLogin } from './staff.js'
 
 export interface AdminRequestRow {
   id: number

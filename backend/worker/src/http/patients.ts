@@ -33,6 +33,9 @@ import {
   linkNewAndArriveStatement,
   consentFromBookingStatement,
   linkStatement,
+  loginKept,
+  mustHold,
+  wasNotHeld,
   ownLoginEmail,
   patientById,
   takeFormToken,
@@ -45,6 +48,7 @@ import {
   ageOn,
   changedFields,
   createPatient,
+  randomPatientNumber,
   detailsVM,
   fieldsOf,
   rowVM,
@@ -177,6 +181,9 @@ export interface DeskBooking {
   arrives: boolean
   /** (cr-11-T114, BA-144) */
   fromBooking: NonNullable<StaffNewPatientVM['fromBooking']>
+  /** (contract 1.27.11, bug cr-11-sit4-pen-02) The 409 when the visit was linked, or stopped
+   *  being one that can be, while the form was on its way; null while it can still be linked. */
+  refused: () => Promise<Response | null>
 }
 
 /** The new-record form (StaffNewPatientVM), prefilled from the booking at the desk. */
@@ -290,7 +297,23 @@ export async function newRecord(
       by: actor,
       actingAdmin,
     })
-  const made = await createPatient(
+  // The whole batch stands or falls with these, so that no record, number, login or history line
+  // is left: (Q11 d) the guardian's login is not removed, and (BA-144) at the desk the visit is
+  // still unlinked.
+  const requires = [
+    ...(guardian === null ? [] : [mustHold(ctx.db, loginKept('?1'), guardian.id)]),
+    ...(desk === null
+      ? []
+      : [
+          mustHold(
+            ctx.db,
+            `EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND status = 'booked'
+               AND patient_id IS NULL AND visit_state IS NULL)`,
+            desk.booking.id,
+          ),
+        ]),
+  ]
+  const creating = createPatient(
     ctx.db,
     {
       ...fields,
@@ -344,7 +367,14 @@ export async function newRecord(
       }
       return more
     },
+    randomPatientNumber,
+    requires,
   )
+  const made = await creating.catch(async (err: unknown) => {
+    if (wasNotHeld(err)) return (await desk?.refused()) ?? notFoundIn(ctx, lang)
+    throw err
+  })
+  if (made instanceof Response) return made
   const back = portalPaths.staff.section(lang, made.id, 'details')
   if (otp !== null) return oneTimePage(ctx, lang, 'desk', made.number, otp, back)
   // (1.20.0, bug cr-8-audience-1-p1-4; design-spec Decisions 7) The desk ends on the day list of
@@ -405,11 +435,18 @@ function registerRecord(routes: RouteTable, lang: CoreLang): void {
       // (cr-11-T67, Q13 b) Only a real change of the email reaches the own login.
       const email = after.email ?? ''
       const own = (p.email ?? '') === email ? null : await ownLogin(ctx.db, p.id, email)
-      const [, taken] = await ctx.db.batch([
+      const [saved, , taken] = await ctx.db.batch([
         updatePatientStatement(ctx.db, p.id, after),
+        audit(ctx, 'patient_edit', {
+          patient: p.id,
+          fields: changedFields(p, after),
+          afterChange: true,
+        }),
+        // After a written line, `changes()` is still 1: the email statements run as before.
         ...(own === null ? [] : emailChangedStatements(ctx, p.id, own.id)),
-        audit(ctx, 'patient_edit', { patient: p.id, fields: changedFields(p, after) }),
       ])
+      // Deleted meanwhile (Q11 d): nothing was written.
+      if (saved?.meta.changes === 0) return notFoundIn(ctx, lang)
       // Q13 d: another login holds the address, so it stayed on the record only.
       const only = own !== null && email !== '' && own.email !== email && taken?.meta.changes !== 1
       await noticeFor(ctx, only ? 'email_record_only' : 'saved').run()
@@ -433,11 +470,12 @@ function registerRecord(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, params }) => {
       const p = await recordOf(ctx, params.pid)
       if (!isLive(p)) return notFoundIn(ctx, lang)
-      await ctx.db.batch([
+      const [verified] = await ctx.db.batch([
         verifyPatientStatement(ctx.db, p.id),
-        audit(ctx, 'patient_verify', { patient: p.id, fields: ['verified'] }),
-        noticeFor(ctx, 'verified'),
+        audit(ctx, 'patient_verify', { patient: p.id, fields: ['verified'], afterChange: true }),
       ])
+      if (verified?.meta.changes === 0) return notFoundIn(ctx, lang)
+      await noticeFor(ctx, 'verified').run()
       return seeOther(portalPaths.staff.section(lang, p.id, 'details'))
     },
     'patients.edit',
@@ -474,7 +512,8 @@ function registerRecordEmail(routes: RouteTable, lang: CoreLang): void {
       }
       const own = await ownLogin(ctx.db, p.id, email)
       const refused = async (problem: EmailProblem) => {
-        const now = (await patientById(ctx.db, p.id)) ?? p
+        const now = await patientById(ctx.db, p.id)
+        if (!isLive(now)) return notFoundIn(ctx, lang)
         const form = { values, errors: [], problem }
         return recordPage(ctx, lang, now, detailsBody(ctx, now, form), 409)
       }

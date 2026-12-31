@@ -393,7 +393,12 @@ test('BA-104: a login linked to a second record loses only the deleted one and s
   await expect(page).toHaveURL(/\/en\/staff\//)
   await page.goto(erasePath(made.id))
   await expect(gone(page, 'en')).toContainText(`The link of sign-in ${made.number}`)
-  await expect(page.getByRole('main')).toContainText('It is linked to another record too')
+  // (cr-11-sit4-functional-05) by name as soon as the server sends the records it still opens
+  await expect(page.getByRole('main')).toContainText(
+    new RegExp(
+      `It is linked to another record too|The record of ${other.first} .* \\(child\\) is linked to it`,
+    ),
+  )
   expect(await sideways(page)).toBe(0)
   await confirm(page, 'By phone', made.number)
   await expect(page).toHaveURL(/\/en\/staff\/admin\/(#done)?$/)

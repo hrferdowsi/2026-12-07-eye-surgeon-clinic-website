@@ -5,6 +5,7 @@
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
 import { codeOf } from './phone.js'
 import { all, first } from './run.js'
+import { loginKept } from './staff.js'
 
 export interface PatientRow {
   id: number
@@ -373,8 +374,42 @@ export function linksOfPatient(db: D1Database, patientId: number): Promise<LinkR
   )
 }
 
+// ---------- Writes beside a deletion (contract 1.27.11, Q11 d; bug cr-11-sit4-pen-01) ----------
+
+/** SQL: true while the record `id` (a column, a parameter or a subquery from this code, never a
+ *  value) is live: not deleted and not merged away. */
+export const patientLive = (id: string): string =>
+  `EXISTS (SELECT 1 FROM patient lr WHERE lr.id = ${id} AND lr.merged_into IS NULL
+    AND lr.deleted_at IS NULL)`
+
+/** Whether the record is live now: what a route asks after a write wrote nothing (then 404). */
+export async function isLiveRecord(db: D1Database, id: number): Promise<boolean> {
+  const row = await first<{ n: number }>(db, `SELECT ${patientLive('?1')} AS n`, id)
+  return row?.n === 1
+}
+
+/** A statement that fails, and so undoes its whole batch, unless `condition` is true when it
+ *  runs: for a batch of which no part may be stored (a new record with its number, login, link and
+ *  history lines). It writes nothing when the condition holds. */
+export function mustHold(
+  db: D1Database,
+  condition: string,
+  ...values: D1Value[]
+): D1PreparedStatement {
+  return db
+    .prepare(
+      `INSERT INTO attempt (kind, subject, at) SELECT NULL, NULL, NULL WHERE NOT (${condition})`,
+    )
+    .bind(...values)
+}
+
+/** True for the error of a `mustHold` statement. */
+export const wasNotHeld = (err: unknown): boolean =>
+  err instanceof Error && err.message.includes('NOT NULL constraint failed: attempt.')
+
 /** A link of a login to a record, for the caller's batch. The login is an id, or a sign-in made
- *  earlier in the same batch; the record is an id, or a number issued earlier in the batch. */
+ *  earlier in the same batch; the record is an id, or a number issued earlier in the batch.
+ *  It writes only while the record is live and the login is not removed (bug cr-11-sit4-pen-01). */
 export function linkStatement(
   db: D1Database,
   link: {
@@ -398,6 +433,8 @@ export function linkStatement(
       ? '?2'
       : '(SELECT patient_id FROM issued_number WHERE number = ?2)'
   const guards = [
+    patientLive(patient),
+    loginKept(login),
     ...(link.onlyIfFree === true
       ? [
           `NOT EXISTS (SELECT 1 FROM login_patient WHERE login_id = ${login}
@@ -411,9 +448,7 @@ export function linkStatement(
   return db
     .prepare(
       `INSERT INTO login_patient (login_id, patient_id, relationship, created_at, created_by, acting_admin)
-       SELECT ${login}, ${patient}, ?3, ?4, ?5, ?6${
-         guards.length === 0 ? '' : ` WHERE ${guards.join(' AND ')}`
-       }`,
+       SELECT ${login}, ${patient}, ?3, ?4, ?5, ?6 WHERE ${guards.join(' AND ')}`,
     )
     .bind(
       typeof link.login === 'number' ? link.login : link.login.signIn,
@@ -493,7 +528,7 @@ export function setCurrentPatientStatement(
   patientId: number,
 ): D1PreparedStatement {
   return db
-    .prepare('UPDATE session SET current_patient = ?2 WHERE id = ?1')
+    .prepare(`UPDATE session SET current_patient = ?2 WHERE id = ?1 AND ${patientLive('?2')}`)
     .bind(sessionId, patientId)
 }
 

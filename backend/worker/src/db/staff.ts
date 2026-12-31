@@ -23,6 +23,21 @@ export interface LoginRow {
   paused_until: number | null
 }
 
+/** Contract Q11 (e) (bug cr-11-sit4-functional-06): a login a deletion removed. Its row stays
+ *  for the messages that point to it (db/erase.ts empties it), and it is in no list, count,
+ *  look-up or export and has no address. As SQL on `login` (the table or its alias), and on a row
+ *  read. A staff login is never one: its sign-in is an email, which may begin with any word. */
+export const removedLogin = (login: string): string =>
+  `(${login}.role = 'patient' AND ${login}.sign_in GLOB 'erased-*')`
+export const isRemovedLogin = (login: { role: string; sign_in: string }): boolean =>
+  login.role === 'patient' && login.sign_in.startsWith('erased-')
+
+/** (contract 1.27.11, Q11 d; bug cr-11-sit4-pen-01) SQL: true while the login `id` (a column, a
+ *  parameter or a subquery from this code, never a value) is not removed. Every write that names
+ *  a login carries it in its own statement. */
+export const loginKept = (id: string): string =>
+  `EXISTS (SELECT 1 FROM login kl WHERE kl.id = ${id} AND NOT ${removedLogin('kl')})`
+
 const LOGIN_COLUMNS = `id, sign_in, email, role, name_fa, name_en, password_hash, must_change,
   otp_expires_at, status, paused_until`
 
@@ -187,13 +202,14 @@ export function setPasswordStatement(
   return db
     .prepare(
       `UPDATE login SET password_hash = ?2, must_change = 0, otp_expires_at = NULL,
-       paused_until = NULL WHERE id = ?1`,
+       paused_until = NULL WHERE id = ?1 AND NOT ${removedLogin('login')}`,
     )
     .bind(loginId, hash)
 }
 
 /** R51 and R54: a new one-time password, valid until `expires`, which ends every session of the
- *  login in the same batch. Returns the two statements. */
+ *  login in the same batch. The first statement is the login's write: it changes no row for a
+ *  removed login (Q11 d). */
 export function oneTimePasswordStatements(
   db: D1Database,
   loginId: number,
@@ -205,7 +221,7 @@ export function oneTimePasswordStatements(
     db
       .prepare(
         `UPDATE login SET password_hash = ?2, must_change = 1, otp_expires_at = ?3,
-         paused_until = NULL WHERE id = ?1`,
+         paused_until = NULL WHERE id = ?1 AND NOT ${removedLogin('login')}`,
       )
       .bind(loginId, hash, expires),
     ...endSessionsStatements(db, at, 'account_id = ?1', loginId),
@@ -230,7 +246,8 @@ export function newLoginStatement(
      *  (checked inside the insert); else the login gets none. */
     emailIfFree?: boolean
     /** (bug cr-11-sit2-pen-01) Not made when the sign-in is taken or this record already has a
-     *  self link (checked inside the insert), so no login is left without its link. */
+     *  self link (checked inside the insert), so no login is left without its link, nor when the
+     *  record is no longer live (bug cr-11-sit4-pen-01). */
     unlessSelfLinked?: number
   },
 ): D1PreparedStatement {
@@ -248,7 +265,9 @@ export function newLoginStatement(
          guarded
            ? `SELECT ${values} WHERE NOT EXISTS (SELECT 1 FROM login WHERE sign_in = ?1)
                 AND NOT EXISTS (SELECT 1 FROM login_patient WHERE patient_id = ?11
-                  AND relationship = 'self')`
+                  AND relationship = 'self')
+                AND EXISTS (SELECT 1 FROM patient WHERE id = ?11 AND merged_into IS NULL
+                  AND deleted_at IS NULL)`
            : `VALUES (${values})`
        }`,
     )
@@ -476,8 +495,10 @@ export function noticeStatement(
 ): D1PreparedStatement {
   return db
     .prepare(
+      // Only while the session stands: a deletion beside this request may have ended it, and the
+      // notice must not turn the answer into a 500 (Q11 d).
       `INSERT INTO staff_notice (session_id, notice, booking_id, patient_id)
-       VALUES (?1, ?2, ?3, ?4)
+       SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM session WHERE id = ?1)
        ON CONFLICT (session_id) DO UPDATE SET notice = excluded.notice,
          booking_id = excluded.booking_id, patient_id = excluded.patient_id`,
     )

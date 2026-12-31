@@ -27,6 +27,7 @@ import {
 } from '@clinic/shared/core'
 import type { PortalSession } from '../auth/sessions.js'
 import { audit } from '../audit.js'
+import { anyDeleted } from '../db/live.js'
 import {
   loginsByIds,
   patientById,
@@ -211,9 +212,10 @@ async function startThread(
     newThreadStatement(ctx.db, message, w),
     audit(ctx, 'message_send', { patient: message.patient, afterChange: true }),
     unreadStatement(ctx.db, w),
-    noticeFor(ctx, 'sent'),
   ])
-  return (made?.results[0] as { id?: number } | undefined)?.id ?? 0
+  const id = (made?.results[0] as { id?: number } | undefined)?.id ?? 0
+  if (id !== 0) await noticeFor(ctx, 'sent').run()
+  return id
 }
 
 /** (cr-11-T81, Q16, R76) The page of a new message: the patient it is about is chosen with a
@@ -421,9 +423,9 @@ function registerStaffMessages(routes: RouteTable, lang: CoreLang): void {
           replyStatement(ctx.db, root, d.text, w),
           audit(ctx, 'message_send', { patient: root.patient_id, afterChange: true }),
           unreadStatement(ctx.db, w),
-          noticeFor(ctx, 'sent'),
         ])
         if (reply?.results.length !== 1) return notFoundIn(ctx, lang)
+        await noticeFor(ctx, 'sent').run()
         return seeOther(portalPaths.staff.thread(lang, root.id))
       }
       const to = d.to === 'all' ? null : d.to
@@ -554,7 +556,10 @@ async function change(
       afterChange: true,
     }),
   ])
-  if (kept?.meta.changes !== 1) return forbiddenIn(ctx, lang)
+  if (kept?.meta.changes !== 1) {
+    // Deleted meanwhile (Q11 d): the message is gone, not forbidden.
+    return (await anyDeleted(ctx.db, [patient])) ? notFoundIn(ctx, lang) : forbiddenIn(ctx, lang)
+  }
   await noticeFor(ctx, 'saved').run()
   return seeOther(back)
 }
@@ -714,11 +719,13 @@ function registerTalk(routes: RouteTable, lang: CoreLang): void {
           ? patientThreadPage(ctx, lang, p, 422, { values: { text }, errors })
           : talkPage(ctx, lang, p, 422, errors, { text })
       }
-      await ctx.db.batch([
+      const [written] = await ctx.db.batch([
         talkInsertStatement(ctx.db, { patient: p.id, text, question }, writerOf(ctx)),
         audit(ctx, 'talk_write', { patient: p.id, afterChange: true }),
-        noticeFor(ctx, 'sent'),
       ])
+      // Deleted meanwhile (Q11 d): nothing was written.
+      if (written?.results.length !== 1) return notFoundIn(ctx, lang)
+      await noticeFor(ctx, 'sent').run()
       return seeOther(
         beside
           ? portalPaths.staff.patientThread(lang, p.id)
@@ -832,15 +839,12 @@ function registerPortalReply(routes: RouteTable, lang: CoreLang): void {
           }),
         )
       }
-      await ctx.db.batch([
-        talkInsertStatement(
-          ctx.db,
-          { patient: base.open.id, text, question: false },
-          writerOf(ctx),
-        ),
-        audit(ctx, 'talk_write', { patient: base.open.id, afterChange: true }),
-        noticeFor(ctx, 'sent'),
+      const [written] = await ctx.db.batch([
+        talkInsertStatement(ctx.db, { patient: open, text, question: false }, writerOf(ctx)),
+        audit(ctx, 'talk_write', { patient: open, afterChange: true }),
       ])
+      if (written?.results.length !== 1) return notFoundIn(ctx, lang)
+      await noticeFor(ctx, 'sent').run()
       return seeOther(record)
     },
     'portal.reply',
