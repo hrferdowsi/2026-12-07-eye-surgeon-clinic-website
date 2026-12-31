@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { D1Database } from '../src/bindings.js'
 import { row } from './helpers/forms.js'
 import { insertPatient, portalAs } from './helpers/portal.js'
-import { insertBooking, tehran } from './helpers/staff.js'
+import { insertBooking, staffVm, tehran } from './helpers/staff.js'
 import { useLocalD1 } from './helpers/worker.js'
 
 const d1 = useLocalD1()
@@ -89,5 +89,25 @@ describe('bug cr-11-sit5-functional-02: a missed visit can be linked', () => {
     expect(now).toMatchObject({ visit_state: 'no_show', arrived_at: null })
     expect(await lines(db, 'visit_link')).toBe(1)
     expect(await lines(db, 'visit_check_in')).toBe(0)
+  })
+
+  it('Q23, BA-143: it has `match` like a booked one, and the link adds the email', async () => {
+    const { assistant, db, id, path } = await missed()
+    const patient = await existing(db)
+    await db
+      .prepare(`UPDATE patient SET mobile = '+989120000079' WHERE id = ?1`)
+      .bind(patient)
+      .run()
+    await assistant.get('/staff/day/2026-12-12/')
+    const day = staffVm(assistant.calls, 'staff.day')
+    const found = day.rows.flatMap((r) => (r.kind === 'booking' ? [r.booking] : []))
+    expect((found[0] as { match?: unknown } | undefined)?.match).toMatchObject({ kind: 'likely' })
+    await assistant.post(`${path}link/`, { patient: String(patient), email: 'missed@example.com' })
+    const stored = await row<{ email: string }>(
+      db,
+      `SELECT email FROM patient WHERE id = ${String(patient)}`,
+    )
+    expect(stored?.email).toBe('missed@example.com')
+    expect((await visit(db, id))?.visit_state).toBe('no_show')
   })
 })

@@ -327,7 +327,8 @@ function registerEraseRequest(routes: RouteTable, lang: CoreLang): void {
       const session = sessionOf(ctx)
       if (session.actingAs !== null) return forbiddenIn(ctx, lang)
       const { base, p } = await openRecord(ctx, lang)
-      if (p === null) return seeOther(portalPaths.portal.home(lang))
+      // (Q11 d, bug cr-11-sit7-pen-02) The open record is gone: nothing was sent.
+      if (p === null) return notFoundIn(ctx, lang)
       // Nothing is asked from a page drawn for another record than the open one (contract 1.27.10),
       // nor without the page's button, which is the confirmation.
       if (namesAnotherRecord(body, p.id)) return detailsPage(ctx, 409, base, p, 'other_record')
@@ -405,7 +406,8 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
       const session = sessionOf(ctx)
       const open = await openRecord(ctx, lang)
       const p = open.p
-      if (p === null) return seeOther(portalPaths.portal.home(lang))
+      // (Q11 d, bug cr-11-sit7-pen-02) The open record is gone: nothing was sent.
+      if (p === null) return notFoundIn(ctx, lang)
       // Before anything is read from the body: what was typed belongs to the other person.
       if (namesAnotherRecord(body, p.id)) {
         return page(ctx, 409, open, { values: {}, errors: [], problem: 'other_record' })
