@@ -34,6 +34,7 @@ import {
   patientRefsByIds,
   type PatientRow,
   type PersonRow,
+  personRefOf,
 } from '../db/index.js'
 import {
   answeredIds,
@@ -101,9 +102,7 @@ async function peopleOf(ctx: Ctx, ids: Iterable<number>): Promise<Map<number, Pe
 async function patientRefs(ctx: Ctx, ids: Iterable<number>): Promise<Map<number, PersonRef>> {
   const list = [...new Set(ids)]
   const rows = list.length === 0 ? [] : await patientRefsByIds(ctx.db, list)
-  return new Map(
-    rows.map((p) => [p.id, { id: p.id, number: p.number, first: p.first_name, last: p.last_name }]),
-  )
+  return new Map(rows.map((p) => [p.id, personRefOf(p)]))
 }
 
 function staffRef(people: ReadonlyMap<number, PersonRow>, lang: CoreLang, id: number): StaffRef {
@@ -173,7 +172,12 @@ async function patientMessageVMs(
   return rows.map((m) => ({
     id: m.id,
     at: instant(m.created_at),
-    author: authorOf(people, lang, m.author, m.acting_admin, m.record_name),
+    author: authorOf(people, lang, m.author, m.acting_admin, {
+      first: m.record_first,
+      last: m.record_last,
+      firstEn: m.record_first_en,
+      lastEn: m.record_last_en,
+    }),
     fromPatient: m.from_patient === 1,
     mine: m.author === me,
     isQuestion: m.is_question === 1,
@@ -649,14 +653,7 @@ async function patientThreadPage(
       messages: [],
       conversations,
       patient: {
-        person: {
-          id: p.id,
-          number: p.number,
-          first: p.first_name,
-          last: p.last_name,
-          firstEn: p.first_name_en,
-          lastEn: p.last_name_en,
-        },
+        person: personRefOf(p),
         messages,
         earlier:
           talk.older && oldest !== undefined

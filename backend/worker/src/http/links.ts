@@ -34,6 +34,7 @@ import {
   unlinkStatement,
   type LinkRow,
   type PatientRow,
+  personRefOf,
 } from '../db/index.js'
 import {
   newLoginWithOtp,
@@ -246,14 +247,7 @@ function registerLinkNew(routes: RouteTable, lang: CoreLang): void {
       status,
       portalRenderer(ctx).staffPortal.linkLogin({
         chrome,
-        patient: {
-          id: p.id,
-          number: p.number,
-          first: p.first_name,
-          last: p.last_name,
-          firstEn: p.first_name_en,
-          lastEn: p.last_name_en,
-        },
+        patient: personRefOf(p),
         login,
         form: {
           token: '',

@@ -16,6 +16,8 @@ import {
   type FormValues,
   type PersonRef,
   type StaffRef,
+  nameFor,
+  type PersonNames,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
 import { isRemovedLogin } from '../db/staff.js'
@@ -37,6 +39,7 @@ import {
   takeFormToken,
   type AdminRequestRow,
   type PersonRow,
+  personRefOf,
 } from '../db/index.js'
 import { newOneTime } from '../records/links.js'
 import { registerAdminFigures } from './admin-figures.js'
@@ -65,14 +68,24 @@ export function authorOf(
   lang: CoreLang,
   login: number,
   actingAdmin: number | null,
-  record = '',
+  record: PersonNames | null = null,
 ): AuthorVM {
   const ref = (id: number): StaffRef | { id: number; patient: true; name: string } => {
     const p = people.get(id)
     // (1.20.0, bug cr-8-audience-2-p1-5, DS-74) A patient is a person: the login's own record,
     // else `record`, the one the line was written on; never the sign-in number.
     if (p === undefined || p.role === 'patient') {
-      return { id, patient: true, name: p?.person ?? record }
+      const person =
+        p === undefined || p.self_first === null
+          ? record
+          : {
+              first: p.self_first,
+              last: p.self_last ?? '',
+              firstEn: p.self_first_en ?? '',
+              lastEn: p.self_last_en ?? '',
+            }
+      // (cr-11-T175, Q25) The server joins this one string, in the page's language.
+      return { id, patient: true, name: person === null ? '' : nameFor(lang, person) }
     }
     const name = (lang === 'fa' ? p.name_fa : p.name_en) || p.sign_in
     return { id, name, role: p.role, title: p.title }
@@ -125,16 +138,8 @@ export async function requestVMs(
     patientRefsByIds(ctx.db, [...patientIds]),
   ])
   const byLogin = new Map(people.map((p) => [p.id, p]))
-  const byPatient = new Map<number, PersonRef>(
-    patients.map((p) => [
-      p.id,
-      { id: p.id, number: p.number, first: p.first_name, last: p.last_name },
-    ]),
-  )
-  const recordName = (id: number | null) => {
-    const p = id === null ? undefined : byPatient.get(id)
-    return p === undefined ? '' : `${p.first} ${p.last}`.trim()
-  }
+  const byPatient = new Map<number, PersonRef>(patients.map((p) => [p.id, personRefOf(p)]))
+  const recordName = (id: number | null) => (id === null ? null : (byPatient.get(id) ?? null))
   return rows.map((r) => ({
     id: r.id,
     kind: r.kind,

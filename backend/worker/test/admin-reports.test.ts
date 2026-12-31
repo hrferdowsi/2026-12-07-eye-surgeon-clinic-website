@@ -607,10 +607,20 @@ describe('cr-11-T165: the linked records of the users table (contract 1.27.9)', 
         id: s.record,
         number: '2700001',
         first: 'سارا',
+        firstEn: '',
+        lastEn: '',
         last: 'نمونه',
         relationship: 'self',
       },
-      { id: son, number: '2700002', first: 'Omid', last: 'Sample', relationship: 'mother' },
+      {
+        id: son,
+        number: '2700002',
+        first: 'Omid',
+        last: 'Sample',
+        firstEn: '',
+        lastEn: '',
+        relationship: 'mother',
+      },
     ])
     expect(table.rows.find((r) => r.id === s.disabled)?.linkedRecords).toEqual([])
   })

@@ -26,13 +26,16 @@ export interface SealedRow {
   number: string
   first_name: string
   last_name: string
+  first_name_en: string
+  last_name_en: string
   father_name: string
   birth_date: string | null
   sex: 'female' | 'male' | null
   sealed_at: number
 }
 
-const SEALED = `SELECT p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.father_name,
+const SEALED = `SELECT p.id, ${NUMBER} AS number, p.first_name, p.last_name, p.first_name_en,
+  p.last_name_en, p.father_name,
   p.birth_date, p.sex, p.sealed_at FROM patient p WHERE p.sealed_at IS NOT NULL`
 
 /** One page of sealed records, newest first, and how many there are. */
