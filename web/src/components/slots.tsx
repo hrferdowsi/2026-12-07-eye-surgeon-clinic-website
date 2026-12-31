@@ -30,6 +30,9 @@ function Slot({ slot, lang, chosen }: { slot: SlotVM; lang: Lang; chosen: string
         value={slot.value}
         defaultChecked={slot.value === chosen}
         data-say={slotLabel(slot.startsAt, lang)}
+        // (bug cr-11-sit6-functional-3-02; R25 (f), BA-164) After Back the browser puts a choice back
+        // by its place in the list, where another time now stands: it is told not to.
+        autoComplete="off"
       />
       <span>{time}</span>
     </label>
@@ -51,7 +54,15 @@ const closedLine =
 const freeOf = (day: DayVM): SlotVM[] => day.slots.filter((s) => s.state === 'free')
 
 /** A day's name and how many of its times are free. */
-function DayWords({ day, lang }: { day: DayVM; lang: Lang }): ReactElement {
+function DayWords({
+  day,
+  lang,
+  inside,
+}: {
+  day: DayVM
+  lang: Lang
+  inside: boolean
+}): ReactElement {
   const t = dict(lang).forms.booking
   const free = freeOf(day).length
   const note =
@@ -59,7 +70,7 @@ function DayWords({ day, lang }: { day: DayVM; lang: Lang }): ReactElement {
       ? t.closed
       : free === 0
         ? t.noneFree
-        : t.freeCount(digits(String(free), lang))
+        : ((inside ? t.openCount : undefined) ?? t.freeCount)(digits(String(free), lang))
   return (
     <>
       {dayLabel(dayStart(day), lang)} <small>{note}</small>
@@ -72,16 +83,18 @@ function Day({
   lang,
   chosen,
   whom,
+  inside,
 }: {
   day: DayVM
   lang: Lang
   chosen: string
   whom: Whom
+  inside: boolean
 }): ReactElement {
   return (
     <fieldset className={day.state === 'closed' ? 'day day--closed' : 'day'}>
       <legend>
-        <DayWords day={day} lang={lang} />
+        <DayWords day={day} lang={lang} inside={inside} />
       </legend>
       {day.state === 'closed' ? (
         <p>{closedLine(lang, whom)(day)}</p>
@@ -104,6 +117,7 @@ export function Week({
   chosen,
   whom,
   callOnly,
+  inside = false,
 }: {
   week: WeekVM
   index: number
@@ -112,6 +126,8 @@ export function Week({
   chosen: string
   whom: Whom
   callOnly: boolean
+  /** On the patient page, whose words are not all the public page's (MK-35). */
+  inside?: boolean
 }): ReactElement {
   const t = dict(lang).forms.booking
   const id = `week-${String(index + 1)}`
@@ -140,19 +156,25 @@ export function Week({
           ) : null}
         </div>
         {index === 0 ? (
-          <Weeks weeks={weeks} lang={lang} closedBy={closedLine(lang, whom)} callOnly={callOnly} />
+          <Weeks
+            weeks={weeks}
+            lang={lang}
+            closedBy={closedLine(lang, whom)}
+            callOnly={callOnly}
+            inside={inside}
+          />
         ) : null}
       </div>
       {/* (bug cr-11-sit4-accessibility-2-4) Without the script the Tab key passes this week's times over
           once a time of another week has had focus: a link leads to the first (slots.css). */}
       {open === undefined ? null : (
         <a className="to-times" href={`#${slotId(freeOf(open)[0]?.value ?? '')}`}>
-          <DayWords day={open} lang={lang} />
+          <DayWords day={open} lang={lang} inside={inside} />
         </a>
       )}
       <div className="days">
         {week.days.map((d) => (
-          <Day key={d.date} day={d} lang={lang} chosen={chosen} whom={whom} />
+          <Day key={d.date} day={d} lang={lang} chosen={chosen} whom={whom} inside={inside} />
         ))}
       </div>
     </div>

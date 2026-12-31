@@ -28,13 +28,15 @@ export interface SuggestRow {
 }
 
 /** The values a `?` of the query takes, numbered as they are asked for. */
-type Bind = (value: D1Value) => string
+export type Bind = (value: D1Value) => string
 
 /** Strings that begin with `start`: a range, so an index can serve it (`:` is after `9`). */
 const beginsWith = (column: string, start: string, bind: Bind): string =>
   `(${column} >= ${bind(start)} AND ${column} < ${bind(`${start}:`)})`
 
-function waysOf(q: LookupQuery, bind: Bind): string {
+/** SQL over `patient p`: every way `q` may name a record (or). The look-up and the plain searches
+ *  both read with it, so Search never finds fewer than the look-up (bug cr-11-sit5-functional-3-01). */
+export function waysOf(q: LookupQuery, bind: Bind): string {
   if (q.kind === 'email') return `p.email = ${bind(q.email)}`
   if (q.kind === 'name') {
     const key = bind(q.key)
@@ -197,24 +199,42 @@ function loginQuery(
     .bind(...values)
 }
 
-/** By name (the own record's), whole email, or the start of a sign-in number. */
-function loginWays(ask: LoginAsk, bind: Bind): string {
-  const q = ask.query
+/** SQL over `login l` and its own record `p`: every way `q` may name a login (or): the record's
+ *  name, the whole email, the start of a sign-in number, or `typed` as a whole sign-in. The look-up
+ *  and the acting page's Search both read with it, and with `holdsName` for the names a login holds
+ *  itself, so Search never finds fewer than the look-up (bug cr-11-sit8-functional-3-01). */
+export function loginWays(q: LookupQuery, typed: string, bind: Bind): string {
   if (q.kind === 'email') return `l.email = ${bind(q.email)}`
   if (q.kind === 'digits') {
     return q.numberStart === null ? '0' : beginsWith('l.sign_in', q.numberStart, bind)
   }
   const key = bind(q.key)
   return `instr(p.name_key, ${key}) > 0 OR instr(p.name_key_en, ${key}) > 0
-    OR l.sign_in = ${bind(ask.typed.toLowerCase())}`
+    OR l.sign_in = ${bind(typed.toLowerCase())}`
 }
 
-const ownNames = (r: LoginRow) => [
+/** SQL: the login `l` holds a name of its own. */
+export const NAMED_LOGIN = "(l.name_fa || l.name_en || l.last_fa || l.last_en) <> ''"
+
+export interface OwnNames {
+  name_fa: string
+  name_en: string
+  first_fa: string
+  last_fa: string
+  first_en: string
+  last_en: string
+}
+
+const ownNames = (r: OwnNames) => [
   r.name_fa,
   r.name_en,
   `${r.first_fa}${r.last_fa}`,
   `${r.first_en}${r.last_en}`,
 ]
+
+/** Whether a name the login holds itself has the loose name `key` in it. */
+export const holdsName = (r: OwnNames, key: string): boolean =>
+  ownNames(r).some((n) => nameKey(n).includes(key))
 
 function loginStatements(
   db: D1Database,
@@ -222,10 +242,10 @@ function loginStatements(
   limit: number,
   counted: boolean,
 ): D1PreparedStatement[] {
-  const direct = loginQuery(db, ask, (bind) => loginWays(ask, bind), limit, counted)
+  const ways = (bind: Bind) => loginWays(ask.query, ask.typed, bind)
+  const direct = loginQuery(db, ask, ways, limit, counted)
   if (ask.query.kind !== 'name') return [direct]
-  const named = "(l.name_fa || l.name_en || l.last_fa || l.last_en) <> ''"
-  return [direct, loginQuery(db, ask, () => named, NAMED_MAX, counted)]
+  return [direct, loginQuery(db, ask, () => NAMED_LOGIN, NAMED_MAX, counted)]
 }
 
 /** The two reads as one list: names that begin with the typed letters first, then newest. */
@@ -239,7 +259,7 @@ function loginHits(
   const key = query.kind === 'name' ? query.key : ''
   const keys = (r: LoginRow) => [r.record_key, r.record_key_en, ...ownNames(r).map(nameKey)]
   const found = new Map(direct.map((r) => [r.id, r]))
-  for (const r of named) if (ownNames(r).some((n) => nameKey(n).includes(key))) found.set(r.id, r)
+  for (const r of named) if (holdsName(r, key)) found.set(r.id, r)
   const begins = (r: LoginRow) => (key !== '' && keys(r).some((k) => k.startsWith(key)) ? 1 : 0)
   return [...found.values()]
     .sort((a, b) => begins(b) - begins(a) || b.id - a.id)

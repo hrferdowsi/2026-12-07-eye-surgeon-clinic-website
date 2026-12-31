@@ -23,10 +23,12 @@ is no id to copy, and do not write one into `wrangler.toml`.
 ## Releasing cr-11
 
 This applies to the first release whose `main` holds
-`backend/worker/migrations/0015_names_phones_email.sql`. The deploy workflow applies `0015`,
-`0016`, `0017` and `0018` to the live database, in that order, and only then deploys the Worker.
-The four only add columns, tables, indexes and triggers, so the Worker that is live now keeps
-working while they run, and after a roll back. There is no new secret, plan, service or
+`backend/worker/migrations/0015_names_phones_email.sql`. The deploy workflow applies `0015` to
+`0020` to the live database, in that order, and only then deploys the Worker. They add columns,
+tables, indexes and triggers and fill some of the new columns from what is stored. `0016` also
+replaces one trigger, and `0016` and `0017` rebuild the table of one-line "saved" notices, which
+loses at most a notice not yet shown. The Worker that is live now keeps working while they run,
+and after a roll back. There is no new secret, plan, service or
 environment. The new privacy notices are part of the same release, so they never go live ahead of
 what they describe.
 
@@ -44,8 +46,8 @@ what they describe.
 
    It takes the mark out of the header and puts the letter «ف» on the browser tab and the phone
    icon. The change has to be on `main` before you run the workflow, so ask the team for it: they
-   also have to write `config/TO-CONFIRM.md` again (`npm run to-confirm`) and change one test in
-   `shared/test/config-cr11.test.ts`, which expects the mark to be on, or GitHub's checks fail.
+   also have to write `config/TO-CONFIRM.md` again (`npm run to-confirm`) and run the tests, some
+   of which look for the mark, before GitHub's checks can pass.
 2. **The photographs that were taken out** (the two of the building and the earlier portrait).
    Check that the release holds the approved photographs only:
 
@@ -71,7 +73,7 @@ what they describe.
    ```
 
    The workflow's log prints the time too, just before it applies the migrations. One time, taken
-   before the deploy, is the restore point for all four.
+   before the deploy, is the restore point for all of them.
 
 Then run the deploy workflow (step 4).
 
@@ -97,7 +99,7 @@ Then run the deploy workflow (step 4).
 4. **Add the optometrist's hours**, or the routine page shows the office's phone number instead of
    times. Sign in as an admin. If "Office hours" lists no optometrist, first make the account:
    Users, "New staff account", role Doctor, title Optometrist, the names in both languages, their
-   email, "A new calendar". Write down the one-time password; it is shown once. Then "Office
+   email, "A new, empty calendar". Write down the one-time password; it is shown once. Then "Office
    hours", "Doctors' hours", "Record working hours" on the optometrist's row, and "Save the hours".
    Doctor 1's hours stay in the configuration.
 5. **Try both calendar buttons on an iPhone, an Android phone, a Mac and a Windows computer.** No
@@ -114,13 +116,50 @@ Cloudflare: `npm run photo-check`; the two commands for the old photographs (aga
 of the old and the new site); migrations `0015` to `0018`, in order, on a local database holding
 the old release's test data; the old release's pages on that migrated database; every path of the
 rate-limit rule; the queries of step 8 and the name statement below, on the local database;
-`wrangler deploy --dry-run`.
+`wrangler deploy --dry-run`. Migrations `0019` and `0020` were written later; they were tried on
+2026-12-31 with all the others, as follows.
+
+#### All of cr-11's migrations on a database with old data (2026-12-31)
+
+Local database only, made-up data only. The old schema and test data came from `main` (b4272f3),
+the migrations `0015` to `0020` from `develop` (f2eccab):
+
+```
+# in a copy of main:  git archive origin/main | tar -x -C <old>
+npm ci && npm run build
+npx tsc -p backend/worker/tsconfig.json --noEmit false --outDir backend/worker/dist --rootDir backend/worker/src
+npx wrangler d1 migrations apply DB --local --persist-to <data>
+SEED_PASSWORD=<any> STAFF_PASSWORD_KEY="$(openssl rand -base64 32)" \
+  node backend/worker/scripts/seed-portal.mjs --persist-to <data>
+# more made-up rows were then added with sqlite3 to the .sqlite file under <data>/v3/d1/, and a copy kept
+# in this checkout of develop:
+time npx wrangler d1 migrations apply DB --local --persist-to <data>
+```
+
+The database held 5 006 patients, 3 008 logins, 20 011 bookings, 3 000 requests, 6 000 staff
+messages, 4 000 patient messages, 50 000 history lines and rows in the other tables (16 MB). The
+six migrations applied without an error in 8 s, and in 6 s on a second copy (17 MB after). The
+live database is not this Mac, so take these as a sign that it is quick, not as its time there.
+
+Compared row by row before and after:
+
+- **Every table kept its rows,** and every column that existed before kept its value, with the
+  three exceptions below. The foreign key and integrity checks passed.
+- **The one-line "saved" notices are emptied** (50 to 0), as said above.
+- **A patient's search key changes** where the name holds آ, أ, إ, ة or ؤ: the letters are folded.
+- **A patient without an email gets the one of their own sign-in** (1 286 here).
+- **The new columns are filled:** names are split at the last space and marked to be checked
+  ("Sara Van Test" becomes "Sara Van" and "Test"), so is the country code of each number (none
+  was left empty), how consent was recorded, and the time of the last message of each patient and
+  thread. New tables: `opening`, `patient_erasure`, `site_switch`.
+
+The screens of the new release were not opened on that database.
 
 **Not run:** every command with `--remote` or time travel, the deploy workflow, the dashboard
 settings (the rate-limit expression has not been entered into Cloudflare), the roll back, the
 visit from Iran, the calendar buttons on real devices, and the optometrist and repeat-deletion
-steps on screen. The page that deletes a patient's information was not yet built when this was
-written (cr-11-T45), so its two addresses come from the interface's description.
+steps on screen. The two addresses in step 8 for deleting a patient's information again are those
+of the pages as built.
 
 ### While it is live
 
@@ -139,7 +178,8 @@ written (cr-11-T45), so its two addresses come from the interface's description.
 
 This applies to the first release whose `main` holds
 `backend/worker/migrations/0003_portal.sql`. Until that file is there, there is no portal to
-release. The site is already live, so do these in this order:
+release. `main` has held it since before the deploy of 2026-12-25, so for drferdousi.com this
+section is history; it stays for a new set-up. Do these in this order:
 
 1. **Switch to Workers Paid** (step 11), before anything is deployed. Without it, sign-in fails
    with Cloudflare error 1102.
@@ -266,7 +306,7 @@ Do this after the deploy of step 4, which creates the database table the login g
 
    Item 3 and item 4 ask for no password. Each shows a **one-time password** once on the
    terminal. Write it down now: it is not saved anywhere and cannot be shown again. The site
-   makes you choose your own password (at least 12 characters) the first time you sign in, and a
+   makes you choose your own password (at least 8 characters) the first time you sign in, and a
    one-time password lapses after seven days.
 
 5. The command also writes a small SQL file in your temporary folder (it holds a hash, never the

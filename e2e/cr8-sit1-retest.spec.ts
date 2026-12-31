@@ -92,20 +92,27 @@ for (const width of [320, 360]) {
 test('cr-8-sit1-accessibility-6: the booking confirmation opens with focus on its heading', async ({
   page,
 }) => {
-  await page.goto('/booking/')
-  const form = page.locator('[data-form-region="booking"]')
-  // Other specs' bookings can fill the first week (seen in a full run): page on to a free time.
-  const free = page.locator('label.slot:visible:has(input:enabled)')
-  while ((await free.count()) === 0) await page.locator('[data-pager="next"]:visible').click()
-  await free.last().click()
-  const next = page.locator('[data-continue]')
-  if (await next.isVisible()) await next.click()
-  await fillName(form, `Sample ${word()}`)
-  await form.locator('input[name="tel"]').fill(mobile())
-  await form.locator('input[name="child"][value="no"]').check()
-  await form.locator('input[name="reason"][value="orbit"]').check()
-  await form.locator('input[name="consent"]').check()
-  await form.locator('button[type="submit"]').click()
+  // Another spec may take the same time first: then choose again from a fresh page.
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    await page.goto('/booking/')
+    const form = page.locator('[data-form-region="booking"]')
+    // Other specs' bookings can fill the first week (seen in a full run): page on to a free time.
+    const free = page.locator('label.slot:visible:has(input:enabled)')
+    while ((await free.count()) === 0) await page.locator('[data-pager="next"]:visible').click()
+    await free.nth(Math.floor(Math.random() * (await free.count()))).click()
+    const next = page.locator('[data-continue]')
+    if (await next.isVisible()) await next.click()
+    await fillName(form, `Sample ${word()}`)
+    await form.locator('input[name="tel"]').fill(mobile())
+    await form.locator('input[name="child"][value="no"]').check()
+    await form.locator('input[name="reason"][value="orbit"]').check()
+    await form.locator('input[name="consent"]').check()
+    const sent = page.waitForResponse(
+      (r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/booking/',
+    )
+    await form.locator('button[type="submit"]').click()
+    if ((await sent).status() !== 409) break
+  }
   await expect(page).toHaveURL(/\/booking\/done\//)
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
 })

@@ -480,7 +480,9 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
           ? portalPaths.admin.users(lang)
           : portalPaths.staff.section(lang, record.id, 'links')
       const signIn = login.role === 'patient' ? login.sign_in : (login.email ?? login.sign_in)
-      return oneTimePage(ctx, lang, 'reset', signIn, otp, back)
+      const name = lang === 'fa' ? login.name_fa : login.name_en
+      const owner = login.role === 'patient' ? undefined : name
+      return oneTimePage(ctx, lang, 'reset', signIn, otp, back, owner)
     },
     'logins.issue_otp',
   )

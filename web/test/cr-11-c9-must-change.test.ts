@@ -109,13 +109,23 @@ describe('BA-146: the staff homes', () => {
     }
     return mainOf(state.render({ ...renderer, staffPortal }))
   }
-  it('counts them in a link to the first day concerned, before the cards', () => {
+  it('bug cr-11-sit4-mobile-2-1, DS-113: they are the first card, with the first day and what to do; no line above', () => {
     for (const lang of CORE) {
+      const fa = lang === 'fa'
       const m = home(lang, { count: 2, first: '2026-12-16' })
       const href = portalPaths.staff.daysOf(lang, '2026-12-16', 'office')
-      const link = new RegExp(`<a href="${href}">([^<]+)</a>`).exec(m)
-      expect(link?.[1]).toBe(lang === 'fa' ? '۲ نوبت باید تغییر کند' : '2 visits must change')
-      expect(link?.index ?? Infinity).toBeLessThan(m.indexOf('class="card'))
+      const first = m.slice(m.indexOf('<ul class="cards">'), m.indexOf('</li>'))
+      expect(
+        first.startsWith(`<ul class="cards"><li><a class="card card--act" href="${href}">`),
+      ).toBe(true)
+      expect(first).toContain(`<b>${fa ? '۲ نوبت باید تغییر کند' : '2 visits must change'}</b>`)
+      expect(first).toContain(
+        `<span class="line">${fa ? 'چهارشنبه ۲۵ آذر · به بیمار تلفن بزنید' : 'Wednesday 16 December · phone the patient'}</span>`,
+      )
+      // The name says the number: no disc repeats it.
+      expect(first).not.toContain('class="count"')
+      expect(m.slice(0, m.indexOf('<ul class="cards">'))).not.toMatch(/باید تغییر کند|must change/)
+      expect(m.split(`href="${href}"`)).toHaveLength(2)
     }
     expect(home('en', { count: 1, first: '2026-12-16' })).toContain('1 visit must change')
   })

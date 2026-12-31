@@ -116,7 +116,9 @@ export function AdminActPage({ vm }: { vm: AdminActVM }): ReactElement {
         />
       </form>
       {vm.searched !== true ? null : found === 0 ? (
-        <Notice role="status">
+        // (bug cr-11-sit5-accessibility-2-1) The page is new, so the answer takes the focus, as the
+        // heading of the results does.
+        <Notice role="status" focus>
           <p>{q === '' ? a.noneRole : a.none(q)}</p>
         </Notice>
       ) : (
@@ -214,11 +216,15 @@ export function AdminProfilePage({ vm }: { vm: AdminProfileVM }): ReactElement {
             </dd>
             <dt>{t.role}</dt>
             <dd>{roleName(s, w, p)}</dd>
-            <dt>{t.number}</dt>
-            <dd>
-              <SignInName value={p.signIn} lang={lang} />
-            </dd>
-            <dt>{t.email}</dt>
+            {p.role === 'patient' ? (
+              <>
+                <dt>{t.number}</dt>
+                <dd>
+                  <SignInName value={p.signIn} lang={lang} />
+                </dd>
+              </>
+            ) : null}
+            <dt>{p.role === 'patient' ? t.email : t.signInEmail}</dt>
             <dd>{p.email === '' ? t.none : <bdi dir="ltr">{p.email}</bdi>}</dd>
             <dt>{t.tel}</dt>
             <dd>{p.phone === null ? t.none : <Tel phone={p.phone.e164} />}</dd>

@@ -1,6 +1,10 @@
 // (cr-11) The types of the second review (contracts/shared-types.ts, openapi.yaml 1.27.x, rules Q1
 // to Q24), copied from the contract. Owner: tech lead. Fields added to an existing view model are
-// OPTIONAL in types.ts and portal-types.ts until cr-11-T63; the interfaces here are new and whole.
+// optional in types.ts and portal-types.ts; the interfaces here are new and whole.
+// (cr-11-T63, closed 2026-12-31) A field marked "see the head": it stays optional. The server
+// leaves it out, and so do the frozen Node server and the gallery's fixtures, where its state does
+// not apply; the page is then drawn without that part. What protects a write (`shown` of the erase
+// page, `was` of a move) is required by the server, whatever the type says.
 import type {
   AdminRequestVM,
   AuthorVM,
@@ -55,9 +59,7 @@ export type PhoneErrorCode = 'digits'
 /** Q7, on `new`. `weak` is retired. */
 export type PasswordErrorCode =
   'space' | 'too_short' | 'too_long' | 'repeat' | 'personal' | 'common'
-/** (1.23.0) Q7, cr-11-42: one length for every role. web/ puts it in the page's sentence. A new
- *  constant, so develop stays green: the cr-8 limits (`PORTAL_LIMITS.patientPasswordMin`,
- *  `staffPasswordMin`) go in cr-11-T63. */
+/** (1.23.0) Q7, cr-11-42: one length for every role. web/ puts it in the page's sentence. */
 export const PASSWORD_MIN = 8
 /** Added to `PortalNotice`. */
 export type Cr11Notice =
@@ -81,7 +83,7 @@ export interface PhoneVM {
   cc: string
 }
 
-/** TicketVM gains (optional until cr-11-T63): */
+/** TicketVM gains (see the head): */
 export interface TicketCr11 {
   whom: Whom
   /** Name shown for the optometrist when configured, else ''. */
@@ -162,10 +164,10 @@ export interface StaffHomeVM {
   services: HomeServicesVM
   /** Null for a doctor, and at none. */
   mustChange: MustChangeVM | null
-  /** (1.27.6, optional until cr-11-T63) Today's visits that have arrived or are in examination; a
+  /** (1.27.6, see the head) Today's visits that have arrived or are in examination; a
    *  doctor's own only. */
   inOffice?: number
-  /** (1.27.6, optional until cr-11-T63) The date beside the heading. */
+  /** (1.27.6, see the head) The date beside the heading. */
   today?: TehranDate
 }
 /** AdminHomeVM and PortalHomeVM gain `cards: HomeCardVM[]`; `AdminHomeVM.openRequests` is retired. */
@@ -194,7 +196,7 @@ export interface AdminProfileVM {
   profile: ProfileFactsVM
   canAct: boolean
   form: FormState<'admin' | 'disabled'>
-  /** (1.27.10, optional until cr-11-T63) As AdminUsersVM.issue. */
+  /** (1.27.10, see the head) As AdminUsersVM.issue. */
   issue?: { token: string }
 }
 /** AdminActVM: `users` is empty until a search; gains `searched: boolean`; `form.values.q` and
@@ -253,11 +255,10 @@ export interface AdminEraseVM {
     fields: PortalFieldName[]
     upcoming: NextVisitVM[]
     requests: number
-    /** (1.27.11) `opens`: the records a kept login still opens. (1.27.13, optional until
-     *  cr-11-T63) `own`: the record is the login's own, so its email and names go. */
+    /** (1.27.11) `opens`: the records a kept login still opens. (1.27.13, see the head) `own`: the record is the login's own, so its email and names go. */
     logins: { signIn: string; deleted: boolean; own?: boolean; opens?: LinkedRecordVM[] }[]
   }
-  /** (1.27.13, `followUps` optional until cr-11-T63) Check-ups and the next step (Q11 g). */
+  /** (1.27.13, `followUps` see the head) Check-ups and the next step (Q11 g). */
   stays: {
     visits: number
     notes: number
@@ -269,7 +270,7 @@ export interface AdminEraseVM {
   /** Unlinked rows with the same phone or email, for the admin to tick; `value` is `booking:<id>` or `request:<id>`. */
   also: { value: string; name: NameVM; at: Instant; kind: 'booking' | 'request' }[]
   request: AdminRequestVM | null
-  /** (1.27.11, optional until cr-11-T63) Sent back hidden: a hash of what the page listed. */
+  /** (1.27.11, see the head) Sent back hidden: a hash of what the page listed. */
   shown?: string
   form: FormState<'already' | 'changed'>
 }
@@ -291,11 +292,13 @@ export interface AdminSealedRecordVM {
   messages: PatientMessageVM[]
   staffMessages: StaffMessageVM[]
   pathway: PathwayEventVM[]
-  /** (1.27.13, optional until cr-11-T63) Check-ups and the next step, soonest first; `cleared`:
+  /** (1.27.13, see the head) Check-ups and the next step, soonest first; `cleared`:
    *  replaced or done. */
   followUps?: {
     dueOn: TehranDate
     kind: 'post_op' | 'requested'
+    /** (1.27.14) As FollowUpVM.interval: which check-up it is. */
+    interval?: 'day_1' | 'week_1' | 'month_1' | 'month_3' | null
     note: string
     cleared: boolean
   }[]
@@ -335,6 +338,8 @@ export interface PatientSuggestionVM extends PersonRef {
 export interface LoginSuggestionVM {
   id: number
   name: string
+  /** (1.27.17, Q25) As in UserRowVM. */
+  typed?: string
   role: Role
   title: DoctorTitle | null
   signIn: string
@@ -387,7 +392,7 @@ export type MatchRange = (name: string, typed: string) => { start: number; end: 
  *  linkLogin(StaffLinkLoginVM); newMessage(StaffNewMessageVM). */
 
 // ---------- (cr-11, 1.25.0 to 1.27.0) The fourth corrections (openapi.yaml Q2, Q18 to Q24) ----------
-// As above: fields added to an existing view model land as OPTIONAL until cr-11-T63.
+// As above: fields added to an existing view model are optional, see the head.
 
 /** Q2 in three parts. `X_cc` stands above. */
 export type PhonePartName =
@@ -572,7 +577,7 @@ export interface StaffDaysVM {
   canChange: boolean
   /** The day the form buttons act on. */
   chosen: TehranDate
-  /** (1.27.10, optional until cr-11-T63) As on the two day forms: a day past the last bookable one is
+  /** (1.27.10, see the head) As on the two day forms: a day past the last bookable one is
    *  no link. */
   today?: TehranDate
   days: WorkDayVM[]
@@ -612,7 +617,7 @@ export interface StaffCloseVM {
   /** The booked visits inside what is typed; with any, `stand` is required and starts unanswered. */
   visits: { id: number; startsAt: Instant; name: NameVM; phone: PhoneVM | null; doctor: StaffRef }[]
   closures: ClosureRowVM[]
-  /** (1.27.8, optional until cr-11-T63) The lists of days start here. */
+  /** (1.27.8, see the head) The lists of days start here. */
   today?: TehranDate
   form: FormState<never>
 }
@@ -620,11 +625,11 @@ export interface StaffOpenVM {
   chrome: PortalChromeVM
   doctors: StaffRef[]
   own: StaffRef | null
-  /** (1.27.8, optional until cr-11-T63) The lists of days start here. */
+  /** (1.27.8, see the head) The lists of days start here. */
   today?: TehranDate
   form: FormState<'office_closed' | 'closed' | 'has_visits'>
 }
-/** StaffClosuresVM and ClosureVM are retired by StaffDaysVM (cr-11-T63). StaffDoctorsVM gains
+/** StaffClosuresVM and ClosureVM are replaced by StaffDaysVM; only the frozen Node server uses them. StaffDoctorsVM gains
  *  `ownId: number | null`: the row a doctor may edit; never doctor 1. (1.26.0) Its form is StaffHoursVM's
  *  page; the forms folded under the rows go. */
 
@@ -650,7 +655,7 @@ export interface MatchVM {
   rows: MatchRowVM[]
 }
 export interface MatchRowVM extends PersonRef {
-  /** (1.27.9, optional until cr-11-T63) The whole date, so that the page writes the year of its own
+  /** (1.27.9, see the head) The whole date, so that the page writes the year of its own
    *  calendar. */
   birth?: TehranDate | null
   birthYear: number | null

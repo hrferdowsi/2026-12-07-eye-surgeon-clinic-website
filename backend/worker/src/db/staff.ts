@@ -190,7 +190,9 @@ export function signedInStatement(
   loginId: number,
   now: number,
 ): D1PreparedStatement {
-  return db.prepare('UPDATE login SET last_sign_in_at = ?2 WHERE id = ?1').bind(loginId, now)
+  return db
+    .prepare(`UPDATE login SET last_sign_in_at = ?2 WHERE id = ?1 AND ${loginKept('?1')}`)
+    .bind(loginId, now)
 }
 
 /** R53: the new hash, must_change cleared, the one-time password and a pause lifted. */
@@ -356,6 +358,7 @@ export interface SessionRow {
   a_self_name: string
 }
 
+/** (cr-11-arch-3, Q11 d) No session for a login removed meanwhile: nothing is written. */
 export function sessionInsertStatement(
   db: D1Database,
   row: { hash: string; login: number; csrf: string; at: number },
@@ -363,7 +366,7 @@ export function sessionInsertStatement(
   return db
     .prepare(
       `INSERT INTO session (token_hash, account_id, csrf, created_at, last_seen_at)
-       VALUES (?1, ?2, ?3, ?4, ?4)`,
+       SELECT ?1, ?2, ?3, ?4, ?4 WHERE ${loginKept('?2')}`,
     )
     .bind(row.hash, row.login, row.csrf, row.at)
 }
@@ -586,7 +589,8 @@ export async function chromeCounts(
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change'
           AND ?3 = 'admin') AS adminRequests,
        (SELECT count(*) FROM follow_up INDEXED BY follow_up_badge WHERE booking_id IS NULL
-          AND cleared_at IS NULL AND due_on <= ?2) AS followUpsDue,
+          AND cleared_at IS NULL AND due_on <= ?2
+          AND ${recordOpen('follow_up.patient_id')}) AS followUpsDue,
        (SELECT count(*) FROM request WHERE status = 'new') AS callRequests`,
     loginId,
     today,

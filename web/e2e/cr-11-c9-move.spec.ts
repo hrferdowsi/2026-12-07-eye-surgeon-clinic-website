@@ -51,6 +51,38 @@ for (const lang of LANGS) {
     await context.close()
   })
 
+  for (const javaScriptEnabled of [true, false])
+    test(`sit-8-lead, "For a decision" 1 (${lang}, script ${javaScriptEnabled ? 'on' : 'off'}): Enter on the doctor's select, or on a time, never moves the visit`, async ({
+      browser,
+      browserName,
+    }) => {
+      const context = await browser.newContext({ javaScriptEnabled, serviceWorkers: 'block' })
+      const page = await context.newPage()
+      const sent = await posts(page, '**/staff/bookings/*/time/**')
+      await page.goto(at('move'))
+      await page.locator('.daypick summary').first().focus()
+      await page.keyboard.press('Enter')
+      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab')
+      await page.keyboard.press('Space')
+      await expect(page.locator('input[name="slot"]:checked')).toBeFocused()
+      const saves = (body: URLSearchParams) => !body.has('show') && !body.has('month')
+      await page.keyboard.press('Enter')
+      const doctor = page.getByLabel(t.visit.doctorField, { exact: true })
+      await doctor.selectOption('3')
+      await doctor.focus()
+      // A browser may open the list instead: then the second press closes it.
+      await page.keyboard.press('Enter')
+      await page.keyboard.press('Enter')
+      // The one way to move it, last, so that the others have had their time to be sent.
+      await page.getByRole('button', { name: w.save }).focus()
+      await page.keyboard.press('Enter')
+      await expect.poll(() => sent.filter(saves).length).toBe(1)
+      expect(sent.length).toBeGreaterThan(1)
+      expect(sent.findIndex(saves)).toBe(sent.length - 1)
+      for (const body of sent.slice(0, -1)) expect(body.get('show')).toBe('1')
+      await context.close()
+    })
+
   test(`cr-11-T133 (${lang}): the focus: the heading, a refusal, the answer`, async ({ page }) => {
     await page.goto(at('move'))
     await expect(page.locator('h1')).toBeFocused()

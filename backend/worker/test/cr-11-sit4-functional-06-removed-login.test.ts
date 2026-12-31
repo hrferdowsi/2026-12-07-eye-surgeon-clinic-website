@@ -4,6 +4,7 @@
 import type { AdminAuditVM, AdminUsersVM, AdminHomeVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { enableLoginStatement } from '../src/db/index.js'
+import { postErase } from './helpers/erase.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, portalAs, vm } from './helpers/portal.js'
 import { useLocalD1 } from './helpers/worker.js'
@@ -23,7 +24,7 @@ async function removed() {
   })
   const person = await portalAs(d1(), 'patient', admin)
   await link(admin.db, person.loginId, patient)
-  const done = await admin.post(`/staff/admin/patients/${String(patient)}/erase/`, FULL)
+  const done = await postErase(admin, `/staff/admin/patients/${String(patient)}/erase/`, FULL)
   expect(done.statusCode).toBe(303)
   const token = await row<{ sign_in: string }>(
     admin.db,

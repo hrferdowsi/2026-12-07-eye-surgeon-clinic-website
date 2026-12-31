@@ -117,7 +117,14 @@
   )
   // Back to this page from the next one (back-forward cache): ready to send again.
   addEventListener('pageshow', (e) => {
-    if (e.persisted) restore.splice(0).forEach((f) => f())
+    if (!e.persisted) return
+    restore.splice(0).forEach((f) => f())
+    // (bug cr-11-sit6-functional-3-02; R25 (f), BA-164) And with no time chosen: the buttons, and
+    // the selects for several people.
+    $$('[name=slot]').forEach((el) => {
+      el.checked = false
+      el.selectedIndex = 0
+    })
   })
 
   // (cr-9-T4, bug cr-8-audience-2-p1-6; DS-66) The patient's time step one week at a time, as
@@ -128,8 +135,13 @@
     const weeks = $$('[data-week]', form)
     const far = form.querySelector('.weeks')
     if (!far) return
+    // (bug cr-9-accessibility-3) The time chosen in a hidden week stands outside the group, as in forms.js.
+    let aside
     const show = (week) => {
       weeks.forEach((w) => (w.hidden = w !== week))
+      if (aside) aside.type = 'radio'
+      aside = form.querySelector('input[name=slot]:checked')
+      if (aside && !week.contains(aside)) aside.type = 'checkbox'
       const head = week.querySelector('.week-head')
       if (far.parentNode !== head) head.append(far)
       $$('.weeks__wk', far).forEach((h, i) => {
@@ -162,6 +174,9 @@
       // week with none: a time of the shown week takes its place, then focus goes to the heading
       week.querySelector('input[name=slot]')?.focus()
       week.querySelector('h2').focus()
+    })
+    form.addEventListener('change', (e) => {
+      if (aside && e.target.name === 'slot') aside.checked = aside === e.target
     })
     form.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !far.open || !far.contains(e.target)) return

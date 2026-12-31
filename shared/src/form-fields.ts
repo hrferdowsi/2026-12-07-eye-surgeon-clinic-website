@@ -145,7 +145,7 @@ export class Fields {
   }
 
   /** (cr-11, Q1) The person of a form: `first` and `last`, and the optional English spelling. A
-   *  body with neither is a page from before cr-11: its one `name`, until cr-11-T63. */
+   *  body with neither is a page from before cr-11, opened before the release: its one `name`. */
   person(): { name: string; person: NameVM | null } | null {
     if (!this.sent('first') && !this.sent('last')) {
       const name = this.sized('name', LIMITS.nameMin, LIMITS.nameMax, true)

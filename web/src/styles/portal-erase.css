@@ -1,6 +1,7 @@
 /* (cr-11-T55, DS-111 as amended by B-7; site.css .twolists) The page that deletes a patient's
    information: what goes and what is locked, side by side from 40rem. The red edge is the design's
-   one warning before a mistake. This page alone has these rules (standards 13h). */
+   one warning before a mistake. This page and the locked record alone have these rules (standards
+   13h). */
 .twolists {
   display: grid;
   gap: 12px;
@@ -48,4 +49,14 @@
 /* "From the patient's page" on two lines at most on a phone */
 .twolists + .form .choices--row > .choice {
   flex-basis: 9rem;
+}
+/* What always stays, and under it what the figures do: two sentences of one size, told apart. */
+.twolists p + p {
+  margin-block-start: 8px;
+}
+/* (DS-194 b) A locked record's visits carry the year: on a desktop the date has a line to itself. */
+@media (min-width: 64rem) {
+  .rows > .row {
+    grid-template-columns: 11rem minmax(0, 1fr);
+  }
 }

@@ -101,6 +101,7 @@ async function shownOf(view: View): Promise<string> {
     view.goes.logins.map((l) => [
       l.signIn,
       l.deleted,
+      l.own,
       (l.opens ?? []).map((r) => [r.id, r.relationship]),
     ]),
     view.stays,
@@ -162,10 +163,11 @@ async function eraseView(ctx: Ctx, lang: CoreLang, p: PatientRow): Promise<View>
       requests: counts.requests,
       logins: logins.map((l) =>
         l.other === 0
-          ? { signIn: l.sign_in, deleted: true }
+          ? { signIn: l.sign_in, deleted: true, own: l.own === 1 }
           : {
               signIn: l.sign_in,
               deleted: false,
+              own: l.own === 1,
               opens: (opened.get(l.id) ?? []).filter((r) => r.id !== p.id),
             },
       ),
@@ -177,6 +179,7 @@ async function eraseView(ctx: Ctx, lang: CoreLang, p: PatientRow): Promise<View>
       messages: counts.messages,
       payments: counts.payments,
       pathway: counts.pathway,
+      followUps: counts.followUps,
     },
     also: also.map((r) => ({
       value: unlinkedValue(r),
@@ -235,7 +238,7 @@ async function alreadyOrNotFound(ctx: Ctx, lang: CoreLang, id: number | null): P
       patient: erasedRow(id, number),
       scope: 'all',
       goes: { fields: [], upcoming: [], requests: 0, logins: [] },
-      stays: { visits: 0, notes: 0, messages: 0, payments: 0, pathway: 0 },
+      stays: { visits: 0, notes: 0, messages: 0, payments: 0, pathway: 0, followUps: 0 },
       also: [],
       request: null,
     },
@@ -290,22 +293,18 @@ function registerErasePage(routes: RouteTable, lang: CoreLang): void {
         patient_no: one(body, 'patient_no'),
         also,
       }
-      // (1.27.11, bug cr-11-sit4-pen-04) The page that was sent must still be true. The stamp is
-      // read before the view, so a change after either of them keeps the batch from writing.
-      // Until cr-11-T63 a form without `shown` is taken as it is.
+      // (1.27.11, bug cr-11-sit4-pen-04) The page that was sent must still be true, so a form
+      // without `shown` is `changed` too (cr-11-T63). The stamp is read before the view, so a
+      // change after either of them keeps the batch from writing.
       const changed = async () =>
         erasePage(ctx, lang, 409, await eraseView(ctx, lang, p), {
           values: typed,
           errors: [],
           problem: 'changed',
         })
-      const shown = one(body, 'shown')
-      let stamp: Stamp | null = null
-      if (shown !== '') {
-        const sql = eraseStampSql(LISTED_COLUMNS)
-        stamp = { sql, value: await eraseStamp(ctx.db, sql, p.id, ctx.now) }
-        if ((await eraseView(ctx, lang, p)).shown !== shown) return changed()
-      }
+      const sql = eraseStampSql(LISTED_COLUMNS)
+      const stamp: Stamp = { sql, value: await eraseStamp(ctx.db, sql, p.id, ctx.now) }
+      if ((await eraseView(ctx, lang, p)).shown !== one(body, 'shown')) return changed()
       const rows = ticked(also, also.length === 0 ? [] : await unlinkedRows(ctx.db, p.id))
       if (rows === null) return notFoundIn(ctx, lang)
 

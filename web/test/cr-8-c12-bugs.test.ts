@@ -138,7 +138,9 @@ describe('suggestions of SIT round 5', () => {
   it('cr-8-sit5-accessibility-4: a refused "go to date" has a summary that takes focus and links to the field', () => {
     for (const lang of LANGS) {
       const html = body(page(lang, 'portal-staff-visits-go-invalid'))
-      expect(html).toMatch(/<div class="errsum" role="alert" tabindex="-1" data-focus="summary">/)
+      expect(html).toMatch(
+        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary" autofocus="">/,
+      )
       expect(html).toContain('<a href="#g-month">')
     }
   })

@@ -610,6 +610,34 @@ dialog.dialog::backdrop {
   padding-inline: 13px;
   background: var(--chosen);
 }
+.daypick details {
+  position: relative;
+}
+/* (bug cr-11-sit5-accessibility-3-1) The way into the day's times when the Tab key passes them over. It
+   lies on the day's own line, so nothing moves; and it is no stop for whoever is in the times. */
+.dp__times {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  align-content: center;
+  min-height: 48px;
+  padding: 6px 14px;
+  border-radius: 11px;
+  background: var(--sheet);
+  color: var(--link);
+  font-weight: 600;
+}
+.dp__times:not(:focus) {
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.daypick details:has(.slots :focus) .dp__times {
+  display: none;
+}
 .dp--off {
   border-style: dashed;
   background: none;
@@ -684,5 +712,40 @@ dialog.dialog::backdrop {
   .slot input:not(:checked):hover + span {
     border-color: var(--action);
     background: var(--leaf-wash);
+  }
+}
+/* (bug cr-11-sit5-mobile-1) The select of calendars is never wider than its form: WebKit gives it the
+   width of its longest name, which at 200% text pushed the page sideways. */
+.calendars {
+  min-width: 0;
+}
+.calendars :is(.combo__box, .combo__box > div, .input) {
+  min-width: 0;
+  max-width: 100%;
+}
+/* (bug cr-11-sit5-functional-01) The email opens from a link: its label stays above it in the window. */
+#d-email {
+  scroll-margin-block-start: 3.5rem;
+}
+/* (bug cr-11-sit5-accessibility-3-1) So does the day's name, over a time its link leads to. */
+.daypick .slot input {
+  scroll-margin-block-start: 5rem;
+}
+/* (bug cr-11-sit5-mobile-2) On a phone the date in the heading fills one line or two by its length and
+   by the font, and so does the line under it once it names a doctor: the list moved when the web font
+   came. The heading keeps the room of the most lines in every font. Persian is shorter: from 22.5rem
+   the line under it is always one line. */
+@media (max-width: 29.99rem) {
+  .vbar[data-page-path] h1 {
+    --under: 1.4;
+    min-height: calc(2lh + var(--under) * var(--t-small));
+  }
+  .vbar[data-page-path] h1:lang(en):has(small bdi) {
+    --under: 2.8;
+  }
+}
+@media (max-width: 22.49rem) {
+  .vbar[data-page-path] h1:has(small bdi) {
+    --under: 2.8;
   }
 }

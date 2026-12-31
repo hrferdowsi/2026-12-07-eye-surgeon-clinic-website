@@ -32,15 +32,18 @@ export const SEALED = `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND sealed_at
 /** The medical part goes: the erasure says `all` (written earlier in the batch). */
 const ALL = `EXISTS (SELECT 1 FROM patient_erasure WHERE patient_id = ?1 AND scope = 'all')`
 
-/** R103: what makes a record one the office must keep. The one place for the rule: the erasure
- *  itself and the counts its page shows (db/sealed.ts) both use it. */
+/** R103, R64, contract Q11 (g): what makes a record one the office must keep. The one place for
+ *  the rule: the erasure itself, the counts its page shows (db/sealed.ts) and the refusal of the
+ *  plain delete (records/merge.ts) all use it. */
 export const MEDICAL = `(EXISTS (SELECT 1 FROM booking WHERE patient_id IN ${SET}
       AND (arrived_at IS NOT NULL OR visit_state IN ('arrived', 'in_exam', 'seen')))
   OR EXISTS (SELECT 1 FROM note WHERE patient_id IN ${SET})
   OR EXISTS (SELECT 1 FROM patient_message WHERE patient_id IN ${SET})
   OR EXISTS (SELECT 1 FROM staff_message WHERE patient_id IN ${SET})
   OR EXISTS (SELECT 1 FROM payment pa JOIN booking b ON b.id = pa.booking_id
-    WHERE b.patient_id IN ${SET}))`
+    WHERE b.patient_id IN ${SET})
+  OR EXISTS (SELECT 1 FROM pathway_event WHERE patient_id IN ${SET})
+  OR EXISTS (SELECT 1 FROM follow_up WHERE patient_id IN ${SET}))`
 
 /** An unlinked booking (`b`) or request (`r`) that carries a phone or email of the record. */
 const sameContact = (t: 'b' | 'r'): string => `EXISTS (SELECT 1 FROM patient p WHERE p.id IN ${SET}
@@ -198,28 +201,40 @@ export function medicalStatements(
     `DELETE FROM patient_message WHERE patient_id IN ${SET} AND ${where}`,
     `DELETE FROM note WHERE patient_id IN ${SET} AND ${where}`,
     `DELETE FROM pathway_event WHERE patient_id IN ${SET} AND ${where}`,
+    // (Q11 g) Check-ups and the next step, with the doctor's words, are part of the pathway.
+    `DELETE FROM follow_up WHERE patient_id IN ${SET} AND ${where}`,
     `UPDATE payment SET receipt = '', note = '' WHERE booking_id IN ${visits} AND ${where}`,
     `UPDATE fee_adjustment SET reason = '' WHERE booking_id IN ${visits} AND ${where}`,
     `UPDATE booking SET note = '', age = NULL WHERE patient_id IN ${SET} AND ${where}`,
   ].map((sql) => db.prepare(sql).bind(patient))
 }
 
-/** The logins that lose everything: patient logins linked to this record and to no other. */
-const ONLY_THIS = `(SELECT l.id FROM login l JOIN login_patient lp ON lp.login_id = l.id
-  WHERE l.role = 'patient' AND lp.patient_id IN ${SET}
-    AND NOT EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
-      AND o.patient_id NOT IN ${SET}))`
-
 /** A login's email and own names, emptied. */
 const NO_EMAIL_OR_NAMES = `email = NULL, name_fa = '', name_en = '', first_fa = '', last_fa = '',
   first_en = '', last_en = '', name_check = 0`
 
+/** (Q11 f, 1.27.14, bug cr-11-sit7-pen-01) The patient logins that sign in with a number issued to
+ *  the record or to one merged into it: made for it, so theirs even with the link taken off. */
+const NUMBERED = `SELECT n.id FROM login n WHERE +n.role = 'patient' AND n.sign_in IN
+  (SELECT number FROM issued_number WHERE patient_id IN ${SET})`
+
+/** Every login a deletion touches: those linked to the record and those made for it. */
+export const LOGINS_OF_ERASED = `(SELECT login_id FROM login_patient WHERE patient_id IN ${SET}
+  UNION ${NUMBERED})`
+
+/** The logins that lose everything: patient logins of this record that open no other. */
+const ONLY_THIS = `(SELECT l.id FROM login l WHERE +l.role = 'patient' AND l.id IN ${LOGINS_OF_ERASED}
+    AND NOT EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
+      AND o.patient_id NOT IN ${SET}))`
+
 /** R103, BA-104, contract Q11 (f) (bug cr-11-sit4-functional-07): the logins whose own record is
- *  this one. One that is kept, for it opens another record too, held the deleted person's email
- *  and names all the same: they go, and its sign-in number, password and other links stay. A login
- *  linked in any other way loses the link only. The one place for the rule. */
-const OWN_OF_ERASED = `(SELECT lp.login_id FROM login_patient lp JOIN login l ON l.id = lp.login_id
-  WHERE l.role = 'patient' AND lp.relationship = 'self' AND lp.patient_id IN ${SET})`
+ *  this one, by a `self` link or by their sign-in number. One that is kept, for it opens another
+ *  record too, held the deleted person's email and names all the same: they go, and its sign-in
+ *  number, password and other links stay. A login linked in any other way loses the link only. The
+ *  one place for the rule. */
+export const OWN_OF_ERASED = `(SELECT lp.login_id FROM login_patient lp JOIN login l ON l.id = lp.login_id
+  WHERE l.role = 'patient' AND lp.relationship = 'self' AND lp.patient_id IN ${SET}
+  UNION ${NUMBERED})`
 
 /** Everything that goes whatever the record holds, but the patient rows themselves. */
 export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatement[] {
@@ -234,7 +249,15 @@ export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatemen
   return [
     one(`DELETE FROM request WHERE booking_id IN ${visits} AND ${LIVE}`),
     one(`UPDATE satisfaction SET comment = '' WHERE booking_id IN ${visits} AND ${LIVE}`),
-    one(`DELETE FROM follow_up WHERE patient_id IN ${SET} AND ${LIVE}`),
+    // A check-up booked on a visit this cancels is no longer booked, as with a staff cancel. Before
+    // the bookings change.
+    db
+      .prepare(
+        `UPDATE follow_up SET booking_id = NULL WHERE patient_id IN ${SET} AND ${LIVE}
+           AND booking_id IN (SELECT id FROM booking WHERE patient_id IN ${SET}
+             AND status = 'booked' AND visit_state IS NULL AND starts_at > ?2)`,
+      )
+      .bind(patient, at),
     one(`UPDATE record_action SET reason = '' WHERE patient_id IN ${SET} AND ${LIVE}`),
     db
       .prepare(
@@ -251,7 +274,7 @@ export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatemen
       .bind(patient, author, at),
     one(`UPDATE admin_request SET reason = '', proposed = '', reply = ''
       WHERE (patient_id IN ${SET} OR other_patient_id IN ${SET}) AND ${LIVE}`),
-    // A login linked to this record only: its sessions end (and any acting as it), and it keeps
+    // A login of this record only: its sessions end (and any acting as it), and it keeps
     // nothing that names anyone. The row stays, because messages point to it.
     one(`DELETE FROM session WHERE account_id IN ${ONLY_THIS} AND ${LIVE}`),
     actEndLinesStatement(db, at, `acting_as IN ${ONLY_THIS} AND ${LIVE}`, patient),

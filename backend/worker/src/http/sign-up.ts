@@ -23,7 +23,7 @@ import { limitWindows, takeAttempt } from '../limits.js'
 import { createPatient, similarTo } from '../records/index.js'
 import { newLoginWithOtp, newOneTime } from '../records/links.js'
 import { portalPage, portalRenderer, sessionFor } from './portal-kit.js'
-import { phoneOpens, rememberCountry } from './preferences.js'
+import { phoneOpens, rememberCountry, renewPrefs } from './preferences.js'
 import { freshToken, LANGS, oneTimePage } from './portal-staff.js'
 import { seeOther } from './respond.js'
 import type { Ctx, RouteTable } from './routes.js'
@@ -75,7 +75,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx }) => {
       const found = await sessionFor(ctx)
       if (found.kind === 'ok') return seeOther(homeOf(found.session.role, lang))
-      return page(ctx, lang, 200, { values: {} })
+      // MK-96, Q19: opening the form renews a remembered preference.
+      return renewPrefs(ctx, page(ctx, lang, 200, { values: {} }))
     },
     'public',
   )

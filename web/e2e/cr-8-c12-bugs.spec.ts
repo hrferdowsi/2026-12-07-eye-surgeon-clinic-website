@@ -5,6 +5,7 @@
 // -regression-2), a refused "go to date" (cr-8-sit5-accessibility-4), the move control's
 // height (-accessibility-5) and the printed day list (-accessibility-6).
 import { expect, test, type Page } from '@playwright/test'
+import { staffEn, staffFa } from '../dist/i18n/staff.js'
 import { baseUrl } from './support/env.js'
 
 const LANGS = ['fa', 'en'] as const
@@ -95,9 +96,7 @@ test('bug cr-8-sit5-regression-2: a refused check-in (409) shows why, not "Not s
       .click()
     const alert = page.locator('main [role=alert]')
     await expect(alert).toBeFocused()
-    await expect(alert).toContainText(
-      lang === 'fa' ? 'این نوبت به پرونده‌ای وصل نیست' : 'not linked to a record',
-    )
+    await expect(alert).toContainText((lang === 'fa' ? staffFa : staffEn).visit.problems.not_linked)
     await expect(page.locator('[data-js-notice]')).toHaveCount(0)
     await page.unrouteAll()
   }
@@ -109,6 +108,10 @@ test('bug cr-8-sit5-accessibility-4: a refused "go to date" puts focus on its su
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'portal-staff-visits-go-invalid'))
     await expect(page.locator('main .errsum')).toBeFocused()
+    // (cr-11-T58) A day to come is no mistake here, as it is in a birth date.
+    await expect(page.locator('main .errsum')).toContainText(
+      (lang === 'fa' ? staffFa : staffEn).visit.noSuchDate,
+    )
     await page.locator('main .errsum a').click()
     await expect(page.locator('#g-month')).toBeFocused()
   }

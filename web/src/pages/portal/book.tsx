@@ -32,7 +32,7 @@ import type { AreaSummary } from '../../components/context.js'
 import { Icon } from '../../components/icons.js'
 import { Code, Csrf, OfficeTel, type PortalCtx } from '../../components/portal-chrome.js'
 import { hoursLine } from '../../format.js'
-import { slotLabel, timeLabel } from '../../format-time.js'
+import { dayLabel, dayStart, slotLabel, timeLabel } from '../../format-time.js'
 import { coreDict, dict } from '../../i18n/index.js'
 import {
   cardRel,
@@ -102,6 +102,8 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
       kind={warns ? 'warning' : 'error'}
       role={warns ? 'status' : 'alert'}
       focus="problem"
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- as the summary (cr-11-sit7-accessibility-2)
+      autoFocus
       className="callus"
     >
       <p>
@@ -366,6 +368,99 @@ const peopleOf = (vm: PortalBookVM): PersonCardVM[] =>
     .map((id) => vm.people.find((c) => String(c.id) === id))
     .filter((c): c is PersonCardVM => c !== undefined)
 
+/** The id of a person's time: the first is the field's own. */
+const selectId = (i: number): string => (i === 0 ? 'bk-slot' : `bk-slot-${String(i)}`)
+
+/** (DS-196) The selects a refusal is about: those left empty and those that hold a time chosen
+ *  twice; all of them when the server refused a time for another reason. */
+function atFault(vm: PortalBookVM, count: number): number[] {
+  if (!vm.form.errors.some((e) => e.field === 'slot')) return []
+  const chosen = many(vm.form.values.slot)
+  const all = Array.from({ length: count }, (_, i) => i)
+  const wrong = all.filter((i) => {
+    const time = chosen[i] ?? ''
+    return time === '' || chosen.filter((c) => c === time).length > 1
+  })
+  return wrong.length > 0 ? wrong : all
+}
+
+/** (DS-196, BA-150; bugs cr-11-sit4-functional-2-03, -accessibility-2-7) Two or more people: one
+ *  select for each, in the order ticked, with every free time and, at its place, each full or closed
+ *  day in the week list's words; under the last the message of a refusal and the last bookable date.
+ *  (BA-164) `autoComplete` off, on the form as WebKit reads it there: after Back no time is chosen. */
+function EachTime({
+  p,
+  vm,
+  people,
+  fault,
+}: {
+  p: Page
+  vm: PortalBookVM
+  people: readonly PersonCardVM[]
+  fault: readonly number[]
+}): ReactElement {
+  const { v, lang } = p
+  const b = p.t.booking
+  const t = dict(lang).forms.booking
+  const chosen = many(vm.form.values.slot)
+  const days = vm.weeks.flatMap((w) => w.days)
+  const last = days.at(-1)
+  return (
+    <form
+      data-account=""
+      className="form"
+      method="post"
+      action={portalPaths.portal.bookConfirm(lang)}
+      autoComplete="off"
+      noValidate
+    >
+      <Carried vm={vm} who={many(vm.form.values.who)} />
+      <h2>{b.separate}</h2>
+      {people.map((c, i) => (
+        <div className="field" key={c.id}>
+          <label className="label" htmlFor={selectId(i)}>
+            {b.timeFor(fullName(c))}
+          </label>
+          <select
+            className="input"
+            id={selectId(i)}
+            name="slot"
+            required
+            defaultValue={chosen[i] ?? ''}
+            aria-invalid={fault.includes(i) ? true : undefined}
+            aria-describedby={fault.includes(i) ? 'bk-slot-e' : undefined}
+          >
+            <option value="">{b.choose}</option>
+            {days.flatMap((d) => {
+              const free = d.state === 'closed' ? [] : d.slots.filter((s) => s.state === 'free')
+              return free.length === 0
+                ? [
+                    <option key={d.date} value={d.date} disabled>
+                      {`${dayLabel(dayStart(d), lang)}: ${d.state === 'closed' ? t.closed : t.noneFree}`}
+                    </option>,
+                  ]
+                : free.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {slotLabel(s.startsAt, lang)}
+                    </option>
+                  ))
+            })}
+          </select>
+        </div>
+      ))}
+      <FieldErr p={p} vm={vm} field="slot" />
+      {last === undefined ? null : (
+        <p className="hint">{t.far.endCall(dayLabel(dayStart(last), lang))}</p>
+      )}
+      <div className="btn-row">
+        <button className="btn btn--line btn--wide" type="submit" data-sending={v.t.sending}>
+          {b.bookEach}
+        </button>
+      </div>
+    </form>
+  )
+}
+
 function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
   const { t, v, lang } = p
   const b = t.booking
@@ -384,6 +479,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
   const slotErr = vm.form.errors.find((e) => e.field === 'slot')
   const slotText = alone && slotErr !== undefined ? b.slotOne : undefined
   const refused = vm.form.errors.length > 0 || vm.form.problem !== null
+  const fault = alone ? [] : atFault(vm, people.length)
   return (
     <>
       {/* (bugs cr-8-sit9-accessibility-4, -mobile-3) the step changed: focus on its heading,
@@ -398,6 +494,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
         errors={vm.form.errors}
         prefix="bk"
         words={slotText === undefined ? undefined : { slot: slotText }}
+        to={fault[0] === undefined ? undefined : { slot: selectId(fault[0]) }}
       />
       <Chosen p={p} vm={vm} change />
       {alone ? (
@@ -452,6 +549,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
                     chosen={chosen[0] ?? ''}
                     whom={whomOf(vm)}
                     callOnly
+                    inside
                   />
                 ))}
               </div>
@@ -488,37 +586,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
               </button>
             </form>
           )}
-          <form data-account="" className="form" method="post" action={confirm} noValidate>
-            <Carried vm={vm} who={who} />
-            <h2>{b.separate}</h2>
-            {people.map((c, i) => (
-              <div className="field" key={c.id}>
-                <label className="label" htmlFor={i === 0 ? 'bk-slot' : `bk-slot-${String(i)}`}>
-                  {b.timeFor(fullName(c))}
-                </label>
-                <select
-                  className="input"
-                  id={i === 0 ? 'bk-slot' : `bk-slot-${String(i)}`}
-                  name="slot"
-                  required
-                  defaultValue={chosen[i] ?? ''}
-                >
-                  <option value="">{b.choose}</option>
-                  {free.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {slotLabel(s.startsAt, lang)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
-            <FieldErr p={p} vm={vm} field="slot" />
-            <div className="btn-row">
-              <button className="btn btn--line btn--wide" type="submit" data-sending={v.t.sending}>
-                {b.bookEach}
-              </button>
-            </div>
-          </form>
+          <EachTime p={p} vm={vm} people={people} fault={fault} />
         </>
       )}
     </>
@@ -585,7 +653,9 @@ export function PortalBookDonePage({
       ))}
     >
       <div className="done-head">
-        <h1 tabIndex={-1} data-focus="heading">
+        {/* (bug cr-11-sit7-accessibility-2-2) focus on it, without the script too */}
+        {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
+        <h1 tabIndex={-1} data-focus="heading" autoFocus>
           {b.doneHeading(names, vm.visits.length > 1)}
         </h1>
       </div>

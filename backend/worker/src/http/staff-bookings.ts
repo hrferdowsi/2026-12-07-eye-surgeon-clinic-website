@@ -257,13 +257,16 @@ function register(routes: RouteTable, lang: CoreLang): void {
     const booking = id === null ? null : await bookingById(ctx.db, id)
     if (id === null || booking === null) return notFound(ctx, lang)
     // (cr-8-sit3-pen-01, P14) Audited only when this request confirmed it.
-    await confirmBooking(ctx.db, id, ctx.now, [
+    const confirmed = await confirmBooking(ctx.db, id, ctx.now, [
       audit(ctx, 'booking_confirm', {
         patient: { booking: id },
         fields: ['confirmed_at'],
         afterChange: true,
       }),
     ])
+    // (Q11 c, d; bug cr-11-sit7-pen-02) No row changed: confirmed already (303, the address is
+    // idempotent), or the record was deleted since the visit was read (404).
+    if (!confirmed && (await bookingById(ctx.db, id)) === null) return notFound(ctx, lang)
     return seeOther(dayOf(booking.starts_at))
   })
   onlyMethods(routes, confirmPath, true)
@@ -789,9 +792,8 @@ function registerMove(routes: RouteTable, lang: CoreLang): void {
       return again(422, booking, { errors: [{ field: 'slot', code: 'invalid' }] })
     }
     // (1.27.12, bug cr-11-sit5-functional-2-02) Moved by somebody else since the page was made:
-    // nothing is written. A page from before `was` is taken until cr-11-T63.
-    const was = one(body, 'was')
-    if (was !== '' && was !== whereOf(booking)) return again(409, booking, { problem: 'moved' })
+    // nothing is written. (cr-11-T63) A form that does not say what its page showed is refused too.
+    if (one(body, 'was') !== whereOf(booking)) return again(409, booking, { problem: 'moved' })
     if (found.kind === 'taken') return again(409, booking, { problem: 'taken' })
 
     const startsAt = seconds(found.slot.startsAt)

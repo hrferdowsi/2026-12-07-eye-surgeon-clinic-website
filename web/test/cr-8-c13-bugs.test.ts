@@ -114,7 +114,7 @@ describe('bugs cr-8-sit7-accessibility-2, -regression-1, -mobile-1 (WCAG 3.3.1):
         expect(scripts(html).some((s) => /session[^/]*\.js$/.test(s ?? ''))).toBe(true)
       }
     const js = readFileSync(join(import.meta.dirname, '../src/scripts/session.js'), 'utf8')
-    expect(js).toContain('[data-focus="summary"]')
+    expect(js).toContain('[data-focus]')
     expect(js).toContain('.focus()')
   })
 })
@@ -124,7 +124,7 @@ describe('bug cr-8-sit7-accessibility-3 (WCAG 3.3.1): the record’s account for
     for (const lang of LANGS) {
       const m = main(page(lang, 'record-links-tick-one'))
       expect(m).toMatch(
-        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary">[\s\S]*?href="#issue-42-checked"/,
+        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary" autofocus="">[\s\S]*?href="#issue-42-checked"/,
       )
       expect([...m.matchAll(/class="errsum"/g)].length).toBe(1)
     }

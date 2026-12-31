@@ -54,7 +54,8 @@ const WORDS = {
     checkEmail: 'Check the email on the record',
     seen: 'This visit is already “seen”. Its record can no longer be changed.',
     already: 'This booking is already linked to a record.',
-    notLinked: 'This booking is not linked to a record.',
+    // (bug cr-11-sit5-functional-03) true also of a visit linked to another record meanwhile
+    notLinked: 'this visit’s link to a record is no longer as the page showed it',
     search: 'Search',
     next: 'Next visit',
     past: 'Past visits',
@@ -80,7 +81,7 @@ const WORDS = {
     checkEmail: 'بررسی ایمیل پرونده',
     seen: 'این نوبت دیگر «ویزیت شد» است؛ پروندهٔ وصل به آن عوض نمی‌شود.',
     already: 'این نوبت پیش‌تر به پرونده‌ای وصل شده است.',
-    notLinked: 'این نوبت به پرونده‌ای وصل نیست.',
+    notLinked: 'اتصال این نوبت به پرونده دیگر آن‌طور نیست که صفحه نشان می‌داد',
     search: 'جست‌وجو',
     next: 'نوبت بعدی',
     past: 'نوبت‌های گذشته',
@@ -242,7 +243,7 @@ async function history(browser: Browser, who: Person) {
   await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, '/en')
   await expect(page).toHaveURL(/\/en\/staff\//)
   await page.goto('/en/staff/admin/audit/')
-  await page.getByLabel('Record number', { exact: true }).fill(who.number)
+  await page.getByLabel('Patient number', { exact: true }).fill(who.number)
   await page.getByRole('button', { name: 'Show', exact: true }).click()
   await expect(page.getByRole('table')).toBeVisible()
   const text = await page.getByRole('table').innerText()

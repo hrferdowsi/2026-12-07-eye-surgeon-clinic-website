@@ -180,18 +180,25 @@ function registerSignIn(routes: RouteTable, lang: CoreLang): void {
       const { login } = result
       const earlier = await sessionFor(ctx)
       const fresh = await newSession(ctx.db, ctx.now, login.id)
-      await ctx.db.batch([
+      const writes = [
         ...(earlier.kind === 'ok'
           ? endSessionsStatements(ctx.db, ctx.now, 'id = ?1', earlier.session.id)
           : []),
         deleteAttemptStatement(ctx.db, result.place),
         signedInStatement(ctx.db, login.id, ctx.now),
         fresh.statement,
+      ]
+      const results = await ctx.db.batch([
+        ...writes,
+        // Straight after the session: a login removed meanwhile gets neither (Q11 (d)).
         audit({ db: ctx.db, now: ctx.now, session: null }, 'sign_in', {
           actor: login.id,
           login: login.id,
+          afterChange: true,
         }),
       ])
+      // (cr-11-arch-3) The same answer as the next attempt of a removed login gets.
+      if (results[writes.length - 1]?.meta.changes !== 1) return refused(401, 'wrong')
       const to = landingOf({ mustChange: login.must_change === 1, role: login.role }, lang)
       // Never for staff, and never while acting.
       const acting = earlier.kind === 'ok' && earlier.session.actingAs !== null
@@ -248,7 +255,6 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       if (login === null) throw new Error('password: the session names no login')
       // The shared form reads the fields; the rule on `new`, and `again` beside it, are Q7's.
       const form = passwordForm(body, {
-        role: 'patient',
         mustChange: session.mustChange,
         avoid: [],
       })
@@ -321,8 +327,14 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       // Saved in one batch: the new hash (always the PBKDF2 form, so a cr-7 hash is rewritten),
       // every other session ended, the notice, the audit line.
       const hash = await hashPassword(next, ctx.staffKey)
-      await ctx.db.batch([
+      const [saved] = await ctx.db.batch([
         setPasswordStatement(ctx.db, login.id, hash),
+        // Straight after the write: a login removed meanwhile gets no history line (Q11 (d)).
+        audit(ctx, 'password_change', {
+          login: login.id,
+          fields: askAgreement ? ['password', 'agree'] : ['password'],
+          afterChange: true,
+        }),
         ...(askAgreement ? [firstSignInAgreementStatement(ctx.db, login.id, ctx.now)] : []),
         // R53: every other session of the login ends.
         ...endSessionsStatements(
@@ -334,12 +346,11 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
         ),
         ...(place === null ? [] : [deleteAttemptStatement(ctx.db, place)]),
         noticeStatement(ctx.db, session.id, 'password_changed'),
-        audit(ctx, 'password_change', {
-          login: login.id,
-          fields: askAgreement ? ['password', 'agree'] : ['password'],
-        }),
       ])
-      return seeOther(homeOf(login.role, lang))
+      // The notice needs the session, which the removal ended.
+      if (saved?.meta.changes !== 1) return errorPage(ctx.renderer, lang, 404)
+      // The home shows the notice; the address puts focus on it.
+      return seeOther(`${homeOf(login.role, lang)}#done`)
     },
     'own.password',
   )

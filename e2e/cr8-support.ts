@@ -304,10 +304,14 @@ export function freeSlot(page: string): string {
 
 /** R26a: the portal server's daily ceiling of web bookings (24) is one limit for every spec, and
  *  its day never ends, because the clock is fixed. So a test that books online gives the place back
- *  at once: the bookings stay, dated two days before. Office bookings never count. */
+ *  at once: the bookings stay, dated before the server's today. Office bookings never count.
+ *  Each is moved there in one step, by whole pairs of days. The seed dates its web bookings from
+ *  the machine's clock, which is past the server's: moved two days at a time they came to rest on
+ *  "today" after some calls and took 22 of the 24 places. */
 export function handBackWebPlaces(): void {
+  const today = `unixepoch('2026-12-11 20:30:00')`
   sql(
-    `UPDATE booking SET created_at = created_at - 172800 WHERE source = 'web' AND created_at >= unixepoch('2026-12-11 20:30:00')`,
+    `UPDATE booking SET created_at = created_at - 172800 * (1 + (created_at - ${today}) / 172800) WHERE source = 'web' AND created_at >= ${today}`,
   )
 }
 
@@ -364,16 +368,21 @@ export const visitor = () => ({
 export const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
 
+/** Months no spec closes or books by date on this server. */
+const OFFICE_MONTHS = ['2027-05-10', '2027-06-10', '2027-07-10', '2027-08-10', '2027-09-05']
+
 /** A booking the office enters (R34) at a free time of Dr Ferdousi's. Unlike guestBooking() it
  *  does not count towards the site's daily ceiling of web bookings (R26a), so any number of tests
- *  may make one, and the server writes it, not the test. */
+ *  may make one, and the server writes it, not the test. The time is months ahead (R33a: the office
+ *  books up to 12): the public page's 45 days hold about 240 places, one diary for every spec of
+ *  this server, and a run of the whole suite without shards filled it (38 tests found no free
+ *  time). Those places are left to the specs that book online. */
 export async function officeBooking(name = `Sample ${word()}`, tel = mobile()): Promise<Booking> {
   const desk = await assistant()
   const csrf = await desk.csrf()
   for (let attempt = 0; attempt < 12; attempt += 1) {
-    // At the web's daily ceiling the public page offers no time, and the time is read from there.
-    handBackWebPlaces()
-    const slot = freeSlot(await (await desk.get('/booking/')).text())
+    const month = must(OFFICE_MONTHS[int(OFFICE_MONTHS.length)], 'a month')
+    const slot = freeSlot(await (await desk.get(`/staff/bookings/new/month/${month}/1/`)).text())
     const answer = await desk.send('/staff/bookings/', {
       csrf,
       slot,

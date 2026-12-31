@@ -209,8 +209,11 @@ async function post(ctx: Ctx, body: FormBody, lang: Lang, kind: CalendarKind): P
   let cal: Cal = mainCal(ctx.config)
   if (kind === 'routine') {
     const routine = await routineTimes(ctx.db, ctx.config, ctx.now)
-    if (routine === null) return again(409, { values, problem: 'routine_by_phone' })
-    cal = routine.cal
+    // (R25b) A sent form is known again also when the optometrist has no time left: book()
+    // answers a repeat before it reads the calendar.
+    const sent = form.data.token !== null && (await bookingByToken(ctx.db, form.data.token))
+    if (routine === null && !sent) return again(409, { values, problem: 'routine_by_phone' })
+    cal = routine?.cal ?? cal
   }
   const result = await book(ctx.db, ctx.config, ctx.now, form.data, lang, { cal, cr8: form.cr8 })
   switch (result.kind) {

@@ -42,6 +42,7 @@ import {
   paymentWriteStatement,
 } from '../src/office/payments.js'
 import { decideStatements, raiseStatements } from '../src/office/requests.js'
+import { postErase } from './helpers/erase.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, NOW, portalAs } from './helpers/portal.js'
 import { useLocalD1, type TestWorker } from './helpers/worker.js'
@@ -164,11 +165,12 @@ async function seed() {
     reason: 'Sample request reason',
   })
   const request = (await row<{ id: number }>(admin.db, 'SELECT id FROM admin_request'))?.id ?? 0
-  await ok(admin, `/staff/admin/patients/${String(patient)}/erase/`, {
+  const erased = await postErase(admin, `/staff/admin/patients/${String(patient)}/erase/`, {
     asked_by: 'desk',
     checked: 'yes',
     patient_no: NUMBER,
   })
+  expect(erased.statusCode).toBe(303)
   expect(
     await row(admin.db, 'SELECT scope FROM patient_erasure WHERE patient_id IS NOT NULL'),
   ).toEqual({ scope: 'sealed' })

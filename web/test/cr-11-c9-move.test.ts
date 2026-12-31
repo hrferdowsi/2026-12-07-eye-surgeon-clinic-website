@@ -76,9 +76,9 @@ describe.each(LANGS)('cr-11-T133 (%s)', (lang) => {
     expect(html).toContain(w.before)
     // Nothing is chosen for the reader.
     expect(html).not.toMatch(/<input[^>]*name="slot"[^>]*checked/)
-    // Enter in the form is "save", not "show": the first submit is the plain one.
+    // (c15-tech-lead-move-enter) The form has no text field: Enter presses "show", which moves nothing.
     const first = /<button[^>]*type="submit"[^>]*>/.exec(html)?.[0] ?? ''
-    expect(first).not.toMatch(/name=/)
+    expect(first).toContain('name="show"')
   })
   it('after "show" the other calendar stays chosen', () => {
     expect(main('move-doctor')).toMatch(/<option value="3" selected="">/)

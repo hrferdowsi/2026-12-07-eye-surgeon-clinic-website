@@ -11,6 +11,7 @@ import type {
   StaffAdminRequestsVM,
 } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
+import { postErase } from './helpers/erase.js'
 import { row, rows } from './helpers/forms.js'
 import { insertPatient, link, NOW, portalAs } from './helpers/portal.js'
 import { staffWorker } from './helpers/staff.js'
@@ -127,7 +128,7 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
       [{ ...FULL, patient_no: '3800002' }, 'patient_no', 'invalid'],
       [{ ...FULL, request: '999' }, 'request', 'invalid'],
     ] as const) {
-      const answer = await admin.post(erasePath(patient), {
+      const answer = await postErase(admin, erasePath(patient), {
         ...body,
         also: `booking:${String(relative)}`,
       })
@@ -137,7 +138,7 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
       ])
     }
     // A row the page did not list.
-    const other = await admin.post(erasePath(patient), { ...FULL, also: 'booking:999999' })
+    const other = await postErase(admin, erasePath(patient), { ...FULL, also: 'booking:999999' })
     expect(other.statusCode).toBe(404)
     expect(await marked(admin, patient)).toEqual({ deleted_at: null, sealed_at: null })
     expect(await linesOf(admin, 'patient_erase')).toBe(0)
@@ -145,7 +146,7 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
 
   it('BA-104: deletes and seals in one go, says so once, and a second submit is 409; the history tells how it was asked', async () => {
     const { admin, patient, relative } = await seed()
-    const done = await admin.post(erasePath(patient), {
+    const done = await postErase(admin, erasePath(patient), {
       ...FULL,
       patient_no: '۳۸۰۰۰۰۱',
       also: `booking:${String(relative)}`,
@@ -156,7 +157,7 @@ describe('cr-11-T45: the page of a deletion (R103, BA-104)', () => {
     await admin.get('/staff/admin/')
     expect(model(admin.calls, 'admin.home')).toMatchObject({ chrome: { notice: 'erased' } })
 
-    const again = await admin.post(erasePath(patient), FULL)
+    const again = await postErase(admin, erasePath(patient), FULL)
     expect(again.statusCode).toBe(409)
     expect(model(admin.calls, 'admin.erase') as AdminEraseVM).toMatchObject({
       patient: { number: NUMBER, first: '', last: '' },
@@ -176,7 +177,7 @@ describe('cr-11-T45: sealed records (R103, BA-104)', () => {
   it('BA-104: the list and the record open for the admin, each opening audited, with visits and notes and no contact detail', async () => {
     const { admin, patient, past, upcoming } = await seed()
     expect((await admin.get(sealedPath(patient))).statusCode).toBe(404)
-    expect((await admin.post(erasePath(patient), FULL)).statusCode).toBe(303)
+    expect((await postErase(admin, erasePath(patient), FULL)).statusCode).toBe(303)
 
     expect((await admin.get('/staff/admin/sealed/')).statusCode).toBe(200)
     expect(model(admin.calls, 'admin.sealed') as AdminSealedVM).toMatchObject({
@@ -206,7 +207,7 @@ describe('cr-11-T45: sealed records (R103, BA-104)', () => {
 
   it('R103: the medical part is refused while the switch is off, and goes when it is on', async () => {
     const { admin, patient } = await seed()
-    expect((await admin.post(erasePath(patient), FULL)).statusCode).toBe(303)
+    expect((await postErase(admin, erasePath(patient), FULL)).statusCode).toBe(303)
     const body = { sure: 'yes', patient_no: NUMBER }
     expect((await admin.post(sealedPath(patient), body)).statusCode).toBe(403)
     expect(await rows(admin.db, 'SELECT id FROM note')).toHaveLength(1)
@@ -270,7 +271,7 @@ describe('cr-11-T45: the requests that ask for a deletion (R103, R81)', () => {
     await admin.get(erasePath(patient))
     const request = (model(admin.calls, 'admin.erase') as AdminEraseVM).request
     expect(request).toMatchObject({ kind: 'delete', erase: true })
-    const done = await admin.post(erasePath(patient), {
+    const done = await postErase(admin, erasePath(patient), {
       ...FULL,
       asked_by: 'portal',
       request: String(request?.id),
@@ -425,7 +426,7 @@ describe('cr-11-T45: what answers a request to erase (R103; contract 1.27.8)', (
       })
     }
     expect(await statuses(admin)).toEqual(['open', 'open', 'open', 'open'])
-    const done = await admin.post(erasePath(patient), { ...FULL, request: String(second) })
+    const done = await postErase(admin, erasePath(patient), { ...FULL, request: String(second) })
     expect(done.statusCode).toBe(303)
     expect(await statuses(admin)).toEqual(['done', 'done', 'declined', 'open'])
     expect(
@@ -440,7 +441,7 @@ describe('cr-11-T45: what answers a request to erase (R103; contract 1.27.8)', (
     const { admin, patient, first } = await twoRequests()
     await admin.post(decidePath(first), { decision: 'declined', reply: 'Sample reason' })
     const before = await everything(admin)
-    const answer = await admin.post(erasePath(patient), { ...FULL, request: String(first) })
+    const answer = await postErase(admin, erasePath(patient), { ...FULL, request: String(first) })
     expect(answer.statusCode).toBe(422)
     expect((model(admin.calls, 'admin.erase') as AdminEraseVM).form.errors).toEqual([
       { field: 'request', code: 'invalid' },
@@ -455,6 +456,11 @@ describe('cr-11-T45: one rule for a medical record (R103)', () => {
   const message = `INSERT INTO patient_message (patient_id, author, text, created_at)
      VALUES (?1, ?2, 'Sample message', ?3)`
 
+  const stage = `INSERT INTO pathway_event (patient_id, stage, author, at)
+     VALUES (?1, 'consultation', ?2, ?3)`
+  const checkUp = `INSERT INTO follow_up (patient_id, kind, due_on, created_by, created_at)
+     VALUES (?1, 'requested', '2027-03-15', ?2, ?3)`
+
   it('the page and the erasure agree for a record with nothing medical and with each medical part', async () => {
     const admin = await portalAs(d1(), 'admin')
     const parts: [string, string, ((id: number) => Promise<unknown>) | null][] = [
@@ -463,6 +469,8 @@ describe('cr-11-T45: one rule for a medical record (R103)', () => {
       ['an attended visit', 'sealed', (id) => visit(admin, id, NOW - 2 * DAY, 'seen')],
       ['a note', 'sealed', (id) => insert(admin, note, id, admin.loginId, NOW)],
       ['a message', 'sealed', (id) => insert(admin, message, id, admin.loginId, NOW)],
+      ['a stage of the pathway', 'sealed', (id) => insert(admin, stage, id, admin.loginId, NOW)],
+      ['a check-up', 'sealed', (id) => insert(admin, checkUp, id, admin.loginId, NOW)],
     ]
     for (const [index, [what, scope, add]] of parts.entries()) {
       const number = String(3_810_000 + index)
@@ -475,7 +483,7 @@ describe('cr-11-T45: one rule for a medical record (R103)', () => {
       await add?.(id)
       await admin.get(erasePath(id))
       expect((model(admin.calls, 'admin.erase') as AdminEraseVM).scope, what).toBe(scope)
-      const done = await admin.post(erasePath(id), { ...FULL, patient_no: number })
+      const done = await postErase(admin, erasePath(id), { ...FULL, patient_no: number })
       expect(done.statusCode, what).toBe(303)
       expect(
         await row(admin.db, `SELECT scope FROM patient_erasure WHERE patient_id = ${String(id)}`),

@@ -9,7 +9,17 @@ import { BackLink, roleName } from '../../components/portal-chrome.js'
 import { messagesDict } from '../../i18n/messages.js'
 import { notesDict } from '../../i18n/notes.js'
 import { portalDict } from '../../i18n/portal.js'
-import { Csrf, FieldErr, Notice, StaffFrame, fid, invalid, message, val } from './parts.js'
+import {
+  Csrf,
+  FieldErr,
+  Notice,
+  StaffFrame,
+  fid,
+  focusField,
+  invalid,
+  message,
+  val,
+} from './parts.js'
 import { Box, formOf } from './record-notes.js'
 import { useStaff } from './view.js'
 
@@ -29,7 +39,7 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
   )
   const back = portalPaths.staff.messages(lang)
   // (MK-43, bug cr-11-sit2-functional-3-02) The line of the message's kind: the one chosen, everyone,
-  // or both while nobody is. combo.js keeps it true when another is chosen.
+  // or both while nobody is. sees.js keeps it true when another is chosen.
   const words = messagesDict(lang)
   const to = val(f, 'to')
   const colleague = vm.staff.find((x) => String(x.id) === to)
@@ -73,7 +83,7 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
             name="to"
             required
             defaultValue={to}
-            data-focus={first === 'to' ? 'field' : undefined}
+            {...focusField(first === 'to')}
             {...invalid(f, 'to')}
           >
             <option value="" data-sees={w.messages.sees}>

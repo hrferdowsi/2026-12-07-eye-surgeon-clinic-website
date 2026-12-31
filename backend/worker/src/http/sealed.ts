@@ -19,11 +19,12 @@ import { loginsByIds } from '../db/index.js'
 import {
   SEALED_PER_PAGE,
   sealedById,
+  sealedFollowUps,
   sealedPageOf,
   sealedStaffMessages,
   type SealedRow,
 } from '../db/sealed.js'
-import { pathwayEvents } from '../diary/pathway.js'
+import { intervalOf, pathwayEvents } from '../diary/pathway.js'
 import { eraseMedical } from '../records/erase.js'
 import { authorOf } from './admin.js'
 import { numberError } from './erase.js'
@@ -103,15 +104,17 @@ async function sealedRecordPage(
 ): Promise<Response> {
   await audit(ctx, 'sealed_open', { patient: r.id }).run()
   const record = { id: r.id }
-  const [chrome, visits, general, own, messages, staffMessages, events] = await Promise.all([
-    portalChrome(ctx, sessionOf(ctx), lang),
-    visitsBody(ctx, lang, record),
-    notesBody(ctx, lang, record, 'general'),
-    notesBody(ctx, lang, record, 'private'),
-    portalConversation(ctx, lang, r.id),
-    staffMessagesOf(ctx, lang, r),
-    pathwayEvents(ctx.db, r.id),
-  ])
+  const [chrome, visits, general, own, messages, staffMessages, events, followUps] =
+    await Promise.all([
+      portalChrome(ctx, sessionOf(ctx), lang),
+      visitsBody(ctx, lang, record),
+      notesBody(ctx, lang, record, 'general'),
+      notesBody(ctx, lang, record, 'private'),
+      portalConversation(ctx, lang, r.id),
+      staffMessagesOf(ctx, lang, r),
+      pathwayEvents(ctx.db, r.id),
+      sealedFollowUps(ctx.db, r.id),
+    ])
   const ids = [
     ...new Set(
       events.flatMap((e) => (e.acting_admin === null ? [e.author] : [e.author, e.acting_admin])),
@@ -147,6 +150,13 @@ async function sealedRecordPage(
         surgeryDate: e.surgery_date,
         place: e.place_key,
         procedure: e.procedure,
+      })),
+      followUps: followUps.map((f) => ({
+        dueOn: f.due_on,
+        kind: f.kind,
+        interval: intervalOf(f.operated_on, f.due_on),
+        note: f.note,
+        cleared: f.cleared === 1,
       })),
       mayDelete: ctx.config.portal.medical_records_may_be_deleted,
       form: { token: '', ...form, problem: null },

@@ -252,7 +252,8 @@ export function createRendererFrom({
     title: (t: StaffDict) => string,
     page: (ctx: StaffCtx) => ReactElement,
     // (cr-11-T48) `combo` where the page has a look-up, `fields` where it has names and phones.
-    more: readonly ('combo' | 'fields')[] = [],
+    // `sees` where a message to a colleague is written.
+    more: readonly ('combo' | 'fields' | 'sees')[] = [],
     css = data.css.portal,
   ): string => {
     const portal = isPortalChrome(chrome) ? chrome : null
@@ -438,7 +439,7 @@ export function createRendererFrom({
           vm.chrome,
           () => notesDict(vm.chrome.lang).inbox.new,
           () => createElement(StaffNewMessagePage, { vm }),
-          ['combo'],
+          ['combo', 'sees'],
         ),
       switches: (vm) =>
         staffDoc(
@@ -483,7 +484,12 @@ export function createRendererFrom({
           vm.chrome,
           (d) => d.rec.title,
           (ctx) => createElement(StaffRecordPage, { vm, ctx }),
-          vm.body.section === 'details' && vm.body.canEdit ? ['fields'] : [],
+          vm.body.section === 'details' && vm.body.canEdit
+            ? ['fields']
+            : // the "who sees this" line of a message to a colleague (MK-43)
+              vm.body.section === 'messages'
+              ? ['sees']
+              : [],
           data.css.record,
         ),
       // (cr-8-T35) every earlier version of a note or message
@@ -564,6 +570,8 @@ export function createRendererFrom({
           vm.chrome,
           () => eraseDict(vm.chrome.lang).sealed.heading,
           (ctx) => createElement(AdminSealedRecordPage, { ctx, vm }),
+          [],
+          data.css.erase,
         ),
       // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
       home: (vm) =>

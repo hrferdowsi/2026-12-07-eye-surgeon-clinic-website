@@ -476,7 +476,7 @@ describe('cr-8-T7: the account pages', () => {
       expect(slip, id).not.toMatch(/@|Patient page|assistant|doctor2|منشی|پزشک/i)
       const staff = id.startsWith('otp-staff')
       expect(/200001[12]/.test(slip) && /۲۰۰۰۰۱[۱۲]/.test(slip), id).toBe(!staff)
-      if (staff) expect(page('en', id)).toContain('doctor2@example.com')
+      if (staff) expect(page('en', id).replaceAll('<wbr/>', '')).toContain('doctor2@example.com')
     }
   })
 

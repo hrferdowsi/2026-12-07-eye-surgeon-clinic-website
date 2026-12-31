@@ -41,7 +41,7 @@ import { Card, Cards, HomeHead } from '../../components/cards.js'
 import { Icon } from '../../components/icons.js'
 import type { FormCtx } from '../../components/form-parts.js'
 import { EnglishName } from '../../components/name-pair.js'
-import { PhoneField } from '../../components/phone-field.js'
+import { PhoneField, foreignLandline } from '../../components/phone-field.js'
 import { serviceOn } from '../../components/service.js'
 import { formatPhone, telHref } from '../../format.js'
 import {
@@ -221,21 +221,31 @@ export function Summary({
   errors,
   prefix,
   words,
+  to,
+  focus = true,
 }: {
   p: Page
   errors: readonly FieldError[]
   prefix: string
   /** A field's sentence where the page asks it differently (one person: "Choose a time."). */
   words?: Partial<Record<string, string>> | undefined
+  /** The id a field's line leads to, where it is not the prefix and the field's name. */
+  to?: Partial<Record<string, string>> | undefined
+  /** False where the page gives the focus to a field instead. */
+  focus?: boolean
 }): ReactElement | null {
   if (errors.length === 0) return null
   return (
-    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary">
+    // (bug cr-11-sit7-accessibility-2) without the script too
+    // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the summary
+    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary" autoFocus={focus}>
       <h2>{p.t.summary(p.v.n(errors.length))}</h2>
       <ul>
         {errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${prefix}-${e.field}`}>{words?.[e.field] ?? errorWords(p, e)}</a>
+            <a href={`#${to?.[e.field] ?? `${prefix}-${e.field}`}`}>
+              {words?.[e.field] ?? errorWords(p, e)}
+            </a>
           </li>
         ))}
       </ul>
@@ -280,7 +290,14 @@ export function Problem({
   errors: readonly FieldError[]
 }): ReactElement {
   return (
-    <Notice lang={lang} kind="error" role="alert" focus={errors.length > 0 ? undefined : 'problem'}>
+    <Notice
+      lang={lang}
+      kind="error"
+      role="alert"
+      focus={errors.length > 0 ? undefined : 'problem'}
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- as the summary (cr-11-sit7-accessibility-2)
+      autoFocus={errors.length === 0}
+    >
       <p>{text}</p>
     </Notice>
   )
@@ -340,17 +357,22 @@ export function MustChange({ p }: { p: Page }): ReactElement {
   )
 }
 
-/** (cr-11-T56, DS-192) "Book a visit" while it is off: no link, the sentence and the number. */
+/** (cr-11-T56, DS-192) "Book a visit" while it is off: no link, the sentence and the number. (Bug
+ *  cr-11-sit5-mobile-2-4) A column of the cards can be shorter than the number, so the card has the
+ *  width of the "nothing booked" one, and the number is one box that goes whole to the next line. */
 function StillBook({ p }: { p: Page }): ReactElement {
   return (
-    <li>
+    <li className="card--wide">
       <div className="card card--still">
         <span className="card__ic">
           <Icon name="plus" />
         </span>
         <b>{homeDict(p.lang).patient.book.name}</b>
         <span className="line">
-          {dict(p.lang).bookingOff.text}: <OfficeTel ctx={p.ctx} />
+          {dict(p.lang).bookingOff.text}:{' '}
+          <span className="pphone">
+            <OfficeTel ctx={p.ctx} />
+          </span>
         </span>
       </div>
     </li>
@@ -545,7 +567,10 @@ export function PortalHomePage({
                     )}
                     {step.dueOn === null ? null : !booking ? (
                       <p>
-                        {t.callCheckup} <OfficeTel ctx={ctx} />
+                        {t.callCheckup}{' '}
+                        <span className="pphone">
+                          <OfficeTel ctx={ctx} />
+                        </span>
                       </p>
                     ) : (
                       // (bug cr-8-audience-2-p3-1, MK-47) step 1 is sent for the open record with the
@@ -787,7 +812,9 @@ export function PortalCancelPage({
   const { t, v, lang } = p
   return (
     <Frame p={p} vm={vm} section="visits" back="visits">
-      <h1 tabIndex={-1} data-focus="heading">
+      {/* (bug cr-11-sit7-accessibility-2-2) focus on the question, without the script too */}
+      {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
+      <h1 tabIndex={-1} data-focus="heading" autoFocus>
         {t.cancelHeading(v.when(vm.visit.startsAt), vm.open === null ? '' : fullName(vm.open))}
       </h1>
       {vm.problem === 'too_late' || !vm.visit.cancellable ? (
@@ -1367,7 +1394,16 @@ export function PortalChangePage({
       >
         <Csrf value={vm.chrome.csrf} />
         <OfRecord vm={vm} />
-        <Summary p={p} errors={vm.form.errors} prefix="c" />
+        <Summary
+          p={p}
+          errors={vm.form.errors}
+          prefix="c"
+          words={
+            vm.form.errors.some((e) => foreignLandline(f.values, e))
+              ? { landline: dict(lang).forms.phone.errors.tel?.invalid }
+              : undefined
+          }
+        />
         <p className="sees">
           <Icon name="user" />
           {t.sees}
@@ -1511,7 +1547,7 @@ export function PortalAddPersonPage({
       >
         <Csrf value={vm.chrome.csrf} />
         <input type="hidden" name="form_token" value={vm.form.token} />
-        <Summary p={p} errors={vm.form.errors} prefix="a" />
+        <Summary p={p} errors={vm.form.errors} prefix="a" focus={!onlyRel} />
         <p className="hint">{t.addHint}</p>
         <div className="pairs">
           <Field p={p} f={f} name="first" label={r.first} max={NAME_MAX} />
@@ -1539,6 +1575,8 @@ export function PortalAddPersonPage({
                   defaultChecked={chosen === rel}
                   aria-invalid={relErr === undefined ? undefined : true}
                   data-focus={i === 0 && onlyRel ? 'field' : undefined}
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- P13, without the script too
+                  autoFocus={i === 0 && onlyRel}
                 />
                 {t.rels[card]}
               </label>

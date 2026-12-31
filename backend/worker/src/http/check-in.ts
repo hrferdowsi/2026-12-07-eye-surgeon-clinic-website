@@ -47,6 +47,8 @@ import {
   withdrawCopiedConsentStatement,
   type BookingRow,
   type VisitStateValue,
+  mustHold,
+  wasNotHeld,
 } from '../db/index.js'
 import {
   calendarOf,
@@ -88,7 +90,8 @@ const dayOfBooking = (b: BookingRow): string => tehranDate(instantAt(b.starts_at
 
 /** (1.14.0, R70) Linking checks in only on the booking's own Tehran date. */
 const arrivesOnLink = (ctx: Ctx, b: BookingRow): boolean =>
-  dayOfBooking(b) === tehranDate(instantAt(ctx.now))
+  // (Q23) A missed visit is linked and stays missed: a link never checks it in.
+  b.visit_state !== 'no_show' && dayOfBooking(b) === tehranDate(instantAt(ctx.now))
 
 /** `back`: a day path of this language the 303 may return to; anything else is ignored (no open
  *  redirect). */
@@ -321,7 +324,6 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (from !== null && from === p.id && refusal(b) === null) {
         return seeOther(portalPaths.staff.day(lang, dayOfBooking(b)))
       }
-      const arrives = from === null && one(body, 'only') !== 'link' && arrivesOnLink(ctx, b)
       const email = linkEmail(body, b)
       const own = await ownLoginIds(ctx.db, [p.id])
       // (cr-11-T69, R105) Before the link, each under the link's own condition: an empty record
@@ -330,7 +332,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
         ...(email === null ? [] : addEmailStatements(ctx, p.id, email, b.id, from)),
         ...own.flatMap((login) => selfLinkEmailStatements(ctx, login, p.id, b.id, from)),
       ]
-      const link =
+      const link = (arrives: boolean) =>
         from !== null
           ? [
               relinkStatement(ctx.db, b.id, from, p.id),
@@ -347,14 +349,30 @@ function register(routes: RouteTable, lang: CoreLang): void {
                 : linkOnlyStatement(ctx.db, b.id, p.id),
               audit(ctx, 'visit_link', { patient: p.id, afterChange: true }),
             ]
-      const results = await ctx.db.batch([
-        ...emails,
-        ...link,
-        // (cr-8-T29-regression-4, R92) The record keeps the booking's referral when it has none.
-        referralFromBookingStatement(ctx.db, b.id, p.id),
-        consentFromBookingStatement(ctx.db, b.id, p.id),
-      ])
-      if (results[emails.length]?.meta.changes !== 1) return refused()
+      /** True when the booking was linked. */
+      const write = async (arrives: boolean): Promise<boolean> => {
+        // (bug cr-11-sit8-pen-02) A check-in stands or falls whole with the visit not marked
+        // "did not attend", the email written before the link included.
+        const unmarked = `NOT EXISTS (SELECT 1 FROM booking WHERE id = ?1 AND visit_state = 'no_show')`
+        const guard = arrives ? [mustHold(ctx.db, unmarked, b.id)] : []
+        const results = await ctx.db.batch([
+          ...guard,
+          ...emails,
+          ...link(arrives),
+          // (cr-8-T29-regression-4, R92) The record keeps the booking's referral when it has none.
+          referralFromBookingStatement(ctx.db, b.id, p.id),
+          consentFromBookingStatement(ctx.db, b.id, p.id),
+        ])
+        return results[guard.length + emails.length]?.meta.changes === 1
+      }
+      let arrives = from === null && one(body, 'only') !== 'link' && arrivesOnLink(ctx, b)
+      const linked = await write(arrives).catch(async (err: unknown) => {
+        if (!wasNotHeld(err)) throw err
+        // (Q23) Marked a moment before: the visit is linked and stays missed.
+        arrives = false
+        return write(false)
+      })
+      if (!linked) return refused()
       if (from === null) {
         await noticeFor(ctx, arrives ? 'checked_in' : 'linked').run()
       } else {
@@ -427,14 +445,21 @@ function register(routes: RouteTable, lang: CoreLang): void {
 
   // R70, BA-63: a new record from the booking, with the similar step and the login choice.
   const desk = pattern(portalPaths.staff.newPatientAtDesk)
-  /** Only a booked, unlinked booking that has not arrived is linked to a new record; else the
+  /** Only a booked, unlinked booking that has not arrived (a missed one too, Q23) is linked to a new record; else the
    *  409 with the link page, from the booking as it is now. */
   const unlinkable = (ctx: Ctx, b: BookingRow): Promise<Response> | null => {
-    if (b.status === 'booked' && b.patient_id === null && b.visit_state === null) return null
+    if (
+      b.status === 'booked' &&
+      b.patient_id === null &&
+      (b.visit_state ?? 'no_show') === 'no_show'
+    )
+      return null
     const problem = b.status !== 'booked' ? 'not_booked' : 'already_linked'
     return linkPage(ctx, lang, b, 409, { problem })
   }
   const deskBooking = async (ctx: Ctx, b: BookingRow) => ({
+    // (bug cr-11-sit8-pen-02) Read after a check-in that was not written.
+    missed: async () => (await bookingById(ctx.db, b.id))?.visit_state === 'no_show',
     refused: async () => unlinkable(ctx, (await bookingById(ctx.db, b.id)) ?? b),
     booking: await rowOf(ctx, lang, b),
     arrives: arrivesOnLink(ctx, b),

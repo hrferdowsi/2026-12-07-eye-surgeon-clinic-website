@@ -19,7 +19,7 @@ import {
   type SignInVM,
   type SignUpVM,
 } from '@clinic/shared/core'
-import type { ReactElement, ReactNode } from 'react'
+import { Fragment, type ReactElement, type ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { ErrorWords, type FormCtx } from '../../components/form-parts.js'
 import { PhoneField, officePhone } from '../../components/phone-field.js'
@@ -199,8 +199,9 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
             </Notice>
           ) : vm.problem === null ? null : (
             // (bug cr-8-sit2-accessibility-2) The refusal is the page's error summary: focus
-            // goes to it, as on sign-up.
-            <Notice line lang={lang} kind="error" role="alert" focus="summary">
+            // goes to it, as on sign-up, without the script too (cr-11-sit7-accessibility-2).
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+            <Notice line lang={lang} kind="error" role="alert" focus="summary" autoFocus>
               {vm.problem === 'locked' ? a.locked : expired ? a.expired : a.wrong}
               {expired ? (
                 <>
@@ -478,7 +479,9 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
           data-account=""
         >
           {summary.length === 0 ? null : (
-            <div className="errsum" role="alert" tabIndex={-1} data-focus="">
+            // (bug cr-11-sit7-accessibility-2) without the script too
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the summary
+            <div className="errsum" role="alert" tabIndex={-1} data-focus="" autoFocus>
               <h2>{a.summary(num(summary.length, lang))}</h2>
               <ul>
                 {summary.map((x) => (
@@ -583,6 +586,17 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
 export const isStaffLogin = (vm: Pick<OneTimePasswordVM, 'kind' | 'signIn'>): boolean =>
   vm.kind === 'staff' || (vm.kind === 'reset' && !/^\d{7}$/.test(vm.signIn))
 
+/** (bug cr-11-sit7-functional-2-01) An email that may go on to a next line after "@" and before a dot,
+ *  and nowhere else while its parts fit. The text itself is unchanged. */
+function breakable(email: string): ReactNode {
+  return email.split(/(?<=@)|(?=\.)/).map((part, i) => (
+    <Fragment key={i}>
+      {i === 0 ? null : <wbr />}
+      {part}
+    </Fragment>
+  ))
+}
+
 function OtpSheet({
   ctx,
   vm,
@@ -605,7 +619,9 @@ function OtpSheet({
           <dt>{staffLogin ? a.signInName : a.number}</dt>
           <dd data-otp-number="">
             {staffLogin ? (
-              <bdi dir="ltr">{vm.signIn}</bdi>
+              <bdi className="otp__mail" dir="ltr">
+                {breakable(vm.signIn)}
+              </bdi>
             ) : (
               <PatientNo value={vm.signIn} lang={ctx.lang} />
             )}

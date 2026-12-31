@@ -20,6 +20,7 @@ import { BackLink, Code } from '../../components/portal-chrome.js'
 import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { adminDict, type AdminDict } from '../../i18n/admin.js'
+import { eraseDict } from '../../i18n/admin-erase.js'
 import { homeDict } from '../../i18n/home.js'
 import { portalDict } from '../../i18n/portal.js'
 import {
@@ -34,6 +35,7 @@ import {
   val,
   type StaffForm,
 } from '../staff/parts.js'
+import { cardRel } from '../portal/patient.js'
 import { useStaff, type StaffView } from '../staff/view.js'
 
 /** Each part of a name (Q1). */
@@ -427,7 +429,8 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                     <StatusTag status={r.status} />
                   </td>
                   <td>
-                    {/* (1.27.9) each record by name, a link; its number alone where the server names none */}
+                    {/* (1.27.9, DS-80; bug cr-11-sit4-mobile-2-2) each record by name, a link, who it is
+                        to the account holder, its number; the number alone where the server names none */}
                     {r.linked.length === 0
                       ? u.none
                       : r.linkedRecords === undefined
@@ -443,9 +446,9 @@ export function AdminUsersPage({ vm }: { vm: AdminUsersVM }): ReactElement {
                                 <bdi>
                                   {x.first} {x.last}
                                 </bdi>
-                                {s.t.sep}
-                                <Code>{s.digits(x.number)}</Code>
-                              </a>
+                              </a>{' '}
+                              ({eraseDict(s.lang).rels[cardRel(x.relationship)]}){s.t.sep}
+                              <Code>{s.digits(x.number)}</Code>
                             </p>
                           ))}
                   </td>

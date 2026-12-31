@@ -34,7 +34,7 @@
   const notice = (region, name) => {
     const el = note(name, region)
     if (!el) return
-    const at = region.tagName === 'FORM' ? region : $('form', region) || region
+    const at = region.matches('form') ? region : $('form', region) || region
     at.insertBefore(el, $(':scope > :not(input[type=hidden])', at))
     focus(el)
   }
@@ -54,7 +54,7 @@
   // A part of a fetched page, ready to stand in this one: without its scripts and styles.
   const part = (sel, doc) => {
     const el = $(sel, doc)
-    if (!el) return null
+    if (!el) return
     drop('script, style', el)
     return document.importNode(el, true)
   }
@@ -122,9 +122,16 @@
     }
     // (cr-11-T120, BA-150) The list of weeks stands in the heading row of the week on screen.
     const far = $('.weeks', form)
+    // (bug cr-9-accessibility-3; WCAG 2.1.1, DS-162) A group of radios has one Tab stop, the chosen
+    // one, and in WebKit no other: chosen in a hidden week, it kept the keyboard from the times of
+    // the week on screen. There it stands as a checkbox, outside the group and sent all the same.
+    let aside
     const showWeek = (week, anchor) =>
       keep(anchor, () => {
         weeks.forEach((w) => (w.hidden = w !== week))
+        if (aside) aside.type = 'radio'
+        aside = chosen()
+        if (aside && !week.contains(aside)) aside.type = 'checkbox'
         const head = week && $('.week-head', week)
         if (!far || !head) return
         if (far.parentNode !== head) head.append(far)
@@ -160,7 +167,9 @@
       $$('input, textarea', details).some(
         (i) => i.value !== i.defaultValue || i.checked !== i.defaultChecked,
       ) || $('.optgroup[open]:not([data-kept])', details)
-    const refused = $('.errsum, [data-focus]', form)
+    // (bug cr-11-sit6-functional-3-02; BA-164, DS-107) So does one after Back, which site.js marks:
+    // it was the browser that typed.
+    const refused = $('.errsum, [data-focus], [data-back]', form)
     if (refused || !(c || typed || form.contains(document.activeElement))) {
       showWeek(c?.closest('[data-week]') || weeks[0])
       showStep(c && refused ? 2 : 1)
@@ -186,6 +195,7 @@
         focus($('#details-h', form))
       } else if (a.hasAttribute('data-change') || a.hash === '#time') {
         e.preventDefault()
+        if (chosen()) showWeek(chosen().closest('[data-week]'))
         showStep(1)
         focus(chosen() || $('h2', time))
       }
@@ -196,10 +206,13 @@
       focus($('summary', far))
     })
     form.addEventListener('change', (e) => {
-      if (e.target.name === 'slot') say()
+      if (e.target.name === 'slot') {
+        if (aside) aside.checked = aside === e.target
+        say()
+      }
     })
-    const next = $('[data-choose]')
-    if (next && !next.dataset.bound) {
+    const next = $('[data-choose]:not([data-bound])')
+    if (next) {
       next.dataset.bound = '1'
       next.addEventListener('click', (e) => {
         const f = $('form[data-form-region=booking]')
@@ -282,7 +295,7 @@
       $$(`input[name=reason][value="${area}"]`, region).forEach((r) => {
         if (!$('input[name=reason]:checked', r.form)) r.checked = true
       })
-    const forms = region.tagName === 'FORM' ? [region] : $$('form', region)
+    const forms = region.matches('form') ? [region] : $$('form', region)
     forms.forEach((f) => {
       if (f.dataset.bound) return
       f.dataset.bound = '1'
@@ -363,7 +376,7 @@
       $$('summary, button[type=submit], a[href]', li).filter((el) => el.checkVisibility?.() ?? true)
     const swap = (doc, url, row, sender) => {
       const fresh = part('[data-staff-main]', doc)
-      if (!fresh) return false
+      if (!fresh) return
       const at = $$(ROW, main).indexOf(row)
       const id = row?.dataset.row
       const which = row?.matches('li.entry') ? reach(row).indexOf(sender) : -1
@@ -454,16 +467,14 @@
         // reach it); one without opens on the safe answer (bug cr-8-sit1-accessibility-1).
         const first = $('input:not([type=hidden])', dialog)
         const choice = first?.type === 'radio' && $('input[type=radio]:checked', dialog)
-        const target = choice || first || $('[data-dialog-close]', dialog)
-        target?.focus()
+        ;(choice || first || $('[data-dialog-close]', dialog))?.focus()
       } catch {
         location.assign(a.href)
       }
     }
 
     document.addEventListener('click', (e) => {
-      const close = e.target.closest('dialog [data-dialog-close]')
-      if (close) {
+      if (e.target.closest('dialog [data-dialog-close]')) {
         e.preventDefault()
         return void dialog.close()
       }
@@ -482,7 +493,10 @@
     })
     // Back from the next page (back-forward cache): the question is closed, not still sending.
     addEventListener('pageshow', (e) => {
-      if (e.persisted) dialog.close()
+      if (!e.persisted) return
+      dialog.close()
+      // (bug cr-11-sit6-functional-3-02; BA-164) And no time is chosen.
+      $$('[name=slot]').forEach((el) => (el.checked = false))
     })
     $$('form', main).forEach(toggles)
     // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:

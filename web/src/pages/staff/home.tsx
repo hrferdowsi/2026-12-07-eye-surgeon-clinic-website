@@ -1,8 +1,8 @@
 // (cr-11-T38, R98, BA-106, DS-113; mockups portal.*.html#assistant, #doctor, #admin) The staff homes:
 // the cards the server sends for the role, in its order (what waits first), each with the words of
 // content/messages.md. A key whose page is not built yet is not drawn: `sealed`. The reminder of the
-// online services (cr-11-T128) stands between the heading and the cards, and so will the visits that
-// must change (T131).
+// online services (cr-11-T128) stands between the heading and the cards; the visits that must change
+// (T131) are the first card.
 import {
   portalPaths,
   type AdminHomeVM,
@@ -14,7 +14,6 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Card, Cards, HomeHead } from '../../components/cards.js'
-import { Notice } from '../../components/notice.js'
 import { homeDict } from '../../i18n/home.js'
 import { daysDict } from '../../i18n/days.js'
 import { switchesDict } from '../../i18n/switches.js'
@@ -176,16 +175,20 @@ export function StaffHomePage({ vm }: { vm: StaffHomeVM | AdminHomeVM }): ReactE
         title={homeDict(s.lang).title}
         {...(vm.today === undefined ? {} : { line: s.dayWithYear(vm.today) })}
       />
-      {/* (cr-11-T131, BA-146) The admin and the assistants: null for a doctor. */}
-      {vm.mustChange == null || vm.mustChange.count === 0 ? null : (
-        <Notice line kind="warning" lang={s.lang}>
-          <a href={portalPaths.staff.daysOf(s.lang, vm.mustChange.first, 'office')}>
-            {daysDict(s.lang).mustChange(s.n(vm.mustChange.count), vm.mustChange.count === 1)}
-          </a>
-        </Notice>
-      )}
       {vm.services === undefined ? null : <SwitchesReminder services={vm.services} />}
       <Cards>
+        {/* (BA-146, DS-113; bug cr-11-sit4-mobile-2-1) The admin and the assistants: null for a
+            doctor. The name says the number, so there is no disc. */}
+        {vm.mustChange == null || vm.mustChange.count === 0 ? null : (
+          <Card
+            lang={s.lang}
+            waits
+            href={portalPaths.staff.daysOf(s.lang, vm.mustChange.first, 'office')}
+            icon="warn"
+            name={daysDict(s.lang).mustChange(s.n(vm.mustChange.count), vm.mustChange.count === 1)}
+            line={`${s.dayOf(vm.mustChange.first)} · ${homeDict(s.lang).phonePatient}`}
+          />
+        )}
         {(vm.cards ?? []).map((c) => (
           <StaffCard key={c.key} c={c} next={next} inOffice={vm.inOffice} services={vm.services} />
         ))}

@@ -4,7 +4,14 @@
 // the one way to it, and only http/erase.ts, admin only, calls the sealed ones. The statements
 // that delete are in db/erase.ts.
 import type { D1Database } from '../bindings.js'
-import { MEDICAL, SET, threadsAbout, unlinkedStamp } from './erase.js'
+import {
+  LOGINS_OF_ERASED,
+  MEDICAL,
+  OWN_OF_ERASED,
+  SET,
+  threadsAbout,
+  unlinkedStamp,
+} from './erase.js'
 import { all, first } from './run.js'
 
 export const SEALED_PER_PAGE = 50
@@ -67,6 +74,8 @@ export interface EraseCounts {
   messages: number
   payments: number
   pathway: number
+  /** (Q11 g) Check-ups and next steps, the cleared ones too. */
+  followUps: number
   /** Requests that go: the other open ones to the admin and those made from the visits. */
   requests: number
   /** 1 when the record holds what the office must keep (R103), as db/erase.ts decides it. */
@@ -88,6 +97,7 @@ const countsSql = (now: string): Record<keyof EraseCounts, string> => ({
   payments: `(SELECT count(*) FROM payment pa JOIN booking b ON b.id = pa.booking_id
     WHERE b.patient_id IN ${SET})`,
   pathway: `(SELECT count(*) FROM pathway_event WHERE patient_id IN ${SET})`,
+  followUps: `(SELECT count(*) FROM follow_up WHERE patient_id IN ${SET})`,
   requests: `((SELECT count(*) FROM admin_request WHERE status = 'open'
       AND NOT (kind = 'delete' AND erase = 1)
       AND (patient_id IN ${SET} OR other_patient_id IN ${SET}))
@@ -118,10 +128,10 @@ export function eraseStampSql(columns: readonly string[]): string {
     ...Object.values(countsSql('?3')),
     `(SELECT json_array(${filled.join(', ')}) FROM patient WHERE id = ?1)`,
     list('id', `${BOOKINGS} AND ${upcomingAt('?3')}`),
+    list('id', `FROM login WHERE +role = 'patient' AND id IN ${LOGINS_OF_ERASED}`),
     list(
       "login_id || ':' || patient_id || ':' || relationship",
-      `FROM login_patient WHERE login_id IN
-        (SELECT login_id FROM login_patient WHERE patient_id IN ${SET})`,
+      `FROM login_patient WHERE login_id IN ${LOGINS_OF_ERASED}`,
     ),
     unlinkedStamp(),
   ].join(', ')})`
@@ -165,18 +175,18 @@ export function upcomingOfErased(
   )
 }
 
-/** The patient logins linked to the record; `other` 1 when they keep another record. */
+/** The patient logins linked to the record or made for it (LOGINS_OF_ERASED); `other` 1 when they
+ *  keep another record, `own` 1 when the record is the login's own (Q11 f). */
 export function loginsOfErased(
   db: D1Database,
   patient: number,
-): Promise<{ id: number; sign_in: string; other: 0 | 1 }[]> {
-  return all<{ id: number; sign_in: string; other: 0 | 1 }>(
+): Promise<{ id: number; sign_in: string; other: 0 | 1; own: 0 | 1 }[]> {
+  return all<{ id: number; sign_in: string; other: 0 | 1; own: 0 | 1 }>(
     db,
-    // `+l.role`: the few linked logins are read by id, not every patient login by role.
+    // `+l.role`: the few logins are read by id, not every patient login by role.
     `SELECT l.id, l.sign_in, EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
-       AND o.patient_id NOT IN ${SET}) AS other
-     FROM login l WHERE +l.role = 'patient' AND l.id IN
-       (SELECT login_id FROM login_patient WHERE patient_id IN ${SET})
+       AND o.patient_id NOT IN ${SET}) AS other, l.id IN ${OWN_OF_ERASED} AS own
+     FROM login l WHERE +l.role = 'patient' AND l.id IN ${LOGINS_OF_ERASED}
      ORDER BY l.id LIMIT 50`,
     patient,
   )
@@ -235,6 +245,29 @@ export function sealedStaffMessages(
        withdrawn_at
      FROM staff_message WHERE id IN ${threadsAbout('(?1)')}
      ORDER BY created_at, id LIMIT 200`,
+    patient,
+  )
+}
+
+export interface SealedFollowUpRow {
+  due_on: string
+  kind: 'post_op' | 'requested'
+  note: string
+  cleared: 0 | 1
+  /** The operation a post-op check-up counts from, as diary/pathway.ts reads it for the tab. */
+  operated_on: string | null
+}
+
+/** (Q11 g) A sealed record's check-ups and next steps, the cleared ones too, by date (at most
+ *  200). The one read of them: they are in no due list, count or patient's page. */
+export function sealedFollowUps(db: D1Database, patient: number): Promise<SealedFollowUpRow[]> {
+  return all<SealedFollowUpRow>(
+    db,
+    `SELECT f.due_on, f.kind, f.note, f.cleared_at IS NOT NULL AS cleared,
+       CASE WHEN f.kind = 'post_op' THEN (SELECT e.surgery_date FROM pathway_event e
+         WHERE e.patient_id = f.patient_id AND e.stage = 'operated' AND e.at <= f.created_at
+         ORDER BY e.at DESC, e.id DESC LIMIT 1) END AS operated_on
+     FROM follow_up f WHERE f.patient_id = ?1 ORDER BY f.due_on, f.id LIMIT 200`,
     patient,
   )
 }

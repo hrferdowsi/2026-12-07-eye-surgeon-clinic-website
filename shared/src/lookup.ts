@@ -54,7 +54,9 @@ export function readLookup(raw: string): LookupQuery | null {
       kind: 'digits',
       numberStart: !plus && /^[1-9]\d{3,6}$/.test(digits) ? digits : null,
       phoneEnd: plus ? null : digits,
-      phoneStarts: digits.length >= 7 ? phoneStartsOf(plus, digits) : [],
+      // A leading + is a phone and nothing else, so its start counts from the first four digits: with
+      // no way left to match, the query would have no condition (bug cr-11-sit8-pen-03).
+      phoneStarts: plus || digits.length >= 7 ? phoneStartsOf(plus, digits) : [],
       nid: !plus && digits.length === 10 ? digits : null,
     }
   }

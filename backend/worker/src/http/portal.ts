@@ -254,7 +254,7 @@ function registerSatisfaction(routes: RouteTable, lang: CoreLang): void {
           at: ctx.now,
           since,
         }),
-        audit(ctx, 'satisfaction_answer', { patient: seen.patient_id, afterChange: true }),
+        audit(ctx, 'satisfaction_answer', { patient: { booking: seen.id }, afterChange: true }),
       ])
       // Answered meanwhile (two sends at once): the guard stored nothing.
       if (stored?.meta.changes !== 1) return home(ctx, lang, 409)
@@ -335,7 +335,7 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, body }) => {
       const session = sessionOf(ctx)
       const login = actorOf(session)
-      const form = addPersonForm(body, lang)
+      const form = addPersonForm(body, lang, tehranDate(instantAt(ctx.now)))
       // (1.14.0, bug cr-8-sit5-pen-01) A per-client limit with the booking form's allowance,
       // before the field rules.
       const window = limitWindows(ctx.config)['add-person']

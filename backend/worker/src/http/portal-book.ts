@@ -106,8 +106,10 @@ async function bookPage(
   const open = switches.booking === 'on'
   // (cr-11, Q20) While off there are no times and no form.
   const cal = open ? (s.cal ?? null) : null
-  const [base, days, hasBooked] = await Promise.all([
+  const [base, callRequests, days, hasBooked] = await Promise.all([
     portalBase(ctx, session, lang),
+    // (1.27.12, R20d) Whether a call can be asked for: the portal has no such row of its own.
+    servicesOf(ctx, 'public', lang),
     cal === null || s.step === 'who'
       ? Promise.resolve([])
       : portalDays(ctx.db, ctx.config, ctx.now, cal),
@@ -123,7 +125,7 @@ async function bookPage(
   const vm: PortalBookVM = {
     ...base,
     whom: s.values.whom === 'optometrist' ? 'optometrist' : 'doctor',
-    switches,
+    switches: { ...switches, call: callRequests.switches.call },
     hasBooked,
     step: s.step,
     form: {
@@ -273,7 +275,11 @@ function register(routes: RouteTable, lang: CoreLang): void {
         return again(422, { errors: [{ field: 'slot', code: 'invalid' }] })
       }
       if (routineWithDoctor) return again(409, { problem: 'routine' })
-      if (cal === null) return again(409, { problem: 'routine_by_phone' })
+      if (cal === null) {
+        // (R25b) A sent form is known again also when nobody takes this reason any more.
+        const sent = d.token !== null && (await bookingByToken(ctx.db, d.token)) !== null
+        return again(409, { problem: sent ? 'token_reused' : 'routine_by_phone' })
+      }
       const result = await portalBook(ctx.db, ctx.config, ctx.now, {
         login: actorOf(session),
         people,
