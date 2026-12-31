@@ -304,10 +304,14 @@ export function freeSlot(page: string): string {
 
 /** R26a: the portal server's daily ceiling of web bookings (24) is one limit for every spec, and
  *  its day never ends, because the clock is fixed. So a test that books online gives the place back
- *  at once: the bookings stay, dated two days before. Office bookings never count. */
+ *  at once: the bookings stay, dated before the server's today. Office bookings never count.
+ *  Each is moved there in one step, by whole pairs of days. The seed dates its web bookings from
+ *  the machine's clock, which is past the server's: moved two days at a time they came to rest on
+ *  "today" after some calls and took 22 of the 24 places. */
 export function handBackWebPlaces(): void {
+  const today = `unixepoch('2026-12-11 20:30:00')`
   sql(
-    `UPDATE booking SET created_at = created_at - 172800 WHERE source = 'web' AND created_at >= unixepoch('2026-12-11 20:30:00')`,
+    `UPDATE booking SET created_at = created_at - 172800 * (1 + (created_at - ${today}) / 172800) WHERE source = 'web' AND created_at >= ${today}`,
   )
 }
 
