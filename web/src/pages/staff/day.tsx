@@ -256,11 +256,10 @@ const goForm = (s: StaffView, vm: DayVM): StaffForm => ({
   prefix: 'g',
   values: vm.form?.values ?? {},
   errors: vm.form?.errors ?? [],
-  // "This date does not exist. Check the day, month and year again."
   messages: {
-    year: s.t.record.errors.birth,
-    month: s.t.record.errors.birth,
-    day: s.t.record.errors.birth,
+    year: { invalid: s.t.visit.noSuchDate },
+    month: { invalid: s.t.visit.noSuchDate },
+    day: { invalid: s.t.visit.noSuchDate },
   },
 })
 
