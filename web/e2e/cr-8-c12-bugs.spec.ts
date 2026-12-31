@@ -108,6 +108,10 @@ test('bug cr-8-sit5-accessibility-4: a refused "go to date" puts focus on its su
   for (const lang of LANGS) {
     await page.goto(gallery(lang, 'portal-staff-visits-go-invalid'))
     await expect(page.locator('main .errsum')).toBeFocused()
+    // (cr-11-T58) A day to come is no mistake here, as it is in a birth date.
+    await expect(page.locator('main .errsum')).toContainText(
+      (lang === 'fa' ? staffFa : staffEn).visit.noSuchDate,
+    )
     await page.locator('main .errsum a').click()
     await expect(page.locator('#g-month')).toBeFocused()
   }

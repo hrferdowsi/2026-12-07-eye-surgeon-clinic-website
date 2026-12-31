@@ -652,8 +652,8 @@ test('BA-146, DS-169: a visit booked while the closing form is open, beside one 
 // ---------------------------------------------------------------- SIT round 3: the search limit
 
 const LIMITED = {
-  '': 'در زمان کوتاهی جست‌وجوهای زیادی انجام شده است؛ لطفاً یک دقیقهٔ دیگر دوباره جست‌وجو کنید.',
-  '/en': 'There have been many searches in a short time; please search again in a minute.',
+  '': 'در زمان کوتاهی جست‌وجوهای زیادی انجام شده است؛ لطفاً کمی بعد دوباره جست‌وجو کنید.',
+  '/en': 'There have been many searches in a short time; please search again a little later.',
 } as const
 
 for (const prefix of ['', '/en'] as const) {
