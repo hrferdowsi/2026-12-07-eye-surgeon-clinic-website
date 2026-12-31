@@ -731,10 +731,28 @@ dialog.dialog::backdrop {
 .daypick .slot input {
   scroll-margin-block-start: 5rem;
 }
-/* (bug cr-11-sit5-mobile-2) On a phone an English date fills one line or two by its length and by the
-   font, and the list moved when the web font came. The heading has the room of two in both. */
+/* (bug cr-11-sit5-mobile-2) On a phone the date in the heading fills one line or two by its length and
+   by the font, and so does the line under it once it names a doctor: the list moved when the web font
+   came. The heading keeps the room of the most lines in every font. Persian is shorter: from 22.5rem
+   the line under it, and from 26rem the date, is always one line. */
 @media (max-width: 29.99rem) {
+  .vbar[data-page-path] h1 {
+    --under: 1.4;
+  }
   .vbar[data-page-path] h1:lang(en) {
-    min-height: calc(2lh + 1.3 * var(--t-small));
+    min-height: calc(2lh + var(--under) * var(--t-small));
+  }
+  .vbar[data-page-path] h1:lang(en):has(small bdi) {
+    --under: 2.8;
+  }
+}
+@media (max-width: 25.99rem) {
+  .vbar[data-page-path] h1 {
+    min-height: calc(2lh + var(--under) * var(--t-small));
+  }
+}
+@media (max-width: 22.49rem) {
+  .vbar[data-page-path] h1:has(small bdi) {
+    --under: 2.8;
   }
 }

@@ -278,9 +278,13 @@ for (const turn of TURNS) {
         doctor_id: 1,
         status: 'booked',
       })
-      expect((await staffBooks(desk, slotOf(v.startsAt))).status(), 'the old time is free').toBe(
-        303,
-      )
+      // Read, not booked: another test may take the freed time before this one does.
+      expect(
+        sql(
+          `SELECT id FROM booking WHERE patient_id = ${String(p.id)} AND starts_at = ${String(v.startsAt)}`,
+        ),
+        'no booking of this patient holds the old time',
+      ).toHaveLength(0)
       expect((await staffBooks(desk, slot)).status(), 'the new time is taken').not.toBe(303)
       await patientReads(browser, v, p, Number(after.starts_at), v.startsAt)
       await desk.close()

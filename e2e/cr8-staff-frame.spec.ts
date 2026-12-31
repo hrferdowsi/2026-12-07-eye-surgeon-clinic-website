@@ -125,9 +125,13 @@ test('cr-8-T14a: the English day list shows Gregorian dates and Latin digits', a
   await page.goto(`/en/staff/day/${b.date}/`)
   const main = page.getByRole('main')
   await expect(visitRow(page, b.name)).toBeVisible()
-  await expect(main.getByRole('heading', { level: 1 })).toContainText(
-    /(December 2026|January 2027)/,
-  )
+  // The visit's own month and year, named as the Gregorian calendar names them.
+  const month = new Intl.DateTimeFormat('en-GB', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${b.date}T12:00:00Z`))
+  await expect(main.getByRole('heading', { level: 1 })).toContainText(month)
   expect(await main.innerText()).not.toMatch(/[۰-۹]/)
 })
 
