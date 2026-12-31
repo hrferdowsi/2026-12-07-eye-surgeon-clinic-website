@@ -42,6 +42,11 @@ test.beforeEach(async ({ page }) => {
 const erasePath = (pid: number, p = '/en') => `${p}/staff/admin/patients/${String(pid)}/erase/`
 const sealedPath = (pid: number) => `/en/staff/admin/sealed/${String(pid)}/`
 const recordPath = (pid: number) => `/en/staff/patients/${String(pid)}/details/`
+/** The hidden `shown` of a record's erase page as the admin is given it: a post carries it. */
+const shownOn = async (who: Actor, pid: number) => {
+  const answer = await who.get(erasePath(pid))
+  return must(/name="shown" value="([^"]+)"/.exec(await answer.text())?.[1], "the page's shown")
+}
 /** Three days before the server's fixed today: nobody else's visits are moved there by id. */
 const PAST_DAY = '2026-12-09'
 
@@ -448,7 +453,10 @@ test('BA-104: the deletion, the locked list and a locked record are refused to e
   const sealed = await newPatient(desk)
   await medicalPart(desk, sealed)
   const full = (number: string) => ({ asked_by: 'desk', checked: 'yes', patient_no: number })
-  expect((await boss.post(erasePath(sealed.id), full(sealed.number))).status()).toBe(303)
+  const first = { ...full(sealed.number), shown: await shownOn(boss, sealed.id) }
+  expect((await boss.post(erasePath(sealed.id), first)).status()).toBe(303)
+  // The live record's post is the whole form, so that only who sends it can be why it is refused.
+  const whole = { ...full(live.number), shown: await shownOn(boss, live.id) }
 
   const pages = [erasePath(live.id), '/en/staff/admin/sealed/', sealedPath(sealed.id)]
   // P8: a page of another area is refused or sent to the session's own home; never shown.
@@ -464,7 +472,7 @@ test('BA-104: the deletion, the locked list and a locked record are refused to e
   }
   const sends = async (who: Actor, label: string, csrf: string) => {
     for (const [path, body] of [
-      [erasePath(live.id), full(live.number)],
+      [erasePath(live.id), whole],
       [sealedPath(sealed.id), { sure: 'yes', patient_no: sealed.number }],
     ] as const) {
       const answer = await who.send(path, { csrf, ...body })
