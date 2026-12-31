@@ -187,6 +187,8 @@ describe('cr-11-T105: renewed, never set by itself (BA-137)', () => {
     '/en/request/optometrist/',
     '/check/',
     '/sign-in/',
+    '/sign-up/',
+    '/en/sign-up/',
   ]
 
   it('after 100 days a public page sends the same bytes for another 180', async () => {
