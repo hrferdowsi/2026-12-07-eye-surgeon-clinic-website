@@ -115,6 +115,7 @@ describe('bugs cr-11-sit4-functional-05 and -04: what the page says (R103, DS-11
       {
         signIn: person.signIn,
         deleted: false,
+        own: true,
         opens: [
           {
             id: child,

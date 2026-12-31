@@ -586,7 +586,8 @@ export async function chromeCounts(
        (SELECT count(*) FROM admin_request WHERE status = 'open' AND kind <> 'detail_change'
           AND ?3 = 'admin') AS adminRequests,
        (SELECT count(*) FROM follow_up INDEXED BY follow_up_badge WHERE booking_id IS NULL
-          AND cleared_at IS NULL AND due_on <= ?2) AS followUpsDue,
+          AND cleared_at IS NULL AND due_on <= ?2
+          AND ${recordOpen('follow_up.patient_id')}) AS followUpsDue,
        (SELECT count(*) FROM request WHERE status = 'new') AS callRequests`,
     loginId,
     today,

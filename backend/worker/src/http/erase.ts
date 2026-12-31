@@ -101,6 +101,7 @@ async function shownOf(view: View): Promise<string> {
     view.goes.logins.map((l) => [
       l.signIn,
       l.deleted,
+      l.own,
       (l.opens ?? []).map((r) => [r.id, r.relationship]),
     ]),
     view.stays,
@@ -162,10 +163,11 @@ async function eraseView(ctx: Ctx, lang: CoreLang, p: PatientRow): Promise<View>
       requests: counts.requests,
       logins: logins.map((l) =>
         l.other === 0
-          ? { signIn: l.sign_in, deleted: true }
+          ? { signIn: l.sign_in, deleted: true, own: l.own === 1 }
           : {
               signIn: l.sign_in,
               deleted: false,
+              own: l.own === 1,
               opens: (opened.get(l.id) ?? []).filter((r) => r.id !== p.id),
             },
       ),
@@ -177,6 +179,7 @@ async function eraseView(ctx: Ctx, lang: CoreLang, p: PatientRow): Promise<View>
       messages: counts.messages,
       payments: counts.payments,
       pathway: counts.pathway,
+      followUps: counts.followUps,
     },
     also: also.map((r) => ({
       value: unlinkedValue(r),
@@ -235,7 +238,7 @@ async function alreadyOrNotFound(ctx: Ctx, lang: CoreLang, id: number | null): P
       patient: erasedRow(id, number),
       scope: 'all',
       goes: { fields: [], upcoming: [], requests: 0, logins: [] },
-      stays: { visits: 0, notes: 0, messages: 0, payments: 0, pathway: 0 },
+      stays: { visits: 0, notes: 0, messages: 0, payments: 0, pathway: 0, followUps: 0 },
       also: [],
       request: null,
     },
