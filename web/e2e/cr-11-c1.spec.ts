@@ -5,6 +5,7 @@ import { portalPaths } from '@clinic/shared'
 import { expect, test } from '@playwright/test'
 import { patientDict } from '../dist/i18n/patient.js'
 import { baseUrl, galleryPaths } from './support/env.js'
+import { gotoInWebFont } from './support/web-font.js'
 
 const LANGS = ['fa', 'en'] as const
 type L = (typeof LANGS)[number]
@@ -58,7 +59,7 @@ for (const lang of ['fa', 'en', 'ar', 'tg'] as const)
   test(`cr-11-T7, cr-11-16: the ten digits have one width in the page's own font, at every weight, in text and in a field (${lang})`, async ({
     page,
   }) => {
-    await page.goto(`${baseUrl('sample')}${BOOKING[lang]}`)
+    await gotoInWebFont(page, `${baseUrl('sample')}${BOOKING[lang]}`)
     const got = await page.evaluate(async (digits) => {
       await document.fonts.ready
       const field = document.createElement('input')
