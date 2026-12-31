@@ -94,11 +94,13 @@
 }
 .ptop .wrap {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
   min-height: 60px;
   padding-block: 6px;
+}
+.ptop .wrap:has(> .me) {
+  flex-wrap: wrap;
 }
 /* The name wraps between its words and none is broken (DS-197, bug cr-11-sit3-mobile-3): it asks for
    the room of its longest word, and where that does not fit beside the pill, the pill goes under it. */

@@ -122,3 +122,21 @@ for (const engine of ENGINES)
       await browser.close()
     })
   }
+
+for (const lang of LANGS)
+  test(`DS-193 e (${lang}): the first-password bar, which has no pill, stays one line at 200% text`, async ({
+    page,
+  }) => {
+    // 280 px too: at 320 px it depends on a fraction of a pixel of the font whether the three fit.
+    for (const width of [280, 320, 360]) {
+      await open(page, lang, 'portal-password-first', width, '200%')
+      const tops = await page.locator('.ptop .wrap > *').evaluateAll((all) =>
+        all.map((x) => {
+          const b = x.getBoundingClientRect()
+          return Math.round(b.top + b.height / 2)
+        }),
+      )
+      expect(tops).toHaveLength(3)
+      expect(Math.max(...tops) - Math.min(...tops), String(width)).toBeLessThanOrEqual(2)
+    }
+  })
