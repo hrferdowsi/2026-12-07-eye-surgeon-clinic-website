@@ -4,7 +4,7 @@
 // before a handler runs (P11 steps 1 to 6). A record that does not exist is 404 (P9). Every GET
 // of a record page writes an `open` audit line with the page read (P14); every change writes its
 // line in the same batch. Nothing typed is put in an address or a log line.
-import { windowAt } from '@clinic/backend/pure'
+import { instantAt, windowAt } from '@clinic/backend/pure'
 import {
   cleanText,
   lengthOf,
@@ -233,7 +233,7 @@ export async function newRecord(
   if (one(body, 'start') === 'on') return startedPage(ctx, lang, body, desk, given)
   const session = sessionOf(ctx)
   // (cr-11, Q8) No staff form takes the agreement; a `consent` an old page sends is ignored.
-  const form = newPatientForm(ctx.config, body, lang, false)
+  const form = newPatientForm(ctx.config, body, lang, false, tehranDate(instantAt(ctx.now)))
   if (!form.ok) {
     return newRecordPage(
       ctx,
@@ -429,7 +429,7 @@ function registerRecord(routes: RouteTable, lang: CoreLang): void {
     async ({ ctx, params, body }) => {
       const p = await recordOf(ctx, params.pid)
       if (!isLive(p)) return notFoundIn(ctx, lang)
-      const form = recordForm(ctx.config, body, lang)
+      const form = recordForm(ctx.config, body, lang, tehranDate(instantAt(ctx.now)))
       if (!form.ok) return recordPage(ctx, lang, p, detailsBody(ctx, p, form), 422)
       const after = fieldsOf(form.data)
       // (cr-11-T67, Q13 b) Only a real change of the email reaches the own login.
