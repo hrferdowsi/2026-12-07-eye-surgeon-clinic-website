@@ -300,7 +300,7 @@ describe('cr-11-T106: booking in the portal', () => {
     await off(login.db, 'booking.portal', 'fa')
     expect((await login.get('/portal/book/')).statusCode).toBe(200)
     expect(vm(login.calls, 'portal.book')).toMatchObject({
-      switches: { booking: 'off', call: null, abroad: null },
+      switches: { booking: 'off', call: 'on', abroad: null },
       hasBooked: false,
       weeks: [],
     })
