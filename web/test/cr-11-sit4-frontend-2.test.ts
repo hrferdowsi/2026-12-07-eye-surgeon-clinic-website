@@ -46,7 +46,7 @@ describe('bug cr-11-sit4-functional-2-02 (R20d, BA-99): the optometrist has no t
   it('the fact, the number and the call request with the optometrist chosen, and no time', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'book-routine-phone')
-      expect(m).toContain(dict(lang).cant.optometrist)
+      expect(m).toContain(dict(lang).cant.portalOptometrist ?? dict(lang).cant.optometrist)
       expect(m).toMatch(/href="tel:\+98/)
       expect(m.match(/href="[^"]*\/request\/[^"]*"/g)).toEqual([
         `href="${paths.request(lang)}optometrist/"`,
@@ -58,7 +58,7 @@ describe('bug cr-11-sit4-functional-2-02 (R20d, BA-99): the optometrist has no t
   it('call requests off: the number alone', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'book-routine-none')
-      expect(m).toContain(dict(lang).cant.optometristOnly)
+      expect(m).toContain(dict(lang).cant.portalOptometristOnly ?? dict(lang).cant.optometristOnly)
       expect(m).toMatch(/href="tel:\+98/)
       expect(m).not.toContain('/request/')
     }

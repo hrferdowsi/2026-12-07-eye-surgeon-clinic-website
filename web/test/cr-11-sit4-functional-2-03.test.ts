@@ -64,7 +64,7 @@ describe('DS-196: the time step for two people', () => {
       const t = dict(lang).forms.booking
       const expected = days.flatMap((d) => {
         const free = d.slots.filter((s) => s.state === 'free')
-        const word = d.state === 'closed' ? t.closed : t.noneFree
+        const word = d.state === 'closed' ? t.closed : (t.noneOpen ?? t.noneFree)
         return free.length === 0
           ? [{ disabled: true, text: `${dayLabel(dayStart(d), lang)}: ${word}` }]
           : free.map((s) => ({ disabled: false, text: slotLabel(s.startsAt, lang) }))

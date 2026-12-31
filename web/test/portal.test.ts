@@ -382,7 +382,7 @@ describe('cr-8-T7: the account pages', () => {
     expect(page('en', 'signin-locked')).toMatch(
       /<button class="btn btn--wide" type="submit"[^>]*disabled/,
     )
-    expect(page('en', 'signin-ended')).toMatch(/role="status"[\s\S]*signed out after a while/)
+    expect(page('en', 'signin-ended')).toMatch(/role="status"[\s\S]*You are no longer signed in\./)
     expect(page('fa', 'signin-expired')).toContain('این رمز یک‌بارمصرف دیگر کار نمی‌کند.')
   })
 

@@ -44,7 +44,8 @@ function Day({
   if (day.state === 'closed' || free.length === 0)
     return (
       <p className="dp--off">
-        <b>{name}</b> <small>{day.state === 'closed' ? t.closed : t.noneFree}</small>
+        <b>{name}</b>{' '}
+        <small>{day.state === 'closed' ? t.closed : (t.noneOpen ?? t.noneFree)}</small>
       </p>
     )
   return (

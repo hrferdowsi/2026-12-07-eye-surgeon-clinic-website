@@ -748,7 +748,7 @@ export function OneTimePasswordPage({
     <PortalFrame ctx={ctx} chrome={vm.chrome} section={isStaffLogin(vm) ? 'admin' : 'patients'}>
       <div className="stack-l">
         <h1 tabIndex={-1} data-focus="">
-          {a.otpHeadingStaff}
+          {(vm.owner ?? '') === '' ? a.otpHeadingStaff : a.otpHeadingOwner(vm.owner ?? '')}
         </h1>
         <OtpSheet ctx={ctx} vm={vm} staff />
         {vm.back === null ? null : (

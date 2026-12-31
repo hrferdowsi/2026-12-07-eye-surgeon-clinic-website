@@ -69,7 +69,7 @@ function DayWords({
     day.state === 'closed'
       ? t.closed
       : free === 0
-        ? t.noneFree
+        ? ((inside ? t.noneOpen : undefined) ?? t.noneFree)
         : ((inside ? t.openCount : undefined) ?? t.freeCount)(digits(String(free), lang))
   return (
     <>

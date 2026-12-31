@@ -38,6 +38,10 @@ export interface Dict {
     optometrist: string
     /** (cr-11-T123) The same with no second way. */
     optometristOnly: string
+    /** (cr-11-T177, MK-35) The two on the patient page, in a language whose word for a free time is not
+     *  used there. */
+    portalOptometrist?: string
+    portalOptometristOnly?: string
     call: string
     hours: string
     go: string

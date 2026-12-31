@@ -79,8 +79,8 @@ function BookProblem({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement | n
   const warns = routine || noTimes || problem === 'switched_off'
   const text = noTimes
     ? calls
-      ? cant.optometrist
-      : cant.optometristOnly
+      ? (cant.portalOptometrist ?? cant.optometrist)
+      : (cant.portalOptometristOnly ?? cant.optometristOnly)
     : routine
       ? `${b.routineNote} ${b.routinePhone}`
       : problem === 'phone_limit'
@@ -430,7 +430,7 @@ function EachTime({
               return free.length === 0
                 ? [
                     <option key={d.date} value={d.date} disabled>
-                      {`${dayLabel(dayStart(d), lang)}: ${d.state === 'closed' ? t.closed : t.noneFree}`}
+                      {`${dayLabel(dayStart(d), lang)}: ${d.state === 'closed' ? t.closed : (t.noneOpen ?? t.noneFree)}`}
                     </option>,
                   ]
                 : free.map((s) => (
