@@ -53,6 +53,25 @@ export function officePhone(config: SiteConfig, lang: Lang): { text: string; hre
   return { text: formatPhone(phone, lang), href: telHref(phone) }
 }
 
+/** (bug cr-11-sit7-functional-3-01; R20b, BA-140) What a form that came back shows. Without the
+ *  script one part alone may have been changed, and the server followed it (Q2 d): the other part
+ *  is brought after it here, by the same rule. `was` is then the country now shown, because that is
+ *  what this page is served with: with the older one, choosing Iran again would leave the other
+ *  country's code to win. Two parts that disagree are the refusal itself and stay as sent. */
+export function phoneShown(sent: { country: string; cc: string; was: string }): typeof sent {
+  const { was } = sent
+  let { country, cc } = sent
+  const plain = plainCode(cc)
+  const own = callingCodeOf(country)
+  if (country !== OTHER_COUNTRY && own !== plain && /^\d+$/.test(plain)) {
+    if (country === was) country = mainCountryOf(plain) ?? OTHER_COUNTRY
+    else if (own !== null && callingCodeOf(was) === plain) cc = own
+    else return sent
+  }
+  return { country, cc, was: callingCodeOf(country) === plainCode(cc) ? country : was }
+}
+const plainCode = (cc: string) => normaliseDigits(cc).replace(/^(?:\+|00)|\s/g, '')
+
 /** A number written in groups stays one run, in its own order, inside right-to-left text too. */
 const oneRun = (text: string) => text.replace(/(\d) (?=\d)/g, '$1\u00a0')
 
@@ -106,9 +125,12 @@ export function PhoneField({
   // The example is a phrase of its own until a sentence follows it.
   const iran = oneRun(t.iran) + (more === undefined ? '' : '.')
   const served = opens?.country ?? HOME
-  const was = sent('_was') ?? served
-  const country = sent('_country') ?? was
-  const cc = sent('_cc') ?? callingCodeOf(country) ?? ''
+  const chosen = sent('_country') ?? sent('_was') ?? served
+  const { country, cc, was } = phoneShown({
+    country: chosen,
+    cc: sent('_cc') ?? callingCodeOf(chosen) ?? '',
+    was: sent('_was') ?? served,
+  })
   const id = fieldId(f, named(''))
   const [countryId, ccId] = [fieldId(f, named('_country')), fieldId(f, named('_cc'))]
   const [nCountry, nCode, nNumber] = t.labels
@@ -124,7 +146,7 @@ export function PhoneField({
     errorOf(f, named('')),
   ]
   // The line says a country only with its own code: nothing while the two disagree.
-  const plain = normaliseDigits(cc).replace(/^(?:\+|00)|\s/g, '')
+  const plain = plainCode(cc)
   const whole =
     plain !== '' && (country === OTHER_COUNTRY || callingCodeOf(country) === plain) ? country : null
   // The tick is asked only about a country that is not Iran (MK-96); fields.js shows and hides it as
