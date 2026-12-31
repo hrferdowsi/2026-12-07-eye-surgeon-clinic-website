@@ -564,6 +564,8 @@ export function createRendererFrom({
           vm.chrome,
           () => eraseDict(vm.chrome.lang).sealed.heading,
           (ctx) => createElement(AdminSealedRecordPage, { ctx, vm }),
+          [],
+          data.css.erase,
         ),
       // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
       home: (vm) =>

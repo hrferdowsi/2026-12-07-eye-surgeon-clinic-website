@@ -52,7 +52,9 @@ import {
 import { useStaff, type StaffView } from '../staff/view.js'
 import { AdminNav, Date3, Kept } from './admin.js'
 
-const KINDS = ['general', 'archive', 'delete', 'merge', 'detail_change'] as const
+/** (contract 1.27.13, bug cr-11-sit6-functional-2-01) The filter's kinds: `erase`, to delete a patient's
+ *  information, is a kind of its own there, and `delete` is the plain delete of a record. */
+const KINDS = ['general', 'archive', 'delete', 'erase', 'merge', 'detail_change'] as const
 const STATUSES = ['open', 'done', 'declined'] as const
 
 const sees = (s: StaffView, a: AuthorVM): string => {
@@ -515,7 +517,7 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
               <option value="">{w.requests.all}</option>
               {KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {w.requests.kinds[k]}
+                  {k === 'erase' ? w.requests.erase : w.requests.kinds[k]}
                 </option>
               ))}
             </select>
