@@ -8,9 +8,9 @@ import { nameValues } from '../http/person-values.js'
 /** The rows shown at most; `count` says how many there are. */
 const SHOWN = 3
 
-/** A booking that may still be matched: booked, not missed, and linked to no record. */
+/** (Q23) A booking that may still be matched: booked, a missed one too, and linked to no record. */
 const unlinked = (b: BookingRow): boolean =>
-  b.status === 'booked' && b.visit_state !== 'no_show' && b.patient_id === null
+  b.status === 'booked' && b.patient_id === null
 
 const key = (text: string): string | null => nameKey(text) || null
 
