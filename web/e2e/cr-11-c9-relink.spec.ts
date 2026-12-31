@@ -83,6 +83,36 @@ for (const lang of LANGS) {
     }
   })
 
+  // The unsteady run of the test above on sit f10067c: the script and the browser both gave the notice
+  // the focus, a frame apart, and the second took it back from the link that Tab had reached.
+  test(`cr-11-T146 (${lang}): once the answer has had the focus, it does not take it back`, async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      document.addEventListener('focusin', (e) => {
+        const el = e.target as HTMLElement
+        if (el.id === 'done') el.nextElementSibling?.querySelector('a')?.focus()
+      })
+    })
+    for (const id of ['portal-staff-visits-relinked', 'portal-staff-visits-unlinked']) {
+      await page.goto(`${at(id)}#done`)
+      const link = page.getByRole('link', { name: v.wrong.checkEmail })
+      await expect(link).toBeFocused()
+      await page.evaluate(
+        () =>
+          new Promise((done) => {
+            let n = 0
+            const next = () => {
+              if (++n > 5) done(null)
+              else requestAnimationFrame(next)
+            }
+            next()
+          }),
+      )
+      await expect(link).toBeFocused({ timeout: 1 })
+    }
+  })
+
   test(`cr-11-T146, cr-11-T131 (${lang}): nothing reaches past the page at 320 px, 200% text and 1280 px; 44 px; axe`, async ({
     page,
   }) => {

@@ -338,8 +338,14 @@ function VisitsPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactElement {
   // day list is a new screen: forms.js puts focus on the h1 (design-spec "Keyboard order"). A row
   // action swapped in place keeps its row instead (forms.js swap()).
   const notice = s.portal?.notice ?? null
+  // (bug cr-11-sit5-accessibility-1) So it is after a correction (`done`, W13) and a cancelled visit.
   const landed =
-    problem === null && (notice === 'booked' || notice === 'checked_in' || notice === 'linked')
+    problem === null &&
+    (('done' in vm.chrome && vm.chrome.done !== null) ||
+      notice === 'booked' ||
+      notice === 'checked_in' ||
+      notice === 'linked' ||
+      notice === 'cancelled')
   // (cr-11-T146, BA-143) A changed link names the record; both answers may name the earlier one.
   const about = vm.about ?? null
   const of =
@@ -376,7 +382,8 @@ function VisitsPage({ ctx, vm }: { ctx: StaffCtx; vm: DayVM }): ReactElement {
             <RecordIn text={v.wrong.sameEmail} person={check} />
           </p>
           <p>
-            <a href={portalPaths.staff.section(s.lang, check.id, 'details')}>
+            {/* (bug cr-11-sit5-functional-01) #d-email: record-fields.tsx */}
+            <a href={`${portalPaths.staff.section(s.lang, check.id, 'details')}#d-email`}>
               {v.wrong.checkEmail}
             </a>
           </p>

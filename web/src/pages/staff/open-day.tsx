@@ -63,7 +63,23 @@ export function StaffOpenDayPage({ vm }: { vm: StaffOpenVM }): ReactElement {
           ) : null}
           {vm.form.problem === 'office_closed' ? (
             <Notice kind="error" role="alert" focus>
-              <p>{w.officeClosed}</p>
+              {/* (R33a, BA-145) A doctor cannot open the office; the others are led to its day. */}
+              {vm.own !== null ? (
+                <p>{w.officeClosed}</p>
+              ) : (
+                <p>
+                  {w.openOfficeFirst.text}{' '}
+                  <a
+                    href={
+                      date === null
+                        ? portalPaths.staff.days(lang)
+                        : portalPaths.staff.daysOf(lang, date, 'office')
+                    }
+                  >
+                    {w.openOfficeFirst.link}
+                  </a>
+                </p>
+              )}
             </Notice>
           ) : null}
           {vm.form.problem === 'closed' ? (

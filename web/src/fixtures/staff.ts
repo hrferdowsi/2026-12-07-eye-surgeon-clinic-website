@@ -3071,6 +3071,7 @@ function visitStates(
   const moveDays: DayVM[] = fixtureWeeks(config, { days: 120, full: [86], closed: [91] })
     .flatMap((w) => w.days)
     .filter((d) => d.date >= (moveFirsts[3] ?? '') && d.date < (moveFirsts[4] ?? ''))
+  const moveFree = moveDays[1]?.slots.find((s) => s.state === 'free')?.value ?? ''
   const ref = (x: PatientRowVM) => ({ id: x.id, number: x.number, first: x.first, last: x.last })
   const p = who === 'assistant' ? 'portal-staff' : 'portal-doctor'
   const states: PortalStaffState[] = [
@@ -3441,6 +3442,11 @@ function visitStates(
           { form: { problem: 'taken' } },
         ],
         [
+          'move-moved',
+          'contract 1.27.12: somebody else moved it meanwhile (409), the choice kept',
+          { form: { problem: 'moved', values: { slot: moveFree } } },
+        ],
+        [
           'move-arrived',
           'BA-158: the patient came meanwhile (409): no time to choose',
           { form: { problem: 'already' } },
@@ -3466,6 +3472,37 @@ function visitStates(
           },
         }),
     })),
+    {
+      id: `${p}-visits-no-show`,
+      label:
+        'cr-11-sit5-functional-02, R70a: "did not attend" without a record: a likely one, two, none',
+      render: (r) =>
+        r.staff.day({
+          ...day,
+          rows: [
+            row('16:00', 'no_show', { patient: null, name: 'سارا نادری', ...likely }),
+            row('16:15', 'no_show', {
+              patient: null,
+              name: 'سارا نادری',
+              match: {
+                kind: 'possible',
+                count: 2,
+                rows: [found(adult, ['name']), found(loose, ['phone'])],
+              },
+            }),
+            row('16:30', 'no_show', {
+              patient: null,
+              name: 'علی موسوی',
+              match: { kind: 'none', count: 0, rows: [] },
+            }),
+          ],
+        }),
+    },
+    {
+      id: `${p}-visits-cancelled`,
+      label: 'cr-11-sit5-accessibility-1: the day list after a visit is cancelled',
+      render: (r) => r.staff.day({ ...day, chrome: { ...chrome, notice: 'cancelled' } }),
+    },
     {
       id: `${p}-visits-moved`,
       label: 'cr-11-T133, BA-158: the visit moved: whose, to when, with whom, and to phone',
