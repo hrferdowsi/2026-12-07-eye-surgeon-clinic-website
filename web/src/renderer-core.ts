@@ -483,7 +483,12 @@ export function createRendererFrom({
           vm.chrome,
           (d) => d.rec.title,
           (ctx) => createElement(StaffRecordPage, { vm, ctx }),
-          vm.body.section === 'details' && vm.body.canEdit ? ['fields'] : [],
+          vm.body.section === 'details' && vm.body.canEdit
+            ? ['fields']
+            : // the "who sees this" line of a message to a colleague (MK-43)
+              vm.body.section === 'messages'
+              ? ['combo']
+              : [],
           data.css.record,
         ),
       // (cr-8-T35) every earlier version of a note or message

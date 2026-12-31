@@ -4,6 +4,14 @@
 // Nothing is ever chosen for the reader: Tab chooses nothing, and Enter with no option marked
 // sends the form's own search.
 ;(() => {
+  // (bugs cr-11-sit2-functional-3-02, cr-11-sit5-functional-3-03; MK-43) Who sees a new message
+  // follows whom it is for, on every page that sends one to a colleague.
+  const to = document.querySelector('[data-sees]')?.parentElement
+  if (to)
+    (to.onchange = () => {
+      to.form.querySelector('.sees').lastChild.data = to.selectedOptions[0].dataset.sees
+    })()
+
   const phone = matchMedia('(pointer: coarse) and (max-width: 47.99rem)')
   document.querySelectorAll('[data-combo]').forEach((root) => {
     const $ = (sel) => root.querySelector(sel)
@@ -30,13 +38,6 @@
     input.setAttribute('aria-autocomplete', 'list')
     input.setAttribute('aria-expanded', false)
     input.setAttribute('aria-controls', `${id}-list`)
-
-    // (bug cr-11-sit2-functional-3-02, MK-43) Who sees a new message follows whom it is for.
-    const { to } = form.elements
-    if (to)
-      (to.onchange = () => {
-        form.querySelector('.sees').lastChild.data = to.selectedOptions[0].dataset.sees
-      })()
 
     // Once typing stops, never at each key.
     const say = (text) => {
