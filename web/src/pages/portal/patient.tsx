@@ -221,12 +221,15 @@ export function Summary({
   errors,
   prefix,
   words,
+  to,
 }: {
   p: Page
   errors: readonly FieldError[]
   prefix: string
   /** A field's sentence where the page asks it differently (one person: "Choose a time."). */
   words?: Partial<Record<string, string>> | undefined
+  /** The id a field's line leads to, where it is not the prefix and the field's name. */
+  to?: Partial<Record<string, string>> | undefined
 }): ReactElement | null {
   if (errors.length === 0) return null
   return (
@@ -235,7 +238,9 @@ export function Summary({
       <ul>
         {errors.map((e) => (
           <li key={e.field}>
-            <a href={`#${prefix}-${e.field}`}>{words?.[e.field] ?? errorWords(p, e)}</a>
+            <a href={`#${to?.[e.field] ?? `${prefix}-${e.field}`}`}>
+              {words?.[e.field] ?? errorWords(p, e)}
+            </a>
           </li>
         ))}
       </ul>
