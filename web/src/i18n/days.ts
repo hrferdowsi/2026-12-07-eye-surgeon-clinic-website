@@ -77,6 +77,9 @@ export interface DaysDict {
   cancel: string
   onlyThisDay: string
   officeClosed: string
+  /** (proposal; marketing; bug cr-11-sit5-functional-2-01) The same to the admin or an assistant, who
+   *  can open the office. */
+  openOfficeFirst: { text: string; link: string }
   /** (proposal) The doctor's own calendar is closed that day. */
   doctorClosed: { text: string; link: string }
   worksThatDay: (doctor: string) => string
@@ -177,6 +180,10 @@ const fa: DaysDict = {
   onlyThisDay:
     'فقط همین یک روز باز می‌شود. ساعت کار هفتگی و ساعت‌هایی که در سایت نوشته شده تغییر نمی‌کند.',
   officeClosed: 'مطب در این روز بسته است. برای باز کردن آن با مدیر یا منشی صحبت کنید.',
+  openOfficeFirst: {
+    text: 'مطب در این روز بسته است. اول خود مطب را باز کنید، بعد روز را برای پزشک باز کنید:',
+    link: 'روزهای کاری',
+  },
   doctorClosed: {
     text: 'این روز برای این پزشک بسته است. آن را از فهرست روزهای بسته باز کنید:',
     link: 'روزهای کاری',
@@ -279,6 +286,10 @@ const en: DaysDict = {
   onlyThisDay:
     'Only this one day is opened. The weekly hours and the hours shown on the site do not change.',
   officeClosed: 'The office is closed on this day. To open it, speak to the admin or an assistant.',
+  openOfficeFirst: {
+    text: 'The office is closed on this day. Open the office first, then open the day for the doctor:',
+    link: 'Working days',
+  },
   doctorClosed: {
     text: 'This day is closed for this doctor. Open it from the list of closed days:',
     link: 'Working days',

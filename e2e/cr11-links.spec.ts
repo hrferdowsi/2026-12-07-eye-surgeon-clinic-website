@@ -54,7 +54,8 @@ const WORDS = {
     checkEmail: 'Check the email on the record',
     seen: 'This visit is already “seen”. Its record can no longer be changed.',
     already: 'This booking is already linked to a record.',
-    notLinked: 'This booking is not linked to a record.',
+    // (bug cr-11-sit5-functional-03) true also of a visit linked to another record meanwhile
+    notLinked: 'this visit’s link to a record is no longer as the page showed it',
     search: 'Search',
     next: 'Next visit',
     past: 'Past visits',
@@ -80,7 +81,7 @@ const WORDS = {
     checkEmail: 'بررسی ایمیل پرونده',
     seen: 'این نوبت دیگر «ویزیت شد» است؛ پروندهٔ وصل به آن عوض نمی‌شود.',
     already: 'این نوبت پیش‌تر به پرونده‌ای وصل شده است.',
-    notLinked: 'این نوبت به پرونده‌ای وصل نیست.',
+    notLinked: 'اتصال این نوبت به پرونده دیگر آن‌طور نیست که صفحه نشان می‌داد',
     search: 'جست‌وجو',
     next: 'نوبت بعدی',
     past: 'نوبت‌های گذشته',

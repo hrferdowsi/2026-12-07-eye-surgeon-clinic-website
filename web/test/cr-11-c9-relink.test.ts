@@ -151,7 +151,7 @@ describe.each(LANGS)('cr-11-T146 (%s)', (lang) => {
     expect(warn).toBeGreaterThan(html.indexOf('id="done"'))
     expect(html.slice(warn - 40, warn + 80)).toContain('role="status"')
     expect(html).toContain(
-      `href="${portalPaths.staff.section(lang, 17, 'details')}">${v.wrong.checkEmail}</a>`,
+      `href="${portalPaths.staff.section(lang, 17, 'details')}#d-email">${v.wrong.checkEmail}</a>`,
     )
     const gone = main('portal-staff-visits-unlinked')
     expect(gone.split('id="done"')).toHaveLength(2)

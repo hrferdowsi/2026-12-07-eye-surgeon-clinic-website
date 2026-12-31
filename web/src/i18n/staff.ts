@@ -177,6 +177,8 @@ export interface StaffDict {
     doctorField: string
     allDoctors: string
     show: string
+    /** (proposal; marketing; bug cr-11-sit5-accessibility-3-1) The link into one day's free times. */
+    timesOf: (day: string) => string
     problems: Record<
       'not_booked' | 'already' | 'moved' | 'not_linked' | 'order' | 'taken' | 'seen',
       string
@@ -813,6 +815,7 @@ export const staffFa: StaffDict = {
     doctorField: 'پزشک',
     allDoctors: 'همهٔ پزشکان',
     show: 'نمایش',
+    timesOf: (day) => `ساعت‌های خالی ${day}`,
     problems: {
       // (proposal)
       not_booked: 'این نوبت لغو شده است؛ چیزی تغییر نکرد.',
@@ -820,8 +823,10 @@ export const staffFa: StaffDict = {
       already: 'این بیمار پیش‌تر پذیرش شده است؛ چیزی تغییر نکرد.',
       // (proposal; contract 1.27.12)
       moved: 'وقت این نوبت در این فاصله عوض شده است؛ چیزی ثبت نشد. وقت کنونی آن در زیر آمده است.',
+      // (proposal; marketing; bug cr-11-sit5-functional-03) Said of a visit whose link was changed to
+      // another record meanwhile, and of one that has none.
       not_linked:
-        'این نوبت به پرونده‌ای وصل نیست. اول «پذیرش» را بزنید و پروندهٔ بیمار را انتخاب کنید.',
+        'چیزی تغییر نکرد: اتصال این نوبت به پرونده دیگر آن‌طور نیست که صفحه نشان می‌داد. وضعیت کنونی آن در زیر آمده است. اگر به پرونده‌ای وصل نیست، اول پروندهٔ بیمار را به آن وصل کنید.',
       // (proposal)
       seen: 'این نوبت دیگر «ویزیت شد» است؛ پروندهٔ وصل به آن عوض نمی‌شود.',
       // (proposal)
@@ -1571,6 +1576,7 @@ export const staffEn: StaffDict = {
     doctorField: 'Doctor',
     allDoctors: 'All doctors',
     show: 'Show',
+    timesOf: (day) => `Free times on ${day}`,
     problems: {
       // (proposal)
       not_booked: 'This booking is cancelled. Nothing was changed.',
@@ -1579,9 +1585,9 @@ export const staffEn: StaffDict = {
       // (proposal; contract 1.27.12)
       moved:
         'The time of this visit was changed meanwhile. Nothing was saved; its time now is below.',
-      // (proposal) as the Persian (staff.fa.html#states8, S1)
+      // (proposal; marketing) as the Persian
       not_linked:
-        'This booking is not linked to a record. Press “Check in” first and choose the patient’s record.',
+        'Nothing was changed: this visit’s link to a record is no longer as the page showed it. The visit as it is now is below. If it is not linked to a record, link it to the patient’s record first.',
       // (proposal)
       seen: 'This visit is already “seen”. Its record can no longer be changed.',
       // (proposal)
