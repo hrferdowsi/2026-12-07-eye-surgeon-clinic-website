@@ -72,3 +72,32 @@ it('every error summary of the public, patient and account pages has it, or leav
     }
   expect(seen).toBeGreaterThan(20)
 })
+
+const LOOK_UPS = [
+  'record-link-login-empty',
+  'record-link-login-choose',
+  'record-link-login-invalid',
+  'message-new-choose',
+]
+
+// (cycle 15) The staff pages: the summary, a refusal's message, or the field of a form without a
+// summary (DS-169).
+it('every refused form of the staff pages has it, on what the script would choose', () => {
+  let summaries = 0
+  let fields = 0
+  const without: string[] = []
+  for (const lang of LANGS)
+    for (const s of portalStaffStates(testConfig('sample'), lang)) {
+      const key = `${lang}/${s.id}`
+      const all = tags(pages.get(key) ?? '')
+      if (all.some((t) => t.includes('data-focus="field"'))) fields++
+      else if (all.some((t) => t.includes('data-focus="summary"'))) summaries++
+      else continue
+      if (!all.some(auto)) without.push(key)
+    }
+  // The look-up's own field (components/combo.tsx) still gets it from the script only: change
+  // request c15-frontend-developer-2-look-up-focus.
+  expect(without).toEqual(LANGS.flatMap((lang) => LOOK_UPS.map((id) => `${lang}/${id}`)))
+  expect(summaries).toBeGreaterThan(20)
+  expect(fields).toBeGreaterThan(10)
+})
