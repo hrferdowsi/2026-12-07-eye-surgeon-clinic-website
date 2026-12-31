@@ -319,6 +319,9 @@ export interface OneTimePasswordVM {
   expiresAt: Instant
   /** Staff pages: the record or account to go back to. */
   back: string | null
+  /** (1.27.14, bug cr-11-sit7-functional-2-02) Kind `staff`, and `reset` of a staff login: whose it
+   *  is, for the page's `h1`; never on the printed slip. Absent for a patient. */
+  owner?: string
 }
 export interface PasswordVM {
   chrome: PortalChromeVM
