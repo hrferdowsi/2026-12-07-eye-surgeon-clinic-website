@@ -45,6 +45,8 @@ for (const lang of LANGS) {
       expect([...(sent[0] ?? [])].filter(([k]) => k !== 'csrf')).toEqual([
         ['patient', '17'],
         ['only', 'link'],
+        // (cr-11-sit10-functional-2) The page the link was pressed on, to come back to.
+        ['back', `${plang(lang)}/staff/day/2026-12-12/`],
       ])
       await context.close()
     }

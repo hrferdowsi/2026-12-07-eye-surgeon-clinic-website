@@ -1,5 +1,6 @@
 // Cycle 17: where the focus is after an answer, with the script and without it, in two engines.
 // Bugs cr-11-sit7-accessibility-2, cr-11-sit9-accessibility-2-1, -2-2, cr-11-sit10-accessibility-3-4.
+import { existsSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { chromium, expect, test, webkit } from '@playwright/test'
 import { baseUrl } from './support/env.js'
@@ -23,7 +24,8 @@ const LANDS: [string, string, string][] = [
 
 for (const [name, engine] of [
   ['Chromium', chromium],
-  ['WebKit', webkit],
+  // Where it is installed: on a developer's machine, not in the pipeline.
+  ...(existsSync(webkit.executablePath()) ? ([['WebKit', webkit]] as const) : []),
 ] as const)
   for (const lang of ['fa', 'en'] as const)
     for (const script of [false, true])

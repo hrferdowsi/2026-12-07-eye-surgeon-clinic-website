@@ -504,13 +504,17 @@
     // the open one is in it with a part of its neighbour (portal.css). The page stays.
     const y = scrollY
     $('.tabs--rec [aria-current]')?.scrollIntoView({ block: 'nearest' })
-    scrollTo(scrollX, y)
     // A refused staff form (phone booking, convert, correct, closures) comes back as a new page:
     // focus moves to its error summary, as on the public forms (design-spec "Accessibility";
     // bug cr-8-sit1-accessibility-2). Not when the reader has already moved into the page.
     // (cr-8-T15a, DS-62) The similar-patient page puts focus on its heading.
-    const summary = $('[data-focus="summary"], [data-focus="heading"]', main)
-    if (summary && document.activeElement === document.body) focus(summary)
+    // What the page itself has given the focus (autofocus) comes into view last: the row's scroll above
+    // stops the browser's own, and left a refused form's summary off the screen.
+    const at = document.activeElement
+    if (at === document.body) {
+      scrollTo(scrollX, y)
+      focus($('[data-focus=summary], [data-focus=heading]', main))
+    } else at.scrollIntoView({ block: 'nearest' })
   }
 
   // (cr-11-T124; R22b, DS-175) What offers to print, only where the browser can: the page's own, and
