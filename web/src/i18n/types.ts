@@ -55,8 +55,9 @@ export interface Dict {
   }
   /** (cr-11-T148; the same, C) While the form for patients abroad is off in the page's language: the
    *  heading and the sentence in place of the form; (cr-11-T123) `refused`: a question sent from a
-   *  page opened before the change, the number after it. */
-  abroadOff: { heading: string; text: string; refused: string }
+   *  page opened before the change, the number after it; `had`: the line under it, for a question that
+   *  reached the office before (cr-11-sit6-functional-3-01). */
+  abroadOff: { heading: string; text: string; refused: string; had: string }
   /** (cr-11-T117; content/messages.md, "The first word of a message") Read by a screen reader
    *  before the message, never seen. */
   messageKind: Record<'information' | 'success' | 'warning' | 'error', string>

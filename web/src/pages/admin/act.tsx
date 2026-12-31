@@ -214,11 +214,15 @@ export function AdminProfilePage({ vm }: { vm: AdminProfileVM }): ReactElement {
             </dd>
             <dt>{t.role}</dt>
             <dd>{roleName(s, w, p)}</dd>
-            <dt>{t.number}</dt>
-            <dd>
-              <SignInName value={p.signIn} lang={lang} />
-            </dd>
-            <dt>{t.email}</dt>
+            {p.role === 'patient' ? (
+              <>
+                <dt>{t.number}</dt>
+                <dd>
+                  <SignInName value={p.signIn} lang={lang} />
+                </dd>
+              </>
+            ) : null}
+            <dt>{p.role === 'patient' ? t.email : t.signInEmail}</dt>
             <dd>{p.email === '' ? t.none : <bdi dir="ltr">{p.email}</bdi>}</dd>
             <dt>{t.tel}</dt>
             <dd>{p.phone === null ? t.none : <Tel phone={p.phone.e164} />}</dd>

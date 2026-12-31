@@ -90,7 +90,7 @@ describe('cr-11: the names in English letters and of the emergency contact', () 
 describe('no page of cr-8-T40 part 2 is the placeholder any more', () => {
   it('each renders its own heading, not "This section is not built yet"', () => {
     for (const lang of LANGS) {
-      const placeholder = portalDict(lang).placeholder
+      const placeholder = lang === 'fa' ? 'هنوز ساخته نشده' : 'not built yet'
       for (const id of [
         'admin-requests',
         'own-requests',
@@ -101,7 +101,7 @@ describe('no page of cr-8-T40 part 2 is the placeholder any more', () => {
       ]) {
         const m = main(lang, id)
         expect(m, id).toMatch(/<h1[^>]*>/)
-        if (typeof placeholder === 'string') expect(text(m), id).not.toContain(placeholder)
+        expect(text(m), id).not.toContain(placeholder)
       }
     }
   })

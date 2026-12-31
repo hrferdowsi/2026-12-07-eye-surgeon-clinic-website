@@ -88,7 +88,12 @@ export function AbroadForm({
         {closed ? dict(lang).abroadOff.heading : t.abroad.heading}
       </h2>
       {closed ? (
-        <Refused ctx={ctx} sentence={dict(lang).abroadOff.refused} international />
+        <Refused
+          ctx={ctx}
+          sentence={dict(lang).abroadOff.refused}
+          international
+          had={dict(lang).abroadOff.had}
+        />
       ) : (
         <p>{t.abroad.lead}</p>
       )}

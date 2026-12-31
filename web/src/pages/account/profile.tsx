@@ -1,7 +1,8 @@
 // (cr-11-T38, R99, BA-113, DS-120; mockups portal.*.html#profile) The signed-in person's own profile:
-// the name in both scripts, role and title, sign-in number, email, last sign-in, and "change
-// password". No id is in the address. Staff ask the admin to correct theirs; a patient's page leads
-// to their details (R82). While the admin acts, the password link is absent, as in the menu (P13).
+// the name in both scripts, a patient's sign-in number and email, or the email a staff member signs in
+// with (R56), role and title, last sign-in, and "change password". No id is in the address. Staff ask
+// the admin to correct theirs; a patient's page leads to their details (R82). While the admin acts,
+// the password link is absent, as in the menu (P13).
 import { portalPaths, tehranDate, type ProfileFactsVM, type ProfileVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
@@ -75,11 +76,15 @@ export function ProfilePage({ ctx, vm }: { ctx: PortalCtx; vm: ProfileVM }): Rea
           </p>
         </div>
         <dl className="kv">
-          <dt>{w.number}</dt>
-          <dd>
-            <SignInName value={p.signIn} lang={lang} />
-          </dd>
-          <dt>{w.email}</dt>
+          {patient ? (
+            <>
+              <dt>{w.number}</dt>
+              <dd>
+                <SignInName value={p.signIn} lang={lang} />
+              </dd>
+            </>
+          ) : null}
+          <dt>{patient ? w.email : w.signInEmail}</dt>
           <dd>{p.email === '' ? w.none : <bdi dir="ltr">{p.email}</bdi>}</dd>
           <dt>{w.role}</dt>
           <dd>{role}</dd>

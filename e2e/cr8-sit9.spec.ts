@@ -265,7 +265,7 @@ for (const view of VIEWS) {
 // ---- cr-8-T35: the record's writing sections and the versions pages ----
 
 const SECTIONS = [
-  { path: 'care', save: 'Save note', sees: /everyone on the office staff\. The patient does not/ },
+  { path: 'care', save: 'Save note', sees: /all office staff\. The patient does not/ },
   { path: 'private', save: 'Save private note', sees: /only you, and the site admin/ },
   { path: 'messages', save: 'Send message', sees: /the person you send it to/ },
   { path: 'talk', save: 'Send to the patient', sees: /the patient \(and anyone who signs in/ },

@@ -26,10 +26,13 @@ export function Refused({
   ctx,
   sentence,
   international = false,
+  had,
 }: {
   ctx: ClosedContext
   sentence: string
   international?: boolean
+  /** A second line in the same message: what holds when it was sent once before (R25 (b)). */
+  had?: string
 }): ReactElement {
   return (
     <Notice
@@ -47,6 +50,7 @@ export function Refused({
           <bdi dir="ltr">{officeNumber(ctx, international)}</bdi>
         </a>
       </p>
+      {had === undefined ? null : <p>{had}</p>}
     </Notice>
   )
 }

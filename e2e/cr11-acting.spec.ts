@@ -138,8 +138,7 @@ test('BA-111: a staff profile shows both names, the role and title, and says wha
   await expect(fact(page, 'Name')).toContainText(`Sample ${suffix}`)
   await expect(fact(page, 'Name')).toContainText(`نمونه ${suffix}`)
   await expect(fact(page, 'Role')).toHaveText('Doctor · Optometrist')
-  await expect(fact(page, 'Sign-in number')).toHaveText(optometrist.email)
-  await expect(fact(page, 'Email')).toHaveText(optometrist.email)
+  await expect(fact(page, 'Sign-in email')).toHaveText(optometrist.email)
   await expect(fact(page, 'Mobile number')).toHaveText('Not recorded')
   // The users page says "Must change password" for this login; the profile may say either.
   await expect(fact(page, 'Status')).toHaveText(/^(Active|Must change password)$/)
