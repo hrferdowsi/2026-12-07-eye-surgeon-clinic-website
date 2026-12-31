@@ -22,6 +22,7 @@ import {
   assistant,
   clientAddress,
   freeSlot,
+  handBackWebPlaces,
   loginIdOf,
   newPassword,
   newStaff,
@@ -53,6 +54,7 @@ test.beforeEach(async ({ page }) => {
 
 /** The booking page at step 2, with one of its free times chosen. */
 async function bookingStepTwo(page: Page, path: string) {
+  handBackWebPlaces()
   await page.goto(path)
   const slot = freeSlot(await page.content())
   const label = page.locator(`label.slot:has(input[value="${slot}"])`)

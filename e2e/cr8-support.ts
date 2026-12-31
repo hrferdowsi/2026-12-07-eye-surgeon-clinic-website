@@ -319,6 +319,7 @@ export async function guestBooking(
 ): Promise<Booking> {
   const guest = await Actor.make()
   for (let attempt = 0; attempt < 12; attempt += 1) {
+    handBackWebPlaces()
     const page = await (await guest.get('/booking/')).text()
     const slot = freeSlot(page)
     const answer = await guest.send('/booking/', {
@@ -370,6 +371,8 @@ export async function officeBooking(name = `Sample ${word()}`, tel = mobile()): 
   const desk = await assistant()
   const csrf = await desk.csrf()
   for (let attempt = 0; attempt < 12; attempt += 1) {
+    // At the web's daily ceiling the public page offers no time, and the time is read from there.
+    handBackWebPlaces()
     const slot = freeSlot(await (await desk.get('/booking/')).text())
     const answer = await desk.send('/staff/bookings/', {
       csrf,
