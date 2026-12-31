@@ -16,6 +16,7 @@ import {
   must,
   type CLang,
 } from './cr4-support.js'
+import { gotoInSiteFont } from './site-font.js'
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const RTL: CLang[] = ['fa', 'ar']
@@ -313,10 +314,9 @@ for (const lang of CLANGS) {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 640 })
-    await page.goto(`${lp(lang)}/office/`)
+    await gotoInSiteFont(page, `${lp(lang)}/office/`)
     await page.evaluate(() => {
       document.documentElement.style.fontSize = '200%'
-      return document.fonts.ready
     })
     await openByKeyboard(page)
     await areasRow(page).focus()
@@ -423,10 +423,9 @@ for (const lang of CLANGS) {
       await page.setViewportSize({ width: 320, height })
       for (const path of [`/${lang}/`, `${lp(lang)}/office/`]) {
         const where = `${path} at 320 by ${String(height)}`
-        await page.goto(path)
+        await gotoInSiteFont(page, path)
         await page.evaluate(() => {
           document.documentElement.style.fontSize = '200%'
-          return document.fonts.ready
         })
         for (let i = 0; i < 8; i += 1) {
           await page.keyboard.press('Tab')

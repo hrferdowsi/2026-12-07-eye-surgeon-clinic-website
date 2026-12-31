@@ -30,6 +30,7 @@ import {
   word,
 } from './cr8-support.js'
 import { fillName } from './names.js'
+import { gotoInSiteFont } from './site-font.js'
 
 test.use({ baseURL: BASE, locale: 'fa' })
 test.beforeEach(async ({ page }) => {
@@ -268,7 +269,7 @@ for (const width of [320, 360]) {
       await newPatient(desk, { email, last: word() })
       await desk.close()
       await deskOnScreen(page, prefix)
-      await page.goto(`${prefix}/staff/patients/new/`)
+      await gotoInSiteFont(page, `${prefix}/staff/patients/new/`)
       await page.locator('input[name="first"]').fill('Sample')
       await page.locator('input[name="last"]').fill(last)
       await page.locator('input[name="email"]').fill(email)
