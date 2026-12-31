@@ -6,11 +6,12 @@
 //   Combo       the field, for a page that is itself the search (Patients, acting as a user);
 //   PickField   the same field in a longer form, that takes one chosen person (Q16);
 //   Suggestions the answer of /staff/suggest/ (x-render: staffPortal.suggest).
-import { jalaliOf, matchRange, portalPaths } from '@clinic/shared/core'
+import { jalaliOf, matchRange, nameFor, portalPaths, typedBeside } from '@clinic/shared/core'
 import type {
   CoreLang,
   LoginSuggestionVM,
   PatientSuggestionVM,
+  PersonNames,
   PickVM,
   SuggestPlace,
   SuggestVM,
@@ -25,7 +26,11 @@ type Kind = SuggestVM['kind']
 type Person = PatientSuggestionVM | LoginSuggestionVM
 
 const isPatient = (p: Person): p is PatientSuggestionVM => 'telEnd' in p
-const nameOf = (p: Person): string => (isPatient(p) ? `${p.first} ${p.last}` : p.name)
+/** (Q25) A login's two names come from the server, made by the same rule. */
+const namesOf = (p: Person, lang: CoreLang): { name: string; typed: string } =>
+  isPatient(p)
+    ? { name: nameFor(lang, p), typed: typedBeside(lang, p) }
+    : { name: p.name, typed: p.typed ?? '' }
 
 /** What the page address or the form carries for this person, and all the option holds beside its
  *  words (Q15): a merge names a record by its number, a link names a login by its sign-in. */
@@ -51,6 +56,38 @@ function Name({ name, q }: { name: string; q: string }): ReactElement {
   )
 }
 
+/** (cr-11-T176, BA-167, DS-202) The name as typed: the first item of the soft line under the English
+ *  spelling, on an English page where staff choose or confirm one person. It wraps between its parts. */
+function TypedName({
+  typed,
+  q = '',
+  soft = false,
+}: {
+  typed: string
+  q?: string
+  soft?: boolean
+}): ReactElement | null {
+  return typed === '' ? null : (
+    <bdi className={soft ? 'name-wrap small soft' : 'name-wrap'} lang="fa" dir="rtl">
+      <Name name={typed} q={q} />
+    </bdi>
+  )
+}
+
+/** The same for a record: nothing on a Persian page, or without a whole English spelling. */
+export function Typed({
+  person,
+  lang,
+  soft = false,
+}: {
+  person: PersonNames
+  lang: CoreLang
+  /** Beside the name on a line that is not itself the soft one. */
+  soft?: boolean
+}): ReactElement | null {
+  return <TypedName typed={typedBeside(lang, person)} soft={soft} />
+}
+
 /** A person in three parts. They are read in this order (BA-128: name, numbers, marks) and drawn
  *  with the marks beside the name (DS-136). */
 function PersonLines({
@@ -65,6 +102,7 @@ function PersonLines({
   t: PortalDict
 }): ReactElement {
   const w = t.combo
+  const { name, typed } = namesOf(p, lang)
   const year = !isPatient(p)
     ? null
     : p.birth !== null && lang === 'fa'
@@ -80,9 +118,11 @@ function PersonLines({
   return (
     <>
       <bdi className="combo__who">
-        <Name name={nameOf(p)} q={q} />
+        <Name name={name} q={q} />
       </bdi>{' '}
       <span className="combo__meta">
+        <TypedName typed={typed} q={q} />
+        {typed === '' ? null : ' '}
         {isPatient(p) ? (
           <>
             <span>

@@ -5,13 +5,13 @@
 // styles hide the other one's part. Every control is a link, a native details or a POST form and
 // works without script; a refused form comes back with its summary, which takes focus.
 import {
+  nameFor,
   jalaliOf,
   portalPaths,
   tehranDate,
   type ConversationListVM,
   type ConversationVM,
   type PatientMessageVM,
-  type PersonRef,
   type StaffMessageVM,
   type StaffMessagesVM,
   type StaffThreadVM,
@@ -37,14 +37,9 @@ import { useStaff, type StaffView } from './view.js'
 /** The newest message's fragment: a conversation opened from the list opens at its end. */
 const LAST = 'last'
 
-const nameOf = (s: StaffView, p: PersonRef): string => {
-  const en = s.lang === 'en' ? [p.firstEn, p.lastEn].filter(Boolean).join(' ') : ''
-  return en === '' ? `${p.first} ${p.last}` : en
-}
-
 /** Who a conversation is with, as its row and its heading name it. */
 function rowName(s: StaffView, c: ConversationVM): string {
-  if (!Array.isArray(c.with)) return nameOf(s, c.with)
+  if (!Array.isArray(c.with)) return nameFor(s.lang, c.with)
   const w = notesDict(s.lang)
   const names = c.with.map((x) => x.name)
   if (c.everyone) return w.messages.fromTo(names[0] ?? w.you, w.messages.all)
@@ -81,7 +76,7 @@ function Row({
   // is not this page's, because the answer should be in it.
   const more =
     c.about != null
-      ? w.about(nameOf(s, c.about))
+      ? w.about(nameFor(s.lang, c.about))
       : c.lang != null && c.lang !== lang
         ? w.language[c.lang]
         : null
@@ -504,7 +499,7 @@ function ColleagueThread({
           <p className="small soft">
             {w.inbox.about}{' '}
             <a href={portalPaths.staff.section(lang, about.id, 'messages')}>
-              <bdi>{nameOf(s, about)}</bdi>
+              <bdi>{nameFor(s.lang, about)}</bdi>
             </a>{' '}
             · {s.t.visit.number} <PatientNo value={about.number} lang={lang} />
           </p>
@@ -560,7 +555,7 @@ function PatientThread({
   const words = messagesDict(lang)
   const { box, editOf } = splitEdit(w, 'th', vm.form)
   const me = s.portal?.me.name ?? null
-  const name = nameOf(s, patient.person)
+  const name = nameFor(s.lang, patient.person)
   const who = (m: PatientMessageVM) =>
     m.fromPatient ? m.author.login.name : authorName(w, m.author, me)
   return (

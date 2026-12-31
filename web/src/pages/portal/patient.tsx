@@ -12,6 +12,7 @@
 // give the office number (BA-148, BA-160, DS-192). The change request asks for each name in two fields and each phone in
 // three parts (DS-100, DS-158); it and the reply carry the record they were drawn for (openapi 1.27.9).
 import {
+  nameFor,
   portalPaths,
   type CoreLang,
   type FieldError,
@@ -96,8 +97,6 @@ const ADD_RELS: readonly (readonly [CardRel, Relationship])[] = [
   ['other', 'other'],
 ]
 
-export const fullName = (p: { first: string; last: string }) => `${p.first} ${p.last}`
-
 export interface Page {
   ctx: PortalCtx
   t: PatientDict
@@ -138,7 +137,7 @@ function People({ p, vm, back }: { p: Page; vm: PortalBaseVM; back: Back }): Rea
               <p className="people__card" aria-current="true">
                 <b>
                   <Icon name="check" />
-                  <bdi>{fullName(c)}</bdi> <span className="vh">{t.openHidden}</span>
+                  <bdi>{nameFor(lang, c)}</bdi> <span className="vh">{t.openHidden}</span>
                 </b>
                 {line(c)}
               </p>
@@ -151,7 +150,7 @@ function People({ p, vm, back }: { p: Page; vm: PortalBaseVM; back: Back }): Rea
                 <input type="hidden" name="back" value={back} />
                 <button type="submit" className="people__card">
                   <b>
-                    <bdi>{fullName(c)}</bdi>
+                    <bdi>{nameFor(lang, c)}</bdi>
                   </b>
                   {line(c)}
                 </button>
@@ -213,7 +212,7 @@ export function Frame({
 
 /** The heading naming the open person (DS-65), or the page's plain name with nobody open. */
 export const heading = (p: Page, vm: PortalBaseVM, named: (name: string) => string) =>
-  vm.open === null ? p.t.noPersonHeading : named(fullName(vm.open))
+  vm.open === null ? p.t.noPersonHeading : named(nameFor(p.lang, vm.open))
 
 /** A form's summary of problems, each a link to its field (state 06). */
 export function Summary({
@@ -460,7 +459,7 @@ export function PortalHomePage({
       head={
         <HomeHead
           title={w.title}
-          line={open === null ? undefined : <bdi>{w.openRecord(fullName(open))}</bdi>}
+          line={open === null ? undefined : <bdi>{w.openRecord(nameFor(p.lang, open))}</bdi>}
         />
       }
     >
@@ -815,7 +814,10 @@ export function PortalCancelPage({
       {/* (bug cr-11-sit7-accessibility-2-2) focus on the question, without the script too */}
       {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
       <h1 tabIndex={-1} data-focus="heading" autoFocus>
-        {t.cancelHeading(v.when(vm.visit.startsAt), vm.open === null ? '' : fullName(vm.open))}
+        {t.cancelHeading(
+          v.when(vm.visit.startsAt),
+          vm.open === null ? '' : nameFor(p.lang, vm.open),
+        )}
       </h1>
       {vm.problem === 'too_late' || !vm.visit.cancellable ? (
         <>
@@ -928,7 +930,8 @@ export function PortalDetailsPage({
       {vm.open === null ? null : (
         <dl className="kv narrow">
           {fact(t.number, <PatientNo value={vm.open.number} lang={lang} />)}
-          {fact(t.name, <bdi>{fullName(d)}</bdi>, 'first', 'last')}
+          {/* The two names are two facts: this one is as typed, in both languages. */}
+          {fact(t.name, <bdi>{nameFor('fa', d)}</bdi>, 'first', 'last')}
           {english === '' && !changed.has('first_en') && !changed.has('last_en')
             ? null
             : fact(

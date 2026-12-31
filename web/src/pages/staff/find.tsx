@@ -5,6 +5,7 @@
 // phone (cr-11-T48, DS-116: the whole number is on the record only) and the marks;
 // then the bookings and requests the same term found, as on the cr-7 page.
 import {
+  nameFor,
   paths,
   portalPaths,
   type PatientRowVM,
@@ -13,10 +14,11 @@ import {
 } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
 import { Icon } from '../../components/icons.js'
-import { Combo } from '../../components/combo.js'
+import { Typed, Combo } from '../../components/combo.js'
 import { Code, PatientNo } from '../../components/portal-chrome.js'
 import { portalDict } from '../../i18n/portal.js'
 import {
+  rowName,
   ActionForm,
   BookingActions,
   Born,
@@ -43,9 +45,7 @@ function PatientRow({ p }: { p: PatientRowVM }): ReactElement {
       <div className="row__main">
         <p className="row__name">
           <a href={portalPaths.staff.patient(s.lang, p.id)}>
-            <bdi className="name-wrap">
-              {p.first} {p.last}
-            </bdi>
+            <bdi className="name-wrap">{nameFor(s.lang, p)}</bdi>
           </a>
           {p.verified ? (
             <span className="tag tag--held">
@@ -64,6 +64,7 @@ function PatientRow({ p }: { p: PatientRowVM }): ReactElement {
           )}
         </p>
         <p className="row__meta">
+          <Typed person={p} lang={s.lang} />
           <span>
             {t.number} <PatientNo value={p.number} lang={s.lang} />
           </span>
@@ -263,7 +264,7 @@ export function CallRow({
       </span>
       <div className="row__main">
         <p className="row__name">
-          <bdi>{r.name}</bdi>
+          <bdi>{rowName(s.lang, r)}</bdi>
           {r.status === 'new' ? <span className="tag tag--new">{q.newTag}</span> : null}
           {r.status === 'called' ? (
             <span className="tag">
@@ -335,7 +336,7 @@ export function CallRow({
             </a>
           )}
           <details className="vmenu" data-menu="">
-            <summary aria-label={t.visit.menuFor(r.name)}>
+            <summary aria-label={t.visit.menuFor(rowName(s.lang, r))}>
               <Icon name="dots" />
             </summary>
             <div className="me__panel">
