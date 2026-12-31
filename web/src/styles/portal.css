@@ -94,17 +94,20 @@
 }
 .ptop .wrap {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
   min-height: 60px;
   padding-block: 6px;
 }
+/* The name wraps between its words and none is broken (DS-197, bug cr-11-sit3-mobile-3): it asks for
+   the room of its longest word, and where that does not fit beside the pill, the pill goes under it. */
 .ptop__home {
   display: inline-flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  min-width: min-content;
   min-height: 44px;
   padding-inline: 4px;
   color: inherit;
@@ -115,13 +118,15 @@
 }
 .ptop__home > span {
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 .ptop__home .icon {
   flex: none;
   color: var(--ochre);
 }
 /* (cr-11-T155, DS-193) The first-password bar: the name is cut, the two links stay whole. */
+.ptop__home--cut {
+  min-width: 0;
+}
 .ptop__home--cut > span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -153,6 +158,7 @@
 .me {
   position: relative;
   flex: none;
+  margin-inline-start: auto;
 }
 .me > summary {
   display: inline-flex;
@@ -2691,4 +2697,30 @@ dialog .ask__form {
 /* A staff page's heading has the size of the portal's other pages; a more exact rule keeps its own. */
 :where(.staff-main) h1 {
   font-size: 1.5rem;
+}
+/* (DS-197 c, bug cr-11-sit5-mobile-2-4) The office's number is never broken between its groups. With
+   enlarged text on a narrow phone what holds it gives up padding, in step with the width that is
+   missing; at the default text size 18rem is less than any screen, and nothing changes. */
+.portal-main :is(.pphone, .safety) a > bdi,
+.portal-main .btn--wrap > bdi {
+  white-space: nowrap;
+  letter-spacing: clamp(-0.03em, 100vw - 18rem, 0px);
+}
+.card.card--still {
+  padding-inline: clamp(8px, 100vw - 18rem, 16px);
+}
+.card--still .line {
+  margin-inline-start: clamp(-58px, 100vw - 18rem, 0px);
+}
+.portal-main .pcard:has(.pphone, .safety) {
+  padding-inline: clamp(4px, 100vw - 18rem, 20px);
+  margin-inline: clamp(-8px, 100vw - 18rem, 0px);
+}
+.portal-main .safety {
+  padding-inline: clamp(4px, 100vw - 18rem, 14px);
+}
+.portal-main .btn-row > .btn--wrap {
+  max-width: none;
+  padding-inline: clamp(2px, 100vw - 18rem, 20px);
+  margin-inline: clamp(-8px, 100vw - 18rem, 0px);
 }
