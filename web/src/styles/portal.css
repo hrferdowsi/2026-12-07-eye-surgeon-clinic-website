@@ -2337,8 +2337,12 @@ dialog .ask__form {
   background: var(--sheet);
   box-shadow: var(--shadow-2);
 }
+/* The rows keep the height of their text: Safari's engine pressed them to the options' least height
+   when the list had less room than they need, and drew one person over the next, so that a tap could
+   choose another (bug cr-11-sit5-mobile-2-1). */
 .combo__list {
   display: grid;
+  grid-auto-rows: max-content;
   gap: 2px;
   max-height: var(--combo-max, min(21rem, 40vh));
   padding: 4px;
@@ -2400,6 +2404,11 @@ dialog .ask__form {
   color: var(--ink-2);
   font-size: var(--t-small);
   font-weight: 400;
+}
+/* A sign-in email has no space to break at (bug cr-11-sit5-mobile-2-2); a number is short enough. */
+.combo__meta .code {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .combo__opt--act {
   flex-wrap: nowrap;
@@ -2475,12 +2484,19 @@ dialog .ask__form {
   font-size: 0.75rem;
   line-height: 1.5;
 }
+/* The facts follow each other as in a sentence: with text at 200% each took lines of its own, and a
+   320 px screen had no room for two English people. */
 .combo__pop--tight .combo__meta {
-  column-gap: 6px;
+  display: block;
   font-size: 0.8125rem;
+  word-spacing: 1px;
 }
 .combo__pop--tight .code {
   letter-spacing: 0;
+}
+/* "Continue without a record", under the line that says nobody was found. */
+.combo__on {
+  margin-block-start: 12px;
 }
 /* One person chosen in a form: text and a way to change it, not a filled field. */
 .combo__chosen {
