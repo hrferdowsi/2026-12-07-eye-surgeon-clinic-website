@@ -177,7 +177,7 @@ export interface StaffDict {
     doctorField: string
     allDoctors: string
     show: string
-    /** (proposal; marketing; bug cr-11-sit5-accessibility-3-1) The link into one day's free times. */
+    /** (bug cr-11-sit5-accessibility-3-1) The link into one day's free times. */
     timesOf: (day: string) => string
     problems: Record<
       'not_booked' | 'already' | 'moved' | 'not_linked' | 'order' | 'taken' | 'seen',
@@ -1576,7 +1576,7 @@ export const staffEn: StaffDict = {
     doctorField: 'Doctor',
     allDoctors: 'All doctors',
     show: 'Show',
-    timesOf: (day) => `Free times on ${day}`,
+    timesOf: (day) => `Open times on ${day}`,
     problems: {
       // (proposal)
       not_booked: 'This booking is cancelled. Nothing was changed.',
