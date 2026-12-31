@@ -259,7 +259,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
     // (cr-8-sit3-pen-01, P14) Audited only when this request confirmed it.
     await confirmBooking(ctx.db, id, ctx.now, [
       audit(ctx, 'booking_confirm', {
-        patient: booking.patient_id,
+        patient: { booking: id },
         fields: ['confirmed_at'],
         afterChange: true,
       }),
@@ -291,7 +291,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
       // cancel changed the booking.
       [
         audit(ctx, 'booking_cancel', {
-          patient: found.patient_id,
+          patient: { booking: id },
           fields: ['status'],
           afterChange: true,
         }),
@@ -786,6 +786,10 @@ function registerMove(routes: RouteTable, lang: CoreLang): void {
     if (found.kind === 'none') {
       return again(422, booking, { errors: [{ field: 'slot', code: 'invalid' }] })
     }
+    // (1.27.12, bug cr-11-sit5-functional-2-02) Moved by somebody else since the page was made:
+    // nothing is written. A page from before `was` is taken until cr-11-T63.
+    const was = one(body, 'was')
+    if (was !== '' && was !== whereOf(booking)) return again(409, booking, { problem: 'moved' })
     if (found.kind === 'taken') return again(409, booking, { problem: 'taken' })
 
     const startsAt = seconds(found.slot.startsAt)
@@ -797,10 +801,13 @@ function registerMove(routes: RouteTable, lang: CoreLang): void {
     let changed: number
     try {
       const [result] = await ctx.db.batch([
-        moveTimeStatement(ctx.db, booking.id, to),
+        moveTimeStatement(ctx.db, booking.id, to, {
+          startsAt: booking.starts_at,
+          doctorId: booking.doctor_id,
+        }),
         // Both times, each with its day and doctor: the old one first.
         audit(ctx, 'booking_move', {
-          patient: booking.patient_id,
+          patient: { booking: booking.id },
           fields: to.doctorId === booking.doctor_id ? ['starts_at'] : ['starts_at', 'doctor'],
           about: [
             ...visitAbout(booking.starts_at, booking.ends_at, booking.doctor_id),
@@ -816,7 +823,8 @@ function registerMove(routes: RouteTable, lang: CoreLang): void {
     }
     if (changed !== 1) {
       const now = (await bookingById(ctx.db, booking.id)) ?? booking
-      return again(409, now, { problem: moveRefusal(now) ?? 'taken' })
+      const stale = now.starts_at !== booking.starts_at || now.doctor_id !== booking.doctor_id
+      return again(409, now, { problem: moveRefusal(now) ?? (stale ? 'moved' : 'taken') })
     }
     await noticeStatement(ctx.db, sessionOf(ctx).id, 'visit_moved', booking.id).run()
     const day = tehranDate(found.slot.startsAt)
@@ -831,6 +839,11 @@ export function registerStaffBookings(routes: RouteTable): void {
     registerMove(routes, lang)
   }
 }
+
+/** (1.27.12, Q22) The time and doctor of a visit as the hidden `was` of the move's form holds
+ *  them. */
+const whereOf = (b: BookingRow): string =>
+  `${toSlotValue(instantAt(b.starts_at))}/${String(b.doctor_id)}`
 
 /** Why a visit may not be moved (BA-158): only one that is booked and has not arrived. */
 function moveRefusal(b: BookingRow): 'not_booked' | 'already' | null {

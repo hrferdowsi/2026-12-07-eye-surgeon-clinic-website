@@ -190,6 +190,12 @@ class PortalFields extends Fields {
     return this.fail(errorField, 'invalid')
   }
 
+  /** R60, BA-166: a birth date after `today` (the server's Tehran day, when it gives it) is refused. */
+  birth(lang: CoreLang, required: boolean, today: TehranDate | null) {
+    const date = this.date('birth_', 'birth', lang, required)
+    return date && today !== null && date > today ? this.fail('birth', 'invalid') : date
+  }
+
   money(field: FieldName, required: boolean): number | null | undefined {
     const v = this.text(field)
     if (v === '') return required ? this.fail(field, 'required') : undefined
@@ -351,7 +357,8 @@ function recordFields(
   config: SiteConfig,
   body: FormBody,
   lang: CoreLang,
-  contactRule = true,
+  contactRule: boolean,
+  today: TehranDate | null,
 ): () => RecordData {
   const name = f.nameParts()
   const father = f.str('father', PORTAL_LIMITS.nameMax)
@@ -367,10 +374,11 @@ function recordFields(
   const passport =
     passportRaw && !/^[A-Za-z0-9]+$/.test(passportRaw) ? f.fail('passport', 'invalid') : passportRaw
   const nationality = f.optChoice('nationality', countryCodes(config))
-  const birth = f.date('birth_', 'birth', lang, false)
+  const birth = f.birth(lang, false, today)
   const sex = f.optChoice('sex', ['female', 'male'] as const)
   const tel = f.phoneOf('tel', ['mobile', 'foreign'])
-  const landline = f.phoneOf('landline', ['landline'])
+  // R20b: with Iran chosen a landline only; a number of another country has no kind of its own.
+  const landline = f.phoneOf('landline', ['landline', 'foreign'])
   const email = f.email()
   if (contactRule && tel === undefined && email === undefined) {
     f.fail('tel', 'required')
@@ -436,9 +444,10 @@ export function recordForm(
   config: SiteConfig,
   body: FormBody,
   lang: CoreLang,
+  today: TehranDate | null = null,
 ): FormResult<RecordData> {
   const f = new PortalFields(body, phoneRules(config))
-  const data = recordFields(f, config, body, lang)
+  const data = recordFields(f, config, body, lang, true, today)
   return f.result(data)
 }
 
@@ -458,9 +467,10 @@ export function newPatientForm(
   body: FormBody,
   lang: CoreLang,
   asksConsent = true,
+  today: TehranDate | null = null,
 ): FormResult<NewPatientData> {
   const f = new PortalFields(body, phoneRules(config))
-  const record = recordFields(f, config, body, lang)
+  const record = recordFields(f, config, body, lang, true, today)
   if (asksConsent) f.consent()
   const login = f.optChoice('login', ['new', 'guardian'] as const)
   let guardian: string | null = ''
@@ -525,6 +535,7 @@ export function changeRequestForm(
   config: SiteConfig,
   body: FormBody,
   lang: CoreLang,
+  today: TehranDate | null = null,
 ): FormResult<ChangeData> {
   const kept: Record<string, string | readonly string[] | undefined> = { ...body }
   delete kept.lang
@@ -533,7 +544,7 @@ export function changeRequestForm(
   // (1.15.0, bug cr-8-sit7-functional-3) Not the "a mobile number or an email" rule: a record
   // added with "add a person" (R65) has neither, and its guardian may still ask for a change.
   const f = new PortalFields(kept, phoneRules(config))
-  const r = f.result(recordFields(f, config, kept, lang, false))
+  const r = f.result(recordFields(f, config, kept, lang, false, today))
   if (!r.ok) return r
   const data: ChangeData & Partial<Pick<RecordData, 'lang' | 'source' | 'refName'>> = { ...r.data }
   delete data.lang
@@ -554,11 +565,15 @@ export interface AddPersonData {
 }
 
 /** POST /portal/people/new/ (AddPersonForm, R66). */
-export function addPersonForm(body: FormBody, lang: CoreLang): FormResult<AddPersonData> {
+export function addPersonForm(
+  body: FormBody,
+  lang: CoreLang,
+  today: TehranDate | null = null,
+): FormResult<AddPersonData> {
   const f = new PortalFields(body)
   const name = f.nameParts()
   const rel = f.choice('rel', RELATIONSHIPS)
-  const birth = f.date('birth_', 'birth', lang, true)
+  const birth = f.birth(lang, true, today)
   const sex = f.optChoice('sex', ['female', 'male'] as const)
   return f.result(() => ({
     token: formToken(body),

@@ -7,6 +7,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { removeDeadWranglerTmp } from './wrangler-tmp.mjs'
 
 const PRODUCT = fileURLToPath(new URL('../', import.meta.url))
 const WRANGLER = ['--no-install', 'wrangler']
@@ -67,6 +68,7 @@ export async function startWorker({ vars = [], prepare } = {}) {
     await exited
     process.removeListener('exit', signal)
     rmSync(persist, { recursive: true, force: true })
+    removeDeadWranglerTmp(PRODUCT)
   }
   const base = `http://127.0.0.1:${port}`
   for (let i = 0; i < 600 && child.exitCode === null; i++) {

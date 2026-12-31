@@ -115,7 +115,9 @@ export interface AuditCtx {
 export interface AuditTarget {
   /** Without a session: the login that acted, or null when the sign-in named none. */
   actor?: number | null
-  patient?: number | { number: string } | null
+  /** (cr-11, bug cr-11-sit5-pen-01; P14) A line about a visit gives the booking, and the record is
+   *  the one it has when the line is written, not the one an earlier read found. */
+  patient?: number | { number: string } | { booking: number } | null
   login?: number | { signIn: string } | null
   /** Names of the fields changed (lower case and `_`), never their values. */
   fields?: readonly string[]
