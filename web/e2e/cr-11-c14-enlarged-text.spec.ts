@@ -19,6 +19,29 @@ const open = async (page: Page, lang: string, path: string, width: number, text:
   await page.evaluate(() => document.fonts.ready)
 }
 
+/** (bug cr-11-sit9-regression-2) Whether two pictures show the same. Two pictures of one unchanged
+ *  page can differ in the smoothing of a few edges, so their bytes do not say it: a pixel counts
+ *  when a channel is more than 24 of 255 away. `blank` is an empty page to read them in. */
+const samePicture = (blank: Page, one: Buffer, other: Buffer) =>
+  blank.evaluate(
+    async (pictures) => {
+      const [a, b] = await Promise.all(
+        pictures.map(async (text) => {
+          const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0))
+          const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+          const canvas = new OffscreenCanvas(image.width, image.height)
+          const context = canvas.getContext('2d')
+          if (!context) throw new Error('no canvas')
+          context.drawImage(image, 0, 0)
+          return context.getImageData(0, 0, image.width, image.height)
+        }),
+      )
+      if (a?.width !== b?.width || a?.height !== b?.height) return false
+      return a?.data.every((x, i) => Math.abs(x - (b?.data[i] ?? 0)) <= 24) === true
+    },
+    [one.toString('base64'), other.toString('base64')],
+  )
+
 /** Words of the visit rows that stand on two lines, and parts of a row that lie over each other. A
  *  word may break at a hyphen or a half-space; the sample's `<script>` name is no word. */
 const rows = (page: Page) =>
@@ -128,6 +151,7 @@ for (const engine of ENGINES)
   }) => {
     const browser = await playwright[engine].launch()
     const page = await browser.newPage({ locale: 'fa', reducedMotion: 'reduce' })
+    const blank = await browser.newPage()
     for (const lang of ['fa', 'en', 'ar', 'tg'])
       for (const path of ['/_gallery/booking-chosen/', '/_gallery/request/', '/abroad/'])
         for (const text of ['200%', '100%']) {
@@ -153,11 +177,13 @@ for (const engine of ENGINES)
             expect.soft(x, what).toBe('hidden')
           if (text === '100%') {
             await style('overflow', 'visible')
-            expect.soft((await list.screenshot()).equals(drawn), `${what}: cut`).toBe(true)
+            expect
+              .soft(await samePicture(blank, await list.screenshot(), drawn), `${what}: cut`)
+              .toBe(true)
           }
           await style('visibility', 'hidden')
           const without = await list.screenshot()
-          expect.soft(without.equals(drawn), what).toBe(text === '200%')
+          expect.soft(await samePicture(blank, without, drawn), what).toBe(text === '200%')
         }
     await browser.close()
   })
