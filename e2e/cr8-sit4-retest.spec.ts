@@ -92,7 +92,7 @@ for (const { prefix, lang } of LANGS) {
       form_token: crypto.randomUUID(),
     })
     expect(answer.status()).toBe(200)
-    const html = await answer.text()
+    const html = (await answer.text()).replaceAll('<wbr/>', '')
     expect(html).toContain(email)
     expect(html).not.toContain(email.replace('2@', '۲@'))
     expect(html).not.toContain(lang === 'en' ? 'Patient number' : 'شمارهٔ پرونده')

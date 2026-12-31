@@ -61,6 +61,8 @@ export async function oneTimePage(
   signIn: string,
   otp: OneTime,
   back: string | null,
+  /** A staff login's name in the page's language, for the `h1`; nothing for a patient. */
+  owner?: string,
 ): Promise<Response> {
   const vm: OneTimePasswordVM = {
     chrome: ctx.session === null ? null : await portalChrome(ctx, ctx.session, lang),
@@ -70,6 +72,7 @@ export async function oneTimePage(
     password: otp.password,
     expiresAt: otp.expiresAt,
     back,
+    ...(owner === undefined ? {} : { owner }),
   }
   const render = portalRenderer(ctx)
   const html =

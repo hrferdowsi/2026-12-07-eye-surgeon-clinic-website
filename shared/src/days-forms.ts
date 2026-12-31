@@ -84,7 +84,7 @@ export function closureForm(
     if (last < date) f.fail('to_date', 'order')
     else if (span === 'hours' && last !== date) f.fail('to_date', 'invalid')
   }
-  // The page before cr-11 sends no `to_date` and knows only `invalid` (gone in cr-11-T63).
+  // The page before cr-11 sends no `to_date` and knows only `invalid`.
   const hours = span === 'hours' ? hoursOf(f, f.sent('to_date') ? 'order' : 'invalid') : null
   const stand = (['yes', 'no'] as const).find((v) => v === one(body, 'stand')) ?? null
   if (stand) f.values.stand = stand

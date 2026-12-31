@@ -116,8 +116,44 @@ Cloudflare: `npm run photo-check`; the two commands for the old photographs (aga
 of the old and the new site); migrations `0015` to `0018`, in order, on a local database holding
 the old release's test data; the old release's pages on that migrated database; every path of the
 rate-limit rule; the queries of step 8 and the name statement below, on the local database;
-`wrangler deploy --dry-run`. Migrations `0019` and `0020` were written later: they have run on
-the local databases of the tests, not on one holding the old release's data.
+`wrangler deploy --dry-run`. Migrations `0019` and `0020` were written later; they were tried on
+2026-12-31 with all the others, as follows.
+
+#### All of cr-11's migrations on a database with old data (2026-12-31)
+
+Local database only, made-up data only. The old schema and test data came from `main` (b4272f3),
+the migrations `0015` to `0020` from `develop` (f2eccab):
+
+```
+# in a copy of main:  git archive origin/main | tar -x -C <old>
+npm ci && npm run build
+npx tsc -p backend/worker/tsconfig.json --noEmit false --outDir backend/worker/dist --rootDir backend/worker/src
+npx wrangler d1 migrations apply DB --local --persist-to <data>
+SEED_PASSWORD=<any> STAFF_PASSWORD_KEY="$(openssl rand -base64 32)" \
+  node backend/worker/scripts/seed-portal.mjs --persist-to <data>
+# more made-up rows were then added with sqlite3 to the .sqlite file under <data>/v3/d1/, and a copy kept
+# in this checkout of develop:
+time npx wrangler d1 migrations apply DB --local --persist-to <data>
+```
+
+The database held 5 006 patients, 3 008 logins, 20 011 bookings, 3 000 requests, 6 000 staff
+messages, 4 000 patient messages, 50 000 history lines and rows in the other tables (16 MB). The
+six migrations applied without an error in 8 s, and in 6 s on a second copy (17 MB after). The
+live database is not this Mac, so take these as a sign that it is quick, not as its time there.
+
+Compared row by row before and after:
+
+- **Every table kept its rows,** and every column that existed before kept its value, with the
+  three exceptions below. The foreign key and integrity checks passed.
+- **The one-line "saved" notices are emptied** (50 to 0), as said above.
+- **A patient's search key changes** where the name holds آ, أ, إ, ة or ؤ: the letters are folded.
+- **A patient without an email gets the one of their own sign-in** (1 286 here).
+- **The new columns are filled:** names are split at the last space and marked to be checked
+  ("Sara Van Test" becomes "Sara Van" and "Test"), so is the country code of each number (none
+  was left empty), how consent was recorded, and the time of the last message of each patient and
+  thread. New tables: `opening`, `patient_erasure`, `site_switch`.
+
+The screens of the new release were not opened on that database.
 
 **Not run:** every command with `--remote` or time travel, the deploy workflow, the dashboard
 settings (the rate-limit expression has not been entered into Cloudflare), the roll back, the

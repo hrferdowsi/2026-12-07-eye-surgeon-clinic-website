@@ -222,6 +222,7 @@ export function Summary({
   prefix,
   words,
   to,
+  focus = true,
 }: {
   p: Page
   errors: readonly FieldError[]
@@ -230,10 +231,14 @@ export function Summary({
   words?: Partial<Record<string, string>> | undefined
   /** The id a field's line leads to, where it is not the prefix and the field's name. */
   to?: Partial<Record<string, string>> | undefined
+  /** False where the page gives the focus to a field instead. */
+  focus?: boolean
 }): ReactElement | null {
   if (errors.length === 0) return null
   return (
-    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary">
+    // (bug cr-11-sit7-accessibility-2) without the script too
+    // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the summary
+    <div className="errsum" role="alert" tabIndex={-1} data-focus="summary" autoFocus={focus}>
       <h2>{p.t.summary(p.v.n(errors.length))}</h2>
       <ul>
         {errors.map((e) => (
@@ -285,7 +290,14 @@ export function Problem({
   errors: readonly FieldError[]
 }): ReactElement {
   return (
-    <Notice lang={lang} kind="error" role="alert" focus={errors.length > 0 ? undefined : 'problem'}>
+    <Notice
+      lang={lang}
+      kind="error"
+      role="alert"
+      focus={errors.length > 0 ? undefined : 'problem'}
+      // eslint-disable-next-line jsx-a11y/no-autofocus -- as the summary (cr-11-sit7-accessibility-2)
+      autoFocus={errors.length === 0}
+    >
       <p>{text}</p>
     </Notice>
   )
@@ -800,7 +812,9 @@ export function PortalCancelPage({
   const { t, v, lang } = p
   return (
     <Frame p={p} vm={vm} section="visits" back="visits">
-      <h1 tabIndex={-1} data-focus="heading">
+      {/* (bug cr-11-sit7-accessibility-2-2) focus on the question, without the script too */}
+      {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to it */}
+      <h1 tabIndex={-1} data-focus="heading" autoFocus>
         {t.cancelHeading(v.when(vm.visit.startsAt), vm.open === null ? '' : fullName(vm.open))}
       </h1>
       {vm.problem === 'too_late' || !vm.visit.cancellable ? (
@@ -1524,7 +1538,7 @@ export function PortalAddPersonPage({
       >
         <Csrf value={vm.chrome.csrf} />
         <input type="hidden" name="form_token" value={vm.form.token} />
-        <Summary p={p} errors={vm.form.errors} prefix="a" />
+        <Summary p={p} errors={vm.form.errors} prefix="a" focus={!onlyRel} />
         <p className="hint">{t.addHint}</p>
         <div className="pairs">
           <Field p={p} f={f} name="first" label={r.first} max={NAME_MAX} />
@@ -1552,6 +1566,8 @@ export function PortalAddPersonPage({
                   defaultChecked={chosen === rel}
                   aria-invalid={relErr === undefined ? undefined : true}
                   data-focus={i === 0 && onlyRel ? 'field' : undefined}
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- P13, without the script too
+                  autoFocus={i === 0 && onlyRel}
                 />
                 {t.rels[card]}
               </label>

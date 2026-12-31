@@ -86,7 +86,12 @@ describe('cr-8-T12: staff logins by the admin (R56, BA-45)', () => {
     })
     expect(res.statusCode).toBe(200)
     const page = vm(admin.calls, 'staffPortal.oneTimePassword')
-    expect(page).toMatchObject({ kind: 'staff', signIn: OPTOMETRIST.email })
+    // (bug cr-11-sit7-functional-2-02) The name in the page's language, for the `h1`.
+    expect(page).toMatchObject({
+      kind: 'staff',
+      signIn: OPTOMETRIST.email,
+      owner: OPTOMETRIST.name_fa,
+    })
     expect(
       await row(
         admin.db,

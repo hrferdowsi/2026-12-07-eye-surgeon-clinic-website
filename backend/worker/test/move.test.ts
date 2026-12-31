@@ -1,6 +1,7 @@
 // cr-11-T116: a visit moved to another time (openapi.yaml /staff/bookings/{id}/time/, Q22; R33b,
 // BA-158), and the hidden `shown_month` of the staff booking form (1.27.7, Q24). Test data only.
-import type { StaffMoveVM } from '@clinic/shared/core'
+import { instantAt } from '@clinic/backend/pure'
+import { toSlotValue, type StaffMoveVM } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import { count, rows, run } from './helpers/forms.js'
 import { portalAs } from './helpers/portal.js'
@@ -20,6 +21,13 @@ const page = (s: Signed): StaffMoveVM => {
   const found = s.calls.filter((c) => c.name === 'staff.move').at(-1)
   if (found === undefined) throw new Error('no move page')
   return found.vm as StaffMoveVM
+}
+/** A move as the page sends it, with `was` as the visit stands now. */
+const move = async (s: Signed, id: number, body: Record<string, string>) => {
+  const now = await stored(s, id)
+  const was =
+    now === undefined ? '' : `${toSlotValue(instantAt(now.starts_at))}/${String(now.doctor_id)}`
+  return s.post(path(id), { was, ...body })
 }
 const offered = (model: StaffMoveVM): string[] =>
   model.choices.flatMap((d) => d.slots.map((slot) => slot.value))
@@ -64,7 +72,7 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
     expect((await stored(s, id))?.closure_id).not.toBeNull()
     const before = await rows(s.db, 'SELECT reference, view_key FROM booking')
 
-    const res = await s.post(path(id), { doctor: '1', slot: `${WED}T16:30` })
+    const res = await move(s, id, { doctor: '1', slot: `${WED}T16:30` })
     expect(res.statusCode).toBe(303)
     expect(res.headers.location).toBe(`/staff/day/${WED}/1/`)
     expect(await stored(s, id)).toEqual({
@@ -92,9 +100,9 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
 
     // The old time can be booked again (the day itself is closed, so another one is moved there).
     const other = await visit(s, `${WED}T17:00`)
-    expect((await s.post(path(other), { slot: `${WED}T16:30` })).statusCode).toBe(409)
-    expect((await s.post(path(id), { slot: `${WED}T17:30` })).statusCode).toBe(303)
-    expect((await s.post(path(other), { slot: `${WED}T16:30` })).statusCode).toBe(303)
+    expect((await move(s, other, { slot: `${WED}T16:30` })).statusCode).toBe(409)
+    expect((await move(s, id, { slot: `${WED}T17:30` })).statusCode).toBe(303)
+    expect((await move(s, other, { slot: `${WED}T16:30` })).statusCode).toBe(303)
   })
 
   it('a time taken meanwhile is 409 with the other times; no time is 422; a bad one 422; nothing changes', async () => {
@@ -103,7 +111,7 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
     await visit(s, `${MON}T16:15`)
     const before = await stored(s, id)
 
-    expect((await s.post(path(id), { slot: `${MON}T16:15` })).statusCode).toBe(409)
+    expect((await move(s, id, { slot: `${MON}T16:15` })).statusCode).toBe(409)
     expect(page(s).form.problem).toBe('taken')
     expect(offered(page(s))).toContain(`${MON}T16:30`)
 
@@ -113,10 +121,10 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
       [{ slot: `${MON}T03:00` }, 'invalid'],
       [{ slot: '2026-01-05T16:00' }, 'invalid'],
     ] as const) {
-      expect((await s.post(path(id), body)).statusCode, code).toBe(422)
+      expect((await move(s, id, body)).statusCode, code).toBe(422)
       expect(page(s).form.errors).toEqual([{ field: 'slot', code }])
     }
-    expect((await s.post(path(id), { doctor: '99', slot: `${MON}T16:30` })).statusCode).toBe(422)
+    expect((await move(s, id, { doctor: '99', slot: `${MON}T16:30` })).statusCode).toBe(422)
     expect(page(s).form.errors).toEqual([{ field: 'doctor', code: 'invalid' }])
     expect(await stored(s, id)).toEqual(before)
     expect(await moves(s)).toEqual([])
@@ -127,14 +135,14 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
     const id = await visit(s, `${MON}T16:00`)
     const before = await stored(s, id)
     const slot = `${MON}T16:30`
-    expect((await s.post(path(id), { month: '2027-03-01', slot })).statusCode).toBe(200)
+    expect((await move(s, id, { month: '2027-03-01', slot })).statusCode).toBe(200)
     expect(offered(page(s)).every((value) => value > '2027-01')).toBe(true)
     // (1.27.8) `show` wins over every other field, and the chosen time is dropped.
-    const shown = await s.post(path(id), { doctor: '1', show: '1', month: 'soon', slot })
+    const shown = await move(s, id, { doctor: '1', show: '1', month: 'soon', slot })
     expect(shown.statusCode).toBe(200)
     expect(page(s).form).toMatchObject({ errors: [], values: { doctor: '1' } })
     expect(page(s).form.values.slot).toBeUndefined()
-    expect((await s.post(path(id), { month: '2030-01-01' })).statusCode).toBe(404)
+    expect((await move(s, id, { month: '2030-01-01' })).statusCode).toBe(404)
     expect(await stored(s, id)).toEqual(before)
   })
 
@@ -153,7 +161,7 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
       const got = await s.get(path(id))
       expect(got.statusCode, set).toBe(303)
       expect(got.headers.location).toBe(`/staff/day/${MON}/`)
-      expect((await s.post(path(id), { slot: `${MON}T16:30` })).statusCode, set).toBe(409)
+      expect((await move(s, id, { slot: `${MON}T16:30` })).statusCode, set).toBe(409)
       expect(page(s).form.problem, set).toBe(problem)
       expect(page(s).booking.canMove, set).toBe(false)
       expect((await stored(s, id))?.starts_at, set).toBe(tehran(`${MON}T16:00`))
@@ -162,12 +170,25 @@ describe('cr-11-T116: moving a visit to another time (BA-158)', () => {
     expect((await s.get(path(999_999))).statusCode).toBe(404)
   })
 
+  it('(cr-11-T63) `was` absent or empty: 409 moved, nothing written', async () => {
+    const s = await portalAs(d1(), 'assistant')
+    const id = await visit(s, `${MON}T16:00`)
+    const before = await stored(s, id)
+    const slot = `${MON}T16:30`
+    for (const body of [{ slot }, { slot, was: '' }]) {
+      expect((await s.post(path(id), body)).statusCode).toBe(409)
+      expect(page(s).form.problem).toBe('moved')
+    }
+    expect(await stored(s, id)).toEqual(before)
+    expect(await moves(s)).toEqual([])
+  })
+
   it('two moves to one time end in one', async () => {
     const s = await portalAs(d1(), 'assistant')
     const a = await visit(s, `${MON}T16:00`)
     const b = await visit(s, `${MON}T16:15`)
     const slot = `${MON}T16:30`
-    const codes = (await Promise.all([s.post(path(a), { slot }), s.post(path(b), { slot })])).map(
+    const codes = (await Promise.all([move(s, a, { slot }), move(s, b, { slot })])).map(
       (res) => res.statusCode,
     )
     expect(codes.sort()).toEqual([303, 409])
