@@ -77,10 +77,10 @@ export interface DaysDict {
   cancel: string
   onlyThisDay: string
   officeClosed: string
-  /** (proposal; marketing; bug cr-11-sit5-functional-2-01) The same to the admin or an assistant, who
+  /** (bug cr-11-sit5-functional-2-01) The same to the admin or an assistant, who
    *  can open the office. */
   openOfficeFirst: { text: string; link: string }
-  /** (proposal) The doctor's own calendar is closed that day. */
+  /** The doctor's own calendar is closed that day. */
   doctorClosed: { text: string; link: string }
   worksThatDay: (doctor: string) => string
   /** (proposal) Several doctors were chosen and the server does not say which one works. */

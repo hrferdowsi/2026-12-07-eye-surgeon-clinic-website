@@ -817,21 +817,17 @@ export const staffFa: StaffDict = {
     show: 'نمایش',
     timesOf: (day) => `ساعت‌های خالی ${day}`,
     problems: {
-      // (proposal)
       not_booked: 'این نوبت لغو شده است؛ چیزی تغییر نکرد.',
-      // (proposal)
       already: 'این بیمار پیش‌تر پذیرش شده است؛ چیزی تغییر نکرد.',
-      // (proposal; contract 1.27.12)
-      moved: 'وقت این نوبت در این فاصله عوض شده است؛ چیزی ثبت نشد. وقت کنونی آن در زیر آمده است.',
-      // (proposal; marketing; bug cr-11-sit5-functional-03) Said of a visit whose link was changed to
+      // (contract 1.27.12)
+      moved:
+        'این نوبت در این فاصله تغییر کرده است؛ چیزی ثبت نشد. زمان و پزشک کنونی آن در زیر آمده است.',
+      // (bug cr-11-sit5-functional-03) Said of a visit whose link was changed to
       // another record meanwhile, and of one that has none.
       not_linked:
         'چیزی تغییر نکرد: اتصال این نوبت به پرونده دیگر آن‌طور نیست که صفحه نشان می‌داد. وضعیت کنونی آن در زیر آمده است. اگر به پرونده‌ای وصل نیست، اول پروندهٔ بیمار را به آن وصل کنید.',
-      // (proposal)
       seen: 'این نوبت دیگر «ویزیت شد» است؛ پروندهٔ وصل به آن عوض نمی‌شود.',
-      // (proposal)
       order: 'اول «پذیرش» را بزنید؛ بیمار هنوز در مطب ثبت نشده است.',
-      // (proposal)
       taken: 'این پزشک در آن ساعت نوبت دیگری دارد، یا آن ساعت کار نمی‌کند؛ نوبت جابه‌جا نشد.',
     },
     match: {
@@ -1578,21 +1574,15 @@ export const staffEn: StaffDict = {
     show: 'Show',
     timesOf: (day) => `Open times on ${day}`,
     problems: {
-      // (proposal)
       not_booked: 'This booking is cancelled. Nothing was changed.',
-      // (proposal)
       already: 'This patient has already been checked in. Nothing was changed.',
-      // (proposal; contract 1.27.12)
+      // (contract 1.27.12)
       moved:
-        'The time of this visit was changed meanwhile. Nothing was saved; its time now is below.',
-      // (proposal; marketing) as the Persian
+        'This visit was changed meanwhile. Nothing was saved; its time and doctor as they are now are below.',
       not_linked:
         'Nothing was changed: this visit’s link to a record is no longer as the page showed it. The visit as it is now is below. If it is not linked to a record, link it to the patient’s record first.',
-      // (proposal)
       seen: 'This visit is already “seen”. Its record can no longer be changed.',
-      // (proposal)
       order: 'Press “Check in” first: the patient is not yet recorded as in the office.',
-      // (proposal)
       taken:
         'That doctor has another booking at this time, or does not work then. The booking was not moved.',
     },
