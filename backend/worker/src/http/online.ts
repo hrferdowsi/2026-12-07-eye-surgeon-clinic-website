@@ -10,6 +10,7 @@ import {
   type SwitchPlace,
   type SwitchState,
 } from '@clinic/shared/core'
+import type { D1Database } from '../bindings.js'
 import { switchesOff } from '../db/index.js'
 import { errorFields } from './log.js'
 import type { Ctx } from './routes.js'
@@ -50,4 +51,26 @@ export async function servicesOf(ctx: Ctx, place: SwitchPlace, lang: Lang): Prom
     ctx.log.error(errorFields(err), 'switches.unreadable')
   }
   return { switches: switchesVM(place, lang, off), unknown: off === null }
+}
+
+/** (Q20 1.27.11, bugs cr-11-sit4-functional-2-01, -2-04) A form whose token was already accepted
+ *  is answered as the same repeat while the service is on. What to draw it with then; null when
+ *  the service is on anyway, or the token was not accepted. */
+export async function servicesForRepeat(
+  ctx: Ctx,
+  { switches, unknown }: Services,
+  feature: SwitchFeature,
+  token: string | null,
+  find: (db: D1Database, token: string) => Promise<object | null>,
+): Promise<Services | null> {
+  if (switches[feature] === 'on' || token === null) return null
+  try {
+    if ((await find(ctx.db, token)) === null) return null
+  } catch (err) {
+    // With the list unreadable the database may be down altogether: the 503 stands.
+    if (!unknown) throw err
+    ctx.log.error(errorFields(err), 'switches.token_unreadable')
+    return null
+  }
+  return { switches: { ...switches, [feature]: 'on' }, unknown: false }
 }

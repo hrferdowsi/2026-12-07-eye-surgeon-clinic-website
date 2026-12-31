@@ -594,7 +594,7 @@ for (const view of VIEWS) {
     await page.getByRole('link', { name: 'Ask to change your details' }).click()
     await page.locator('input[name="landline"]').fill('021 8800 0000')
     await page.getByRole('button', { name: 'Send the request' }).click()
-    await expect(page).toHaveURL(/\/en\/portal\/details\/$/)
+    await expect(page).toHaveURL(/\/en\/portal\/details\/#done$/)
     const line = page.getByRole('term').filter({ hasText: 'Landline' }).locator('..')
     await expect(line).toContainText('Change waiting for approval')
     expect(await sideways(page)).toBe(0)

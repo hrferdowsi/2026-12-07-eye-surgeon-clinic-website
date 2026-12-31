@@ -20,7 +20,12 @@ export interface Admin2Dict {
   raise: {
     newRequest: string
     askDelete: string
+    /** (cr-11-sit4-functional-01, R103; proposal) The patient asked, by phone or at the desk. */
+    askErase: string
     askMerge: string
+    /** (proposal) What each of the two is for, so that the one is not taken for the other. */
+    deleteAbout: string
+    eraseAbout: string
     which: string
     other: string
     otherHint: string
@@ -129,6 +134,8 @@ export interface Admin2Dict {
     archivedNotice: string
     restoreNow: string
     requestInvalid: string
+    /** (cr-11-sit4-functional-02; proposal) A link to the erase page follows it. */
+    eraseAsked: string
   }
   audit: {
     title: string
@@ -232,6 +239,11 @@ const fa: Admin2Dict = {
   raise: {
     newRequest: 'درخواست تازه',
     askDelete: 'درخواست حذف از مدیر',
+    askErase: 'درخواست پاک کردن اطلاعات بیمار',
+    deleteAbout:
+      'اگر خود بیمار خواسته است اطلاعاتش پاک شود، به جای این «درخواست پاک کردن اطلاعات بیمار» را بزنید.',
+    eraseAbout:
+      'وقتی خود بیمار، تلفنی یا حضوری، خواسته است اطلاعاتش پاک شود. در دلیل بنویسید کی و چطور خواست. مدیر پیش از پاک کردن می‌بیند چه پاک می‌شود و چه می‌ماند.',
     askMerge: 'درخواست یکی کردن دو پرونده',
     which: 'چه درخواستی؟',
     other: 'شمارهٔ پروندهٔ دیگر',
@@ -319,6 +331,7 @@ const fa: Admin2Dict = {
     fields: {
       tel: 'شمارهٔ موبایل',
       email: 'ایمیل',
+      reason: 'دلیل',
       first_en: 'نام به انگلیسی',
       last_en: 'نام خانوادگی به انگلیسی',
       // (proposal)
@@ -391,6 +404,8 @@ const fa: Admin2Dict = {
     restoreNow: 'برگرداندن پرونده',
     requestInvalid:
       'درخواستی که این کار برای آن بود پیش‌تر پاسخ گرفته یا دربارهٔ کار یا پروندهٔ دیگری است. اگر این کار هنوز لازم است، دوباره بفرستید؛ این بار درخواستی بسته نمی‌شود.',
+    eraseAsked:
+      'بیمار خواسته است اطلاعاتش پاک شود و درخواست او هنوز باز است. این کار از صفحهٔ دیگری انجام می‌شود، نه با این حذف.',
   },
   audit: {
     title: 'سابقهٔ دسترسی و تغییرات',
@@ -601,6 +616,11 @@ const en: Admin2Dict = {
   raise: {
     newRequest: 'New request',
     askDelete: 'Ask the admin to delete',
+    askErase: 'Ask to delete the patient’s information',
+    deleteAbout:
+      'If the patient asked for their information to be deleted, use “Ask to delete the patient’s information” instead.',
+    eraseAbout:
+      'For when the patient has asked, by phone or in person, for their information to be deleted. Say in the reason when and how they asked. Before deleting, the admin sees what goes and what stays.',
     askMerge: 'Ask to merge with another record',
     which: 'What should be done?',
     other: 'The other record’s number',
@@ -691,6 +711,7 @@ const en: Admin2Dict = {
     fields: {
       tel: 'Mobile number',
       email: 'Email',
+      reason: 'Reason',
       first_en: 'First name in English',
       last_en: 'Last name in English',
       // (proposal)
@@ -762,6 +783,8 @@ const en: Admin2Dict = {
     restoreNow: 'Restore the record',
     requestInvalid:
       'The request this was for has already been answered, or is about something else. If this is still needed, send it again; no request will be marked done this time.',
+    eraseAsked:
+      'The patient has asked for their information to be deleted, and that request is still open. That is done on a page of its own, not with this delete.',
   },
   audit: {
     title: 'Access and change history',

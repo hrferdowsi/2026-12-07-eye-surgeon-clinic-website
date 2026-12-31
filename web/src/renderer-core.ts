@@ -414,7 +414,7 @@ export function createRendererFrom({
           vm.chrome.lang,
           portalTitle(vm.chrome.lang, (t) => t.pages.bookDone),
           (ctx) => createElement(PortalBookDonePage, { ctx, vm, areas: data.areas[ctx.lang] }),
-          { session: true, account: true },
+          { session: true, account: true, css: data.css.book },
         ),
     },
     staffPortal: {
@@ -563,7 +563,7 @@ export function createRendererFrom({
         staffDoc(
           vm.chrome,
           () => eraseDict(vm.chrome.lang).sealed.heading,
-          () => createElement(AdminSealedRecordPage, { vm }),
+          (ctx) => createElement(AdminSealedRecordPage, { ctx, vm }),
         ),
       // (cr-8-T40 part 1) the admin's home, users, new staff account and acting
       home: (vm) =>

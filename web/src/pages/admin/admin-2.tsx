@@ -87,6 +87,8 @@ export function RaiseForm({
   prefix,
   label,
   kinds,
+  erase = false,
+  about = null,
   patient,
   csrf,
   values = {},
@@ -95,6 +97,13 @@ export function RaiseForm({
 }: {
   prefix: string
   label: string
+  /** (cr-11-sit4-functional-01, R103) The patient asked for their information to be deleted: a
+   *  request of its own, sent as kind `delete` with `erase`. Not a tick beside "archive or
+   *  delete": the server reads the mark with `delete` only, so a tick made while "archive" is
+   *  still chosen would be lost without a word. */
+  erase?: boolean
+  /** What this request is for, above its fields. */
+  about?: string | null
   /** `['archive', 'delete']` is one form with the choice; any other is one kind, sent hidden. */
   kinds: readonly RaiseKind[]
   /** The record's id, for every kind but general. */
@@ -128,7 +137,9 @@ export function RaiseForm({
       >
         <Csrf value={csrf} />
         {patient === null ? null : <input type="hidden" name="patient" value={patient} />}
+        {erase ? <input type="hidden" name="erase" value="on" /> : null}
         <Summary f={f} />
+        {about === null ? null : <p>{about}</p>}
         {subject === null || patient === null ? null : (
           <p className="raise__subject">
             {r.about}{' '}
@@ -228,7 +239,8 @@ export function RaiseForm({
 }
 
 /** (cr-8-T43, S48) An assistant's requests on the record's details: delete (or archive) this
- *  record, or merge it with another number. */
+ *  record, (R103) delete the patient's information because they asked, or merge it with another
+ *  number. */
 export function RecordRaiseForms({ vm }: { vm: StaffRecordVM }): ReactElement | null {
   const s = useStaff()
   if (s.portal?.me.role !== 'assistant') return null
@@ -240,6 +252,16 @@ export function RecordRaiseForms({ vm }: { vm: StaffRecordVM }): ReactElement | 
         prefix="rq-del"
         label={r.askDelete}
         kinds={['archive', 'delete']}
+        about={r.deleteAbout}
+        patient={pid}
+        csrf={vm.chrome.csrf}
+      />
+      <RaiseForm
+        prefix="rq-ers"
+        label={r.askErase}
+        kinds={['delete']}
+        erase
+        about={r.eraseAbout}
         patient={pid}
         csrf={vm.chrome.csrf}
       />
@@ -265,14 +287,18 @@ function OwnRaise({ vm }: { vm: StaffAdminRequestsVM }): ReactElement {
   const kind = typeof v.kind === 'string' ? v.kind : 'general'
   const patient = typeof v.patient === 'string' && v.patient !== '' ? v.patient : null
   const sent = errors.length > 0
+  const erase = sent && patient !== null && kind === 'delete' && v.erase === 'on'
   const kinds: readonly RaiseKind[] =
     !sent || patient === null || kind === 'general'
       ? ['general']
       : kind === 'merge'
         ? ['merge']
-        : ['archive', 'delete']
-  const label =
-    kinds[0] === 'general'
+        : erase
+          ? ['delete']
+          : ['archive', 'delete']
+  const label = erase
+    ? w.raise.askErase
+    : kinds[0] === 'general'
       ? w.raise.newRequest
       : kinds[0] === 'merge'
         ? w.raise.askMerge
@@ -282,6 +308,8 @@ function OwnRaise({ vm }: { vm: StaffAdminRequestsVM }): ReactElement {
       prefix="rq-new"
       label={label}
       kinds={kinds}
+      erase={erase}
+      about={erase ? w.raise.eraseAbout : null}
       patient={kinds[0] === 'general' ? null : patient}
       csrf={vm.chrome.csrf}
       values={sent ? v : {}}
@@ -531,8 +559,20 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
           {vm.items.map((r) => (
             <li className="entry" key={r.id}>
               <section className="stack-s" aria-labelledby={`rq-${String(r.id)}-h`}>
+                {/* (cr-11-sit4-accessibility-2) whose request, and when it came: two of one kind
+                    and one patient are told apart too */}
                 <h2 className="vh" id={`rq-${String(r.id)}-h`}>
-                  {kindOf(w, r)}, {adminDict(s.lang).requestStatus[r.status]}
+                  {kindOf(w, r)}
+                  {w.sep}
+                  {adminDict(s.lang).requestStatus[r.status]}
+                  {w.sep}
+                  <bdi>
+                    {r.patient === null
+                      ? r.raisedBy.login.name
+                      : `${r.patient.first} ${r.patient.last}`}
+                  </bdi>
+                  {w.sep}
+                  {s.when(r.at)}
                 </h2>
                 <RequestHead r={r} w={w} />
                 {r.history.length <= 1 ? null : (
@@ -1060,6 +1100,13 @@ export function RecordAdminForms({
   const w = admin2Dict(s.lang).record
   const archived = vm.patient.archived
   const p = vm.patient
+  /** The same sentence, with the way to the page that does it. */
+  const eraseAsked = (
+    <span>
+      {w.eraseAsked}{' '}
+      <a href={portalPaths.admin.erase(s.lang, p.id)}>{admin2Dict(s.lang).requests.toErase}</a>
+    </span>
+  )
   const name = (
     <bdi>
       {p.first} {p.last}
@@ -1113,7 +1160,7 @@ export function RecordAdminForms({
           {requestErr ? (
             <p className="error" id={fid(f, 'request')} tabIndex={-1}>
               <Icon name="stop" />
-              {w.requestInvalid}
+              {isEraseAsked(op, f.values) ? eraseAsked : w.requestInvalid}
             </p>
           ) : null}
           {op === 'archive' ? (
@@ -1202,6 +1249,13 @@ export function RecordAdminForms({
   )
 }
 
+/** (cr-11-sit4-functional-02; contract 1.27.9) A delete that cited no request and is refused for
+ *  one: the patient's own request to delete their information is open, and only the erase page
+ *  answers it. A delete that did cite a request keeps the general sentence, for either may be
+ *  the reason; the request is not sent again, so the next answer says which. */
+const isEraseAsked = (op: string, values: FormValues): boolean =>
+  op === 'delete' && (values.request === undefined || values.request === '')
+
 /** A refused archive, restore or delete comes back with its errors and (change request
  *  admin-action-op, 1.18.0) `op`, the form it came from; (1.20.0, bug cr-8-sit11-functional-2) a
  *  refused `request` too. Without `op` (an older answer) the guess stays: delete when the record
@@ -1226,7 +1280,11 @@ function adminFormOf(
   return formOf(`ad-${op}`, mine ? form.values : {}, mine ? form.errors : [], {
     reason: { required: s.lang === 'fa' ? 'دلیل را بنویسید.' : 'Write the reason.' },
     sure: { required: s.lang === 'fa' ? 'تأیید کنید که مطمئنید.' : 'Confirm that you are sure.' },
-    request: { invalid: admin2Dict(s.lang).record.requestInvalid },
+    request: {
+      invalid: isEraseAsked(op, form.values)
+        ? admin2Dict(s.lang).record.eraseAsked
+        : admin2Dict(s.lang).record.requestInvalid,
+    },
   })
 }
 
@@ -1366,6 +1424,8 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
   const fieldWords = (r: AdminAuditVM['rows'][number]): string => {
     // (1.27.8) A moved visit, after its field names: the old time's day, hours and doctor, then the
     // new one's. A line from before has the names alone.
+    // (cr-11-sit4-functional-01) kind `delete` with the mark `erase` is one thing, by its name
+    if (r.action === 'admin_request_raise' && r.fields.includes('erase')) return w.requests.erase
     const times = r.fields.filter((x) => x.includes('='))
     const second = times.findLastIndex((x) => x.startsWith('day='))
     if (r.action === 'booking_move' && second > 0) {
@@ -1377,16 +1437,20 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
       r.fields.find((x) => x.startsWith(`${key}=`))?.slice(key.length + 1)
     const [from, to] = [valueOf('from'), valueOf('to')]
     const told = r.fields.some((x) => x.includes('='))
-    return r.fields
-      .filter((x) => !(told && (x === 'hours' || x === 'slot_minutes')))
-      .flatMap((x, i) => {
-        if (from !== undefined && to !== undefined) {
-          if (x.startsWith('to=')) return []
-          if (x.startsWith('from=')) return [a.days(s.dayWithYear(from), s.dayWithYear(to))]
-        }
-        return [auditValue(r.action, i, x)]
-      })
-      .join(w.sep)
+    return (
+      r.fields
+        .filter((x) => !(told && (x === 'hours' || x === 'slot_minutes')))
+        // (cr-11-T61-regression-1) the reason itself stands after the line
+        .filter((x) => !(x === 'reason' && (r.reason ?? '') !== ''))
+        .flatMap((x, i) => {
+          if (from !== undefined && to !== undefined) {
+            if (x.startsWith('to=')) return []
+            if (x.startsWith('from=')) return [a.days(s.dayWithYear(from), s.dayWithYear(to))]
+          }
+          return [auditValue(r.action, i, x)]
+        })
+        .join(w.sep)
+    )
   }
   return (
     <StaffFrame chrome={vm.chrome} tab="admin">
@@ -1476,7 +1540,7 @@ export function AdminAuditPage({ vm }: { vm: AdminAuditVM }): ReactElement {
                         <bdi dir="ltr">{r.targetLogin}</bdi>
                       </>
                     )}
-                    {r.fields.length === 0 || said(r) !== null ? null : (
+                    {said(r) !== null || fieldWords(r) === '' ? null : (
                       <> {a.fields(fieldWords(r))}</>
                     )}
                     {r.reason == null || r.reason === '' ? null : (

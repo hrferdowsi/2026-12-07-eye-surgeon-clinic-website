@@ -60,6 +60,9 @@ const SLOT_MINUTES = 15
 /** Tehran is UTC+3:30 all year (architecture section 4). */
 const TEHRAN = 210
 const OTP_SECONDS = 7 * 86400
+/** When the seeded visits were booked: the day before, so that none counts towards today's
+ *  ceiling of web bookings (R26a) and a tester has all of it. */
+const BOOKED_AT = 'unixepoch() - 86400'
 
 /** (cr-11-T53) What the testers need of cr-11 and the scenario of web/'s gallery does not hold.
  *  Its own numbers, phones, names and days, so that no other row's count or search changes. */
@@ -206,7 +209,7 @@ function cr11Lines(loginId, hash) {
       reason: lit('strabismus'),
       lang: lit('fa'),
       source: lit('web'),
-      created_at: 'unixepoch()',
+      created_at: BOOKED_AT,
       doctor_id: 1,
       patient_id: patient === null ? 'NULL' : patient.id,
       visit_state: state === 'cancelled' ? 'NULL' : lit(state),
@@ -490,7 +493,7 @@ export function seedSql(scenario, hashes) {
         lit(b.reason),
         lit('fa'),
         lit(b.bookedBy === 'staff' ? 'staff' : 'web'),
-        'unixepoch()',
+        BOOKED_AT,
         b.doctorId,
         b.patient === null ? 'NULL' : String(patientId.get(b.patient)),
         lit(visit),

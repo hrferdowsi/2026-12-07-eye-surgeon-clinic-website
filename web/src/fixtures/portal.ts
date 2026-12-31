@@ -880,6 +880,16 @@ function patientStates(): PortalState[] {
         }),
     },
     {
+      id: 'visits-cancelled',
+      label: 'bug cr-11-sit4-accessibility-2-8, its sibling: the answer to a cancelled visit',
+      render: (r, lang) =>
+        r.portal.visits({
+          ...base(lang, portalPaths.portal.visits, { notice: 'cancelled' }),
+          upcoming: [],
+          past: [],
+        }),
+    },
+    {
       id: 'visits-empty',
       label: 'cr-8-T27, DS-87: nothing booked and no visit yet',
       render: (r, lang) =>
@@ -940,6 +950,29 @@ function patientStates(): PortalState[] {
                 ? 'کد ملی با کارت شناسایی یکی نبود؛ کارت را روز ویزیت همراه بیاورید.'
                 : 'The national code did not match the identity card; bring the card on the day of the visit.',
           },
+        }),
+    },
+    {
+      id: 'details-sent',
+      label: 'bug cr-11-sit4-accessibility-2-8: the answer to an accepted change request',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details, { notice: 'change_sent' }),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+        }),
+    },
+    {
+      id: 'details-erase-sent',
+      label: 'bug cr-11-sit4-accessibility-1: the answer to an accepted request to delete',
+      render: (r, lang) =>
+        r.portal.details({
+          ...base(lang, portalPaths.portal.details, { notice: 'erase_asked' }),
+          details: details(lang),
+          waiting: null,
+          declined: null,
+          eraseWaiting: true,
         }),
     },
     {
@@ -1283,11 +1316,31 @@ function bookStates(
     },
     {
       id: 'book-routine-phone',
-      label: 'cr-8-T28, P9 (R91): routine reason and no optometrist hours: the office phone',
+      label: 'cr-8-T28, BA-99: no optometrist hours: the office phone and the call request',
       render: (r, lang) =>
         r.portal.book(
           vm(lang, {
-            form: form({ values: { who: ['11'], reason: 'routine' }, problem: 'routine_by_phone' }),
+            whom: 'optometrist',
+            form: form({
+              values: { who: ['11'], whom: 'optometrist', reason: 'routine' },
+              problem: 'routine_by_phone',
+            }),
+          }),
+        ),
+    },
+    {
+      id: 'book-routine-none',
+      label:
+        'bug cr-11-sit4-functional-2-02, BA-99: the optometrist has no free time and call requests are off: the number alone',
+      render: (r, lang) =>
+        r.portal.book(
+          vm(lang, {
+            whom: 'optometrist',
+            switches: { booking: 'on', call: 'off', abroad: null },
+            form: form({
+              values: { who: ['11'], whom: 'optometrist', reason: 'routine' },
+              problem: 'no_times',
+            }),
           }),
         ),
     },
@@ -1381,6 +1434,31 @@ function bookStates(
             },
           ],
         }),
+    },
+    {
+      id: 'book-done-long',
+      label: 'bug cr-11-sit4-mobile-1: the longest name a form takes, without a space',
+      render: (r, lang) => {
+        const long = (lang === 'fa' ? 'مهرانگیزالسادات' : 'Featherstonehaughs').repeat(3)
+        return r.portal.bookDone({
+          ...base(lang, portalPaths.portal.bookDone),
+          visits: [
+            {
+              person: {
+                id: 12,
+                number: PATIENT_NUMBERS.son,
+                first: long.slice(0, 40),
+                last: long.slice(0, 40),
+              },
+              startsAt: free[0]?.startsAt ?? pairAt,
+              endsAt: free[1]?.startsAt ?? pairAt,
+              doctor: dr(lang),
+              reference: '48291736',
+              mustChange: true,
+            },
+          ],
+        })
+      },
     },
     {
       id: 'book-done-must-change',

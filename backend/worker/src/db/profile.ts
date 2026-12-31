@@ -10,7 +10,7 @@ import {
 import type { ActRoleFilter, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all } from './run.js'
-import { selfNameSql, type ActableLoginRow } from './staff.js'
+import { removedLogin, selfNameSql, type ActableLoginRow } from './staff.js'
 
 const LIVE = 'p.deleted_at IS NULL AND p.merged_into IS NULL'
 const SELF = `LEFT JOIN login_patient me ON me.login_id = l.id AND me.relationship = 'self'
@@ -62,7 +62,7 @@ export async function profileOf(
            p.id AS p_id, p.first_name AS p_first, p.last_name AS p_last, p.first_name_en AS p_first_en,
            p.last_name_en AS p_last_en, p.mobile AS p_mobile, p.mobile_cc AS p_mobile_cc
          FROM login l LEFT JOIN doctor d ON d.login_id = l.id ${SELF}
-         WHERE l.id = ?1`,
+         WHERE l.id = ?1 AND NOT ${removedLogin('l')}`,
       )
       .bind(login),
     db
@@ -162,7 +162,7 @@ export async function findLogins(
        (SELECT group_concat(n.number) FROM login_patient lp
           JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
      FROM login l LEFT JOIN doctor d ON d.login_id = l.id ${SELF}
-     WHERE (?1 = ''
+     WHERE NOT ${removedLogin('l')} AND (?1 = ''
          OR (?1 = 'doctor' AND l.role = 'doctor' AND coalesce(d.title, 'doctor') <> 'optometrist')
          OR (?1 = 'optometrist' AND l.role = 'doctor' AND d.title = 'optometrist')
          OR (?1 IN ('patient', 'assistant', 'admin') AND l.role = ?1))

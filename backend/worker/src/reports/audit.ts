@@ -19,6 +19,7 @@ import {
   type StaffRef,
 } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
+import { isRemovedLogin, removedLogin } from '../db/staff.js'
 import { all, doctors, first, loginBySignIn, loginsByIds, type PersonRow } from '../db/index.js'
 import { doctorRef } from '../diary/doctors.js'
 import { dateRange } from './filter.js'
@@ -70,7 +71,7 @@ export async function auditFilterForm(
   let login: AuditFilter['login'] = null
   if (loginText !== '') {
     const found = await loginBySignIn(db, signInKind(loginText))
-    login = found === null ? 'missing' : found.id
+    login = found === null || isRemovedLogin(found) ? 'missing' : found.id
   }
   return {
     ok: true,
@@ -150,7 +151,8 @@ export async function auditPage(
          (SELECT n.number FROM issued_number n
             WHERE coalesce(n.first_patient_id, n.patient_id) = a.patient_id
             ORDER BY n.alias_since IS NOT NULL, n.issued_at, n.number LIMIT 1) AS number,
-         (SELECT sign_in FROM login WHERE id = a.target_login) AS target,
+         (SELECT sign_in FROM login WHERE id = a.target_login AND NOT ${removedLogin('login')})
+           AS target,
          (SELECT asked_by FROM patient_erasure
             WHERE a.action = 'patient_erase' AND patient_id = a.patient_id) AS asked_by
        FROM chosen c JOIN audit a ON a.id = c.id LEFT JOIN act_reason r ON r.audit_id = a.id

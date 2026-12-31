@@ -1651,6 +1651,17 @@ html:is([lang='en'], [lang='tg']) .life > .life__lead {
 .call-line {
   margin-block-start: var(--s4);
 }
+/* (bug cr-11-sit4-mobile-2-3) On a phone the office's number in the warning above a visit has a row of
+   its own, and the sentence the same number of lines in the fallback font and in the web font. */
+@media (max-width: 29.99rem) {
+  .notice.before-ticket > span:last-child {
+    max-inline-size: 18rem;
+  }
+  .notice.before-ticket a {
+    display: block;
+    width: fit-content;
+  }
+}
 .after-ticket {
   margin-block-start: var(--s5);
   max-inline-size: 30rem;

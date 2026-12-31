@@ -18,6 +18,7 @@ import {
   type StaffRef,
 } from '@clinic/shared/core'
 import { audit } from '../audit.js'
+import { isRemovedLogin } from '../db/staff.js'
 import {
   activeLoginsPerRole,
   calendarStatement,
@@ -303,6 +304,11 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
   // table with notice `saved` (P12); refused: the users table with `form.problem` (409).
   const refused = (ctx: Ctx, problem: 'self' | 'last_admin') =>
     usersWithForm(ctx, lang, 409, { token: '', values: {}, errors: [], problem })
+  /** Nothing was written: already so, or a deletion removed the login meanwhile (404, Q11 (d)). */
+  const unchanged = async (ctx: Ctx, id: number) => {
+    const now = await loginById(ctx.db, id)
+    return now === null || isRemovedLogin(now) ? notFoundIn(ctx, lang) : seeOther(users)
+  }
   for (const op of ['disable', 'enable'] as const) {
     const path = portalPaths.admin.user(lang, 0, op).replace('/0/', '/:lid/')
     routes.get(path, () => Promise.resolve(seeOther(users)), 'signed-in')
@@ -312,7 +318,7 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
         const session = sessionOf(ctx)
         const lid = idOf(params.lid)
         const login = lid === null ? null : await loginById(ctx.db, lid)
-        if (login === null) return notFoundIn(ctx, lang)
+        if (login === null || isRemovedLogin(login)) return notFoundIn(ctx, lang)
         if (session.actingAs !== null) return forbiddenIn(ctx, lang)
         // (cr-8-sit2-pen-02; standards 13g, P14) The audit line and the notice only when the
         // guarded change took effect; a repeat changes nothing and records nothing.
@@ -321,7 +327,8 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
             enableLoginStatement(ctx.db, login.id),
             audit(ctx, 'login_enable', { login: login.id, afterChange: true }),
           ])
-          if (enabled?.meta.changes === 1) await noticeFor(ctx, 'saved').run()
+          if (enabled?.meta.changes !== 1) return unchanged(ctx, login.id)
+          await noticeFor(ctx, 'saved').run()
           return seeOther(users)
         }
         // 409 `self` and `last_admin` (BA-45).
@@ -343,7 +350,7 @@ function registerUserOps(routes: RouteTable, lang: CoreLang): void {
           // Refused by the last-admin guard (a concurrent disable): 409; already disabled: done.
           const now = await loginById(ctx.db, login.id)
           if (now?.status === 'active') return refused(ctx, 'last_admin')
-          return seeOther(users)
+          return unchanged(ctx, login.id)
         }
         await noticeFor(ctx, 'saved').run()
         return seeOther(users)

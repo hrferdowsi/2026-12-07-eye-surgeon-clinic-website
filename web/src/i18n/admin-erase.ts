@@ -4,6 +4,7 @@
 // design/mockups/admin.fa.html#delete, and in English and on the locked records' pages a proposal
 // for marketing (build/cr-11/cycle-9-frontend-developer-3.md).
 import type { CoreLang } from '@clinic/shared/core'
+import type { CardRel } from './patient.js'
 
 type Codes = Partial<Record<'required' | 'invalid', string>>
 export type StayKey = 'visits' | 'notes' | 'messages' | 'pathway' | 'payments'
@@ -33,6 +34,12 @@ export interface EraseDict {
   counts: Record<StayKey, (count: string, many: boolean) => string>
   loginStays: string
   loginOther: string
+  /** (cr-11-sit4-functional-05) The records a kept login still opens, by name, between the two. */
+  opens: Record<'one' | 'more', { before: string; after: string }>
+  /** Whose such a record is, seen from the account holder. */
+  rels: Record<CardRel, string>
+  /** (cr-11-sit4-pen-04) 409: what would go or stay is no longer what the page showed. */
+  changed: string
   always: string
   also: string
   alsoHint: string
@@ -136,6 +143,22 @@ const fa: EraseDict = {
   },
   loginStays: 'حساب ورود',
   loginOther: 'پروندهٔ دیگری هم به آن وصل است؛ از این پس دیگر این پرونده را باز نمی‌کند.',
+  opens: {
+    one: { before: 'پروندهٔ', after: 'به آن وصل است؛ از این پس فقط آن پرونده را باز می‌کند.' },
+    more: {
+      before: 'پرونده‌های',
+      after: 'به آن وصل‌اند؛ از این پس فقط آن پرونده‌ها را باز می‌کند.',
+    },
+  },
+  rels: {
+    self: 'خودش',
+    child: 'فرزند',
+    spouse: 'همسر',
+    parent: 'پدر یا مادر',
+    other: 'عضو دیگر خانواده',
+  },
+  changed:
+    'پس از باز شدن این صفحه چیزی در این پرونده تغییر کرد؛ هنوز چیزی پاک نشده است. فهرست‌های زیر وضع کنونی را نشان می‌دهند. آن‌ها را بخوانید، علامت بررسی هویت را دوباره بزنید و دوباره بفرستید.',
   always:
     'همیشه می‌ماند: یک خط سابقه با تاریخ، مدیر، راه درخواست و شمارهٔ پرونده، بدون نام؛ جمع‌های آمار. نسخه‌های پشتیبان تا ۳۰ روز.',
   also: 'با همین تلفن یا ایمیل، بدون پرونده',
@@ -256,6 +279,25 @@ const en: EraseDict = {
   },
   loginStays: 'The sign-in',
   loginOther: 'It is linked to another record too; from now on it no longer opens this one.',
+  opens: {
+    one: {
+      before: 'The record of',
+      after: 'is linked to it; from now on it opens only that one.',
+    },
+    more: {
+      before: 'The records of',
+      after: 'are linked to it; from now on it opens only those.',
+    },
+  },
+  rels: {
+    self: 'own record',
+    child: 'child',
+    spouse: 'spouse',
+    parent: 'parent',
+    other: 'other family member',
+  },
+  changed:
+    'Something in this record changed after you opened this page, so nothing has been deleted. The lists below show what is true now. Read them, tick again that you have checked who is asking, and send it again.',
   always:
     'Always stays: one line in the history with the date, the admin, how it was asked and the patient number, without a name; the totals in the figures. Backup copies for up to 30 days.',
   also: 'With the same phone or email, without a record',

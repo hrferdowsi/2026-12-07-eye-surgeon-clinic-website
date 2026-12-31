@@ -27,6 +27,7 @@ import {
   changeRequestsOf,
   changeRequestStatement,
   freeFollowUpStatement,
+  isLiveRecord,
   linkedBooking,
   patientById,
   portalCancelStatement,
@@ -348,7 +349,11 @@ function registerEraseRequest(routes: RouteTable, lang: CoreLang): void {
           afterChange: true,
         }),
       ])
-      if (made?.meta.changes !== 1) return detailsPage(ctx, 409, base, p)
+      if (made?.meta.changes !== 1) {
+        // Deleted meanwhile (Q11 d): 404; else a like request is waiting.
+        if (!(await isLiveRecord(ctx.db, p.id))) return notFoundIn(ctx, lang)
+        return detailsPage(ctx, 409, base, p)
+      }
       await noticeFor(ctx, 'erase_asked').run()
       return seeOther(details)
     },
@@ -452,6 +457,7 @@ function registerDetails(routes: RouteTable, lang: CoreLang): void {
         }),
       ])
       if (made?.meta.changes !== 1) {
+        if (!(await isLiveRecord(ctx.db, p.id))) return notFoundIn(ctx, lang)
         return page(ctx, 409, open, { values, errors: [], problem: 'already_waiting' })
       }
       await noticeFor(ctx, 'change_sent').run()

@@ -70,7 +70,10 @@ for (const view of VIEWS)
       await signIn(page, SEEDED.admin, SEED_PASSWORD, w.prefix)
       await page.goto(`${w.prefix}/staff/admin/merge/`)
       const send = async () => {
-        const answered = page.waitForResponse((r) => r.request().method() === 'POST')
+        const answered = page.waitForResponse(
+          // the look-up in the field posts too
+          (r) => r.request().method() === 'POST' && r.url().includes('/staff/admin/merge/'),
+        )
         await page.getByRole('button', { name: w.compare }).click()
         expect((await answered).status()).toBe(422)
         await expect(page.getByRole('heading', { level: 1 })).toHaveText(w.title)

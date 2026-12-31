@@ -35,8 +35,12 @@ import {
   doctors,
   first,
   homeExtras,
+  isRemovedLogin,
   linkStatement,
+  loginById,
+  loginKept,
   loginsByIds,
+  mustHold,
   nextVisitOf,
   oldestQuestion,
   patientsOfLogin,
@@ -44,11 +48,12 @@ import {
   seenVisitOf,
   setCurrentPatientStatement,
   takeFormToken,
+  wasNotHeld,
 } from '../db/index.js'
 import { doctorRef } from '../diary/index.js'
 import { limitWindows, takeAttempt } from '../limits.js'
 import { latestSharedOf } from '../notes/index.js'
-import { createPatient } from '../records/index.js'
+import { createPatient, randomPatientNumber } from '../records/index.js'
 import { selfLinkEmailStatements } from '../records/links.js'
 import { cardsFor } from './home.js'
 import { servicesOf } from './online.js'
@@ -289,7 +294,9 @@ function registerSwitch(routes: RouteTable, lang: CoreLang): void {
               id,
             )
       if (linked === null) return notFoundIn(ctx, lang)
-      await setCurrentPatientStatement(ctx.db, session.id, linked.id).run()
+      const [set] = await ctx.db.batch([setCurrentPatientStatement(ctx.db, session.id, linked.id)])
+      // Deleted since it was read (Q11 d): nothing is opened.
+      if (set?.meta.changes === 0) return notFoundIn(ctx, lang)
       const back = one(body, 'back')
       // cr-8-sit2-pen-04: own keys only (`in` also finds what every object inherits).
       return seeOther(Object.hasOwn(BACK, back) ? BACK[back as keyof typeof BACK] : BACK.home)
@@ -352,7 +359,22 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
         return page(ctx, 409, { values: form.values, errors: [], problem: 'token_reused' })
       }
       const actingAdmin = actingAdminOf(session)
-      const made = await createPatient(
+      // (contract 1.27.11, Q11 d) The login may have been removed by a deletion since the session
+      // was read, or have added itself meanwhile: then no record, number or history line is left.
+      const requires = [
+        mustHold(ctx.db, loginKept('?1'), login),
+        ...(d.rel === 'self'
+          ? [
+              mustHold(
+                ctx.db,
+                `NOT EXISTS (SELECT 1 FROM login_patient WHERE login_id = ?1
+                   AND relationship = 'self')`,
+                login,
+              ),
+            ]
+          : []),
+      ]
+      const adding = createPatient(
         ctx.db,
         {
           first_name: d.first,
@@ -409,7 +431,19 @@ function registerAddPerson(routes: RouteTable, lang: CoreLang): void {
           audit(ctx, 'link_add', { patient: { number }, login }),
           noticeFor(ctx, 'person_added'),
         ],
+        randomPatientNumber,
+        requires,
       )
+      const made = await adding.catch((err: unknown) => {
+        if (wasNotHeld(err)) return null
+        throw err
+      })
+      if (made === null) {
+        const current = await loginById(ctx.db, login)
+        return current === null || isRemovedLogin(current)
+          ? notFoundIn(ctx, lang)
+          : page(ctx, 409, { values: form.values, errors: [], problem: 'self_exists' })
+      }
       await setCurrentPatientStatement(ctx.db, session.id, made.id).run()
       return seeOther(portalPaths.portal.home(lang))
     },

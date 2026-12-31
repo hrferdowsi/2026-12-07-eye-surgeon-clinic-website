@@ -148,7 +148,7 @@ describe('BA-148, BA-159, BA-160, DS-192: online booking off', () => {
   it('a time sent after it went off: says the visit was not booked, takes focus, shows what was asked', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'book-off-sent')
-      expect(m).toMatch(/notice--warn" role="status" tabindex="-1" data-focus="problem"/)
+      expect(m).toMatch(/notice--warn callus" role="status" tabindex="-1" data-focus="problem"/)
       expect(text(m)).toContain(dict(lang).bookingOff.refused)
       expect(text(m)).toContain(phone(lang))
       expect(/<p class="chosen">[\s\S]*?<\/p>/.exec(m)?.[0]).toContain(PORTAL_NAMES.son.first)
@@ -183,7 +183,7 @@ describe('DS-100, DS-158: the change request', () => {
   it('says each refusal in words that fit it', () => {
     for (const lang of LANGS) {
       const m = main(lang, 'change-phone-refused')
-      const said = [...m.matchAll(/<a href="#[^"]+">([^<]+)<\/a><\/li>/g)].map((x) => x[1])
+      const said = [...m.matchAll(/<a href="#[^"]+">(.+?)<\/a><\/li>/g)].map((x) => x[1])
       expect(new Set(said).size).toBe(said.length)
       expect(said.length).toBe(3)
       for (const [, id = ''] of m.matchAll(/<li><a href="#([^"]+)">/g))
@@ -268,7 +268,7 @@ describe.each(LANGS)('openapi 1.27.10 on the patient pages (%s)', (lang) => {
     const html = main(lang, 'details-erase-other')
     expect(html).toMatch(/role="alert"[^>]*data-focus="problem"/)
     expect(html.split(w.otherRecord)).toHaveLength(2)
-    expect(html).toContain(`action="${portalPaths.portal.erase(lang)}"`)
+    expect(html).toContain(`action="${portalPaths.portal.erase(lang)}#done"`)
     expect(main(lang, 'details')).not.toContain(w.otherRecord)
   })
 })

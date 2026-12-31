@@ -4,7 +4,9 @@
 // to it is never read or changed (P9: 404). No statement here reads a payment, a note or a staff
 // message.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { patientLive } from './patients.js'
 import { all, first } from './run.js'
+import { loginKept } from './staff.js'
 
 /** Linked, live records of `login` (the join every portal read uses). */
 const LINKED = `SELECT lp.patient_id FROM login_patient lp JOIN patient p ON p.id = lp.patient_id
@@ -262,7 +264,7 @@ export function changeRequestStatement(
     .prepare(
       `INSERT INTO admin_request (kind, raised_by, acting_admin, patient_id, proposed, created_at)
        SELECT 'detail_change', ?1, ?2, ?3, ?4, ?5
-       WHERE ?3 IN (${linked(1)})
+       WHERE ?3 IN (${linked(1)}) AND ${patientLive('?3')} AND ${loginKept('?1')}
          AND NOT EXISTS (SELECT 1 FROM admin_request WHERE patient_id = ?3
            AND kind = 'detail_change' AND status = 'open')`,
     )

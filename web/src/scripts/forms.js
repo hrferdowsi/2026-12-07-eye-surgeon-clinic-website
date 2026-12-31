@@ -364,9 +364,9 @@
     const swap = (doc, url, row, sender) => {
       const fresh = part('[data-staff-main]', doc)
       if (!fresh) return false
-      const at = row ? $$(ROW, main).indexOf(row) : -1
+      const at = $$(ROW, main).indexOf(row)
       const id = row?.dataset.row
-      const which = row && sender && row.matches('li.entry') ? reach(row).indexOf(sender) : -1
+      const which = row?.matches('li.entry') ? reach(row).indexOf(sender) : -1
       const opened = row && $('.v--narrow[open]', row)
       const y = scrollY
       main.replaceChildren(...fresh.childNodes)
@@ -387,7 +387,7 @@
       }
       // The row's next step (the first button it can reach), else its first control. An entry
       // keeps the place of the control that was used: "Show to the patient" becomes "Take off".
-      const again = id ? $(`[data-row="${id}"]`, main) : at >= 0 ? $$(ROW, main)[at] : null
+      const again = id ? $(`[data-row="${id}"]`, main) : $$(ROW, main)[at]
       // (cr-11-T72) The row the reader opened stays open.
       if (opened && again) $('.v--narrow', again).open = true
       const open = again ? reach(again) : []
@@ -402,6 +402,9 @@
       if (target) {
         if (!open.includes(target)) target.tabIndex = -1
         target.focus({ preventScroll: true })
+        // (bug cr-11-sit3-accessibility-2-2) The page stays where it was, unless that leaves the
+        // focused control outside the window.
+        target.scrollIntoView({ block: 'nearest' })
       }
       return true
     }
@@ -417,9 +420,9 @@
     // A row action stays on the list: fetch, and show the answer in place. A redirect to
     // another page (the link page of an unlinked booking) is followed.
     const act = async (form) => {
-      const reset = busy(form, $('button[type=submit]', form))
-      const row = form.closest(ROW)
       const sender = $('button[type=submit]', form)
+      const reset = busy(form, sender)
+      const row = form.closest(ROW)
       try {
         const res = await post(form)
         if (res.ok && res.redirected && !samePage(new URL(res.url).pathname))

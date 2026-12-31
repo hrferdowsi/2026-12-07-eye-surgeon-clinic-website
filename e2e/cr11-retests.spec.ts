@@ -6,6 +6,10 @@
 // cr-11 SIT round 2: the bugs of round 1 and of build cycle 7 that no test of this folder held:
 // cr-11-sit1-accessibility-1 to -4, cr-11-sit1-mobile-2, cr-11-sit1-pen-01, cr-11-sit1-seo-1 and
 // cr-11-T9-techlead-1. cr-11-sit1-mobile-1 shows in Safari's engine: cr11-retests-webkit.spec.ts.
+//
+// cr-11 SIT round 3 (the end of this file): cr-11-sit2-functional-01, cr-11-sit2-functional-02
+// (the same fault as cr-11-T141-regression-1), cr-11-sit2-functional-2-03, cr-11-T94-regression-2,
+// cr-11-T130-techlead-1, and the visits a closing form has shown (contract 1.27.8, `visits_shown`).
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import {
@@ -13,17 +17,24 @@ import {
   BASE,
   SEEDED,
   SEED_PASSWORD,
+  SERVER_TODAY,
   admin,
   assistant,
   clientAddress,
   freeSlot,
+  handBackWebPlaces,
   loginIdOf,
   newPassword,
   newStaff,
+  officeBooking,
   patientWithLogin,
+  q,
   sideways,
   sql,
   uiSignIn,
+  visitor,
+  word,
+  mobile,
 } from './cr8-support.js'
 import {
   ALL_LANGS,
@@ -43,6 +54,7 @@ test.beforeEach(async ({ page }) => {
 
 /** The booking page at step 2, with one of its free times chosen. */
 async function bookingStepTwo(page: Page, path: string) {
+  handBackWebPlaces()
   await page.goto(path)
   const slot = freeSlot(await page.content())
   const label = page.locator(`label.slot:has(input[value="${slot}"])`)
@@ -446,3 +458,288 @@ test('openapi rule 4: an address that is no page ends in 404 and does not redire
     expect(answer.status(), path).toBe(404)
   }
 })
+
+// ---------------------------------------------------------------- SIT round 3: the doctors' card
+
+const MY_DAYS = { '': /^روزهای کاری من/, '/en': /^My working days/ } as const
+
+for (const prefix of ['', '/en'] as const) {
+  const lang = prefix === '' ? 'fa' : 'en'
+
+  for (const who of ['doctor1', 'doctor2', 'optometrist'] as const) {
+    test(`BA-106, BA-147 (${lang}): ${who}'s home has "My working days", and it opens the working days (bugs cr-11-sit2-functional-02, cr-11-T141-regression-1)`, async ({
+      page,
+    }) => {
+      await uiSignIn(page, `${who}@example.com`, SEED_PASSWORD, prefix)
+      await expect(page).toHaveURL(`${BASE}${prefix}/staff/`)
+      await page.getByRole('main').getByRole('link', { name: MY_DAYS[prefix] }).click()
+      await expect(page).toHaveURL(`${BASE}${prefix}/staff/closures/`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    })
+
+    test(`BA-106, BA-111 (${lang}): the admin acting as ${who} has the card and it opens the working days (bugs cr-11-sit2-functional-02, cr-11-T141-regression-1)`, async ({
+      page,
+    }) => {
+      // An admin of the test's own: two tests acting at once from the seeded one would meet.
+      const own = await newStaff('admin')
+      await own.actor.close()
+      await uiSignIn(page, own.email, own.password, '/en')
+      await expect(page).toHaveURL(`${BASE}/en/staff/admin/`)
+      await page.goto(`/en/staff/admin/act/${String(loginIdOf(`${who}@example.com`))}/`)
+      await page.getByRole('textbox', { name: 'Reason (required)' }).fill('Working days card')
+      await page.getByRole('main').getByRole('button', { name: 'Act as this user' }).click()
+      await expect(page.getByRole('region', { name: 'Acting as another user' })).toBeVisible()
+      await page.goto(`${prefix}/staff/`)
+      await page.getByRole('main').getByRole('link', { name: MY_DAYS[prefix] }).click()
+      await expect(page).toHaveURL(`${BASE}${prefix}/staff/closures/`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    })
+  }
+}
+
+// ---------------------------------------------------------------- SIT round 3: a calendar of its own
+
+/** A doctor's login with a new calendar that works Mondays 10:00 to `closes`, half an hour a visit.
+ *  Closing its days and filling its times touches no other spec. `remove` takes it all away. */
+async function ownCalendar(closes: string) {
+  const staff = await newStaff('doctor')
+  await staff.actor.close()
+  const id = Number(
+    sql(`SELECT id FROM doctor WHERE login_id = ${String(loginIdOf(staff.email))}`)[0]?.id,
+  )
+  sql(
+    `INSERT INTO doctor_hours (doctor_id, weekday, opens, closes, slot_minutes) VALUES (${String(id)}, 'mon', '10:00', '${closes}', 30)`,
+  )
+  const names: string[] = []
+  const visit = async (desk: Actor, date: string, time: string) => {
+    const name = `Sample ${word()}`
+    names.push(name)
+    const answer = await desk.post('/staff/bookings/', {
+      slot: `${date}T${time}`,
+      name,
+      tel: mobile(),
+      child: 'no',
+      reason: 'orbit',
+      doctor: String(id),
+    })
+    expect(answer.status(), `the booking of ${date} ${time}`).toBe(303)
+    return name
+  }
+  const remove = () => {
+    for (const name of names) sql(`DELETE FROM booking WHERE name = ${q(name)}`)
+    sql(`DELETE FROM closure WHERE doctor_id = ${String(id)}`)
+    sql(`DELETE FROM doctor_hours WHERE doctor_id = ${String(id)}`)
+    sql(`UPDATE doctor SET active = 0, login_id = NULL WHERE id = ${String(id)}`)
+  }
+  return { id, visit, remove }
+}
+
+// April 2027, the Persian month Farvardin 1406: three Mondays of the calendar, one closed, one full,
+// one free.
+const CLOSED_DAY = '2027-04-05'
+const FULL_DAY = '2027-04-12'
+const DAY_NAMES = {
+  '': {
+    closed: 'دوشنبه ۱۶ فروردین',
+    full: 'دوشنبه ۲۳ فروردین',
+    free: 'دوشنبه ۳۰ فروردین',
+    said: { closed: 'بسته', full: 'نوبت خالی ندارد' },
+  },
+  '/en': {
+    closed: 'Monday 5 April',
+    full: 'Monday 12 April',
+    free: 'Monday 19 April',
+    said: { closed: 'Closed', full: 'No free time' },
+  },
+} as const
+
+for (const script of [true, false]) {
+  test(`BA-150, DS-163, MK-92 (script ${script ? 'on' : 'off'}): on the phone booking a closed day and a full day stand in the month in words and cannot be opened (bug cr-11-sit2-functional-01)`, async ({
+    browser,
+  }) => {
+    const desk = await assistant()
+    const calendar = await ownCalendar('10:30')
+    const context = await browser.newContext({
+      ...visitor(),
+      javaScriptEnabled: script,
+      viewport: { width: 360, height: 740 },
+    })
+    try {
+      const closed = await desk.post('/staff/closures/', {
+        doctor: String(calendar.id),
+        date: CLOSED_DAY,
+        to_date: CLOSED_DAY,
+        span: 'day',
+      })
+      expect(closed.status(), 'the day is closed').toBe(303)
+      await calendar.visit(desk, FULL_DAY, '10:00')
+
+      const page = await context.newPage()
+      await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD)
+      await expect(page).toHaveURL(`${BASE}/staff/`)
+      for (const prefix of ['', '/en'] as const) {
+        await page.goto(`${prefix}/staff/bookings/new/month/${CLOSED_DAY}/${String(calendar.id)}/`)
+        const words = DAY_NAMES[prefix]
+        const day = (name: string) =>
+          page.getByRole('main').getByRole('listitem').filter({ hasText: name })
+        for (const state of ['closed', 'full'] as const) {
+          const line = day(words[state])
+          await expect(line, `${words[state]} is listed`).toContainText(words.said[state])
+          await line.getByText(words[state]).click()
+          await expect(line.getByRole('radio', { includeHidden: true })).toHaveCount(0)
+          await expect(line.getByRole('link')).toHaveCount(0)
+          await expect(line.getByRole('button')).toHaveCount(0)
+        }
+        await expect(day(words.free).getByRole('radio', { includeHidden: true })).toHaveCount(1)
+      }
+      // Nor does a form sent directly take a time of the closed or of the full day.
+      for (const date of [CLOSED_DAY, FULL_DAY]) {
+        const refused = await desk.post('/staff/bookings/', {
+          slot: `${date}T10:00`,
+          name: `Sample ${word()}`,
+          tel: mobile(),
+          child: 'no',
+          reason: 'orbit',
+          doctor: String(calendar.id),
+        })
+        expect(refused.status(), date).toBe(409)
+      }
+    } finally {
+      await context.close()
+      calendar.remove()
+      await desk.close()
+    }
+  })
+}
+
+test('BA-146, DS-169: a visit booked while the closing form is open, beside one already listed, is shown with it before anything closes (openapi visits_shown)', async ({
+  page,
+}) => {
+  const desk = await assistant()
+  const calendar = await ownCalendar('11:30')
+  const day = '2027-05-03'
+  const closures = () =>
+    sql(`SELECT id FROM closure WHERE doctor_id = ${String(calendar.id)}`).length
+  try {
+    const first = await calendar.visit(desk, day, '10:00')
+    await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, '/en')
+    await expect(page).toHaveURL(`${BASE}/en/staff/`)
+    await page.goto(`/en/staff/closures/${day}/${String(calendar.id)}/close/`)
+    const main = page.getByRole('main')
+    const visits = main.getByRole('listitem')
+    const stand = main.getByRole('radio', { name: 'Yes, only stop new bookings' })
+    const close = main.getByRole('button', { name: 'Close this day', exact: true })
+    await expect(visits.filter({ hasText: first })).toBeVisible()
+    await stand.check()
+    const second = await calendar.visit(desk, day, '10:30')
+
+    await close.click()
+    await expect(visits.filter({ hasText: second })).toBeVisible()
+    await expect(visits.filter({ hasText: first })).toBeVisible()
+    expect(closures(), 'nothing closed on an answer about one visit of the two').toBe(0)
+
+    // Answered again, about both.
+    await stand.check()
+    await close.click()
+    await expect(page).toHaveURL(new RegExp(`/en/staff/closures/${day}/${String(calendar.id)}/`))
+    await expect.poll(closures).toBe(1)
+  } finally {
+    calendar.remove()
+    await desk.close()
+  }
+})
+
+// ---------------------------------------------------------------- SIT round 3: the search limit
+
+const LIMITED = {
+  '': 'در زمان کوتاهی جست‌وجوهای زیادی انجام شده است؛ لطفاً یک دقیقهٔ دیگر دوباره جست‌وجو کنید.',
+  '/en': 'There have been many searches in a short time; please search again in a minute.',
+} as const
+
+for (const prefix of ['', '/en'] as const) {
+  test(`BA-54, DS-148 (${prefix === '' ? 'fa' : 'en'}): the search over the limit on check-in says so in words and keeps what was typed (bug cr-11-sit2-functional-2-03)`, async ({
+    page,
+  }) => {
+    const booking = await officeBooking()
+    const desk = await newStaff('assistant')
+    await desk.actor.close()
+    const login = String(loginIdOf(desk.email))
+    await uiSignIn(page, desk.email, desk.password, prefix)
+    await expect(page).toHaveURL(`${BASE}${prefix}/staff/`)
+    const typed = `Sample ${word()}`
+    // Other specs empty the plain searches' count (handBackSearches), so the 30 are counted and the
+    // 31st sent together, again if the count was emptied in between.
+    await expect(async () => {
+      await page.goto(`${prefix}/staff/bookings/${String(booking.id)}/link/`)
+      sql(
+        `INSERT INTO attempt (kind, subject, at)
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30)
+         SELECT 'search', ${q(login)}, ${String(Date.parse(`${SERVER_TODAY}T08:00:00+03:30`) / 1000)} FROM n`,
+      )
+      const field = page.getByRole('search').getByRole('combobox')
+      await field.fill(typed)
+      await field.press('Escape')
+      await field.press('Enter')
+      await expect(page.getByRole('main')).toContainText(LIMITED[prefix], { timeout: 3_000 })
+    }).toPass({ timeout: 60_000 })
+    await expect(page.getByRole('search').getByRole('combobox')).toHaveValue(typed)
+    // The box that says it is the page's announced one (DS-148: the danger alert), and it is not empty.
+    await expect(
+      page.getByRole('main').getByRole('alert').filter({ hasText: LIMITED[prefix] }),
+    ).toBeVisible()
+    await expect(
+      page
+        .getByRole('main')
+        .getByRole('alert')
+        .filter({ hasText: /^\s*(خطا|Error):?\s*$/ }),
+    ).toHaveCount(0)
+  })
+}
+
+test('BA-130, R106: the line that says suggestions were paused says where, on the Patients page and at check-in (bug cr-11-T94-regression-2)', async () => {
+  for (const place of ['find', 'check_in'] as const) {
+    const desk = await newStaff('assistant')
+    const csrf = await desk.actor.csrf()
+    const ask = () => desk.actor.send('/en/staff/suggest/patients/', { csrf, q: 'Sample', place })
+    for (let i = 1; i <= 60; i += 1)
+      expect((await ask()).status(), `${place} ${String(i)}`).toBe(200)
+    expect((await ask()).status(), `${place} 61`).toBe(429)
+    const lines = sql(
+      `SELECT at, fields FROM audit WHERE action = 'suggest_limit' AND actor = ${String(loginIdOf(desk.email))}`,
+    )
+    expect(lines.map((l) => l.fields)).toEqual([`place=${place}`])
+    expect(lines[0]?.at).toEqual(expect.any(Number))
+    await desk.actor.close()
+  }
+})
+
+// ---------------------------------------------------------------- SIT round 3: another month
+
+for (const prefix of ['', '/en'] as const) {
+  test(`BA-150, DS-163 (${prefix === '' ? 'fa' : 'en'}): the phone booking opened from a day's free time leads to the month of that day (bug cr-11-T130-techlead-1)`, async ({
+    page,
+  }) => {
+    const calendar = await ownCalendar('11:30')
+    const day = '2027-05-10'
+    try {
+      await uiSignIn(page, SEEDED.assistant, SEED_PASSWORD, prefix)
+      await expect(page).toHaveURL(`${BASE}${prefix}/staff/`)
+      await page.goto(`${prefix}/staff/bookings/new/${day}/1000/${String(calendar.id)}/`)
+      // A button of the form, so that what was typed goes with it (bug cr-11-sit3-functional-1).
+      await page
+        .getByRole('button', {
+          name: prefix === '' ? 'انتخاب روز یا ساعت دیگر' : 'Choose another day or time',
+        })
+        .click()
+      // The month of that day, of that calendar: its Monday, the only day it works, with its times.
+      const thatDay = page.getByRole('group', {
+        name: prefix === '' ? 'دوشنبه ۲۰ اردیبهشت' : 'Monday 10 May',
+        exact: true,
+      })
+      await expect(thatDay).toBeAttached()
+      await expect(thatDay.getByRole('radio', { includeHidden: true })).toHaveCount(3)
+    } finally {
+      calendar.remove()
+    }
+  })
+}

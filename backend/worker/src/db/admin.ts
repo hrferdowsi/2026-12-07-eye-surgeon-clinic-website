@@ -3,7 +3,7 @@
 import type { LinkedRecordVM, Relationship, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { all, first } from './run.js'
-import { endSessionsStatements } from './staff.js'
+import { endSessionsStatements, removedLogin } from './staff.js'
 
 export interface AdminRequestRow {
   id: number
@@ -67,7 +67,9 @@ export interface PersonRow {
 export function loginsByIds(db: D1Database, ids: readonly number[]): Promise<PersonRow[]> {
   return all<PersonRow>(
     db,
-    `SELECT l.id, l.role, l.name_fa, l.name_en, l.sign_in, d.title,
+    // A removed login has no sign-in to show: history lines name no account (Q11 (e)).
+    `SELECT l.id, l.role, l.name_fa, l.name_en,
+       CASE WHEN ${removedLogin('l')} THEN '' ELSE l.sign_in END AS sign_in, d.title,
        (SELECT trim(p.first_name || ' ' || p.last_name) FROM login_patient lp
         JOIN patient p ON p.id = lp.patient_id
         WHERE lp.login_id = l.id AND lp.relationship = 'self') AS person
@@ -132,7 +134,8 @@ export async function linkedRecordsOf(
 export async function activeLoginsPerRole(db: D1Database): Promise<Record<Role, number>> {
   const rows = await all<{ role: Role; n: number }>(
     db,
-    "SELECT role, count(*) AS n FROM login WHERE status = 'active' GROUP BY role",
+    `SELECT role, count(*) AS n FROM login WHERE status = 'active' AND NOT ${removedLogin('login')}
+     GROUP BY role`,
   )
   const out: Record<Role, number> = { admin: 0, doctor: 0, assistant: 0, patient: 0 }
   for (const r of rows) out[r.role] = r.n
@@ -214,7 +217,10 @@ export function disableLoginStatement(db: D1Database, id: number): D1PreparedSta
 /** (cr-8-sit2-pen-02) Guarded: enabling an active login changes nothing. */
 export function enableLoginStatement(db: D1Database, id: number): D1PreparedStatement {
   return db
-    .prepare("UPDATE login SET status = 'active' WHERE id = ?1 AND status = 'disabled'")
+    .prepare(
+      `UPDATE login SET status = 'active' WHERE id = ?1 AND status = 'disabled'
+       AND NOT ${removedLogin('login')}`,
+    )
     .bind(id)
 }
 
