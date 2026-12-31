@@ -253,8 +253,9 @@ export interface AdminEraseVM {
     fields: PortalFieldName[]
     upcoming: NextVisitVM[]
     requests: number
-    /** (1.27.11) `opens`: the records a kept login still opens. */
-    logins: { signIn: string; deleted: boolean; opens?: LinkedRecordVM[] }[]
+    /** (1.27.11) `opens`: the records a kept login still opens. (1.27.13, optional until
+     *  cr-11-T63) `own`: the record is the login's own, so its email and names go. */
+    logins: { signIn: string; deleted: boolean; own?: boolean; opens?: LinkedRecordVM[] }[]
   }
   /** (1.27.13, `followUps` optional until cr-11-T63) Check-ups and the next step (Q11 g). */
   stays: {

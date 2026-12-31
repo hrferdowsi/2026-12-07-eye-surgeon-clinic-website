@@ -292,6 +292,16 @@ describe('the phone field of a form', () => {
     )
   })
 
+  it.each([
+    ['1405', '9', '21', true],
+    ['1405', '9', '22', false],
+  ])('BA-166: a birth date of %s/%s/%s on 1405/9/21', (year, month, day, ok) => {
+    const body = { first: 'Sample', last: 'Adult', tel: '09120000011' }
+    const birth = { birth_year: year, birth_month: month, birth_day: day }
+    const r = recordForm(config, { ...body, ...birth }, 'fa', '2026-12-12')
+    expect(r.ok || r.errors).toEqual(ok || [{ field: 'birth', code: 'invalid' }])
+  })
+
   it('every phone field has its own parts, and /check/ compares E.164', () => {
     const r = recordForm(
       config,
