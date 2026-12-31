@@ -21,7 +21,17 @@ import { MonthDays, MonthPills, MustChange, StateTag, monthName } from '../../co
 import { BackLink } from '../../components/portal-chrome.js'
 import { daysDict } from '../../i18n/days.js'
 import { hoursDict } from '../../i18n/hours.js'
-import { ActionForm, Csrf, FieldErr, Notice, StaffFrame, fid, invalid, val } from './parts.js'
+import {
+  ActionForm,
+  Csrf,
+  FieldErr,
+  Notice,
+  StaffFrame,
+  fid,
+  focusField,
+  invalid,
+  val,
+} from './parts.js'
 import type { StaffForm } from './parts.js'
 import { StaffViewProvider, useStaff, type StaffView } from './view.js'
 
@@ -473,7 +483,7 @@ export function StaffDaysPage({ vm }: { vm: StaffDaysVM }): ReactElement {
               maxLength={10}
               placeholder={typedDate(s, chosen)}
               defaultValue={val(f, 'date')}
-              data-focus={f.errors.length > 0 ? 'field' : undefined}
+              {...focusField(f.errors.length > 0)}
               {...invalid(f, 'date')}
             />
             <FieldErr f={f} field="date" />

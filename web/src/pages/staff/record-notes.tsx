@@ -19,7 +19,7 @@ import type { ReactElement, ReactNode } from 'react'
 import { Icon } from '../../components/icons.js'
 import { messagesDict } from '../../i18n/messages.js'
 import { notesDict, type NotesDict } from '../../i18n/notes.js'
-import { ActionForm, Csrf, Notice, Summary, type StaffForm } from './parts.js'
+import { ActionForm, Csrf, Notice, Summary, focusField, type StaffForm } from './parts.js'
 import { useStaff, type StaffView } from './view.js'
 
 type Care = Extract<RecordSection, { section: 'care' }>
@@ -109,7 +109,7 @@ export function Box({
         maxLength={TEXT_MAX}
         required
         defaultValue={typeof typed === 'string' ? typed : ''}
-        data-focus={focus ? 'field' : undefined}
+        {...focusField(focus)}
         aria-invalid={e === undefined ? undefined : true}
         aria-describedby={[
           `${f.prefix}-sees`,

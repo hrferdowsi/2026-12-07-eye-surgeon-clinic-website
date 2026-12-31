@@ -17,5 +17,11 @@ export default defineConfig({
   fullyParallel: true,
   timeout: 120_000,
   reporter: 'list',
-  use: { browserName: 'chromium', locale: 'fa', serviceWorkers: 'block' },
+  // (cr-11, approved in c14-devsecops-screenshots) A picture of a test that fails in the pipeline.
+  use: {
+    browserName: 'chromium',
+    locale: 'fa',
+    serviceWorkers: 'block',
+    screenshot: process.env.CI ? 'only-on-failure' : 'off',
+  },
 })

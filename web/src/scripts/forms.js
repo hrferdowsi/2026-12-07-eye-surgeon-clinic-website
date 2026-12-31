@@ -122,9 +122,16 @@
     }
     // (cr-11-T120, BA-150) The list of weeks stands in the heading row of the week on screen.
     const far = $('.weeks', form)
+    // (bug cr-9-accessibility-3; WCAG 2.1.1, DS-162) A group of radios has one Tab stop, the chosen
+    // one, and in WebKit no other: chosen in a hidden week, it kept the keyboard from the times of
+    // the week on screen. There it stands as a checkbox, outside the group and sent all the same.
+    let aside
     const showWeek = (week, anchor) =>
       keep(anchor, () => {
         weeks.forEach((w) => (w.hidden = w !== week))
+        if (aside) aside.type = 'radio'
+        aside = chosen()
+        if (aside && !week.contains(aside)) aside.type = 'checkbox'
         const head = week && $('.week-head', week)
         if (!far || !head) return
         if (far.parentNode !== head) head.append(far)
@@ -188,6 +195,7 @@
         focus($('#details-h', form))
       } else if (a.hasAttribute('data-change') || a.hash === '#time') {
         e.preventDefault()
+        if (chosen()) showWeek(chosen().closest('[data-week]'))
         showStep(1)
         focus(chosen() || $('h2', time))
       }
@@ -198,7 +206,10 @@
       focus($('summary', far))
     })
     form.addEventListener('change', (e) => {
-      if (e.target.name === 'slot') say()
+      if (e.target.name === 'slot') {
+        if (aside) aside.checked = aside === e.target
+        say()
+      }
     })
     const next = $('[data-choose]:not([data-bound])')
     if (next) {

@@ -549,6 +549,7 @@ function TimeStep({ p, vm }: { p: Page; vm: PortalBookVM }): ReactElement {
                     chosen={chosen[0] ?? ''}
                     whom={whomOf(vm)}
                     callOnly
+                    inside
                   />
                 ))}
               </div>

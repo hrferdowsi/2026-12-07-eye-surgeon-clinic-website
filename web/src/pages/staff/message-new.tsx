@@ -9,7 +9,17 @@ import { BackLink, roleName } from '../../components/portal-chrome.js'
 import { messagesDict } from '../../i18n/messages.js'
 import { notesDict } from '../../i18n/notes.js'
 import { portalDict } from '../../i18n/portal.js'
-import { Csrf, FieldErr, Notice, StaffFrame, fid, invalid, message, val } from './parts.js'
+import {
+  Csrf,
+  FieldErr,
+  Notice,
+  StaffFrame,
+  fid,
+  focusField,
+  invalid,
+  message,
+  val,
+} from './parts.js'
 import { Box, formOf } from './record-notes.js'
 import { useStaff } from './view.js'
 
@@ -73,7 +83,7 @@ export function StaffNewMessagePage({ vm }: { vm: StaffNewMessageVM }): ReactEle
             name="to"
             required
             defaultValue={to}
-            data-focus={first === 'to' ? 'field' : undefined}
+            {...focusField(first === 'to')}
             {...invalid(f, 'to')}
           >
             <option value="" data-sees={w.messages.sees}>
