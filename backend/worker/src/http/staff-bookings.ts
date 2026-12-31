@@ -309,6 +309,8 @@ function register(routes: RouteTable, lang: CoreLang): void {
     if (result.kind === 'none') return notFound(ctx, lang)
     const b = result.booking
     if (result.kind === 'cancelled') {
+      // (bug cr-11-sit5-accessibility-1) The day list says the visit was cancelled.
+      await noticeFor(ctx, 'cancelled').run()
       tell(ctx.log, () => {
         ctx.notify.bookingCancelled({
           bookingId: b.id,
