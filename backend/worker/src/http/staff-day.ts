@@ -11,8 +11,10 @@ import {
   patientSearchForm,
   portalPaths,
   readDate,
+  readLookup,
   type CoreLang,
   type FieldError,
+  type LookupQuery,
   type PatientQuery,
   type PatientRowVM,
   type PersonRef,
@@ -28,7 +30,6 @@ import {
   requestRowByReference,
   requestsByPhone,
   searchPatients,
-  type PatientLookup,
   type BookingRow,
   type RequestRow,
   takeVisitNotice,
@@ -56,44 +57,69 @@ import type { Ctx, RouteTable } from './routes.js'
 /** P15: at most this many of each kind. */
 const FOUND_MAX = 50
 
-/** The records a query looks for; null for a booking reference, which names no record. */
-export function lookupOf(q: PatientQuery): PatientLookup | null {
+/** A query of digits as it was typed, for the look-up's reading of it: an Iranian phone in its
+ *  local form, which is also the end of the number (0912…). '' for one that is not of digits. */
+function typedOf(q: PatientQuery): string {
   switch (q.kind) {
-    case 'ref':
-      return null
     case 'number':
-      return { by: 'number', number: q.number }
+      return q.number
+    case 'ref':
+      return q.ref
     case 'nid':
-      return { by: 'nid', nid: q.nid }
+      return q.nid
     case 'phone':
-      return { by: 'phone', e164: q.phone.e164 }
-    case 'email':
-      return { by: 'email', email: q.email }
-    case 'passport':
-      return { by: 'passport', passport: q.passport }
+      return q.phone.iranian ? `0${q.phone.e164.slice(3)}` : q.phone.e164
+    case 'name':
+      return q.key
     default:
-      return { by: 'name', key: q.key }
+      return ''
   }
 }
 
+/** The ways a query names patient records, as `waysOf` reads them. Digits are read as the
+ *  look-up reads them, also where the search reads a booking reference or a phone in them
+ *  (contract 1.27.12, BA-124). Null: it names no record. */
+export function lookupOf(q: PatientQuery): LookupQuery | null {
+  const digits = readLookup(typedOf(q))
+  if (digits?.kind === 'digits') return digits
+  switch (q.kind) {
+    case 'email':
+      return { kind: 'email', email: q.email }
+    case 'passport':
+      // No name holds a passport number: the second way finds the record.
+      return { kind: 'name', key: q.passport.toLowerCase(), passport: q.passport }
+    case 'name':
+      return { kind: 'name', key: q.key, passport: null }
+    default:
+      return null
+  }
+}
+
+/** The bookings a query names: by reference or by phone. */
+async function bookingsOf(db: D1Database, q: PatientQuery): Promise<BookingRow[]> {
+  if (q.kind === 'phone') return bookingsByPhone(db, q.phone.e164)
+  const row = q.kind === 'ref' ? await bookingRowByReference(db, q.ref) : null
+  return row ? [row] : []
+}
+
+async function requestsOf(db: D1Database, q: PatientQuery): Promise<RequestRow[]> {
+  if (q.kind === 'phone') return requestsByPhone(db, q.phone.e164)
+  const row = q.kind === 'ref' ? await requestRowByReference(db, q.ref) : null
+  return row ? [row] : []
+}
+
 /** R36: a reference names at most one booking or request; a phone number every one that holds
- *  it. (cr-8, R62) Patients by number, national code, phone, email, passport or loose name. */
+ *  it. (cr-8, R62) Patients by number, national code, phone, email, passport or loose name; by
+ *  digits in every way of the look-up, also for eight digits that are read as a reference. */
 async function found(
   db: D1Database,
   q: PatientQuery,
   archived: boolean,
 ): Promise<{ bookings: BookingRow[]; requests: RequestRow[]; patients: PatientRowVM[] }> {
-  if (q.kind === 'ref') {
-    const [b, r] = await Promise.all([
-      bookingRowByReference(db, q.ref),
-      requestRowByReference(db, q.ref),
-    ])
-    return { bookings: b ? [b] : [], requests: r ? [r] : [], patients: [] }
-  }
   const lookup = lookupOf(q)
   const [bookings, requests, patients] = await Promise.all([
-    q.kind === 'phone' ? bookingsByPhone(db, q.phone.e164) : Promise.resolve([]),
-    q.kind === 'phone' ? requestsByPhone(db, q.phone.e164) : Promise.resolve([]),
+    bookingsOf(db, q),
+    requestsOf(db, q),
     lookup === null ? Promise.resolve([]) : searchPatients(db, lookup, archived, FOUND_MAX),
   ])
   return {

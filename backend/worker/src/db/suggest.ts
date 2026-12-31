@@ -28,13 +28,15 @@ export interface SuggestRow {
 }
 
 /** The values a `?` of the query takes, numbered as they are asked for. */
-type Bind = (value: D1Value) => string
+export type Bind = (value: D1Value) => string
 
 /** Strings that begin with `start`: a range, so an index can serve it (`:` is after `9`). */
 const beginsWith = (column: string, start: string, bind: Bind): string =>
   `(${column} >= ${bind(start)} AND ${column} < ${bind(`${start}:`)})`
 
-function waysOf(q: LookupQuery, bind: Bind): string {
+/** SQL over `patient p`: every way `q` may name a record (or). The look-up and the plain searches
+ *  both read with it, so Search never finds fewer than the look-up (bug cr-11-sit5-functional-3-01). */
+export function waysOf(q: LookupQuery, bind: Bind): string {
   if (q.kind === 'email') return `p.email = ${bind(q.email)}`
   if (q.kind === 'name') {
     const key = bind(q.key)
