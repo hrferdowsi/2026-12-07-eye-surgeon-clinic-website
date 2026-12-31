@@ -73,137 +73,144 @@ export function AbroadForm({
   const ways = config.abroad.ways
   const country = fieldId(f, 'country')
   const groups = countryGroups(config, lang)
+  // (bug cr-11-sit10-accessibility-3-3) Sent back without the script, the form is a page of its own
+  // and has the page's name over it. Outside the region: forms.js puts that into /abroad/, which has
+  // its own h1.
+  const alone = form.problem !== null || form.errors.length > 0
   return (
-    <form
-      className="form"
-      method="post"
-      action={paths.abroadRequest(lang)}
-      noValidate
-      data-form-region="abroad"
-      data-closed={closed ? '' : undefined}
-      aria-labelledby="h-form"
-    >
-      {/* (cr-4-T14, DS-42) The heading takes focus when a Dushanbe button leads here (#h-form). */}
-      <h2 id="h-form" tabIndex={-1}>
-        {closed ? dict(lang).abroadOff.heading : t.abroad.heading}
-      </h2>
-      {closed ? (
-        <Refused
-          ctx={ctx}
-          sentence={dict(lang).abroadOff.refused}
-          international
-          had={dict(lang).abroadOff.had}
-        />
-      ) : (
-        <p>{t.abroad.lead}</p>
-      )}
-      {config.links.whatsapp === null ? null : (
-        <p>
-          <WhatsAppChip config={config} lang={lang} />
-        </p>
-      )}
-      <Token token={form.token} />
-      <ErrorSummary f={f} />
-      {form.problem === 'failed' ? (
-        <DangerNotice lang={lang} focus="problem">
+    <>
+      {alone ? <h1>{dict(lang).nav.abroad}</h1> : null}
+      <form
+        className="form"
+        method="post"
+        action={paths.abroadRequest(lang)}
+        noValidate
+        data-form-region="abroad"
+        data-closed={closed ? '' : undefined}
+        aria-labelledby="h-form"
+      >
+        {/* (cr-4-T14, DS-42) The heading takes focus when a Dushanbe button leads here (#h-form). */}
+        <h2 id="h-form" tabIndex={-1}>
+          {closed ? dict(lang).abroadOff.heading : t.abroad.heading}
+        </h2>
+        {closed ? (
+          <Refused
+            ctx={ctx}
+            sentence={dict(lang).abroadOff.refused}
+            international
+            had={dict(lang).abroadOff.had}
+          />
+        ) : (
+          <p>{t.abroad.lead}</p>
+        )}
+        {config.links.whatsapp === null ? null : (
           <p>
-            {t.notice.failedRequest} <OfficePhone ctx={ctx} />
+            <WhatsAppChip config={config} lang={lang} />
           </p>
-        </DangerNotice>
-      ) : null}
-      <NamePair f={f} />
-      <div className="field">
-        <label className="label" htmlFor={country}>
-          {t.abroad.country}
-        </label>
-        <select
-          className="input"
-          id={country}
-          name="country"
-          autoComplete="country-name"
-          required
-          defaultValue={value(f, 'country')}
-          aria-invalid={errorOf(f, 'country') ? true : undefined}
-          aria-describedby={describedBy(f, 'country', false)}
-        >
-          <option value="">{t.booking.sourceNone}</option>
-          {groups.first.map((c) => (
-            <CountryOption key={c} code={c} lang={lang} />
-          ))}
-          {groups.first.length === 0 ? null : (
-            // Its own value (bug cr-2-sit2-mobile-1): sharing the prompt's empty value, React
-            // marked it selected too. Disabled, so it is never sent.
-            <option disabled value="divider">
-              {DIVIDER}
-            </option>
-          )}
-          {groups.rest.map((c) => (
-            <CountryOption key={c} code={c} lang={lang} />
-          ))}
-          <option value="other">{t.abroad.otherCountry}</option>
-        </select>
-        <FieldError f={f} field="country" />
-      </div>
-      <TextField
-        f={f}
-        field="country_other"
-        label={`${t.abroad.whichCountry} ${t.abroad.ifNotListed}`}
-        notRequired
-        autoComplete="off"
-        maxLength={60}
-        data={{ 'data-country-other': '' }}
-      />
-      <ChoiceGroup
-        f={f}
-        field="reason"
-        legend={t.booking.reason}
-        choices={reasonChoices(ctx, 'a')}
-      />
-      {ways.length > 1 ? (
-        <ChoiceGroup
-          f={f}
-          field="via"
-          legend={t.abroad.via}
-          row
-          choices={ways.map((w) => ({ value: w, label: t.abroad.ways[w] }))}
-        />
-      ) : null}
-      <PhoneField
-        f={f}
-        keep
-        config={config}
-        more={ways.length === 1 && ways[0] === 'call' ? t.abroad.phoneMore : undefined}
-        optional={ways.includes('email')}
-      />
-      {ways.includes('email') ? (
+        )}
+        <Token token={form.token} />
+        <ErrorSummary f={f} />
+        {form.problem === 'failed' ? (
+          <DangerNotice lang={lang} focus="problem">
+            <p>
+              {t.notice.failedRequest} <OfficePhone ctx={ctx} />
+            </p>
+          </DangerNotice>
+        ) : null}
+        <NamePair f={f} />
+        <div className="field">
+          <label className="label" htmlFor={country}>
+            {t.abroad.country}
+          </label>
+          <select
+            className="input"
+            id={country}
+            name="country"
+            autoComplete="country-name"
+            required
+            defaultValue={value(f, 'country')}
+            aria-invalid={errorOf(f, 'country') ? true : undefined}
+            aria-describedby={describedBy(f, 'country', false)}
+          >
+            <option value="">{t.booking.sourceNone}</option>
+            {groups.first.map((c) => (
+              <CountryOption key={c} code={c} lang={lang} />
+            ))}
+            {groups.first.length === 0 ? null : (
+              // Its own value (bug cr-2-sit2-mobile-1): sharing the prompt's empty value, React
+              // marked it selected too. Disabled, so it is never sent.
+              <option disabled value="divider">
+                {DIVIDER}
+              </option>
+            )}
+            {groups.rest.map((c) => (
+              <CountryOption key={c} code={c} lang={lang} />
+            ))}
+            <option value="other">{t.abroad.otherCountry}</option>
+          </select>
+          <FieldError f={f} field="country" />
+        </div>
         <TextField
           f={f}
-          field="email"
-          label={`${t.abroad.email} ${t.abroad.emailOptional}`}
-          kind="email"
-          autoComplete="email"
-          className="input input--tel"
+          field="country_other"
+          label={`${t.abroad.whichCountry} ${t.abroad.ifNotListed}`}
           notRequired
-          maxLength={254}
+          autoComplete="off"
+          maxLength={60}
+          data={{ 'data-country-other': '' }}
         />
-      ) : null}
-      <EnglishName f={f} />
-      <NoteField f={f} hint={t.abroad.noteHint} label={t.abroad.note} />
-      <Consent f={f} months={config.booking.retention_months} kind="request" />
-      <Trap />
-      {closed ? null : (
-        <div className="btn-row">
-          {/* "Sending…" exists for Persian and English only (the call request's word, which
+        <ChoiceGroup
+          f={f}
+          field="reason"
+          legend={t.booking.reason}
+          choices={reasonChoices(ctx, 'a')}
+        />
+        {ways.length > 1 ? (
+          <ChoiceGroup
+            f={f}
+            field="via"
+            legend={t.abroad.via}
+            row
+            choices={ways.map((w) => ({ value: w, label: t.abroad.ways[w] }))}
+          />
+        ) : null}
+        <PhoneField
+          f={f}
+          keep
+          config={config}
+          more={ways.length === 1 && ways[0] === 'call' ? t.abroad.phoneMore : undefined}
+          optional={ways.includes('email')}
+        />
+        {ways.includes('email') ? (
+          <TextField
+            f={f}
+            field="email"
+            label={`${t.abroad.email} ${t.abroad.emailOptional}`}
+            kind="email"
+            autoComplete="email"
+            className="input input--tel"
+            notRequired
+            maxLength={254}
+          />
+        ) : null}
+        <EnglishName f={f} />
+        <NoteField f={f} hint={t.abroad.noteHint} label={t.abroad.note} />
+        <Consent f={f} months={config.booking.retention_months} kind="request" />
+        <Trap />
+        {closed ? null : (
+          <div className="btn-row">
+            {/* "Sending…" exists for Persian and English only (the call request's word, which
             content/ui-ar-tg.md marks "Not used"): in Arabic and Tajik the button keeps its label. */}
-          <button
-            className="btn btn--wide"
-            type="submit"
-            data-sending={isCoreLang(lang) ? coreDict(lang).forms.request.sending : undefined}
-          >
-            {t.abroad.send}
-          </button>
-        </div>
-      )}
-    </form>
+            <button
+              className="btn btn--wide"
+              type="submit"
+              data-sending={isCoreLang(lang) ? coreDict(lang).forms.request.sending : undefined}
+            >
+              {t.abroad.send}
+            </button>
+          </div>
+        )}
+      </form>
+    </>
   )
 }
