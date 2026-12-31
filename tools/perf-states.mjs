@@ -68,23 +68,23 @@ export const MOVEMENT = { widths: [360, 412], height: 740, size: 105 }
 export const MOVEMENT_DAY = '/staff/day/2027-04-21/1/'
 
 /** What is measured for movement: every built page in its normal state, and that day list. */
-export function movementPages(pages) {
+export function movementPages(pages, { day = true } = {}) {
+  // The copies of the state pages that the other passes measure are not pages of the site.
+  const normal = pages.filter((p) => p.state === null && !p.path.startsWith(`/${COPY}/`))
   return [
-    ...pages.filter((p) => p.state === null).map(({ path, lang }) => ({ path, lang })),
-    { path: MOVEMENT_DAY, lang: 'fa', who: 'staff' },
+    ...normal.map(({ path, lang }) => ({ path, lang })),
+    ...(day ? [{ path: MOVEMENT_DAY, lang: 'fa', who: 'staff' }] : []),
   ]
 }
 
 /** The failures of the measured loads, each naming its page; a page that did not answer as itself
  *  was not measured, and that fails too. */
-export function movementFailures(loads, limit = TIMES.cls) {
+export function movementFailures(loads, configuration, limit = TIMES.cls) {
   return loads.flatMap(({ path, width, cls, status, at }) => {
-    const name = `${path} at ${width} px`
+    const name = `movement (${configuration}): ${path} at ${width} px`
     if (status !== 200 || at !== path)
-      return [`movement: ${name}: not measured, answers ${String(status)} at ${at}`]
-    return cls > limit
-      ? [`movement: ${name}: layout shift ${cls.toFixed(3)} over ${String(limit)}`]
-      : []
+      return [`${name}: not measured, answers ${String(status)} at ${at}`]
+    return cls > limit ? [`${name}: layout shift ${cls.toFixed(3)} over ${String(limit)}`] : []
   })
 }
 
