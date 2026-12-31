@@ -185,6 +185,7 @@ export async function buildSite(opts: BuildOptions): Promise<BuildResult> {
   out.emit('account.js', minifyScript(readScript('account.js')))
   // (cr-11-T88) only on a page with a look-up
   out.emit('combo.js', minifyScript(readScript('combo.js')))
+  out.emit('sees.js', minifyScript(readScript('sees.js')))
   const seenSize = brotliSize(seen)
 
   const images = await processImages((opts.images ?? imageEntries)(config), productRoot, out.emit)

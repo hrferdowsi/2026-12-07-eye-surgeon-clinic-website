@@ -391,7 +391,8 @@ export function PickField<T extends Person>({
   /** (bug cr-11-sit2-functional-2-01; openapi, StaffBookingForm.clear) Where the page that answers
    *  `clear` opens: "change" at the field, "continue without a record" at `without`. The answer
    *  itself does not say what was pressed, so each button names its place in the address, which
-   *  also works without script. */
+   *  also works without script. (bug cr-11-sit5-functional-3-02, BA-126) Where a search without the
+   *  script found nobody, "continue without a record" stands on the page as a button. */
   backTo?: { action: string; field: string; without: string }
   /** (cr-11-T146) On a page that is itself the search and does something with the person: the text
    *  field's own name, and what stands under the person chosen. The page draws what a search found,
@@ -426,17 +427,6 @@ export function PickField<T extends Person>({
           {...(own === undefined ? { find: name } : {})}
         >
           {children}
-          {backTo === undefined ? null : (
-            <button
-              hidden
-              type="submit"
-              name="clear"
-              value={name}
-              formAction={to('without')}
-              formNoValidate
-              data-do="continue"
-            />
-          )}
           {/* (bug cr-11-sit2-accessibility-2-3) What a search found, or that it found nobody, takes
               the focus, unless the page is a refused form: then its error does. */}
           {pick.results === null ? null : pick.results.length === 0 ? (
@@ -460,6 +450,21 @@ export function PickField<T extends Person>({
                 </label>
               ))}
             </fieldset>
+          )}
+          {/* One button: put away for the script's option of the same words, or on show. */}
+          {backTo === undefined ? null : (
+            <button
+              className="btn btn--line combo__on"
+              hidden={pick.results?.length !== 0}
+              type="submit"
+              name="clear"
+              value={name}
+              formAction={to('without')}
+              formNoValidate
+              data-do="continue"
+            >
+              {w.offer.continue}
+            </button>
           )}
         </Field>
       </div>

@@ -12,7 +12,8 @@ export function readScript(
     | 'sw.js'
     | 'session.js'
     | 'account.js'
-    | 'combo.js',
+    | 'combo.js'
+    | 'sees.js',
 ): string {
   return readFileSync(new URL(name, dir), 'utf8')
 }

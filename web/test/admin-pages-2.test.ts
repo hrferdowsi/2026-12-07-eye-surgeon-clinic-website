@@ -126,7 +126,7 @@ describe('DS-79: the requests to the admin', () => {
       expect(m).toContain(w.requests.done)
       expect(m).toContain(w.requests.declined)
       expect(main(lang, 'admin-requests')).toContain(
-        `action="${portalPaths.staff.decide(lang, 31)}"`,
+        `action="${portalPaths.staff.decide(lang, 31)}#done"`,
       )
       expect(main(lang, 'admin-requests')).toContain(`href="${portalPaths.admin.merge(lang)}"`)
     }
@@ -262,7 +262,7 @@ describe('BA-55: the merge', () => {
     for (const lang of LANGS) {
       const w = admin2Dict(lang).merge
       const m = main(lang, 'admin-merge-compare')
-      expect(m).toContain(`action="${portalPaths.admin.mergeConfirm(lang)}"`)
+      expect(m).toContain(`action="${portalPaths.admin.mergeConfirm(lang)}#done"`)
       expect(m.match(/name="pick_/g)?.length).toBe(4)
       expect(text(m)).toContain(w.undo)
       expect(text(m)).toContain(lang === 'fa' ? '۲ پیام' : '2 messages')
@@ -313,8 +313,8 @@ describe("R64, BA-56 (1.16.0): the admin's archive and delete on the record deta
     for (const lang of LANGS) {
       const w = admin2Dict(lang).record
       const m = main(lang, 'record-details-admin')
-      expect(m).toContain(`action="${portalPaths.admin.patient(lang, 11, 'archive')}"`)
-      expect(m).toContain(`action="${portalPaths.admin.patient(lang, 11, 'delete')}"`)
+      expect(m).toContain(`action="${portalPaths.admin.patient(lang, 11, 'archive')}#done"`)
+      expect(m).toContain(`action="${portalPaths.admin.patient(lang, 11, 'delete')}#done"`)
       expect(m.match(/<input[^>]*name="sure"/g)?.length).toBe(2)
       expect(text(m)).toContain(w.undo)
       expect(main(lang, 'record-details')).not.toContain('/staff/admin/patients/')

@@ -2,6 +2,7 @@
 // the field without script, the piece that answers it, and the person chosen in a form.
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { readFileSync } from 'node:fs'
 import { brotliCompressSync, constants } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { minifyScript, readScript } from '../src/build/scripts.js'
@@ -144,6 +145,13 @@ describe('cr-11-T88: the field', () => {
     expect(chosen).toContain('type="hidden" name="patient" value="11"')
     expect(chosen).toContain('aria-label="Change patient"')
   })
+})
+
+// The browser check is web/e2e/cr-11-sit5-frontend-3-lookup.spec.ts; this one runs where there is
+// no WebKit too.
+it('bug cr-11-sit5-mobile-2-1: the rows of the list are as high as their text, in every engine', () => {
+  const css = readFileSync(new URL('../src/styles/portal.css', import.meta.url), 'utf8')
+  expect(/^\.combo__list \{([^}]*)\}/m.exec(css)?.[1]).toMatch(/grid-auto-rows: max-content;/)
 })
 
 describe('cr-11-T88: combo.js', () => {
