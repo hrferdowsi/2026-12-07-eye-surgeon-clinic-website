@@ -255,7 +255,6 @@ function registerPassword(routes: RouteTable, lang: CoreLang): void {
       if (login === null) throw new Error('password: the session names no login')
       // The shared form reads the fields; the rule on `new`, and `again` beside it, are Q7's.
       const form = passwordForm(body, {
-        role: 'patient',
         mustChange: session.mustChange,
         avoid: [],
       })
