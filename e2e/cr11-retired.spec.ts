@@ -39,6 +39,9 @@ async function newVisitor(browser: Browser, script = true) {
 
 /** Chooses `value` (or a free time) on the booking page and goes on to the details. */
 async function chooseTime(page: Page, lang: L, value?: string): Promise<string> {
+  // The day's 24 web bookings are one limit for every spec, and some do not give theirs back: at the
+  // limit the page offers no time, and a form sent then is not "taken".
+  handBackWebPlaces()
   await page.goto(`${pre(lang)}/booking/`)
   const slot = value ?? freeSlot(await page.content())
   const label = page.locator(`label.slot:has(input[value="${slot}"])`)
@@ -175,6 +178,7 @@ for (const lang of ['fa', 'en'] as const) {
       await sendBooking(one.page)
       expect(await booked(one.page), `${slot} was free when both pages were made`).toBe(true)
     }).toPass({ timeout: 90_000 })
+    handBackWebPlaces()
     await sendBooking(two.page)
     await expect(two.page.locator('[data-focus="taken"]')).toBeFocused()
     await expect(two.page.locator('#b-first')).toHaveValue(second.first)
