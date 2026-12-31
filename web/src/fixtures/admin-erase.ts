@@ -87,7 +87,7 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
   const numbers = ['nid', 'insurer', 'insurance_no', 'supp', 'supp_no']
   const rest = ['em_first', 'em_last', 'em_rel', 'em_tel', 'ref_name', 'lang']
   const fields = (...names: string[]) => names as PortalFieldName[]
-  const nothing = { visits: 0, notes: 0, messages: 0, payments: 0, pathway: 0 }
+  const nothing = { visits: 0, notes: 0, messages: 0, payments: 0, pathway: 0, followUps: 0 }
   const erase = (extra: Partial<AdminEraseVM> = {}): AdminEraseVM => ({
     chrome,
     patient,
@@ -107,11 +107,12 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
         {
           signIn: PATIENT_NUMBERS.mother,
           deleted: false,
+          own: true,
           opens: [{ ...son, relationship: 'mother' }],
         },
       ],
     },
-    stays: { visits: 3, notes: 2, messages: 4, payments: 2, pathway: 1 },
+    stays: { visits: 3, notes: 2, messages: 4, payments: 2, pathway: 1, followUps: 2 },
     also: [],
     request: asks,
     shown: 'sample-shown-1',
@@ -132,10 +133,10 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
       kind: 'request',
     },
   ]
-  const requests = (items: AdminRequestVM[]): StaffAdminRequestsVM => ({
+  const requests = (items: AdminRequestVM[], kind = ''): StaffAdminRequestsVM => ({
     chrome,
     items,
-    filter: { kind: '', status: '', raisedBy: '' },
+    filter: { kind, status: '', raisedBy: '' },
     form: { token: '', values: {}, errors: [], problem: null },
   })
   const sealedRows: AdminSealedVM['rows'] = [
@@ -289,6 +290,15 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
         procedure: '',
       },
     ],
+    followUps: [
+      { dueOn: '2026-12-09', kind: 'post_op', note: '', cleared: true },
+      {
+        dueOn: '2027-03-15',
+        kind: 'requested',
+        note: fa ? 'معاینهٔ میدان بینایی؛ تنها نیاید.' : 'Visual field test; not to come alone.',
+        cleared: false,
+      },
+    ],
     mayDelete: false,
     form: { token: '', values: {}, errors: [], problem: null },
     ...extra,
@@ -299,6 +309,12 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
       label:
         'cr-11-T55, R103: the patient’s request and the office’s: no “done”, the way to the page',
       render: (r) => r.staffPortal.adminRequests(requests([asks, phoned])),
+    },
+    {
+      id: 'admin-requests-filter-erase',
+      label:
+        'cr-11-sit6-functional-2-01: the requests, only those to delete a patient’s information',
+      render: (r) => r.staffPortal.adminRequests(requests([asks, phoned], 'erase')),
     },
     {
       id: 'admin-erase',
@@ -400,6 +416,27 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
         ),
     },
     {
+      id: 'admin-erase-rows',
+      label:
+        'cr-11-T171: nothing medical, but a visit the patient did not come to: it stays, naming nobody',
+      render: (r) =>
+        r.admin.erase(
+          erase({
+            scope: 'all',
+            goes: { ...erase().goes, upcoming: [], logins: [] },
+            stays: { ...nothing, visits: 1 },
+          }),
+        ),
+    },
+    {
+      id: 'admin-erase-checkup',
+      label: 'cr-11-sit6-functional-01: a check-up alone makes a record medical: it is locked',
+      render: (r) =>
+        r.admin.erase(
+          erase({ stays: { ...nothing, followUps: 1 }, goes: { ...erase().goes, logins: [] } }),
+        ),
+    },
+    {
       id: 'admin-erase-changed',
       label:
         'cr-11-sit4-pen-04 (409 changed): the record changed since the page was opened; nothing went',
@@ -461,6 +498,7 @@ export function eraseStates(config: SiteConfig, lang: CoreLang): PortalStaffStat
             messages: [],
             staffMessages: [],
             pathway: [],
+            followUps: [],
             mayDelete: true,
             form: {
               token: '',

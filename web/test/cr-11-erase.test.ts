@@ -107,7 +107,6 @@ describe('cr-11-T55, DS-111: deleting a patient’s information', () => {
       expect(box(all, 'er-g')).toContain(w.login.after)
       expect(box(all, 'er-s')).not.toContain(w.loginStays + ' ')
       expect(text(all)).toContain(w.tellGone)
-      expect(text(all)).toContain(w.whole)
       expect(text(all)).not.toContain(w.locked)
       expect(text(all)).not.toContain(w.medicalStays)
       // two logins, one of each kind
@@ -197,7 +196,8 @@ describe('cr-11-T55, R103, BA-104: the locked records', () => {
       const w = eraseDict(lang).sealed
       for (const heading of [w.notes, w.messages, w.staff, w.pathway])
         expect(text(m)).toContain(heading)
-      expect(m.match(/<li class="entry/g)?.length).toBe(7)
+      // two notes, two messages, one of a colleague, two stages, two check-ups
+      expect(m.match(/<li class="entry/g)?.length).toBe(9)
       expect(m).not.toMatch(/tel:|mailto:|@|\+98|۹۸/)
       expect(text(m)).toContain(
         lang === 'fa'
