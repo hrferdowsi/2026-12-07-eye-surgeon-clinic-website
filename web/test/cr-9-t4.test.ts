@@ -191,7 +191,7 @@ describe('bugs cr-8-accessibility-p1-3, cr-8-sit11-accessibility-2 (WCAG 3.3.1, 
       const m = page(lang, 'admin-merge-choose-refused')
       const e = admin2Dict(lang).merge.errors
       const sum =
-        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary">[\s\S]*?<\/div>/.exec(
+        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary" autofocus="">[\s\S]*?<\/div>/.exec(
           m,
         )?.[0] ?? ''
       expect(sum).toContain('href="#mg-keep"')
@@ -219,7 +219,9 @@ describe('bug cr-8-accessibility-p1-5 (S2; WCAG 3.3.1; 1.20.0): a refused reply 
       const m = page(lang, 'staff-thread-refused-typed')
       const reply = /<form class="thread__reply"[\s\S]*?<\/form>/.exec(m)?.[0] ?? ''
       expect(reply).toContain('name="thread" value=')
-      expect(reply).toMatch(/<div class="errsum" role="alert" tabindex="-1" data-focus="summary">/)
+      expect(reply).toMatch(
+        /<div class="errsum" role="alert" tabindex="-1" data-focus="summary" autofocus="">/,
+      )
       expect(reply).toContain('href="#th-text"')
       expect(reply).toMatch(/<textarea[^>]*id="th-text"[^>]*aria-invalid="true"[^>]*>REPLY-KEPT/)
       expect(text(reply)).toContain(notesDict(lang).text.too_long)

@@ -243,7 +243,7 @@ async function history(browser: Browser, who: Person) {
   await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, '/en')
   await expect(page).toHaveURL(/\/en\/staff\//)
   await page.goto('/en/staff/admin/audit/')
-  await page.getByLabel('Record number', { exact: true }).fill(who.number)
+  await page.getByLabel('Patient number', { exact: true }).fill(who.number)
   await page.getByRole('button', { name: 'Show', exact: true }).click()
   await expect(page.getByRole('table')).toBeVisible()
   const text = await page.getByRole('table').innerText()

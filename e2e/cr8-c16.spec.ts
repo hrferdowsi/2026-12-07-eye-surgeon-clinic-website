@@ -313,41 +313,61 @@ test('R54, BA-43: by direct request an assistant cannot give a staff login a new
 })
 
 // (cr-11-T170, contract Q11 (g)) A pathway stage or a check-up is medical, so the office keeps it.
-test('R64, BA-56: a record with a pathway or follow-ups is not deleted (409), and nothing is removed', async () => {
+test('R64, BA-56: a record with a pathway stage alone, a check-up alone or both is not deleted (409), and nothing is removed', async () => {
   const [desk, doc, boss] = await Promise.all([assistant(), doctor(), admin()])
-  const [gone, kept] = [await newPatient(desk), await patientWithLogin(desk)]
+  const [staged, checked, kept] = [
+    await newPatient(desk),
+    await newPatient(desk),
+    await patientWithLogin(desk),
+  ]
   const rows = (table: 'pathway_event' | 'follow_up', id: number) =>
     sql(`SELECT * FROM ${table} WHERE patient_id = ${String(id)}`).length
+  const counts = (id: number) => [rows('pathway_event', id), rows('follow_up', id)]
 
-  for (const p of [gone, kept]) {
+  // A stage alone, a check-up alone (BA-56), and both.
+  for (const [p, stage, checkup] of [
+    [staged, true, false],
+    [checked, false, true],
+    [kept, true, true],
+  ] as const) {
     const path = `/en/staff/patients/${String(p.id)}/path/`
-    const stages: Record<string, string>[] = [
-      { stage: 'surgery_booked', year: '2027', month: '2', day: '9', place: 'other' },
-      { stage: 'operated', year: '2026', month: '11', day: '22' },
-    ]
-    for (const stage of stages) {
-      expect((await doc.post(path, { procedure: 'Sample eyelid', ...stage })).status()).toBe(303)
+    if (stage) {
+      const stages: Record<string, string>[] = [
+        { stage: 'surgery_booked', year: '2027', month: '2', day: '9', place: 'other' },
+        // The operation brings check-ups of its own, so the record with a stage alone has none.
+        ...(checkup ? [{ stage: 'operated', year: '2026', month: '11', day: '22' }] : []),
+      ]
+      for (const s of stages) {
+        expect((await doc.post(path, { procedure: 'Sample eyelid', ...s })).status()).toBe(303)
+      }
     }
-    const next = await doc.post(`${path}next-step/`, {
-      op: 'set',
-      year: '2026',
-      month: '12',
-      day: '20',
-      note: 'Sample next step',
-    })
-    expect(next.status()).toBe(303)
-    expect(rows('pathway_event', p.id)).toBeGreaterThan(0)
-    expect(rows('follow_up', p.id)).toBeGreaterThan(0)
+    if (checkup) {
+      const next = await doc.post(`${path}next-step/`, {
+        op: 'set',
+        year: '2026',
+        month: '12',
+        day: '20',
+        note: 'Sample next step',
+      })
+      expect(next.status()).toBe(303)
+    }
+    const [events, followUps] = counts(p.id)
+    expect(events !== 0, 'has a stage').toBe(stage)
+    expect(followUps !== 0, 'has a check-up').toBe(checkup)
   }
-  const others = [rows('pathway_event', kept.id), rows('follow_up', kept.id)]
+  expect(counts(checked.id)[0], 'a check-up and no stage').toBe(0)
 
-  const deleted = await boss.post(`/en/staff/admin/patients/${String(gone.id)}/delete/`, {
-    sure: 'yes',
-    reason: 'Sample: made by mistake',
-  })
-  expect(deleted.status()).toBe(409)
-  expect(rows('pathway_event', gone.id)).toBeGreaterThan(0)
-  expect(rows('follow_up', gone.id)).toBeGreaterThan(0)
-  expect([rows('pathway_event', kept.id), rows('follow_up', kept.id)]).toEqual(others)
+  for (const p of [staged, checked]) {
+    const before = counts(p.id)
+    const deleted = await boss.post(`/en/staff/admin/patients/${String(p.id)}/delete/`, {
+      sure: 'yes',
+      reason: 'Sample: made by mistake',
+    })
+    expect(deleted.status()).toBe(409)
+    expect(counts(p.id), 'nothing is removed').toEqual(before)
+    expect(sql(`SELECT deleted_at FROM patient WHERE id = ${String(p.id)}`)[0]).toEqual({
+      deleted_at: null,
+    })
+  }
   await Promise.all([desk.close(), doc.close(), boss.close(), kept.actor.close()])
 })

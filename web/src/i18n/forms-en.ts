@@ -103,6 +103,7 @@ export const formsEn: FormsDict = {
     earlier: 'Earlier week',
     later: 'Later week',
     freeCount: (n) => `${n} free`,
+    openCount: (n) => `${n} open`,
     noneFree: 'No free time',
     closed: 'Closed',
     closedLine: 'The office is closed on this day.',

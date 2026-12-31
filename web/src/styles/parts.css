@@ -607,6 +607,13 @@ select.input {
   select.input::picker(select) {
     appearance: base-select;
   }
+  /* (bug cr-11-sit8-accessibility-2-1, WCAG 1.4.4) A choice too long for its line wraps, in the closed
+     control and in the list: with the text enlarged on a phone every time of a day read the same. The
+     chevron stands at a fixed place, so its room does not grow with the text. */
+  select.input {
+    white-space: normal;
+    padding-inline-end: 44px;
+  }
   select.input::picker(select) {
     margin-block: 6px;
     padding: 6px;
@@ -619,6 +626,11 @@ select.input {
     scrollbar-color: var(--edge) transparent;
     overscroll-behavior: contain;
   }
+  /* The narrow select of countries: its list keeps the width of a name, or Safari's engine set it
+     between the select and the screen's edge on a Persian page, 134 px wide. */
+  .tel3 select.input::picker(select) {
+    min-inline-size: min(17rem, 100vw - 32px);
+  }
   select.input::picker-icon {
     display: none;
   }
@@ -630,6 +642,7 @@ select.input {
     padding: 8px 12px;
     border-radius: 8px;
     line-height: 1.5;
+    white-space: normal;
   }
   select.input option:is(:hover, :focus-visible) {
     background: var(--cream-2);

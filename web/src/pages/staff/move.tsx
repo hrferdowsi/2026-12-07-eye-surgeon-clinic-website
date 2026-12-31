@@ -3,7 +3,6 @@
 // works without script; the free times are the list of the phone booking.
 import { portalPaths, tehranDate, type StaffMoveVM } from '@clinic/shared/core'
 import type { ReactElement } from 'react'
-import { MainSubmit } from '../../components/combo.js'
 import { DayPick, monthHeadId } from '../../components/daypick.js'
 import { Icon } from '../../components/icons.js'
 import { MonthButtons, monthLabel } from '../../components/months.js'
@@ -50,9 +49,9 @@ export function StaffMovePage({ ctx, vm }: { ctx: StaffCtx; vm: StaffMoveVM }): 
   const noSlot = errors.some((e) => e.field === 'slot')
   return (
     <StaffFrame chrome={vm.chrome} tab="day">
-      {/* #done: the 303 keeps it, so the day opens at the answer. */}
+      {/* #done: the 303 keeps it, so the day opens at the answer. No MainSubmit: Enter on the doctor's
+          select presses the first button, which is "show" and moves nothing. */}
       <form className="form staff-form" method="post" action={`${action}#done`} noValidate>
-        {over ? null : <MainSubmit />}
         <Csrf value={vm.chrome.csrf} />
         {/* (contract 1.27.12, bug cr-11-sit5-functional-2-02) The time and doctor this page shows, so that
             a visit somebody else moved meanwhile is not moved again unseen. */}

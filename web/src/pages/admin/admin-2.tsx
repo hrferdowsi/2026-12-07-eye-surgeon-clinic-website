@@ -488,6 +488,9 @@ function Decide({
   )
 }
 
+/** What a filter's answer gives the focus to, with the script and without it. */
+const resultFocus = { tabIndex: -1, 'data-focus': 'heading', autoFocus: true } as const
+
 /** S62, DS-79: the admin's list of every request with filters, or the session's own requests. */
 export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): ReactElement {
   const s = useStaff()
@@ -499,6 +502,15 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
   for (const r of vm.items)
     if ('role' in r.raisedBy.login) raisers.set(String(r.raisedBy.login.id), r.raisedBy.login.name)
   const filtered = vm.filter.kind !== '' || vm.filter.status !== '' || vm.filter.raisedBy !== ''
+  // (bug cr-11-sit8-accessibility-2; "Keyboard order", 2.4.3) The page "Show" answers with: the focus
+  // goes to the list's heading, or to the line that says nothing matches. "All" chosen three times
+  // is no filter, so the page is known by its address too.
+  const answer =
+    admin &&
+    problem === null &&
+    vm.form.errors.length === 0 &&
+    (filtered || vm.chrome.otherLangPath.endsWith('/admin-requests/filter/'))
+  const empty = vm.items.length === 0
   const body = (
     <>
       {problem === null ? null : (
@@ -560,8 +572,10 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
           </button>
         </form>
       ) : null}
-      {vm.items.length === 0 ? (
-        <p className="soft">{filtered ? w.requests.noMatch : w.requests.none}</p>
+      {empty ? (
+        <p className="soft" {...(answer ? { ...resultFocus, role: 'status' } : {})}>
+          {filtered ? w.requests.noMatch : w.requests.none}
+        </p>
       ) : (
         <ol className="entries">
           {vm.items.map((r) => (
@@ -616,7 +630,7 @@ export function StaffAdminRequestsPage({ vm }: { vm: StaffAdminRequestsVM }): Re
   return admin ? (
     <StaffFrame chrome={vm.chrome} tab="admin">
       <AdminNav at="requests" />
-      <h1>{w.requests.titleAll}</h1>
+      <h1 {...(answer && !empty ? resultFocus : {})}>{w.requests.titleAll}</h1>
       {body}
     </StaffFrame>
   ) : (

@@ -50,7 +50,8 @@ function Day({
   return (
     <details name={`${id}-day`} open={single || free.some((s) => s.value === chosen)}>
       <summary>
-        <b>{name}</b> <small>{t.far.free(digits(String(free.length), lang))}</small>
+        <b>{name}</b>{' '}
+        <small>{(t.openCount ?? t.far.free)(digits(String(free.length), lang))}</small>
         <Icon name="down" />
       </summary>
       <div className="slots" role="group" aria-label={name}>

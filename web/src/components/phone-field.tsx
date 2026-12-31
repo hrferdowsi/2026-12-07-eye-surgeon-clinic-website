@@ -57,7 +57,9 @@ export function officePhone(config: SiteConfig, lang: Lang): { text: string; hre
  *  script one part alone may have been changed, and the server followed it (Q2 d): the other part
  *  is brought after it here, by the same rule. `was` is then the country now shown, because that is
  *  what this page is served with: with the older one, choosing Iran again would leave the other
- *  country's code to win. Two parts that disagree are the refusal itself and stay as sent. */
+ *  country's code to win. Two parts that disagree are the refusal itself and stay as sent. Then, and
+ *  with "another country", no country shown explains the code, and `was` says so (Q2, 1.27.15): the
+ *  next send is taken only when the two agree. An empty code and letters come back as sent. */
 export function phoneShown(sent: { country: string; cc: string; was: string }): typeof sent {
   const { was } = sent
   let { country, cc } = sent
@@ -66,9 +68,10 @@ export function phoneShown(sent: { country: string; cc: string; was: string }): 
   if (country !== OTHER_COUNTRY && own !== plain && /^\d+$/.test(plain)) {
     if (country === was) country = mainCountryOf(plain) ?? OTHER_COUNTRY
     else if (own !== null && callingCodeOf(was) === plain) cc = own
-    else return sent
+    else return { ...sent, was: OTHER_COUNTRY }
   }
-  return { country, cc, was: callingCodeOf(country) === plainCode(cc) ? country : was }
+  const agree = country === OTHER_COUNTRY || callingCodeOf(country) === plainCode(cc)
+  return { country, cc, was: agree ? country : was }
 }
 const plainCode = (cc: string) => normaliseDigits(cc).replace(/^(?:\+|00)|\s/g, '')
 

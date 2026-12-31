@@ -14,6 +14,7 @@ import {
   Notice,
   StaffFrame,
   fid,
+  focusField,
   invalid,
   message,
   val,
@@ -83,11 +84,7 @@ export function StaffLinkLoginPage({ vm }: { vm: StaffLinkLoginVM }): ReactEleme
             name="rel"
             required
             defaultValue={val(f, 'rel')}
-            data-focus={
-              loginError === undefined && f.errors.some((e) => e.field === 'rel')
-                ? 'field'
-                : undefined
-            }
+            {...focusField(loginError === undefined && f.errors.some((e) => e.field === 'rel'))}
             {...invalid(f, 'rel')}
           >
             <option value="">{t.record.choose}</option>

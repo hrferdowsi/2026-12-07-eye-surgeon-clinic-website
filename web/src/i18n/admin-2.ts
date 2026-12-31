@@ -811,7 +811,7 @@ const en: Admin2Dict = {
   },
   audit: {
     title: 'Access and change history',
-    patientNo: 'Record number',
+    patientNo: 'Patient number',
     login: 'User (sign-in name or email)',
     action: 'Action',
     all: 'All',

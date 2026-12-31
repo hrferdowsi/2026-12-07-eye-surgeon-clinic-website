@@ -41,7 +41,7 @@ import { Card, Cards, HomeHead } from '../../components/cards.js'
 import { Icon } from '../../components/icons.js'
 import type { FormCtx } from '../../components/form-parts.js'
 import { EnglishName } from '../../components/name-pair.js'
-import { PhoneField } from '../../components/phone-field.js'
+import { PhoneField, foreignLandline } from '../../components/phone-field.js'
 import { serviceOn } from '../../components/service.js'
 import { formatPhone, telHref } from '../../format.js'
 import {
@@ -1394,7 +1394,16 @@ export function PortalChangePage({
       >
         <Csrf value={vm.chrome.csrf} />
         <OfRecord vm={vm} />
-        <Summary p={p} errors={vm.form.errors} prefix="c" />
+        <Summary
+          p={p}
+          errors={vm.form.errors}
+          prefix="c"
+          words={
+            vm.form.errors.some((e) => foreignLandline(f.values, e))
+              ? { landline: dict(lang).forms.phone.errors.tel?.invalid }
+              : undefined
+          }
+        />
         <p className="sees">
           <Icon name="user" />
           {t.sees}
