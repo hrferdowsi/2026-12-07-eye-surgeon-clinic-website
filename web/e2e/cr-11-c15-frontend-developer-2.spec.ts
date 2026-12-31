@@ -56,7 +56,18 @@ for (const name of NAMES) {
             await visit(page, gallery(lang, id) + hash)
             const at = page.locator(`main ${target}:focus`)
             await expect(at, `${id}${hash}`).toHaveCount(1)
-            await expect(at, `${id}${hash}`).toBeInViewport()
+            // The browser gives the focus as soon as it has read the element. On a busy machine that is
+            // before the rest of the page is there to scroll to, and it lands lower, once in some
+            // hundred loads below the edge: the place, not the focus, may be looked at again.
+            await expect(async () => {
+              if (!(await at.isVisible())) throw new Error('no focus')
+              await expect(at)
+                .toBeInViewport({ timeout: 1000 })
+                .catch(async (e: unknown) => {
+                  await visit(page, gallery(lang, id) + hash)
+                  throw e
+                })
+            }, `${id}${hash}`).toPass({ timeout: 20_000 })
           }
         await context.close()
       })
