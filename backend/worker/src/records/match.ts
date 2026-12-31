@@ -9,8 +9,7 @@ import { nameValues } from '../http/person-values.js'
 const SHOWN = 3
 
 /** (Q23) A booking that may still be matched: booked, a missed one too, and linked to no record. */
-const unlinked = (b: BookingRow): boolean =>
-  b.status === 'booked' && b.patient_id === null
+const unlinked = (b: BookingRow): boolean => b.status === 'booked' && b.patient_id === null
 
 const key = (text: string): string | null => nameKey(text) || null
 
