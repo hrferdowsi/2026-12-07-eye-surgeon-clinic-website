@@ -285,6 +285,7 @@ test('BA-137: a first visit that opens / and five public pages leaves no prefere
 
 /** Chooses a free time on the booking page and goes on to the details. */
 async function toDetails(page: Page): Promise<string> {
+  handBackWebPlaces()
   await page.goto('/en/booking/')
   const slot = freeSlot(await page.content())
   const label = page.locator(`label.slot:has(input[value="${slot}"])`)

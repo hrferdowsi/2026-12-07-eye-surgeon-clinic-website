@@ -585,7 +585,47 @@ const tone = (b: PortalBooking): string =>
         ? ' v--done'
         : ''
 
+/** (change request c10-backend-developer-sealed-row; openapi 1.27.11, Q11 c) The visit of a deleted
+ *  record, which stays for the day's totals. No live booking has an empty name, an empty phone and no
+ *  record at once. */
+const isClosed = (b: PortalBooking): boolean =>
+  b.name === '' && b.phone === '' && b.patient === null
+
+/** Such a visit: time, doctor, state, fee and payment. Nothing opens it and nothing acts on it. */
+function ClosedVisit({ b }: { b: PortalBooking }): ReactElement {
+  const s = useStaff()
+  const pay = paymentOf(s, b)
+  const parts = (pre: Drawing) => (
+    <>
+      <Time b={{ ...b, arrivedAt: null }} pre={pre} />
+      <p className="v__status">
+        <StatusTag b={b} />
+      </p>
+      <p className="v__with">
+        <bdi>{b.doctor.name}</bdi>
+      </p>
+      {pay === null ? null : (
+        <p className="v__pay">
+          {s.t.visit.facts.payment}: {pay}
+        </p>
+      )}
+    </>
+  )
+  return (
+    <li className="visit" data-row={`b${String(b.id)}`}>
+      <div className={`v v--wide v--closed${tone(b)}`}>{parts('w')}</div>
+      <div className={`v v--narrow v--closed${tone(b)}`}>
+        <div className="v__closed">{parts('n')}</div>
+      </div>
+    </li>
+  )
+}
+
 export function VisitRow(props: VisitRowProps): ReactElement {
+  return isClosed(props.b) ? <ClosedVisit b={props.b} /> : <OpenVisit {...props} />
+}
+
+function OpenVisit(props: VisitRowProps): ReactElement {
   const { ctx, b } = props
   const { t, lang } = useStaff()
   const name = <bdi className="name-wrap">{nameOf(b)}</bdi>

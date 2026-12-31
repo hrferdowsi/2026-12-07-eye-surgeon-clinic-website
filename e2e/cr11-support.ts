@@ -67,6 +67,7 @@ export async function sendBooking(fields: Fields, lang: AllLang = 'fa'): Promise
   const guest = await Actor.make()
   const path = `${pre(lang)}/booking/`
   for (let attempt = 0; attempt < 12; attempt += 1) {
+    handBackWebPlaces()
     const page = await (await guest.get(path)).text()
     const answer = await answered(
       await guest.send(path, {

@@ -11,6 +11,8 @@
 // Some specs (cr4-scratch.ts and those beside it, the service worker's kill switch) still build a
 // site from an edited configuration and serve it with the frozen Node server on a port of their
 // own: they test the shared renderer and the build. Their other tests use the Worker.
+// (cr-11-T167) The run's temporary folders go when it ends.
+import '../tools/run-tmp.mjs'
 import { randomBytes } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'

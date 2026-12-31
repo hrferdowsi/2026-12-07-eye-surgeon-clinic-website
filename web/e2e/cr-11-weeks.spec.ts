@@ -21,6 +21,8 @@ for (const script of [true, false])
       const page = await context.newPage()
       const requests: string[] = []
       await page.goto(at(lang))
+      // A font may still be on its way when the page has loaded; it is not a request of the jump.
+      await page.evaluate(() => document.fonts.ready)
       page.on('request', (r) => requests.push(r.url()))
       const button = page.locator('.weeks > summary')
       await expect(button).toHaveText(dict(lang).forms.booking.far.open)

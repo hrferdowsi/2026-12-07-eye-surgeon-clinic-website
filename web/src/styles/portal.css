@@ -903,6 +903,17 @@ html[lang='en'] .signin bdi {
 .tabs {
   position: relative;
 }
+/* (bug cr-11-sit4-accessibility-2-6, WCAG 2.4.7) A browser does not scroll to a tab that is partly
+   on the screen, so in a row wider than the screen the tab with the keyboard's focus is the row's
+   one snap point, and comes to the middle. The ring is drawn inside the tab: the scrolling row
+   would cut it. */
+.tabs:has(a:focus-visible) {
+  scroll-snap-type: x mandatory;
+}
+.tabs a:focus-visible {
+  scroll-snap-align: center;
+  outline-offset: -3px;
+}
 .staff .row__meta bdi {
   white-space: normal;
 }
@@ -2011,6 +2022,27 @@ details[open] > .vfold .vfold__do {
   line-height: 1.5;
   cursor: pointer;
 }
+/* (bug cr-11-sit4-mobile-3; BA-146, DS-52) The office's number in a sentence stays on one line at 320 px
+   and 200% text: the sentence has the row's width and, only when the text is enlarged, its icon goes
+   above it, the box takes half the gutter and the digits stand closer, all of one width (cr-11-T7). */
+.notice.callus {
+  flex-wrap: wrap;
+  padding-inline: clamp(8px, 100vw - 18rem, 16px);
+  margin-inline: clamp(-8px, 100vw - 18rem, 0px);
+}
+.pcard > .notice.callus {
+  margin-inline: clamp(-29px, 100vw - 18rem, 0px);
+}
+.callus > :not(.icon, .vh) {
+  flex: 1 1 min(100%, 10rem);
+}
+.portal-main .callus a > bdi {
+  white-space: nowrap;
+  letter-spacing: clamp(-0.03em, 100vw - 18rem, 0px);
+}
+.row > .callus {
+  grid-column: 1 / -1;
+}
 /* (cr-11-T30) What waits for the office has its first words on their own line in English on a phone:
    in a wide fallback font the day went under them, and the page moved when the web font came. */
 @media (max-width: 29.99rem) {
@@ -2129,9 +2161,16 @@ p.people__card {
 .filters + .export {
   margin-block-start: 12px;
 }
-/* (bug cr-11-sit3-mobile-2) On a phone each button of the users page's heading has its own row: side
-   by side they fit at 430 px in the web font only, and its arrival moved the page. */
-@media (max-width: 29.99rem) {
+/* (bug cr-11-sit3-mobile-2) The users page's heading is as high in a device's own font as in the web
+   font, or its arrival moves the page: what shares a row is set by the window, and not by whether the
+   words fit. The two buttons stand under the title, one to a row below 40rem and side by side from
+   there; from 48rem all three are in one row, with a quarter to spare. */
+@media (max-width: 47.99rem) {
+  .uhead {
+    flex: 0 0 100%;
+  }
+}
+@media (max-width: 39.99rem) {
   .uhead {
     display: grid;
     justify-items: start;

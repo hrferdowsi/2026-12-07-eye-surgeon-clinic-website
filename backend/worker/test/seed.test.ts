@@ -140,6 +140,17 @@ describe('cr-8-T13: seed:worker', () => {
     }
   }, 120_000)
 
+  it('no seeded visit counts towards today’s ceiling of web bookings (R26a)', async () => {
+    const t = await worker()
+    expect(
+      await rows(
+        t.db,
+        `SELECT count(*) AS n FROM booking WHERE source = 'web'
+           AND date(created_at, 'unixepoch', '+210 minutes') >= date('now', '+210 minutes')`,
+      ),
+    ).toEqual([{ n: 0 }])
+  })
+
   it('running it twice gives the same rows', async () => {
     const t = await worker()
     const tables = [

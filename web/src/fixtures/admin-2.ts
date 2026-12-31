@@ -399,6 +399,17 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
       fields: ['delete'],
       reason: null,
     },
+    // (cr-11-sit4-functional-01, R103) the patient's information, not the record
+    {
+      at: '2026-12-12T12:38:00Z',
+      actor: sec,
+      actingAdmin: null,
+      action: 'admin_request_raise',
+      patient: PATIENT_NUMBERS.son,
+      targetLogin: null,
+      fields: ['delete', 'erase'],
+      reason: null,
+    },
     {
       at: '2026-12-12T12:32:00Z',
       actor: { id: 41, patient: true, name: `${mother.first} ${mother.last}` },
@@ -571,6 +582,22 @@ export function adminStates2(config: SiteConfig, lang: CoreLang): PortalStaffSta
           filter: noFilter,
           form: form({
             values: { kind: 'delete', patient: '42', reason: '' },
+            errors: [{ field: 'reason', code: 'required' }],
+          }),
+          subject: subject42,
+        }),
+    },
+    {
+      id: 'own-requests-erase-refused',
+      label:
+        'cr-11-sit4-functional-01 (422): deleting the patient’s information asked with no reason',
+      render: (r) =>
+        r.staffPortal.adminRequests({
+          chrome: assistant,
+          items: items.map((x) => ({ ...x, can: { decide: false } })),
+          filter: noFilter,
+          form: form({
+            values: { kind: 'delete', erase: 'on', patient: '42', reason: '' },
             errors: [{ field: 'reason', code: 'required' }],
           }),
           subject: subject42,

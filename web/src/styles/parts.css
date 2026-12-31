@@ -661,6 +661,12 @@ select.input {
 .error .icon {
   margin-block-start: 0.2em;
 }
+/* An example address in a message breaks rather than widen the form at 200% text (bug
+   cr-11-sit4-accessibility-3-1). */
+.error,
+.errsum a {
+  overflow-wrap: anywhere;
+}
 .choices {
   display: grid;
   gap: 8px;

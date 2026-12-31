@@ -60,6 +60,38 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* A name in Latin letters alone on its line stands where a Persian page's lines start. */
+.row__name > .name-wrap {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}
+/* (contract 1.27.11, Q11 c) The visit of a deleted record, in the columns of the others. */
+.v__closed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 10px 14px;
+}
+.v__closed .v__time {
+  min-width: 3.75rem;
+}
+.v__closed > :is(.v__with, .v__pay) {
+  flex-basis: 100%;
+}
+.v__pay {
+  color: var(--ink-2);
+  font-size: var(--t-small);
+}
+.v--wide > .v__pay {
+  grid-column: 5 / -1;
+}
+.v--closed > .v__status {
+  grid-column: 3;
+}
+.v--closed > .v__with {
+  grid-column: 4;
+}
 .tabs a[aria-current] {
   color: var(--ink);
   border-color: var(--action);

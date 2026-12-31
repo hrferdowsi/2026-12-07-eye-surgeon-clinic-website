@@ -20,8 +20,12 @@ export const threadsAbout = (records: string): string =>
       WHERE t.patient_id IN ${records})`
 
 /** The record can still be erased. */
-export const LIVE = `EXISTS (SELECT 1 FROM patient
+const RECORD_LIVE = `EXISTS (SELECT 1 FROM patient
   WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL)`
+/** `erasureRow` wrote its row, in this batch: a live record has none otherwise. */
+const BEGUN = `EXISTS (SELECT 1 FROM patient_erasure WHERE patient_id = ?1)`
+/** The guard of every statement after the first. */
+export const LIVE = `${RECORD_LIVE} AND ${BEGUN}`
 /** The record is sealed, so its medical part can still be erased. */
 export const SEALED = `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND sealed_at IS NOT NULL)`
 
@@ -57,17 +61,15 @@ export interface UnlinkedRow {
   at: number
 }
 
-/** The unlinked bookings and requests with the same phone or email, newest first: what the erase
- *  page offers to tick (a phone can belong to a relative). */
-export function unlinkedRows(db: D1Database, patient: number): Promise<UnlinkedRow[]> {
+/** The unlinked bookings and requests with the same phone or email, newest first: `?1` is the
+ *  record. */
+const unlinkedSql = (): string => {
   const names = 'first_name, last_name, first_name_en, last_name_en, name'
   // The bookings and requests are found by the record's phones and emails, not by reading every one.
   const phones = `(SELECT mobile FROM patient WHERE id IN ${SET}
     UNION SELECT landline FROM patient WHERE id IN ${SET})`
   const emails = `(SELECT email FROM patient WHERE id IN ${SET})`
-  return all<UnlinkedRow>(
-    db,
-    `SELECT 'booking' AS kind, b.id AS id, ${names}, starts_at AS at FROM booking b
+  return `SELECT 'booking' AS kind, b.id AS id, ${names}, starts_at AS at FROM booking b
        WHERE b.id IN (SELECT id FROM booking WHERE phone IN ${phones}
            UNION SELECT id FROM booking WHERE email IN ${emails})
          AND +b.patient_id IS NULL AND b.phone <> ''
@@ -77,10 +79,17 @@ export function unlinkedRows(db: D1Database, patient: number): Promise<UnlinkedR
            UNION SELECT id FROM request WHERE email IN ${emails})
          AND (r.booking_id IS NULL OR EXISTS
            (SELECT 1 FROM booking u WHERE u.id = r.booking_id AND u.patient_id IS NULL))
-     ORDER BY at DESC, id DESC LIMIT 100`,
-    patient,
-  )
+     ORDER BY at DESC, id DESC LIMIT 100`
 }
+
+/** What the erase page offers to tick (a phone can belong to a relative). */
+export function unlinkedRows(db: D1Database, patient: number): Promise<UnlinkedRow[]> {
+  return all<UnlinkedRow>(db, unlinkedSql(), patient)
+}
+
+/** The unlinked rows as one JSON text, for the stamp of what the page listed (db/sealed.ts). */
+export const unlinkedStamp = (): string =>
+  `(SELECT json_group_array(kind || ':' || id) FROM (${unlinkedSql()}))`
 
 export interface Erasure {
   patient: number
@@ -89,16 +98,35 @@ export interface Erasure {
   author: number
 }
 
+/** What the admin's page listed, as the database held it when the page's answer was checked:
+ *  `sql` is an expression of the record (`?1`) and the time (`?3`), `value` what it gave. */
+export interface Stamp {
+  sql: string
+  value: string
+}
+
 /** The first statement: the record of the erasure. The medical part is kept (`sealed`) when the
- *  record holds any and `mayDelete`, the configuration's switch, is off. */
-export function erasureRow(db: D1Database, e: Erasure, mayDelete: boolean): D1PreparedStatement {
+ *  record holds any and `mayDelete`, the configuration's switch, is off. With `stamp`, nothing is
+ *  written, so the whole batch writes nothing, once what the page listed has changed. */
+export function erasureRow(
+  db: D1Database,
+  e: Erasure,
+  mayDelete: boolean,
+  stamp: Stamp | null = null,
+): D1PreparedStatement {
+  const values = [e.patient, e.askedBy, e.at, e.author, mayDelete ? 1 : 0]
   return db
     .prepare(
       `INSERT INTO patient_erasure (patient_id, scope, asked_by, at, author)
        SELECT ?1, CASE WHEN ?5 = 0 AND ${MEDICAL} THEN 'sealed' ELSE 'all' END, ?2, ?3, ?4
-       WHERE ${LIVE}`,
+       WHERE ${RECORD_LIVE}${stamp === null ? '' : ` AND ${stamp.sql} = ?6`}`,
     )
-    .bind(e.patient, e.askedBy, e.at, e.author, mayDelete ? 1 : 0)
+    .bind(...values, ...(stamp === null ? [] : [stamp.value]))
+}
+
+/** The record is still there to be erased. */
+export async function isErasable(db: D1Database, patient: number): Promise<boolean> {
+  return (await all<{ ok: number }>(db, `SELECT ${RECORD_LIVE} AS ok`, patient))[0]?.ok === 1
 }
 
 /** What a booking says about a person, and the upcoming visit cancelled. `?3` is now. A past
@@ -176,11 +204,31 @@ export function medicalStatements(
   ].map((sql) => db.prepare(sql).bind(patient))
 }
 
+/** Contract Q11 (e) (bug cr-11-sit4-functional-06): a login a deletion removed. Its row stays
+ *  for the messages that point to it (`alwaysStatements` empties it), and it is in no list, count,
+ *  look-up or export and has no address. As SQL on `login` (the table or its alias), and on a row
+ *  read. A staff login is never one: its sign-in is an email, which may begin with any word. */
+export const removedLogin = (login: string): string =>
+  `(${login}.role = 'patient' AND ${login}.sign_in GLOB 'erased-*')`
+export const isRemovedLogin = (login: { role: string; sign_in: string }): boolean =>
+  login.role === 'patient' && login.sign_in.startsWith('erased-')
+
 /** The logins that lose everything: patient logins linked to this record and to no other. */
 const ONLY_THIS = `(SELECT l.id FROM login l JOIN login_patient lp ON lp.login_id = l.id
   WHERE l.role = 'patient' AND lp.patient_id IN ${SET}
     AND NOT EXISTS (SELECT 1 FROM login_patient o WHERE o.login_id = l.id
       AND o.patient_id NOT IN ${SET}))`
+
+/** A login's email and own names, emptied. */
+const NO_EMAIL_OR_NAMES = `email = NULL, name_fa = '', name_en = '', first_fa = '', last_fa = '',
+  first_en = '', last_en = '', name_check = 0`
+
+/** R103, BA-104, contract Q11 (f) (bug cr-11-sit4-functional-07): the logins whose own record is
+ *  this one. One that is kept, for it opens another record too, held the deleted person's email
+ *  and names all the same: they go, and its sign-in number, password and other links stay. A login
+ *  linked in any other way loses the link only. The one place for the rule. */
+const OWN_OF_ERASED = `(SELECT lp.login_id FROM login_patient lp JOIN login l ON l.id = lp.login_id
+  WHERE l.role = 'patient' AND lp.relationship = 'self' AND lp.patient_id IN ${SET})`
 
 /** Everything that goes whatever the record holds, but the patient rows themselves. */
 export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatement[] {
@@ -219,10 +267,11 @@ export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatemen
     one(`UPDATE session SET acting_as = NULL, acting_reason = NULL, acting_since = NULL,
       current_patient = NULL WHERE acting_as IN ${ONLY_THIS} AND ${LIVE}`),
     one(`UPDATE login SET sign_in = 'erased-' || lower(hex(randomblob(16))), password_hash = '',
-        email = NULL, name_fa = '', name_en = '', first_fa = '', last_fa = '', first_en = '',
-        last_en = '', name_check = 0, status = 'disabled', must_change = 0,
+        ${NO_EMAIL_OR_NAMES}, status = 'disabled', must_change = 0,
         otp_expires_at = NULL, paused_until = NULL
       WHERE id IN ${ONLY_THIS} AND ${LIVE}`),
+    // Before the links go.
+    one(`UPDATE login SET ${NO_EMAIL_OR_NAMES} WHERE id IN ${OWN_OF_ERASED} AND ${LIVE}`),
     one(`UPDATE session SET current_patient = NULL WHERE current_patient IN ${SET} AND ${LIVE}`),
     one(`DELETE FROM login_patient WHERE patient_id IN ${SET} AND ${LIVE}`),
     db
@@ -244,7 +293,8 @@ export const IDENTITY = `first_name = '', last_name = '', name_key = '', first_n
   pathway_stage = 'none', last_message_at = NULL`
 
 /** The patient rows. The last of the result marks the record, so it must be the last statement
- *  that carries LIVE; `changes` 1 means the batch erased it. */
+ *  that carries LIVE; `changes` 1 means the batch erased it. It asks for BEGUN too: a batch whose
+ *  first statement wrote nothing marks nothing. */
 export function patientStatements(
   db: D1Database,
   patient: number,
@@ -262,7 +312,7 @@ export function patientStatements(
       .prepare(
         `UPDATE patient SET ${CONTACT}, deleted_at = ?2, archived_at = coalesce(archived_at, ?2),
            sealed_at = CASE WHEN ${ALL} THEN NULL ELSE ?2 END
-         WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
+         WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL AND ${BEGUN}`,
       )
       .bind(patient, at),
   ]

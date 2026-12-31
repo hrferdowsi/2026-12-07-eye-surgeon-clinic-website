@@ -177,7 +177,10 @@ export interface StaffDict {
     doctorField: string
     allDoctors: string
     show: string
-    problems: Record<'not_booked' | 'already' | 'not_linked' | 'order' | 'taken' | 'seen', string>
+    problems: Record<
+      'not_booked' | 'already' | 'moved' | 'not_linked' | 'order' | 'taken' | 'seen',
+      string
+    >
     /** (cr-11-T129, R70a, DS-161; messages.md) The record an unlinked visit may belong to. */
     match: {
       likely: string
@@ -815,6 +818,8 @@ export const staffFa: StaffDict = {
       not_booked: 'این نوبت لغو شده است؛ چیزی تغییر نکرد.',
       // (proposal)
       already: 'این بیمار پیش‌تر پذیرش شده است؛ چیزی تغییر نکرد.',
+      // (proposal; contract 1.27.12)
+      moved: 'وقت این نوبت در این فاصله عوض شده است؛ چیزی ثبت نشد. وقت کنونی آن در زیر آمده است.',
       not_linked:
         'این نوبت به پرونده‌ای وصل نیست. اول «پذیرش» را بزنید و پروندهٔ بیمار را انتخاب کنید.',
       // (proposal)
@@ -1571,6 +1576,9 @@ export const staffEn: StaffDict = {
       not_booked: 'This booking is cancelled. Nothing was changed.',
       // (proposal)
       already: 'This patient has already been checked in. Nothing was changed.',
+      // (proposal; contract 1.27.12)
+      moved:
+        'The time of this visit was changed meanwhile. Nothing was saved; its time now is below.',
       // (proposal) as the Persian (staff.fa.html#states8, S1)
       not_linked:
         'This booking is not linked to a record. Press “Check in” first and choose the patient’s record.',
