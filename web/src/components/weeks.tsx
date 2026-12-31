@@ -19,10 +19,12 @@ function WeekDay({
   href,
   lang,
   closedBy,
+  inside,
 }: {
   day: DayVM
   href: string
   lang: Lang
+  inside: boolean
   closedBy: (day: DayVM) => string
 }): ReactElement {
   const t = dict(lang).forms.booking
@@ -31,7 +33,7 @@ function WeekDay({
   if (free > 0)
     return (
       <a href={href}>
-        {name} <small>{t.far.free(digits(String(free), lang))}</small>
+        {name} <small>{((inside && t.openCount) || t.far.free)(digits(String(free), lang))}</small>
       </a>
     )
   return (
@@ -55,11 +57,14 @@ export function Weeks({
   lang,
   closedBy,
   callOnly,
+  inside = false,
 }: {
   weeks: readonly WeekVM[]
   lang: Lang
   /** (cr-11-T123) No second way after the last day: the office is called. */
   callOnly: boolean
+  /** On the patient page (MK-35). */
+  inside?: boolean
   closedBy: (day: DayVM) => string
 }): ReactElement | null {
   const t = dict(lang).forms.booking
@@ -80,7 +85,13 @@ export function Weeks({
               <ul className="weeks__days">
                 {w.days.map((d) => (
                   <li key={d.date}>
-                    <WeekDay day={d} href={`#${weekHeadId(i)}`} lang={lang} closedBy={closedBy} />
+                    <WeekDay
+                      day={d}
+                      href={`#${weekHeadId(i)}`}
+                      lang={lang}
+                      closedBy={closedBy}
+                      inside={inside}
+                    />
                   </li>
                 ))}
               </ul>
