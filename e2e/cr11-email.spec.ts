@@ -283,7 +283,7 @@ for (const lang of LANGS) {
     await expect(boss).toHaveURL(new RegExp(`${t.prefix}/staff/admin/$`))
     await boss.goto(`${t.prefix}/staff/admin/audit/`)
     await boss
-      .getByLabel(lang === 'fa' ? 'شمارهٔ پرونده' : 'Record number', { exact: true })
+      .getByLabel(lang === 'fa' ? 'شمارهٔ پرونده' : 'Patient number', { exact: true })
       .fill(p.number)
     await boss.getByRole('button', { name: lang === 'fa' ? 'نمایش' : 'Show', exact: true }).click()
     const changed = lang === 'fa' ? 'تغییر مشخصات' : 'Details changed'

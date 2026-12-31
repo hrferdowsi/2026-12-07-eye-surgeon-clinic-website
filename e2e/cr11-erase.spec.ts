@@ -376,7 +376,7 @@ test('BA-104 (en, 1280 px): a record with a seen visit and a note, asked by phon
 
   // The history, as the admin reads it: one line of the deletion, with no name.
   await page.goto('/en/staff/admin/audit/')
-  await page.getByLabel('Record number', { exact: true }).fill(made.number)
+  await page.getByLabel('Patient number', { exact: true }).fill(made.number)
   await page.getByRole('button', { name: 'Show', exact: true }).click()
   const history = page.getByRole('table', { name: /Who did what/ })
   const deletion = history.getByRole('row').filter({ hasText: 'Patient’s information erased' })

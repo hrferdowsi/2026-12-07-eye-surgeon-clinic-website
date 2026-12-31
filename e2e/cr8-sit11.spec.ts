@@ -237,7 +237,7 @@ for (const view of VIEWS) {
     await page.setViewportSize(view.viewport)
     await signInStaff(page, SEEDED.admin)
     await page.goto('/en/staff/admin/audit/')
-    await page.getByLabel('Record number').fill(p.number)
+    await page.getByLabel('Patient number').fill(p.number)
     await page.getByRole('button', { name: 'Show', exact: true }).click()
     const table = page.getByRole('table')
     await expect(table.getByRole('row')).toHaveCount(2)
