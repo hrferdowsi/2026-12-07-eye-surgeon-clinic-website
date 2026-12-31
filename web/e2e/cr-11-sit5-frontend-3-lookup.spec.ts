@@ -2,7 +2,8 @@
 // keyboard and with text at 200%, in Safari's engine and in Chrome's. A short window stands for the
 // keyboard, the root's font size for the reader's own text size. Safari pressed the rows of the
 // list together where Chrome did not, and a tap chose the person over it. CI's job for these tests
-// installs Chromium only (ci.yml, test-web): there the WebKit half is skipped until it has WebKit.
+// installs Chromium only (ci.yml, test-web), so there the WebKit half does not run until it has
+// WebKit (change request c12-frontend-developer-3-webkit-in-ci); web/test/combo.test.ts holds the rule.
 import { existsSync } from 'node:fs'
 import { expect, test, webkit, type Page } from '@playwright/test'
 import { createElement } from 'react'
@@ -108,15 +109,15 @@ const SIZES = [
   [320, 568, '200%'],
 ] as const
 
-for (const engine of ['webkit', 'chromium'] as const)
+const ENGINES = existsSync(webkit.executablePath())
+  ? (['webkit', 'chromium'] as const)
+  : (['chromium'] as const)
+
+for (const engine of ENGINES)
   for (const lang of LANGS)
     test(`bugs cr-11-sit5-mobile-2-1, -2-2, BA-129 (${engine}, ${lang}): no suggestion lies over another, two are whole, no email is cut`, async ({
       playwright,
     }) => {
-      test.skip(
-        engine === 'webkit' && !existsSync(webkit.executablePath()),
-        'WebKit is not installed',
-      )
       const browser = await playwright[engine].launch()
       const context = await browser.newContext({ hasTouch: true, isMobile: true, locale: 'fa' })
       for (const [id, field, vm] of PAGES)

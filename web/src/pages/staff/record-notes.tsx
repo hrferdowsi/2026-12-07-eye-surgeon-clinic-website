@@ -424,7 +424,7 @@ export function MessagesSection({ vm, body }: { vm: StaffRecordVM; body: Message
   const sentTo = typeof body.form.values.to === 'string' ? body.form.values.to : ''
   const toErr = f.errors.find((e) => e.field === 'to')
   // (MK-43, bug cr-11-sit5-functional-3-03) The line of the message's kind, as on the page of a new
-  // message: the colleague chosen, everyone, or both while nobody is. combo.js keeps it true.
+  // message: the colleague chosen, everyone, or both while nobody is. sees.js keeps it true.
   const words = messagesDict(lang)
   const colleague = body.staff.find((x) => String(x.id) === sentTo)
   const sees =
