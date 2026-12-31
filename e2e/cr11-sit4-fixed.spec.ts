@@ -324,7 +324,7 @@ for (const lang of ['fa', 'en'] as const) {
     test.setTimeout(600_000)
     const who = await patientWithVisit()
     try {
-      const asked = await who.actor.post('/portal/erase/', { sure: 'yes' })
+      const asked = await who.actor.post('/portal/erase/', { sure: 'yes', record: String(who.id) })
       expect(asked.status(), 'the patient asks to be deleted').toBe(303)
       await uiSignIn(page, SEEDED.admin, SEED_PASSWORD, p)
       await expect(page).toHaveURL(new RegExp(`${p}/staff/`))
