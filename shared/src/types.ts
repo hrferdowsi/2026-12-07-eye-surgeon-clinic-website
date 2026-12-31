@@ -105,6 +105,8 @@ export interface WeekVM { days: DayVM[] }
 
 export type BookingProblem =
   | 'taken' | 'token_reused' | 'phone_limit' | 'under_age' | 'failed'
+  /** (1.27.17, BA-168) This form was sent after the day's ceiling was reached (429). */
+  | 'paused'
   /** (cr-8) `routine` on the main calendar (state 17); `routine_by_phone`: no routine times. */
   | 'routine' | 'routine_by_phone'
   /** (cr-11, Q20) */
