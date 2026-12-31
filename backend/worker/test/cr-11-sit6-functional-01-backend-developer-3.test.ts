@@ -149,7 +149,7 @@ describe('cr-11-sit6-functional-01: a deletion keeps the check-ups and says so',
       .first<{ id: number }>()
     await s.admin.db
       .prepare('UPDATE follow_up SET booking_id = ?2 WHERE id = ?1')
-      .bind(id, booking?.id)
+      .bind(id, booking?.id ?? 0)
       .run()
     expect((await s.admin.post(erasePath(s.patient), FULL)).statusCode).toBe(303)
     expect((await s.held()).map((f) => f.booking_id)).toEqual([null])
