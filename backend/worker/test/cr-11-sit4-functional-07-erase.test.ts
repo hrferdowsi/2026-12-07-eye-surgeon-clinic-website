@@ -123,6 +123,8 @@ describe('bugs cr-11-sit4-functional-05 and -04: what the page says (R103, DS-11
             number: CHILD,
             first: 'Sample',
             last: 'Child',
+            firstEn: '',
+            lastEn: '',
             relationship: 'child',
           },
         ],
