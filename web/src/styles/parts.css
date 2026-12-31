@@ -626,6 +626,11 @@ select.input {
     scrollbar-color: var(--edge) transparent;
     overscroll-behavior: contain;
   }
+  /* The narrow select of countries: its list keeps the width of a name, or Safari's engine set it
+     between the select and the screen's edge on a Persian page, 134 px wide. */
+  .tel3 select.input::picker(select) {
+    min-inline-size: min(17rem, 100vw - 32px);
+  }
   select.input::picker-icon {
     display: none;
   }
