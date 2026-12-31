@@ -226,7 +226,7 @@ function register(routes: RouteTable, lang: CoreLang): void {
           errors: [{ field: 'other_patient', code: 'invalid' }],
         })
       }
-      await ctx.db.batch([
+      const [stored] = await ctx.db.batch([
         ...raiseStatements(
           ctx.db,
           { kind: d.kind, patient, otherPatient: other, reason: d.reason, erase },
@@ -237,8 +237,10 @@ function register(routes: RouteTable, lang: CoreLang): void {
           fields: erase ? [d.kind, 'erase'] : [d.kind],
           afterChange: true,
         }),
-        noticeFor(ctx, 'request_sent'),
       ])
+      // (Q11 (d)) A record it names (or the login that raises it) was deleted meanwhile.
+      if (stored?.meta.changes !== 1) return notFoundIn(ctx, lang)
+      await noticeFor(ctx, 'request_sent').run()
       return seeOther(list)
     },
     'requests.raise',

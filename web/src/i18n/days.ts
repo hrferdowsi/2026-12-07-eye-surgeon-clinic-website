@@ -1,6 +1,6 @@
 // (cr-11-T126, cr-11-T127; R33a, R33b, R68a; MK-93) The words of the working days: content/messages.md,
-// "Working days: opening and closing" and "Opening one day, the weekly hours, moving a visit". A
-// line marked (proposal) is not in messages.md; marketing confirms it or replaces it.
+// "Working days: opening and closing" and "Opening one day, the weekly hours, moving a visit". The
+// lines messages.md does not have are marketing's of 2026-12-31 (cr-11-T58).
 import type { CoreLang } from '@clinic/shared/core'
 
 /** The state of a day, as its one tag says it. */
@@ -43,13 +43,12 @@ export interface DaysDict {
   wholeDay: string
   note: string
   openDay: (day: string) => string
-  /** (proposal) Taking back a day opened outside the weekly hours. */
+  /** Taking back a day opened outside the weekly hours. */
   removeOpening: (day: string) => string
   notices: {
     closedOffice: (date: string) => string
     closedDoctor: (date: string, doctor: string) => string
     opened: (date: string) => string
-    /** (proposal) */
     removed: (date: string) => string
     still: (n: string, date: string, one: boolean) => string
     stillFor: (date: string, who: string) => string
@@ -67,7 +66,7 @@ export interface DaysDict {
   toHour: string
   choose: string
   noteOptional: string
-  /** `run`: more than one day is closed (the words for a run are a proposal). */
+  /** `run`: more than one day is closed. */
   booked: (n: string, one: boolean, run: boolean) => string
   notCancelled: (one: boolean, run: boolean) => string
   stand: string
@@ -77,10 +76,13 @@ export interface DaysDict {
   cancel: string
   onlyThisDay: string
   officeClosed: string
-  /** (proposal) The doctor's own calendar is closed that day. */
+  /** (bug cr-11-sit5-functional-2-01) The same to the admin or an assistant, who
+   *  can open the office. */
+  openOfficeFirst: { text: string; link: string }
+  /** The doctor's own calendar is closed that day. */
   doctorClosed: { text: string; link: string }
   worksThatDay: (doctor: string) => string
-  /** (proposal) Several doctors were chosen and the server does not say which one works. */
+  /** Several doctors were chosen and the server does not say which one works. */
   oneOfThem: string
   errors: Record<
     | 'dateRequired'
@@ -177,6 +179,10 @@ const fa: DaysDict = {
   onlyThisDay:
     'فقط همین یک روز باز می‌شود. ساعت کار هفتگی و ساعت‌هایی که در سایت نوشته شده تغییر نمی‌کند.',
   officeClosed: 'مطب در این روز بسته است. برای باز کردن آن با مدیر یا منشی صحبت کنید.',
+  openOfficeFirst: {
+    text: 'مطب در این روز بسته است. اول خود مطب را باز کنید، بعد روز را برای پزشک باز کنید:',
+    link: 'روزهای کاری',
+  },
   doctorClosed: {
     text: 'این روز برای این پزشک بسته است. آن را از فهرست روزهای بسته باز کنید:',
     link: 'روزهای کاری',
@@ -279,6 +285,10 @@ const en: DaysDict = {
   onlyThisDay:
     'Only this one day is opened. The weekly hours and the hours shown on the site do not change.',
   officeClosed: 'The office is closed on this day. To open it, speak to the admin or an assistant.',
+  openOfficeFirst: {
+    text: 'The office is closed on this day. Open the office first, then open the day for the doctor:',
+    link: 'Working days',
+  },
   doctorClosed: {
     text: 'This day is closed for this doctor. Open it from the list of closed days:',
     link: 'Working days',

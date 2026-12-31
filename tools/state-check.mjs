@@ -132,6 +132,13 @@ export const FORBIDDEN = {
   },
 }
 
+/** (cr-11-T62) The opening of the privacy page's sentence about what a form holds. It offers
+ *  nothing, so it stands in every state; the rest of the sentence and of the page is checked. */
+export const PRIVACY_OPENING = {
+  path: '/en/privacy/',
+  text: 'When you book a visit or request a call: ',
+}
+
 // ---------- reading a page ----------
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
@@ -283,11 +290,16 @@ export function faultsOf(page, base, { lang, path, code }) {
   }
   if (code === '') return found
 
+  const shown = page.shown.map((s) =>
+    path === PRIVACY_OPENING.path && s.startsWith(PRIVACY_OPENING.text)
+      ? s.slice(PRIVACY_OPENING.text.length)
+      : s,
+  )
   for (const letter of code) {
     const { rule, [lang]: phrases = [] } = FORBIDDEN[letter]
     // Titles and descriptions stay as they are (messages.md, "Rules"): the visible text only.
     for (const phrase of phrases) {
-      const line = page.shown.find((s) => s.includes(phrase))
+      const line = shown.find((s) => s.includes(phrase))
       if (line !== undefined) found.push(`${rule}: "${phrase}" in "${line}"`)
     }
   }

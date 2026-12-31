@@ -232,7 +232,7 @@ const en: NotesDict = {
   care: {
     new: 'New note',
     label: 'Care team note',
-    sees: 'Who sees this: everyone on the office staff. The patient does not.',
+    sees: 'Who sees this: all office staff. The patient does not.',
     save: 'Save note',
     list: 'Notes, newest first',
     none: 'No notes have been written for this patient yet.',
@@ -263,10 +263,10 @@ const en: NotesDict = {
     heading: 'Conversation with the patient',
     none: 'No messages yet.',
     label: 'Message for the patient',
-    sees: 'Who sees this: the patient (and anyone who signs in with their account) and the office staff.',
+    sees: 'Who sees this: the patient (and anyone who signs in to their account) and the office staff.',
     question: 'This is a question: the patient needs to answer',
     questionNote:
-      'The patient sees this question only when they sign in to their page; no text message or email is sent. If it is urgent, phone them.',
+      'The patient sees this question only when they sign in to the patient page; no text message or email is sent. If it is urgent, phone them.',
     send: 'Send to the patient',
     waiting: 'Question: waiting for an answer',
     answered: 'Question: answered',

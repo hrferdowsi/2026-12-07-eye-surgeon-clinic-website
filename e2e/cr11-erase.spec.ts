@@ -191,8 +191,9 @@ test('BA-104, BA-74 (fa, 360 px): a patient with nothing medical asks from "my d
   await expect(
     page.getByRole('heading', { level: 1, name: `پاک کردن اطلاعات ${made.first} ${made.last}؟` }),
   ).toBeVisible()
-  await expect(page.getByRole('main')).toContainText('همهٔ این پرونده پاک می‌شود.')
   const goes = gone(page, 'fa')
+  // (cr-11-T171) always the last line, whatever the record holds
+  await expect(goes.getByRole('listitem').last()).toContainText('متن درخواست‌های قبلی به مدیر')
   await expect(goes).toContainText('شمارهٔ موبایل')
   await expect(goes).toContainText('ایمیل')
   await expect(goes).toContainText('کد ملی')

@@ -38,12 +38,23 @@ import {
   type StaffForm,
 } from '../staff/parts.js'
 import { Head, Text, authorName } from '../staff/record-notes.js'
+import { checkupName } from '../staff/record-path.js'
 import { VisitsSection } from '../staff/record-visits.js'
-import { useStaff, type StaffView } from '../staff/view.js'
+import { StaffViewProvider, useStaff, type StaffView } from '../staff/view.js'
 import { AdminNav } from './admin.js'
 
 const ASKED = ['portal', 'phone', 'desk'] as const
-const STAYS: readonly StayKey[] = ['visits', 'notes', 'messages', 'pathway', 'payments']
+/** What the record holds, in the design's order (DS-111, 2026-12-31). */
+const STAYS: readonly StayKey[] = [
+  'visits',
+  'notes',
+  'messages',
+  'pathway',
+  'followUps',
+  'payments',
+]
+/** (cr-11-sit6-functional-04) They stay as rows that name nobody, also when nothing is locked. */
+const ROWS: readonly StayKey[] = ['visits', 'payments']
 /** The drawn lines of "will be deleted": the ways to reach the patient, the numbers, the rest. */
 const LINES: readonly (readonly string[])[] = [
   ['first', 'last', 'first_en', 'last_en', 'father', 'birth', 'sex'],
@@ -168,10 +179,16 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
     ...new Set(line.flatMap((x) => (fields.includes(x as never) ? [w.fields[x] ?? x] : []))),
   ]).filter((x) => x.length > 0)
   const sealed = vm.scope === 'sealed'
-  const counts = STAYS.filter((k) => vm.stays[k] > 0).map((k) =>
-    w.counts[k](s.n(vm.stays[k]), vm.stays[k] > 1),
-  )
-  const medical = counts.length === 0 ? null : capital(counts.join(s.lang === 'fa' ? '، ' : ', '))
+  // A count the server does not send (a contract before 1.27.13) draws nothing.
+  const many = (k: StayKey) => vm.stays[k] ?? 0
+  const held = STAYS.filter((k) => many(k) > 0)
+  const count = (k: StayKey) => w.counts[k](s.n(many(k)), many(k) > 1)
+  const line = (keys: readonly StayKey[]) =>
+    keys.length === 0 ? null : capital(keys.map(count).join(s.lang === 'fa' ? '، ' : ', '))
+  const rows = held.filter((k) => ROWS.includes(k))
+  const goesToo = held.filter((k) => !ROWS.includes(k))
+  const locked = sealed ? line(held) : null
+  const medical = sealed ? null : line(goesToo)
   const keptLogins = logins.filter((l) => !l.deleted)
   const r = vm.request
   const byPatient = r !== null && 'patient' in r.raisedBy.login
@@ -191,16 +208,18 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
             <p>{w.changed}</p>
           </Notice>
         ) : null}
-        <p className="narrow">
-          {r === null ? null : (
-            <>
-              {byPatient ? w.byPatient(on) : w.byStaff(r.raisedBy.login.name, on)}{' '}
-              {r.reason === '' ? null : <bdi dir="auto">{w.quoted(r.reason)}</bdi>}{' '}
-            </>
-          )}
-          {counts.length === 0 ? null : `${w.has(listed(s, counts.slice(0, 2)))} `}
-          {sealed ? w.medicalStays : w.whole}
-        </p>
+        {r === null && held.length === 0 && !sealed ? null : (
+          <p className="narrow">
+            {r === null ? null : (
+              <>
+                {byPatient ? w.byPatient(on) : w.byStaff(r.raisedBy.login.name, on)}{' '}
+                {r.reason === '' ? null : <bdi dir="auto">{w.quoted(r.reason)}</bdi>}{' '}
+              </>
+            )}
+            {held.length === 0 ? null : `${w.has(listed(s, held.slice(0, 2).map(count)))} `}
+            {sealed ? w.medicalStays : null}
+          </p>
+        )}
       </div>
       <div className="twolists">
         <section className="twolists--gone" aria-labelledby="er-g">
@@ -210,7 +229,7 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
               <li key={x[0]}>{capital(listed(s, x))}</li>
             ))}
             {/* (cr-11-sit4-functional-04) nothing is locked: the medical part goes too */}
-            {sealed || medical === null ? null : <li>{medical}</li>}
+            {medical === null ? null : <li>{medical}</li>}
             {upcoming.length === 0 ? null : (
               <li>
                 {w.upcoming(
@@ -229,6 +248,7 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
               )
             })}
             {requests === 0 ? null : <li>{w.requests(s.n(requests), requests > 1)}</li>}
+            <li>{w.texts}</li>
           </ul>
         </section>
         <section aria-labelledby={sealed ? 'er-k' : 'er-s'}>
@@ -237,22 +257,39 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
               <h2 id="er-k">{w.locked}</h2>
               <ul>
                 <li>{w.identity}</li>
-                {medical === null ? null : <li>{medical}</li>}
+                {locked === null ? null : <li>{locked}</li>}
               </ul>
             </>
           ) : null}
           {sealed && keptLogins.length === 0 ? null : <h2 id="er-s">{w.stays}</h2>}
-          {keptLogins.length === 0 ? null : (
+          {keptLogins.length === 0 && (sealed || rows.length === 0) ? null : (
             <ul>
-              {keptLogins.map((l) => (
-                <li key={l.signIn}>
-                  {w.loginStays} <SignInName value={l.signIn} lang={s.lang} />.{' '}
-                  <StillOpens opens={l.opens ?? []} w={w} />
+              {sealed || rows.length === 0 ? null : (
+                <li>
+                  {w.rowsStay(
+                    listed(s, rows.map(count)),
+                    rows.reduce((n, k) => n + many(k), 0) > 1,
+                  )}
                 </li>
+              )}
+              {keptLogins.map((l) => (
+                <Fragment key={l.signIn}>
+                  <li>
+                    {w.loginStays} <SignInName value={l.signIn} lang={s.lang} />.{' '}
+                    {l.own === true ? w.ownLogin : <StillOpens opens={l.opens ?? []} w={w} />}
+                  </li>
+                  {/* the record was the login's own: what it opens stands in a line of its own */}
+                  {l.own === true ? (
+                    <li>
+                      <StillOpens opens={l.opens ?? []} w={w} />
+                    </li>
+                  ) : null}
+                </Fragment>
               ))}
             </ul>
           )}
           <p className="small soft">{w.always}</p>
+          {medical === null ? null : <p className="small soft">{w.figures}</p>}
         </section>
       </div>
       <form
@@ -325,7 +362,12 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
         <Tick f={f} field="checked" label={w.checked} />
         <TypedNumber f={f} w={w} />
         <div className="btn-row">
-          <button className="btn btn--danger" type="submit" data-sending={s.t.sending}>
+          <button
+            className="btn btn--danger"
+            type="submit"
+            data-sending={s.t.sending}
+            aria-describedby="er-undo"
+          >
             <Icon name="bin" />
             {w.confirm}
           </button>
@@ -333,7 +375,7 @@ export function AdminErasePage({ vm }: { vm: AdminEraseVM }): ReactElement {
             {w.cancel}
           </a>
         </div>
-        <p className="small">
+        <p className="small" id="er-undo">
           {w.undo} {logins.some((l) => l.deleted) ? w.tellGone : w.tell}
         </p>
       </form>
@@ -389,19 +431,35 @@ export function AdminSealedPage({ vm }: { vm: AdminSealedVM }): ReactElement {
   )
 }
 
-/** One locked record, read only: who it was, then the record's sections, one after another. */
-export function AdminSealedRecordPage({
-  ctx,
-  vm,
-}: {
+/** One locked record. (DS-194 b, cr-11-T171) It is kept for years, so every date on its page carries
+ *  the year, in the parts it shares with a live record too. */
+export function AdminSealedRecordPage(props: {
   ctx: StaffCtx
   vm: AdminSealedRecordVM
 }): ReactElement {
   const s = useStaff()
+  const dated: StaffView = {
+    ...s,
+    when: (at) => s.t.when(s.dayWithYear(tehranDate(at)), s.time(at)),
+    dayOf: s.dayWithYear,
+    shortDay: (at) => s.date(tehranDate(at)),
+  }
+  return (
+    <StaffViewProvider value={dated}>
+      <SealedRecord {...props} />
+    </StaffViewProvider>
+  )
+}
+
+/** Read only: who it was, then the record's sections, one after another. */
+function SealedRecord({ ctx, vm }: { ctx: StaffCtx; vm: AdminSealedRecordVM }): ReactElement {
+  const s = useStaff()
   const words = eraseDict(s.lang)
   const w = words.sealed
   const notes = notesDict(s.lang)
-  const path = visitsDict(s.lang).path
+  const visitWords = visitsDict(s.lang)
+  const path = visitWords.path
+  const followUps = vm.followUps ?? []
   const sep = s.lang === 'fa' ? '، ' : ', '
   const me = s.portal?.me.name ?? null
   const headingOf = (key: string) =>
@@ -574,6 +632,23 @@ export function AdminSealedRecordPage({
             ))}
           </ol>
         )}
+        {/* (DS-194 c, contract Q11 g) with the doctor's words; none is due or can be booked */}
+        {followUps.length === 0 ? null : (
+          <>
+            <h3>{w.followUps}</h3>
+            <ol className="entries">
+              {followUps.map((x, i) => (
+                <li className="entry" key={`${x.dueOn}-${String(i)}`}>
+                  <Head>
+                    <b>{s.dayWithYear(x.dueOn)}</b>
+                    <span>{checkupName(s, visitWords, x, false)}</span>
+                  </Head>
+                  {x.note === '' ? null : <Text text={x.note} withdrawn={false} />}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
       </section>
       {vm.mayDelete ? (
         <section className="stack" aria-labelledby="se-d">
@@ -591,11 +666,18 @@ export function AdminSealedRecordPage({
             <Tick f={f} field="sure" label={w.sure} />
             <TypedNumber f={f} w={words} />
             <div className="btn-row">
-              <button className="btn btn--danger" type="submit" data-sending={s.t.sending}>
+              <button
+                className="btn btn--danger"
+                type="submit"
+                data-sending={s.t.sending}
+                aria-describedby="se-undo"
+              >
                 {words.confirm}
               </button>
             </div>
-            <p className="small">{words.undo}</p>
+            <p className="small" id="se-undo">
+              {words.undo}
+            </p>
           </form>
         </section>
       ) : null}

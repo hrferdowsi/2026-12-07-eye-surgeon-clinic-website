@@ -99,12 +99,17 @@
   min-height: 60px;
   padding-block: 6px;
 }
+.ptop .wrap:has(> .me) {
+  flex-wrap: wrap;
+}
+/* The name wraps between its words and none is broken (DS-197, bug cr-11-sit3-mobile-3): it asks for
+   the room of its longest word, and where that does not fit beside the pill, the pill goes under it. */
 .ptop__home {
   display: inline-flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   align-items: center;
   gap: 8px;
-  min-width: 0;
+  min-width: min-content;
   min-height: 44px;
   padding-inline: 4px;
   color: inherit;
@@ -115,13 +120,15 @@
 }
 .ptop__home > span {
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 .ptop__home .icon {
   flex: none;
   color: var(--ochre);
 }
 /* (cr-11-T155, DS-193) The first-password bar: the name is cut, the two links stay whole. */
+.ptop__home--cut {
+  min-width: 0;
+}
 .ptop__home--cut > span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -153,6 +160,7 @@
 .me {
   position: relative;
   flex: none;
+  margin-inline-start: auto;
 }
 .me > summary {
   display: inline-flex;
@@ -2337,8 +2345,12 @@ dialog .ask__form {
   background: var(--sheet);
   box-shadow: var(--shadow-2);
 }
+/* The rows keep the height of their text: Safari's engine pressed them to the options' least height
+   when the list had less room than they need, and drew one person over the next, so that a tap could
+   choose another (bug cr-11-sit5-mobile-2-1). */
 .combo__list {
   display: grid;
+  grid-auto-rows: max-content;
   gap: 2px;
   max-height: var(--combo-max, min(21rem, 40vh));
   padding: 4px;
@@ -2400,6 +2412,11 @@ dialog .ask__form {
   color: var(--ink-2);
   font-size: var(--t-small);
   font-weight: 400;
+}
+/* A sign-in email has no space to break at (bug cr-11-sit5-mobile-2-2); a number is short enough. */
+.combo__meta .code {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .combo__opt--act {
   flex-wrap: nowrap;
@@ -2475,12 +2492,19 @@ dialog .ask__form {
   font-size: 0.75rem;
   line-height: 1.5;
 }
+/* The facts follow each other as in a sentence: with text at 200% each took lines of its own, and a
+   320 px screen had no room for two English people. */
 .combo__pop--tight .combo__meta {
-  column-gap: 6px;
+  display: block;
   font-size: 0.8125rem;
+  word-spacing: 1px;
 }
 .combo__pop--tight .code {
   letter-spacing: 0;
+}
+/* "Continue without a record", under the line that says nobody was found. */
+.combo__on {
+  margin-block-start: 12px;
 }
 /* One person chosen in a form: text and a way to change it, not a filled field. */
 .combo__chosen {
@@ -2675,4 +2699,30 @@ dialog .ask__form {
 /* A staff page's heading has the size of the portal's other pages; a more exact rule keeps its own. */
 :where(.staff-main) h1 {
   font-size: 1.5rem;
+}
+/* (DS-197 c, bug cr-11-sit5-mobile-2-4) The office's number is never broken between its groups. With
+   enlarged text on a narrow phone what holds it gives up padding, in step with the width that is
+   missing; at the default text size 18rem is less than any screen, and nothing changes. */
+.portal-main :is(.pphone, .safety) a > bdi,
+.portal-main .btn--wrap > bdi {
+  white-space: nowrap;
+  letter-spacing: clamp(-0.03em, 100vw - 18rem, 0px);
+}
+.card.card--still {
+  padding-inline: clamp(8px, 100vw - 18rem, 16px);
+}
+.card--still .line {
+  margin-inline-start: clamp(-58px, 100vw - 18rem, 0px);
+}
+.portal-main .pcard:has(.pphone, .safety) {
+  padding-inline: clamp(4px, 100vw - 18rem, 20px);
+  margin-inline: clamp(-8px, 100vw - 18rem, 0px);
+}
+.portal-main .safety {
+  padding-inline: clamp(4px, 100vw - 18rem, 14px);
+}
+.portal-main .btn-row > .btn--wrap {
+  max-width: none;
+  padding-inline: clamp(2px, 100vw - 18rem, 20px);
+  margin-inline: clamp(-8px, 100vw - 18rem, 0px);
 }

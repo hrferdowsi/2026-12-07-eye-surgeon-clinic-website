@@ -188,7 +188,7 @@ export const formsEn: FormsDict = {
       orBook: 'You cannot request a call here at the moment. Call the office, or book online.',
       callOnly: 'You cannot request a call here at the moment. Call the office.',
       refused:
-        'Your request was not sent, because you can no longer request a call here. Call the office:',
+        'Your request was not sent, because you cannot request a call here at the moment. Call the office:',
     },
     forDoctor: '(for the doctor)',
     group: [
@@ -322,7 +322,7 @@ export const formsEn: FormsDict = {
         required: "Enter the child's age in years.",
         invalid: "Enter the child's age in years.",
       },
-      // (cr-8, R71; proposal)
+      // (cr-8, R71)
       patient_no: {
         invalid: 'A patient number has 7 digits. If you do not know it, leave it empty.',
       },

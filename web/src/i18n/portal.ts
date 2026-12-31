@@ -1,7 +1,7 @@
 // (cr-8) The portal's words, Persian and English (the portal is in these two only, P1). From
 // content/messages.md, "Change request cr-8", and the designer's strings that file confirms
-// (design-spec.md, "Content", "(cr-8) The portal"). Words neither file gives are marked
-// "(proposal)" here and listed in build/cr-8/cycle-1-frontend-developer.md for marketing.
+// (design-spec.md, "Content", "(cr-8) The portal"). The rest marketing approved
+// for the build of cr-11 (cr-11-T58).
 import type {
   AnyCr11Notice,
   CoreLang,
@@ -216,8 +216,7 @@ export interface PortalDict {
     lockedPassword: string
   }
   errors: Partial<Record<string, ErrorWords>>
-  placeholder: string
-  /** (bug cr-8-sit4-accessibility-1, DS-59) The error page inside the portal chrome. W9. */
+  /** (bug cr-8-sit4-accessibility-1, DS-59) The error page inside the portal chrome. */
   refused: { heading: string; lead: string; back: (section: string) => string }
   pages: Record<PortalPage, string>
 }
@@ -245,7 +244,6 @@ const fa: PortalDict = {
     hours: 'برنامهٔ مطب',
     admin: 'مدیریت',
   },
-  // (proposal)
   countHidden: 'تازه',
   menu: {
     label: 'منوی حساب:',
@@ -287,7 +285,7 @@ const fa: PortalDict = {
     changeName: 'تغییر بیمار',
     choose: 'بیمار را از فهرست انتخاب کنید.',
     failed: 'پیشنهادها نمایش داده نشد. «جست‌وجو» را بزنید.',
-    paused: 'پیشنهادها برای یک دقیقه متوقف شد. «جست‌وجو» را بزنید.',
+    paused: 'پیشنهادها فعلاً متوقف شده است. «جست‌وجو» را بزنید.',
     search: 'جست‌وجو',
     number: 'شمارهٔ پرونده',
     born: 'متولد',
@@ -310,7 +308,6 @@ const fa: PortalDict = {
     sent: 'پیام شما فرستاده شد.',
     change_sent: 'درخواست شما به مطب رسید. پس از تأیید مطب، مشخصات به‌روز می‌شود.',
     thanks: 'ممنون. پاسخ شما به مطب رسید.',
-    // (proposal) the rest until their pages' tasks give the words
     cancelled: 'نوبت لغو شد.',
     person_added: 'ثبت شد.',
     booked: 'نوبت ثبت شد.',
@@ -402,35 +399,31 @@ const fa: PortalDict = {
     tokenReused:
       'رمز یک‌بارمصرف فقط یک بار نشان داده می‌شود و دیگر این‌جا نیست. اگر آن را ندارید، با مطب تماس بگیرید.',
     signInLink: 'ورود به حساب',
-    // (proposal) as the booking form's summary
+    // as the booking form's summary
     summary: (n) => `${n} مورد را کامل کنید`,
     otpTitle: 'رمز یک‌بارمصرف',
     otpHeading: 'حساب شما ساخته شد',
-    // (proposal)
     otpHeadingStaff: 'رمز یک‌بارمصرف',
     once: 'این رمز فقط همین یک بار نشان داده می‌شود.',
     onceRest: 'پیش از بستن صفحه، آن را چاپ یا یادداشت کنید. با چاپگر عمومی یا مشترک چاپ نکنید.',
     number: 'شمارهٔ پرونده',
-    // (proposal) a staff login signs in with an email
+    // a staff login signs in with an email
     signInName: 'ایمیل ورود',
     otp: 'رمز یک‌بارمصرف',
     otpUse: 'با آن وارد شوید و رمز تازه‌ای بگذارید.',
     otpDays: 'این رمز تا ۷ روز کار می‌کند.',
     copy: 'رونوشت رمز',
-    // (proposal)
     copied: 'رمز رونوشت شد.',
     written: 'یادداشت کردم؛ ورود',
     giveIt: 'آن را به بیمار بدهید یا برایش بنویسید.',
-    // (proposal)
     giveItStaff: 'آن را به صاحب این ورود بدهید یا برایش بنویسید.',
     saveNumber: 'این شماره را در گوشی خود، کنار نام مطب، ذخیره کنید.',
     print: 'چاپ برگهٔ ورود',
-    // (proposal)
     back: 'بازگشت',
     slip: {
       heading: 'برگهٔ ورود',
       page: 'ورود به حساب',
-      // (proposal) with tearStaff: a staff login has no number, and its email is not on the paper
+      // with tearStaff: a staff login has no number, and its email is not on the paper
       ownEmail: 'همان ایمیلی که با آن برایتان حساب ساخته‌اند',
       useBy: 'مهلت استفاده',
       until: (day) => `تا ${day}`,
@@ -455,7 +448,6 @@ const fa: PortalDict = {
       personal: 'نه شمارهٔ پرونده، ایمیل، نام شما یا نام مطب',
       common: 'نه رمزی که همه می‌گذارند، نه یک نویسهٔ تکراری یا یک رشتهٔ ساده',
     },
-    // (proposal)
     ruleMet: 'رعایت شده',
     ruleHint:
       'حروف، عدد و نشانه به هر خطی که می‌خواهید؛ حروف بزرگ یا نشانهٔ خاص لازم نیست. یک جملهٔ کوتاه که به یاد می‌ماند خوب است.',
@@ -466,7 +458,7 @@ const fa: PortalDict = {
     lockedPassword:
       'چند بار رمز نادرست وارد شد و تغییر رمز برای مدتی بسته است. کمی بعد دوباره امتحان کنید.',
   },
-  // (proposal) the field errors of the account forms, in the booking form's manner
+  // the field errors of the account forms, in the booking form's manner
   errors: {
     ...namesFa,
     tel: {
@@ -486,7 +478,6 @@ const fa: PortalDict = {
       required: 'رمز تازه را بنویسید.',
       space: 'رمز نباید فاصله داشته باشد.',
       too_short: 'رمز باید دست‌کم {min} نویسه باشد.',
-      // (proposal)
       too_long: 'رمز نباید بیش از ۱۲۸ نویسه باشد.',
       repeat: 'رمز نباید یک نویسهٔ تکراری یا رشته‌ای ساده مثل ۱۲۳۴۵۶۷۸۹۰۱۲ باشد.',
       // (openapi Q7) also answers a new password that is the one-time password again
@@ -498,9 +489,6 @@ const fa: PortalDict = {
       mismatch: 'دو رمز یکی نیستند. دوباره بنویسید.',
     },
   },
-  // (proposal)
-  placeholder: 'این بخش هنوز ساخته نشده است.',
-  // W9
   refused: {
     heading: 'این صفحه برای این حساب باز نیست',
     lead: 'اگر فکر می‌کنید باید آن را ببینید، از مدیر مطب بپرسید.',
@@ -604,7 +592,7 @@ const en: PortalDict = {
     changeName: 'Change patient',
     choose: 'Choose the patient from the list.',
     failed: 'Suggestions could not be loaded. Press Search.',
-    paused: 'Suggestions are paused for a minute. Press Search.',
+    paused: 'Suggestions are paused for now. Press Search.',
     search: 'Search',
     number: 'Patient number',
     born: 'born',
@@ -673,12 +661,10 @@ const en: PortalDict = {
   },
   idle: {
     heading: 'Are you still there?',
-    // (proposal) the second sentence, as the Persian
     text: 'To keep your record safe, you will be signed out in 2 minutes. What you have typed and not sent stays if you continue.',
     stay: 'Stay signed in',
     signOut: 'Sign out',
   },
-  // (proposal)
   failed: {
     offline: 'You are not connected to the internet. Once you are, press the button again.',
   },
@@ -690,7 +676,6 @@ const en: PortalDict = {
     pass: 'Password',
     show: 'Show the password as I type',
     submit: 'Sign in',
-    // (proposal)
     sending: 'Signing in…',
     remember: 'Remember my patient number on this device',
     forgotten: 'The number is removed from this device.',
@@ -708,7 +693,6 @@ const en: PortalDict = {
     locked: 'Sign-in is paused for a while after several wrong passwords. Try again later.',
     ended:
       'To keep your record safe, you were signed out after a while without activity. Please sign in again.',
-    // (proposal) A4, A5, A7 to A9 in English ("to be written" in the design)
     expired: 'This one-time password no longer works. For a new one, phone the office:',
     signUpTitle: 'Create a patient account',
     signUpHeading: 'Create a patient account',
@@ -742,7 +726,6 @@ const en: PortalDict = {
     copied: 'The password is copied.',
     written: 'I have written it down. Sign in',
     giveIt: 'Give it to the patient or write it down for them.',
-    // (proposal)
     giveItStaff: 'Give it to the person this sign-in belongs to, or write it down for them.',
     saveNumber: 'Save this number in your phone, next to the office’s name.',
     print: 'Print the sign-in slip',
@@ -773,12 +756,10 @@ const en: PortalDict = {
       personal: 'Not your patient number, email or name, and not the office’s name',
       common: 'Not a common password, a repeated character or a plain run',
     },
-    // (proposal)
     ruleMet: 'met',
     ruleHint:
       'Any letters, digits and signs, in any script. No capitals or symbols are required; a short sentence you remember works well.',
     agreeNote: 'The office keeps your details and your record, and uses them only for your care.',
-    // (proposal)
     otherDevices: 'Once the password is changed, this account is signed out on every other device.',
     save: 'Save the new password',
     cancel: 'Cancel',
@@ -805,7 +786,6 @@ const en: PortalDict = {
     },
     new: {
       required: 'Enter a new password.',
-      // (proposal) the six refusals in English
       space: 'The password must not have a space in it.',
       too_short: 'The password must have at least {min} characters.',
       too_long: 'The password must not have more than 128 characters.',
@@ -820,8 +800,6 @@ const en: PortalDict = {
       mismatch: 'The two passwords are not the same. Please type them again.',
     },
   },
-  placeholder: 'This section is not built yet.',
-  // W9
   refused: {
     heading: 'You do not have access to this page',
     lead: 'If you think you should, ask the admin.',

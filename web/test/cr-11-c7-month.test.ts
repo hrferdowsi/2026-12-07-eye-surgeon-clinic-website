@@ -140,16 +140,18 @@ describe('cr-11-T130, BA-150: the days and times', () => {
     const free = [...en.matchAll(/<small>(\d+) free<\/small>/g)].map((m) => Number(m[1]))
     expect(free.length).toBeGreaterThan(8)
     expect(Math.max(...free)).toBeLessThanOrEqual(14)
-    expect([...en.matchAll(/<input type="radio" name="slot"/g)]).toHaveLength(
+    expect([...en.matchAll(/<input [^>]*type="radio"[^>]* name="slot"/g)]).toHaveLength(
       free.reduce((a, b) => a + b, 0),
     )
   })
   it('the day of the chosen time is open, and no other; with no time chosen the sentence stands under the list', () => {
     const chosen = page('fa', 'booking-month-chosen')
     expect([...chosen.matchAll(/<details name="n-slot-day" open=""/g)]).toHaveLength(1)
-    expect([...chosen.matchAll(/<input type="radio" name="slot"[^>]*checked=""/g)]).toHaveLength(1)
+    expect([
+      ...chosen.matchAll(/<input [^>]*type="radio"[^>]* name="slot"[^>]*checked=""/g),
+    ]).toHaveLength(1)
     const empty = page('fa', 'booking-month-slot')
-    expect(empty).not.toMatch(/<input type="radio" name="slot"[^>]*checked=""/)
+    expect(empty).not.toMatch(/<input [^>]*type="radio"[^>]* name="slot"[^>]*checked=""/)
     expect(empty).toMatch(
       /<fieldset class="field" id="n-slot"[^>]*aria-describedby="n-slot-e n-slot-h"/,
     )

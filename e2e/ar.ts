@@ -77,7 +77,7 @@ export const MAP_NAME_AR =
 export const ABROAD_CLOSED_AR = {
   heading: 'اتصل بالعيادة',
   text: 'نموذج الأسئلة غير متاح في هذه الصفحة حاليًا. يُرجى الاتصال بالعيادة.',
-  refused: 'لم يُرسل سؤالك، لأن إرسال الأسئلة من هذه الصفحة لم يعد متاحًا. اتصل بالعيادة:',
+  refused: 'لم يُرسل سؤالك، لأن إرسال الأسئلة من هذه الصفحة غير متاح حاليًا. اتصل بالعيادة:',
 }
 export const ABROAD_FOOTER_AR = 'المرضى من خارج إيران'
 export const CALL_THE_OFFICE_AR = 'اتصل بالعيادة:'

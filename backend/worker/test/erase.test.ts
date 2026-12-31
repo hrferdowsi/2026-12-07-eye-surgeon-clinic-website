@@ -33,6 +33,9 @@ const KEPT = [
   'pathway_event.surgery_date',
   'pathway_event.place_key',
   'pathway_event.procedure',
+  // (Q11 g) Check-ups and the next step stay with the pathway.
+  'follow_up.due_on',
+  'follow_up.note',
   'payment.receipt',
   'payment.note',
   'fee_adjustment.reason',
@@ -94,8 +97,6 @@ const GOES = [
   'login.first_en',
   'login.last_en',
   'session.acting_reason',
-  'follow_up.due_on',
-  'follow_up.note',
   'record_action.reason',
   'satisfaction.comment',
 ]
@@ -363,13 +364,6 @@ async function world(medical: boolean) {
   )
   await plant(
     db,
-    'follow_up',
-    'kept',
-    { patient_id: patient, kind: 'requested', created_by: staff, created_at: NOW },
-    textOf('follow_up'),
-  )
-  await plant(
-    db,
     'satisfaction',
     'kept',
     { booking_id: past, doctor_id: 1, answer: 'good', at: NOW },
@@ -382,14 +376,21 @@ async function world(medical: boolean) {
     created_at: NOW,
     reason: mark('fee_adjustment.reason', 'kept'),
   })
-  await plant(
-    db,
-    'pathway_event',
-    'kept',
-    { patient_id: patient, stage: 'operated', author: staff, at: NOW },
-    textOf('pathway_event'),
-  )
   if (medical) {
+    await plant(
+      db,
+      'follow_up',
+      'kept',
+      { patient_id: patient, kind: 'requested', created_by: staff, created_at: NOW },
+      textOf('follow_up'),
+    )
+    await plant(
+      db,
+      'pathway_event',
+      'kept',
+      { patient_id: patient, stage: 'operated', author: staff, at: NOW },
+      textOf('pathway_event'),
+    )
     const note = await plant(
       db,
       'note',

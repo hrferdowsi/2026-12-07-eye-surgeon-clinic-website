@@ -296,6 +296,8 @@ export interface AdminSealedRecordVM {
   followUps?: {
     dueOn: TehranDate
     kind: 'post_op' | 'requested'
+    /** (1.27.14) As FollowUpVM.interval: which check-up it is. */
+    interval?: 'day_1' | 'week_1' | 'month_1' | 'month_3' | null
     note: string
     cleared: boolean
   }[]

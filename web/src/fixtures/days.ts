@@ -580,5 +580,14 @@ export function dayStates(lang: CoreLang, dr1: StaffRef, opt: StaffRef): PortalS
         openForm({ form: { ...FORM, values: openValues, problem } }),
       ),
     ),
+    open(
+      'open-day-own-office-closed',
+      'BA-145 (409): the office is closed, to the doctor whose day it is',
+      openForm({
+        chrome: chrome('drFerdousi'),
+        own: dr1,
+        form: { ...FORM, values: openValues, problem: 'office_closed' },
+      }),
+    ),
   ]
 }

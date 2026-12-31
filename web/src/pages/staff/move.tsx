@@ -16,6 +16,7 @@ import {
   Summary,
   Tel,
   fid,
+  hhmm,
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
@@ -53,6 +54,13 @@ export function StaffMovePage({ ctx, vm }: { ctx: StaffCtx; vm: StaffMoveVM }): 
       <form className="form staff-form" method="post" action={`${action}#done`} noValidate>
         {over ? null : <MainSubmit />}
         <Csrf value={vm.chrome.csrf} />
+        {/* (contract 1.27.12, bug cr-11-sit5-functional-2-02) The time and doctor this page shows, so that
+            a visit somebody else moved meanwhile is not moved again unseen. */}
+        <input
+          type="hidden"
+          name="was"
+          value={`${tehranDate(b.startsAt)}T${hhmm(b.startsAt)}/${String(b.doctor.id)}`}
+        />
         <BackLink href={day}>{v.linkBack}</BackLink>
         <h1
           tabIndex={-1}

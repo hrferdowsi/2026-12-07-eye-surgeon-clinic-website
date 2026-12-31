@@ -30,6 +30,9 @@ function Slot({ slot, lang, chosen }: { slot: SlotVM; lang: Lang; chosen: string
         value={slot.value}
         defaultChecked={slot.value === chosen}
         data-say={slotLabel(slot.startsAt, lang)}
+        // (bug cr-11-sit6-functional-3-02; R25 (f), BA-164) After Back the browser puts a choice back
+        // by its place in the list, where another time now stands: it is told not to.
+        autoComplete="off"
       />
       <span>{time}</span>
     </label>

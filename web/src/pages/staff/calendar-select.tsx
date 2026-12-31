@@ -24,7 +24,7 @@ export function CalendarSelect({
       <label className="label" htmlFor={id}>
         {t.visit.doctorField}
       </label>
-      <div className="combo__row">
+      <div className="combo__row calendars">
         {/* The inner box: the room for a search icon is for a field that has one. */}
         <div className="combo__box">
           <div>

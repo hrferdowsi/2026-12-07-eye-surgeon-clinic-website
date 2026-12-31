@@ -31,7 +31,6 @@ function guardOf(row: AuditRow): string {
   return row.afterChange === true ? ' WHERE changes() = 1' : ''
 }
 
-/** The insert, bound, for the caller's batch(). */
 function patientOf(patient: AuditRow['patient']): { sql: string; bind: number | string | null } {
   if (patient === null || typeof patient !== 'object') return { sql: '?5', bind: patient }
   return 'booking' in patient
@@ -39,6 +38,7 @@ function patientOf(patient: AuditRow['patient']): { sql: string; bind: number | 
     : { sql: '(SELECT patient_id FROM issued_number WHERE number = ?5)', bind: patient.number }
 }
 
+/** The insert, bound, for the caller's batch(). */
 export function auditStatement(db: D1Database, row: AuditRow): D1PreparedStatement {
   const patient = patientOf(row.patient)
   const login =

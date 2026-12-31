@@ -49,16 +49,23 @@ const WORDS = {
     tg: 'Аллакай сабт шудаед? Онро дар «Санҷиши сабт» бинед ё бекор кунед.',
   },
   booking: {
-    fa: 'این نوبت ثبت نشد، چون دیگر نمی‌توانید از اینجا آنلاین نوبت بگیرید. برای گرفتن نوبت با مطب تماس بگیرید:',
-    en: 'This visit was not booked, because you can no longer book online here. To book, call the office:',
-    ar: 'لم \u064Aُحجز هذا الموعد، لأن الحجز عبر الإنترنت من هنا لم \u064Aعد متاحًا. للحجز اتصل بالع\u064Aادة:',
-    tg: 'Ин қабул сабт нашуд, зеро аз ин ҷо дигар онлайн сабт шудан мумкин нест. Барои сабт ба кабинет занг занед:',
+    fa: 'این نوبت ثبت نشد، چون فعلاً از اینجا نمی‌توانید آنلاین نوبت بگیرید. برای گرفتن نوبت با مطب تماس بگیرید:',
+    en: 'This visit was not booked, because you cannot book online here at the moment. To book, call the office:',
+    ar: 'لم \u064Aُحجز هذا الموعد، لأنه لا \u064Aم\u0643ن\u0643 الحجز عبر الإنترنت من هنا حال\u064Aًا. للحجز اتصل بالع\u064Aادة:',
+    tg: 'Ин қабул сабт нашуд, зеро ҳоло аз ин ҷо онлайн сабт шудан мумкин нест. Барои сабт ба кабинет занг занед:',
   },
   abroad: {
-    fa: 'پرسش شما فرستاده نشد، چون دیگر نمی‌توانید از این صفحه پرسش بفرستید. با مطب تماس بگیرید:',
-    en: 'Your question was not sent, because you can no longer send one from this page. Call the office:',
-    ar: 'لم \u064Aُرسل سؤال\u0643، لأن إرسال الأسئلة من هذه الصفحة لم \u064Aعد متاحًا. اتصل بالع\u064Aادة:',
-    tg: 'Саволи шумо фиристода нашуд, зеро аз ин саҳифа дигар савол фиристодан мумкин нест. Ба кабинет занг занед:',
+    fa: 'پرسش شما فرستاده نشد، چون فعلاً نمی‌توانید از این صفحه پرسش بفرستید. با مطب تماس بگیرید:',
+    en: 'Your question was not sent, because you cannot send one from this page at the moment. Call the office:',
+    ar: 'لم \u064Aُرسل سؤال\u0643، لأن إرسال الأسئلة من هذه الصفحة غ\u064Aر متاح حال\u064Aًا. اتصل بالع\u064Aادة:',
+    tg: 'Саволи шумо фиристода нашуд, зеро ҳоло аз ин саҳифа савол фиристодан мумкин нест. Ба кабинет занг занед:',
+  },
+  /** (cr-11-sit6-functional-3-01) Under the abroad refusal, in the same message. */
+  had: {
+    fa: 'اگر پیش‌تر برای همین پرسش کد پیگیری گرفته‌اید، پرسش به مطب رسیده است.',
+    en: 'If you have already been given a reference for this question, the office has it.',
+    ar: 'إذا ظهر ل\u0643 من قبل رقم لهذا السؤال، فقد وصل سؤال\u0643 إلى الع\u064Aادة.',
+    tg: 'Агар барои ҳамин савол аллакай рақам гирифта бошед, саволи шумо ба кабинет расидааст.',
   },
   cant: {
     fa: 'وقت مناسبی پیدا نکردید؟ با مطب تماس بگیرید.',
@@ -83,8 +90,8 @@ const CALLS = {
     en: 'You cannot request a call here at the moment. Call the office.',
   },
   refused: {
-    fa: 'درخواست شما فرستاده نشد، چون دیگر نمی‌توانید از اینجا درخواست تماس بفرستید. با مطب تماس بگیرید:',
-    en: 'Your request was not sent, because you can no longer request a call here. Call the office:',
+    fa: 'درخواست شما فرستاده نشد، چون فعلاً از اینجا نمی‌توانید درخواست تماس بفرستید. با مطب تماس بگیرید:',
+    en: 'Your request was not sent, because you cannot request a call here at the moment. Call the office:',
   },
   optometrist: {
     fa: 'فعلاً زمان خالی برای بینایی‌سنج نیست. با مطب تماس بگیرید.',
@@ -313,6 +320,12 @@ for (const lang of ALL_LANGS)
       )
       const intl = formatPhoneIntl(config.office.phone, lang)
       keeps(refusal(html, 'abroad', WORDS.abroad[lang], intl), { note: 'Typed before' })
+    })
+    it('bug cr-11-sit6-functional-3-01, MK: the refusal adds what a reference given before means, once and in the same message', () => {
+      const box = between(draw('abroad-refused', lang), '<div class="notice notice--warn', '</div>')
+      expect(box.endsWith(`</p><p>${WORDS.had[lang]}</p>`)).toBe(true)
+      expect(text(draw('abroad-refused', lang)).split(WORDS.had[lang])).toHaveLength(2)
+      expect(text(draw('booking-refused', lang))).not.toContain(WORDS.had[lang])
     })
     it('cr-11-T160: the footer of a drawn page names the form only while it is there', () => {
       const footer = (off: string | null) => {

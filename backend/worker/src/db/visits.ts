@@ -17,9 +17,12 @@ export function checkInStatement(db: D1Database, id: number, at: number): D1Prep
     .bind(id, at)
 }
 
+/** (Q23, bug cr-11-sit5-functional-02) A booked visit that has not arrived: a missed one too. */
+export const NOT_ARRIVED = "coalesce(visit_state, '') IN ('', 'no_show')"
+
 /** R70: an unlinked, booked booking is linked to a live record and arrives, in one statement. */
 /** (1.14.0, R70, bug cr-8-sit5-functional-1) A link before (or after) the booking's day: the
- *  record only; the visit stays `booked` with no arrival time. */
+ *  record only; the visit keeps its state (`booked`, or `no_show`) with no arrival time. */
 export function linkOnlyStatement(
   db: D1Database,
   id: number,
@@ -28,7 +31,7 @@ export function linkOnlyStatement(
   return db
     .prepare(
       `UPDATE booking SET patient_id = ?2
-       WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL
+       WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND ${NOT_ARRIVED}
          AND EXISTS (SELECT 1 FROM patient WHERE id = ?2 AND archived_at IS NULL
            AND merged_into IS NULL AND deleted_at IS NULL)`,
     )
@@ -123,10 +126,11 @@ export function linkNewAndArriveStatement(
 ): D1PreparedStatement {
   return db
     .prepare(
-      `UPDATE booking SET visit_state = CASE WHEN ?3 IS NULL THEN NULL ELSE 'arrived' END,
+      `UPDATE booking SET visit_state = CASE WHEN ?3 IS NULL THEN visit_state ELSE 'arrived' END,
          arrived_at = ?3,
          patient_id = (SELECT patient_id FROM issued_number WHERE number = ?2)
-       WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL AND visit_state IS NULL`,
+       WHERE id = ?1 AND status = 'booked' AND patient_id IS NULL
+         AND (visit_state IS NULL OR (visit_state = 'no_show' AND ?3 IS NULL))`,
     )
     .bind(id, number, at)
 }
