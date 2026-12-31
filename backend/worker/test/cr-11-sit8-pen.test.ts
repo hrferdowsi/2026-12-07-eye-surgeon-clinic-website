@@ -203,12 +203,13 @@ describe('bug cr-11-sit8-pen-02: a visit marked "did not attend" a moment before
     const admin = await portalAs(beside.d1, 'admin', assistant)
     const db = assistant.db
     const { id, path } = await visit(db, null)
-    const mark = () =>
+    const mark = () => {
       beside.beforeNextBatch(async () => {
         const marked = await admin.post(`${path}state/`, { state: 'no_show' })
         expect(marked.statusCode).toBe(303)
         await run(db, 'DELETE FROM staff_notice')
       })
+    }
     const state = () =>
       row<{ patient_id: number | null; visit_state: string | null; arrived_at: number | null }>(
         db,
