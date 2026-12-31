@@ -130,6 +130,13 @@ export interface FiguresRows {
 /** The surgical pathway's stages, consultation and later (R93, R97). */
 const SURGICAL = `('consultation', 'recommended', 'surgery_booked', 'operated', 'follow_up_done')`
 
+/** R103, contract Q11 (h): a record the figures count, `t` its patient row. One deleted at the
+ *  patient's request has a `patient_erasure` row and stays in the totals; one deleted as a mistake
+ *  or duplicate (R64) has none and stays out. */
+const counted = (t: string): string =>
+  `(${t}.deleted_at IS NULL
+     OR EXISTS (SELECT 1 FROM patient_erasure x WHERE x.patient_id = ${t}.id))`
+
 /** Every figure of the period, one batch. The seen visits split surgical and routine are those
  *  of the chosen calendar, or of calendar 1 (R97: Dr Ferdousi) when all are shown. Payments by
  *  day and by method are sums of the amounts paid (state paid or part), in toman. */
@@ -153,8 +160,8 @@ export async function figuresOf(db: D1Database, p: FiguresPeriod): Promise<Figur
       p.doctor,
     ),
     q(
-      `SELECT count(*) AS n FROM patient WHERE ${inRange('created_at')}
-         AND merged_into IS NULL AND deleted_at IS NULL`,
+      `SELECT count(*) AS n FROM patient p WHERE ${inRange('p.created_at')}
+         AND p.merged_into IS NULL AND ${counted('p')}`,
       from,
       to,
     ),
@@ -207,7 +214,7 @@ export async function figuresOf(db: D1Database, p: FiguresPeriod): Promise<Figur
          count(DISTINCT CASE WHEN e.stage = 'surgery_booked' THEN e.patient_id END) AS booked
        FROM pathway_event e JOIN patient p ON p.id = e.patient_id
        WHERE e.stage IN ('recommended', 'surgery_booked') AND ${inRange('e.at')}
-         AND p.deleted_at IS NULL`,
+         AND ${counted('p')}`,
       from,
       to,
     ),
@@ -215,7 +222,7 @@ export async function figuresOf(db: D1Database, p: FiguresPeriod): Promise<Figur
       `SELECT coalesce(p.referral_source, 'none') AS source, p.referral_name AS referrer,
          count(DISTINCT e.patient_id) AS count
        FROM pathway_event e JOIN patient p ON p.id = e.patient_id
-       WHERE e.stage = 'surgery_booked' AND ${inRange('e.at')} AND p.deleted_at IS NULL
+       WHERE e.stage = 'surgery_booked' AND ${inRange('e.at')} AND ${counted('p')}
        GROUP BY 1, 2 ORDER BY 3 DESC, 1, 2 LIMIT ${String(SOURCES_MAX)}`,
       from,
       to,
@@ -224,7 +231,9 @@ export async function figuresOf(db: D1Database, p: FiguresPeriod): Promise<Figur
       `SELECT count(*) AS due, coalesce(sum(f.booking_id IS NOT NULL), 0) AS booked
        FROM follow_up f JOIN patient p ON p.id = f.patient_id
        WHERE f.due_on >= ?1 AND f.due_on <= ?2 AND f.cleared_at IS NULL
-         AND p.deleted_at IS NULL`,
+         AND ${counted('p')}
+         AND (p.deleted_at IS NULL
+           OR f.due_on <= date(p.deleted_at + ${String(TEHRAN_OFFSET)}, 'unixepoch'))`,
       p.from,
       p.to,
     ),
