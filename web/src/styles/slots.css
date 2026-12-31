@@ -133,9 +133,23 @@
     background: CanvasText;
   }
 }
+/* (bug cr-11-sit4-accessibility-2-1; DS-162, DS-197) No weekday name is broken inside the word: three days
+   in a row while the language's longest name fits a card, then two, then one. --name is that name's
+   width (Persian and Arabic, English, Tajik) against its size, in our font and in the fallback;
+   19px, a card's own padding and border. */
 .weeks__days {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  --name: 3.8;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max((100% - 12.1px) / 3, var(--name) * var(--t-small) + 19px)), 1fr)
+  );
   gap: 6px;
+}
+.weeks__days:lang(en) {
+  --name: 5.37;
+}
+.weeks__days:lang(tg) {
+  --name: 6.17;
 }
 .weeks__days > li {
   display: grid;
