@@ -150,6 +150,8 @@ describe('cr-7-T4: staff:sql', () => {
     expect(after.out).toContain('secret put STAFF_PASSWORD_KEY < after.key')
     made.push(printed(after).file)
     expect(statSync(join(scratch, 'after.key')).mode & 0o777).toBe(0o600)
+    // (cr-11-arch-8, R50) The length it asks for is the rule's: 8.
+    expect(ran.out).toContain('choose a new password of at least 8 characters:')
     // The password once, the hash never.
     expect(ran.out.split(password)).toHaveLength(2)
     expect(ran.out + ran.err).not.toMatch(/pbkdf2-sha256|hmac-sha256|\$[A-Za-z0-9_-]{22}\$/)

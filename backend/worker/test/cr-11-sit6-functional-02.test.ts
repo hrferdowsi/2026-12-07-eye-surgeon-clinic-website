@@ -1,7 +1,6 @@
 // Bug cr-11-sit6-functional-02 (R103, BA-104, BA-77, BA-88; contract Q11 (h)): a record deleted at
 // the patient's request stays in the figures; one deleted as a mistake or duplicate (R64) does not.
 // Test data only.
-import type { TehranDate } from '@clinic/shared/core'
 import { describe, expect, it } from 'vitest'
 import type { PortalSession } from '../src/auth/sessions.js'
 import { erasePatient } from '../src/records/erase.js'
@@ -66,8 +65,8 @@ describe('cr-11-sit6-functional-02: past figures after a deletion (R103)', () =>
 
     const of = async (from: string, to: string) => {
       const f = await figuresOf(db, {
-        from: from as TehranDate,
-        to: to as TehranDate,
+        from: from,
+        to,
         doctor: null,
       })
       return {
