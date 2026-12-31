@@ -235,7 +235,7 @@ for (const [name, viewport] of [
     // Somebody else moves it.
     const boss = await admin()
     const [theirs, mine] = await twoFreeTimes(boss, path)
-    expect((await boss.post(path, { slot: theirs })).status(), 'the other move').toBe(303)
+    expect((await boss.post(path, { slot: theirs, was })).status(), 'the other move').toBe(303)
     await boss.close()
 
     // The times stand under their days: the day of the chosen time is opened first.
