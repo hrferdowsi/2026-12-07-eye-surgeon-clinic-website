@@ -180,18 +180,25 @@ function registerSignIn(routes: RouteTable, lang: CoreLang): void {
       const { login } = result
       const earlier = await sessionFor(ctx)
       const fresh = await newSession(ctx.db, ctx.now, login.id)
-      await ctx.db.batch([
+      const writes = [
         ...(earlier.kind === 'ok'
           ? endSessionsStatements(ctx.db, ctx.now, 'id = ?1', earlier.session.id)
           : []),
         deleteAttemptStatement(ctx.db, result.place),
         signedInStatement(ctx.db, login.id, ctx.now),
         fresh.statement,
+      ]
+      const results = await ctx.db.batch([
+        ...writes,
+        // Straight after the session: a login removed meanwhile gets neither (Q11 (d)).
         audit({ db: ctx.db, now: ctx.now, session: null }, 'sign_in', {
           actor: login.id,
           login: login.id,
+          afterChange: true,
         }),
       ])
+      // (cr-11-arch-3) The same answer as the next attempt of a removed login gets.
+      if (results[writes.length - 1]?.meta.changes !== 1) return refused(401, 'wrong')
       const to = landingOf({ mustChange: login.must_change === 1, role: login.role }, lang)
       // Never for staff, and never while acting.
       const acting = earlier.kind === 'ok' && earlier.session.actingAs !== null
