@@ -200,16 +200,6 @@
         focus(chosen() || $('h2', time))
       }
     })
-    // (DS-200, bug cr-11-sit9-accessibility-3-2) The chosen-time bar is pinned from now on, and a time
-    // the keyboard reaches is brought clear of it: WebKit does not scroll for the arrow keys. Not on
-    // the focus of a press, which would move the time from under the finger.
-    time.dataset.pin = ''
-    const clear = (e) => {
-      if (e.target.name === 'slot' && (e.type === 'change' || e.target.matches(':focus-visible')))
-        e.target.scrollIntoView({ block: 'nearest' })
-    }
-    time.addEventListener('focusin', clear)
-    time.addEventListener('change', clear)
     form.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !far?.open || !far.contains(e.target)) return
       far.open = false

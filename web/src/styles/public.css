@@ -1560,14 +1560,15 @@ html:is([lang='en'], [lang='tg']) .life > .life__lead {
   background: var(--ochre);
   border-color: var(--ink);
 }
-/* (DS-200) Pinned on a tall enough screen as the bar above, and only once forms.js is there: Safari
+/* (DS-200) Pinned on a tall enough screen as the bar above, and only once site.js is there: Safari
    does not scroll for the arrow keys among the times, the script does. Without it the bar is the block
    under the times. Its height is the same 480 px at the default text size and grows faster with larger
-   text: the bar's words wrap, and at 130% it takes 181 px, more than a quarter of a 640 px screen. */
-html:has([data-pin]:not([hidden])) {
+   text: the bar's words wrap, and at 130% it takes 181 px, more than a quarter of a 640 px screen.
+   :where() leaves the open menu and an open list of choices their own rule. */
+html:where([data-pin]:has(#time:not([hidden]))) {
   scroll-padding-block-end: clamp(16px, (100vh - 52em + 353px) * 999, max(136px, 9.5em));
 }
-[data-pin] > .sticky-next {
+html[data-pin] .sticky-next {
   position: sticky;
   bottom: min(12px, (100vh - 52rem + 352px) * 999);
 }
