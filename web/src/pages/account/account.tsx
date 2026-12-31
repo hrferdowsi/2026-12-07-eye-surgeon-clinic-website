@@ -199,8 +199,9 @@ export function SignInPage({ ctx, vm }: { ctx: PortalCtx; vm: SignInVM }): React
             </Notice>
           ) : vm.problem === null ? null : (
             // (bug cr-8-sit2-accessibility-2) The refusal is the page's error summary: focus
-            // goes to it, as on sign-up.
-            <Notice line lang={lang} kind="error" role="alert" focus="summary">
+            // goes to it, as on sign-up, without the script too (cr-11-sit7-accessibility-2).
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the refusal
+            <Notice line lang={lang} kind="error" role="alert" focus="summary" autoFocus>
               {vm.problem === 'locked' ? a.locked : expired ? a.expired : a.wrong}
               {expired ? (
                 <>
@@ -478,7 +479,9 @@ export function SignUpPage({ ctx, vm }: { ctx: PortalCtx; vm: SignUpVM }): React
           data-account=""
         >
           {summary.length === 0 ? null : (
-            <div className="errsum" role="alert" tabIndex={-1} data-focus="">
+            // (bug cr-11-sit7-accessibility-2) without the script too
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the design moves focus to the summary
+            <div className="errsum" role="alert" tabIndex={-1} data-focus="" autoFocus>
               <h2>{a.summary(num(summary.length, lang))}</h2>
               <ul>
                 {summary.map((x) => (
