@@ -2,6 +2,7 @@
 // /check/cancel/): the reference and the phone number together, the ticket with its state, the
 // cancel question asked once more, and the cancelled notice. Every answer is a POST's own page.
 import {
+  nameFor,
   paths,
   type CheckVM,
   type FormState,
@@ -127,7 +128,7 @@ function Question({ ctx, ticket }: { ctx: DynamicContext; ticket: TicketVM }): R
   return (
     <h2 id="cx-h">
       {before}
-      <bdi>{`${name.first} ${name.last}`.trim()}</bdi>
+      <bdi>{nameFor(ctx.lang, name)}</bdi>
       {after}
     </h2>
   )

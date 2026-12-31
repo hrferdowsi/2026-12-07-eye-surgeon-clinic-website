@@ -3,7 +3,7 @@
 // name, number and email only when the server sends them (Q6), never the reason or the note; whom
 // the visit is with; two calendar controls; the office map beside it all from 48rem. The same
 // ticket is the result of "check a booking" (states 11 and 18).
-import { paths, type Lang, type TicketVM } from '@clinic/shared/core'
+import { nameFor, paths, type Lang, type TicketVM } from '@clinic/shared/core'
 import type { ReactElement, ReactNode } from 'react'
 import { LanguagesLine } from '../components/footer.js'
 import { Icon } from '../components/icons.js'
@@ -46,7 +46,7 @@ function Details({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }): ReactEleme
       <div>
         <dt>{t.done.name}</dt>
         <dd>
-          <bdi>{`${d.name.first} ${d.name.last}`.trim()}</bdi>
+          <bdi>{nameFor(ctx.lang, d.name)}</bdi>
         </dd>
       </div>
       <div>
@@ -251,7 +251,7 @@ export function TicketPage({ ctx, vm }: { ctx: DynamicContext; vm: TicketVM }): 
             whom: vm.whom ?? null,
             whomName: vm.whomName ?? '',
             mustChange: vm.mustChange === true,
-            patient: vm.details ? `${vm.details.name.first} ${vm.details.name.last}`.trim() : null,
+            patient: vm.details ? nameFor(lang, vm.details.name) : null,
           }}
         />
       ) : null}

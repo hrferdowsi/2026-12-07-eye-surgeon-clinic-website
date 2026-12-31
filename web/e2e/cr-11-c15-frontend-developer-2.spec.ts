@@ -26,7 +26,7 @@ const LANDS: [string, string][] = [
   // No summary: the first wrong field (DS-169).
   ['message-new-refused', '#mn-to'],
   // The answer to "Show".
-  ['admin-requests-filter-erase', 'h1'],
+  ['admin-requests-filter-erase', 'p[role=status]'],
   ['admin-requests-filtered-none', 'p[role=status]'],
 ]
 
