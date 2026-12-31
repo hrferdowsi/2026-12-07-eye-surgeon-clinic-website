@@ -192,6 +192,12 @@
 .row--cancelled .row__name > span:first-child {
   text-decoration: line-through;
 }
+.row--now {
+  background: linear-gradient(to left, var(--leaf-wash), transparent 60%);
+}
+[dir='ltr'] .row--now {
+  background: linear-gradient(to right, var(--leaf-wash), transparent 60%);
+}
 @media (min-width: 64rem) {
   .row {
     grid-template-columns: 4.5rem minmax(0, 1fr) auto;
