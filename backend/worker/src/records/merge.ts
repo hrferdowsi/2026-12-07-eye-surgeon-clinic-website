@@ -6,6 +6,7 @@
 // merged record stays as an archived tombstone with `merged_into` set. Every statement is guarded
 // by both records being live, so a merge that lost a race changes nothing.
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
+import { MEDICAL } from '../db/erase.js'
 import { first, type AdminRequestRow } from '../db/index.js'
 
 export interface MergeCounts {
@@ -224,15 +225,9 @@ export function recordActionStatement(
     .bind(id, action, reason, w.at, w.author, w.actingAdmin)
 }
 
-/** Nothing refers to the record that delete must keep: no checked-in visit, note, message or
- *  payment (R64, BA-56). Binds ?1, the record. */
-const EMPTY = `NOT EXISTS (SELECT 1 FROM booking WHERE patient_id = ?1
-      AND (arrived_at IS NOT NULL OR visit_state IN ('arrived', 'in_exam', 'seen')))
-  AND NOT EXISTS (SELECT 1 FROM note WHERE patient_id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM patient_message WHERE patient_id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM staff_message WHERE patient_id = ?1)
-  AND NOT EXISTS (SELECT 1 FROM payment pa JOIN booking b ON b.id = pa.booking_id
-    WHERE b.patient_id = ?1)`
+/** Nothing refers to the record that delete must keep (R64, BA-56): it holds nothing medical, by
+ *  the one rule of db/erase.ts. Binds ?1, the record. */
+const EMPTY = `NOT ${MEDICAL}`
 
 /** (1.27.9, R103) The patient has asked for this record's information to be deleted and the
  *  request is open: the record's delete (R64) is not the answer to it. Binds ?1, the record. */
@@ -253,7 +248,8 @@ export async function isEmptyRecord(db: D1Database, id: number): Promise<boolean
  *  one guarded statement empties every personal column and sets `deleted_at` and `archived_at`,
  *  only when the record is live, empty and has no open erase request. The statements after it run only when it did: its
  *  links are removed, its bookings (never checked in, by the guard) are unlinked and kept (R37),
- *  no session keeps it open, and its pathway events and follow-ups are deleted. Its numbers stay issued and point at the erased row. Put the
+ *  and no session keeps it open. It has no pathway stage or check-up, by the guard (Q11 g). Its
+ *  numbers stay issued and point at the erased row. Put the
  *  reason (recordActionStatement) straight after the first statement. */
 export function deleteStatements(db: D1Database, id: number, at: number): D1PreparedStatement[] {
   const done = `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND deleted_at = ?2)`
@@ -273,8 +269,5 @@ export function deleteStatements(db: D1Database, id: number, at: number): D1Prep
     s(`DELETE FROM login_patient WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE booking SET patient_id = NULL WHERE patient_id = ?1 AND ${done}`),
     s(`UPDATE session SET current_patient = NULL WHERE current_patient = ?1 AND ${done}`),
-    // (1.18.0, bug cr-8-sit10-pen-01) R64 "for good": its pathway and follow-ups, free text included.
-    s(`DELETE FROM follow_up WHERE patient_id = ?1 AND ${done}`),
-    s(`DELETE FROM pathway_event WHERE patient_id = ?1 AND ${done}`),
   ]
 }

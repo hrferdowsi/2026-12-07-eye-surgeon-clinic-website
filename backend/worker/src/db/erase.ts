@@ -32,15 +32,18 @@ export const SEALED = `EXISTS (SELECT 1 FROM patient WHERE id = ?1 AND sealed_at
 /** The medical part goes: the erasure says `all` (written earlier in the batch). */
 const ALL = `EXISTS (SELECT 1 FROM patient_erasure WHERE patient_id = ?1 AND scope = 'all')`
 
-/** R103: what makes a record one the office must keep. The one place for the rule: the erasure
- *  itself and the counts its page shows (db/sealed.ts) both use it. */
+/** R103, R64, contract Q11 (g): what makes a record one the office must keep. The one place for
+ *  the rule: the erasure itself, the counts its page shows (db/sealed.ts) and the refusal of the
+ *  plain delete (records/merge.ts) all use it. */
 export const MEDICAL = `(EXISTS (SELECT 1 FROM booking WHERE patient_id IN ${SET}
       AND (arrived_at IS NOT NULL OR visit_state IN ('arrived', 'in_exam', 'seen')))
   OR EXISTS (SELECT 1 FROM note WHERE patient_id IN ${SET})
   OR EXISTS (SELECT 1 FROM patient_message WHERE patient_id IN ${SET})
   OR EXISTS (SELECT 1 FROM staff_message WHERE patient_id IN ${SET})
   OR EXISTS (SELECT 1 FROM payment pa JOIN booking b ON b.id = pa.booking_id
-    WHERE b.patient_id IN ${SET}))`
+    WHERE b.patient_id IN ${SET})
+  OR EXISTS (SELECT 1 FROM pathway_event WHERE patient_id IN ${SET})
+  OR EXISTS (SELECT 1 FROM follow_up WHERE patient_id IN ${SET}))`
 
 /** An unlinked booking (`b`) or request (`r`) that carries a phone or email of the record. */
 const sameContact = (t: 'b' | 'r'): string => `EXISTS (SELECT 1 FROM patient p WHERE p.id IN ${SET}
@@ -198,6 +201,8 @@ export function medicalStatements(
     `DELETE FROM patient_message WHERE patient_id IN ${SET} AND ${where}`,
     `DELETE FROM note WHERE patient_id IN ${SET} AND ${where}`,
     `DELETE FROM pathway_event WHERE patient_id IN ${SET} AND ${where}`,
+    // (Q11 g) Check-ups and the next step, with the doctor's words, are part of the pathway.
+    `DELETE FROM follow_up WHERE patient_id IN ${SET} AND ${where}`,
     `UPDATE payment SET receipt = '', note = '' WHERE booking_id IN ${visits} AND ${where}`,
     `UPDATE fee_adjustment SET reason = '' WHERE booking_id IN ${visits} AND ${where}`,
     `UPDATE booking SET note = '', age = NULL WHERE patient_id IN ${SET} AND ${where}`,
@@ -218,7 +223,7 @@ const NO_EMAIL_OR_NAMES = `email = NULL, name_fa = '', name_en = '', first_fa = 
  *  this one. One that is kept, for it opens another record too, held the deleted person's email
  *  and names all the same: they go, and its sign-in number, password and other links stay. A login
  *  linked in any other way loses the link only. The one place for the rule. */
-const OWN_OF_ERASED = `(SELECT lp.login_id FROM login_patient lp JOIN login l ON l.id = lp.login_id
+export const OWN_OF_ERASED = `(SELECT lp.login_id FROM login_patient lp JOIN login l ON l.id = lp.login_id
   WHERE l.role = 'patient' AND lp.relationship = 'self' AND lp.patient_id IN ${SET})`
 
 /** Everything that goes whatever the record holds, but the patient rows themselves. */
@@ -234,7 +239,15 @@ export function alwaysStatements(db: D1Database, e: Erasure): D1PreparedStatemen
   return [
     one(`DELETE FROM request WHERE booking_id IN ${visits} AND ${LIVE}`),
     one(`UPDATE satisfaction SET comment = '' WHERE booking_id IN ${visits} AND ${LIVE}`),
-    one(`DELETE FROM follow_up WHERE patient_id IN ${SET} AND ${LIVE}`),
+    // A check-up booked on a visit this cancels is no longer booked, as with a staff cancel. Before
+    // the bookings change.
+    db
+      .prepare(
+        `UPDATE follow_up SET booking_id = NULL WHERE patient_id IN ${SET} AND ${LIVE}
+           AND booking_id IN (SELECT id FROM booking WHERE patient_id IN ${SET}
+             AND status = 'booked' AND visit_state IS NULL AND starts_at > ?2)`,
+      )
+      .bind(patient, at),
     one(`UPDATE record_action SET reason = '' WHERE patient_id IN ${SET} AND ${LIVE}`),
     db
       .prepare(
