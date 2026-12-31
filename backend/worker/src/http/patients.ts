@@ -184,6 +184,8 @@ export interface DeskBooking {
   /** (contract 1.27.11, bug cr-11-sit4-pen-02) The 409 when the visit was linked, or stopped
    *  being one that can be, while the form was on its way; null while it can still be linked. */
   refused: () => Promise<Response | null>
+  /** (bug cr-11-sit8-pen-02) The visit is marked "did not attend" now. */
+  missed: () => Promise<boolean>
 }
 
 /** The new-record form (StaffNewPatientVM), prefilled from the booking at the desk. */
@@ -297,10 +299,11 @@ export async function newRecord(
       by: actor,
       actingAdmin,
     })
+  let arrives = desk?.arrives ?? false
   // The whole batch stands or falls with these, so that no record, number, login or history line
   // is left: (Q11 d) the guardian's login is not removed, and (BA-144) at the desk the visit is
   // still unlinked.
-  const requires = [
+  const requires = () => [
     ...(guardian === null ? [] : [mustHold(ctx.db, loginKept('?1'), guardian.id)]),
     ...(desk === null
       ? []
@@ -312,70 +315,78 @@ export async function newRecord(
                AND patient_id IS NULL
                AND (visit_state IS NULL OR (visit_state = 'no_show' AND ?2 = 0)))`,
             desk.booking.id,
-            desk.arrives ? 1 : 0,
+            arrives ? 1 : 0,
           ),
         ]),
   ]
-  const creating = createPatient(
-    ctx.db,
-    {
-      ...fields,
-      verified: 1,
-      possible_duplicate: 0,
-      // The agreement comes from the patient: the web booking, or the first sign-in.
-      consent_at: null,
-      consent_by: null,
-      created_at: ctx.now,
-      created_by: actor,
-      acting_admin: actingAdmin,
-    },
-    (number) => {
-      const more = [audit(ctx, 'patient_create', { patient: { number } })]
-      // R70, R66: a new login whose sign-in is the record's number, with a self link.
-      if (otp !== null) {
-        more.push(
-          newLoginWithOtp(ctx.db, otp, {
-            signIn: number,
-            // cr-8-sit3-functional-2 (R50): the record's email, when no other login holds it.
-            email: fields.email,
-            emailIfFree: true,
-            role: 'patient',
-            nameFa: '',
-            nameEn: '',
-            at: ctx.now,
-            by: actor,
-          }),
-          link(number, { signIn: number }, 'self'),
-          audit(ctx, 'login_create', { patient: { number }, login: { signIn: number } }),
-        )
-      }
-      if (guardian !== null && d.login.kind === 'guardian') {
-        more.push(
-          link(number, guardian.id, d.login.rel),
-          audit(ctx, 'link_add', { patient: { number }, login: guardian.id }),
-        )
-      }
-      // (cr-8-T18, R70) At the desk: the booking is linked to the new record in the same batch
-      // (guarded: still booked and unlinked), with its audit line. (1.19.0, bug
-      // cr-8-functional-p1-01) It checks in only on the booking's own date, as the link path.
-      if (desk !== null) {
-        more.push(
-          linkNewAndArriveStatement(ctx.db, desk.booking.id, number, desk.arrives ? ctx.now : null),
-          audit(ctx, desk.arrives ? 'visit_check_in' : 'visit_link', {
-            patient: { number },
-            afterChange: true,
-          }),
-          consentFromBookingStatement(ctx.db, desk.booking.id, { number }),
-        )
-      }
-      return more
-    },
-    randomPatientNumber,
-    requires,
-  )
-  const made = await creating.catch(async (err: unknown) => {
+  const create = () =>
+    createPatient(
+      ctx.db,
+      {
+        ...fields,
+        verified: 1,
+        possible_duplicate: 0,
+        // The agreement comes from the patient: the web booking, or the first sign-in.
+        consent_at: null,
+        consent_by: null,
+        created_at: ctx.now,
+        created_by: actor,
+        acting_admin: actingAdmin,
+      },
+      (number) => {
+        const more = [audit(ctx, 'patient_create', { patient: { number } })]
+        // R70, R66: a new login whose sign-in is the record's number, with a self link.
+        if (otp !== null) {
+          more.push(
+            newLoginWithOtp(ctx.db, otp, {
+              signIn: number,
+              // cr-8-sit3-functional-2 (R50): the record's email, when no other login holds it.
+              email: fields.email,
+              emailIfFree: true,
+              role: 'patient',
+              nameFa: '',
+              nameEn: '',
+              at: ctx.now,
+              by: actor,
+            }),
+            link(number, { signIn: number }, 'self'),
+            audit(ctx, 'login_create', { patient: { number }, login: { signIn: number } }),
+          )
+        }
+        if (guardian !== null && d.login.kind === 'guardian') {
+          more.push(
+            link(number, guardian.id, d.login.rel),
+            audit(ctx, 'link_add', { patient: { number }, login: guardian.id }),
+          )
+        }
+        // (cr-8-T18, R70) At the desk: the booking is linked to the new record in the same batch
+        // (guarded: still booked and unlinked), with its audit line. (1.19.0, bug
+        // cr-8-functional-p1-01) It checks in only on the booking's own date, as the link path.
+        if (desk !== null) {
+          more.push(
+            linkNewAndArriveStatement(ctx.db, desk.booking.id, number, arrives ? ctx.now : null),
+            audit(ctx, arrives ? 'visit_check_in' : 'visit_link', {
+              patient: { number },
+              afterChange: true,
+            }),
+            consentFromBookingStatement(ctx.db, desk.booking.id, { number }),
+          )
+        }
+        return more
+      },
+      randomPatientNumber,
+      requires(),
+    )
+  const notHeld = async (err: unknown) => {
     if (wasNotHeld(err)) return (await desk?.refused()) ?? notFoundIn(ctx, lang)
     throw err
+  }
+  const made = await create().catch(async (err: unknown) => {
+    // (Q23, bug cr-11-sit8-pen-02) Marked "did not attend" a moment before: once more, linked
+    // without the check-in, so that nothing typed is lost.
+    if (!(wasNotHeld(err) && arrives && (await desk?.missed()))) return notHeld(err)
+    arrives = false
+    return create().catch(notHeld)
   })
   if (made instanceof Response) return made
   const back = portalPaths.staff.section(lang, made.id, 'details')
@@ -383,7 +394,7 @@ export async function newRecord(
   // (1.20.0, bug cr-8-audience-1-p1-4; design-spec Decisions 7) The desk ends on the day list of
   // the booking's date, as linking an existing record does.
   if (desk !== null) {
-    await noticeFor(ctx, desk.arrives ? 'checked_in' : 'linked').run()
+    await noticeFor(ctx, arrives ? 'checked_in' : 'linked').run()
     const day = tehranDate(desk.booking.startsAt)
     return seeOther(portalPaths.staff.day(lang, day))
   }

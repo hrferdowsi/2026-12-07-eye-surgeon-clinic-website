@@ -7,6 +7,7 @@ data/
 *.db-*
 *.tsbuildinfo
 test-results/
+e2e-results/
 playwright-report/
 .DS_Store
 
