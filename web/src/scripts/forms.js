@@ -510,11 +510,10 @@
     // (cr-8-T15a, DS-62) The similar-patient page puts focus on its heading.
     // What the page itself has given the focus (autofocus) comes into view last: the row's scroll above
     // stops the browser's own, and left a refused form's summary off the screen.
-    const at = document.activeElement
-    if (at === document.body) {
+    if (document.activeElement === document.body) {
       scrollTo(scrollX, y)
       focus($('[data-focus=summary], [data-focus=heading]', main))
-    } else at.scrollIntoView({ block: 'nearest' })
+    } else document.activeElement.scrollIntoView({ block: 'nearest' })
   }
 
   // (cr-11-T124; R22b, DS-175) What offers to print, only where the browser can: the page's own, and
