@@ -2,10 +2,11 @@
 // 13f and 13g): 256 random bits in the cookie, only their SHA-256 stored, a CSRF value per
 // session. Idle limit by role (patient 30 minutes, staff 2 hours); every session ends 12 hours
 // after sign-in. A disabled login's sessions end too (R56).
-import type { Role } from '@clinic/shared/core'
+import { nameFor, type Role } from '@clinic/shared/core'
 import { randomBytes, sameBytes, toBase64Url } from '../bytes.js'
 import {
   endSessionsStatements,
+  selfNamesOf,
   sessionByHash,
   sessionInsertStatement,
   touchSession,
@@ -117,6 +118,21 @@ export async function sessionOf(
     row.a_role !== null &&
     row.a_role !== 'admin'
   if (!live || row.a_role === null) return { kind: 'ok', session: own, endedAct: row.acting_as }
+  // (Q25, BA-167) On an English page the record's name is its English spelling, when it has both
+  // parts. Read only while an admin acts as a patient with no English name on the login.
+  const self =
+    row.a_role === 'patient' && (row.a_name_en ?? '') === ''
+      ? await selfNamesOf(db, row.acting_as)
+      : null
+  const spelled =
+    self === null
+      ? ''
+      : nameFor('en', {
+          first: self.self_first,
+          last: self.self_last,
+          firstEn: self.self_first_en,
+          lastEn: self.self_last_en,
+        })
   return {
     kind: 'ok',
     endedAct: null,
@@ -128,7 +144,7 @@ export async function sessionOf(
       // (cr-8-sit4-functional-2, R58) The banner names the person: the login's own name, else
       // the name on its own record (signIn stays the last fallback, in portalChrome).
       nameFa: (row.a_name_fa ?? '') || row.a_self_name,
-      nameEn: (row.a_name_en ?? '') || row.a_self_name,
+      nameEn: (row.a_name_en ?? '') || spelled || row.a_self_name,
       actingAs: row.acting_as,
       actingSince: row.acting_since,
       admin: { signIn: row.sign_in, nameFa: row.name_fa, nameEn: row.name_en },

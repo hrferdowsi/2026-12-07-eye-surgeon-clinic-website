@@ -9,7 +9,7 @@ import {
 } from '@clinic/shared/core'
 import type { ActRoleFilter, Role } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
-import { all } from './run.js'
+import { all, first } from './run.js'
 import { holdsName, loginWays, NAMED_LOGIN, type Bind, type OwnNames } from './suggest.js'
 import { removedLogin, selfNameSql, type ActableLoginRow } from './staff.js'
 
@@ -117,18 +117,35 @@ export function staffLoginStatement(
     )
 }
 
+/** The name on the record a login is its own person on, '' in every part when it has none. */
+export interface SelfNames {
+  self_first: string
+  self_last: string
+  self_first_en: string
+  self_last_en: string
+}
+
+const SELF_NAMES = `coalesce(p.first_name, '') AS self_first, coalesce(p.last_name, '') AS self_last,
+  coalesce(p.first_name_en, '') AS self_first_en, coalesce(p.last_name_en, '') AS self_last_en`
+
+/** (Q25) The same for one login, for the session of an admin acting as a patient. */
+export async function selfNamesOf(db: D1Database, login: number): Promise<SelfNames | null> {
+  return first<SelfNames>(db, `SELECT ${SELF_NAMES} FROM login l ${SELF} WHERE l.id = ?1`, login)
+}
+
 /** BA-111: at most this many rows. */
 export const FOUND_LOGINS_MAX = 50
 
 /** The logins that match `q`: all the look-up offers for it (`loginWays`, `holdsName`: a name in
  *  either script, the email, the start of a sign-in number), and a whole sign-in, patient number
- *  (any digits) or email. Kept to `role`; an empty `q` lists the role. By last name. */
+ *  (any digits) or email. Kept to `role`; an empty `q` lists the role. By last name. Reads one row
+ *  past `FOUND_LOGINS_MAX`, so the page can say that more match (bug cr-11-sit10-functional-1). */
 export async function findLogins(
   db: D1Database,
   q: string,
   role: ActRoleFilter,
   lang: 'fa' | 'en',
-): Promise<ActableLoginRow[]> {
+): Promise<(ActableLoginRow & SelfNames)[]> {
   const lookup = readLookup(q)
   // Names are kept as typed, so their loose names are made here; there are few of them.
   const named =
@@ -165,15 +182,16 @@ export async function findLogins(
     ]
     conditions.push(`(${ways.join(' OR ')})`)
   }
-  return all<ActableLoginRow>(
+  return all<ActableLoginRow & SelfNames>(
     db,
     `SELECT l.id, l.sign_in, l.email, l.role, l.name_fa, l.name_en, l.status, l.created_at,
        l.last_sign_in_at, d.title, ${selfNameSql('l.id')} AS self_name,
+       ${SELF_NAMES},
        (SELECT group_concat(n.number) FROM login_patient lp
           JOIN issued_number n ON n.patient_id = lp.patient_id WHERE lp.login_id = l.id) AS linked
      FROM login l LEFT JOIN doctor d ON d.login_id = l.id ${SELF}
      WHERE ${conditions.join(' AND ')}
-     ORDER BY ${last}, l.id LIMIT ${String(FOUND_LOGINS_MAX)}`,
+     ORDER BY ${last}, l.id LIMIT ${String(FOUND_LOGINS_MAX + 1)}`,
     ...values,
   )
 }

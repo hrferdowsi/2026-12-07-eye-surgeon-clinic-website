@@ -3,11 +3,15 @@
 // counted. Nothing beyond PatientSuggestionVM and LoginSuggestionVM leaves the database: of a
 // phone, its last four digits; of a login, no email.
 import {
+  nameFor,
   nameKey,
   SUGGEST,
+  typedBeside,
   type ActRoleFilter,
+  type CoreLang,
   type LoginSuggestionVM,
   type LookupQuery,
+  type PersonNames,
   type SuggestPlace,
 } from '@clinic/shared/core'
 import type { D1Database, D1PreparedStatement, D1Value } from '../bindings.js'
@@ -149,7 +153,10 @@ interface LoginRow {
   last_fa: string
   first_en: string
   last_en: string
-  record_name: string
+  record_first: string
+  record_last: string
+  record_first_en: string
+  record_last_en: string
   record_key: string
   record_key_en: string
 }
@@ -186,7 +193,9 @@ function loginQuery(
     .prepare(
       `SELECT l.id, l.sign_in, l.role, d.title, l.status, l.name_fa, l.name_en, l.first_fa,
          l.last_fa, l.first_en, l.last_en,
-         coalesce(trim(p.first_name || ' ' || p.last_name), '') AS record_name,
+         coalesce(p.first_name, '') AS record_first, coalesce(p.last_name, '') AS record_last,
+         coalesce(p.first_name_en, '') AS record_first_en,
+         coalesce(p.last_name_en, '') AS record_last_en,
          coalesce(p.name_key, '') AS record_key, coalesce(p.name_key_en, '') AS record_key_en
        FROM login l
          LEFT JOIN doctor d ON d.login_id = l.id
@@ -248,6 +257,20 @@ function loginStatements(
   return [direct, loginQuery(db, ask, () => NAMED_LOGIN, NAMED_MAX, counted)]
 }
 
+/** (Q25, BA-167) A login's name on a page: the one it holds in the page's language (`own`), else
+ *  the person on its own record, by `nameFor`, else its sign-in. `typed`: that person's name as
+ *  typed, when `name` is the English spelling of it. */
+export function loginName(
+  lang: CoreLang,
+  own: string,
+  record: PersonNames,
+  signIn: string,
+): { name: string; typed?: string } {
+  if (own !== '') return { name: own }
+  const typed = typedBeside(lang, record)
+  return { name: nameFor(lang, record) || signIn, ...(typed === '' ? {} : { typed }) }
+}
+
 /** The two reads as one list: names that begin with the typed letters first, then newest. */
 function loginHits(
   query: LookupQuery,
@@ -269,9 +292,15 @@ function loginHits(
         lang === 'fa'
           ? r.name_fa || `${r.first_fa} ${r.last_fa}`.trim()
           : r.name_en || `${r.first_en} ${r.last_en}`.trim()
+      const record = {
+        first: r.record_first,
+        last: r.record_last,
+        firstEn: r.record_first_en,
+        lastEn: r.record_last_en,
+      }
       return {
         id: r.id,
-        name: own || r.record_name || r.sign_in,
+        ...loginName(lang, own, record, r.sign_in),
         role: r.role,
         title: r.title,
         signIn: r.sign_in,
