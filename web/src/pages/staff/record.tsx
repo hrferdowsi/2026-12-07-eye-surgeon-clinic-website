@@ -35,6 +35,7 @@ import {
   type StaffCtx,
   type StaffForm,
 } from './parts.js'
+import { portalDict } from '../../i18n/portal.js'
 import { RecordAdminForms, RecordArchived, RecordRaiseForms } from '../admin/admin-2.js'
 import { RecordFields } from './record-fields.js'
 import { CareSection, MessagesSection, PrivateSection, TalkSection } from './record-notes.js'
@@ -623,9 +624,18 @@ export function StaffRecordPage({
   /** The areas, for a visit's reason (bug cr-8-sit10-mobile-7). */
   ctx?: StaffCtx
 }): ReactElement {
+  const { lang } = useStaff()
   const body = vm.body
+  // (bug cr-11-sit5-accessibility-1) The restore button is gone from the answer, so the notice that
+  // the frame would show takes the focus.
+  const restored = 'notice' in vm.chrome && vm.chrome.notice === 'restored'
   return (
-    <StaffFrame chrome={vm.chrome} tab="patients">
+    <StaffFrame chrome={vm.chrome} tab="patients" ownNotice={restored}>
+      {restored ? (
+        <Notice line kind="success" role="status" id="done" focus>
+          {portalDict(lang).notices.restored}
+        </Notice>
+      ) : null}
       <RecordHead p={vm.patient} />
       {/* (cr-9-T4, DS-64) an archived record says so in its head, with restore for the admin */}
       <RecordArchived

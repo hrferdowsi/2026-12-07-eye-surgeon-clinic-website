@@ -1661,6 +1661,17 @@ function recordPageStates(config: SiteConfig, lang: CoreLang): PortalStaffState[
         }),
     },
     {
+      id: 'record-details-restored',
+      label: 'bug cr-11-sit5-accessibility-1: the record after "Restore the record" (admin)',
+      render: (r) => {
+        const state = vm('admin', adminDetails({}))
+        return r.staffPortal.record({
+          ...state,
+          chrome: { ...state.chrome, notice: 'restored' },
+        })
+      },
+    },
+    {
       id: 'record-details-archived',
       label: 'cr-9-T4, DS-64: an archived record as the assistant sees it: the notice, no restore',
       render: (r) =>
