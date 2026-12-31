@@ -16,7 +16,8 @@ const COLUMNS = `id, kind, status, raised_by, acting_admin, patient_id, other_pa
   proposed, reply, created_at, erase`
 
 export interface RequestFilter {
-  /** '' or a kind. */
+  /** '' or a kind; `erase`: the requests to delete a patient's information (R103), which
+   *  `delete` then leaves out. */
   kind: string
   /** '' or open, done, declined. */
   status: string
@@ -24,7 +25,7 @@ export interface RequestFilter {
   raisedBy: string
 }
 
-const KINDS = new Set(['general', 'archive', 'delete', 'merge', 'detail_change'])
+const KINDS = new Set(['general', 'archive', 'delete', 'erase', 'merge', 'detail_change'])
 const STATUSES = new Set(['open', 'done', 'declined'])
 
 /** (R103) A request to erase the record's information. Only the erasure itself marks it done. */
@@ -78,7 +79,10 @@ export function requestsFor(
     return `?${String(values.length)}`
   }
   const f = scope.filter
-  if (f.kind !== '') where.push(`kind = ${bind(f.kind)}`)
+  // (bug cr-11-sit6-functional-2-01) Both are stored as `delete`; the mark tells them apart.
+  if (f.kind === 'erase' || f.kind === 'delete') {
+    where.push(`kind = 'delete' AND erase = ${f.kind === 'erase' ? '1' : '0'}`)
+  } else if (f.kind !== '') where.push(`kind = ${bind(f.kind)}`)
   if (f.status !== '') where.push(`status = ${bind(f.status)}`)
   if (f.raisedBy === 'patient') {
     where.push("raised_by IN (SELECT id FROM login WHERE role = 'patient')")
