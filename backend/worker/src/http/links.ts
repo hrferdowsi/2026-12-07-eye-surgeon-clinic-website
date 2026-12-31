@@ -24,6 +24,8 @@ import { audit } from '../audit.js'
 import {
   first,
   hasSelfLink,
+  isLiveRecord,
+  isRemovedLogin,
   linkStatement,
   linksOfPatient,
   loginById,
@@ -153,7 +155,9 @@ async function newSelfLogin(
     audit(ctx, 'link_add', { patient: p.id, login: { signIn: p.number }, afterChange: true }),
   ])
   // (bug cr-11-sit2-pen-01) Another request made the self link first: no password is shown.
+  // (bug cr-11-sit4-pen-01) Or the record was deleted: nothing was written.
   if (linked?.meta.changes !== 1) {
+    if (!(await isLiveRecord(ctx.db, p.id))) return notFoundIn(ctx, lang)
     return linksPage(ctx, lang, p, 409, { problem: 'self_exists' })
   }
   const back = portalPaths.staff.section(lang, p.id, 'links')
@@ -178,14 +182,24 @@ async function linkRefusal(
   return loginSelf !== null || links.some((l) => l.relationship === 'self') ? 'self_exists' : null
 }
 
+/** True when the record is no longer live or the login is removed: what names them is 404. */
+async function gone(ctx: Ctx, patient: number, loginId: number): Promise<boolean> {
+  const [live, login] = await Promise.all([
+    isLiveRecord(ctx.db, patient),
+    loginById(ctx.db, loginId),
+  ])
+  return !live || login === null || isRemovedLogin(login)
+}
+
 /** The rules of linking a patient login to a record (R65): one link a login and record, one self
- *  link a record and a login. Null when the link was made (audited, notice `account_linked`). */
+ *  link a record and a login. Null when the link was made (audited, notice `account_linked`);
+ *  `gone` when the record or the login was deleted meanwhile (404). */
 async function addLink(
   ctx: Ctx,
   p: PatientRow,
   loginId: number,
   rel: Relationship,
-): Promise<'already_linked' | 'self_exists' | null> {
+): Promise<'already_linked' | 'self_exists' | 'gone' | null> {
   const session = sessionOf(ctx)
   // Read first, so that a refused request writes nothing at all. The insert holds the same rules
   // itself (bug cr-11-sit2-pen-01): of two requests at the same moment one writes no row.
@@ -204,7 +218,10 @@ async function addLink(
     audit(ctx, 'link_add', { patient: p.id, login: loginId, afterChange: true }),
     ...(rel === 'self' ? selfLinkEmailStatements(ctx, loginId, p.id) : []),
   ])
-  if (made?.meta.changes !== 1) return (await linkRefusal(ctx, p, loginId, rel)) ?? 'already_linked'
+  if (made?.meta.changes !== 1) {
+    if (await gone(ctx, p.id, loginId)) return 'gone'
+    return (await linkRefusal(ctx, p, loginId, rel)) ?? 'already_linked'
+  }
   await noticeFor(ctx, 'account_linked').run()
   return null
 }
@@ -294,6 +311,7 @@ function registerLinkNew(routes: RouteTable, lang: CoreLang): void {
         return page(ctx, p, 422, pick, { values, errors })
       }
       const problem = await addLink(ctx, p, chosen.id, rel)
+      if (problem === 'gone') return notFoundIn(ctx, lang)
       if (problem !== null) {
         return page(ctx, p, 409, emptyPick(sent.q, chosen), { values, problem })
       }
@@ -357,6 +375,7 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
           })
         }
         const problem = await addLink(ctx, p, login.id, rel)
+        if (problem === 'gone') return notFoundIn(ctx, lang)
         return problem === null ? back : linksPage(ctx, lang, p, 409, { values, problem })
       }
 
@@ -366,11 +385,13 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
         if (loginId === null || !links.some((l) => l.login_id === loginId)) {
           return notFoundIn(ctx, lang)
         }
-        await ctx.db.batch([
+        const [removed] = await ctx.db.batch([
           unlinkStatement(ctx.db, loginId, p.id),
-          audit(ctx, 'link_remove', { patient: p.id, login: loginId }),
-          noticeFor(ctx, 'unlinked'),
+          audit(ctx, 'link_remove', { patient: p.id, login: loginId, afterChange: true }),
         ])
+        // Removed meanwhile, by another request or a deletion: no line and no notice.
+        if (removed?.meta.changes !== 1) return notFoundIn(ctx, lang)
+        await noticeFor(ctx, 'unlinked').run()
         return back
       }
 
@@ -383,13 +404,28 @@ function registerLinkSection(routes: RouteTable, lang: CoreLang): void {
 
 function registerIssue(routes: RouteTable, lang: CoreLang): void {
   const path = portalPaths.staff.loginPassword(lang, 0).replace('/0/', '/:lid/')
-  routes.get(path, () => Promise.resolve(seeOther(portalPaths.staff.home(lang))), 'signed-in')
+  // (contract 1.27.11, Q11 e; bug cr-11-sit4-functional-06) A removed login's address is 404.
+  const loginAt = async (ctx: Ctx, param: string | undefined) => {
+    const lid = idOf(param)
+    const login = lid === null ? null : await loginById(ctx.db, lid)
+    return login === null || isRemovedLogin(login) ? null : login
+  }
+  routes.get(
+    path,
+    async ({ ctx, params }) => {
+      const lid = idOf(params.lid)
+      const login = lid === null ? null : await loginById(ctx.db, lid)
+      return login !== null && isRemovedLogin(login)
+        ? notFoundIn(ctx, lang)
+        : seeOther(portalPaths.staff.home(lang))
+    },
+    'signed-in',
+  )
   routes.post(
     path,
     async ({ ctx, params, body }) => {
       const session = sessionOf(ctx)
-      const lid = idOf(params.lid)
-      const login = lid === null ? null : await loginById(ctx.db, lid)
+      const login = await loginAt(ctx, params.lid)
       if (login === null) return notFoundIn(ctx, lang)
       // R54: an assistant issues to patient logins only; never to the acted-as login (P13).
       if (login.role !== 'patient' && session.role !== 'admin') return forbiddenIn(ctx, lang)
@@ -429,11 +465,16 @@ function registerIssue(routes: RouteTable, lang: CoreLang): void {
         return again(409, { values, problem: 'token_reused' })
       }
       const otp = await newOneTime(ctx.now, ctx.staffKey)
-      // One batch: the new hash, every session of the login ended, the audit line naming the issuer.
-      await ctx.db.batch([
-        ...reissueStatements(ctx.db, login.id, otp),
-        audit(ctx, 'otp_issue', { login: login.id }),
+      // One batch: the new hash, the audit line naming the issuer, every session of the login ended.
+      const [write, ...ends] = reissueStatements(ctx.db, login.id, otp)
+      if (write === undefined) throw new Error('otp_issue: no statement')
+      const [written] = await ctx.db.batch([
+        write,
+        audit(ctx, 'otp_issue', { login: login.id, afterChange: true }),
+        ...ends,
       ])
+      // The login was removed meanwhile (Q11 d): no password is shown.
+      if (written?.meta.changes !== 1) return notFoundIn(ctx, lang)
       const back =
         record === null
           ? portalPaths.admin.users(lang)

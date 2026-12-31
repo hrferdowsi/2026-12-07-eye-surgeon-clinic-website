@@ -19,7 +19,7 @@ import {
   type StaffRef,
 } from '@clinic/shared/core'
 import type { D1Database } from '../bindings.js'
-import { isRemovedLogin, removedLogin } from '../db/erase.js'
+import { isRemovedLogin, removedLogin } from '../db/staff.js'
 import { all, doctors, first, loginBySignIn, loginsByIds, type PersonRow } from '../db/index.js'
 import { doctorRef } from '../diary/doctors.js'
 import { dateRange } from './filter.js'

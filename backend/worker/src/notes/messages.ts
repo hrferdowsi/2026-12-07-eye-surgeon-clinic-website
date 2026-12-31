@@ -5,6 +5,7 @@
 import type { D1Database, D1PreparedStatement } from '../bindings.js'
 import { recordOpen } from '../db/live.js'
 import { all, first } from '../db/run.js'
+import { loginKept } from '../db/staff.js'
 
 /** Messages or threads a page shows at most (P15). */
 export const MESSAGES_MAX = 50
@@ -302,7 +303,7 @@ export function newThreadStatement(
   return db
     .prepare(
       `INSERT INTO staff_message (patient_id, sender, acting_admin, addressee, text, created_at)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE ${recordOpen('?1')} RETURNING id`,
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE ${recordOpen('?1')} AND ${loginKept('?2')} RETURNING id`,
     )
     .bind(m.patient, w.author, w.actingAdmin, m.to, m.text, w.at)
 }
@@ -320,7 +321,8 @@ export function replyStatement(
   return db
     .prepare(
       `INSERT INTO staff_message (thread_id, patient_id, sender, acting_admin, addressee, text,
-         created_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE ${recordOpen('?2')} RETURNING id`,
+         created_at) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+         WHERE ${recordOpen('?2')} AND ${loginKept('?3')} RETURNING id`,
     )
     .bind(root.id, root.patient_id, w.author, w.actingAdmin, to, text, w.at)
 }
@@ -450,7 +452,9 @@ export function talkInsertStatement(
          staff_read_at)
        SELECT id, ?2, ?3, ?4, ?5, ?6,
          CASE WHEN (SELECT role FROM login WHERE id = ?2) <> 'patient' THEN ?6 END
-       FROM patient WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL`,
+       FROM patient WHERE id = ?1 AND merged_into IS NULL AND deleted_at IS NULL
+         AND ${loginKept('?2')}
+       RETURNING id`,
     )
     .bind(m.patient, w.author, w.actingAdmin, m.question ? 1 : 0, m.text, w.at)
 }

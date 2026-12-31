@@ -352,7 +352,9 @@ export function VisitsSection({
 }: {
   vm: StaffRecordVM
   body: Visits
-  ctx?: StaffCtx | undefined
+  /** (cr-11-sit4-functional-03) Every caller says it: without the areas each reason would read
+   *  "Something else". */
+  ctx: StaffCtx | undefined
 }): ReactElement {
   const s = useStaff()
   const areas: StaffCtx = ctx ?? { config: s.config, areas: [] }
