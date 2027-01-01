@@ -8,6 +8,8 @@
 // short screen and with large text; BA-150 and BA-158 (bug cr-11-sit5-accessibility-3-1), the times
 // of another day are reached by keyboard once a time is chosen, and full and closed days say so.
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openVisit, visitRow } from './portal-page.js'
+import { officeBooking, SEED_PASSWORD, SEEDED as PORTAL } from './cr8-support.js'
 import { must } from './cr2-support.js'
 import { deskOnScreen, faWord, prefix, type Lang } from './cr11-lookup-support.js'
 import {
@@ -461,3 +463,180 @@ siteTest(
     }
   },
 )
+
+// ------------- cycle 19: two faults only Safari's engine showed; web/'s browser tests run in Chromium
+
+test.describe('cycle 19', () => {
+  test.use({ baseURL: BASE })
+
+  const SIZES = [
+    {
+      name: 'phone, by tap',
+      use: { viewport: { width: 360, height: 640 }, hasTouch: true },
+      tap: true,
+    },
+    { name: 'desktop, by click', use: { viewport: { width: 1280, height: 800 } }, tap: false },
+  ]
+  const press = (target: Locator, tap: boolean) => (tap ? target.tap() : target.click())
+  const WORDS = {
+    fa: { cancel: 'لغو', time: 'تغییر زمان نوبت' },
+    en: { cancel: 'Cancel', time: 'Change the time of the visit' },
+  }
+
+  for (const size of SIZES) {
+    test.describe(size.name, () => {
+      test.use(size.use)
+
+      for (const lang of ['fa', 'en'] as const) {
+        const title = `BA-158, BA-72 (${lang}, ${size.name}), staff day list:`
+        const about = '(bug cr-11-sit11-mobile-5)'
+
+        /** A visit of this test's own on the day list, its "..." menu opened by a real press. */
+        async function openedMenu(page: Page) {
+          const booking = await officeBooking()
+          await uiSignIn(page, PORTAL.assistant, SEED_PASSWORD, lang === 'en' ? '/en' : '')
+          await expect(page).toHaveURL(/\/staff\//)
+          await page.goto(`${prefix(lang)}/staff/day/${booking.date}/`)
+          const row = visitRow(page, booking.name)
+          await openVisit(row)
+          const menu = row.locator('details.vmenu').filter({ visible: true })
+          await press(menu.locator('summary').first(), size.tap)
+          await expect(menu).toHaveJSProperty('open', true)
+          return { booking, row, menu }
+        }
+        const remove = (id: number) => sql(`DELETE FROM booking WHERE id = ${String(id)}`)
+
+        test(`${title} 'Cancel' in a visit's menu opens its question ${about}`, async ({
+          page,
+        }) => {
+          const { booking, menu } = await openedMenu(page)
+          try {
+            await press(menu.getByRole('link', { name: WORDS[lang].cancel, exact: true }), size.tap)
+            await expect(
+              page.getByRole('alertdialog').filter({ hasText: booking.name }),
+              'the question of the cancellation',
+            ).toBeVisible()
+          } finally {
+            remove(booking.id)
+          }
+        })
+
+        test(`${title} '${WORDS.en.time}' in a visit's menu opens its page ${about}`, async ({
+          page,
+        }) => {
+          const { booking, menu } = await openedMenu(page)
+          try {
+            await press(menu.getByRole('link', { name: WORDS[lang].time, exact: true }), size.tap)
+            await expect(page).toHaveURL(
+              new RegExp(`${prefix(lang)}/staff/bookings/${String(booking.id)}/time/$`),
+            )
+            await expect(
+              page.getByRole('heading', { level: 1, name: WORDS[lang].time }),
+            ).toBeVisible()
+          } finally {
+            remove(booking.id)
+          }
+        })
+
+        test(`${title} the visit's menu closes at a press on an empty part of the page ${about}`, async ({
+          page,
+        }) => {
+          const { booking, menu } = await openedMenu(page)
+          try {
+            // A point where nothing is drawn but the page's own boxes, outside the open menu, and well
+            // inside the window: at its edge WebKit scrolls the page under the press and gives no click.
+            const at = await page.evaluate(() => {
+              for (let y = innerHeight - 48; y > 80; y -= 8)
+                for (const x of [innerWidth / 2, innerWidth - 40, 40]) {
+                  const el = document.elementFromPoint(x, y)
+                  if (
+                    el?.matches('html, body, main, div, section') &&
+                    !el.closest('details, header')
+                  )
+                    return { x, y }
+                }
+              return null
+            })
+            const point = must(at ?? undefined, 'an empty point of the page')
+            await page.mouse.click(point.x, point.y)
+            await expect(menu).toHaveJSProperty('open', false)
+          } finally {
+            remove(booking.id)
+          }
+        })
+      }
+    })
+  }
+
+  // No answer to the send: the request is held here and never reaches the server, so nothing is
+  // stored. The script gives it up after 15 s, and that is what each test waits for.
+  test.describe('360 by 640, no answer for 15 s', () => {
+    test.use({ viewport: { width: 360, height: 640 }, hasTouch: true })
+
+    const SAID = {
+      fa: {
+        booking: 'مطمئن نیستیم نوبت ثبت شده باشد',
+        request: 'مطمئن نیستیم درخواست فرستاده شده باشد',
+      },
+      en: {
+        booking: 'We are not sure the booking went through',
+        request: 'We are not sure the request went through',
+      },
+    }
+
+    async function seenAfterSilence(page: Page, send: Locator, words: string) {
+      await page.route('**/*', (route) =>
+        route.request().method() === 'POST' ? new Promise<void>(() => undefined) : route.fallback(),
+      )
+      await send.tap()
+      const message = page.getByRole('alert').filter({ hasText: words })
+      await expect(message).toBeVisible({ timeout: 30_000 })
+      await expect(message, 'the message has the focus').toBeFocused()
+      await expect(message, 'the message is wholly on the screen').toBeInViewport({ ratio: 0.99 })
+    }
+
+    for (const lang of ['fa', 'en'] as const) {
+      test(`R25 (b) (${lang}): a booking that gets no answer shows its message wholly on the screen, with the focus (bug cr-11-sit11-accessibility-2-2)`, async ({
+        page,
+      }) => {
+        await page.goto(`${prefix(lang)}/booking/`)
+        await takeFreeTime(page)
+        await page.locator('[data-continue]').tap()
+        const form = page.locator('form:has(input[type="radio"][name="slot"])')
+        await form.locator('input[name="first"]').fill('Sample')
+        await form.locator('input[name="last"]').fill(word())
+        await form.locator('input[name="tel"]').fill(mobile())
+        await form.locator('input[name="child"][value="no"]').check()
+        await form.locator('input[name="reason"][value="orbit"]').check()
+        await form.locator('input[name="consent"]').check()
+        const send = form.locator('button[type="submit"][data-sending]')
+        await seenAfterSilence(page, send, SAID[lang].booking)
+      })
+
+      test(`R25 (b) (${lang}): a call request that gets no answer shows its message wholly on the screen, with the focus (bug cr-11-sit11-accessibility-2-2)`, async ({
+        page,
+      }) => {
+        await page.goto(`${prefix(lang)}/request/`)
+        const form = page.locator('form[data-form-region="request"]')
+        await form.locator('input[name="first"]').fill('Sample')
+        await form.locator('input[name="last"]').fill(word())
+        await form.locator('input[name="tel"]').fill(mobile())
+        await form.locator('input[name="consent"]').check()
+        const send = form.locator('button[type="submit"][data-sending]')
+        await seenAfterSilence(page, send, SAID[lang].request)
+      })
+    }
+
+    /** The first time of the first day that has one; the later weeks are paged to if need be. */
+    async function takeFreeTime(page: Page) {
+      const day = page.locator('.daypick details').first()
+      if ((await day.count()) > 0 && (await day.getAttribute('open')) === null)
+        await day.locator('summary').tap()
+      const free = page.locator('label.slot:visible')
+      await expect(free.or(page.locator('[data-pager="next"]:visible')).first()).toBeVisible()
+      while ((await free.count()) === 0) await page.locator('[data-pager="next"]:visible').tap()
+      await free.first().tap()
+      await expect(page.locator('input[name="slot"]:checked')).toHaveCount(1)
+    }
+  })
+})
