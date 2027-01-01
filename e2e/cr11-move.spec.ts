@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
+  anyTime,
   Actor,
   BASE,
   DESKTOP_VIEW,
@@ -263,8 +264,13 @@ for (const turn of TURNS) {
       await keyPress(page, monthButton(page, lang, turn.month))
       await expect(freeDays(page).first()).toBeVisible()
       expect(booking(v.id).starts_at, 'a month button saves nothing').toBe(v.startsAt)
-      const days = await page.locator('details[name] > summary').count()
-      const slot = await chooseByKeyboard(page, Math.floor(Math.random() * days))
+      // Each day's first time, which is the one the keyboard chooses.
+      const firsts = await page
+        .locator('details[name]')
+        .evaluateAll((days) =>
+          days.map((d) => d.querySelector<HTMLInputElement>('input[name="slot"]')?.value ?? ''),
+        )
+      const slot = await chooseByKeyboard(page, firsts.indexOf(anyTime(firsts)))
       await keyPress(page, page.getByRole('button', { name: t.save, exact: true }))
 
       await expect(page.getByRole('status').filter({ hasText: t.done })).toContainText(p.last)

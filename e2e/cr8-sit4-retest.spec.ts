@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
+  anyTime,
   Actor,
   BASE,
   KEPT_DAY,
@@ -113,7 +114,8 @@ for (const { prefix, lang } of LANGS) {
       await page.goto(`${prefix}/booking/routine/`)
       // The first day's times are the ones open on screen.
       const slots = page.locator('input[name="slot"]:not([disabled]):visible')
-      await slots.nth(Math.floor(Math.random() * (await slots.count()))).check({ force: true })
+      const values = await slots.evaluateAll((all) => all.map((i) => (i as HTMLInputElement).value))
+      await slots.nth(values.indexOf(anyTime(values))).check({ force: true })
       // The details are the next step of the page.
       await page.getByRole('link', { name: lang === 'en' ? 'Continue' : 'ادامه' }).click()
       await fillName(form, name)
