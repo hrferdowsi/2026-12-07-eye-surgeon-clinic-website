@@ -319,4 +319,44 @@ for (const engine of ENGINES) {
         }
       }
   })
+
+  // ---------- cr-11-sit11-mobile-2-1 ----------
+  const HEADS = [
+    [
+      'fa',
+      '/office/',
+      '/abroad/',
+      '/strabismus/',
+      '/strabismus/children/',
+      '/articles/office-visit/',
+    ],
+    [
+      'en',
+      '/office/',
+      '/abroad/',
+      '/strabismus/',
+      '/strabismus/children/',
+      '/articles/office-visit/',
+    ],
+    ['ar', '/office/', '/abroad/', '/strabismus/'],
+    ['tg', '/office/', '/abroad/', '/strabismus/'],
+  ] as const
+  for (const [lang, ...paths] of HEADS)
+    each(
+      `DS-205: at 1024 px and 200% no word of a heading beside a drawing is broken (${lang})`,
+      async (page) => {
+        await textSize(page, 200)
+        for (const path of paths) {
+          await gotoInWebFont(page, under(lang, path))
+          const h1 = page.locator('h1')
+          await expect(h1).toHaveCount(1)
+          const columns = await h1.evaluate((el) => {
+            const grid = el.parentElement
+            return grid === null ? '' : getComputedStyle(grid).gridTemplateColumns
+          })
+          expect.soft(await broken(h1), `${path} ${columns}`).toEqual([])
+        }
+      },
+      { width: 1024, height: 768 },
+    )
 }
