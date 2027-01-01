@@ -2,10 +2,11 @@
 // answers it with one of the four homes; the test server does so by the product's own rule
 // (`rootLanguage` of shared/), from the browser's languages or a country a test sets. The page is
 // shown at `/` itself, without a move; the note stands there once on a device, never on Persian or
-// at an address that names its language; each home preloads its font.
+// at an address that names its language; each home preloads its fonts.
 import { paths, type Lang } from '@clinic/shared'
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
 import { dict } from '../dist/i18n/index.js'
+import { PAGE_FONTS } from '../dist/styles/fonts.js'
 import { baseUrl } from './support/env.js'
 
 const base = baseUrl('sample')
@@ -158,7 +159,7 @@ test('MK-95: "home" on every kind of Persian page leads to /fa/, and /fa without
   await close()
 })
 
-test('cr-11-T118: each home asks for one preloaded font file of its own, at / as at its address', async ({
+test('cr-11-T118: each home asks once for each preloaded font file of its language, at / as at its address', async ({
   browser,
 }) => {
   for (const [locale, lang] of CASES.slice(0, 4))
@@ -166,9 +167,11 @@ test('cr-11-T118: each home asks for one preloaded font file of its own, at / as
       const { page, asked, close } = await open(browser, path, { locale })
       await page.evaluate(() => document.fonts.ready)
       const preload = page.locator('link[rel=preload][as=font]')
-      await expect(preload).toHaveCount(1)
-      const href = (await preload.getAttribute('href')) ?? ''
-      expect(asked.filter((u) => u === `${base}${href}`)).toHaveLength(1)
+      await expect(preload).toHaveCount(PAGE_FONTS[lang].length)
+      for (const link of await preload.all()) {
+        const href = (await link.getAttribute('href')) ?? ''
+        expect(asked.filter((u) => u === `${base}${href}`)).toHaveLength(1)
+      }
       // The Arabic page draws with Vazirmatn too.
       if (lang === 'en' || lang === 'tg')
         expect(asked.filter((u) => u.includes('vazirmatn-nl'))).toEqual([])

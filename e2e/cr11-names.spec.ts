@@ -8,11 +8,13 @@ import {
   SEEDED,
   admin,
   assistant,
+  firstSignIn,
   freeSlot,
   handBackWebPlaces,
   latinDigits,
   mobile,
   newPatient,
+  otpIn,
   patientByLast,
   patientWithLogin,
   q,
@@ -396,29 +398,118 @@ test('BA-92: a name typed in Latin letters takes the English spelling control aw
   await context.close()
 })
 
-test('BA-92: a filled English spelling is kept with the booking', async ({ browser }) => {
-  // The record made from the booking and the English portal pages are not covered here: the
-  // office's new-record page takes the spelling with a later task (cr-11-T114).
+/** A made-up Persian last name, so no other record counts as similar. */
+const faLast = () =>
+  `نمونه${Array.from({ length: 7 }, () => 'بتجدرسصطعف'[Math.floor(Math.random() * 10)]).join('')}`
+
+test('BA-92: a filled English spelling is kept with the booking, shows on the record made from it and on every English portal page', async ({
+  browser,
+}) => {
   const context = await browser.newContext(visitor())
   const page = await context.newPage()
   const english = `Spelled${word()}`
+  const last = faLast()
+  const tel = mobile()
   await untilBooked(page, async () => {
     await toDetails(page)
     await page.locator('input[name="first"]').fill('مریم')
-    await page.locator('input[name="last"]').fill('رضایی')
+    await page.locator('input[name="last"]').fill(last)
     await openOptional(page)
     await page.locator('input[name="first_en"]').fill('Maryam')
     await page.locator('input[name="last_en"]').fill(english)
-    await page.locator('input[name="tel"]').fill(mobile())
+    await page.locator('input[name="tel"]').fill(tel)
     await page.locator('input[name="child"][value="no"]').check()
     await page.locator('input[name="reason"][value="orbit"]').check()
     await page.locator('input[name="consent"]').check()
   })
   handBackWebPlaces()
-  expect(
-    sql(`SELECT first_name_en, first_name FROM booking WHERE last_name_en = ${q(english)}`),
-  ).toEqual([{ first_name_en: 'Maryam', first_name: 'مریم' }])
+  const booking = must(
+    sql(`SELECT id, first_name_en, first_name FROM booking WHERE last_name_en = ${q(english)}`)[0],
+    'the booking',
+  )
+  expect([booking.first_name_en, booking.first_name]).toEqual(['Maryam', 'مریم'])
   await context.close()
+
+  // The office makes the record from the booking: the spelling comes with it.
+  const office = await browser.newContext(visitor())
+  const desk = await office.newPage()
+  await uiSignIn(desk, SEEDED.assistant, SEED_PASSWORD, '/en')
+  await expect(desk).toHaveURL(/\/en\/staff\//)
+  await desk.goto(`/en/staff/bookings/${String(booking.id)}/new-patient/`)
+  await desk.locator('input[name="login"][value="new"]').check()
+  await desk
+    .getByRole('main')
+    .getByRole('button', { name: /record/i })
+    .click()
+  await expect(desk.locator('[data-otp]')).toBeVisible()
+  const otp = otpIn(await desk.content())
+  const made = must(patientByLast(last)[0], 'the record made from the booking')
+  expect([made.first_name_en, made.last_name_en]).toEqual(['Maryam', english])
+  const name = `Maryam ${english}`
+  await desk.goto(`/en/staff/patients/${String(made.id)}/details/`)
+  await expect(desk.getByRole('main').getByRole('heading', { level: 1 })).toContainText(name)
+  await office.close()
+
+  // A child on the same account, so the home is the cards and booking is for two.
+  const staff = await assistant()
+  const childLast = `Child${word()}`
+  const child = await newPatient(staff, {
+    first: 'سینا',
+    last: faLast(),
+    first_en: 'Sina',
+    last_en: childLast,
+  })
+  const linked = await staff.post(`/staff/patients/${String(child.id)}/links/`, {
+    op: 'add',
+    login: otp.signIn,
+    rel: 'child',
+  })
+  expect(linked.status(), 'the child is linked').toBe(303)
+  await staff.close()
+  const own = await firstSignIn(otp.signIn, otp.password)
+  await own.actor.close()
+
+  const mine = await browser.newContext(visitor())
+  const portal = await mine.newPage()
+  await uiSignIn(portal, otp.signIn, own.password, '/en')
+  await expect(portal).toHaveURL(/\/en\/portal\//)
+  const typed = new RegExp(`${last}|${child.last}`)
+  /** The page shows these names in English and no name as typed; its headings too. */
+  const inEnglish = async (where: string, ...names: string[]) => {
+    for (const n of names) await expect(portal.getByRole('main'), where).toContainText(n)
+    // Two places state what is stored beside the spelling: the details' row "Name", followed by
+    // "Name in English", and the soft line "… · Patient" under the own profile's heading. Those
+    // may be the name as typed; nothing else may.
+    const words = (await portal.locator('body').innerText())
+      .replace(new RegExp(`\\bName\\s+مریم ${last}\\s+(?=Name in English)`), '')
+      .replace(new RegExp(`(?<=${name}\\s+)مریم ${last}(?= · Patient)`), '')
+    expect(words, `${where}: no name as typed`).not.toMatch(typed)
+  }
+  const childName = `Sina ${childLast}`
+
+  await portal.goto('/en/portal/')
+  await inEnglish('the cards of the home', name, childName)
+  for (const path of ['visits', 'record', 'details']) {
+    await portal.goto(`/en/portal/${path}/`)
+    await inEnglish(path, name)
+    await expect(portal.getByRole('main').getByRole('heading', { level: 1 }), path).toContainText(
+      english,
+    )
+  }
+  // The record holds the messages (R75): its heading is the one above.
+  await portal.goto('/en/portal/profile/')
+  await inEnglish('profile', name)
+
+  // Booking, for both of them.
+  await portal.goto('/en/portal/book/')
+  await inEnglish('booking: whom', name, childName)
+  for (const who of [english, childLast])
+    await portal.getByRole('checkbox', { name: new RegExp(who) }).check()
+  await portal.getByRole('radio', { name: 'Something else, or not sure' }).check()
+  await portal.locator('main form.form button[type="submit"]').click()
+  await expect(portal.getByRole('combobox', { name: new RegExp(childLast) })).toBeVisible()
+  await inEnglish('booking: the times of both', name, childName)
+  await mine.close()
 })
 
 // ---------- BA-93 ----------
