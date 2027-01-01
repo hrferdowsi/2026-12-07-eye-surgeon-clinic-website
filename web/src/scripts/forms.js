@@ -366,7 +366,10 @@
         reset()
         failed()
       }, WAIT)
-      addEventListener('pagehide', () => clearTimeout(timer))
+      addEventListener('pagehide', () => {
+        clearTimeout(timer)
+        reset()
+      })
     }
 
     // Puts the answer's page in place of this one's main region: the answer fetch already
@@ -490,7 +493,7 @@
       const form = e.target.closest('[data-staff-action]')
       if (!form) return
       if (form.dataset.busy || !navigator.onLine) return void e.preventDefault()
-      if (form.closest('dialog')) return void leave(form)
+      if (form.closest('.dialog')) return void leave(form)
       e.preventDefault()
       act(form)
     })

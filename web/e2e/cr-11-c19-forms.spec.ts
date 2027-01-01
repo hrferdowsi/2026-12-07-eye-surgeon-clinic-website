@@ -4,6 +4,7 @@
 // and in the record's row of tabs (DS-204, DS-205; bugs cr-11-sit11-mobile-2-3, -2-1, -1). In both
 // engines where they are installed: most of these were WebKit's alone.
 import { existsSync } from 'node:fs'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { expect, test, webkit, type Page } from '@playwright/test'
 import { BODIES, testConfig } from '@clinic/shared/fixtures'
 import { galleryStates, PERSON } from '../dist/fixtures/states.js'
@@ -32,6 +33,49 @@ function paused(lang: L): string {
     },
     lang,
   )
+}
+
+/** The staff's server for one question: its page, and a day list whose first GET takes the notice. */
+async function office(lang: 'fa' | 'en', question: string, answers: boolean) {
+  const gets: string[] = []
+  let posts = 0
+  let notice = false
+  const answer = async (req: IncomingMessage, res: ServerResponse) => {
+    const url = req.url ?? '/'
+    if (req.method === 'POST') {
+      posts += 1
+      if (!answers) return
+      notice = true
+      res.writeHead(303, { location: '/after/' }).end()
+      return
+    }
+    let from = url
+    if (url === '/question/') from = gallery(lang, question, '')
+    if (url === '/after/') {
+      gets.push(req.headers['sec-fetch-dest']?.toString() ?? '')
+      from = gallery(lang, notice ? 'portal-staff-visits-cancelled' : 'portal-staff-visits', '')
+      notice = false
+    }
+    const real = await fetch(`${baseUrl('sample')}${from}`)
+    res.writeHead(real.status, {
+      'content-type': real.headers.get('content-type') ?? '',
+      'cache-control': 'no-store',
+    })
+    res.end(Buffer.from(await real.arrayBuffer()))
+  }
+  const server = createServer((req, res) => void answer(req, res))
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+  const address = server.address()
+  const port = typeof address === 'object' && address !== null ? address.port : 0
+  return {
+    gets,
+    posts: () => posts,
+    url: `http://127.0.0.1:${String(port)}`,
+    close: () => {
+      server.closeAllConnections()
+      server.close()
+    },
+  }
 }
 
 for (const engine of ENGINES) {
@@ -136,4 +180,60 @@ for (const engine of ENGINES) {
         await expect(page.locator('label.slot:has(:focus)')).toBeInViewport({ ratio: 1 })
       },
     )
+
+  // ---------- cr-11-sit5-accessibility-1: the question's own page ----------
+  for (const lang of ['fa', 'en'] as const)
+    for (const question of [
+      'portal-staff-cancel',
+      'portal-staff-delete-booking',
+      'portal-staff-delete-request',
+    ])
+      each(
+        `the answer to ${question} on its own page lands on the day list with its notice, once (${lang})`,
+        async (page) => {
+          const site = await office(lang, question, true)
+          try {
+            await page.goto(`${site.url}/question/`)
+            await page.locator('[data-dialog] button[type="submit"]').click()
+            await page.waitForURL('**/after/')
+            await expect(page.locator('h1')).toBeFocused()
+            await expect(page.locator('h1')).toBeInViewport()
+            await expect(page.locator('main [role="status"], [role="status"]').first()).toHaveText(
+              /\S/,
+            )
+            expect(site.posts()).toBe(1)
+            expect(site.gets).toHaveLength(1)
+          } finally {
+            site.close()
+          }
+        },
+      )
+
+  each(
+    'R32: the cancel page with no answer in 15 s says so, and can be sent again; offline it sends nothing',
+    async (page) => {
+      const site = await office('fa', 'portal-staff-cancel', false)
+      try {
+        await page.goto(`${site.url}/question/`)
+        const button = page.locator('[data-dialog] button[type="submit"]')
+        await page.context().setOffline(true)
+        await expect(page.locator('[data-js-notice]')).toBeVisible()
+        await button.click({ force: true })
+        expect(site.posts()).toBe(0)
+        await page.context().setOffline(false)
+        await expect(page.locator('[data-js-notice]')).toHaveCount(0)
+        // Real time: only the script's stop ends the navigation.
+        await button.click({ timeout: 30_000 })
+        const notice = page.locator('[data-js-notice][role="alert"]')
+        await expect(notice).toBeFocused({ timeout: 20_000 })
+        await expect(notice).toBeInViewport({ ratio: 1 })
+        expect(site.posts()).toBe(1)
+        expect(new URL(page.url()).pathname).toBe('/question/')
+        await expect(button).not.toHaveAttribute('aria-disabled')
+        await expect(page.locator('[data-dialog] form')).not.toHaveAttribute('data-busy')
+      } finally {
+        site.close()
+      }
+    },
+  )
 }
