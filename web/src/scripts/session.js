@@ -15,15 +15,18 @@
 // (cr-11-T37, BA-113) The profile menu: Escape closes it and returns focus to the pill; it also
 // closes when the focus moves on to the page, or at a click outside. (cr-11-T39) So does the
 // menu of a visit's other actions. (bug cr-11-T37-regression-1) Not while a dialog is open: the idle
-// warning gives focus back to the row of the menu it came from.
+// warning gives focus back to the row of the menu it came from. (bug cr-11-sit11-mobile-5) Nor when
+// the focus goes to what holds the menu: WebKit gives a pressed link's or button's focus to <main>,
+// before the click. A click there still closes it.
 ;(() => {
   // (cr-11-T39) From the document, so that a visit's menu works after forms.js puts a new list in.
   const close = (e) =>
     document.querySelectorAll('details[data-menu][open]').forEach((d) => {
-      if (document.querySelector('dialog[open]') || (e.key !== 'Escape' && d.contains(e.target)))
-        return
+      const esc = e.key === 'Escape'
+      if (document.querySelector('dialog[open]') || (!esc && d.contains(e.target))) return
+      if (e.type === 'focusin' && e.target.contains(d)) return
       d.open = false
-      if (e.key === 'Escape') d.querySelector('summary').focus()
+      if (esc) d.querySelector('summary').focus()
     })
   for (const n of ['click', 'focusin', 'keydown']) document.addEventListener(n, close)
 })()
@@ -81,12 +84,12 @@
 ;(() => {
   const tpl = document.querySelector('template[data-idle]')
   if (!tpl) return
-  const limit = Number(tpl.dataset.idle) * 1000
+  const limit = tpl.dataset.idle * 1000
   let warn, end, dialog, back
   const arm = () => {
     clearTimeout(warn)
     clearTimeout(end)
-    warn = setTimeout(show, Math.max(0, limit - 120000))
+    warn = setTimeout(show, limit - 120000)
     end = setTimeout(() => location.reload(), limit)
   }
   const close = () => {
@@ -94,10 +97,10 @@
     dialog.close()
     dialog.remove()
     dialog = null
-    if (back && back.isConnected) back.focus()
+    if (back?.isConnected) back.focus()
   }
   const keep = async () => {
-    let res = null
+    let res
     try {
       res = await fetch(tpl.dataset.keep, {
         method: 'POST',

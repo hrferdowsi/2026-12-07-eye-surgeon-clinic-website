@@ -49,6 +49,6 @@ describe('bugs cr-8-sit5-accessibility-3, -mobile-3: the day list names its date
       expect(m?.[1]).toMatch(/\/staff\/day\/\d{4}-\d{2}-\d{2}\/$/)
     }
     const js = readFileSync(join(import.meta.dirname, '../src/scripts/forms.js'), 'utf8')
-    expect(js).toContain('[data-page-path]')
+    expect(js).toContain('[data-page-path=')
   })
 })

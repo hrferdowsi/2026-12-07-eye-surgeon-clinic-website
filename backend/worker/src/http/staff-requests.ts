@@ -80,8 +80,12 @@ function register(routes: RouteTable, lang: CoreLang): void {
     }
     // (cr-8-sit3-pen-01, P14) A mark that changed nothing (a repeat) writes no line.
     const line = [audit(ctx, 'request_mark', { fields: ['status'], afterChange: true })]
-    if (mark === 'called') await markRequestCalled(ctx.db, id, line)
-    else await markRequestClosed(ctx.db, id, ctx.now, line)
+    const changed =
+      mark === 'called'
+        ? await markRequestCalled(ctx.db, id, line)
+        : await markRequestClosed(ctx.db, id, ctx.now, line)
+    // Nothing changed: a repeat (303, R32), or the request went between the read and the write.
+    if (!changed && (await requestById(ctx.db, id)) === null) return notFound(ctx, lang)
     return seeOther(inLang(lang, paths.staff.requests()))
   })
   onlyMethods(routes, markPath, true)

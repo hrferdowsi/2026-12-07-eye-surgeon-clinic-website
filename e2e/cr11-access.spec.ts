@@ -5,7 +5,7 @@
 import type { Page } from '@playwright/test'
 import { expect, test } from './cr7-support.js'
 import { must } from './cr2-support.js'
-import { faDigits, latinDigits, clientAddress, word } from './cr8-support.js'
+import { anyTime, faDigits, latinDigits, clientAddress, word } from './cr8-support.js'
 import { diaryMark, fixtureMobile, openOptional, pre } from './cr11-support.js'
 
 type Lang = 'fa' | 'en'
@@ -93,10 +93,7 @@ async function bookOnPage(
   const free = await page
     .locator('input[name="slot"]:not([disabled])')
     .evaluateAll((all) => all.map((o) => (o as HTMLInputElement).value))
-  const late = free.filter(
-    (v) => v.endsWith(`T${TIME}`) && !v.startsWith('2026-12-12') && v < BEFORE,
-  )
-  const slot = must(late[Math.floor(Math.random() * late.length)], `a free time at ${TIME}`)
+  const slot = anyTime(free.filter((v) => v.endsWith(`T${TIME}`) && v < BEFORE))
   const label = page.locator(`label.slot:has(input[value="${slot}"])`)
   while (!(await label.isVisible())) await page.locator('[data-pager="next"]:visible').click()
   await label.click()

@@ -502,22 +502,22 @@ html[lang='tg'] .addr-fa__text {
   }
 }
 /* (cr-2-T8) Tajik words are long («интихобкардаатон»): at 320 px the chosen-time bar's prompt
-   gives way (hyphenated) rather than push the continue button past the screen's edge. (DS-26)
+   gives way rather than push the continue button past the screen's edge. (DS-26)
    Its minimum width is public.css's min-content, so the bar wraps and the button drops under. */
 .sticky-next p {
   overflow-wrap: break-word;
-  hyphens: auto;
 }
 .sticky-next .btn {
   flex: none;
 }
 /* (DS-44, bug cr-4-mobile-p1-2; not in the design, which measured the stand-in font) In the real
    Noto Sans, «интихобкардаатон» at 200% text is 1 px wider than the whole 288 px column at 320 px,
-   and browsers have no Tajik hyphenation, so `hyphens: auto` above cannot help. Only when the bar's
+   and browsers have no Tajik hyphenation, so `hyphens: auto` cannot help. Only when the bar's
    content box is narrower than 15rem, that is only with enlarged text on a phone, the prompt takes
    its own row and a word too long for any line breaks at the edge instead of pushing the page
    sideways. At the default size that box is 256 px (16rem) or wider on every screen from 320 px,
-   so nothing moves. */
+   so nothing moves. Hyphens belong here too: at the default size WebKit wrote "Jan-uary" with room
+   for the whole word on the next line (DS-205; bug cr-11-sit11-mobile-2-3). */
 .sticky-next {
   container: next / inline-size;
 }
@@ -526,6 +526,7 @@ html[lang='tg'] .addr-fa__text {
     flex-basis: 100%;
     min-width: 0;
     overflow-wrap: anywhere;
+    hyphens: auto;
   }
 }
 

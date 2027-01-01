@@ -127,13 +127,14 @@ function register(routes: RouteTable, lang: CoreLang): void {
       if (!form.ok) return editPage(ctx, lang, 422, found, form.values, form.errors)
       const d = form.data
       if (found.kind === 'request') {
-        await editRequest(
+        const written = await editRequest(
           ctx.db,
           found.row.id,
           { name: d.name, person: d.person, phone: d.phone?.e164 ?? null, note: d.note },
           // (1.12.0 P14, change request request-edit-delete-audit) Field names only.
           [audit(ctx, 'request_edit', { fields: ['name', 'phone', 'note'], afterChange: true })],
         )
+        if (!written) return notFound(ctx, lang)
       } else {
         const written = await editBooking(
           ctx.db,

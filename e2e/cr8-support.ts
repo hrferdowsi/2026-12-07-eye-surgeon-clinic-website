@@ -292,14 +292,23 @@ export const [KEPT_DAY = '', KEPT_PHONE = '', KEPT_DESKTOP = ''] = KEPT_DAYS
  *  the random times leave it out. */
 export const SERVER_TODAY = '2026-12-12'
 
+/** Whether a spec may take this time (`YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`): not on a day kept for
+ *  one spec (KEPT_DAYS), and not on the server's today. */
+export const mayTake = (time: string) => ![SERVER_TODAY, ...KEPT_DAYS].includes(time.slice(0, 10))
+
+/** One of these times that may be taken, at random. Every random choice of a time is made here. */
+export function anyTime(times: string[]): string {
+  const open = times.filter((time) => time !== '' && mayTake(time))
+  return must(open[int(open.length)], 'a free time')
+}
+
 /** One of the public booking page's free times after today, at random. */
 export function freeSlot(page: string): string {
   const free = [...page.matchAll(/<input[^>]*name="slot"[^>]*>/g)]
     .map((m) => m[0])
     .filter((tag) => !tag.includes('disabled'))
     .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
-    .filter((v) => v !== '' && ![SERVER_TODAY, ...KEPT_DAYS].includes(v.slice(0, 10)))
-  return must(free[int(free.length)], 'a free time')
+  return anyTime(free)
 }
 
 /** R26a: the portal server's daily ceiling of web bookings (24) is one limit for every spec, and
