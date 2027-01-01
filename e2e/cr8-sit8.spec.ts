@@ -7,6 +7,7 @@
 // it changes.
 import { expect, test, type Page } from '@playwright/test'
 import {
+  anyTime,
   Actor,
   BASE,
   PHONE_VIEW,
@@ -56,8 +57,6 @@ const slotsOf = (html: string) =>
     .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
     .filter((v) => v !== '')
 
-const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)] as T
-
 /** A public booking sent as the form sends it, retried on a time taken meanwhile. */
 async function webBooking(extra: Record<string, string>, path = '/en/booking/') {
   const guest = await Actor.make()
@@ -66,7 +65,7 @@ async function webBooking(extra: Record<string, string>, path = '/en/booking/') 
     const page = await (await guest.get(path)).text()
     const answer = await guest.send(path, {
       form_token: tokenIn(page),
-      slot: pick(slotsOf(page).filter((s) => !s.startsWith('2027-01'))),
+      slot: anyTime(slotsOf(page).filter((s) => !s.startsWith('2027-01'))),
       name,
       tel: mobile(),
       child: 'no',
@@ -502,7 +501,7 @@ test('bugs cr-8-sit5-functional-2, -regression-1: a portal booking for a person 
   const who = String(patientByLast(last)[0]?.id)
   let date = ''
   for (let attempt = 0; attempt < 12 && date === ''; attempt += 1) {
-    const slot = pick(
+    const slot = anyTime(
       slotsOf(await (await desk.get('/booking/')).text()).filter((s) => !s.startsWith('2027-01')),
     )
     const made = await p.actor.post('/portal/book/confirm/', { who, slot, reason: 'strabismus' })

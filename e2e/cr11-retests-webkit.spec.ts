@@ -19,6 +19,7 @@ import {
 import { pre, sendBooking, type AllLang } from './cr11-support.js'
 import { SEEDED, test as siteTest } from './cr11-switches-support.js'
 import {
+  anyTime,
   BASE,
   assistant,
   clientAddress,
@@ -224,12 +225,10 @@ test.describe(() => {
           const values = await selects
             .first()
             .locator('option:not([disabled])')
-            .evaluateAll((all) =>
-              all.map((o) => (o as HTMLOptionElement).value).filter((v) => v !== ''),
-            )
-          const from = Math.floor(Math.random() * (values.length - 2))
-          await selects.first().selectOption(must(values[from], 'a time'))
-          await selects.nth(1).selectOption(must(values[from + 1], 'another time'))
+            .evaluateAll((all) => all.map((o) => (o as HTMLOptionElement).value))
+          const one = anyTime(values)
+          await selects.first().selectOption(one)
+          await selects.nth(1).selectOption(anyTime(values.filter((v) => v !== one)))
           await send.click()
           await expect(page).toHaveURL(/\/portal\/book\/done\/$/, { timeout: 10_000 })
         }).toPass({ timeout: 60_000 })

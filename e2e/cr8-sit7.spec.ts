@@ -5,6 +5,7 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
+  anyTime,
   Actor,
   BASE,
   SEEDED,
@@ -427,8 +428,8 @@ test('cr-8-sit4-accessibility-2: after "this time was taken" the focus is on the
       .map((m) => m[0])
       .filter((tag) => !tag.includes('disabled'))
       .map((tag) => /value="([^"]+)"/.exec(tag)?.[1] ?? '')
-      .filter((v) => v !== '' && !v.startsWith('2027-01'))
-    const slot = must(free[Math.floor(Math.random() * free.length)], 'a free time')
+      .filter((v) => !v.startsWith('2027-01'))
+    const slot = anyTime(free)
     const [date = '', time = ''] = slot.split('T')
     const res = await page.goto(`/en/staff/bookings/new/${date}/${time.replace(':', '')}/`)
     const url = res?.ok() === true ? page.url() : `/en/staff/bookings/new/${date}/${time}/`

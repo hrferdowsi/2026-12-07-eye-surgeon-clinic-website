@@ -420,16 +420,17 @@ export async function newRequestCount(db: D1Database): Promise<number> {
   return row?.n ?? 0
 }
 
-/** `called` only from `new`: a closed request stays closed. */
+/** `called` only from `new`: a closed request stays closed. False when no row changed: a repeat,
+ *  or the request is gone. */
 export async function markRequestCalled(
   db: D1Database,
   id: number,
   after: After = [],
-): Promise<void> {
+): Promise<boolean> {
   const write = db
     .prepare("UPDATE request SET status = 'called' WHERE id = ?1 AND status = 'new'")
     .bind(id)
-  await changedWith(db, write, after)
+  return (await changedWith(db, write, after)) === 1
 }
 
 /** `closed_at` is set once and kept on a repeat; a repeat changes no row (cr-8-sit3-pen-01: so
@@ -439,23 +440,24 @@ export async function markRequestClosed(
   id: number,
   at: number,
   after: After = [],
-): Promise<void> {
+): Promise<boolean> {
   const write = db
     .prepare(
       `UPDATE request SET status = 'closed', closed_at = coalesce(closed_at, ?2)
        WHERE id = ?1 AND status <> 'closed'`,
     )
     .bind(id, at)
-  await changedWith(db, write, after)
+  return (await changedWith(db, write, after)) === 1
 }
 
-/** (1.12.0 P14) `after`: the audit line, written in the same batch only when the row changed. */
+/** (1.12.0 P14) `after`: the audit line, written in the same batch only when the row changed.
+ *  False when the request is gone. */
 export async function editRequest(
   db: D1Database,
   id: number,
   details: { name: string; person: NameVM | null; phone: string | null; note: string },
   after: After = [],
-): Promise<void> {
+): Promise<boolean> {
   const write = db
     .prepare(
       `UPDATE request SET name = ?2, phone = ?3, note = ?4, phone_cc = ?5, ${splitSet(6)}
@@ -469,7 +471,7 @@ export async function editRequest(
       codeOf(details.phone),
       ...splitValues(details.person),
     )
-  await changedWith(db, write, after)
+  return (await changedWith(db, write, after)) === 1
 }
 
 export async function deleteRequest(

@@ -3,6 +3,8 @@
 // check the same fixes on the gallery pages.
 import { expect, test, type Page } from '@playwright/test'
 import {
+  anyTime,
+  mayTake,
   BASE,
   SEEDED,
   SEED_PASSWORD,
@@ -99,8 +101,14 @@ test('cr-8-sit1-accessibility-6: the booking confirmation opens with focus on it
     const form = page.locator('[data-form-region="booking"]')
     // Other specs' bookings can fill the first week (seen in a full run): page on to a free time.
     const free = page.locator('label.slot:visible:has(input:enabled)')
-    while ((await free.count()) === 0) await page.locator('[data-pager="next"]:visible').click()
-    await free.nth(Math.floor(Math.random() * (await free.count()))).click()
+    const shown = () =>
+      free.evaluateAll((all) => all.map((l) => l.querySelector('input')?.value ?? ''))
+    let values = await shown()
+    while (!values.some(mayTake)) {
+      await page.locator('[data-pager="next"]:visible').click()
+      values = await shown()
+    }
+    await free.nth(values.indexOf(anyTime(values))).click()
     const next = page.locator('[data-continue]')
     if (await next.isVisible()) await next.click()
     await fillName(form, `Sample ${word()}`)

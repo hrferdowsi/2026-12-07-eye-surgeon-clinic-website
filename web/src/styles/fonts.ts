@@ -204,9 +204,10 @@ function font(name: string): FontFile {
   return found
 }
 
-/** (cr-2, D19) The font files a page in each language draws with, the preloaded one first:
- *  Persian one file; English one; Arabic the Persian file, its Latin digits from the English one
- *  (not preloaded); Tajik the Noto Sans files, the Cyrillic one preloaded. */
+/** (cr-2, D19) The font files a page in each language draws with: Persian one file; English one;
+ *  Arabic the Persian file, and its Latin digits from the English one; Tajik the Noto Sans files.
+ *  (cr-11-c18-tech-lead-1) The page preloads them all: with `font-display: optional` a file that is
+ *  asked for only when the page is laid out comes too late to be drawn on a first visit. */
 export const PAGE_FONTS: Record<Lang, readonly string[]> = {
   fa: ['vazirmatn-nl.woff2'],
   en: ['atkinson-hyperlegible-next.woff2'],
@@ -214,7 +215,7 @@ export const PAGE_FONTS: Record<Lang, readonly string[]> = {
   tg: ['noto-sans-cyrillic.woff2', 'noto-sans-latin.woff2', 'noto-sans-cyrillic-ext.woff2'],
 }
 
-/** The font file a page preloads. */
+/** The main font file of a page: the first of its language's. */
 export function fontFor(lang: Lang): FontFile {
   return font(PAGE_FONTS[lang][0] ?? '')
 }
@@ -222,4 +223,15 @@ export function fontFor(lang: Lang): FontFile {
 /** Every font file a page in `lang` may load. */
 export function fontsOf(lang: Lang): FontFile[] {
   return PAGE_FONTS[lang].map(font)
+}
+
+/** (cr-11-c18-tech-lead-1) The served paths of every font file a page in `lang` draws with, read
+ *  from the @font-face rules of its own stylesheet (a served name is `<name>.<hash>.woff2`), so the
+ *  page preloads exactly the files its text asks for. */
+export function fontPathsIn(css: string, lang: Lang): string[] {
+  const urls = [...css.matchAll(/url\("?([^")]+\.woff2)"?\)/g)].map((m) => m[1] ?? '')
+  return PAGE_FONTS[lang].flatMap((name) => {
+    const stem = `/${name.slice(0, -'woff2'.length)}`
+    return urls.find((url) => url.includes(stem)) ?? []
+  })
 }

@@ -25,7 +25,7 @@ import { staffFa } from '../src/i18n/staff.js'
 import { IN_ENGLISH_TG, JALALI_MONTHS_TG } from '../src/i18n/tg.js'
 import { THEATRE } from '../src/images/manifest.js'
 import { createRenderer } from '../src/renderer.js'
-import { fontsOf, PAGE_FONTS } from '../src/styles/fonts.js'
+import { fontPathsIn, fontsOf, PAGE_FONTS } from '../src/styles/fonts.js'
 import { fixtureContent } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-cr2-'))
@@ -236,6 +236,38 @@ describe('BA-12, DS-8: fonts', () => {
     }
     for (const m of css.matchAll(/@font-face\{font-family:"Noto Sans"[^}]*\}/g))
       expect(m[0]).toContain('unicode-range:')
+  })
+
+  it('cr-11-c18-tech-lead-1: a page preloads every font file of its language, the main one first, and no other: built pages and those the server renders', () => {
+    const count = { fa: 1, en: 1, ar: 2, tg: 3 } as const
+    const renderer = createRenderer(outDir)
+    const error = { status: 404 } as const
+    for (const lang of ['fa', 'en', 'ar', 'tg'] as const) {
+      const files = PAGE_FONTS[lang].map((name) => result.manifest.assets[name])
+      expect(files, lang).toHaveLength(count[lang])
+      const built = pagesIn(lang)
+      expect(built.length, lang).toBeGreaterThan(0)
+      for (const [name, page] of [
+        ...built.map((p) => [p.path, html(p.path)] as const),
+        [`${lang} error page`, renderer.error(error, lang)] as const,
+      ]) {
+        const links = [...page.matchAll(/<link rel="preload" as="font"[^>]*>/g)].map((m) => m[0])
+        expect(
+          links.map((l) => /href="([^"]+)"/.exec(l)?.[1]),
+          name,
+        ).toEqual(files)
+        for (const link of links) expect(link, name).toContain('crossorigin="anonymous"')
+      }
+    }
+  })
+
+  it('cr-11-c18-tech-lead-1: the paths come from the stylesheet; a file it does not name is not made up', () => {
+    const css = result.css.public
+    expect(fontPathsIn(css, 'tg')).toEqual(PAGE_FONTS.tg.map((n) => result.manifest.assets[n]))
+    expect(fontPathsIn('@font-face{src:url("/assets/noto-sans-latin.0a.woff2")}', 'tg')).toEqual([
+      '/assets/noto-sans-latin.0a.woff2',
+    ])
+    expect(fontPathsIn('', 'ar')).toEqual([])
   })
 
   it('every character a page draws is in a font file assigned to it (the build checks it)', () => {

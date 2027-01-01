@@ -446,6 +446,9 @@ const selfSql = (login: string, value: string): string =>
      WHERE lp.login_id = ${login} AND lp.relationship = 'self'), '')`
 export const selfNameSql = (login: string): string =>
   selfSql(login, "trim(p.first_name || ' ' || p.last_name)")
+/** (bug cr-11-sit11-functional-1, R2b) That record's English spelling as one text, to search. */
+export const selfSpellingNameSql = (login: string): string =>
+  selfSql(login, "trim(p.first_name_en || ' ' || p.last_name_en)")
 /** (cr-11-T175, Q25) The two parts of that record's English spelling, as two columns. */
 export const selfSpellingSql = (login: string): string =>
   `${selfSql(login, 'p.first_name_en')} AS self_first_en,

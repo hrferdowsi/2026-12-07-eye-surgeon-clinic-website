@@ -5,6 +5,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { must } from './cr2-support.js'
 import {
+  anyTime,
   BASE,
   assistant,
   clientAddress,
@@ -256,11 +257,11 @@ test('cr-11-sit7-accessibility-2-2 (design "Keyboard order", two people): script
     await page.getByRole('button', { name: 'Continue: choose a time' }).click()
     const values = await selects
       .first()
-      .locator('option')
-      .evaluateAll((all) => (all as HTMLOptionElement[]).map((o) => o.value).filter(Boolean))
-    const from = Math.floor(Math.random() * (values.length - 1))
-    await selects.first().selectOption(must(values[from], 'a time'))
-    await selects.nth(1).selectOption(must(values[from + 1], 'another time'))
+      .locator('option:not([disabled])')
+      .evaluateAll((all) => (all as HTMLOptionElement[]).map((o) => o.value))
+    const one = anyTime(values)
+    await selects.first().selectOption(one)
+    await selects.nth(1).selectOption(anyTime(values.filter((v) => v !== one)))
     await page.getByRole('button', { name: 'Book the visits', exact: true }).click()
     await expect(page).toHaveURL(/\/portal\/book\/done\/$/, { timeout: 5_000 })
   }).toPass({ timeout: 60_000 })
