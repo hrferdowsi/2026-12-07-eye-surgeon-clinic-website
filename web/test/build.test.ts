@@ -10,6 +10,7 @@ import { BUDGETS, BudgetError } from '../src/build/budget.js'
 import { buildIdOf, buildSite, type BuildResult } from '../src/build/build.js'
 import { seenScript, serviceWorker } from '../src/build/scripts.js'
 import { CLIFF, THEATRE } from '../src/images/manifest.js'
+import { PAGE_FONTS } from '../src/styles/fonts.js'
 import { fixtureContent, REAL_CONTENT } from './support/content-fixture.js'
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'web-build-'))
@@ -329,11 +330,13 @@ function workerSettings(dir: string): {
 }
 
 describe('(cr-4-T7, cr-4-T8) the inlined first-language script and the service worker', () => {
-  it('cr-11-T118: the four homes inline the same seen script and preload their font; there is no file at `/`, and the manifest names the four that answer there', () => {
+  it('cr-11-T118: the four homes inline the same seen script and preload their fonts; there is no file at `/`, and the manifest names the four that answer there', () => {
     for (const lang of ALL_LANGS) {
       const html = page(`/${lang}/`)
       expect(/<script>([\s\S]*?)<\/script>/.exec(html)?.[1], lang).toBe(seenScript())
-      expect(html.match(/<link rel="preload" as="font"/g), lang).toHaveLength(1)
+      expect(html.match(/<link rel="preload" as="font"/g), lang).toHaveLength(
+        PAGE_FONTS[lang].length,
+      )
       const file = result.manifest.homes?.[lang] ?? ''
       expect(file).toBe(`public/${lang}/index.html`)
       expect(readFileSync(join(outDir, file), 'utf8')).toBe(html)

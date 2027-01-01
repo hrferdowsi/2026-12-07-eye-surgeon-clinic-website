@@ -197,6 +197,10 @@ export class Fields {
     }
     const [country, cc, was] = [part('country'), part('cc'), part('was')]
     const number = this.text(field)
+    // (BA-137, R24) The tick beside the form's own number comes back with a refused form.
+    if (field === 'tel' && one(this.body, 'remember_country') === 'on') {
+      this.values.remember_country = 'on'
+    }
     if (number === '') return required ? this.fail(field, 'required') : undefined
     const r = phoneReader(this.phones)({
       number,

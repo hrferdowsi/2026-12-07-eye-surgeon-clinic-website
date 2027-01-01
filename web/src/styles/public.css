@@ -1029,7 +1029,9 @@ html:has(.bar) {
     padding-block: 24px 64px;
   }
   .phead__in {
-    grid-template-columns: 1fr 26rem;
+    /* The drawing in pixels: in the text's size it took the heading's room from it, and broke its words
+       (DS-205; bug cr-11-sit11-mobile-2-1). */
+    grid-template-columns: 1fr 416px;
     align-items: end;
   }
   .phead .crumbs {

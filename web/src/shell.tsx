@@ -9,6 +9,7 @@ import { dict } from './i18n/index.js'
 import { langsOf } from './i18n/langs.js'
 import { xDefault, type Seo } from './build/seo.js'
 import type { ImageSet } from './images/pipeline.js'
+import { fontPathsIn } from './styles/fonts.js'
 
 export interface ShellProps {
   lang: Lang
@@ -17,7 +18,8 @@ export interface ShellProps {
   description?: string
   /** The built stylesheet, inlined as is. */
   css: string
-  /** Served path of the page language's font file, preloaded. */
+  /** Served path of the page language's main font file. It is preloaded, and so are the language's
+   *  other files, whose paths the shell reads from `css` (cr-11-c18-tech-lead-1). */
   font: string
   /** The `seen` script's text: home pages only. */
   seen?: string
@@ -93,7 +95,16 @@ function Document(p: ShellProps): ReactElement {
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <meta name="theme-color" content="#0F2A20" />
         {p.seen === undefined ? null : <script>{p.seen}</script>}
-        <link rel="preload" as="font" type="font/woff2" href={p.font} crossOrigin="anonymous" />
+        {[...new Set([p.font, ...fontPathsIn(p.css, p.lang)])].map((href) => (
+          <link
+            key={href}
+            rel="preload"
+            as="font"
+            type="font/woff2"
+            href={href}
+            crossOrigin="anonymous"
+          />
+        ))}
         {p.hero === undefined ? null : <PreloadImage image={p.hero} />}
         <style>{p.css}</style>
         {p.noindex === true ? <meta name="robots" content="noindex" /> : null}
